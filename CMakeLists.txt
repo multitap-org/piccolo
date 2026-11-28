@@ -250,6 +250,8 @@ set(PICCOLO_SOURCES
     src/settings/continue_card.cpp
     src/widgets/continue_panel.cpp
     src/windows/core_config_window.cpp
+    src/windows/core_config_remap.cpp
+    src/windows/core_config_editors.cpp
     src/widgets/ports_widget.cpp
     src/widgets/dvr_widget.cpp
     src/widgets/fps_meter.cpp
