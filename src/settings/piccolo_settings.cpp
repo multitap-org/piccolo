@@ -12,9 +12,7 @@
 
 #include <SDL3/SDL.h>
 
-// ---------------------------------------------------------------------------
-// Enum values (key in the file, label on screen)
-// ---------------------------------------------------------------------------
+// --- Enum values: key in the file, label on screen --------------------------
 
 static const SettingEnumValue ASPECT_VALUES[] = {
     {"core", text_id(Str::value_aspect_core)},
@@ -197,9 +195,7 @@ constexpr uint32_t FILTER_COUNT = sizeof(FILTER_VALUES) / sizeof(FILTER_VALUES[0
 constexpr uint32_t POSITION_COUNT = sizeof(POSITION_VALUES) / sizeof(POSITION_VALUES[0]);
 constexpr uint32_t TIMING_COUNT = sizeof(TIMING_VALUES) / sizeof(TIMING_VALUES[0]);
 
-// ---------------------------------------------------------------------------
-// The table
-// ---------------------------------------------------------------------------
+// --- The settings table -----------------------------------------------------
 
 constexpr int32_t CROP_MAX = 128;   // core pixels per edge
 
@@ -615,6 +611,74 @@ static const SettingDescriptor SETTINGS[] = {
      .help = text_id(Str::setting_resampler_quality_help)},
 };
 
+const SettingDescriptor* piccolo_settings_table()
+{
+    return SETTINGS;
+}
+
+uint32_t piccolo_settings_count()
+{
+    return sizeof(SETTINGS) / sizeof(SETTINGS[0]);
+}
+
+// --- The screen: viewport, window and colors --------------------------------
+
+void piccolo_settings_viewport(const Settings* settings, ViewportInput* input)
+{
+    static const ViewportAspect ASPECTS[] = {
+        ViewportAspect::core,  ViewportAspect::square_pixels, ViewportAspect::fixed,
+        ViewportAspect::fixed, ViewportAspect::fixed,         ViewportAspect::fixed,
+        ViewportAspect::fixed, ViewportAspect::fixed,         ViewportAspect::stretch,
+    };
+    static const double FIXED[] = {0.0, 0.0, 4.0 / 3.0, 16.0 / 9.0, 16.0 / 10.0, 8.0 / 7.0, 3.0 / 2.0, 5.0 / 4.0, 0.0};
+    static const ViewportScaling SCALINGS[] = {ViewportScaling::full, ViewportScaling::integer_under,
+                                               ViewportScaling::integer_over, ViewportScaling::automatic};
+    static const ViewportFilter FILTERS[] = {ViewportFilter::nearest, ViewportFilter::bilinear,
+                                             ViewportFilter::sharp_bilinear};
+    static const ViewportAnchor ANCHORS[] = {
+        ViewportAnchor::top_left,    ViewportAnchor::top,    ViewportAnchor::top_right,
+        ViewportAnchor::left,        ViewportAnchor::center, ViewportAnchor::right,
+        ViewportAnchor::bottom_left, ViewportAnchor::bottom, ViewportAnchor::bottom_right,
+    };
+    static_assert(sizeof(ASPECTS) / sizeof(ASPECTS[0]) == ASPECT_COUNT && sizeof(FIXED) / sizeof(FIXED[0]) == ASPECT_COUNT,
+                  "an aspect mode and a ratio per aspect value");
+    static_assert(sizeof(SCALINGS) / sizeof(SCALINGS[0]) == SCALING_COUNT, "one scaling per value");
+    static_assert(sizeof(FILTERS) / sizeof(FILTERS[0]) == FILTER_COUNT, "one filter per value");
+    static_assert(sizeof(ANCHORS) / sizeof(ANCHORS[0]) == POSITION_COUNT, "one anchor per position value");
+
+    uint32_t aspect = settings_get_enum(settings, PICCOLO_VIDEO_ASPECT);
+    input->aspect = ASPECTS[aspect];
+    input->fixed_aspect = FIXED[aspect];
+    input->scaling = SCALINGS[settings_get_enum(settings, PICCOLO_VIDEO_SCALING)];
+#if defined(SDL_PLATFORM_EMSCRIPTEN)
+    // The browser: AUTO fills the canvas. A phone's canvas is small in CSS
+    // pixels, where whole sizes waste a quarter of it (or, one size up, cut
+    // the picture's edges off), and its many device pixels per CSS pixel
+    // keep a non-whole size sharp (Andrés, 2026-11-21: "wasteful").
+    if (input->scaling == ViewportScaling::automatic)
+    {
+        input->scaling = ViewportScaling::full;
+    }
+#endif
+    input->max_offscreen_percent = settings_get_real(settings, PICCOLO_VIDEO_MAX_OFFSCREEN);
+    input->filter = FILTERS[settings_get_enum(settings, PICCOLO_VIDEO_FILTER)];
+    input->anchor = ANCHORS[settings_get_enum(settings, PICCOLO_VIDEO_POSITION)];
+    input->crop.top = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_TOP));
+    input->crop.bottom = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_BOTTOM));
+    input->crop.left = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_LEFT));
+    input->crop.right = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_RIGHT));
+}
+
+double piccolo_settings_window_aspect(const Settings* settings)
+{
+    return WINDOW_ASPECTS[settings_get_enum(settings, PICCOLO_WINDOW_ASPECT)];
+}
+
+uint32_t piccolo_settings_window_height(const Settings* settings)
+{
+    return WINDOW_HEIGHTS[settings_get_enum(settings, PICCOLO_WINDOW_HEIGHT)];
+}
+
 // Color profiles: a screen's colors as numbers for pass 0. Same order as
 // COLOR_PROFILE_VALUES. The handheld ones are hunterk / Pokefan531's color
 // shaders in RetroArch's slang-shaders (handheld/shaders/color/<name>.slang,
@@ -687,70 +751,88 @@ const PiccoloPass0Control PICCOLO_PASS0_CONTROLS[PICCOLO_PASS0_CONTROL_COUNT] = 
     {PICCOLO_IMAGE_GAIN_BLUE, "GAIN_B"},
 };
 
-const SettingDescriptor* piccolo_settings_table()
-{
-    return SETTINGS;
-}
-
-uint32_t piccolo_settings_count()
-{
-    return sizeof(SETTINGS) / sizeof(SETTINGS[0]);
-}
-
-// ---------------------------------------------------------------------------
-// Reading
-// ---------------------------------------------------------------------------
-
-void piccolo_settings_viewport(const Settings* settings, ViewportInput* input)
-{
-    static const ViewportAspect ASPECTS[] = {
-        ViewportAspect::core,  ViewportAspect::square_pixels, ViewportAspect::fixed,
-        ViewportAspect::fixed, ViewportAspect::fixed,         ViewportAspect::fixed,
-        ViewportAspect::fixed, ViewportAspect::fixed,         ViewportAspect::stretch,
-    };
-    static const double FIXED[] = {0.0, 0.0, 4.0 / 3.0, 16.0 / 9.0, 16.0 / 10.0, 8.0 / 7.0, 3.0 / 2.0, 5.0 / 4.0, 0.0};
-    static const ViewportScaling SCALINGS[] = {ViewportScaling::full, ViewportScaling::integer_under,
-                                               ViewportScaling::integer_over, ViewportScaling::automatic};
-    static const ViewportFilter FILTERS[] = {ViewportFilter::nearest, ViewportFilter::bilinear,
-                                             ViewportFilter::sharp_bilinear};
-    static const ViewportAnchor ANCHORS[] = {
-        ViewportAnchor::top_left,    ViewportAnchor::top,    ViewportAnchor::top_right,
-        ViewportAnchor::left,        ViewportAnchor::center, ViewportAnchor::right,
-        ViewportAnchor::bottom_left, ViewportAnchor::bottom, ViewportAnchor::bottom_right,
-    };
-    static_assert(sizeof(ASPECTS) / sizeof(ASPECTS[0]) == ASPECT_COUNT && sizeof(FIXED) / sizeof(FIXED[0]) == ASPECT_COUNT,
-                  "an aspect mode and a ratio per aspect value");
-    static_assert(sizeof(SCALINGS) / sizeof(SCALINGS[0]) == SCALING_COUNT, "one scaling per value");
-    static_assert(sizeof(FILTERS) / sizeof(FILTERS[0]) == FILTER_COUNT, "one filter per value");
-    static_assert(sizeof(ANCHORS) / sizeof(ANCHORS[0]) == POSITION_COUNT, "one anchor per position value");
-
-    uint32_t aspect = settings_get_enum(settings, PICCOLO_VIDEO_ASPECT);
-    input->aspect = ASPECTS[aspect];
-    input->fixed_aspect = FIXED[aspect];
-    input->scaling = SCALINGS[settings_get_enum(settings, PICCOLO_VIDEO_SCALING)];
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
-    // The browser: AUTO fills the canvas. A phone's canvas is small in CSS
-    // pixels, where whole sizes waste a quarter of it (or, one size up, cut
-    // the picture's edges off), and its many device pixels per CSS pixel
-    // keep a non-whole size sharp (Andrés, 2026-11-21: "wasteful").
-    if (input->scaling == ViewportScaling::automatic)
-    {
-        input->scaling = ViewportScaling::full;
-    }
-#endif
-    input->max_offscreen_percent = settings_get_real(settings, PICCOLO_VIDEO_MAX_OFFSCREEN);
-    input->filter = FILTERS[settings_get_enum(settings, PICCOLO_VIDEO_FILTER)];
-    input->anchor = ANCHORS[settings_get_enum(settings, PICCOLO_VIDEO_POSITION)];
-    input->crop.top = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_TOP));
-    input->crop.bottom = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_BOTTOM));
-    input->crop.left = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_LEFT));
-    input->crop.right = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_RIGHT));
-}
+// --- Timing, latency and audio ----------------------------------------------
 
 TimingMode piccolo_settings_timing(const Settings* settings)
 {
     return settings_get_enum(settings, PICCOLO_VIDEO_TIMING) == 0 ? TimingMode::vsync : TimingMode::exact;
 }
+
+uint32_t piccolo_settings_frames_in_flight(const Settings* settings)
+{
+    return settings_get_enum(settings, PICCOLO_LATENCY_FRAMES_IN_FLIGHT) == 1 ? 1u : 2u;
+}
+
+// Frames in flight (enum index), wait for present, frame delay (ms).
+struct LatencyPreset
+{
+    Str         name;
+    uint32_t    frames_in_flight_index;
+    bool        wait_for_present;
+    int32_t     frame_delay;
+};
+
+static const LatencyPreset LATENCY_PRESETS[PICCOLO_LATENCY_PRESET_COUNT] = {
+    {Str::preset_off, 0, false, 0},
+    {Str::preset_low, 1, true, 0},
+    {Str::preset_lowest, 1, true, 4},
+};
+
+Str piccolo_settings_latency_preset_name(uint32_t preset)
+{
+    return preset < PICCOLO_LATENCY_PRESET_COUNT ? LATENCY_PRESETS[preset].name : Str::preset_custom;
+}
+
+uint32_t piccolo_settings_latency_preset(const Settings* settings, SettingLayer layer)
+{
+    const char* frames = settings_get_at(settings, layer, PICCOLO_LATENCY_FRAMES_IN_FLIGHT, nullptr);
+    const char* wait = settings_get_at(settings, layer, PICCOLO_LATENCY_WAIT_FOR_PRESENT, nullptr);
+    const char* delay = settings_get_at(settings, layer, PICCOLO_LATENCY_FRAME_DELAY, nullptr);
+    uint32_t frames_index = frames != nullptr && std::strcmp(frames, "1") == 0 ? 1u : 0u;
+    bool waits = wait != nullptr && std::strcmp(wait, "true") == 0;
+    int32_t delay_ms = delay != nullptr ? static_cast<int32_t>(std::strtol(delay, nullptr, 10)) : 0;
+    for (uint32_t i = 0; i < PICCOLO_LATENCY_PRESET_COUNT; i++)
+    {
+        const LatencyPreset* preset = &LATENCY_PRESETS[i];
+        if (preset->frames_in_flight_index == frames_index && preset->wait_for_present == waits &&
+            preset->frame_delay == delay_ms)
+        {
+            return i;
+        }
+    }
+    return PICCOLO_LATENCY_PRESET_COUNT;
+}
+
+bool piccolo_settings_apply_latency_preset(Settings* settings, SettingLayer layer, uint32_t preset)
+{
+    if (preset >= PICCOLO_LATENCY_PRESET_COUNT)
+    {
+        return false;
+    }
+    const LatencyPreset* values = &LATENCY_PRESETS[preset];
+    return settings_set_enum(settings, layer, PICCOLO_LATENCY_FRAMES_IN_FLIGHT, values->frames_in_flight_index) &&
+           settings_set_bool(settings, layer, PICCOLO_LATENCY_WAIT_FOR_PRESENT, values->wait_for_present) &&
+           settings_set_int(settings, layer, PICCOLO_LATENCY_FRAME_DELAY, values->frame_delay);
+}
+
+void piccolo_settings_audio(const Settings* settings, AudioOutputConfig* config)
+{
+    const char* device = settings_get_text(settings, PICCOLO_AUDIO_DEVICE);
+    if (config->device != device)
+    {
+        config->device = device;   // only when it changed: no copy every loop
+    }
+    config->volume_percent = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_AUDIO_VOLUME));
+    config->muted = settings_get_bool(settings, PICCOLO_AUDIO_MUTE);
+    uint32_t latency = settings_get_enum(settings, PICCOLO_AUDIO_LATENCY);
+    config->automatic_latency = latency == 0;
+    config->latency_ms = LATENCIES[latency];
+    config->rate_control = settings_get_bool(settings, PICCOLO_AUDIO_RATE_CONTROL);
+    config->max_deviation = settings_get_real(settings, PICCOLO_AUDIO_MAX_DEVIATION) / 100.0;
+    config->quality = QUALITIES[settings_get_enum(settings, PICCOLO_AUDIO_QUALITY)];
+}
+
+// --- Game folders and language ----------------------------------------------
 
 void piccolo_settings_game_folders(const Settings* settings, std::vector<std::string>* folders)
 {
@@ -820,90 +902,6 @@ void piccolo_settings_compact_game_folders(Settings* settings)
     }
 }
 
-double piccolo_settings_window_aspect(const Settings* settings)
-{
-    return WINDOW_ASPECTS[settings_get_enum(settings, PICCOLO_WINDOW_ASPECT)];
-}
-
-uint32_t piccolo_settings_window_height(const Settings* settings)
-{
-    return WINDOW_HEIGHTS[settings_get_enum(settings, PICCOLO_WINDOW_HEIGHT)];
-}
-
-void piccolo_settings_audio(const Settings* settings, AudioOutputConfig* config)
-{
-    const char* device = settings_get_text(settings, PICCOLO_AUDIO_DEVICE);
-    if (config->device != device)
-    {
-        config->device = device;   // only when it changed: no copy every loop
-    }
-    config->volume_percent = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_AUDIO_VOLUME));
-    config->muted = settings_get_bool(settings, PICCOLO_AUDIO_MUTE);
-    uint32_t latency = settings_get_enum(settings, PICCOLO_AUDIO_LATENCY);
-    config->automatic_latency = latency == 0;
-    config->latency_ms = LATENCIES[latency];
-    config->rate_control = settings_get_bool(settings, PICCOLO_AUDIO_RATE_CONTROL);
-    config->max_deviation = settings_get_real(settings, PICCOLO_AUDIO_MAX_DEVIATION) / 100.0;
-    config->quality = QUALITIES[settings_get_enum(settings, PICCOLO_AUDIO_QUALITY)];
-}
-
-uint32_t piccolo_settings_frames_in_flight(const Settings* settings)
-{
-    return settings_get_enum(settings, PICCOLO_LATENCY_FRAMES_IN_FLIGHT) == 1 ? 1u : 2u;
-}
-
-// Frames in flight (enum index), wait for present, frame delay (ms).
-struct LatencyPreset
-{
-    Str         name;
-    uint32_t    frames_in_flight_index;
-    bool        wait_for_present;
-    int32_t     frame_delay;
-};
-
-static const LatencyPreset LATENCY_PRESETS[PICCOLO_LATENCY_PRESET_COUNT] = {
-    {Str::preset_off, 0, false, 0},
-    {Str::preset_low, 1, true, 0},
-    {Str::preset_lowest, 1, true, 4},
-};
-
-Str piccolo_settings_latency_preset_name(uint32_t preset)
-{
-    return preset < PICCOLO_LATENCY_PRESET_COUNT ? LATENCY_PRESETS[preset].name : Str::preset_custom;
-}
-
-uint32_t piccolo_settings_latency_preset(const Settings* settings, SettingLayer layer)
-{
-    const char* frames = settings_get_at(settings, layer, PICCOLO_LATENCY_FRAMES_IN_FLIGHT, nullptr);
-    const char* wait = settings_get_at(settings, layer, PICCOLO_LATENCY_WAIT_FOR_PRESENT, nullptr);
-    const char* delay = settings_get_at(settings, layer, PICCOLO_LATENCY_FRAME_DELAY, nullptr);
-    uint32_t frames_index = frames != nullptr && std::strcmp(frames, "1") == 0 ? 1u : 0u;
-    bool waits = wait != nullptr && std::strcmp(wait, "true") == 0;
-    int32_t delay_ms = delay != nullptr ? static_cast<int32_t>(std::strtol(delay, nullptr, 10)) : 0;
-    for (uint32_t i = 0; i < PICCOLO_LATENCY_PRESET_COUNT; i++)
-    {
-        const LatencyPreset* preset = &LATENCY_PRESETS[i];
-        if (preset->frames_in_flight_index == frames_index && preset->wait_for_present == waits &&
-            preset->frame_delay == delay_ms)
-        {
-            return i;
-        }
-    }
-    return PICCOLO_LATENCY_PRESET_COUNT;
-}
-
-bool piccolo_settings_apply_latency_preset(Settings* settings, SettingLayer layer, uint32_t preset)
-{
-    if (preset >= PICCOLO_LATENCY_PRESET_COUNT)
-    {
-        return false;
-    }
-    const LatencyPreset* values = &LATENCY_PRESETS[preset];
-    return settings_set_enum(settings, layer, PICCOLO_LATENCY_FRAMES_IN_FLIGHT, values->frames_in_flight_index) &&
-           settings_set_bool(settings, layer, PICCOLO_LATENCY_WAIT_FOR_PRESENT, values->wait_for_present) &&
-           settings_set_int(settings, layer, PICCOLO_LATENCY_FRAME_DELAY, values->frame_delay);
-}
-
 uint32_t piccolo_settings_language(const Settings* settings)
 {
     uint32_t choice = settings_get_enum(settings, PICCOLO_LANGUAGE);   // 0 auto, 1 en, 2 es
@@ -936,9 +934,60 @@ uint32_t piccolo_settings_language(const Settings* settings)
     return language;
 }
 
-// ---------------------------------------------------------------------------
-// Interface
-// ---------------------------------------------------------------------------
+// --- Input ------------------------------------------------------------------
+
+void piccolo_settings_input(const Settings* settings, InputSettings* input)
+{
+    input->keyboard_shares_port1 = settings_get_bool(settings, PICCOLO_INPUT_SHARE_PORT1);
+    input->press_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_PRESS_TIME) * 1000.0 + 0.5);
+    input->hold_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_HOLD_TIME) * 1000.0 + 0.5);
+}
+
+uint32_t piccolo_settings_ports(const Settings* settings, uint32_t core_ports)
+{
+    int32_t wanted = settings_get_int(settings, PICCOLO_INPUT_PORTS);
+    uint32_t ports = wanted >= 1 && wanted <= static_cast<int32_t>(INPUT_PORT_COUNT) ? static_cast<uint32_t>(wanted)
+                                                                                     : INPUT_PORT_COUNT;
+    if (core_ports > 0 && core_ports < ports)
+    {
+        ports = core_ports;   // (no more than the core has)
+    }
+    return ports;
+}
+
+uint32_t piccolo_settings_touch_pad(const Settings* settings)
+{
+    uint32_t value = settings_get_enum(settings, PICCOLO_TOUCH_PAD);   // TOUCH_PAD_VALUES: auto, on, off
+    return value < TOUCH_PAD_COUNT ? value : 0;
+}
+
+bool piccolo_settings_osk(const Settings* settings)
+{
+    uint32_t value = settings_get_enum(settings, PICCOLO_INPUT_OSK);   // OSK_VALUES: auto, on, off
+    if (value == 1)
+    {
+        return true;
+    }
+    if (value == 2)
+    {
+        return false;
+    }
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+    return true;
+#else
+    // Steam sets SteamDeck=1 on the Deck (desktop mode too). Otherwise SDL
+    // says it has a screen keyboard only where it's the only way to type
+    // (Wayland without a physical keyboard: a tablet).
+    const char* steam_deck = SDL_getenv("SteamDeck");
+    if (steam_deck != nullptr && std::string_view(steam_deck) == "1")
+    {
+        return true;
+    }
+    return SDL_HasScreenKeyboardSupport();
+#endif
+}
+
+// --- The interface palette --------------------------------------------------
 
 uint32_t piccolo_settings_ui_color_count()
 {
@@ -1042,6 +1091,109 @@ bool piccolo_settings_apply_ui_theme(Settings* settings, RetroUiTheme theme)
     }
     return piccolo_settings_apply_ui_palette(settings, retro_ui_theme_palette(theme));
 }
+
+bool piccolo_settings_check_ui_keys(const Settings* settings)
+{
+    bool ok = true;
+    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
+    {
+        if (settings_find(settings, retro_ui_palette_color_key(i)) == nullptr)
+        {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", retro_ui_palette_color_key(i));
+            ok = false;
+        }
+    }
+    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
+    {
+        if (settings_find(settings, retro_ui_palette_flag_key(i)) == nullptr)
+        {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", retro_ui_palette_flag_key(i));
+            ok = false;
+        }
+    }
+    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
+    {
+        if (settings_find(settings, retro_ui_palette_level_key(i)) == nullptr)
+        {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", retro_ui_palette_level_key(i));
+            ok = false;
+        }
+    }
+    return ok;
+}
+
+bool piccolo_settings_complete_ui_theme(Settings* settings)
+{
+    // How many saved values each theme agrees with.
+    uint32_t saved = 0;
+    uint32_t best_score = 0;
+    RetroUiTheme best = RetroUiTheme::blue;
+    for (uint32_t t = 0; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
+    {
+        const RetroUiPalette* theme = retro_ui_theme_palette(static_cast<RetroUiTheme>(t));
+        uint32_t score = 0;
+        saved = 0;
+        for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
+        {
+            const char* value = settings_get_layer(settings, SettingLayer::global, retro_ui_palette_color_key(i));
+            uint32_t color = 0;
+            if (value != nullptr && settings_color_from_text(value, &color))
+            {
+                saved++;
+                score += (color | 0xFF000000u) == (retro_ui_palette_color_value(theme, i) | 0xFF000000u) ? 1u : 0u;
+            }
+        }
+        for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
+        {
+            const char* key = retro_ui_palette_flag_key(i);
+            if (settings_get_layer(settings, SettingLayer::global, key) != nullptr)
+            {
+                saved++;
+                score += settings_get_bool(settings, key) == retro_ui_palette_flag_value(theme, i) ? 1u : 0u;
+            }
+        }
+        if (score > best_score)
+        {
+            best_score = score;
+            best = static_cast<RetroUiTheme>(t);
+        }
+    }
+    if (saved == 0)
+    {
+        return false;
+    }
+    const RetroUiPalette* palette = retro_ui_theme_palette(best);
+    bool changed = false;
+    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
+    {
+        const char* key = retro_ui_palette_color_key(i);
+        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
+        {
+            changed = settings_set_color(settings, SettingLayer::global, key, retro_ui_palette_color_value(palette, i)) ||
+                      changed;
+        }
+    }
+    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
+    {
+        const char* key = retro_ui_palette_flag_key(i);
+        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
+        {
+            changed = settings_set_bool(settings, SettingLayer::global, key, retro_ui_palette_flag_value(palette, i)) || changed;
+        }
+    }
+    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
+    {
+        const char* key = retro_ui_palette_level_key(i);
+        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
+        {
+            changed = settings_set_int(settings, SettingLayer::global, key,
+                                       static_cast<int32_t>(retro_ui_palette_level_value(palette, i))) || changed;
+        }
+    }
+    return changed;
+}
+
+// --- Theme files ------------------------------------------------------------
 
 static bool theme_name_before(const PiccoloThemeFile& a, const PiccoloThemeFile& b)
 {
@@ -1171,157 +1323,7 @@ bool piccolo_themes_save(const Settings* settings, const char* name, const char*
     return true;
 }
 
-bool piccolo_settings_check_ui_keys(const Settings* settings)
-{
-    bool ok = true;
-    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
-    {
-        if (settings_find(settings, retro_ui_palette_color_key(i)) == nullptr)
-        {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", retro_ui_palette_color_key(i));
-            ok = false;
-        }
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-    {
-        if (settings_find(settings, retro_ui_palette_flag_key(i)) == nullptr)
-        {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", retro_ui_palette_flag_key(i));
-            ok = false;
-        }
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
-    {
-        if (settings_find(settings, retro_ui_palette_level_key(i)) == nullptr)
-        {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", retro_ui_palette_level_key(i));
-            ok = false;
-        }
-    }
-    return ok;
-}
-
-bool piccolo_settings_complete_ui_theme(Settings* settings)
-{
-    // How many saved values each theme agrees with.
-    uint32_t saved = 0;
-    uint32_t best_score = 0;
-    RetroUiTheme best = RetroUiTheme::blue;
-    for (uint32_t t = 0; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
-    {
-        const RetroUiPalette* theme = retro_ui_theme_palette(static_cast<RetroUiTheme>(t));
-        uint32_t score = 0;
-        saved = 0;
-        for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
-        {
-            const char* value = settings_get_layer(settings, SettingLayer::global, retro_ui_palette_color_key(i));
-            uint32_t color = 0;
-            if (value != nullptr && settings_color_from_text(value, &color))
-            {
-                saved++;
-                score += (color | 0xFF000000u) == (retro_ui_palette_color_value(theme, i) | 0xFF000000u) ? 1u : 0u;
-            }
-        }
-        for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-        {
-            const char* key = retro_ui_palette_flag_key(i);
-            if (settings_get_layer(settings, SettingLayer::global, key) != nullptr)
-            {
-                saved++;
-                score += settings_get_bool(settings, key) == retro_ui_palette_flag_value(theme, i) ? 1u : 0u;
-            }
-        }
-        if (score > best_score)
-        {
-            best_score = score;
-            best = static_cast<RetroUiTheme>(t);
-        }
-    }
-    if (saved == 0)
-    {
-        return false;
-    }
-    const RetroUiPalette* palette = retro_ui_theme_palette(best);
-    bool changed = false;
-    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
-    {
-        const char* key = retro_ui_palette_color_key(i);
-        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
-        {
-            changed = settings_set_color(settings, SettingLayer::global, key, retro_ui_palette_color_value(palette, i)) ||
-                      changed;
-        }
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-    {
-        const char* key = retro_ui_palette_flag_key(i);
-        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
-        {
-            changed = settings_set_bool(settings, SettingLayer::global, key, retro_ui_palette_flag_value(palette, i)) || changed;
-        }
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
-    {
-        const char* key = retro_ui_palette_level_key(i);
-        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
-        {
-            changed = settings_set_int(settings, SettingLayer::global, key,
-                                       static_cast<int32_t>(retro_ui_palette_level_value(palette, i))) || changed;
-        }
-    }
-    return changed;
-}
-
-uint32_t piccolo_settings_ports(const Settings* settings, uint32_t core_ports)
-{
-    int32_t wanted = settings_get_int(settings, PICCOLO_INPUT_PORTS);
-    uint32_t ports = wanted >= 1 && wanted <= static_cast<int32_t>(INPUT_PORT_COUNT) ? static_cast<uint32_t>(wanted)
-                                                                                     : INPUT_PORT_COUNT;
-    if (core_ports > 0 && core_ports < ports)
-    {
-        ports = core_ports;   // (no more than the core has)
-    }
-    return ports;
-}
-
-void piccolo_settings_input(const Settings* settings, InputSettings* input)
-{
-    input->keyboard_shares_port1 = settings_get_bool(settings, PICCOLO_INPUT_SHARE_PORT1);
-    input->press_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_PRESS_TIME) * 1000.0 + 0.5);
-    input->hold_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_HOLD_TIME) * 1000.0 + 0.5);
-}
-
-uint32_t piccolo_settings_touch_pad(const Settings* settings)
-{
-    uint32_t value = settings_get_enum(settings, PICCOLO_TOUCH_PAD);   // TOUCH_PAD_VALUES: auto, on, off
-    return value < TOUCH_PAD_COUNT ? value : 0;
-}
-
-bool piccolo_settings_osk(const Settings* settings)
-{
-    uint32_t value = settings_get_enum(settings, PICCOLO_INPUT_OSK);   // OSK_VALUES: auto, on, off
-    if (value == 1)
-    {
-        return true;
-    }
-    if (value == 2)
-    {
-        return false;
-    }
-#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
-    return true;
-#else
-    // Steam sets SteamDeck=1 on the Deck (desktop mode too). Otherwise SDL
-    // says it has a screen keyboard only where it's the only way to type
-    // (Wayland without a physical keyboard: a tablet).
-    const char* steam_deck = SDL_getenv("SteamDeck");
-    if (steam_deck != nullptr && std::string_view(steam_deck) == "1")
-    {
-        return true;
-    }
-    return SDL_HasScreenKeyboardSupport();
-#endif
-}
+// --- The theme at start -----------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // The theme piccolo.cfg names (ui_theme), not its colors
@@ -1461,6 +1463,8 @@ void piccolo_settings_start_ui_theme(Settings* settings, std::vector<PiccoloThem
     }
     piccolo_settings_apply_ui_palette(settings, &palette);
 }
+
+// --- Saving -----------------------------------------------------------------
 
 bool piccolo_settings_save(Settings* settings, const char* path)
 {
