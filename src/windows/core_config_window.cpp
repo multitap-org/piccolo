@@ -225,7 +225,6 @@ static InputComboBinding* remap_combo_binding(CoreConfigWindow* config, InputSys
     return &profile->combos.back();
 }
 
-// The captured source becomes this action's binding for the core and device.
 // This action's change for the core and device, made from what plays now
 // when it has none (switching to custom keeps the rest as it was).
 static InputBindingOverride* remap_override(CoreConfigWindow* config, InputSystem* input, InputAction action)
@@ -253,6 +252,7 @@ static InputBindingOverride* remap_override(CoreConfigWindow* config, InputSyste
     return &profile->overrides.back();
 }
 
+// The captured source becomes this action's binding for the core and device.
 // The captured source on `row` (BIND ALL: alone).
 static void remap_set(CoreConfigWindow* config, InputSystem* input, InputAction action, uint32_t row, InputSource source)
 {
