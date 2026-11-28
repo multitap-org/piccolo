@@ -11,8 +11,25 @@
 #include "settings_ui.h"
 #include "ui_toolkit.h"
 
-// ---------------------------------------------------------------------------
-// State
+// The lights of STATUS and of the devices' cards (0xAARRGGBB): our own, the
+// same in every theme, as the settings' markers.
+constexpr uint32_t LIGHT_GOOD = 0xFF50D060u;   // green: ready, connected, online
+constexpr uint32_t LIGHT_WAIT = 0xFFE0B040u;   // amber: connecting, or ready with a doubt
+constexpr uint32_t LIGHT_BAD  = 0xFFE05050u;   // red: the beacon doesn't answer
+constexpr uint32_t LIGHT_OFF  = 0xFF707070u;   // grey: off, offline
+
+// A light: a square two thirds of the font tall, in the middle of a line
+// `height` tall, then the next item on the same line.
+static void draw_light(uint32_t argb, float height)
+{
+    float size = std::floor(retro_ui_font_size() * 2.0f / 3.0f);
+    size = size < 2.0f ? 2.0f : size;
+    retro_ui_canvas(size, height);
+    retro_ui_canvas_rect(0.0f, std::floor((height - size) * 0.5f), size, size, argb);
+    retro_ui_same_line();
+}
+
+// --- State: what the tab shows ----------------------------------------------
 
 static const NetSpeedSummary* speed_of(const std::vector<NetSpeedSummary>* speed, const uint8_t* key)
 {
@@ -142,43 +159,7 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
     }
 }
 
-// ---------------------------------------------------------------------------
-// Drawing
-
-// "95.0 MBIT/S", or "-" when nothing went through clean.
-static void speed_text(bool tested, uint32_t kbps, char* out, size_t size)
-{
-    if (!tested)
-    {
-        std::snprintf(out, size, "?");
-    }
-    else if (kbps == 0)
-    {
-        std::snprintf(out, size, "-");
-    }
-    else
-    {
-        std::snprintf(out, size, "%.1f MBIT/S", static_cast<double>(kbps) / 1000.0);
-    }
-}
-
-// The lights of STATUS and of the devices' cards (0xAARRGGBB): our own, the
-// same in every theme, as the settings' markers.
-constexpr uint32_t LIGHT_GOOD = 0xFF50D060u;   // green: ready, connected, online
-constexpr uint32_t LIGHT_WAIT = 0xFFE0B040u;   // amber: connecting, or ready with a doubt
-constexpr uint32_t LIGHT_BAD  = 0xFFE05050u;   // red: the beacon doesn't answer
-constexpr uint32_t LIGHT_OFF  = 0xFF707070u;   // grey: off, offline
-
-// A light: a square two thirds of the font tall, in the middle of a line
-// `height` tall, then the next item on the same line.
-static void draw_light(uint32_t argb, float height)
-{
-    float size = std::floor(retro_ui_font_size() * 2.0f / 3.0f);
-    size = size < 2.0f ? 2.0f : size;
-    retro_ui_canvas(size, height);
-    retro_ui_canvas_rect(0.0f, std::floor((height - size) * 0.5f), size, size, argb);
-    retro_ui_same_line();
-}
+// --- Drawing: the INTERNET rows ---------------------------------------------
 
 // DEVICE ID: this device's key in short (net_key_fingerprint), the same the
 // other device shows when it pairs with this one. Read only.
@@ -273,6 +254,8 @@ static void draw_internet(const NetWindowState* state, const SettingsUiContext* 
     draw_beacon_status(state, rows->label_width);
     retro_ui_end_disabled();
 }
+
+// --- Drawing: DEVICES, the columns and a card's parts -----------------------
 
 // The geometry DEVICES' two columns share, in window pixels: the
 // backgrounds are drawn before the cards over them, so every card of a
@@ -370,6 +353,25 @@ static void draw_card_heading(const char* text, float width)
     retro_ui_text_fit(text, width);
     retro_ui_pop_section_text();
     retro_ui_set_cursor_x(x);
+}
+
+// --- Drawing: DEVICES, CONNECTED NOW ----------------------------------------
+
+// "95.0 MBIT/S", or "-" when nothing went through clean.
+static void speed_text(bool tested, uint32_t kbps, char* out, size_t size)
+{
+    if (!tested)
+    {
+        std::snprintf(out, size, "?");
+    }
+    else if (kbps == 0)
+    {
+        std::snprintf(out, size, "-");
+    }
+    else
+    {
+        std::snprintf(out, size, "%.1f MBIT/S", static_cast<double>(kbps) / 1000.0);
+    }
 }
 
 // The tooltip of a connection's detail: where it is, the link and the last
@@ -477,6 +479,8 @@ static void draw_connected(const DeviceColumns* columns, const NetWindowState* s
     }
     retro_ui_pop_id();
 }
+
+// --- Drawing: DEVICES, PAIRED DEVICES ---------------------------------------
 
 // One PAIRED DEVICES card (the pairing v3 page):
 //
@@ -624,6 +628,8 @@ static void draw_paired(NetWindow* window, const DeviceColumns* columns, const N
     }
 }
 
+// --- Drawing: the tab -------------------------------------------------------
+
 // DEVICES: two columns (Andrés, 2026-11-25: one record per device):
 //
 //   CONNECTED NOW        PAIRED DEVICES
@@ -710,20 +716,7 @@ void net_window_draw_tab(NetWindow* window, const NetWindowState* state, float l
     draw_devices(window, state, action);
 }
 
-// The four port LEDs lit one at a time, 1 2 3 4 3 2 1 ..., while waiting.
-void net_window_waiting_leds(const char* label)
-{
-    static const int32_t CYCLE[6] = {0, 1, 2, 3, 2, 1};
-    int32_t lit = CYCLE[static_cast<uint32_t>(retro_ui_seconds() * 6.0) % 6];
-    float block = std::floor(retro_ui_font_size() / 7.0f);
-    block = block < 1.0f ? 1.0f : block;
-    retro_ui_port_leds(4, lit, block);
-    retro_ui_same_line();
-    retro_ui_text(label);
-}
-
-// ---------------------------------------------------------------------------
-// Apply
+// --- Apply ------------------------------------------------------------------
 
 // The device with `key` in FILE TRANSFER's list, or -1.
 static int32_t link_device(const NetShareLinkStatus* status, const uint8_t* key)
@@ -782,4 +775,18 @@ bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAcce
         net_share_link_disconnect(link);
     }
     return changed;
+}
+
+// --- The waiting LEDs (other windows use them too) --------------------------
+
+// The four port LEDs lit one at a time, 1 2 3 4 3 2 1 ..., while waiting.
+void net_window_waiting_leds(const char* label)
+{
+    static const int32_t CYCLE[6] = {0, 1, 2, 3, 2, 1};
+    int32_t lit = CYCLE[static_cast<uint32_t>(retro_ui_seconds() * 6.0) % 6];
+    float block = std::floor(retro_ui_font_size() / 7.0f);
+    block = block < 1.0f ? 1.0f : block;
+    retro_ui_port_leds(4, lit, block);
+    retro_ui_same_line();
+    retro_ui_text(label);
 }
