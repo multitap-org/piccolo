@@ -18,8 +18,18 @@
 #include "settings_view.h"
 #include "ui_toolkit.h"
 
-// ---------------------------------------------------------------------------
-// State
+// --- State: opening the window, what it shows -------------------------------
+
+void settings_window_open(SettingsWindow* window, SettingsTab tab)
+{
+    if (!window->open)
+    {
+        window->choose_scope = true;   // needs the settings: done on the next update
+    }
+    window->open = true;
+    window->tab = tab;
+    window->select_tab = true;
+}
 
 void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
                             const char* game_name)
@@ -85,15 +95,7 @@ void settings_window_state(SettingsWindowState* state, const SettingsWindow* win
     state->network = network;
 }
 
-// ---------------------------------------------------------------------------
-// Drawing
-
-// GLOBAL / THIS CORE / THIS GAME (settings_ui_scope).
-static void draw_scope(SettingsWindow* window, const SettingsWindowState* state)
-{
-    settings_ui_scope(state->settings, state->strings, state->core_name, state->game_name, &window->scope,
-                      &window->choose_scope);
-}
+// --- Drawing: GENERAL -------------------------------------------------------
 
 // GAME FOLDERS: one row per folder, then "+". Clicking a row's field or
 // "+" asks piccolo for CHOOSE FOLDER (action->choose_folder); "-" removes the
@@ -241,6 +243,8 @@ static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, co
     draw_game_folders(window, ui, state, action);
 }
 
+// --- Drawing: VIDEO ---------------------------------------------------------
+
 static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, const SettingsWindowState* state)
 {
     settings_ui_row(ui, PICCOLO_VIDEO_ASPECT, nullptr);
@@ -375,6 +379,8 @@ static void draw_sync(const SettingsUiContext* ui, const SettingsWindowState* st
     retro_ui_dim_text(state->notes.run_ahead, nullptr);
 }
 
+// --- Drawing: SOUND ---------------------------------------------------------
+
 static void draw_sound(const SettingsUiContext* ui, const SettingsWindowState* state)
 {
     settings_ui_text_choice_row(ui, PICCOLO_AUDIO_DEVICE, state->notes.audio_devices, state->notes.audio_device_count,
@@ -397,6 +403,8 @@ static void draw_sound(const SettingsUiContext* ui, const SettingsWindowState* s
     retro_ui_end_disabled();
     settings_ui_row(ui, PICCOLO_AUDIO_QUALITY, nullptr);
 }
+
+// --- Drawing: the themes ----------------------------------------------------
 
 // One entry of THEME's or CUSTOM THEME's list.
 struct ThemeChoice
@@ -709,6 +717,8 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
     retro_ui_pop_id();
 }
 
+// --- Drawing: INTERFACE -----------------------------------------------------
+
 // The interface settings are global only, so this tab edits the global
 // layer whatever the scope (on a core or game scope everything here would
 // be disabled).
@@ -747,6 +757,15 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
         settings_ui_row(ui, PICCOLO_SCREEN_EFFECT_SCREENSHOT, nullptr);
         retro_ui_end_disabled();
     }
+}
+
+// --- Drawing: the window and its tabs ---------------------------------------
+
+// GLOBAL / THIS CORE / THIS GAME (settings_ui_scope).
+static void draw_scope(SettingsWindow* window, const SettingsWindowState* state)
+{
+    settings_ui_scope(state->settings, state->strings, state->core_name, state->game_name, &window->scope,
+                      &window->choose_scope);
 }
 
 // A tab's contents scroll on their own, under the scope and tabs, which stay
@@ -908,19 +927,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
     }
 }
 
-// ---------------------------------------------------------------------------
-// Apply
-
-void settings_window_open(SettingsWindow* window, SettingsTab tab)
-{
-    if (!window->open)
-    {
-        window->choose_scope = true;   // needs the settings: done on the next update
-    }
-    window->open = true;
-    window->tab = tab;
-    window->select_tab = true;
-}
+// --- Apply ------------------------------------------------------------------
 
 bool settings_window_apply(const SettingsWindowAction* action, Settings* settings)
 {
