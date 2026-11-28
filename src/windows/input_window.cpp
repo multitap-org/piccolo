@@ -49,8 +49,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
     Str::input_action_hotkey_undo_load_state,
 };
 
-// ---------------------------------------------------------------------------
-// State
+// --- Names of sources, actions and controllers; a controller's defaults -----
 
 static ButtonFaceLabel face_label(SDL_Gamepad* gamepad, InputButton button)
 {
@@ -152,6 +151,32 @@ void input_window_controller_defaults(const InputSystem* input, uint32_t control
     {
         input_default_bindings_for(device, set);   // more keyboard players start with no keys
     }
+}
+
+static void controller_label(const InputWindowState* state, uint32_t controller, char* out, size_t out_size)
+{
+    const InputSystem* input = state->input;
+    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
+    const char* status = "";
+    if (device == nullptr || !device->connected)
+    {
+        status = piccolo_text(state->strings, Str::input_device_disconnected);
+    }
+    else if (input_devices_ignored(device))
+    {
+        status = piccolo_text(state->strings, Str::input_device_ignored);
+    }
+    std::snprintf(out, out_size, status[0] != '\0' ? "%s (%s)" : "%s%s", input_controller_label(input, controller).c_str(), status);
+}
+
+// --- State: opening, SET / BIND ALL in progress, what the window shows ------
+
+void input_window_open(InputWindow* window)
+{
+    window->open = true;
+    window->choose_scope = true;
+    window->mapping = UINT32_MAX;   // port 1's controller comes up
+    window->mapping_picked = false;
 }
 
 static bool is_keyboard(const InputSystem* input, uint32_t controller)
@@ -275,41 +300,7 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
     state->hold_progress = input_capture_hold_progress(input, now_ms);
 }
 
-// ---------------------------------------------------------------------------
-// Drawing
-
-static void controller_label(const InputWindowState* state, uint32_t controller, char* out, size_t out_size)
-{
-    const InputSystem* input = state->input;
-    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
-    const char* status = "";
-    if (device == nullptr || !device->connected)
-    {
-        status = piccolo_text(state->strings, Str::input_device_disconnected);
-    }
-    else if (input_devices_ignored(device))
-    {
-        status = piccolo_text(state->strings, Str::input_device_ignored);
-    }
-    std::snprintf(out, out_size, status[0] != '\0' ? "%s (%s)" : "%s%s", input_controller_label(input, controller).c_str(), status);
-}
-
-// The NAME field of a controller (written when the field is left; the
-// field keeps the text while it's typed).
-static void name_field(const InputWindowState* state, uint32_t controller, float width, InputWindowAction* action)
-{
-    char edited[INPUT_WINDOW_NAME_MAX] = {};
-    retro_ui_next_width(width);
-    if (retro_ui_text_field("name", "", state->input->controllers[controller].name.c_str(), edited, sizeof(edited)) &&
-        edited[0] != '\0')
-    {
-        action->rename = true;
-        action->rename_controller = controller;
-        std::snprintf(action->name, sizeof(action->name), "%s", edited);
-    }
-}
-
-// GENERAL
+// --- Drawing: the SETTINGS tab ----------------------------------------------
 
 // GENERAL (the tab was SETTINGS): one SCOPE for the whole tab (it was drawn
 // once per group, two controls with one id), then the general rows, always
@@ -378,7 +369,50 @@ static void draw_settings(InputWindow* window, const InputWindowState* state, In
     retro_ui_item_tooltip(piccolo_text(state->strings, Str::input_touch_pad_edit_help));
 }
 
-// INTERFACE / HOTKEYS
+// --- Drawing: the bindings (RETROPAD, INTERFACE, HOTKEYS) -------------------
+
+// Records a SET / + / BIND ALL ... press on one action of a controller.
+static void press_on(InputWindowAction* action, InputWindowPress press, uint32_t controller, InputAction input_action,
+                     uint32_t row)
+{
+    action->press = press;
+    action->controller = controller;
+    action->input_action = input_action;
+    action->row = row;
+}
+
+// The controller mapped: picked by the user (it stays), else port 1's (the
+// last that joined it that isn't the keyboard or the mouse put there: a
+// gamepad pressing START takes over at once), else the keyboard.
+static uint32_t mapped_controller(InputWindow* window, const InputSystem* input)
+{
+    if (window->mapping_picked && window->mapping < input->controllers.size())
+    {
+        return window->mapping;
+    }
+    const std::vector<uint32_t>* port1 = &input->ports[0];
+    for (size_t m = port1->size(); m > 0; m--)
+    {
+        uint32_t controller = (*port1)[m - 1];
+        const InputDevice* device =
+            controller < input->controllers.size() ? input_devices_find_const(&input->devices, input->controllers[controller].device_id) : nullptr;
+        if (device != nullptr && device->kind == InputDeviceKind::gamepad)
+        {
+            window->mapping = controller;
+            return window->mapping;
+        }
+    }
+    window->mapping = 0;
+    for (uint32_t c = 0; c < input->controllers.size(); c++)
+    {
+        if (is_keyboard(input, c))   // the keyboard is never ignored
+        {
+            window->mapping = c;
+            break;
+        }
+    }
+    return window->mapping;
+}
 
 void input_window_draw_sources(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
                                const InputProfile* profile, const InputSource* sources, float width, const Localization* strings)
@@ -432,16 +466,6 @@ void input_window_draw_waiting(bool keyboard, uint64_t seconds_left, float hold_
     retro_ui_pop_section_text();
     // A gamepad's control is taken once held: a ring closes next to it.
     retro_ui_hold_ring(hold_progress, YELLOW);
-}
-
-// Records a SET / + / BIND ALL ... press on one action of a controller.
-static void press_on(InputWindowAction* action, InputWindowPress press, uint32_t controller, InputAction input_action,
-                     uint32_t row)
-{
-    action->press = press;
-    action->controller = controller;
-    action->input_action = input_action;
-    action->row = row;
 }
 
 // One action: a row per source (its label on the first only), each with
@@ -582,39 +606,6 @@ static void binding_row(InputWindow* window, const InputWindowState* state, uint
     retro_ui_pop_id();
 }
 
-// The controller mapped: picked by the user (it stays), else port 1's (the
-// last that joined it that isn't the keyboard or the mouse put there: a
-// gamepad pressing START takes over at once), else the keyboard.
-static uint32_t mapped_controller(InputWindow* window, const InputSystem* input)
-{
-    if (window->mapping_picked && window->mapping < input->controllers.size())
-    {
-        return window->mapping;
-    }
-    const std::vector<uint32_t>* port1 = &input->ports[0];
-    for (size_t m = port1->size(); m > 0; m--)
-    {
-        uint32_t controller = (*port1)[m - 1];
-        const InputDevice* device =
-            controller < input->controllers.size() ? input_devices_find_const(&input->devices, input->controllers[controller].device_id) : nullptr;
-        if (device != nullptr && device->kind == InputDeviceKind::gamepad)
-        {
-            window->mapping = controller;
-            return window->mapping;
-        }
-    }
-    window->mapping = 0;
-    for (uint32_t c = 0; c < input->controllers.size(); c++)
-    {
-        if (is_keyboard(input, c))   // the keyboard is never ignored
-        {
-            window->mapping = c;
-            break;
-        }
-    }
-    return window->mapping;
-}
-
 static void draw_bindings(InputWindow* window, const InputWindowState* state, InputAction first, InputAction last,
                           Str left_title, float label_width, InputWindowAction* action)
 {
@@ -746,50 +737,20 @@ static void draw_bindings(InputWindow* window, const InputWindowState* state, In
     }
 }
 
-// DEVICES
+// --- Drawing: the DEVICES tab -----------------------------------------------
 
-static void draw_device(const InputWindowState* state, const InputDevice* device, float label_width,
-                        bool open_by_default, InputWindowAction* action);
-
-static void draw_devices(const InputWindowState* state, float label_width, InputWindowAction* action)
+// The NAME field of a controller (written when the field is left; the
+// field keeps the text while it's typed).
+static void name_field(const InputWindowState* state, uint32_t controller, float width, InputWindowAction* action)
 {
-    const InputSystem* input = state->input;
-    const Localization* strings = state->strings;
-    // Controllers SDL doesn't know as gamepads: unusable until mapped.
-    if (!state->sdl->unmapped.empty())
+    char edited[INPUT_WINDOW_NAME_MAX] = {};
+    retro_ui_next_width(width);
+    if (retro_ui_text_field("name", "", state->input->controllers[controller].name.c_str(), edited, sizeof(edited)) &&
+        edited[0] != '\0')
     {
-        retro_ui_separator_text(piccolo_text(strings, Str::input_map_unmapped));
-        for (size_t u = 0; u < state->sdl->unmapped.size(); u++)
-        {
-            uint32_t joystick = state->sdl->unmapped[u];
-            retro_ui_push_index(10000 + joystick);
-            retro_ui_label(input_sdl_joystick_name(joystick).c_str());
-            const char* map = piccolo_text(strings, Str::input_map);
-            float x = retro_ui_right_edge() - retro_ui_button_width(map);
-            retro_ui_same_line_at(x > retro_ui_cursor_x() ? x : 0.0f);
-            if (retro_ui_button(map))
-            {
-                action->press = InputWindowPress::map;
-                action->joystick = joystick;
-            }
-            retro_ui_pop_id();
-        }
-    }
-    // ENABLED (connected and used), then DETECTED (ignored, or not
-    // connected now); each controller folded at first (testing round 2).
-    for (int section = 0; section < 2; section++)
-    {
-        retro_ui_separator_text(piccolo_text(strings, section == 0 ? Str::input_section_enabled : Str::input_section_detected));
-        for (size_t d = 0; d < input->devices.devices.size(); d++)
-        {
-            const InputDevice* candidate = &input->devices.devices[d];
-            bool enabled = candidate->connected && !input_devices_ignored(candidate);
-            if (enabled != (section == 0))
-            {
-                continue;
-            }
-            draw_device(state, candidate, label_width, false, action);
-        }
+        action->rename = true;
+        action->rename_controller = controller;
+        std::snprintf(action->name, sizeof(action->name), "%s", edited);
     }
 }
 
@@ -1153,6 +1114,50 @@ static void draw_device(const InputWindowState* state, const InputDevice* device
     }
 }
 
+static void draw_devices(const InputWindowState* state, float label_width, InputWindowAction* action)
+{
+    const InputSystem* input = state->input;
+    const Localization* strings = state->strings;
+    // Controllers SDL doesn't know as gamepads: unusable until mapped.
+    if (!state->sdl->unmapped.empty())
+    {
+        retro_ui_separator_text(piccolo_text(strings, Str::input_map_unmapped));
+        for (size_t u = 0; u < state->sdl->unmapped.size(); u++)
+        {
+            uint32_t joystick = state->sdl->unmapped[u];
+            retro_ui_push_index(10000 + joystick);
+            retro_ui_label(input_sdl_joystick_name(joystick).c_str());
+            const char* map = piccolo_text(strings, Str::input_map);
+            float x = retro_ui_right_edge() - retro_ui_button_width(map);
+            retro_ui_same_line_at(x > retro_ui_cursor_x() ? x : 0.0f);
+            if (retro_ui_button(map))
+            {
+                action->press = InputWindowPress::map;
+                action->joystick = joystick;
+            }
+            retro_ui_pop_id();
+        }
+    }
+    // ENABLED (connected and used), then DETECTED (ignored, or not
+    // connected now); each controller folded at first (testing round 2).
+    for (int section = 0; section < 2; section++)
+    {
+        retro_ui_separator_text(piccolo_text(strings, section == 0 ? Str::input_section_enabled : Str::input_section_detected));
+        for (size_t d = 0; d < input->devices.devices.size(); d++)
+        {
+            const InputDevice* candidate = &input->devices.devices[d];
+            bool enabled = candidate->connected && !input_devices_ignored(candidate);
+            if (enabled != (section == 0))
+            {
+                continue;
+            }
+            draw_device(state, candidate, label_width, false, action);
+        }
+    }
+}
+
+// --- Drawing: the window ----------------------------------------------------
+
 // The tabs' contents scroll under the tab bar (the window itself never does).
 static void begin_content()
 {
@@ -1236,16 +1241,7 @@ void input_window_draw(InputWindow* window, const InputWindowState* state, Retro
     retro_ui_pop_theme();
 }
 
-// ---------------------------------------------------------------------------
-// Apply
-
-void input_window_open(InputWindow* window)
-{
-    window->open = true;
-    window->choose_scope = true;
-    window->mapping = UINT32_MAX;   // port 1's controller comes up
-    window->mapping_picked = false;
-}
+// --- Apply ------------------------------------------------------------------
 
 // The keyboard's ADD: one more player on it, with no keys yet, named after
 // the first ("Keyboard 2"), and picked in MAPPING, ready to map.
