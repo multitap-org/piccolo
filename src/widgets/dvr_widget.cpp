@@ -19,10 +19,6 @@
 #include "settings.h"
 #include "ui_toolkit.h"
 
-// ---------------------------------------------------------------------------
-// State (no GUI): the history, its controls, the thumbnails and the view
-// ---------------------------------------------------------------------------
-
 // Previews every 5 s in SCRUB (Andrés: "se ven frames cada 5 segundos").
 constexpr double PREVIEW_SECONDS = 5.0;
 // LEFT / RIGHT (Andrés, 2026-11-22). SCRUB: held this long, 2x while held.
@@ -36,6 +32,8 @@ constexpr uint64_t NO_FRAME   = ~static_cast<uint64_t>(0);
 // before the next one (at most a quarter of the time on thumbnails).
 constexpr uint64_t THUMB_SLOW_NS = 5000000;
 constexpr uint64_t THUMB_SPACING = 3;
+
+// --- State: frames, times and the cursor ------------------------------------
 
 static double fps_of(const DvrWidget* widget)
 {
@@ -57,6 +55,97 @@ static void format_back(char* out, size_t size, uint64_t frames, double fps, boo
         std::snprintf(out, size, "-%u:%02u", whole / 60, whole % 60);
     }
 }
+
+static uint64_t cursor_of(const DvrWidget* widget)
+{
+    CoreRewindPosition position = {};
+    core_rewind_dvr_position(&widget->rewind, &position);
+    return position.cursor;
+}
+
+// The newest frame of the cursor's lane (times are counted back from it).
+static uint64_t lane_end(const CoreRewindPosition* position)
+{
+    return position->on_kept ? position->kept_newest : position->newest;
+}
+
+// The previews on the cursor's lane: every snapshot, or (SCRUB) the first
+// state of each 5 s.
+static void build_previews(DvrWidget* widget)
+{
+    const RewindBuffer* buffer = core_rewind_dvr_buffer(&widget->rewind);
+    bool scrub = widget->rewind.state != CoreRewindState::snapshots;
+    widget->preview_frames = scrub ? static_cast<uint64_t>(PREVIEW_SECONDS * fps_of(widget))
+                                   : widget->rewind.state_every;
+    if (widget->preview_frames == 0)
+    {
+        widget->preview_frames = 1;
+    }
+    widget->previews.clear();
+    uint64_t next = 0;
+    for (uint32_t i = 0; i < buffer->count; i++)
+    {
+        const RewindRecord* record = rewind_buffer_record(buffer, i);
+        if (record->kind != RewindRecordKind::state || (scrub && record->frame < next))
+        {
+            continue;
+        }
+        widget->previews.push_back(record->frame);
+        next = (record->frame / widget->preview_frames + 1) * widget->preview_frames;
+    }
+}
+
+// The previews shown around the cursor: [first, first + count).
+static void visible_previews(const DvrWidget* widget, uint64_t cursor, uint32_t* first, uint32_t* count,
+                             uint32_t* selected)
+{
+    uint32_t total = static_cast<uint32_t>(widget->previews.size());
+    uint32_t sel = 0;
+    for (uint32_t i = 0; i < total; i++)
+    {
+        if (widget->previews[i] <= cursor)
+        {
+            sel = i;
+        }
+    }
+    uint32_t half = DVR_VIEW_MAX_THUMBS / 2;
+    uint32_t start = sel > half ? sel - half : 0;
+    uint32_t end = start + DVR_VIEW_MAX_THUMBS < total ? start + DVR_VIEW_MAX_THUMBS : total;
+    *first = start;
+    *count = end - start;
+    *selected = sel - start;
+}
+
+// `frame` as a place along the track: the visible preview at or before it
+// plus the way to the next; past either end at the previews' spacing (both
+// lanes count the same frames, so the other lane's frames place too).
+static float track_place(const DvrWidget* widget, uint32_t first, uint32_t count, uint64_t frame)
+{
+    if (count == 0)
+    {
+        return 0.0f;
+    }
+    double spacing = static_cast<double>(widget->preview_frames);
+    uint64_t start = widget->previews[first];
+    if (frame <= start)
+    {
+        return static_cast<float>(-static_cast<double>(start - frame) / spacing);
+    }
+    for (uint32_t i = 0; i + 1 < count; i++)
+    {
+        uint64_t here = widget->previews[first + i];
+        uint64_t next = widget->previews[first + i + 1];
+        if (frame < next)
+        {
+            return static_cast<float>(i) +
+                   static_cast<float>(static_cast<double>(frame - here) / static_cast<double>(next - here));
+        }
+    }
+    uint64_t last = widget->previews[first + count - 1];
+    return static_cast<float>(count - 1) + static_cast<float>(static_cast<double>(frame - last) / spacing);
+}
+
+// --- State: starting the history, its notes ---------------------------------
 
 static RewindMode mode_from(const char* value)
 {
@@ -150,68 +239,118 @@ bool dvr_widget_take_verdict(DvrWidget* widget, RewindMode* known)
     return true;
 }
 
+void dvr_widget_note(const DvrWidget* widget, const Localization* strings, char* out, size_t out_size)
+{
+    out[0] = '\0';
+    switch (widget->rewind.state)
+    {
+    case CoreRewindState::measuring:
+        std::snprintf(out, out_size, "%s", piccolo_text(strings, Str::rewind_note_measuring));
+        break;
+    case CoreRewindState::unsupported:
+        std::snprintf(out, out_size, "%s", piccolo_text(strings, Str::rewind_note_unsupported));
+        break;
+    case CoreRewindState::scrub:
+    case CoreRewindState::snapshots:
+        break;   // (the caller says CURRENT MODE: AUTO's choice is that mode)
+    case CoreRewindState::off:
+        break;
+    }
+}
+
+// --- State: the HUD card (why it did not open) ------------------------------
+
+constexpr uint64_t HUD_CARD_MS = 2500;      // the card stays this long...
+constexpr uint64_t HUD_CARD_FADE_MS = 500;  // ...then fades out
+
 static void set_hud(DvrWidget* widget, const char* text, uint64_t now_ms)
 {
     std::snprintf(widget->hud, sizeof(widget->hud), "%s", text);
     widget->hud_since_ms = now_ms;
 }
 
-// The previews on the cursor's lane: every snapshot, or (SCRUB) the first
-// state of each 5 s.
-static void build_previews(DvrWidget* widget)
+void dvr_widget_add_hud(const DvrWidget* widget, HudStack* stack, uint64_t now_ms)
 {
-    const RewindBuffer* buffer = core_rewind_dvr_buffer(&widget->rewind);
-    bool scrub = widget->rewind.state != CoreRewindState::snapshots;
-    widget->preview_frames = scrub ? static_cast<uint64_t>(PREVIEW_SECONDS * fps_of(widget))
-                                   : widget->rewind.state_every;
-    if (widget->preview_frames == 0)
+    uint64_t since = widget->hud_since_ms;
+    if (since == 0 || now_ms < since || now_ms - since >= HUD_CARD_MS + HUD_CARD_FADE_MS)
     {
-        widget->preview_frames = 1;
+        return;
     }
-    widget->previews.clear();
-    uint64_t next = 0;
-    for (uint32_t i = 0; i < buffer->count; i++)
+    HudCard card = {};
+    hud_view_card_text(&card, widget->hud);   // across two lines when it needs them
+    card.since_ms = since;
+    if (now_ms - since > HUD_CARD_MS)
     {
-        const RewindRecord* record = rewind_buffer_record(buffer, i);
-        if (record->kind != RewindRecordKind::state || (scrub && record->frame < next))
-        {
-            continue;
-        }
-        widget->previews.push_back(record->frame);
-        next = (record->frame / widget->preview_frames + 1) * widget->preview_frames;
+        card.alpha = 1.0f - static_cast<float>(now_ms - since - HUD_CARD_MS) / static_cast<float>(HUD_CARD_FADE_MS);
     }
+    hud_view_add_card(stack, &card);
 }
 
-static void play_from_here(DvrWidget* widget, uint64_t now_ms)
+// --- State: opening and closing ---------------------------------------------
+
+// The game stopping closes the history's DVR (core_session_stop): the GUI follows.
+static void follow_history(DvrWidget* widget)
 {
-    core_rewind_dvr_resume_here(&widget->rewind);
-    widget->open = false;
+    widget->open = widget->open && widget->rewind.dvr_open;
+}
+
+bool dvr_widget_open(DvrWidget* widget, const Localization* strings, uint64_t now_ms)
+{
+    if (widget->open)
+    {
+        return true;
+    }
+    CoreRewindState state = widget->rewind.state;
+    if (state == CoreRewindState::off)
+    {
+        set_hud(widget, piccolo_text(strings, Str::dvr_hud_off), now_ms);
+        return false;
+    }
+    if (state == CoreRewindState::unsupported)
+    {
+        set_hud(widget, piccolo_text(strings, Str::dvr_hud_unsupported), now_ms);
+        return false;
+    }
+    if (!core_rewind_dvr_open(&widget->rewind))
+    {
+        set_hud(widget, piccolo_text(strings, Str::dvr_hud_nothing), now_ms);
+        return false;
+    }
+    widget->open = true;
     widget->hud_since_ms = 0;
-    widget->played_from_ms = now_ms == 0 ? 1 : now_ms;   // the PLAY state icon
-}
-
-static bool pressed(const InputFrame* frame, InputAction action)
-{
-    return frame->pressed[static_cast<uint32_t>(action)];
-}
-
-static bool held(const InputFrame* frame, InputAction action)
-{
-    return frame->held[static_cast<uint32_t>(action)];
-}
-
-static uint64_t cursor_of(const DvrWidget* widget)
-{
+    widget->held_direction = 0;
+    widget->play_direction = 0;
+    widget->play_frames = 0.0;
+    widget->play_stepping = false;
+    widget->bump_ms = 0;
     CoreRewindPosition position = {};
     core_rewind_dvr_position(&widget->rewind, &position);
-    return position.cursor;
+    widget->view.lanes = position.lanes;   // the strip's height, before its first draw
+    SDL_Log("DVR: open, frames %llu..%llu, %s", static_cast<unsigned long long>(position.oldest),
+            static_cast<unsigned long long>(position.newest), state == CoreRewindState::snapshots ? "SNAPSHOTS" : "SCRUB");
+    if (position.lanes)
+    {
+        SDL_Log("DVR: a kept lane from frame %llu to %llu", static_cast<unsigned long long>(position.fork),
+                static_cast<unsigned long long>(position.kept_newest));
+    }
+    for (uint32_t i = 0; i < DVR_VIEW_MAX_THUMBS; i++)
+    {
+        widget->thumb_used[i] = false;   // the history moved on since: made again
+    }
+    build_previews(widget);
+    return true;
 }
 
-// The newest frame of the cursor's lane (times are counted back from it).
-static uint64_t lane_end(const CoreRewindPosition* position)
+void dvr_widget_close(DvrWidget* widget)
 {
-    return position->on_kept ? position->kept_newest : position->newest;
+    if (widget->open)
+    {
+        core_rewind_dvr_close(&widget->rewind);
+        widget->open = false;
+    }
 }
+
+// --- State: moving the cursor -----------------------------------------------
 
 // The bounce at an end: a fresh press starts it again; a held repeat only
 // once the last one is over.
@@ -235,6 +374,14 @@ static void keep_watching(DvrWidget* widget, bool at_end)
     {
         core_rewind_dvr_set_playing(&widget->rewind, true);
     }
+}
+
+static void play_from_here(DvrWidget* widget, uint64_t now_ms)
+{
+    core_rewind_dvr_resume_here(&widget->rewind);
+    widget->open = false;
+    widget->hud_since_ms = 0;
+    widget->played_from_ms = now_ms == 0 ? 1 : now_ms;   // the PLAY state icon
 }
 
 // L / R: 5 s (SCRUB), or a snapshot (SNAPSHOTS: the previews are the
@@ -388,10 +535,16 @@ static void switch_lane(DvrWidget* widget, bool up, uint64_t now_ms)
             static_cast<unsigned long long>(cursor_of(widget)), up ? "kept" : "recorded", switched ? "" : " (failed)");
 }
 
-// The game stopping closes the history's DVR (core_session_stop): the GUI follows.
-static void follow_history(DvrWidget* widget)
+// --- State: input every frame -----------------------------------------------
+
+static bool pressed(const InputFrame* frame, InputAction action)
 {
-    widget->open = widget->open && widget->rewind.dvr_open;
+    return frame->pressed[static_cast<uint32_t>(action)];
+}
+
+static bool held(const InputFrame* frame, InputAction action)
+{
+    return frame->held[static_cast<uint32_t>(action)];
 }
 
 void dvr_widget_update(DvrWidget* widget, const InputFrame* frame, uint64_t now_ms)
@@ -489,26 +642,7 @@ void dvr_widget_update(DvrWidget* widget, const InputFrame* frame, uint64_t now_
     }
 }
 
-// The previews shown around the cursor: [first, first + count).
-static void visible_previews(const DvrWidget* widget, uint64_t cursor, uint32_t* first, uint32_t* count,
-                             uint32_t* selected)
-{
-    uint32_t total = static_cast<uint32_t>(widget->previews.size());
-    uint32_t sel = 0;
-    for (uint32_t i = 0; i < total; i++)
-    {
-        if (widget->previews[i] <= cursor)
-        {
-            sel = i;
-        }
-    }
-    uint32_t half = DVR_VIEW_MAX_THUMBS / 2;
-    uint32_t start = sel > half ? sel - half : 0;
-    uint32_t end = start + DVR_VIEW_MAX_THUMBS < total ? start + DVR_VIEW_MAX_THUMBS : total;
-    *first = start;
-    *count = end - start;
-    *selected = sel - start;
-}
+// --- State: the thumbnails --------------------------------------------------
 
 // A thumbnail made on either lane before the fork shows on both.
 static bool thumb_fits(const DvrWidget* widget, uint32_t i, uint64_t frame)
@@ -601,38 +735,20 @@ void dvr_widget_upload(DvrWidget* widget, CoreSession* session, AppShell* shell)
     widget->next_thumb_ms = cost > THUMB_SLOW_NS ? now_ms + cost * THUMB_SPACING / 1000000 : 0;
 }
 
+void dvr_widget_destroy(DvrWidget* widget, AppShell* shell)
+{
+    for (uint32_t i = 0; i < DVR_VIEW_MAX_THUMBS; i++)
+    {
+        video_texture_destroy(&widget->thumbs[i], shell);
+        widget->thumb_used[i] = false;
+    }
+}
+
+// --- State: the strip's view and its words ----------------------------------
+
 float dvr_widget_strip_height(const DvrWidget* widget, int32_t scale)
 {
     return widget->open && widget->rewind.dvr_open ? dvr_view_height(&widget->view, scale) : 0.0f;
-}
-
-// `frame` as a place along the track: the visible preview at or before it
-// plus the way to the next; past either end at the previews' spacing (both
-// lanes count the same frames, so the other lane's frames place too).
-static float track_place(const DvrWidget* widget, uint32_t first, uint32_t count, uint64_t frame)
-{
-    if (count == 0)
-    {
-        return 0.0f;
-    }
-    double spacing = static_cast<double>(widget->preview_frames);
-    uint64_t start = widget->previews[first];
-    if (frame <= start)
-    {
-        return static_cast<float>(-static_cast<double>(start - frame) / spacing);
-    }
-    for (uint32_t i = 0; i + 1 < count; i++)
-    {
-        uint64_t here = widget->previews[first + i];
-        uint64_t next = widget->previews[first + i + 1];
-        if (frame < next)
-        {
-            return static_cast<float>(i) +
-                   static_cast<float>(static_cast<double>(frame - here) / static_cast<double>(next - here));
-        }
-    }
-    uint64_t last = widget->previews[first + count - 1];
-    return static_cast<float>(count - 1) + static_cast<float>(static_cast<double>(frame - last) / spacing);
 }
 
 // A hint's control: its name, or the RetroPad's (touch, or nothing named).
@@ -895,57 +1011,7 @@ bool dvr_widget_phone_game_area(const DvrWidget* widget, float screen_width, flo
     return true;
 }
 
-constexpr uint64_t HUD_CARD_MS = 2500;      // the card stays this long...
-constexpr uint64_t HUD_CARD_FADE_MS = 500;  // ...then fades out
-
-void dvr_widget_add_hud(const DvrWidget* widget, HudStack* stack, uint64_t now_ms)
-{
-    uint64_t since = widget->hud_since_ms;
-    if (since == 0 || now_ms < since || now_ms - since >= HUD_CARD_MS + HUD_CARD_FADE_MS)
-    {
-        return;
-    }
-    HudCard card = {};
-    hud_view_card_text(&card, widget->hud);   // across two lines when it needs them
-    card.since_ms = since;
-    if (now_ms - since > HUD_CARD_MS)
-    {
-        card.alpha = 1.0f - static_cast<float>(now_ms - since - HUD_CARD_MS) / static_cast<float>(HUD_CARD_FADE_MS);
-    }
-    hud_view_add_card(stack, &card);
-}
-
-void dvr_widget_note(const DvrWidget* widget, const Localization* strings, char* out, size_t out_size)
-{
-    out[0] = '\0';
-    switch (widget->rewind.state)
-    {
-    case CoreRewindState::measuring:
-        std::snprintf(out, out_size, "%s", piccolo_text(strings, Str::rewind_note_measuring));
-        break;
-    case CoreRewindState::unsupported:
-        std::snprintf(out, out_size, "%s", piccolo_text(strings, Str::rewind_note_unsupported));
-        break;
-    case CoreRewindState::scrub:
-    case CoreRewindState::snapshots:
-        break;   // (the caller says CURRENT MODE: AUTO's choice is that mode)
-    case CoreRewindState::off:
-        break;
-    }
-}
-
-void dvr_widget_destroy(DvrWidget* widget, AppShell* shell)
-{
-    for (uint32_t i = 0; i < DVR_VIEW_MAX_THUMBS; i++)
-    {
-        video_texture_destroy(&widget->thumbs[i], shell);
-        widget->thumb_used[i] = false;
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Drawing
-// ---------------------------------------------------------------------------
+// --- Drawing ----------------------------------------------------------------
 
 void dvr_widget_draw(DvrWidget* widget, const DvrWidgetState* state, RetroUiFont* pixel_font, int32_t scale,
                      DvrWidgetAction* action)
@@ -982,65 +1048,7 @@ void dvr_widget_draw(DvrWidget* widget, const DvrWidgetState* state, RetroUiFont
     action->clicked = input.clicked;
 }
 
-// ---------------------------------------------------------------------------
-// Apply (no GUI)
-// ---------------------------------------------------------------------------
-
-bool dvr_widget_open(DvrWidget* widget, const Localization* strings, uint64_t now_ms)
-{
-    if (widget->open)
-    {
-        return true;
-    }
-    CoreRewindState state = widget->rewind.state;
-    if (state == CoreRewindState::off)
-    {
-        set_hud(widget, piccolo_text(strings, Str::dvr_hud_off), now_ms);
-        return false;
-    }
-    if (state == CoreRewindState::unsupported)
-    {
-        set_hud(widget, piccolo_text(strings, Str::dvr_hud_unsupported), now_ms);
-        return false;
-    }
-    if (!core_rewind_dvr_open(&widget->rewind))
-    {
-        set_hud(widget, piccolo_text(strings, Str::dvr_hud_nothing), now_ms);
-        return false;
-    }
-    widget->open = true;
-    widget->hud_since_ms = 0;
-    widget->held_direction = 0;
-    widget->play_direction = 0;
-    widget->play_frames = 0.0;
-    widget->play_stepping = false;
-    widget->bump_ms = 0;
-    CoreRewindPosition position = {};
-    core_rewind_dvr_position(&widget->rewind, &position);
-    widget->view.lanes = position.lanes;   // the strip's height, before its first draw
-    SDL_Log("DVR: open, frames %llu..%llu, %s", static_cast<unsigned long long>(position.oldest),
-            static_cast<unsigned long long>(position.newest), state == CoreRewindState::snapshots ? "SNAPSHOTS" : "SCRUB");
-    if (position.lanes)
-    {
-        SDL_Log("DVR: a kept lane from frame %llu to %llu", static_cast<unsigned long long>(position.fork),
-                static_cast<unsigned long long>(position.kept_newest));
-    }
-    for (uint32_t i = 0; i < DVR_VIEW_MAX_THUMBS; i++)
-    {
-        widget->thumb_used[i] = false;   // the history moved on since: made again
-    }
-    build_previews(widget);
-    return true;
-}
-
-void dvr_widget_close(DvrWidget* widget)
-{
-    if (widget->open)
-    {
-        core_rewind_dvr_close(&widget->rewind);
-        widget->open = false;
-    }
-}
+// --- Apply: clicks, taps and drags ------------------------------------------
 
 // The phone's -5 S / +5 S (SCRUB: as L / R), or ◀◀ / ▶▶ (SNAPSHOTS: the
 // oldest / the newest snapshot of the cursor's lane).
