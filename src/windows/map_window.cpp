@@ -65,34 +65,12 @@ static const InputHotkeyMode MODES[] = {InputHotkeyMode::hold, InputHotkeyMode::
 
 constexpr uint32_t YELLOW = 0xFFFFDC50u;   // like the lit pad
 
+// --- SDL's mapping and closing ----------------------------------------------
+
 static const InputLayout* picked_layout(const MapWindow* window, const InputLayouts* layouts)
 {
     const InputLayout* layout = input_layouts_find(layouts, window->layout.c_str());
     return layout != nullptr ? layout : input_layouts_find(layouts, "Generic/generic");
-}
-
-// ---------------------------------------------------------------------------
-// Opening, SDL's mapping, closing
-// ---------------------------------------------------------------------------
-
-// Everything a run of the wizard decides, back to nothing (opening, RESTART).
-static void forget_choices(MapWindow* window)
-{
-    window->skip_type = false;
-    window->skip_buttons = false;
-    window->roles_done = false;
-    for (uint32_t r = 0; r < MAP_WINDOW_ROLES_MAX; r++)
-    {
-        window->role_sources[r] = InputSource{};
-    }
-    window->pending_mapping.clear();
-    window->interface_intro_done = false;
-    window->extras_part = MapStage::closed;
-    window->extras_mapped = 0;
-    window->shoulders_mapped = false;
-    window->others_total = 0;
-    window->layout = window->initial_layout;
-    window->hotkey_mode = window->initial_hotkey_mode;
 }
 
 // SDL's mapping as it was when the wizard opened (nothing made is kept).
@@ -121,116 +99,104 @@ static void use_mapping(MapWindow* window, const std::string& line)
     }
 }
 
-// ---------------------------------------------------------------------------
-// What FINISH keeps
-// ---------------------------------------------------------------------------
-
-// STEP 3's buttons as changes to the profile's bindings (and to the
-// controller's own, if it is in use). Each role gets the button pressed for
-// it and nothing else; a skipped one keeps its default.
-static void apply_roles(MapWindow* window, InputSystem* input)
+void map_window_close(MapWindow* window, InputSystem* input)
 {
-    InputProfile* profile = input_profile_for(input, window->guid);
-    for (uint32_t r = 0; r < ROLE_COUNT; r++)
-    {
-        InputSource source = window->role_sources[r];
-        InputBindingOverride change = {};
-        uint32_t count = 0;
-        if (source.type != InputSourceType::none)
-        {
-            change.sources[count++] = source;
-        }
-        else if (!ROLES[r].optional)
-        {
-            continue;   // skipped: the default stays
-        }
-        InputAction targets[2] = {ROLES[r].action, ROLES[r].also};
-        for (uint32_t t = 0; t < 2 && targets[t] != InputAction::count; t++)
-        {
-            change.action = targets[t];
-            bool found = false;
-            for (size_t o = 0; o < profile->overrides.size() && !found; o++)
-            {
-                if (profile->overrides[o].action == targets[t])
-                {
-                    profile->overrides[o] = change;
-                    found = true;
-                }
-            }
-            if (!found)
-            {
-                profile->overrides.push_back(change);
-            }
-            for (size_t c = 0; c < input->controllers.size(); c++)
-            {
-                if (input_controller_profile_id(input, static_cast<uint32_t>(c)) != window->guid)
-                {
-                    continue;
-                }
-                input_unbind_all(&input->controllers[c].bindings, targets[t]);
-                for (uint32_t s = 0; s < count; s++)
-                {
-                    input_bind(&input->controllers[c].bindings, targets[t], change.sources[s]);
-                }
-            }
-        }
-    }
+    input_sdl_mapper_cancel(&window->mapper);
+    input_sdl_press_close(&window->press);
+    restore_mapping(window);
+    window->press_stage = MapStage::closed;
+    window->drawn_stage = MapStage::closed;
+    window->stage = MapStage::closed;
+    input->suspended = false;
 }
 
-// FINISH: the profile gets what the wizard made; SDL keeps the mapping.
-static void finish(MapWindow* window, InputSystem* input, const Localization* strings)
+// --- Opening ----------------------------------------------------------------
+
+// Everything a run of the wizard decides, back to nothing (opening, RESTART).
+static void forget_choices(MapWindow* window)
 {
-    InputProfile* profile = input_profile_for(input, window->guid);
-    if (!window->pending_mapping.empty())
+    window->skip_type = false;
+    window->skip_buttons = false;
+    window->roles_done = false;
+    for (uint32_t r = 0; r < MAP_WINDOW_ROLES_MAX; r++)
     {
-        profile->sdl_mapping = window->pending_mapping;
-        window->mapping_changed = false;   // stays in SDL
+        window->role_sources[r] = InputSource{};
     }
-    if (!window->skip_type)
+    window->pending_mapping.clear();
+    window->interface_intro_done = false;
+    window->extras_part = MapStage::closed;
+    window->extras_mapped = 0;
+    window->shoulders_mapped = false;
+    window->others_total = 0;
+    window->layout = window->initial_layout;
+    window->hotkey_mode = window->initial_hotkey_mode;
+}
+
+void map_window_open(MapWindow* window, uint32_t joystick_id, const InputLayouts* layouts, const InputSystem* input)
+{
+    window->stage = MapStage::type;
+    window->offered = false;
+    window->take_focus = true;
+    window->joystick_id = joystick_id;
+    window->name = input_sdl_joystick_name(joystick_id);
+    window->guid = input_sdl_joystick_guid(joystick_id);
+    window->needed = !SDL_IsGamepad(static_cast<SDL_JoystickID>(joystick_id));
+    // Preselected from what SDL knows of it ("ps5", "xboxone"...), or from its profile.
+    const char* type = SDL_GetGamepadStringForType(SDL_GetGamepadTypeForID(static_cast<SDL_JoystickID>(joystick_id)));
+    const InputLayout* layout = layouts != nullptr ? input_layouts_for_type(layouts, type) : nullptr;
+    window->initial_layout = layout != nullptr ? layout->id : std::string("Generic/generic");
+    window->initial_hotkey_mode = InputHotkeyMode::hold;
+    const InputProfile* profile = input != nullptr ? input_profile(input, window->guid) : nullptr;
+    if (profile != nullptr)
     {
-        profile->appearance = window->layout;
-        profile->hotkey_mode = window->hotkey_mode;
-        for (size_t c = 0; c < input->controllers.size(); c++)
+        if (layouts != nullptr && input_layouts_find(layouts, profile->appearance.c_str()) != nullptr)
         {
-            if (input_controller_profile_id(input, static_cast<uint32_t>(c)) == window->guid)
-            {
-                input->controllers[c].hotkey_mode = window->hotkey_mode;
-            }
+            window->initial_layout = profile->appearance;
         }
+        window->initial_hotkey_mode = profile->hotkey_mode;
     }
-    if (window->roles_done)
-    {
-        apply_roles(window, input);
-    }
-    if (window->shoulders_mapped)
-    {
-        // misc5 / misc6 as the extra shoulders: named so (unless named already).
-        std::string* l4 = &profile->button_labels[static_cast<uint32_t>(InputButton::misc5)];
-        std::string* r4 = &profile->button_labels[static_cast<uint32_t>(InputButton::misc6)];
-        *l4 = l4->empty() ? std::string(piccolo_text(strings, Str::map_l4)) : *l4;
-        *r4 = r4->empty() ? std::string(piccolo_text(strings, Str::map_r4)) : *r4;
-    }
-    window->profiles_dirty = true;
-    char text[300] = {};
-    std::snprintf(text, sizeof(text), piccolo_text(strings, Str::map_done), window->name.c_str());
-    window->result = text;
-    map_window_close(window, input);
+    // SDL's mapping now, to put back unless FINISH.
+    char* mapping = SDL_GetGamepadMappingForID(static_cast<SDL_JoystickID>(joystick_id));
+    window->original_mapping = mapping != nullptr ? mapping : "";
+    SDL_free(mapping);
+    window->mapping_changed = false;
+    forget_choices(window);
 }
 
-static void not_now(MapWindow* window, InputSystem* input)
+void map_window_offer(MapWindow* window, uint32_t joystick_id, bool needed, const InputLayouts* layouts,
+                      const InputSystem* input, uint64_t now_ms)
 {
-    InputProfile* profile = input_profile_for(input, window->guid);
-    if (profile->appearance.empty())
-    {
-        profile->appearance = "none";   // asked: not again
-        window->profiles_dirty = true;
-    }
-    map_window_close(window, input);
+    map_window_open(window, joystick_id, layouts, input);
+    window->stage = MapStage::offer;
+    window->offered = true;
+    window->needed = needed;
+    window->offer_started_ms = now_ms;
 }
 
-// ---------------------------------------------------------------------------
-// The mapper
-// ---------------------------------------------------------------------------
+bool map_window_open_now(const MapWindow* window)
+{
+    return window->stage != MapStage::closed;
+}
+
+// --- The wizard's steps -----------------------------------------------------
+
+// A page's countdown ran out: it answers by itself (START, NO).
+static bool page_timed_out(const MapWindow* window, uint64_t now_ms, uint64_t limit_ms)
+{
+    return now_ms - window->page_started_ms >= limit_ms;
+}
+
+// The STEP 4 question before this one (BACK); STEP 3's comes before the first.
+static MapStage previous_part(MapStage part)
+{
+    switch (part)
+    {
+        case MapStage::extras_paddles:   return MapStage::extras_guide;
+        case MapStage::extras_shoulders: return MapStage::extras_paddles;
+        case MapStage::extras_others:    return MapStage::extras_shoulders;
+        default:                         return MapStage::intro_interface;
+    }
+}
 
 static void go(MapWindow* window, uint64_t now_ms, MapStage stage)
 {
@@ -415,13 +381,7 @@ static void extras_done(MapWindow* window, InputSystem* input, uint64_t now_ms)
     go(window, now_ms, next_part(window->extras_part));
 }
 
-// ---------------------------------------------------------------------------
-// State
-
-bool map_window_open_now(const MapWindow* window)
-{
-    return window->stage != MapStage::closed;
-}
+// --- State: following the mapper --------------------------------------------
 
 void map_window_update(MapWindow* window, InputSystem* input, uint64_t now_ms)
 {
@@ -489,8 +449,112 @@ void map_window_state(MapWindowState* state, const MapWindow* window, const Loca
     state->is_gamepad = window->stage != MapStage::closed && SDL_IsGamepad(static_cast<SDL_JoystickID>(window->joystick_id));
 }
 
-// ---------------------------------------------------------------------------
-// Drawing
+// --- What FINISH keeps ------------------------------------------------------
+
+// STEP 3's buttons as changes to the profile's bindings (and to the
+// controller's own, if it is in use). Each role gets the button pressed for
+// it and nothing else; a skipped one keeps its default.
+static void apply_roles(MapWindow* window, InputSystem* input)
+{
+    InputProfile* profile = input_profile_for(input, window->guid);
+    for (uint32_t r = 0; r < ROLE_COUNT; r++)
+    {
+        InputSource source = window->role_sources[r];
+        InputBindingOverride change = {};
+        uint32_t count = 0;
+        if (source.type != InputSourceType::none)
+        {
+            change.sources[count++] = source;
+        }
+        else if (!ROLES[r].optional)
+        {
+            continue;   // skipped: the default stays
+        }
+        InputAction targets[2] = {ROLES[r].action, ROLES[r].also};
+        for (uint32_t t = 0; t < 2 && targets[t] != InputAction::count; t++)
+        {
+            change.action = targets[t];
+            bool found = false;
+            for (size_t o = 0; o < profile->overrides.size() && !found; o++)
+            {
+                if (profile->overrides[o].action == targets[t])
+                {
+                    profile->overrides[o] = change;
+                    found = true;
+                }
+            }
+            if (!found)
+            {
+                profile->overrides.push_back(change);
+            }
+            for (size_t c = 0; c < input->controllers.size(); c++)
+            {
+                if (input_controller_profile_id(input, static_cast<uint32_t>(c)) != window->guid)
+                {
+                    continue;
+                }
+                input_unbind_all(&input->controllers[c].bindings, targets[t]);
+                for (uint32_t s = 0; s < count; s++)
+                {
+                    input_bind(&input->controllers[c].bindings, targets[t], change.sources[s]);
+                }
+            }
+        }
+    }
+}
+
+// FINISH: the profile gets what the wizard made; SDL keeps the mapping.
+static void finish(MapWindow* window, InputSystem* input, const Localization* strings)
+{
+    InputProfile* profile = input_profile_for(input, window->guid);
+    if (!window->pending_mapping.empty())
+    {
+        profile->sdl_mapping = window->pending_mapping;
+        window->mapping_changed = false;   // stays in SDL
+    }
+    if (!window->skip_type)
+    {
+        profile->appearance = window->layout;
+        profile->hotkey_mode = window->hotkey_mode;
+        for (size_t c = 0; c < input->controllers.size(); c++)
+        {
+            if (input_controller_profile_id(input, static_cast<uint32_t>(c)) == window->guid)
+            {
+                input->controllers[c].hotkey_mode = window->hotkey_mode;
+            }
+        }
+    }
+    if (window->roles_done)
+    {
+        apply_roles(window, input);
+    }
+    if (window->shoulders_mapped)
+    {
+        // misc5 / misc6 as the extra shoulders: named so (unless named already).
+        std::string* l4 = &profile->button_labels[static_cast<uint32_t>(InputButton::misc5)];
+        std::string* r4 = &profile->button_labels[static_cast<uint32_t>(InputButton::misc6)];
+        *l4 = l4->empty() ? std::string(piccolo_text(strings, Str::map_l4)) : *l4;
+        *r4 = r4->empty() ? std::string(piccolo_text(strings, Str::map_r4)) : *r4;
+    }
+    window->profiles_dirty = true;
+    char text[300] = {};
+    std::snprintf(text, sizeof(text), piccolo_text(strings, Str::map_done), window->name.c_str());
+    window->result = text;
+    map_window_close(window, input);
+}
+
+static void not_now(MapWindow* window, InputSystem* input)
+{
+    InputProfile* profile = input_profile_for(input, window->guid);
+    if (profile->appearance.empty())
+    {
+        profile->appearance = "none";   // asked: not again
+        window->profiles_dirty = true;
+    }
+    map_window_close(window, input);
+}
+
+// --- Drawing: page pieces ---------------------------------------------------
 
 static const char* control_label(const InputLayout* layout, const Localization* strings, InputMapControl control)
 {
@@ -501,10 +565,6 @@ static const char* control_label(const InputLayout* layout, const Localization* 
     }
     return piccolo_text(strings, DEFAULT_LABELS[index]);
 }
-
-// ---------------------------------------------------------------------------
-// Page pieces
-// ---------------------------------------------------------------------------
 
 static void wrapped(const char* text)
 {
@@ -584,9 +644,7 @@ static void step_buttons(const MapWindow* window, const MapWindowState* state, M
     }
 }
 
-// ---------------------------------------------------------------------------
-// The pages
-// ---------------------------------------------------------------------------
+// --- Drawing: the pages -----------------------------------------------------
 
 static void draw_offer(const MapWindow* window, const MapWindowState* state, MapWindowAction* action)
 {
@@ -1094,78 +1152,7 @@ void map_window_draw(MapWindow* window, const MapWindowState* state, RetroUiFont
     retro_ui_pop_theme();
 }
 
-// ---------------------------------------------------------------------------
-// Apply
-
-void map_window_offer(MapWindow* window, uint32_t joystick_id, bool needed, const InputLayouts* layouts,
-                      const InputSystem* input, uint64_t now_ms)
-{
-    map_window_open(window, joystick_id, layouts, input);
-    window->stage = MapStage::offer;
-    window->offered = true;
-    window->needed = needed;
-    window->offer_started_ms = now_ms;
-}
-
-void map_window_open(MapWindow* window, uint32_t joystick_id, const InputLayouts* layouts, const InputSystem* input)
-{
-    window->stage = MapStage::type;
-    window->offered = false;
-    window->take_focus = true;
-    window->joystick_id = joystick_id;
-    window->name = input_sdl_joystick_name(joystick_id);
-    window->guid = input_sdl_joystick_guid(joystick_id);
-    window->needed = !SDL_IsGamepad(static_cast<SDL_JoystickID>(joystick_id));
-    // Preselected from what SDL knows of it ("ps5", "xboxone"...), or from its profile.
-    const char* type = SDL_GetGamepadStringForType(SDL_GetGamepadTypeForID(static_cast<SDL_JoystickID>(joystick_id)));
-    const InputLayout* layout = layouts != nullptr ? input_layouts_for_type(layouts, type) : nullptr;
-    window->initial_layout = layout != nullptr ? layout->id : std::string("Generic/generic");
-    window->initial_hotkey_mode = InputHotkeyMode::hold;
-    const InputProfile* profile = input != nullptr ? input_profile(input, window->guid) : nullptr;
-    if (profile != nullptr)
-    {
-        if (layouts != nullptr && input_layouts_find(layouts, profile->appearance.c_str()) != nullptr)
-        {
-            window->initial_layout = profile->appearance;
-        }
-        window->initial_hotkey_mode = profile->hotkey_mode;
-    }
-    // SDL's mapping now, to put back unless FINISH.
-    char* mapping = SDL_GetGamepadMappingForID(static_cast<SDL_JoystickID>(joystick_id));
-    window->original_mapping = mapping != nullptr ? mapping : "";
-    SDL_free(mapping);
-    window->mapping_changed = false;
-    forget_choices(window);
-}
-
-void map_window_close(MapWindow* window, InputSystem* input)
-{
-    input_sdl_mapper_cancel(&window->mapper);
-    input_sdl_press_close(&window->press);
-    restore_mapping(window);
-    window->press_stage = MapStage::closed;
-    window->drawn_stage = MapStage::closed;
-    window->stage = MapStage::closed;
-    input->suspended = false;
-}
-
-// A page's countdown ran out: it answers by itself (START, NO).
-static bool page_timed_out(const MapWindow* window, uint64_t now_ms, uint64_t limit_ms)
-{
-    return now_ms - window->page_started_ms >= limit_ms;
-}
-
-// The STEP 4 question before this one (BACK); STEP 3's comes before the first.
-static MapStage previous_part(MapStage part)
-{
-    switch (part)
-    {
-        case MapStage::extras_paddles:   return MapStage::extras_guide;
-        case MapStage::extras_shoulders: return MapStage::extras_paddles;
-        case MapStage::extras_others:    return MapStage::extras_shoulders;
-        default:                         return MapStage::intro_interface;
-    }
-}
+// --- Apply ------------------------------------------------------------------
 
 void map_window_apply(MapWindow* window, const MapWindowAction* action, InputSystem* input,
                       const Localization* strings, const InputLayouts* layouts, uint64_t now_ms)
