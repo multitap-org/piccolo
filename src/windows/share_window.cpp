@@ -15,9 +15,7 @@
 #include "state_undo.h"
 #include "ui_toolkit.h"
 
-// ---------------------------------------------------------------------------
-// Paths
-// ---------------------------------------------------------------------------
+// --- Paths in the shared folders --------------------------------------------
 
 static std::string child(const std::string* path, const std::string* name)
 {
@@ -52,9 +50,7 @@ static bool is_folder(NetShareKind kind)
     return kind != NetShareKind::file;
 }
 
-// ---------------------------------------------------------------------------
-// A game's saves and states
-// ---------------------------------------------------------------------------
+// --- A game's saves and states ----------------------------------------------
 
 static bool ends_with(const std::string* text, const char* end)
 {
@@ -192,9 +188,7 @@ static bool companions_looking(const ShareCompanions* companions)
     return !companions->folders.empty() || companions->waiting;
 }
 
-// ---------------------------------------------------------------------------
-// Grey: on the other side already
-// ---------------------------------------------------------------------------
+// --- Grey marks: already on the other side ----------------------------------
 
 static bool same_file(const NetShareEntry* a, const NetShareEntry* b)
 {
@@ -221,8 +215,7 @@ static bool mark_same(SharePane* a, const SharePane* b)
     return any;
 }
 
-// ---------------------------------------------------------------------------
-// State
+// --- State: the listings and what the window shows --------------------------
 
 void share_window_remote_reset(ShareWindow* window)
 {
@@ -355,12 +348,7 @@ void share_window_state(ShareWindowState* state, const Localization* strings, co
     state->connected = link != nullptr && link->state == NetShareLinkState::ready && (link->caps & NET_CAP_SHARE) != 0;
 }
 
-// ---------------------------------------------------------------------------
-// Drawing
-
-// ---------------------------------------------------------------------------
-// Text
-// ---------------------------------------------------------------------------
+// --- Text for sizes and dates -----------------------------------------------
 
 static void format_size(uint64_t bytes, char* out, size_t size)
 {
@@ -400,9 +388,7 @@ static void format_date(uint64_t mtime, char* out, size_t size)
     std::strftime(out, size, "%Y-%m-%d %H:%M", &local);
 }
 
-// ---------------------------------------------------------------------------
-// One side
-// ---------------------------------------------------------------------------
+// --- Drawing: one side ------------------------------------------------------
 
 struct PaneLayout
 {
@@ -526,6 +512,8 @@ static void draw_pane(SharePane* pane, std::vector<NetShareEntry>* roots, const 
         go_to(pane, &next);
     }
 }
+
+// --- Drawing: connecting to another piccolo ---------------------------------
 
 static Str refusal_text(NetClientRefusal refusal)
 {
@@ -693,6 +681,8 @@ static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, co
     retro_ui_pop_id();
     retro_ui_end_group();
 }
+
+// --- Drawing: the arrows and the saves with a game --------------------------
 
 // The game's saves and states go into the other side's SAVES and STATES,
 // under the same core folder (made there when missing): mirrored, with
@@ -894,6 +884,8 @@ static void draw_same_legend(const Localization* strings)
     retro_ui_dim_label(piccolo_text(strings, Str::share_same_legend), piccolo_text(strings, Str::share_same_help));
 }
 
+// --- Drawing: the replace question ------------------------------------------
+
 // A copy found another file with its name there: replace it? One at a
 // time, or all of them (a game with its states may bring several).
 static void draw_conflict(ShareWindow* window, const Localization* strings, ShareWindowAction* action)
@@ -965,9 +957,7 @@ static void draw_conflict(ShareWindow* window, const Localization* strings, Shar
     retro_ui_end_modal();
 }
 
-// ---------------------------------------------------------------------------
-// The window
-// ---------------------------------------------------------------------------
+// --- Drawing: the window ----------------------------------------------------
 
 void share_window_draw(ShareWindow* window, const ShareWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                        ShareWindowAction* action)
@@ -1100,8 +1090,7 @@ void share_window_draw(ShareWindow* window, const ShareWindowState* state, Retro
     }
 }
 
-// ---------------------------------------------------------------------------
-// Apply
+// --- Apply ------------------------------------------------------------------
 
 void share_window_open(ShareWindow* window)
 {
