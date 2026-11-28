@@ -17,6 +17,8 @@
 constexpr uint32_t ASK_REQUEST = 1;   // a request's (GENERATE PAIRING CODE)
 constexpr uint32_t ASK_DEVICE = 2;    // the device just paired (PAIR A DEVICE's last screen)
 
+// --- State: the window ------------------------------------------------------
+
 // A step of one mode is in progress: the other mode is greyed out.
 static bool device_in_progress(const PairWindow* window)
 {
@@ -71,8 +73,26 @@ static void set_notice(PairWindow* window, PairNotice notice, uint64_t now_ms)
     window->notice_ms = now_ms;
 }
 
-// ---------------------------------------------------------------------------
-// State
+void pair_window_open(PairWindow* window, const char* preselect)
+{
+    if (window->open)
+    {
+        return;   // a step may be going on: it stays
+    }
+    PairRequest request = window->request;   // (none while closed: a request opens the window)
+    PairNotice notice = window->notice;
+    uint64_t notice_ms = window->notice_ms;
+    *window = {};
+    window->request = request;
+    window->notice = notice;
+    window->notice_ms = notice_ms;
+    window->open = true;
+    window->mode = PairMode::device;
+    window->select_mode = true;
+    window->preselect = preselect != nullptr ? preselect : "";
+}
+
+// --- State: following the connection and the requests -----------------------
 
 // What a device just paired may use here at first: what it uses that we
 // offer, without FILE TRANSFER and SETTINGS for an unsigned build.
@@ -202,8 +222,7 @@ void pair_window_state(PairWindowState* state, const Localization* strings, cons
     state->network = network;
 }
 
-// ---------------------------------------------------------------------------
-// Drawing
+// --- Drawing ----------------------------------------------------------------
 
 // The buttons under the panel (they split the window's full width), and the
 // blinking line above them (WAITING FOR ...), if any.
@@ -628,27 +647,7 @@ void pair_window_draw(PairWindow* window, const PairWindowState* state, RetroUiF
     }
 }
 
-// ---------------------------------------------------------------------------
-// Apply
-
-void pair_window_open(PairWindow* window, const char* preselect)
-{
-    if (window->open)
-    {
-        return;   // a step may be going on: it stays
-    }
-    PairRequest request = window->request;   // (none while closed: a request opens the window)
-    PairNotice notice = window->notice;
-    uint64_t notice_ms = window->notice_ms;
-    *window = {};
-    window->request = request;
-    window->notice = notice;
-    window->notice_ms = notice_ms;
-    window->open = true;
-    window->mode = PairMode::device;
-    window->select_mode = true;
-    window->preselect = preselect != nullptr ? preselect : "";
-}
+// --- Apply: PAIR A DEVICE's presses -----------------------------------------
 
 static void close_device(PairWindow* window, NetShareLink* link, bool started, bool share_open)
 {
@@ -756,6 +755,8 @@ void pair_window_apply_device(PairWindow* window, const PairWindowAction* action
     }
 }
 
+// --- Apply: GENERATE PAIRING CODE's presses ---------------------------------
+
 // GENERATE PAIRING CODE's own code goes (its mode left, the window closed).
 static void end_shown(PairWindow* window, NetAccess* access)
 {
@@ -838,28 +839,7 @@ void pair_window_apply_code(PairWindow* window, const PairWindowAction* action, 
     }
 }
 
-void pair_window_take_request(PairWindow* window, const NetAccessEvent* event)
-{
-    PairRequest* request = &window->request;
-    if (request->active && request->peer != event->peer)
-    {
-        return;   // one at a time
-    }
-    bool same = request->active && request->peer == event->peer;
-    request->active = true;
-    request->retry = event->retry;
-    request->peer = event->peer;
-    std::snprintf(request->name, sizeof(request->name), "%s", event->info.name);
-    request->kind = event->info.kind;
-    request->signed_build = event->signed_build;
-    request->uses = event->info.uses;
-    std::snprintf(request->code, sizeof(request->code), "%s", event->code);
-    if (!same)
-    {
-        request->grants = event->caps;   // the default ticks, until the user changes them
-    }
-    request->fresh = true;
-}
+// --- Apply: waiting steps that time out -------------------------------------
 
 static bool expired(uint64_t since_ms, uint64_t now_ms)
 {
@@ -913,6 +893,8 @@ bool pair_window_hold_accept(PairWindow* window, bool in_game, bool held, uint64
     return true;
 }
 
+// --- Notification cards -----------------------------------------------------
+
 constexpr uint64_t NOTICE_CARD_MS = 2500;      // PAIRING TIMED OUT / FAILED stays this long (as the DVR's)...
 constexpr uint64_t NOTICE_CARD_FADE_MS = 500;  // ...then fades out
 
@@ -964,6 +946,31 @@ void pair_window_add_hud(const PairWindow* window, const Localization* strings, 
     }
     card.since_ms = request->since_ms != 0 ? request->since_ms : now_ms;
     hud_view_add_card(stack, &card);
+}
+
+// --- Events from the network (NetAccess) ------------------------------------
+
+void pair_window_take_request(PairWindow* window, const NetAccessEvent* event)
+{
+    PairRequest* request = &window->request;
+    if (request->active && request->peer != event->peer)
+    {
+        return;   // one at a time
+    }
+    bool same = request->active && request->peer == event->peer;
+    request->active = true;
+    request->retry = event->retry;
+    request->peer = event->peer;
+    std::snprintf(request->name, sizeof(request->name), "%s", event->info.name);
+    request->kind = event->info.kind;
+    request->signed_build = event->signed_build;
+    request->uses = event->info.uses;
+    std::snprintf(request->code, sizeof(request->code), "%s", event->code);
+    if (!same)
+    {
+        request->grants = event->caps;   // the default ticks, until the user changes them
+    }
+    request->fresh = true;
 }
 
 void pair_window_paired(PairWindow* window, const NetAccessEvent* event, const char* name)
