@@ -17,7 +17,6 @@
 #include "settings_ui.h"
 #include "ui_toolkit.h"
 
-// SET gives up after this long without a key or button.
 // BIND ALL waits this long before taking the next control, so one press
 // doesn't land on two.
 constexpr uint64_t BIND_ALL_COOL_OFF_MS = 500;

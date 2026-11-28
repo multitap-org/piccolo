@@ -635,8 +635,6 @@ static float track_place(const DvrWidget* widget, uint32_t first, uint32_t count
     return static_cast<float>(count - 1) + static_cast<float>(static_cast<double>(frame - last) / spacing);
 }
 
-// The view from where the cursor is now (the game stopping closes it
-// first: the history's DVR closed with it).
 // A hint's control: its name, or the RetroPad's (touch, or nothing named).
 static const char* named(const char* name, const char* retropad, bool touch)
 {
@@ -729,6 +727,8 @@ static void add_hint(DvrView* view, uint32_t* count, DvrViewHint hint)
     (*count)++;
 }
 
+// The view from where the cursor is now (the game stopping closes it
+// first: the history's DVR closed with it).
 void dvr_widget_prepare(DvrWidget* widget, const Localization* strings, bool touch, uint64_t now_ms)
 {
     follow_history(widget);
