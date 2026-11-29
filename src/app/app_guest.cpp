@@ -2,6 +2,8 @@
 
 #include "app_guest.h"
 
+#include "app.h"
+
 #include "app_game.h"
 
 // --- The link and its card --------------------------------------------------
@@ -45,7 +47,7 @@ static std::string guest_beacon_host(const App* app)
 // shows white noise).
 static void guest_capture(App* app)
 {
-    GuestWindow* window = &app->guest_window;
+    GuestWindow* window = &app->guest.guest_window;
     window->frame.pixels.clear();
     window->has_preview = false;   // until a new picture is uploaded: NO SCREENSHOT AVAILABLE
     if (!game_running(app) || app->session.host == nullptr)
@@ -82,13 +84,13 @@ static void guest_capture(App* app)
 // always be made.
 static void guest_title(const App* app, char* title)
 {
-    net_guest_title_clean(app->game_name, title);
+    net_guest_title_clean(app->game.game_name, title);
     if (title[0] != '\0')
     {
         return;
     }
-    char words[sizeof(app->game_name)] = {};
-    std::snprintf(words, sizeof(words), "%s", app->game_name);
+    char words[sizeof(app->game.game_name)] = {};
+    std::snprintf(words, sizeof(words), "%s", app->game.game_name);
     for (size_t i = 0; words[i] != '\0'; i++)
     {
         if (words[i] == '(' || words[i] == ')' || words[i] == '[' || words[i] == ']')
@@ -99,7 +101,7 @@ static void guest_title(const App* app, char* title)
     net_guest_title_clean(words, title);
     if (title[0] == '\0')
     {
-        net_guest_title_clean(app->core_name[0] != '\0' ? app->core_name : "piccolo", title);
+        net_guest_title_clean(app->game.core_name[0] != '\0' ? app->game.core_name : "piccolo", title);
     }
 }
 
@@ -107,7 +109,7 @@ static void guest_title(const App* app, char* title)
 // shown now as its picture (a link already open keeps its own).
 void open_guest_window(App* app)
 {
-    GuestWindow* window = &app->guest_window;
+    GuestWindow* window = &app->guest.guest_window;
     if (!window->live)
     {
         guest_title(app, window->title);
@@ -119,7 +121,7 @@ void open_guest_window(App* app)
 // CREATE LINK (or REFRESH LINK: a fresh link, the guests in stay). Under the network lock.
 void guest_make_link(App* app)
 {
-    GuestWindow* window = &app->guest_window;
+    GuestWindow* window = &app->guest.guest_window;
 #if defined(PICCOLO_GUEST_CARD)
     // HTTP for the card, started here on the main thread (curl's setup isn't
     // thread safe): before, only the core downloader started it, so on
@@ -141,8 +143,8 @@ void guest_make_link(App* app)
     net_guest_link_wipe(&link);
     if (!window->live)
     {
-        window->core_path = app->marker_core_path;   // the game started with these (start_game)
-        window->content_path = app->marker_content_path;
+        window->core_path = app->files.marker_core_path;   // the game started with these (start_game)
+        window->content_path = app->files.marker_content_path;
     }
     window->live = true;
     SDL_Log("Guest link: open for \"%s\", %d seats, %s", window->title, window->seats,
@@ -158,11 +160,11 @@ void guest_make_link(App* app)
 // Under the network lock (or with the network stopped: `access` nullptr).
 void guest_end(App* app, NetAccess* access)
 {
-    if (!app->guest_window.live)
+    if (!app->guest.guest_window.live)
     {
         return;
     }
-    guest_window_end(&app->guest_window, access);
+    guest_window_end(&app->guest.guest_window, access);
     set_status(app, piccolo_text(&app->strings, Str::status_guests_ended));
     SDL_Log("Guest link: the session ended");
 }
@@ -173,8 +175,8 @@ void guest_end(App* app, NetAccess* access)
 // it (Andrés, 2026-11-25).
 void guest_update_locked(App* app)
 {
-    GuestWindow* window = &app->guest_window;
-    bool same_game = app->marker_core_path == window->core_path && app->marker_content_path == window->content_path;
+    GuestWindow* window = &app->guest.guest_window;
+    bool same_game = app->files.marker_core_path == window->core_path && app->files.marker_content_path == window->content_path;
     if (window->live && (!game_running(app) || !same_game))
     {
         guest_end(app, &app->net_service.access);
@@ -219,5 +221,5 @@ void guest_update_locked(App* app)
         std::string beacon = guest_beacon_host(app);
         guest_card_send(&window->card, beacon.c_str(), &window->link, window->title, &window->frame);
     }
-    guest_window_tell_ports(window, &app->net_service.access, &app->input_net, &app->input);
+    guest_window_tell_ports(window, &app->net_service.access, &app->net.input_net, &app->input);
 }

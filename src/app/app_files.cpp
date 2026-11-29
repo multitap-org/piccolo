@@ -5,6 +5,8 @@
 
 #include "app_files.h"
 
+#include "app.h"
+
 #include "app_game.h"
 
 // --- Last used core and folder (<settings>/last_used.cfg) -------------------
@@ -17,12 +19,12 @@ static std::string last_used_file(const App* app)
 void save_last_used(const App* app)
 {
     // last_used.cfg was there but unreadable at start: what is saved now would replace it.
-    if (app->last_used_unreadable || app->paths.settings.empty())
+    if (app->files.last_used_unreadable || app->paths.settings.empty())
     {
         return;
     }
     SettingsFile file = {};
-    bool ok = settings_file_set(&file, "", "core", app->last_core) && settings_file_set(&file, "", "folder", app->last_folder);
+    bool ok = settings_file_set(&file, "", "core", app->files.last_core) && settings_file_set(&file, "", "folder", app->files.last_folder);
     if (ok && app->window.has_saved)
     {
         char number[16] = {};
@@ -50,18 +52,18 @@ void load_last_used(App* app)
     }
     if (!settings_file_load(&file, last_used_file(app).c_str()))
     {
-        app->last_used_unreadable = true;   // a missing file loads fine: this is "there, not readable"
+        app->files.last_used_unreadable = true;   // a missing file loads fine: this is "there, not readable"
         return;
     }
     const char* core = settings_file_get(&file, "", "core");
     const char* folder = settings_file_get(&file, "", "folder");
     if (core != nullptr)
     {
-        std::snprintf(app->last_core, sizeof(app->last_core), "%s", core);
+        std::snprintf(app->files.last_core, sizeof(app->files.last_core), "%s", core);
     }
     if (folder != nullptr)
     {
-        std::snprintf(app->last_folder, sizeof(app->last_folder), "%s", folder);
+        std::snprintf(app->files.last_folder, sizeof(app->files.last_folder), "%s", folder);
     }
     const char* x = settings_file_get(&file, "", "window_x");
     const char* y = settings_file_get(&file, "", "window_y");
@@ -109,12 +111,12 @@ void apply_folders(App* app)
 #else
     std::string cores = folder_setting(app, PICCOLO_PATH_CORES, app->paths.cores);
 #endif
-    if (cores != app->cores_directory)
+    if (cores != app->game.cores_directory)
     {
-        app->cores_directory = cores;
+        app->game.cores_directory = cores;
         std::string cache_path = app->paths.root + "/core_info_cache.cfg";
-        core_catalog_init(&app->catalog, cores.c_str(), cache_path.c_str());
-        core_catalog_scan(&app->catalog, nullptr);
+        core_catalog_init(&app->game.catalog, cores.c_str(), cache_path.c_str());
+        core_catalog_scan(&app->game.catalog, nullptr);
     }
 }
 
@@ -123,18 +125,18 @@ void save_input_config(App* app)
     // Every write of input.cfg comes through here (shutdown too, which saves even when nothing
     // changed): a file that was there but unreadable at start left no controller profiles, and
     // saving would replace the user's.
-    if (app->input_config_unreadable || app->input_config_path.empty())
+    if (app->files.input_config_unreadable || app->files.input_config_path.empty())
     {
         return;
     }
-    input_config_save(&app->input, app->input_config_path.c_str());
+    input_config_save(&app->input, app->files.input_config_path.c_str());
 }
 
 // Adds one file name to the list the dialog shows ("piccolo.cfg, input.cfg").
 static void settings_error_files_add(App* app, const char* name)
 {
-    size_t used = std::strlen(app->settings_error_files);
-    std::snprintf(app->settings_error_files + used, sizeof(app->settings_error_files) - used, "%s%s",
+    size_t used = std::strlen(app->files.settings_error_files);
+    std::snprintf(app->files.settings_error_files + used, sizeof(app->files.settings_error_files) - used, "%s%s",
                   used > 0 ? ", " : "", name);
 }
 
@@ -142,30 +144,30 @@ static void settings_error_files_add(App* app, const char* name)
 // the dialog that says so (no per-frame work: the window only draws this text).
 void build_settings_error_files(App* app)
 {
-    app->settings_error_files[0] = '\0';
-    if (app->settings_unreadable)
+    app->files.settings_error_files[0] = '\0';
+    if (app->files.settings_unreadable)
     {
         settings_error_files_add(app, "piccolo.cfg");
     }
-    if (app->core_options_unreadable)
+    if (app->files.core_options_unreadable)
     {
         settings_error_files_add(app, "core_options.cfg");
     }
-    if (app->input_config_unreadable)
+    if (app->files.input_config_unreadable)
     {
         settings_error_files_add(app, "input.cfg");
     }
-    if (app->recent_unreadable)
+    if (app->files.recent_unreadable)
     {
         settings_error_files_add(app, "recent.cfg");
     }
-    if (app->last_used_unreadable)
+    if (app->files.last_used_unreadable)
     {
         settings_error_files_add(app, "last_used.cfg");
     }
-    if (app->settings_error_files[0] != '\0')
+    if (app->files.settings_error_files[0] != '\0')
     {
-        app->settings_error_open = true;
+        app->files.settings_error_open = true;
     }
 }
 
@@ -174,13 +176,13 @@ void save_settings(App* app)
     // Every write of piccolo.cfg comes through here. A file that exists but could not be read
     // left the settings at their defaults: saving them would replace the user's file (the
     // rename succeeds even when the old file was unreadable).
-    if (app->settings_unreadable)
+    if (app->files.settings_unreadable)
     {
         return;
     }
-    if (app->settings.dirty && !app->settings_path.empty())
+    if (app->settings.dirty && !app->files.settings_path.empty())
     {
-        piccolo_settings_save(&app->settings, app->settings_path.c_str());
+        piccolo_settings_save(&app->settings, app->files.settings_path.c_str());
     }
 }
 
@@ -188,32 +190,32 @@ void save_settings(App* app)
 // game = the content file's name (the same names the save files use).
 void update_settings_context(App* app)
 {
-    app->core_name[0] = '\0';
-    app->game_name[0] = '\0';
+    app->game.core_name[0] = '\0';
+    app->game.game_name[0] = '\0';
     const LibretroHost* host = app->session.host;
     if (core_session_running(&app->session))
     {
-        libretro_core_short_name(host->core_path, app->core_name, sizeof(app->core_name));
+        libretro_core_short_name(host->core_path, app->game.core_name, sizeof(app->game.core_name));
         if (host->content_path[0] != '\0')
         {
-            host_fs_stem(host->content_path, app->game_name, sizeof(app->game_name));
+            host_fs_stem(host->content_path, app->game.game_name, sizeof(app->game.game_name));
         }
     }
-    settings_set_context(&app->settings, app->core_name, app->game_name);
+    settings_set_context(&app->settings, app->game.core_name, app->game.game_name);
 }
 
 void save_core_options(App* app)
 {
     // The options store only: core_options.cfg unreadable at start left it empty, and saving it
     // would replace the user's file. The cache below is rebuilt by the cores and stays free.
-    if (app->option_store.dirty && !app->option_store_path.empty() && !app->core_options_unreadable)
+    if (app->files.option_store.dirty && !app->files.option_store_path.empty() && !app->files.core_options_unreadable)
     {
-        core_options_store_save(&app->option_store, app->option_store_path.c_str());
+        core_options_store_save(&app->files.option_store, app->files.option_store_path.c_str());
     }
     // The cache right away: a core that crashes later can still be cleaned.
-    if (app->option_cache.dirty && !app->option_cache_path.empty())
+    if (app->files.option_cache.dirty && !app->files.option_cache_path.empty())
     {
-        core_options_cache_save(&app->option_cache, app->option_cache_path.c_str());
+        core_options_cache_save(&app->files.option_cache, app->files.option_cache_path.c_str());
     }
 }
 
@@ -222,18 +224,18 @@ void save_core_options(App* app)
 // option that crashes the core at once is not kept.)
 void save_after_options_windows(App* app)
 {
-    bool open = app->core_config.open || app->core_options_manager;
-    if (app->options_window_was_open && !open)
+    bool open = app->modes.core_config.open || app->settings_state.core_options_manager;
+    if (app->files.options_window_was_open && !open)
     {
         save_core_options(app);
         save_settings(app);   // a port's DEVICE (CONTROLS)
-        if (app->core_config.input_dirty && !app->input_config_path.empty())
+        if (app->modes.core_config.input_dirty && !app->files.input_config_path.empty())
         {
             save_input_config(app);   // a remap (CONTROLS)
-            app->core_config.input_dirty = false;
+            app->modes.core_config.input_dirty = false;
         }
     }
-    app->options_window_was_open = open;
+    app->files.options_window_was_open = open;
 }
 
 // --- AUTO latency, learned per core -----------------------------------------
@@ -249,32 +251,32 @@ constexpr uint32_t LEARNED_LATENCY_ANOMALY_MS = 120;
 void apply_learned_latency(App* app)
 {
     AudioOutputConfig* config = &app->session.audio_config;
-    if (!game_running(app) || !config->automatic_latency || app->core_name[0] == '\0')
+    if (!game_running(app) || !config->automatic_latency || app->game.core_name[0] == '\0')
     {
-        app->learned_for_start = 0;   // read again if AUTO comes back
+        app->files.learned_for_start = 0;   // read again if AUTO comes back
         return;
     }
-    if (app->learned_for_start != app->game_starts)
+    if (app->files.learned_for_start != app->files.game_starts)
     {
         // This game's start value, read once (the same for the whole game:
         // a new start value restarts the target).
-        app->learned_for_start = app->game_starts;
-        const char* value = settings_file_get(&app->audio_learned, "", app->core_name);
+        app->files.learned_for_start = app->files.game_starts;
+        const char* value = settings_file_get(&app->files.audio_learned, "", app->game.core_name);
         long ms = value != nullptr ? std::strtol(value, nullptr, 10) : 0;
-        app->learned_start_ms = ms > 0 && ms <= static_cast<long>(RATE_CONTROL_MAX_TARGET_MS) ? static_cast<uint32_t>(ms) : 0;
-        if (app->learned_start_ms >= LEARNED_LATENCY_ANOMALY_MS)
+        app->files.learned_start_ms = ms > 0 && ms <= static_cast<long>(RATE_CONTROL_MAX_TARGET_MS) ? static_cast<uint32_t>(ms) : 0;
+        if (app->files.learned_start_ms >= LEARNED_LATENCY_ANOMALY_MS)
         {
             // An anomaly (a session that struggled: a heavy shader in a debug
             // build, a busy machine): learned again from AUTO's own start.
             SDL_Log("Audio latency: learned %u ms for %s ignored (%u ms or more), learning again",
-                    app->learned_start_ms, app->core_name, LEARNED_LATENCY_ANOMALY_MS);
-            app->learned_start_ms = 0;
+                    app->files.learned_start_ms, app->game.core_name, LEARNED_LATENCY_ANOMALY_MS);
+            app->files.learned_start_ms = 0;
         }
-        app->learned_recorded_ms = app->learned_start_ms;
+        app->files.learned_recorded_ms = app->files.learned_start_ms;
     }
-    if (app->learned_start_ms > 0)
+    if (app->files.learned_start_ms > 0)
     {
-        config->latency_ms = app->learned_start_ms;
+        config->latency_ms = app->files.learned_start_ms;
     }
 
     const AudioOutput* audio = &app->session.audio;
@@ -283,23 +285,23 @@ void apply_learned_latency(App* app)
         return;
     }
     uint32_t now = static_cast<uint32_t>(audio->rate.target_ms + 0.5);
-    if (now != app->learned_recorded_ms)
+    if (now != app->files.learned_recorded_ms)
     {
         char number[16] = {};
         std::snprintf(number, sizeof(number), "%u", now);
-        settings_file_set(&app->audio_learned, "", app->core_name, number);
-        app->learned_recorded_ms = now;
-        app->audio_learned_dirty = true;
+        settings_file_set(&app->files.audio_learned, "", app->game.core_name, number);
+        app->files.learned_recorded_ms = now;
+        app->files.audio_learned_dirty = true;
     }
 }
 
 void save_learned_latency(App* app)
 {
-    if (app->audio_learned_dirty && !app->audio_learned_path.empty())
+    if (app->files.audio_learned_dirty && !app->files.audio_learned_path.empty())
     {
-        settings_file_save(&app->audio_learned, app->audio_learned_path.c_str(),
+        settings_file_save(&app->files.audio_learned, app->files.audio_learned_path.c_str(),
                            "piccolo: automatic audio latency learned per core (ms)");
-        app->audio_learned_dirty = false;
+        app->files.audio_learned_dirty = false;
     }
 }
 
@@ -309,35 +311,35 @@ void save_learned_latency(App* app)
 // loads, so a crash while loading is noticed too).
 void write_running_marker(App* app)
 {
-    if (app->running_marker_path.empty())
+    if (app->files.running_marker_path.empty())
     {
         return;
     }
     SettingsFile file = {};
-    settings_file_set(&file, "", "core", app->marker_core_path.c_str());
-    settings_file_set(&file, "", "content", app->marker_content_path.c_str());
-    settings_file_set(&file, "", "options_changed", app->marker_options_changed ? "true" : "false");
-    app->marker_written = settings_file_save(&file, app->running_marker_path.c_str(),
+    settings_file_set(&file, "", "core", app->files.marker_core_path.c_str());
+    settings_file_set(&file, "", "content", app->files.marker_content_path.c_str());
+    settings_file_set(&file, "", "options_changed", app->files.marker_options_changed ? "true" : "false");
+    app->files.marker_written = settings_file_save(&file, app->files.running_marker_path.c_str(),
                                              "piccolo: a game is running (removed when it ends properly)");
 }
 
 // The session ended properly.
 void remove_running_marker(App* app)
 {
-    if (app->marker_written)
+    if (app->files.marker_written)
     {
-        SDL_RemovePath(app->running_marker_path.c_str());
-        app->marker_written = false;
+        SDL_RemovePath(app->files.running_marker_path.c_str());
+        app->files.marker_written = false;
     }
-    app->marker_options_changed = false;
+    app->files.marker_options_changed = false;
 }
 
 // At launch: a marker left behind means the last session didn't end.
 void check_running_marker(App* app)
 {
     SettingsFile file = {};
-    if (app->running_marker_path.empty() || !host_fs_exists(app->running_marker_path.c_str()) ||
-        !settings_file_load(&file, app->running_marker_path.c_str()))
+    if (app->files.running_marker_path.empty() || !host_fs_exists(app->files.running_marker_path.c_str()) ||
+        !settings_file_load(&file, app->files.running_marker_path.c_str()))
     {
         return;
     }
@@ -346,10 +348,10 @@ void check_running_marker(App* app)
     char core[256] = {};
     if (core_path != nullptr && libretro_core_short_name(core_path, core, sizeof(core)))
     {
-        app->crashed_core = core;
-        app->crashed_after_options = changed != nullptr && std::strcmp(changed, "true") == 0;
+        app->files.crashed_core = core;
+        app->files.crashed_after_options = changed != nullptr && std::strcmp(changed, "true") == 0;
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "The last session with %s didn't end properly%s", core,
-                    app->crashed_after_options ? " (its options had been changed)" : "");
+                    app->files.crashed_after_options ? " (its options had been changed)" : "");
     }
 }
 
@@ -358,16 +360,16 @@ void check_running_marker(App* app)
 bool needs_safe_start(App* app, const FilePickerChoice* choice)
 {
     char core[256] = {};
-    if (app->crashed_core.empty() || !libretro_core_short_name(choice->core_path, core, sizeof(core)) ||
-        app->crashed_core != core)
+    if (app->files.crashed_core.empty() || !libretro_core_short_name(choice->core_path, core, sizeof(core)) ||
+        app->files.crashed_core != core)
     {
         return false;
     }
     std::vector<std::string> sections;
-    core_options_store_sections_of(&app->option_store, core, &sections);
+    core_options_store_sections_of(&app->files.option_store, core, &sections);
     if (sections.empty())
     {
-        app->crashed_core.clear();
+        app->files.crashed_core.clear();
         return false;
     }
     return true;
@@ -378,20 +380,20 @@ bool needs_safe_start(App* app, const FilePickerChoice* choice)
 // This game's section in frame_delay.cfg: "core/game" ("core" without content).
 std::string frame_delay_section(const App* app)
 {
-    std::string section = app->core_name;
-    if (app->game_name[0] != '\0')
+    std::string section = app->game.core_name;
+    if (app->game.game_name[0] != '\0')
     {
         section += "/";
-        section += app->game_name;
+        section += app->game.game_name;
     }
     return section;
 }
 
 void save_frame_delay_file(App* app)
 {
-    if (!app->frame_delay_saved_path.empty())
+    if (!app->files.frame_delay_saved_path.empty())
     {
-        settings_file_save(&app->frame_delay_saved, app->frame_delay_saved_path.c_str(),
+        settings_file_save(&app->files.frame_delay_saved, app->files.frame_delay_saved_path.c_str(),
                            "piccolo: automatic frame delay found per game (ms)");
     }
 }

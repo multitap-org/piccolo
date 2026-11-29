@@ -1,5 +1,7 @@
 #include "app_screenshots.h"
 
+#include "app.h"
+
 #include "app_files.h"
 #include "app_game.h"
 
@@ -23,10 +25,10 @@ static std::string screenshot_path(const App* app, const std::string& folder, co
         std::snprintf(stamp, sizeof(stamp), "%04d-%02d-%02d %02d-%02d-%02d", date.year, date.month, date.day,
                       date.hour, date.minute, date.second);
     }
-    const char* name = app->game_name;
+    const char* name = app->game.game_name;
     if (name[0] == '\0')
     {
-        name = app->core_name[0] != '\0' ? app->core_name : "piccolo";   // a core without content
+        name = app->game.core_name[0] != '\0' ? app->game.core_name : "piccolo";   // a core without content
     }
     std::string base = folder + "/" + name + " " + stamp + suffix;
     std::string path = base + ".png";
@@ -62,7 +64,7 @@ static bool raw_screenshot(App* app, const std::string& path)
     image.pixels = new uint8_t[size];
     std::memcpy(image.pixels, video->pixels, size);
     image.path = path;
-    return screenshot_writer_submit(&app->screenshot_writer, &image);
+    return screenshot_writer_submit(&app->screenshots.screenshot_writer, &image);
 }
 
 void take_screenshot(App* app)
@@ -71,13 +73,13 @@ void take_screenshot(App* app)
     {
         return;
     }
-    if (app->screenshot_gpu_pending || screenshot_writer_busy(&app->screenshot_writer))
+    if (app->screenshots.screenshot_gpu_pending || screenshot_writer_busy(&app->screenshots.screenshot_writer))
     {
         set_status(app, piccolo_text(&app->strings, Str::status_screenshot_busy));
         return;
     }
     std::string folder = folder_setting(app, PICCOLO_PATH_SCREENSHOTS, app->paths.screenshots);
-    if ((app->screenshot_writer.thread == nullptr && !screenshot_writer_create(&app->screenshot_writer)) ||
+    if ((app->screenshots.screenshot_writer.thread == nullptr && !screenshot_writer_create(&app->screenshots.screenshot_writer)) ||
         folder.empty() || !host_fs_make_directories(folder.c_str()))
     {
         set_status(app, piccolo_text(&app->strings, Str::status_screenshot_failed));
@@ -88,7 +90,7 @@ void take_screenshot(App* app)
     bool raw = both || std::strcmp(mode, "raw") == 0;
     bool gpu = both || !raw;
     std::string gpu_path = screenshot_path(app, folder, both ? " gpu" : "");
-    if (gpu && !video_output_request_capture(&app->video))
+    if (gpu && !video_output_request_capture(&app->picture.video))
     {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Screenshot: no GPU capture here; saving the RAW frame instead");
         gpu = false;
@@ -102,15 +104,15 @@ void take_screenshot(App* app)
     }
     if (gpu)
     {
-        app->screenshot_gpu_pending = true;
-        app->screenshot_gpu_path = gpu_path;
+        app->screenshots.screenshot_gpu_pending = true;
+        app->screenshots.screenshot_gpu_path = gpu_path;
     }
     if (!ok && !gpu)
     {
         set_status(app, piccolo_text(&app->strings, Str::status_screenshot_failed));
         return;
     }
-    screen_effects_shutter(&app->screen_effects, SDL_GetTicks());
+    screen_effects_shutter(&app->screenshots.screen_effects, SDL_GetTicks());
 }
 
 // Every frame, after the GPU work is recorded: a GPU capture that came back
@@ -119,12 +121,12 @@ void collect_screenshots(App* app)
 {
     if (!game_running(app))
     {
-        app->screenshot_gpu_pending = false;   // the game closed first: its capture is dropped when it comes
+        app->screenshots.screenshot_gpu_pending = false;   // the game closed first: its capture is dropped when it comes
     }
     VideoCapture capture = {};
-    if (video_output_take_capture(&app->video, &capture))
+    if (video_output_take_capture(&app->picture.video, &capture))
     {
-        if (app->screenshot_gpu_pending)
+        if (app->screenshots.screenshot_gpu_pending)
         {
             ScreenshotImage image = {};
             image.pixels = capture.pixels;   // handed over: the writer frees it
@@ -132,15 +134,15 @@ void collect_screenshots(App* app)
             image.height = capture.height;
             image.pitch = capture.pitch;
             image.format = capture.format == VideoCaptureFormat::bgra8 ? ScreenshotPixels::bgra8 : ScreenshotPixels::rgba8;
-            image.path = app->screenshot_gpu_path;
+            image.path = app->screenshots.screenshot_gpu_path;
             capture = VideoCapture{};
-            screenshot_writer_submit(&app->screenshot_writer, &image);
-            app->screenshot_gpu_pending = false;
+            screenshot_writer_submit(&app->screenshots.screenshot_writer, &image);
+            app->screenshots.screenshot_gpu_pending = false;
         }
         video_capture_free(&capture);
     }
     ScreenshotResult result = {};
-    while (screenshot_writer_poll(&app->screenshot_writer, &result))
+    while (screenshot_writer_poll(&app->screenshots.screenshot_writer, &result))
     {
         if (!result.ok)
         {

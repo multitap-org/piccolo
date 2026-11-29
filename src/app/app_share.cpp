@@ -3,6 +3,8 @@
 
 #include "app_share.h"
 
+#include "app.h"
+
 #include "app_files.h"
 #include "app_net.h"
 #include "app_ui_modes.h"
@@ -44,16 +46,16 @@ void share_folder_paths(const App* app, NetShareFolderPaths* paths)
 // and used from the next launch.
 const NetDeviceInfo* net_device_info(App* app)
 {
-    NetDeviceInfo* info = &app->net_info;
+    NetDeviceInfo* info = &app->share.net_info;
     std::snprintf(info->name, sizeof(info->name), "%s", settings_get_text(&app->settings, PICCOLO_NET_NAME));
     info->kind = NetAppKind::piccolo;
     info->offers = net_caps_ui_kind_offers(NetAppKind::piccolo);
     info->uses = net_caps_ui_kind_uses(NetAppKind::piccolo);
     NetBuildIdentity build;
     // (In the browser the page may still be hashing the program: asked again next time.)
-    if (!app->net_proof_tried && !app->paths.settings.empty() && net_build_find_program("piccolo", &build))
+    if (!app->share.net_proof_tried && !app->paths.settings.empty() && net_build_find_program("piccolo", &build))
     {
-        app->net_proof_tried = true;
+        app->share.net_proof_tried = true;
         build.app = "piccolo";
         build.version = PICCOLO_VERSION;
         build.target = build_target();   // as the release names its assets
@@ -70,12 +72,12 @@ const NetDeviceInfo* net_device_info(App* app)
 // and TOOLS > PAIR use the same one).
 bool start_share_link(App* app)
 {
-    if (!net_share_link_started(&app->share_link) && net_prepare(app))
+    if (!net_share_link_started(&app->share.share_link) && net_prepare(app))
     {
         std::string devices_path = app->paths.settings + "/net_devices.cfg";
-        net_share_link_start(&app->share_link, &app->net_identity, net_device_info(app), devices_path.c_str());
+        net_share_link_start(&app->share.share_link, &app->net.net_identity, net_device_info(app), devices_path.c_str());
     }
-    return net_share_link_started(&app->share_link);
+    return net_share_link_started(&app->share.share_link);
 }
 
 // --- TOOLS > PAIR and pairing requests --------------------------------------
@@ -84,9 +86,9 @@ bool start_share_link(App* app)
 // itself while open (pair_window.h).
 void pair_update(App* app)
 {
-    if (net_share_link_started(&app->share_link) && app->pair_window.open && !app->share_window.open)
+    if (net_share_link_started(&app->share.share_link) && app->share.pair_window.open && !app->share.share_window.open)
     {
-        net_share_link_status(&app->share_link, &app->share_status);
+        net_share_link_status(&app->share.share_link, &app->share.share_status);
     }
 }
 
@@ -95,17 +97,17 @@ void pair_update(App* app)
 // NetAccess, so under the network lock (the network thread waits meanwhile).
 void pair_apply(App* app, const PairWindowAction* action)
 {
-    pair_window_apply_device(&app->pair_window, action, &app->share_link, &app->share_status,
-                             settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share_window.open);
-    if (app->net_running)
+    pair_window_apply_device(&app->share.pair_window, action, &app->share.share_link, &app->share.share_status,
+                             settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.share_window.open);
+    if (app->net.net_running)
     {
         net_service_lock(&app->net_service);
-        pair_window_apply_code(&app->pair_window, action, &app->net_service.access);
+        pair_window_apply_code(&app->share.pair_window, action, &app->net_service.access);
         net_service_unlock(&app->net_service);
     }
     else
     {
-        pair_window_apply_code(&app->pair_window, action, nullptr);
+        pair_window_apply_code(&app->share.pair_window, action, nullptr);
     }
 }
 
@@ -116,15 +118,15 @@ void pair_expire(App* app)
 {
     uint64_t now_ms = SDL_GetTicks();
     // (The lock only when a NetAccess step waits: not taken every frame for nothing.)
-    if (app->net_running && (app->pair_window.request.active || app->pair_window.shown.active))
+    if (app->net.net_running && (app->share.pair_window.request.active || app->share.pair_window.shown.active))
     {
         net_service_lock(&app->net_service);
-        pair_window_expire(&app->pair_window, &app->share_link, &app->net_service.access, now_ms);
+        pair_window_expire(&app->share.pair_window, &app->share.share_link, &app->net_service.access, now_ms);
         net_service_unlock(&app->net_service);
     }
     else
     {
-        pair_window_expire(&app->pair_window, &app->share_link, nullptr, now_ms);
+        pair_window_expire(&app->share.pair_window, &app->share.share_link, nullptr, now_ms);
     }
 }
 
@@ -132,7 +134,7 @@ void pair_expire(App* app)
 // player is in the game with no window over it (pair_window.h).
 bool pair_request_in_game(const App* app)
 {
-    return game_has_keyboard(app) && !app->pair_window.open && !app->guest_window.open;
+    return game_has_keyboard(app) && !app->share.pair_window.open && !app->guest.guest_window.open;
 }
 
 // START held on any controller, for the pairing request's card: REMAP on a
@@ -163,14 +165,14 @@ void open_share_window(App* app)
 {
     NetShareFolderPaths paths;
     share_folder_paths(app, &paths);
-    net_share_set_folders(&app->share_folders, &paths);
+    net_share_set_folders(&app->share.share_folders, &paths);
     if (start_share_link(app))
     {
         // The paired piccolos' ONLINE / OFFLINE is asked through BEACON SERVER.
-        net_share_link_set_beacon(&app->share_link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
-        net_share_link_set_folders(&app->share_link, &paths);
+        net_share_link_set_beacon(&app->share.share_link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+        net_share_link_set_folders(&app->share.share_link, &paths);
     }
-    share_window_open(&app->share_window);
+    share_window_open(&app->share.share_window);
 }
 
 // What a copy that didn't go well says on SHARE's bottom line.
@@ -201,21 +203,21 @@ static Str share_done_text(NetShareStatus status)
 // to the connection in share_window_apply, after drawing).
 void share_update(App* app, ShareTransferLine* line)
 {
-    ShareWindow* window = &app->share_window;
-    NetShareLink* link = &app->share_link;
+    ShareWindow* window = &app->share.share_window;
+    NetShareLink* link = &app->share.share_link;
     if (!net_share_link_started(link))
     {
         return;
     }
     if (window->open)
     {
-        net_share_link_status(link, &app->share_status);
+        net_share_link_status(link, &app->share.share_status);
     }
-    bool connected = app->share_status.state == NetShareLinkState::ready &&
-                     (app->share_status.caps & NET_CAP_SHARE) != 0;
-    if (connected != app->share_connected)
+    bool connected = app->share.share_status.state == NetShareLinkState::ready &&
+                     (app->share.share_status.caps & NET_CAP_SHARE) != 0;
+    if (connected != app->share.share_connected)
     {
-        app->share_connected = connected;
+        app->share.share_connected = connected;
         share_window_remote_reset(window);   // a new piccolo, or none: its side starts over
     }
     std::string path;
@@ -229,10 +231,10 @@ void share_update(App* app, ShareTransferLine* line)
     {
         share_window_set_remote_list(window, path.c_str(), status, &entries);
     }
-    net_share_link_take_done(link, &app->share_done);
-    for (size_t i = 0; i < app->share_done.size(); i++)
+    net_share_link_take_done(link, &app->share.share_done);
+    for (size_t i = 0; i < app->share.share_done.size(); i++)
     {
-        const NetShareClientDone* done = &app->share_done[i];
+        const NetShareClientDone* done = &app->share.share_done[i];
         if (done->status == NetShareStatus::ok)
         {
             window->local.stale = true;   // a new file on one side
@@ -264,26 +266,26 @@ void share_update(App* app, ShareTransferLine* line)
     if (line->active)
     {
         uint64_t now = SDL_GetTicks();
-        if (progress.id != app->share_rate_id)
+        if (progress.id != app->share.share_rate_id)
         {
-            app->share_rate_id = progress.id;
-            app->share_rate_done = progress.done;
-            app->share_rate_ticks = now;
-            app->share_rate_kbps = 0;
+            app->share.share_rate_id = progress.id;
+            app->share.share_rate_done = progress.done;
+            app->share.share_rate_ticks = now;
+            app->share.share_rate_kbps = 0;
         }
-        else if (now - app->share_rate_ticks >= 1000)
+        else if (now - app->share.share_rate_ticks >= 1000)
         {
-            uint64_t bytes = progress.done - app->share_rate_done;
-            app->share_rate_kbps = static_cast<uint32_t>(bytes * 8 / (now - app->share_rate_ticks));
-            app->share_rate_done = progress.done;
-            app->share_rate_ticks = now;
+            uint64_t bytes = progress.done - app->share.share_rate_done;
+            app->share.share_rate_kbps = static_cast<uint32_t>(bytes * 8 / (now - app->share.share_rate_ticks));
+            app->share.share_rate_done = progress.done;
+            app->share.share_rate_ticks = now;
         }
         size_t slash = copy.remote.rfind('/');
         line->name = slash == std::string::npos ? copy.remote : copy.remote.substr(slash + 1);
         line->sending = copy.to_remote;
         line->done = progress.done;
         line->size = progress.size;
-        line->rate_kbps = app->share_rate_kbps;
+        line->rate_kbps = app->share.share_rate_kbps;
         line->queued = queued;
     }
 }
@@ -294,13 +296,13 @@ void share_update(App* app, ShareTransferLine* line)
 // stays connected.
 void share_pair(App* app, bool internet)
 {
-    pair_window_open(&app->pair_window, nullptr);
-    if (app->pair_window.mode != PairMode::device || app->pair_window.phase != PairDevicePhase::list)
+    pair_window_open(&app->share.pair_window, nullptr);
+    if (app->share.pair_window.mode != PairMode::device || app->share.pair_window.phase != PairDevicePhase::list)
     {
         return;
     }
-    app->pair_window.selected = internet ? -1 : app->share_window.found_selected;
-    app->pair_window.enter_selected = internet;
+    app->share.pair_window.selected = internet ? -1 : app->share.share_window.found_selected;
+    app->share.pair_window.enter_selected = internet;
     PairWindowAction pair_action = {};
     pair_action.press = PairWindowPress::pair;
     pair_action.mode = PairMode::device;

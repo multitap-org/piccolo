@@ -3,6 +3,8 @@
 
 #include "app_picture.h"
 
+#include "app.h"
+
 #include "app_files.h"
 #include "app_game.h"
 #include "app_shaders.h"
@@ -56,9 +58,9 @@ void update_window(App* app)
 void prepare_game_picture(App* app, UiView* view)
 {
     CoreSession* session = &app->session;
-    video_output_skip(&app->video);
+    video_output_skip(&app->picture.video);
     app->input.view_width = 0.0f;   // (until it is drawn)
-    app->shown_aspect = 0.0;
+    app->picture.shown_aspect = 0.0;
     if (!game_running(app) || !session->texture.has_content || session->texture.ui_texture == 0)
     {
         return;
@@ -72,12 +74,12 @@ void prepare_game_picture(App* app, UiView* view)
     input.core_aspect = static_cast<double>(session->host->av_info.geometry.aspect_ratio);
     input.window_width = static_cast<uint32_t>(screen_width);
     input.window_height = static_cast<uint32_t>(screen_height);
-    if (app->onscreen_pad.below)
+    if (app->input_state.onscreen_pad.below)
     {
         // Upright with the touch gamepad under it: the picture keeps the top.
-        input.window_height = static_cast<uint32_t>(app->onscreen_pad.picture_height);
+        input.window_height = static_cast<uint32_t>(app->input_state.onscreen_pad.picture_height);
     }
-    float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->dvr, app->ui_scale);
+    float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->game.dvr, app->ui_scale);
     if (strip > 0.0f && static_cast<float>(input.window_height) > strip)
     {
         // The DVR's strip at the bottom: the game shrinks into the space above.
@@ -87,7 +89,7 @@ void prepare_game_picture(App* app, UiView* view)
     // top, full width; sideways the left), centered at the top of it.
     float dvr_width = 0.0f;
     float dvr_height = 0.0f;
-    bool phone_dvr = app->phone_ui && dvr_widget_phone_game_area(&app->dvr, screen_width, screen_height, app->ui_scale,
+    bool phone_dvr = app->phone_ui && dvr_widget_phone_game_area(&app->game.dvr, screen_width, screen_height, app->ui_scale,
                                                                  static_cast<float>(input.core_aspect), &dvr_width,
                                                                  &dvr_height);
     if (phone_dvr)
@@ -112,17 +114,17 @@ void prepare_game_picture(App* app, UiView* view)
 
     // This frame's screen effect (the DVR's PLAY FROM HERE starts SNAP).
     ScreenEffectParams effect = {};
-    app->screen_effects.snap_on = settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_REWIND);
-    app->screen_effects.shutter_on = settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_SCREENSHOT);
-    screen_effects_update(&app->screen_effects, app->dvr.played_from_ms, SDL_GetTicks(),
+    app->screenshots.screen_effects.snap_on = settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_REWIND);
+    app->screenshots.screen_effects.shutter_on = settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_SCREENSHOT);
+    screen_effects_update(&app->screenshots.screen_effects, app->game.dvr.played_from_ms, SDL_GetTicks(),
                           settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS), &effect);
-    video_output_set_effect(&app->video, &effect);
+    video_output_set_effect(&app->picture.video, &effect);
 
     ViewportResult viewport = {};
     bool shown = false;
     if (viewport_compute(&input, &viewport))
     {
-        shown = video_output_prepare(&app->video, &app->shell, &session->texture, &viewport);
+        shown = video_output_prepare(&app->picture.video, &app->shell, &session->texture, &viewport);
     }
     if (shown)
     {
@@ -131,18 +133,18 @@ void prepare_game_picture(App* app, UiView* view)
         app->input.view_y = static_cast<float>(viewport.y);
         app->input.view_width = static_cast<float>(viewport.width);
         app->input.view_height = static_cast<float>(viewport.height);
-        app->view_source[0] = viewport.source_x;
-        app->view_source[1] = viewport.source_y;
-        app->view_source[2] = viewport.source_width;
-        app->view_source[3] = viewport.source_height;
-        app->view_frame[0] = input.frame_width;
-        app->view_frame[1] = input.frame_height;
+        app->picture.view_source[0] = viewport.source_x;
+        app->picture.view_source[1] = viewport.source_y;
+        app->picture.view_source[2] = viewport.source_width;
+        app->picture.view_source[3] = viewport.source_height;
+        app->picture.view_frame[0] = input.frame_width;
+        app->picture.view_frame[1] = input.frame_height;
         if (viewport.height > 0)
         {
-            app->shown_aspect = static_cast<double>(viewport.width) / static_cast<double>(viewport.height);
+            app->picture.shown_aspect = static_cast<double>(viewport.width) / static_cast<double>(viewport.height);
         }
         // The game view widget: behind every window, menu bar included.
-        view->game_shown = video_output_shown_image(&app->video, &session->texture, 0.0f, 0.0f, &view->game_image);
+        view->game_shown = video_output_shown_image(&app->picture.video, &session->texture, 0.0f, 0.0f, &view->game_image);
     }
 }
 
@@ -151,19 +153,19 @@ void prepare_game_picture(App* app, UiView* view)
 // SEARCH AGAIN: forget this game's delay and start the search over.
 void search_frame_delay_again(App* app)
 {
-    if (app->core_name[0] != '\0' &&
-        settings_file_remove(&app->frame_delay_saved, frame_delay_section(app).c_str(), "delay_ms"))
+    if (app->game.core_name[0] != '\0' &&
+        settings_file_remove(&app->files.frame_delay_saved, frame_delay_section(app).c_str(), "delay_ms"))
     {
         save_frame_delay_file(app);
     }
-    auto_frame_delay_reset(&app->auto_delay);
+    auto_frame_delay_reset(&app->picture.auto_delay);
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: searching again (automatic)");
 }
 
 // Does a streaming device's tuning decide the frame delay now (not "host")?
 bool stream_delay_overrides(const App* app)
 {
-    return app->stream_tuning_on && app->stream_tuning.delay != NetStreamDelay::host;
+    return app->remote.stream_tuning_on && app->remote.stream_tuning.delay != NetStreamDelay::host;
 }
 
 // The frame delay a streaming device asked for (stream_tuning): OFF, N ms or
@@ -171,33 +173,33 @@ bool stream_delay_overrides(const App* app)
 // local AUTO isn't fed (its minute starts over, as for a pause).
 static void stream_frame_delay(App* app)
 {
-    auto_frame_delay_interrupt(&app->auto_delay);
-    app->frame_delay_ms = 0;
+    auto_frame_delay_interrupt(&app->picture.auto_delay);
+    app->picture.frame_delay_ms = 0;
     bool applies = game_running(app) && !app->session.paused && !core_session_fast_forwarding(&app->session) &&
                    app->session.timing.effective == TimingMode::vsync &&
-                   app->stream_tuning.delay != NetStreamDelay::off;
+                   app->remote.stream_tuning.delay != NetStreamDelay::off;
     if (!applies)
     {
-        app->stream_delay_last_ns = 0;
-        auto_frame_delay_interrupt(&app->stream_auto_delay);
+        app->remote.stream_delay_last_ns = 0;
+        auto_frame_delay_interrupt(&app->remote.stream_auto_delay);
         return;
     }
-    uint32_t use = app->stream_tuning.delay_ms;
-    if (app->stream_tuning.delay == NetStreamDelay::automatic)
+    uint32_t use = app->remote.stream_tuning.delay_ms;
+    if (app->remote.stream_tuning.delay == NetStreamDelay::automatic)
     {
         // The player is on the phone: focus doesn't matter here, the menu does.
         if (app->ui_derived.frame_delay_interrupt)
         {
-            auto_frame_delay_interrupt(&app->stream_auto_delay);
+            auto_frame_delay_interrupt(&app->remote.stream_auto_delay);
         }
         uint64_t now = SDL_GetTicksNS();
         double elapsed =
-            app->stream_delay_last_ns > 0 ? static_cast<double>(now - app->stream_delay_last_ns) / 1e9 : 0.0;
-        app->stream_delay_last_ns = now;
-        use = auto_frame_delay_update(&app->stream_auto_delay, app->session.timing.missed, elapsed,
+            app->remote.stream_delay_last_ns > 0 ? static_cast<double>(now - app->remote.stream_delay_last_ns) / 1e9 : 0.0;
+        app->remote.stream_delay_last_ns = now;
+        use = auto_frame_delay_update(&app->remote.stream_auto_delay, app->session.timing.missed, elapsed,
                                       auto_frame_delay_start_ms(app->session.timing.display_hz));
     }
-    app->frame_delay_ms = use;
+    app->picture.frame_delay_ms = use;
     if (use > 0)
     {
         SDL_DelayPrecise(static_cast<Uint64>(use) * 1000000u);
@@ -223,7 +225,7 @@ void frame_delay(App* app)
     bool automatic = settings_get_bool(&app->settings, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
     int32_t manual_ms = settings_get_int(&app->settings, PICCOLO_LATENCY_FRAME_DELAY);
     bool waits = settings_get_bool(&app->settings, PICCOLO_LATENCY_WAIT_FOR_PRESENT);
-    app->frame_delay_ms = 0;
+    app->picture.frame_delay_ms = 0;
     // Not while fast-forwarding: the delay would eat the time fast forward runs
     // extra frames in, and those loops say nothing about this game's pacing
     // (AUTO's minute starts over, like a pause; the delay comes back after).
@@ -232,8 +234,8 @@ void frame_delay(App* app)
                    app->session.timing.effective == TimingMode::vsync && (automatic || manual_ms > 0);
     if (!applies)
     {
-        app->delay_last_ns = 0;
-        auto_frame_delay_interrupt(&app->auto_delay);
+        app->picture.delay_last_ns = 0;
+        auto_frame_delay_interrupt(&app->picture.auto_delay);
         return;
     }
     uint32_t use = static_cast<uint32_t>(manual_ms > 0 ? manual_ms : 0);
@@ -241,26 +243,26 @@ void frame_delay(App* app)
     {
         if (app->ui_derived.frame_delay_interrupt || !app->window_focused)
         {
-            auto_frame_delay_interrupt(&app->auto_delay);
+            auto_frame_delay_interrupt(&app->picture.auto_delay);
         }
         uint64_t now = SDL_GetTicksNS();
-        double elapsed = app->delay_last_ns > 0 ? static_cast<double>(now - app->delay_last_ns) / 1e9 : 0.0;
-        app->delay_last_ns = now;
-        if (!app->auto_delay.started && app->core_name[0] != '\0')
+        double elapsed = app->picture.delay_last_ns > 0 ? static_cast<double>(now - app->picture.delay_last_ns) / 1e9 : 0.0;
+        app->picture.delay_last_ns = now;
+        if (!app->picture.auto_delay.started && app->game.core_name[0] != '\0')
         {
             // Found before for this game: locked at it from the start.
-            const char* saved = settings_file_get(&app->frame_delay_saved, frame_delay_section(app).c_str(), "delay_ms");
+            const char* saved = settings_file_get(&app->files.frame_delay_saved, frame_delay_section(app).c_str(), "delay_ms");
             long ms = saved != nullptr ? std::strtol(saved, nullptr, 10) : -1;
             if (ms >= 0 && ms <= 1000)
             {
-                auto_frame_delay_restore(&app->auto_delay, static_cast<uint32_t>(ms));
+                auto_frame_delay_restore(&app->picture.auto_delay, static_cast<uint32_t>(ms));
                 SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: %ld ms, found before for this game (automatic)", ms);
             }
         }
-        bool started = app->auto_delay.started;
-        uint32_t before = app->auto_delay.delay_ms;
-        bool was_locked = app->auto_delay.locked;
-        use = auto_frame_delay_update(&app->auto_delay, app->session.timing.missed, elapsed,
+        bool started = app->picture.auto_delay.started;
+        uint32_t before = app->picture.auto_delay.delay_ms;
+        bool was_locked = app->picture.auto_delay.locked;
+        use = auto_frame_delay_update(&app->picture.auto_delay, app->session.timing.missed, elapsed,
                                       auto_frame_delay_start_ms(app->session.timing.display_hz));
         if (!started)
         {
@@ -270,19 +272,19 @@ void frame_delay(App* app)
         {
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: %u -> %u ms (automatic)", before, use);
         }
-        if (app->auto_delay.locked && !was_locked)
+        if (app->picture.auto_delay.locked && !was_locked)
         {
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: locked at %u ms", use);
-            if (app->core_name[0] != '\0')
+            if (app->game.core_name[0] != '\0')
             {
                 char number[16] = {};
                 std::snprintf(number, sizeof(number), "%u", use);
-                settings_file_set(&app->frame_delay_saved, frame_delay_section(app).c_str(), "delay_ms", number);
+                settings_file_set(&app->files.frame_delay_saved, frame_delay_section(app).c_str(), "delay_ms", number);
                 save_frame_delay_file(app);
             }
         }
     }
-    app->frame_delay_ms = use;
+    app->picture.frame_delay_ms = use;
     if (use > 0)
     {
         SDL_DelayPrecise(static_cast<Uint64>(use) * 1000000u);
@@ -318,8 +320,8 @@ uint32_t menu_backdrop(const App* app)
     piccolo_settings_palette(&app->settings, &palette);
     uint32_t transparency = palette.background_transparency > 100 ? 100 : palette.background_transparency;
     // (Not DEBUG: it's watched while playing.)
-    bool window_over_game = app->pair_window.open || app->guest_window.open ||
-                            (app->pair_window.request.active && !pair_request_in_game(app));
+    bool window_over_game = app->share.pair_window.open || app->guest.guest_window.open ||
+                            (app->share.pair_window.request.active && !pair_request_in_game(app));
     // (No game: the screen is that color already, background_over_black.)
     if ((!ui_is_up(app) && !window_over_game) || transparency >= 100 || !game_running(app))
     {
@@ -340,32 +342,32 @@ uint32_t menu_backdrop(const App* app)
 void hud_fill(App* app, UiView* view)
 {
     uint64_t now_ms = SDL_GetTicks();
-    hud_view_clear(&app->hud);
+    hud_view_clear(&app->picture.hud);
     StateFacts facts = {};
     facts.paused = game_running(app) && app->session.paused;
-    facts.rewinding = app->dvr.open;
+    facts.rewinding = app->game.dvr.open;
     facts.fast_forwarding = game_running(app) && core_session_fast_forwarding(&app->session);
-    facts.played_from_ms = app->dvr.played_from_ms;
-    facts.resumed_ms = app->resumed_ms;
-    state_widget_add_hud(&app->state_icons, &facts, &app->hud, now_ms);
-    dvr_widget_add_hud(&app->dvr, &app->hud, now_ms);
-    remap_widget_add_hud(&app->remap, &app->strings, &app->hud, now_ms);
-    guest_window_add_hud(&app->guest_window, &app->strings, &app->hud, now_ms);
-    pair_window_add_hud(&app->pair_window, &app->strings, pair_request_in_game(app), &app->hud, now_ms);
-    debug_preview_add_hud(&app->debug_previews, &app->strings, &app->hud, now_ms);
-    message_widget_add_hud(&app->messages, &app->hud, now_ms);
+    facts.played_from_ms = app->game.dvr.played_from_ms;
+    facts.resumed_ms = app->game.resumed_ms;
+    state_widget_add_hud(&app->picture.state_icons, &facts, &app->picture.hud, now_ms);
+    dvr_widget_add_hud(&app->game.dvr, &app->picture.hud, now_ms);
+    remap_widget_add_hud(&app->input_state.remap, &app->strings, &app->picture.hud, now_ms);
+    guest_window_add_hud(&app->guest.guest_window, &app->strings, &app->picture.hud, now_ms);
+    pair_window_add_hud(&app->share.pair_window, &app->strings, pair_request_in_game(app), &app->picture.hud, now_ms);
+    debug_preview_add_hud(&app->debug.debug_previews, &app->strings, &app->picture.hud, now_ms);
+    message_widget_add_hud(&app->game.messages, &app->picture.hud, now_ms);
 
     float block = static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);
     HudArea area = {};
     area.right = view->screen_width / block;
     area.top = 0.0f;
     area.bottom = view->screen_height / block - HUD_VIEW_MARGIN;
-    float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->dvr, app->ui_scale) / block;
+    float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->game.dvr, app->ui_scale) / block;
     if (strip > 0.0f && view->screen_height / block - strip - HUD_VIEW_GAP < area.bottom)
     {
         area.bottom = view->screen_height / block - strip - HUD_VIEW_GAP;
     }
-    view->hud = &app->hud;
+    view->hud = &app->picture.hud;
     view->hud_area = area;
     view->hud_now_ms = now_ms;
 }
@@ -380,40 +382,40 @@ constexpr uint64_t SNOW_DATE_CHECK_MS = 60 * 1000;
 void snow_fill(App* app, UiView* view)
 {
     uint64_t now_ms = SDL_GetTicks();
-    if (app->snow_date_checked_ms == 0 || now_ms - app->snow_date_checked_ms >= SNOW_DATE_CHECK_MS)
+    if (app->picture.snow_date_checked_ms == 0 || now_ms - app->picture.snow_date_checked_ms >= SNOW_DATE_CHECK_MS)
     {
-        app->snow_date_checked_ms = now_ms > 0 ? now_ms : 1;
+        app->picture.snow_date_checked_ms = now_ms > 0 ? now_ms : 1;
         SDL_Time time = 0;
         SDL_DateTime date = {};
         if (SDL_GetCurrentTime(&time) && SDL_TimeToDateTime(time, &date, true))
         {
-            app->snow_in_season = snow_view_in_season(date.month, date.day);
-            app->snow_sleigh_day = snow_view_is_sleigh_day(date.month, date.day);
+            app->picture.snow_in_season = snow_view_in_season(date.month, date.day);
+            app->picture.snow_sleigh_day = snow_view_is_sleigh_day(date.month, date.day);
         }
     }
-    bool wanted = app->snow_in_season;
-    if (app->snow_debug == DebugSnow::on)
+    bool wanted = app->picture.snow_in_season;
+    if (app->picture.snow_debug == DebugSnow::on)
     {
         wanted = true;
     }
-    else if (app->snow_debug == DebugSnow::off)
+    else if (app->picture.snow_debug == DebugSnow::off)
     {
         wanted = false;
     }
     bool shown = wanted && (view->menu_shown || app->ui.mode == UiMode::widget);
-    if (shown && !app->snow_was_shown)
+    if (shown && !app->picture.snow_was_shown)
     {
-        if (!app->snow_started)
+        if (!app->picture.snow_started)
         {
-            snow_view_start(&app->snow, static_cast<uint32_t>(SDL_GetPerformanceCounter()));
-            app->snow_started = true;
+            snow_view_start(&app->picture.snow, static_cast<uint32_t>(SDL_GetPerformanceCounter()));
+            app->picture.snow_started = true;
         }
         else
         {
-            snow_view_restart(&app->snow);
+            snow_view_restart(&app->picture.snow);
         }
     }
-    app->snow_was_shown = shown;
+    app->picture.snow_was_shown = shown;
     view->snow = nullptr;
     if (!shown)
     {
@@ -423,8 +425,8 @@ void snow_fill(App* app, UiView* view)
     // Whole retro pixels, the last one cut by the screen's edge included.
     int32_t width = static_cast<int32_t>(std::ceil(view->screen_width / block));
     int32_t height = static_cast<int32_t>(std::ceil(view->screen_height / block));
-    snow_view_set_area(&app->snow, width, height);
-    snow_view_set_sleigh_day(&app->snow, app->snow_sleigh_day);
-    snow_view_update(&app->snow, now_ms);
-    view->snow = &app->snow;
+    snow_view_set_area(&app->picture.snow, width, height);
+    snow_view_set_sleigh_day(&app->picture.snow, app->picture.snow_sleigh_day);
+    snow_view_update(&app->picture.snow, now_ms);
+    view->snow = &app->picture.snow;
 }

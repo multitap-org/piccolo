@@ -2,7 +2,20 @@
 
 // (app_ui_modes.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_types.h"
+
+struct App;
+
+// What has the screen and the input: what app_ui_modes.cpp keeps between frames (app->modes).
+struct AppModes
+{
+    // What was last followed of app->ui (ui_mode.h: GAME, a window widget or
+    // MAIN MENU has the screen and the input).
+    uint32_t    ui_changes_seen = 0;               // ui.changes already followed (ui_follow_changes)
+    UiWidget    ui_widget_applied = UiWidget::none; // the widget the windows were last set up for
+    QuickMenu quick_menu;              // F1 while a game runs: the actions (a window widget)
+    CoreConfigWindow core_config;      // CORE CONFIGURATION: the core's options, controls, shader (a MAIN MENU window)
+};
 
 // Windows and input grabs
 UiGrab grab_now(const App* app);

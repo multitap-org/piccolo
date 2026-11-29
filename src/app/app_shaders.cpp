@@ -3,6 +3,8 @@
 
 #include "app_shaders.h"
 
+#include "app.h"
+
 #include "app_files.h"
 
 // --- The stages -------------------------------------------------------------
@@ -22,9 +24,9 @@ static void shader_layers_read(const App* app, bool set[3], std::string value[3]
 
 static bool shader_failed_before(const App* app, const std::string& path)
 {
-    for (size_t i = 0; i < app->shader_failed.size(); i++)
+    for (size_t i = 0; i < app->shaders.shader_failed.size(); i++)
     {
-        if (app->shader_failed[i] == path)
+        if (app->shaders.shader_failed[i] == path)
         {
             return true;
         }
@@ -49,17 +51,17 @@ static bool shader_fits(const App* app, const std::string& path)
 
 static void load_shader_stage(App* app, uint32_t stage, const std::string& path)
 {
-    if (video_output_stage_preset(&app->video, stage) == path || shader_failed_before(app, path))
+    if (video_output_stage_preset(&app->picture.video, stage) == path || shader_failed_before(app, path))
     {
         return;
     }
-    if (!video_output_load_stage(&app->video, &app->shader_library, &app->shell, stage, path.c_str()))
+    if (!video_output_load_stage(&app->picture.video, &app->shaders.shader_library, &app->shell, stage, path.c_str()))
     {
-        app->shader_failed.push_back(path);
+        app->shaders.shader_failed.push_back(path);
     }
     if (stage == 0)
     {
-        app->pass0_stale = true;
+        app->shaders.pass0_stale = true;
     }
 }
 
@@ -70,7 +72,7 @@ static void load_shader_stage(App* app, uint32_t stage, const std::string& path)
 void update_shader_stages(App* app, ViewportFilter filter)
 {
     // Vulkan's presets need librashader; OpenGL ES's are ours.
-    if (app->shell.api == GpuApi::vulkan && !app->shader_library.loaded)
+    if (app->shell.api == GpuApi::vulkan && !app->shaders.shader_library.loaded)
     {
         return;
     }
@@ -78,72 +80,72 @@ void update_shader_stages(App* app, ViewportFilter filter)
     // A preset applied while this game runs is checked for speed; the one a
     // game starts with (its core / game layers) isn't: that's not a change
     // made now, and there's nothing to revert to.
-    bool new_game = app->shader_layers_start != app->game_starts;
-    if (new_game || app->shader_preset_seen != preset)
+    bool new_game = app->shaders.shader_layers_start != app->files.game_starts;
+    if (new_game || app->shaders.shader_preset_seen != preset)
     {
-        if (!new_game && preset[0] != '\0' && !app->shader_reverted)
+        if (!new_game && preset[0] != '\0' && !app->shaders.shader_reverted)
         {
             // Changed again while a check runs: REVERT still goes back to
             // before the first change (the last preset that was fine).
-            if (app->shader_check.state == ShaderCheckState::idle)
+            if (app->shaders.shader_check.state == ShaderCheckState::idle)
             {
                 for (uint32_t i = 0; i < 3; i++)
                 {
-                    app->shader_revert_set[i] = app->shader_layer_set[i];
-                    app->shader_revert_value[i] = app->shader_layer_value[i];
+                    app->shaders.shader_revert_set[i] = app->shaders.shader_layer_set[i];
+                    app->shaders.shader_revert_value[i] = app->shaders.shader_layer_value[i];
                 }
             }
-            shader_check_start(&app->shader_check);
+            shader_check_start(&app->shaders.shader_check);
         }
         else
         {
-            shader_check_stop(&app->shader_check);
+            shader_check_stop(&app->shaders.shader_check);
         }
-        shader_layers_read(app, app->shader_layer_set, app->shader_layer_value);
-        app->shader_layers_start = app->game_starts;
-        app->shader_reverted = false;
+        shader_layers_read(app, app->shaders.shader_layer_set, app->shaders.shader_layer_value);
+        app->shaders.shader_layers_start = app->files.game_starts;
+        app->shaders.shader_reverted = false;
     }
-    if (app->shader_preset_seen != preset)
+    if (app->shaders.shader_preset_seen != preset)
     {
-        app->shader_preset_seen = preset;   // a new choice: everything may be tried again
-        app->shader_failed.clear();
+        app->shaders.shader_preset_seen = preset;   // a new choice: everything may be tried again
+        app->shaders.shader_failed.clear();
     }
-    load_shader_stage(app, 0, app->shader_pass0_path);
-    const std::string* scale = &app->shader_scale_paths[static_cast<uint32_t>(filter)];
-    if (preset[0] != '\0' && shader_fits(app, app->shader_preset_seen) &&
-        !shader_failed_before(app, app->shader_preset_seen))
+    load_shader_stage(app, 0, app->shaders.shader_pass0_path);
+    const std::string* scale = &app->shaders.shader_scale_paths[static_cast<uint32_t>(filter)];
+    if (preset[0] != '\0' && shader_fits(app, app->shaders.shader_preset_seen) &&
+        !shader_failed_before(app, app->shaders.shader_preset_seen))
     {
-        load_shader_stage(app, 1, app->shader_preset_seen);
+        load_shader_stage(app, 1, app->shaders.shader_preset_seen);
     }
     else
     {
         load_shader_stage(app, 1, *scale);
     }
 
-    if (!video_output_stage_loaded(&app->video, 0))
+    if (!video_output_stage_loaded(&app->picture.video, 0))
     {
         return;
     }
     for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
     {
         float value = static_cast<float>(settings_get_real(&app->settings, PICCOLO_PASS0_CONTROLS[i].key));
-        if (app->pass0_stale || value != app->pass0_applied[i])
+        if (app->shaders.pass0_stale || value != app->shaders.pass0_applied[i])
         {
-            video_output_set_param(&app->video, &app->shader_library, &app->shell, 0, PICCOLO_PASS0_CONTROLS[i].param, value);
-            app->pass0_applied[i] = value;
+            video_output_set_param(&app->picture.video, &app->shaders.shader_library, &app->shell, 0, PICCOLO_PASS0_CONTROLS[i].param, value);
+            app->shaders.pass0_applied[i] = value;
         }
     }
     float profile[PICCOLO_PROFILE_PARAM_COUNT] = {};
     piccolo_color_profile_params(&app->settings, profile);
     for (uint32_t i = 0; i < PICCOLO_PROFILE_PARAM_COUNT; i++)
     {
-        if (app->pass0_stale || profile[i] != app->profile_applied[i])
+        if (app->shaders.pass0_stale || profile[i] != app->shaders.profile_applied[i])
         {
-            video_output_set_param(&app->video, &app->shader_library, &app->shell, 0, PICCOLO_PROFILE_PARAM_NAMES[i], profile[i]);
-            app->profile_applied[i] = profile[i];
+            video_output_set_param(&app->picture.video, &app->shaders.shader_library, &app->shell, 0, PICCOLO_PROFILE_PARAM_NAMES[i], profile[i]);
+            app->shaders.profile_applied[i] = profile[i];
         }
     }
-    app->pass0_stale = false;
+    app->shaders.pass0_stale = false;
 }
 
 // --- The slow preset question -----------------------------------------------
@@ -151,30 +153,30 @@ void update_shader_stages(App* app, ViewportFilter filter)
 // The slow shader question is up (shader_check.h).
 bool shader_check_asking(const App* app)
 {
-    return app->shader_check.state == ShaderCheckState::asking;
+    return app->shaders.shader_check.state == ShaderCheckState::asking;
 }
 
 // KEEP: nothing changes. REVERT: every layer's preset setting as before the
 // change, saved. Either way the check is over until the next change.
 void shader_check_answer(App* app, ShaderCheckChoice choice)
 {
-    shader_check_stop(&app->shader_check);
+    shader_check_stop(&app->shaders.shader_check);
     if (choice != ShaderCheckChoice::revert)
     {
         return;
     }
     for (uint32_t i = 0; i < 3; i++)
     {
-        if (app->shader_revert_set[i])
+        if (app->shaders.shader_revert_set[i])
         {
-            settings_set(&app->settings, SHADER_LAYERS[i], PICCOLO_VIDEO_SHADER_PRESET, app->shader_revert_value[i].c_str());
+            settings_set(&app->settings, SHADER_LAYERS[i], PICCOLO_VIDEO_SHADER_PRESET, app->shaders.shader_revert_value[i].c_str());
         }
         else
         {
             settings_reset(&app->settings, SHADER_LAYERS[i], PICCOLO_VIDEO_SHADER_PRESET);
         }
     }
-    app->shader_reverted = true;
+    app->shaders.shader_reverted = true;
     save_settings(app);
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Shader preset too slow: reverted");
 }
@@ -203,11 +205,11 @@ void measure_shader_check(App* app)
         return;
     }
     bool sample = !core_session_fast_forwarding(&app->session);
-    if (shader_check_loop(&app->shader_check, sample, SDL_GetTicksNS(), 1e9 / hz))
+    if (shader_check_loop(&app->shaders.shader_check, sample, SDL_GetTicksNS(), 1e9 / hz))
     {
-        app->shader_check_asked_ms = SDL_GetTicks();
+        app->shaders.shader_check_asked_ms = SDL_GetTicks();
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Shader preset too slow: %.1f fps, target %.1f",
-                    1e9 / app->shader_check.measured_ns, hz);
+                    1e9 / app->shaders.shader_check.measured_ns, hz);
     }
 }
 
@@ -220,14 +222,14 @@ void open_shader_picker(App* app, SettingLayer scope)
 {
     std::string folder = settings_get_at(&app->settings, scope, PICCOLO_VIDEO_SHADER_PRESET, nullptr);
     size_t slash = folder.find_last_of("/\\");
-    folder = slash == std::string::npos || !shader_fits(app, folder) ? app->shader_presets_folder
+    folder = slash == std::string::npos || !shader_fits(app, folder) ? app->shaders.shader_presets_folder
                                                                       : folder.substr(0, slash);
     if (!host_fs_exists(folder.c_str()))
     {
-        folder = app->shader_presets_folder;
+        folder = app->shaders.shader_presets_folder;
     }
-    app->shader_picker_scope = scope;
-    file_picker_open_shader(&app->shader_picker, folder.c_str(), shader_extension(app));
+    app->shaders.shader_picker_scope = scope;
+    file_picker_open_shader(&app->shaders.shader_picker, folder.c_str(), shader_extension(app));
 }
 
 // CORE CONFIGURATION > SHADER > CHOOSE's picker (drawn over that window):
@@ -235,13 +237,13 @@ void open_shader_picker(App* app, SettingLayer scope)
 void shader_picker_apply(App* app, const FilePickerAction* action)
 {
     FilePickerChoice choice = {};
-    if (!file_picker_apply(&app->shader_picker, action, &app->catalog, &choice))
+    if (!file_picker_apply(&app->shaders.shader_picker, action, &app->game.catalog, &choice))
     {
         return;
     }
     // NONE: no preset at this scope. Globally that's the default; a core or
     // game says it explicitly, so a global preset doesn't apply there.
-    SettingLayer scope = app->shader_picker_scope;
+    SettingLayer scope = app->shaders.shader_picker_scope;
     if (choice.content_path[0] != '\0' || scope != SettingLayer::global)
     {
         settings_set(&app->settings, scope, PICCOLO_VIDEO_SHADER_PRESET, choice.content_path);

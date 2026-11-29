@@ -1,5 +1,7 @@
 #include "app_ui.h"
 
+#include "app.h"
+
 #include "app_continue.h"
 #include "app_debug.h"
 #include "app_files.h"
@@ -33,14 +35,14 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         float aspect = geometry->aspect_ratio > 0.0f ? geometry->aspect_ratio
                      : geometry->base_height > 0 ? static_cast<float>(geometry->base_width) / static_cast<float>(geometry->base_height)
                                                  : 4.0f / 3.0f;
-        onscreen_pad_place(&app->onscreen_pad, app->ui_derived.overlay_active, aspect, view->screen_width,
+        onscreen_pad_place(&app->input_state.onscreen_pad, app->ui_derived.overlay_active, aspect, view->screen_width,
                            view->screen_height);
     }
     prepare_game_picture(app, view);   // background, behind everything
     continue_card_update(app, view);
     // The browser's page: its strip hides while a game is played, and an
     // upright phone gives the picture only the height its shape needs.
-    web_pad_tell_page(game_has_keyboard(app), app->shown_aspect);
+    web_pad_tell_page(game_has_keyboard(app), app->picture.shown_aspect);
     web_pad_set_vibrate(settings_get_bool(&app->settings, PICCOLO_TOUCH_PAD_VIBRATE));
     // The touch gamepad over the game, a GAME-mode device (it takes touches
     // only in GAME), or its EDIT LAYOUT (MAIN MENU's top window, drawn by
@@ -52,11 +54,11 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // SUPER NINTENDO in their MINIMAL arrangement), else the RetroPad.
     {
         const char* style = settings_get_text(&app->settings, PICCOLO_TOUCH_PAD_STYLE);
-        const InputLayout* layout = style[0] == '\0' ? auto_layout(app) : find_layout_by_name(&app->layouts, style);
+        const InputLayout* layout = style[0] == '\0' ? auto_layout(app) : find_layout_by_name(&app->files.layouts, style);
         std::string made_from = style[0] == '\0' ? "AUTO:" + (layout != nullptr ? layout->id : std::string()) : style;
-        if (app->onscreen_pad.style_name != made_from)
+        if (app->input_state.onscreen_pad.style_name != made_from)
         {
-            onscreen_pad_set_style(&app->onscreen_pad, layout, made_from.c_str());
+            onscreen_pad_set_style(&app->input_state.onscreen_pad, layout, made_from.c_str());
         }
     }
     // The page pad's burger menu (the browser, no keyboard needed): MAIN MENU
@@ -104,71 +106,71 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // SETTINGS > NETWORK's hosts list (our client side): SHARE's connection
     // knows it, started for it.
     frame->hosts_known = false;
-    if (app->settings_window.open && app->settings_window.tab == SettingsTab::network && start_share_link(app))
+    if (app->settings_state.settings_window.open && app->settings_state.settings_window.tab == SettingsTab::network && start_share_link(app))
     {
-        net_share_link_status(&app->share_link, &view->settings_hosts);
-        net_share_link_set_beacon(&app->share_link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+        net_share_link_status(&app->share.share_link, &view->settings_hosts);
+        net_share_link_set_beacon(&app->share.share_link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
         frame->hosts_known = true;
     }
-    settings_window_update(&app->settings_window, &app->settings, app->core_name, app->game_name);
-    file_picker_update(&app->picker, &app->catalog);
-    quick_menu_update(&app->quick_menu, &app->session);
+    settings_window_update(&app->settings_state.settings_window, &app->settings, app->game.core_name, app->game.game_name);
+    file_picker_update(&app->settings_state.picker, &app->game.catalog);
+    quick_menu_update(&app->modes.quick_menu, &app->session);
     if (!game_running(app))
     {
-        app->core_config.open = false;   // the core it configured is gone
+        app->modes.core_config.open = false;   // the core it configured is gone
     }
     frame->config_now = SDL_GetTicks();
-    core_config_window_update(&app->core_config, &app->input, app->session.host, &app->settings, &app->strings,
-                              app->core_name, app->game_name, frame->config_now);
-    file_picker_update(&app->shader_picker, &app->catalog);
+    core_config_window_update(&app->modes.core_config, &app->input, app->session.host, &app->settings, &app->strings,
+                              app->game.core_name, app->game.game_name, frame->config_now);
+    file_picker_update(&app->shaders.shader_picker, &app->game.catalog);
     frame->dvr_now = SDL_GetTicks();
-    dvr_widget_name_keys(&app->dvr, &app->input, &app->input_sdl, &app->layouts);
-    dvr_widget_prepare(&app->dvr, &app->strings, app->onscreen_pad.touch_screen, frame->dvr_now);
+    dvr_widget_name_keys(&app->game.dvr, &app->input, &app->input_state.input_sdl, &app->files.layouts);
+    dvr_widget_prepare(&app->game.dvr, &app->strings, app->input_state.onscreen_pad.touch_screen, frame->dvr_now);
     // The core downloader: pick up what finished; the catalog sees
     // installed or removed cores right away.
-    core_updater_poll(&app->core_updater);
-    if (app->core_updater.cores_changed)
+    core_updater_poll(&app->settings_state.core_updater);
+    if (app->settings_state.core_updater.cores_changed)
     {
-        app->core_updater.cores_changed = false;
-        core_catalog_scan(&app->catalog, game_running(app) ? app->session.host : nullptr);
+        app->settings_state.core_updater.cores_changed = false;
+        core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
     }
-    cores_window_update(&app->cores_window, &app->core_updater, &app->settings, app->running_core_file);
+    cores_window_update(&app->settings_state.cores_window, &app->settings_state.core_updater, &app->settings, app->game.running_core_file);
     // SHARE: this side from our folders, the other from the connection.
-    if (app->share_window.open)
+    if (app->share.share_window.open)
     {
         share_update(app, &view->share_line);
         const NetShareLinkStatus* share_link = nullptr;   // nullptr: no connection
-        if (net_share_link_started(&app->share_link))
+        if (net_share_link_started(&app->share.share_link))
         {
-            share_link = &app->share_status;
+            share_link = &app->share.share_status;
         }
-        app->share_window.mirror_folders = settings_get_bool(&app->settings, PICCOLO_SHARE_MIRROR_FOLDERS);
-        share_window_update(&app->share_window, &app->share_folders, share_link);
+        app->share.share_window.mirror_folders = settings_get_bool(&app->settings, PICCOLO_SHARE_MIRROR_FOLDERS);
+        share_window_update(&app->share.share_window, &app->share.share_folders, share_link);
     }
     // TOOLS > PAIR... (PAIR WITH A HOST on SHARE's connection). Also while
     // closed: a request opens it. However it opened (the menu, SHARE's PAIR,
     // a request, a pairing), FILE TRANSFER's connection starts here, the one
     // place, so PAIR WITH A HOST never finds it missing.
-    if (app->pair_window.open)
+    if (app->share.pair_window.open)
     {
         start_share_link(app);
     }
     pair_update(app);
     {
         const NetShareLinkStatus* pair_link = nullptr;   // nullptr: networking couldn't start
-        if (net_share_link_started(&app->share_link))
+        if (net_share_link_started(&app->share.share_link))
         {
-            pair_link = &app->share_status;
+            pair_link = &app->share.share_status;
         }
-        pair_window_update(&app->pair_window, pair_link, pair_request_in_game(app), SDL_GetTicks());
+        pair_window_update(&app->share.pair_window, pair_link, pair_request_in_game(app), SDL_GetTicks());
     }
     // The debug window's preview of a window ends when the real one opens.
-    debug_preview_update(&app->debug_previews, app->pair_window.open, app->about_window.open, app->guest_window.open,
-                         app->quick_menu.open, app->settings_error_open, app->ports_widget.open, app->dvr.open);
+    debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
+                         app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open);
     frame->input_now = SDL_GetTicks();
-    input_window_update(&app->input_window, &app->input, frame->input_now);
+    input_window_update(&app->input_state.input_window, &app->input, frame->input_now);
     frame->map_now = SDL_GetTicks();
-    map_window_update(&app->map_window, &app->input, frame->map_now);
+    map_window_update(&app->input_state.map_window, &app->input, frame->map_now);
 }
 
 // The phone's HOME and ☰ (mobile_home.h). HOME while no game runs; ☰ over
@@ -177,19 +179,19 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
 static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
 {
     bool running = game_running(app);
-    bool nothing_open = app->ui.window_count == 0 && !app->pair_window.open && !app->guest_window.open &&
-                        !debug_preview_shown(&app->debug_previews);
+    bool nothing_open = app->ui.window_count == 0 && !app->share.pair_window.open && !app->guest.guest_window.open &&
+                        !debug_preview_shown(&app->debug.debug_previews);
     state->strings = &app->strings;
-    state->home_shown = main_menu && !running && !debug_preview_covers_screen(&app->debug_previews);
+    state->home_shown = main_menu && !running && !debug_preview_covers_screen(&app->debug.debug_previews);
     state->menu_in_game = main_menu && running && nothing_open;
-    state->menu_shown = nothing_open && (state->menu_in_game || (state->home_shown && app->mobile_home.menu_open));
-    state->games = app->recent_rows.data();
-    state->game_count = static_cast<int32_t>(app->recent_rows.size());
+    state->menu_shown = nothing_open && (state->menu_in_game || (state->home_shown && app->input_state.mobile_home.menu_open));
+    state->games = app->menus.recent_rows.data();
+    state->game_count = static_cast<int32_t>(app->menus.recent_rows.size());
     state->first_game_id = MENU_ID_RECENT;
     state->load_game_id = static_cast<int32_t>(MenuAction::load_game);
     state->clear_recents_id = static_cast<int32_t>(MenuAction::clear_recents);
-    state->menus = app->menus.data();
-    state->menu_count = static_cast<int32_t>(app->menus.size());
+    state->menus = app->menus.menus.data();
+    state->menu_count = static_cast<int32_t>(app->menus.menus.size());
 }
 
 // Everything the frame shows, as plain data (ui.h), after the updates: no
@@ -205,7 +207,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->pad.picture.width = app->input.view_width;
     view->pad.picture.height = app->input.view_height;
     // (EDIT LAYOUT has the whole screen: no menu bar meanwhile.)
-    bool main_menu = app->ui.mode == UiMode::main_menu && !app->onscreen_pad.editor.active;
+    bool main_menu = app->ui.mode == UiMode::main_menu && !app->input_state.onscreen_pad.editor.active;
     // The phone has HOME and ☰ instead of the bar.
     view->menu_shown = main_menu && !app->phone_ui;
     view->phone = app->phone_ui;
@@ -218,88 +220,88 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     hud_fill(app, view);
     continue_card_view(app, view);
     view->backdrop = menu_backdrop(app);
-    view->menus = app->menus.data();
-    view->menu_count = static_cast<int32_t>(app->menus.size());
-    view->open_first_menu = app->open_first_menu;
+    view->menus = app->menus.menus.data();
+    view->menu_count = static_cast<int32_t>(app->menus.menus.size());
+    view->open_first_menu = app->menus.open_first_menu;
 
     settings_view(app, view, frame);
-    file_picker_state(&view->picker, &app->picker, &app->catalog, &app->strings);
-    quick_menu_state(&view->quick, &app->quick_menu, &app->strings, app->core_name, app->game_name, app->ui.user_paused,
-                     app->undo_load_size > 0);
+    file_picker_state(&view->picker, &app->settings_state.picker, &app->game.catalog, &app->strings);
+    quick_menu_state(&view->quick, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->ui.user_paused,
+                     app->savestates.undo_load_size > 0);
     core_options_state(app, &view->config_options);
-    core_config_window_state(&view->config, &app->core_config, &app->strings, &view->config_options, &app->input,
-                             app->session.host, &app->settings, &app->input_sdl, &app->layouts, app->core_name,
-                             app->game_name, app->shader_library.loaded, frame->config_now);
-    file_picker_state(&view->shader_picker, &app->shader_picker, &app->catalog, &app->strings);
+    core_config_window_state(&view->config, &app->modes.core_config, &app->strings, &view->config_options, &app->input,
+                             app->session.host, &app->settings, &app->input_state.input_sdl, &app->files.layouts, app->game.core_name,
+                             app->game.game_name, app->shaders.shader_library.loaded, frame->config_now);
+    file_picker_state(&view->shader_picker, &app->shaders.shader_picker, &app->game.catalog, &app->strings);
     // A phone held upright: DEVICES has a row per port (five columns don't fit).
     bool upright_phone = app->phone_ui && view->screen_height > view->screen_width;
     ports_widget_state(&view->ports_board, &app->strings, view->menu_shown, upright_phone, SDL_GetTicks());
     float game_aspect = game_running(app) ? static_cast<float>(app->session.host->av_info.geometry.aspect_ratio) : 0.0f;
-    app->dvr.core_aspect = game_aspect;
-    dvr_widget_state(&view->dvr, &app->dvr, &app->strings, app->phone_ui, game_aspect);
+    app->game.dvr.core_aspect = game_aspect;
+    dvr_widget_state(&view->dvr, &app->game.dvr, &app->strings, app->phone_ui, game_aspect);
     core_options_state(app, &view->manager);
-    cores_window_state(&view->cores, &app->core_updater, &app->settings, &app->strings, app->running_core_file);
+    cores_window_state(&view->cores, &app->settings_state.core_updater, &app->settings, &app->strings, app->game.running_core_file);
 
-    view->share_shown = app->share_window.open;
+    view->share_shown = app->share.share_window.open;
     if (view->share_shown)
     {
         const NetShareLinkStatus* share_link = nullptr;   // nullptr: no connection
-        if (net_share_link_started(&app->share_link))
+        if (net_share_link_started(&app->share.share_link))
         {
-            share_link = &app->share_status;
+            share_link = &app->share.share_status;
         }
         share_window_state(&view->share, &app->strings, share_link, &view->share_line);
     }
-    view->pair_shown = app->pair_window.open;
+    view->pair_shown = app->share.pair_window.open;
     if (view->pair_shown)
     {
         const NetShareLinkStatus* pair_link = nullptr;   // nullptr: networking couldn't start
-        if (net_share_link_started(&app->share_link))
+        if (net_share_link_started(&app->share.share_link))
         {
-            pair_link = &app->share_status;
+            pair_link = &app->share.share_status;
         }
         // (A request shows it over anything, the game paused: ui_derive.)
-        pair_window_state(&view->pair, &app->strings, pair_link, app->net_running);
+        pair_window_state(&view->pair, &app->strings, pair_link, app->net.net_running);
     }
     // TOOLS > REMOTE PLAY: reads the NetAccess, so under the lock.
-    view->guest_shown = app->guest_window.open;
+    view->guest_shown = app->guest.guest_window.open;
     if (view->guest_shown)
     {
-        NetAccess* access = app->net_running ? &app->net_service.access : nullptr;
+        NetAccess* access = app->net.net_running ? &app->net_service.access : nullptr;
         if (access != nullptr)
         {
             net_service_lock(&app->net_service);
         }
-        guest_window_state(&view->guest, access, &app->input_net, &app->input, game_running(app),
-                           !app->net_beacon_applied.empty(), &app->strings);
+        guest_window_state(&view->guest, access, &app->net.input_net, &app->input, game_running(app),
+                           !app->net.net_beacon_applied.empty(), &app->strings);
         if (access != nullptr)
         {
             net_service_unlock(&app->net_service);
         }
     }
-    input_window_state(&view->input, &app->input, &app->input_sdl, &app->strings, &app->settings, app->core_name,
-                       app->game_name, &app->layouts, frame->input_now);
-    frame->input_was_open = app->input_window.open;
-    map_window_state(&view->map, &app->map_window, &app->strings, &app->layouts, frame->map_now);
+    input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
+                       app->game.game_name, &app->files.layouts, frame->input_now);
+    frame->input_was_open = app->input_state.input_window.open;
+    map_window_state(&view->map, &app->input_state.map_window, &app->strings, &app->files.layouts, frame->map_now);
 
-    view->safe_start_shown = app->safe_start_open;
+    view->safe_start_shown = app->files.safe_start_open;
     if (view->safe_start_shown)
     {
-        safe_start_window_state(&view->safe_start, &app->strings, app->crashed_core.c_str(),
-                                app->crashed_after_options);
+        safe_start_window_state(&view->safe_start, &app->strings, app->files.crashed_core.c_str(),
+                                app->files.crashed_after_options);
     }
-    view->settings_error_shown = app->settings_error_open;
+    view->settings_error_shown = app->files.settings_error_open;
     if (view->settings_error_shown)
     {
         settings_error_window_state(&view->settings_error, &app->strings);
-        view->settings_error.files = app->settings_error_files;   // built once at start
+        view->settings_error.files = app->files.settings_error_files;   // built once at start
     }
     view->shader_check_shown = shader_check_asking(app);
     if (view->shader_check_shown)
     {
         // The preset's file name without its folder and extension (the
         // pixel font draws it in capitals).
-        std::string name = app->shader_preset_seen;
+        std::string name = app->shaders.shader_preset_seen;
         size_t slash = name.find_last_of("/\\");
         name = slash == std::string::npos ? name : name.substr(slash + 1);
         size_t dot = name.rfind('.');
@@ -307,34 +309,34 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         view->shader_check_preset = name;
         const FrameTiming* timing = &app->session.timing;
         view->shader_check_target_fps = timing->effective == TimingMode::vsync ? timing->display_hz : timing->core_fps;
-        view->shader_check_measured_fps = 1e9 / app->shader_check.measured_ns;
+        view->shader_check_measured_fps = 1e9 / app->shaders.shader_check.measured_ns;
         view->shader_check_text.title = piccolo_text(&app->strings, Str::shader_slow_title);
         view->shader_check_text.speed = piccolo_text(&app->strings, Str::shader_slow_text);
         view->shader_check_text.question = piccolo_text(&app->strings, Str::shader_slow_question);
         view->shader_check_text.keep = piccolo_text(&app->strings, Str::shader_slow_keep);
         view->shader_check_text.revert = piccolo_text(&app->strings, Str::shader_slow_revert_n);
-        view->shader_check_asked_ms = app->shader_check_asked_ms;
+        view->shader_check_asked_ms = app->shaders.shader_check_asked_ms;
         view->shader_check_now_ms = SDL_GetTicks();
     }
     view->text_input_shown = text_input_pending(app);
     if (view->text_input_shown)
     {
         text_input_window_state(&view->text_input, &app->session.host->text_input, &app->strings);
-        text_input_window_update(&app->text_input_window, &view->text_input);
+        text_input_window_update(&app->game.text_input_window, &view->text_input);
     }
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
-    view->debug_shown = app->show_debug_window && !debug_preview_covers_screen(&app->debug_previews);
+    view->debug_shown = app->debug.show_debug_window && !debug_preview_covers_screen(&app->debug.debug_previews);
     if (view->debug_shown)
     {
         debug_window_state(app, &view->debug);
     }
-    debug_preview_state(&view->preview, &app->debug_previews, &app->strings, PICCOLO_VERSION, app->menus.data(),
-                        static_cast<int32_t>(app->menus.size()), app->phone_ui && view->screen_height > view->screen_width,
+    debug_preview_state(&view->preview, &app->debug.debug_previews, &app->strings, PICCOLO_VERSION, app->menus.menus.data(),
+                        static_cast<int32_t>(app->menus.menus.size()), app->phone_ui && view->screen_height > view->screen_width,
                         &view->pad);
-    view->fps_shown = app->fps_from_env || settings_get_bool(&app->settings, PICCOLO_SHOW_FPS);
+    view->fps_shown = app->picture.fps_from_env || settings_get_bool(&app->settings, PICCOLO_SHOW_FPS);
     if (view->fps_shown)
     {
-        view->fps_meter = &app->fps_meter;
+        view->fps_meter = &app->picture.fps_meter;
         view->fps_target = game_running(app) ? app->session.host->av_info.timing.fps : 0.0;
     }
     view->cursor_shown = ui_is_up(app);
@@ -343,27 +345,27 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
 // The windows' own state, which the drawing may change (all the App's).
 void app_ui_windows(App* app, UiWindows* windows)
 {
-    windows->pad = &app->onscreen_pad;
-    windows->mobile_home = &app->mobile_home;
-    windows->ports = &app->ports_widget;
-    windows->settings = &app->settings_window;
-    windows->network = &app->net_window;
-    windows->picker = &app->picker;
-    windows->quick = &app->quick_menu;
-    windows->config = &app->core_config;
-    windows->options_ui = &app->core_options_ui;
-    windows->shader_picker = &app->shader_picker;
-    windows->dvr = &app->dvr;
-    windows->manager_open = &app->core_options_manager;
-    windows->cores = &app->cores_window;
-    windows->share = &app->share_window;
-    windows->pair = &app->pair_window;
-    windows->guest = &app->guest_window;
-    windows->input = &app->input_window;
-    windows->map = &app->map_window;
-    windows->text_input = &app->text_input_window;
-    windows->about = &app->about_window;
-    windows->previews = &app->debug_previews;
+    windows->pad = &app->input_state.onscreen_pad;
+    windows->mobile_home = &app->input_state.mobile_home;
+    windows->ports = &app->input_state.ports_widget;
+    windows->settings = &app->settings_state.settings_window;
+    windows->network = &app->settings_state.net_window;
+    windows->picker = &app->settings_state.picker;
+    windows->quick = &app->modes.quick_menu;
+    windows->config = &app->modes.core_config;
+    windows->options_ui = &app->settings_state.core_options_ui;
+    windows->shader_picker = &app->shaders.shader_picker;
+    windows->dvr = &app->game.dvr;
+    windows->manager_open = &app->settings_state.core_options_manager;
+    windows->cores = &app->settings_state.cores_window;
+    windows->share = &app->share.share_window;
+    windows->pair = &app->share.pair_window;
+    windows->guest = &app->guest.guest_window;
+    windows->input = &app->input_state.input_window;
+    windows->map = &app->input_state.map_window;
+    windows->text_input = &app->game.text_input_window;
+    windows->about = &app->debug.about_window;
+    windows->previews = &app->debug.debug_previews;
 }
 
 // What the user did this frame, applied in the order the windows are drawn
@@ -374,18 +376,18 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     // The pickers as they were drawn: an earlier apply below may open one
     // again (SETTINGS' CHOOSE FOLDER, CORE CONFIGURATION's shader CHOOSE), and
     // what was clicked in the old one must not land in the new one.
-    bool picker_drawn = app->picker.open;
-    FilePickerMode picker_mode = app->picker.mode;
-    bool shader_picker_drawn = app->shader_picker.open;
+    bool picker_drawn = app->settings_state.picker.open;
+    FilePickerMode picker_mode = app->settings_state.picker.mode;
+    bool shader_picker_drawn = app->shaders.shader_picker.open;
 
-    onscreen_pad_apply(&app->onscreen_pad, &actions->pad, &app->settings);
+    onscreen_pad_apply(&app->input_state.onscreen_pad, &actions->pad, &app->settings);
     if (actions->pad.edit_done)
     {
         save_settings(app);   // EDIT LAYOUT's FILL / BORDER / LABELS / BACKGROUND
     }
     if (actions->pad.edit_layout)
     {
-        onscreen_pad_edit(&app->onscreen_pad);   // the burger menu's EDIT LAYOUT
+        onscreen_pad_edit(&app->input_state.onscreen_pad);   // the burger menu's EDIT LAYOUT
     }
     continue_card_press(app, actions->continue_pressed);
     if (actions->continue_tile >= 0)
@@ -414,13 +416,13 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
 
     if (view->menu_shown)
     {
-        app->open_first_menu = false;
+        app->menus.open_first_menu = false;
         apply_menu_pick(app, actions->menu_picked);
     }
     if (view->phone)
     {
         const MobileHomeAction* phone = &actions->mobile_home;
-        mobile_home_apply(&app->mobile_home, phone, view->mobile_home.menu_shown);
+        mobile_home_apply(&app->input_state.mobile_home, phone, view->mobile_home.menu_shown);
         if (phone->rotate)
         {
             piccolo_window_rotate(app->shell.window);
@@ -437,8 +439,8 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     // LOAD GAME, or CHOOSE FOLDER (opened from SETTINGS).
     FilePickerChoice picked;
     bool choosing_folder = picker_mode == FilePickerMode::folder;
-    bool picker_same = picker_drawn && app->picker.open && app->picker.mode == picker_mode;
-    if (picker_same && file_picker_apply(&app->picker, &actions->picker, &app->catalog, &picked))
+    bool picker_same = picker_drawn && app->settings_state.picker.open && app->settings_state.picker.mode == picker_mode;
+    if (picker_same && file_picker_apply(&app->settings_state.picker, &actions->picker, &app->game.catalog, &picked))
     {
         if (choosing_folder)
         {
@@ -446,26 +448,26 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
         else
         {
-            app->pending_start = picked;
-            app->has_pending_start = true;   // see pending_start
+            app->game.pending_start = picked;
+            app->game.has_pending_start = true;   // see pending_start
         }
     }
-    quick_menu_apply(&app->quick_menu, &actions->quick, &app->session);
-    CoreConfigRequest config_request = core_config_window_apply(&app->core_config, &actions->config, &app->input,
+    quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
+    CoreConfigRequest config_request = core_config_window_apply(&app->modes.core_config, &actions->config, &app->input,
                                                                 app->session.host, &app->settings, frame->config_now);
-    core_options_ui_apply(&app->core_options_ui, &actions->config.options, &app->session);
+    core_options_ui_apply(&app->settings_state.core_options_ui, &actions->config.options, &app->session);
     bool shader_picker_same = shader_picker_drawn;
     if (config_request == CoreConfigRequest::choose_shader)
     {
         shader_picker_same = false;   // opened again: this frame's clicks were in the old one
-        open_shader_picker(app, app->core_config.shader_scope);
+        open_shader_picker(app, app->modes.core_config.shader_scope);
     }
     if (shader_picker_same)
     {
         shader_picker_apply(app, &actions->shader_picker);
     }
-    ports_widget_apply(&app->ports_widget, &actions->ports, &app->input);
-    dvr_widget_apply(&app->dvr, &actions->dvr, frame->dvr_now);
+    ports_widget_apply(&app->input_state.ports_widget, &actions->ports, &app->input);
+    dvr_widget_apply(&app->game.dvr, &actions->dvr, frame->dvr_now);
     // QUICK MENU's presses: the actions it shares with the GAME menu are the
     // same functions; what stays up afterwards is QUICK MENU's own.
     switch (actions->quick.press)
@@ -488,7 +490,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     case QuickMenuPress::undo_save:
     {
-        uint32_t slot = app->quick_menu.slot;   // the slot selected there
+        uint32_t slot = app->modes.quick_menu.slot;   // the slot selected there
         report_undo_save(app, undo_save_state(app, slot), slot, false);   // QUICK MENU stays: the picture shows it
         break;
     }
@@ -540,15 +542,15 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::none:
         break;
     }
-    core_options_manager_apply(&app->core_options_ui, &actions->manager, &app->option_store, &app->session,
-                               game_running(app) ? app->core_name : "");
-    if (app->core_options_manager_was_open && !app->core_options_manager)
+    core_options_manager_apply(&app->settings_state.core_options_ui, &actions->manager, &app->files.option_store, &app->session,
+                               game_running(app) ? app->game.core_name : "");
+    if (app->settings_state.core_options_manager_was_open && !app->settings_state.core_options_manager)
     {
         save_core_options(app);   // what was deleted
     }
-    app->core_options_manager_was_open = app->core_options_manager;
-    if (cores_window_apply(&app->cores_window, &actions->cores, &app->core_updater, &app->settings,
-                           app->running_core_file))
+    app->settings_state.core_options_manager_was_open = app->settings_state.core_options_manager;
+    if (cores_window_apply(&app->settings_state.cores_window, &actions->cores, &app->settings_state.core_updater, &app->settings,
+                           app->game.running_core_file))
     {
         save_settings(app);   // a SHOW switch
     }
@@ -556,8 +558,8 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (view->share_shown)
     {
         ShareWindowRequest share_request =
-            share_window_apply(&app->share_window, &actions->share, &app->share_folders, &app->share_link,
-                               &app->share_status, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+            share_window_apply(&app->share.share_window, &actions->share, &app->share.share_folders, &app->share.share_link,
+                               &app->share.share_status, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
         if (share_request != ShareWindowRequest::none)
         {
             share_pair(app, share_request == ShareWindowRequest::pair_internet);
@@ -577,12 +579,12 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     // TOOLS > REMOTE PLAY: acts on the NetAccess, so under the lock.
     if (view->guest_shown)
     {
-        NetAccess* access = app->net_running ? &app->net_service.access : nullptr;
+        NetAccess* access = app->net.net_running ? &app->net_service.access : nullptr;
         if (access != nullptr)
         {
             net_service_lock(&app->net_service);
         }
-        GuestWindowPress press = guest_window_apply(&app->guest_window, &actions->guest, access, SDL_GetTicks());
+        GuestWindowPress press = guest_window_apply(&app->guest.guest_window, &actions->guest, access, SDL_GetTicks());
         if (press == GuestWindowPress::make_link || press == GuestWindowPress::new_link)
         {
             guest_make_link(app);
@@ -599,7 +601,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             {
                 if (access->peers[i].state == NetAccessPeerState::guest)
                 {
-                    input_net_peer_gone(&app->input_net, &app->input, i);
+                    input_net_peer_gone(&app->net.input_net, &app->input, i);
                 }
             }
         }
@@ -609,27 +611,27 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
     }
     InputWindowRequest input_request =
-        input_window_apply(&app->input_window, &actions->input, &app->input, &app->settings, frame->input_now);
-    map_window_apply(&app->map_window, &actions->map, &app->input, &app->strings, &app->layouts, frame->map_now);
+        input_window_apply(&app->input_state.input_window, &actions->input, &app->input, &app->settings, frame->input_now);
+    map_window_apply(&app->input_state.map_window, &actions->map, &app->input, &app->strings, &app->files.layouts, frame->map_now);
     if (input_request == InputWindowRequest::edit_touch_layout)
     {
         // EDIT LAYOUT: INPUT closes, the touch gamepad's editor takes the screen.
-        app->input_window.open = false;
-        onscreen_pad_edit(&app->onscreen_pad);
+        app->input_state.input_window.open = false;
+        onscreen_pad_edit(&app->input_state.onscreen_pad);
     }
-    if (frame->input_was_open && !app->input_window.open)
+    if (frame->input_was_open && !app->input_state.input_window.open)
     {
         save_settings(app);   // SETTINGS tab
-        if (app->input_window.dirty && !app->input_config_path.empty())
+        if (app->input_state.input_window.dirty && !app->files.input_config_path.empty())
         {
             save_input_config(app);   // closed: keep what changed
-            app->input_window.dirty = false;
+            app->input_state.input_window.dirty = false;
         }
     }
     if (view->safe_start_shown)
     {
-        SafeStartResult answer = safe_start_window_apply(&actions->safe_start, &app->option_store,
-                                                         app->crashed_core.c_str());
+        SafeStartResult answer = safe_start_window_apply(&actions->safe_start, &app->files.option_store,
+                                                         app->files.crashed_core.c_str());
         if (answer.options_deleted)
         {
             save_core_options(app);
@@ -640,19 +642,19 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
         if (answer.start)
         {
-            app->pending_start = app->safe_start_pending;   // started at the top of the next loop
-            app->has_pending_start = true;
-            app->safe_start_confirmed = true;
+            app->game.pending_start = app->files.safe_start_pending;   // started at the top of the next loop
+            app->game.has_pending_start = true;
+            app->files.safe_start_confirmed = true;
         }
         if (answer.closed)
         {
-            app->safe_start_open = false;
+            app->files.safe_start_open = false;
             net_answer_load_refused(app);
         }
     }
     if (view->settings_error_shown && settings_error_window_apply(&actions->settings_error))
     {
-        app->settings_error_open = false;   // only informs: nothing else waits for it
+        app->files.settings_error_open = false;   // only informs: nothing else waits for it
     }
     if (view->shader_check_shown && actions->shader_check != ShaderCheckChoice::none)
     {
@@ -664,16 +666,16 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         {
             text_input_ui_field_number(&app->shell.text_input);   // the OSK's number keypad
         }
-        text_input_window_apply(&app->text_input_window, &actions->text_input, app->session.host);
+        text_input_window_apply(&app->game.text_input_window, &actions->text_input, app->session.host);
     }
     // (Before the debug window's: a preview it starts now gets this frame's
     // presses of the one before.)
-    debug_preview_apply(&app->debug_previews, &actions->preview);
+    debug_preview_apply(&app->debug.debug_previews, &actions->preview);
     if (view->debug_shown)
     {
         debug_window_apply(app, &actions->debug);
     }
-    about_window_apply(&app->about_window, &actions->about);
+    about_window_apply(&app->debug.about_window, &actions->about);
     save_after_options_windows(app);
-    onscreen_pad_end_frame(&app->onscreen_pad);   // (the fingers seen by this frame are done)
+    onscreen_pad_end_frame(&app->input_state.onscreen_pad);   // (the fingers seen by this frame are done)
 }

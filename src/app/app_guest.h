@@ -3,7 +3,17 @@
 // REMOTE PLAY's guest links: the link, its card on the beacon, the window.
 // (app_guest.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_types.h"
+
+struct App;
+
+// REMOTE PLAY's guest links: what app_guest.cpp keeps between frames (app->guest).
+struct AppGuest
+{
+    GuestWindow    guest_window;       // TOOLS > REMOTE PLAY (guest links)
+    char       net_guest_name[NET_MAX_PEERS][NET_GUEST_MAX_NAME + 1] = {};   // each guest's name: `closed` comes after
+                                                                              // the peer was reset, with no name
+};
 
 // The link and its card
 void open_guest_window(App* app);

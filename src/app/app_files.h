@@ -6,7 +6,68 @@
 // and the frame delays found per game.
 // (app_files.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_types.h"
+
+struct App;
+
+// The files read at start and kept up to date: what app_files.cpp keeps between frames (app->files).
+struct AppFiles
+{
+    // What was used last (<settings>/last_used.cfg).
+    char last_core[LIBRETRO_PATH_MAX]      = {};
+    char last_folder[LIBRETRO_PATH_MAX]    = {};
+    // The settings' file, <settings>/piccolo.cfg (the settings themselves: app->settings).
+    std::string    settings_path;
+    // piccolo.cfg exists but settings_load could not read it (review 2026-11-26, H3): the settings
+    // are the defaults, and nothing is saved all run so the user's file is not replaced.
+    bool           settings_unreadable = false;
+    bool           settings_error_open = false;   // its dialog (settings_error_window.h), until OK
+    // The same for the other files read at start (a missing file is fine: only "there but not
+    // readable" counts). Each one's writers return while its flag is set.
+    bool           core_options_unreadable = false;   // core_options.cfg
+    bool           input_config_unreadable = false;   // input.cfg
+    bool           recent_unreadable = false;         // recent.cfg
+    bool           last_used_unreadable = false;      // last_used.cfg
+    char           settings_error_files[128] = {};    // "piccolo.cfg, input.cfg": for the dialog, built once at start
+    std::string input_config_path;   // settings/input.cfg
+    InputLayouts layouts = {};       // controller layouts (layouts/*.cfg)
+    std::vector<PiccoloThemeFile> themes;   // interface themes from files (themes/*.cfg)
+    // AUTO audio latency learned per core (<settings>/audio_latency.cfg,
+    // "core = ms"): state, not a setting. A game on that core starts its
+    // automatic target there instead of from the bottom again.
+    SettingsFile audio_learned;
+    std::string  audio_learned_path;
+    bool         audio_learned_dirty = false;
+    uint32_t     game_starts = 0;            // counts start_game calls
+    uint32_t     learned_for_start = 0;      // the start the values below belong to (0 = none)
+    uint32_t     learned_start_ms = 0;       // where this game's AUTO target starts (0 = the default)
+    uint32_t     learned_recorded_ms = 0;    // the last target written to audio_learned
+    // The locked AUTO delay per game (<settings>/frame_delay.cfg, a section
+    // per "core/game", "delay_ms = N"): state, not a setting. A game found
+    // before starts locked at it; SEARCH AGAIN forgets it.
+    SettingsFile   frame_delay_saved;
+    std::string    frame_delay_saved_path;
+    // Core options per core / folder / game (settings/core_options.cfg) and
+    // what each core declared (settings/core_options_cache.cfg), for the
+    // session and the CORE OPTIONS tab.
+    CoreOptionsStore option_store;
+    CoreOptionsCache option_cache;
+    std::string      option_store_path;
+    std::string      option_cache_path;
+    // Safe start (safe_start_window.h): settings/running.cfg says a game
+    // session is in progress; found at launch, that session didn't end.
+    std::string      running_marker_path;
+    bool             marker_written = false;          // this run wrote it (a session is on)
+    bool             marker_options_changed = false;  // and recorded an option change in it
+    std::string      marker_core_path;
+    std::string      marker_content_path;
+    std::string      crashed_core;                    // short name of the core whose session didn't end
+    bool             crashed_after_options = false;
+    bool             safe_start_open = false;
+    bool             safe_start_confirmed = false;    // the next start skips the check (answered)
+    FilePickerChoice safe_start_pending = {};
+    bool           options_window_was_open = false;   // the quick menu or the options manager
+};
 
 // Last used core and folder (<settings>/last_used.cfg)
 void save_last_used(const App* app);

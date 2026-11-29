@@ -4,7 +4,38 @@
 // delay, and what is drawn behind the windows (background, HUD, snow).
 // (app_picture.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_types.h"
+
+struct App;
+
+// The picture and its timing: what app_picture.cpp keeps between frames (app->picture).
+struct AppPicture
+{
+    VideoOutput   video = {};            // the game on screen: pass 0 + the shader preset, or plain (viewport + filter)
+    // The part of the core's frame on screen (a cursor maps from it to the
+    // whole frame), and the ports' cursors for the core (mouse, pointer, lightgun).
+    uint32_t           view_source[4] = {};      // x, y, width, height in core pixels
+    uint32_t           view_frame[2] = {};       // the frame's width, height
+    double             shown_aspect = 0.0;       // the picture's width / height on screen (0: none)
+    FpsMeter           fps_meter = {};           // SHOW FPS (fps_meter.h)
+    bool               fps_from_env = false;     // PICCOLO_SHOW_FPS=1 (the page's DEV channel)
+    // AUTO FRAME DELAY (frame_delay.h): the delay it found, for this game.
+    AutoFrameDelay auto_delay = {};
+    uint64_t       delay_last_ns = 0;      // last loop it was fed (0 = not applying)
+    uint32_t       frame_delay_ms = 0;     // the delay used last loop
+    // The menu snow (retroui's snow_view), an easter egg with no setting
+    // (Andrés, 2026-11-25): it falls by itself in season on the empty
+    // background and MAIN MENU. MENU > DEBUG forces it (memory only).
+    SnowView  snow = {};
+    bool      snow_started = false;          // snow_view_start done once
+    bool      snow_was_shown = false;        // it showed last frame
+    DebugSnow snow_debug = DebugSnow::automatic;
+    bool      snow_in_season = false;        // the local date, checked once a minute
+    bool      snow_sleigh_day = false;
+    uint64_t  snow_date_checked_ms = 0;
+    HudStack    hud;                   // what the HUD widgets show this frame (retroui's hud_view)
+    StateWidget state_icons;           // PAUSED, REWINDING, PLAY, FAST FORWARD in the top right (state_widget.h)
+};
 
 // The window and the picture
 void toggle_fullscreen(App* app);

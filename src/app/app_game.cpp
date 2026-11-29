@@ -3,6 +3,8 @@
 
 #include "app_game.h"
 
+#include "app.h"
+
 #include "app_files.h"
 #include "app_menus.h"
 #include "app_shaders.h"
@@ -26,7 +28,7 @@ bool text_input_pending(const App* app)
 // (The name is the status line's, which these went to before.)
 void set_status(App* app, const char* text)
 {
-    message_widget_post(&app->messages, text, SDL_GetTicks());
+    message_widget_post(&app->game.messages, text, SDL_GetTicks());
 }
 
 // What the core session reports after an action (a state saved, a game
@@ -55,7 +57,7 @@ void toggle_user_pause(App* app)
     app->ui.user_paused = !app->ui.user_paused;
     if (!app->ui.user_paused)
     {
-        app->resumed_ms = SDL_GetTicks();
+        app->game.resumed_ms = SDL_GetTicks();
     }
 }
 
@@ -73,9 +75,9 @@ void update_pause(App* app)
 
     // SDL blocks the screensaver; let it through while nothing plays, if allowed.
     bool allow = settings_get_bool(&app->settings, PICCOLO_SCREENSAVER_WHEN_PAUSED) && (!game_running(app) || pause);
-    if (allow != app->screensaver_allowed)
+    if (allow != app->game.screensaver_allowed)
     {
-        app->screensaver_allowed = allow;
+        app->game.screensaver_allowed = allow;
         if (allow)
         {
             SDL_EnableScreenSaver();
@@ -107,7 +109,7 @@ void app_game_ending(App* app)
 // down by itself): nothing of the game stays, and MAIN MENU has the screen.
 void app_game_ended(App* app)
 {
-    app->running_core_file[0] = '\0';
+    app->game.running_core_file[0] = '\0';
     drop_undos(app);
     remove_running_marker(app);   // a proper end
     update_settings_context(app);
@@ -128,34 +130,34 @@ bool start_game(App* app, const FilePickerChoice* choice)
     // The last session didn't end (check_running_marker): no AUTO state for
     // the first start after it, in case loading it was the crash (SAFE START
     // only asks for a core with stored options).
-    bool after_crash = !app->crashed_core.empty();
-    if (!app->safe_start_confirmed && needs_safe_start(app, choice))
+    bool after_crash = !app->files.crashed_core.empty();
+    if (!app->files.safe_start_confirmed && needs_safe_start(app, choice))
     {
-        app->safe_start_pending = *choice;
-        app->safe_start_open = true;   // started (or not) when it's answered
+        app->files.safe_start_pending = *choice;
+        app->files.safe_start_open = true;   // started (or not) when it's answered
         return false;
     }
     // No resume after HARD RESET (the point is starting over) nor after a
     // crash (SAFE START or not).
-    bool resume = !app->resume_skip && !app->safe_start_confirmed && !after_crash;
-    app->resume_skip = false;
-    app->safe_start_confirmed = false;
+    bool resume = !app->savestates.resume_skip && !app->files.safe_start_confirmed && !after_crash;
+    app->savestates.resume_skip = false;
+    app->files.safe_start_confirmed = false;
     app_game_ending(app);   // the previous game, if any, while its settings are current
     remove_running_marker(app);   // it ended properly
     save_learned_latency(app);   // what the previous game learned
-    app->game_starts++;
-    auto_frame_delay_reset(&app->auto_delay);   // each game finds its own
-    app->quick_slot_stale = true;   // the new game's own quick slot
+    app->files.game_starts++;
+    auto_frame_delay_reset(&app->picture.auto_delay);   // each game finds its own
+    app->savestates.quick_slot_stale = true;   // the new game's own quick slot
     drop_undos(app);                // the previous game's
-    app->marker_core_path = choice->core_path;
-    app->marker_content_path = choice->content_path;
+    app->files.marker_core_path = choice->core_path;
+    app->files.marker_content_path = choice->content_path;
     write_running_marker(app);
     bool started = core_session_start(&app->session, &app->shell, choice->core_path, choice->content_path);
     update_settings_context(app);
     if (started)
     {
-        dvr_widget_game_started(&app->dvr, &app->session, &app->settings);   // the game's REWIND settings
-        remap_widget_game_started(&app->remap);   // nothing asked yet for this game
+        dvr_widget_game_started(&app->game.dvr, &app->session, &app->settings);   // the game's REWIND settings
+        remap_widget_game_started(&app->input_state.remap);   // nothing asked yet for this game
         // The emulated device on each port, as kept for this core (or game).
         for (unsigned port = 0; port < LIBRETRO_MAX_PORTS; port++)
         {
@@ -175,16 +177,16 @@ bool start_game(App* app, const FilePickerChoice* choice)
         remove_running_marker(app);   // failed cleanly: not a crash
         if (!game_running(app))
         {
-            app->running_core_file[0] = '\0';   // the failed start replaced the previous game
+            app->game.running_core_file[0] = '\0';   // the failed start replaced the previous game
         }
     }
     if (started)
     {
-        app->crashed_core.clear();   // answered (or not this core's turn): it runs again
-        app->played_with_gamepad = false;   // what plays this game is seen again
+        app->files.crashed_core.clear();   // answered (or not this core's turn): it runs again
+        app->game.played_with_gamepad = false;   // what plays this game is seen again
         ui_game_started(&app->ui);   // straight into the game, everything closed
         ui_follow_changes(app);
-        std::snprintf(app->last_core, sizeof(app->last_core), "%s", choice->core_path);
+        std::snprintf(app->files.last_core, sizeof(app->files.last_core), "%s", choice->core_path);
         // The part after the last '/' or '\\' (a core path may be either on Windows).
         const char* core_file = choice->core_path;
         for (const char* c = choice->core_path; *c != '\0'; c++)
@@ -194,13 +196,13 @@ bool start_game(App* app, const FilePickerChoice* choice)
                 core_file = c + 1;
             }
         }
-        std::snprintf(app->running_core_file, sizeof(app->running_core_file), "%s", core_file);
+        std::snprintf(app->game.running_core_file, sizeof(app->game.running_core_file), "%s", core_file);
         if (choice->content_path[0] != '\0')
         {
             // The folder of the file, for the next LOAD GAME.
-            std::snprintf(app->last_folder, sizeof(app->last_folder), "%s", choice->content_path);
-            char* slash = std::strrchr(app->last_folder, '/');
-            if (slash != nullptr && slash != app->last_folder)
+            std::snprintf(app->files.last_folder, sizeof(app->files.last_folder), "%s", choice->content_path);
+            char* slash = std::strrchr(app->files.last_folder, '/');
+            if (slash != nullptr && slash != app->files.last_folder)
             {
                 *slash = '\0';
             }
@@ -219,11 +221,11 @@ bool start_game(App* app, const FilePickerChoice* choice)
 // The first core in the catalog that takes `path` (by its extension), or nullptr.
 static const CoreCatalogEntry* core_for_file(const App* app, const char* path)
 {
-    for (int32_t i = 0; i < app->catalog.count; i++)
+    for (int32_t i = 0; i < app->game.catalog.count; i++)
     {
-        if (libretro_core_info_accepts(&app->catalog.entries[i].info, path))
+        if (libretro_core_info_accepts(&app->game.catalog.entries[i].info, path))
         {
-            return &app->catalog.entries[i];
+            return &app->game.catalog.entries[i];
         }
     }
     return nullptr;
@@ -274,10 +276,10 @@ void app_open_file(void* data, const char* path)
         set_status(app, piccolo_text(&app->strings, Str::status_no_core_for_file));
         return;
     }
-    app->pending_start = FilePickerChoice{};
-    core_catalog_path(&app->catalog, core, app->pending_start.core_path, sizeof(app->pending_start.core_path));
-    std::snprintf(app->pending_start.content_path, sizeof(app->pending_start.content_path), "%s", content.c_str());
-    app->has_pending_start = true;   // started at the top of the next frame, like LOAD GAME
+    app->game.pending_start = FilePickerChoice{};
+    core_catalog_path(&app->game.catalog, core, app->game.pending_start.core_path, sizeof(app->game.pending_start.core_path));
+    std::snprintf(app->game.pending_start.content_path, sizeof(app->game.pending_start.content_path), "%s", content.c_str());
+    app->game.has_pending_start = true;   // started at the top of the next frame, like LOAD GAME
 }
 
 // The actions on the running game that the GAME menu and QUICK MENU share,
@@ -300,17 +302,17 @@ bool soft_reset(App* app)
 // loop (see pending_start). The start stops the running game first.
 bool hard_reset(App* app)
 {
-    if (!game_running(app) || app->has_pending_start)
+    if (!game_running(app) || app->game.has_pending_start)
     {
         return false;
     }
-    app->pending_start = FilePickerChoice{};
-    std::snprintf(app->pending_start.core_path, sizeof(app->pending_start.core_path), "%s",
-                  app->marker_core_path.c_str());
-    std::snprintf(app->pending_start.content_path, sizeof(app->pending_start.content_path), "%s",
-                  app->marker_content_path.c_str());
-    app->has_pending_start = true;
-    app->resume_skip = true;   // starting over: no AUTO state (it's still saved as the game stops)
+    app->game.pending_start = FilePickerChoice{};
+    std::snprintf(app->game.pending_start.core_path, sizeof(app->game.pending_start.core_path), "%s",
+                  app->files.marker_core_path.c_str());
+    std::snprintf(app->game.pending_start.content_path, sizeof(app->game.pending_start.content_path), "%s",
+                  app->files.marker_content_path.c_str());
+    app->game.has_pending_start = true;
+    app->savestates.resume_skip = true;   // starting over: no AUTO state (it's still saved as the game stops)
     return true;
 }
 
@@ -320,7 +322,7 @@ void close_game(App* app)
 {
     if (game_running(app))
     {
-        app->pending_close_game = true;
+        app->game.pending_close_game = true;
     }
 }
 
@@ -336,7 +338,7 @@ void open_game_dvr(App* app)
 // ports to show.
 void open_controllers(App* app)
 {
-    if (game_running(app) && app->ports_widget.port_count > 0)
+    if (game_running(app) && app->input_state.ports_widget.port_count > 0)
     {
         app_open_widget(app, UiWidget::ports);
     }

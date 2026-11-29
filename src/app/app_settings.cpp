@@ -3,6 +3,8 @@
 
 #include "app_settings.h"
 
+#include "app.h"
+
 #include "app_files.h"
 #include "app_game.h"
 #include "app_picture.h"
@@ -43,8 +45,8 @@ static void choose_folder_start(App* app, const char* key)
     {
         start = app->paths.screenshots.c_str();
     }
-    app->choose_folder_key = key;
-    file_picker_open_folder(&app->picker, start, &game_folders);
+    app->settings_state.choose_folder_key = key;
+    file_picker_open_folder(&app->settings_state.picker, start, &game_folders);
 }
 
 static bool is_game_folder_key(const char* key, uint32_t* slot)
@@ -62,8 +64,8 @@ static bool is_game_folder_key(const char* key, uint32_t* slot)
 
 void choose_folder_done(App* app, const FilePickerChoice* picked)
 {
-    const char* key = app->choose_folder_key;
-    app->choose_folder_key = nullptr;
+    const char* key = app->settings_state.choose_folder_key;
+    app->settings_state.choose_folder_key = nullptr;
     if (key == nullptr)
     {
         return;
@@ -92,7 +94,7 @@ void choose_folder_done(App* app, const FilePickerChoice* picked)
         }
         settings_set(&app->settings, SettingLayer::global, PICCOLO_PATH_GAMES[slot], picked->content_path);
     }
-    if (!app->settings_window.open)
+    if (!app->settings_state.settings_window.open)
     {
         apply_folders(app);
         save_settings(app);   // SETTINGS closed (and saved) while the folder was being chosen
@@ -108,7 +110,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     // Only the drawing reads this state, and settings_window_draw returns first while both
     // windows are closed: nothing to build, and no network lock taken for the NETWORK tab.
     // (The tab showing is only known after drawing, so the lock stays for "window open".)
-    if (!app->settings_window.open && !app->settings_window.image_open)
+    if (!app->settings_state.settings_window.open && !app->settings_state.settings_window.image_open)
     {
         return;
     }
@@ -122,10 +124,10 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         image.frame_height = session->texture.content_height;
         // Pass 0's result (the shown part, after the crop): drawn over the
         // preview so the picture controls show.
-        video_output_stage0_result(&app->video, &image.processed_texture_id, &image.processed_width,
+        video_output_stage0_result(&app->picture.video, &image.processed_texture_id, &image.processed_width,
                                    &image.processed_height);
     }
-    image.controls_available = app->shader_library.loaded || app->shell.api == GpuApi::gl;
+    image.controls_available = app->shaders.shader_library.loaded || app->shell.api == GpuApi::gl;
     SettingsWindowNotes notes = {};
     // The NETWORK tab: its state is filled under the network lock, below.
     // FILE TRANSFER's connection (our side): read in app_ui_update.
@@ -171,31 +173,31 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
                       audio->rate.floor_ms);
     }
     notes.audio_latency = audio_latency;
-    dvr_widget_note(&app->dvr, &app->strings, app->rewind_note, sizeof(app->rewind_note));
-    notes.rewind_note = app->rewind_note;
+    dvr_widget_note(&app->game.dvr, &app->strings, app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note));
+    notes.rewind_note = app->settings_state.rewind_note;
     notes.rewind_known = settings_get_layer(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN) != nullptr;
     // The mode the running game records in now: "CURRENT MODE: SCRUB"
     // (Andrés, testing round 3; REWIND's header used to say it). Measuring or
     // no savestates: that note instead.
-    if (game_running(app) && (app->dvr.rewind.state == CoreRewindState::off ||
-                              app->dvr.rewind.state == CoreRewindState::scrub ||
-                              app->dvr.rewind.state == CoreRewindState::snapshots))
+    if (game_running(app) && (app->game.dvr.rewind.state == CoreRewindState::off ||
+                              app->game.dvr.rewind.state == CoreRewindState::scrub ||
+                              app->game.dvr.rewind.state == CoreRewindState::snapshots))
     {
         Str mode = Str::value_rewind_off;
-        if (app->dvr.rewind.state == CoreRewindState::scrub)
+        if (app->game.dvr.rewind.state == CoreRewindState::scrub)
         {
             mode = Str::value_rewind_scrub;
         }
-        else if (app->dvr.rewind.state == CoreRewindState::snapshots)
+        else if (app->game.dvr.rewind.state == CoreRewindState::snapshots)
         {
             mode = Str::value_rewind_snapshots;
         }
-        size_t used = std::strlen(app->rewind_note);
-        std::snprintf(app->rewind_note + used, sizeof(app->rewind_note) - used, "%s%s %s", used > 0 ? " / " : "",
+        size_t used = std::strlen(app->settings_state.rewind_note);
+        std::snprintf(app->settings_state.rewind_note + used, sizeof(app->settings_state.rewind_note) - used, "%s%s %s", used > 0 ? " / " : "",
                       piccolo_text(&app->strings, Str::rewind_note_current), piccolo_text(&app->strings, mode));
     }
     Str game_mode = Str::game_mode_off;
-    switch (app->game_mode.state)
+    switch (app->game.game_mode.state)
     {
     case GameModeState::off:
         game_mode = Str::game_mode_off;
@@ -213,7 +215,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     notes.game_mode = piccolo_text(&app->strings, game_mode);
     char* frame_delay_text = view->settings_text.frame_delay;
     size_t frame_delay_max = sizeof(view->settings_text.frame_delay);
-    const AutoFrameDelay* auto_delay = &app->auto_delay;
+    const AutoFrameDelay* auto_delay = &app->picture.auto_delay;
     if (game_running(app) && app->session.timing.effective != TimingMode::vsync)
     {
         std::snprintf(frame_delay_text, frame_delay_max, "%s",
@@ -262,22 +264,22 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     notes.frame_delay_found = game_running(app) && auto_delay->locked;
     // The NETWORK tab reads the NetAccess: the network thread waits
     // meanwhile. The paired devices are copied (it's drawn without the lock).
-    bool network_locked = app->net_running;
+    bool network_locked = app->net.net_running;
     if (network_locked)
     {
         net_service_lock(&app->net_service);
     }
-    NetAccess* network_access = app->net_running ? &app->net_service.access : nullptr;
-    net_window_state(&view->network, &app->settings, &app->strings, network_access, link, app->net_listen_failed,
-                     app->net_fingerprint, &app->net_speed_results,
+    NetAccess* network_access = app->net.net_running ? &app->net_service.access : nullptr;
+    net_window_state(&view->network, &app->settings, &app->strings, network_access, link, app->net.net_listen_failed,
+                     app->net.net_fingerprint, &app->remote.net_speed_results,
                      PICCOLO_BROWSER || settings_get_bool(&app->settings, PICCOLO_NET_INTERNET),
                      net_caps_ui_kind_offers(NetAppKind::piccolo), net_caps_ui_kind_uses(NetAppKind::piccolo));
     if (network_locked)
     {
         net_service_unlock(&app->net_service);
     }
-    settings_window_state(&view->settings, &app->settings_window, &app->settings, &app->strings, &app->paths,
-                          app->core_name, app->game_name, &notes, &app->themes, &image, &view->network);
+    settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
+                          app->game.core_name, app->game.game_name, &notes, &app->files.themes, &image, &view->network);
 }
 
 // What was done in SETTINGS (its NETWORK tab under the network lock: it
@@ -287,25 +289,25 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     // Closed and not just closed: the window gave no action, so there is nothing to apply (nor a
     // lock to take). The step that saves on closing below needs this frame's open or last
     // frame's open, so it still runs on the frame it closes.
-    bool open = app->settings_window.open || app->settings_window.image_open;
-    if (!open && !app->settings_window_was_open)
+    bool open = app->settings_state.settings_window.open || app->settings_state.settings_window.image_open;
+    if (!open && !app->settings_state.settings_window_was_open)
     {
         return;
     }
-    bool network_locked = app->net_running;
+    bool network_locked = app->net.net_running;
     if (network_locked)
     {
         net_service_lock(&app->net_service);
     }
-    NetAccess* network_access = app->net_running ? &app->net_service.access : nullptr;
+    NetAccess* network_access = app->net.net_running ? &app->net_service.access : nullptr;
     // DEVICES names its devices by key: whatever the network thread changed
     // since drawing, a press reaches the device it was meant for (or none).
     NetShareLinkStatus link_status;
     NetShareLink* link = nullptr;
     if (frame->hosts_known)
     {
-        net_share_link_status(&app->share_link, &link_status);
-        link = &app->share_link;
+        net_share_link_status(&app->share.share_link, &link_status);
+        link = &app->share.share_link;
     }
     settings_window_apply(action, &app->settings);   // SETTINGS saves on closing
     net_window_apply(&action->network, &app->settings, network_access, link, &link_status);
@@ -323,8 +325,8 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
             if (std::memcmp(link_status.paired_devices[i].key, action->network.key, NET_KEY_SIZE) == 0)
             {
                 open_share_window(app);
-                net_share_link_set_beacon(&app->share_link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
-                net_share_link_connect_paired(&app->share_link, static_cast<uint32_t>(i));
+                net_share_link_set_beacon(&app->share.share_link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+                net_share_link_connect_paired(&app->share.share_link, static_cast<uint32_t>(i));
             }
         }
     }
@@ -344,21 +346,21 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     {
         std::string name = action->save_theme_name;
         if (app->paths.root.empty() ||
-            !piccolo_themes_save(&app->settings, name.c_str(), (app->paths.root + "/themes").c_str(), &app->themes))
+            !piccolo_themes_save(&app->settings, name.c_str(), (app->paths.root + "/themes").c_str(), &app->files.themes))
         {
             set_status(app, piccolo_text(&app->strings, Str::ui_theme_save_failed));
         }
         else
         {
-            app->settings_window.theme_choice = name;   // CUSTOM THEME shows the saved theme
-            app->settings_window.theme_custom = true;
-            for (size_t i = 0; i < app->themes.size(); i++)
+            app->settings_state.settings_window.theme_choice = name;   // CUSTOM THEME shows the saved theme
+            app->settings_state.settings_window.theme_custom = true;
+            for (size_t i = 0; i < app->files.themes.size(); i++)
             {
-                if (app->themes[i].custom && app->themes[i].name == name)
+                if (app->files.themes[i].custom && app->files.themes[i].name == name)
                 {
                     // The saved theme is piccolo's theme from now on.
                     settings_set(&app->settings, SettingLayer::global, PICCOLO_UI_THEME,
-                                 piccolo_ui_theme_file_id(&app->themes[i]).c_str());
+                                 piccolo_ui_theme_file_id(&app->files.themes[i]).c_str());
                 }
             }
             save_settings(app);
@@ -366,13 +368,13 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     }
 
     // Closed (by its button or Esc): apply the folders and save.
-    if (app->settings_window_was_open && !open)
+    if (app->settings_state.settings_window_was_open && !open)
     {
         apply_folders(app);
         save_settings(app);
         save_core_options(app);
     }
-    app->settings_window_was_open = open;
+    app->settings_state.settings_window_was_open = open;
 }
 
 // --- CORE OPTIONS and CORES -------------------------------------------------
@@ -380,18 +382,18 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
 // What the core options UI (CORE CONFIGURATION's options, the manager) shows this frame.
 void core_options_state(App* app, CoreOptionsUiState* state)
 {
-    const std::string& folder_section = app->option_store.directory_section;
+    const std::string& folder_section = app->files.option_store.directory_section;
     size_t folder_at = folder_section.find("/dir:");
     const char* folder = folder_at != std::string::npos ? folder_section.c_str() + folder_at + 5 : "";
-    core_options_ui_state(state, &app->strings, &app->session, &app->option_store, &app->option_cache,
-                          game_running(app) ? app->core_name : "", folder, app->game_name);
+    core_options_ui_state(state, &app->strings, &app->session, &app->files.option_store, &app->files.option_cache,
+                          game_running(app) ? app->game.core_name : "", folder, app->game.game_name);
 }
 
 // TOOLS > CORES: the downloader is set up again on every open (unless it's
 // busy), so a changed CORE SERVER or cores folder applies.
 void open_cores_window(App* app)
 {
-    if (app->core_updater.state == CoreUpdaterState::idle && !app->paths.root.empty())
+    if (app->settings_state.core_updater.state == CoreUpdaterState::idle && !app->paths.root.empty())
     {
         const char* keys[CORE_UPDATER_MAX_KEYS] = {};
         int32_t key_count = core_updater_key_count();
@@ -401,10 +403,10 @@ void open_cores_window(App* app)
             keys[i] = core_updater_key_hex(i);
         }
         std::string work = app->paths.cache + "/downloads";
-        core_updater_init(&app->core_updater, "piccolo/" PICCOLO_VERSION,
+        core_updater_init(&app->settings_state.core_updater, "piccolo/" PICCOLO_VERSION,
                           settings_get_text(&app->settings, PICCOLO_CORE_SERVER),
                           settings_get_bool(&app->settings, PICCOLO_CORE_SERVER_INSECURE), keys, key_count,
-                          core_index_build_target(), app->cores_directory.c_str(), work.c_str());
+                          core_index_build_target(), app->game.cores_directory.c_str(), work.c_str());
     }
-    cores_window_open(&app->cores_window, &app->core_updater);
+    cores_window_open(&app->settings_state.cores_window, &app->settings_state.core_updater);
 }

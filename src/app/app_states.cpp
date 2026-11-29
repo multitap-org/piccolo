@@ -3,6 +3,8 @@
 
 #include "app_states.h"
 
+#include "app.h"
+
 #include "app_game.h"
 #include "app_ui_modes.h"
 
@@ -16,9 +18,9 @@
 // the slot saved last is forgotten. The slots' undo files stay on disk.
 void drop_undos(App* app)
 {
-    app->undo_load_size = 0;
-    app->saved_slot_known = false;
-    app->undo_save_checked = UINT32_MAX;   // checked again for the next game
+    app->savestates.undo_load_size = 0;
+    app->savestates.saved_slot_known = false;
+    app->savestates.undo_save_checked = UINT32_MAX;   // checked again for the next game
 }
 
 // Every state load (a slot, the quick slot, a hotkey, a device) comes
@@ -32,13 +34,13 @@ bool load_state_keeping_undo(App* app)
     {
         // (0 = no savestates.) What the core really wrote is the vector's size, not the size asked.
         kept = libretro_host_state_size(app->session.host) > 0 &&
-               libretro_host_serialize(app->session.host, &app->undo_load_spare);
+               libretro_host_serialize(app->session.host, &app->savestates.undo_load_spare);
     }
     bool loaded = core_session_load_state(&app->session);
     if (loaded && kept)
     {
-        app->undo_load_size = app->undo_load_spare.size();
-        app->undo_load.swap(app->undo_load_spare);
+        app->savestates.undo_load_size = app->savestates.undo_load_spare.size();
+        app->savestates.undo_load.swap(app->savestates.undo_load_spare);
     }
     return loaded;
 }
@@ -48,20 +50,20 @@ bool load_state_keeping_undo(App* app)
 // undo, or when the core refused it.
 bool undo_load_state(App* app)
 {
-    if (!game_running(app) || app->undo_load_size == 0)
+    if (!game_running(app) || app->savestates.undo_load_size == 0)
     {
         return false;
     }
     LibretroHost* host = app->session.host;
-    bool kept = libretro_host_state_size(host) > 0 && libretro_host_serialize(host, &app->undo_load_spare);
+    bool kept = libretro_host_state_size(host) > 0 && libretro_host_serialize(host, &app->savestates.undo_load_spare);
     // A load as the player's (the rewind history jumps here, as for a slot).
-    if (!libretro_host_load_state_memory(host, app->undo_load.data(), app->undo_load_size))
+    if (!libretro_host_load_state_memory(host, app->savestates.undo_load.data(), app->savestates.undo_load_size))
     {
         return false;
     }
     audio_output_clear(&app->session.audio);   // what was queued belongs to the time before
-    app->undo_load_size = kept ? app->undo_load_spare.size() : 0;   // what the core wrote, not the size asked
-    app->undo_load.swap(app->undo_load_spare);
+    app->savestates.undo_load_size = kept ? app->savestates.undo_load_spare.size() : 0;   // what the core wrote, not the size asked
+    app->savestates.undo_load.swap(app->savestates.undo_load_spare);
     return true;
 }
 
@@ -70,7 +72,7 @@ bool undo_load_state(App* app)
 // SAVE undoes the slot selected there.)
 uint32_t undo_save_slot(const App* app)
 {
-    return app->saved_slot_known ? app->saved_slot : app->session.state_slot;
+    return app->savestates.saved_slot_known ? app->savestates.saved_slot : app->session.state_slot;
 }
 
 // UNDO SAVE STATE: `slot` swapped with its undo files.
@@ -82,8 +84,8 @@ bool undo_save_state(App* app, uint32_t slot)
         return false;
     }
     bool undone = state_undo_swap(path);
-    quick_menu_refresh(&app->quick_menu);
-    app->quick_slot_stale = true;   // the quick slot and the undo files, read again
+    quick_menu_refresh(&app->modes.quick_menu);
+    app->savestates.quick_slot_stale = true;   // the quick slot and the undo files, read again
     return undone;
 }
 
@@ -220,8 +222,8 @@ void save_state_on_exit(App* app)
             host_fs_remove_file(picture.c_str());   // never an older game's picture
         }
     }
-    record.core_path = app->marker_core_path;
-    record.content_path = app->marker_content_path;
+    record.core_path = app->files.marker_core_path;
+    record.content_path = app->files.marker_content_path;
     char game[LIBRETRO_PATH_MAX] = {};
     if (record.content_path.empty() ||
         !content_archive_game_name(record.content_path.c_str(), game, sizeof(game)))
@@ -265,7 +267,7 @@ void resume_state_on_start(App* app)
         return;
     }
     LibretroHost* host = app->session.host;
-    bool kept = libretro_host_state_size(host) > 0 && libretro_host_serialize(host, &app->undo_load_spare);
+    bool kept = libretro_host_state_size(host) > 0 && libretro_host_serialize(host, &app->savestates.undo_load_spare);
     bool loaded = size > 0 && libretro_host_load_state_memory(host, data, size);
     delete[] data;
     if (!loaded)
@@ -276,8 +278,8 @@ void resume_state_on_start(App* app)
     audio_output_clear(&app->session.audio);
     if (kept)
     {
-        app->undo_load_size = app->undo_load_spare.size();   // what the core wrote, not the size asked
-        app->undo_load.swap(app->undo_load_spare);
+        app->savestates.undo_load_size = app->savestates.undo_load_spare.size();   // what the core wrote, not the size asked
+        app->savestates.undo_load.swap(app->savestates.undo_load_spare);
     }
     set_status(app, piccolo_text(&app->strings, Str::status_resumed));
 }
@@ -303,11 +305,11 @@ bool save_state_with_thumbnail(App* app)
     }
     if (saved)
     {
-        app->saved_slot_known = true;
-        app->saved_slot = app->session.state_slot;
+        app->savestates.saved_slot_known = true;
+        app->savestates.saved_slot = app->session.state_slot;
     }
-    quick_menu_refresh(&app->quick_menu);
-    app->quick_slot_stale = true;
+    quick_menu_refresh(&app->modes.quick_menu);
+    app->savestates.quick_slot_stale = true;
     return saved;
 }
 

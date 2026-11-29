@@ -4,7 +4,38 @@
 // slow (shader_check.h), and the preset picker.
 // (app_shaders.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_types.h"
+
+struct App;
+
+// Shader presets: what app_shaders.cpp keeps between frames (app->shaders).
+struct AppShaders
+{
+    ShaderLibrary shader_library = {};   // librashader, when it's there
+    // piccolo's own presets (shaders/): pass 0, and the final scale per
+    // filter (nearest, bilinear, sharp bilinear) when no preset is chosen.
+    std::string   shader_pass0_path;
+    std::string   shader_presets_folder;   // the curated presets (shaders/presets/): where CHOOSE opens
+    std::string   shader_scale_paths[3];
+    std::vector<std::string> shader_failed;   // presets that failed: not retried until the setting changes
+    std::string   shader_preset_seen;         // the preset setting those failures are for
+    // A preset just applied that's too slow asks KEEP / REVERT
+    // (shader_check.h). REVERT puts the preset setting of every layer
+    // (global, core, game) back as it was before the change.
+    ShaderCheck   shader_check = {};
+    uint64_t      shader_check_asked_ms = 0;
+    uint32_t      shader_layers_start = UINT32_MAX;   // game_starts the layers below are from
+    bool          shader_layer_set[3] = {};           // the preset setting in each layer now
+    std::string   shader_layer_value[3];
+    bool          shader_revert_set[3] = {};          // ... and before the change being checked
+    std::string   shader_revert_value[3];
+    bool          shader_reverted = false;            // the next change is REVERT's: not checked
+    float         pass0_applied[PICCOLO_PASS0_CONTROL_COUNT] = {};   // what pass 0's parameters hold
+    float         profile_applied[PICCOLO_PROFILE_PARAM_COUNT] = {};  // the same for the color profile's
+    bool          pass0_stale = true;         // set them all (pass 0 was just loaded)
+    FilePicker  shader_picker = {};   // CORE CONFIGURATION > SHADER > CHOOSE
+    SettingLayer shader_picker_scope = SettingLayer::global;   // where its pick goes
+};
 
 // The stages
 void update_shader_stages(App* app, ViewportFilter filter);

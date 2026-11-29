@@ -3,6 +3,8 @@
 
 #include "app_input.h"
 
+#include "app.h"
+
 #include "app_continue.h"
 #include "app_files.h"
 #include "app_game.h"
@@ -49,7 +51,7 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
         {
             app_enter_game(app);
         }
-        else if (game_running(app) && app->ports_widget.port_count > 0)
+        else if (game_running(app) && app->input_state.ports_widget.port_count > 0)
         {
             app_open_widget(app, UiWidget::ports);
         }
@@ -111,10 +113,10 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     {
         uint32_t action = static_cast<uint32_t>(UI_KEYS[i].action);
         bool down = ui_up && frame->gamepad_held[action];
-        if (down != app->ui_keys_down[i])
+        if (down != app->input_state.ui_keys_down[i])
         {
             ui_toolkit_nav_key(UI_KEYS[i].key, down);
-            app->ui_keys_down[i] = down;
+            app->input_state.ui_keys_down[i] = down;
         }
     }
     // BACK (RetroPad B): a tap closes an open list or popup, or backs out of
@@ -124,33 +126,33 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     bool back_down = ui_up && frame->gamepad_held[back];
     bool hold_down = ui_up && (back_down || frame->gamepad_enable_alone);
     uint64_t now = SDL_GetTicks();
-    if (back_down && !app->ui_back_down)
+    if (back_down && !app->input_state.ui_back_down)
     {
         if (ui_toolkit_has_popup())
         {
             ui_toolkit_nav_key(UiNavKey::back, true);   // a list or popup closes first
             ui_toolkit_nav_key(UiNavKey::back, false);
         }
-        else if (ui_top_window(&app->ui) == UiWindow::core_config && core_config_window_sub_view(&app->core_config))
+        else if (ui_top_window(&app->ui) == UiWindow::core_config && core_config_window_sub_view(&app->modes.core_config))
         {
-            core_config_window_close_sub_view(&app->core_config);   // a view inside a window: back out of it
+            core_config_window_close_sub_view(&app->modes.core_config);   // a view inside a window: back out of it
         }
     }
     if (!hold_down)
     {
-        app->ui_back_since_ms = 0;
-        app->ui_back_done = false;
+        app->input_state.ui_back_since_ms = 0;
+        app->input_state.ui_back_done = false;
     }
-    else if (app->ui_back_since_ms == 0)
+    else if (app->input_state.ui_back_since_ms == 0)
     {
-        app->ui_back_since_ms = now;
+        app->input_state.ui_back_since_ms = now;
     }
-    else if (!app->ui_back_done && now - app->ui_back_since_ms >= UI_BACK_HOLD_MS)
+    else if (!app->input_state.ui_back_done && now - app->input_state.ui_back_since_ms >= UI_BACK_HOLD_MS)
     {
-        app->ui_back_done = true;   // once per hold
+        app->input_state.ui_back_done = true;   // once per hold
         ui_do_back(app);
     }
-    app->ui_back_down = back_down;
+    app->input_state.ui_back_down = back_down;
 
     // OPEN MENU (Y on a gamepad, START too on a RetroPad device): the menu
     // bar's first menu, when the bar is up and nothing else is open on top of it.
@@ -159,7 +161,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
                      !ui_toolkit_has_popup();
     if (bar_alone && frame->joined_port == INPUT_NO_PORT && frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
     {
-        app->open_first_menu = true;
+        app->menus.open_first_menu = true;
     }
     // The CONTINUE card, while nothing covers it: the directions move its
     // focus (buttons, the shelf's tiles or the list's rows), A / Enter presses
@@ -204,22 +206,22 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
 // and input.cfg.
 static void offer_mapping(App* app, const InputFrame* frame)
 {
-    MapWindow* map = &app->map_window;
+    MapWindow* map = &app->input_state.map_window;
     uint64_t now = SDL_GetTicks();
     if (!map_window_open_now(map))
     {
-        for (size_t u = 0; u < app->input_sdl.unmapped.size(); u++)
+        for (size_t u = 0; u < app->input_state.input_sdl.unmapped.size(); u++)
         {
-            uint32_t joystick = app->input_sdl.unmapped[u];
+            uint32_t joystick = app->input_state.input_sdl.unmapped[u];
             bool offered = false;
-            for (size_t o = 0; o < app->map_offered.size(); o++)
+            for (size_t o = 0; o < app->input_state.map_offered.size(); o++)
             {
-                offered = offered || app->map_offered[o] == joystick;
+                offered = offered || app->input_state.map_offered[o] == joystick;
             }
             if (!offered)
             {
-                app->map_offered.push_back(joystick);
-                map_window_offer(map, joystick, true, &app->layouts, &app->input, now);
+                app->input_state.map_offered.push_back(joystick);
+                map_window_offer(map, joystick, true, &app->files.layouts, &app->input, now);
                 break;
             }
         }
@@ -231,24 +233,24 @@ static void offer_mapping(App* app, const InputFrame* frame)
         if (device != nullptr && device->kind == InputDeviceKind::gamepad)
         {
             const InputProfile* profile = input_profile(&app->input, device->guid);
-            uint32_t joystick = input_sdl_joystick_of(&app->input_sdl, device_id);
+            uint32_t joystick = input_sdl_joystick_of(&app->input_state.input_sdl, device_id);
             if ((profile == nullptr || profile->appearance.empty()) && joystick != 0)
             {
-                map_window_offer(map, joystick, false, &app->layouts, &app->input, now);
+                map_window_offer(map, joystick, false, &app->files.layouts, &app->input, now);
             }
         }
     }
-    if (app->input_window.map_request != 0 && !map_window_open_now(map))
+    if (app->input_state.input_window.map_request != 0 && !map_window_open_now(map))
     {
-        map_window_open(map, app->input_window.map_request, &app->layouts, &app->input);
+        map_window_open(map, app->input_state.input_window.map_request, &app->files.layouts, &app->input);
     }
-    app->input_window.map_request = 0;
+    app->input_state.input_window.map_request = 0;
     if (!map->result.empty())
     {
         SDL_Log("Map: %s", map->result.c_str());   // (the MAP window showed it: no message)
         map->result.clear();
     }
-    if (map->profiles_dirty && !app->input_config_path.empty())
+    if (map->profiles_dirty && !app->files.input_config_path.empty())
     {
         save_input_config(app);
         map->profiles_dirty = false;
@@ -263,15 +265,15 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
 {
     for (uint32_t p = 0; p < INPUT_PORT_COUNT && p < LIBRETRO_MAX_PORTS; p++)
     {
-        LibretroCursorState* cursor = &app->cursor_input.cursor[p];
+        LibretroCursorState* cursor = &app->input_state.cursor_input.cursor[p];
         float x = (static_cast<float>(frame->cursor_x[p]) / 32767.0f + 1.0f) * 0.5f;
         float y = (static_cast<float>(frame->cursor_y[p]) / 32767.0f + 1.0f) * 0.5f;
-        if (app->view_frame[0] > 0 && app->view_frame[1] > 0 && app->view_source[2] > 0 && app->view_source[3] > 0)
+        if (app->picture.view_frame[0] > 0 && app->picture.view_frame[1] > 0 && app->picture.view_source[2] > 0 && app->picture.view_source[3] > 0)
         {
-            x = (static_cast<float>(app->view_source[0]) + x * static_cast<float>(app->view_source[2])) /
-                static_cast<float>(app->view_frame[0]);
-            y = (static_cast<float>(app->view_source[1]) + y * static_cast<float>(app->view_source[3])) /
-                static_cast<float>(app->view_frame[1]);
+            x = (static_cast<float>(app->picture.view_source[0]) + x * static_cast<float>(app->picture.view_source[2])) /
+                static_cast<float>(app->picture.view_frame[0]);
+            y = (static_cast<float>(app->picture.view_source[1]) + y * static_cast<float>(app->picture.view_source[3])) /
+                static_cast<float>(app->picture.view_frame[1]);
         }
         cursor->x = static_cast<int16_t>(x * 65534.0f - 32767.0f);
         cursor->y = static_cast<int16_t>(y * 65534.0f - 32767.0f);
@@ -282,7 +284,7 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)])
     {
-        app->mouse_released = !app->mouse_released;
+        app->input_state.mouse_released = !app->input_state.mouse_released;
     }
     bool mouse_port = false;
     for (uint32_t p = 0; game_running(app) && p < INPUT_PORT_COUNT; p++)
@@ -298,11 +300,11 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
             mouse_port = mouse_port || (device != nullptr && device->kind == InputDeviceKind::mouse);
         }
     }
-    bool grab = mouse_port && !ui_up && !app->mouse_released && app->window_focused;
-    if (grab != app->mouse_grabbed)
+    bool grab = mouse_port && !ui_up && !app->input_state.mouse_released && app->window_focused;
+    if (grab != app->input_state.mouse_grabbed)
     {
         SDL_SetWindowRelativeMouseMode(app->shell.window, grab);
-        app->mouse_grabbed = grab;
+        app->input_state.mouse_grabbed = grab;
     }
 }
 
@@ -345,7 +347,7 @@ static void follow_what_plays(App* app)
         const InputDevice* device = input_devices_find_const(&app->input.devices, controller->device_id);
         if (playing && device != nullptr)
         {
-            app->played_with_gamepad = device->kind == InputDeviceKind::gamepad && !device->game_only && !device->retropad;
+            app->game.played_with_gamepad = device->kind == InputDeviceKind::gamepad && !device->game_only && !device->retropad;
         }
     }
 }
@@ -357,11 +359,11 @@ constexpr uint64_t PORT_PING_EVERY_MS = 500;
 static void update_port_pings(App* app)
 {
     uint64_t now = SDL_GetTicks();
-    if (!ports_widget_showing(&app->ports_widget) || !app->net_running || now - app->ports_ping_ms < PORT_PING_EVERY_MS)
+    if (!ports_widget_showing(&app->input_state.ports_widget) || !app->net.net_running || now - app->input_state.ports_ping_ms < PORT_PING_EVERY_MS)
     {
         return;
     }
-    app->ports_ping_ms = now;
+    app->input_state.ports_ping_ms = now;
     bool known[NET_MAX_PEERS] = {};
     uint32_t ping_ms[NET_MAX_PEERS] = {};
     net_service_lock(&app->net_service);
@@ -372,7 +374,7 @@ static void update_port_pings(App* app)
         ping_ms[peer] = stats.round_trip_ms;
     }
     net_service_unlock(&app->net_service);
-    ports_widget_set_pings(&app->ports_widget, &app->input, &app->input_net, known, ping_ms);
+    ports_widget_set_pings(&app->input_state.ports_widget, &app->input, &app->net.input_net, known, ping_ms);
 }
 
 // A controller layout by its shown name (touch_pad_style keeps the name),
@@ -398,7 +400,7 @@ const InputLayout* auto_layout(const App* app)
     {
         return nullptr;
     }
-    std::string path = !app->marker_content_path.empty() ? app->marker_content_path : app->session.host->content_path;
+    std::string path = !app->files.marker_content_path.empty() ? app->files.marker_content_path : app->session.host->content_path;
     size_t cut = path.find_last_of("/\\#");
     std::string file = cut == std::string::npos ? path : path.substr(cut + 1);
     size_t dot = file.find_last_of('.');
@@ -411,7 +413,7 @@ const InputLayout* auto_layout(const App* app)
     {
         extension[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(extension[i])));
     }
-    return input_layouts_for_extension(&app->layouts, extension.c_str());
+    return input_layouts_for_extension(&app->files.layouts, extension.c_str());
 }
 
 // Once per loop, after the events: what the controllers say (ports,
@@ -434,8 +436,8 @@ void app_update_input(App* app)
     app->input.settings.keyboard_hotkeys_free = app->ui_derived.keyboard_hotkeys_free;   // MAIN MENU: no Shift
     text_input_set_osk(&app->shell.text_input, piccolo_settings_osk(&app->settings) ? TextInputOsk::on : TextInputOsk::off);
     // The core and the device on each port: a controller's bindings for them.
-    app->input.core_name = game_running(app) ? app->core_name : "";
-    app->input.game_name = game_running(app) ? app->game_name : "";   // a game's own remaps
+    app->input.core_name = game_running(app) ? app->game.core_name : "";
+    app->input.game_name = game_running(app) ? app->game.game_name : "";   // a game's own remaps
     for (unsigned port = 0; port < LIBRETRO_MAX_PORTS; port++)
     {
         app->input.port_devices[port] = app->session.host->port_devices[port];
@@ -444,13 +446,13 @@ void app_update_input(App* app)
     // held (drawn last frame) goes to the router while a game plays.
     OnscreenPadShow show = static_cast<OnscreenPadShow>(piccolo_settings_touch_pad(&app->settings));
     // The browser's page pad (web_pad.h) takes its place while it shows.
-    bool onscreen_on = onscreen_pad_enabled(&app->onscreen_pad, show) && !web_pad_active();
-    onscreen_pad_update(&app->onscreen_pad, &app->input, onscreen_on, show, app->ui_derived.overlay_active);
+    bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !web_pad_active();
+    onscreen_pad_update(&app->input_state.onscreen_pad, &app->input, onscreen_on, show, app->ui_derived.overlay_active);
     InputFrame frame = {};
     input_update(&app->input, SDL_GetTicks(), &frame);
     offer_mapping(app, &frame);
     update_cursors(app, &frame, ui_up);
-    if (frame.profiles_changed && !app->input_config_path.empty())
+    if (frame.profiles_changed && !app->files.input_config_path.empty())
     {
         save_input_config(app);   // a turbo's speed, by taps (in the game)
     }
@@ -474,10 +476,10 @@ void app_update_input(App* app)
         // where a controller joins again (Andrés, testing round 3; no message).
         // (ui_derive's CONTROLLERS cause; it lifts by itself when one is back.)
         if (game_running(app) && settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT) &&
-            app->played_with_gamepad && !gamepad_on_a_port(app))
+            app->game.played_with_gamepad && !gamepad_on_a_port(app))
         {
             SDL_Log("Paused: the last gamepad playing went away");
-            if (app->ui.mode == UiMode::game && app->ports_widget.port_count > 0)
+            if (app->ui.mode == UiMode::game && app->input_state.ports_widget.port_count > 0)
             {
                 app_open_widget(app, UiWidget::ports);
             }
@@ -486,19 +488,19 @@ void app_update_input(App* app)
     follow_what_plays(app);
     // The ports' tabs and DEVICES: its moves first (each controller reads
     // its own buttons), then who is where.
-    bool board_was_open = app->ports_widget.open;
-    ports_widget_board_update(&app->ports_widget, &app->input);
+    bool board_was_open = app->input_state.ports_widget.open;
+    ports_widget_board_update(&app->input_state.ports_widget, &app->input);
     // Without a game, the PORTS setting's: a pad joining at the menu (START)
     // makes the tabs rise too, as in a game (Andrés: that's what shows a join).
     uint32_t shown_ports = game_running(app) ? piccolo_settings_ports(&app->settings, app->session.host->input_info.port_count)
                                              : piccolo_settings_ports(&app->settings, 0);
-    ports_widget_update(&app->ports_widget, &app->input, &app->input_net, &frame, shown_ports, SDL_GetTicks());
+    ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, SDL_GetTicks());
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
     // opens QUICK MENU on that controller's remap.
-    RemapWidgetResult remap = remap_widget_update(&app->remap, &app->input, &app->input_sdl, &app->layouts,
-                                                  game_running(app), app->ui.mode == UiMode::game, app->headless.on,
+    RemapWidgetResult remap = remap_widget_update(&app->input_state.remap, &app->input, &app->input_state.input_sdl, &app->files.layouts,
+                                                  game_running(app), app->ui.mode == UiMode::game, app->remote.headless.on,
                                                   SDL_GetTicks());
-    if (remap.save && !app->input_config_path.empty())
+    if (remap.save && !app->files.input_config_path.empty())
     {
         save_input_config(app);   // a RetroPad remembered as decided
     }
@@ -508,21 +510,21 @@ void app_update_input(App* app)
     }
     // A pairing request's card (in GAME): START held opens its window (the
     // game pauses then, as for a request that opens it by itself).
-    if (pair_window_hold_accept(&app->pair_window, pair_request_in_game(app), pair_accept_held(app), SDL_GetTicks()))
+    if (pair_window_hold_accept(&app->share.pair_window, pair_request_in_game(app), pair_accept_held(app), SDL_GetTicks()))
     {
         SDL_Log("Network: pairing request accepted from the game: its window opens");
     }
     // The debug window's fake request card: the same hold, nothing accepted.
-    debug_preview_hold_request(&app->debug_previews, game_has_keyboard(app), pair_accept_held(app), SDL_GetTicks());
+    debug_preview_hold_request(&app->debug.debug_previews, game_has_keyboard(app), pair_accept_held(app), SDL_GetTicks());
     update_port_pings(app);
     // The DVR reads its buttons itself (before the hotkeys: the one that
     // opens it doesn't act in it the same frame).
-    bool dvr_was_open = app->dvr.open;
-    dvr_widget_update(&app->dvr, &frame, SDL_GetTicks());
+    bool dvr_was_open = app->game.dvr.open;
+    dvr_widget_update(&app->game.dvr, &frame, SDL_GetTicks());
     app_handle_hotkeys(app, &frame);
     // DEVICES reads the pads itself: they don't drive the menus meanwhile, and
     // its BACK (Escape too) only closes it. The DVR the same.
-    bool board = board_was_open || app->ports_widget.open || dvr_was_open || app->dvr.open;
+    bool board = board_was_open || app->input_state.ports_widget.open || dvr_was_open || app->game.dvr.open;
     drive_ui_with_gamepads(app, &frame, ui_up && !board);
     // Escape in the UI: back, at once (an open list or popup is the toolkit's:
     // it closes on the same key).
@@ -543,13 +545,13 @@ void app_update_input(App* app)
     bool net_fast_forward = false;
     for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
     {
-        net_fast_forward = net_fast_forward || app->net_fast_forward[i];
+        net_fast_forward = net_fast_forward || app->remote.net_fast_forward[i];
     }
     app->session.fast_forward_held =
         game_running(app) && (frame.held[static_cast<uint32_t>(InputAction::hotkey_fast_forward)] || net_fast_forward);
     if (app->session.host != nullptr)
     {
-        input_sdl_rumble(&app->input_sdl, &app->input, app->session.host->rumble, LIBRETRO_MAX_PORTS);
+        input_sdl_rumble(&app->input_state.input_sdl, &app->input, app->session.host->rumble, LIBRETRO_MAX_PORTS);
     }
 }
 
@@ -609,11 +611,11 @@ void handle_links(App* app)
 void update_language(App* app)
 {
     uint32_t setting = settings_get_enum(&app->settings, PICCOLO_LANGUAGE);
-    if (setting == app->language_setting)
+    if (setting == app->input_state.language_setting)
     {
         return;
     }
-    app->language_setting = setting;
+    app->input_state.language_setting = setting;
     uint32_t language = piccolo_settings_language(&app->settings);
     app->session.language = piccolo_language_retro(language);
     piccolo_text_load_language(&app->strings, language, app->paths.root.c_str());
@@ -671,15 +673,15 @@ void app_handle_events(App* app)
         }
         // While INPUT waits for a key (SET), keys are the binding's, not the menus'.
         bool key_event = event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP || event.type == SDL_EVENT_TEXT_INPUT;
-        if (!(key_event && (app->input_window.capturing || app->core_config.capturing)))
+        if (!(key_event && (app->input_state.input_window.capturing || app->modes.core_config.capturing)))
         {
             app_shell_process_event(&app->shell, &event);
         }
-        input_sdl_handle_event(&app->input_sdl, &app->input, &event);
+        input_sdl_handle_event(&app->input_state.input_sdl, &app->input, &event);
         float screen_width = 0.0f;
         float screen_height = 0.0f;
         ui_toolkit_screen_size(&screen_width, &screen_height);
-        onscreen_pad_event(&app->onscreen_pad, &event, screen_width, screen_height);
+        onscreen_pad_event(&app->input_state.onscreen_pad, &event, screen_width, screen_height);
 
         if ((event.type == SDL_EVENT_AUDIO_DEVICE_ADDED || event.type == SDL_EVENT_AUDIO_DEVICE_REMOVED) &&
             !event.adevice.recording)
@@ -694,7 +696,7 @@ void app_handle_events(App* app)
         // the app is behind another one).
         if (event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
         {
-            app->android_background = true;
+            app->game.android_background = true;
             if (game_running(app))
             {
                 // Android may kill piccolo back there without a quit: the
@@ -706,11 +708,11 @@ void app_handle_events(App* app)
         }
         if (event.type == SDL_EVENT_WILL_ENTER_FOREGROUND || event.type == SDL_EVENT_DID_ENTER_FOREGROUND)
         {
-            if (app->android_background && game_running(app))
+            if (app->game.android_background && game_running(app))
             {
                 write_running_marker(app);   // running again
             }
-            app->android_background = false;
+            app->game.android_background = false;
         }
         if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED || event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
         {

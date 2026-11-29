@@ -4,7 +4,30 @@
 // from the App, and what their choices change.
 // (app_settings.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_types.h"
+
+struct App;
+struct AppUiFrame;
+
+// SETTINGS, CORE OPTIONS and CORES: what app_settings.cpp keeps between frames (app->settings_state).
+struct AppSettingsState
+{
+    SettingsWindow settings_window = {};
+    const char*    choose_folder_key = nullptr;   // the folder setting CHOOSE FOLDER sets
+    bool           settings_window_was_open = false;
+    FilePicker  picker  = {};
+    // The core options UI's state, shared by the quick menu (live options)
+    // and the CORE OPTIONS MANAGER window (CONFIG menu).
+    CoreOptionsUi      core_options_ui;
+    bool               core_options_manager = false;   // the window is open
+    bool               core_options_manager_was_open = false;
+    // TOOLS > CORES: the core downloader (core_updater.h) and its window. Set
+    // up when the window opens (the server and cores folder may have changed).
+    CoreUpdater        core_updater;
+    CoresWindow        cores_window;
+    char        rewind_note[96] = {};  // SETTINGS > GENERAL: what AUTO chose for this game
+    NetWindow      net_window;         // SETTINGS > NETWORK between frames (the red question)
+};
 
 // Choosing a folder
 void choose_folder_done(App* app, const FilePickerChoice* picked);

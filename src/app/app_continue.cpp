@@ -1,5 +1,7 @@
 #include "app_continue.h"
 
+#include "app.h"
+
 #include "app_game.h"
 #include "app_menus.h"
 
@@ -12,7 +14,7 @@
 
 static bool continue_card_wanted(const App* app)
 {
-    return !game_running(app) && app->ui.mode == UiMode::main_menu && !app->onscreen_pad.editor.active;
+    return !game_running(app) && app->ui.mode == UiMode::main_menu && !app->input_state.onscreen_pad.editor.active;
 }
 
 // Shown at all this frame (the real one has a card to show; a fake one
@@ -33,8 +35,8 @@ bool continue_card_active(const App* app)
     {
         return true;   // over everything
     }
-    bool nothing_open = app->ui.window_count == 0 && !ui_toolkit_has_popup() && !app->pair_window.open &&
-                        !app->guest_window.open && !debug_preview_shown(&app->debug_previews) &&
+    bool nothing_open = app->ui.window_count == 0 && !ui_toolkit_has_popup() && !app->share.pair_window.open &&
+                        !app->guest.guest_window.open && !debug_preview_shown(&app->debug.debug_previews) &&
                         app->ui.mode == UiMode::main_menu;
     return continue_card_shown(app) && nothing_open;
 }
@@ -59,12 +61,12 @@ void continue_card_press(App* app, ContinueViewButton button)
     {
         return;
     }
-    app->pending_start = FilePickerChoice{};
-    std::snprintf(app->pending_start.core_path, sizeof(app->pending_start.core_path), "%s", game->core_path.c_str());
-    std::snprintf(app->pending_start.content_path, sizeof(app->pending_start.content_path), "%s",
+    app->game.pending_start = FilePickerChoice{};
+    std::snprintf(app->game.pending_start.core_path, sizeof(app->game.pending_start.core_path), "%s", game->core_path.c_str());
+    std::snprintf(app->game.pending_start.content_path, sizeof(app->game.pending_start.content_path), "%s",
                   game->content_path.c_str());
-    app->has_pending_start = true;   // started at the top of the next loop, like RECENT
-    app->resume_skip = button == ContinueViewButton::start;
+    app->game.has_pending_start = true;   // started at the top of the next loop, like RECENT
+    app->savestates.resume_skip = button == ContinueViewButton::start;
 }
 
 // A tile / row of the shelf chosen (a click, or A / Enter on it): its game
@@ -89,9 +91,9 @@ void continue_card_update(App* app, const UiView* view)
     bool as_list = false;
     // RECENT as shown: the panel keeps the order of its games from it.
     std::vector<RecentGame> shown;
-    for (size_t i = 0; i < app->recent_shown.size(); i++)
+    for (size_t i = 0; i < app->menus.recent_shown.size(); i++)
     {
-        shown.push_back(app->recent.games[app->recent_shown[i]]);
+        shown.push_back(app->menus.recent.games[app->menus.recent_shown[i]]);
     }
     if (panel->preview == ContinuePreview::phone)
     {

@@ -1,5 +1,7 @@
 #include "app_ui_modes.h"
 
+#include "app.h"
+
 #include "app_files.h"
 #include "app_game.h"
 #include "app_input.h"
@@ -23,33 +25,33 @@ static bool window_flag(const App* app, UiWindow window)
     switch (window)
     {
         case UiWindow::load_game:
-            return app->picker.open && app->picker.mode != FilePickerMode::folder;
+            return app->settings_state.picker.open && app->settings_state.picker.mode != FilePickerMode::folder;
         case UiWindow::choose_folder:
-            return app->picker.open && app->picker.mode == FilePickerMode::folder;
+            return app->settings_state.picker.open && app->settings_state.picker.mode == FilePickerMode::folder;
         case UiWindow::settings:
-            return app->settings_window.open;
+            return app->settings_state.settings_window.open;
         case UiWindow::image_settings:
-            return app->settings_window.image_open;
+            return app->settings_state.settings_window.image_open;
         case UiWindow::core_options:
-            return app->core_options_manager;
+            return app->settings_state.core_options_manager;
         case UiWindow::core_config:
-            return app->core_config.open;
+            return app->modes.core_config.open;
         case UiWindow::cores:
-            return app->cores_window.open;
+            return app->settings_state.cores_window.open;
         case UiWindow::share:
-            return app->share_window.open;
+            return app->share.share_window.open;
         case UiWindow::input:
-            return app->input_window.open;
+            return app->input_state.input_window.open;
         case UiWindow::map_controller:
-            return map_window_open_now(&app->map_window);
+            return map_window_open_now(&app->input_state.map_window);
         case UiWindow::safe_start:
-            return app->safe_start_open;
+            return app->files.safe_start_open;
         case UiWindow::debug:
-            return app->show_debug_window;
+            return app->debug.show_debug_window;
         case UiWindow::about:
-            return app->about_window.open;
+            return app->debug.about_window.open;
         case UiWindow::pad_editor:
-            return app->onscreen_pad.editor.active;
+            return app->input_state.onscreen_pad.editor.active;
         case UiWindow::none:
         case UiWindow::count:
             break;
@@ -64,47 +66,47 @@ static void window_close(App* app, UiWindow window)
     {
         case UiWindow::load_game:
         case UiWindow::choose_folder:
-            app->picker.open = false;
+            app->settings_state.picker.open = false;
             break;
         case UiWindow::settings:
-            app->settings_window.open = false;
+            app->settings_state.settings_window.open = false;
             break;
         case UiWindow::image_settings:
-            app->settings_window.image_open = false;
+            app->settings_state.settings_window.image_open = false;
             break;
         case UiWindow::core_options:
-            app->core_options_manager = false;
+            app->settings_state.core_options_manager = false;
             break;
         case UiWindow::core_config:
-            app->core_config.open = false;
-            app->shader_picker.open = false;   // CORE CONFIGURATION > SHADER > CHOOSE
+            app->modes.core_config.open = false;
+            app->shaders.shader_picker.open = false;   // CORE CONFIGURATION > SHADER > CHOOSE
             break;
         case UiWindow::cores:
-            app->cores_window.open = false;
+            app->settings_state.cores_window.open = false;
             break;
         case UiWindow::share:
-            app->share_window.open = false;
+            app->share.share_window.open = false;
             break;
         case UiWindow::input:
-            app->input_window.open = false;
+            app->input_state.input_window.open = false;
             break;
         case UiWindow::map_controller:
-            map_window_close(&app->map_window, &app->input);
+            map_window_close(&app->input_state.map_window, &app->input);
             break;
         case UiWindow::safe_start:
-            app->safe_start_open = false;   // no answer: the game doesn't start
+            app->files.safe_start_open = false;   // no answer: the game doesn't start
             // This can run with the network lock held, and answering takes it:
             // the main loop answers (net_answer_load_refused).
-            app->net_load_refused = true;
+            app->net.net_load_refused = true;
             break;
         case UiWindow::debug:
-            app->show_debug_window = false;
+            app->debug.show_debug_window = false;
             break;
         case UiWindow::about:
-            app->about_window.open = false;
+            app->debug.about_window.open = false;
             break;
         case UiWindow::pad_editor:
-            onscreen_pad_edit_end(&app->onscreen_pad);   // EDIT LAYOUT: DONE
+            onscreen_pad_edit_end(&app->input_state.onscreen_pad);   // EDIT LAYOUT: DONE
             save_settings(app);                           // its FILL / BORDER / LABELS
             break;
         case UiWindow::none:
@@ -116,7 +118,7 @@ static void window_close(App* app, UiWindow window)
 // What grabs the input now, from the modules' own state.
 UiGrab grab_now(const App* app)
 {
-    if (app->core_config.macro_record != 0)
+    if (app->modes.core_config.macro_record != 0)
     {
         return UiGrab::macro;
     }
@@ -136,18 +138,18 @@ UiGrab grab_now(const App* app)
 // recorder. The router runs again.
 void cancel_grabs(App* app)
 {
-    if (app->core_config.macro_record != 0)
+    if (app->modes.core_config.macro_record != 0)
     {
-        app->core_config.macro_record = 0;
+        app->modes.core_config.macro_record = 0;
     }
-    if (map_window_open_now(&app->map_window) && app->input.suspended)
+    if (map_window_open_now(&app->input_state.map_window) && app->input.suspended)
     {
-        map_window_close(&app->map_window, &app->input);
+        map_window_close(&app->input_state.map_window, &app->input);
     }
     input_capture_cancel(&app->input);
     app->input.suspended = false;
-    app->input_window.capturing = false;
-    app->core_config.capturing = false;
+    app->input_state.input_window.capturing = false;
+    app->modes.core_config.capturing = false;
     ui_grab_end(&app->ui);
 }
 
@@ -159,15 +161,15 @@ static void release_input(App* app)
     cancel_grabs(app);
     for (size_t i = 0; i < UI_KEY_COUNT; i++)
     {
-        if (app->ui_keys_down[i])
+        if (app->input_state.ui_keys_down[i])
         {
             ui_toolkit_nav_key(UI_KEYS[i].key, false);
-            app->ui_keys_down[i] = false;
+            app->input_state.ui_keys_down[i] = false;
         }
     }
     ui_toolkit_clear_keys();
-    app->ui_back_since_ms = 0;
-    app->ui_back_done = false;
+    app->input_state.ui_back_since_ms = 0;
+    app->input_state.ui_back_done = false;
 }
 
 // The widget that just stopped being the mode gets its own back: the core's
@@ -177,12 +179,12 @@ static void widget_left(App* app, UiWidget widget)
     switch (widget)
     {
         case UiWidget::quick_menu:
-            app->quick_menu.open = false;
+            app->modes.quick_menu.open = false;
             break;
         case UiWidget::ports:
-            if (app->ports_widget.open)
+            if (app->input_state.ports_widget.open)
             {
-                ports_widget_close(&app->ports_widget, &app->input);
+                ports_widget_close(&app->input_state.ports_widget, &app->input);
             }
             break;
         case UiWidget::text_input:
@@ -198,9 +200,9 @@ static void widget_left(App* app, UiWidget widget)
             }
             break;
         case UiWidget::dvr:
-            if (app->dvr.open)
+            if (app->game.dvr.open)
             {
-                dvr_widget_close(&app->dvr);   // BACK TO NOW
+                dvr_widget_close(&app->game.dvr);   // BACK TO NOW
             }
             break;
         case UiWidget::none:
@@ -214,15 +216,15 @@ static void widget_left(App* app, UiWidget widget)
 // old mode had open closes.
 void ui_follow_changes(App* app)
 {
-    if (app->ui.changes == app->ui_changes_seen)
+    if (app->ui.changes == app->modes.ui_changes_seen)
     {
         return;
     }
-    app->ui_changes_seen = app->ui.changes;
+    app->modes.ui_changes_seen = app->ui.changes;
     release_input(app);
     if (app->ui.mode == UiMode::game)
     {
-        remap_widget_rescan(&app->remap);   // a remap may have been decided meanwhile
+        remap_widget_rescan(&app->input_state.remap);   // a remap may have been decided meanwhile
     }
     for (uint32_t w = 1; w < UI_WINDOW_MAX; w++)
     {
@@ -233,10 +235,10 @@ void ui_follow_changes(App* app)
         }
     }
     UiWidget widget = app->ui.mode == UiMode::widget ? app->ui.widget : UiWidget::none;
-    if (app->ui_widget_applied != widget)
+    if (app->modes.ui_widget_applied != widget)
     {
-        widget_left(app, app->ui_widget_applied);
-        app->ui_widget_applied = widget;
+        widget_left(app, app->modes.ui_widget_applied);
+        app->modes.ui_widget_applied = widget;
     }
 }
 
@@ -275,7 +277,7 @@ void app_open_widget(App* app, UiWidget widget)
     // why) leaves what was up, the QUICK MENU included.
     if (widget == UiWidget::dvr)
     {
-        if (!game_running(app) || !dvr_widget_open(&app->dvr, &app->strings, SDL_GetTicks()))
+        if (!game_running(app) || !dvr_widget_open(&app->game.dvr, &app->strings, SDL_GetTicks()))
         {
             return;
         }
@@ -284,11 +286,11 @@ void app_open_widget(App* app, UiWidget widget)
     {
         if (widget == UiWidget::ports)
         {
-            ports_widget_open(&app->ports_widget, &app->input);
+            ports_widget_open(&app->input_state.ports_widget, &app->input);
         }
         else if (widget == UiWidget::quick_menu)
         {
-            quick_menu_open(&app->quick_menu, app->session.state_slot);
+            quick_menu_open(&app->modes.quick_menu, app->session.state_slot);
         }
     }
     ui_follow_changes(app);
@@ -310,13 +312,13 @@ void app_open_core_config(App* app, uint32_t port, uint32_t controller)
     }
     if (port != UINT32_MAX)
     {
-        core_config_window_open_remap(&app->core_config, port, controller);
+        core_config_window_open_remap(&app->modes.core_config, port, controller);
     }
     else
     {
-        core_config_window_open(&app->core_config);
+        core_config_window_open(&app->modes.core_config);
     }
-    app->core_options_ui.choose_layer = true;   // SAVE TO: the most specific layer in use
+    app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the most specific layer in use
     ui_push_window(&app->ui, UiWindow::core_config);
     ui_follow_changes(app);
 }
@@ -358,10 +360,10 @@ void ui_follow_widgets(App* app)
         switch (app->ui.widget)
         {
             case UiWidget::quick_menu:
-                up = app->quick_menu.open;
+                up = app->modes.quick_menu.open;
                 break;
             case UiWidget::ports:
-                up = app->ports_widget.open;
+                up = app->input_state.ports_widget.open;
                 break;
             case UiWidget::text_input:
                 up = text_input_pending(app);
@@ -370,14 +372,14 @@ void ui_follow_widgets(App* app)
                 up = shader_check_asking(app);
                 break;
             case UiWidget::dvr:
-                up = app->dvr.open;
+                up = app->game.dvr.open;
                 break;
             case UiWidget::none:
                 break;
         }
         if (!up)
         {
-            app->ui_widget_applied = UiWidget::none;   // answered: nothing more to do for it
+            app->modes.ui_widget_applied = UiWidget::none;   // answered: nothing more to do for it
             app_enter_game(app);
         }
     }
@@ -421,15 +423,15 @@ UiDerived app_derive(const App* app)
     facts.pause_in_menu = settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU);
     facts.pause_on_focus_loss = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_FOCUS_LOSS);
     facts.focused = app->window_focused;
-    facts.streaming = app->net_streaming;
-    facts.headless = app->headless.on;
+    facts.streaming = app->remote.net_streaming;
+    facts.headless = app->remote.headless.on;
     facts.pause_on_disconnect = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT);
-    facts.played_with_gamepad = app->played_with_gamepad;
+    facts.played_with_gamepad = app->game.played_with_gamepad;
     facts.gamepad_on_port = gamepad_on_a_port(app);
-    facts.background = app->android_background;
+    facts.background = app->game.android_background;
     // A request pauses once its window shows (in the game it's a card first:
     // no pause until START held opens the window).
-    facts.pairing_request = app->pair_window.request.active && app->pair_window.open;
+    facts.pairing_request = app->share.pair_window.request.active && app->share.pair_window.open;
     return ui_derive(&app->ui, &facts);
 }
 
@@ -454,26 +456,26 @@ bool ui_is_up(const App* app)
 void ui_do_back(App* app)
 {
     // The debug window's preview first: it's on top, and not a MAIN MENU window.
-    if (debug_preview_shown(&app->debug_previews))
+    if (debug_preview_shown(&app->debug.debug_previews))
     {
-        debug_preview_end(&app->debug_previews);
+        debug_preview_end(&app->debug.debug_previews);
         return;
     }
     // A view inside CORE CONFIGURATION (its shader picker, the remap view)
     // closes before the window, while it's the top one.
     bool sub_view = ui_top_window(&app->ui) == UiWindow::core_config &&
-                    (app->shader_picker.open || core_config_window_sub_view(&app->core_config));
+                    (app->shaders.shader_picker.open || core_config_window_sub_view(&app->modes.core_config));
     // The phone's ☰: from a menu's items back to the names; then over HOME
     // it closes (over a game, back goes to the game below).
-    if (app->phone_ui && app->ui.window_count == 0 && app->mobile_home.submenu > 0)
+    if (app->phone_ui && app->ui.window_count == 0 && app->input_state.mobile_home.submenu > 0)
     {
-        app->mobile_home.submenu = 0;
-        app->mobile_home.menu_scroll = 0.0f;
+        app->input_state.mobile_home.submenu = 0;
+        app->input_state.mobile_home.menu_scroll = 0.0f;
         return;
     }
-    if (app->phone_ui && app->mobile_home.menu_open && app->ui.window_count == 0)
+    if (app->phone_ui && app->input_state.mobile_home.menu_open && app->ui.window_count == 0)
     {
-        app->mobile_home.menu_open = false;
+        app->input_state.mobile_home.menu_open = false;
         return;
     }
     switch (ui_back(&app->ui, sub_view))
@@ -484,13 +486,13 @@ void ui_do_back(App* app)
             cancel_grabs(app);
             break;
         case UiBack::close_sub_view:
-            if (app->shader_picker.open)
+            if (app->shaders.shader_picker.open)
             {
-                app->shader_picker.open = false;
+                app->shaders.shader_picker.open = false;
             }
             else
             {
-                core_config_window_close_sub_view(&app->core_config);
+                core_config_window_close_sub_view(&app->modes.core_config);
             }
             break;
         case UiBack::close_widget:
@@ -500,7 +502,7 @@ void ui_do_back(App* app)
         case UiBack::close_window:
         {
             UiWindow top = ui_top_window(&app->ui);
-            if (top == UiWindow::share && !app->share_window.conflicts.empty())
+            if (top == UiWindow::share && !app->share.share_window.conflicts.empty())
             {
                 break;   // its REPLACE? question takes Escape
             }
@@ -521,9 +523,9 @@ void app_back_button(App* app)
         cancel_grabs(app);
         return;
     }
-    if (app->onscreen_pad.menu_open)
+    if (app->input_state.onscreen_pad.menu_open)
     {
-        app->onscreen_pad.menu_open = false;
+        app->input_state.onscreen_pad.menu_open = false;
         return;
     }
     if (ui_toolkit_has_popup())
@@ -532,7 +534,7 @@ void app_back_button(App* app)
         ui_toolkit_nav_key(UiNavKey::back, false);
         return;
     }
-    if (app->ui.mode == UiMode::game && game_running(app) && !debug_preview_shown(&app->debug_previews))
+    if (app->ui.mode == UiMode::game && game_running(app) && !debug_preview_shown(&app->debug.debug_previews))
     {
         app_open_quick_menu(app);
         return;

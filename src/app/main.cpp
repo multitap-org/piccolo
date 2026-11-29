@@ -57,55 +57,55 @@ static bool app_frame(App* app)
     app_handle_events(app);
     handle_links(app);
     net_update(app);
-    if (app->pending_close_game)
+    if (app->game.pending_close_game)
     {
-        app->pending_close_game = false;
+        app->game.pending_close_game = false;
         app_game_ending(app);
         core_session_stop(&app->session, &app->shell);   // writes save RAM
         app_game_ended(app);
     }
-    if (app->has_pending_start)
+    if (app->game.has_pending_start)
     {
-        app->has_pending_start = false;
-        bool started = start_game(app, &app->pending_start);   // outside any frame: nothing drawn with the old texture yet
+        app->game.has_pending_start = false;
+        bool started = start_game(app, &app->game.pending_start);   // outside any frame: nothing drawn with the old texture yet
         // SAFE START asking: answered once it's decided (below, or the
         // start that follows its answer).
-        if (app->net_load_waiting && !app->safe_start_open)
+        if (app->net.net_load_waiting && !app->files.safe_start_open)
         {
             net_answer_load(app, started ? NetContentStatus::ok : NetContentStatus::failed);
         }
     }
-    if (app->net_load_refused)
+    if (app->net.net_load_refused)
     {
-        app->net_load_refused = false;
+        app->net.net_load_refused = false;
         net_answer_load_refused(app);
     }
     update_pause(app);
-    if (app->quick_slot_stale)
+    if (app->savestates.quick_slot_stale)
     {
         // Read only after a save or a start, never every frame (a file check).
-        app->quick_slot_stale = false;
+        app->savestates.quick_slot_stale = false;
         StateSlotInfo info = {};
-        app->quick_slot_used = game_running(app) && core_session_slot_info(&app->session, QUICK_SLOT, &info) && info.used;
-        app->undo_save_checked = UINT32_MAX;   // a save or an undo: its undo file too
+        app->savestates.quick_slot_used = game_running(app) && core_session_slot_info(&app->session, QUICK_SLOT, &info) && info.used;
+        app->savestates.undo_save_checked = UINT32_MAX;   // a save or an undo: its undo file too
     }
-    if (app->undo_save_checked != undo_save_slot(app))
+    if (app->savestates.undo_save_checked != undo_save_slot(app))
     {
         // GAME > UNDO SAVE STATE's slot changed, or its files did: one file check.
-        app->undo_save_checked = undo_save_slot(app);
+        app->savestates.undo_save_checked = undo_save_slot(app);
         char path[LIBRETRO_PATH_MAX] = {};
-        app->undo_save_ready = game_running(app) &&
-                               libretro_host_state_path(app->session.host, app->undo_save_checked, path, sizeof(path)) &&
+        app->savestates.undo_save_ready = game_running(app) &&
+                               libretro_host_state_path(app->session.host, app->savestates.undo_save_checked, path, sizeof(path)) &&
                                state_undo_available(path);
     }
-    if (app->menus_built_paused != app->ui.user_paused || app->menus_built_running != game_running(app) ||
-        app->menus_built_quick_used != app->quick_slot_used || app->menus_built_undo_save != app->undo_save_ready ||
-        app->menus_built_undo_load != (app->undo_load_size > 0))
+    if (app->menus.menus_built_paused != app->ui.user_paused || app->menus.menus_built_running != game_running(app) ||
+        app->menus.menus_built_quick_used != app->savestates.quick_slot_used || app->menus.menus_built_undo_save != app->savestates.undo_save_ready ||
+        app->menus.menus_built_undo_load != (app->savestates.undo_load_size > 0))
     {
         build_menus(app);   // GAME > PAUSE / RESUME, what shows with a game
     }
     app->session.timing.mode = piccolo_settings_timing(&app->settings);
-    if (app->headless.on)
+    if (app->remote.headless.on)
     {
         // No presents (a hidden window gets no frame callbacks): the
         // Exact timer paces the core, frames only go to the stream.
@@ -138,7 +138,7 @@ static bool app_frame(App* app)
         int32_t run_ahead = settings_get_int(&app->settings, PICCOLO_LATENCY_RUN_AHEAD);
         if (stream_delay_overrides(app))
         {
-            run_ahead = app->stream_tuning.run_ahead;
+            run_ahead = app->remote.stream_tuning.run_ahead;
         }
         if (app->session.host != nullptr)
         {
@@ -153,35 +153,35 @@ static bool app_frame(App* app)
                                    app_loop_can_wait() &&
                                        (settings_get_bool(&app->settings, PICCOLO_LATENCY_WAIT_FOR_PRESENT) ||
                                         (stream_delay_overrides(app) &&
-                                         app->stream_tuning.delay != NetStreamDelay::off)));
+                                         app->remote.stream_tuning.delay != NetStreamDelay::off)));
     piccolo_settings_audio(&app->settings, &app->session.audio_config);
-    if (app->headless.on)
+    if (app->remote.headless.on)
     {
         app->session.audio_config.muted = true;   // the device plays it
     }
     apply_learned_latency(app);
     // Held for the whole game, paused or not: a request is a D-Bus call
     // that may block, so not on every pause and resume.
-    game_mode_set(&app->game_mode, game_running(app) && settings_get_bool(&app->settings, PICCOLO_GAME_MODE));
+    game_mode_set(&app->game.game_mode, game_running(app) && settings_get_bool(&app->settings, PICCOLO_GAME_MODE));
     core_session_update(&app->session, &app->shell, game_has_keyboard(app));
-    if (app->option_cache.dirty)
+    if (app->files.option_cache.dirty)
     {
         save_core_options(app);   // a core declared new options: on disk before it can crash
     }
-    if (app->marker_written && !app->marker_options_changed && app->option_store.dirty)
+    if (app->files.marker_written && !app->files.marker_options_changed && app->files.option_store.dirty)
     {
-        app->marker_options_changed = true;   // recorded in case this change brings the core down
+        app->files.marker_options_changed = true;   // recorded in case this change brings the core down
         write_running_marker(app);
     }
     app_update_input(app);
     uint64_t frames_before = app->session.stats.frames;   // SHOW FPS counts what really ran (fast forward too)
-    CoreSessionFrame ran = core_session_run_frame(&app->session, &app->shell, &app->cursor_input, game_has_keyboard(app));
+    CoreSessionFrame ran = core_session_run_frame(&app->session, &app->shell, &app->input_state.cursor_input, game_has_keyboard(app));
     if (ran == CoreSessionFrame::ran)
     {
         net_stream_frame(app);
         measure_shader_check(app);
     }
-    else if (app->stream_frame_owed)
+    else if (app->remote.stream_frame_owed)
     {
         net_stream_frame(app);   // paused (or the frame not due yet): the shown frame for a new viewer
     }
@@ -196,14 +196,14 @@ static bool app_frame(App* app)
     // LEFT let go stayed "held" and the cursor kept stepping (Andrés,
     // 2026-11-22). It reads its keys in app_update_input, earlier this loop.
     bool minimized = (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_MINIMIZED) != 0;
-    bool frame_coming = game_running(app) && !app->session.paused && !app->dvr.open && !minimized;
+    bool frame_coming = game_running(app) && !app->session.paused && !app->game.dvr.open && !minimized;
     if (ran != CoreSessionFrame::skipped || !frame_coming)
     {
         input_devices_end_frame(&app->input.devices);
     }
     // AUTO decided: kept as the game's REWIND KNOWN, so it's measured once.
     RewindMode known = RewindMode::automatic;
-    if (dvr_widget_take_verdict(&app->dvr, &known))
+    if (dvr_widget_take_verdict(&app->game.dvr, &known))
     {
         settings_set(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN,
                      known == RewindMode::scrub ? "scrub" : "snapshots");
@@ -217,7 +217,7 @@ static bool app_frame(App* app)
         app_game_ended(app);
     }
 
-    if (!app->headless.on && app_shell_begin_frame(&app->shell))
+    if (!app->remote.headless.on && app_shell_begin_frame(&app->shell))
     {
         float screen_width = 0.0f;
         float screen_height = 0.0f;
@@ -250,11 +250,11 @@ static bool app_frame(App* app)
         ui_draw(&view, &windows, app->pixel_font, app->ui_scale, &actions);
         app_apply_ui(app, &view, &ui_frame, &actions);
 
-        dvr_widget_upload(&app->dvr, &app->session, &app->shell);   // a thumbnail (moves the core and back)
+        dvr_widget_upload(&app->game.dvr, &app->session, &app->shell);   // a thumbnail (moves the core and back)
         core_session_upload_video(&app->session, &app->shell);
-        quick_menu_upload(&app->quick_menu, &app->shell);
+        quick_menu_upload(&app->modes.quick_menu, &app->shell);
         continue_panel_upload(&app->continue_panel, &app->shell);
-        guest_window_upload(&app->guest_window, &app->shell);
+        guest_window_upload(&app->guest.guest_window, &app->shell);
         // The loop's work, before the display may make it wait (acquire / present).
         uint64_t now_ns = SDL_GetTicksNS();
         // Every core frame this loop ran: catch-up frames (a late loop runs
@@ -262,10 +262,10 @@ static bool app_frame(App* app)
         // said 60 while fast forwarding).
         uint64_t frames_run = app->session.stats.frames >= frames_before ? app->session.stats.frames - frames_before : 0;
         uint32_t core_frames = ran == CoreSessionFrame::ran ? static_cast<uint32_t>(frames_run) : 0;
-        fps_meter_loop(&app->fps_meter, now_ns, core_frames, now_ns - loop_start_ns);
+        fps_meter_loop(&app->picture.fps_meter, now_ns, core_frames, now_ns - loop_start_ns);
         if (app_shell_acquire(&app->shell))
         {
-            video_output_record(&app->video, &app->shader_library, &app->shell, &app->session.texture);
+            video_output_record(&app->picture.video, &app->shaders.shader_library, &app->shell, &app->session.texture);
         }
         collect_screenshots(app);
         if (!app_shell_present(&app->shell, background))
@@ -339,7 +339,7 @@ static bool app_startup(App* app, int argc, char** argv)
         }
         else if (std::strcmp(argv[i], "--phone-menu") == 0)
         {
-            app->mobile_home.menu_open = true;
+            app->input_state.mobile_home.menu_open = true;
         }
         else if (std::strcmp(argv[i], "--menu") == 0 && i + 1 < argc)
         {
@@ -361,7 +361,7 @@ static bool app_startup(App* app, int argc, char** argv)
         SDL_Log("Phone UI: %s window", landscape ? "landscape" : "portrait");
     }
 
-    remap_widget_create(&app->remap);
+    remap_widget_create(&app->input_state.remap);
     if (!pixel_font_init() || !core_session_create(&app->session))
     {
         return false;
@@ -402,36 +402,36 @@ static bool app_startup(App* app, int argc, char** argv)
     {
         bundled_files_install_cores(app->paths.cores.c_str());   // before the catalog first looks
         ui_toolkit_set_layout_file((app->paths.settings + "/imgui.ini").c_str());
-        app->settings_path = app->paths.settings + "/piccolo.cfg";
-        if (settings_load(&app->settings, app->settings_path.c_str()))
+        app->files.settings_path = app->paths.settings + "/piccolo.cfg";
+        if (settings_load(&app->settings, app->files.settings_path.c_str()))
         {
             // Before anything reads the game folders (apply_folders, the share paths).
             piccolo_settings_compact_game_folders(&app->settings);
         }
         else
         {
-            app->settings_unreadable = true;
-            app->settings_error_open = true;
+            app->files.settings_unreadable = true;
+            app->files.settings_error_open = true;
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s exists but could not be read: defaults for this run, nothing is saved over it",
-                         app->settings_path.c_str());
+                         app->files.settings_path.c_str());
         }
         apply_folders(app);
         load_last_used(app);
-        app->recent_path = app->paths.settings + "/recent.cfg";
-        app->recent_unreadable = !recent_games_load(&app->recent, app->recent_path.c_str());
+        app->menus.recent_path = app->paths.settings + "/recent.cfg";
+        app->files.recent_unreadable = !recent_games_load(&app->menus.recent, app->menus.recent_path.c_str());
         continue_panel_load(&app->continue_panel, (app->paths.settings + "/continue.cfg").c_str());
-        app->audio_learned_path = app->paths.settings + "/audio_latency.cfg";
-        settings_file_load(&app->audio_learned, app->audio_learned_path.c_str());
-        app->running_marker_path = app->paths.settings + "/running.cfg";
+        app->files.audio_learned_path = app->paths.settings + "/audio_latency.cfg";
+        settings_file_load(&app->files.audio_learned, app->files.audio_learned_path.c_str());
+        app->files.running_marker_path = app->paths.settings + "/running.cfg";
         check_running_marker(app);
-        app->option_store_path = app->paths.settings + "/core_options.cfg";
-        app->option_cache_path = app->paths.settings + "/core_options_cache.cfg";
-        app->core_options_unreadable = !core_options_store_load(&app->option_store, app->option_store_path.c_str());
-        core_options_cache_load(&app->option_cache, app->option_cache_path.c_str());
-        app->session.option_store = &app->option_store;
-        app->session.option_cache = &app->option_cache;
-        app->frame_delay_saved_path = app->paths.settings + "/frame_delay.cfg";
-        settings_file_load(&app->frame_delay_saved, app->frame_delay_saved_path.c_str());
+        app->files.option_store_path = app->paths.settings + "/core_options.cfg";
+        app->files.option_cache_path = app->paths.settings + "/core_options_cache.cfg";
+        app->files.core_options_unreadable = !core_options_store_load(&app->files.option_store, app->files.option_store_path.c_str());
+        core_options_cache_load(&app->files.option_cache, app->files.option_cache_path.c_str());
+        app->session.option_store = &app->files.option_store;
+        app->session.option_cache = &app->files.option_cache;
+        app->files.frame_delay_saved_path = app->paths.settings + "/frame_delay.cfg";
+        settings_file_load(&app->files.frame_delay_saved, app->files.frame_delay_saved_path.c_str());
         piccolo_window_restore(&app->window, app->shell.window, &app->settings);
     }
     else
@@ -453,7 +453,7 @@ static bool app_startup(App* app, int argc, char** argv)
         shader_library_folders.push_back(program_folder_for_shaders);
     }
     shader_library_folders.push_back(app->paths.root);
-    shader_library_load(&app->shader_library, shader_library_folders);
+    shader_library_load(&app->shaders.shader_library, shader_library_folders);
     // piccolo's own presets: the user's copy in piccolo's folder wins over
     // the ones that come with piccolo (next to the program), like lang/.
     {
@@ -468,8 +468,8 @@ static bool app_startup(App* app, int argc, char** argv)
         const char* gl_names[4] = {"pass0.glpreset", "scale-nearest.glpreset", "scale-bilinear.glpreset",
                                    "scale-sharp-bilinear.glpreset"};
         const char* const* names = app->shell.api == GpuApi::gl ? gl_names : vulkan_names;
-        std::string* targets[4] = {&app->shader_pass0_path, &app->shader_scale_paths[0], &app->shader_scale_paths[1],
-                                   &app->shader_scale_paths[2]};
+        std::string* targets[4] = {&app->shaders.shader_pass0_path, &app->shaders.shader_scale_paths[0], &app->shaders.shader_scale_paths[1],
+                                   &app->shaders.shader_scale_paths[2]};
         for (uint32_t i = 0; i < 4; i++)
         {
             std::string user_copy = user_folder.empty() ? std::string() : user_folder + names[i];
@@ -480,7 +480,7 @@ static bool app_startup(App* app, int argc, char** argv)
         // come from deps/piccolo-shaders-legacy (the build copies them to
         // shaders/gl/presets, like deps/piccolo-shaders to shaders/presets).
         std::string user_presets = user_folder.empty() ? std::string() : user_folder + "presets";
-        app->shader_presets_folder = !user_presets.empty() && host_fs_exists(user_presets.c_str()) ? user_presets
+        app->shaders.shader_presets_folder = !user_presets.empty() && host_fs_exists(user_presets.c_str()) ? user_presets
                                                                                                   : bundled_folder + "presets";
     }
 
@@ -492,20 +492,20 @@ static bool app_startup(App* app, int argc, char** argv)
     // (the same id there wins), and GENERIC built in if neither has it.
     std::string bundled_layouts = program_folder + "layouts";
     host_fs_forward_slashes(bundled_layouts.data());
-    input_layouts_load_directory(&app->layouts, bundled_layouts.c_str());
+    input_layouts_load_directory(&app->files.layouts, bundled_layouts.c_str());
     if (!app->paths.root.empty())
     {
-        input_layouts_load_directory(&app->layouts, (app->paths.root + "/layouts").c_str());
+        input_layouts_load_directory(&app->files.layouts, (app->paths.root + "/layouts").c_str());
     }
-    input_layouts_ensure_generic(&app->layouts);
+    input_layouts_ensure_generic(&app->files.layouts);
     // Interface themes from files: the ones next to the program, then piccolo's
     // folder's (the same name there wins). The built-in ones are in retro_ui.cpp.
     std::string bundled_themes = program_folder + "themes";
     host_fs_forward_slashes(bundled_themes.data());
-    piccolo_themes_load_directory(&app->themes, bundled_themes.c_str());
+    piccolo_themes_load_directory(&app->files.themes, bundled_themes.c_str());
     if (!app->paths.root.empty())
     {
-        piccolo_themes_load_directory(&app->themes, (app->paths.root + "/themes").c_str());
+        piccolo_themes_load_directory(&app->files.themes, (app->paths.root + "/themes").c_str());
     }
     // The interface's colors from the theme piccolo.cfg names (never its own colors).
     // It applies the theme's colors with settings_set, which marks the settings dirty although
@@ -514,24 +514,24 @@ static bool app_startup(App* app, int argc, char** argv)
     // became a saved theme). The text is copied: the setting's pointer may move.
     bool settings_dirty_before_theme = app->settings.dirty;
     std::string ui_theme_before = settings_get_text(&app->settings, PICCOLO_UI_THEME);
-    piccolo_settings_start_ui_theme(&app->settings, &app->themes,
+    piccolo_settings_start_ui_theme(&app->settings, &app->files.themes,
                                     app->paths.root.empty() ? "" : (app->paths.root + "/themes").c_str());
     if (ui_theme_before == settings_get_text(&app->settings, PICCOLO_UI_THEME))
     {
         app->settings.dirty = settings_dirty_before_theme;
     }
     // settings/input.cfg first: controllers are made from its profiles as their devices appear.
-    app->input_config_path = app->paths.settings.empty() ? "" : app->paths.settings + "/input.cfg";
-    if (!app->input_config_path.empty())
+    app->files.input_config_path = app->paths.settings.empty() ? "" : app->paths.settings + "/input.cfg";
+    if (!app->files.input_config_path.empty())
     {
-        app->input_config_unreadable = !input_config_load(&app->input, app->input_config_path.c_str());
+        app->files.input_config_unreadable = !input_config_load(&app->input, app->files.input_config_path.c_str());
         build_settings_error_files(app);
     }
-    input_sdl_init(&app->input_sdl, &app->input, database_path.empty() ? nullptr : database_path.c_str());
-    onscreen_pad_init(&app->onscreen_pad, app->paths.settings.c_str());
+    input_sdl_init(&app->input_state.input_sdl, &app->input, database_path.empty() ? nullptr : database_path.c_str());
+    onscreen_pad_init(&app->input_state.onscreen_pad, app->paths.settings.c_str());
     web_pad_attach(&app->input);   // the browser: the page's gamepad goes into this router
     const char* show_fps = SDL_getenv("PICCOLO_SHOW_FPS");
-    app->fps_from_env = show_fps != nullptr && show_fps[0] == '1';
+    app->picture.fps_from_env = show_fps != nullptr && show_fps[0] == '1';
     update_language(app);
 
     // SDL's audio subsystem from the start (no device is opened until a core
@@ -598,33 +598,33 @@ static void app_shutdown(App* app)
 {
     if (app->started)
     {
-        headless_leave(&app->headless, app->shell.window);   // the tray icon goes, the window comes back for its size
+        headless_leave(&app->remote.headless, app->shell.window);   // the tray icon goes, the window comes back for its size
         piccolo_window_capture(&app->window, app->shell.window);
         app_game_ending(app);   // before the settings are saved: an unanswered slow preset is reverted
         save_last_used(app);
         save_settings(app);
         save_learned_latency(app);
-        core_updater_shutdown(&app->core_updater);   // cancels a download in progress
+        core_updater_shutdown(&app->settings_state.core_updater);   // cancels a download in progress
         core_session_destroy(&app->session, &app->shell);   // writes save RAM
-        dvr_widget_destroy(&app->dvr, &app->shell);
+        dvr_widget_destroy(&app->game.dvr, &app->shell);
         remove_running_marker(app);   // quit properly (a marker found at launch stays if no game ran)
-        game_mode_set(&app->game_mode, false);
+        game_mode_set(&app->game.game_mode, false);
         if (app->audio_ready)
         {
             SDL_QuitSubSystem(SDL_INIT_AUDIO);
         }
-        screenshot_writer_destroy(&app->screenshot_writer);   // writes what's still waiting
-        quick_menu_destroy(&app->quick_menu, &app->shell);
+        screenshot_writer_destroy(&app->screenshots.screenshot_writer);   // writes what's still waiting
+        quick_menu_destroy(&app->modes.quick_menu, &app->shell);
         continue_panel_destroy(&app->continue_panel, &app->shell);
-        guest_window_destroy(&app->guest_window, &app->shell);
-        video_output_destroy(&app->video, &app->shader_library, &app->shell);
-        shader_library_unload(&app->shader_library);
-        if (!app->input_config_path.empty())
+        guest_window_destroy(&app->guest.guest_window, &app->shell);
+        video_output_destroy(&app->picture.video, &app->shaders.shader_library, &app->shell);
+        shader_library_unload(&app->shaders.shader_library);
+        if (!app->files.input_config_path.empty())
         {
             save_input_config(app);
         }
-        input_sdl_shutdown(&app->input_sdl);
-        onscreen_pad_shutdown(&app->onscreen_pad);
+        input_sdl_shutdown(&app->input_state.input_sdl);
+        onscreen_pad_shutdown(&app->input_state.onscreen_pad);
         net_shutdown_all(app);
     }
     core_session_destroy(&app->session, &app->shell);   // (gone already after a full start: nothing happens)

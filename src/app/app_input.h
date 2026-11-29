@@ -4,7 +4,49 @@
 // controllers say to the core session, and SDL's events.
 // (app_input.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_types.h"
+
+struct App;
+
+// Gamepads drive the menus and dialogs as the keyboard does: their
+// interface actions become the toolkit's move and activate keys; BACK
+// closes an open list or popup, otherwise the topmost window (as Escape).
+struct UiKey
+{
+    InputAction action;
+    UiNavKey    key;
+};
+
+static const UiKey UI_KEYS[] = {
+    {InputAction::ui_up, UiNavKey::up},
+    {InputAction::ui_down, UiNavKey::down},
+    {InputAction::ui_left, UiNavKey::left},
+    {InputAction::ui_right, UiNavKey::right},
+    {InputAction::ui_accept, UiNavKey::accept},
+};
+constexpr size_t UI_KEY_COUNT = sizeof(UI_KEYS) / sizeof(UI_KEYS[0]);
+
+// Input: what app_input.cpp keeps between frames (app->input_state).
+struct AppInputState
+{
+    InputSdl    input_sdl = {};   // the keyboard and gamepads, from SDL
+    bool        ui_keys_down[UI_KEY_COUNT] = {};   // gamepad interface actions given to the toolkit as keys (drive_ui_with_gamepads)
+    bool        ui_back_down = false;
+    uint64_t    ui_back_since_ms = 0;      // BACK / SELECT held since (0 = not held)
+    bool        ui_back_done = false;      // this hold already closed a window
+    InputWindow input_window = {};   // CONFIG > INPUT
+    MapWindow   map_window = {};     // MAP CONTROLLER
+    std::vector<uint32_t> map_offered;   // joysticks offered MAP CONTROLLER this session
+    LibretroInputState cursor_input = {};
+    bool               mouse_grabbed = false;
+    bool               mouse_released = false;   // MOUSE GRAB let it go
+    PortsWidget ports_widget;          // the ports' tabs over the game, and DEVICES (the ports hotkey)
+    uint64_t    ports_ping_ms = 0;     // when the tabs' pings were last read
+    OnscreenPad onscreen_pad;          // the touch gamepad over the game (onscreen_pad.h)
+    MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
+    RemapWidget remap;                 // HOLD START TO REMAP: a card per undecided controller (remap_widget.h)
+    uint32_t    language_setting = UINT32_MAX;   // the language setting the UI text was loaded for
+};
 
 // The controllers, once per loop
 bool gamepad_on_a_port(const App* app);

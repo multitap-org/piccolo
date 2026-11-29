@@ -3,6 +3,8 @@
 
 #include "app_net.h"
 
+#include "app.h"
+
 #include "app_game.h"
 #include "app_guest.h"
 #include "app_net_remote.h"
@@ -20,24 +22,24 @@ bool net_prepare(App* app)
     {
         return false;   // nowhere to keep the device key: networking stays off
     }
-    if (!app->net_ready)
+    if (!app->net.net_ready)
     {
-        app->net_ready = net_init();
-        if (!app->net_ready)
+        app->net.net_ready = net_init();
+        if (!app->net.net_ready)
         {
             return false;
         }
     }
-    if (!app->net_has_identity)
+    if (!app->net.net_has_identity)
     {
         std::string identity_path = app->paths.settings + "/net_identity.cfg";
-        app->net_has_identity = net_identity_load_or_create(identity_path.c_str(), &app->net_identity);
-        if (!app->net_has_identity)
+        app->net.net_has_identity = net_identity_load_or_create(identity_path.c_str(), &app->net.net_identity);
+        if (!app->net.net_has_identity)
         {
             return false;
         }
-        net_key_fingerprint(app->net_identity.public_key, app->net_fingerprint, sizeof(app->net_fingerprint));
-        SDL_Log("Network: this device is %s", app->net_fingerprint);
+        net_key_fingerprint(app->net.net_identity.public_key, app->net.net_fingerprint, sizeof(app->net.net_fingerprint));
+        SDL_Log("Network: this device is %s", app->net.net_fingerprint);
         // Before 2026-11-25 the devices we connect to had a list of their
         // own: it joins the paired devices once (one record per device).
         std::string devices_path = app->paths.settings + "/net_devices.cfg";
@@ -55,28 +57,28 @@ static void net_start(App* app)
 {
     // Any failure below is remembered with the port it was tried on, so it
     // isn't retried every frame (net_update).
-    app->net_port = static_cast<uint16_t>(settings_get_int(&app->settings, PICCOLO_NET_PORT));
-    app->net_listen_failed = true;
+    app->net.net_port = static_cast<uint16_t>(settings_get_int(&app->settings, PICCOLO_NET_PORT));
+    app->net.net_listen_failed = true;
     if (!net_prepare(app))
     {
         return;
     }
     app->net_service.access = NetAccess{};
-    net_games_init(&app->net_games);
-    if (!app->net_remote_ready)
+    net_games_init(&app->net.net_games);
+    if (!app->net.net_remote_ready)
     {
-        app->net_remote_ready = net_remote_init(&app->net_remote, &app->settings);
+        app->net.net_remote_ready = net_remote_init(&app->net.net_remote, &app->settings);
     }
     std::string devices_path = app->paths.settings + "/net_devices.cfg";
-    if (!net_service_start(&app->net_service, app->net_port, net_device_info(app), &app->net_identity,
+    if (!net_service_start(&app->net_service, app->net.net_port, net_device_info(app), &app->net.net_identity,
                            devices_path.c_str()))
     {
         return;
     }
-    app->net_listen_failed = false;
-    app->net_running = true;
-    app->net_beacon_applied.clear();   // a new service: net_update hands it the beacon again
-    app->net_share_set = false;        // and its shared folders
+    app->net.net_listen_failed = false;
+    app->net.net_running = true;
+    app->net.net_beacon_applied.clear();   // a new service: net_update hands it the beacon again
+    app->net.net_share_set = false;        // and its shared folders
 }
 
 // What a peer slot keeps in App: gone with the device (`closed`, net_stop), and
@@ -88,30 +90,30 @@ static void net_peer_forget(App* app, uint32_t peer)
     {
         return;
     }
-    if (app->net_speed_sender.peer == peer)
+    if (app->remote.net_speed_sender.peer == peer)
     {
-        app->net_speed_sender.active = false;   // its test ends with it
-        app->net_speed_reporting = false;
+        app->remote.net_speed_sender.active = false;   // its test ends with it
+        app->remote.net_speed_reporting = false;
     }
-    if (app->net_speed_receiver.peer == peer)
+    if (app->remote.net_speed_receiver.peer == peer)
     {
-        app->net_speed_receiver.active = false;
+        app->remote.net_speed_receiver.active = false;
     }
-    app->stream_tuning_set[peer] = false;   // what it asked for
-    app->net_fast_forward[peer] = false;    // a dropped device doesn't keep it held
-    app->net_peer_language[peer][0] = '\0';
-    app->net_devices_wanted[peer] = false;
-    app->net_guest_name[peer][0] = '\0';
-    if (app->net_load_waiting && app->net_load_peer == peer)
+    app->remote.stream_tuning_set[peer] = false;   // what it asked for
+    app->remote.net_fast_forward[peer] = false;    // a dropped device doesn't keep it held
+    app->remote.net_peer_language[peer][0] = '\0';
+    app->remote.net_devices_wanted[peer] = false;
+    app->guest.net_guest_name[peer][0] = '\0';
+    if (app->net.net_load_waiting && app->net.net_load_peer == peer)
     {
-        app->net_load_waiting = false;   // the game still starts; nobody to tell
+        app->net.net_load_waiting = false;   // the game still starts; nobody to tell
     }
-    input_net_peer_gone(&app->input_net, &app->input, peer);
+    input_net_peer_gone(&app->net.input_net, &app->input, peer);
 }
 
 static void net_stop(App* app)
 {
-    if (app->net_running)
+    if (app->net.net_running)
     {
         net_service_lock(&app->net_service);
         guest_end(app, &app->net_service.access);   // guests told before the network goes
@@ -121,27 +123,27 @@ static void net_stop(App* app)
             net_peer_forget(app, peer);   // their pads are unplugged, their state dropped
         }
         // net_update stops looking at these once the network is off.
-        app->net_streaming = false;
+        app->remote.net_streaming = false;
         app->session.capture_audio = false;
-        app->stream_tuning_on = false;
+        app->remote.stream_tuning_on = false;
         net_service_stop(&app->net_service);
-        app->net_running = false;
+        app->net.net_running = false;
         // A pairing request (it pauses the game) or our code's wait can't be
         // answered any more, and a restarted listener numbers its peers anew.
-        pair_window_network_stopped(&app->pair_window);
+        pair_window_network_stopped(&app->share.pair_window);
     }
 }
 
 void net_shutdown_all(App* app)
 {
-    net_share_link_stop(&app->share_link);
+    net_share_link_stop(&app->share.share_link);
     net_stop(app);
-    guest_card_finish(&app->guest_window.card);
-    net_keypair_wipe(&app->net_identity);
-    if (app->net_ready)
+    guest_card_finish(&app->guest.guest_window.card);
+    net_keypair_wipe(&app->net.net_identity);
+    if (app->net.net_ready)
     {
         net_shutdown();
-        app->net_ready = false;
+        app->net.net_ready = false;
     }
 }
 
@@ -150,16 +152,16 @@ void net_shutdown_all(App* app)
 // The load_result for the load_request waiting in pending_start.
 void net_answer_load(App* app, NetContentStatus status)
 {
-    app->net_load_waiting = false;
-    if (!app->net_running)
+    app->net.net_load_waiting = false;
+    if (!app->net.net_running)
     {
         return;
     }
     uint8_t reply[16];
-    size_t size = net_content_write_load_result(reply, sizeof(reply), app->net_load_id, status);
+    size_t size = net_content_write_load_result(reply, sizeof(reply), app->net.net_load_id, status);
     // Called from the main loop, outside net_update: the lock is ours to take.
     net_service_lock(&app->net_service);
-    net_access_send(&app->net_service.access, app->net_load_peer, NetChannel::control, reply, size);
+    net_access_send(&app->net_service.access, app->net.net_load_peer, NetChannel::control, reply, size);
     net_service_unlock(&app->net_service);
 }
 
@@ -167,7 +169,7 @@ void net_answer_load(App* app, NetContentStatus status)
 // answered failed, unless another start is on its way. Outside the lock.
 void net_answer_load_refused(App* app)
 {
-    if (app->net_load_waiting && !app->has_pending_start)
+    if (app->net.net_load_waiting && !app->game.has_pending_start)
     {
         net_answer_load(app, NetContentStatus::failed);   // not started after all
     }
@@ -180,8 +182,8 @@ static void net_update_locked(App* app)
     guest_update_locked(app);
     // GO HEADLESS ends from the tray, or when no game runs any more.
     // (Without a tray the taskbar restoring the window asks as well.)
-    if (app->headless.on &&
-        (app->headless.back_asked || !game_running(app) || headless_window_restored(&app->headless, app->shell.window)))
+    if (app->remote.headless.on &&
+        (app->remote.headless.back_asked || !game_running(app) || headless_window_restored(&app->remote.headless, app->shell.window)))
     {
         headless_back(app, false);
         headless_tell(app);
@@ -210,9 +212,9 @@ static void net_update_locked(App* app)
         {
             device = guest->guest_name;
         }
-        else if (event.guest && event.peer < NET_MAX_PEERS && app->net_guest_name[event.peer][0] != '\0')
+        else if (event.guest && event.peer < NET_MAX_PEERS && app->guest.net_guest_name[event.peer][0] != '\0')
         {
-            device = app->net_guest_name[event.peer];   // already reset: the name kept at guest_joined
+            device = app->guest.net_guest_name[event.peer];   // already reset: the name kept at guest_joined
         }
         switch (event.type)
         {
@@ -231,7 +233,7 @@ static void net_update_locked(App* app)
             net_service_set_stream(&app->net_service, event.peer, 0);
             // PAIRED WITH: the window says it when it's open; a card only
             // when it's closed (the player went back to the game meanwhile).
-            if (!app->pair_window.open)
+            if (!app->share.pair_window.open)
             {
                 char status[256];
                 std::snprintf(status, sizeof(status), "%s %s", piccolo_text(&app->strings, Str::status_net_paired),
@@ -242,16 +244,16 @@ static void net_update_locked(App* app)
             net_send_actions(app, event.peer, 0);
             net_send_controllers(app, event.peer, 0);
             // GENERATE PAIRING CODE, if it waited for it: PAIRED WITH.
-            pair_window_paired(&app->pair_window, &event, device);
+            pair_window_paired(&app->share.pair_window, &event, device);
             break;
         }
         case NetAccessEventType::closed:
             if (event.device < 0)
             {
                 // It cancelled, or left.
-                pair_window_request_gone(&app->pair_window, event.peer);
+                pair_window_request_gone(&app->share.pair_window, event.peer);
             }
-            if (app->headless.on && app->headless.peer == event.peer)
+            if (app->remote.headless.on && app->remote.headless.peer == event.peer)
             {
                 headless_back(app, true);   // the device that had the game left
                 headless_tell(app);
@@ -270,8 +272,8 @@ static void net_update_locked(App* app)
         case NetAccessEventType::pairing_failed:
             // PAIRING FAILED is the pairing window's own notice (in it, or its card in the game).
             SDL_Log("Network: pairing failed (too many wrong codes)");
-            pair_window_request_gone(&app->pair_window, event.peer);
-            pair_window_failed(&app->pair_window, SDL_GetTicks());
+            pair_window_request_gone(&app->share.pair_window, event.peer);
+            pair_window_failed(&app->share.pair_window, SDL_GetTicks());
             break;
         case NetAccessEventType::pairing_requested:
             // A device asks (Andrés, 2026-11-25: the one asked has the code):
@@ -279,14 +281,14 @@ static void net_update_locked(App* app)
             // the permissions to tick; the game pauses while it's up. One at a
             // time: another waits until this one is done (it asks again on its
             // own if refused).
-            pair_window_take_request(&app->pair_window, &event);
-            if (app->pair_window.request.active && app->pair_window.request.peer == event.peer)
+            pair_window_take_request(&app->share.pair_window, &event);
+            if (app->share.pair_window.request.active && app->share.pair_window.request.peer == event.peer)
             {
                 SDL_Log("Network: \"%s\" asks to pair%s", event.info.name, event.retry ? " (new code)" : "");
             }
             break;
         case NetAccessEventType::code_expired:
-            pair_window_code_expired(&app->pair_window, SDL_GetTicks());
+            pair_window_code_expired(&app->share.pair_window, SDL_GetTicks());
             break;
         case NetAccessEventType::guest_joined:
         {
@@ -297,7 +299,7 @@ static void net_update_locked(App* app)
             if (event.peer < NET_MAX_PEERS)
             {
                 // "%.*s": a hello's name may be longer than a guest's; cut, not a warning.
-                std::snprintf(app->net_guest_name[event.peer], sizeof(app->net_guest_name[event.peer]), "%.*s",
+                std::snprintf(app->guest.net_guest_name[event.peer], sizeof(app->guest.net_guest_name[event.peer]), "%.*s",
                               static_cast<int>(NET_GUEST_MAX_NAME), guest != nullptr ? guest->guest_name : event.info.name);
             }
             SDL_Log("Network: guest \"%s\" joined from %s", event.info.name, address);
@@ -314,13 +316,13 @@ static void net_update_locked(App* app)
             // A paired device says what we may use on it (stored as granted):
             // the DONE screen shows it, SETTINGS > NETWORK > DEVICES too.
             SDL_Log("Network: \"%s\" lets us use: %s", device, net_caps_name(event.caps).c_str());
-            pair_window_granted(&app->pair_window, &event);
+            pair_window_granted(&app->share.pair_window, &event);
             break;
         case NetAccessEventType::unpaired:
         {
             // The device forgot this piccolo, so it's gone from PAIRED DEVICES
             // too (a card only while the pairing window is closed, as PAIRED WITH).
-            if (!app->pair_window.open)
+            if (!app->share.pair_window.open)
             {
                 char status[256];
                 std::snprintf(status, sizeof(status), "%s %s", piccolo_text(&app->strings, Str::status_net_unpaired),
@@ -334,17 +336,17 @@ static void net_update_locked(App* app)
             if (event.channel == NetChannel::input && event.size > 0 && event.data[0] == NET_INPUT_TYPE_SPEED)
             {
                 // A speed test's packet (up), from the device running the test.
-                if (event.peer == app->net_speed_receiver.peer)
+                if (event.peer == app->remote.net_speed_receiver.peer)
                 {
-                    net_speed_receive(&app->net_speed_receiver, event.data, event.size, net_seconds());
+                    net_speed_receive(&app->remote.net_speed_receiver, event.data, event.size, net_seconds());
                 }
             }
             else if (event.channel == NetChannel::input && guest != nullptr)
             {
                 // A PLAY guest's pad (net_access let it through only at PLAY):
                 // game only, never the game's hotkeys; START joins a free port.
-                input_net_set_hotkeys(&app->input_net, &app->input, event.peer, false);
-                input_net_receive(&app->input_net, &app->input, event.peer, guest->key, guest->guest_name, event.data,
+                input_net_set_hotkeys(&app->net.input_net, &app->input, event.peer, false);
+                input_net_receive(&app->net.input_net, &app->input, event.peer, guest->key, guest->guest_name, event.data,
                                   event.size);
             }
             else if (event.channel == NetChannel::input && event.device >= 0)
@@ -355,9 +357,9 @@ static void net_update_locked(App* app)
                 if (device_now >= 0 && (event.caps & NET_CAP_GAMEPAD) != 0)
                 {
                     const NetTrustedDevice* paired = &app->net_service.access.trust.devices[static_cast<size_t>(device_now)];
-                    input_net_set_hotkeys(&app->input_net, &app->input, event.peer,
+                    input_net_set_hotkeys(&app->net.input_net, &app->input, event.peer,
                                           (event.caps & NET_CAP_STREAM) != 0);
-                    input_net_receive(&app->input_net, &app->input, event.peer, paired->key, paired->name.c_str(),
+                    input_net_receive(&app->net.input_net, &app->input, event.peer, paired->key, paired->name.c_str(),
                                       event.data, event.size);
                 }
             }
@@ -384,12 +386,12 @@ static void net_update_locked(App* app)
     net_follow_remote(app);
     net_speed_update(app);
     // Remote play: frames and audio are handed over only while someone streams.
-    app->net_streaming = net_service_streaming(&app->net_service);
-    if (app->net_streaming && !app->session.capture_audio)
+    app->remote.net_streaming = net_service_streaming(&app->net_service);
+    if (app->remote.net_streaming && !app->session.capture_audio)
     {
         app->session.captured_audio.reserve(16384);   // once: a few frames' worth
     }
-    app->session.capture_audio = app->net_streaming;
+    app->session.capture_audio = app->remote.net_streaming;
     net_follow_stream_tuning(app);
 }
 
@@ -400,21 +402,21 @@ void net_update(App* app)
 {
     bool enabled = settings_get_bool(&app->settings, PICCOLO_NET_ENABLED);
     uint16_t port = static_cast<uint16_t>(settings_get_int(&app->settings, PICCOLO_NET_PORT));
-    if (app->net_running && (!enabled || port != app->net_port))
+    if (app->net.net_running && (!enabled || port != app->net.net_port))
     {
         net_stop(app);
-        app->net_listen_failed = false;
+        app->net.net_listen_failed = false;
     }
     // After a failure (port in use) it's tried again only with another port.
-    if (enabled && !app->net_running && (!app->net_listen_failed || port != app->net_port))
+    if (enabled && !app->net.net_running && (!app->net.net_listen_failed || port != app->net.net_port))
     {
         net_start(app);
     }
     if (!enabled)
     {
-        app->net_listen_failed = false;
+        app->net.net_listen_failed = false;
     }
-    if (!app->net_running)
+    if (!app->net.net_running)
     {
         headless_back(app, false);   // networking went off: nobody streams
         return;
@@ -425,19 +427,19 @@ void net_update(App* app)
     const char* beacon = PICCOLO_BROWSER || settings_get_bool(&app->settings, PICCOLO_NET_INTERNET)
                              ? settings_get_text(&app->settings, PICCOLO_NET_BEACON)
                              : "";
-    if (std::strcmp(beacon, app->net_beacon_applied.c_str()) != 0)
+    if (std::strcmp(beacon, app->net.net_beacon_applied.c_str()) != 0)
     {
-        app->net_beacon_applied = beacon;
+        app->net.net_beacon_applied = beacon;
         net_service_set_beacon(&app->net_service, beacon);
     }
     // The shared folders the devices with FILE TRANSFER reach (piccolo-share): looked at
     // again only when a setting changed, handed over only when they did.
-    bool share_check = !app->net_share_set || app->settings.revision != app->net_share_revision;
+    bool share_check = !app->net.net_share_set || app->settings.revision != app->net.net_share_revision;
     NetShareFolderPaths share_paths;
     std::string share_key;
     if (share_check)
     {
-        app->net_share_revision = app->settings.revision;
+        app->net.net_share_revision = app->settings.revision;
         share_folder_paths(app, &share_paths);
         share_key = share_paths.saves + "\n" + share_paths.states + "\n" + share_paths.screenshots + "\n" +
                     share_paths.config;
@@ -449,10 +451,10 @@ void net_update(App* app)
     // The network thread polls; this loop handles what it queued, holding
     // the lock for all of it (the NetAccess, its peers and lists).
     net_service_lock(&app->net_service);
-    if (share_check && (!app->net_share_set || share_key != app->net_share_applied))
+    if (share_check && (!app->net.net_share_set || share_key != app->net.net_share_applied))
     {
-        app->net_share_applied = share_key;
-        app->net_share_set = true;
+        app->net.net_share_applied = share_key;
+        app->net.net_share_set = true;
         net_service_set_share_folders(&app->net_service, &share_paths);
     }
     net_update_locked(app);

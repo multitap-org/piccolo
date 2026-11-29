@@ -2,6 +2,8 @@
 
 #include "app_debug.h"
 
+#include "app.h"
+
 #include "app_game.h"
 #include "app_shaders.h"
 #include "app_states.h"
@@ -28,8 +30,8 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->gpu_swapchain = gpu.swapchain;
     state->gpu_validation = gpu.validation;
     state->ui_scale = app->ui_scale;
-    state->screen_hz = app->fps_meter.screen_hz;
-    state->work_ms = app->fps_meter.work_ms;
+    state->screen_hz = app->picture.fps_meter.screen_hz;
+    state->work_ms = app->picture.fps_meter.work_ms;
     state->game_running = game_running(app);
     if (state->game_running)
     {
@@ -45,24 +47,24 @@ void debug_window_state(App* app, DebugWindowState* state)
         state->missed_refreshes = session->timing.missed_total;
         state->caught_up_frames = session->timing.caught_up_total;
     }
-    state->frame_delay_ms = app->frame_delay_ms;
+    state->frame_delay_ms = app->picture.frame_delay_ms;
     for (uint32_t i = 0; i < DEBUG_WINDOW_ICON_COUNT; i++)
     {
-        state->icons_forced[i] = app->state_icons.debug_show[i];
+        state->icons_forced[i] = app->picture.state_icons.debug_show[i];
     }
-    state->devices_available = app->ports_widget.port_count > 0;
+    state->devices_available = app->input_state.ports_widget.port_count > 0;
     // Any request of the core's (TEXT or KEYS) is left alone: the debug box would overwrite it.
     state->text_box_allowed = state->game_running && app->session.host->text_input.mode == RETRO_EXT_TEXT_INPUT_OFF;
     state->keep_revert_allowed = state->game_running && !shader_check_asking(app);
-    state->pair_request_card = app->debug_previews.request_card;
-    state->pair_open = app->pair_window.open;
-    state->about_open = app->about_window.open;
-    state->settings_error_open = app->settings_error_open;
-    state->guest_open = app->guest_window.open;
-    state->snow = app->snow_debug;
-    state->snow_in_season = app->snow_in_season;
-    state->snow_falling = app->snow_was_shown;
-    state->snow_params = app->snow.params;
+    state->pair_request_card = app->debug.debug_previews.request_card;
+    state->pair_open = app->share.pair_window.open;
+    state->about_open = app->debug.about_window.open;
+    state->settings_error_open = app->files.settings_error_open;
+    state->guest_open = app->guest.guest_window.open;
+    state->snow = app->picture.snow_debug;
+    state->snow_in_season = app->picture.snow_in_season;
+    state->snow_falling = app->picture.snow_was_shown;
+    state->snow_params = app->picture.snow.params;
 }
 
 // What was pressed in the debug window.
@@ -70,20 +72,20 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
 {
     if (action->closed)
     {
-        app->show_debug_window = false;
+        app->debug.show_debug_window = false;
     }
     for (uint32_t i = 0; i < DEBUG_WINDOW_ICON_COUNT; i++)
     {
-        app->state_icons.debug_show[i] = action->icons_forced[i];
+        app->picture.state_icons.debug_show[i] = action->icons_forced[i];
     }
-    app->snow_debug = action->snow;
-    snow_view_set_params(&app->snow, &action->snow_params);
+    app->picture.snow_debug = action->snow;
+    snow_view_set_params(&app->picture.snow, &action->snow_params);
 
     uint64_t now_ms = SDL_GetTicks();
-    debug_preview_request_card(&app->debug_previews, action->pair_request_card, now_ms);
+    debug_preview_request_card(&app->debug.debug_previews, action->pair_request_card, now_ms);
     if (action->preview != DebugPreview::none)
     {
-        debug_preview_show(&app->debug_previews, action->preview);
+        debug_preview_show(&app->debug.debug_previews, action->preview);
     }
     static const Str DVR_CARDS[3] = {Str::dvr_hud_off, Str::dvr_hud_unsupported, Str::dvr_hud_nothing};
     uint32_t dvr_card = 3;
@@ -92,19 +94,19 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::none:
         break;
     case DebugWindowPress::remap_card:
-        if (!remap_widget_debug_card(&app->remap, &app->input, &app->input_sdl, &app->layouts, now_ms))
+        if (!remap_widget_debug_card(&app->input_state.remap, &app->input, &app->input_state.input_sdl, &app->files.layouts, now_ms))
         {
             SDL_Log("Debug: no controller on port 1 for a remap card");
         }
         break;
     case DebugWindowPress::effect_snap:
-        screen_effects_test_snap(&app->screen_effects, SDL_GetTicks());
+        screen_effects_test_snap(&app->screenshots.screen_effects, SDL_GetTicks());
         break;
     case DebugWindowPress::effect_shutter:
-        screen_effects_test_shutter(&app->screen_effects, SDL_GetTicks());
+        screen_effects_test_shutter(&app->screenshots.screen_effects, SDL_GetTicks());
         break;
     case DebugWindowPress::play_from_here:
-        app->dvr.played_from_ms = now_ms;
+        app->game.dvr.played_from_ms = now_ms;
         break;
     case DebugWindowPress::dvr_card_off:
         dvr_card = 0;
@@ -122,7 +124,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         {
             changed[p] = true;
         }
-        ports_view_pop(&app->ports_widget.view, changed, now_ms);
+        ports_view_pop(&app->input_state.ports_widget.view, changed, now_ms);
         break;
     }
     case DebugWindowPress::open_devices:
@@ -149,21 +151,21 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         // REVERT goes back to the preset in use now: nothing changes.
         for (uint32_t i = 0; i < 3; i++)
         {
-            app->shader_revert_set[i] = app->shader_layer_set[i];
-            app->shader_revert_value[i] = app->shader_layer_value[i];
+            app->shaders.shader_revert_set[i] = app->shaders.shader_layer_set[i];
+            app->shaders.shader_revert_value[i] = app->shaders.shader_layer_value[i];
         }
-        app->shader_check.state = ShaderCheckState::asking;
-        app->shader_check.measured_ns = 1e9 / 41.0;
-        app->shader_check_asked_ms = now_ms;
+        app->shaders.shader_check.state = ShaderCheckState::asking;
+        app->shaders.shader_check.measured_ns = 1e9 / 41.0;
+        app->shaders.shader_check_asked_ms = now_ms;
         break;
     case DebugWindowPress::card_link_copied:
-        debug_preview_show_card(&app->debug_previews, DebugCard::link_copied, now_ms);
+        debug_preview_show_card(&app->debug.debug_previews, DebugCard::link_copied, now_ms);
         break;
     case DebugWindowPress::card_pair_timed_out:
-        debug_preview_show_card(&app->debug_previews, DebugCard::pair_timed_out, now_ms);
+        debug_preview_show_card(&app->debug.debug_previews, DebugCard::pair_timed_out, now_ms);
         break;
     case DebugWindowPress::card_pair_failed:
-        debug_preview_show_card(&app->debug_previews, DebugCard::pair_failed, now_ms);
+        debug_preview_show_card(&app->debug.debug_previews, DebugCard::pair_failed, now_ms);
         break;
     case DebugWindowPress::card_undo_save:
         report_undo_save(app, true, 3, true);   // the real cards, nothing undone
@@ -181,10 +183,10 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         set_status(app, piccolo_text(&app->strings, Str::status_resume_failed));
         break;
     case DebugWindowPress::sleigh_now:
-        snow_view_sleigh_now(&app->snow);
+        snow_view_sleigh_now(&app->picture.snow);
         break;
     case DebugWindowPress::snow_restart:
-        snow_view_restart(&app->snow);
+        snow_view_restart(&app->picture.snow);
         break;
     case DebugWindowPress::continue_resume:
         continue_panel_preview(&app->continue_panel, ContinuePreview::resume);
@@ -207,7 +209,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     }
     if (dvr_card < 3)
     {
-        std::snprintf(app->dvr.hud, sizeof(app->dvr.hud), "%s", piccolo_text(&app->strings, DVR_CARDS[dvr_card]));
-        app->dvr.hud_since_ms = now_ms;
+        std::snprintf(app->game.dvr.hud, sizeof(app->game.dvr.hud), "%s", piccolo_text(&app->strings, DVR_CARDS[dvr_card]));
+        app->game.dvr.hud_since_ms = now_ms;
     }
 }
