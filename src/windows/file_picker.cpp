@@ -114,11 +114,17 @@ static bool is_directory(const char* path)
     return path[0] != '\0' && SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_DIRECTORY;
 }
 
+// The folder shown, with forward slashes so the files picked from it don't mix separators.
+static void set_directory(FilePicker* picker, const char* directory)
+{
+    std::snprintf(picker->directory, sizeof(picker->directory), "%s", directory);
+    host_fs_forward_slashes(picker->directory);
+}
+
 static void go_home(FilePicker* picker)
 {
     const char* home = app_paths_home_folder();   // /sdcard on Android
-    std::snprintf(picker->directory, sizeof(picker->directory), "%s", home != nullptr ? home : "/");
-    host_fs_forward_slashes(picker->directory);
+    set_directory(picker, home != nullptr ? home : "/");
 }
 
 // The first game folder that exists, else the home folder.
@@ -142,6 +148,15 @@ static void go_to(FilePicker* picker, const char* directory)
     picker->listing_stale = true;
 }
 
+// Nothing selected, no archive open, the listing read again next frame.
+static void reset_listing(FilePicker* picker)
+{
+    picker->listing_stale = true;
+    picker->selected_file = -1;
+    picker->archive_path.clear();
+    picker->archive_entries.clear();
+}
+
 // --- Opening the window -----------------------------------------------------
 
 void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,
@@ -161,8 +176,7 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
     bool in_archive = directory != nullptr && split_archive_path(directory, &archive, &folder);
     if (in_archive || (directory != nullptr && is_directory(directory)))
     {
-        std::snprintf(picker->directory, sizeof(picker->directory), "%s", directory);
-        host_fs_forward_slashes(picker->directory);   // so the files picked from it don't mix separators
+        set_directory(picker, directory);
     }
     else
     {
@@ -196,14 +210,10 @@ void file_picker_open_folder(FilePicker* picker, const char* directory, const st
     picker->open = true;
     picker->mode = FilePickerMode::folder;
     picker->game_folders = *game_folders;
-    picker->listing_stale = true;
-    picker->selected_file = -1;
-    picker->archive_path.clear();
-    picker->archive_entries.clear();
+    reset_listing(picker);
     if (directory != nullptr && is_directory(directory))
     {
-        std::snprintf(picker->directory, sizeof(picker->directory), "%s", directory);
-        host_fs_forward_slashes(picker->directory);
+        set_directory(picker, directory);
     }
     else
     {
@@ -219,14 +229,10 @@ void file_picker_open_shader(FilePicker* picker, const char* directory, const ch
     picker->core_index = -1;
     picker->show_all = false;
     picker->game_folders.clear();
-    picker->listing_stale = true;
-    picker->selected_file = -1;
-    picker->archive_path.clear();
-    picker->archive_entries.clear();
+    reset_listing(picker);
     if (directory != nullptr && is_directory(directory))
     {
-        std::snprintf(picker->directory, sizeof(picker->directory), "%s", directory);
-        host_fs_forward_slashes(picker->directory);   // so the presets picked from it don't mix separators
+        set_directory(picker, directory);
     }
     else
     {
