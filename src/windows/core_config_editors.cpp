@@ -18,6 +18,22 @@ static std::string button_label(uint32_t button, const std::vector<RemapControl>
     return piccolo_text(strings, PAD_LABELS[button]);
 }
 
+// RetroPad buttons as text ("A + B"): the names of this game's controls, or
+// the RetroPad's own when `controls` is nullptr. Nothing pressed is "".
+static std::string buttons_text(uint32_t buttons, const std::vector<RemapControl>* controls, const Localization* strings)
+{
+    std::string text;
+    for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
+    {
+        if ((buttons & (1u << b)) != 0)
+        {
+            text += text.empty() ? "" : " + ";
+            text += controls != nullptr ? button_label(b, *controls, strings) : std::string(piccolo_text(strings, PAD_LABELS[b]));
+        }
+    }
+    return text;
+}
+
 // A combo as shown: its name, else its buttons ("A + B").
 std::string combo_label(const InputCombo* combo, const std::vector<RemapControl>& controls, const Localization* strings)
 {
@@ -25,16 +41,7 @@ std::string combo_label(const InputCombo* combo, const std::vector<RemapControl>
     {
         return combo->name;
     }
-    std::string text;
-    for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
-    {
-        if ((combo->buttons & (1u << b)) != 0)
-        {
-            text += text.empty() ? "" : " + ";
-            text += button_label(b, controls, strings);
-        }
-    }
-    return text;
+    return buttons_text(combo->buttons, &controls, strings);
 }
 
 // A macro as shown: its name, else its steps ("DOWN, DOWN + RIGHT, RIGHT + A").
@@ -51,17 +58,8 @@ std::string macro_label(const InputMacro* macro, const Localization* strings)
         {
             continue;
         }
-        std::string step;
-        for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
-        {
-            if ((macro->steps[s].buttons & (1u << b)) != 0)
-            {
-                step += step.empty() ? "" : " + ";
-                step += piccolo_text(strings, PAD_LABELS[b]);
-            }
-        }
         text += text.empty() ? "" : ", ";
-        text += step;
+        text += buttons_text(macro->steps[s].buttons, nullptr, strings);
     }
     return text;
 }
@@ -244,15 +242,7 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
     {
         InputMacroStep* step = &(*steps)[i];
         retro_ui_push_index(static_cast<uint32_t>(i));
-        std::string text;
-        for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
-        {
-            if ((step->buttons & (1u << b)) != 0)
-            {
-                text += text.empty() ? "" : " + ";
-                text += piccolo_text(strings, PAD_LABELS[b]);
-            }
-        }
+        std::string text = buttons_text(step->buttons, nullptr, strings);
         bool selected = config->macro_edit_selected == static_cast<int32_t>(i);
         if (selected)
         {
