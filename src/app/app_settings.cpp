@@ -204,22 +204,22 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
                       audio->rate.floor_ms);
     }
     notes.audio_latency = audio_latency;
-    dvr_widget_note(&app->game.dvr, &app->strings, app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note));
+    dvr_widget_note(&app->game.rewind, &app->strings, app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note));
     notes.rewind_note = app->settings_state.rewind_note;
     notes.rewind_known = settings_get_layer(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN) != nullptr;
     // The mode the running game records in now: "CURRENT MODE: SCRUB"
     // (Andrés, testing round 3; REWIND's header used to say it). Measuring or
     // no savestates: that note instead.
-    if (game_running(app) && (app->game.dvr.rewind.state == CoreRewindState::off ||
-                              app->game.dvr.rewind.state == CoreRewindState::scrub ||
-                              app->game.dvr.rewind.state == CoreRewindState::snapshots))
+    if (game_running(app) && (app->game.rewind.state == CoreRewindState::off ||
+                              app->game.rewind.state == CoreRewindState::scrub ||
+                              app->game.rewind.state == CoreRewindState::snapshots))
     {
         Str mode = Str::value_rewind_off;
-        if (app->game.dvr.rewind.state == CoreRewindState::scrub)
+        if (app->game.rewind.state == CoreRewindState::scrub)
         {
             mode = Str::value_rewind_scrub;
         }
-        else if (app->game.dvr.rewind.state == CoreRewindState::snapshots)
+        else if (app->game.rewind.state == CoreRewindState::snapshots)
         {
             mode = Str::value_rewind_snapshots;
         }

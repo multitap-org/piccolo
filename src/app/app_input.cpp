@@ -548,7 +548,11 @@ void app_update_input(App* app)
     // The DVR reads its buttons itself (before the hotkeys: the one that
     // opens it doesn't act in it the same frame).
     bool dvr_was_open = app->game.dvr.open;
-    dvr_widget_update(&app->game.dvr, &frame, SDL_GetTicks());
+    uint64_t played_from_ms = dvr_widget_update(&app->game.dvr, &app->game.rewind, &frame, SDL_GetTicks());
+    if (played_from_ms != 0)
+    {
+        app->game.played_from_ms = played_from_ms;
+    }
     app_handle_hotkeys(app, &frame);
     // DEVICES reads the pads itself: they don't drive the menus meanwhile, and
     // its BACK (Escape too) only closes it. The DVR the same.

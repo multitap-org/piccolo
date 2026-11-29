@@ -74,6 +74,7 @@
 #include "pixel_font.h"
 #include "quick_menu.h"
 #include "recent_games.h"
+#include "rewind_setup.h"
 #include "remap_prompt.h"
 #include "renderer.h"
 #include "retro_ui.h"
@@ -267,7 +268,7 @@ static bool app_frame(App* app)
     }
     // AUTO decided: kept as the game's REWIND KNOWN, so it's measured once.
     RewindMode known = RewindMode::automatic;
-    if (dvr_widget_take_verdict(&app->game.dvr, &known))
+    if (rewind_setup_take_verdict(&app->game.rewind, &known))
     {
         settings_set(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN,
                      known == RewindMode::scrub ? "scrub" : "snapshots");
@@ -314,7 +315,7 @@ static bool app_frame(App* app)
         ui_draw(&view, &windows, app->pixel_font, app->ui_scale, &actions);
         app_apply_ui(app, &view, &ui_frame, &actions);
 
-        dvr_widget_upload(&app->game.dvr, &app->session, &app->shell);   // a thumbnail (moves the core and back)
+        dvr_widget_upload(&app->game.dvr, &app->game.rewind, &app->session, &app->shell);   // a thumbnail (moves the core and back)
         core_session_upload_video(&app->session, &app->shell);
         quick_menu_upload(&app->modes.quick_menu, &app->shell);
         continue_panel_upload(&app->continue_panel, &app->shell);

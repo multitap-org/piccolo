@@ -6,7 +6,7 @@
 //
 //   SNAP     PLAY FROM HERE (the DVR resumes the game): the picture starts
 //            grey, 5% zoomed in, with a faint white flash, and settles back
-//            in 400 ms. Started when DvrWidget::played_from_ms changes.
+//            in 400 ms. Started when AppGame::played_from_ms changes.
 //   SHUTTER  a screenshot: black closes from the top and the bottom in
 //            70 ms and opens in 180 ms.
 //
@@ -42,7 +42,7 @@ void screen_effects_shutter(ScreenEffects* effects, uint64_t now_ms);
 void screen_effects_test_snap(ScreenEffects* effects, uint64_t now_ms);
 void screen_effects_test_shutter(ScreenEffects* effects, uint64_t now_ms);
 
-// This frame's knobs. `played_from_ms` = DvrWidget::played_from_ms (a new
+// This frame's knobs. `played_from_ms` = AppGame::played_from_ms (a new
 // value starts SNAP); `enabled` = the EFFECTS setting (off: everything at
 // rest, and nothing starts).
 void screen_effects_update(ScreenEffects* effects, uint64_t played_from_ms, uint64_t now_ms, bool enabled,

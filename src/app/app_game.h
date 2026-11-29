@@ -8,6 +8,7 @@
 #include <string>
 
 #include "core_catalog.h"
+#include "core_rewind.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
 #include "game_mode.h"
@@ -42,7 +43,9 @@ struct AppGame
     // A core's TEXT request (text_input_window.h): open while it's pending.
     TextInputWindow  text_input_window = {};
     GameMode game_mode = {};   // held while a game runs (GAME MODE setting)
-    DvrWidget   dvr;                   // the rewind DVR: its history and its GUI (dvr_widget.h)
+    CoreRewind  rewind;                // the rewind's history (CoreSession::rewind points here; set up by rewind_setup.h)
+    DvrWidget   dvr;                   // the rewind DVR's GUI over that history (dvr_widget.h)
+    uint64_t    played_from_ms = 0;    // the last PLAY FROM HERE (SDL ticks, 0 = none): the PLAY state icon, the screen effects
     bool screensaver_allowed = false;   // what we last told SDL
 };
 

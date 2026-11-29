@@ -177,7 +177,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     file_picker_update(&app->shaders.picker, &app->game.catalog);
     frame->dvr_now = SDL_GetTicks();
     dvr_widget_name_keys(&app->game.dvr, &app->input, &app->input_state.input_sdl, &app->files.layouts);
-    dvr_widget_prepare(&app->game.dvr, &app->strings, app->input_state.onscreen_pad.touch_screen, frame->dvr_now);
+    dvr_widget_prepare(&app->game.dvr, &app->game.rewind, &app->strings, app->input_state.onscreen_pad.touch_screen, frame->dvr_now);
     // The core downloader: pick up what finished; the catalog sees
     // installed or removed cores right away.
     core_updater_poll(&app->settings_state.core_updater);
@@ -296,7 +296,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     ports_widget_state(&view->ports_board, &app->strings, view->menu_shown, upright_phone, SDL_GetTicks());
     float game_aspect = game_running(app) ? static_cast<float>(app->session.host->av_info.geometry.aspect_ratio) : 0.0f;
     app->game.dvr.core_aspect = game_aspect;
-    dvr_widget_state(&view->dvr, &app->game.dvr, &app->strings, app->phone_ui, game_aspect);
+    dvr_widget_state(&view->dvr, &app->game.dvr, &app->game.rewind, &app->strings, app->phone_ui, game_aspect);
     core_options_state(app, &view->manager);
     cores_window_state(&view->cores, &app->settings_state.core_updater, &app->settings, &app->strings, app->game.running_core_file);
 
@@ -532,7 +532,11 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         shader_picker_apply(app, &actions->shader_picker);
     }
     ports_widget_apply(&app->input_state.ports_widget, &actions->ports, &app->input);
-    dvr_widget_apply(&app->game.dvr, &actions->dvr, frame->dvr_now);
+    uint64_t played_from_ms = dvr_widget_apply(&app->game.dvr, &app->game.rewind, &actions->dvr, frame->dvr_now);
+    if (played_from_ms != 0)
+    {
+        app->game.played_from_ms = played_from_ms;
+    }
     // QUICK MENU's presses: the actions it shares with the GAME menu are the
     // same functions; what stays up afterwards is QUICK MENU's own.
     switch (actions->quick.press)

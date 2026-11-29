@@ -106,7 +106,7 @@ void prepare_game_picture(App* app, UiView* view)
         // Upright with the touch gamepad under it: the picture keeps the top.
         input.window_height = static_cast<uint32_t>(app->input_state.onscreen_pad.picture_height);
     }
-    float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->game.dvr, app->ui_scale);
+    float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->game.dvr, &app->game.rewind, app->ui_scale);
     if (strip > 0.0f && static_cast<float>(input.window_height) > strip)
     {
         // The DVR's strip at the bottom: the game shrinks into the space above.
@@ -116,7 +116,7 @@ void prepare_game_picture(App* app, UiView* view)
     // top, full width; sideways the left), centered at the top of it.
     float dvr_width = 0.0f;
     float dvr_height = 0.0f;
-    bool phone_dvr = app->phone_ui && dvr_widget_phone_game_area(&app->game.dvr, screen_width, screen_height, app->ui_scale,
+    bool phone_dvr = app->phone_ui && dvr_widget_phone_game_area(&app->game.dvr, &app->game.rewind, screen_width, screen_height, app->ui_scale,
                                                                  static_cast<float>(input.core_aspect), &dvr_width,
                                                                  &dvr_height);
     if (phone_dvr)
@@ -143,7 +143,7 @@ void prepare_game_picture(App* app, UiView* view)
     ScreenEffectParams effect = {};
     app->screenshots.screen_effects.snap_on = settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_REWIND);
     app->screenshots.screen_effects.shutter_on = settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_SCREENSHOT);
-    screen_effects_update(&app->screenshots.screen_effects, app->game.dvr.played_from_ms, SDL_GetTicks(),
+    screen_effects_update(&app->screenshots.screen_effects, app->game.played_from_ms, SDL_GetTicks(),
                           settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS), &effect);
     video_output_set_effect(&app->picture.video, &effect);
 
@@ -374,7 +374,7 @@ void hud_fill(App* app, UiView* view)
     facts.paused = game_running(app) && app->session.paused;
     facts.rewinding = app->game.dvr.open;
     facts.fast_forwarding = game_running(app) && core_session_fast_forwarding(&app->session);
-    facts.played_from_ms = app->game.dvr.played_from_ms;
+    facts.played_from_ms = app->game.played_from_ms;
     facts.resumed_ms = app->game.resumed_ms;
     state_widget_add_hud(&app->picture.state_icons, &facts, &app->picture.hud, now_ms);
     dvr_widget_add_hud(&app->game.dvr, &app->picture.hud, now_ms);
@@ -389,7 +389,7 @@ void hud_fill(App* app, UiView* view)
     area.right = view->screen_width / block;
     area.top = 0.0f;
     area.bottom = view->screen_height / block - HUD_VIEW_MARGIN;
-    float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->game.dvr, app->ui_scale) / block;
+    float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->game.dvr, &app->game.rewind, app->ui_scale) / block;
     if (strip > 0.0f && view->screen_height / block - strip - HUD_VIEW_GAP < area.bottom)
     {
         area.bottom = view->screen_height / block - strip - HUD_VIEW_GAP;

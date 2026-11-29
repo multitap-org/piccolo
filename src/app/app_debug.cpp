@@ -128,7 +128,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         screen_effects_test_shutter(&app->screenshots.screen_effects, SDL_GetTicks());
         break;
     case DebugWindowPress::play_from_here:
-        app->game.dvr.played_from_ms = now_ms;
+        app->game.played_from_ms = now_ms;
         break;
     case DebugWindowPress::dvr_card_off:
         dvr_card = 0;

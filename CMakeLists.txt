@@ -250,6 +250,7 @@ set(PICCOLO_SOURCES
     src/net/pairing.cpp
     src/net/speed_summary.cpp
     src/net/core_update_all.cpp
+    src/settings/rewind_setup.cpp
     src/settings/state_undo.cpp
     src/windows/pair_window.cpp
     src/windows/safe_start_window.cpp
@@ -660,6 +661,16 @@ if(MULTITAP_BUILD_TESTS)
              COMMAND piccolo_core_update_all_test "${CMAKE_CURRENT_BINARY_DIR}/core_update_all_test")
     set_tests_properties(piccolo_core_update_all PROPERTIES
         PASS_REGULAR_EXPRESSION "core update all: all checks passed"
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # The rewind's setup (REWIND settings to the history's configuration, AUTO's verdict), no GUI and no core.
+    add_executable(piccolo_rewind_setup_test tools/rewind_setup_test.cpp src/settings/rewind_setup.cpp)
+    target_include_directories(piccolo_rewind_setup_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_rewind_setup_test PRIVATE piccolo_logic frontend_libretro retroui host_common SDL3::SDL3)
+    multitap_set_project_flags(piccolo_rewind_setup_test)
+    add_test(NAME piccolo_rewind_setup COMMAND piccolo_rewind_setup_test)
+    set_tests_properties(piccolo_rewind_setup PROPERTIES
+        PASS_REGULAR_EXPRESSION "rewind setup: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.

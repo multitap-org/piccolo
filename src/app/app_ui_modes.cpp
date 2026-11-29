@@ -218,7 +218,7 @@ static void widget_left(App* app, UiWidget widget)
         case UiWidget::dvr:
             if (app->game.dvr.open)
             {
-                dvr_widget_close(&app->game.dvr);   // BACK TO NOW
+                dvr_widget_close(&app->game.dvr, &app->game.rewind);   // BACK TO NOW
             }
             break;
         case UiWidget::none:
@@ -293,7 +293,7 @@ void app_open_widget(App* app, UiWidget widget)
     // why) leaves what was up, the QUICK MENU included.
     if (widget == UiWidget::dvr)
     {
-        if (!game_running(app) || !dvr_widget_open(&app->game.dvr, &app->strings, SDL_GetTicks()))
+        if (!game_running(app) || !dvr_widget_open(&app->game.dvr, &app->game.rewind, &app->strings, SDL_GetTicks()))
         {
             return;
         }
