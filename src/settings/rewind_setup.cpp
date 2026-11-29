@@ -7,6 +7,7 @@
 
 #include "core_session.h"
 #include "piccolo_settings.h"
+#include "platform.h"
 #include "settings.h"
 
 RewindMode rewind_setup_mode_from(const char* value)
@@ -41,13 +42,7 @@ uint64_t rewind_setup_memory_megabytes(uint64_t requested, int32_t ram_megabytes
     uint64_t megabytes = requested;
     if (megabytes == 0)   // AUTO
     {
-#if defined(SDL_PLATFORM_ANDROID)
-        megabytes = 128;
-#elif defined(SDL_PLATFORM_EMSCRIPTEN)
-        megabytes = 32;   // the whole page has 256 MiB, games and saves included (docs/wasm.md)
-#else
-        megabytes = 256;
-#endif
+        megabytes = PICCOLO_REWIND_AUTO_MEMORY_MEGABYTES;
     }
     // Never more than a quarter of the device's memory (Andrés: "el techo
     // que el dispositivo permita"). After a PLAY FROM HERE the kept lane
@@ -74,15 +69,11 @@ void rewind_setup_settings(CoreRewindSettings* config, const RewindSetupValues* 
     {
         config->known = RewindMode::automatic;
     }
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
-    // The browser: AUTO is SNAPSHOTS, never measured. The core, the page and
-    // everything else share one thread there, and SCRUB's state every frame
-    // was too much on a phone (Andrés, 2026-11-21).
-    if (config->mode == RewindMode::automatic)
+    // Where AUTO is SNAPSHOTS, never measured (platform.h).
+    if (PICCOLO_REWIND_AUTO_IS_SNAPSHOTS && config->mode == RewindMode::automatic)
     {
         config->mode = RewindMode::snapshots;
     }
-#endif
     config->memory_bytes = static_cast<size_t>(rewind_setup_memory_megabytes(values->memory_megabytes, ram_megabytes)) << 20;
 }
 

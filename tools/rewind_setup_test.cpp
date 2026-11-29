@@ -19,6 +19,7 @@
 #include <SDL3/SDL.h>
 
 #include "core_session.h"
+#include "platform.h"
 #include "rewind_setup.h"
 #include "settings.h"
 
@@ -35,16 +36,13 @@ static void check(bool condition, const char* what)
 
 constexpr uint64_t MEGABYTE = static_cast<uint64_t>(1) << 20;
 
-// The default MEMORY AUTO gives on the platform this test runs on.
+// The default MEMORY AUTO gives on the platform this test runs on (platform.h's
+// figure; the test also checks it is a sane one: the caps below depend on it).
 static uint64_t default_megabytes()
 {
-#if defined(SDL_PLATFORM_ANDROID)
-    return 128;
-#elif defined(SDL_PLATFORM_EMSCRIPTEN)
-    return 32;
-#else
-    return 256;
-#endif
+    check(PICCOLO_REWIND_AUTO_MEMORY_MEGABYTES >= 32 && PICCOLO_REWIND_AUTO_MEMORY_MEGABYTES <= 256,
+          "the platform's AUTO memory is between 32 and 256 MiB");
+    return PICCOLO_REWIND_AUTO_MEMORY_MEGABYTES;
 }
 
 static void test_modes()
@@ -101,11 +99,11 @@ static void test_settings()
     {
         values.mode = names[i];
         rewind_setup_settings(&config, &values, 0);
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
-        RewindMode want = expected[i] == RewindMode::automatic ? RewindMode::snapshots : expected[i];   // the browser's AUTO
-#else
         RewindMode want = expected[i];
-#endif
+        if (PICCOLO_REWIND_AUTO_IS_SNAPSHOTS && expected[i] == RewindMode::automatic)
+        {
+            want = RewindMode::snapshots;   // where AUTO is SNAPSHOTS (the browser)
+        }
         check(config.mode == want, names[i]);
     }
 }
