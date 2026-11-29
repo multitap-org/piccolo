@@ -1,4 +1,5 @@
 #include "piccolo_settings.h"
+#include "platform.h"
 
 #include "host_fs.h"
 #include "piccolo_text.h"
@@ -652,16 +653,11 @@ void piccolo_settings_viewport(const Settings* settings, ViewportInput* input)
     input->aspect = ASPECTS[aspect];
     input->fixed_aspect = FIXED[aspect];
     input->scaling = SCALINGS[settings_get_enum(settings, PICCOLO_VIDEO_SCALING)];
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
-    // The browser: AUTO fills the canvas. A phone's canvas is small in CSS
-    // pixels, where whole sizes waste a quarter of it (or, one size up, cut
-    // the picture's edges off), and its many device pixels per CSS pixel
-    // keep a non-whole size sharp (Andrés, 2026-11-21: "wasteful").
-    if (input->scaling == ViewportScaling::automatic)
+    // Where AUTO fills the canvas (platform.h).
+    if (PICCOLO_SCALING_AUTO_FILLS && input->scaling == ViewportScaling::automatic)
     {
         input->scaling = ViewportScaling::full;
     }
-#endif
     input->max_offscreen_percent = settings_get_real(settings, PICCOLO_VIDEO_MAX_OFFSCREEN);
     input->filter = FILTERS[settings_get_enum(settings, PICCOLO_VIDEO_FILTER)];
     input->anchor = ANCHORS[settings_get_enum(settings, PICCOLO_VIDEO_POSITION)];
@@ -973,9 +969,10 @@ bool piccolo_settings_osk(const Settings* settings)
     {
         return false;
     }
-#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
-    return true;
-#else
+    if (PICCOLO_SCREEN_KEYBOARD_ALWAYS)
+    {
+        return true;
+    }
     // Steam sets SteamDeck=1 on the Deck (desktop mode too). Otherwise SDL
     // says it has a screen keyboard only where it's the only way to type
     // (Wayland without a physical keyboard: a tablet).
@@ -985,7 +982,6 @@ bool piccolo_settings_osk(const Settings* settings)
         return true;
     }
     return SDL_HasScreenKeyboardSupport();
-#endif
 }
 
 // --- The interface palette --------------------------------------------------
