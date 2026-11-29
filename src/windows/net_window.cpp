@@ -31,18 +31,6 @@ static void draw_light(uint32_t argb, float height)
 
 // --- State: what the tab shows ----------------------------------------------
 
-static const NetSpeedSummary* speed_of(const std::vector<NetSpeedSummary>* speed, const uint8_t* key)
-{
-    for (size_t i = 0; speed != nullptr && i < speed->size(); i++)
-    {
-        if (std::memcmp((*speed)[i].key, key, NET_KEY_SIZE) == 0)
-        {
-            return &(*speed)[i];
-        }
-    }
-    return nullptr;
-}
-
 static NetWindowDevice* device_of(NetWindowState* state, const uint8_t* key)
 {
     for (size_t i = 0; i < state->devices.size(); i++)
@@ -150,7 +138,7 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
             net_address_to_text(address, row->address, sizeof(row->address));
         }
         row->has_stats = net_access_peer_stats(access, peer, &row->stats);
-        row->speed = speed_of(speed, record->key);
+        row->speed = speed_summary_find(speed, record->key);
         NetWindowDevice* device = device_of(state, record->key);
         if (device != nullptr)
         {

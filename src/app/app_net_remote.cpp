@@ -33,6 +33,7 @@
 #include "piccolo_text.h"
 #include "quick_menu.h"
 #include "settings.h"
+#include "speed_summary.h"
 #include "ui_mode.h"
 
 #include "app_files.h"
@@ -712,35 +713,7 @@ void net_speed_result(App* app, const NetAccessEvent* event, int32_t device_now)
         return;
     }
     const uint8_t* key = app->net_service.access.trust.devices[static_cast<size_t>(device_now)].key;
-    NetSpeedSummary* summary = nullptr;
-    for (size_t i = 0; i < app->remote.speed_results.size() && summary == nullptr; i++)
-    {
-        if (std::memcmp(app->remote.speed_results[i].key, key, NET_KEY_SIZE) == 0)
-        {
-            summary = &app->remote.speed_results[i];
-        }
-    }
-    if (summary == nullptr)
-    {
-        NetSpeedSummary entry;
-        std::memcpy(entry.key, key, NET_KEY_SIZE);
-        app->remote.speed_results.push_back(entry);
-        summary = &app->remote.speed_results.back();
-    }
-    bool down = result.direction == NetSpeedDirection::down;
-    uint32_t* best = down ? &summary->down_kbps : &summary->up_kbps;
-    uint32_t* last_asked = down ? &summary->down_last_asked : &summary->up_last_asked;
-    bool* tested = down ? &summary->down_tested : &summary->up_tested;
-    if (result.asked_kbps <= *last_asked)
-    {
-        *best = 0;   // a new test (its first, lowest step)
-    }
-    *last_asked = result.asked_kbps;
-    *tested = true;
-    if (result.loss_per_mille <= NET_WINDOW_SPEED_MAX_LOSS && result.got_kbps > *best)
-    {
-        *best = result.got_kbps;
-    }
+    speed_summary_add(&app->remote.speed_results, key, &result);
 }
 
 // Every loop: the down test's packets that are due, and the reports.

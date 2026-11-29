@@ -48,24 +48,9 @@
 #include "net_share_link.h"
 #include "settings.h"
 #include "settings_ui.h"
+#include "speed_summary.h"
 
 #include "retro_ui_font.h"
-
-// The last speed test of a device, as it reported each step (net_speed.h
-// speed_result): the best rate each way that lost no more than
-// NET_WINDOW_SPEED_MAX_LOSS. Kept while piccolo runs, by device key.
-constexpr uint16_t NET_WINDOW_SPEED_MAX_LOSS = 20;   // per mille
-
-struct NetSpeedSummary
-{
-    uint8_t  key[NET_KEY_SIZE] = {};
-    uint32_t down_kbps = 0;   // 0 = none clean (or not tested)
-    uint32_t up_kbps = 0;
-    uint32_t down_last_asked = 0;   // a step asking less than the last starts a new test
-    uint32_t up_last_asked = 0;
-    bool     down_tested = false;
-    bool     up_tested = false;
-};
 
 // What the tab keeps between frames: the red question asked for a card's
 // checkbox (the device by key: the list may change meanwhile).
