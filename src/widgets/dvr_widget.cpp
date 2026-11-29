@@ -94,15 +94,17 @@ static void build_previews(DvrWidget* widget, const CoreRewind* rewind)
     }
 }
 
-// The previews shown around the cursor: [first, first + count).
-static void visible_previews(const DvrWidget* widget, uint64_t cursor, uint32_t* first, uint32_t* count,
-                             uint32_t* selected)
+// Where the DVR is now (`position`) and the previews shown around its
+// cursor: [first, first + count), `selected` of them being the one at it.
+static void visible_previews(const DvrWidget* widget, const CoreRewind* rewind, CoreRewindPosition* position, uint32_t* first,
+                             uint32_t* count, uint32_t* selected)
 {
+    core_rewind_dvr_position(rewind, position);
     uint32_t total = static_cast<uint32_t>(widget->previews.size());
     uint32_t sel = 0;
     for (uint32_t i = 0; i < total; i++)
     {
-        if (widget->previews[i] <= cursor)
+        if (widget->previews[i] <= position->cursor)
         {
             sel = i;
         }
@@ -581,11 +583,10 @@ void dvr_widget_upload(DvrWidget* widget, CoreRewind* rewind, CoreSession* sessi
         return;
     }
     CoreRewindPosition position = {};
-    core_rewind_dvr_position(rewind, &position);
     uint32_t first = 0;
     uint32_t count = 0;
     uint32_t selected = 0;
-    visible_previews(widget, position.cursor, &first, &count, &selected);
+    visible_previews(widget, rewind, &position, &first, &count, &selected);
 
     // The missing one nearest the cursor.
     int32_t want = -1;
@@ -761,12 +762,11 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     }
     DvrView* view = &widget->view;
     CoreRewindPosition position = {};
-    core_rewind_dvr_position(rewind, &position);
     double fps = fps_of(rewind);
     uint32_t first = 0;
     uint32_t count = 0;
     uint32_t selected = 0;
-    visible_previews(widget, position.cursor, &first, &count, &selected);
+    visible_previews(widget, rewind, &position, &first, &count, &selected);
 
     view->touch = touch;
     view->count = count;
@@ -1052,11 +1052,10 @@ uint64_t dvr_widget_apply(DvrWidget* widget, CoreRewind* rewind, const DvrWidget
     if (action->clicked >= 0)
     {
         CoreRewindPosition position = {};
-        core_rewind_dvr_position(rewind, &position);
         uint32_t first = 0;
         uint32_t count = 0;
         uint32_t selected = 0;
-        visible_previews(widget, position.cursor, &first, &count, &selected);
+        visible_previews(widget, rewind, &position, &first, &count, &selected);
         if (static_cast<uint32_t>(action->clicked) < count)
         {
             core_rewind_dvr_seek(rewind, widget->previews[first + static_cast<uint32_t>(action->clicked)]);
