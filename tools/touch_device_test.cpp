@@ -188,12 +188,26 @@ static void test_show_modes()
     rig_destroy(&rig);
 }
 
+static void test_plug_retropad()
+{
+    Rig rig;
+    rig_create(&rig);
+    uint32_t id = touch_device_plug_retropad(rig.input, "screen", "SCREEN PAD");
+    const InputDevice* device = input_devices_find_const(&rig.input->devices, id);
+    check(device != nullptr && device->kind == InputDeviceKind::gamepad && device->retropad && device->shares_port1 &&
+              device->ignore == InputIgnore::no,
+          "plug_retropad: a gamepad handing a RetroPad, sharing port 1, not ignored");
+    check(input_first_controller(rig.input, id) >= 0, "plug_retropad: its controllers are added");
+    rig_destroy(&rig);
+}
+
 int main()
 {
     test_plug();
     test_retropad();
     test_auto_hide();
     test_show_modes();
+    test_plug_retropad();
     if (g_failures == 0)
     {
         std::printf("touch device: all checks passed\n");

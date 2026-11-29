@@ -14,6 +14,7 @@
 #include "input_bindings.h"
 #include "retro_ui.h"
 #include "retro_ui_theme.h"
+#include "touch_device.h"
 
 // The browser: the core page's HTML gamepad (see web_pad.h). The page calls
 // in from its events on the main thread, where the loop runs between frames.
@@ -85,18 +86,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_pad_show(int32_t on)
     }
     if (on != 0 && !g_pad.plugged)
     {
-        g_pad.device = input_devices_add(&g_pad.input->devices, InputDeviceKind::gamepad, "screen", "SCREEN PAD");
-        InputDevice* device = input_devices_find(&g_pad.input->devices, g_pad.device);
-        if (device != nullptr)
-        {
-            device->retropad = true;            // hands a RetroPad (the page's buttons)
-            device->ignore = InputIgnore::no;   // (a finger held down isn't a stuck receiver)
-            // On port 1 from the start, as the touch pad is, without taking it
-            // from a gamepad that joins later (InputDevice::shares_port1): the
-            // first press plays or moves in the menus instead of only joining.
-            device->shares_port1 = true;
-        }
-        input_add_controllers_for_device(g_pad.input, g_pad.device);
+        g_pad.device = touch_device_plug_retropad(g_pad.input, "screen", "SCREEN PAD");
         g_pad.plugged = true;
         SDL_Log("Screen pad: plugged in");
     }

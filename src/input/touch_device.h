@@ -41,3 +41,10 @@ bool touch_device_visible(const TouchDevice* touch);
 
 // Shows it again whatever AUTO decided (EDIT LAYOUT starts).
 void touch_device_show(TouchDevice* touch);
+
+// A gamepad that hands a RetroPad (the touch pad, the browser page's pad) put
+// into the router under `key` / `name`: on port 1 at once (shares_port1, a
+// gamepad's START still takes port 1), its controllers added, a finger held
+// on a stick not taken for a stuck receiver. Returns its device id; unplug it
+// with input_devices_disconnect (the same device comes back when plugged again).
+uint32_t touch_device_plug_retropad(InputSystem* input, const char* key, const char* name);

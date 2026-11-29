@@ -57,20 +57,26 @@ static bool real_gamepad_played(const TouchDevice* touch, const InputSystem* inp
     return false;
 }
 
+uint32_t touch_device_plug_retropad(InputSystem* input, const char* key, const char* name)
+{
+    uint32_t id = input_devices_add(&input->devices, InputDeviceKind::gamepad, key, name);
+    InputDevice* device = input_devices_find(&input->devices, id);
+    if (device != nullptr)
+    {
+        device->retropad = true;               // hands a RetroPad (the layouts' parts)
+        device->shares_port1 = true;           // on port 1 at once, a gamepad's START still takes port 1
+        device->ignore = InputIgnore::no;      // (a finger held on a stick isn't a stuck receiver)
+    }
+    input_add_controllers_for_device(input, id);
+    return id;
+}
+
 void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, bool automatic, bool finger_began,
                          bool playing, const RetroPad* pad)
 {
     if (enabled && !touch->plugged)
     {
-        touch->device = input_devices_add(&input->devices, InputDeviceKind::gamepad, "touch", "TOUCH PAD");
-        InputDevice* device = input_devices_find(&input->devices, touch->device);
-        if (device != nullptr)
-        {
-            device->retropad = true;               // hands a RetroPad (the layouts' parts)
-            device->shares_port1 = true;           // on port 1 at once, a gamepad's START still takes port 1
-            device->ignore = InputIgnore::no;      // (a finger held on a stick isn't a stuck receiver)
-        }
-        input_add_controllers_for_device(input, touch->device);
+        touch->device = touch_device_plug_retropad(input, "touch", "TOUCH PAD");
         touch->plugged = true;
         SDL_Log("Touch pad: plugged in");
     }
