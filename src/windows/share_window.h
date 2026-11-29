@@ -24,29 +24,27 @@
 // by default: `mirror_folders`), or into the folder open on the other side
 // (share_paths.h has the rule). MIRROR FOLDER STRUCTURE is a checkbox above
 // the bottom line; it's a global setting (share_mirror_folders) that app_ui.cpp
-// hands in and writes back (`mirror_folders_set`). This side is this piccolo's own shared folders
-// (net_share_folders.h, read here directly); the other side is what its
-// list_results say, asked for and handed in by the caller
-// (share_window_remote_wants_list / share_window_set_remote_list). Copies
-// asked for go into the action's `copies`, which share_window_apply hands to
-// the connection; the line at the bottom shows the one running
-// (ShareTransferLine).
+// hands in and writes back (`mirror_folders_set`). "WITH ITS SAVE AND N
+// STATES" (`with_companions`) is a checkbox under the side with the game
+// selected. A file in grey is on the other side already; a copy that finds
+// another file with its name asks before replacing it. The line at the bottom
+// shows the copy running (ShareTransferLine) or what the last one said.
 //
-// A game selected in a game folder is looked up in that side's SAVES and
-// STATES (<core>/<game stem>.*: what the core writes); "WITH ITS SAVE AND N
-// STATES" copies them along, into the other side's SAVES and STATES under
-// the same core folder, so the game goes on where it was. A file in grey is
-// on the other side already with the same name, size and date (copies keep
-// the date). A copy that finds another file with its name asks before
-// replacing it (`conflicts`, handed in by the caller).
+// The panes, the saves and states of a game, the grey marks and the queue of
+// copies waiting for an answer are the ShareBrowser's (share_browser.h, no
+// GUI): the window draws it without writing it, and its apply moves it.
 //
-// Split like every window: share_window_update lists this side and works
-// out the grey marks (no GUI), share_window_state fills what the window
-// shows from the rest of the program, share_window_draw draws it and records
-// what was pressed (CONNECT, PAIR, DISCONNECT, CANCEL, the copies, a file
-// picked), and share_window_apply acts on it (no GUI): it looks up a picked
-// game's saves and states, and connects, copies or cancels on SHARE's
-// connection. PAIR is app_share.cpp's: it opens TOOLS > PAIR.
+// Split like every window: share_window_state fills what the window shows
+// from the rest of the program, share_window_draw draws it from the
+// ShareBrowser (`const`) and records what was pressed (CONNECT, PAIR,
+// DISCONNECT, CANCEL, a folder opened or a file picked on a side, an arrow,
+// the answer to REPLACE), and share_window_apply acts on it (no GUI): it
+// moves the browser (share_browser_go_to, _select, _copies,
+// _answer_conflict) and connects, copies or cancels on SHARE's connection.
+// PAIR is app_share.cpp's: it opens TOOLS > PAIR.
+//
+// The window keeps only what it shows: whether it is open, the pick in the
+// list of piccolos to connect to, and the two checkboxes.
 
 #include <cstdint>
 #include <string>
@@ -56,53 +54,9 @@
 #include "net_share.h"
 #include "net_share_folders.h"
 #include "net_share_link.h"
+#include "share_browser.h"
 
 #include "retro_ui_font.h"
-
-struct SharePane
-{
-    std::string                path;   // virtual: "" = the shared folders, "ROMS/gba" = inside one
-    std::vector<NetShareEntry> entries;
-    NetShareStatus             status = NetShareStatus::ok;
-    bool                       stale = true;     // list again
-    bool                       waiting = false;  // the other side: asked, no answer yet
-    int32_t                    selected = -1;    // a file in `entries`
-    std::vector<uint8_t>       same;             // per entry: 1 = on the other side too (grey)
-};
-
-// A save or state that goes with a game (virtual path on its side).
-struct ShareCompanion
-{
-    std::string path;    // "SAVES/mGBA/Metroid Fusion.srm"
-    uint64_t    size = 0;
-    uint64_t    mtime = 0;
-};
-
-// The selected game's saves and states, looked up on its side: this side
-// at once, the other one a listing at a time (SAVES, then each core folder).
-struct ShareCompanions
-{
-    bool        remote = false;          // whose game
-    std::string game;                    // its virtual path ("" = no game selected)
-    std::string stem;                    // its name without the extension
-    std::vector<std::string> folders;    // still to list
-    bool        waiting = false;         // the other side: folders[0] asked
-    std::vector<ShareCompanion> files;
-    uint32_t    saves = 0;
-    uint32_t    states = 0;              // .stateN files (their .png pictures go along, not counted)
-};
-
-// One copy asked for, in the window's words: from a virtual path on one
-// side into a folder on the other.
-struct ShareCopy
-{
-    bool        to_remote = true;   // this piccolo -> the other one
-    std::string from;               // "roms/gba/Metroid Fusion.gba"
-    std::string to;                 // "ROMS/gba/Metroid Fusion.gba"
-    uint64_t    size = 0;
-    uint64_t    mtime = 0;
-    bool        replace = false;    // another file there may be replaced (asked first)
-};
 
 // What the bottom line shows (from the caller: the copy running).
 struct ShareTransferLine
@@ -120,24 +74,14 @@ struct ShareTransferLine
 struct ShareWindow
 {
     bool      open = false;
-    SharePane local;
-    SharePane remote;
-    std::vector<NetShareEntry> remote_roots;   // the other side's shared folders (its root listing)
-    std::vector<NetShareEntry> local_roots;    // ours, read with this side's listing
-    std::string message;             // what the last copy said, when it didn't go well
 
     // Connecting (the other side, while no piccolo is connected with FILE TRANSFER granted).
     int32_t found_selected = -1;     // in the link's found list
     int32_t paired_selected = -1;    // in the link's paired list: across the internet (through the beacon)
     bool    invite_selected = false; // pair across the internet: we type the code the other shows (GENERATE PAIRING CODE)
 
-    ShareCompanions companions;
     bool      with_companions = true;      // WITH ITS SAVE AND N STATES
     bool      mirror_folders = true;       // MIRROR FOLDER STRUCTURE (the caller's, from the setting)
-    std::vector<ShareCopy> conflicts;      // found another file there: replace? (from the caller)
-    bool      remote_asked = false;        // a listing of the other side is on its way
-    bool      same_stale = true;           // the grey marks need working out again
-    bool      any_same = false;            // some file is grey (the legend shows)
 };
 
 struct ShareWindowState
@@ -158,12 +102,30 @@ enum class ShareWindowPress
     cancel,          // CANCEL: stop the copy running
 };
 
+// Where a side's pane was asked to go.
+enum class ShareWindowGo
+{
+    none,
+    to,   // `path`: a folder opened, or a shared folder picked in the combo
+    up,   // ".."
+};
+
+// What was pressed on one side's pane.
+struct ShareWindowPaneAction
+{
+    ShareWindowGo go = ShareWindowGo::none;
+    std::string   path;       // virtual, for `to`
+    int32_t       picked = -1;   // a file selected: its index in the pane's `entries` (-1: none)
+};
+
 struct ShareWindowAction
 {
     ShareWindowPress       press = ShareWindowPress::none;
-    bool                   picked_local = false;    // a file selected on this side: look up its saves and states
-    bool                   picked_remote = false;   // the same on the other side
-    std::vector<ShareCopy> copies;                  // asked for (the arrows, REPLACE)
+    ShareWindowPaneAction  local;                   // this side's pane
+    ShareWindowPaneAction  remote;                  // the other side's
+    bool                   copy_to_remote = false;  // the arrow to the other side
+    bool                   copy_to_local = false;   // the arrow to this side
+    ShareAnswer            answer = ShareAnswer::none;   // REPLACE, SKIP... to the conflict in front
     bool                   mirror_folders_set = false;   // MIRROR FOLDER STRUCTURE clicked: the setting
     bool                   mirror_folders = true;        // becomes this (app_ui.cpp writes it, global)
 };
@@ -176,28 +138,15 @@ enum class ShareWindowRequest
     pair_internet,   // open TOOLS > PAIR across the internet
 };
 
-// Before the state, every frame the window is open: this side listed again
-// when it's stale, and the grey marks worked out (`link` nullptr: none).
-void share_window_update(ShareWindow* window, const NetShareFolders* local_folders, const NetShareLinkStatus* link);
 void share_window_state(ShareWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
                         const ShareTransferLine* line);
-void share_window_draw(ShareWindow* window, const ShareWindowState* state, RetroUiFont* pixel_font, int32_t scale,
-                       ShareWindowAction* action);
-void share_window_open(ShareWindow* window);
-// `local_folders`: this piccolo's shared folders; `link` not started: only
-// the window changes; `status`: the connection's last status (the found
-// list); `beacon`: BEACON SERVER.
-ShareWindowRequest share_window_apply(ShareWindow* window, const ShareWindowAction* action,
+void share_window_draw(ShareWindow* window, const ShareBrowser* browser, const ShareWindowState* state,
+                       RetroUiFont* pixel_font, int32_t scale, ShareWindowAction* action);
+// Opens the window; the browser starts over (share_browser_reset).
+void share_window_open(ShareWindow* window, ShareBrowser* browser);
+// `local_folders`: this piccolo's shared folders; `link` not started: the
+// browser and the window change, nothing goes to the connection; `status`:
+// the connection's last status (the found list); `beacon`: BEACON SERVER.
+ShareWindowRequest share_window_apply(ShareWindow* window, ShareBrowser* browser, const ShareWindowAction* action,
                                       const NetShareFolders* local_folders, NetShareLink* link,
                                       const NetShareLinkStatus* status, const char* beacon);
-
-// The other side's folder to list, one at a time: the folder open there, or
-// one where the selected game's saves and states may be (the caller sends a
-// list_request for it and hands the answer to share_window_set_remote_list).
-bool share_window_remote_wants_list(ShareWindow* window, std::string* path);
-void share_window_set_remote_list(ShareWindow* window, const char* path, NetShareStatus status,
-                                  const std::vector<NetShareEntry>* entries);
-// The other piccolo left (or a new one came): its side starts over.
-void share_window_remote_reset(ShareWindow* window);
-// A copy ended: `exists` asks whether to replace (the rest are the caller's).
-void share_window_add_conflict(ShareWindow* window, const ShareCopy* copy);

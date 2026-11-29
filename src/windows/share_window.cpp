@@ -3,341 +3,16 @@
 #include "net_window.h"
 #include "share_paths.h"
 
-#include <cfloat>
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <ctime>
 
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
-#include "state_undo.h"
 #include "ui_toolkit.h"
 
-// --- Paths in the shared folders --------------------------------------------
-
-static std::string child(const std::string* path, const std::string* name)
-{
-    return path->empty() ? *name : *path + "/" + *name;
-}
-
-static void go_up(SharePane* pane)
-{
-    size_t slash = pane->path.rfind('/');
-    pane->path = slash == std::string::npos ? std::string() : pane->path.substr(0, slash);
-    pane->stale = true;
-    pane->selected = -1;
-}
-
-static void go_to(SharePane* pane, const std::string* path)
-{
-    pane->path = *path;
-    pane->stale = true;
-    pane->selected = -1;
-}
-
-// The kind of the shared folder `path` is in (games, saves, states), from
-// the root listing; games when it isn't known.
-static NetShareKind root_kind(const std::vector<NetShareEntry>* roots, const std::string* path)
-{
-    const NetShareEntry* root = share_paths_find_root(roots, path);
-    return root == nullptr ? NetShareKind::games : root->kind;
-}
-
-static bool is_folder(NetShareKind kind)
-{
-    return kind != NetShareKind::file;
-}
-
-// --- A game's saves and states ----------------------------------------------
-
-static bool ends_with(const std::string* text, const char* end)
-{
-    size_t size = std::strlen(end);
-    return text->size() >= size && text->compare(text->size() - size, size, end) == 0;
-}
-
-// UNDO SAVE STATE's files (state_undo.h) aren't shown or copied: they
-// belong to this machine's slots. Dropped from every listing, either side's.
-static void drop_undo_files(std::vector<NetShareEntry>* entries)
-{
-    for (size_t i = entries->size(); i > 0; i--)
-    {
-        const NetShareEntry* entry = &(*entries)[i - 1];
-        if (entry->kind == NetShareKind::file && state_undo_is_undo_file(&entry->name))
-        {
-            entries->erase(entries->begin() + static_cast<std::ptrdiff_t>(i - 1));
-        }
-    }
-}
-
-// The core writes <stem>.srm, <stem>.state1, <stem>.state1.png...: one more
-// extension (and the state's picture), never another game whose name only
-// starts the same ("Mario.srm" isn't "Mario World.srm" nor "Mario.World.srm").
-static bool belongs_to(const std::string* name, const std::string* stem)
-{
-    if (name->size() <= stem->size() + 1 || name->compare(0, stem->size(), *stem) != 0 ||
-        (*name)[stem->size()] != '.')
-    {
-        return false;
-    }
-    std::string rest = name->substr(stem->size() + 1);
-    if (ends_with(&rest, ".png"))
-    {
-        rest.resize(rest.size() - 4);
-    }
-    return !rest.empty() && rest.find('.') == std::string::npos;
-}
-
-// A listing of one of the folders the game's saves and states may be in: a
-// shared folder itself (its core folders are looked at next) or a core
-// folder (the game's files are kept).
-static void companions_take(ShareCompanions* companions, const std::string* folder,
-                            const std::vector<NetShareEntry>* entries, const std::vector<NetShareEntry>* roots)
-{
-    bool top = folder->find('/') == std::string::npos;
-    NetShareKind kind = root_kind(roots, folder);
-    for (size_t i = 0; i < entries->size(); i++)
-    {
-        const NetShareEntry* entry = &(*entries)[i];
-        if (entry->kind == NetShareKind::folder)
-        {
-            if (top)
-            {
-                companions->folders.push_back(child(folder, &entry->name));
-            }
-            continue;
-        }
-        if (entry->kind != NetShareKind::file || !belongs_to(&entry->name, &companions->stem))
-        {
-            continue;
-        }
-        ShareCompanion companion;
-        companion.path = child(folder, &entry->name);
-        companion.size = entry->size;
-        companion.mtime = entry->mtime;
-        companions->files.push_back(companion);
-        if (kind == NetShareKind::saves)
-        {
-            companions->saves++;
-        }
-        else if (!ends_with(&entry->name, ".png"))
-        {
-            companions->states++;
-        }
-    }
-}
-
-// A file was selected on one side: when it's a game, look for its saves
-// and states there (this side at once; the other side's folders are listed
-// one at a time through share_window_remote_wants_list).
-static void companions_start(ShareWindow* window, bool remote, const NetShareFolders* local_folders)
-{
-    ShareCompanions* companions = &window->companions;
-    *companions = ShareCompanions();
-    companions->remote = remote;
-    const SharePane* pane = remote ? &window->remote : &window->local;
-    const std::vector<NetShareEntry>* roots = remote ? &window->remote_roots : &window->local_roots;
-    if (pane->selected < 0 || static_cast<size_t>(pane->selected) >= pane->entries.size() ||
-        root_kind(roots, &pane->path) != NetShareKind::games)
-    {
-        return;
-    }
-    const std::string* name = &pane->entries[static_cast<size_t>(pane->selected)].name;
-    companions->game = child(&pane->path, name);
-    size_t dot = name->rfind('.');
-    companions->stem = dot == std::string::npos || dot == 0 ? *name : name->substr(0, dot);
-    for (size_t i = 0; i < roots->size(); i++)
-    {
-        if ((*roots)[i].kind == NetShareKind::saves || (*roots)[i].kind == NetShareKind::states)
-        {
-            companions->folders.push_back((*roots)[i].name);
-        }
-    }
-    if (remote || local_folders == nullptr)
-    {
-        return;
-    }
-    std::vector<NetShareEntry> entries;
-    while (!companions->folders.empty())
-    {
-        std::string folder = companions->folders[0];
-        companions->folders.erase(companions->folders.begin());
-        if (net_share_list(local_folders, folder.c_str(), &entries) == NetShareStatus::ok)
-        {
-            companions_take(companions, &folder, &entries, roots);
-        }
-    }
-}
-
-// The selected file of `pane` is the game the companions were looked up for.
-static bool companions_for(const ShareWindow* window, bool remote, const SharePane* pane)
-{
-    const ShareCompanions* companions = &window->companions;
-    if (companions->remote != remote || companions->game.empty() || pane->selected < 0 ||
-        static_cast<size_t>(pane->selected) >= pane->entries.size())
-    {
-        return false;
-    }
-    return companions->game == child(&pane->path, &pane->entries[static_cast<size_t>(pane->selected)].name);
-}
-
-static bool companions_looking(const ShareCompanions* companions)
-{
-    return !companions->folders.empty() || companions->waiting;
-}
-
-// --- Grey marks: already on the other side ----------------------------------
-
-static bool same_file(const NetShareEntry* a, const NetShareEntry* b)
-{
-    return a->kind == NetShareKind::file && b->kind == NetShareKind::file && a->mtime != 0 && a->mtime == b->mtime &&
-           a->size == b->size && a->name == b->name;
-}
-
-// Once per listing (not per frame): which files of each side the other has.
-static bool mark_same(SharePane* a, const SharePane* b)
-{
-    bool any = false;
-    a->same.assign(a->entries.size(), 0);
-    for (size_t i = 0; i < a->entries.size(); i++)
-    {
-        for (size_t j = 0; j < b->entries.size() && a->same[i] == 0; j++)
-        {
-            if (same_file(&a->entries[i], &b->entries[j]))
-            {
-                a->same[i] = 1;
-                any = true;
-            }
-        }
-    }
-    return any;
-}
-
-// --- State: the listings and what the window shows --------------------------
-
-void share_window_remote_reset(ShareWindow* window)
-{
-    window->remote = SharePane();
-    window->remote_roots.clear();
-    window->remote_asked = false;
-    window->same_stale = true;
-    if (window->companions.remote)
-    {
-        window->companions = ShareCompanions();
-    }
-    window->conflicts.clear();
-}
-
-void share_window_add_conflict(ShareWindow* window, const ShareCopy* copy)
-{
-    window->conflicts.push_back(*copy);
-}
-
-bool share_window_remote_wants_list(ShareWindow* window, std::string* path)
-{
-    if (!window->open || window->remote_asked)
-    {
-        return false;
-    }
-    SharePane* pane = &window->remote;
-    ShareCompanions* companions = &window->companions;
-    if (pane->stale)
-    {
-        pane->stale = false;
-        pane->waiting = true;
-        *path = pane->path;
-    }
-    else if (companions->remote && !companions->folders.empty() && !companions->waiting)
-    {
-        companions->waiting = true;
-        *path = companions->folders[0];
-    }
-    else
-    {
-        return false;
-    }
-    window->remote_asked = true;
-    return true;
-}
-
-void share_window_set_remote_list(ShareWindow* window, const char* path, NetShareStatus status,
-                                  const std::vector<NetShareEntry>* entries)
-{
-    window->remote_asked = false;
-    ShareCompanions* companions = &window->companions;
-    if (companions->remote && companions->waiting && !companions->folders.empty() && companions->folders[0] == path)
-    {
-        companions->waiting = false;
-        std::string folder = companions->folders[0];
-        companions->folders.erase(companions->folders.begin());
-        if (status == NetShareStatus::ok)
-        {
-            companions_take(companions, &folder, entries, &window->remote_roots);
-        }
-        return;
-    }
-    SharePane* pane = &window->remote;
-    if (!pane->waiting)
-    {
-        return;
-    }
-    pane->waiting = false;
-    if (pane->path != path)
-    {
-        return;   // an answer for a folder we've left (the new one is listed next)
-    }
-    pane->status = status;
-    pane->entries = *entries;
-    drop_undo_files(&pane->entries);
-    pane->selected = -1;
-    window->same_stale = true;
-    if (pane->path.empty() && status == NetShareStatus::ok)
-    {
-        window->remote_roots = *entries;   // its shared folders, for the combo while it's browsed further in
-    }
-}
-
-void share_window_update(ShareWindow* window, const NetShareFolders* local_folders, const NetShareLinkStatus* link)
-{
-    if (!window->open)
-    {
-        return;
-    }
-    bool connected = link != nullptr && link->state == NetShareLinkState::ready && (link->caps & NET_CAP_SHARE) != 0;
-    if (window->local.stale && local_folders != nullptr)
-    {
-        window->local.stale = false;
-        net_share_list(local_folders, "", &window->local_roots);
-        window->local.status = net_share_list(local_folders, window->local.path.c_str(), &window->local.entries);
-        drop_undo_files(&window->local.entries);
-        window->local.selected = -1;
-        window->same_stale = true;
-        if (window->local.status != NetShareStatus::ok && !window->local.path.empty())
-        {
-            std::string top;
-            go_to(&window->local, &top);   // gone meanwhile: back to the shared folders
-        }
-    }
-
-    if (window->same_stale)
-    {
-        window->same_stale = false;
-        bool any = false;
-        if (connected && !window->remote.waiting)
-        {
-            any = mark_same(&window->local, &window->remote);
-            mark_same(&window->remote, &window->local);
-        }
-        else
-        {
-            window->local.same.clear();
-            window->remote.same.clear();
-        }
-        window->any_same = any;
-    }
-}
+// --- State: what the window shows -------------------------------------------
 
 void share_window_state(ShareWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
                         const ShareTransferLine* line)
@@ -397,9 +72,10 @@ struct PaneLayout
     float files_height = 0.0f;
 };
 
-// `*picked`: a file was selected (its saves and states are looked up).
-static void draw_pane(SharePane* pane, std::vector<NetShareEntry>* roots, const char* name, bool connected,
-                      const PaneLayout* layout, const Localization* strings, bool* picked)
+// What was pressed goes into `action` (the browser moves in share_window_apply).
+static void draw_pane(const SharePane* pane, const std::vector<NetShareEntry>* roots, const char* name,
+                      bool connected, const PaneLayout* layout, const Localization* strings,
+                      ShareWindowPaneAction* action)
 {
     retro_ui_begin_group();
     retro_ui_push_id(name);
@@ -416,7 +92,8 @@ static void draw_pane(SharePane* pane, std::vector<NetShareEntry>* roots, const 
             if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), (*roots)[i].name.c_str(),
                                             (*roots)[i].name == root))
             {
-                go_to(pane, &(*roots)[i].name);
+                action->go = ShareWindowGo::to;
+                action->path = (*roots)[i].name;
             }
         }
         retro_ui_end_choice();
@@ -447,7 +124,7 @@ static void draw_pane(SharePane* pane, std::vector<NetShareEntry>* roots, const 
         }
         for (size_t i = 0; listed && i < pane->entries.size(); i++)
         {
-            if (!is_folder(pane->entries[i].kind))
+            if (!share_browser_is_folder(pane->entries[i].kind))
             {
                 continue;
             }
@@ -464,7 +141,7 @@ static void draw_pane(SharePane* pane, std::vector<NetShareEntry>* roots, const 
     retro_ui_end_list();
 
     // Files below: name, and the size (games) or the date (saves, states).
-    bool by_date = root_kind(roots, &pane->path) != NetShareKind::games;
+    bool by_date = share_browser_root_kind(roots, &pane->path) != NetShareKind::games;
     retro_ui_begin_list("files", layout->width, layout->files_height);
     bool any_file = false;
     for (size_t i = 0; listed && i < pane->entries.size(); i++)
@@ -489,8 +166,7 @@ static void draw_pane(SharePane* pane, std::vector<NetShareEntry>* roots, const 
                                       pane->selected == static_cast<int32_t>(i), detail, grey) &&
             pane->selected != static_cast<int32_t>(i))
         {
-            pane->selected = static_cast<int32_t>(i);
-            *picked = true;
+            action->picked = static_cast<int32_t>(i);
         }
     }
     if (listed && !any_file && !pane->path.empty())
@@ -504,12 +180,12 @@ static void draw_pane(SharePane* pane, std::vector<NetShareEntry>* roots, const 
 
     if (up)
     {
-        go_up(pane);
+        action->go = ShareWindowGo::up;
     }
     else if (!open_folder.empty())
     {
-        std::string next = child(&pane->path, &open_folder);
-        go_to(pane, &next);
+        action->go = ShareWindowGo::to;
+        action->path = share_browser_child(&pane->path, &open_folder);
     }
 }
 
@@ -684,65 +360,14 @@ static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, co
 
 // --- Drawing: the arrows and the saves with a game --------------------------
 
-// The game's saves and states go into the other side's SAVES and STATES,
-// under the same core folder (made there when missing): mirrored, with
-// MIRROR FOLDER STRUCTURE on or off (they always landed by path).
-static void queue_companions(const ShareWindow* window, bool to_remote, std::vector<ShareCopy>* copies)
+// An arrow copies the selected file from one side to the other: the browser
+// says whether it can, and builds the copies in share_window_apply
+// (share_browser_copies).
+static void draw_arrow(const ShareWindow* window, const ShareBrowser* browser, bool to_remote, bool connected,
+                       float width, float height, const Localization* strings, ShareWindowAction* action)
 {
-    const std::vector<NetShareEntry>* from_roots = to_remote ? &window->local_roots : &window->remote_roots;
-    const std::vector<NetShareEntry>* to_roots = to_remote ? &window->remote_roots : &window->local_roots;
-    const ShareCompanions* companions = &window->companions;
-    for (size_t i = 0; i < companions->files.size(); i++)
-    {
-        const ShareCompanion* file = &companions->files[i];
-        std::string to;
-        if (!share_paths_mirror(from_roots, to_roots, &file->path, &to))
-        {
-            continue;   // the other side shares no SAVES (or STATES)
-        }
-        ShareCopy copy;
-        copy.to_remote = to_remote;
-        copy.from = file->path;
-        copy.to = to;
-        copy.size = file->size;
-        copy.mtime = file->mtime;
-        copies->push_back(copy);
-    }
-}
-
-static const NetShareEntry* selected_file(const SharePane* pane)
-{
-    if (pane->selected < 0 || static_cast<size_t>(pane->selected) >= pane->entries.size())
-    {
-        return nullptr;
-    }
-    const NetShareEntry* entry = &pane->entries[static_cast<size_t>(pane->selected)];
-    return entry->kind == NetShareKind::file ? entry : nullptr;
-}
-
-// An arrow copies the selected file from `from`: to the same path in the
-// other side's shared folder of its kind (MIRROR FOLDER STRUCTURE), or into
-// the folder open in `to` (share_paths.h).
-static void draw_arrow(const ShareWindow* window, bool to_remote, bool connected, float width, float height,
-                       const Localization* strings, ShareWindowAction* action)
-{
-    const SharePane* from = to_remote ? &window->local : &window->remote;
-    const SharePane* to = to_remote ? &window->remote : &window->local;
-    const std::vector<NetShareEntry>* from_roots = to_remote ? &window->local_roots : &window->remote_roots;
-    const std::vector<NetShareEntry>* to_roots = to_remote ? &window->remote_roots : &window->local_roots;
-    const NetShareEntry* file = selected_file(from);
-    std::string from_path;
-    std::string target;
-    bool has_target = false;
-    if (file != nullptr)
-    {
-        from_path = child(&from->path, &file->name);
-        has_target = share_paths_target(window->mirror_folders, from_roots, to_roots, &from_path, &to->path, &target);
-    }
-    // With its saves and states: wait until they've all been found.
-    bool along = window->with_companions && companions_for(window, !to_remote, from);
-    bool can = connected && file != nullptr && has_target && !to->waiting &&
-               !(along && companions_looking(&window->companions));
+    bool can = connected &&
+               share_browser_can_copy(browser, to_remote, window->with_companions, window->mirror_folders);
     retro_ui_begin_disabled(!can);
     bool clicked = retro_ui_arrow_button(to_remote ? "##to_remote" : "##to_local",
                                          to_remote ? RetroUiArrow::right : RetroUiArrow::left, width, height);
@@ -755,28 +380,26 @@ static void draw_arrow(const ShareWindow* window, bool to_remote, bool connected
     retro_ui_item_tooltip(piccolo_text(strings, help));
     if (clicked && can)
     {
-        ShareCopy copy;
-        copy.to_remote = to_remote;
-        copy.from = from_path;
-        copy.to = target;
-        copy.size = file->size;
-        copy.mtime = file->mtime;
-        action->copies.push_back(copy);
-        if (along)
+        if (to_remote)
         {
-            queue_companions(window, to_remote, &action->copies);
+            action->copy_to_remote = true;
+        }
+        else
+        {
+            action->copy_to_local = true;
         }
     }
 }
 
 // The bottom line: the copy running, or what the arrows do.
-static void draw_line(const ShareWindow* window, const ShareTransferLine* line, bool connected,
+static void draw_line(const ShareWindow* window, const ShareBrowser* browser, const ShareTransferLine* line,
+                      bool connected,
                       const Localization* strings, float block, ShareWindowAction* action)
 {
     if (line == nullptr || !line->active)
     {
         Str hint = window->mirror_folders ? Str::share_hint_mirror : Str::share_hint;
-        retro_ui_dim_label(window->message.empty() ? piccolo_text(strings, hint) : window->message.c_str(),
+        retro_ui_dim_label(browser->message.empty() ? piccolo_text(strings, hint) : browser->message.c_str(),
                            nullptr);
         if (connected)
         {
@@ -834,21 +457,21 @@ static void draw_line(const ShareWindow* window, const ShareTransferLine* line, 
 
 // Under one side: WITH ITS SAVE AND N STATES for the game selected there.
 // False when that side has nothing to show (the legend may go there).
-static bool companions_shown(const ShareWindow* window, bool remote)
+static bool companions_shown(const ShareBrowser* browser, bool remote)
 {
-    const ShareCompanions* companions = &window->companions;
-    return companions_for(window, remote, remote ? &window->remote : &window->local) &&
-           (companions_looking(companions) || companions->saves > 0 || companions->states > 0);
+    const ShareCompanions* companions = &browser->companions;
+    return share_browser_companions_for(browser, remote) &&
+           (share_browser_companions_looking(companions) || companions->saves > 0 || companions->states > 0);
 }
 
-static bool draw_companions(ShareWindow* window, bool remote, const Localization* strings)
+static bool draw_companions(ShareWindow* window, const ShareBrowser* browser, bool remote, const Localization* strings)
 {
-    const ShareCompanions* companions = &window->companions;
-    if (!companions_shown(window, remote))
+    const ShareCompanions* companions = &browser->companions;
+    if (!companions_shown(browser, remote))
     {
         return false;
     }
-    if (companions_looking(companions))
+    if (share_browser_companions_looking(companions))
     {
         retro_ui_dim_label("...", nullptr);
         return true;
@@ -887,8 +510,9 @@ static void draw_same_legend(const Localization* strings)
 // --- Drawing: the replace question ------------------------------------------
 
 // A copy found another file with its name there: replace it? One at a
-// time, or all of them (a game with its states may bring several).
-static void draw_conflict(ShareWindow* window, const Localization* strings, ShareWindowAction* action)
+// time, or all of them (a game with its states may bring several). The
+// answer goes into `action`; the queue is answered in share_window_apply.
+static void draw_conflict(const ShareBrowser* browser, const Localization* strings, ShareWindowAction* action)
 {
     float screen_width = 0.0f;
     float screen_height = 0.0f;
@@ -897,17 +521,17 @@ static void draw_conflict(ShareWindow* window, const Localization* strings, Shar
     modal.id = "share_replace";
     modal.title = piccolo_text(strings, Str::share_replace_title);
     modal.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
-    if (!retro_ui_begin_modal(&modal, !window->conflicts.empty()))
+    if (!retro_ui_begin_modal(&modal, !browser->conflicts.empty()))
     {
         return;
     }
-    if (window->conflicts.empty())
+    if (browser->conflicts.empty())
     {
         retro_ui_close_modal();
         retro_ui_end_modal();
         return;
     }
-    const ShareCopy* first = &window->conflicts[0];
+    const ShareCopy* first = &browser->conflicts[0];
     retro_ui_text_wrapped(piccolo_text(strings, Str::share_replace_text));
     retro_ui_dim_text_wrapped_at(first->to.c_str(), 0.0f);
     retro_ui_spacing();
@@ -915,30 +539,21 @@ static void draw_conflict(ShareWindow* window, const Localization* strings, Shar
     bool skip_all = retro_ui_key_pressed(RetroUiKey::escape, true);
     if (retro_ui_button(piccolo_text(strings, Str::share_replace)))
     {
-        ShareCopy copy = *first;
-        copy.replace = true;
-        action->copies.push_back(copy);
-        window->conflicts.erase(window->conflicts.begin());
+        action->answer = ShareAnswer::replace;
     }
     retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::share_skip)) && !window->conflicts.empty())
+    if (retro_ui_button(piccolo_text(strings, Str::share_skip)))
     {
-        window->conflicts.erase(window->conflicts.begin());
+        action->answer = ShareAnswer::skip;
     }
-    if (window->conflicts.size() > 1)
+    if (browser->conflicts.size() > 1)
     {
         char all[64] = {};
         std::snprintf(all, sizeof(all), piccolo_text(strings, Str::share_replace_all),
-                      static_cast<unsigned>(window->conflicts.size()));
+                      static_cast<unsigned>(browser->conflicts.size()));
         if (retro_ui_button(all))
         {
-            for (size_t i = 0; i < window->conflicts.size(); i++)
-            {
-                ShareCopy copy = window->conflicts[i];
-                copy.replace = true;
-                action->copies.push_back(copy);
-            }
-            window->conflicts.clear();
+            action->answer = ShareAnswer::replace_all;
         }
         retro_ui_same_line();
         if (retro_ui_button(piccolo_text(strings, Str::share_skip_all)))
@@ -946,11 +561,14 @@ static void draw_conflict(ShareWindow* window, const Localization* strings, Shar
             skip_all = true;
         }
     }
-    if (skip_all)
+    if (skip_all && action->answer == ShareAnswer::none)
     {
-        window->conflicts.clear();
+        action->answer = ShareAnswer::skip_all;
     }
-    if (window->conflicts.empty())
+    // Answered the last one (or all of them): the modal closes now, as the
+    // queue empties in share_window_apply.
+    if (action->answer == ShareAnswer::replace_all || action->answer == ShareAnswer::skip_all ||
+        (action->answer != ShareAnswer::none && browser->conflicts.size() == 1))
     {
         retro_ui_close_modal();
     }
@@ -959,8 +577,8 @@ static void draw_conflict(ShareWindow* window, const Localization* strings, Shar
 
 // --- Drawing: the window ----------------------------------------------------
 
-void share_window_draw(ShareWindow* window, const ShareWindowState* state, RetroUiFont* pixel_font, int32_t scale,
-                       ShareWindowAction* action)
+void share_window_draw(ShareWindow* window, const ShareBrowser* browser, const ShareWindowState* state,
+                       RetroUiFont* pixel_font, int32_t scale, ShareWindowAction* action)
 {
     if (!window->open)
     {
@@ -1007,10 +625,8 @@ void share_window_draw(ShareWindow* window, const ShareWindowState* state, Retro
         layout.files_height = static_cast<float>(static_cast<int32_t>(lists - layout.folders_height));
 
         float left_x = retro_ui_cursor_x();
-        bool local_picked = false;
-        bool remote_picked = false;
-        draw_pane(&window->local, &window->local_roots, piccolo_text(strings, Str::share_this_piccolo), true, &layout,
-                  strings, &local_picked);
+        draw_pane(&browser->local, &browser->local_roots, piccolo_text(strings, Str::share_this_piccolo), true, &layout,
+                  strings, &action->local);
 
         retro_ui_same_line();
         retro_ui_begin_group();
@@ -1020,32 +636,29 @@ void share_window_draw(ShareWindow* window, const ShareWindowState* state, Retro
         float arrow_width = 22.0f * block;
         float arrow_height = 18.0f * block;
         retro_ui_set_cursor_x(retro_ui_cursor_x() + (middle - arrow_width) * 0.5f);
-        draw_arrow(window, true, connected, arrow_width, arrow_height, strings, action);
+        draw_arrow(window, browser, true, connected, arrow_width, arrow_height, strings, action);
         retro_ui_set_cursor_x(retro_ui_cursor_x() + (middle - arrow_width) * 0.5f);
-        draw_arrow(window, false, connected, arrow_width, arrow_height, strings, action);
+        draw_arrow(window, browser, false, connected, arrow_width, arrow_height, strings, action);
         retro_ui_end_group();
         retro_ui_same_line();
 
         float right_x = retro_ui_cursor_x();
         if (connected)
         {
-            draw_pane(&window->remote, &window->remote_roots, link->host_name.c_str(), true, &layout, strings,
-                      &remote_picked);
+            draw_pane(&browser->remote, &browser->remote_roots, link->host_name.c_str(), true, &layout, strings,
+                      &action->remote);
         }
         else
         {
             draw_connect(window, link, &layout, strings, action);
         }
-        // Its saves and states are looked up in share_window_apply.
-        action->picked_local = local_picked;
-        action->picked_remote = remote_picked;
 
         // Under the sides: a game's saves and states, and what grey means.
         // The legend takes the side without a checkbox (the right one first).
-        bool legend = connected && window->any_same;
-        bool right_box = connected && companions_shown(window, true);
+        bool legend = connected && browser->any_same;
+        bool right_box = connected && companions_shown(browser, true);
         retro_ui_set_cursor_x(left_x);
-        if (!draw_companions(window, false, strings))
+        if (!draw_companions(window, browser, false, strings))
         {
             if (legend && right_box)
             {
@@ -1058,7 +671,7 @@ void share_window_draw(ShareWindow* window, const ShareWindowState* state, Retro
             }
         }
         retro_ui_same_line_at(right_x);
-        if (!(connected && draw_companions(window, true, strings)))
+        if (!(connected && draw_companions(window, browser, true, strings)))
         {
             if (legend)
             {
@@ -1079,8 +692,8 @@ void share_window_draw(ShareWindow* window, const ShareWindowState* state, Retro
         }
         retro_ui_item_tooltip(piccolo_text(strings, Str::setting_share_mirror_folders_help));
 
-        draw_line(window, state->line, connected, strings, block, action);
-        draw_conflict(window, strings, action);
+        draw_line(window, browser, state->line, connected, strings, block, action);
+        draw_conflict(browser, strings, action);
     }
     retro_ui_window_end();
     retro_ui_pop_theme();
@@ -1092,31 +705,47 @@ void share_window_draw(ShareWindow* window, const ShareWindowState* state, Retro
 
 // --- Apply ------------------------------------------------------------------
 
-void share_window_open(ShareWindow* window)
+void share_window_open(ShareWindow* window, ShareBrowser* browser)
 {
     window->open = true;
-    window->local.stale = true;
-    window->remote.stale = true;
-    window->remote.waiting = false;
-    // A listing asked before the window closed may never be handed in: ask
-    // again (a late answer for another folder is ignored).
-    window->remote_asked = false;
-    window->companions.waiting = false;
-    window->same_stale = true;
+    share_browser_reset(browser);
 }
 
-ShareWindowRequest share_window_apply(ShareWindow* window, const ShareWindowAction* action,
+// What the drawing asked of one side's pane: where to go, which file.
+static void apply_pane(ShareBrowser* browser, bool remote, const ShareWindowPaneAction* action,
+                       const NetShareFolders* local_folders)
+{
+    if (action->go == ShareWindowGo::to)
+    {
+        share_browser_go_to(browser, remote, &action->path);
+    }
+    else if (action->go == ShareWindowGo::up)
+    {
+        share_browser_go_up(browser, remote);
+    }
+    if (action->picked >= 0)
+    {
+        share_browser_select(browser, remote, action->picked, local_folders);
+    }
+}
+
+ShareWindowRequest share_window_apply(ShareWindow* window, ShareBrowser* browser, const ShareWindowAction* action,
                                       const NetShareFolders* local_folders, NetShareLink* link,
                                       const NetShareLinkStatus* status, const char* beacon)
 {
-    if (action->picked_local)
+    apply_pane(browser, false, &action->local, local_folders);
+    apply_pane(browser, true, &action->remote, local_folders);
+    // The copies asked for: the arrows, then what REPLACE answers.
+    std::vector<ShareCopy> copies;
+    if (action->copy_to_remote)
     {
-        companions_start(window, false, local_folders);
+        share_browser_copies(browser, true, window->with_companions, window->mirror_folders, &copies);
     }
-    else if (action->picked_remote)
+    if (action->copy_to_local)
     {
-        companions_start(window, true, local_folders);
+        share_browser_copies(browser, false, window->with_companions, window->mirror_folders, &copies);
     }
+    share_browser_answer_conflict(browser, action->answer, &copies);
     if (!net_share_link_started(link))
     {
         return ShareWindowRequest::none;   // nothing to connect, copy or cancel on
@@ -1153,14 +782,15 @@ ShareWindowRequest share_window_apply(ShareWindow* window, const ShareWindowActi
     case ShareWindowPress::cancel:
         break;   // after the copies, below
     }
-    for (size_t i = 0; i < action->copies.size(); i++)
+    for (size_t i = 0; i < copies.size(); i++)
     {
-        const ShareCopy* copy = &action->copies[i];
+        const ShareCopy* copy = &copies[i];
         const char* local = copy->to_remote ? copy->from.c_str() : copy->to.c_str();
         const char* remote = copy->to_remote ? copy->to.c_str() : copy->from.c_str();
         net_share_link_copy(link, copy->to_remote, local, remote, copy->size, copy->mtime,
                             copy->replace ? NET_SHARE_PUT_REPLACE : 0);
-        window->message.clear();
+        std::string no_message;
+        share_browser_set_message(browser, &no_message);
     }
     if (action->press == ShareWindowPress::cancel)
     {

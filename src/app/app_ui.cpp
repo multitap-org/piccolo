@@ -46,6 +46,7 @@
 #include "settings_error_window.h"
 #include "settings_window.h"
 #include "shader_check_view.h"
+#include "share_browser.h"
 #include "share_window.h"
 #include "text_input.h"
 #include "text_input_window.h"
@@ -195,7 +196,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
             share_link = &app->share.status;
         }
         app->share.share_window.mirror_folders = settings_get_bool(&app->settings, PICCOLO_SHARE_MIRROR_FOLDERS);
-        share_window_update(&app->share.share_window, &app->share.folders, share_link);
+        share_browser_update(&app->share.browser, &app->share.folders, share_link);
     }
     // TOOLS > PAIR... (PAIR WITH A HOST on SHARE's connection). Also while
     // closed: a request opens it. However it opened (the menu, SHARE's PAIR,
@@ -411,6 +412,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->manager_open = &app->settings_state.core_options_manager;
     windows->cores = &app->settings_state.cores_window;
     windows->share = &app->share.share_window;
+    windows->share_browser = &app->share.browser;
     windows->pair = &app->share.pair_window;
     windows->pairing = &app->share.pairing;
     windows->guest = &app->guest.guest_window;
@@ -614,7 +616,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (view->share_shown)
     {
         ShareWindowRequest share_request =
-            share_window_apply(&app->share.share_window, &actions->share, &app->share.folders, &app->share.link,
+            share_window_apply(&app->share.share_window, &app->share.browser, &actions->share, &app->share.folders, &app->share.link,
                                &app->share.status, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
         if (share_request != ShareWindowRequest::none)
         {

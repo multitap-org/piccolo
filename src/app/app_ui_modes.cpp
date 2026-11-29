@@ -518,7 +518,7 @@ void ui_do_back(App* app)
         case UiBack::close_window:
         {
             UiWindow top = ui_top_window(&app->ui);
-            if (top == UiWindow::share && !app->share.share_window.conflicts.empty())
+            if (top == UiWindow::share && !app->share.browser.conflicts.empty())
             {
                 break;   // its REPLACE? question takes Escape
             }

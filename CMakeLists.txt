@@ -243,6 +243,7 @@ set(PICCOLO_SOURCES
     src/windows/cores_window.cpp
     src/windows/share_window.cpp
     src/net/share_paths.cpp
+    src/net/share_browser.cpp
     src/net/pairing.cpp
     src/settings/state_undo.cpp
     src/windows/pair_window.cpp
@@ -620,6 +621,19 @@ if(MULTITAP_BUILD_TESTS)
     multitap_set_project_flags(piccolo_share_paths_test)
     add_test(NAME piccolo_share_paths COMMAND piccolo_share_paths_test)
     set_tests_properties(piccolo_share_paths PROPERTIES
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # FILE TRANSFER's browser (panes, a game's saves and states, grey marks, conflicts, copies), no GUI.
+    # This side is read from folders made under the scratch folder.
+    add_executable(piccolo_share_browser_test tools/share_browser_test.cpp src/net/share_browser.cpp
+                   src/net/share_paths.cpp src/settings/state_undo.cpp)
+    target_include_directories(piccolo_share_browser_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_share_browser_test PRIVATE frontend_net host_common)
+    multitap_set_project_flags(piccolo_share_browser_test)
+    add_test(NAME piccolo_share_browser
+             COMMAND piccolo_share_browser_test "${CMAKE_CURRENT_BINARY_DIR}/share_browser_test")
+    set_tests_properties(piccolo_share_browser PROPERTIES
+        PASS_REGULAR_EXPRESSION "share browser: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.

@@ -43,6 +43,7 @@
 #include "settings_error_window.h"
 #include "settings_window.h"
 #include "shader_check_view.h"
+#include "share_browser.h"
 #include "share_window.h"
 #include "snow_view.h"
 #include "shown_image.h"
@@ -158,6 +159,7 @@ struct UiWindows
     bool*              manager_open = nullptr;   // the CORE OPTIONS MANAGER
     CoresWindow*       cores = nullptr;
     ShareWindow*       share = nullptr;
+    const ShareBrowser* share_browser = nullptr;   // ...what it shows
     PairWindow*        pair = nullptr;      // TOOLS > PAIR... (a pairing request too)
     const Pairing*     pairing = nullptr;   // ...what it shows
     GuestWindow*       guest = nullptr;

@@ -22,6 +22,7 @@
 #include "net_share_engine.h"
 #include "net_trust.h"
 #include "pairing.h"
+#include "share_browser.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_version.h"
@@ -194,7 +195,7 @@ void open_share_window(App* app)
         net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
         net_share_link_set_folders(&app->share.link, &paths);
     }
-    share_window_open(&app->share.share_window);
+    share_window_open(&app->share.share_window, &app->share.browser);
 }
 
 // What a copy that didn't go well says on SHARE's bottom line.
@@ -221,11 +222,12 @@ static Str share_done_text(NetShareStatus status)
 }
 
 // SHARE, once per loop while the window is open or the connection runs,
-// before drawing: the connection's answers go to the window (its clicks go
-// to the connection in share_window_apply, after drawing).
+// before drawing: the connection's answers go to the browser (the window's
+// clicks go to it and to the connection in share_window_apply, after drawing).
 void share_update(App* app, ShareTransferLine* line)
 {
-    ShareWindow* window = &app->share.share_window;
+    const ShareWindow* window = &app->share.share_window;
+    ShareBrowser* browser = &app->share.browser;
     NetShareLink* link = &app->share.link;
     if (!net_share_link_started(link))
     {
@@ -240,10 +242,10 @@ void share_update(App* app, ShareTransferLine* line)
     if (connected != app->share.connected)
     {
         app->share.connected = connected;
-        share_window_remote_reset(window);   // a new piccolo, or none: its side starts over
+        share_browser_reset_remote(browser);   // a new piccolo, or none: its side starts over
     }
     std::string path;
-    if (connected && share_window_remote_wants_list(window, &path))
+    if (connected && share_browser_remote_wants_list(browser, window->open, &path))
     {
         net_share_link_list(link, path.c_str());
     }
@@ -251,7 +253,7 @@ void share_update(App* app, ShareTransferLine* line)
     std::vector<NetShareEntry> entries;
     if (connected && net_share_link_listing(link, &path, &status, &entries))
     {
-        share_window_set_remote_list(window, path.c_str(), status, &entries);
+        share_browser_set_remote_list(browser, path.c_str(), status, &entries);
     }
     net_share_link_take_done(link, &app->share.done);
     for (size_t i = 0; i < app->share.done.size(); i++)
@@ -259,8 +261,7 @@ void share_update(App* app, ShareTransferLine* line)
         const NetShareClientDone* done = &app->share.done[i];
         if (done->status == NetShareStatus::ok)
         {
-            window->local.stale = true;   // a new file on one side
-            window->remote.stale = true;
+            share_browser_copy_done(browser);
             continue;
         }
         if (done->status == NetShareStatus::exists)
@@ -272,11 +273,12 @@ void share_update(App* app, ShareTransferLine* line)
             conflict.to = done->copy.to_remote ? done->copy.remote : done->copy.local;
             conflict.size = done->copy.size;
             conflict.mtime = done->copy.mtime;
-            share_window_add_conflict(window, &conflict);
+            share_browser_add_conflict(browser, &conflict);
             continue;
         }
         const std::string* name = done->copy.to_remote ? &done->copy.local : &done->copy.remote;
-        window->message = std::string(piccolo_text(&app->strings, share_done_text(done->status))) + ": " + *name;
+        std::string message = std::string(piccolo_text(&app->strings, share_done_text(done->status))) + ": " + *name;
+        share_browser_set_message(browser, &message);
     }
 
     // The bottom line, with the rate over about a second.
