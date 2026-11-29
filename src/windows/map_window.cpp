@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "input_sdl.h"
+#include "input_window.h"
 #include "map_result.h"
 #include "pad_picture.h"
 #include "piccolo_text.h"
@@ -43,9 +44,6 @@ static const Str ROLE_LABELS[] = {
 };
 constexpr uint32_t ROLE_COUNT = MAP_RESULT_ROLE_COUNT;
 static_assert(sizeof(ROLE_LABELS) / sizeof(ROLE_LABELS[0]) == ROLE_COUNT, "a label per role");
-
-static const Str MODE_NAMES[] = {Str::hotkey_mode_hold, Str::hotkey_mode_one, Str::hotkey_mode_stays};
-static const InputHotkeyMode MODES[] = {InputHotkeyMode::hold, InputHotkeyMode::one_hotkey, InputHotkeyMode::stays_on};
 
 constexpr uint32_t YELLOW = 0xFFFFDC50u;   // like the lit pad
 
@@ -650,13 +648,14 @@ static void draw_type(MapWindow* window, const MapWindowState* state, float bloc
     retro_ui_label(piccolo_text(strings, Str::input_hotkey_mode));
     retro_ui_item_tooltip(piccolo_text(strings, Str::input_hotkey_mode_help));
     retro_ui_same_line_at(label_width);
-    if (retro_ui_begin_choice("hotkey_mode", piccolo_text(strings, MODE_NAMES[static_cast<int>(window->hotkey_mode)])))
+    if (retro_ui_begin_choice("hotkey_mode", input_window_hotkey_mode_label(strings, window->hotkey_mode)))
     {
-        for (uint32_t m = 0; m < 3; m++)
+        for (uint32_t m = 0; m < INPUT_WINDOW_HOTKEY_MODE_COUNT; m++)
         {
-            if (retro_ui_choice_item(m, piccolo_text(strings, MODE_NAMES[m]), window->hotkey_mode == MODES[m]))
+            if (retro_ui_choice_item(m, input_window_hotkey_mode_label(strings, input_window_hotkey_mode_at(m)),
+                                     window->hotkey_mode == input_window_hotkey_mode_at(m)))
             {
-                window->hotkey_mode = MODES[m];
+                window->hotkey_mode = input_window_hotkey_mode_at(m);
             }
         }
         retro_ui_end_choice();

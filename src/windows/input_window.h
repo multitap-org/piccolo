@@ -170,6 +170,13 @@ void input_window_source_label(const InputSdl* sdl, const InputDevice* device, c
 bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
                                uint32_t controller, InputAction action, char* out, size_t out_size);
 
+// The hotkey modes as the HOTKEY MODE lists show them (INPUT's HOTKEYS and
+// MAP CONTROLLER's step 3): `m` below INPUT_WINDOW_HOTKEY_MODE_COUNT is the
+// m-th row, and the mode's label is that row's text.
+constexpr uint32_t INPUT_WINDOW_HOTKEY_MODE_COUNT = 3;
+InputHotkeyMode input_window_hotkey_mode_at(uint32_t m);
+const char* input_window_hotkey_mode_label(const Localization* strings, InputHotkeyMode mode);
+
 // A binding's sources in `width`: all of them ("D-PAD UP, LEFT STICK UP"),
 // or when they don't fit the first and how many more ("D-PAD UP +1") with
 // all of them in the tooltip; one alone that doesn't fit is cut short with

@@ -165,6 +165,21 @@ static void controller_label(const InputWindowState* state, uint32_t controller,
     std::snprintf(out, out_size, status[0] != '\0' ? "%s (%s)" : "%s%s", input_controller_label(input, controller).c_str(), status);
 }
 
+static const Str HOTKEY_MODE_LABELS[INPUT_WINDOW_HOTKEY_MODE_COUNT] = {Str::hotkey_mode_hold, Str::hotkey_mode_one,
+                                                                       Str::hotkey_mode_stays};
+static const InputHotkeyMode HOTKEY_MODES[INPUT_WINDOW_HOTKEY_MODE_COUNT] = {InputHotkeyMode::hold, InputHotkeyMode::one_hotkey,
+                                                                            InputHotkeyMode::stays_on};
+
+InputHotkeyMode input_window_hotkey_mode_at(uint32_t m)
+{
+    return HOTKEY_MODES[m];
+}
+
+const char* input_window_hotkey_mode_label(const Localization* strings, InputHotkeyMode mode)
+{
+    return piccolo_text(strings, HOTKEY_MODE_LABELS[static_cast<uint32_t>(mode)]);
+}
+
 // --- State: opening, SET / BIND ALL in progress, what the window shows ------
 
 void input_window_open(InputWindow* window)
@@ -629,21 +644,20 @@ static void draw_bindings(InputWindow* window, const BindCapture* capture, const
     // HOTKEYS: how this controller's modifier works.
     if (first == InputAction::hotkey_enable)
     {
-        static const Str MODE_NAMES[] = {Str::hotkey_mode_hold, Str::hotkey_mode_one, Str::hotkey_mode_stays};
-        static const InputHotkeyMode MODES[] = {InputHotkeyMode::hold, InputHotkeyMode::one_hotkey, InputHotkeyMode::stays_on};
         const InputController* mapped = &input->controllers[controller];
         retro_ui_label(piccolo_text(strings, Str::input_hotkey_mode));
         retro_ui_item_tooltip(piccolo_text(strings, Str::input_hotkey_mode_help));
         retro_ui_same_line_at(label_width);
-        if (retro_ui_begin_choice("hotkey_mode", piccolo_text(strings, MODE_NAMES[static_cast<int>(mapped->hotkey_mode)])))
+        if (retro_ui_begin_choice("hotkey_mode", input_window_hotkey_mode_label(strings, mapped->hotkey_mode)))
         {
-            for (uint32_t m = 0; m < 3; m++)
+            for (uint32_t m = 0; m < INPUT_WINDOW_HOTKEY_MODE_COUNT; m++)
             {
-                if (retro_ui_choice_item_repick(m, piccolo_text(strings, MODE_NAMES[m]), mapped->hotkey_mode == MODES[m]))
+                if (retro_ui_choice_item_repick(m, input_window_hotkey_mode_label(strings, input_window_hotkey_mode_at(m)),
+                                              mapped->hotkey_mode == input_window_hotkey_mode_at(m)))
                 {
                     action->press = InputWindowPress::hotkey_mode;
                     action->controller = controller;
-                    action->hotkey_mode = MODES[m];
+                    action->hotkey_mode = input_window_hotkey_mode_at(m);
                 }
             }
             retro_ui_end_choice();
