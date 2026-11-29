@@ -962,27 +962,19 @@ static void browse_selected(FilePicker* picker)
     }
 }
 
-// Fills `choice` with the selected core and `file_name` (nullptr = no content).
-static bool choose(FilePicker* picker, const CoreCatalog* catalog, const char* file_name, FilePickerChoice* choice)
+// What the picker is open for gets picked: `file_name` in the folder shown
+// (nullptr: nothing, START WITHOUT CONTENT or the shader's NONE) goes into
+// `choice`, with the selected core when it picks a game (LOAD GAME can't pick
+// without one; a shader preset has none). The picker closes.
+static bool pick_file(FilePicker* picker, const CoreCatalog* catalog, const char* file_name, FilePickerChoice* choice)
 {
     *choice = FilePickerChoice{};
-    if (picker->core_index < 0 ||
-        !core_catalog_path(catalog, &catalog->entries[picker->core_index], choice->core_path, sizeof(choice->core_path)))
+    if (picker->mode == FilePickerMode::game &&
+        (picker->core_index < 0 ||
+         !core_catalog_path(catalog, &catalog->entries[picker->core_index], choice->core_path, sizeof(choice->core_path))))
     {
         return false;
     }
-    if (file_name != nullptr && !join_path(picker->directory, file_name, choice->content_path, sizeof(choice->content_path)))
-    {
-        return false;
-    }
-    picker->open = false;
-    return true;
-}
-
-// A shader preset (`file_name`), or NONE (nullptr).
-static bool choose_shader(FilePicker* picker, const char* file_name, FilePickerChoice* choice)
-{
-    *choice = FilePickerChoice{};
     if (file_name != nullptr && !join_path(picker->directory, file_name, choice->content_path, sizeof(choice->content_path)))
     {
         return false;
@@ -996,18 +988,16 @@ static bool choose_shader(FilePicker* picker, const char* file_name, FilePickerC
 static bool load_selected(FilePicker* picker, const CoreCatalog* catalog, FilePickerChoice* choice)
 {
     const char* name = picker->files[static_cast<size_t>(picker->selected_file)].c_str();
-    if (picker->mode == FilePickerMode::shader_preset)
+    // A shader preset is taken as it is; so is a game that is not an archive, or one its core takes whole.
+    if (picker->mode == FilePickerMode::shader_preset || !selected_archive(picker) ||
+        content_archive_core_takes_whole(selected_core(picker, catalog), name))
     {
-        return choose_shader(picker, name, choice);
-    }
-    if (!selected_archive(picker) || content_archive_core_takes_whole(selected_core(picker, catalog), name))
-    {
-        return choose(picker, catalog, name, choice);
+        return pick_file(picker, catalog, name, choice);
     }
     if (picker->peek_loadable == 1)
     {
         std::string inner = std::string(name) + "#" + picker->peek_single;
-        return choose(picker, catalog, inner.c_str(), choice);
+        return pick_file(picker, catalog, inner.c_str(), choice);
     }
     browse_selected(picker);
     return false;
@@ -1079,7 +1069,7 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
         }
         break;
     case FilePickerPress::start_alone:
-        picked = choose(picker, catalog, nullptr, choice);
+        picked = pick_file(picker, catalog, nullptr, choice);
         break;
     case FilePickerPress::use_folder:
         // CHOOSE FOLDER: the folder shown.
@@ -1089,12 +1079,12 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
         picked = true;
         break;
     case FilePickerPress::shader_none:
-        picked = choose_shader(picker, nullptr, choice);
+        picked = pick_file(picker, catalog, nullptr, choice);
         break;
     case FilePickerPress::shader_use:
         if (picker->selected_file >= 0)
         {
-            picked = choose_shader(picker, picker->files[static_cast<size_t>(picker->selected_file)].c_str(), choice);
+            picked = pick_file(picker, catalog, picker->files[static_cast<size_t>(picker->selected_file)].c_str(), choice);
         }
         break;
     }
