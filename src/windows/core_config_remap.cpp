@@ -439,6 +439,17 @@ static void draw_remap_scope(const CoreConfigWindowState* state, float label_wid
 
 // --- Drawing: the rows ------------------------------------------------------
 
+// The characters of a UTF-8 text (its bytes that are not continuation bytes).
+static uint32_t utf8_chars(const char* text)
+{
+    uint32_t chars = 0;
+    for (const char* c = text; *c != '\0'; c++)
+    {
+        chars += (static_cast<unsigned char>(*c) & 0xC0u) != 0x80u ? 1u : 0u;
+    }
+    return chars;
+}
+
 // One of the remap's sections: a header that opens it, closing the one
 // open before (one at a time). True while it is open.
 static bool remap_section(CoreConfigWindow* config, int32_t index, const char* label, const char* summary, Str help,
@@ -447,11 +458,7 @@ static bool remap_section(CoreConfigWindow* config, int32_t index, const char* l
     // The label padded to `label_chars` characters (a fixed-width font), so
     // the counts after the labels line up.
     std::string padded = label;
-    uint32_t chars = 0;
-    for (size_t c = 0; c < padded.size(); c++)
-    {
-        chars += (static_cast<unsigned char>(padded[c]) & 0xC0u) != 0x80u ? 1u : 0u;
-    }
+    uint32_t chars = utf8_chars(label);
     for (; chars < label_chars; chars++)
     {
         padded += ' ';
@@ -927,11 +934,7 @@ void draw_remap(CoreConfigWindow* config, const BindCapture* capture, const Macr
         for (uint32_t t = 0; t < 4; t++)
         {
             const char* text = piccolo_text(strings, SECTIONS[t]);
-            uint32_t chars = 0;
-            for (const char* c = text; *c != '\0'; c++)
-            {
-                chars += (static_cast<unsigned char>(*c) & 0xC0u) != 0x80u ? 1u : 0u;
-            }
+            uint32_t chars = utf8_chars(text);
             section_chars = chars > section_chars ? chars : section_chars;
         }
         if (remap_section(config, 0, piccolo_text(strings, Str::remap_mapping), "", Str::input_bind_all_help, strings, section_chars))
