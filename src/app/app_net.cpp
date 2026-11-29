@@ -160,7 +160,7 @@ void net_shutdown_all(App* app)
 {
     net_share_link_stop(&app->share.link);
     net_stop(app);
-    guest_card_finish(&app->guest.guest_window.card);
+    guest_card_finish(&app->guest.session.card);
     net_keypair_wipe(&app->net.identity);
     if (app->net.ready)
     {

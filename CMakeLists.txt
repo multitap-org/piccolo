@@ -224,6 +224,7 @@ set(PICCOLO_SOURCES
     src/windows/net_window.cpp
     src/windows/guest_window.cpp
     src/net/guest_card.cpp
+    src/net/guest_session.cpp
     src/widgets/qr_view.cpp
     src/net/headless.cpp
     src/net/net_games.cpp
@@ -628,6 +629,18 @@ if(MULTITAP_BUILD_TESTS)
     multitap_set_project_flags(piccolo_pairing_test)
     add_test(NAME piccolo_pairing COMMAND piccolo_pairing_test)
     set_tests_properties(piccolo_pairing PROPERTIES
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # REMOTE PLAY's guest-link session (its preparing time-out, the card's refresh, ending, GUESTS / ROLE), no GUI.
+    # The card's upload fails at once without PICCOLO_GUEST_CARD (no HTTP): no beacon is needed.
+    add_executable(piccolo_guest_session_test tools/guest_session_test.cpp src/net/guest_session.cpp
+                   src/net/guest_card.cpp src/platform/clipboard.cpp)
+    target_include_directories(piccolo_guest_session_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_guest_session_test PRIVATE frontend_net)
+    multitap_set_project_flags(piccolo_guest_session_test)
+    add_test(NAME piccolo_guest_session COMMAND piccolo_guest_session_test)
+    set_tests_properties(piccolo_guest_session PROPERTIES
+        PASS_REGULAR_EXPRESSION "guest session: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # SET / BIND ALL and the macro recorder (their steps, time-outs and conversion), no GUI and no SDL.

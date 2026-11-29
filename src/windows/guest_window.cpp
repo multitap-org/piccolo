@@ -7,7 +7,6 @@
 #include "port_indicators.h"
 
 #include "app_shell.h"
-#include "clipboard.h"
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
@@ -132,14 +131,14 @@ static GuestGrid grid_columns(const Localization* strings)
 }
 
 // Why CREATE LINK is greyed out (its tooltip), or nullptr when it isn't.
-static const char* create_blocked(const GuestWindow* window, const GuestWindowState* state)
+static const char* create_blocked(const GuestSession* session, const GuestWindowState* state)
 {
     const Localization* strings = state->strings;
     if (!state->network)
     {
         return piccolo_text(strings, Str::net_off);
     }
-    if (!state->game || window->title[0] == '\0')
+    if (!state->game || session->title[0] == '\0')
     {
         return piccolo_text(strings, Str::guests_no_game);
     }
@@ -152,12 +151,12 @@ static const char* create_blocked(const GuestWindow* window, const GuestWindowSt
 
 // LINK and its button: NO LINK YET and CREATE LINK, PREPARING THE LINK...
 // while it's made, then the link (whole in its tooltip) and REFRESH LINK.
-static void draw_link_row(GuestWindow* window, const GuestWindowState* state, const GuestGrid* grid,
+static void draw_link_row(const GuestSession* session, const GuestWindowState* state, const GuestGrid* grid,
                           GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
     float gap = retro_ui_item_spacing();
-    bool shown = window->live && !window->preparing;
+    bool shown = session->live && !session->preparing;
     retro_ui_label(piccolo_text(strings, Str::guests_link));
     retro_ui_same_line_at(grid->left + grid->label);
     retro_ui_next_width(grid->width - grid->label - gap - grid->button);
@@ -165,7 +164,10 @@ static void draw_link_row(GuestWindow* window, const GuestWindowState* state, co
     link_field.read_only = true;
     if (shown)
     {
-        retro_ui_edit_field("guest_link", window->link_text, sizeof(window->link_text), &link_field);
+        // (The field is read-only: the toolkit takes a writable buffer, never changed.)
+        char text[NET_GUEST_MAX_LINK] = {};
+        std::snprintf(text, sizeof(text), "%s", session->link_text);
+        retro_ui_edit_field("guest_link", text, sizeof(text), &link_field);
         // A click copies it: the browser allows a copy only right after
         // one, which CREATE LINK's (up to GUEST_PREPARE_MS later) isn't.
         if (retro_ui_item_clicked())
@@ -173,30 +175,30 @@ static void draw_link_row(GuestWindow* window, const GuestWindowState* state, co
             action->copy_link = true;
         }
         char tip[NET_GUEST_MAX_LINK + 160];
-        std::snprintf(tip, sizeof(tip), "%s\n%s", window->link_text, piccolo_text(strings, Str::guests_link_tip));
+        std::snprintf(tip, sizeof(tip), "%s\n%s", session->link_text, piccolo_text(strings, Str::guests_link_tip));
         retro_ui_item_tooltip(tip);
     }
     else
     {
         char empty[1] = {};
-        link_field.hint = piccolo_text(strings, window->preparing ? Str::guests_preparing : Str::guests_no_link);
+        link_field.hint = piccolo_text(strings, session->preparing ? Str::guests_preparing : Str::guests_no_link);
         retro_ui_edit_field("guest_no_link", empty, sizeof(empty), &link_field);
     }
     retro_ui_same_line_at(grid->left + grid->width - grid->button);
-    const char* blocked = create_blocked(window, state);
-    retro_ui_begin_disabled(blocked != nullptr || window->preparing);
+    const char* blocked = create_blocked(session, state);
+    retro_ui_begin_disabled(blocked != nullptr || session->preparing);
     char label[160];
     std::snprintf(label, sizeof(label), "%s###guest_link_button",
-                  piccolo_text(strings, window->live ? Str::guests_new : Str::guests_make));
+                  piccolo_text(strings, session->live ? Str::guests_new : Str::guests_make));
     if (retro_ui_button_sized(label, grid->button, 0.0f))
     {
-        action->press = window->live ? GuestWindowPress::new_link : GuestWindowPress::make_link;
+        action->press = session->live ? GuestWindowPress::new_link : GuestWindowPress::make_link;
     }
     if (blocked != nullptr)
     {
         retro_ui_disabled_item_tooltip(blocked);
     }
-    else if (window->live)
+    else if (session->live)
     {
         retro_ui_disabled_item_tooltip(piccolo_text(strings, Str::guests_new_tip));
     }
@@ -204,41 +206,44 @@ static void draw_link_row(GuestWindow* window, const GuestWindowState* state, co
 }
 
 // GUESTS and ROLE: before the link they're kept for CREATE LINK; with it
-// they apply at once (guest_window_apply).
-static void draw_guests_row(GuestWindow* window, const Localization* strings, const GuestGrid* grid,
+// they apply at once (guest_window_apply). `seats` and `level` start as the
+// session's and are the new ones when a press changes them (`action`).
+static void draw_guests_row(int32_t* seats, uint32_t* level, const Localization* strings, const GuestGrid* grid,
                             GuestWindowAction* action)
 {
     float gap = retro_ui_item_spacing();
     retro_ui_label(piccolo_text(strings, Str::guests_count));
     retro_ui_same_line_at(grid->left + grid->label);
     retro_ui_next_width(grid->number);
-    action->seats_changed = retro_ui_number_field_steps("guest_seats", &window->seats, 1, 1);
-    if (window->seats < 1)
+    action->seats_changed = retro_ui_number_field_steps("guest_seats", seats, 1, 1);
+    if (*seats < 1)
     {
-        window->seats = 1;
+        *seats = 1;
     }
-    if (window->seats > static_cast<int32_t>(NET_GUEST_MAX_SEATS))
+    if (*seats > static_cast<int32_t>(NET_GUEST_MAX_SEATS))
     {
-        window->seats = static_cast<int32_t>(NET_GUEST_MAX_SEATS);
+        *seats = static_cast<int32_t>(NET_GUEST_MAX_SEATS);
     }
+    action->seats = *seats;
     float choices = grid->button * 2.0f + gap;
     retro_ui_same_line_at(grid->left + grid->width - choices - gap - grid->role);
     retro_ui_label(piccolo_text(strings, Str::guests_role));
     retro_ui_same_line_at(grid->left + grid->width - choices);
     const char* labels[2] = {piccolo_text(strings, Str::guests_watch), piccolo_text(strings, Str::guests_play)};
-    uint32_t level = window->level;
-    retro_ui_choice_buttons_equal("##guest_role", labels, 2, &window->level, choices);
-    if (window->level != level)
+    uint32_t before = *level;
+    retro_ui_choice_buttons_equal("##guest_role", labels, 2, level, choices);
+    action->level = *level;
+    if (*level != before)
     {
         action->level_changed = true;
     }
 }
 
 // The guests in, a line each: the name, its role, the ping and KICK.
-static void draw_guests(const GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
+static void draw_guests(int32_t seats, uint32_t level, const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
-    uint32_t rows = window->seats > 3 ? static_cast<uint32_t>(window->seats) : 3u;
+    uint32_t rows = seats > 3 ? static_cast<uint32_t>(seats) : 3u;
     if (!retro_ui_begin_list("##guests", 0.0f, retro_ui_list_height(rows)))
     {
         retro_ui_end_list();
@@ -259,7 +264,7 @@ static void draw_guests(const GuestWindow* window, const GuestWindowState* state
         // PLAYER with its port; SPECTATOR when it watches (the role, or no
         // free port).
         int32_t port = guest->port;
-        bool plays = window->level == static_cast<uint32_t>(NetGuestLevel::play) && port != INPUT_NO_PORT;
+        bool plays = level == static_cast<uint32_t>(NetGuestLevel::play) && port != INPUT_NO_PORT;
         if (plays)
         {
             retro_ui_text_format("%s %d", piccolo_text(strings, Str::guests_player_port), port + 1);
@@ -299,8 +304,8 @@ static void draw_guests(const GuestWindow* window, const GuestWindowState* state
     retro_ui_end_list();
 }
 
-void guest_window_draw(GuestWindow* window, const GuestWindowState* state, RetroUiFont* pixel_font, int32_t scale,
-                       GuestWindowAction* action)
+void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
+                       RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
     if (!window->open)
@@ -326,7 +331,7 @@ void guest_window_draw(GuestWindow* window, const GuestWindowState* state, Retro
         // GAME, the name right after it, wrapping under itself when long.
         retro_ui_text(piccolo_text(strings, Str::guests_game));
         retro_ui_same_line();
-        retro_ui_text_wrapped(window->title);
+        retro_ui_text_wrapped(session->title);
         retro_ui_spacing();
         draw_preview(window, preview_width(), strings);
         retro_ui_same_line();
@@ -335,16 +340,18 @@ void guest_window_draw(GuestWindow* window, const GuestWindowState* state, Retro
         // preview again pushed LINK and ROLE past the window's right edge).
         grid.left = 0.0f;
         retro_ui_begin_group();
-        draw_link_row(window, state, &grid, action);
-        draw_guests_row(window, strings, &grid, action);
+        int32_t seats = session->seats;
+        uint32_t level = session->level;
+        draw_link_row(session, state, &grid, action);
+        draw_guests_row(&seats, &level, strings, &grid, action);
         retro_ui_end_group();
-        draw_guests(window, state, action);
+        draw_guests(seats, level, state, action);
         // STOP REMOTE PLAY (greyed out with no link; while one is made it
         // stops that) and CLOSE, splitting the full width.
         RetroUiRowButton buttons[2];
         buttons[0].id = "guest_stop";
         buttons[0].label = piccolo_text(strings, Str::guests_end);
-        buttons[0].enabled = window->live;
+        buttons[0].enabled = session->live;
         buttons[1].id = "guest_close";
         buttons[1].label = piccolo_text(strings, Str::guests_close);
         int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);
@@ -373,42 +380,28 @@ void guest_window_open(GuestWindow* window)
     window->open = true;
 }
 
-// The link to the clipboard; the notification card only when it got there
-// (a browser refuses a copy that isn't right after a click).
-static void copy_link(GuestWindow* window, uint64_t now_ms)
-{
-    if (clipboard_set_text(window->link_text))
-    {
-        window->copied_ms = now_ms > 0 ? now_ms : 1;
-    }
-}
-
-GuestWindowPress guest_window_apply(GuestWindow* window, const GuestWindowAction* action, NetAccess* access,
+GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowAction* action, NetAccess* access,
                                     uint64_t now_ms)
 {
     if (action->copy_link)
     {
-        copy_link(window, now_ms);   // the link field clicked (it shows only once the link is ready)
+        guest_session_copy_link(session, now_ms);   // the link field clicked (it shows only once the link is ready)
     }
     // GUESTS and ROLE: before the link they're kept for CREATE LINK; with it
     // they apply at once (fewer seats never drop anyone).
-    if (action->seats_changed && window->live && access != nullptr)
+    if (action->seats_changed)
     {
-        net_access_guest_set_seats(access, static_cast<uint32_t>(window->seats));
+        guest_session_set_seats(session, access, action->seats);
     }
-    if (action->level_changed && window->live && access != nullptr)
+    if (action->level_changed)
     {
-        net_access_guest_set_level(access, static_cast<NetGuestLevel>(window->level));
+        guest_session_set_level(session, access, action->level);
     }
     // The network lock was let go while drawing: the guest on that peer may
     // have left and another taken its place. Kick only the one that was shown.
-    if (action->kick && access != nullptr)
+    if (action->kick)
     {
-        const NetAccessPeer* guest = net_access_guest(access, action->kick_peer);
-        if (guest != nullptr && std::memcmp(guest->key, action->kick_key, sizeof(action->kick_key)) == 0)
-        {
-            net_access_guest_kick(access, action->kick_peer);
-        }
+        guest_session_kick(access, action->kick_peer, action->kick_key);
     }
     if (access == nullptr)
     {
@@ -416,32 +409,18 @@ GuestWindowPress guest_window_apply(GuestWindow* window, const GuestWindowAction
     }
     if (action->press == GuestWindowPress::make_link || action->press == GuestWindowPress::new_link)
     {
-        window->copy_when_ready = true;   // the link goes to the clipboard once it shows
+        session->copy_when_ready = true;   // the link goes to the clipboard once it shows
     }
     return action->press;
-}
-
-void guest_window_link_ready(GuestWindow* window, uint64_t now_ms)
-{
-    if (!window->copy_when_ready)
-    {
-        return;
-    }
-    window->copy_when_ready = false;
-    // TODO(round1): on Android CREATE LINK should open the share sheet with
-    // the link; piccolo has no path to it yet, so it's copied there too.
-    // In the browser this copy comes too long after the click to be allowed:
-    // no card then, and a click on the link field copies it.
-    copy_link(window, now_ms);
 }
 
 constexpr uint64_t HUD_CARD_MS = 2500;      // the card stays this long (as the DVR's)...
 constexpr uint64_t HUD_CARD_FADE_MS = 500;  // ...then fades out
 
-void guest_window_add_hud(const GuestWindow* window, const Localization* strings, HudStack* stack,
+void guest_window_add_hud(const GuestSession* session, const Localization* strings, HudStack* stack,
                           uint64_t now_ms)
 {
-    uint64_t since = window->copied_ms;
+    uint64_t since = session->copied_ms;
     if (since == 0 || now_ms < since || now_ms - since >= HUD_CARD_MS + HUD_CARD_FADE_MS)
     {
         return;
@@ -457,55 +436,6 @@ void guest_window_add_hud(const GuestWindow* window, const Localization* strings
         card.alpha = 1.0f - static_cast<float>(now_ms - since - HUD_CARD_MS) / static_cast<float>(HUD_CARD_FADE_MS);
     }
     hud_view_add_card(stack, &card);
-}
-
-void guest_window_end(GuestWindow* window, NetAccess* access)
-{
-    if (access != nullptr && window->live)
-    {
-        net_access_guest_close(access);
-    }
-    window->live = false;
-    window->preparing = false;
-    window->prepare_sent = false;
-    window->copy_when_ready = false;
-    window->open = false;
-    window->link_text[0] = '\0';
-    net_guest_link_wipe(&window->link);
-    for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
-    {
-        window->told[i] = false;
-    }
-}
-
-void guest_window_tell_ports(GuestWindow* window, NetAccess* access, const InputNet* input_net,
-                             const InputSystem* input)
-{
-    if (access == nullptr || !window->live)
-    {
-        return;
-    }
-    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
-    {
-        if (net_access_guest(access, peer) == nullptr)
-        {
-            window->told[peer] = false;
-            continue;
-        }
-        int32_t port = input_net_peer_port(input_net, input, peer);
-        uint8_t value = port == INPUT_NO_PORT ? NET_GUEST_NO_PORT : static_cast<uint8_t>(port);
-        if (window->told[peer] && window->told_port[peer] == value)
-        {
-            continue;
-        }
-        uint8_t message[2];
-        size_t size = net_guest_write_port(message, sizeof(message), value);
-        if (net_access_send(access, peer, NetChannel::control, message, size))
-        {
-            window->told[peer] = true;
-            window->told_port[peer] = value;
-        }
-    }
 }
 
 // The preview's texture (the renderer's, outside the toolkit).

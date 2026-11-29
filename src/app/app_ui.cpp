@@ -414,6 +414,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->pair = &app->share.pair_window;
     windows->pairing = &app->share.pairing;
     windows->guest = &app->guest.guest_window;
+    windows->guest_session = &app->guest.session;
     windows->input = &app->input_state.input_window;
     windows->bind_capture = &app->input_state.bind_capture;
     windows->map = &app->input_state.map_window;
@@ -639,7 +640,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         {
             net_service_lock(&app->net_service);
         }
-        GuestWindowPress press = guest_window_apply(&app->guest.guest_window, &actions->guest, access, SDL_GetTicks());
+        GuestWindowPress press = guest_window_apply(&app->guest.session, &actions->guest, access, SDL_GetTicks());
         if (press == GuestWindowPress::make_link || press == GuestWindowPress::new_link)
         {
             guest_make_link(app);

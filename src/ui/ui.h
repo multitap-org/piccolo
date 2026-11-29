@@ -161,6 +161,7 @@ struct UiWindows
     PairWindow*        pair = nullptr;      // TOOLS > PAIR... (a pairing request too)
     const Pairing*     pairing = nullptr;   // ...what it shows
     GuestWindow*       guest = nullptr;
+    const GuestSession* guest_session = nullptr;   // ...what it shows
     InputWindow*       input = nullptr;
     const BindCapture* bind_capture = nullptr;       // ...its SET / BIND ALL in progress
     MapWindow*         map = nullptr;

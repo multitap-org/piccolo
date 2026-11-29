@@ -12,6 +12,7 @@
 #include <SDL3/SDL.h>
 
 #include "guest_card.h"
+#include "guest_session.h"
 #include "libretro.h"
 #include "libretro_video.h"
 #include "net_beacon.h"
@@ -25,35 +26,11 @@
 
 // --- The link and its card --------------------------------------------------
 
-// The beacon's host name for guest links: BEACON SERVER without a UDP port
-// ("beacon.get-piccolo.app:55430" -> "beacon.get-piccolo.app"), the default
-// when it's empty. The link and the card live on the same name.
+// The beacon's host name for guest links, from the BEACON SERVER setting.
 static std::string guest_beacon_host(const App* app)
 {
-    std::string name = settings_get_text(&app->settings, PICCOLO_NET_BEACON);
-    if (name.empty())
-    {
-        name = NET_BEACON_DEFAULT_SERVER;
-    }
-    size_t scheme = name.find("://");
-    if (scheme != std::string::npos)
-    {
-        name = name.substr(scheme + 3);
-    }
-    size_t slash = name.find('/');
-    if (slash != std::string::npos)
-    {
-        name.resize(slash);
-    }
-    if (!name.empty() && name[0] != '[')
-    {
-        size_t colon = name.find(':');
-        if (colon != std::string::npos && name.find(':', colon + 1) == std::string::npos)
-        {
-            name.resize(colon);
-        }
-    }
-    return name;
+    std::string setting = settings_get_text(&app->settings, PICCOLO_NET_BEACON);
+    return guest_session_beacon_host(setting.c_str());
 }
 
 // The frame shown now, for the card and the window's preview. Under the
@@ -65,7 +42,8 @@ static std::string guest_beacon_host(const App* app)
 static void guest_capture(App* app)
 {
     GuestWindow* window = &app->guest.guest_window;
-    window->frame.pixels.clear();
+    GuestSession* session = &app->guest.session;
+    session->frame.pixels.clear();
     window->has_preview = false;   // until a new picture is uploaded: NO SCREENSHOT AVAILABLE
     if (!game_running(app) || app->session.host == nullptr)
     {
@@ -82,7 +60,7 @@ static void guest_capture(App* app)
         format = GuestCardPixels::xrgb1555;
     }
     uint32_t pitch = video->width * video->bytes_per_pixel;
-    if (!guest_card_frame_copy(&window->frame, video->pixels, video->width, video->height, pitch, format))
+    if (!guest_card_frame_copy(&session->frame, video->pixels, video->width, video->height, pitch, format))
     {
         SDL_Log("Guest link: no picture for the card");
         return;
@@ -95,50 +73,22 @@ static void guest_capture(App* app)
     }
 }
 
-// The card's title: the game's name cleaned (groups in () and [] dropped).
-// A name that is all groups ("[BIOS] (World)") keeps their words instead,
-// and a core without content its own name: never empty, so a link can
-// always be made.
-static void guest_title(const App* app, char* title)
-{
-    net_guest_title_clean(app->game.game_name, title);
-    if (title[0] != '\0')
-    {
-        return;
-    }
-    char words[sizeof(app->game.game_name)] = {};
-    std::snprintf(words, sizeof(words), "%s", app->game.game_name);
-    for (size_t i = 0; words[i] != '\0'; i++)
-    {
-        if (words[i] == '(' || words[i] == ')' || words[i] == '[' || words[i] == ']')
-        {
-            words[i] = ' ';
-        }
-    }
-    net_guest_title_clean(words, title);
-    if (title[0] == '\0')
-    {
-        net_guest_title_clean(app->game.core_name[0] != '\0' ? app->game.core_name : "piccolo", title);
-    }
-}
-
 // The window opens with the game's name cleaned for the card and the frame
 // shown now as its picture (a link already open keeps its own).
 void open_guest_window(App* app)
 {
-    GuestWindow* window = &app->guest.guest_window;
-    if (!window->live)
+    GuestSession* session = &app->guest.session;
+    if (!session->live)
     {
-        guest_title(app, window->title);
+        guest_session_title(app->game.game_name, app->game.core_name, session->title);
         guest_capture(app);
     }
-    guest_window_open(window);
+    guest_window_open(&app->guest.guest_window);
 }
 
 // CREATE LINK (or REFRESH LINK: a fresh link, the guests in stay). Under the network lock.
 void guest_make_link(App* app)
 {
-    GuestWindow* window = &app->guest.guest_window;
 #if defined(PICCOLO_GUEST_CARD)
     // HTTP for the card, started here on the main thread (curl's setup isn't
     // thread safe): before, only the core downloader started it, so on
@@ -146,42 +96,21 @@ void guest_make_link(App* app)
     // run (Andrés's log: "WinHTTP is not initialized", 12172).
     net_http_init("piccolo/" PICCOLO_VERSION);
 #endif
-    NetGuestLink link;
-    if (!net_guest_link_make(&link))
-    {
-        SDL_Log("Guest link: no randomness for a link");
-        return;
-    }
     std::string beacon = guest_beacon_host(app);
-    net_access_guest_open(&app->net_service.access, &link, static_cast<uint32_t>(window->seats),
-                          static_cast<NetGuestLevel>(window->level));
-    window->link = link;
-    net_guest_link_url(&link, beacon.c_str(), window->link_text, sizeof(window->link_text));
-    net_guest_link_wipe(&link);
-    if (!window->live)
-    {
-        window->core_path = app->files.marker_core_path;   // the game started with these (start_game)
-        window->content_path = app->files.marker_content_path;
-    }
-    window->live = true;
-    SDL_Log("Guest link: open for \"%s\", %d seats, %s", window->title, window->seats,
-            window->level == static_cast<uint32_t>(NetGuestLevel::play) ? "watch + play" : "watch");
-    // The link shows once its room is on the beacon and its card is sent
-    // (guest_update_locked): pasted anywhere, it has its card at once.
-    window->preparing = true;
-    window->prepare_sent = false;
-    window->prepare_started_ms = SDL_GetTicks();
+    guest_session_make_link(&app->guest.session, &app->net_service.access, beacon.c_str(),
+                            app->files.marker_core_path, app->files.marker_content_path, SDL_GetTicks());
 }
 
 // The session ends: STOP REMOTE PLAY, the game closed or changed, networking off, quitting.
 // Under the network lock (or with the network stopped: `access` nullptr).
 void guest_end(App* app, NetAccess* access)
 {
-    if (!app->guest.guest_window.live)
+    if (!app->guest.session.live)
     {
         return;
     }
-    guest_window_end(&app->guest.guest_window, access);
+    guest_session_end(&app->guest.session, access);
+    app->guest.guest_window.open = false;
     set_status(app, piccolo_text(&app->strings, Str::status_guests_ended));
     SDL_Log("Guest link: the session ended");
 }
@@ -192,51 +121,30 @@ void guest_end(App* app, NetAccess* access)
 // it (Andrés, 2026-11-25).
 void guest_update_locked(App* app)
 {
-    GuestWindow* window = &app->guest.guest_window;
-    bool same_game = app->files.marker_core_path == window->core_path && app->files.marker_content_path == window->content_path;
-    if (window->live && (!game_running(app) || !same_game))
+    GuestSession* session = &app->guest.session;
+    NetAccess* access = &app->net_service.access;
+    bool same_game = guest_session_same_game(session, app->files.marker_core_path, app->files.marker_content_path);
+    if (session->live && (!game_running(app) || !same_game))
     {
-        guest_end(app, &app->net_service.access);
+        guest_end(app, access);
     }
-    // A new link: its card goes up once its room is joined (or after
-    // GUEST_PREPARE_MS: no WebRTC here, or a beacon that's slow), and the link
-    // shows when that send is done, sent or not.
-    if (window->live && window->preparing)
+    if (session->live)
     {
-        uint64_t now = SDL_GetTicks();
-        bool ready = net_access_guest_ready(&app->net_service.access) ||
-                     now - window->prepare_started_ms >= GUEST_PREPARE_MS;
-        GuestCardState state = guest_card_state(&window->card);
-        if (!window->prepare_sent && ready && state != GuestCardState::sending)
-        {
-            std::string beacon = guest_beacon_host(app);
-            // The frame taken when the window opened was handed to the last
-            // send (a REFRESH LINK sends again): take it again then.
-            if (window->frame.pixels.empty())
-            {
-                guest_capture(app);
-            }
-            guest_card_send(&window->card, beacon.c_str(), &window->link, window->title, &window->frame);
-            window->prepare_sent = true;
-            window->next_refresh_ms = now + GUEST_CARD_REFRESH_MS;
-        }
-        else if (window->prepare_sent && state != GuestCardState::sending)
-        {
-            window->preparing = false;
-            SDL_Log("Guest link: ready (%s)", state == GuestCardState::sent ? "its card is up" : "no card");
-            guest_window_link_ready(window, now);   // CREATE / REFRESH LINK: copied now, and the card says so
-        }
-        return;
-    }
-    // A live link's picture follows the game (Andrés): taken again and sent
-    // every GUEST_CARD_REFRESH_MS, unless the last send is still going.
-    if (window->live && SDL_GetTicks() >= window->next_refresh_ms &&
-        guest_card_state(&window->card) != GuestCardState::sending)
-    {
-        window->next_refresh_ms = SDL_GetTicks() + GUEST_CARD_REFRESH_MS;
-        guest_capture(app);
+        uint64_t now_ms = SDL_GetTicks();
         std::string beacon = guest_beacon_host(app);
-        guest_card_send(&window->card, beacon.c_str(), &window->link, window->title, &window->frame);
+        if (guest_session_wants_frame(session, access, now_ms))
+        {
+            guest_capture(app);
+        }
+        GuestSessionUpdate update = guest_session_update(session, access, beacon.c_str(), now_ms);
+        if (update == GuestSessionUpdate::link_ready)
+        {
+            guest_session_link_ready(session, now_ms);   // CREATE / REFRESH LINK: copied now, and the card says so
+        }
+        if (update == GuestSessionUpdate::preparing || update == GuestSessionUpdate::link_ready)
+        {
+            return;
+        }
     }
-    guest_window_tell_ports(window, &app->net_service.access, &app->net.input_net, &app->input);
+    guest_session_tell_ports(session, access, &app->net.input_net, &app->input);
 }

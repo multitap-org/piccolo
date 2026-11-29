@@ -1,0 +1,252 @@
+#include "guest_session.h"
+
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+
+#include <SDL3/SDL_log.h>
+
+#include "clipboard.h"
+#include "net_beacon.h"
+
+void guest_session_title(const char* game_name, const char* core_name, char* title)
+{
+    net_guest_title_clean(game_name, title);
+    if (title[0] != '\0')
+    {
+        return;
+    }
+    std::string words = game_name;
+    for (size_t i = 0; i < words.size(); i++)
+    {
+        if (words[i] == '(' || words[i] == ')' || words[i] == '[' || words[i] == ']')
+        {
+            words[i] = ' ';
+        }
+    }
+    net_guest_title_clean(words.c_str(), title);
+    if (title[0] == '\0')
+    {
+        net_guest_title_clean(core_name[0] != '\0' ? core_name : "piccolo", title);
+    }
+}
+
+std::string guest_session_beacon_host(const char* setting_text)
+{
+    std::string name = setting_text;
+    if (name.empty())
+    {
+        name = NET_BEACON_DEFAULT_SERVER;
+    }
+    size_t scheme = name.find("://");
+    if (scheme != std::string::npos)
+    {
+        name = name.substr(scheme + 3);
+    }
+    size_t slash = name.find('/');
+    if (slash != std::string::npos)
+    {
+        name.resize(slash);
+    }
+    if (!name.empty() && name[0] != '[')
+    {
+        size_t colon = name.find(':');
+        if (colon != std::string::npos && name.find(':', colon + 1) == std::string::npos)
+        {
+            name.resize(colon);
+        }
+    }
+    return name;
+}
+
+bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
+                             const std::string& core_path, const std::string& content_path, uint64_t now_ms)
+{
+    NetGuestLink link;
+    if (!net_guest_link_make(&link))
+    {
+        SDL_Log("Guest link: no randomness for a link");
+        return false;
+    }
+    net_access_guest_open(access, &link, static_cast<uint32_t>(session->seats),
+                          static_cast<NetGuestLevel>(session->level));
+    session->link = link;
+    net_guest_link_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
+    net_guest_link_wipe(&link);
+    if (!session->live)
+    {
+        session->core_path = core_path;   // the game started with these (start_game)
+        session->content_path = content_path;
+    }
+    session->live = true;
+    SDL_Log("Guest link: open for \"%s\", %d seats, %s", session->title, session->seats,
+            session->level == static_cast<uint32_t>(NetGuestLevel::play) ? "watch + play" : "watch");
+    // The link shows once its room is on the beacon and its card is sent
+    // (guest_session_update): pasted anywhere, it has its card at once.
+    session->preparing = true;
+    session->prepare_sent = false;
+    session->prepare_started_ms = now_ms;
+    return true;
+}
+
+bool guest_session_same_game(const GuestSession* session, const std::string& core_path,
+                             const std::string& content_path)
+{
+    return core_path == session->core_path && content_path == session->content_path;
+}
+
+void guest_session_end(GuestSession* session, NetAccess* access)
+{
+    if (access != nullptr && session->live)
+    {
+        net_access_guest_close(access);
+    }
+    session->live = false;
+    session->preparing = false;
+    session->prepare_sent = false;
+    session->copy_when_ready = false;
+    session->link_text[0] = '\0';
+    net_guest_link_wipe(&session->link);
+    for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
+    {
+        session->told[i] = false;
+    }
+}
+
+bool guest_session_wants_frame(GuestSession* session, const NetAccess* access, uint64_t now_ms)
+{
+    if (!session->live)
+    {
+        return false;
+    }
+    GuestCardState state = guest_card_state(&session->card);
+    if (session->preparing)
+    {
+        // The frame taken when the window opened was handed to the last
+        // send (a REFRESH LINK sends again): taken again then.
+        bool ready = net_access_guest_ready(access) || now_ms - session->prepare_started_ms >= GUEST_PREPARE_MS;
+        return !session->prepare_sent && ready && state != GuestCardState::sending && session->frame.pixels.empty();
+    }
+    return now_ms >= session->next_refresh_ms && state != GuestCardState::sending;
+}
+
+GuestSessionUpdate guest_session_update(GuestSession* session, const NetAccess* access, const char* beacon_host,
+                                        uint64_t now_ms)
+{
+    // A new link: its card goes up once its room is joined (or after
+    // GUEST_PREPARE_MS: no WebRTC here, or a beacon that's slow), and the link
+    // shows when that send is done, sent or not.
+    if (session->live && session->preparing)
+    {
+        bool ready = net_access_guest_ready(access) || now_ms - session->prepare_started_ms >= GUEST_PREPARE_MS;
+        GuestCardState state = guest_card_state(&session->card);
+        if (!session->prepare_sent && ready && state != GuestCardState::sending)
+        {
+            guest_card_send(&session->card, beacon_host, &session->link, session->title, &session->frame);
+            session->prepare_sent = true;
+            session->next_refresh_ms = now_ms + GUEST_CARD_REFRESH_MS;
+        }
+        else if (session->prepare_sent && state != GuestCardState::sending)
+        {
+            session->preparing = false;
+            SDL_Log("Guest link: ready (%s)", state == GuestCardState::sent ? "its card is up" : "no card");
+            return GuestSessionUpdate::link_ready;
+        }
+        return GuestSessionUpdate::preparing;
+    }
+    // A live link's picture follows the game (Andrés): taken again and sent
+    // every GUEST_CARD_REFRESH_MS, unless the last send is still going.
+    if (session->live && now_ms >= session->next_refresh_ms &&
+        guest_card_state(&session->card) != GuestCardState::sending)
+    {
+        session->next_refresh_ms = now_ms + GUEST_CARD_REFRESH_MS;
+        guest_card_send(&session->card, beacon_host, &session->link, session->title, &session->frame);
+        return GuestSessionUpdate::refreshed;
+    }
+    return GuestSessionUpdate::idle;
+}
+
+// The link to the clipboard; the notification card only when it got there
+// (a browser refuses a copy that isn't right after a click).
+void guest_session_copy_link(GuestSession* session, uint64_t now_ms)
+{
+    if (clipboard_set_text(session->link_text))
+    {
+        session->copied_ms = now_ms > 0 ? now_ms : 1;
+    }
+}
+
+void guest_session_link_ready(GuestSession* session, uint64_t now_ms)
+{
+    if (!session->copy_when_ready)
+    {
+        return;
+    }
+    session->copy_when_ready = false;
+    // TODO(round1): on Android CREATE LINK should open the share sheet with
+    // the link; piccolo has no path to it yet, so it's copied there too.
+    // In the browser this copy comes too long after the click to be allowed:
+    // no card then, and a click on the link field copies it.
+    guest_session_copy_link(session, now_ms);
+}
+
+void guest_session_tell_ports(GuestSession* session, NetAccess* access, const InputNet* input_net,
+                              const InputSystem* input)
+{
+    if (access == nullptr || !session->live)
+    {
+        return;
+    }
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        if (net_access_guest(access, peer) == nullptr)
+        {
+            session->told[peer] = false;
+            continue;
+        }
+        int32_t port = input_net_peer_port(input_net, input, peer);
+        uint8_t value = port == INPUT_NO_PORT ? NET_GUEST_NO_PORT : static_cast<uint8_t>(port);
+        if (session->told[peer] && session->told_port[peer] == value)
+        {
+            continue;
+        }
+        uint8_t message[2];
+        size_t size = net_guest_write_port(message, sizeof(message), value);
+        if (net_access_send(access, peer, NetChannel::control, message, size))
+        {
+            session->told[peer] = true;
+            session->told_port[peer] = value;
+        }
+    }
+}
+
+void guest_session_set_seats(GuestSession* session, NetAccess* access, int32_t seats)
+{
+    session->seats = seats;
+    if (session->live && access != nullptr)
+    {
+        net_access_guest_set_seats(access, static_cast<uint32_t>(session->seats));
+    }
+}
+
+void guest_session_set_level(GuestSession* session, NetAccess* access, uint32_t level)
+{
+    session->level = level;
+    if (session->live && access != nullptr)
+    {
+        net_access_guest_set_level(access, static_cast<NetGuestLevel>(session->level));
+    }
+}
+
+void guest_session_kick(NetAccess* access, uint32_t peer, const uint8_t* key)
+{
+    if (access == nullptr)
+    {
+        return;
+    }
+    const NetAccessPeer* guest = net_access_guest(access, peer);
+    if (guest != nullptr && std::memcmp(guest->key, key, NET_KEY_SIZE) == 0)
+    {
+        net_access_guest_kick(access, peer);
+    }
+}

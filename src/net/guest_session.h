@@ -1,0 +1,137 @@
+#pragma once
+
+// REMOTE PLAY's guest-link session, with no GUI: a link live on the
+// NetAccess for one game, its card on the beacon, and what each guest was told.
+// The window (guest_window.h) shows it and passes the presses on; the app
+// (app_guest.cpp) gathers what it knows (the settings, the running game, the
+// frame) and calls these.
+//
+// What keeps it: closing the window; a hard reset (the same core and content
+// started again, Andrés, 2026-11-25).
+// What ends it (guest_session_end; the app decides when): STOP REMOTE PLAY,
+// the game closing, another game or core loading (a guest can't control
+// what's shown, so the host can't swap games under it), networking stopping,
+// and quitting.
+//
+// A new link (CREATE LINK, or REFRESH LINK: a fresh link, the guests in stay)
+// is `preparing` (Andrés): the link shows only once it's ready, so a link
+// pasted anywhere already has its card. Its room on the beacon must be
+// joined, then the card is sent; GUEST_PREPARE_MS at most is waited for the
+// room (no WebRTC here, or a beacon that's slow). When that send is done,
+// sent or not, the link is ready and, if CREATE / REFRESH LINK asked for it
+// (`copy_when_ready`), goes to the clipboard.
+//
+// A live link's picture follows the game (Andrés): the frame is taken again
+// and the card sent every GUEST_CARD_REFRESH_MS, unless the last send is
+// still going.
+//
+// The network loop drives it once a frame under the network lock: if
+// guest_session_wants_frame, the app copies the running frame into
+// `session->frame` (the session can't reach the core), then
+// guest_session_update does the sending and says what happened.
+
+#include <cstdint>
+#include <string>
+
+#include "guest_card.h"
+#include "input_net.h"
+#include "net_access.h"
+
+struct GuestSession
+{
+    bool     live = false;                       // a link is open on the NetAccess
+    char     title[NET_GUEST_MAX_TITLE + 1] = {};
+    int32_t  seats = 2;                          // GUESTS
+    uint32_t level = 1;                          // ROLE (NetGuestLevel): PLAYER by default
+    char     link_text[NET_GUEST_MAX_LINK] = {};
+    NetGuestLink link;
+    std::string core_path;                       // the game the session belongs to (a hard reset
+    std::string content_path;                    // starts the same ones again: the session stays)
+    GuestCardFrame frame;                        // the frame for the card's picture (a copy, taken when the window
+                                                 // opened or a refresh is due; handed to the upload thread when sent)
+    GuestCardUpload card;
+    uint64_t next_refresh_ms = 0;                // a live link takes the picture again then (GUEST_CARD_REFRESH_MS)
+    // CREATE LINK / REFRESH LINK: the link shows only once it's ready (Andrés): its room
+    // on the beacon joined, and the card sent (or given up on), so a link
+    // pasted anywhere already has its card. GUEST_PREPARE_MS at most.
+    bool     preparing = false;
+    bool     prepare_sent = false;               // the card for this link is on its way
+    uint64_t prepare_started_ms = 0;
+    bool     copy_when_ready = false;            // CREATE / REFRESH LINK: copied once it shows
+    uint64_t copied_ms = 0;                      // when it was copied (the notification card), 0: never
+    // The port each guest was last told (NET_GUEST_PORT_MESSAGE), per peer.
+    uint8_t  told_port[NET_MAX_PEERS] = {};
+    bool     told[NET_MAX_PEERS] = {};
+};
+
+// What guest_session_update did this call.
+enum class GuestSessionUpdate
+{
+    idle,         // nothing was due (or no link)
+    preparing,    // a new link is still being prepared (its card sent now, or waiting for it)
+    link_ready,   // the new link became ready now: the app calls guest_session_link_ready
+    refreshed,    // the live link's card was sent again
+};
+
+// The card's title: the game's name cleaned (groups in () and [] dropped). A
+// name that is all groups ("[BIOS] (World)") keeps their words instead, and a
+// core without content its own name ("piccolo" when that is empty too):
+// never empty, so a link can always be made. `title`: NET_GUEST_MAX_TITLE + 1 bytes.
+void guest_session_title(const char* game_name, const char* core_name, char* title);
+
+// The beacon's host name for guest links: BEACON SERVER's text without a
+// scheme, a path or a UDP port ("beacon.get-piccolo.app:55430" ->
+// "beacon.get-piccolo.app"), the default server when it's empty. The link and
+// the card live on the same name.
+std::string guest_session_beacon_host(const char* setting_text);
+
+// CREATE LINK (or REFRESH LINK), under the network lock: opens a link on
+// `access` with the session's seats and level, and starts preparing it. The
+// session belongs to `core_path` / `content_path` when it wasn't live. False
+// when no link could be made (no randomness).
+bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
+                             const std::string& core_path, const std::string& content_path, uint64_t now_ms);
+
+// The game is the one the session belongs to (a hard reset keeps it).
+bool guest_session_same_game(const GuestSession* session, const std::string& core_path,
+                             const std::string& content_path);
+
+// The session is over: guests told, link closed (`access` nullptr: the
+// network is stopped). Under the network lock.
+void guest_session_end(GuestSession* session, NetAccess* access);
+
+// Whether guest_session_update will send a card now, with the frame: the app
+// copies the running frame into `session->frame` first when this is true.
+bool guest_session_wants_frame(GuestSession* session, const NetAccess* access, uint64_t now_ms);
+
+// Once a frame under the network lock, with the frame taken if
+// guest_session_wants_frame said so: sends the card of a new link once its
+// room is joined (or after GUEST_PREPARE_MS) and finishes the preparation
+// when that send is done; sends a live link's card again every
+// GUEST_CARD_REFRESH_MS. `access` is the running NetAccess.
+GuestSessionUpdate guest_session_update(GuestSession* session, const NetAccess* access, const char* beacon_host,
+                                        uint64_t now_ms);
+
+// The link shows (its room joined, its card sent or given up on): after
+// CREATE / REFRESH LINK it goes to the clipboard now, and the notification
+// card says so from `now_ms` if the copy worked.
+void guest_session_link_ready(GuestSession* session, uint64_t now_ms);
+
+// The link field was clicked: the link goes to the clipboard (the card says
+// so from `now_ms` if it got there).
+void guest_session_copy_link(GuestSession* session, uint64_t now_ms);
+
+// Tells each guest its port when it changed (once a frame, under the lock).
+void guest_session_tell_ports(GuestSession* session, NetAccess* access, const InputNet* input_net,
+                              const InputSystem* input);
+
+// GUESTS and ROLE: before the link they're kept for CREATE LINK; with it
+// they apply at once (fewer seats never drop anyone). `access` nullptr: the
+// network is off.
+void guest_session_set_seats(GuestSession* session, NetAccess* access, int32_t seats);
+void guest_session_set_level(GuestSession* session, NetAccess* access, uint32_t level);
+
+// KICK: only the guest on `peer` that still has `key` (the network lock was
+// let go while drawing: another may have taken its place). `access` nullptr:
+// nothing.
+void guest_session_kick(NetAccess* access, uint32_t peer, const uint8_t* key);

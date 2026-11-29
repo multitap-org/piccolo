@@ -27,23 +27,26 @@
 // host is never one of them).
 //
 // Closing the window keeps the link; STOP REMOTE PLAY, closing the game,
-// loading another one, or quitting ends the session (app_guest.cpp): a guest
-// can't control what's shown, so the host can't swap games under it. HARD
-// RESET (the same game and core again) keeps it (Andrés, 2026-11-25).
-//
-// guest_window_apply acts on the running NetAccess (under the network lock):
-// guests, role and KICK at once. CREATE LINK, REFRESH LINK and STOP REMOTE
-// PLAY need the frame and the card upload: apply hands them back to app_ui.cpp.
+// loading another one, networking stopping, or quitting ends the session
+// (guest_session.h: the link, its card, what each guest was told; the app
+// decides when, app_guest.cpp). HARD RESET (the same game and core again)
+// keeps it (Andrés, 2026-11-25).
 //
 // Split like every window: guest_window_state fills what the window shows
-// from the NetAccess (no GUI), guest_window_draw draws it and records what
-// was pressed, and guest_window_apply acts on it (no GUI).
+// from the NetAccess (no GUI), guest_window_draw draws it from the
+// GuestSession (without writing it) and records what was pressed, and
+// guest_window_apply stores the presses that are the session's (GUESTS, ROLE,
+// KICK, the link copied) through guest_session_* under the network lock (no
+// GUI). CREATE LINK, REFRESH LINK and STOP REMOTE PLAY need the frame and the
+// card upload: apply hands them back to app_ui.cpp.
+//
+// The window keeps only what it shows: whether it is open and the preview.
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "guest_card.h"
+#include "guest_session.h"
 #include "hud_view.h"
 #include "input_net.h"
 #include "localization.h"
@@ -63,37 +66,15 @@ enum class GuestWindowPress
 
 struct GuestWindow
 {
-    bool     open = false;
-    bool     live = false;                       // a link is open on the NetAccess
-    char     title[NET_GUEST_MAX_TITLE + 1] = {};
-    int32_t  seats = 2;                          // GUESTS
-    uint32_t level = 1;                          // ROLE (NetGuestLevel): PLAYER by default
-    char     link_text[NET_GUEST_MAX_LINK] = {};
-    NetGuestLink link;
-    std::string core_path;                       // the game the session belongs to (a hard reset
-    std::string content_path;                    // starts the same ones again: the session stays)
-    GuestCardFrame frame;                        // the frame for the card's picture (a copy, taken when the window
-                                                 // opened or a refresh is due; handed to the upload thread when sent)
-    GuestCardUpload card;
-    uint64_t next_refresh_ms = 0;                // a live link takes the picture again then (GUEST_CARD_REFRESH_MS)
-    // CREATE LINK / REFRESH LINK: the link shows only once it's ready (Andrés): its room
-    // on the beacon joined, and the card sent (or given up on), so a link
-    // pasted anywhere already has its card. GUEST_PREPARE_MS at most.
-    bool     preparing = false;
-    bool     prepare_sent = false;               // the card for this link is on its way
-    uint64_t prepare_started_ms = 0;
-    // The same picture in the window (drawn like QUICK MENU's thumbnails).
+    bool open = false;
+    // The card's picture in the window (drawn like QUICK MENU's thumbnails),
+    // taken from the same frame as the card's (guest_capture, app_guest.cpp).
     VideoTexture          preview;
     std::vector<uint32_t> preview_pixels;        // XRGB8888, uploaded on the next frame
     uint32_t              preview_width = 0;
     uint32_t              preview_height = 0;
     bool                  preview_pending = false;
     bool                  has_preview = false;
-    bool     copy_when_ready = false;            // CREATE / REFRESH LINK: copied once it shows
-    uint64_t copied_ms = 0;                      // when it was copied (the notification card), 0: never
-    // The port each guest was last told (NET_GUEST_PORT_MESSAGE), per peer.
-    uint8_t  told_port[NET_MAX_PEERS] = {};
-    bool     told[NET_MAX_PEERS] = {};
 };
 
 // One guest in the list.
@@ -120,15 +101,17 @@ struct GuestWindowState
 struct GuestWindowAction
 {
     GuestWindowPress press = GuestWindowPress::none;
-    bool     seats_changed = false;              // window->seats changed: a live link takes it
-    bool     level_changed = false;              // window->level changed: a live link takes it
+    bool     seats_changed = false;              // GUESTS changed: `seats` is the session's now (a live link takes it)
+    int32_t  seats = 0;
+    bool     level_changed = false;              // ROLE changed: `level` is the session's now (a live link takes it)
+    uint32_t level = 0;                          // NetGuestLevel
     bool     copy_link = false;                  // the link field was clicked: it goes to the clipboard
     bool     kick = false;                       // KICK on `kick_peer`, if it's still `kick_key`
     uint32_t kick_peer = 0;
     uint8_t  kick_key[NET_KEY_SIZE] = {};
 };
 
-// Opens the window (the caller has filled `title` and `frame` for the running game).
+// Opens the window (the caller has filled the session's `title` and `frame` for the running game).
 void guest_window_open(GuestWindow* window);
 
 // Under the network lock (`access` nullptr: the network is off). `game`: a
@@ -136,30 +119,18 @@ void guest_window_open(GuestWindow* window);
 // for who plays where.
 void guest_window_state(GuestWindowState* state, const NetAccess* access, const InputNet* input_net,
                         const InputSystem* input, bool game, bool internet, const Localization* strings);
-void guest_window_draw(GuestWindow* window, const GuestWindowState* state, RetroUiFont* pixel_font, int32_t scale,
-                       GuestWindowAction* action);
+void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
+                       RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
 // Under the network lock (`access` nullptr: the network is off): guests,
 // role, KICK, and the link copied when its field was clicked (the card says
 // so from `now_ms`). Returns what app_ui.cpp does itself.
-GuestWindowPress guest_window_apply(GuestWindow* window, const GuestWindowAction* action, NetAccess* access,
+GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowAction* action, NetAccess* access,
                                     uint64_t now_ms);
-
-// The link shows (its room joined, its card sent or given up on): after
-// CREATE / REFRESH LINK it goes to the clipboard now, and the notification
-// card says so from `now_ms` if the copy worked.
-void guest_window_link_ready(GuestWindow* window, uint64_t now_ms);
 
 // LINK COPIED TO THE CLIPBOARD, as a notification card for a few seconds
 // after the copy (hud_view), like the other HUD widgets' cards.
-void guest_window_add_hud(const GuestWindow* window, const Localization* strings, HudStack* stack,
+void guest_window_add_hud(const GuestSession* session, const Localization* strings, HudStack* stack,
                           uint64_t now_ms);
-
-// The session is over (END, the game, quitting): guests told, link closed.
-void guest_window_end(GuestWindow* window, NetAccess* access);
-
-// Tells each guest its port when it changed (once a frame, under the lock).
-void guest_window_tell_ports(GuestWindow* window, NetAccess* access, const InputNet* input_net,
-                             const InputSystem* input);
 
 // Uploads a new preview. Call after app_shell_acquire, outside rendering
 // (where QUICK MENU uploads its thumbnail).

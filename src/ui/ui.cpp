@@ -148,7 +148,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     if (view->guest_shown)
     {
-        guest_window_draw(windows->guest, &view->guest, pixel_font, scale, &actions->guest);
+        guest_window_draw(windows->guest, windows->guest_session, &view->guest, pixel_font, scale, &actions->guest);
     }
     input_window_draw(windows->input, windows->bind_capture, &view->input, pixel_font, scale, &actions->input);
     map_window_draw(windows->map, &view->map, pixel_font, scale, &actions->map);

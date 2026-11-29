@@ -241,15 +241,15 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
 // REMOTE PLAY for a game, PLAYER the role, two seats; the link (or not).
 static void show_guest(DebugPreviews* previews, DebugPreview which)
 {
-    GuestWindow* window = &previews->guest;
-    window->open = true;
-    std::snprintf(window->title, sizeof(window->title), "%s (JAPAN, USA)", PREVIEW_GAME);
-    window->seats = 2;
-    window->level = static_cast<uint32_t>(NetGuestLevel::play);
-    window->live = which != DebugPreview::remote_no_link;
-    if (window->live)
+    previews->guest.open = true;
+    GuestSession* session = &previews->guest_session;
+    std::snprintf(session->title, sizeof(session->title), "%s (JAPAN, USA)", PREVIEW_GAME);
+    session->seats = 2;
+    session->level = static_cast<uint32_t>(NetGuestLevel::play);
+    session->live = which != DebugPreview::remote_no_link;
+    if (session->live)
     {
-        std::snprintf(window->link_text, sizeof(window->link_text), "%s", PREVIEW_LINK);
+        std::snprintf(session->link_text, sizeof(session->link_text), "%s", PREVIEW_LINK);
     }
 }
 
@@ -314,6 +314,7 @@ void debug_preview_end(DebugPreviews* previews)
     previews->pairing = {};
     previews->about = {};
     previews->guest = {};
+    previews->guest_session = {};
     previews->quick = {};
     previews->phone = {};
     previews->devices.open = false;
@@ -455,7 +456,7 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     }
     else if (is_guest(view->shown))
     {
-        guest_window_draw(&previews->guest, &view->guest, pixel_font, scale, &actions->guest);
+        guest_window_draw(&previews->guest, &previews->guest_session, &view->guest, pixel_font, scale, &actions->guest);
     }
     else if (view->shown == DebugPreview::about)
     {

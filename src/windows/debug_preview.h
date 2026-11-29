@@ -47,7 +47,7 @@ enum class DebugCard
 struct DebugPreviews
 {
     // The cards, each from a window's own state that only they use.
-    GuestWindow card_guest;            // LINK COPIED: its copied_ms
+    GuestSession card_guest;           // LINK COPIED: its copied_ms
     PairWindow  card_pair;             // PAIRING TIMED OUT / FAILED, and a request in the game
     Pairing     card_pairing;          // ...what that card shows
     bool        request_card = false;  // the fake request's card is up
@@ -59,6 +59,7 @@ struct DebugPreviews
     NetShareLinkStatus pair_link;      // the devices PAIR WITH A HOST finds
     AboutWindow        about;
     GuestWindow        guest;          // REMOTE PLAY (its picture: none)
+    GuestSession       guest_session;  // ...and its link
     QuickMenu          quick;          // its slots: a few used, no pictures
     MobileHome         phone;          // the phone's HOME and ☰
     DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, a kept lane
