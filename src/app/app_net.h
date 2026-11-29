@@ -4,7 +4,16 @@
 // its events (devices arriving and leaving, pairing, what they ask to load).
 // (app_net.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstdint>
+#include <string>
+
+#include "input_net.h"
+#include "libretro.h"
+#include "net_content.h"
+#include "net_games.h"
+#include "net_host.h"
+#include "net_noise.h"
+#include "net_remote.h"
 
 struct App;
 

@@ -10,18 +10,81 @@
 // piccolo's own folder (app_paths.h: ~/.local/share/piccolo on Linux).
 
 #include "app.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
 #include "app_files.h"
 #include "app_game.h"
+#include "app_icon.h"
 #include "app_input.h"
+#include "app_links.h"
+#include "app_loop.h"
 #include "app_menus.h"
 #include "app_net.h"
 #include "app_net_remote.h"
+#include "app_paths.h"
 #include "app_picture.h"
 #include "app_screenshots.h"
 #include "app_shaders.h"
+#include "app_shell.h"
 #include "app_states.h"
+#include "app_storage.h"
 #include "app_ui.h"
 #include "app_ui_modes.h"
+#include "bundled_files.h"
+#include "continue_panel.h"
+#include "core_options_cache.h"
+#include "core_options_store.h"
+#include "core_rewind.h"
+#include "core_session.h"
+#include "core_updater.h"
+#include "dvr_widget.h"
+#include "fps_meter.h"
+#include "frame_timing.h"
+#include "game_mode.h"
+#include "guest_window.h"
+#include "headless.h"
+#include "host_fs.h"
+#include "host_libretro_version.h"
+#include "input_config.h"
+#include "input_devices.h"
+#include "input_layouts.h"
+#include "input_sdl.h"
+#include "libretro.h"
+#include "libretro_host.h"
+#include "localization.h"
+#include "menus.h"
+#include "net_content.h"
+#include "net_stream.h"
+#include "onscreen_pad.h"
+#include "pad_layout.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "piccolo_version.h"
+#include "piccolo_window.h"
+#include "pixel_font.h"
+#include "quick_menu.h"
+#include "recent_games.h"
+#include "remap_widget.h"
+#include "renderer.h"
+#include "retro_ui.h"
+#include "screenshot_writer.h"
+#include "settings.h"
+#include "settings_file.h"
+#include "shader_chain.h"
+#include "state_undo.h"
+#include "ui.h"
+#include "ui_toolkit.h"
+#include "video_output.h"
+#include "web_pad.h"
 
 #include <SDL3/SDL_main.h>
 

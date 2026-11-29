@@ -5,6 +5,22 @@
 
 #include "app.h"
 
+#include <cstdio>
+
+#include <SDL3/SDL.h>
+
+#include "about_window.h"
+#include "bundled_files.h"
+#include "core_catalog.h"
+#include "core_options_ui.h"
+#include "file_picker.h"
+#include "input_window.h"
+#include "pair_window.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "pixel_font_imgui.h"
+#include "settings_window.h"
+
 #include "app_game.h"
 #include "app_guest.h"
 #include "app_screenshots.h"

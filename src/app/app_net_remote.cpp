@@ -6,6 +6,35 @@
 
 #include "app.h"
 
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+
+#include <SDL3/SDL.h>
+
+#include "app_icon.h"
+#include "app_shell.h"
+#include "file_picker.h"
+#include "frame_pixel_format.h"
+#include "input_bindings.h"
+#include "input_devices.h"
+#include "input_net.h"
+#include "libretro_host.h"
+#include "libretro_input.h"
+#include "libretro_video.h"
+#include "net_content.h"
+#include "net_games.h"
+#include "net_input.h"
+#include "net_noise.h"
+#include "net_service.h"
+#include "net_session.h"
+#include "net_settings.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "quick_menu.h"
+#include "settings.h"
+#include "ui_mode.h"
+
 #include "app_files.h"
 #include "app_game.h"
 #include "app_states.h"

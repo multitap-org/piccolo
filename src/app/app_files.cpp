@@ -7,6 +7,21 @@
 
 #include "app.h"
 
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include <SDL3/SDL.h>
+
+#include "audio_output.h"
+#include "core_catalog.h"
+#include "core_session.h"
+#include "host_fs.h"
+#include "input_config.h"
+#include "rate_control.h"
+#include "settings.h"
+
 #include "app_game.h"
 
 // --- Last used core and folder (<settings>/last_used.cfg) -------------------

@@ -5,6 +5,34 @@
 
 #include "app.h"
 
+#include <cctype>
+#include <cstdio>
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "app_links.h"
+#include "app_shell.h"
+#include "audio_output.h"
+#include "continue_panel.h"
+#include "core_config_window.h"
+#include "core_session.h"
+#include "debug_preview.h"
+#include "dvr_widget.h"
+#include "input_devices.h"
+#include "libretro_input.h"
+#include "net_access.h"
+#include "net_guest.h"
+#include "net_host.h"
+#include "net_service.h"
+#include "pair_window.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "settings.h"
+#include "text_input.h"
+#include "ui_mode.h"
+#include "web_pad.h"
+
 #include "app_continue.h"
 #include "app_files.h"
 #include "app_game.h"

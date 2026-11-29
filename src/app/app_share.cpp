@@ -5,6 +5,27 @@
 
 #include "app.h"
 
+#include <cstddef>
+#include <cstdio>
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "build_target.h"
+#include "host_fs.h"
+#include "input_bindings.h"
+#include "input_devices.h"
+#include "net_build.h"
+#include "net_caps_ui.h"
+#include "net_service.h"
+#include "net_share.h"
+#include "net_share_engine.h"
+#include "net_trust.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "piccolo_version.h"
+#include "settings.h"
+
 #include "app_files.h"
 #include "app_net.h"
 #include "app_ui_modes.h"

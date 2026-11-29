@@ -4,7 +4,16 @@
 // itself, the connection both windows use, and their glue.
 // (app_share.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstdint>
+#include <vector>
+
+#include "libretro.h"
+#include "net_pairing.h"
+#include "net_share_client.h"
+#include "net_share_folders.h"
+#include "net_share_link.h"
+#include "pair_window.h"
+#include "share_window.h"
 
 struct App;
 

@@ -4,6 +4,28 @@
 
 #include "app.h"
 
+#include <cstdint>
+#include <cstdio>
+
+#include <SDL3/SDL.h>
+
+#include "app_shell.h"
+#include "audio_output.h"
+#include "continue_panel.h"
+#include "core_session.h"
+#include "frame_timing.h"
+#include "host_libretro_version.h"
+#include "libretro_host.h"
+#include "piccolo_text.h"
+#include "piccolo_version.h"
+#include "ports_view.h"
+#include "remap_widget.h"
+#include "screen_effects.h"
+#include "shader_check.h"
+#include "snow_view.h"
+#include "state_widget.h"
+#include "ui_mode.h"
+
 #include "app_game.h"
 #include "app_shaders.h"
 #include "app_states.h"

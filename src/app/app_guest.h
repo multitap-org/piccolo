@@ -3,7 +3,10 @@
 // REMOTE PLAY's guest links: the link, its card on the beacon, the window.
 // (app_guest.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include "guest_window.h"
+#include "net_access.h"
+#include "net_guest.h"
+#include "net_host.h"
 
 struct App;
 

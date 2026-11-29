@@ -5,6 +5,27 @@
 
 #include "app.h"
 
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+
+#include <SDL3/SDL.h>
+
+#include "guest_card.h"
+#include "headless.h"
+#include "net_access.h"
+#include "net_guest.h"
+#include "net_service.h"
+#include "net_session.h"
+#include "net_share_folders.h"
+#include "net_share_link.h"
+#include "net_speed.h"
+#include "net_trust.h"
+#include "pair_window.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "settings.h"
+
 #include "app_game.h"
 #include "app_guest.h"
 #include "app_net_remote.h"

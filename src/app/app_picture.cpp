@@ -5,6 +5,32 @@
 
 #include "app.h"
 
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+#include <SDL3/SDL.h>
+
+#include "app_loop.h"
+#include "core_session.h"
+#include "debug_preview.h"
+#include "dvr_widget.h"
+#include "frame_timing.h"
+#include "guest_window.h"
+#include "message_widget.h"
+#include "net_stream.h"
+#include "pair_window.h"
+#include "piccolo_settings.h"
+#include "piccolo_window.h"
+#include "remap_widget.h"
+#include "screen_effect_params.h"
+#include "screen_effects.h"
+#include "settings.h"
+#include "settings_file.h"
+#include "ui_mode.h"
+#include "ui_toolkit.h"
+#include "viewport.h"
+
 #include "app_files.h"
 #include "app_game.h"
 #include "app_shaders.h"

@@ -4,6 +4,23 @@
 
 #include "app.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "guest_card.h"
+#include "libretro.h"
+#include "libretro_video.h"
+#include "net_beacon.h"
+#include "net_http.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "piccolo_version.h"
+#include "settings.h"
+
 #include "app_game.h"
 
 // --- The link and its card --------------------------------------------------

@@ -2,6 +2,24 @@
 
 #include "app.h"
 
+#include <cstddef>
+
+#include <SDL3/SDL.h>
+
+#include "debug_preview.h"
+#include "dvr_widget.h"
+#include "file_picker.h"
+#include "input_bindings.h"
+#include "libretro_host.h"
+#include "map_window.h"
+#include "onscreen_pad.h"
+#include "piccolo_settings.h"
+#include "ports_widget.h"
+#include "remap_widget.h"
+#include "settings.h"
+#include "shader_check_view.h"
+#include "ui_toolkit.h"
+
 #include "app_files.h"
 #include "app_game.h"
 #include "app_input.h"

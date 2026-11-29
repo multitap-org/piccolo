@@ -6,7 +6,18 @@
 // and the frame delays found per game.
 // (app_files.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core_options_cache.h"
+#include "core_options_store.h"
+#include "file_picker.h"
+#include "input_layouts.h"
+#include "libretro.h"
+#include "libretro_host.h"
+#include "piccolo_settings.h"
+#include "settings_file.h"
 
 struct App;
 

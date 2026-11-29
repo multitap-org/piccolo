@@ -2,6 +2,21 @@
 
 #include "app.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include <SDL3/SDL.h>
+
+#include "host_fs.h"
+#include "libretro_video.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "screen_effect_params.h"
+#include "settings.h"
+#include "video_output.h"
+
 #include "app_files.h"
 #include "app_game.h"
 

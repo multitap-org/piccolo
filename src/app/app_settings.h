@@ -4,7 +4,14 @@
 // from the App, and what their choices change.
 // (app_settings.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include "core_options_ui.h"
+#include "core_updater.h"
+#include "cores_window.h"
+#include "file_picker.h"
+#include "libretro.h"
+#include "net_window.h"
+#include "settings_window.h"
+#include "ui.h"
 
 struct App;
 struct AppUiFrame;

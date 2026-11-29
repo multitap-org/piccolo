@@ -4,7 +4,11 @@
 // a game closes, and the slots' actions.
 // (app_states.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "libretro.h"
 
 struct App;
 

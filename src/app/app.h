@@ -4,7 +4,24 @@
 // It holds what every file uses and one struct per file: that file's own
 // state, defined in its header (app->net is AppNet, in app_net.h).
 
-#include "app_types.h"
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "app_links.h"
+#include "app_paths.h"
+#include "app_shell.h"
+#include "continue_panel.h"
+#include "core_session.h"
+#include "input_bindings.h"
+#include "libretro.h"
+#include "localization.h"
+#include "net_service.h"
+#include "piccolo_settings.h"
+#include "piccolo_window.h"
+#include "retro_ui_font.h"
+#include "settings.h"
+#include "ui_mode.h"
 
 #include "app_debug.h"
 #include "app_files.h"

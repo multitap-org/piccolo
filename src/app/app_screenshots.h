@@ -2,7 +2,11 @@
 
 // (app_screenshots.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <string>
+
+#include "libretro.h"
+#include "screen_effects.h"
+#include "screenshot_writer.h"
 
 struct App;
 

@@ -2,6 +2,24 @@
 
 #include "app.h"
 
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "continue_card.h"
+#include "continue_panel.h"
+#include "debug_preview.h"
+#include "file_picker.h"
+#include "mobile_home.h"
+#include "recent_games.h"
+#include "retro_ui.h"
+#include "touch_ui.h"
+#include "ui_mode.h"
+#include "ui_toolkit.h"
+
 #include "app_game.h"
 #include "app_menus.h"
 

@@ -5,7 +5,20 @@
 // games list.
 // (app_net_remote.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "frame_delay.h"
+#include "headless.h"
+#include "libretro.h"
+#include "net_access.h"
+#include "net_host.h"
+#include "net_remote.h"
+#include "net_speed.h"
+#include "net_stream.h"
+#include "net_trust.h"
+#include "net_window.h"
 
 struct App;
 

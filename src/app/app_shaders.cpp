@@ -5,6 +5,17 @@
 
 #include "app.h"
 
+#include <cstddef>
+#include <cstring>
+
+#include <SDL3/SDL.h>
+
+#include "app_shell.h"
+#include "core_session.h"
+#include "frame_timing.h"
+#include "host_fs.h"
+#include "video_output.h"
+
 #include "app_files.h"
 
 // --- The stages -------------------------------------------------------------

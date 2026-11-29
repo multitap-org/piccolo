@@ -4,7 +4,18 @@
 // delay, and what is drawn behind the windows (background, HUD, snow).
 // (app_picture.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstdint>
+
+#include "debug_window.h"
+#include "fps_meter.h"
+#include "frame_delay.h"
+#include "hud_view.h"
+#include "libretro.h"
+#include "retro_ui.h"
+#include "snow_view.h"
+#include "state_widget.h"
+#include "ui.h"
+#include "video_output.h"
 
 struct App;
 

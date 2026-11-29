@@ -4,7 +4,16 @@
 // what picking an item does.
 // (app_menus.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "libretro.h"
+#include "menus.h"
+#include "mobile_home.h"
+#include "recent_games.h"
+#include "retro_ui.h"
 
 struct App;
 

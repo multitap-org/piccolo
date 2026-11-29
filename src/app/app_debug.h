@@ -3,7 +3,10 @@
 // The debug window's glue (MENU > DEBUG): what it shows and what it forces.
 // (app_debug.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include "about_window.h"
+#include "debug_preview.h"
+#include "debug_window.h"
+#include "libretro.h"
 
 struct App;
 

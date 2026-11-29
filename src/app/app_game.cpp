@@ -5,6 +5,26 @@
 
 #include "app.h"
 
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "archive.h"
+#include "audio_output.h"
+#include "content_cache.h"
+#include "core_session.h"
+#include "frame_delay.h"
+#include "host_fs.h"
+#include "libretro_input.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "remap_widget.h"
+#include "settings.h"
+#include "ui_mode.h"
+
 #include "app_files.h"
 #include "app_menus.h"
 #include "app_shaders.h"

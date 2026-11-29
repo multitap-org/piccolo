@@ -5,6 +5,37 @@
 
 #include "app.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "app_shell.h"
+#include "audio_output.h"
+#include "core_index.h"
+#include "core_rewind.h"
+#include "core_session.h"
+#include "dvr_widget.h"
+#include "frame_delay.h"
+#include "frame_timing.h"
+#include "game_mode.h"
+#include "image_window.h"
+#include "libretro_host.h"
+#include "net_access.h"
+#include "net_caps_ui.h"
+#include "net_noise.h"
+#include "net_service.h"
+#include "net_share_link.h"
+#include "net_trust.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "piccolo_version.h"
+#include "settings.h"
+#include "video_output.h"
+#include "video_texture.h"
+
 #include "app_files.h"
 #include "app_game.h"
 #include "app_picture.h"

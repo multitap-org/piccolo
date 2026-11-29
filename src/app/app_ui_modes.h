@@ -2,7 +2,12 @@
 
 // (app_ui_modes.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstdint>
+
+#include "core_config_window.h"
+#include "libretro.h"
+#include "quick_menu.h"
+#include "ui_mode.h"
 
 struct App;
 

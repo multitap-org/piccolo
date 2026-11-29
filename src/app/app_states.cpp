@@ -5,6 +5,27 @@
 
 #include "app.h"
 
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "audio_output.h"
+#include "content_archive.h"
+#include "continue_card.h"
+#include "continue_panel.h"
+#include "core_session.h"
+#include "host_fs.h"
+#include "libretro_host.h"
+#include "libretro_video.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "quick_menu.h"
+#include "settings.h"
+#include "state_undo.h"
+#include "viewport.h"
+
 #include "app_game.h"
 #include "app_ui_modes.h"
 

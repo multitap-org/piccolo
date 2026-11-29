@@ -4,7 +4,22 @@
 // controllers say to the core session, and SDL's events.
 // (app_input.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "input_bindings.h"
+#include "input_layouts.h"
+#include "input_sdl.h"
+#include "input_window.h"
+#include "libretro.h"
+#include "libretro_host.h"
+#include "map_window.h"
+#include "mobile_home.h"
+#include "onscreen_pad.h"
+#include "ports_widget.h"
+#include "remap_widget.h"
+#include "ui_toolkit.h"
 
 struct App;
 

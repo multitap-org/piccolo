@@ -4,7 +4,17 @@
 // pause, and the actions on it while it runs.
 // (app_game.cpp; each function's comment is at its definition.)
 
-#include "app_types.h"
+#include <cstdint>
+#include <string>
+
+#include "core_catalog.h"
+#include "dvr_widget.h"
+#include "file_picker.h"
+#include "game_mode.h"
+#include "libretro.h"
+#include "libretro_host.h"
+#include "message_widget.h"
+#include "text_input_window.h"
 
 struct App;
 
