@@ -16,6 +16,7 @@
 
 #include "host_fs.h"
 #include "piccolo_settings.h"
+#include "retro_ui_theme.h"
 
 static int g_failures = 0;
 
@@ -119,6 +120,21 @@ int main(int argc, char** argv)
     check(settings_get_layer(&loaded, SettingLayer::global, PICCOLO_UI_COLOR_HIGHLIGHT) == nullptr &&
               settings_get_layer(&loaded, SettingLayer::global, PICCOLO_UI_BACKGROUND_TRANSPARENCY) == nullptr,
           "no color or level is kept");
+    bool any_kept = false;
+    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
+    {
+        any_kept = any_kept || settings_get_layer(&loaded, SettingLayer::global, retro_ui_palette_color_key(i)) != nullptr;
+    }
+    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
+    {
+        any_kept = any_kept || settings_get_layer(&loaded, SettingLayer::global, retro_ui_palette_flag_key(i)) != nullptr;
+    }
+    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
+    {
+        any_kept = any_kept || settings_get_layer(&loaded, SettingLayer::global, retro_ui_palette_level_key(i)) != nullptr;
+    }
+    check(!any_kept, "no color, switch or level of the palette is kept");
+    check(piccolo_settings_check_ui_keys(&loaded), "every key of the palette is in the table");
     piccolo_settings_start_ui_theme(&loaded, &themes, themes_dir.c_str());
     check(piccolo_settings_ui_palette_is(&loaded, &own), "the next start has the theme's colors");
 

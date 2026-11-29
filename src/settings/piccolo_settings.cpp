@@ -1092,30 +1092,34 @@ bool piccolo_settings_apply_ui_theme(Settings* settings, RetroUiTheme theme)
     return piccolo_settings_apply_ui_palette(settings, retro_ui_theme_palette(theme));
 }
 
-bool piccolo_settings_check_ui_keys(const Settings* settings)
+// The settings keys of the interface palette: its colors, then its switches, then its levels.
+static void ui_palette_keys(std::vector<const char*>* keys)
 {
-    bool ok = true;
+    keys->clear();
     for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
     {
-        if (settings_find(settings, retro_ui_palette_color_key(i)) == nullptr)
-        {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", retro_ui_palette_color_key(i));
-            ok = false;
-        }
+        keys->push_back(retro_ui_palette_color_key(i));
     }
     for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
     {
-        if (settings_find(settings, retro_ui_palette_flag_key(i)) == nullptr)
-        {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", retro_ui_palette_flag_key(i));
-            ok = false;
-        }
+        keys->push_back(retro_ui_palette_flag_key(i));
     }
     for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
     {
-        if (settings_find(settings, retro_ui_palette_level_key(i)) == nullptr)
+        keys->push_back(retro_ui_palette_level_key(i));
+    }
+}
+
+bool piccolo_settings_check_ui_keys(const Settings* settings)
+{
+    std::vector<const char*> keys;
+    ui_palette_keys(&keys);
+    bool ok = true;
+    for (size_t i = 0; i < keys.size(); i++)
+    {
+        if (settings_find(settings, keys[i]) == nullptr)
         {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", retro_ui_palette_level_key(i));
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Settings: no %s (retroui's palette)", keys[i]);
             ok = false;
         }
     }
@@ -1384,20 +1388,16 @@ bool piccolo_ui_theme_palette(const char* id, const std::vector<PiccoloThemeFile
 // Whether piccolo.cfg itself sets any of the interface's colors, switches or levels.
 static bool ui_keys_saved(const Settings* settings)
 {
-    bool saved = false;
-    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
+    std::vector<const char*> keys;
+    ui_palette_keys(&keys);
+    for (size_t i = 0; i < keys.size(); i++)
     {
-        saved = saved || settings_get_layer(settings, SettingLayer::global, retro_ui_palette_color_key(i)) != nullptr;
+        if (settings_get_layer(settings, SettingLayer::global, keys[i]) != nullptr)
+        {
+            return true;
+        }
     }
-    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-    {
-        saved = saved || settings_get_layer(settings, SettingLayer::global, retro_ui_palette_flag_key(i)) != nullptr;
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
-    {
-        saved = saved || settings_get_layer(settings, SettingLayer::global, retro_ui_palette_level_key(i)) != nullptr;
-    }
-    return saved;
+    return false;
 }
 
 // The theme the colors piccolo.cfg kept (before ui_theme) are: a built-in
@@ -1469,17 +1469,11 @@ void piccolo_settings_start_ui_theme(Settings* settings, std::vector<PiccoloThem
 bool piccolo_settings_save(Settings* settings, const char* path)
 {
     Settings kept = *settings;
-    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
+    std::vector<const char*> keys;
+    ui_palette_keys(&keys);
+    for (size_t i = 0; i < keys.size(); i++)
     {
-        settings_reset(&kept, SettingLayer::global, retro_ui_palette_color_key(i));
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-    {
-        settings_reset(&kept, SettingLayer::global, retro_ui_palette_flag_key(i));
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
-    {
-        settings_reset(&kept, SettingLayer::global, retro_ui_palette_level_key(i));
+        settings_reset(&kept, SettingLayer::global, keys[i]);
     }
     if (!settings_save(&kept, path, "piccolo settings"))
     {
