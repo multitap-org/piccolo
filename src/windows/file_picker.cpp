@@ -156,14 +156,10 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
     picker->archive_entries.clear();
 
     // A folder, or a folder inside an archive that still exists.
-    SDL_PathInfo info = {};
     std::string archive;
     std::string folder;
     bool in_archive = directory != nullptr && split_archive_path(directory, &archive, &folder);
-    bool usable = in_archive ? true
-                             : directory != nullptr && directory[0] != '\0' && SDL_GetPathInfo(directory, &info) &&
-                                   info.type == SDL_PATHTYPE_DIRECTORY;
-    if (usable)
+    if (in_archive || (directory != nullptr && is_directory(directory)))
     {
         std::snprintf(picker->directory, sizeof(picker->directory), "%s", directory);
         host_fs_forward_slashes(picker->directory);   // so the files picked from it don't mix separators
