@@ -6,6 +6,8 @@
 //   - A controller like any other in the input router: "TOUCH PAD", a
 //     device that hands a RetroPad (input_devices_set_retropad, as phones'
 //     pads do). START joins a port; remaps, turbo, DEVICES all work on it.
+//     The device, and AUTO hiding it, are touch_device.h's; the pad says
+//     what the fingers hold and whether a finger touched.
 //   - Landscape: over the picture. Upright: under the picture when it fits
 //     (the picture is drawn in the space above it), else over its lower part
 //     (a tall picture). Drawn the same everywhere (Andrés, 2026-11-26): the
@@ -37,7 +39,7 @@
 // onscreen_pad_draw draws it and records what was pressed, and
 // onscreen_pad_apply acts on it (no GUI): EDIT LAYOUT's save and sliders, the
 // buzz. The menus the burger menu names are app_ui.cpp's. The
-// fingers' RetroPad stays the pad's own state (the router reads it next
+// fingers' RetroPad stays the pad's own state (the router gets it next
 // frame, in onscreen_pad_update).
 
 #include <cstdint>
@@ -52,6 +54,7 @@
 #include "retropad.h"
 #include "settings.h"
 #include "settings_file.h"
+#include "touch_device.h"
 #include "touch_fingers.h"
 
 union SDL_Event;
@@ -73,9 +76,6 @@ struct OnscreenPad
     SettingsFile file;          // touch_layouts.cfg
     std::string  path;
     RetroPad     pad;           // what the fingers held at the last draw: the router's next frame
-    bool         plugged = false;
-    uint32_t     device = 0;    // in the router while plugged
-    bool         hidden = false;   // AUTO: a real gamepad played (a tap shows it again)
     bool         touch_screen = false;   // there is one (at start, or a finger came since)
     // Where it goes this frame (onscreen_pad_place): under the picture
     // (`below`, the picture keeps `picture_height` window pixels at the top)
@@ -120,15 +120,16 @@ bool onscreen_pad_enabled(const OnscreenPad* pad, OnscreenPadShow show);
 // EDIT LAYOUT off (Escape, DONE): saved.
 void onscreen_pad_edit_end(OnscreenPad* pad);
 
-// Every frame before input_update: in the router while `enabled` (plugged /
-// unplugged), what the fingers held handed over while `playing` (else
+// Every frame before input_update: the touch device (touch_device.h) in the
+// router while `enabled`, handed what the fingers held while `playing` (else
 // nothing held); AUTO hides it when a real gamepad plays.
-void onscreen_pad_update(OnscreenPad* pad, InputSystem* input, bool enabled, OnscreenPadShow show, bool playing);
+void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* input, bool enabled, OnscreenPadShow show,
+                         bool playing);
 
 // Before the game is drawn: shown or not (`playing`: a game runs with no
 // menu up, or EDIT LAYOUT), and where, for a picture of `aspect` (width /
 // height) in a `width` x `height` window.
-void onscreen_pad_place(OnscreenPad* pad, bool playing, float aspect, float width, float height);
+void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing, float aspect, float width, float height);
 
 // Where the game's picture is this frame, window pixels (the toolkit's
 // units); `shown` false = none (the whole screen is empty space).
@@ -199,8 +200,9 @@ void onscreen_pad_apply(OnscreenPad* pad, const OnscreenPadAction* action, Setti
 // After the frame: the fingers' frame ends.
 void onscreen_pad_end_frame(OnscreenPad* pad);
 
-// EDIT LAYOUT on (the layout shown now); saved when DONE.
-void onscreen_pad_edit(OnscreenPad* pad);
+// EDIT LAYOUT on (the layout shown now); saved when DONE. The pad shows even
+// if AUTO had hidden it.
+void onscreen_pad_edit(OnscreenPad* pad, TouchDevice* touch);
 
 // The burger menu's pop-up alone, over the whole screen, for MENU > DEBUG
 // (the caller ignores a pick; a tap outside returns `close`). `state` from

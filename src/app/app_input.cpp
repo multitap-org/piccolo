@@ -475,7 +475,8 @@ void app_update_input(App* app)
     OnscreenPadShow show = static_cast<OnscreenPadShow>(piccolo_settings_touch_pad(&app->settings));
     // The browser's page pad (web_pad.h) takes its place while it shows.
     bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !web_pad_active();
-    onscreen_pad_update(&app->input_state.onscreen_pad, &app->input, onscreen_on, show, app->ui_derived.overlay_active);
+    onscreen_pad_update(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->input, onscreen_on, show,
+                        app->ui_derived.overlay_active);
     InputFrame frame = {};
     input_update(&app->input, SDL_GetTicks(), &frame);
     offer_mapping(app, &frame);

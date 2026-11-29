@@ -1,0 +1,204 @@
+// Checks the touch pad as a router device (touch_device.h) with no window and
+// no SDL: plugging and unplugging as the SHOW setting decides (the same device
+// comes back), the device's flags, AUTO hiding when a real gamepad on a shared
+// port plays (and not one on another port) and a finger showing it again, SHOW
+// ON never hiding, and the router receiving the RetroPad only while played.
+//
+// Exit code 0 = all checks passed. Each failure is printed.
+
+#include <cstdio>
+
+#include "input_devices.h"
+#include "touch_device.h"
+
+static int g_failures = 0;
+
+static void check(bool condition, const char* what)
+{
+    if (!condition)
+    {
+        std::printf("FAIL %s\n", what);
+        g_failures++;
+    }
+}
+
+constexpr uint32_t HID_BUTTON_SOUTH = 0;
+
+struct Rig
+{
+    InputSystem* input = nullptr;
+    TouchDevice  touch;
+    RetroPad     pad;
+};
+
+static void rig_create(Rig* rig)
+{
+    rig->input = new InputSystem{};
+    rig->pad.buttons = static_cast<uint16_t>((1u << static_cast<uint32_t>(RetroPadButton::a)) |
+                                             (1u << static_cast<uint32_t>(RetroPadButton::start)));
+    rig->pad.analog[0][0] = 1234;
+}
+
+static void rig_destroy(Rig* rig)
+{
+    delete rig->input;
+    rig->input = nullptr;
+}
+
+static void update(Rig* rig, bool enabled, bool automatic, bool finger_began, bool playing)
+{
+    touch_device_update(&rig->touch, rig->input, enabled, automatic, finger_began, playing, &rig->pad);
+    // input_update seats a shares_port1 device on port 1; this test doesn't run it.
+    int32_t first = rig->touch.plugged ? input_first_controller(rig->input, rig->touch.device) : -1;
+    if (first >= 0 && !input_port_has(rig->input, 0, static_cast<uint32_t>(first)))
+    {
+        input_port_add(rig->input, 0, static_cast<uint32_t>(first));
+    }
+}
+
+static const InputDevice* touch_input_device(Rig* rig)
+{
+    return input_devices_find_const(&rig->input->devices, rig->touch.device);
+}
+
+// A real gamepad, with its controller on `port`.
+static uint32_t add_gamepad(Rig* rig, const char* guid, uint32_t port)
+{
+    uint32_t id = input_devices_add(&rig->input->devices, InputDeviceKind::gamepad, guid, guid);
+    input_add_controllers_for_device(rig->input, id);
+    input_port_add(rig->input, port, static_cast<uint32_t>(input_first_controller(rig->input, id)));
+    return id;
+}
+
+static void test_plug()
+{
+    Rig rig;
+    rig_create(&rig);
+    update(&rig, false, true, false, true);
+    check(!rig.touch.plugged && rig.input->devices.devices.empty(), "plug: SHOW off plugs nothing");
+    check(!touch_device_visible(&rig.touch), "plug: not visible unplugged");
+    update(&rig, true, true, false, true);
+    check(rig.touch.plugged && touch_input_device(&rig) != nullptr, "plug: enabled plugs it in");
+    const InputDevice* device = touch_input_device(&rig);
+    check(device->retropad && device->shares_port1 && device->ignore == InputIgnore::no && device->connected,
+          "plug: a RetroPad device sharing port 1, never ignored");
+    check(device->name == "TOUCH PAD" && device->kind == InputDeviceKind::gamepad, "plug: named TOUCH PAD");
+    check(!rig.input->controllers.empty() && rig.input->controllers[0].device_id == rig.touch.device,
+          "plug: it has a controller");
+    check(touch_device_visible(&rig.touch), "plug: visible");
+    uint32_t id = rig.touch.device;
+    size_t devices = rig.input->devices.devices.size();
+    update(&rig, true, true, false, true);
+    check(rig.input->devices.devices.size() == devices && rig.touch.device == id, "plug: once");
+    update(&rig, false, true, false, true);
+    check(!rig.touch.plugged && !touch_input_device(&rig)->connected, "unplug: disconnected from the router");
+    check(!touch_device_visible(&rig.touch), "unplug: not visible");
+    update(&rig, true, true, false, true);
+    check(rig.touch.plugged && rig.touch.device == id && rig.input->devices.devices.size() == devices &&
+              touch_input_device(&rig)->connected,
+          "plug: plugged again, the same device comes back");
+    rig_destroy(&rig);
+}
+
+static void test_retropad()
+{
+    Rig rig;
+    rig_create(&rig);
+    update(&rig, true, true, false, true);
+    const InputDevice* device = touch_input_device(&rig);
+    check(device->retropad_buttons == rig.pad.buttons && device->retropad_analog[0][0] == 1234,
+          "retropad: the router gets what the fingers held");
+    update(&rig, true, true, false, false);
+    check(device->retropad_buttons == 0 && device->retropad_analog[0][0] == 0, "retropad: nothing held when not playing");
+    update(&rig, true, true, false, true);
+    check(device->retropad_buttons == rig.pad.buttons, "retropad: and again");
+    rig.pad = RetroPad{};
+    update(&rig, true, true, false, true);
+    check(device->retropad_buttons == 0, "retropad: follows the fingers");
+    rig_destroy(&rig);
+}
+
+static void test_auto_hide()
+{
+    Rig rig;
+    rig_create(&rig);
+    update(&rig, true, true, false, true);
+    uint32_t other_port = add_gamepad(&rig, "pad-other", 1);
+    input_devices_set_code(&rig.input->devices, other_port, HID_BUTTON_SOUTH, true);
+    update(&rig, true, true, false, true);
+    check(!rig.touch.hidden, "auto: a gamepad on another port leaves the pad alone");
+
+    uint32_t shared = add_gamepad(&rig, "pad-shared", 0);
+    check(!rig.touch.hidden, "auto: a gamepad joining doesn't hide it");
+    update(&rig, true, true, false, true);
+    check(!rig.touch.hidden, "auto: not played, not hidden");
+    input_devices_set_code(&rig.input->devices, shared, HID_BUTTON_SOUTH, true);
+    update(&rig, true, true, false, true);
+    check(rig.touch.hidden && !touch_device_visible(&rig.touch), "auto: a gamepad on its port played: hidden");
+    check(touch_input_device(&rig)->retropad_buttons == 0, "auto: hidden, the router gets nothing");
+    input_devices_set_code(&rig.input->devices, shared, HID_BUTTON_SOUTH, false);
+    update(&rig, true, true, false, true);
+    check(rig.touch.hidden, "auto: stays hidden after the gamepad is let go");
+    update(&rig, true, true, true, true);
+    check(!rig.touch.hidden && touch_device_visible(&rig.touch), "auto: a finger shows it again");
+    check(touch_input_device(&rig)->retropad_buttons == rig.pad.buttons, "auto: shown, the router gets the fingers");
+
+    // The gamepad played and a finger began the same frame: the finger wins.
+    input_devices_set_code(&rig.input->devices, shared, HID_BUTTON_SOUTH, true);
+    update(&rig, true, true, true, true);
+    check(!rig.touch.hidden, "auto: a finger on the same frame keeps it");
+
+    // A real pad that is unplugged doesn't count.
+    update(&rig, true, true, false, true);
+    check(rig.touch.hidden, "auto: hidden again");
+    input_devices_disconnect(&rig.input->devices, shared);
+    update(&rig, true, true, true, true);
+    update(&rig, true, true, false, true);
+    check(!rig.touch.hidden, "auto: a disconnected gamepad doesn't hide it");
+
+    // A RetroPad device (a phone's) is not a real gamepad.
+    uint32_t phone = add_gamepad(&rig, "phone", 0);
+    input_devices_find(&rig.input->devices, phone)->retropad = true;
+    input_devices_set_code(&rig.input->devices, phone, HID_BUTTON_SOUTH, true);
+    update(&rig, true, true, false, true);
+    check(!rig.touch.hidden, "auto: another RetroPad device doesn't hide it");
+    rig_destroy(&rig);
+}
+
+static void test_show_modes()
+{
+    Rig rig;
+    rig_create(&rig);
+    update(&rig, true, true, false, true);
+    uint32_t shared = add_gamepad(&rig, "pad-shared", 0);
+    input_devices_set_code(&rig.input->devices, shared, HID_BUTTON_SOUTH, true);
+    update(&rig, true, true, false, true);
+    check(rig.touch.hidden, "show: AUTO hid it");
+    update(&rig, true, false, false, true);
+    check(!rig.touch.hidden && touch_input_device(&rig)->retropad_buttons == rig.pad.buttons,
+          "show: ON (not AUTO) shows it again and never hides it");
+    update(&rig, true, true, false, true);
+    check(rig.touch.hidden, "show: AUTO again");
+    touch_device_show(&rig.touch);
+    check(!rig.touch.hidden && touch_device_visible(&rig.touch), "show: EDIT LAYOUT shows it");
+    // Unplugged while hidden: hiding needs it plugged.
+    update(&rig, false, true, false, true);
+    check(!rig.touch.plugged, "show: SHOW off while a gamepad plays");
+    input_devices_set_code(&rig.input->devices, shared, HID_BUTTON_SOUTH, false);
+    rig_destroy(&rig);
+}
+
+int main()
+{
+    test_plug();
+    test_retropad();
+    test_auto_hide();
+    test_show_modes();
+    if (g_failures == 0)
+    {
+        std::printf("touch device: all checks passed\n");
+        return 0;
+    }
+    std::printf("touch device: %d checks failed\n", g_failures);
+    return 1;
+}

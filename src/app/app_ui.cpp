@@ -86,8 +86,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         float aspect = geometry->aspect_ratio > 0.0f ? geometry->aspect_ratio
                      : geometry->base_height > 0 ? static_cast<float>(geometry->base_width) / static_cast<float>(geometry->base_height)
                                                  : 4.0f / 3.0f;
-        onscreen_pad_place(&app->input_state.onscreen_pad, app->ui_derived.overlay_active, aspect, view->screen_width,
-                           view->screen_height);
+        onscreen_pad_place(&app->input_state.onscreen_pad, &app->input_state.touch_device, app->ui_derived.overlay_active, aspect,
+                           view->screen_width, view->screen_height);
     }
     prepare_game_picture(app, view);   // background, behind everything
     continue_card_update(app, view);
@@ -444,7 +444,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     if (actions->pad.edit_layout)
     {
-        onscreen_pad_edit(&app->input_state.onscreen_pad);   // the burger menu's EDIT LAYOUT
+        onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);   // the burger menu's EDIT LAYOUT
     }
     continue_card_press(app, actions->continue_pressed);
     if (actions->continue_tile >= 0)
@@ -676,7 +676,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     {
         // EDIT LAYOUT: INPUT closes, the touch gamepad's editor takes the screen.
         app->input_state.input_window.open = false;
-        onscreen_pad_edit(&app->input_state.onscreen_pad);
+        onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);
     }
     if (frame->input_was_open && !app->input_state.input_window.open)
     {

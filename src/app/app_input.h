@@ -59,6 +59,7 @@ struct AppInputState
     PortsWidget ports_widget;          // the ports' tabs over the game, and DEVICES (the ports hotkey)
     uint64_t    ports_ping_ms = 0;     // when the tabs' pings were last read
     OnscreenPad onscreen_pad;          // the touch gamepad over the game (onscreen_pad.h)
+    TouchDevice touch_device;          // its device in the router, and AUTO hiding it (touch_device.h)
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
     RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
     uint32_t    language_setting = UINT32_MAX;   // the language setting the UI text was loaded for

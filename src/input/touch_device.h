@@ -1,0 +1,43 @@
+#pragma once
+
+// The touch pad as a device of the input router, with no GUI (Andrés,
+// 2026-11-20): a "TOUCH PAD" gamepad that hands a RetroPad
+// (input_devices_set_retropad, as phones' pads do), so START joins a port and
+// remaps, turbo and DEVICES all work on it. The on-screen pad (onscreen_pad.h)
+// draws it and says what the fingers hold; what is decided here:
+//
+//   - Plugged while the SHOW setting allows it, unplugged otherwise (plugged
+//     again later, the same device comes back: its port and remaps stay).
+//   - On port 1 from the moment it is there (shares_port1), a gamepad's START
+//     still takes port 1.
+//   - AUTO hides it when a real gamepad on a port it shares is played; a
+//     finger that touches the screen brings it back.
+//   - The router gets what the fingers held while the game is played, else
+//     nothing held.
+
+#include <cstdint>
+
+#include "input_bindings.h"
+#include "retropad.h"
+
+struct TouchDevice
+{
+    bool     plugged = false;
+    uint32_t device = 0;      // in the router while plugged
+    bool     hidden = false;  // AUTO: a real gamepad played (a finger touching the screen shows it again)
+};
+
+// Every frame before input_update: plugs or unplugs the device as `enabled`;
+// with `automatic` (SHOW AUTO) hides it when a real gamepad on its port plays
+// and shows it again when `finger_began` (a finger went down this frame), else
+// never hidden. While plugged hands the router `pad`'s buttons when `playing`
+// (the game is played, the pad not being edited) and it isn't hidden, else
+// nothing held.
+void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, bool automatic, bool finger_began,
+                         bool playing, const RetroPad* pad);
+
+// The pad is there for the player: plugged and not hidden by a real gamepad.
+bool touch_device_visible(const TouchDevice* touch);
+
+// Shows it again whatever AUTO decided (EDIT LAYOUT starts).
+void touch_device_show(TouchDevice* touch);

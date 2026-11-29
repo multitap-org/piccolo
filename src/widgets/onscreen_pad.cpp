@@ -72,103 +72,16 @@ bool onscreen_pad_enabled(const OnscreenPad* pad, OnscreenPadShow show)
     return pad->touch_screen;   // AUTO
 }
 
-// A real gamepad played (a button held): AUTO hides the pad.
-// Whether two devices' controllers share a port (any port either is on).
-static bool share_a_port(const InputSystem* input, uint32_t device_a, uint32_t device_b)
+void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* input, bool enabled, OnscreenPadShow show,
+                         bool playing)
 {
-    for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
+    bool finger_began = false;
+    for (int32_t f = 0; f < pad->fingers.count; f++)
     {
-        bool has_a = false;
-        bool has_b = false;
-        for (size_t m = 0; m < input->ports[p].size(); m++)
-        {
-            uint32_t controller = input->ports[p][m];
-            if (controller < input->controllers.size())
-            {
-                has_a = has_a || input->controllers[controller].device_id == device_a;
-                has_b = has_b || input->controllers[controller].device_id == device_b;
-            }
-        }
-        if (has_a && has_b)
-        {
-            return true;
-        }
+        finger_began = finger_began || pad->fingers.fingers[f].began;
     }
-    return false;
-}
-
-// A real gamepad on the touch pad's port pressed something: the player there
-// picked up a controller (Andrés: a gamepad on another port, another
-// player, leaves the touch pad alone).
-static bool real_gamepad_played(const OnscreenPad* pad, const InputSystem* input)
-{
-    if (!pad->plugged)
-    {
-        return false;
-    }
-    for (size_t i = 0; i < input->devices.devices.size(); i++)
-    {
-        const InputDevice* device = &input->devices.devices[i];
-        if (device->kind != InputDeviceKind::gamepad || !device->connected || device->game_only || device->retropad ||
-            device->id == pad->device || !share_a_port(input, device->id, pad->device))
-        {
-            continue;
-        }
-        for (uint32_t b = 0; b < INPUT_BUTTON_COUNT; b++)
-        {
-            if (device->held[b] != 0)
-            {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-void onscreen_pad_update(OnscreenPad* pad, InputSystem* input, bool enabled, OnscreenPadShow show, bool playing)
-{
-    if (enabled && !pad->plugged)
-    {
-        pad->device = input_devices_add(&input->devices, InputDeviceKind::gamepad, "touch", "TOUCH PAD");
-        InputDevice* device = input_devices_find(&input->devices, pad->device);
-        if (device != nullptr)
-        {
-            device->retropad = true;               // hands a RetroPad (the layouts' parts)
-            device->shares_port1 = true;           // on port 1 at once, a gamepad's START still takes port 1
-            device->ignore = InputIgnore::no;      // (a finger held on a stick isn't a stuck receiver)
-        }
-        input_add_controllers_for_device(input, pad->device);
-        pad->plugged = true;
-        SDL_Log("Touch pad: plugged in");
-    }
-    else if (!enabled && pad->plugged)
-    {
-        input_devices_disconnect(&input->devices, pad->device);   // (plugged again later: the same device comes back)
-        pad->plugged = false;
-        SDL_Log("Touch pad: unplugged");
-    }
-    // AUTO: a real gamepad hides it, a finger on the screen brings it back.
-    if (show == OnscreenPadShow::automatic)
-    {
-        if (real_gamepad_played(pad, input))
-        {
-            pad->hidden = true;
-        }
-        for (int32_t f = 0; f < pad->fingers.count; f++)
-        {
-            pad->hidden = pad->hidden && !pad->fingers.fingers[f].began;
-        }
-    }
-    else
-    {
-        pad->hidden = false;
-    }
-    if (pad->plugged)
-    {
-        RetroPad none;
-        const RetroPad* state = playing && !pad->hidden && !pad->editor.active ? &pad->pad : &none;
-        input_devices_set_retropad(&input->devices, pad->device, state->buttons, state->analog);
-    }
+    touch_device_update(touch, input, enabled, show == OnscreenPadShow::automatic, finger_began,
+                        playing && !pad->editor.active, &pad->pad);
 }
 
 // A controller layout's labels by SDL position (InputMapControl) onto the
@@ -229,9 +142,9 @@ void onscreen_pad_set_style(OnscreenPad* pad, const InputLayout* layout, const c
     pad->style.six_face = layout->six_face;
 }
 
-void onscreen_pad_place(OnscreenPad* pad, bool playing, float aspect, float width, float height)
+void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing, float aspect, float width, float height)
 {
-    pad->shown = pad->editor.active || (pad->plugged && playing && !pad->hidden);
+    pad->shown = pad->editor.active || (touch_device_visible(touch) && playing);
     // Landscape over the picture; upright under it if it fits, else over a
     // tall picture (retroui decides, the same as piccoletto's REMOTE PLAY).
     float block = static_cast<float>(touch_ui_scale_for(width, height));
@@ -565,11 +478,11 @@ void onscreen_pad_edit_end(OnscreenPad* pad)
     }
 }
 
-void onscreen_pad_edit(OnscreenPad* pad)
+void onscreen_pad_edit(OnscreenPad* pad, TouchDevice* touch)
 {
     pad->editor = PadEditor{};
     pad->editor.active = true;
-    pad->hidden = false;
+    touch_device_show(touch);
 }
 
 // `key` takes `theme_key`'s value (only when it differs: a set marks the
