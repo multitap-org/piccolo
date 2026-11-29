@@ -44,6 +44,24 @@ void drop_undos(App* app)
     app->savestates.undo_save_checked = UINT32_MAX;   // checked again for the next game
 }
 
+// The running game serialized into the spare buffer; false when the core has
+// no savestates or refused. (0 = no savestates.) The caller commits it with
+// undo_load_commit() once its load worked.
+static bool undo_load_capture(App* app)
+{
+    return libretro_host_state_size(app->session.host) > 0 &&
+           libretro_host_serialize(app->session.host, &app->savestates.undo_load_spare);
+}
+
+// The spare buffer becomes the undo (and the old undo the next spare). What
+// the core really wrote is the vector's size, not the size asked; with
+// `captured` false there is nothing to undo to (size 0).
+static void undo_load_commit(App* app, bool captured)
+{
+    app->savestates.undo_load_size = captured ? app->savestates.undo_load_spare.size() : 0;
+    app->savestates.undo_load.swap(app->savestates.undo_load_spare);
+}
+
 // Every state load (a slot, the quick slot, a hotkey, a device) comes
 // through here: the running game goes to the spare buffer first and becomes
 // the undo once the load worked. The DVR's load at its cursor (PLAY FROM
@@ -53,15 +71,12 @@ bool load_state_keeping_undo(App* app)
     bool kept = false;
     if (game_running(app))
     {
-        // (0 = no savestates.) What the core really wrote is the vector's size, not the size asked.
-        kept = libretro_host_state_size(app->session.host) > 0 &&
-               libretro_host_serialize(app->session.host, &app->savestates.undo_load_spare);
+        kept = undo_load_capture(app);
     }
     bool loaded = core_session_load_state(&app->session);
     if (loaded && kept)
     {
-        app->savestates.undo_load_size = app->savestates.undo_load_spare.size();
-        app->savestates.undo_load.swap(app->savestates.undo_load_spare);
+        undo_load_commit(app, true);
     }
     return loaded;
 }
@@ -76,15 +91,14 @@ bool undo_load_state(App* app)
         return false;
     }
     LibretroHost* host = app->session.host;
-    bool kept = libretro_host_state_size(host) > 0 && libretro_host_serialize(host, &app->savestates.undo_load_spare);
+    bool kept = undo_load_capture(app);
     // A load as the player's (the rewind history jumps here, as for a slot).
     if (!libretro_host_load_state_memory(host, app->savestates.undo_load.data(), app->savestates.undo_load_size))
     {
         return false;
     }
     audio_output_clear(&app->session.audio);   // what was queued belongs to the time before
-    app->savestates.undo_load_size = kept ? app->savestates.undo_load_spare.size() : 0;   // what the core wrote, not the size asked
-    app->savestates.undo_load.swap(app->savestates.undo_load_spare);
+    undo_load_commit(app, kept);
     return true;
 }
 
@@ -288,7 +302,7 @@ void resume_state_on_start(App* app)
         return;
     }
     LibretroHost* host = app->session.host;
-    bool kept = libretro_host_state_size(host) > 0 && libretro_host_serialize(host, &app->savestates.undo_load_spare);
+    bool kept = undo_load_capture(app);
     bool loaded = size > 0 && libretro_host_load_state_memory(host, data, size);
     delete[] data;
     if (!loaded)
@@ -299,8 +313,7 @@ void resume_state_on_start(App* app)
     audio_output_clear(&app->session.audio);
     if (kept)
     {
-        app->savestates.undo_load_size = app->savestates.undo_load_spare.size();   // what the core wrote, not the size asked
-        app->savestates.undo_load.swap(app->savestates.undo_load_spare);
+        undo_load_commit(app, true);
     }
     set_status(app, piccolo_text(&app->strings, Str::status_resumed));
 }
