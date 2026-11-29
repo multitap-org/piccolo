@@ -12,6 +12,7 @@
 #include "piccolo_text.h"
 #include "pixel_font.h"
 #include "piccolo_settings.h"
+#include "platform.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_ui.h"
@@ -324,14 +325,9 @@ static void draw_settings(InputWindow* window, const InputWindowState* state, In
     }
 
     // ON-SCREEN GAMEPAD (onscreen_pad.h): its settings and EDIT LAYOUT. Open
-    // at first only where there's a touch screen to use it on.
-#if defined(SDL_PLATFORM_ANDROID)
-    bool touch_open = true;
-#else
-    bool touch_open = false;
-#endif
+    // at first only where there's likely a touch screen to use it on (platform.h).
     if (!settings_ui_section("touch_pad", piccolo_text(state->strings, Str::input_section_touch_pad), nullptr,
-                             touch_open))
+                             PICCOLO_TOUCH_SCREEN_LIKELY))
     {
         return;
     }
