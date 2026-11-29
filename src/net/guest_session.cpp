@@ -9,9 +9,18 @@
 #include "clipboard.h"
 #include "net_beacon.h"
 
-void guest_session_title(const char* game_name, char* title)
+void guest_session_title(const char* game_name, const char* core_name, char* title)
 {
     net_guest_title_clean(game_name, title);
+    if (title[0] == '\0')
+    {
+        // No name at all (a core running without content): what runs is the core.
+        net_guest_title_clean(core_name, title);
+    }
+    if (title[0] == '\0')
+    {
+        net_guest_title_clean("piccolo", title);
+    }
 }
 
 std::string guest_session_beacon_host(const char* setting_text)

@@ -32,10 +32,10 @@ static void check(bool condition, const char* what)
 
 constexpr uint64_t NOW = 10000;
 
-static void check_title(const char* game, const char* expected, const char* what)
+static void check_title(const char* game, const char* core, const char* expected, const char* what)
 {
     char title[NET_GUEST_MAX_TITLE + 1] = {};
-    guest_session_title(game, title);
+    guest_session_title(game, core, title);
     if (std::strcmp(title, expected) != 0)
     {
         std::printf("FAIL %s: \"%s\" (expected \"%s\")\n", what, title, expected);
@@ -55,11 +55,11 @@ static void check_host(const char* setting, const char* expected, const char* wh
 
 static void test_title()
 {
-    check_title("Sonic The Hedgehog (USA) [!]", "Sonic The Hedgehog", "groups in () and [] are dropped");
-    // net_guest_title_clean gives "A game" to a name that is nothing but
-    // groups or empty.
-    check_title("[BIOS] (World)", "A game", "a name that is all groups: the library's fallback");
-    check_title("", "A game", "an empty name: the library's fallback");
+    check_title("Sonic The Hedgehog (USA) [!]", "Genesis Plus GX", "Sonic The Hedgehog", "groups in () and [] are dropped");
+    check_title("Super Mario World (EN, world)", "Snes9x", "Super Mario World", "the game's name, not its tags");
+    check_title("[BIOS] (World)", "SameBoy", "BIOS World", "a name that is all groups keeps their words");
+    check_title("", "2048", "2048", "no name (a core without content): the core's name");
+    check_title("", "", "piccolo", "no name and no core name: piccolo");
 }
 
 static void test_beacon_host()
@@ -101,7 +101,7 @@ static void test_preparing_and_refresh()
 {
     g_access = NetAccess();
     GuestSession session;
-    guest_session_title("Sonic (USA)", session.title);
+    guest_session_title("Sonic (USA)", "Genesis Plus GX", session.title);
     check(std::strcmp(session.title, "Sonic") == 0, "the title for the link");
     session.seats = 3;
     session.level = static_cast<uint32_t>(NetGuestLevel::watch);
