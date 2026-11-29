@@ -35,3 +35,8 @@ struct RemapControl
     InputAction action;
     std::string label;   // the game's name for it (a stick's with the direction), or the RetroPad's
 };
+
+// Where a row's buttons at the right start (core_config_window.cpp; each
+// function's comment is at its definition).
+void core_config_right_align_at(float x);
+void core_config_right_align(float width);

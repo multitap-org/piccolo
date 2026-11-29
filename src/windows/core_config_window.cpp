@@ -176,11 +176,17 @@ static void draw_shader_tab(CoreConfigWindow* config, const CoreConfigWindowStat
 
 // --- The CONTROLS tab: ports and devices ------------------------------------
 
-// The buttons at the right of a row, `width` wide: where they start.
-static void right_align(float width)
+// The buttons at the right of a row start at `x`: on this line, unless the
+// row's own content already reaches past it (then where the toolkit puts it).
+void core_config_right_align_at(float x)
 {
-    float x = retro_ui_right_edge() - width;
     retro_ui_same_line_at(x > retro_ui_cursor_x() ? x : 0.0f);
+}
+
+// The buttons at the right of a row, `width` wide: where they start.
+void core_config_right_align(float width)
+{
+    core_config_right_align_at(retro_ui_right_edge() - width);
 }
 
 // CONTROLS: the core's ports, each a section (one open at a time; its header
@@ -248,7 +254,7 @@ static void draw_controls_tab(CoreConfigWindow* config, const BindCapture* captu
             }
             retro_ui_push_index(controller);
             retro_ui_label(input_controller_label(input, controller).c_str());
-            right_align(retro_ui_button_width(unassign) + (can_remap ? retro_ui_button_width(remap) + spacing : 0.0f));
+            core_config_right_align(retro_ui_button_width(unassign) + (can_remap ? retro_ui_button_width(remap) + spacing : 0.0f));
             if (can_remap)
             {
                 if (retro_ui_button(remap))

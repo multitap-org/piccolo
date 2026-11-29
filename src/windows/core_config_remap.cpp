@@ -590,7 +590,7 @@ static void draw_action_rows(CoreConfigWindow* config, const BindCapture* captur
                 retro_ui_item_tooltip(piccolo_text(strings, Str::remap_percent_help));
                 retro_ui_end_disabled();
             }
-            retro_ui_same_line_at(buttons_x > retro_ui_cursor_x() ? buttons_x : 0.0f);
+            core_config_right_align_at(buttons_x);
             retro_ui_begin_disabled(capture->active);
             if (r == 0)
             {
@@ -761,7 +761,7 @@ static void draw_combo_rows(CoreConfigWindow* config, const BindCapture* capture
                 input_window_draw_sources(state->sdl, pad, state->remap_layout, state->remap_profile, one,
                                           buttons_x - spacing - retro_ui_cursor_x(), strings);
             }
-            retro_ui_same_line_at(buttons_x > retro_ui_cursor_x() ? buttons_x : 0.0f);
+            core_config_right_align_at(buttons_x);
             retro_ui_begin_disabled(capture->active);
             if (r == 0)
             {

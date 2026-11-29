@@ -256,8 +256,7 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
         {
             retro_ui_pop_section_text();
         }
-        float x = retro_ui_right_edge() - row_buttons;
-        retro_ui_same_line_at(x > retro_ui_cursor_x() ? x : 0.0f);
+        core_config_right_align(row_buttons);
         int32_t frames = step->frames;
         frames_field("frames", &frames, frames_width);
         retro_ui_item_tooltip(piccolo_text(strings, Str::remap_macro_frames_help));
@@ -355,8 +354,7 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
         retro_ui_push_index(static_cast<uint32_t>(200 + kind));
         retro_ui_label(piccolo_text(strings, kind == 0 ? Str::remap_macro_change_steps : Str::remap_macro_change_pauses));
         // (Its field under the steps' frames.)
-        float field_x = retro_ui_right_edge() - row_buttons;
-        retro_ui_same_line_at(field_x > retro_ui_cursor_x() ? field_x : 0.0f);
+        core_config_right_align(row_buttons);
         int32_t* value = kind == 0 ? &config->macro_change_steps : &config->macro_change_pauses;
         frames_field("to", value, frames_width);
         retro_ui_same_line();
