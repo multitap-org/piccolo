@@ -11,6 +11,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "core_session.h"
+#include "frame_pixel_format.h"
 #include "guest_card.h"
 #include "guest_session.h"
 #include "libretro.h"
@@ -50,15 +52,7 @@ static void guest_capture(App* app)
         return;
     }
     const LibretroVideoFrame* video = &app->session.host->video;
-    GuestCardPixels format = GuestCardPixels::xrgb8888;
-    if (video->format == RETRO_PIXEL_FORMAT_RGB565)
-    {
-        format = GuestCardPixels::rgb565;
-    }
-    else if (video->format == RETRO_PIXEL_FORMAT_0RGB1555)
-    {
-        format = GuestCardPixels::xrgb1555;
-    }
+    FramePixelFormat format = core_session_pixel_format(video->format);
     uint32_t pitch = video->width * video->bytes_per_pixel;
     if (!guest_card_frame_copy(&session->frame, video->pixels, video->width, video->height, pitch, format))
     {

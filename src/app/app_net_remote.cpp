@@ -14,6 +14,7 @@
 
 #include "app_icon.h"
 #include "app_shell.h"
+#include "core_session.h"
 #include "file_picker.h"
 #include "frame_pixel_format.h"
 #include "input_bindings.h"
@@ -915,19 +916,12 @@ void net_stream_frame(App* app)
         app->session.captured_audio.clear();
     }
     const LibretroVideoFrame* video = &host->video;
-    FramePixelFormat format = FramePixelFormat::xrgb8888;
-    if (video->format == RETRO_PIXEL_FORMAT_RGB565)
-    {
-        format = FramePixelFormat::rgb565;
-    }
-    else if (video->format == RETRO_PIXEL_FORMAT_0RGB1555)
-    {
-        format = FramePixelFormat::xrgb1555;
-    }
-    else if (video->format != RETRO_PIXEL_FORMAT_XRGB8888)
+    if (video->format != RETRO_PIXEL_FORMAT_RGB565 && video->format != RETRO_PIXEL_FORMAT_0RGB1555 &&
+        video->format != RETRO_PIXEL_FORMAT_XRGB8888)
     {
         return;   // the HDR formats aren't streamed
     }
+    FramePixelFormat format = core_session_pixel_format(video->format);
     if (video->pixels == nullptr || video->width == 0 || video->height == 0 || video->serial == app->remote.stream_serial)
     {
         return;   // nothing new to show

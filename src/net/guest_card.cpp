@@ -8,13 +8,13 @@
 #include "net_http.h"
 #endif
 
-static SDL_PixelFormat sdl_format(GuestCardPixels format)
+static SDL_PixelFormat sdl_format(FramePixelFormat format)
 {
     switch (format)
     {
-        case GuestCardPixels::rgb565:
+        case FramePixelFormat::rgb565:
             return SDL_PIXELFORMAT_RGB565;
-        case GuestCardPixels::xrgb1555:
+        case FramePixelFormat::xrgb1555:
             return SDL_PIXELFORMAT_XRGB1555;
         default:
             return SDL_PIXELFORMAT_XRGB8888;
@@ -56,7 +56,7 @@ static bool encode(SDL_Surface* surface, uint32_t factor, std::vector<uint8_t>* 
     return ok;
 }
 
-bool guest_card_png(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, GuestCardPixels format,
+bool guest_card_png(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, FramePixelFormat format,
                     std::vector<uint8_t>* png)
 {
     png->clear();
@@ -92,7 +92,7 @@ bool guest_card_png(const void* pixels, uint32_t width, uint32_t height, uint32_
 }
 
 bool guest_card_frame_copy(GuestCardFrame* frame, const void* pixels, uint32_t width, uint32_t height, uint32_t pitch,
-                           GuestCardPixels format)
+                           FramePixelFormat format)
 {
     frame->pixels.clear();
     frame->width = 0;
@@ -117,7 +117,7 @@ std::string guest_card_url(const char* beacon, const NetGuestLink* link)
     return std::string("https://") + beacon + "/join/" + link->room + "/card";
 }
 
-bool guest_card_frame_xrgb(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, GuestCardPixels format,
+bool guest_card_frame_xrgb(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, FramePixelFormat format,
                            std::vector<uint32_t>* out)
 {
     out->clear();

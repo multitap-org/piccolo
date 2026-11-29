@@ -9,6 +9,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "core_session.h"
+#include "frame_pixel_format.h"
 #include "host_fs.h"
 #include "libretro_video.h"
 #include "piccolo_settings.h"
@@ -54,6 +56,22 @@ static std::string screenshot_path(const App* app, const std::string& folder, co
     return path;
 }
 
+// A frame's pixel format as the screenshot writer names it (the writer also
+// takes the GPU's formats, which a core's frame never has).
+static ScreenshotPixels screenshot_pixels_for(FramePixelFormat format)
+{
+    switch (format)
+    {
+        case FramePixelFormat::rgb565:
+            return ScreenshotPixels::rgb565;
+        case FramePixelFormat::xrgb1555:
+            return ScreenshotPixels::xrgb1555;
+        case FramePixelFormat::xrgb8888:
+            break;
+    }
+    return ScreenshotPixels::xrgb8888;
+}
+
 // The core's frame as the host keeps it (its own pixel format), copied.
 static bool raw_screenshot(App* app, const std::string& path)
 {
@@ -66,15 +84,7 @@ static bool raw_screenshot(App* app, const std::string& path)
     image.width = video->width;
     image.height = video->height;
     image.pitch = video->width * video->bytes_per_pixel;
-    image.format = ScreenshotPixels::xrgb8888;
-    if (video->format == RETRO_PIXEL_FORMAT_RGB565)
-    {
-        image.format = ScreenshotPixels::rgb565;
-    }
-    else if (video->format == RETRO_PIXEL_FORMAT_0RGB1555)
-    {
-        image.format = ScreenshotPixels::xrgb1555;
-    }
+    image.format = screenshot_pixels_for(core_session_pixel_format(video->format));
     size_t size = static_cast<size_t>(image.pitch) * image.height;
     image.pixels = new uint8_t[size];
     std::memcpy(image.pixels, video->pixels, size);

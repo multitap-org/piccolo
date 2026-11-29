@@ -27,22 +27,15 @@
 
 #include <SDL3/SDL.h>
 
+#include "frame_pixel_format.h"
 #include "net_guest.h"
-
-// A frame in one of the libretro pixel formats piccolo shows.
-enum class GuestCardPixels
-{
-    xrgb8888,
-    rgb565,
-    xrgb1555,
-};
 
 constexpr uint64_t GUEST_CARD_REFRESH_MS = 60000;
 constexpr uint64_t GUEST_PREPARE_MS = 15000;       // a new link waits this long for its room at most
 constexpr uint32_t GUEST_CARD_TRIES = 8;           // 404 / no answer: tried again, a second apart
 
 // The frame as XRGB8888 (the window's preview). False if it can't be converted.
-bool guest_card_frame_xrgb(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, GuestCardPixels format,
+bool guest_card_frame_xrgb(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, FramePixelFormat format,
                            std::vector<uint32_t>* out);
 
 // A copy of the core's frame, so the PNG can be made later and on another
@@ -53,17 +46,17 @@ struct GuestCardFrame
     uint32_t             width = 0;
     uint32_t             height = 0;
     uint32_t             pitch = 0;
-    GuestCardPixels      format = GuestCardPixels::xrgb8888;
+    FramePixelFormat      format = FramePixelFormat::xrgb8888;
 };
 
 // Copies the frame into `frame` (its buffer is reused). False, `frame` empty,
 // when there is none or it is bigger than the card allows (as guest_card_png).
 bool guest_card_frame_copy(GuestCardFrame* frame, const void* pixels, uint32_t width, uint32_t height, uint32_t pitch,
-                           GuestCardPixels format);
+                           FramePixelFormat format);
 
 // The PNG for `pixels` (width x height, `pitch` bytes per row). False if
 // it can't be made within the beacon's limits.
-bool guest_card_png(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, GuestCardPixels format,
+bool guest_card_png(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, FramePixelFormat format,
                     std::vector<uint8_t>* png);
 
 enum class GuestCardState
