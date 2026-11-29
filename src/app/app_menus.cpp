@@ -18,6 +18,7 @@
 #include "pair_window.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "platform.h"
 #include "pixel_font_imgui.h"
 #include "settings_window.h"
 
@@ -33,7 +34,12 @@
 
 static bool menu_item_listed(int32_t menu, int32_t item, bool running)
 {
-    return running || menus_item_shown(menu, item) != MenuShown::with_game;
+    MenuShown shown = menus_item_shown(menu, item);
+    if (shown == MenuShown::with_core_manager)
+    {
+        return PICCOLO_HAS_CORE_MANAGER;
+    }
+    return running || shown != MenuShown::with_game;
 }
 
 // piccolo's menus (menus.h) as retroui's menu bar takes them: RECENT first

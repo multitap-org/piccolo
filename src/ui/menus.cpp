@@ -41,13 +41,11 @@ static const MenuItem CONFIG_ITEMS[] = {
     { Str::menu_input,     MenuAction::input,     MenuShown::always },
 };
 
-// Tools: the game's DVR, the core tools, then the network tools. The browser
-// has no CORE MANAGER: its core is linked into the page's program.
+// Tools: the game's DVR, the core tools, then the network tools. Where there
+// is no CORE MANAGER (platform.h) its item is not listed.
 static const MenuItem TOOLS_ITEMS[] = {
     { Str::menu_game_dvr,        MenuAction::game_dvr,        MenuShown::greyed_no_game },
-#if !defined(__EMSCRIPTEN__)
-    { Str::menu_cores,           MenuAction::cores,           MenuShown::always },
-#endif
+    { Str::menu_cores,           MenuAction::cores,           MenuShown::with_core_manager },
     { Str::menu_options_manager, MenuAction::options_manager, MenuShown::always },
     { Str::menu_tools,           MenuAction::separator,       MenuShown::always },
     { Str::menu_pair,            MenuAction::pair,            MenuShown::always },

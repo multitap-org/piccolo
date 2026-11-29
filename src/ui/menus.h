@@ -63,6 +63,7 @@ enum class MenuShown
     always,
     with_game,       // hidden while no game runs
     greyed_no_game,  // greyed out while no game runs (people see where it is)
+    with_core_manager,   // listed only where the platform has a CORE MANAGER (platform.h)
 };
 
 int32_t     menus_count();
