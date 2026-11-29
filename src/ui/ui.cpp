@@ -129,7 +129,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     // After SETTINGS, so CHOOSE FOLDER opened from it is drawn on top.
     file_picker_draw(windows->picker, &view->picker, pixel_font, scale, &actions->picker);
     quick_menu_draw(windows->quick, &view->quick, pixel_font, scale, &actions->quick);
-    core_config_window_draw(windows->config, windows->options_ui, &view->config, pixel_font, scale, &actions->config);
+    core_config_window_draw(windows->config, windows->remap_capture, windows->macro_recorder, windows->options_ui, &view->config, pixel_font, scale, &actions->config);
     // CORE CONFIGURATION > SHADER > CHOOSE's picker, over that window.
     file_picker_draw(windows->shader_picker, &view->shader_picker, pixel_font, scale, &actions->shader_picker);
     ports_widget_draw_board(windows->ports, &view->ports_board, pixel_font, scale, &actions->ports);
@@ -150,7 +150,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         guest_window_draw(windows->guest, &view->guest, pixel_font, scale, &actions->guest);
     }
-    input_window_draw(windows->input, &view->input, pixel_font, scale, &actions->input);
+    input_window_draw(windows->input, windows->bind_capture, &view->input, pixel_font, scale, &actions->input);
     map_window_draw(windows->map, &view->map, pixel_font, scale, &actions->map);
     if (view->safe_start_shown)
     {

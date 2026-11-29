@@ -16,15 +16,18 @@
 // in the game (step 5). Binding changes mark the window dirty (piccolo
 // saves settings/input.cfg); the settings go to piccolo.cfg.
 //
-// Split like every window: input_window_update runs a SET / BIND ALL in
-// progress (no GUI), input_window_state fills what the window shows,
-// input_window_draw draws it and records what was pressed, and
-// input_window_apply changes the bindings, devices and settings (no GUI).
+// Split like every window: input_window_update writes what a SET / BIND ALL
+// in progress takes (no GUI; the process itself is bind_capture.h's, the
+// window keeps the controller and the backup CANCEL goes back to),
+// input_window_state fills what the window shows, input_window_draw draws it
+// and records what was pressed, and input_window_apply changes the bindings,
+// devices and settings (no GUI).
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "bind_capture.h"
 #include "input_bindings.h"
 #include "input_layouts.h"
 #include "input_sdl.h"
@@ -44,16 +47,13 @@ struct InputWindow
     uint32_t     mapping = UINT32_MAX;       // the controller mapped in RETROPAD / INTERFACE / HOTKEYS (UINT32_MAX: port 1's)
     bool         mapping_picked = false;     // picked in its list: stays; else it follows port 1 (who joins it)
 
-    bool        capturing = false;           // SET: waiting for a key or button
-    InputAction capture_action = InputAction::pad_b;
-    uint32_t    capture_row = 0;             // the row (source) being set; its count = a new row (+)
+    // A SET / BIND ALL in progress is the BindCapture handed to the
+    // functions (its row is the one being set; its count = a new row (+));
+    // its target is this controller.
     uint32_t    capture_controller = 0;
     InputBindingSet capture_backup;          // the controller's bindings as the SET / BIND ALL began (CANCEL)
     InputAction pad_action = InputAction::count;   // the row the floating pad shows (focused or hovered)
     uint32_t    pad_row = 0;
-    uint64_t    capture_started_ms = 0;
-    bool        bind_all = false;            // BIND ALL: go on to the next action...
-    InputAction bind_all_last = InputAction::pad_b;   // ...up to this one
 
     // DEVICES > MAP...: this joystick. Kept here: piccolo opens MAP CONTROLLER
     // from its input step (with the offers), on the next frame.
@@ -74,7 +74,6 @@ struct InputWindowState
     const char*         game_name = "";
     const InputLayouts* layouts = nullptr;   // the controllers' button names
     uint64_t            now_ms = 0;
-    uint64_t            press_ms = 0;        // TIME TO PRESS (SET's countdown)
     // A SET / BIND ALL in progress: the control being held, and how far.
     bool                holding = false;
     InputSource         held = {};
@@ -138,21 +137,22 @@ enum class InputWindowRequest
 void input_window_open(InputWindow* window);
 
 // Every frame, before the state (and while closed: a SET / BIND ALL in
-// progress stops): runs a SET / BIND ALL in progress.
-void input_window_update(InputWindow* window, InputSystem* input, uint64_t now_ms);
+// progress stops): runs the SET / BIND ALL in `capture` and writes the
+// control it takes.
+void input_window_update(InputWindow* window, BindCapture* capture, InputSystem* input, uint64_t now_ms);
 
 void input_window_state(InputWindowState* state, const InputSystem* input, const InputSdl* sdl,
                         const Localization* strings, const Settings* settings, const char* core_name,
                         const char* game_name, const InputLayouts* layouts, uint64_t now_ms);
 
 // Draws the window while open.
-void input_window_draw(InputWindow* window, const InputWindowState* state, RetroUiFont* pixel_font, int32_t scale,
-                       InputWindowAction* action);
+void input_window_draw(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
+                       RetroUiFont* pixel_font, int32_t scale, InputWindowAction* action);
 
 // The settings row's edit, and the press: bindings, devices, players, a SET
 // / BIND ALL started or cancelled. DEVICES > MAP... sets window->map_request.
-InputWindowRequest input_window_apply(InputWindow* window, const InputWindowAction* action, InputSystem* input,
-                                      Settings* settings, uint64_t now_ms);
+InputWindowRequest input_window_apply(InputWindow* window, BindCapture* capture, const InputWindowAction* action,
+                                      InputSystem* input, Settings* settings, uint64_t now_ms);
 
 // A gamepad's layout (its appearance, as kept in its profile), or nullptr
 // when it has none (never mapped, declined, or a layout that's gone).

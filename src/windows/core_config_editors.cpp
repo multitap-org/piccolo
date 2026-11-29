@@ -1,101 +1,7 @@
-// The combos and macros of CONTROLS' remap view: the macro recorder (GET
-// READY, then the RetroPad changes as steps), the combo editor, the macro
-// editor, and saving what they made.
+// The combos and macros of CONTROLS' remap view: the combo editor, the macro
+// editor (its RECORD is macro_recorder.h's), and saving what they made.
 
 #include "core_config_editors.h"
-
-constexpr uint64_t MACRO_GET_READY_MS = 3000;
-constexpr uint64_t MACRO_IDLE_STOP_MS = 1000;   // nothing held this long after a press: done
-constexpr uint64_t MACRO_RECORD_MAX_MS = 10000;
-constexpr uint16_t MACRO_FRAMES_MAX = 9999;
-
-// --- The macro recorder -----------------------------------------------------
-
-// The recording as steps (frames at the core's rate), replacing the macro's.
-void macro_record_finish(CoreConfigWindow* config, InputSystem* input, const LibretroHost* host, uint64_t now_ms)
-{
-    config->macro_record = 0;
-    input->suspended = false;
-    std::vector<uint64_t>* times = &config->macro_record_times;
-    std::vector<uint16_t>* buttons = &config->macro_record_buttons;
-    if (times->empty())
-    {
-        return;   // nothing was pressed
-    }
-    times->push_back(now_ms);   // the end of the last change
-    buttons->push_back(0);
-    double fps = host != nullptr && host->av_info.timing.fps > 1.0 ? host->av_info.timing.fps : 60.0;
-    std::vector<InputMacroStep> steps;
-    for (size_t i = 0; i + 1 < times->size(); i++)
-    {
-        uint64_t from = static_cast<uint64_t>(static_cast<double>((*times)[i] - (*times)[0]) * fps / 1000.0 + 0.5);
-        uint64_t to = static_cast<uint64_t>(static_cast<double>((*times)[i + 1] - (*times)[0]) * fps / 1000.0 + 0.5);
-        if (to <= from)
-        {
-            continue;   // shorter than a frame
-        }
-        uint64_t frames = to - from;
-        if (!steps.empty() && steps.back().buttons == (*buttons)[i])
-        {
-            frames += steps.back().frames;
-            steps.pop_back();
-        }
-        InputMacroStep step = {};
-        step.buttons = (*buttons)[i];
-        step.frames = static_cast<uint16_t>(frames < MACRO_FRAMES_MAX ? frames : MACRO_FRAMES_MAX);
-        steps.push_back(step);
-    }
-    while (!steps.empty() && steps.back().buttons == 0)
-    {
-        steps.pop_back();   // the wait at the end
-    }
-    config->macro_edit_steps = steps;
-    config->macro_edit_selected = -1;
-}
-
-void macro_record_cancel(CoreConfigWindow* config, InputSystem* input)
-{
-    if (config->macro_record != 0)
-    {
-        config->macro_record = 0;
-        input->suspended = false;
-    }
-}
-
-// The recorder, a frame: GET READY (the router suspended, so the presses
-// only go here), then the controller's RetroPad changes until it rests.
-void macro_record_run(CoreConfigWindow* config, InputSystem* input, const LibretroHost* host, uint64_t now_ms)
-{
-    if (config->macro_record == 0)
-    {
-        return;
-    }
-    uint64_t now = now_ms;
-    if (config->macro_record == 1)
-    {
-        if (now - config->macro_record_ms >= MACRO_GET_READY_MS)
-        {
-            config->macro_record = 2;
-            config->macro_record_ms = now;
-        }
-        return;
-    }
-    uint16_t held = input_controller_pad_buttons(input, config->remap_controller, config->remap_port);
-    uint16_t last = config->macro_record_buttons.empty() ? 0 : config->macro_record_buttons.back();
-    if (held != last)
-    {
-        config->macro_record_times.push_back(now);   // (the first press starts it)
-        config->macro_record_buttons.push_back(held);
-        config->macro_record_ms = now;
-    }
-    bool started = !config->macro_record_times.empty();
-    if ((started && held == 0 && now - config->macro_record_ms >= MACRO_IDLE_STOP_MS) ||
-        (started && now - config->macro_record_times[0] >= MACRO_RECORD_MAX_MS) ||
-        (!started && now - config->macro_record_ms >= MACRO_RECORD_MAX_MS))
-    {
-        macro_record_finish(config, input, host, held == 0 ? config->macro_record_ms : now);
-    }
-}
 
 // --- Names as shown ---------------------------------------------------------
 
@@ -286,21 +192,21 @@ static bool frames_field(const char* id, int32_t* value, float width)
 // steps (frames, EDIT for its buttons, move, remove), + STEP, + PAUSE,
 // RECORD, CHANGE STEPS / PAUSES TO. The steps being edited are the window's
 // own; RECORD, STOP, SAVE and DELETE are done by core_config_window_apply.
-static void draw_macro_editor(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
-                              float label_width, CoreConfigWindowAction* action)
+static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* recorder, const CoreConfigWindowState* state,
+                              const std::vector<RemapControl>& controls, float label_width, CoreConfigWindowAction* action)
 {
     const InputSystem* input = state->input;
     const Localization* strings = state->strings;
     std::vector<InputMacroStep>* steps = &config->macro_edit_steps;
     float frames_width = retro_ui_number_field_width("9999");
-    if (config->macro_record != 0)
+    if (recorder->state != MacroRecording::off)
     {
         config->macro_record_seen = true;
         // Recording: only what it's doing, and STOP.
         char text[160] = {};
-        if (config->macro_record == 1)
+        if (recorder->state == MacroRecording::getting_ready)
         {
-            uint64_t left = (MACRO_GET_READY_MS - (state->now_ms - config->macro_record_ms) + 999) / 1000;
+            uint64_t left = macro_recorder_seconds_left(recorder, state->now_ms);
             std::snprintf(text, sizeof(text), "%s %u", piccolo_text(strings, Str::remap_macro_get_ready), static_cast<unsigned>(left));
         }
         else
@@ -511,7 +417,7 @@ static void draw_macro_editor(CoreConfigWindow* config, const CoreConfigWindowSt
 // The macro editor as a modal (B / Escape = CANCEL; while recording, it
 // stops that only). A recording left when it closes is cancelled by
 // core_config_window_apply.
-void draw_macro_modal(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
+void draw_macro_modal(CoreConfigWindow* config, const MacroRecorder* recorder, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
                       float label_width, CoreConfigWindowAction* action)
 {
     float screen_width = 0.0f;
@@ -525,7 +431,7 @@ void draw_macro_modal(CoreConfigWindow* config, const CoreConfigWindowState* sta
     {
         if (retro_ui_key_pressed(RetroUiKey::escape, true))
         {
-            if (config->macro_record != 0)
+            if (recorder->state != MacroRecording::off)
             {
                 action->press = CoreConfigPress::macro_cancel_record;
             }
@@ -536,7 +442,7 @@ void draw_macro_modal(CoreConfigWindow* config, const CoreConfigWindowState* sta
         }
         else
         {
-            draw_macro_editor(config, state, controls, label_width, action);
+            draw_macro_editor(config, recorder, state, controls, label_width, action);
         }
         if (!config->macro_editing)
         {

@@ -14,7 +14,7 @@ void core_config_window_open(CoreConfigWindow* config)
     config->select_tab = true;   // back on the tab it was closed on
     config->shader_choose_scope = true;
     config->remap = false;
-    // capturing / bind_all stay: they are not ours to clear here (the input
+    // A SET / BIND ALL waiting stays: it is not ours to clear here (the input
     // capture would stay on and pause every controller). The remap view is
     // closed, so drop_unseen_capture cancels the capture on the next apply.
     config->pad_action = InputAction::count;
@@ -38,9 +38,9 @@ void core_config_window_open_remap(CoreConfigWindow* config, uint32_t port, uint
     config->remap_controller = controller;
 }
 
-bool core_config_window_sub_view(const CoreConfigWindow* config)
+bool core_config_window_sub_view(const CoreConfigWindow* config, const BindCapture* capture)
 {
-    return config->open && config->tab == CoreConfigTab::controls && config->remap && !config->capturing;
+    return config->open && config->tab == CoreConfigTab::controls && config->remap && !capture->active;
 }
 
 void core_config_window_close_sub_view(CoreConfigWindow* config)
@@ -50,9 +50,9 @@ void core_config_window_close_sub_view(CoreConfigWindow* config)
 
 // --- Every frame: update and state ------------------------------------------
 
-void core_config_window_update(CoreConfigWindow* config, InputSystem* input, const LibretroHost* host,
-                               const Settings* settings, const Localization* strings, const char* core_name,
-                               const char* game_name, uint64_t now_ms)
+void core_config_window_update(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
+                               InputSystem* input, const LibretroHost* host, const Settings* settings,
+                               const char* core_name, const char* game_name, uint64_t now_ms)
 {
     if (!config->open)
     {
@@ -75,15 +75,19 @@ void core_config_window_update(CoreConfigWindow* config, InputSystem* input, con
         config->remap = false;
         return;
     }
-    if (config->capturing)
+    if (capture->active)
     {
-        std::vector<RemapControl> controls;
-        remap_view_controls(config, host, strings, &controls);
-        remap_run_capture(config, input, now_ms, controls);
+        remap_run_capture(config, capture, input, now_ms);
     }
     if (config->macro_editing)
     {
-        macro_record_run(config, input, host, now_ms);
+        // The steps recorded replace the macro's.
+        if (macro_recorder_update(recorder, input, config->remap_controller, config->remap_port,
+                                  macro_recorder_fps(host != nullptr ? host->av_info.timing.fps : 0.0), now_ms,
+                                  &config->macro_edit_steps))
+        {
+            config->macro_edit_selected = -1;
+        }
     }
 }
 
@@ -117,7 +121,6 @@ void core_config_window_state(CoreConfigWindowState* state, const CoreConfigWind
     {
         return;
     }
-    state->press_ms = input->settings.press_ms;
     state->holding = input_capture_candidate(input, &state->held);
     state->hold_progress = input_capture_hold_progress(input, now_ms);
     state->remap_valid = config->remap && remap_valid(config, input, host);
@@ -184,11 +187,12 @@ static void right_align(float width)
 // says who is on it): its CORE DEVICE, its controllers (N:N) with REMAP and
 // UNASSIGN (that port only), ADD (any connected controller not on it), MOVE
 // UP / MOVE DOWN (the whole port). START on a controller joins it.
-static void draw_controls_tab(CoreConfigWindow* config, const CoreConfigWindowState* state, float block, CoreConfigWindowAction* action)
+static void draw_controls_tab(CoreConfigWindow* config, const BindCapture* capture, const MacroRecorder* recorder,
+                              const CoreConfigWindowState* state, float block, CoreConfigWindowAction* action)
 {
     if (config->remap)
     {
-        draw_remap(config, state, block, action);
+        draw_remap(config, capture, recorder, state, block, action);
         return;
     }
     const InputSystem* input = state->input;
@@ -375,8 +379,9 @@ static void end_tab()
     retro_ui_end_tab();
 }
 
-void core_config_window_draw(CoreConfigWindow* config, CoreOptionsUi* options_ui, const CoreConfigWindowState* state,
-                             RetroUiFont* pixel_font, int32_t scale, CoreConfigWindowAction* action)
+void core_config_window_draw(CoreConfigWindow* config, const BindCapture* capture, const MacroRecorder* recorder,
+                             CoreOptionsUi* options_ui, const CoreConfigWindowState* state, RetroUiFont* pixel_font,
+                             int32_t scale, CoreConfigWindowAction* action)
 {
     if (!config->open)
     {
@@ -442,7 +447,7 @@ void core_config_window_draw(CoreConfigWindow* config, CoreOptionsUi* options_ui
             {
                 if (state->input != nullptr)
                 {
-                    draw_controls_tab(config, state, block, action);
+                    draw_controls_tab(config, capture, recorder, state, block, action);
                 }
                 end_tab();
             }
@@ -469,8 +474,9 @@ void core_config_window_draw(CoreConfigWindow* config, CoreOptionsUi* options_ui
 
 // What the press changes: the ports (any time) and the remap (while its
 // controller and port exist).
-static void apply_press(CoreConfigWindow* config, const CoreConfigWindowAction* action, InputSystem* input,
-                        LibretroHost* host, Settings* settings, uint64_t now_ms)
+static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
+                        const CoreConfigWindowAction* action, InputSystem* input, LibretroHost* host, Settings* settings,
+                        uint64_t now_ms)
 {
     bool remap_ok = config->remap_controller < input->controllers.size() && config->remap_port < INPUT_PORT_COUNT;
     switch (action->press)
@@ -514,8 +520,7 @@ static void apply_press(CoreConfigWindow* config, const CoreConfigWindowAction* 
         case CoreConfigPress::bind_all:
             if (remap_ok)
             {
-                config->bind_all = true;
-                remap_start_capture(config, input, now_ms, action->input_action, 0);
+                remap_start_bind_all(config, capture, input, now_ms, action->bind_all_actions);
             }
             break;
         case CoreConfigPress::use_retropad:
@@ -533,16 +538,13 @@ static void apply_press(CoreConfigWindow* config, const CoreConfigWindowAction* 
             if (remap_ok)
             {
                 *remap_profile(config, input) = config->capture_backup;
-                input_capture_cancel(input);
-                config->capturing = false;
-                config->bind_all = false;
+                bind_capture_end(capture, input);
             }
             break;
         case CoreConfigPress::set:
             if (remap_ok)
             {
-                config->bind_all = false;
-                remap_start_capture(config, input, now_ms, action->input_action, action->row);
+                remap_start_capture(config, capture, input, now_ms, action->input_action, action->row);
             }
             break;
         case CoreConfigPress::clear:
@@ -567,7 +569,7 @@ static void apply_press(CoreConfigWindow* config, const CoreConfigWindowAction* 
         case CoreConfigPress::combo_set:
             if (remap_ok)
             {
-                remap_start_combo_capture(config, input, now_ms, action->combo, action->row);
+                remap_start_combo_capture(config, capture, input, now_ms, action->combo, action->row);
             }
             break;
         case CoreConfigPress::combo_clear:
@@ -591,25 +593,19 @@ static void apply_press(CoreConfigWindow* config, const CoreConfigWindowAction* 
             config->input_dirty = true;
             break;
         case CoreConfigPress::macro_record:
-            config->macro_record = 1;
-            config->macro_record_ms = now_ms;
+            macro_recorder_start(recorder, input, now_ms);
             config->macro_record_seen = true;
-            config->macro_record_times.clear();
-            config->macro_record_buttons.clear();
-            input->suspended = true;
             break;
         case CoreConfigPress::macro_stop:
-            if (config->macro_record == 2)
+            // Recording: the steps replace the macro's; getting ready: cancelled.
+            if (macro_recorder_stop(recorder, input, macro_recorder_fps(host != nullptr ? host->av_info.timing.fps : 0.0),
+                                    now_ms, &config->macro_edit_steps))
             {
-                macro_record_finish(config, input, host, now_ms);
-            }
-            else
-            {
-                macro_record_cancel(config, input);
+                config->macro_edit_selected = -1;
             }
             break;
         case CoreConfigPress::macro_cancel_record:
-            macro_record_cancel(config, input);
+            macro_recorder_cancel(recorder, input);
             break;
     }
 }
@@ -617,24 +613,23 @@ static void apply_press(CoreConfigWindow* config, const CoreConfigWindowAction* 
 // A SET / BIND ALL nobody looks at any more (the window closed by any of its
 // ways, another tab, out of the remap view) is dropped: a capture left on
 // would keep every action and the game from the controller.
-static void drop_unseen_capture(CoreConfigWindow* config, InputSystem* input)
+static void drop_unseen_capture(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder, InputSystem* input)
 {
-    if (config->capturing && !config->capture_seen)
+    if (capture->active && !config->capture_seen)
     {
-        config->capturing = false;
-        config->bind_all = false;
-        input_capture_cancel(input);
+        bind_capture_end(capture, input);
     }
     config->capture_seen = false;
-    if (config->macro_record != 0 && !config->macro_record_seen)
+    if (recorder->state != MacroRecording::off && !config->macro_record_seen)
     {
-        macro_record_cancel(config, input);   // (a recording keeps the router suspended)
+        macro_recorder_cancel(recorder, input);   // (a recording keeps the router suspended)
     }
     config->macro_record_seen = false;
 }
 
-CoreConfigRequest core_config_window_apply(CoreConfigWindow* config, const CoreConfigWindowAction* action,
-                                           InputSystem* input, LibretroHost* host, Settings* settings, uint64_t now_ms)
+CoreConfigRequest core_config_window_apply(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
+                                           const CoreConfigWindowAction* action, InputSystem* input, LibretroHost* host,
+                                           Settings* settings, uint64_t now_ms)
 {
     if (settings != nullptr)
     {
@@ -643,12 +638,12 @@ CoreConfigRequest core_config_window_apply(CoreConfigWindow* config, const CoreC
     }
     if (input != nullptr)
     {
-        apply_press(config, action, input, host, settings, now_ms);
+        apply_press(config, capture, recorder, action, input, host, settings, now_ms);
         if (!config->macro_editing)
         {
-            macro_record_cancel(config, input);   // the macro editor closed while recording
+            macro_recorder_cancel(recorder, input);   // the macro editor closed while recording
         }
-        drop_unseen_capture(config, input);
+        drop_unseen_capture(config, capture, recorder, input);
     }
     return action->choose_shader ? CoreConfigRequest::choose_shader : CoreConfigRequest::none;
 }

@@ -161,7 +161,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
             ui_toolkit_nav_key(UiNavKey::back, true);   // a list or popup closes first
             ui_toolkit_nav_key(UiNavKey::back, false);
         }
-        else if (ui_top_window(&app->ui) == UiWindow::core_config && core_config_window_sub_view(&app->modes.core_config))
+        else if (ui_top_window(&app->ui) == UiWindow::core_config && core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture))
         {
             core_config_window_close_sub_view(&app->modes.core_config);   // a view inside a window: back out of it
         }
@@ -701,7 +701,7 @@ void app_handle_events(App* app)
         }
         // While INPUT waits for a key (SET), keys are the binding's, not the menus'.
         bool key_event = event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP || event.type == SDL_EVENT_TEXT_INPUT;
-        if (!(key_event && (app->input_state.input_window.capturing || app->modes.core_config.capturing)))
+        if (!(key_event && (app->input_state.bind_capture.active || app->modes.remap_capture.active)))
         {
             app_shell_process_event(&app->shell, &event);
         }

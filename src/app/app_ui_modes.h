@@ -4,8 +4,10 @@
 
 #include <cstdint>
 
+#include "bind_capture.h"
 #include "core_config_window.h"
 #include "libretro.h"
+#include "macro_recorder.h"
 #include "quick_menu.h"
 #include "ui_mode.h"
 
@@ -20,6 +22,8 @@ struct AppModes
     UiWidget    ui_widget_applied = UiWidget::none; // the widget the windows were last set up for
     QuickMenu quick_menu;              // F1 while a game runs: the actions (a window widget)
     CoreConfigWindow core_config;      // CORE CONFIGURATION: the core's options, controls, shader (a MAIN MENU window)
+    BindCapture remap_capture;         // ...its remap view's SET / BIND ALL in progress
+    MacroRecorder macro_recorder;      // ...its macro editor's recording
 };
 
 // Windows and input grabs

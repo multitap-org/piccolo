@@ -1,13 +1,11 @@
 // CONTROLS' remap view of one port's controller: the controls it lists, the
-// remap being edited, the capture state machine behind SET and BIND ALL,
-// and the rows it draws (controls, turbo, combos, macros).
+// remap being edited, the SET and BIND ALL it runs (bind_capture.h's process;
+// the target and what it writes are here), and the rows it draws (controls,
+// turbo, combos, macros).
 
 #include "core_config_remap.h"
 
 #include "core_config_editors.h"
-
-constexpr uint64_t REMAP_COOL_OFF_MS = 500;   // BIND ALL: before taking the next control
-constexpr uint16_t HID_ESCAPE_KEY = 41;
 
 // --- The controls the remap lists -------------------------------------------
 
@@ -273,11 +271,12 @@ void clear_combo_row(CoreConfigWindow* config, InputSystem* input, const std::st
     }
 }
 
-// --- The capture state machine (SET, BIND ALL) ------------------------------
+// --- SET and BIND ALL -------------------------------------------------------
 
 // The captured source becomes this action's binding for the core and device.
 // The captured source on `row` (BIND ALL: alone).
-static void remap_set(CoreConfigWindow* config, InputSystem* input, InputAction action, uint32_t row, InputSource source)
+static void remap_set(CoreConfigWindow* config, const BindCapture* capture, InputSystem* input, InputAction action,
+                      uint32_t row, InputSource source)
 {
     if (!config->capture_combo.empty())
     {
@@ -285,7 +284,7 @@ static void remap_set(CoreConfigWindow* config, InputSystem* input, InputAction 
         return;
     }
     InputBindingOverride* change = remap_override(config, input, action);
-    if (config->bind_all)
+    if (capture->all)
     {
         for (uint32_t s = 0; s < INPUT_SOURCES_PER_ACTION; s++)
         {
@@ -300,75 +299,65 @@ static void remap_set(CoreConfigWindow* config, InputSystem* input, InputAction 
     input_sources_set(change->sources, row, source);
 }
 
-void remap_start_capture(CoreConfigWindow* config, InputSystem* input, uint64_t now_ms, InputAction action, uint32_t row)
+// What BIND ALL goes through, in the list's order: from the first control up
+// to (not including) TURBO's.
+void remap_bind_all_actions(const std::vector<RemapControl>& controls, std::vector<InputAction>* actions)
 {
-    if (!config->capturing)
+    actions->clear();
+    for (size_t i = 0; i < controls.size() && (i == 0 || controls[i].action != InputAction::pad_turbo); i++)
+    {
+        actions->push_back(controls[i].action);
+    }
+}
+
+// SET / + (BIND ALL: see remap_start_bind_all).
+void remap_start_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
+                         InputAction action, uint32_t row)
+{
+    if (!capture->active)
     {
         config->capture_backup = *remap_profile(config, input);   // a new pass: CANCEL goes back to this
     }
-    config->capturing = true;
-    config->capture_action = action;
     config->capture_combo.clear();
-    config->capture_row = row;
-    config->capture_started_ms = now_ms;
     config->capture_seen = true;
-    input_capture_begin(input, input->controllers[config->remap_controller].device_id);
+    bind_capture_start(capture, input, input->controllers[config->remap_controller].device_id, action, row, now_ms);
+}
+
+// BIND ALL over `actions`.
+void remap_start_bind_all(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
+                          const std::vector<InputAction>& actions)
+{
+    if (actions.empty())
+    {
+        return;
+    }
+    if (!capture->active)
+    {
+        config->capture_backup = *remap_profile(config, input);
+    }
+    config->capture_combo.clear();
+    config->capture_seen = true;
+    bind_capture_start_all(capture, input, input->controllers[config->remap_controller].device_id, actions.data(),
+                           static_cast<uint32_t>(actions.size()), now_ms);
 }
 
 // SET / + on a combo's row.
-void remap_start_combo_capture(CoreConfigWindow* config, InputSystem* input, uint64_t now_ms, const std::string& combo,
-                               uint32_t row)
+void remap_start_combo_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
+                               const std::string& combo, uint32_t row)
 {
-    config->bind_all = false;
-    remap_start_capture(config, input, now_ms, InputAction::count, row);
+    remap_start_capture(config, capture, input, now_ms, InputAction::count, row);
     config->capture_combo = combo;
 }
 
-// The next control of a BIND ALL (in the list's order), or the end.
-static void remap_next(CoreConfigWindow* config, InputSystem* input, uint64_t now_ms, const std::vector<RemapControl>& controls)
+void remap_run_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms)
 {
-    if (config->bind_all && config->capture_combo.empty())
-    {
-        for (size_t i = 0; i + 1 < controls.size() && controls[i + 1].action != InputAction::pad_turbo; i++)
-        {
-            if (controls[i].action == config->capture_action)
-            {
-                remap_start_capture(config, input, now_ms, controls[i + 1].action, 0);
-                return;
-            }
-        }
-    }
-    config->bind_all = false;
-    config->capturing = false;
-    input_capture_cancel(input);
-}
-
-void remap_run_capture(CoreConfigWindow* config, InputSystem* input, uint64_t now_ms, const std::vector<RemapControl>& controls)
-{
-    if (!config->capturing)
-    {
-        return;
-    }
-    uint64_t since = now_ms - config->capture_started_ms;
     InputSource source = {};
-    if ((!config->bind_all || since >= REMAP_COOL_OFF_MS) && input_capture_poll(input, now_ms, &source))
+    if (bind_capture_update(capture, input, now_ms, &source) != BindCaptured::source)
     {
-        if (source.type == InputSourceType::key && source.code == HID_ESCAPE_KEY)
-        {
-            config->bind_all = false;
-            config->capturing = false;
-            return;
-        }
-        remap_set(config, input, config->capture_action, config->capture_row, source);
-        remap_next(config, input, now_ms, controls);
         return;
     }
-    InputSource held = {};
-    bool holding = input_capture_candidate(input, &held);   // no time-out while a control is being held
-    if (!input->capture.active || (!holding && since > input->settings.press_ms + (config->bind_all ? REMAP_COOL_OFF_MS : 0)))
-    {
-        remap_next(config, input, now_ms, controls);
-    }
+    remap_set(config, capture, input, bind_capture_action(capture), capture->row, source);
+    bind_capture_next(capture, input, now_ms);
 }
 
 // --- Drawing: SCOPE and CORE DEVICE -----------------------------------------
@@ -487,7 +476,7 @@ static bool remap_section(CoreConfigWindow* config, int32_t index, const char* l
 // Rows of controls: each with its inputs (one a row), + / SET / CLEAR, and
 // for a stick direction the percent of a key or button on it. A row with
 // turbo says so.
-static void draw_action_rows(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
+static void draw_action_rows(CoreConfigWindow* config, const BindCapture* capture, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
                              float label_width, CoreConfigWindowAction* action)
 {
     const Localization* strings = state->strings;
@@ -505,15 +494,15 @@ static void draw_action_rows(CoreConfigWindow* config, const CoreConfigWindowSta
         InputAction input_action = controls[i].action;
         uint32_t index = static_cast<uint32_t>(input_action);
         const InputSource* sources = state->remap_effective.sources[index];
-        bool waiting = config->capturing && config->capture_combo.empty() && config->capture_action == input_action;
+        bool waiting = capture->active && config->capture_combo.empty() && bind_capture_action(capture) == input_action;
         // A stick direction: a key or button on it pushes it a set amount (the percent).
         bool analog = index >= static_cast<uint32_t>(InputAction::pad_left_x_plus) &&
                       index <= static_cast<uint32_t>(InputAction::pad_right_y_minus);
         uint32_t count = input_sources_count(sources);
         uint32_t rows = count > 0 ? count : 1;
-        if (waiting && config->capture_row >= rows)
+        if (waiting && capture->row >= rows)
         {
-            rows = config->capture_row + 1;   // + : the new row, waiting
+            rows = capture->row + 1;   // + : the new row, waiting
         }
         retro_ui_push_index(index);
         for (uint32_t r = 0; r < rows; r++)
@@ -539,7 +528,7 @@ static void draw_action_rows(CoreConfigWindow* config, const CoreConfigWindowSta
             InputSource source = r < count ? sources[r] : InputSource{};
             bool digital = source.type == InputSourceType::key || source.type == InputSourceType::button ||
                            source.type == InputSourceType::mouse;
-            bool being_set = waiting && config->capture_row == r;
+            bool being_set = waiting && capture->row == r;
             bool show_percent = analog && digital && !being_set;
             bool show_turbo = source.turbo > 0 && !being_set;
             float turbo_width = retro_ui_text_width(turbo_note) + retro_ui_text_width("()");
@@ -548,9 +537,7 @@ static void draw_action_rows(CoreConfigWindow* config, const CoreConfigWindowSta
             retro_ui_same_line_at(label_width);
             if (being_set)
             {
-                uint64_t elapsed = state->now_ms - config->capture_started_ms;
-                uint64_t total = state->press_ms + (config->bind_all ? REMAP_COOL_OFF_MS : 0);
-                uint64_t left = elapsed < total ? (total - elapsed + 999) / 1000 : 0;
+                uint64_t left = bind_capture_seconds_left(capture, state->input, state->now_ms);
                 input_window_draw_waiting(pad != nullptr && pad->kind == InputDeviceKind::keyboard, left,
                                           state->hold_progress, strings);
                 retro_ui_scroll_here();   // BIND ALL: keep it in view
@@ -576,7 +563,7 @@ static void draw_action_rows(CoreConfigWindow* config, const CoreConfigWindowSta
                 std::snprintf(current, sizeof(current), "%u%%", static_cast<unsigned>(source.percent));
                 retro_ui_same_line_at(buttons_x - spacing - percent_width);
                 retro_ui_next_width(percent_width);
-                retro_ui_begin_disabled(config->capturing);
+                retro_ui_begin_disabled(capture->active);
                 if (retro_ui_begin_choice("percent", current))
                 {
                     for (uint32_t p = 10; p <= 100; p += 10)
@@ -597,7 +584,7 @@ static void draw_action_rows(CoreConfigWindow* config, const CoreConfigWindowSta
                 retro_ui_end_disabled();
             }
             retro_ui_same_line_at(buttons_x > retro_ui_cursor_x() ? buttons_x : 0.0f);
-            retro_ui_begin_disabled(config->capturing);
+            retro_ui_begin_disabled(capture->active);
             if (r == 0)
             {
                 retro_ui_begin_disabled(count == 0 || count >= INPUT_SOURCES_PER_ACTION);
@@ -642,7 +629,7 @@ static void draw_action_rows(CoreConfigWindow* config, const CoreConfigWindowSta
 }
 
 // TURBO: each key or button row of a RetroPad button, with its TURBO box.
-static void draw_turbo_rows(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
+static void draw_turbo_rows(CoreConfigWindow* config, const BindCapture* capture, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
                             float label_width, CoreConfigWindowAction* action)
 {
     const Localization* strings = state->strings;
@@ -678,7 +665,7 @@ static void draw_turbo_rows(CoreConfigWindow* config, const CoreConfigWindowStat
             input_window_draw_sources(state->sdl, state->remap_pad, state->remap_layout, state->remap_profile, one,
                                       box_x - spacing - retro_ui_cursor_x(), strings);
             retro_ui_same_line_at(box_x);
-            retro_ui_begin_disabled(config->capturing);
+            retro_ui_begin_disabled(capture->active);
             bool turbo = source.turbo > 0;
             if (retro_ui_checkbox(turbo_label, &turbo))
             {
@@ -702,7 +689,7 @@ static void draw_turbo_rows(CoreConfigWindow* config, const CoreConfigWindowStat
 
 // COMBOS / MACROS (`macros`): the core's, each bound to inputs in this
 // remap like a control (+ / SET / CLEAR), EDIT to change it; + NEW.
-static void draw_combo_rows(CoreConfigWindow* config, const CoreConfigWindowState* state, bool macros,
+static void draw_combo_rows(CoreConfigWindow* config, const BindCapture* capture, const CoreConfigWindowState* state, bool macros,
                             const std::vector<RemapControl>& controls, float label_width, CoreConfigWindowAction* action)
 {
     const InputSystem* input = state->input;
@@ -730,12 +717,12 @@ static void draw_combo_rows(CoreConfigWindow* config, const CoreConfigWindowStat
         const InputComboBinding* binding = combo_binding_of(active, id);
         InputSource none[INPUT_SOURCES_PER_ACTION] = {};
         const InputSource* sources = binding != nullptr ? binding->sources : none;
-        bool waiting = config->capturing && config->capture_combo == id;
+        bool waiting = capture->active && config->capture_combo == id;
         uint32_t count = input_sources_count(sources);
         uint32_t rows = count > 0 ? count : 1;
-        if (waiting && config->capture_row >= rows)
+        if (waiting && capture->row >= rows)
         {
-            rows = config->capture_row + 1;
+            rows = capture->row + 1;
         }
         std::string label = combo != nullptr ? combo_label(combo, controls, strings) : macro_label(macro, strings);
         retro_ui_push_id(("combo/" + id).c_str());
@@ -753,11 +740,9 @@ static void draw_combo_rows(CoreConfigWindow* config, const CoreConfigWindowStat
             }
             float buttons_x = retro_ui_right_edge() - (r == 0 ? first_buttons : row_buttons);
             retro_ui_same_line_at(label_width);
-            if (waiting && config->capture_row == r)
+            if (waiting && capture->row == r)
             {
-                uint64_t elapsed = state->now_ms - config->capture_started_ms;
-                uint64_t total_ms = state->press_ms;
-                uint64_t left = elapsed < total_ms ? (total_ms - elapsed + 999) / 1000 : 0;
+                uint64_t left = bind_capture_seconds_left(capture, state->input, state->now_ms);
                 input_window_draw_waiting(pad != nullptr && pad->kind == InputDeviceKind::keyboard, left,
                                           state->hold_progress, strings);
                 retro_ui_scroll_here();
@@ -770,7 +755,7 @@ static void draw_combo_rows(CoreConfigWindow* config, const CoreConfigWindowStat
                                           buttons_x - spacing - retro_ui_cursor_x(), strings);
             }
             retro_ui_same_line_at(buttons_x > retro_ui_cursor_x() ? buttons_x : 0.0f);
-            retro_ui_begin_disabled(config->capturing);
+            retro_ui_begin_disabled(capture->active);
             if (r == 0)
             {
                 if (retro_ui_button(edit))
@@ -821,7 +806,7 @@ static void draw_combo_rows(CoreConfigWindow* config, const CoreConfigWindowStat
         }
         retro_ui_pop_id();
     }
-    retro_ui_begin_disabled(config->capturing);
+    retro_ui_begin_disabled(capture->active);
     if (retro_ui_button(piccolo_text(strings, macros ? Str::remap_macro_new : Str::remap_combo_new)))
     {
         if (macros)
@@ -843,7 +828,8 @@ static void draw_combo_rows(CoreConfigWindow* config, const CoreConfigWindowStat
 // open at a time. A joypad port: MAPPING (BIND ALL, DEFAULT ALL, CANCEL and
 // its controls), TURBO, COMBOS, MACROS. A mouse or lightgun port: only its
 // own controls.
-void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, float block, CoreConfigWindowAction* action)
+void draw_remap(CoreConfigWindow* config, const BindCapture* capture, const MacroRecorder* recorder,
+                const CoreConfigWindowState* state, float block, CoreConfigWindowAction* action)
 {
     const InputSystem* input = state->input;
     const Localization* strings = state->strings;
@@ -853,7 +839,7 @@ void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, fl
         config->remap = false;
         return;
     }
-    if (config->capturing)
+    if (capture->active)
     {
         config->capture_seen = true;   // (else core_config_window_apply drops it)
     }
@@ -868,7 +854,7 @@ void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, fl
     char title[300] = {};
     std::snprintf(title, sizeof(title), piccolo_text(strings, Str::remap_title),
                   input_controller_label(input, config->remap_controller).c_str(), device != nullptr ? device : "RETROPAD");
-    retro_ui_begin_disabled(config->capturing);
+    retro_ui_begin_disabled(capture->active);
     bool back = retro_ui_button(piccolo_text(strings, Str::map_back));
     retro_ui_item_tooltip(piccolo_text(strings, Str::remap_back_help));
     retro_ui_end_disabled();
@@ -882,7 +868,7 @@ void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, fl
         return;
     }
     retro_ui_separator_text(title);
-    retro_ui_begin_disabled(config->capturing || config->combo_editing);
+    retro_ui_begin_disabled(capture->active || config->combo_editing);
     draw_remap_scope(state, 100.0f * block, action);
     draw_device_combo(state, config->remap_port, 100.0f * block, action);
     retro_ui_end_disabled();
@@ -894,18 +880,18 @@ void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, fl
     // window's width), with where the control being bound (or the row in
     // focus) is now.
     bool show_pad = pad != nullptr && pad->kind == InputDeviceKind::gamepad;
-    InputAction shown = config->capturing ? config->capture_action : config->pad_action;
-    std::string shown_combo = config->capturing ? config->capture_combo : config->pad_combo;
+    InputAction shown = capture->active ? bind_capture_action(capture) : config->pad_action;
+    std::string shown_combo = capture->active ? config->capture_combo : config->pad_combo;
     InputMapControl lit = InputMapControl::count;
     bool minus = false;
     uint32_t shown_index = static_cast<uint32_t>(shown);
-    if (config->capturing && state->holding)
+    if (capture->active && state->holding)
     {
         // Being held to be bound: that one (let go sooner and it isn't taken).
         lit = input_map_control_for_source(state->held);
         minus = state->held.type == InputSourceType::axis_minus;
     }
-    uint32_t shown_row = config->capturing ? config->capture_row : config->pad_row;
+    uint32_t shown_row = capture->active ? capture->row : config->pad_row;
     if (lit == InputMapControl::count && !shown_combo.empty() && shown_row < INPUT_SOURCES_PER_ACTION)
     {
         const InputComboBinding* binding = combo_binding_of(state->remap_active, shown_combo);
@@ -930,7 +916,7 @@ void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, fl
         if (remap_section(config, 0, piccolo_text(strings, lightgun_port ? Str::remap_lightgun : Str::remap_mouse), "",
                           Str::remap_cursor_help, strings, 0))
         {
-            draw_action_rows(config, state, controls, label_width, action);
+            draw_action_rows(config, capture, state, controls, label_width, action);
         }
     }
     else
@@ -950,11 +936,11 @@ void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, fl
         }
         if (remap_section(config, 0, piccolo_text(strings, Str::remap_mapping), "", Str::input_bind_all_help, strings, section_chars))
         {
-            retro_ui_begin_disabled(config->capturing);
+            retro_ui_begin_disabled(capture->active);
             if (retro_ui_button(piccolo_text(strings, Str::input_bind_all)) && !controls.empty())
             {
                 action->press = CoreConfigPress::bind_all;
-                action->input_action = controls[0].action;
+                remap_bind_all_actions(controls, &action->bind_all_actions);
             }
             retro_ui_item_tooltip(piccolo_text(strings, Str::input_bind_all_help));
             retro_ui_same_line();
@@ -966,14 +952,14 @@ void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, fl
             retro_ui_end_disabled();
             // CANCEL: stops a SET / BIND ALL and puts back what it changed.
             retro_ui_same_line();
-            retro_ui_begin_disabled(!config->capturing);
+            retro_ui_begin_disabled(!capture->active);
             if (retro_ui_button(piccolo_text(strings, Str::input_cancel_binding)))
             {
                 action->press = CoreConfigPress::cancel_capture;
             }
             retro_ui_item_tooltip(piccolo_text(strings, Str::input_cancel_binding_help));
             retro_ui_end_disabled();
-            draw_action_rows(config, state, controls, label_width, action);
+            draw_action_rows(config, capture, state, controls, label_width, action);
         }
         // TURBO: how many rows have it, and its button.
         uint32_t turbo_rows = 0;
@@ -995,9 +981,9 @@ void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, fl
             std::vector<RemapControl> turbo_button;
             RemapControl button = {InputAction::pad_turbo, piccolo_text(strings, Str::input_action_pad_turbo)};
             turbo_button.push_back(button);
-            draw_action_rows(config, state, turbo_button, label_width, action);
+            draw_action_rows(config, capture, state, turbo_button, label_width, action);
             retro_ui_spacing();
-            draw_turbo_rows(config, state, controls, label_width, action);
+            draw_turbo_rows(config, capture, state, controls, label_width, action);
         }
         uint32_t combos = 0;
         uint32_t macros = 0;
@@ -1013,18 +999,18 @@ void draw_remap(CoreConfigWindow* config, const CoreConfigWindowState* state, fl
         if (remap_section(config, 2, piccolo_text(strings, Str::remap_combos), combos > 0 ? summary : "", Str::remap_combos_help,
                           strings, section_chars))
         {
-            draw_combo_rows(config, state, false, controls, label_width, action);
+            draw_combo_rows(config, capture, state, false, controls, label_width, action);
         }
         std::snprintf(summary, sizeof(summary), "%u", static_cast<unsigned>(macros));
         if (remap_section(config, 3, piccolo_text(strings, Str::remap_macros), macros > 0 ? summary : "", Str::remap_macros_help,
                           strings, section_chars))
         {
-            draw_combo_rows(config, state, true, controls, label_width, action);
+            draw_combo_rows(config, capture, state, true, controls, label_width, action);
         }
     }
     retro_ui_end_scroll_area();
     draw_combo_modal(config, state, controls, 60.0f * block, action);
-    draw_macro_modal(config, state, controls, 60.0f * block, action);
+    draw_macro_modal(config, recorder, state, controls, 60.0f * block, action);
     if (show_pad)
     {
         pad_picture_draw_floating(state->remap_layout, lit, minus, 1.25f * block);

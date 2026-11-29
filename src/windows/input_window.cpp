@@ -17,10 +17,6 @@
 #include "settings_ui.h"
 #include "ui_toolkit.h"
 
-// BIND ALL waits this long before taking the next control, so one press
-// doesn't land on two.
-constexpr uint64_t BIND_ALL_COOL_OFF_MS = 500;
-constexpr uint16_t HID_ESCAPE = 41;
 constexpr uint32_t YELLOW = 0xFFFFDC50u;     // like the lit pad
 constexpr uint32_t CLASH_RED = 0xFFE04F4Fu;   // an action sharing a control with another
 
@@ -207,80 +203,68 @@ static bool same_sources(const InputSource* a, const InputSource* b)
     return count_a == count_b;
 }
 
-static void start_capture(InputWindow* window, InputSystem* input, uint64_t now_ms, uint32_t controller,
-                          InputAction action, uint32_t row)
+// A SET (`last` is `action`) or BIND ALL (`action` to `last`, in the order of
+// InputAction) on `controller`.
+static void start_capture(InputWindow* window, BindCapture* capture, InputSystem* input, uint64_t now_ms,
+                          uint32_t controller, InputAction action, InputAction last, uint32_t row, bool all)
 {
-    if (!window->capturing)
+    if (!capture->active)
     {
         window->capture_backup = input->controllers[controller].bindings;   // a new pass: CANCEL goes back to this
     }
-    window->capturing = true;
-    window->capture_action = action;
-    window->capture_row = row;
     window->capture_controller = controller;
-    window->capture_started_ms = now_ms;
-    input_capture_begin(input, input->controllers[controller].device_id);
-}
-
-// The next action of a BIND ALL, or the end of it.
-static void next_or_stop(InputWindow* window, InputSystem* input, uint64_t now_ms)
-{
-    if (window->bind_all && window->capture_action != window->bind_all_last)
+    uint32_t device_id = input->controllers[controller].device_id;
+    if (!all)
     {
-        start_capture(window, input, now_ms, window->capture_controller,
-                      static_cast<InputAction>(static_cast<uint32_t>(window->capture_action) + 1), 0);
+        bind_capture_start(capture, input, device_id, action, row, now_ms);
         return;
     }
-    window->bind_all = false;
-    input_capture_cancel(input);
-    window->capturing = false;
+    InputAction actions[INPUT_ACTION_COUNT] = {};
+    uint32_t count = 0;
+    for (uint32_t a = static_cast<uint32_t>(action); a <= static_cast<uint32_t>(last) && count < INPUT_ACTION_COUNT; a++)
+    {
+        actions[count] = static_cast<InputAction>(a);
+        count++;
+    }
+    if (count == 0)
+    {
+        actions[0] = action;   // (`last` before `action`: only `action`)
+        count = 1;
+    }
+    bind_capture_start_all(capture, input, device_id, actions, count, now_ms);
 }
 
 // A SET / BIND ALL in progress: the next key or button binds; Escape stops;
 // 5 s without one skips (BIND ALL) or gives up (SET).
-void input_window_update(InputWindow* window, InputSystem* input, uint64_t now_ms)
+void input_window_update(InputWindow* window, BindCapture* capture, InputSystem* input, uint64_t now_ms)
 {
-    if (!window->capturing)
+    if (!capture->active)
     {
         return;
     }
     if (window->capture_controller >= input->controllers.size() || !window->open)
     {
-        window->bind_all = false;
-        input_capture_cancel(input);
-        window->capturing = false;
+        bind_capture_end(capture, input);
         return;
     }
-    uint64_t since = now_ms - window->capture_started_ms;
     InputSource source = {};
-    if ((!window->bind_all || since >= BIND_ALL_COOL_OFF_MS) && input_capture_poll(input, now_ms, &source))
+    if (bind_capture_update(capture, input, now_ms, &source) != BindCaptured::source)
     {
-        if (source.type == InputSourceType::key && source.code == HID_ESCAPE)
-        {
-            window->bind_all = false;
-            window->capturing = false;
-            return;
-        }
-        InputBindingSet* bindings = &input->controllers[window->capture_controller].bindings;
-        if (window->bind_all)
-        {
-            input_unbind_all(bindings, window->capture_action);   // BIND ALL: this one, alone
-            input_bind(bindings, window->capture_action, source);
-        }
-        else
-        {
-            input_sources_set(bindings->sources[static_cast<uint32_t>(window->capture_action)], window->capture_row, source);
-        }
-        window->dirty = true;
-        next_or_stop(window, input, now_ms);
         return;
     }
-    InputSource held = {};
-    bool holding = input_capture_candidate(input, &held);   // no time-out while a control is being held
-    if (!input->capture.active || (!holding && since > input->settings.press_ms + (window->bind_all ? BIND_ALL_COOL_OFF_MS : 0)))
+    InputAction action = bind_capture_action(capture);
+    InputBindingSet* bindings = &input->controllers[window->capture_controller].bindings;
+    if (capture->all)
     {
-        next_or_stop(window, input, now_ms);
+        input_unbind_all(bindings, action);   // BIND ALL: this one, alone
+        input_bind(bindings, action, source);
     }
+    else
+    {
+        input_sources_set(bindings->sources[static_cast<uint32_t>(action)], capture->row, source);
+    }
+    window->dirty = true;
+    bind_capture_next(capture, input, now_ms);
 }
 
 void input_window_state(InputWindowState* state, const InputSystem* input, const InputSdl* sdl,
@@ -295,7 +279,6 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
     state->game_name = game_name;
     state->layouts = layouts;
     state->now_ms = now_ms;
-    state->press_ms = input->settings.press_ms;
     state->holding = input_capture_candidate(input, &state->held);
     state->hold_progress = input_capture_hold_progress(input, now_ms);
 }
@@ -471,8 +454,8 @@ void input_window_draw_waiting(bool keyboard, uint64_t seconds_left, float hold_
 // One action: a row per source (its label on the first only), each with
 // SET and CLEAR; the first also has + (one more source for it: a new row)
 // and RESET when it differs from the defaults.
-static void binding_row(InputWindow* window, const InputWindowState* state, uint32_t controller_index,
-                        const InputBindingSet* defaults, InputAction input_action, float label_width,
+static void binding_row(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
+                        uint32_t controller_index, const InputBindingSet* defaults, InputAction input_action, float label_width,
                         InputWindowAction* action)
 {
     const InputSystem* input = state->input;
@@ -484,12 +467,12 @@ static void binding_row(InputWindow* window, const InputWindowState* state, uint
     const InputSource* sources = controller->bindings.sources[index];
     bool changed = !same_sources(sources, defaults->sources[index]);
     InputAction clash = input_binding_conflict_with(&controller->bindings, input_action);
-    bool waiting = window->capturing && window->capture_action == input_action && window->capture_controller == controller_index;
+    bool waiting = capture->active && bind_capture_action(capture) == input_action && window->capture_controller == controller_index;
     uint32_t count = input_sources_count(sources);
     uint32_t rows = count > 0 ? count : 1;   // an action with nothing still has its row
-    if (waiting && window->capture_row >= rows)
+    if (waiting && capture->row >= rows)
     {
-        rows = window->capture_row + 1;      // + : the new row, waiting
+        rows = capture->row + 1;      // + : the new row, waiting
     }
 
     const char* set = piccolo_text(strings, Str::input_set);
@@ -541,11 +524,9 @@ static void binding_row(InputWindow* window, const InputWindowState* state, uint
         // The buttons at the right end; the binding gets the room before them.
         float buttons_x = retro_ui_right_edge() - (r == 0 ? first_buttons : row_buttons);
         retro_ui_same_line_at(label_width);
-        if (waiting && window->capture_row == r)
+        if (waiting && capture->row == r)
         {
-            uint64_t elapsed = state->now_ms - window->capture_started_ms;
-            uint64_t total = state->press_ms + (window->bind_all ? BIND_ALL_COOL_OFF_MS : 0);
-            uint64_t left = elapsed < total ? (total - elapsed + 999) / 1000 : 0;
+            uint64_t left = bind_capture_seconds_left(capture, input, state->now_ms);
             input_window_draw_waiting(device != nullptr && device->kind == InputDeviceKind::keyboard, left,
                                       state->hold_progress, strings);
             retro_ui_scroll_here();   // BIND ALL: keep it in view
@@ -559,12 +540,12 @@ static void binding_row(InputWindow* window, const InputWindowState* state, uint
                                       buttons_x - retro_ui_cursor_x() - spacing, strings);
         }
         retro_ui_same_line_at(buttons_x > retro_ui_cursor_x() ? buttons_x : 0.0f);
-        bool usable = !window->capturing && device != nullptr && device->connected;
+        bool usable = !capture->active && device != nullptr && device->connected;
         if (r == 0)
         {
             if (changed)
             {
-                retro_ui_begin_disabled(window->capturing);
+                retro_ui_begin_disabled(capture->active);
                 if (retro_ui_button(reset))
                 {
                     press_on(action, InputWindowPress::reset, controller_index, input_action, 0);
@@ -606,8 +587,8 @@ static void binding_row(InputWindow* window, const InputWindowState* state, uint
     retro_ui_pop_id();
 }
 
-static void draw_bindings(InputWindow* window, const InputWindowState* state, InputAction first, InputAction last,
-                          Str left_title, float label_width, InputWindowAction* action)
+static void draw_bindings(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
+                          InputAction first, InputAction last, Str left_title, float label_width, InputWindowAction* action)
 {
     const InputSystem* input = state->input;
     const Localization* strings = state->strings;
@@ -622,7 +603,7 @@ static void draw_bindings(InputWindow* window, const InputWindowState* state, In
     retro_ui_label(piccolo_text(strings, Str::input_mapping));
     retro_ui_same_line_at(label_width);
     controller_label(state, controller, label, sizeof(label));
-    retro_ui_begin_disabled(window->capturing);
+    retro_ui_begin_disabled(capture->active);
     if (retro_ui_begin_choice("mapping", label))
     {
         for (uint32_t c = 0; c < input->controllers.size(); c++)
@@ -689,7 +670,7 @@ static void draw_bindings(InputWindow* window, const InputWindowState* state, In
     retro_ui_end_disabled();
     // CANCEL: stops a SET / BIND ALL and puts back what it changed.
     retro_ui_same_line();
-    retro_ui_begin_disabled(!window->capturing || window->capture_controller != controller);
+    retro_ui_begin_disabled(!capture->active || window->capture_controller != controller);
     if (retro_ui_button(piccolo_text(strings, Str::input_cancel_binding)))
     {
         action->press = InputWindowPress::cancel;
@@ -707,15 +688,15 @@ static void draw_bindings(InputWindow* window, const InputWindowState* state, In
     // while it is held, else where the row in focus is now.
     InputMapControl lit = InputMapControl::count;
     bool minus = false;
-    if (window->capturing && window->capture_controller == controller && state->holding)
+    if (capture->active && window->capture_controller == controller && state->holding)
     {
         lit = input_map_control_for_source(state->held);
         minus = state->held.type == InputSourceType::axis_minus;
     }
     else
     {
-        InputAction shown = window->capturing ? window->capture_action : window->pad_action;
-        uint32_t row = window->capturing ? window->capture_row : window->pad_row;
+        InputAction shown = capture->active ? bind_capture_action(capture) : window->pad_action;
+        uint32_t row = capture->active ? capture->row : window->pad_row;
         if (static_cast<uint32_t>(shown) < INPUT_ACTION_COUNT && row < INPUT_SOURCES_PER_ACTION)
         {
             InputSource source = input->controllers[controller].bindings.sources[static_cast<uint32_t>(shown)][row];
@@ -727,7 +708,7 @@ static void draw_bindings(InputWindow* window, const InputWindowState* state, In
     retro_ui_begin_scroll_area("rows", 0.0f, 0.0f);
     for (uint32_t a = static_cast<uint32_t>(first); a <= static_cast<uint32_t>(last); a++)
     {
-        binding_row(window, state, controller, &defaults, static_cast<InputAction>(a), label_width, action);
+        binding_row(window, capture, state, controller, &defaults, static_cast<InputAction>(a), label_width, action);
     }
     retro_ui_end_scroll_area();
     if (device != nullptr && device->kind == InputDeviceKind::gamepad)
@@ -1169,8 +1150,8 @@ static void end_content()
     retro_ui_end_scroll_area();
 }
 
-void input_window_draw(InputWindow* window, const InputWindowState* state, RetroUiFont* pixel_font, int32_t scale,
-                       InputWindowAction* action)
+void input_window_draw(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
+                       RetroUiFont* pixel_font, int32_t scale, InputWindowAction* action)
 {
     if (!window->open)
     {
@@ -1203,7 +1184,7 @@ void input_window_draw(InputWindow* window, const InputWindowState* state, Retro
         float label_width = 110.0f * block;
         if (retro_ui_begin_tabs("input_tabs"))
         {
-            int target = window->capturing ? -1 : retro_ui_tab_switch(window->tab, 4);
+            int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, 4);
             if (retro_ui_begin_tab("general", piccolo_text(strings, Str::input_tab_general), target == 0))
             {
                 window->tab = 0;
@@ -1215,14 +1196,14 @@ void input_window_draw(InputWindow* window, const InputWindowState* state, Retro
             if (retro_ui_begin_tab("interface", piccolo_text(strings, Str::input_section_interface), target == 1))
             {
                 window->tab = 1;
-                draw_bindings(window, state, InputAction::ui_up, InputAction::ui_open_menu, Str::input_column_action,
+                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_open_menu, Str::input_column_action,
                               label_width, action);
                 retro_ui_end_tab();
             }
             if (retro_ui_begin_tab("hotkeys", piccolo_text(strings, Str::input_section_hotkeys), target == 2))
             {
                 window->tab = 2;
-                draw_bindings(window, state, InputAction::hotkey_enable, InputAction::hotkey_undo_load_state,
+                draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_undo_load_state,
                               Str::input_column_action, label_width, action);
                 retro_ui_end_tab();
             }
@@ -1268,19 +1249,17 @@ static void add_player(InputWindow* window, InputSystem* input, uint32_t device_
 
 // Stops a waiting SET / BIND ALL and puts the controller's bindings back as
 // they were when it began.
-static void cancel_capture(InputWindow* window, InputSystem* input)
+static void cancel_capture(InputWindow* window, BindCapture* capture, InputSystem* input)
 {
     if (window->capture_controller < input->controllers.size())
     {
         input->controllers[window->capture_controller].bindings = window->capture_backup;
     }
-    input_capture_cancel(input);
-    window->capturing = false;
-    window->bind_all = false;
+    bind_capture_end(capture, input);
 }
 
-InputWindowRequest input_window_apply(InputWindow* window, const InputWindowAction* action, InputSystem* input,
-                                      Settings* settings, uint64_t now_ms)
+InputWindowRequest input_window_apply(InputWindow* window, BindCapture* capture, const InputWindowAction* action,
+                                      InputSystem* input, Settings* settings, uint64_t now_ms)
 {
     SettingsUiEdit edit = action->setting;
     // The pad's FILL / BORDER / LABEL / BACKGROUND OPACITY rows show the
@@ -1319,13 +1298,11 @@ InputWindowRequest input_window_apply(InputWindow* window, const InputWindowActi
     case InputWindowPress::none:
         break;
     case InputWindowPress::set:
-        window->bind_all = false;
-        start_capture(window, input, now_ms, controller, action->input_action, action->row);
+        start_capture(window, capture, input, now_ms, controller, action->input_action, action->input_action, action->row,
+                      false);
         break;
     case InputWindowPress::bind_all:
-        window->bind_all = true;
-        window->bind_all_last = action->last;
-        start_capture(window, input, now_ms, controller, action->input_action, 0);
+        start_capture(window, capture, input, now_ms, controller, action->input_action, action->last, 0, true);
         break;
     case InputWindowPress::reset:
     {
@@ -1359,7 +1336,7 @@ InputWindowRequest input_window_apply(InputWindow* window, const InputWindowActi
         break;
     }
     case InputWindowPress::cancel:
-        cancel_capture(window, input);
+        cancel_capture(window, capture, input);
         break;
     case InputWindowPress::hotkey_mode:
         input->controllers[controller].hotkey_mode = action->hotkey_mode;
@@ -1383,9 +1360,9 @@ InputWindowRequest input_window_apply(InputWindow* window, const InputWindowActi
         window->map_request = action->joystick;
         break;
     case InputWindowPress::remove_player:
-        if (window->capturing)
+        if (capture->active)
         {
-            cancel_capture(window, input);   // before the indexes move
+            cancel_capture(window, capture, input);   // before the indexes move
         }
         input_remove_controller(input, controller);
         window->mapping = UINT32_MAX;   // indices moved

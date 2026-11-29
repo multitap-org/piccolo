@@ -218,6 +218,8 @@ set(PICCOLO_SOURCES
     src/windows/settings_window.cpp
     src/ui/button_names.cpp
     src/windows/input_window.cpp
+    src/input/bind_capture.cpp
+    src/input/macro_recorder.cpp
     src/windows/net_caps_ui.cpp
     src/windows/net_window.cpp
     src/windows/guest_window.cpp
@@ -319,7 +321,7 @@ add_library(piccolo_logic STATIC
 )
 # src/'s folders: files include each other by name alone.
 # (src/ itself has app_icon.h and piccolo.rc.in: hosts-common's make_app_icon.py writes them there.)
-set(PICCOLO_SOURCE_FOLDERS "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/src/app" "${CMAKE_CURRENT_SOURCE_DIR}/src/windows" "${CMAKE_CURRENT_SOURCE_DIR}/src/widgets" "${CMAKE_CURRENT_SOURCE_DIR}/src/net" "${CMAKE_CURRENT_SOURCE_DIR}/src/settings" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui" "${CMAKE_CURRENT_SOURCE_DIR}/src/platform")
+set(PICCOLO_SOURCE_FOLDERS "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/src/app" "${CMAKE_CURRENT_SOURCE_DIR}/src/windows" "${CMAKE_CURRENT_SOURCE_DIR}/src/widgets" "${CMAKE_CURRENT_SOURCE_DIR}/src/net" "${CMAKE_CURRENT_SOURCE_DIR}/src/input" "${CMAKE_CURRENT_SOURCE_DIR}/src/settings" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui" "${CMAKE_CURRENT_SOURCE_DIR}/src/platform")
 target_include_directories(piccolo_logic PUBLIC ${PICCOLO_SOURCE_FOLDERS} "${PICCOLO_GENERATED}")
 target_link_libraries(piccolo_logic PUBLIC frontend_settings libretro_api)
 multitap_set_project_flags(piccolo_logic)
@@ -626,6 +628,25 @@ if(MULTITAP_BUILD_TESTS)
     multitap_set_project_flags(piccolo_pairing_test)
     add_test(NAME piccolo_pairing COMMAND piccolo_pairing_test)
     set_tests_properties(piccolo_pairing PROPERTIES
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # SET / BIND ALL and the macro recorder (their steps, time-outs and conversion), no GUI and no SDL.
+    add_executable(piccolo_bind_capture_test tools/bind_capture_test.cpp src/input/bind_capture.cpp)
+    target_include_directories(piccolo_bind_capture_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_bind_capture_test PRIVATE frontend_common)
+    multitap_set_project_flags(piccolo_bind_capture_test)
+    add_test(NAME piccolo_bind_capture COMMAND piccolo_bind_capture_test)
+    set_tests_properties(piccolo_bind_capture PROPERTIES
+        PASS_REGULAR_EXPRESSION "bind capture: all checks passed"
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    add_executable(piccolo_macro_recorder_test tools/macro_recorder_test.cpp src/input/macro_recorder.cpp)
+    target_include_directories(piccolo_macro_recorder_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_macro_recorder_test PRIVATE frontend_common)
+    multitap_set_project_flags(piccolo_macro_recorder_test)
+    add_test(NAME piccolo_macro_recorder COMMAND piccolo_macro_recorder_test)
+    set_tests_properties(piccolo_macro_recorder PROPERTIES
+        PASS_REGULAR_EXPRESSION "macro recorder: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 endif()
 

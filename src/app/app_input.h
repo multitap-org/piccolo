@@ -50,6 +50,7 @@ struct AppInputState
     uint64_t    ui_back_since_ms = 0;      // BACK / SELECT held since (0 = not held)
     bool        ui_back_done = false;      // this hold already closed a window
     InputWindow input_window = {};   // CONFIG > INPUT
+    BindCapture bind_capture;        // ...its SET / BIND ALL in progress
     MapWindow   map_window = {};     // MAP CONTROLLER
     std::vector<uint32_t> map_offered;   // joysticks offered MAP CONTROLLER this session
     LibretroInputState cursor_input = {};

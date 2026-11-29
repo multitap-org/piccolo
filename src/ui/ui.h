@@ -150,6 +150,8 @@ struct UiWindows
     FilePicker*        picker = nullptr;
     QuickMenu*         quick = nullptr;
     CoreConfigWindow*  config = nullptr;
+    const BindCapture* remap_capture = nullptr;      // ...its SET / BIND ALL in progress
+    const MacroRecorder* macro_recorder = nullptr;   // ...and its macro recording
     CoreOptionsUi*     options_ui = nullptr;   // shared by CORE CONFIGURATION and the manager
     FilePicker*        shader_picker = nullptr;
     DvrWidget*         dvr = nullptr;
@@ -160,6 +162,7 @@ struct UiWindows
     const Pairing*     pairing = nullptr;   // ...what it shows
     GuestWindow*       guest = nullptr;
     InputWindow*       input = nullptr;
+    const BindCapture* bind_capture = nullptr;       // ...its SET / BIND ALL in progress
     MapWindow*         map = nullptr;
     TextInputWindow*   text_input = nullptr;
     AboutWindow*       about = nullptr;

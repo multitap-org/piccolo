@@ -170,8 +170,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         app->modes.core_config.open = false;   // the core it configured is gone
     }
     frame->config_now = SDL_GetTicks();
-    core_config_window_update(&app->modes.core_config, &app->input, app->session.host, &app->settings, &app->strings,
-                              app->game.core_name, app->game.game_name, frame->config_now);
+    core_config_window_update(&app->modes.core_config, &app->modes.remap_capture, &app->modes.macro_recorder, &app->input,
+                              app->session.host, &app->settings, app->game.core_name, app->game.game_name, frame->config_now);
     file_picker_update(&app->shaders.picker, &app->game.catalog);
     frame->dvr_now = SDL_GetTicks();
     dvr_widget_name_keys(&app->game.dvr, &app->input, &app->input_state.input_sdl, &app->files.layouts);
@@ -218,7 +218,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
                          app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open);
     frame->input_now = SDL_GetTicks();
-    input_window_update(&app->input_state.input_window, &app->input, frame->input_now);
+    input_window_update(&app->input_state.input_window, &app->input_state.bind_capture, &app->input, frame->input_now);
     frame->map_now = SDL_GetTicks();
     map_window_update(&app->input_state.map_window, &app->input, frame->map_now);
 }
@@ -403,6 +403,8 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->picker = &app->settings_state.picker;
     windows->quick = &app->modes.quick_menu;
     windows->config = &app->modes.core_config;
+    windows->remap_capture = &app->modes.remap_capture;
+    windows->macro_recorder = &app->modes.macro_recorder;
     windows->options_ui = &app->settings_state.core_options_ui;
     windows->shader_picker = &app->shaders.picker;
     windows->dvr = &app->game.dvr;
@@ -413,6 +415,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->pairing = &app->share.pairing;
     windows->guest = &app->guest.guest_window;
     windows->input = &app->input_state.input_window;
+    windows->bind_capture = &app->input_state.bind_capture;
     windows->map = &app->input_state.map_window;
     windows->text_input = &app->game.text_input_window;
     windows->about = &app->debug.about_window;
@@ -504,7 +507,8 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
     }
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
-    CoreConfigRequest config_request = core_config_window_apply(&app->modes.core_config, &actions->config, &app->input,
+    CoreConfigRequest config_request = core_config_window_apply(&app->modes.core_config, &app->modes.remap_capture,
+                                                                &app->modes.macro_recorder, &actions->config, &app->input,
                                                                 app->session.host, &app->settings, frame->config_now);
     core_options_ui_apply(&app->settings_state.core_options_ui, &actions->config.options, &app->session);
     bool shader_picker_same = shader_picker_drawn;
@@ -662,7 +666,8 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
     }
     InputWindowRequest input_request =
-        input_window_apply(&app->input_state.input_window, &actions->input, &app->input, &app->settings, frame->input_now);
+        input_window_apply(&app->input_state.input_window, &app->input_state.bind_capture, &actions->input, &app->input,
+                           &app->settings, frame->input_now);
     map_window_apply(&app->input_state.map_window, &actions->map, &app->input, &app->strings, &app->files.layouts, frame->map_now);
     if (input_request == InputWindowRequest::edit_touch_layout)
     {

@@ -137,7 +137,7 @@ static void window_close(App* app, UiWindow window)
 // What grabs the input now, from the modules' own state.
 UiGrab grab_now(const App* app)
 {
-    if (app->modes.core_config.macro_record != 0)
+    if (app->modes.macro_recorder.state != MacroRecording::off)
     {
         return UiGrab::macro;
     }
@@ -157,18 +157,15 @@ UiGrab grab_now(const App* app)
 // recorder. The router runs again.
 void cancel_grabs(App* app)
 {
-    if (app->modes.core_config.macro_record != 0)
-    {
-        app->modes.core_config.macro_record = 0;
-    }
     if (map_window_open_now(&app->input_state.map_window) && app->input.suspended)
     {
         map_window_close(&app->input_state.map_window, &app->input);
     }
+    macro_recorder_cancel(&app->modes.macro_recorder, &app->input);
+    bind_capture_end(&app->input_state.bind_capture, &app->input);
+    bind_capture_end(&app->modes.remap_capture, &app->input);
     input_capture_cancel(&app->input);
     app->input.suspended = false;
-    app->input_state.input_window.capturing = false;
-    app->modes.core_config.capturing = false;
     ui_grab_end(&app->ui);
 }
 
@@ -483,7 +480,7 @@ void ui_do_back(App* app)
     // A view inside CORE CONFIGURATION (its shader picker, the remap view)
     // closes before the window, while it's the top one.
     bool sub_view = ui_top_window(&app->ui) == UiWindow::core_config &&
-                    (app->shaders.picker.open || core_config_window_sub_view(&app->modes.core_config));
+                    (app->shaders.picker.open || core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture));
     // The phone's ☰: from a menu's items back to the names; then over HOME
     // it closes (over a game, back goes to the game below).
     if (app->phone_ui && app->ui.window_count == 0 && app->input_state.mobile_home.submenu > 0)
