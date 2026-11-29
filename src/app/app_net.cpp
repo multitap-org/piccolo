@@ -68,8 +68,13 @@ bool net_prepare(App* app)
         std::string hosts_path = app->paths.settings + "/net_hosts.cfg";
         NetTrust trust;
         net_trust_file_lock();
-        net_trust_load(&trust, devices_path.c_str());
-        net_trust_merge_old_hosts(&trust, devices_path.c_str(), hosts_path.c_str());
+        // A list that is there but unreadable is not an empty one: merging
+        // into it would save over every pairing. The merge waits for a start
+        // where the file reads.
+        if (net_trust_load(&trust, devices_path.c_str()))
+        {
+            net_trust_merge_old_hosts(&trust, devices_path.c_str(), hosts_path.c_str());
+        }
         net_trust_file_unlock();
     }
     return true;

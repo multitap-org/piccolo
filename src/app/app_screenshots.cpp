@@ -166,6 +166,16 @@ void collect_screenshots(App* app)
         }
         video_capture_free(&capture);
     }
+    else if (video_output_capture_lost(&app->picture.video))
+    {
+        // The pass couldn't run this frame (video_output.h): no capture will
+        // come. Left pending, every later screenshot would be refused as busy.
+        if (app->screenshots.gpu_pending)
+        {
+            app->screenshots.gpu_pending = false;
+            set_status(app, piccolo_text(&app->strings, Str::status_screenshot_failed));
+        }
+    }
     ScreenshotResult result = {};
     while (screenshot_writer_poll(&app->screenshots.writer, &result))
     {
