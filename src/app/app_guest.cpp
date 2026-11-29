@@ -80,7 +80,7 @@ void open_guest_window(App* app)
     GuestSession* session = &app->guest.session;
     if (!session->live)
     {
-        guest_session_title(app->game.game_name, app->game.core_name, session->title);
+        guest_session_title(app->game.game_name, session->title);
         guest_capture(app);
     }
     guest_window_open(&app->guest.guest_window);

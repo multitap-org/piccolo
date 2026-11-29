@@ -5,8 +5,7 @@
 // once, "no HTTP in this build"), ending the session, and GUESTS / ROLE /
 // KICK with no link.
 //
-// Left out: guest_session_title's own fallbacks (never reached, see
-// test_title), a guest actually joining (net_access_guest_ready true, guests
+// Left out: a guest actually joining (net_access_guest_ready true, guests
 // told their port, KICK of a real guest) and a card that reaches a beacon:
 // those need the network and a beacon.
 //
@@ -33,10 +32,10 @@ static void check(bool condition, const char* what)
 
 constexpr uint64_t NOW = 10000;
 
-static void check_title(const char* game, const char* core, const char* expected, const char* what)
+static void check_title(const char* game, const char* expected, const char* what)
 {
     char title[NET_GUEST_MAX_TITLE + 1] = {};
-    guest_session_title(game, core, title);
+    guest_session_title(game, title);
     if (std::strcmp(title, expected) != 0)
     {
         std::printf("FAIL %s: \"%s\" (expected \"%s\")\n", what, title, expected);
@@ -56,13 +55,11 @@ static void check_host(const char* setting, const char* expected, const char* wh
 
 static void test_title()
 {
-    check_title("Sonic The Hedgehog (USA) [!]", "Genesis Plus GX", "Sonic The Hedgehog", "groups in () and [] are dropped");
-    // net_guest_title_clean itself gives "A game" to a name that is nothing but
-    // groups or empty, so guest_session_title's own fallbacks (the groups'
-    // words, the core's name, "piccolo") are never reached through it.
-    check_title("[BIOS] (World)", "Genesis Plus GX", "A game", "a name that is all groups: the library's fallback");
-    check_title("", "Genesis Plus GX", "A game", "an empty name: the library's fallback");
-    check_title("", "", "A game", "no name and no core: the library's fallback");
+    check_title("Sonic The Hedgehog (USA) [!]", "Sonic The Hedgehog", "groups in () and [] are dropped");
+    // net_guest_title_clean gives "A game" to a name that is nothing but
+    // groups or empty.
+    check_title("[BIOS] (World)", "A game", "a name that is all groups: the library's fallback");
+    check_title("", "A game", "an empty name: the library's fallback");
 }
 
 static void test_beacon_host()
@@ -104,7 +101,7 @@ static void test_preparing_and_refresh()
 {
     g_access = NetAccess();
     GuestSession session;
-    guest_session_title("Sonic (USA)", "core", session.title);
+    guest_session_title("Sonic (USA)", session.title);
     check(std::strcmp(session.title, "Sonic") == 0, "the title for the link");
     session.seats = 3;
     session.level = static_cast<uint32_t>(NetGuestLevel::watch);

@@ -73,11 +73,10 @@ enum class GuestSessionUpdate
     refreshed,    // the live link's card was sent again
 };
 
-// The card's title: the game's name cleaned (groups in () and [] dropped). A
-// name that is all groups ("[BIOS] (World)") keeps their words instead, and a
-// core without content its own name ("piccolo" when that is empty too):
+// The card's title: the game's name cleaned (groups in () and [] dropped; a
+// name that is empty or all groups gives "A game", see net_guest_title_clean):
 // never empty, so a link can always be made. `title`: NET_GUEST_MAX_TITLE + 1 bytes.
-void guest_session_title(const char* game_name, const char* core_name, char* title);
+void guest_session_title(const char* game_name, char* title);
 
 // The beacon's host name for guest links: BEACON SERVER's text without a
 // scheme, a path or a UDP port ("beacon.get-piccolo.app:55430" ->

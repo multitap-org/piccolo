@@ -9,26 +9,9 @@
 #include "clipboard.h"
 #include "net_beacon.h"
 
-void guest_session_title(const char* game_name, const char* core_name, char* title)
+void guest_session_title(const char* game_name, char* title)
 {
     net_guest_title_clean(game_name, title);
-    if (title[0] != '\0')
-    {
-        return;
-    }
-    std::string words = game_name;
-    for (size_t i = 0; i < words.size(); i++)
-    {
-        if (words[i] == '(' || words[i] == ')' || words[i] == '[' || words[i] == ']')
-        {
-            words[i] = ' ';
-        }
-    }
-    net_guest_title_clean(words.c_str(), title);
-    if (title[0] == '\0')
-    {
-        net_guest_title_clean(core_name[0] != '\0' ? core_name : "piccolo", title);
-    }
 }
 
 std::string guest_session_beacon_host(const char* setting_text)
