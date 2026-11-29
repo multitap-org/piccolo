@@ -1,0 +1,71 @@
+#include "core_update_all.h"
+
+#include <cstddef>
+
+// Listed: installed cores always (so they can still be removed or updated);
+// the others when the SHOW switches allow both their license and their type.
+bool core_update_all_listed(const CoresShow* show, const CoreUpdater* updater, int32_t entry)
+{
+    if (core_updater_status(updater, entry) != CoreStatus::not_installed)
+    {
+        return true;
+    }
+    const CoreIndexEntry* chosen = &updater->index.entries[static_cast<size_t>(entry)];
+    if (!chosen->free && !show->non_free)
+    {
+        return false;
+    }
+    switch (chosen->type)
+    {
+        case CoreType::main:         return true;
+        case CoreType::legacy:       return show->legacy;
+        case CoreType::experimental: return show->experimental;
+    }
+    return false;
+}
+
+int32_t core_update_all_next(const CoresShow* show, const CoreUpdater* updater, const char* running_file)
+{
+    for (size_t i = 0; i < updater->index.entries.size(); i++)
+    {
+        int32_t entry = static_cast<int32_t>(i);
+        if (core_update_all_listed(show, updater, entry) && core_updater_status(updater, entry) == CoreStatus::update &&
+            updater->index.entries[i].file != running_file &&
+            (!updater->free_only || updater->index.entries[i].free))
+        {
+            return entry;
+        }
+    }
+    return -1;
+}
+
+void core_update_all_start(CoreUpdateAll* job, CoreUpdater* updater)
+{
+    job->active = true;
+    updater->message_is_error = false;   // a new run: don't stop on the last error
+}
+
+void core_update_all_stop(CoreUpdateAll* job)
+{
+    job->active = false;
+}
+
+void core_update_all_step(CoreUpdateAll* job, CoreUpdater* updater, const CoresShow* show, const char* running_file)
+{
+    if (!job->active || updater->state != CoreUpdaterState::idle)
+    {
+        return;
+    }
+    if (updater->message_is_error)
+    {
+        job->active = false;
+        return;
+    }
+    int32_t entry = core_update_all_next(show, updater, running_file);
+    if (entry < 0)
+    {
+        job->active = false;
+        return;
+    }
+    core_updater_install(updater, entry, running_file);
+}

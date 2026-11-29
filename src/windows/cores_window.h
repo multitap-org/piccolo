@@ -27,13 +27,15 @@
 // listed, whatever the switches say. The three switches are one SHOW row.
 
 //
-// Split like every window: cores_window_update keeps UPDATE ALL going and
-// cores_window_state fills what the window shows (no GUI), cores_window_draw
+// Split like every window: cores_window_state fills what the window shows (no GUI), cores_window_draw
 // draws it and records what was pressed, and cores_window_apply acts on it
-// (no GUI): the downloader's jobs and the SHOW settings.
+// (no GUI): the downloader's jobs and the SHOW settings. UPDATE ALL is a job
+// of its own (core_update_all.h) that the app keeps and steps; this window
+// starts and stops it.
 
 #include <cstdint>
 
+#include "core_update_all.h"
 #include "core_updater.h"
 #include "localization.h"
 #include "settings.h"
@@ -45,17 +47,8 @@ struct CoresWindow
     bool    open = false;
     int32_t selected = -1;      // index into the updater's index entries
     bool    was_refreshing = false;   // last frame's updater state: a refresh that just ended replaced (and re-sorted) the index
-    bool    update_all = false; // UPDATE ALL: install the next outdated core whenever idle
     float   bottom_height = 0.0f;   // what's under the list, measured last frame (the list takes the rest)
     bool    confirm_non_free = false;   // the NON-FREE confirmation is up
-};
-
-// The SHOW switches (settings).
-struct CoresShow
-{
-    bool non_free = false;
-    bool legacy = false;
-    bool experimental = false;
 };
 
 struct CoresWindowState
@@ -88,17 +81,19 @@ struct CoresWindowAction
 };
 
 // Opens the window and asks for the list (the updater must be set up first).
-void cores_window_open(CoresWindow* window, CoreUpdater* updater);
+void cores_window_open(CoresWindow* window, CoreUpdater* updater, CoreUpdateAll* job);
 
-// Before drawing, every frame: UPDATE ALL starts the next install when the
-// downloader is idle.
-void cores_window_update(CoresWindow* window, CoreUpdater* updater, const Settings* settings, const char* running_file);
+// The SHOW switches as the settings have them (the window's list and UPDATE ALL use the same).
+CoresShow cores_window_show(const Settings* settings);
+
+// Before drawing, every frame: a refresh that just ended goes back to the first core.
+void cores_window_update(CoresWindow* window, CoreUpdater* updater);
 // `updater` isn't changed: core_updater_progress only takes it non-const.
 void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const Settings* settings,
                         const Localization* strings, const char* running_file);
 void cores_window_draw(CoresWindow* window, const CoresWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                        CoresWindowAction* action);
-// Starts the job pressed and stores changed SHOW switches. True when the
-// settings changed (app_ui.cpp saves them).
-bool cores_window_apply(CoresWindow* window, const CoresWindowAction* action, CoreUpdater* updater, Settings* settings,
-                        const char* running_file);
+// Starts the job pressed (UPDATE ALL's is `job`) and stores changed SHOW
+// switches. True when the settings changed (app_ui.cpp saves them).
+bool cores_window_apply(const CoresWindowAction* action, CoreUpdater* updater, CoreUpdateAll* job,
+                        Settings* settings, const char* running_file);

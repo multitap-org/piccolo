@@ -5,6 +5,7 @@
 // (app_settings.cpp; each function's comment is at its definition.)
 
 #include "core_options_ui.h"
+#include "core_update_all.h"
 #include "core_updater.h"
 #include "cores_window.h"
 #include "file_picker.h"
@@ -32,6 +33,7 @@ struct AppSettingsState
     // up when the window opens (the server and cores folder may have changed).
     CoreUpdater        core_updater;
     CoresWindow        cores_window;
+    CoreUpdateAll      update_all;         // UPDATE ALL (stepped in app_ui.cpp while the window is open)
     char        rewind_note[96] = {};  // SETTINGS > GENERAL: what AUTO chose for this game
     NetWindow      net_window;         // SETTINGS > NETWORK between frames (the red question)
 };

@@ -12,7 +12,7 @@
 // ---------------------------------------------------------------------------
 // State
 
-static CoresShow show_from_settings(const Settings* settings)
+CoresShow cores_window_show(const Settings* settings)
 {
     CoresShow show = {};
     show.non_free = settings_get_bool(settings, PICCOLO_CORES_SHOW_NON_FREE);
@@ -21,31 +21,7 @@ static CoresShow show_from_settings(const Settings* settings)
     return show;
 }
 
-// Listed: installed cores always (so they can still be removed or updated);
-// the others when the SHOW switches allow both their license and their type.
-static bool listed(const CoresShow* show, const CoreUpdater* updater, int32_t entry)
-{
-    if (core_updater_status(updater, entry) != CoreStatus::not_installed)
-    {
-        return true;
-    }
-    const CoreIndexEntry* chosen = &updater->index.entries[static_cast<size_t>(entry)];
-    if (!chosen->free && !show->non_free)
-    {
-        return false;
-    }
-    switch (chosen->type)
-    {
-        case CoreType::main:         return true;
-        case CoreType::legacy:       return show->legacy;
-        case CoreType::experimental: return show->experimental;
-    }
-    return false;
-}
-
-// UPDATE ALL: whenever the downloader is idle, the next core with an update
-// (stops at the first error, or when none is left).
-void cores_window_update(CoresWindow* window, CoreUpdater* updater, const Settings* settings, const char* running_file)
+void cores_window_update(CoresWindow* window, CoreUpdater* updater)
 {
     // `selected` is an index into the entries, and a new index comes sorted
     // anew: the old number would point at another core. After a refresh that
@@ -57,28 +33,6 @@ void cores_window_update(CoresWindow* window, CoreUpdater* updater, const Settin
         window->selected = 0;
     }
     window->was_refreshing = refreshing;
-    if (!window->open || !window->update_all || updater->state != CoreUpdaterState::idle)
-    {
-        return;
-    }
-    if (updater->message_is_error)
-    {
-        window->update_all = false;
-        return;
-    }
-    CoresShow show = show_from_settings(settings);
-    for (size_t i = 0; i < updater->index.entries.size(); i++)
-    {
-        int32_t entry = static_cast<int32_t>(i);
-        if (listed(&show, updater, entry) && core_updater_status(updater, entry) == CoreStatus::update &&
-            updater->index.entries[i].file != running_file &&
-            (!updater->free_only || updater->index.entries[i].free))
-        {
-            core_updater_install(updater, entry, running_file);
-            return;
-        }
-    }
-    window->update_all = false;
 }
 
 void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const Settings* settings,
@@ -88,7 +42,7 @@ void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const Set
     state->updater = updater;
     state->running_file = running_file;
     state->available = core_updater_available();
-    state->show = show_from_settings(settings);
+    state->show = cores_window_show(settings);
     core_updater_progress(updater, &state->received, &state->total);
 }
 
@@ -165,7 +119,7 @@ static void draw_list(CoresWindow* window, const CoresWindowState* state, float 
         {
             const CoreIndexEntry* entry = &updater->index.entries[i];
             int32_t index = static_cast<int32_t>(i);
-            if (!listed(&state->show, updater, index))
+            if (!core_update_all_listed(&state->show, updater, index))
             {
                 continue;
             }
@@ -190,7 +144,7 @@ static void draw_selected(CoresWindow* window, const CoresWindowState* state, Co
     const Localization* strings = state->strings;
     bool busy = updater->state != CoreUpdaterState::idle;
     if (window->selected >= static_cast<int32_t>(updater->index.entries.size()) ||
-        (window->selected >= 0 && !listed(&state->show, updater, window->selected)))
+        (window->selected >= 0 && !core_update_all_listed(&state->show, updater, window->selected)))
     {
         window->selected = -1;   // hidden by a SHOW switch, or a shorter list
     }
@@ -414,16 +368,16 @@ void cores_window_draw(CoresWindow* window, const CoresWindowState* state, Retro
 // ---------------------------------------------------------------------------
 // Apply
 
-void cores_window_open(CoresWindow* window, CoreUpdater* updater)
+void cores_window_open(CoresWindow* window, CoreUpdater* updater, CoreUpdateAll* job)
 {
     window->open = true;
     window->selected = -1;
-    window->update_all = false;
+    core_update_all_stop(job);
     core_updater_refresh(updater);
 }
 
-bool cores_window_apply(CoresWindow* window, const CoresWindowAction* action, CoreUpdater* updater, Settings* settings,
-                        const char* running_file)
+bool cores_window_apply(const CoresWindowAction* action, CoreUpdater* updater, CoreUpdateAll* job,
+                        Settings* settings, const char* running_file)
 {
     switch (action->press)
     {
@@ -436,15 +390,14 @@ bool cores_window_apply(CoresWindow* window, const CoresWindowAction* action, Co
         core_updater_remove(updater, action->entry, running_file);
         break;
     case CoresWindowPress::refresh:
-        window->update_all = false;
+        core_update_all_stop(job);
         core_updater_refresh(updater);
         break;
     case CoresWindowPress::update_all:
-        window->update_all = true;
-        updater->message_is_error = false;   // a new run: don't stop on the last error
+        core_update_all_start(job, updater);
         break;
     case CoresWindowPress::cancel:
-        window->update_all = false;
+        core_update_all_stop(job);
         core_updater_cancel(updater);
         break;
     }

@@ -13,6 +13,7 @@
 #include "core_catalog.h"
 #include "core_config_window.h"
 #include "core_options_ui.h"
+#include "core_update_all.h"
 #include "core_updater.h"
 #include "cores_window.h"
 #include "debug_preview.h"
@@ -185,7 +186,13 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         app->settings_state.core_updater.cores_changed = false;
         core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
     }
-    cores_window_update(&app->settings_state.cores_window, &app->settings_state.core_updater, &app->settings, app->game.running_core_file);
+    cores_window_update(&app->settings_state.cores_window, &app->settings_state.core_updater);
+    if (app->settings_state.cores_window.open)
+    {
+        CoresShow cores_show = cores_window_show(&app->settings);
+        core_update_all_step(&app->settings_state.update_all, &app->settings_state.core_updater, &cores_show,
+                             app->game.running_core_file);
+    }
     // SHARE: this side from our folders, the other from the connection.
     if (app->share.share_window.open)
     {
@@ -607,8 +614,8 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         save_core_options(app);   // what was deleted
     }
     app->settings_state.core_options_manager_was_open = app->settings_state.core_options_manager;
-    if (cores_window_apply(&app->settings_state.cores_window, &actions->cores, &app->settings_state.core_updater, &app->settings,
-                           app->game.running_core_file))
+    if (cores_window_apply(&actions->cores, &app->settings_state.core_updater,
+                           &app->settings_state.update_all, &app->settings, app->game.running_core_file))
     {
         save_settings(app);   // a SHOW switch
     }

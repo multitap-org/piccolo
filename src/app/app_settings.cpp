@@ -439,5 +439,5 @@ void open_cores_window(App* app)
                           settings_get_bool(&app->settings, PICCOLO_CORE_SERVER_INSECURE), keys, key_count,
                           core_index_build_target(), app->game.cores_directory.c_str(), work.c_str());
     }
-    cores_window_open(&app->settings_state.cores_window, &app->settings_state.core_updater);
+    cores_window_open(&app->settings_state.cores_window, &app->settings_state.core_updater, &app->settings_state.update_all);
 }

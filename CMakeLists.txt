@@ -249,6 +249,7 @@ set(PICCOLO_SOURCES
     src/net/share_browser.cpp
     src/net/pairing.cpp
     src/net/speed_summary.cpp
+    src/net/core_update_all.cpp
     src/settings/state_undo.cpp
     src/windows/pair_window.cpp
     src/windows/safe_start_window.cpp
@@ -648,6 +649,17 @@ if(MULTITAP_BUILD_TESTS)
     add_test(NAME piccolo_speed_summary COMMAND piccolo_speed_summary_test)
     set_tests_properties(piccolo_speed_summary PROPERTIES
         PASS_REGULAR_EXPRESSION "speed summary: all checks passed"
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # TOOLS > CORES' UPDATE ALL (the listing filter, the next core, the job's steps), no GUI and no network.
+    add_executable(piccolo_core_update_all_test tools/core_update_all_test.cpp src/net/core_update_all.cpp)
+    target_include_directories(piccolo_core_update_all_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_core_update_all_test PRIVATE frontend_libretro host_common)
+    multitap_set_project_flags(piccolo_core_update_all_test)
+    add_test(NAME piccolo_core_update_all
+             COMMAND piccolo_core_update_all_test "${CMAKE_CURRENT_BINARY_DIR}/core_update_all_test")
+    set_tests_properties(piccolo_core_update_all PROPERTIES
+        PASS_REGULAR_EXPRESSION "core update all: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.
