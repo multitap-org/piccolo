@@ -764,17 +764,3 @@ bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAcce
     }
     return changed;
 }
-
-// --- The waiting LEDs (other windows use them too) --------------------------
-
-// The four port LEDs lit one at a time, 1 2 3 4 3 2 1 ..., while waiting.
-void net_window_waiting_leds(const char* label)
-{
-    static const int32_t CYCLE[6] = {0, 1, 2, 3, 2, 1};
-    int32_t lit = CYCLE[static_cast<uint32_t>(retro_ui_seconds() * 6.0) % 6];
-    float block = std::floor(retro_ui_font_size() / 7.0f);
-    block = block < 1.0f ? 1.0f : block;
-    retro_ui_port_leds(4, lit, block);
-    retro_ui_same_line();
-    retro_ui_text(label);
-}

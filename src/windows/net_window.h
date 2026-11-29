@@ -135,6 +135,3 @@ void net_window_draw_tab(NetWindow* window, const NetWindowState* state, float l
 // CONNECT is app_settings.cpp's (it opens FILE TRANSFER).
 bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAccess* access, NetShareLink* link,
                       const NetShareLinkStatus* link_status);
-
-// The four port LEDs lit in turn, then `label`: something being waited for.
-void net_window_waiting_leds(const char* label);
