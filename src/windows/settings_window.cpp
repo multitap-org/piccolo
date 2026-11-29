@@ -12,6 +12,7 @@
 
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "platform.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_ui.h"
@@ -223,14 +224,18 @@ static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, co
     {
         const char* keys[SETTINGS_FOLDER_COUNT] = {PICCOLO_PATH_CORES, PICCOLO_PATH_SYSTEM, PICCOLO_PATH_SAVES,
                                                    PICCOLO_PATH_STATES, PICCOLO_PATH_SCREENSHOTS};
-        // Android: no CORES row. Cores load only from the app's private
-        // storage (shared storage is noexec); app_files.cpp ignores the setting.
-        // The browser: no CORES or SYSTEM rows either (the core is linked in).
-#if defined(SDL_PLATFORM_ANDROID)
-        uint32_t first = 1;
-#else
-        uint32_t first = PICCOLO_BROWSER ? 2 : 0;
-#endif
+        // No CORES row where cores load only from the app's private storage
+        // (app_files.cpp ignores the setting). The browser: no CORES or SYSTEM
+        // rows either (the core is linked in).
+        uint32_t first = 0;
+        if (PICCOLO_BROWSER)
+        {
+            first = 2;
+        }
+        else if (PICCOLO_CORES_ONLY_IN_APP_STORAGE)
+        {
+            first = 1;
+        }
         for (uint32_t i = first; i < SETTINGS_FOLDER_COUNT; i++)
         {
             if (settings_ui_folder_row(ui, keys[i], state->folder_hints[i]))

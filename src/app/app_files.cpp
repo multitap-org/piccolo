@@ -21,6 +21,7 @@
 #include "core_session.h"
 #include "host_fs.h"
 #include "input_config.h"
+#include "platform.h"
 #include "rate_control.h"
 #include "settings.h"
 
@@ -121,13 +122,10 @@ void apply_folders(App* app)
     std::snprintf(app->session.system_directory, sizeof(app->session.system_directory), "%s", system.c_str());
     std::snprintf(app->session.cache_directory, sizeof(app->session.cache_directory), "%s", app->paths.cache.c_str());
 
-#if defined(SDL_PLATFORM_ANDROID)
-    // Android: cores load only from the app's private storage (shared storage
-    // is noexec), so the CORES setting isn't offered (settings_window.cpp).
-    std::string cores = app->paths.cores;
-#else
-    std::string cores = folder_setting(app, PICCOLO_PATH_CORES, app->paths.cores);
-#endif
+    // Where cores load only from the app's private storage the CORES setting
+    // isn't offered (settings_window.cpp) and is ignored (platform.h).
+    std::string cores = PICCOLO_CORES_ONLY_IN_APP_STORAGE ? app->paths.cores
+                                                           : folder_setting(app, PICCOLO_PATH_CORES, app->paths.cores);
     if (cores != app->game.cores_directory)
     {
         app->game.cores_directory = cores;
