@@ -664,6 +664,13 @@ if(MULTITAP_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "core update all: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
+    # platform.h's functions (the local time), no GUI.
+    add_executable(piccolo_platform_test tools/platform_test.cpp src/platform/platform.cpp)
+    target_include_directories(piccolo_platform_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_platform_test PRIVATE SDL3::SDL3)
+    multitap_set_project_flags(piccolo_platform_test)
+    add_test(NAME piccolo_platform COMMAND piccolo_platform_test)
+
     # The rewind's setup (REWIND settings to the history's configuration, AUTO's verdict), no GUI and no core.
     add_executable(piccolo_rewind_setup_test tools/rewind_setup_test.cpp src/settings/rewind_setup.cpp)
     target_include_directories(piccolo_rewind_setup_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})

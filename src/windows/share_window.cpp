@@ -8,6 +8,7 @@
 #include <ctime>
 
 #include "piccolo_text.h"
+#include "platform.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "ui_toolkit.h"
@@ -55,11 +56,11 @@ static void format_date(uint64_t mtime, char* out, size_t size)
     }
     std::time_t time = static_cast<std::time_t>(mtime);
     std::tm local = {};
-#if defined(_WIN32)
-    localtime_s(&local, &time);
-#else
-    localtime_r(&time, &local);
-#endif
+    if (!platform_local_time(time, &local))
+    {
+        std::snprintf(out, size, "-");
+        return;
+    }
     std::strftime(out, size, "%Y-%m-%d %H:%M", &local);
 }
 
