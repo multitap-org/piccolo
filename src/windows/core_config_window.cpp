@@ -204,16 +204,11 @@ static void draw_controls_tab(CoreConfigWindow* config, const BindCapture* captu
     const char* down = piccolo_text(strings, Str::input_move_down);
     const char* remap = piccolo_text(strings, Str::quick_menu_remap);
     uint32_t ports = state->ports;
-    bool shown[INPUT_PORT_COUNT] = {true, true, true, true};
     float label_width = 60.0f * block;
     bool anybody = false;
     // One port open at a time: its CORE DEVICE, its controllers, ADD, MOVE UP / DOWN.
     for (uint32_t p = 0; p < ports; p++)
     {
-        if (!shown[p])
-        {
-            continue;
-        }
         anybody = anybody || !input->ports[p].empty();
         // The header: PORT n and who is on it.
         std::string who;
@@ -301,17 +296,9 @@ static void draw_controls_tab(CoreConfigWindow* config, const BindCapture* captu
             }
         }
         // MOVE UP / MOVE DOWN: the whole port (its controllers) swaps with the
-        // one shown next to it, which stays open (core_config_window_apply swaps).
-        int32_t above = -1;
-        int32_t below = -1;
-        for (int32_t q = static_cast<int32_t>(p) - 1; q >= 0 && above < 0; q--)
-        {
-            above = shown[q] ? q : -1;
-        }
-        for (uint32_t q = p + 1; q < ports && below < 0; q++)
-        {
-            below = shown[q] ? static_cast<int32_t>(q) : -1;
-        }
+        // port next to it, which stays open (core_config_window_apply swaps).
+        int32_t above = p > 0 ? static_cast<int32_t>(p) - 1 : -1;
+        int32_t below = p + 1 < ports ? static_cast<int32_t>(p) + 1 : -1;
         // At the right, like REMAP / UNASSIGN.
         float move_width = retro_ui_button_width(up) + retro_ui_button_width(down) + spacing;
         float move_x = retro_ui_right_edge() - move_width;
