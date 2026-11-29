@@ -18,7 +18,7 @@
 #include "mobile_home.h"
 #include "onscreen_pad.h"
 #include "ports_widget.h"
-#include "remap_widget.h"
+#include "remap_prompt.h"
 #include "ui_toolkit.h"
 
 struct App;
@@ -60,7 +60,7 @@ struct AppInputState
     uint64_t    ports_ping_ms = 0;     // when the tabs' pings were last read
     OnscreenPad onscreen_pad;          // the touch gamepad over the game (onscreen_pad.h)
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
-    RemapWidget remap;                 // HOLD START TO REMAP: a card per undecided controller (remap_widget.h)
+    RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
     uint32_t    language_setting = UINT32_MAX;   // the language setting the UI text was loaded for
 };
 

@@ -378,7 +378,7 @@ void hud_fill(App* app, UiView* view)
     facts.resumed_ms = app->game.resumed_ms;
     state_widget_add_hud(&app->picture.state_icons, &facts, &app->picture.hud, now_ms);
     dvr_widget_add_hud(&app->game.dvr, &app->picture.hud, now_ms);
-    remap_widget_add_hud(&app->input_state.remap, &app->strings, &app->picture.hud, now_ms);
+    remap_widget_add_hud(&app->input_state.remap_prompt, &app->input, &app->input_state.input_sdl, &app->files.layouts, &app->strings, &app->picture.hud, now_ms);
     guest_window_add_hud(&app->guest.session, &app->strings, &app->picture.hud, now_ms);
     pair_window_add_hud(&app->share.pair_window, &app->share.pairing, &app->strings, pair_request_in_game(app), &app->picture.hud, now_ms);
     debug_preview_add_hud(&app->debug.debug_previews, &app->strings, &app->picture.hud, now_ms);

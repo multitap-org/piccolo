@@ -16,7 +16,7 @@
 #include "pairing.h"
 #include "piccolo_settings.h"
 #include "ports_widget.h"
-#include "remap_widget.h"
+#include "remap_prompt.h"
 #include "settings.h"
 #include "shader_check_view.h"
 #include "ui_toolkit.h"
@@ -240,7 +240,7 @@ void ui_follow_changes(App* app)
     release_input(app);
     if (app->ui.mode == UiMode::game)
     {
-        remap_widget_rescan(&app->input_state.remap);   // a remap may have been decided meanwhile
+        remap_prompt_rescan(&app->input_state.remap_prompt);   // a remap may have been decided meanwhile
     }
     for (uint32_t w = 1; w < UI_WINDOW_MAX; w++)
     {

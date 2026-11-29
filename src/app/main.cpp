@@ -73,7 +73,7 @@
 #include "pixel_font.h"
 #include "quick_menu.h"
 #include "recent_games.h"
-#include "remap_widget.h"
+#include "remap_prompt.h"
 #include "renderer.h"
 #include "retro_ui.h"
 #include "screenshot_writer.h"
@@ -424,7 +424,7 @@ static bool app_startup(App* app, int argc, char** argv)
         SDL_Log("Phone UI: %s window", landscape ? "landscape" : "portrait");
     }
 
-    remap_widget_create(&app->input_state.remap);
+    remap_prompt_create(&app->input_state.remap_prompt);
     if (!pixel_font_init() || !core_session_create(&app->session))
     {
         return false;

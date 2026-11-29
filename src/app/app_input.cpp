@@ -525,9 +525,8 @@ void app_update_input(App* app)
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, SDL_GetTicks());
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
     // opens QUICK MENU on that controller's remap.
-    RemapWidgetResult remap = remap_widget_update(&app->input_state.remap, &app->input, &app->input_state.input_sdl, &app->files.layouts,
-                                                  game_running(app), app->ui.mode == UiMode::game, app->remote.headless.on,
-                                                  SDL_GetTicks());
+    RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),
+                                                  app->ui.mode == UiMode::game, app->remote.headless.on, SDL_GetTicks());
     if (remap.save && !app->files.input_config_path.empty())
     {
         save_input_config(app);   // a RetroPad remembered as decided

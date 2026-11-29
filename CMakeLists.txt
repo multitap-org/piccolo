@@ -219,6 +219,7 @@ set(PICCOLO_SOURCES
     src/ui/button_names.cpp
     src/windows/input_window.cpp
     src/input/bind_capture.cpp
+    src/input/remap_prompt.cpp
     src/input/macro_recorder.cpp
     src/windows/net_caps_ui.cpp
     src/windows/net_window.cpp
@@ -665,6 +666,16 @@ if(MULTITAP_BUILD_TESTS)
     add_test(NAME piccolo_bind_capture COMMAND piccolo_bind_capture_test)
     set_tests_properties(piccolo_bind_capture PROPERTIES
         PASS_REGULAR_EXPRESSION "bind capture: all checks passed"
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # HOLD START TO REMAP's decision (its countdown, hold, answers, what keeping the RetroPad writes), no GUI and no SDL.
+    add_executable(piccolo_remap_prompt_test tools/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp)
+    target_include_directories(piccolo_remap_prompt_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_remap_prompt_test PRIVATE frontend_common retroui_font)
+    multitap_set_project_flags(piccolo_remap_prompt_test)
+    add_test(NAME piccolo_remap_prompt COMMAND piccolo_remap_prompt_test)
+    set_tests_properties(piccolo_remap_prompt PROPERTIES
+        PASS_REGULAR_EXPRESSION "remap prompt: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     add_executable(piccolo_macro_recorder_test tools/macro_recorder_test.cpp src/input/macro_recorder.cpp)

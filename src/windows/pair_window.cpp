@@ -8,7 +8,7 @@
 #include "net_access.h"
 #include "pairing.h"
 #include "piccolo_text.h"
-#include "remap_widget.h"
+#include "remap_prompt.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 
@@ -742,7 +742,7 @@ bool pair_window_hold_accept(PairWindow* window, Pairing* pairing, bool in_game,
         return false;
     }
     // As long as HOLD START TO REMAP's hold.
-    if (!input_hold_update(&window->accept_hold, held, now_ms, REMAP_WIDGET_HOLD_MS))
+    if (!input_hold_update(&window->accept_hold, held, now_ms, REMAP_PROMPT_HOLD_MS))
     {
         return false;
     }
@@ -799,7 +799,7 @@ void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const
     const InputHold* hold = &window->accept_hold;
     if (hold->since_ms != 0 && now_ms >= hold->since_ms)
     {
-        float fill = static_cast<float>(now_ms - hold->since_ms) / static_cast<float>(REMAP_WIDGET_HOLD_MS);
+        float fill = static_cast<float>(now_ms - hold->since_ms) / static_cast<float>(REMAP_PROMPT_HOLD_MS);
         card.key_fill = fill > 1.0f ? 1.0f : fill;
     }
     card.since_ms = request->since_ms != 0 ? request->since_ms : now_ms;

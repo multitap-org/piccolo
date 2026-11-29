@@ -19,7 +19,7 @@
 #include "piccolo_text.h"
 #include "piccolo_version.h"
 #include "ports_view.h"
-#include "remap_widget.h"
+#include "remap_prompt.h"
 #include "screen_effects.h"
 #include "shader_check.h"
 #include "snow_view.h"
@@ -116,7 +116,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::none:
         break;
     case DebugWindowPress::remap_card:
-        if (!remap_widget_debug_card(&app->input_state.remap, &app->input, &app->input_state.input_sdl, &app->files.layouts, now_ms))
+        if (!remap_prompt_debug_card(&app->input_state.remap_prompt, &app->input, now_ms))
         {
             SDL_Log("Debug: no controller on port 1 for a remap card");
         }

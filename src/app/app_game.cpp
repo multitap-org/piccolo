@@ -21,7 +21,7 @@
 #include "libretro_input.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
-#include "remap_widget.h"
+#include "remap_prompt.h"
 #include "settings.h"
 #include "ui_mode.h"
 
@@ -177,7 +177,7 @@ bool start_game(App* app, const FilePickerChoice* choice)
     if (started)
     {
         dvr_widget_game_started(&app->game.dvr, &app->session, &app->settings);   // the game's REWIND settings
-        remap_widget_game_started(&app->input_state.remap);   // nothing asked yet for this game
+        remap_prompt_game_started(&app->input_state.remap_prompt);   // nothing asked yet for this game
         // The emulated device on each port, as kept for this core (or game).
         for (unsigned port = 0; port < LIBRETRO_MAX_PORTS; port++)
         {
