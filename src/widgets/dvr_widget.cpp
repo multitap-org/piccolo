@@ -27,7 +27,6 @@ constexpr uint64_t SCRUB_FAST_AFTER_MS = 300;
 constexpr double   SCRUB_FAST_SPEED    = 2.0;
 constexpr int32_t  SCRUB_MAX_STEPS     = 8;      // per loop (a long loop doesn't jump far)
 constexpr uint64_t SNAPSHOT_REPEAT_MS  = 1000;
-constexpr uint64_t NO_FRAME   = ~static_cast<uint64_t>(0);
 // A thumbnail that took longer than this waits THUMB_SPACING times its cost
 // before the next one (at most a quarter of the time on thumbnails).
 constexpr uint64_t THUMB_SLOW_NS = 5000000;
