@@ -1,6 +1,6 @@
 #pragma once
 
-// TOOLS > FILE TRANSFER (was SHARE): copies games, saves, states and
+// TOOLS > FILE TRANSFER: copies games, saves, states and
 // screenshots between this piccolo and another one that granted us FILE TRANSFER
 // (piccolo-share), in the retro style:
 //
@@ -40,7 +40,7 @@
 // DISCONNECT, CANCEL, a folder opened or a file picked on a side, an arrow,
 // the answer to REPLACE), and share_window_apply acts on it (no GUI): it
 // moves the browser (share_browser_go_to, _select, _copies,
-// _answer_conflict) and connects, copies or cancels on SHARE's connection.
+// _answer_conflict) and connects, copies or cancels on the FILE TRANSFER connection.
 // PAIR is app_share.cpp's: it opens TOOLS > PAIR.
 //
 // The window keeps only what it shows: whether it is open, the pick in the
@@ -89,7 +89,7 @@ struct ShareWindowState
     const Localization*       strings = nullptr;
     const NetShareLinkStatus* link = nullptr;   // our connection to another piccolo (nullptr: none)
     const ShareTransferLine*  line = nullptr;
-    bool                      connected = false;   // ready, FILE TRANSFER (SHARE) granted: the other side shows
+    bool                      connected = false;   // ready, FILE TRANSFER granted: the other side shows
 };
 
 enum class ShareWindowPress

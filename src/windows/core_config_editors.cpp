@@ -108,6 +108,8 @@ static void draw_editor_buttons(bool can_save, bool can_delete, CoreConfigPress 
 
 // --- The combo editor -------------------------------------------------------
 
+// Opens the combo editor over `combo`'s name and buttons (nullptr: a new
+// one, empty). From a combo's EDIT and from NEW COMBO.
 void open_combo_editor(CoreConfigWindow* config, const InputCombo* combo)
 {
     config->combo_editing = true;
@@ -185,6 +187,8 @@ void draw_combo_modal(CoreConfigWindow* config, const CoreConfigWindowState* sta
 
 // --- The macro editor -------------------------------------------------------
 
+// Opens the macro editor over `macro`'s name, steps and REPEAT (nullptr: a
+// new one, empty). From a macro's EDIT and from NEW MACRO.
 void open_macro_editor(CoreConfigWindow* config, const InputMacro* macro)
 {
     config->macro_editing = true;

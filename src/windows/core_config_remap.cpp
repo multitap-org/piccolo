@@ -349,6 +349,9 @@ void remap_start_combo_capture(CoreConfigWindow* config, BindCapture* capture, I
     config->capture_combo = combo;
 }
 
+// Every frame while a SET / BIND ALL waits for a press: when the device
+// gives a control, binds it to the action and row waiting, then goes on to
+// the next of a BIND ALL (or ends). Called by core_config_window_apply.
 void remap_run_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms)
 {
     InputSource source = {};

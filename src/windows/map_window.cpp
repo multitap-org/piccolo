@@ -51,6 +51,7 @@ constexpr uint32_t YELLOW = 0xFFFFDC50u;   // like the lit pad
 
 // --- SDL's mapping and closing ----------------------------------------------
 
+// The layout the wizard draws the pad with (the one chosen, window->layout), else the generic one.
 static const InputLayout* picked_layout(const MapWindow* window, const InputLayouts* layouts)
 {
     const InputLayout* layout = input_layouts_find(layouts, window->layout.c_str());

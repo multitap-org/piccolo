@@ -610,6 +610,8 @@ static const SettingDescriptor SETTINGS[] = {
      .values = QUALITY_VALUES, .value_count = QUALITY_COUNT, .label = text_id(Str::setting_resampler_quality),
      .help = text_id(Str::setting_resampler_quality_help)},
 };
+static_assert(sizeof(PICCOLO_INPUT_PORT_DEVICES) / sizeof(PICCOLO_INPUT_PORT_DEVICES[0]) == INPUT_PORT_COUNT,
+              "one device setting per input port");
 
 const SettingDescriptor* piccolo_settings_table()
 {
@@ -714,8 +716,6 @@ static const ColorProfile COLOR_PROFILES[] = {
     {2.2f, 2.4f, true, 1.0f, {{1.5071f, -0.3724f, -0.0832f}, {-0.0275f, 0.935f, 0.067f}, {-0.0272f, -0.0401f, 1.1679f}}},   // ntsc-colors
 };
 static_assert(sizeof(COLOR_PROFILES) / sizeof(COLOR_PROFILES[0]) == COLOR_PROFILE_COUNT, "one profile per value");
-static_assert(sizeof(PICCOLO_INPUT_PORT_DEVICES) / sizeof(PICCOLO_INPUT_PORT_DEVICES[0]) == INPUT_PORT_COUNT,
-              "one device setting per input port");
 
 const char* const PICCOLO_PROFILE_PARAM_NAMES[PICCOLO_PROFILE_PARAM_COUNT] = {
     "PROFILE_GAMMA_IN", "PROFILE_GAMMA_OUT", "PROFILE_CURVE", "PROFILE_STRENGTH",
@@ -763,7 +763,8 @@ uint32_t piccolo_settings_frames_in_flight(const Settings* settings)
     return settings_get_enum(settings, PICCOLO_LATENCY_FRAMES_IN_FLIGHT) == 1 ? 1u : 2u;
 }
 
-// Frames in flight (enum index), wait for present, frame delay (ms).
+// One LATENCY preset (OFF, LOW, LOWEST): its name and the three settings it
+// sets: frames in flight (enum index), wait for present, frame delay (ms).
 struct LatencyPreset
 {
     Str         name;

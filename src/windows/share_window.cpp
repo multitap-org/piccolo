@@ -214,7 +214,7 @@ static Str refusal_text(NetClientRefusal refusal)
     }
 }
 
-// The other side while no piccolo is connected with FILE TRANSFER (SHARE)
+// The other side while no piccolo is connected with FILE TRANSFER
 // granted: the piccolos on this network, the code (only the first time) and
 // CONNECT; or, connected without it, what to ask for there.
 // A piccolo on the LAN we paired with: the link says so by key (an older one
