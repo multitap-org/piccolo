@@ -30,6 +30,7 @@
 #include "net_share_link.h"
 #include "onscreen_pad.h"
 #include "pair_window.h"
+#include "pairing.h"
 #include "quick_menu.h"
 #include "settings_error_window.h"
 
@@ -48,11 +49,13 @@ struct DebugPreviews
     // The cards, each from a window's own state that only they use.
     GuestWindow card_guest;            // LINK COPIED: its copied_ms
     PairWindow  card_pair;             // PAIRING TIMED OUT / FAILED, and a request in the game
+    Pairing     card_pairing;          // ...what that card shows
     bool        request_card = false;  // the fake request's card is up
 
     // The window shown, and the fake state its draw function gets.
     DebugPreview       shown = DebugPreview::none;
     PairWindow         pair;
+    Pairing            pairing;        // what the PAIR window shows
     NetShareLinkStatus pair_link;      // the devices PAIR WITH A HOST finds
     AboutWindow        about;
     GuestWindow        guest;          // REMOTE PLAY (its picture: none)

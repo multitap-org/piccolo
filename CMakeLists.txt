@@ -240,6 +240,7 @@ set(PICCOLO_SOURCES
     src/windows/cores_window.cpp
     src/windows/share_window.cpp
     src/net/share_paths.cpp
+    src/net/pairing.cpp
     src/settings/state_undo.cpp
     src/windows/pair_window.cpp
     src/windows/safe_start_window.cpp
@@ -616,6 +617,15 @@ if(MULTITAP_BUILD_TESTS)
     multitap_set_project_flags(piccolo_share_paths_test)
     add_test(NAME piccolo_share_paths COMMAND piccolo_share_paths_test)
     set_tests_properties(piccolo_share_paths PROPERTIES
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.
+    add_executable(piccolo_pairing_test tools/pairing_test.cpp src/net/pairing.cpp)
+    target_include_directories(piccolo_pairing_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_pairing_test PRIVATE frontend_net)
+    multitap_set_project_flags(piccolo_pairing_test)
+    add_test(NAME piccolo_pairing COMMAND piccolo_pairing_test)
+    set_tests_properties(piccolo_pairing PROPERTIES
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 endif()
 

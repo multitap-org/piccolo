@@ -22,6 +22,7 @@
 #include "net_speed.h"
 #include "net_trust.h"
 #include "pair_window.h"
+#include "pairing.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "settings.h"
@@ -151,7 +152,7 @@ static void net_stop(App* app)
         app->net.running = false;
         // A pairing request (it pauses the game) or our code's wait can't be
         // answered any more, and a restarted listener numbers its peers anew.
-        pair_window_network_stopped(&app->share.pair_window);
+        pairing_network_stopped(&app->share.pairing);
     }
 }
 
@@ -197,6 +198,15 @@ void net_answer_load_refused(App* app)
 }
 
 // --- Once per loop ----------------------------------------------------------
+
+// TOOLS > PAIR is open, or a pairing event of this loop opened it: the window
+// reacts to the Pairing's news in pair_window_update, later in the same loop,
+// so the events here still say PAIRED WITH / UNPAIRED in a card only when no
+// window will show it.
+static bool pair_window_shown_for_net(const App* app)
+{
+    return app->share.pair_window.open || (app->share.pairing.news & PAIRING_NEWS_PAIRED) != 0;
+}
 
 static void net_update_locked(App* app)
 {
@@ -254,7 +264,7 @@ static void net_update_locked(App* app)
             net_service_set_stream(&app->net_service, event.peer, 0);
             // PAIRED WITH: the window says it when it's open; a card only
             // when it's closed (the player went back to the game meanwhile).
-            if (!app->share.pair_window.open)
+            if (!pair_window_shown_for_net(app))
             {
                 char status[256];
                 std::snprintf(status, sizeof(status), "%s %s", piccolo_text(&app->strings, Str::status_net_paired),
@@ -265,14 +275,14 @@ static void net_update_locked(App* app)
             net_send_actions(app, event.peer, 0);
             net_send_controllers(app, event.peer, 0);
             // GENERATE PAIRING CODE, if it waited for it: PAIRED WITH.
-            pair_window_paired(&app->share.pair_window, &event, device);
+            pairing_paired(&app->share.pairing, &event, device);
             break;
         }
         case NetAccessEventType::closed:
             if (event.device < 0)
             {
                 // It cancelled, or left.
-                pair_window_request_gone(&app->share.pair_window, event.peer);
+                pairing_request_gone(&app->share.pairing, event.peer);
             }
             if (app->remote.headless.on && app->remote.headless.peer == event.peer)
             {
@@ -293,8 +303,8 @@ static void net_update_locked(App* app)
         case NetAccessEventType::pairing_failed:
             // PAIRING FAILED is the pairing window's own notice (in it, or its card in the game).
             SDL_Log("Network: pairing failed (too many wrong codes)");
-            pair_window_request_gone(&app->share.pair_window, event.peer);
-            pair_window_failed(&app->share.pair_window, SDL_GetTicks());
+            pairing_request_gone(&app->share.pairing, event.peer);
+            pairing_failed(&app->share.pairing, SDL_GetTicks());
             break;
         case NetAccessEventType::pairing_requested:
             // A device asks (Andrés, 2026-11-25: the one asked has the code):
@@ -302,14 +312,14 @@ static void net_update_locked(App* app)
             // the permissions to tick; the game pauses while it's up. One at a
             // time: another waits until this one is done (it asks again on its
             // own if refused).
-            pair_window_take_request(&app->share.pair_window, &event);
-            if (app->share.pair_window.request.active && app->share.pair_window.request.peer == event.peer)
+            pairing_take_request(&app->share.pairing, &event);
+            if (app->share.pairing.request.active && app->share.pairing.request.peer == event.peer)
             {
                 SDL_Log("Network: \"%s\" asks to pair%s", event.info.name, event.retry ? " (new code)" : "");
             }
             break;
         case NetAccessEventType::code_expired:
-            pair_window_code_expired(&app->share.pair_window, SDL_GetTicks());
+            pairing_code_expired(&app->share.pairing, SDL_GetTicks());
             break;
         case NetAccessEventType::guest_joined:
         {
@@ -337,13 +347,13 @@ static void net_update_locked(App* app)
             // A paired device says what we may use on it (stored as granted):
             // the DONE screen shows it, SETTINGS > NETWORK > DEVICES too.
             SDL_Log("Network: \"%s\" lets us use: %s", device, net_caps_name(event.caps).c_str());
-            pair_window_granted(&app->share.pair_window, &event);
+            pairing_granted(&app->share.pairing, &event);
             break;
         case NetAccessEventType::unpaired:
         {
             // The device forgot this piccolo, so it's gone from PAIRED DEVICES
             // too (a card only while the pairing window is closed, as PAIRED WITH).
-            if (!app->share.pair_window.open)
+            if (!pair_window_shown_for_net(app))
             {
                 char status[256];
                 std::snprintf(status, sizeof(status), "%s %s", piccolo_text(&app->strings, Str::status_net_unpaired),

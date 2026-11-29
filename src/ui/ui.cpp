@@ -144,7 +144,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     // TOOLS > PAIR..., also a device asking to pair (over anything).
     if (view->pair_shown)
     {
-        pair_window_draw(windows->pair, &view->pair, pixel_font, scale, &actions->pair);
+        pair_window_draw(windows->pair, windows->pairing, &view->pair, pixel_font, scale, &actions->pair);
     }
     if (view->guest_shown)
     {

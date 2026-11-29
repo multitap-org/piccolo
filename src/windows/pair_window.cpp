@@ -4,10 +4,9 @@
 #include <cstdio>
 #include <cstring>
 
-#include <SDL3/SDL_log.h>
-
 #include "hud_view.h"
 #include "net_access.h"
+#include "pairing.h"
 #include "piccolo_text.h"
 #include "remap_widget.h"
 #include "retro_ui.h"
@@ -17,75 +16,51 @@
 constexpr uint32_t ASK_REQUEST = 1;   // a request's (GENERATE PAIRING CODE)
 constexpr uint32_t ASK_DEVICE = 2;    // the device just paired (PAIR A DEVICE's last screen)
 
-// --- State: the window ------------------------------------------------------
+// --- State: the window -----------------------------------------------------
 
 // A step of one mode is in progress: the other mode is greyed out.
-static bool device_in_progress(const PairWindow* window)
+static bool device_in_progress(const Pairing* pairing)
 {
-    return window->phase != PairDevicePhase::list;
+    return pairing->phase != PairDevicePhase::list;
 }
 
-static bool code_in_progress(const PairWindow* window)
+static bool code_in_progress(const Pairing* pairing)
 {
-    return window->request.active || window->code_done;
+    return pairing->request.active || pairing->code_done;
 }
 
-// PAIR A DEVICE back to its list.
-static void reset_device(PairWindow* window)
+// What PAIR A DEVICE's list keeps in the window: the pick, the code typed.
+static void reset_window_device(PairWindow* window)
 {
-    window->phase = PairDevicePhase::list;
     window->selected = -1;
     window->enter_selected = false;
-    window->internet = false;
     std::memset(window->typed, 0, sizeof(window->typed));
-    window->wrong = false;
-    window->host_name.clear();
-    window->host_kind = NetAppKind::piccolo;
-    window->host_signed = false;
-    window->host_uses = 0;
-    window->given = 0;
-    window->ticks = 0;
-    window->device = -1;
-    std::memset(window->device_key, 0, sizeof(window->device_key));
-    window->newly_paired = false;
-    window->seen_connecting = false;
-    window->device_since_ms = 0;
     window->preselect.clear();
 }
 
 // The window on GENERATE PAIRING CODE, over every other one, for the request.
-static void open_on_request(PairWindow* window)
+static void open_on_request(PairWindow* window, Pairing* pairing)
 {
     if (!window->open)
     {
-        reset_device(window);
+        pairing_reset_device(pairing);
+        reset_window_device(window);
     }
     window->open = true;
     window->mode = PairMode::code;
     window->select_mode = true;
     window->raise = true;
-    window->code_done = false;
+    pairing_end_done(pairing);
 }
 
-static void set_notice(PairWindow* window, PairNotice notice, uint64_t now_ms)
-{
-    window->notice = notice;
-    window->notice_ms = now_ms;
-}
-
-void pair_window_open(PairWindow* window, const char* preselect)
+void pair_window_open(PairWindow* window, Pairing* pairing, const char* preselect)
 {
     if (window->open)
     {
         return;   // a step may be going on: it stays
     }
-    PairRequest request = window->request;   // (none while closed: a request opens the window)
-    PairNotice notice = window->notice;
-    uint64_t notice_ms = window->notice_ms;
+    pairing_reset_for_window(pairing);
     *window = {};
-    window->request = request;
-    window->notice = notice;
-    window->notice_ms = notice_ms;
     window->open = true;
     window->mode = PairMode::device;
     window->select_mode = true;
@@ -94,50 +69,48 @@ void pair_window_open(PairWindow* window, const char* preselect)
 
 // --- State: following the connection and the requests -----------------------
 
-// What a device just paired may use here at first: what it uses that we
-// offer, without FILE TRANSFER and SETTINGS for an unsigned build.
-static NetCaps default_ticks(NetCaps uses, bool signed_build)
+// What the network's events asked of the window (Pairing::news), once each.
+static void apply_news(PairWindow* window, Pairing* pairing)
 {
-    NetCaps ticks = uses & NET_CAPS_ALL;
-    if (!signed_build)
+    uint32_t news = pairing->news;
+    pairing->news = 0;
+    if ((news & PAIRING_NEWS_CODE_EXPIRED) != 0 && window->mode == PairMode::code)
     {
-        ticks &= ~NET_CAPS_UNSIGNED_OFF;
+        window->open = false;   // the shown code ran out, nothing else was up on its mode
     }
-    return ticks;
+    if ((news & PAIRING_NEWS_PAIRED) != 0)
+    {
+        // PAIRED WITH, on GENERATE PAIRING CODE.
+        if (!window->open)
+        {
+            pairing_reset_device(pairing);
+            reset_window_device(window);
+            window->open = true;
+        }
+        window->mode = PairMode::code;
+        window->select_mode = true;
+    }
 }
 
-void pair_window_update(PairWindow* window, const NetShareLinkStatus* link, bool in_game, uint64_t now_ms)
+void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLinkStatus* link, bool in_game,
+                        uint64_t now_ms)
 {
-    // When each waiting step began (pair_window_expire's timeouts).
-    if (window->request.active && window->request.since_ms == 0)
-    {
-        window->request.since_ms = now_ms;   // (a card slides in from then too)
-    }
-    if (window->shown.active && window->shown.since_ms == 0)
-    {
-        window->shown.since_ms = now_ms;
-    }
-    if (window->phase != PairDevicePhase::typing && window->phase != PairDevicePhase::checking)
-    {
-        window->device_since_ms = 0;
-    }
-    else if (window->device_since_ms == 0)
-    {
-        window->device_since_ms = now_ms;
-    }
+    apply_news(window, pairing);
+    // When each waiting step began (pairing_expire's timeouts).
+    pairing_follow(pairing, nullptr, now_ms);
     // A device asks to pair: the window opens on GENERATE PAIRING CODE,
     // unless PAIR A DEVICE is halfway through a step (it waits until that
     // ends), or the player is in the game with the window closed (a card
     // asks: pair_window_hold_accept opens it). A new request also replaces
     // PAIRED WITH, and raises the window even when it waits behind a step.
-    bool device_busy = window->open && device_in_progress(window);
+    bool device_busy = window->open && device_in_progress(pairing);
     bool as_card = in_game && !window->open;
-    bool fresh = window->request.active && window->request.fresh;
-    window->request.fresh = false;
-    if (window->request.active && !device_busy && !as_card &&
-        (!window->open || window->mode != PairMode::code || (fresh && window->code_done)))
+    bool fresh = pairing->request.active && pairing->request.fresh;
+    pairing->request.fresh = false;
+    if (pairing->request.active && !device_busy && !as_card &&
+        (!window->open || window->mode != PairMode::code || (fresh && pairing->code_done)))
     {
-        open_on_request(window);
+        open_on_request(window, pairing);
     }
     if (fresh && window->open)
     {
@@ -147,7 +120,7 @@ void pair_window_update(PairWindow* window, const NetShareLinkStatus* link, bool
     {
         return;
     }
-    if (window->phase == PairDevicePhase::list)
+    if (pairing->phase == PairDevicePhase::list)
     {
         if (window->selected >= static_cast<int32_t>(link->found.size()))
         {
@@ -164,53 +137,15 @@ void pair_window_update(PairWindow* window, const NetShareLinkStatus* link, bool
         }
         return;
     }
-    if (window->phase == PairDevicePhase::done)
+    PairingFollowed followed = pairing_follow(pairing, link, now_ms);
+    if (followed == PairingFollowed::code_wrong)
     {
-        window->given = link->state == NetShareLinkState::ready ? link->caps : window->given;
-        return;
+        std::memset(window->typed, 0, sizeof(window->typed));
+        window->focus = true;
     }
-    // Typing or checking: the outcome, from FILE TRANSFER's connection.
-    if (link->state == NetShareLinkState::connecting)
+    else if (followed == PairingFollowed::failed)
     {
-        window->seen_connecting = true;
-        if (link->code_needed && window->phase == PairDevicePhase::checking)
-        {
-            // The code was wrong: the device shows a new one, typed again.
-            window->phase = PairDevicePhase::typing;
-            window->wrong = true;
-            std::memset(window->typed, 0, sizeof(window->typed));
-            window->focus = true;
-        }
-        if (link->code_needed && !link->host_name.empty())
-        {
-            window->host_name = link->host_name;   // across the internet: now we know who
-        }
-    }
-    else if (link->state == NetShareLinkState::ready)
-    {
-        // Ours: connecting set the state under the link's lock before this
-        // step began, so a ready now is this connection's. Without
-        // newly_paired the device already knew us (paired before).
-        window->phase = PairDevicePhase::done;
-        window->newly_paired = link->newly_paired;
-        window->host_name = link->host_name;
-        window->host_kind = link->host_kind;
-        window->host_signed = link->host_signed;
-        window->host_uses = link->host_uses;
-        window->given = link->caps;
-        window->device = link->device;
-        std::memcpy(window->device_key, link->host_key, NET_KEY_SIZE);
-        window->ticks = default_ticks(link->host_uses, link->host_signed);
-        if (!link->newly_paired && link->device >= 0 && static_cast<size_t>(link->device) < link->paired_devices.size())
-        {
-            window->ticks = link->paired_devices[static_cast<size_t>(link->device)].grants;   // as it is
-        }
-    }
-    else if (window->seen_connecting && link->state == NetShareLinkState::idle)
-    {
-        // Refused, gone, too many wrong codes, or cancelled on the other side.
-        reset_device(window);
-        set_notice(window, PairNotice::failed, now_ms);
+        reset_window_device(window);
     }
 }
 
@@ -294,7 +229,8 @@ static void draw_granted_there(const Localization* strings, const char* name, Ne
 }
 
 // PAIR A DEVICE's panel, and its buttons.
-static void draw_device(PairWindow* window, const PairWindowState* state, PairButtons* buttons)
+static void draw_device(PairWindow* window, const Pairing* pairing, const PairWindowState* state,
+                        PairButtons* buttons, PairWindowAction* action)
 {
     const Localization* strings = state->strings;
     const NetShareLinkStatus* link = state->link;
@@ -305,7 +241,7 @@ static void draw_device(PairWindow* window, const PairWindowState* state, PairBu
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
     }
-    if (window->phase == PairDevicePhase::list)
+    if (pairing->phase == PairDevicePhase::list)
     {
         draw_heading(piccolo_text(strings, Str::pair_discover));
         uint32_t row = 0;
@@ -341,23 +277,23 @@ static void draw_device(PairWindow* window, const PairWindowState* state, PairBu
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
     }
-    if (window->phase == PairDevicePhase::typing || window->phase == PairDevicePhase::checking)
+    if (pairing->phase == PairDevicePhase::typing || pairing->phase == PairDevicePhase::checking)
     {
-        const char* who = window->internet && window->host_name.empty() ? piccolo_text(strings, Str::pair_other_device)
-                                                                         : window->host_name.c_str();
+        const char* who = pairing->internet && pairing->host_name.empty() ? piccolo_text(strings, Str::pair_other_device)
+                                                                         : pairing->host_name.c_str();
         draw_prefixed(piccolo_text(strings, Str::pair_type_shown_on), who);
-        if (window->wrong)
+        if (pairing->wrong)
         {
             retro_ui_dim_text(piccolo_text(strings, Str::pair_wrong_code), nullptr);
         }
         RetroUiCodeBoxes boxes = {};
-        boxes.editable = window->phase == PairDevicePhase::typing;
+        boxes.editable = pairing->phase == PairDevicePhase::typing;
         boxes.focus = window->focus;
         window->focus = false;
         bool enter = retro_ui_code_boxes("typed", window->typed, sizeof(window->typed), &boxes);
         // On this network the device must have popped its code up first.
-        bool ready = window->internet || link->code_needed;
-        bool complete = net_pair_code_valid(window->typed) && ready && window->phase == PairDevicePhase::typing;
+        bool ready = pairing->internet || link->code_needed;
+        bool complete = net_pair_code_valid(window->typed) && ready && pairing->phase == PairDevicePhase::typing;
         if (enter && complete)
         {
             buttons->enter = PairWindowPress::submit;
@@ -365,7 +301,7 @@ static void draw_device(PairWindow* window, const PairWindowState* state, PairBu
         add_button(buttons, "submit", piccolo_text(strings, Str::pair_button), PairWindowPress::submit, complete,
                    nullptr);
         add_button(buttons, "cancel", piccolo_text(strings, Str::pair_cancel), PairWindowPress::cancel, true, nullptr);
-        if (window->phase == PairDevicePhase::checking || !ready)
+        if (pairing->phase == PairDevicePhase::checking || !ready)
         {
             std::snprintf(buttons->waiting, sizeof(buttons->waiting), "%s %s", piccolo_text(strings, Str::pair_waiting_for),
                           who);
@@ -373,10 +309,10 @@ static void draw_device(PairWindow* window, const PairWindowState* state, PairBu
         return;
     }
     // Paired: the last screen's ticks (the side that typed ticks last).
-    draw_prefixed(piccolo_text(strings, Str::pair_done), window->host_name.c_str());
-    draw_chips(strings, window->host_kind, window->host_signed);
+    draw_prefixed(piccolo_text(strings, Str::pair_done), pairing->host_name.c_str());
+    draw_chips(strings, pairing->host_kind, pairing->host_signed);
     draw_heading(piccolo_text(strings, Str::pair_granted_here));
-    NetCaps choices = window->host_uses & state->offers;
+    NetCaps choices = pairing->host_uses & state->offers;
     if (choices == 0)
     {
         retro_ui_text(piccolo_text(strings, Str::cap_none));
@@ -384,25 +320,30 @@ static void draw_device(PairWindow* window, const PairWindowState* state, PairBu
     else
     {
         NetCaps asked = 0;
-        net_caps_ui_checkboxes("device_ticks", strings, choices, window->host_signed, &window->ticks, &asked);
+        NetCaps ticks = pairing->ticks;
+        if (net_caps_ui_checkboxes("device_ticks", strings, choices, pairing->host_signed, &ticks, &asked))
+        {
+            action->ticks_changed = true;
+            action->ticks = ticks;
+        }
         if (asked != 0)
         {
             window->ask.cap = asked;
-            window->ask.name = window->host_name;
+            window->ask.name = pairing->host_name;
             window->ask.target = ASK_DEVICE;
-            std::memcpy(window->ask.key, window->device_key, NET_KEY_SIZE);
+            std::memcpy(window->ask.key, pairing->device_key, NET_KEY_SIZE);
         }
     }
-    draw_granted_there(strings, window->host_name.c_str(), window->given, true);
+    draw_granted_there(strings, pairing->host_name.c_str(), pairing->given, true);
     add_button(buttons, "done", piccolo_text(strings, Str::pair_done_button), PairWindowPress::done, true, nullptr);
 }
 
 // GENERATE PAIRING CODE's panel, and its buttons.
-static void draw_code(PairWindow* window, const PairWindowState* state, PairButtons* buttons,
-                      PairWindowAction* action)
+static void draw_code(PairWindow* window, const Pairing* pairing, const PairWindowState* state,
+                      PairButtons* buttons, PairWindowAction* action)
 {
     const Localization* strings = state->strings;
-    PairRequest* request = &window->request;
+    const PairRequest* request = &pairing->request;
     if (!state->network)
     {
         action->on_request = request->active;
@@ -417,8 +358,11 @@ static void draw_code(PairWindow* window, const PairWindowState* state, PairButt
         action->request_peer = request->peer;
         draw_prefixed(piccolo_text(strings, Str::pair_type_this_on), request->name);
         draw_chips(strings, request->kind, request->signed_build);
+        // Shown only: the boxes get a copy, the pairing is never written.
+        char code[NET_PAIR_CODE_DIGITS + 1];
+        std::snprintf(code, sizeof(code), "%s", request->code);
         RetroUiCodeBoxes boxes = {};
-        retro_ui_code_boxes("request_code", request->code, sizeof(request->code), &boxes);
+        retro_ui_code_boxes("request_code", code, sizeof(code), &boxes);
         draw_heading(piccolo_text(strings, Str::pair_permissions));
         NetCaps choices = request->uses & state->offers;
         if (choices == 0)
@@ -428,9 +372,11 @@ static void draw_code(PairWindow* window, const PairWindowState* state, PairButt
         else
         {
             NetCaps asked = 0;
-            if (net_caps_ui_checkboxes("request_ticks", strings, choices, request->signed_build, &request->grants, &asked))
+            NetCaps grants = request->grants;
+            if (net_caps_ui_checkboxes("request_ticks", strings, choices, request->signed_build, &grants, &asked))
             {
                 action->request_grants = true;
+                action->request_grants_value = grants;
             }
             if (asked != 0)
             {
@@ -445,33 +391,37 @@ static void draw_code(PairWindow* window, const PairWindowState* state, PairButt
                       request->name);
         return;
     }
-    if (window->code_done)
+    if (pairing->code_done)
     {
-        draw_prefixed(piccolo_text(strings, Str::pair_done), window->done_name.c_str());
-        draw_chips(strings, window->done_kind, true);
+        draw_prefixed(piccolo_text(strings, Str::pair_done), pairing->done_name.c_str());
+        draw_chips(strings, pairing->done_kind, true);
         draw_heading(piccolo_text(strings, Str::pair_granted_here));
         char list[256];
-        net_caps_ui_list(strings, window->done_here, list, sizeof(list));
+        net_caps_ui_list(strings, pairing->done_here, list, sizeof(list));
         retro_ui_text_fit(list, retro_ui_width_left());
-        draw_granted_there(strings, window->done_name.c_str(), window->done_there, window->done_there_known);
+        draw_granted_there(strings, pairing->done_name.c_str(), pairing->done_there, pairing->done_there_known);
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
     }
-    if (!window->shown.active)
+    if (!pairing->shown.active)
     {
         action->press = PairWindowPress::show;   // a code for this mode (pair_window_apply_code)
     }
     draw_prefixed(piccolo_text(strings, Str::pair_type_this_on), piccolo_text(strings, Str::pair_other_device));
+    char code[NET_PAIR_CODE_DIGITS + 1];
+    std::snprintf(code, sizeof(code), "%s", pairing->shown.code);
     RetroUiCodeBoxes boxes = {};
-    retro_ui_code_boxes("shown_code", window->shown.code, sizeof(window->shown.code), &boxes);
+    retro_ui_code_boxes("shown_code", code, sizeof(code), &boxes);
     draw_heading(piccolo_text(strings, Str::pair_permissions));
     NetCaps asked = 0;
     // Nobody yet, so nothing to warn about: the ticks are kept to what the
     // device uses, and an unsigned one doesn't get FILE TRANSFER or SETTINGS
     // (net_access_show_code).
-    if (net_caps_ui_checkboxes("shown_ticks", strings, state->offers, true, &window->shown.grants, &asked))
+    NetCaps grants = pairing->shown.grants;
+    if (net_caps_ui_checkboxes("shown_ticks", strings, state->offers, true, &grants, &asked))
     {
         action->shown_grants = true;
+        action->shown_grants_value = grants;
     }
     add_button(buttons, "cancel", piccolo_text(strings, Str::pair_cancel), PairWindowPress::cancel, true, nullptr);
     std::snprintf(buttons->waiting, sizeof(buttons->waiting), "%s %s · %s", piccolo_text(strings, Str::pair_waiting_for),
@@ -480,7 +430,7 @@ static void draw_code(PairWindow* window, const PairWindowState* state, PairButt
 
 // The two modes, splitting the full width; the one not in use is greyed out
 // while a step of the other is in progress.
-static void draw_modes(PairWindow* window, const Localization* strings)
+static void draw_modes(PairWindow* window, const Pairing* pairing, const Localization* strings)
 {
     if (!retro_ui_begin_tabs("pair_modes"))
     {
@@ -489,7 +439,7 @@ static void draw_modes(PairWindow* window, const Localization* strings)
     bool select = window->select_mode;
     window->select_mode = false;
     PairMode shown = window->mode;
-    retro_ui_begin_disabled(code_in_progress(window) && window->mode != PairMode::device);
+    retro_ui_begin_disabled(code_in_progress(pairing) && window->mode != PairMode::device);
     if (retro_ui_begin_tab("device", piccolo_text(strings, Str::pair_mode_device),
                            select && window->mode == PairMode::device))
     {
@@ -497,7 +447,7 @@ static void draw_modes(PairWindow* window, const Localization* strings)
         retro_ui_end_tab();
     }
     retro_ui_end_disabled();
-    retro_ui_begin_disabled(device_in_progress(window) && window->mode != PairMode::code);
+    retro_ui_begin_disabled(device_in_progress(pairing) && window->mode != PairMode::code);
     if (retro_ui_begin_tab("code", piccolo_text(strings, Str::pair_mode_code), select && window->mode == PairMode::code))
     {
         shown = PairMode::code;
@@ -541,8 +491,8 @@ static float panel_height()
            retro_ui_font_size();
 }
 
-void pair_window_draw(PairWindow* window, const PairWindowState* state, RetroUiFont* pixel_font, int32_t scale,
-                      PairWindowAction* action)
+void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWindowState* state,
+                      RetroUiFont* pixel_font, int32_t scale, PairWindowAction* action)
 {
     *action = {};
     if (!window->open)
@@ -572,17 +522,17 @@ void pair_window_draw(PairWindow* window, const PairWindowState* state, RetroUiF
         {
             retro_ui_bring_window_to_front();
         }
-        draw_modes(window, strings);
+        draw_modes(window, pairing, strings);
         action->mode = window->mode;
         if (retro_ui_begin_list("pair_panel", 0.0f, panel_height()))
         {
             if (window->mode == PairMode::device)
             {
-                draw_device(window, state, &buttons);
+                draw_device(window, pairing, state, &buttons, action);
             }
             else
             {
-                draw_code(window, state, &buttons, action);
+                draw_code(window, pairing, state, &buttons, action);
             }
         }
         retro_ui_end_list();
@@ -614,31 +564,35 @@ void pair_window_draw(PairWindow* window, const PairWindowState* state, RetroUiF
     // another device sits on its peer now) it is dropped, never ticked on
     // someone else.
     if (window->ask.cap != 0 && window->ask.target == ASK_REQUEST &&
-        (!window->request.active || window->request.peer != window->ask_peer ||
-         window->ask.name != window->request.name))
+        (!pairing->request.active || pairing->request.peer != window->ask_peer ||
+         window->ask.name != pairing->request.name))
     {
         window->ask.cap = 0;
     }
     // The same for the device just paired: asked about one key, dropped if
     // the screen shows another (or none) now.
     if (window->ask.cap != 0 && window->ask.target == ASK_DEVICE &&
-        (window->phase != PairDevicePhase::done ||
-         std::memcmp(window->ask.key, window->device_key, NET_KEY_SIZE) != 0))
+        (pairing->phase != PairDevicePhase::done ||
+         std::memcmp(window->ask.key, pairing->device_key, NET_KEY_SIZE) != 0))
     {
         window->ask.cap = 0;
     }
     uint32_t target = window->ask.target;
     NetCaps granted = net_caps_ui_unsigned(&window->ask, strings);
-    if (granted != 0 && target == ASK_REQUEST && window->request.active)
+    if (granted != 0 && target == ASK_REQUEST && pairing->request.active)
     {
-        window->request.grants |= granted;
+        // On top of the ticks the checkboxes just changed, if they did.
+        NetCaps grants = action->request_grants ? action->request_grants_value : pairing->request.grants;
         action->request_grants = true;
+        action->request_grants_value = grants | granted;
         action->on_request = true;
-        action->request_peer = window->request.peer;
+        action->request_peer = pairing->request.peer;
     }
-    else if (granted != 0 && target == ASK_DEVICE && window->phase == PairDevicePhase::done)
+    else if (granted != 0 && target == ASK_DEVICE && pairing->phase == PairDevicePhase::done)
     {
-        window->ticks |= granted;
+        NetCaps ticks = action->ticks_changed ? action->ticks : pairing->ticks;
+        action->ticks_changed = true;
+        action->ticks = ticks | granted;
     }
     retro_ui_pop_theme();
     if (closed)
@@ -649,23 +603,18 @@ void pair_window_draw(PairWindow* window, const PairWindowState* state, RetroUiF
 
 // --- Apply: PAIR A DEVICE's presses -----------------------------------------
 
-static void close_device(PairWindow* window, NetShareLink* link, bool started, bool share_open)
+void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWindowAction* action,
+                              NetShareLink* link, const NetShareLinkStatus* status, const char* beacon,
+                              bool share_open)
 {
-    bool waiting = window->phase == PairDevicePhase::typing || window->phase == PairDevicePhase::checking;
-    if (started && (waiting || (window->phase == PairDevicePhase::done && !share_open)))
+    if (action->ticks_changed)
     {
-        net_share_link_disconnect(link);   // a code given up; or paired: FILE TRANSFER connects again when used
+        pairing_set_ticks(pairing, action->ticks);
     }
-    reset_device(window);
-}
-
-void pair_window_apply_device(PairWindow* window, const PairWindowAction* action, NetShareLink* link,
-                              const NetShareLinkStatus* status, const char* beacon, bool share_open)
-{
-    bool started = net_share_link_started(link);
     if (action->press == PairWindowPress::close)
     {
-        close_device(window, link, started, share_open);
+        pairing_leave_device(pairing, link, share_open);
+        reset_window_device(window);
         window->open = false;
         return;
     }
@@ -678,76 +627,27 @@ void pair_window_apply_device(PairWindow* window, const PairWindowAction* action
     case PairWindowPress::pair:
         if (window->enter_selected)
         {
-            // Across the internet: the code first, then the connection.
-            window->internet = true;
-            window->phase = PairDevicePhase::typing;
-            window->host_name.clear();
+            pairing_start_with_code(pairing);
             window->focus = true;
         }
         else if (window->selected >= 0 && static_cast<size_t>(window->selected) < status->found.size())
         {
-            // On this network: the device pops its code up for us to type.
             const NetShareLinkFound* found = &status->found[static_cast<size_t>(window->selected)];
-            window->internet = false;
-            window->phase = PairDevicePhase::typing;
-            window->host_name = found->name;
-            window->host_kind = found->kind;
+            pairing_start_with_device(pairing, found, link);
             window->focus = true;
-            if (started)
-            {
-                net_share_link_connect(link, found->address, true);
-            }
         }
         break;
     case PairWindowPress::submit:
-        if (!net_pair_code_valid(window->typed) || !started)
-        {
-            break;
-        }
-        if (window->internet && !window->seen_connecting)
-        {
-            net_share_link_set_beacon(link, beacon);   // as FILE TRANSFER does
-            if (net_share_link_pair_beacon(link, window->typed))
-            {
-                window->phase = PairDevicePhase::checking;
-                window->wrong = false;
-            }
-        }
-        else if (net_share_link_enter_code(link, window->typed))
-        {
-            window->phase = PairDevicePhase::checking;
-            window->wrong = false;
-        }
+        pairing_submit_code(pairing, window->typed, link, beacon);
         break;
     case PairWindowPress::cancel:
-        close_device(window, link, started, share_open);
+        pairing_leave_device(pairing, link, share_open);
+        reset_window_device(window);
         break;
     case PairWindowPress::done:
-        // The last screen's ticks: what the device just paired may use here
-        // (told to it at once; Andrés, 2026-11-25: one pairing, both ways).
-        if (started && window->device >= 0)
-        {
-            // By key, in the status as it is now: the list may have changed
-            // since this device connected, and its index with it.
-            int32_t index = -1;
-            for (size_t i = 0; status != nullptr && i < status->paired_devices.size(); i++)
-            {
-                if (std::memcmp(status->paired_devices[i].key, window->device_key, NET_KEY_SIZE) == 0)
-                {
-                    index = static_cast<int32_t>(i);
-                }
-            }
-            if (index >= 0)
-            {
-                net_share_link_set_grants(link, static_cast<uint32_t>(index), window->ticks);
-                SDL_Log("Pair: \"%s\" may use here: %s", window->host_name.c_str(), net_caps_name(window->ticks).c_str());
-            }
-            else
-            {
-                SDL_Log("Pair: \"%s\" is no longer in the list, its ticks are not applied", window->host_name.c_str());
-            }
-        }
-        close_device(window, link, started, share_open);
+        pairing_apply_ticks(pairing, link, status);
+        pairing_leave_device(pairing, link, share_open);
+        reset_window_device(window);
         window->open = false;
         break;
     default:
@@ -757,40 +657,28 @@ void pair_window_apply_device(PairWindow* window, const PairWindowAction* action
 
 // --- Apply: GENERATE PAIRING CODE's presses ---------------------------------
 
-// GENERATE PAIRING CODE's own code goes (its mode left, the window closed).
-static void end_shown(PairWindow* window, NetAccess* access)
-{
-    if (access != nullptr && window->shown.active)
-    {
-        net_access_end_code(access);
-    }
-    NetCaps grants = window->shown.grants;
-    window->shown = {};
-    window->shown.grants = grants;   // the ticks stay for the next code
-}
-
 // The request drawn is still the one showing (the network thread may have
 // replaced it since).
-static bool same_request(const PairWindow* window, const PairWindowAction* action)
+static bool same_request(const Pairing* pairing, const PairWindowAction* action)
 {
-    return action->on_request && window->request.active && window->request.peer == action->request_peer;
+    return action->on_request && pairing->request.active && pairing->request.peer == action->request_peer;
 }
 
-void pair_window_apply_code(PairWindow* window, const PairWindowAction* action, NetAccess* access)
+void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWindowAction* action, NetAccess* access)
 {
     // Leaving GENERATE PAIRING CODE (the other tab, or closed): its code goes.
-    if (window->shown.active && (action->mode != PairMode::code || action->press == PairWindowPress::close ||
-                                 !window->open))
+    if (pairing->shown.active && (action->mode != PairMode::code || action->press == PairWindowPress::close ||
+                                  !window->open))
     {
-        end_shown(window, access);
+        pairing_end_shown(pairing, access);
     }
-    if (access != nullptr && action->request_grants && same_request(window, action))
+    if (action->request_grants && same_request(pairing, action))
     {
-        net_access_set_pairing_grants(access, window->request.peer, window->request.grants);
+        pairing_set_request_grants(pairing, access, action->request_peer, action->request_grants_value);
     }
-    if (access != nullptr && action->shown_grants && window->shown.active)
+    if (action->shown_grants)
     {
-        net_access_set_shown_grants(access, window->shown.grants);
+        pairing_set_shown_grants(pairing, access, action->shown_grants_value);
     }
     if (action->mode != PairMode::code && action->press != PairWindowPress::close)
     {
@@ -799,39 +687,26 @@ void pair_window_apply_code(PairWindow* window, const PairWindowAction* action, 
     switch (action->press)
     {
     case PairWindowPress::show:
-        if (access != nullptr && !window->shown.active &&
-            net_access_show_code(access, window->shown.grants, window->shown.code))
-        {
-            window->shown.active = true;
-            window->shown.since_ms = 0;
-        }
+        pairing_show_code(pairing, access);
         break;
     case PairWindowPress::cancel:
-        if (same_request(window, action))
+        if (same_request(pairing, action))
         {
-            if (access != nullptr)
-            {
-                net_access_refuse_pairing(access, window->request.peer);
-            }
-            window->request = {};
+            pairing_refuse_request(pairing, access);
         }
         else
         {
-            end_shown(window, access);
+            pairing_end_shown(pairing, access);
             window->open = false;
         }
         break;
     case PairWindowPress::close:
-        if (same_request(window, action) && access != nullptr)
+        if (same_request(pairing, action))
         {
-            net_access_refuse_pairing(access, window->request.peer);   // closing a request refuses it
+            pairing_refuse_request(pairing, access);   // closing a request refuses it
         }
-        if (same_request(window, action))
-        {
-            window->request = {};
-        }
-        end_shown(window, access);
-        window->code_done = false;
+        pairing_end_shown(pairing, access);
+        pairing_end_done(pairing);
         window->open = false;
         break;
     default:
@@ -841,44 +716,27 @@ void pair_window_apply_code(PairWindow* window, const PairWindowAction* action, 
 
 // --- Apply: waiting steps that time out -------------------------------------
 
-static bool expired(uint64_t since_ms, uint64_t now_ms)
+void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link, NetAccess* access,
+                        uint64_t now_ms)
 {
-    return since_ms != 0 && now_ms >= since_ms && now_ms - since_ms >= PAIR_WINDOW_WAIT_MS;
-}
-
-void pair_window_expire(PairWindow* window, NetShareLink* link, NetAccess* access, uint64_t now_ms)
-{
-    if ((window->phase == PairDevicePhase::typing || window->phase == PairDevicePhase::checking) &&
-        expired(window->device_since_ms, now_ms))
+    uint32_t timed_out = pairing_expire(pairing, link, access, now_ms);
+    if ((timed_out & PAIRING_EXPIRED_DEVICE) != 0)
     {
-        SDL_Log("Pair: waiting for the code timed out");
-        close_device(window, link, net_share_link_started(link), true);
-        set_notice(window, PairNotice::timed_out, now_ms);
+        reset_window_device(window);
     }
-    if (window->request.active && expired(window->request.since_ms, now_ms))
+    if ((timed_out & PAIRING_EXPIRED_REQUEST) != 0)
     {
-        // Refused: the device stops asking (it may ask again).
-        SDL_Log("Pair: the request from \"%s\" timed out", window->request.name);
-        if (access != nullptr)
-        {
-            net_access_refuse_pairing(access, window->request.peer);
-        }
-        window->request = {};
         input_hold_reset(&window->accept_hold);
-        set_notice(window, PairNotice::timed_out, now_ms);
     }
-    if (window->shown.active && expired(window->shown.since_ms, now_ms))
+    if ((timed_out & PAIRING_EXPIRED_SHOWN) != 0)
     {
-        SDL_Log("Pair: the pairing code timed out");
-        end_shown(window, access);
         window->open = false;
-        set_notice(window, PairNotice::timed_out, now_ms);
     }
 }
 
-bool pair_window_hold_accept(PairWindow* window, bool in_game, bool held, uint64_t now_ms)
+bool pair_window_hold_accept(PairWindow* window, Pairing* pairing, bool in_game, bool held, uint64_t now_ms)
 {
-    if (!window->request.active || window->open || !in_game)
+    if (!pairing->request.active || window->open || !in_game)
     {
         input_hold_reset(&window->accept_hold);   // no card: nothing to hold for
         return false;
@@ -889,7 +747,7 @@ bool pair_window_hold_accept(PairWindow* window, bool in_game, bool held, uint64
         return false;
     }
     input_hold_reset(&window->accept_hold);
-    open_on_request(window);
+    open_on_request(window, pairing);
     return true;
 }
 
@@ -898,16 +756,16 @@ bool pair_window_hold_accept(PairWindow* window, bool in_game, bool held, uint64
 constexpr uint64_t NOTICE_CARD_MS = 2500;      // PAIRING TIMED OUT / FAILED stays this long (as the DVR's)...
 constexpr uint64_t NOTICE_CARD_FADE_MS = 500;  // ...then fades out
 
-static void add_notice_card(const PairWindow* window, const Localization* strings, HudStack* stack, uint64_t now_ms)
+static void add_notice_card(const Pairing* pairing, const Localization* strings, HudStack* stack, uint64_t now_ms)
 {
-    uint64_t since = window->notice_ms;
-    if (window->notice == PairNotice::none || since == 0 || now_ms < since ||
+    uint64_t since = pairing->notice_ms;
+    if (pairing->notice == PairNotice::none || since == 0 || now_ms < since ||
         now_ms - since >= NOTICE_CARD_MS + NOTICE_CARD_FADE_MS)
     {
         return;
     }
     HudCard card = {};
-    hud_view_card_text(&card, piccolo_text(strings, window->notice == PairNotice::timed_out ? Str::pair_timed_out
+    hud_view_card_text(&card, piccolo_text(strings, pairing->notice == PairNotice::timed_out ? Str::pair_timed_out
                                                                                              : Str::pair_failed));
     card.since_ms = since;
     if (now_ms - since > NOTICE_CARD_MS)
@@ -917,11 +775,11 @@ static void add_notice_card(const PairWindow* window, const Localization* string
     hud_view_add_card(stack, &card);
 }
 
-void pair_window_add_hud(const PairWindow* window, const Localization* strings, bool in_game, HudStack* stack,
-                         uint64_t now_ms)
+void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const Localization* strings, bool in_game,
+                         HudStack* stack, uint64_t now_ms)
 {
-    add_notice_card(window, strings, stack, now_ms);
-    const PairRequest* request = &window->request;
+    add_notice_card(pairing, strings, stack, now_ms);
+    const PairRequest* request = &pairing->request;
     if (!request->active || window->open || !in_game)
     {
         return;
@@ -946,102 +804,4 @@ void pair_window_add_hud(const PairWindow* window, const Localization* strings, 
     }
     card.since_ms = request->since_ms != 0 ? request->since_ms : now_ms;
     hud_view_add_card(stack, &card);
-}
-
-// --- Events from the network (NetAccess) ------------------------------------
-
-void pair_window_take_request(PairWindow* window, const NetAccessEvent* event)
-{
-    PairRequest* request = &window->request;
-    if (request->active && request->peer != event->peer)
-    {
-        return;   // one at a time
-    }
-    bool same = request->active && request->peer == event->peer;
-    request->active = true;
-    request->retry = event->retry;
-    request->peer = event->peer;
-    std::snprintf(request->name, sizeof(request->name), "%s", event->info.name);
-    request->kind = event->info.kind;
-    request->signed_build = event->signed_build;
-    request->uses = event->info.uses;
-    std::snprintf(request->code, sizeof(request->code), "%s", event->code);
-    if (!same)
-    {
-        request->grants = event->caps;   // the default ticks, until the user changes them
-    }
-    request->fresh = true;
-}
-
-void pair_window_paired(PairWindow* window, const NetAccessEvent* event, const char* name)
-{
-    bool from_request = window->request.active && window->request.peer == event->peer;
-    // Not the request's: the shown code's (it ends once a device paired with it).
-    bool from_shown = !from_request && window->shown.active;
-    if (!from_request && !from_shown)
-    {
-        return;
-    }
-    window->request = {};
-    window->shown.active = false;
-    window->code_done = true;
-    window->done_name = name;
-    window->done_kind = event->info.kind;
-    window->done_here = event->caps;
-    window->done_there = 0;
-    window->done_there_known = false;
-    window->done_peer = event->peer;
-    if (!window->open)
-    {
-        reset_device(window);
-        window->open = true;
-    }
-    window->mode = PairMode::code;
-    window->select_mode = true;
-}
-
-void pair_window_granted(PairWindow* window, const NetAccessEvent* event)
-{
-    if (window->code_done && event->peer == window->done_peer)
-    {
-        window->done_there = event->caps;
-        window->done_there_known = true;
-    }
-}
-
-void pair_window_code_expired(PairWindow* window, uint64_t now_ms)
-{
-    if (!window->shown.active)
-    {
-        return;
-    }
-    NetCaps grants = window->shown.grants;
-    window->shown = {};
-    window->shown.grants = grants;
-    if (window->mode == PairMode::code && !window->request.active && !window->code_done)
-    {
-        window->open = false;
-    }
-    set_notice(window, PairNotice::timed_out, now_ms);
-}
-
-void pair_window_network_stopped(PairWindow* window)
-{
-    window->request = {};
-    NetCaps grants = window->shown.grants;
-    window->shown = {};
-    window->shown.grants = grants;
-}
-
-void pair_window_failed(PairWindow* window, uint64_t now_ms)
-{
-    set_notice(window, PairNotice::failed, now_ms);
-}
-
-void pair_window_request_gone(PairWindow* window, uint32_t peer)
-{
-    if (window->request.active && window->request.peer == peer)
-    {
-        window->request = {};
-    }
 }

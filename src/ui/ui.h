@@ -34,6 +34,7 @@
 #include "net_window.h"
 #include "onscreen_pad.h"
 #include "pair_window.h"
+#include "pairing.h"
 #include "ports_widget.h"
 #include "quick_menu.h"
 #include "retro_ui.h"
@@ -156,6 +157,7 @@ struct UiWindows
     CoresWindow*       cores = nullptr;
     ShareWindow*       share = nullptr;
     PairWindow*        pair = nullptr;      // TOOLS > PAIR... (a pairing request too)
+    const Pairing*     pairing = nullptr;   // ...what it shows
     GuestWindow*       guest = nullptr;
     InputWindow*       input = nullptr;
     MapWindow*         map = nullptr;

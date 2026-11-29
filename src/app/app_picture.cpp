@@ -20,6 +20,7 @@
 #include "message_widget.h"
 #include "net_stream.h"
 #include "pair_window.h"
+#include "pairing.h"
 #include "piccolo_settings.h"
 #include "piccolo_window.h"
 #include "remap_widget.h"
@@ -347,7 +348,7 @@ uint32_t menu_backdrop(const App* app)
     uint32_t transparency = palette.background_transparency > 100 ? 100 : palette.background_transparency;
     // (Not DEBUG: it's watched while playing.)
     bool window_over_game = app->share.pair_window.open || app->guest.guest_window.open ||
-                            (app->share.pair_window.request.active && !pair_request_in_game(app));
+                            (app->share.pairing.request.active && !pair_request_in_game(app));
     // (No game: the screen is that color already, background_over_black.)
     if ((!ui_is_up(app) && !window_over_game) || transparency >= 100 || !game_running(app))
     {
@@ -379,7 +380,7 @@ void hud_fill(App* app, UiView* view)
     dvr_widget_add_hud(&app->game.dvr, &app->picture.hud, now_ms);
     remap_widget_add_hud(&app->input_state.remap, &app->strings, &app->picture.hud, now_ms);
     guest_window_add_hud(&app->guest.guest_window, &app->strings, &app->picture.hud, now_ms);
-    pair_window_add_hud(&app->share.pair_window, &app->strings, pair_request_in_game(app), &app->picture.hud, now_ms);
+    pair_window_add_hud(&app->share.pair_window, &app->share.pairing, &app->strings, pair_request_in_game(app), &app->picture.hud, now_ms);
     debug_preview_add_hud(&app->debug.debug_previews, &app->strings, &app->picture.hud, now_ms);
     message_widget_add_hud(&app->game.messages, &app->picture.hud, now_ms);
 

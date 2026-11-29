@@ -107,12 +107,12 @@ void debug_preview_show_card(DebugPreviews* previews, DebugCard card, uint64_t n
         previews->card_guest.copied_ms = now_ms;
         break;
     case DebugCard::pair_timed_out:
-        previews->card_pair.notice = PairNotice::timed_out;
-        previews->card_pair.notice_ms = now_ms;
+        previews->card_pairing.notice = PairNotice::timed_out;
+        previews->card_pairing.notice_ms = now_ms;
         break;
     case DebugCard::pair_failed:
-        previews->card_pair.notice = PairNotice::failed;
-        previews->card_pair.notice_ms = now_ms;
+        previews->card_pairing.notice = PairNotice::failed;
+        previews->card_pairing.notice_ms = now_ms;
         break;
     }
 }
@@ -125,14 +125,15 @@ void debug_preview_request_card(DebugPreviews* previews, bool shown, uint64_t no
     }
     previews->request_card = shown;
     PairWindow* window = &previews->card_pair;
+    Pairing* pairing = &previews->card_pairing;
     window->open = false;
-    window->request = {};
+    pairing->request = {};
     input_hold_reset(&window->accept_hold);
     if (shown)
     {
-        window->request.active = true;
-        window->request.since_ms = now_ms;   // the card slides in from now
-        std::snprintf(window->request.name, sizeof(window->request.name), "%s", PREVIEW_DEVICE);
+        pairing->request.active = true;
+        pairing->request.since_ms = now_ms;   // the card slides in from now
+        std::snprintf(pairing->request.name, sizeof(pairing->request.name), "%s", PREVIEW_DEVICE);
     }
 }
 
@@ -144,7 +145,7 @@ void debug_preview_hold_request(DebugPreviews* previews, bool in_game, bool held
     }
     // The real hold, on the fake window: it "opens" it (only the fake
     // window's flag), which takes the card down.
-    if (pair_window_hold_accept(&previews->card_pair, in_game, held, now_ms))
+    if (pair_window_hold_accept(&previews->card_pair, &previews->card_pairing, in_game, held, now_ms))
     {
         debug_preview_request_card(previews, false, now_ms);
     }
@@ -168,43 +169,45 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     link->paired.push_back(PREVIEW_DEVICE_PAIRED);
 
     PairWindow* window = &previews->pair;
+    Pairing* pairing = &previews->pairing;
     *window = {};
+    *pairing = {};
     window->open = true;
     window->select_mode = true;   // the tabs follow `mode`
     window->raise = true;         // over the debug window
     window->mode = which >= DebugPreview::pair_code_shown ? PairMode::code : PairMode::device;
-    PairRequest* request = &window->request;
+    PairRequest* request = &pairing->request;
     switch (which)
     {
     case DebugPreview::pair_device_list:
         window->selected = 0;
         break;
     case DebugPreview::pair_device_type:
-        window->phase = PairDevicePhase::typing;
-        window->host_name = PREVIEW_DEVICE;
+        pairing->phase = PairDevicePhase::typing;
+        pairing->host_name = PREVIEW_DEVICE;
         link->state = NetShareLinkState::connecting;
         link->code_needed = true;   // its code is up: PAIR works once nine digits are in
         std::snprintf(window->typed, sizeof(window->typed), "%s", "482");
         break;
     case DebugPreview::pair_device_internet:
-        window->phase = PairDevicePhase::typing;
-        window->internet = true;
+        pairing->phase = PairDevicePhase::typing;
+        pairing->internet = true;
         window->enter_selected = true;
         break;
     case DebugPreview::pair_device_done:
-        window->phase = PairDevicePhase::done;
-        window->host_name = PREVIEW_DEVICE;
-        window->host_kind = NetAppKind::piccolo;
-        window->host_signed = false;   // its UNSIGNED BUILD chip; FILE TRANSFER and SETTINGS not ticked
-        window->host_uses = NET_CAP_SHARE | NET_CAP_SETTINGS;
-        window->ticks = 0;
-        window->given = NET_CAP_SHARE;
-        window->newly_paired = true;
+        pairing->phase = PairDevicePhase::done;
+        pairing->host_name = PREVIEW_DEVICE;
+        pairing->host_kind = NetAppKind::piccolo;
+        pairing->host_signed = false;   // its UNSIGNED BUILD chip; FILE TRANSFER and SETTINGS not ticked
+        pairing->host_uses = NET_CAP_SHARE | NET_CAP_SETTINGS;
+        pairing->ticks = 0;
+        pairing->given = NET_CAP_SHARE;
+        pairing->newly_paired = true;
         break;
     case DebugPreview::pair_code_shown:
-        window->shown.active = true;
-        window->shown.grants = PAIR_WINDOW_SHOWN_DEFAULT;
-        std::snprintf(window->shown.code, sizeof(window->shown.code), "%s", PREVIEW_CODE);
+        pairing->shown.active = true;
+        pairing->shown.grants = PAIRING_SHOWN_DEFAULT;
+        std::snprintf(pairing->shown.code, sizeof(pairing->shown.code), "%s", PREVIEW_CODE);
         break;
     case DebugPreview::pair_code_request:
     case DebugPreview::pair_code_unsigned:
@@ -223,12 +226,12 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
         }
         break;
     case DebugPreview::pair_code_done:
-        window->code_done = true;
-        window->done_name = PREVIEW_DEVICE;
-        window->done_kind = NetAppKind::piccolo;
-        window->done_here = NET_CAP_SHARE | NET_CAP_SETTINGS;
-        window->done_there = NET_CAP_SHARE;
-        window->done_there_known = true;
+        pairing->code_done = true;
+        pairing->done_name = PREVIEW_DEVICE;
+        pairing->done_kind = NetAppKind::piccolo;
+        pairing->done_here = NET_CAP_SHARE | NET_CAP_SETTINGS;
+        pairing->done_there = NET_CAP_SHARE;
+        pairing->done_there_known = true;
         break;
     default:
         break;
@@ -308,6 +311,7 @@ void debug_preview_end(DebugPreviews* previews)
 {
     previews->shown = DebugPreview::none;
     previews->pair = {};
+    previews->pairing = {};
     previews->about = {};
     previews->guest = {};
     previews->quick = {};
@@ -435,7 +439,7 @@ void debug_preview_add_hud(const DebugPreviews* previews, const Localization* st
                            uint64_t now_ms)
 {
     guest_window_add_hud(&previews->card_guest, strings, stack, now_ms);
-    pair_window_add_hud(&previews->card_pair, strings, true, stack, now_ms);
+    pair_window_add_hud(&previews->card_pair, &previews->card_pairing, strings, true, stack, now_ms);
 }
 
 // ---------------------------------------------------------------------------
@@ -447,7 +451,7 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     *actions = {};
     if (is_pair(view->shown))
     {
-        pair_window_draw(&previews->pair, &view->pair, pixel_font, scale, &actions->pair);
+        pair_window_draw(&previews->pair, &previews->pairing, &view->pair, pixel_font, scale, &actions->pair);
     }
     else if (is_guest(view->shown))
     {
@@ -497,6 +501,23 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
 
 void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* actions)
 {
+    // PAIR's ticks stick on the fake state (the drawing doesn't write it).
+    if (is_pair(previews->shown))
+    {
+        if (actions->pair.ticks_changed)
+        {
+            pairing_set_ticks(&previews->pairing, actions->pair.ticks);
+        }
+        if (actions->pair.request_grants)
+        {
+            pairing_set_request_grants(&previews->pairing, nullptr, actions->pair.request_peer,
+                                       actions->pair.request_grants_value);
+        }
+        if (actions->pair.shown_grants)
+        {
+            pairing_set_shown_grants(&previews->pairing, nullptr, actions->pair.shown_grants_value);
+        }
+    }
     // PAIR closes on its X, CLOSE, CANCEL and DONE.
     PairWindowPress pair = actions->pair.press;
     bool closed = is_pair(previews->shown) && (pair == PairWindowPress::close || pair == PairWindowPress::cancel ||

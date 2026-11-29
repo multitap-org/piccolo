@@ -1,0 +1,327 @@
+// Checks the pairing process of TOOLS > PAIR (pairing.h) with no window and
+// no network: PAIR A DEVICE following FILE TRANSFER's connection (a wrong
+// code, the ticks of DONE, a connection that dropped), the time-outs, and the
+// NetAccess's events for GENERATE PAIRING CODE.
+//
+// Exit code 0 = all checks passed. Each failure is printed.
+
+#include <cstdio>
+#include <cstring>
+
+#include "pairing.h"
+
+static int g_failures = 0;
+
+static void check(bool condition, const char* what)
+{
+    if (!condition)
+    {
+        std::printf("FAIL %s\n", what);
+        g_failures++;
+    }
+}
+
+constexpr uint64_t NOW = 10000;
+
+// A Pairing typing a code for a device on this network.
+static void start_typing(Pairing* pairing)
+{
+    *pairing = {};
+    NetShareLinkFound found;
+    found.name = "LIVING ROOM";
+    found.kind = NetAppKind::piccolo;
+    NetShareLink link;   // never started: nothing is connected
+    pairing_start_with_device(pairing, &found, &link);
+}
+
+static NetShareLinkStatus connecting_status()
+{
+    NetShareLinkStatus link;
+    link.state = NetShareLinkState::connecting;
+    link.code_needed = true;
+    link.host_name = "LIVING ROOM";
+    return link;
+}
+
+static NetShareLinkStatus ready_status(bool signed_build, bool newly_paired)
+{
+    NetShareLinkStatus link;
+    link.state = NetShareLinkState::ready;
+    link.host_name = "LIVING ROOM";
+    link.host_kind = NetAppKind::piccolo;
+    link.host_signed = signed_build;
+    link.host_uses = NET_CAP_GAMEPAD | NET_CAP_STREAM | NET_CAP_SHARE | NET_CAP_SETTINGS;
+    link.caps = NET_CAP_SHARE;
+    link.newly_paired = newly_paired;
+    link.device = 0;
+    link.host_key[0] = 7;
+    return link;
+}
+
+static NetAccessEvent request_event(uint32_t peer, const char* name, const char* code, NetCaps caps)
+{
+    NetAccessEvent event;
+    event.type = NetAccessEventType::pairing_requested;
+    event.peer = peer;
+    std::snprintf(event.info.name, sizeof(event.info.name), "%s", name);
+    event.info.kind = NetAppKind::piccoletto;
+    event.info.uses = NET_CAP_GAMEPAD | NET_CAP_SHARE;
+    event.signed_build = true;
+    std::snprintf(event.code, sizeof(event.code), "%s", code);
+    event.caps = caps;
+    return event;
+}
+
+static void test_follow()
+{
+    // The steps stamp when they began, once.
+    Pairing pairing;
+    start_typing(&pairing);
+    check(pairing.phase == PairDevicePhase::typing && pairing.host_name == "LIVING ROOM", "start with a device types");
+    check(pairing_follow(&pairing, nullptr, NOW) == PairingFollowed::nothing, "no link: nothing followed");
+    check(pairing.device_since_ms == NOW, "typing is stamped");
+    pairing_follow(&pairing, nullptr, NOW + 50);
+    check(pairing.device_since_ms == NOW, "the stamp stays");
+
+    // A wrong code: checking goes back to typing.
+    NetShareLinkStatus link = connecting_status();
+    pairing_follow(&pairing, &link, NOW);
+    check(pairing.seen_connecting, "the connect was seen");
+    pairing.phase = PairDevicePhase::checking;
+    PairingFollowed followed = pairing_follow(&pairing, &link, NOW + 100);
+    check(followed == PairingFollowed::code_wrong, "a wrong code is reported");
+    check(pairing.phase == PairDevicePhase::typing && pairing.wrong, "a wrong code goes back to typing");
+
+    // Ready: done, with the default ticks of a signed build...
+    link = ready_status(true, true);
+    pairing_follow(&pairing, &link, NOW + 200);
+    check(pairing.phase == PairDevicePhase::done, "ready ends in done");
+    check(pairing.ticks == (link.host_uses & NET_CAPS_ALL), "a signed build gets all it uses");
+    check(pairing.given == NET_CAP_SHARE && pairing.device == 0 && pairing.device_key[0] == 7,
+          "done keeps what it gave and its key");
+    check(pairing.newly_paired, "done knows it is new");
+    // ...what it lets us use is refreshed while done.
+    link.caps = NET_CAP_SHARE | NET_CAP_STREAM;
+    pairing_follow(&pairing, &link, NOW + 300);
+    check(pairing.given == (NET_CAP_SHARE | NET_CAP_STREAM), "done follows what the device grants");
+
+    // ...and an unsigned build gets no FILE TRANSFER or SETTINGS.
+    start_typing(&pairing);
+    link = connecting_status();
+    pairing_follow(&pairing, &link, NOW);
+    link = ready_status(false, true);
+    pairing_follow(&pairing, &link, NOW + 10);
+    check(pairing.phase == PairDevicePhase::done, "an unsigned build ends in done");
+    check((pairing.ticks & NET_CAPS_UNSIGNED_OFF) == 0 && (pairing.ticks & NET_CAP_GAMEPAD) != 0,
+          "an unsigned build: no FILE TRANSFER or SETTINGS");
+
+    // A device that was paired before: the grants stored for it.
+    start_typing(&pairing);
+    link = connecting_status();
+    pairing_follow(&pairing, &link, NOW);
+    link = ready_status(true, false);
+    NetTrustedDevice known;
+    known.grants = NET_CAP_STREAM;
+    link.paired_devices.push_back(known);
+    pairing_follow(&pairing, &link, NOW + 10);
+    check(pairing.phase == PairDevicePhase::done && pairing.ticks == NET_CAP_STREAM, "a known device keeps its grants");
+
+    // Idle after connecting: failed, back to the list, with the notice.
+    start_typing(&pairing);
+    link = connecting_status();
+    pairing_follow(&pairing, &link, NOW);
+    link = NetShareLinkStatus();
+    link.state = NetShareLinkState::idle;
+    followed = pairing_follow(&pairing, &link, NOW + 500);
+    check(followed == PairingFollowed::failed, "idle after connecting is a failure");
+    check(pairing.phase == PairDevicePhase::list && pairing.host_name.empty(), "a failure goes back to the list");
+    check(pairing.notice == PairNotice::failed && pairing.notice_ms == NOW + 500, "a failure gives its notice");
+
+    // Idle without having connected: nothing happened yet.
+    start_typing(&pairing);
+    followed = pairing_follow(&pairing, &link, NOW);
+    check(followed == PairingFollowed::nothing && pairing.phase == PairDevicePhase::typing,
+          "idle before connecting is not a failure");
+}
+
+static void test_expire()
+{
+    NetShareLink link;   // never started
+    // A step that waits too long.
+    Pairing pairing;
+    start_typing(&pairing);
+    pairing_follow(&pairing, nullptr, NOW);
+    check(pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS - 1) == 0, "typing waits until its time");
+    uint32_t timed_out = pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS);
+    check(timed_out == PAIRING_EXPIRED_DEVICE, "typing times out");
+    check(pairing.phase == PairDevicePhase::list && pairing.notice == PairNotice::timed_out, "typing times out to the list");
+
+    // A request.
+    pairing = {};
+    NetAccessEvent event = request_event(3, "PHONE", "123456789", NET_CAP_GAMEPAD);
+    pairing_take_request(&pairing, &event);
+    pairing_follow(&pairing, nullptr, NOW);
+    check(pairing.request.since_ms == NOW, "the request is stamped");
+    check(pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS - 1) == 0, "a request waits until its time");
+    timed_out = pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS);
+    check(timed_out == PAIRING_EXPIRED_REQUEST && !pairing.request.active, "a request times out");
+    check(pairing.notice == PairNotice::timed_out, "a request gives its notice");
+
+    // Our code (no NetAccess: only the state).
+    pairing = {};
+    pairing.shown.active = true;
+    pairing_follow(&pairing, nullptr, NOW);
+    check(pairing.shown.since_ms == NOW, "the shown code is stamped");
+    pairing.shown.grants = NET_CAP_SHARE;
+    timed_out = pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS);
+    check(timed_out == PAIRING_EXPIRED_SHOWN && !pairing.shown.active, "our code times out");
+    check(pairing.shown.grants == NET_CAP_SHARE, "the ticks stay for the next code");
+
+    // Nothing waiting: nothing expires, however late.
+    pairing = {};
+    check(pairing_expire(&pairing, &link, nullptr, NOW * 1000) == 0, "nothing waiting, nothing expires");
+}
+
+static void test_events()
+{
+    Pairing pairing;
+    NetAccessEvent first = request_event(3, "PHONE", "111111111", NET_CAP_GAMEPAD);
+    pairing_take_request(&pairing, &first);
+    check(pairing.request.active && pairing.request.fresh && pairing.request.peer == 3, "a request is taken");
+    check(std::strcmp(pairing.request.name, "PHONE") == 0 && pairing.request.grants == NET_CAP_GAMEPAD,
+          "the request keeps its name and default ticks");
+
+    // One at a time.
+    NetAccessEvent other = request_event(4, "TABLET", "222222222", NET_CAP_SHARE);
+    pairing_take_request(&pairing, &other);
+    check(pairing.request.peer == 3 && std::strcmp(pairing.request.name, "PHONE") == 0, "one request at a time");
+
+    // A retry from the same peer: a new code, the ticks as the user set them.
+    pairing_set_request_grants(&pairing, nullptr, 3, NET_CAP_GAMEPAD | NET_CAP_SHARE);
+    pairing.request.fresh = false;
+    NetAccessEvent retry = request_event(3, "PHONE", "333333333", NET_CAP_GAMEPAD);
+    retry.retry = true;
+    pairing_take_request(&pairing, &retry);
+    check(std::strcmp(pairing.request.code, "333333333") == 0 && pairing.request.retry && pairing.request.fresh,
+          "a retry brings the new code");
+    check(pairing.request.grants == (NET_CAP_GAMEPAD | NET_CAP_SHARE), "a retry keeps the ticks");
+    pairing_set_request_grants(&pairing, nullptr, 9, NET_CAP_STREAM);
+    check(pairing.request.grants == (NET_CAP_GAMEPAD | NET_CAP_SHARE), "ticks for another peer are not stored");
+
+    // The request is gone (another peer's end changes nothing).
+    pairing_request_gone(&pairing, 4);
+    check(pairing.request.active, "another peer's end leaves the request");
+    pairing_request_gone(&pairing, 3);
+    check(!pairing.request.active, "the request is gone");
+
+    // Paired from a request.
+    pairing = {};
+    pairing_take_request(&pairing, &first);
+    NetAccessEvent paired;
+    paired.type = NetAccessEventType::paired;
+    paired.peer = 3;
+    paired.info.kind = NetAppKind::piccoletto;
+    paired.caps = NET_CAP_GAMEPAD;
+    pairing_paired(&pairing, &paired, "PHONE 2");
+    check(pairing.code_done && !pairing.request.active && pairing.done_name == "PHONE 2", "paired from a request");
+    check(pairing.done_here == NET_CAP_GAMEPAD && !pairing.done_there_known && pairing.done_peer == 3,
+          "paired: what it may use here, its answer not yet");
+    check((pairing.news & PAIRING_NEWS_PAIRED) != 0, "paired is news for the window");
+
+    // It says what it lets us use.
+    NetAccessEvent granted;
+    granted.type = NetAccessEventType::granted;
+    granted.peer = 8;
+    granted.caps = NET_CAP_STREAM;
+    pairing_granted(&pairing, &granted);
+    check(!pairing.done_there_known, "another peer's grants are not ours");
+    granted.peer = 3;
+    pairing_granted(&pairing, &granted);
+    check(pairing.done_there_known && pairing.done_there == NET_CAP_STREAM, "granted fills the other direction");
+
+    // Paired from the shown code.
+    pairing = {};
+    pairing.shown.active = true;
+    paired.peer = 5;
+    pairing_paired(&pairing, &paired, "TABLET");
+    check(pairing.code_done && !pairing.shown.active && pairing.done_peer == 5, "paired from the shown code");
+
+    // Paired with nothing waiting for it: ignored.
+    pairing = {};
+    pairing_paired(&pairing, &paired, "TABLET");
+    check(!pairing.code_done && pairing.news == 0, "paired with nothing waiting is ignored");
+
+    // Our code expires: the notice, and the window is told when nothing else is up.
+    pairing = {};
+    pairing.shown.active = true;
+    pairing.shown.grants = NET_CAP_STREAM;
+    pairing_code_expired(&pairing, NOW);
+    check(!pairing.shown.active && pairing.shown.grants == NET_CAP_STREAM, "an expired code ends and keeps its ticks");
+    check(pairing.notice == PairNotice::timed_out && pairing.notice_ms == NOW, "an expired code gives its notice");
+    check((pairing.news & PAIRING_NEWS_CODE_EXPIRED) != 0, "an expired code is news for the window");
+    pairing = {};
+    pairing.shown.active = true;
+    pairing_take_request(&pairing, &first);
+    pairing_code_expired(&pairing, NOW);
+    check(pairing.news == 0, "an expired code behind a request is no news");
+    pairing = {};
+    pairing_code_expired(&pairing, NOW);
+    check(pairing.notice == PairNotice::none, "no shown code, nothing expires");
+
+    // Too many wrong codes.
+    pairing_failed(&pairing, NOW + 1);
+    check(pairing.notice == PairNotice::failed && pairing.notice_ms == NOW + 1, "failed gives its notice");
+
+    // Networking stopped: the request goes, the shown code's ticks stay.
+    pairing = {};
+    pairing_take_request(&pairing, &first);
+    pairing.shown.active = true;
+    pairing.shown.grants = NET_CAP_SHARE;
+    pairing_network_stopped(&pairing);
+    check(!pairing.request.active && !pairing.shown.active, "network stopped: the request and the code go");
+    check(pairing.shown.grants == NET_CAP_SHARE, "network stopped: the shown code's ticks stay");
+}
+
+static void test_state()
+{
+    // Without a NetAccess only the state changes.
+    Pairing pairing;
+    pairing_show_code(&pairing, nullptr);
+    check(!pairing.shown.active, "no network, no code");
+    check(pairing.shown.grants == PAIRING_SHOWN_DEFAULT, "the shown ticks start at the default");
+    pairing_set_shown_grants(&pairing, nullptr, NET_CAP_GAMEPAD);
+    check(pairing.shown.grants == NET_CAP_GAMEPAD, "the shown ticks are stored");
+    pairing_set_ticks(&pairing, NET_CAP_SHARE);
+    check(pairing.ticks == NET_CAP_SHARE, "the last screen's ticks are stored");
+
+    // A new window starts clean, but for what came from the network.
+    NetAccessEvent event = request_event(3, "PHONE", "123456789", NET_CAP_GAMEPAD);
+    pairing_take_request(&pairing, &event);
+    pairing_failed(&pairing, NOW);
+    pairing.news = PAIRING_NEWS_PAIRED;
+    pairing.phase = PairDevicePhase::typing;
+    pairing_reset_for_window(&pairing);
+    check(pairing.phase == PairDevicePhase::list && pairing.shown.grants == PAIRING_SHOWN_DEFAULT,
+          "a new window starts at the list");
+    check(pairing.request.active && pairing.notice == PairNotice::failed && pairing.news == PAIRING_NEWS_PAIRED,
+          "a new window keeps the request, the notice and the news");
+
+    pairing_refuse_request(&pairing, nullptr);
+    check(!pairing.request.active, "refusing ends the request");
+    pairing.code_done = true;
+    pairing_end_done(&pairing);
+    check(!pairing.code_done, "PAIRED WITH is dismissed");
+}
+
+int main()
+{
+    test_follow();
+    test_expire();
+    test_events();
+    test_state();
+    if (g_failures == 0)
+    {
+        std::printf("pairing: all checks passed\n");
+    }
+    return g_failures == 0 ? 0 : 1;
+}

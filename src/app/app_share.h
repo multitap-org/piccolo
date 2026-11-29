@@ -13,6 +13,7 @@
 #include "net_share_folders.h"
 #include "net_share_link.h"
 #include "pair_window.h"
+#include "pairing.h"
 #include "share_window.h"
 
 struct App;
@@ -21,6 +22,7 @@ struct App;
 struct AppShare
 {
     PairWindow         pair_window;      // TOOLS > PAIR (our code, to be let into another piccolo)
+    Pairing            pairing;          // what TOOLS > PAIR is doing: the process, without the window (pairing.h)
     ShareWindow        share_window;     // TOOLS > SHARE (files with another piccolo granting FILE TRANSFER)
     NetShareFolders    folders;    // this piccolo's shared folders: game folders, saves, states
     NetShareLink       link;       // SHARE's connection to another piccolo, as its client

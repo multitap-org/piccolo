@@ -21,6 +21,7 @@
 #include "net_share.h"
 #include "net_share_engine.h"
 #include "net_trust.h"
+#include "pairing.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_version.h"
@@ -118,17 +119,17 @@ void pair_update(App* app)
 // NetAccess, so under the network lock (the network thread waits meanwhile).
 void pair_apply(App* app, const PairWindowAction* action)
 {
-    pair_window_apply_device(&app->share.pair_window, action, &app->share.link, &app->share.status,
+    pair_window_apply_device(&app->share.pair_window, &app->share.pairing, action, &app->share.link, &app->share.status,
                              settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.share_window.open);
     if (app->net.running)
     {
         net_service_lock(&app->net_service);
-        pair_window_apply_code(&app->share.pair_window, action, &app->net_service.access);
+        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, &app->net_service.access);
         net_service_unlock(&app->net_service);
     }
     else
     {
-        pair_window_apply_code(&app->share.pair_window, action, nullptr);
+        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, nullptr);
     }
 }
 
@@ -139,15 +140,15 @@ void pair_expire(App* app)
 {
     uint64_t now_ms = SDL_GetTicks();
     // (The lock only when a NetAccess step waits: not taken every frame for nothing.)
-    if (app->net.running && (app->share.pair_window.request.active || app->share.pair_window.shown.active))
+    if (app->net.running && (app->share.pairing.request.active || app->share.pairing.shown.active))
     {
         net_service_lock(&app->net_service);
-        pair_window_expire(&app->share.pair_window, &app->share.link, &app->net_service.access, now_ms);
+        pair_window_expire(&app->share.pair_window, &app->share.pairing, &app->share.link, &app->net_service.access, now_ms);
         net_service_unlock(&app->net_service);
     }
     else
     {
-        pair_window_expire(&app->share.pair_window, &app->share.link, nullptr, now_ms);
+        pair_window_expire(&app->share.pair_window, &app->share.pairing, &app->share.link, nullptr, now_ms);
     }
 }
 
@@ -317,8 +318,8 @@ void share_update(App* app, ShareTransferLine* line)
 // stays connected.
 void share_pair(App* app, bool internet)
 {
-    pair_window_open(&app->share.pair_window, nullptr);
-    if (app->share.pair_window.mode != PairMode::device || app->share.pair_window.phase != PairDevicePhase::list)
+    pair_window_open(&app->share.pair_window, &app->share.pairing, nullptr);
+    if (app->share.pair_window.mode != PairMode::device || app->share.pairing.phase != PairDevicePhase::list)
     {
         return;
     }

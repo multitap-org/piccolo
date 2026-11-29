@@ -34,6 +34,7 @@
 #include "net_share_link.h"
 #include "onscreen_pad.h"
 #include "pair_window.h"
+#include "pairing.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_version.h"
@@ -211,7 +212,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         {
             pair_link = &app->share.status;
         }
-        pair_window_update(&app->share.pair_window, pair_link, pair_request_in_game(app), SDL_GetTicks());
+        pair_window_update(&app->share.pair_window, &app->share.pairing, pair_link, pair_request_in_game(app), SDL_GetTicks());
     }
     // The debug window's preview of a window ends when the real one opens.
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
@@ -409,6 +410,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->cores = &app->settings_state.cores_window;
     windows->share = &app->share.share_window;
     windows->pair = &app->share.pair_window;
+    windows->pairing = &app->share.pairing;
     windows->guest = &app->guest.guest_window;
     windows->input = &app->input_state.input_window;
     windows->map = &app->input_state.map_window;

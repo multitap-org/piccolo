@@ -538,7 +538,7 @@ void app_update_input(App* app)
     }
     // A pairing request's card (in GAME): START held opens its window (the
     // game pauses then, as for a request that opens it by itself).
-    if (pair_window_hold_accept(&app->share.pair_window, pair_request_in_game(app), pair_accept_held(app), SDL_GetTicks()))
+    if (pair_window_hold_accept(&app->share.pair_window, &app->share.pairing, pair_request_in_game(app), pair_accept_held(app), SDL_GetTicks()))
     {
         SDL_Log("Network: pairing request accepted from the game: its window opens");
     }
