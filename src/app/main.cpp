@@ -40,6 +40,7 @@
 #include "app_ui.h"
 #include "app_ui_modes.h"
 #include "bundled_files.h"
+#include "continue_card.h"
 #include "continue_panel.h"
 #include "core_options_cache.h"
 #include "core_options_store.h"
@@ -482,7 +483,8 @@ static bool app_startup(App* app, int argc, char** argv)
         load_last_used(app);
         app->menus.recent_path = app->paths.settings + "/recent.cfg";
         app->files.recent_unreadable = !recent_games_load(&app->menus.recent, app->menus.recent_path.c_str());
-        continue_panel_load(&app->continue_panel, (app->paths.settings + "/continue.cfg").c_str());
+        app->files.continue_path = app->paths.settings + "/continue.cfg";
+        continue_records_load(&app->files.continue_records, app->files.continue_path.c_str());
         app->files.audio_learned_path = app->paths.settings + "/audio_latency.cfg";
         settings_file_load(&app->files.audio_learned, app->files.audio_learned_path.c_str());
         app->files.running_marker_path = app->paths.settings + "/running.cfg";

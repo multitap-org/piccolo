@@ -14,7 +14,6 @@
 #include "audio_output.h"
 #include "content_archive.h"
 #include "continue_card.h"
-#include "continue_panel.h"
 #include "core_session.h"
 #include "host_fs.h"
 #include "libretro_host.h"
@@ -26,6 +25,7 @@
 #include "state_undo.h"
 #include "viewport.h"
 
+#include "app_files.h"
 #include "app_game.h"
 #include "app_ui_modes.h"
 
@@ -267,7 +267,7 @@ void save_state_on_exit(App* app)
     SDL_Time now = 0;
     SDL_GetCurrentTime(&now);
     record.closed = static_cast<uint64_t>(now / SDL_NS_PER_SECOND);
-    continue_panel_closed(&app->continue_panel, &record);
+    continue_record_closed(app, &record);
 }
 
 // Right after a game started: its AUTO state, if it has one. The fresh start

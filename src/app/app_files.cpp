@@ -1,7 +1,7 @@
 // The files piccolo reads at start and keeps up to date: the last used core
 // and folder, the settings (and the guard for the ones that could not be
 // read), each core's learned latency, the running marker behind SAFE START,
-// and the frame delays found per game.
+// the frame delays found per game, and the CONTINUE card's records.
 
 #include "app_files.h"
 
@@ -16,6 +16,8 @@
 
 #include "audio_output.h"
 #include "core_catalog.h"
+#include "continue_card.h"
+#include "continue_panel.h"
 #include "core_session.h"
 #include "host_fs.h"
 #include "input_config.h"
@@ -388,6 +390,19 @@ bool needs_safe_start(App* app, const FilePickerChoice* choice)
         return false;
     }
     return true;
+}
+
+// --- The CONTINUE card's records (continue.cfg) -----------------------------
+
+// A game was closed: its record kept (and written) for its card.
+void continue_record_closed(App* app, const ContinueRecord* record)
+{
+    continue_records_put(&app->files.continue_records, record);
+    continue_panel_records_changed(&app->continue_panel);
+    if (!app->files.continue_path.empty())
+    {
+        continue_records_save(&app->files.continue_records, app->files.continue_path.c_str());
+    }
 }
 
 // --- Frame delays found per game (frame_delay.cfg) --------------------------

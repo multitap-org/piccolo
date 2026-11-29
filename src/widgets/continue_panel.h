@@ -9,6 +9,8 @@
 // Split like every window: continue_panel_update reads the files and the
 // picture (no GUI), continue_panel_state fills the card's words,
 // continue_view draws it (ui.cpp), app_continue.cpp acts on what was pressed.
+// The records themselves (continue.cfg) are the app's (app_files.h): the panel
+// only reads them.
 
 #include <cstdint>
 #include <string>
@@ -56,8 +58,6 @@ struct ContinuePicture
 
 struct ContinuePanel
 {
-    std::string                 path;      // <settings>/continue.cfg ("": nothing kept)
-    std::vector<ContinueRecord> records;   // one per game, most recent first
     std::vector<RecentGame>     games;     // RECENT as the panel last saw it
     std::vector<uint32_t>       order;     // indices into `games` (continue_order_*): [0] the card, [1...] the shelf
     uint32_t                    shelf_page = 0;
@@ -91,13 +91,11 @@ struct ContinuePanelView
     char             tile_core[CONTINUE_VIEW_TILES_MAX][CONTINUE_TEXT_MAX] = {};
 };
 
-// Reads <settings>/continue.cfg (missing: no records yet).
-void continue_panel_load(ContinuePanel* panel, const char* path);
+// The records (the app's, app_files.h: one per game, from <settings>/continue.cfg)
+// changed: read the files and the pictures again on the next update.
+void continue_panel_records_changed(ContinuePanel* panel);
 
-// A game was closed: its record kept (and written) for its card.
-void continue_panel_closed(ContinuePanel* panel, const ContinueRecord* record);
-
-// Every frame: `games` RECENT's games as shown (when they change, the order
+// Every frame: `records` the game's records, `games` RECENT's games as shown (when they change, the order
 // goes back to RECENT's), `wanted` whether the card may show (no game, the
 // desktop UI), `picture_width` / `_height` the card's picture size on screen
 // (window pixels), `tile_width` x `tile_height` the box of a shelf tile's or
@@ -106,7 +104,8 @@ void continue_panel_closed(ContinuePanel* panel, const ContinueRecord* record);
 // about once a second while wanted, loads
 // and scales the pictures of the card and of the shelf page shown, and only
 // those, when they change.
-void continue_panel_update(ContinuePanel* panel, const std::vector<RecentGame>* games, bool wanted,
+void continue_panel_update(ContinuePanel* panel, const std::vector<ContinueRecord>* records,
+                           const std::vector<RecentGame>* games, bool wanted,
                            float picture_width, float picture_height, float tile_width, float tile_height,
                            bool as_list, uint64_t now_ms);
 
@@ -114,15 +113,16 @@ void continue_panel_update(ContinuePanel* panel, const std::vector<RecentGame>* 
 ContinueChoice continue_panel_choice(const ContinuePanel* panel);
 // The record of the game in the card (an empty one when it has none, or
 // the fake one while previewing).
-const ContinueRecord* continue_panel_record(const ContinuePanel* panel);
+const ContinueRecord* continue_panel_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records);
 // Whether the card's game has a record (the phone shows no card without one).
-bool continue_panel_card_has_record(const ContinuePanel* panel);
+bool continue_panel_card_has_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records);
 // The game in the card, nullptr while previewing or without games.
 const RecentGame* continue_panel_card_game(const ContinuePanel* panel);
 
 // The card's words, picture, buttons and the shelf page. `now` the local
 // date and time. `phone`: the phone's card (no shelf, one button).
-void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, const Localization* strings,
+void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel,
+                          const std::vector<ContinueRecord>* records, const Localization* strings,
                           const ContinueDate* now, bool active, bool phone);
 
 // The two buttons of the card, by what it offers.

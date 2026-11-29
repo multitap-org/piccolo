@@ -3,13 +3,14 @@
 // The files piccolo reads at start and keeps up to date: the last used core
 // and folder, the settings (and the guard for the ones that could not be
 // read), each core's learned latency, the running marker behind SAFE START,
-// and the frame delays found per game.
+// the frame delays found per game, and the CONTINUE card's records.
 // (app_files.cpp; each function's comment is at its definition.)
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "continue_card.h"
 #include "core_options_cache.h"
 #include "core_options_store.h"
 #include "file_picker.h"
@@ -78,6 +79,10 @@ struct AppFiles
     bool             safe_start_confirmed = false;    // the next start skips the check (answered)
     FilePickerChoice safe_start_pending = {};
     bool           options_window_was_open = false;   // the quick menu or the options manager
+    // The CONTINUE card's records (<settings>/continue.cfg), one per game, most recent first
+    // (the card, continue_panel.h, reads them; "" path: nothing is kept).
+    std::string                 continue_path;
+    std::vector<ContinueRecord> continue_records;
 };
 
 // Last used core and folder (<settings>/last_used.cfg)
@@ -103,6 +108,9 @@ void write_running_marker(App* app);
 void remove_running_marker(App* app);
 void check_running_marker(App* app);
 bool needs_safe_start(App* app, const FilePickerChoice* choice);
+
+// The CONTINUE card's records: a game closed puts its record and writes the file
+void continue_record_closed(App* app, const ContinueRecord* record);
 
 // Frame delays found per game (frame_delay.cfg)
 std::string frame_delay_section(const App* app);

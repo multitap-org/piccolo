@@ -98,7 +98,7 @@ void continue_card_choose(App* app, uint32_t tile)
 void continue_card_update(App* app, const UiView* view)
 {
     ContinuePanel* panel = &app->continue_panel;
-    const ContinueRecord* record = continue_panel_record(panel);
+    const ContinueRecord* record = continue_panel_record(panel, &app->files.continue_records);
     ContinueViewCard card = {};
     card.aspect_width = record->aspect_width;
     card.aspect_height = record->aspect_height;
@@ -158,7 +158,7 @@ void continue_card_update(App* app, const UiView* view)
         tile_width = geometry.tile_width;
         tile_height = geometry.tile_height;
     }
-    continue_panel_update(panel, &shown, continue_card_wanted(app), width, height, tile_width, tile_height, as_list,
+    continue_panel_update(panel, &app->files.continue_records, &shown, continue_card_wanted(app), width, height, tile_width, tile_height, as_list,
                           SDL_GetTicks());
 }
 
@@ -183,11 +183,11 @@ void continue_card_view(const App* app, UiView* view)
     now.weekday = date.day_of_week;
     now.hour = date.hour;
     now.minute = date.minute;
-    continue_panel_state(&view->continue_card, &app->continue_panel, &app->strings, &now, continue_card_active(app),
+    continue_panel_state(&view->continue_card, &app->continue_panel, &app->files.continue_records, &app->strings, &now, continue_card_active(app),
                          app->phone_ui);
     // The phone's HOME shows a card only for a game with a record (a game
     // without one is just in its list).
-    if (real && app->phone_ui && view->mobile_home.home_shown && continue_panel_card_has_record(&app->continue_panel))
+    if (real && app->phone_ui && view->mobile_home.home_shown && continue_panel_card_has_record(&app->continue_panel, &app->files.continue_records))
     {
         view->continue_card.card.hint = "";   // the phone shows no keys
         view->mobile_home.card = &view->continue_card.card;

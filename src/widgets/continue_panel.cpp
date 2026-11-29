@@ -200,7 +200,7 @@ void continue_panel_preview(ContinuePanel* panel, ContinuePreview preview)
 
 // The record of the game at `position` of the order (nullptr: none). A fake
 // game that is "in RECENT with no record" has none either.
-static const ContinueRecord* record_at(const ContinuePanel* panel, size_t position)
+static const ContinueRecord* record_at(const ContinuePanel* panel, const std::vector<ContinueRecord>* records, size_t position)
 {
     if (position >= panel->order.size())
     {
@@ -212,13 +212,13 @@ static const ContinueRecord* record_at(const ContinuePanel* panel, size_t positi
         return FAKE_GAMES[game].recorded ? &panel->fakes[game] : nullptr;
     }
     const RecentGame* recent = &panel->games[game];
-    int32_t found = continue_records_find(&panel->records, recent->core_path.c_str(), recent->content_path.c_str());
-    return found >= 0 ? &panel->records[static_cast<size_t>(found)] : nullptr;
+    int32_t found = continue_records_find(records, recent->core_path.c_str(), recent->content_path.c_str());
+    return found >= 0 ? &(*records)[static_cast<size_t>(found)] : nullptr;
 }
 
 // The name and core to show for the game at `position`: the record's, or
 // what RECENT knows (a file name, the core's file name) without one.
-static void names_at(const ContinuePanel* panel, size_t position, const Localization* strings, char* name,
+static void names_at(const ContinuePanel* panel, const std::vector<ContinueRecord>* records, size_t position, const Localization* strings, char* name,
                      size_t name_size, char* core, size_t core_size)
 {
     name[0] = '\0';
@@ -238,33 +238,21 @@ static void names_at(const ContinuePanel* panel, size_t position, const Localiza
     char recent_core[CONTINUE_TEXT_MAX] = {};
     recent_games_names(&panel->games[game], piccolo_text(strings, Str::recent_no_game), recent_name,
                        sizeof(recent_name), recent_core, sizeof(recent_core));
-    const ContinueRecord* record = record_at(panel, position);
+    const ContinueRecord* record = record_at(panel, records, position);
     bool named = record != nullptr && !record->game_name.empty();
     std::snprintf(name, name_size, "%s", named ? record->game_name.c_str() : recent_name);
     bool core_named = record != nullptr && !record->core_name.empty();
     std::snprintf(core, core_size, "%s", core_named ? record->core_name.c_str() : recent_core);
 }
 
-void continue_panel_load(ContinuePanel* panel, const char* path)
+void continue_panel_records_changed(ContinuePanel* panel)
 {
-    panel->path = path;
-    continue_records_load(&panel->records, path);
-    panel->recheck = true;
-}
-
-void continue_panel_closed(ContinuePanel* panel, const ContinueRecord* record)
-{
-    continue_records_put(&panel->records, record);
     panel->recheck = true;
     // The same file name may hold a new picture.
     panel->card_picture.raw_path.clear();
     for (uint32_t i = 0; i < CONTINUE_VIEW_TILES_MAX; i++)
     {
         panel->tile_pictures[i].raw_path.clear();
-    }
-    if (!panel->path.empty())
-    {
-        continue_records_save(&panel->records, panel->path.c_str());
     }
 }
 
@@ -277,16 +265,16 @@ ContinueChoice continue_panel_choice(const ContinuePanel* panel)
     return fake_choice(panel->order[0]);
 }
 
-const ContinueRecord* continue_panel_record(const ContinuePanel* panel)
+const ContinueRecord* continue_panel_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records)
 {
     static const ContinueRecord none = {};
-    const ContinueRecord* record = record_at(panel, 0);
+    const ContinueRecord* record = record_at(panel, records, 0);
     return record != nullptr ? record : &none;
 }
 
-bool continue_panel_card_has_record(const ContinuePanel* panel)
+bool continue_panel_card_has_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records)
 {
-    return record_at(panel, 0) != nullptr;
+    return record_at(panel, records, 0) != nullptr;
 }
 
 const RecentGame* continue_panel_card_game(const ContinuePanel* panel)
@@ -382,12 +370,12 @@ static uint32_t page_tile_count(const ContinuePanel* panel)
 
 // The files and pictures now: the card's choice and picture, and the
 // pictures of the shelf page shown (the other pages' are not kept).
-static void panel_refresh(ContinuePanel* panel, bool tile_pictures, uint64_t now_ms)
+static void panel_refresh(ContinuePanel* panel, const std::vector<ContinueRecord>* records, bool tile_pictures, uint64_t now_ms)
 {
     panel->recheck = false;
     panel->checked_ms = now_ms;
     bool fake = panel->preview != ContinuePreview::none;
-    const ContinueRecord* card = record_at(panel, 0);
+    const ContinueRecord* card = record_at(panel, records, 0);
     panel->card_recorded = card != nullptr;
     if (fake)
     {
@@ -426,7 +414,7 @@ static void panel_refresh(ContinuePanel* panel, bool tile_pictures, uint64_t now
             picture_follow_fake(picture, panel->order[position]);
             continue;
         }
-        const ContinueRecord* record = record_at(panel, position);
+        const ContinueRecord* record = record_at(panel, records, position);
         picture_follow_file(picture, record != nullptr ? &record->picture_path : nullptr);
     }
 }
@@ -448,7 +436,7 @@ static bool games_same(const std::vector<RecentGame>* a, const std::vector<Recen
     return true;
 }
 
-void continue_panel_update(ContinuePanel* panel, const std::vector<RecentGame>* games, bool wanted,
+void continue_panel_update(ContinuePanel* panel, const std::vector<ContinueRecord>* records, const std::vector<RecentGame>* games, bool wanted,
                            float picture_width, float picture_height, float tile_width, float tile_height,
                            bool as_list, uint64_t now_ms)
 {
@@ -473,7 +461,7 @@ void continue_panel_update(ContinuePanel* panel, const std::vector<RecentGame>* 
     }
     if (panel->recheck || (panel->preview == ContinuePreview::none && now_ms - panel->checked_ms >= CHECK_EVERY_MS))
     {
-        panel_refresh(panel, tile_pictures, now_ms);
+        panel_refresh(panel, records, tile_pictures, now_ms);
     }
     picture_scale(&panel->card_picture, picture_width, picture_height);
     for (uint32_t i = 0; i < CONTINUE_VIEW_TILES_MAX; i++)
@@ -481,7 +469,7 @@ void continue_panel_update(ContinuePanel* panel, const std::vector<RecentGame>* 
         float width = 0.0f;
         float height = 0.0f;
         size_t position = 1 + static_cast<size_t>(panel->shelf_page) * CONTINUE_SHELF_TILES + i;
-        const ContinueRecord* record = tile_pictures ? record_at(panel, position) : nullptr;
+        const ContinueRecord* record = tile_pictures ? record_at(panel, records, position) : nullptr;
         uint32_t aspect_width = record != nullptr ? record->aspect_width : 0;
         uint32_t aspect_height = record != nullptr ? record->aspect_height : 0;
         if (panel->preview != ContinuePreview::none && position < panel->order.size())
@@ -798,15 +786,15 @@ static void hint_text(ContinuePanelView* view, const ContinuePanel* panel, const
     view->card.hint = view->hint;
 }
 
-void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, const Localization* strings,
+void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, const std::vector<ContinueRecord>* records, const Localization* strings,
                           const ContinueDate* now, bool active, bool phone)
 {
-    const ContinueRecord* record = record_at(panel, 0);
+    const ContinueRecord* record = record_at(panel, records, 0);
     ContinueChoice choice = continue_panel_choice(panel);
     ContinueViewCard* card = &view->card;
     *card = ContinueViewCard{};
     view->phone = panel->preview == ContinuePreview::phone;
-    names_at(panel, 0, strings, view->game, sizeof(view->game), view->core, sizeof(view->core));
+    names_at(panel, records, 0, strings, view->game, sizeof(view->game), view->core, sizeof(view->core));
     when_text(view->when, sizeof(view->when), record, strings, now);
     card->game = view->game;
     card->core = view->core;
@@ -864,9 +852,9 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
     for (uint32_t i = 0; i < shelf->tile_count; i++)
     {
         size_t position = 1 + static_cast<size_t>(panel->shelf_page) * CONTINUE_SHELF_TILES + i;
-        const ContinueRecord* tile_record = record_at(panel, position);
+        const ContinueRecord* tile_record = record_at(panel, records, position);
         char short_when[CONTINUE_TEXT_MAX] = {};
-        names_at(panel, position, strings, view->tile_game[i], CONTINUE_TEXT_MAX, view->tile_core[i],
+        names_at(panel, records, position, strings, view->tile_game[i], CONTINUE_TEXT_MAX, view->tile_core[i],
                  CONTINUE_TEXT_MAX);
         short_when_text(short_when, sizeof(short_when), tile_record, strings, now);
         if (short_when[0] != '\0')
