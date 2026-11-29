@@ -257,7 +257,7 @@ void input_window_update(InputWindow* window, BindCapture* capture, InputSystem*
     {
         return;
     }
-    if (window->capture_controller >= input->controllers.size() || !window->open)
+    if (window->capture_controller >= input->controllers.size())
     {
         bind_capture_end(capture, input);
         return;

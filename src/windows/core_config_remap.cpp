@@ -319,7 +319,6 @@ void remap_start_capture(CoreConfigWindow* config, BindCapture* capture, InputSy
         config->capture_backup = *remap_profile(config, input);   // a new pass: CANCEL goes back to this
     }
     config->capture_combo.clear();
-    config->capture_seen = true;
     bind_capture_start(capture, input, input->controllers[config->remap_controller].device_id, action, row, now_ms);
 }
 
@@ -336,7 +335,6 @@ void remap_start_bind_all(CoreConfigWindow* config, BindCapture* capture, InputS
         config->capture_backup = *remap_profile(config, input);
     }
     config->capture_combo.clear();
-    config->capture_seen = true;
     bind_capture_start_all(capture, input, input->controllers[config->remap_controller].device_id, actions.data(),
                            static_cast<uint32_t>(actions.size()), now_ms);
 }
@@ -848,10 +846,6 @@ void draw_remap(CoreConfigWindow* config, const BindCapture* capture, const Macr
     {
         config->remap = false;
         return;
-    }
-    if (capture->active)
-    {
-        config->capture_seen = true;   // (else core_config_window_apply drops it)
     }
     unsigned base = host->port_devices[config->remap_port] & RETRO_DEVICE_MASK;
     bool mouse_port = base == RETRO_DEVICE_MOUSE;

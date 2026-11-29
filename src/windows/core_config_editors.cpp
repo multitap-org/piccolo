@@ -221,7 +221,6 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
     float frames_width = retro_ui_number_field_width("9999");
     if (recorder->state != MacroRecording::off)
     {
-        config->macro_record_seen = true;
         // Recording: only what it's doing, and STOP.
         char text[160] = {};
         if (recorder->state == MacroRecording::getting_ready)

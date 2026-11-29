@@ -73,7 +73,6 @@ struct CoreConfigWindow
     // The SET / BIND ALL in progress is the BindCapture handed to the
     // functions (its row is the one being set; its count = a new row (+)).
     InputCoreProfile capture_backup;    // the remap as the SET / BIND ALL began (CANCEL)
-    bool          capture_seen = false; // the remap view looked at the capture this frame (else it's dropped)
     std::string   capture_combo;        // SET on a combo's row: its id ("" = on the capture's action)
     InputAction   pad_action = InputAction::count;   // the row the drawn pad shows when not capturing (focused or hovered)
     std::string   pad_combo;            // ...or this combo's row (its id)
@@ -92,7 +91,6 @@ struct CoreConfigWindow
     int32_t       macro_edit_selected = -1;   // the step whose buttons are shown (-1 none)
     int32_t       macro_change_steps = 3;     // CHANGE STEPS TO
     int32_t       macro_change_pauses = 3;    // CHANGE PAUSES TO
-    bool          macro_record_seen = false;  // the modal looked at the recording this frame (else it's dropped)
     bool          input_dirty = false;
     // SHADER: the settings scope it edits (GLOBAL / THIS CORE / THIS GAME,
     // the most specific one in use when the window opens). Its CHOOSE is
@@ -201,6 +199,13 @@ void core_config_window_open_controls(CoreConfigWindow* config);
 // TO REMAP was held; later the remap widget's ADVANCED).
 void core_config_window_open_remap(CoreConfigWindow* config, uint32_t port, uint32_t controller);
 
+// The remap view shows (the window open on CONTROLS, on a controller's
+// remap): where its SET / BIND ALL lives. With the macro editor up too: where
+// the macro recorder lives. The app ends a capture or a recording whose view
+// no longer shows (ui_follow_grabs): left on, it would keep every action and
+// the game from the controller.
+bool core_config_window_shows_remap(const CoreConfigWindow* config);
+bool core_config_window_shows_macro_editor(const CoreConfigWindow* config);
 // The remap view is up (not while a SET waits): BACK leaves it first.
 bool core_config_window_sub_view(const CoreConfigWindow* config, const BindCapture* capture);
 // BACK out of the remap view.

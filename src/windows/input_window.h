@@ -136,9 +136,9 @@ enum class InputWindowRequest
 
 void input_window_open(InputWindow* window);
 
-// Every frame, before the state (and while closed: a SET / BIND ALL in
-// progress stops): runs the SET / BIND ALL in `capture` and writes the
-// control it takes.
+// Every frame, before the state: runs the SET / BIND ALL in `capture` and
+// writes the control it takes. (The app ends a capture whose window closed:
+// ui_follow_grabs.)
 void input_window_update(InputWindow* window, BindCapture* capture, InputSystem* input, uint64_t now_ms);
 
 void input_window_state(InputWindowState* state, const InputSystem* input, const InputSdl* sdl,

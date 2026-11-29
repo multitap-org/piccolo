@@ -412,10 +412,35 @@ void ui_follow_widgets(App* app)
     }
 }
 
-// A grab's start and end, as the modules report them; a grab whose owner
-// is gone (its window closed some way that didn't end it) is cancelled.
+// A grab belongs to the view that started it: INPUT's SET / BIND ALL to
+// INPUT, the remap's to CORE CONFIGURATION's remap view, the macro recorder
+// to the macro editor. One whose view no longer shows (the window closed by
+// any of its ways, another tab, out of the remap view) ends here, in one
+// place: left on, it would keep every action and the game from the
+// controller, and a recording keeps the router suspended.
+static void end_grabs_without_view(App* app)
+{
+    if (app->input_state.bind_capture.active && !app->input_state.input_window.open)
+    {
+        bind_capture_end(&app->input_state.bind_capture, &app->input);
+    }
+    if (app->modes.remap_capture.active && !core_config_window_shows_remap(&app->modes.core_config))
+    {
+        bind_capture_end(&app->modes.remap_capture, &app->input);
+    }
+    if (app->modes.macro_recorder.state != MacroRecording::off &&
+        !core_config_window_shows_macro_editor(&app->modes.core_config))
+    {
+        macro_recorder_cancel(&app->modes.macro_recorder, &app->input);
+    }
+}
+
+// A grab's start and end, as the modules report them; one whose view is gone
+// ends (end_grabs_without_view), and one whose owner is gone (the mode
+// changed, its window closed some way that didn't end it) is cancelled.
 void ui_follow_grabs(App* app)
 {
+    end_grabs_without_view(app);
     UiGrab now = grab_now(app);
     if (now != UiGrab::none && app->ui.grab == UiGrab::none)
     {

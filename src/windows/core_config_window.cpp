@@ -16,7 +16,7 @@ void core_config_window_open(CoreConfigWindow* config)
     config->remap = false;
     // A SET / BIND ALL waiting stays: it is not ours to clear here (the input
     // capture would stay on and pause every controller). The remap view is
-    // closed, so drop_unseen_capture cancels the capture on the next apply.
+    // closed, so the app ends the capture (ui_follow_grabs).
     config->pad_action = InputAction::count;
     config->combo_editing = false;
     config->macro_editing = false;
@@ -38,9 +38,19 @@ void core_config_window_open_remap(CoreConfigWindow* config, uint32_t port, uint
     config->remap_controller = controller;
 }
 
+bool core_config_window_shows_remap(const CoreConfigWindow* config)
+{
+    return config->open && config->tab == CoreConfigTab::controls && config->remap;
+}
+
+bool core_config_window_shows_macro_editor(const CoreConfigWindow* config)
+{
+    return core_config_window_shows_remap(config) && config->macro_editing;
+}
+
 bool core_config_window_sub_view(const CoreConfigWindow* config, const BindCapture* capture)
 {
-    return config->open && config->tab == CoreConfigTab::controls && config->remap && !capture->active;
+    return core_config_window_shows_remap(config) && !capture->active;
 }
 
 void core_config_window_close_sub_view(CoreConfigWindow* config)
@@ -587,7 +597,6 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
             break;
         case CoreConfigPress::macro_record:
             macro_recorder_start(recorder, input, now_ms);
-            config->macro_record_seen = true;
             break;
         case CoreConfigPress::macro_stop:
             // Recording: the steps replace the macro's; getting ready: cancelled.
@@ -601,23 +610,6 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
             macro_recorder_cancel(recorder, input);
             break;
     }
-}
-
-// A SET / BIND ALL nobody looks at any more (the window closed by any of its
-// ways, another tab, out of the remap view) is dropped: a capture left on
-// would keep every action and the game from the controller.
-static void drop_unseen_capture(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder, InputSystem* input)
-{
-    if (capture->active && !config->capture_seen)
-    {
-        bind_capture_end(capture, input);
-    }
-    config->capture_seen = false;
-    if (recorder->state != MacroRecording::off && !config->macro_record_seen)
-    {
-        macro_recorder_cancel(recorder, input);   // (a recording keeps the router suspended)
-    }
-    config->macro_record_seen = false;
 }
 
 CoreConfigRequest core_config_window_apply(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
@@ -636,7 +628,6 @@ CoreConfigRequest core_config_window_apply(CoreConfigWindow* config, BindCapture
         {
             macro_recorder_cancel(recorder, input);   // the macro editor closed while recording
         }
-        drop_unseen_capture(config, capture, recorder, input);
     }
     return action->choose_shader ? CoreConfigRequest::choose_shader : CoreConfigRequest::none;
 }
