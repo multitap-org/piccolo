@@ -108,8 +108,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     frame->hosts_known = false;
     if (app->settings_state.settings_window.open && app->settings_state.settings_window.tab == SettingsTab::network && start_share_link(app))
     {
-        net_share_link_status(&app->share.share_link, &view->settings_hosts);
-        net_share_link_set_beacon(&app->share.share_link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+        net_share_link_status(&app->share.link, &view->settings_hosts);
+        net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
         frame->hosts_known = true;
     }
     settings_window_update(&app->settings_state.settings_window, &app->settings, app->game.core_name, app->game.game_name);
@@ -122,7 +122,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     frame->config_now = SDL_GetTicks();
     core_config_window_update(&app->modes.core_config, &app->input, app->session.host, &app->settings, &app->strings,
                               app->game.core_name, app->game.game_name, frame->config_now);
-    file_picker_update(&app->shaders.shader_picker, &app->game.catalog);
+    file_picker_update(&app->shaders.picker, &app->game.catalog);
     frame->dvr_now = SDL_GetTicks();
     dvr_widget_name_keys(&app->game.dvr, &app->input, &app->input_state.input_sdl, &app->files.layouts);
     dvr_widget_prepare(&app->game.dvr, &app->strings, app->input_state.onscreen_pad.touch_screen, frame->dvr_now);
@@ -140,12 +140,12 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     {
         share_update(app, &view->share_line);
         const NetShareLinkStatus* share_link = nullptr;   // nullptr: no connection
-        if (net_share_link_started(&app->share.share_link))
+        if (net_share_link_started(&app->share.link))
         {
-            share_link = &app->share.share_status;
+            share_link = &app->share.status;
         }
         app->share.share_window.mirror_folders = settings_get_bool(&app->settings, PICCOLO_SHARE_MIRROR_FOLDERS);
-        share_window_update(&app->share.share_window, &app->share.share_folders, share_link);
+        share_window_update(&app->share.share_window, &app->share.folders, share_link);
     }
     // TOOLS > PAIR... (PAIR WITH A HOST on SHARE's connection). Also while
     // closed: a request opens it. However it opened (the menu, SHARE's PAIR,
@@ -158,9 +158,9 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     pair_update(app);
     {
         const NetShareLinkStatus* pair_link = nullptr;   // nullptr: networking couldn't start
-        if (net_share_link_started(&app->share.share_link))
+        if (net_share_link_started(&app->share.link))
         {
-            pair_link = &app->share.share_status;
+            pair_link = &app->share.status;
         }
         pair_window_update(&app->share.pair_window, pair_link, pair_request_in_game(app), SDL_GetTicks());
     }
@@ -190,8 +190,8 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->first_game_id = MENU_ID_RECENT;
     state->load_game_id = static_cast<int32_t>(MenuAction::load_game);
     state->clear_recents_id = static_cast<int32_t>(MenuAction::clear_recents);
-    state->menus = app->menus.menus.data();
-    state->menu_count = static_cast<int32_t>(app->menus.menus.size());
+    state->menus = app->menus.bar.data();
+    state->menu_count = static_cast<int32_t>(app->menus.bar.size());
 }
 
 // Everything the frame shows, as plain data (ui.h), after the updates: no
@@ -220,8 +220,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     hud_fill(app, view);
     continue_card_view(app, view);
     view->backdrop = menu_backdrop(app);
-    view->menus = app->menus.menus.data();
-    view->menu_count = static_cast<int32_t>(app->menus.menus.size());
+    view->menus = app->menus.bar.data();
+    view->menu_count = static_cast<int32_t>(app->menus.bar.size());
     view->open_first_menu = app->menus.open_first_menu;
 
     settings_view(app, view, frame);
@@ -231,8 +231,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     core_options_state(app, &view->config_options);
     core_config_window_state(&view->config, &app->modes.core_config, &app->strings, &view->config_options, &app->input,
                              app->session.host, &app->settings, &app->input_state.input_sdl, &app->files.layouts, app->game.core_name,
-                             app->game.game_name, app->shaders.shader_library.loaded, frame->config_now);
-    file_picker_state(&view->shader_picker, &app->shaders.shader_picker, &app->game.catalog, &app->strings);
+                             app->game.game_name, app->shaders.library.loaded, frame->config_now);
+    file_picker_state(&view->shader_picker, &app->shaders.picker, &app->game.catalog, &app->strings);
     // A phone held upright: DEVICES has a row per port (five columns don't fit).
     bool upright_phone = app->phone_ui && view->screen_height > view->screen_width;
     ports_widget_state(&view->ports_board, &app->strings, view->menu_shown, upright_phone, SDL_GetTicks());
@@ -246,9 +246,9 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     if (view->share_shown)
     {
         const NetShareLinkStatus* share_link = nullptr;   // nullptr: no connection
-        if (net_share_link_started(&app->share.share_link))
+        if (net_share_link_started(&app->share.link))
         {
-            share_link = &app->share.share_status;
+            share_link = &app->share.status;
         }
         share_window_state(&view->share, &app->strings, share_link, &view->share_line);
     }
@@ -256,24 +256,24 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     if (view->pair_shown)
     {
         const NetShareLinkStatus* pair_link = nullptr;   // nullptr: networking couldn't start
-        if (net_share_link_started(&app->share.share_link))
+        if (net_share_link_started(&app->share.link))
         {
-            pair_link = &app->share.share_status;
+            pair_link = &app->share.status;
         }
         // (A request shows it over anything, the game paused: ui_derive.)
-        pair_window_state(&view->pair, &app->strings, pair_link, app->net.net_running);
+        pair_window_state(&view->pair, &app->strings, pair_link, app->net.running);
     }
     // TOOLS > REMOTE PLAY: reads the NetAccess, so under the lock.
     view->guest_shown = app->guest.guest_window.open;
     if (view->guest_shown)
     {
-        NetAccess* access = app->net.net_running ? &app->net_service.access : nullptr;
+        NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
         if (access != nullptr)
         {
             net_service_lock(&app->net_service);
         }
         guest_window_state(&view->guest, access, &app->net.input_net, &app->input, game_running(app),
-                           !app->net.net_beacon_applied.empty(), &app->strings);
+                           !app->net.beacon_applied.empty(), &app->strings);
         if (access != nullptr)
         {
             net_service_unlock(&app->net_service);
@@ -301,7 +301,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     {
         // The preset's file name without its folder and extension (the
         // pixel font draws it in capitals).
-        std::string name = app->shaders.shader_preset_seen;
+        std::string name = app->shaders.preset_seen;
         size_t slash = name.find_last_of("/\\");
         name = slash == std::string::npos ? name : name.substr(slash + 1);
         size_t dot = name.rfind('.');
@@ -309,13 +309,13 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         view->shader_check_preset = name;
         const FrameTiming* timing = &app->session.timing;
         view->shader_check_target_fps = timing->effective == TimingMode::vsync ? timing->display_hz : timing->core_fps;
-        view->shader_check_measured_fps = 1e9 / app->shaders.shader_check.measured_ns;
+        view->shader_check_measured_fps = 1e9 / app->shaders.check.measured_ns;
         view->shader_check_text.title = piccolo_text(&app->strings, Str::shader_slow_title);
         view->shader_check_text.speed = piccolo_text(&app->strings, Str::shader_slow_text);
         view->shader_check_text.question = piccolo_text(&app->strings, Str::shader_slow_question);
         view->shader_check_text.keep = piccolo_text(&app->strings, Str::shader_slow_keep);
         view->shader_check_text.revert = piccolo_text(&app->strings, Str::shader_slow_revert_n);
-        view->shader_check_asked_ms = app->shaders.shader_check_asked_ms;
+        view->shader_check_asked_ms = app->shaders.check_asked_ms;
         view->shader_check_now_ms = SDL_GetTicks();
     }
     view->text_input_shown = text_input_pending(app);
@@ -330,8 +330,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     {
         debug_window_state(app, &view->debug);
     }
-    debug_preview_state(&view->preview, &app->debug.debug_previews, &app->strings, PICCOLO_VERSION, app->menus.menus.data(),
-                        static_cast<int32_t>(app->menus.menus.size()), app->phone_ui && view->screen_height > view->screen_width,
+    debug_preview_state(&view->preview, &app->debug.debug_previews, &app->strings, PICCOLO_VERSION, app->menus.bar.data(),
+                        static_cast<int32_t>(app->menus.bar.size()), app->phone_ui && view->screen_height > view->screen_width,
                         &view->pad);
     view->fps_shown = app->picture.fps_from_env || settings_get_bool(&app->settings, PICCOLO_SHOW_FPS);
     if (view->fps_shown)
@@ -354,7 +354,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->quick = &app->modes.quick_menu;
     windows->config = &app->modes.core_config;
     windows->options_ui = &app->settings_state.core_options_ui;
-    windows->shader_picker = &app->shaders.shader_picker;
+    windows->shader_picker = &app->shaders.picker;
     windows->dvr = &app->game.dvr;
     windows->manager_open = &app->settings_state.core_options_manager;
     windows->cores = &app->settings_state.cores_window;
@@ -378,7 +378,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     // what was clicked in the old one must not land in the new one.
     bool picker_drawn = app->settings_state.picker.open;
     FilePickerMode picker_mode = app->settings_state.picker.mode;
-    bool shader_picker_drawn = app->shaders.shader_picker.open;
+    bool shader_picker_drawn = app->shaders.picker.open;
 
     onscreen_pad_apply(&app->input_state.onscreen_pad, &actions->pad, &app->settings);
     if (actions->pad.edit_done)
@@ -558,8 +558,8 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (view->share_shown)
     {
         ShareWindowRequest share_request =
-            share_window_apply(&app->share.share_window, &actions->share, &app->share.share_folders, &app->share.share_link,
-                               &app->share.share_status, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+            share_window_apply(&app->share.share_window, &actions->share, &app->share.folders, &app->share.link,
+                               &app->share.status, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
         if (share_request != ShareWindowRequest::none)
         {
             share_pair(app, share_request == ShareWindowRequest::pair_internet);
@@ -579,7 +579,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     // TOOLS > REMOTE PLAY: acts on the NetAccess, so under the lock.
     if (view->guest_shown)
     {
-        NetAccess* access = app->net.net_running ? &app->net_service.access : nullptr;
+        NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
         if (access != nullptr)
         {
             net_service_lock(&app->net_service);

@@ -27,19 +27,19 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running)
 // per frame.
 void build_menus(App* app)
 {
-    app->menus.menu_texts.clear();
-    app->menus.menu_items.clear();
-    app->menus.menus.clear();
-    app->menus.menus_built_paused = app->ui.user_paused;
+    app->menus.texts.clear();
+    app->menus.items.clear();
+    app->menus.bar.clear();
+    app->menus.built_paused = app->ui.user_paused;
     bool running = game_running(app);
-    app->menus.menus_built_running = running;
-    app->menus.menus_built_quick_used = app->savestates.quick_slot_used;
-    app->menus.menus_built_undo_save = app->savestates.undo_save_ready;
-    app->menus.menus_built_undo_load = app->savestates.undo_load_size > 0;
+    app->menus.built_running = running;
+    app->menus.built_quick_used = app->savestates.quick_slot_used;
+    app->menus.built_undo_save = app->savestates.undo_save_ready;
+    app->menus.built_undo_load = app->savestates.undo_load_size > 0;
     // The labels first: the items point into them (push_back may move them).
     for (int32_t menu = 0; menu < menus_count(); menu++)
     {
-        app->menus.menu_texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
+        app->menus.texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
             if (!menu_item_listed(menu, item, running))
@@ -51,21 +51,21 @@ void build_menus(App* app)
             {
                 label = Str::menu_resume;   // GAME > PAUSE reads RESUME while the player paused
             }
-            app->menus.menu_texts.push_back(piccolo_text(&app->strings, label));
+            app->menus.texts.push_back(piccolo_text(&app->strings, label));
         }
     }
     // The items, every menu's back to back (the menus point into them).
     for (size_t i = 0; i < app->menus.recent_label_pointers.size(); i++)
     {
-        app->menus.menu_items.push_back(RetroUiMenuItem{app->menus.recent_label_pointers[i], MENU_ID_RECENT + static_cast<int32_t>(i)});
+        app->menus.items.push_back(RetroUiMenuItem{app->menus.recent_label_pointers[i], MENU_ID_RECENT + static_cast<int32_t>(i)});
     }
     if (!app->menus.recent_label_pointers.empty())
     {
-        app->menus.menu_items.push_back(RetroUiMenuItem{"", RETRO_UI_MENU_SEPARATOR});
-        app->menus.menu_items.push_back(RetroUiMenuItem{piccolo_text(&app->strings, Str::menu_clear_recents),
+        app->menus.items.push_back(RetroUiMenuItem{"", RETRO_UI_MENU_SEPARATOR});
+        app->menus.items.push_back(RetroUiMenuItem{piccolo_text(&app->strings, Str::menu_clear_recents),
                                                   static_cast<int32_t>(MenuAction::clear_recents)});
     }
-    int32_t recent_count = static_cast<int32_t>(app->menus.menu_items.size());
+    int32_t recent_count = static_cast<int32_t>(app->menus.items.size());
     std::vector<int32_t> counts;
     size_t text = 0;
     for (int32_t menu = 0; menu < menus_count(); menu++)
@@ -90,20 +90,20 @@ void build_menus(App* app)
             {
                 enabled = false;   // nothing to undo
             }
-            app->menus.menu_items.push_back(RetroUiMenuItem{app->menus.menu_texts[text].c_str(), id, enabled});
+            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled});
             text++;
             count++;
         }
         counts.push_back(count);
     }
-    app->menus.menus.push_back(RetroUiMenu{PIXEL_FONT_UTF8_MENU, app->menus.menu_items.data(), recent_count,
+    app->menus.bar.push_back(RetroUiMenu{PIXEL_FONT_UTF8_MENU, app->menus.items.data(), recent_count,
                                      piccolo_text(&app->strings, Str::menu_recent_empty)});
     size_t first_item = static_cast<size_t>(recent_count);
     text = 0;
     for (int32_t menu = 0; menu < menus_count(); menu++)
     {
         int32_t count = counts[static_cast<size_t>(menu)];
-        app->menus.menus.push_back(RetroUiMenu{app->menus.menu_texts[text].c_str(), app->menus.menu_items.data() + first_item, count, nullptr});
+        app->menus.bar.push_back(RetroUiMenu{app->menus.texts[text].c_str(), app->menus.items.data() + first_item, count, nullptr});
         first_item += static_cast<size_t>(count);
         text += static_cast<size_t>(count) + 1;
     }

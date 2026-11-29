@@ -79,7 +79,7 @@ static void window_close(App* app, UiWindow window)
             break;
         case UiWindow::core_config:
             app->modes.core_config.open = false;
-            app->shaders.shader_picker.open = false;   // CORE CONFIGURATION > SHADER > CHOOSE
+            app->shaders.picker.open = false;   // CORE CONFIGURATION > SHADER > CHOOSE
             break;
         case UiWindow::cores:
             app->settings_state.cores_window.open = false;
@@ -97,7 +97,7 @@ static void window_close(App* app, UiWindow window)
             app->files.safe_start_open = false;   // no answer: the game doesn't start
             // This can run with the network lock held, and answering takes it:
             // the main loop answers (net_answer_load_refused).
-            app->net.net_load_refused = true;
+            app->net.load_refused = true;
             break;
         case UiWindow::debug:
             app->debug.show_debug_window = false;
@@ -423,7 +423,7 @@ UiDerived app_derive(const App* app)
     facts.pause_in_menu = settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU);
     facts.pause_on_focus_loss = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_FOCUS_LOSS);
     facts.focused = app->window_focused;
-    facts.streaming = app->remote.net_streaming;
+    facts.streaming = app->remote.streaming;
     facts.headless = app->remote.headless.on;
     facts.pause_on_disconnect = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT);
     facts.played_with_gamepad = app->game.played_with_gamepad;
@@ -464,7 +464,7 @@ void ui_do_back(App* app)
     // A view inside CORE CONFIGURATION (its shader picker, the remap view)
     // closes before the window, while it's the top one.
     bool sub_view = ui_top_window(&app->ui) == UiWindow::core_config &&
-                    (app->shaders.shader_picker.open || core_config_window_sub_view(&app->modes.core_config));
+                    (app->shaders.picker.open || core_config_window_sub_view(&app->modes.core_config));
     // The phone's ☰: from a menu's items back to the names; then over HOME
     // it closes (over a game, back goes to the game below).
     if (app->phone_ui && app->ui.window_count == 0 && app->input_state.mobile_home.submenu > 0)
@@ -486,9 +486,9 @@ void ui_do_back(App* app)
             cancel_grabs(app);
             break;
         case UiBack::close_sub_view:
-            if (app->shaders.shader_picker.open)
+            if (app->shaders.picker.open)
             {
-                app->shaders.shader_picker.open = false;
+                app->shaders.picker.open = false;
             }
             else
             {

@@ -12,7 +12,7 @@ struct App;
 // Connected devices: what app_net_remote.cpp keeps between frames (app->remote).
 struct AppRemote
 {
-    bool       net_streaming = false;    // a device is streaming (remote play): frames and audio are handed over
+    bool       streaming = false;    // a device is streaming (remote play): frames and audio are handed over
     // stream_tuning (net_stream.h): what streaming devices asked for, kept only
     // here (never in the settings or the files: a crash leaves nothing changed).
     bool            stream_tuning_set[NET_MAX_PEERS] = {};
@@ -31,20 +31,20 @@ struct AppRemote
     bool       stream_frame_owed = false;   // a stream started or asked for a keyframe: the shown frame goes again
                                             // even if no core frame runs (paused), or that device gets nothing
     Headless   headless;                      // GO HEADLESS: a streaming device has the game (headless.h)
-    char       net_peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
-    bool       net_fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer
-    NetRemoteGame net_actions_sent;      // what the action lists last said (sent again when it changes)
-    uint64_t   net_controllers_sent[NET_MAX_PEERS] = {};   // a summary of the controllers each device was last sent
-    bool       net_devices_wanted[NET_MAX_PEERS] = {};     // asked for `devices` once: gets it again on changes
-    uint64_t   net_devices_sent[NET_MAX_PEERS] = {};       // a summary of the `devices` each was last sent
-    NetSpeedSender   net_speed_sender;     // a speed test, down (one at a time)
-    NetSpeedReceiver net_speed_receiver;   // a speed test, up
-    bool             net_speed_reporting = false;   // the sender finished: its report goes out
-    std::vector<NetSpeedSummary> net_speed_results;  // what devices' speed tests found (SETTINGS > NETWORK)
-    NetCaps          net_actions_caps[NET_MAX_PEERS] = {};    // what each device's action list was made for
+    char       peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
+    bool       fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer
+    NetRemoteGame actions_sent;      // what the action lists last said (sent again when it changes)
+    uint64_t   controllers_sent[NET_MAX_PEERS] = {};   // a summary of the controllers each device was last sent
+    bool       devices_wanted[NET_MAX_PEERS] = {};     // asked for `devices` once: gets it again on changes
+    uint64_t   devices_sent[NET_MAX_PEERS] = {};       // a summary of the `devices` each was last sent
+    NetSpeedSender   speed_sender;     // a speed test, down (one at a time)
+    NetSpeedReceiver speed_receiver;   // a speed test, up
+    bool             speed_reporting = false;   // the sender finished: its report goes out
+    std::vector<NetSpeedSummary> speed_results;  // what devices' speed tests found (SETTINGS > NETWORK)
+    NetCaps          actions_caps[NET_MAX_PEERS] = {};    // what each device's action list was made for
     // What the devices were last told runs (game_state): sent again when it changes.
-    std::string net_sent_core;           // "" = nothing runs
-    std::string net_sent_content;
+    std::string sent_core;           // "" = nothing runs
+    std::string sent_content;
 };
 
 // The game's state

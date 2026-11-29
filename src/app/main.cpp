@@ -70,14 +70,14 @@ static bool app_frame(App* app)
         bool started = start_game(app, &app->game.pending_start);   // outside any frame: nothing drawn with the old texture yet
         // SAFE START asking: answered once it's decided (below, or the
         // start that follows its answer).
-        if (app->net.net_load_waiting && !app->files.safe_start_open)
+        if (app->net.load_waiting && !app->files.safe_start_open)
         {
             net_answer_load(app, started ? NetContentStatus::ok : NetContentStatus::failed);
         }
     }
-    if (app->net.net_load_refused)
+    if (app->net.load_refused)
     {
-        app->net.net_load_refused = false;
+        app->net.load_refused = false;
         net_answer_load_refused(app);
     }
     update_pause(app);
@@ -98,9 +98,9 @@ static bool app_frame(App* app)
                                libretro_host_state_path(app->session.host, app->savestates.undo_save_checked, path, sizeof(path)) &&
                                state_undo_available(path);
     }
-    if (app->menus.menus_built_paused != app->ui.user_paused || app->menus.menus_built_running != game_running(app) ||
-        app->menus.menus_built_quick_used != app->savestates.quick_slot_used || app->menus.menus_built_undo_save != app->savestates.undo_save_ready ||
-        app->menus.menus_built_undo_load != (app->savestates.undo_load_size > 0))
+    if (app->menus.built_paused != app->ui.user_paused || app->menus.built_running != game_running(app) ||
+        app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
+        app->menus.built_undo_load != (app->savestates.undo_load_size > 0))
     {
         build_menus(app);   // GAME > PAUSE / RESUME, what shows with a game
     }
@@ -265,7 +265,7 @@ static bool app_frame(App* app)
         fps_meter_loop(&app->picture.fps_meter, now_ns, core_frames, now_ns - loop_start_ns);
         if (app_shell_acquire(&app->shell))
         {
-            video_output_record(&app->picture.video, &app->shaders.shader_library, &app->shell, &app->session.texture);
+            video_output_record(&app->picture.video, &app->shaders.library, &app->shell, &app->session.texture);
         }
         collect_screenshots(app);
         if (!app_shell_present(&app->shell, background))
@@ -453,7 +453,7 @@ static bool app_startup(App* app, int argc, char** argv)
         shader_library_folders.push_back(program_folder_for_shaders);
     }
     shader_library_folders.push_back(app->paths.root);
-    shader_library_load(&app->shaders.shader_library, shader_library_folders);
+    shader_library_load(&app->shaders.library, shader_library_folders);
     // piccolo's own presets: the user's copy in piccolo's folder wins over
     // the ones that come with piccolo (next to the program), like lang/.
     {
@@ -468,8 +468,8 @@ static bool app_startup(App* app, int argc, char** argv)
         const char* gl_names[4] = {"pass0.glpreset", "scale-nearest.glpreset", "scale-bilinear.glpreset",
                                    "scale-sharp-bilinear.glpreset"};
         const char* const* names = app->shell.api == GpuApi::gl ? gl_names : vulkan_names;
-        std::string* targets[4] = {&app->shaders.shader_pass0_path, &app->shaders.shader_scale_paths[0], &app->shaders.shader_scale_paths[1],
-                                   &app->shaders.shader_scale_paths[2]};
+        std::string* targets[4] = {&app->shaders.pass0_path, &app->shaders.scale_paths[0], &app->shaders.scale_paths[1],
+                                   &app->shaders.scale_paths[2]};
         for (uint32_t i = 0; i < 4; i++)
         {
             std::string user_copy = user_folder.empty() ? std::string() : user_folder + names[i];
@@ -480,7 +480,7 @@ static bool app_startup(App* app, int argc, char** argv)
         // come from deps/piccolo-shaders-legacy (the build copies them to
         // shaders/gl/presets, like deps/piccolo-shaders to shaders/presets).
         std::string user_presets = user_folder.empty() ? std::string() : user_folder + "presets";
-        app->shaders.shader_presets_folder = !user_presets.empty() && host_fs_exists(user_presets.c_str()) ? user_presets
+        app->shaders.presets_folder = !user_presets.empty() && host_fs_exists(user_presets.c_str()) ? user_presets
                                                                                                   : bundled_folder + "presets";
     }
 
@@ -613,12 +613,12 @@ static void app_shutdown(App* app)
         {
             SDL_QuitSubSystem(SDL_INIT_AUDIO);
         }
-        screenshot_writer_destroy(&app->screenshots.screenshot_writer);   // writes what's still waiting
+        screenshot_writer_destroy(&app->screenshots.writer);   // writes what's still waiting
         quick_menu_destroy(&app->modes.quick_menu, &app->shell);
         continue_panel_destroy(&app->continue_panel, &app->shell);
         guest_window_destroy(&app->guest.guest_window, &app->shell);
-        video_output_destroy(&app->picture.video, &app->shaders.shader_library, &app->shell);
-        shader_library_unload(&app->shaders.shader_library);
+        video_output_destroy(&app->picture.video, &app->shaders.library, &app->shell);
+        shader_library_unload(&app->shaders.library);
         if (!app->files.input_config_path.empty())
         {
             save_input_config(app);

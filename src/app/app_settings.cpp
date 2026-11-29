@@ -127,7 +127,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         video_output_stage0_result(&app->picture.video, &image.processed_texture_id, &image.processed_width,
                                    &image.processed_height);
     }
-    image.controls_available = app->shaders.shader_library.loaded || app->shell.api == GpuApi::gl;
+    image.controls_available = app->shaders.library.loaded || app->shell.api == GpuApi::gl;
     SettingsWindowNotes notes = {};
     // The NETWORK tab: its state is filled under the network lock, below.
     // FILE TRANSFER's connection (our side): read in app_ui_update.
@@ -264,14 +264,14 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     notes.frame_delay_found = game_running(app) && auto_delay->locked;
     // The NETWORK tab reads the NetAccess: the network thread waits
     // meanwhile. The paired devices are copied (it's drawn without the lock).
-    bool network_locked = app->net.net_running;
+    bool network_locked = app->net.running;
     if (network_locked)
     {
         net_service_lock(&app->net_service);
     }
-    NetAccess* network_access = app->net.net_running ? &app->net_service.access : nullptr;
-    net_window_state(&view->network, &app->settings, &app->strings, network_access, link, app->net.net_listen_failed,
-                     app->net.net_fingerprint, &app->remote.net_speed_results,
+    NetAccess* network_access = app->net.running ? &app->net_service.access : nullptr;
+    net_window_state(&view->network, &app->settings, &app->strings, network_access, link, app->net.listen_failed,
+                     app->net.fingerprint, &app->remote.speed_results,
                      PICCOLO_BROWSER || settings_get_bool(&app->settings, PICCOLO_NET_INTERNET),
                      net_caps_ui_kind_offers(NetAppKind::piccolo), net_caps_ui_kind_uses(NetAppKind::piccolo));
     if (network_locked)
@@ -294,20 +294,20 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     {
         return;
     }
-    bool network_locked = app->net.net_running;
+    bool network_locked = app->net.running;
     if (network_locked)
     {
         net_service_lock(&app->net_service);
     }
-    NetAccess* network_access = app->net.net_running ? &app->net_service.access : nullptr;
+    NetAccess* network_access = app->net.running ? &app->net_service.access : nullptr;
     // DEVICES names its devices by key: whatever the network thread changed
     // since drawing, a press reaches the device it was meant for (or none).
     NetShareLinkStatus link_status;
     NetShareLink* link = nullptr;
     if (frame->hosts_known)
     {
-        net_share_link_status(&app->share.share_link, &link_status);
-        link = &app->share.share_link;
+        net_share_link_status(&app->share.link, &link_status);
+        link = &app->share.link;
     }
     settings_window_apply(action, &app->settings);   // SETTINGS saves on closing
     net_window_apply(&action->network, &app->settings, network_access, link, &link_status);
@@ -325,8 +325,8 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
             if (std::memcmp(link_status.paired_devices[i].key, action->network.key, NET_KEY_SIZE) == 0)
             {
                 open_share_window(app);
-                net_share_link_set_beacon(&app->share.share_link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
-                net_share_link_connect_paired(&app->share.share_link, static_cast<uint32_t>(i));
+                net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+                net_share_link_connect_paired(&app->share.link, static_cast<uint32_t>(i));
             }
         }
     }

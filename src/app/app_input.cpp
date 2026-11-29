@@ -359,7 +359,7 @@ constexpr uint64_t PORT_PING_EVERY_MS = 500;
 static void update_port_pings(App* app)
 {
     uint64_t now = SDL_GetTicks();
-    if (!ports_widget_showing(&app->input_state.ports_widget) || !app->net.net_running || now - app->input_state.ports_ping_ms < PORT_PING_EVERY_MS)
+    if (!ports_widget_showing(&app->input_state.ports_widget) || !app->net.running || now - app->input_state.ports_ping_ms < PORT_PING_EVERY_MS)
     {
         return;
     }
@@ -545,7 +545,7 @@ void app_update_input(App* app)
     bool net_fast_forward = false;
     for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
     {
-        net_fast_forward = net_fast_forward || app->remote.net_fast_forward[i];
+        net_fast_forward = net_fast_forward || app->remote.fast_forward[i];
     }
     app->session.fast_forward_held =
         game_running(app) && (frame.held[static_cast<uint32_t>(InputAction::hotkey_fast_forward)] || net_fast_forward);

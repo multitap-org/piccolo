@@ -151,12 +151,12 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         // REVERT goes back to the preset in use now: nothing changes.
         for (uint32_t i = 0; i < 3; i++)
         {
-            app->shaders.shader_revert_set[i] = app->shaders.shader_layer_set[i];
-            app->shaders.shader_revert_value[i] = app->shaders.shader_layer_value[i];
+            app->shaders.revert_set[i] = app->shaders.layer_set[i];
+            app->shaders.revert_value[i] = app->shaders.layer_value[i];
         }
-        app->shaders.shader_check.state = ShaderCheckState::asking;
-        app->shaders.shader_check.measured_ns = 1e9 / 41.0;
-        app->shaders.shader_check_asked_ms = now_ms;
+        app->shaders.check.state = ShaderCheckState::asking;
+        app->shaders.check.measured_ns = 1e9 / 41.0;
+        app->shaders.check_asked_ms = now_ms;
         break;
     case DebugWindowPress::card_link_copied:
         debug_preview_show_card(&app->debug.debug_previews, DebugCard::link_copied, now_ms);

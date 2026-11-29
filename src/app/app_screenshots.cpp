@@ -64,7 +64,7 @@ static bool raw_screenshot(App* app, const std::string& path)
     image.pixels = new uint8_t[size];
     std::memcpy(image.pixels, video->pixels, size);
     image.path = path;
-    return screenshot_writer_submit(&app->screenshots.screenshot_writer, &image);
+    return screenshot_writer_submit(&app->screenshots.writer, &image);
 }
 
 void take_screenshot(App* app)
@@ -73,13 +73,13 @@ void take_screenshot(App* app)
     {
         return;
     }
-    if (app->screenshots.screenshot_gpu_pending || screenshot_writer_busy(&app->screenshots.screenshot_writer))
+    if (app->screenshots.gpu_pending || screenshot_writer_busy(&app->screenshots.writer))
     {
         set_status(app, piccolo_text(&app->strings, Str::status_screenshot_busy));
         return;
     }
     std::string folder = folder_setting(app, PICCOLO_PATH_SCREENSHOTS, app->paths.screenshots);
-    if ((app->screenshots.screenshot_writer.thread == nullptr && !screenshot_writer_create(&app->screenshots.screenshot_writer)) ||
+    if ((app->screenshots.writer.thread == nullptr && !screenshot_writer_create(&app->screenshots.writer)) ||
         folder.empty() || !host_fs_make_directories(folder.c_str()))
     {
         set_status(app, piccolo_text(&app->strings, Str::status_screenshot_failed));
@@ -104,8 +104,8 @@ void take_screenshot(App* app)
     }
     if (gpu)
     {
-        app->screenshots.screenshot_gpu_pending = true;
-        app->screenshots.screenshot_gpu_path = gpu_path;
+        app->screenshots.gpu_pending = true;
+        app->screenshots.gpu_path = gpu_path;
     }
     if (!ok && !gpu)
     {
@@ -121,12 +121,12 @@ void collect_screenshots(App* app)
 {
     if (!game_running(app))
     {
-        app->screenshots.screenshot_gpu_pending = false;   // the game closed first: its capture is dropped when it comes
+        app->screenshots.gpu_pending = false;   // the game closed first: its capture is dropped when it comes
     }
     VideoCapture capture = {};
     if (video_output_take_capture(&app->picture.video, &capture))
     {
-        if (app->screenshots.screenshot_gpu_pending)
+        if (app->screenshots.gpu_pending)
         {
             ScreenshotImage image = {};
             image.pixels = capture.pixels;   // handed over: the writer frees it
@@ -134,15 +134,15 @@ void collect_screenshots(App* app)
             image.height = capture.height;
             image.pitch = capture.pitch;
             image.format = capture.format == VideoCaptureFormat::bgra8 ? ScreenshotPixels::bgra8 : ScreenshotPixels::rgba8;
-            image.path = app->screenshots.screenshot_gpu_path;
+            image.path = app->screenshots.gpu_path;
             capture = VideoCapture{};
-            screenshot_writer_submit(&app->screenshots.screenshot_writer, &image);
-            app->screenshots.screenshot_gpu_pending = false;
+            screenshot_writer_submit(&app->screenshots.writer, &image);
+            app->screenshots.gpu_pending = false;
         }
         video_capture_free(&capture);
     }
     ScreenshotResult result = {};
-    while (screenshot_writer_poll(&app->screenshots.screenshot_writer, &result))
+    while (screenshot_writer_poll(&app->screenshots.writer, &result))
     {
         if (!result.ok)
         {

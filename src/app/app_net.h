@@ -14,23 +14,23 @@ struct AppNet
     // Network (CONFIG > NETWORK): the listener with access control and
     // pairing, while net_enabled. The device key and the paired devices live
     // in <settings>/net_identity.cfg and net_devices.cfg.
-    bool       net_ready = false;        // net_init() succeeded
-    bool       net_running = false;      // `net` is listening
-    bool       net_listen_failed = false;
-    bool       net_has_identity = false;
-    NetKeypair net_identity = {};
-    char       net_fingerprint[32] = "";
-    uint16_t   net_port = 0;             // what `net` listens on
-    std::string net_beacon_applied;      // the beacon server handed to the service ("" = INTERNET off)
-    std::string net_share_applied;     // the shared folders the service has (piccolo-share), as one text
-    uint32_t    net_share_revision = 0;   // the settings' revision they were looked at for
-    bool        net_share_set = false;    // the service has them
+    bool       ready = false;        // net_init() succeeded
+    bool       running = false;      // `net` is listening
+    bool       listen_failed = false;
+    bool       has_identity = false;
+    NetKeypair identity = {};
+    char       fingerprint[32] = "";
+    uint16_t   port = 0;             // what `net` listens on
+    std::string beacon_applied;      // the beacon server handed to the service ("" = INTERNET off)
+    std::string share_applied;     // the shared folders the service has (piccolo-share), as one text
+    uint32_t    share_revision = 0;   // the settings' revision they were looked at for
+    bool        share_set = false;    // the service has them
     InputNet   input_net = {};           // paired devices' pads, in the input router
-    NetGames   net_games = {};           // games from devices with SETTINGS (net_games.h)
-    bool       net_load_waiting = false; // a load_request is in pending_start: answered once it ran
-    uint32_t   net_load_peer = NET_NO_PEER;
-    uint32_t   net_load_id = 0;
-    bool       net_load_refused = false; // SAFE START was closed (maybe under the lock): the main loop answers the load
+    NetGames   games = {};           // games from devices with SETTINGS (net_games.h)
+    bool       load_waiting = false; // a load_request is in pending_start: answered once it ran
+    uint32_t   load_peer = NET_NO_PEER;
+    uint32_t   load_id = 0;
+    bool       load_refused = false; // SAFE START was closed (maybe under the lock): the main loop answers the load
     NetRemote  net_remote = {};          // settings and actions from devices (net_remote.h)
     bool       net_remote_ready = false;
 };

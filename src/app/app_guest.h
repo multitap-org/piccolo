@@ -11,7 +11,7 @@ struct App;
 struct AppGuest
 {
     GuestWindow    guest_window;       // TOOLS > REMOTE PLAY (guest links)
-    char       net_guest_name[NET_MAX_PEERS][NET_GUEST_MAX_NAME + 1] = {};   // each guest's name: `closed` comes after
+    char       name[NET_MAX_PEERS][NET_GUEST_MAX_NAME + 1] = {};   // each guest's name: `closed` comes after
                                                                               // the peer was reset, with no name
 };
 

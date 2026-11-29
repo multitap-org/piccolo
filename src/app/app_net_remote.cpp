@@ -17,15 +17,15 @@
 // (NET_NO_PEER).
 void net_send_game_state(App* app, uint32_t peer)
 {
-    size_t size = net_games_write_state(&app->net.net_games, &app->game.catalog, app->remote.net_sent_core.c_str(),
-                                        app->remote.net_sent_content.c_str());
+    size_t size = net_games_write_state(&app->net.games, &app->game.catalog, app->remote.sent_core.c_str(),
+                                        app->remote.sent_content.c_str());
     for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
     {
         // A guest hears what runs too (net_access_send lets game_state through to it).
         NetAccessPeerState state = app->net_service.access.peers[i].state;
         if ((peer == NET_NO_PEER || peer == i) && (state == NetAccessPeerState::authorized || state == NetAccessPeerState::guest))
         {
-            net_access_send(&app->net_service.access, i, NetChannel::control, app->net.net_games.reply.data(), size);
+            net_access_send(&app->net_service.access, i, NetChannel::control, app->net.games.reply.data(), size);
         }
     }
 }
@@ -38,12 +38,12 @@ void net_follow_game_state(App* app)
     bool running = game_running(app);
     const char* core = running ? app->files.marker_core_path.c_str() : "";
     const char* content = running ? app->files.marker_content_path.c_str() : "";
-    if (app->remote.net_sent_core == core && app->remote.net_sent_content == content)
+    if (app->remote.sent_core == core && app->remote.sent_content == content)
     {
         return;
     }
-    app->remote.net_sent_core = core;
-    app->remote.net_sent_content = content;
+    app->remote.sent_core = core;
+    app->remote.sent_content = content;
     net_send_game_state(app, NET_NO_PEER);
 }
 
@@ -147,9 +147,9 @@ void net_send_actions(App* app, uint32_t peer, uint32_t id)
     {
         if ((peer == NET_NO_PEER || peer == i) && app->net_service.access.peers[i].state == NetAccessPeerState::authorized)
         {
-            app->remote.net_actions_caps[i] = net_peer_caps(app, i);
-            size_t size = net_remote_write_actions(&app->net.net_remote, id, app->remote.net_peer_language[i],
-                                                   app->paths.root.c_str(), app->remote.net_actions_caps[i], &game);
+            app->remote.actions_caps[i] = net_peer_caps(app, i);
+            size_t size = net_remote_write_actions(&app->net.net_remote, id, app->remote.peer_language[i],
+                                                   app->paths.root.c_str(), app->remote.actions_caps[i], &game);
             net_access_send(&app->net_service.access, i, NetChannel::control, app->net.net_remote.reply.data(), size);
         }
     }
@@ -166,7 +166,7 @@ static void net_do_action(App* app, uint32_t peer, const std::string* key, bool 
     }
     if (*key == "fast_forward")
     {
-        app->remote.net_fast_forward[peer] = pressed;   // held until released (or the device leaves)
+        app->remote.fast_forward[peer] = pressed;   // held until released (or the device leaves)
         return;
     }
     if (!pressed)
@@ -343,7 +343,7 @@ void net_send_controllers(App* app, uint32_t peer, uint32_t id)
     size_t size = net_settings_write_controllers(app->net.net_remote.reply.data(), app->net.net_remote.reply.size(), id,
                                                  &controllers);
     net_access_send(&app->net_service.access, peer, NetChannel::control, app->net.net_remote.reply.data(), size);
-    app->remote.net_controllers_sent[peer] = net_controllers_summary(app, peer);
+    app->remote.controllers_sent[peer] = net_controllers_summary(app, peer);
 }
 
 // port_device: the device on the port this peer's pad plays on, as the
@@ -459,7 +459,7 @@ static void net_send_devices(App* app, uint32_t peer, uint32_t id)
     net_devices_for(app, peer, &devices);
     size_t size = net_settings_write_devices(app->net.net_remote.reply.data(), app->net.net_remote.reply.size(), id, &devices);
     net_access_send(&app->net_service.access, peer, NetChannel::control, app->net.net_remote.reply.data(), size);
-    app->remote.net_devices_sent[peer] = net_devices_summary(app, peer);
+    app->remote.devices_sent[peer] = net_devices_summary(app, peer);
 }
 
 // device_port: that controller on that port only (-1: on none), as the quick
@@ -515,14 +515,14 @@ void net_follow_remote(App* app)
     for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
     {
         if (app->net_service.access.peers[i].state != NetAccessPeerState::authorized ||
-            net_peer_caps(app, i) == app->remote.net_actions_caps[i])
+            net_peer_caps(app, i) == app->remote.actions_caps[i])
         {
             continue;
         }
         net_send_actions(app, i, 0);
         if ((net_peer_caps(app, i) & NET_CAP_STREAM) == 0)
         {
-            app->remote.net_fast_forward[i] = false;
+            app->remote.fast_forward[i] = false;
             if (app->remote.headless.on && app->remote.headless.peer == i)
             {
                 headless_back(app, true);   // remote play (and so the game) needs STREAM
@@ -540,8 +540,8 @@ void net_follow_remote(App* app)
     }
     for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
     {
-        if (app->remote.net_devices_wanted[i] && app->net_service.access.peers[i].state == NetAccessPeerState::authorized &&
-            (net_peer_caps(app, i) & NET_CAP_SETTINGS) != 0 && net_devices_summary(app, i) != app->remote.net_devices_sent[i])
+        if (app->remote.devices_wanted[i] && app->net_service.access.peers[i].state == NetAccessPeerState::authorized &&
+            (net_peer_caps(app, i) & NET_CAP_SETTINGS) != 0 && net_devices_summary(app, i) != app->remote.devices_sent[i])
         {
             net_send_devices(app, i, 0);   // someone joined, left or moved
         }
@@ -549,16 +549,16 @@ void net_follow_remote(App* app)
     for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
     {
         if (app->net_service.access.peers[i].state == NetAccessPeerState::authorized &&
-            net_controllers_summary(app, i) != app->remote.net_controllers_sent[i])
+            net_controllers_summary(app, i) != app->remote.controllers_sent[i])
         {
             net_send_controllers(app, i, 0);   // a pad joined or left a port, another game, another device
         }
     }
     NetRemoteGame game = net_remote_game(app);
-    if (game.running != app->remote.net_actions_sent.running || game.slot != app->remote.net_actions_sent.slot ||
-        game.pause != app->remote.net_actions_sent.pause)
+    if (game.running != app->remote.actions_sent.running || game.slot != app->remote.actions_sent.slot ||
+        game.pause != app->remote.actions_sent.pause)
     {
-        app->remote.net_actions_sent = game;
+        app->remote.actions_sent = game;
         net_send_actions(app, NET_NO_PEER, 0);
     }
 }
@@ -581,7 +581,7 @@ void net_remote_message(App* app, const NetAccessEvent* event, const char* devic
         if (event->peer < NET_MAX_PEERS &&
             net_settings_read_request(event->data, event->size, &request_id, &start, &language))
         {
-            std::snprintf(app->remote.net_peer_language[event->peer], sizeof(app->remote.net_peer_language[event->peer]), "%s",
+            std::snprintf(app->remote.peer_language[event->peer], sizeof(app->remote.peer_language[event->peer]), "%s",
                           language.c_str());
         }
         bool changed = event->data[0] == static_cast<uint8_t>(NetSettingsMessage::setting_set);
@@ -597,7 +597,7 @@ void net_remote_message(App* app, const NetAccessEvent* event, const char* devic
     {
         if (event->peer < NET_MAX_PEERS)
         {
-            std::snprintf(app->remote.net_peer_language[event->peer], sizeof(app->remote.net_peer_language[event->peer]), "%s",
+            std::snprintf(app->remote.peer_language[event->peer], sizeof(app->remote.peer_language[event->peer]), "%s",
                           language.c_str());
         }
         NetRemoteGame game = net_remote_game(app);
@@ -634,7 +634,7 @@ void net_remote_message(App* app, const NetAccessEvent* event, const char* devic
     if (net_settings_read_devices_request(event->data, event->size, &id) ||
         net_settings_read_devices_watch(event->data, event->size, &id))
     {
-        app->remote.net_devices_wanted[event->peer] = true;
+        app->remote.devices_wanted[event->peer] = true;
         net_send_devices(app, event->peer, id);
         return;
     }
@@ -657,18 +657,18 @@ void net_speed_request(App* app, const NetAccessEvent* event)
     uint32_t rate = 0;
     uint32_t duration = 0;
     if (!net_speed_read_request(event->data, event->size, &id, &direction, &rate, &duration) ||
-        app->remote.net_speed_sender.active || app->remote.net_speed_reporting || app->remote.net_speed_receiver.active)
+        app->remote.speed_sender.active || app->remote.speed_reporting || app->remote.speed_receiver.active)
     {
         return;
     }
     double now = net_seconds();
     if (direction == NetSpeedDirection::down)
     {
-        net_speed_sender_start(&app->remote.net_speed_sender, id, event->peer, rate, duration, now);
+        net_speed_sender_start(&app->remote.speed_sender, id, event->peer, rate, duration, now);
     }
     else
     {
-        net_speed_receiver_start(&app->remote.net_speed_receiver, id, event->peer,
+        net_speed_receiver_start(&app->remote.speed_receiver, id, event->peer,
                                  now + static_cast<double>(duration) / 1000.0 + NET_SPEED_GRACE_SECONDS);
     }
 }
@@ -684,19 +684,19 @@ void net_speed_result(App* app, const NetAccessEvent* event, int32_t device_now)
     }
     const uint8_t* key = app->net_service.access.trust.devices[static_cast<size_t>(device_now)].key;
     NetSpeedSummary* summary = nullptr;
-    for (size_t i = 0; i < app->remote.net_speed_results.size() && summary == nullptr; i++)
+    for (size_t i = 0; i < app->remote.speed_results.size() && summary == nullptr; i++)
     {
-        if (std::memcmp(app->remote.net_speed_results[i].key, key, NET_KEY_SIZE) == 0)
+        if (std::memcmp(app->remote.speed_results[i].key, key, NET_KEY_SIZE) == 0)
         {
-            summary = &app->remote.net_speed_results[i];
+            summary = &app->remote.speed_results[i];
         }
     }
     if (summary == nullptr)
     {
         NetSpeedSummary entry;
         std::memcpy(entry.key, key, NET_KEY_SIZE);
-        app->remote.net_speed_results.push_back(entry);
-        summary = &app->remote.net_speed_results.back();
+        app->remote.speed_results.push_back(entry);
+        summary = &app->remote.speed_results.back();
     }
     bool down = result.direction == NetSpeedDirection::down;
     uint32_t* best = down ? &summary->down_kbps : &summary->up_kbps;
@@ -718,7 +718,7 @@ void net_speed_result(App* app, const NetAccessEvent* event, int32_t device_now)
 void net_speed_update(App* app)
 {
     double now = net_seconds();
-    NetSpeedSender* sender = &app->remote.net_speed_sender;
+    NetSpeedSender* sender = &app->remote.speed_sender;
     if (sender->active)
     {
         uint8_t packet[NET_SPEED_PACKET_SIZE];
@@ -729,10 +729,10 @@ void net_speed_update(App* app)
             net_access_send(&app->net_service.access, sender->peer, NetChannel::input, packet, size);
             net_speed_sender_sent(sender, size);   // counted as sent even if ENet dropped it here: that's loss too
         }
-        app->remote.net_speed_reporting = !sender->active;
+        app->remote.speed_reporting = !sender->active;
     }
     uint8_t out[64];
-    if (app->remote.net_speed_reporting)
+    if (app->remote.speed_reporting)
     {
         NetSpeedReport report;
         report.id = sender->id;
@@ -742,9 +742,9 @@ void net_speed_update(App* app)
         report.seconds = sender->duration;
         size_t size = net_speed_write_report(out, sizeof(out), &report);
         net_access_send(&app->net_service.access, sender->peer, NetChannel::control, out, size);
-        app->remote.net_speed_reporting = false;
+        app->remote.speed_reporting = false;
     }
-    NetSpeedReceiver* receiver = &app->remote.net_speed_receiver;
+    NetSpeedReceiver* receiver = &app->remote.speed_receiver;
     if (receiver->active && now >= receiver->until)
     {
         NetSpeedReport report;
@@ -895,7 +895,7 @@ void net_stream_frame(App* app)
 {
     bool owed = app->remote.stream_frame_owed;
     app->remote.stream_frame_owed = false;
-    if (!app->remote.net_streaming || !game_running(app))
+    if (!app->remote.streaming || !game_running(app))
     {
         app->session.captured_audio.clear();
         return;
@@ -956,22 +956,22 @@ void net_games_message(App* app, const NetAccessEvent* event, const char* device
     }
     std::vector<std::string> game_folders;
     piccolo_settings_game_folders(&app->settings, &game_folders);
-    net_games_set_folders(&app->net.net_games, &game_folders);
+    net_games_set_folders(&app->net.games, &game_folders);
 
-    size_t size = net_games_answer(&app->net.net_games, &app->game.catalog, event->data, event->size);
+    size_t size = net_games_answer(&app->net.games, &app->game.catalog, event->data, event->size);
     if (size > 0)
     {
-        net_access_send(&app->net_service.access, event->peer, NetChannel::control, app->net.net_games.reply.data(), size);
+        net_access_send(&app->net_service.access, event->peer, NetChannel::control, app->net.games.reply.data(), size);
         return;
     }
     uint32_t id = 0;
     NetContentStatus status = NetContentStatus::failed;
     FilePickerChoice choice;
-    if (!net_games_load(&app->net.net_games, &app->game.catalog, event->data, event->size, &id, &status, &choice))
+    if (!net_games_load(&app->net.games, &app->game.catalog, event->data, event->size, &id, &status, &choice))
     {
         return;   // a result type, or a damaged request: nothing to answer
     }
-    if (status != NetContentStatus::ok || app->game.has_pending_start || app->net.net_load_waiting)
+    if (status != NetContentStatus::ok || app->game.has_pending_start || app->net.load_waiting)
     {
         if (status == NetContentStatus::ok)
         {
@@ -986,7 +986,7 @@ void net_games_message(App* app, const NetAccessEvent* event, const char* device
     app->game.pending_start = choice;   // started at the top of the next loop, like LOAD GAME's
     app->game.has_pending_start = true;
     app->settings_state.picker.open = false;      // what was being picked here is overtaken
-    app->net.net_load_waiting = true;
-    app->net.net_load_peer = event->peer;
-    app->net.net_load_id = id;
+    app->net.load_waiting = true;
+    app->net.load_peer = event->peer;
+    app->net.load_id = id;
 }

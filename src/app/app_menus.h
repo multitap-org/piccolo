@@ -12,7 +12,7 @@ struct App;
 // a game in RECENT.
 constexpr int32_t MENU_ID_RECENT = 1000;
 
-// The menu bar and RECENT: what app_menus.cpp keeps between frames (app->menus.menus).
+// The menu bar and RECENT: what app_menus.cpp keeps between frames (app->menus.bar).
 struct AppMenus
 {
     bool        open_first_menu = false;
@@ -27,14 +27,14 @@ struct AppMenus
     std::vector<std::string>   recent_cores;
     std::vector<MobileGameRow> recent_rows;
     // The menu bar as retroui draws it (rebuilt with the labels: language, RECENT).
-    std::vector<std::string>     menu_texts;   // the translated labels the items point to
-    std::vector<RetroUiMenuItem> menu_items;   // every menu's items, back to back
-    std::vector<RetroUiMenu>     menus;
-    bool       menus_built_paused = false;    // GAME > PAUSE read RESUME when the menus were built
-    bool       menus_built_running = false;   // a game ran when the menus were built (GAME's items, GAME DVR)
-    bool       menus_built_quick_used = false;   // the quick slot held a state then (QUICK LOAD greyed out if not)
-    bool       menus_built_undo_save = false;    // UNDO SAVE STATE was enabled when the menus were built
-    bool       menus_built_undo_load = false;    // UNDO LOAD STATE too
+    std::vector<std::string>     texts;   // the translated labels the items point to
+    std::vector<RetroUiMenuItem> items;   // every menu's items, back to back
+    std::vector<RetroUiMenu>     bar;
+    bool       built_paused = false;    // GAME > PAUSE read RESUME when the menus were built
+    bool       built_running = false;   // a game ran when the menus were built (GAME's items, GAME DVR)
+    bool       built_quick_used = false;   // the quick slot held a state then (QUICK LOAD greyed out if not)
+    bool       built_undo_save = false;    // UNDO SAVE STATE was enabled when the menus were built
+    bool       built_undo_load = false;    // UNDO LOAD STATE too
 };
 
 // The menu bar's data and RECENT

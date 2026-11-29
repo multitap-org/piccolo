@@ -72,12 +72,12 @@ const NetDeviceInfo* net_device_info(App* app)
 // and TOOLS > PAIR use the same one).
 bool start_share_link(App* app)
 {
-    if (!net_share_link_started(&app->share.share_link) && net_prepare(app))
+    if (!net_share_link_started(&app->share.link) && net_prepare(app))
     {
         std::string devices_path = app->paths.settings + "/net_devices.cfg";
-        net_share_link_start(&app->share.share_link, &app->net.net_identity, net_device_info(app), devices_path.c_str());
+        net_share_link_start(&app->share.link, &app->net.identity, net_device_info(app), devices_path.c_str());
     }
-    return net_share_link_started(&app->share.share_link);
+    return net_share_link_started(&app->share.link);
 }
 
 // --- TOOLS > PAIR and pairing requests --------------------------------------
@@ -86,9 +86,9 @@ bool start_share_link(App* app)
 // itself while open (pair_window.h).
 void pair_update(App* app)
 {
-    if (net_share_link_started(&app->share.share_link) && app->share.pair_window.open && !app->share.share_window.open)
+    if (net_share_link_started(&app->share.link) && app->share.pair_window.open && !app->share.share_window.open)
     {
-        net_share_link_status(&app->share.share_link, &app->share.share_status);
+        net_share_link_status(&app->share.link, &app->share.status);
     }
 }
 
@@ -97,9 +97,9 @@ void pair_update(App* app)
 // NetAccess, so under the network lock (the network thread waits meanwhile).
 void pair_apply(App* app, const PairWindowAction* action)
 {
-    pair_window_apply_device(&app->share.pair_window, action, &app->share.share_link, &app->share.share_status,
+    pair_window_apply_device(&app->share.pair_window, action, &app->share.link, &app->share.status,
                              settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.share_window.open);
-    if (app->net.net_running)
+    if (app->net.running)
     {
         net_service_lock(&app->net_service);
         pair_window_apply_code(&app->share.pair_window, action, &app->net_service.access);
@@ -118,15 +118,15 @@ void pair_expire(App* app)
 {
     uint64_t now_ms = SDL_GetTicks();
     // (The lock only when a NetAccess step waits: not taken every frame for nothing.)
-    if (app->net.net_running && (app->share.pair_window.request.active || app->share.pair_window.shown.active))
+    if (app->net.running && (app->share.pair_window.request.active || app->share.pair_window.shown.active))
     {
         net_service_lock(&app->net_service);
-        pair_window_expire(&app->share.pair_window, &app->share.share_link, &app->net_service.access, now_ms);
+        pair_window_expire(&app->share.pair_window, &app->share.link, &app->net_service.access, now_ms);
         net_service_unlock(&app->net_service);
     }
     else
     {
-        pair_window_expire(&app->share.pair_window, &app->share.share_link, nullptr, now_ms);
+        pair_window_expire(&app->share.pair_window, &app->share.link, nullptr, now_ms);
     }
 }
 
@@ -165,12 +165,12 @@ void open_share_window(App* app)
 {
     NetShareFolderPaths paths;
     share_folder_paths(app, &paths);
-    net_share_set_folders(&app->share.share_folders, &paths);
+    net_share_set_folders(&app->share.folders, &paths);
     if (start_share_link(app))
     {
         // The paired piccolos' ONLINE / OFFLINE is asked through BEACON SERVER.
-        net_share_link_set_beacon(&app->share.share_link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
-        net_share_link_set_folders(&app->share.share_link, &paths);
+        net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+        net_share_link_set_folders(&app->share.link, &paths);
     }
     share_window_open(&app->share.share_window);
 }
@@ -204,20 +204,20 @@ static Str share_done_text(NetShareStatus status)
 void share_update(App* app, ShareTransferLine* line)
 {
     ShareWindow* window = &app->share.share_window;
-    NetShareLink* link = &app->share.share_link;
+    NetShareLink* link = &app->share.link;
     if (!net_share_link_started(link))
     {
         return;
     }
     if (window->open)
     {
-        net_share_link_status(link, &app->share.share_status);
+        net_share_link_status(link, &app->share.status);
     }
-    bool connected = app->share.share_status.state == NetShareLinkState::ready &&
-                     (app->share.share_status.caps & NET_CAP_SHARE) != 0;
-    if (connected != app->share.share_connected)
+    bool connected = app->share.status.state == NetShareLinkState::ready &&
+                     (app->share.status.caps & NET_CAP_SHARE) != 0;
+    if (connected != app->share.connected)
     {
-        app->share.share_connected = connected;
+        app->share.connected = connected;
         share_window_remote_reset(window);   // a new piccolo, or none: its side starts over
     }
     std::string path;
@@ -231,10 +231,10 @@ void share_update(App* app, ShareTransferLine* line)
     {
         share_window_set_remote_list(window, path.c_str(), status, &entries);
     }
-    net_share_link_take_done(link, &app->share.share_done);
-    for (size_t i = 0; i < app->share.share_done.size(); i++)
+    net_share_link_take_done(link, &app->share.done);
+    for (size_t i = 0; i < app->share.done.size(); i++)
     {
-        const NetShareClientDone* done = &app->share.share_done[i];
+        const NetShareClientDone* done = &app->share.done[i];
         if (done->status == NetShareStatus::ok)
         {
             window->local.stale = true;   // a new file on one side
@@ -266,26 +266,26 @@ void share_update(App* app, ShareTransferLine* line)
     if (line->active)
     {
         uint64_t now = SDL_GetTicks();
-        if (progress.id != app->share.share_rate_id)
+        if (progress.id != app->share.rate_id)
         {
-            app->share.share_rate_id = progress.id;
-            app->share.share_rate_done = progress.done;
-            app->share.share_rate_ticks = now;
-            app->share.share_rate_kbps = 0;
+            app->share.rate_id = progress.id;
+            app->share.rate_done = progress.done;
+            app->share.rate_ticks = now;
+            app->share.rate_kbps = 0;
         }
-        else if (now - app->share.share_rate_ticks >= 1000)
+        else if (now - app->share.rate_ticks >= 1000)
         {
-            uint64_t bytes = progress.done - app->share.share_rate_done;
-            app->share.share_rate_kbps = static_cast<uint32_t>(bytes * 8 / (now - app->share.share_rate_ticks));
-            app->share.share_rate_done = progress.done;
-            app->share.share_rate_ticks = now;
+            uint64_t bytes = progress.done - app->share.rate_done;
+            app->share.rate_kbps = static_cast<uint32_t>(bytes * 8 / (now - app->share.rate_ticks));
+            app->share.rate_done = progress.done;
+            app->share.rate_ticks = now;
         }
         size_t slash = copy.remote.rfind('/');
         line->name = slash == std::string::npos ? copy.remote : copy.remote.substr(slash + 1);
         line->sending = copy.to_remote;
         line->done = progress.done;
         line->size = progress.size;
-        line->rate_kbps = app->share.share_rate_kbps;
+        line->rate_kbps = app->share.rate_kbps;
         line->queued = queued;
     }
 }
