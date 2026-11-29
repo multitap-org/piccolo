@@ -64,6 +64,48 @@ std::string macro_label(const InputMacro* macro, const Localization* strings)
     return text;
 }
 
+// --- What both editors have ---------------------------------------------------
+
+// The NAME line: its label, and the field (in `buffer`, `size` bytes) at `label_width`.
+static void draw_name_field(const char* id, char* buffer, size_t size, float label_width, const Localization* strings)
+{
+    retro_ui_label(piccolo_text(strings, Str::remap_combo_name));
+    retro_ui_same_line_at(label_width);
+    RetroUiEditField name_field = {};
+    name_field.hint = piccolo_text(strings, Str::remap_combo_name_hint);
+    retro_ui_edit_field(id, buffer, size, &name_field);
+}
+
+// The row under an editor: SAVE (when `can_save`), DELETE (only when `can_delete`:
+// the item exists) and CANCEL. SAVE and DELETE set `save` / `remove` and close the
+// editor (`*editing`); `delete_help` is DELETE's tooltip.
+static void draw_editor_buttons(bool can_save, bool can_delete, CoreConfigPress save, CoreConfigPress remove, Str delete_help,
+                                bool* editing, const Localization* strings, CoreConfigWindowAction* action)
+{
+    retro_ui_begin_disabled(!can_save);
+    if (retro_ui_button(piccolo_text(strings, Str::remap_combo_save)))
+    {
+        action->press = save;
+        *editing = false;
+    }
+    retro_ui_end_disabled();
+    if (can_delete)
+    {
+        retro_ui_same_line();
+        if (retro_ui_button(piccolo_text(strings, Str::remap_combo_delete)))
+        {
+            action->press = remove;
+            *editing = false;
+        }
+        retro_ui_item_tooltip(piccolo_text(strings, delete_help));
+    }
+    retro_ui_same_line();
+    if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
+    {
+        *editing = false;
+    }
+}
+
 // --- The combo editor -------------------------------------------------------
 
 void open_combo_editor(CoreConfigWindow* config, const InputCombo* combo)
@@ -81,11 +123,7 @@ static void draw_combo_editor(CoreConfigWindow* config, const CoreConfigWindowSt
                               float label_width, CoreConfigWindowAction* action)
 {
     const Localization* strings = state->strings;
-    retro_ui_label(piccolo_text(strings, Str::remap_combo_name));
-    retro_ui_same_line_at(label_width);
-    RetroUiEditField name_field = {};
-    name_field.hint = piccolo_text(strings, Str::remap_combo_name_hint);
-    retro_ui_edit_field("combo_name", config->combo_edit_name, sizeof(config->combo_edit_name), &name_field);
+    draw_name_field("combo_name", config->combo_edit_name, sizeof(config->combo_edit_name), label_width, strings);
     // The buttons this game has (each once), else the whole RetroPad.
     bool any = false;
     for (size_t i = 0; i < controls.size(); i++)
@@ -112,28 +150,8 @@ static void draw_combo_editor(CoreConfigWindow* config, const CoreConfigWindowSt
         }
         retro_ui_pop_id();
     }
-    retro_ui_begin_disabled(config->combo_edit_buttons == 0);
-    if (retro_ui_button(piccolo_text(strings, Str::remap_combo_save)))
-    {
-        action->press = CoreConfigPress::combo_save;
-        config->combo_editing = false;
-    }
-    retro_ui_end_disabled();
-    if (!config->combo_edit_id.empty())
-    {
-        retro_ui_same_line();
-        if (retro_ui_button(piccolo_text(strings, Str::remap_combo_delete)))
-        {
-            action->press = CoreConfigPress::combo_delete;
-            config->combo_editing = false;
-        }
-        retro_ui_item_tooltip(piccolo_text(strings, Str::remap_combo_delete_help));
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
-    {
-        config->combo_editing = false;
-    }
+    draw_editor_buttons(config->combo_edit_buttons != 0, !config->combo_edit_id.empty(), CoreConfigPress::combo_save,
+                        CoreConfigPress::combo_delete, Str::remap_combo_delete_help, &config->combo_editing, strings, action);
 }
 
 // The combo editor as a modal over the quick config (B / Escape = CANCEL).
@@ -221,11 +239,7 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
         }
         return;
     }
-    retro_ui_label(piccolo_text(strings, Str::remap_combo_name));
-    retro_ui_same_line_at(label_width);
-    RetroUiEditField name_field = {};
-    name_field.hint = piccolo_text(strings, Str::remap_combo_name_hint);
-    retro_ui_edit_field("macro_name", config->macro_edit_name, sizeof(config->macro_edit_name), &name_field);
+    draw_name_field("macro_name", config->macro_edit_name, sizeof(config->macro_edit_name), label_width, strings);
     retro_ui_checkbox(piccolo_text(strings, Str::remap_macro_repeat), &config->macro_edit_repeat);
     retro_ui_item_tooltip(piccolo_text(strings, Str::remap_macro_repeat_help));
 
@@ -378,28 +392,8 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
     {
         playable = playable || (*steps)[i].buttons != 0;
     }
-    retro_ui_begin_disabled(!playable);
-    if (retro_ui_button(piccolo_text(strings, Str::remap_combo_save)))
-    {
-        action->press = CoreConfigPress::macro_save;
-        config->macro_editing = false;
-    }
-    retro_ui_end_disabled();
-    if (!config->macro_edit_id.empty())
-    {
-        retro_ui_same_line();
-        if (retro_ui_button(piccolo_text(strings, Str::remap_combo_delete)))
-        {
-            action->press = CoreConfigPress::macro_delete;
-            config->macro_editing = false;
-        }
-        retro_ui_item_tooltip(piccolo_text(strings, Str::remap_macro_delete_help));
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
-    {
-        config->macro_editing = false;
-    }
+    draw_editor_buttons(playable, !config->macro_edit_id.empty(), CoreConfigPress::macro_save, CoreConfigPress::macro_delete,
+                        Str::remap_macro_delete_help, &config->macro_editing, strings, action);
 }
 
 // The macro editor as a modal (B / Escape = CANCEL; while recording, it
