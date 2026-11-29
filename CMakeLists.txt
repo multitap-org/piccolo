@@ -235,6 +235,7 @@ set(PICCOLO_SOURCES
     src/windows/map_window.cpp
     src/windows/image_window.cpp
     src/platform/piccolo_window.cpp
+    src/platform/platform.cpp
     src/settings/recent_games.cpp
     src/ui/ui.cpp
     src/ui/ui_toolkit_imgui.cpp

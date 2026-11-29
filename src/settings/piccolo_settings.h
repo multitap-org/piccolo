@@ -14,28 +14,10 @@
 #include "audio_output.h"
 #include "frame_timing.h"
 #include "piccolo_text.h"
+#include "platform.h"   // PICCOLO_BROWSER, PICCOLO_MOBILE: used all over
 #include "retro_ui.h"
 #include "settings.h"
 #include "viewport.h"
-
-// The browser build (web/, docs/wasm.md): the page owns the window, the core
-// is linked in and the network is WebRTC through the beacon only, so some
-// settings are hidden there and a few defaults differ (Andrés, 2026-11-21).
-#if defined(__EMSCRIPTEN__)
-constexpr bool PICCOLO_BROWSER = true;
-#else
-constexpr bool PICCOLO_BROWSER = false;
-#endif
-
-// A phone or tablet (Android; iOS once there's a build): always full screen, the status and
-// navigation bars hidden and the picture under the camera cutout, as
-// piccoletto does (testing round 3). SDL's activity does that only for a
-// fullscreen window, so DISPLAY (full screen, the window) is hidden there.
-#if defined(__ANDROID__)
-constexpr bool PICCOLO_MOBILE = true;
-#else
-constexpr bool PICCOLO_MOBILE = false;
-#endif
 
 // Keys (file keys: stable, never translated).
 constexpr const char* PICCOLO_LANGUAGE = "language";
