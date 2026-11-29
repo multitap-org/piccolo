@@ -55,6 +55,7 @@
 #include "input_sdl.h"
 #include "input_sdl_mapping.h"
 #include "localization.h"
+#include "map_result.h"
 
 #include "retro_ui_font.h"
 
@@ -73,8 +74,6 @@ enum class MapStage
     extras_mapping,    // STEP 4's inputs
     summary,
 };
-
-constexpr uint32_t MAP_WINDOW_ROLES_MAX = 16;
 
 struct MapWindow
 {
@@ -96,7 +95,7 @@ struct MapWindow
     bool           skip_type = false;        // STEP 1 skipped: its type and hotkey mode stay
     bool           skip_buttons = false;     // STEP 2 skipped: SDL's mapping stays (STEP 3 finds its buttons there)
     bool           roles_done = false;       // STEP 3 done (not skipped)
-    InputSource    role_sources[MAP_WINDOW_ROLES_MAX] = {};
+    InputSource    role_sources[MAP_RESULT_ROLES_MAX] = {};
     std::string    pending_mapping;          // the SDL mapping made ("" = SDL's stays)
     std::string    original_mapping;         // SDL's when it opened ("" = none): CANCEL puts it back
     bool           mapping_changed = false;  // SDL has pending_mapping now

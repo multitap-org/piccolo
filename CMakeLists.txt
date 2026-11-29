@@ -219,6 +219,7 @@ set(PICCOLO_SOURCES
     src/ui/button_names.cpp
     src/windows/input_window.cpp
     src/input/bind_capture.cpp
+    src/input/map_result.cpp
     src/input/remap_prompt.cpp
     src/input/touch_device.cpp
     src/input/macro_recorder.cpp
@@ -687,6 +688,16 @@ if(MULTITAP_BUILD_TESTS)
     add_test(NAME piccolo_touch_device COMMAND piccolo_touch_device_test)
     set_tests_properties(piccolo_touch_device PROPERTIES
         PASS_REGULAR_EXPRESSION "touch device: all checks passed"
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # What a finished MAP CONTROLLER writes into the profile (mapping, type, roles, L4 / R4 names), no GUI and no SDL.
+    add_executable(piccolo_map_result_test tools/map_result_test.cpp src/input/map_result.cpp)
+    target_include_directories(piccolo_map_result_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_map_result_test PRIVATE frontend_common)
+    multitap_set_project_flags(piccolo_map_result_test)
+    add_test(NAME piccolo_map_result COMMAND piccolo_map_result_test)
+    set_tests_properties(piccolo_map_result PROPERTIES
+        PASS_REGULAR_EXPRESSION "map result: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     add_executable(piccolo_macro_recorder_test tools/macro_recorder_test.cpp src/input/macro_recorder.cpp)

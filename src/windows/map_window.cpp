@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "input_sdl.h"
+#include "map_result.h"
 #include "pad_picture.h"
 #include "piccolo_text.h"
 #include "retro_ui.h"
@@ -34,31 +35,14 @@ static const Str DEFAULT_LABELS[INPUT_MAP_CONTROL_COUNT] = {
     Str::map_other_button, Str::map_other_button, Str::map_other_button, Str::map_other_button, Str::map_l4, Str::map_r4,
 };
 
-// STEP 3: the actions each role binds, in the order asked.
-struct MapRole
-{
-    Str         label;
-    InputAction action;
-    InputAction also;       // the same button goes here too (count = nothing more)
-    bool        optional;   // a pad may not have it (shoulders for the pages)
+// STEP 3: what each role is called, in the order asked (map_result_role()'s).
+static const Str ROLE_LABELS[] = {
+    Str::map_role_up, Str::map_role_down, Str::map_role_left, Str::map_role_right, Str::map_role_page_left,
+    Str::map_role_page_right, Str::map_role_accept, Str::map_role_back, Str::map_role_menu, Str::map_role_modifier,
+    Str::map_role_quick_menu,
 };
-
-static const MapRole ROLES[] = {
-    {Str::map_role_up, InputAction::ui_up, InputAction::count, false},
-    {Str::map_role_down, InputAction::ui_down, InputAction::count, false},
-    {Str::map_role_left, InputAction::ui_left, InputAction::count, false},
-    {Str::map_role_right, InputAction::ui_right, InputAction::count, false},
-    {Str::map_role_page_left, InputAction::ui_page_left, InputAction::count, true},
-    {Str::map_role_page_right, InputAction::ui_page_right, InputAction::count, true},
-    {Str::map_role_accept, InputAction::ui_accept, InputAction::count, false},
-    {Str::map_role_back, InputAction::ui_back, InputAction::count, false},
-    // The main menu: opens it in the interface, and with HOTKEY ENABLE in a game.
-    {Str::map_role_menu, InputAction::ui_open_menu, InputAction::hotkey_menu, false},
-    {Str::map_role_modifier, InputAction::hotkey_enable, InputAction::count, false},
-    {Str::map_role_quick_menu, InputAction::hotkey_quick_menu, InputAction::count, false},
-};
-constexpr uint32_t ROLE_COUNT = sizeof(ROLES) / sizeof(ROLES[0]);
-static_assert(ROLE_COUNT <= MAP_WINDOW_ROLES_MAX, "MAP_WINDOW_ROLES_MAX too small");
+constexpr uint32_t ROLE_COUNT = MAP_RESULT_ROLE_COUNT;
+static_assert(sizeof(ROLE_LABELS) / sizeof(ROLE_LABELS[0]) == ROLE_COUNT, "a label per role");
 
 static const Str MODE_NAMES[] = {Str::hotkey_mode_hold, Str::hotkey_mode_one, Str::hotkey_mode_stays};
 static const InputHotkeyMode MODES[] = {InputHotkeyMode::hold, InputHotkeyMode::one_hotkey, InputHotkeyMode::stays_on};
@@ -118,7 +102,7 @@ static void forget_choices(MapWindow* window)
     window->skip_type = false;
     window->skip_buttons = false;
     window->roles_done = false;
-    for (uint32_t r = 0; r < MAP_WINDOW_ROLES_MAX; r++)
+    for (uint32_t r = 0; r < MAP_RESULT_ROLES_MAX; r++)
     {
         window->role_sources[r] = InputSource{};
     }
@@ -233,7 +217,7 @@ static void start_mapper(MapWindow* window, InputSystem* input, const InputLayou
     bool optional[ROLE_COUNT] = {};
     for (uint32_t r = 0; r < ROLE_COUNT; r++)
     {
-        optional[r] = ROLES[r].optional;
+        optional[r] = map_result_role(r)->optional;
     }
     if (!input_sdl_mapper_begin(&window->mapper, window->joystick_id, ROLE_COUNT, optional, wanted, now_ms))
     {
@@ -451,90 +435,27 @@ void map_window_state(MapWindowState* state, const MapWindow* window, const Loca
 
 // --- What FINISH keeps ------------------------------------------------------
 
-// STEP 3's buttons as changes to the profile's bindings (and to the
-// controller's own, if it is in use). Each role gets the button pressed for
-// it and nothing else; a skipped one keeps its default.
-static void apply_roles(MapWindow* window, InputSystem* input)
-{
-    InputProfile* profile = input_profile_for(input, window->guid);
-    for (uint32_t r = 0; r < ROLE_COUNT; r++)
-    {
-        InputSource source = window->role_sources[r];
-        InputBindingOverride change = {};
-        uint32_t count = 0;
-        if (source.type != InputSourceType::none)
-        {
-            change.sources[count++] = source;
-        }
-        else if (!ROLES[r].optional)
-        {
-            continue;   // skipped: the default stays
-        }
-        InputAction targets[2] = {ROLES[r].action, ROLES[r].also};
-        for (uint32_t t = 0; t < 2 && targets[t] != InputAction::count; t++)
-        {
-            change.action = targets[t];
-            bool found = false;
-            for (size_t o = 0; o < profile->overrides.size() && !found; o++)
-            {
-                if (profile->overrides[o].action == targets[t])
-                {
-                    profile->overrides[o] = change;
-                    found = true;
-                }
-            }
-            if (!found)
-            {
-                profile->overrides.push_back(change);
-            }
-            for (size_t c = 0; c < input->controllers.size(); c++)
-            {
-                if (input_controller_profile_id(input, static_cast<uint32_t>(c)) != window->guid)
-                {
-                    continue;
-                }
-                input_unbind_all(&input->controllers[c].bindings, targets[t]);
-                for (uint32_t s = 0; s < count; s++)
-                {
-                    input_bind(&input->controllers[c].bindings, targets[t], change.sources[s]);
-                }
-            }
-        }
-    }
-}
-
 // FINISH: the profile gets what the wizard made; SDL keeps the mapping.
 static void finish(MapWindow* window, InputSystem* input, const Localization* strings)
 {
-    InputProfile* profile = input_profile_for(input, window->guid);
+    MapChoices choices;
+    choices.guid = window->guid;
+    choices.pending_mapping = window->pending_mapping;
+    choices.skip_type = window->skip_type;
+    choices.layout = window->layout;
+    choices.hotkey_mode = window->hotkey_mode;
+    choices.roles_done = window->roles_done;
+    for (uint32_t r = 0; r < ROLE_COUNT; r++)
+    {
+        choices.role_sources[r] = window->role_sources[r];
+    }
+    choices.shoulders_mapped = window->shoulders_mapped;
+    choices.l4_label = piccolo_text(strings, Str::map_l4);
+    choices.r4_label = piccolo_text(strings, Str::map_r4);
+    map_result_apply(&choices, input);
     if (!window->pending_mapping.empty())
     {
-        profile->sdl_mapping = window->pending_mapping;
         window->mapping_changed = false;   // stays in SDL
-    }
-    if (!window->skip_type)
-    {
-        profile->appearance = window->layout;
-        profile->hotkey_mode = window->hotkey_mode;
-        for (size_t c = 0; c < input->controllers.size(); c++)
-        {
-            if (input_controller_profile_id(input, static_cast<uint32_t>(c)) == window->guid)
-            {
-                input->controllers[c].hotkey_mode = window->hotkey_mode;
-            }
-        }
-    }
-    if (window->roles_done)
-    {
-        apply_roles(window, input);
-    }
-    if (window->shoulders_mapped)
-    {
-        // misc5 / misc6 as the extra shoulders: named so (unless named already).
-        std::string* l4 = &profile->button_labels[static_cast<uint32_t>(InputButton::misc5)];
-        std::string* r4 = &profile->button_labels[static_cast<uint32_t>(InputButton::misc6)];
-        *l4 = l4->empty() ? std::string(piccolo_text(strings, Str::map_l4)) : *l4;
-        *r4 = r4->empty() ? std::string(piccolo_text(strings, Str::map_r4)) : *r4;
     }
     window->profiles_dirty = true;
     char text[300] = {};
@@ -545,10 +466,8 @@ static void finish(MapWindow* window, InputSystem* input, const Localization* st
 
 static void not_now(MapWindow* window, InputSystem* input)
 {
-    InputProfile* profile = input_profile_for(input, window->guid);
-    if (profile->appearance.empty())
+    if (map_result_not_now(window->guid, input))
     {
-        profile->appearance = "none";   // asked: not again
         window->profiles_dirty = true;
     }
     map_window_close(window, input);
@@ -866,7 +785,7 @@ static void draw_mapping(const MapWindow* window, const MapWindowState* state, f
         // The drawing lights the button held now, as STEP 2 mapped it.
         InputSource held = input_sdl_mapper_held_source(&window->mapper);
         pad_area(layout, PadView::front, input_map_control_for_source(held), held.type == InputSourceType::axis_minus, block);
-        std::snprintf(text, sizeof(text), piccolo_text(strings, Str::map_press_for), piccolo_text(strings, ROLES[role].label));
+        std::snprintf(text, sizeof(text), piccolo_text(strings, Str::map_press_for), piccolo_text(strings, ROLE_LABELS[role]));
     }
     else
     {
