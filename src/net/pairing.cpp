@@ -374,7 +374,9 @@ void pairing_granted(Pairing* pairing, const NetAccessEvent* event)
     }
 }
 
-void pairing_code_expired(Pairing* pairing, uint64_t now_ms)
+// The shown code is gone on the NetAccess (its time ran out, or it was guessed
+// at too many times): the window leaves the code and shows why.
+static void shown_code_gone(Pairing* pairing, PairNotice notice, uint64_t now_ms)
 {
     if (!pairing->shown.active)
     {
@@ -387,7 +389,17 @@ void pairing_code_expired(Pairing* pairing, uint64_t now_ms)
     {
         pairing->news |= PAIRING_NEWS_CODE_EXPIRED;   // the window closes if it is on this mode
     }
-    set_notice(pairing, PairNotice::timed_out, now_ms);
+    set_notice(pairing, notice, now_ms);
+}
+
+void pairing_code_expired(Pairing* pairing, uint64_t now_ms)
+{
+    shown_code_gone(pairing, PairNotice::timed_out, now_ms);
+}
+
+void pairing_code_ended(Pairing* pairing, uint64_t now_ms)
+{
+    shown_code_gone(pairing, PairNotice::failed, now_ms);
 }
 
 void pairing_network_stopped(Pairing* pairing)

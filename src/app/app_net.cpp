@@ -326,6 +326,10 @@ static void net_update_locked(App* app)
         case NetAccessEventType::code_expired:
             pairing_code_expired(&app->share.pairing, SDL_GetTicks());
             break;
+        case NetAccessEventType::code_ended:
+            SDL_Log("Network: the shown code was ended (too many wrong codes)");
+            pairing_code_ended(&app->share.pairing, SDL_GetTicks());
+            break;
         case NetAccessEventType::guest_joined:
         {
             // A guest from the link: what runs at once (it starts the stream itself).

@@ -217,6 +217,10 @@ void pairing_paired(Pairing* pairing, const NetAccessEvent* event, const char* n
 void pairing_granted(Pairing* pairing, const NetAccessEvent* event);
 // The shown code's time ran out on the NetAccess: the timed-out notice.
 void pairing_code_expired(Pairing* pairing, uint64_t now_ms);
+// The shown code got too many wrong guesses in total and the NetAccess ended
+// it (NET_PAIR_SHOWN_CODE_MAX_FAILURES): the failed notice; the user shows a
+// new one.
+void pairing_code_ended(Pairing* pairing, uint64_t now_ms);
 // A request ended without pairing (it cancelled, left, or failed).
 void pairing_request_gone(Pairing* pairing, uint32_t peer);
 // A device typed too many wrong codes for the code shown: the failed notice.
