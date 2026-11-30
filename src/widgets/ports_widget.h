@@ -65,9 +65,6 @@ bool ports_widget_showing(const PortsWidget* widget);
 void ports_widget_set_pings(PortsWidget* widget, const InputSystem* input, const InputNet* net, const bool* known,
                             const uint32_t* ping_ms);
 
-// How far the tabs reach, in retro pixels (the status line starts past them).
-float ports_widget_tabs_width(const PortsWidget* widget);
-
 // What it shows from the rest of the program.
 struct PortsWidgetState
 {

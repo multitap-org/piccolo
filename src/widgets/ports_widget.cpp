@@ -290,11 +290,6 @@ void ports_widget_set_pings(PortsWidget* widget, const InputSystem* input, const
     set_pings_in(&widget->view.out, input, net, known, ping_ms);
 }
 
-float ports_widget_tabs_width(const PortsWidget* widget)
-{
-    return widget->open ? 0.0f : ports_view_tabs_width(&widget->view);
-}
-
 static PortsViewText view_text(const Localization* strings)
 {
     PortsViewText text;

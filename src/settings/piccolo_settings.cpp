@@ -448,7 +448,7 @@ static const SettingDescriptor SETTINGS[] = {
      .help = text_id(Str::setting_window_remember_help)},
 
     // Interface (global-only): MENU TITLE BOXES and the palette; defaults =
-    // the BLUE theme (retro_ui.cpp). The THEME presets set them all.
+    // the BLUE theme (retro_ui_palette.cpp). The THEME presets set them all.
     {.key = PICCOLO_UI_THEME, .type = SettingType::text, .default_value = "blue"},
     {.key = PICCOLO_UI_MENU_BOXES, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_ui_menu_boxes), .help = text_id(Str::setting_ui_menu_boxes_help)},

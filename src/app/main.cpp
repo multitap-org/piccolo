@@ -565,7 +565,7 @@ static bool app_startup(App* app, int argc, char** argv)
     }
     input_layouts_ensure_generic(&app->files.layouts);
     // Interface themes from files: the ones next to the program, then piccolo's
-    // folder's (the same name there wins). The built-in ones are in retro_ui.cpp.
+    // folder's (the same name there wins). The built-in ones are in retro_ui_palette.cpp.
     std::string bundled_themes = program_folder + "themes";
     host_fs_forward_slashes(bundled_themes.data());
     piccolo_themes_load_directory(&app->files.themes, bundled_themes.c_str());
