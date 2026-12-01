@@ -4632,6 +4632,10 @@ msgctxt "pair_remove_first"
 msgid "REMOVE THIS DEVICE ON IT FIRST"
 msgstr "QUITA ESTE DISPOSITIVO EN ÉL PRIMERO"
 
+msgctxt "pair_forget_here_only"
+msgid "REMOVE THIS DEVICE ON IT TOO"
+msgstr "QUITA ESTE DISPOSITIVO EN ÉL TAMBIÉN"
+
 msgctxt "pair_close"
 msgid "CLOSE"
 msgstr "CERRAR"

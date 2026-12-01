@@ -96,6 +96,8 @@ void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLink
     apply_news(window, pairing);
     // When each waiting step began (pairing_expire's timeouts).
     pairing_follow(pairing, nullptr, now_ms);
+    // FORGET's result (SETTINGS > NETWORK > DEVICES), its card whichever window is open.
+    pairing_note_forget(pairing, link, now_ms);
     // A device asks to pair: the window opens on GENERATE PAIRING CODE,
     // unless PAIR A DEVICE is halfway through a step (it waits until that
     // ends), or the player is in the game with the window closed (a card

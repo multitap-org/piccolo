@@ -46,6 +46,7 @@ enum class DebugCard
     pair_failed,      // PAIRING FAILED
     pair_refused,     // PAIR A DEVICE refused: the next reason each time (all of them can be seen)
     pair_too_many,    // TOO MANY WRONG PAIRING ATTEMPTS
+    forget_here_only, // FORGET couldn't tell the device: REMOVE THIS DEVICE ON IT TOO
 };
 
 struct DebugPreviews

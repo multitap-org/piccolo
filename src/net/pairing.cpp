@@ -48,6 +48,8 @@ Str pairing_notice_text(const Pairing* pairing)
         return pairing_try_refusal_text(pairing->refusal);
     case PairNotice::too_many_wrong:
         return Str::net_refused_wrong_code;   // the same words the typer gets (piccoletto's too)
+    case PairNotice::forget_here_only:
+        return Str::pair_forget_here_only;
     case PairNotice::none:
     case PairNotice::failed:
         break;
@@ -82,11 +84,26 @@ void pairing_reset_for_window(Pairing* pairing)
     PairNotice notice = pairing->notice;
     uint64_t notice_ms = pairing->notice_ms;
     uint32_t news = pairing->news;
+    uint32_t forget_seen = pairing->forget_seen;   // (a result already shown stays shown)
     *pairing = {};
     pairing->request = request;
     pairing->notice = notice;
     pairing->notice_ms = notice_ms;
     pairing->news = news;
+    pairing->forget_seen = forget_seen;
+}
+
+void pairing_note_forget(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms)
+{
+    if (link == nullptr || link->forget_count == pairing->forget_seen)
+    {
+        return;
+    }
+    pairing->forget_seen = link->forget_count;
+    if (link->forget_result == NetClientForget::here_only)
+    {
+        set_notice(pairing, PairNotice::forget_here_only, now_ms);
+    }
 }
 
 // --- Following the connection -----------------------------------------------

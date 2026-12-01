@@ -130,6 +130,7 @@ enum class DebugWindowPress
     card_pair_failed,     // PAIRING FAILED
     card_pair_refused,    // PAIR A DEVICE refused: each press the next reason's words
     card_pair_too_many,   // TOO MANY WRONG PAIRING ATTEMPTS (our code ended, or a device failed 5 codes)
+    card_forget_here_only,   // FORGET couldn't tell the device: REMOVE THIS DEVICE ON IT TOO
     card_undo_save,       // SAVE STATE UNDONE, SLOT 3
     card_undo_load,       // LOAD STATE UNDONE
     card_undo_nothing,    // NOTHING TO UNDO

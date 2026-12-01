@@ -71,6 +71,8 @@ static void draw_hud_widgets(DebugWindowAction* action)
     retro_ui_same_line();
     press(action, retro_ui_button("REFUSED card (next reason)"), DebugWindowPress::card_pair_refused);
     press(action, retro_ui_button("TOO MANY WRONG ATTEMPTS card"), DebugWindowPress::card_pair_too_many);
+    retro_ui_same_line();
+    press(action, retro_ui_button("FORGET HERE ONLY card"), DebugWindowPress::card_forget_here_only);
     // The undos' cards (a hotkey's or a device's), with a fake slot.
     press(action, retro_ui_button("UNDO SAVE card"), DebugWindowPress::card_undo_save);
     retro_ui_same_line();

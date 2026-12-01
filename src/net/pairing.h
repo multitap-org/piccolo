@@ -98,6 +98,7 @@ enum class PairNotice : uint8_t
     failed,      // PAIRING FAILED: PAIR A DEVICE ended with no reason given
     refused,     // PAIR A DEVICE ended on the other side's answer: Pairing::refusal says which
     too_many_wrong,   // TOO MANY WRONG PAIRING ATTEMPTS: our shown code was ended, or a device typed 5 wrong codes for it
+    forget_here_only,   // FORGET (DEVICES) couldn't tell the device: REMOVE THIS DEVICE ON IT TOO
 };
 
 // Bits of Pairing::news.
@@ -144,6 +145,9 @@ struct Pairing
 
     PairNotice      notice = PairNotice::none;
     uint64_t        notice_ms = 0;          // when it came: its card shows for a few seconds
+    // The last FORGET's count (NetShareLinkStatus::forget_count) pairing_note_forget saw:
+    // a different one is a new result, shown once.
+    uint32_t        forget_seen = 0;
 
     uint32_t        news = 0;               // PAIRING_NEWS_*: set by the network's events, consumed by the window
 };
@@ -191,6 +195,11 @@ void pairing_reset_for_window(Pairing* pairing);
 // its list with its notice. On the list, a pick whose address left the list
 // is dropped. The window answers what is returned.
 PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms);
+
+// FORGET's end (DEVICES): when the link's forget_count is not the one seen last, a
+// result that only reached our own list (here_only) gives the notice REMOVE THIS
+// DEVICE ON IT TOO, once; told gives none. Called every frame, the window open or not.
+void pairing_note_forget(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms);
 
 // --- PAIR A DEVICE's presses, on FILE TRANSFER's connection -------------------
 // (`link` not started: only the state changes.)

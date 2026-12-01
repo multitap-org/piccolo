@@ -382,6 +382,34 @@ static void test_texts()
     check(pairing_notice_text(&known) == Str::pair_remove_first, "try: the card says it too");
 }
 
+static void test_forget()
+{
+    // FORGET's result: only a new here_only gives the notice, once.
+    Pairing pairing;
+    NetShareLinkStatus link;
+    pairing_note_forget(&pairing, nullptr, NOW);
+    pairing_note_forget(&pairing, &link, NOW);
+    check(pairing.notice == PairNotice::none, "forget: no FORGET, no notice");
+    link.forget_result = NetClientForget::told;
+    link.forget_count = 1;
+    pairing_note_forget(&pairing, &link, NOW + 1);
+    check(pairing.notice == PairNotice::none && pairing.forget_seen == 1, "forget: told gives no notice");
+    link.forget_result = NetClientForget::here_only;
+    link.forget_count = 2;
+    pairing_note_forget(&pairing, &link, NOW + 2);
+    check(pairing.notice == PairNotice::forget_here_only && pairing.notice_ms == NOW + 2, "forget: here only gives the notice");
+    check(pairing_notice_text(&pairing) == Str::pair_forget_here_only, "forget: its words");
+    pairing.notice = PairNotice::none;
+    pairing_note_forget(&pairing, &link, NOW + 3);
+    check(pairing.notice == PairNotice::none, "forget: the same result shows once");
+    pairing_reset_for_window(&pairing);
+    pairing_note_forget(&pairing, &link, NOW + 4);
+    check(pairing.notice == PairNotice::none, "forget: opening the window doesn't show it again");
+    link.forget_count = 3;
+    pairing_note_forget(&pairing, &link, NOW + 5);
+    check(pairing.notice == PairNotice::forget_here_only, "forget: a new count shows again");
+}
+
 static NetShareLinkFound found_at(const char* name, const char* ip, uint16_t port)
 {
     NetShareLinkFound found;
@@ -432,6 +460,7 @@ int main()
     }
     test_texts();
     test_pick();
+    test_forget();
     test_follow();
     test_expire();
     test_events();
