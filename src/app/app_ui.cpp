@@ -100,7 +100,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // The touch gamepad over the game, a GAME-mode device (it takes touches
     // only in GAME), or its EDIT LAYOUT (MAIN MENU's top window, drawn by
     // the overlay); its burger menu opens the MAIN MENU, the QUICK MENU, the
-    // GAME DVR, CONTROLLERS and EDIT LAYOUT (as the web page's pad: without a
+    // GAME DVR, DEVICES and EDIT LAYOUT (as the web page's pad: without a
     // keyboard they're the way to the menus).
     // STYLE (per core / game): made again only when it changes. AUTO ("",
     // the default) is the game's controller (auto_layout: NES / Game Boy,
@@ -116,7 +116,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     // The page pad's burger menu (the browser, no keyboard needed): MAIN MENU
     // like the MAIN MENU hotkey; QUICK MENU like the QUICK MENU hotkey in a
-    // game, back from anything else; GAME DVR and CONTROLLERS as the touch
+    // game, back from anything else; GAME DVR and DEVICES as the touch
     // pad's own. Taken before drawing, as the hotkeys are (they came right
     // after the touch gamepad's own picks when those were applied in the
     // middle of drawing).
@@ -150,7 +150,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     {
         open_game_dvr(app);
     }
-    // CONTROLLERS from any mode, like the DEVICES hotkey (the page's pad
+    // DEVICES from any mode, like the DEVICES hotkey (the page's pad
     // shows in the menus too).
     if (web_pad_take_controllers())
     {

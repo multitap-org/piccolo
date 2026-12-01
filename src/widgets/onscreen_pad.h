@@ -19,7 +19,7 @@
 //     GAMEPAD: touch_pad_look_set), then those win for every theme.
 //   - The middle row is SELECT, a menu button (the burger, U+2630) and START.
 //     Pressing the burger opens a pop-up over the picture: MAIN MENU, QUICK
-//     MENU, GAME DVR, CONTROLLERS and EDIT LAYOUT, in the pad_center colors
+//     MENU, GAME DVR, DEVICES and EDIT LAYOUT, in the pad_center colors
 //     at the same opacities; a tap outside (or the burger again) closes it.
 //   - SHOW: AUTO (a touch screen: shown until a real gamepad plays, a tap
 //     brings it back), ON, OFF.
