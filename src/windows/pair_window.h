@@ -184,10 +184,11 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
 // PAIR A DEVICE's presses, on FILE TRANSFER's connection (`link` not started:
 // only the state changes). `status`: the connection's last status (the LAN
 // list), `beacon`: BEACON SERVER, `share_open`: FILE TRANSFER uses the
-// connection (closing after pairing keeps it).
+// connection (closing after pairing keeps it), `now_ms`: the press (PAIR's
+// wait counts from it).
 void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWindowAction* action,
                               NetShareLink* link, const NetShareLinkStatus* status, const char* beacon,
-                              bool share_open);
+                              bool share_open, uint64_t now_ms);
 // GENERATE PAIRING CODE's presses and ticks, on the NetAccess (under the
 // network lock; nullptr: networking is off, only the state changes).
 void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWindowAction* action, NetAccess* access);

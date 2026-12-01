@@ -135,7 +135,7 @@ struct Pairing
     // try's end. Set by the call, not by a follow seeing connecting, which a
     // refusal within one frame skips (connecting -> idle between two follows).
     bool            connection_started = false;
-    uint64_t        device_since_ms = 0;    // typing / checking since (pairing_follow stamps it)
+    uint64_t        device_since_ms = 0;    // typing / checking since: the PAIR / ENTER A CODE press (its start stamps it)
     // Why the last try ended (none: no reason, or a new try started). Kept
     // past the reset to the list, so the list can say it until PAIR again.
     NetClientRefusal refusal = NetClientRefusal::none;
@@ -199,8 +199,9 @@ void pairing_reset_device(Pairing* pairing);
 // waiting (the window opens: nothing of an earlier step stays).
 void pairing_reset_for_window(Pairing* pairing);
 
-// Every frame, before the window reacts: stamps when each waiting step began
-// (pairing_expire's time-outs; a card slides in from then too), then, with
+// Every frame, before the window reacts: stamps when GENERATE PAIRING CODE's
+// waiting steps began (pairing_expire's time-outs; a card slides in from then
+// too; PAIR A DEVICE's is stamped by its start), then, with
 // `link` (nullptr: only the stamping), follows PAIR A DEVICE's typing /
 // checking / done from FILE TRANSFER's connection. A failed one goes back to
 // its list with its notice. On the list, a pick whose address left the list
@@ -223,9 +224,11 @@ void pairing_unpick(Pairing* pairing);
 const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link);
 
 // PAIR on a device found on this network: it pops its code up for us to type.
-void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link);
-// PAIR on ENTER A CODE: across the internet, the code first, then the connection.
-void pairing_start_with_code(Pairing* pairing);
+// `now_ms`: the press, where PAIRING_WAIT_MS counts from (typing included).
+void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link, uint64_t now_ms);
+// PAIR on ENTER A CODE: across the internet, the code first, then the
+// connection. `now_ms` as above.
+void pairing_start_with_code(Pairing* pairing, uint64_t now_ms);
 // PAIR (or Enter) with the code typed; `beacon`: BEACON SERVER.
 void pairing_submit_code(Pairing* pairing, const char* typed, NetShareLink* link, const char* beacon);
 // The ticks on the last screen changed.

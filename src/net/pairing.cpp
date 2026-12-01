@@ -131,7 +131,8 @@ static NetCaps default_ticks(NetCaps uses, bool signed_build)
 
 PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms)
 {
-    // When each waiting step began (pairing_expire's timeouts).
+    // When GENERATE PAIRING CODE's waiting steps began (pairing_expire's
+    // timeouts). PAIR A DEVICE's is stamped by its start.
     if (pairing->request.active && pairing->request.since_ms == 0)
     {
         pairing->request.since_ms = now_ms;   // (a card slides in from then too)
@@ -139,14 +140,6 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
     if (pairing->shown.active && pairing->shown.since_ms == 0)
     {
         pairing->shown.since_ms = now_ms;
-    }
-    if (pairing->phase != PairDevicePhase::typing && pairing->phase != PairDevicePhase::checking)
-    {
-        pairing->device_since_ms = 0;
-    }
-    else if (pairing->device_since_ms == 0)
-    {
-        pairing->device_since_ms = now_ms;
     }
     if (link == nullptr)
     {
@@ -244,7 +237,16 @@ const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLi
     return nullptr;
 }
 
-void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link)
+// The 5 minutes count from PAIR, the time spent typing included (Andrés,
+// u33-clock): stamped by the press, not by the first follow, which runs
+// only once the window draws. Started first, this side's wait always ends
+// before the other side's request (its clock starts when our ask lands).
+static void start_waiting(Pairing* pairing, uint64_t now_ms)
+{
+    pairing->device_since_ms = now_ms;
+}
+
+void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link, uint64_t now_ms)
 {
     // On this network: the device pops its code up for us to type.
     pairing->refusal = NetClientRefusal::none;   // a new try: the last one's reason goes
@@ -253,13 +255,14 @@ void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found,
     pairing->phase = PairDevicePhase::typing;
     pairing->host_name = found->name;
     pairing->host_kind = found->kind;
+    start_waiting(pairing, now_ms);
     if (net_share_link_started(link))
     {
         pairing->connection_started = net_share_link_connect(link, found->address, true);
     }
 }
 
-void pairing_start_with_code(Pairing* pairing)
+void pairing_start_with_code(Pairing* pairing, uint64_t now_ms)
 {
     // Across the internet: the code first, then the connection.
     pairing->refusal = NetClientRefusal::none;
@@ -267,6 +270,7 @@ void pairing_start_with_code(Pairing* pairing)
     pairing->internet = true;
     pairing->phase = PairDevicePhase::typing;
     pairing->host_name.clear();
+    start_waiting(pairing, now_ms);
 }
 
 void pairing_submit_code(Pairing* pairing, const char* typed, NetShareLink* link, const char* beacon)

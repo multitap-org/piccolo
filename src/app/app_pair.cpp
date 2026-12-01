@@ -47,7 +47,8 @@ void pair_apply(App* app, const PairWindowAction* action)
         net_internet_for_session(app);
     }
     pair_window_apply_device(&app->share.pair_window, &app->share.pairing, action, &app->share.link, &app->share.status,
-                             settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.file_manager_window.open);
+                             settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.file_manager_window.open,
+                             SDL_GetTicks());
     if (app->net.running)
     {
         net_service_lock(&app->net_service);

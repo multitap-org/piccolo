@@ -25,7 +25,7 @@ static void check(bool condition, const char* what)
 
 constexpr uint64_t NOW = 10000;
 
-// A Pairing typing a code for a device on this network.
+// A Pairing typing a code for a device on this network, PAIR pressed at NOW.
 static void start_typing(Pairing* pairing)
 {
     *pairing = {};
@@ -33,7 +33,7 @@ static void start_typing(Pairing* pairing)
     found.name = "LIVING ROOM";
     found.kind = NetAppKind::piccolo;
     NetShareLink link;   // never started: nothing is connected
-    pairing_start_with_device(pairing, &found, &link);
+    pairing_start_with_device(pairing, &found, &link, NOW);
     // As if the link took the connect, as a started one does
     // (test_one_frame_refusal makes the real call).
     pairing->connection_started = true;
@@ -87,13 +87,12 @@ static NetAccessEvent request_event(uint32_t peer, const char* name, const char*
 
 static void test_follow()
 {
-    // The steps stamp when they began, once.
+    // The press stamps when the try began; follows leave it.
     Pairing pairing;
     start_typing(&pairing);
     check(pairing.phase == PairDevicePhase::typing && pairing.host_name == "LIVING ROOM", "start with a device types");
-    check(pairing_follow(&pairing, nullptr, NOW) == PairingFollowed::nothing, "no link: nothing followed");
-    check(pairing.device_since_ms == NOW, "typing is stamped");
-    pairing_follow(&pairing, nullptr, NOW + 50);
+    check(pairing.device_since_ms == NOW, "typing is stamped by the press");
+    check(pairing_follow(&pairing, nullptr, NOW + 50) == PairingFollowed::nothing, "no link: nothing followed");
     check(pairing.device_since_ms == NOW, "the stamp stays");
 
     // A wrong code: checking goes back to typing.
@@ -174,7 +173,7 @@ static void test_follow()
     check(pairing_notice_text(&pairing) == Str::net_refused_wrong_code, "too many wrong codes typed: its words");
     // A new try clears the last reason.
     pairing.refusal = NetClientRefusal::host_offline;
-    pairing_start_with_code(&pairing);
+    pairing_start_with_code(&pairing, NOW);
     check(pairing.refusal == NetClientRefusal::none, "a new try clears the last reason");
 
     // Idle while the link never took the connect (not started): nothing
@@ -203,7 +202,7 @@ static void test_one_frame_refusal()
     NetShareLinkFound found = found_at("LIVING ROOM", "127.0.0.1", 9);
 
     Pairing pairing;
-    pairing_start_with_device(&pairing, &found, link);
+    pairing_start_with_device(&pairing, &found, link, NOW);
     NetShareLinkStatus status;
     status.state = NetShareLinkState::idle;   // as the next frame copies it: already refused
     status.refusal = NetClientRefusal::pairing_closed;
@@ -228,6 +227,19 @@ static void test_expire()
     uint32_t timed_out = pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS);
     check(timed_out == PAIRING_EXPIRED_DEVICE, "typing times out");
     check(pairing.phase == PairDevicePhase::list && pairing.notice == PairNotice::timed_out, "typing times out to the list");
+
+    // The 5 minutes count from the press, typing included (u33-clock), not
+    // from the first follow: here the window drew a minute late.
+    start_typing(&pairing);
+    pairing_follow(&pairing, nullptr, NOW + 60000);
+    check(pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS) == PAIRING_EXPIRED_DEVICE,
+          "typing times out 5 minutes after PAIR, however late the first follow");
+    pairing = {};
+    pairing_start_with_code(&pairing, NOW);
+    pairing_follow(&pairing, nullptr, NOW + 60000);
+    check(pairing.device_since_ms == NOW, "ENTER A CODE is stamped by the press");
+    check(pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS) == PAIRING_EXPIRED_DEVICE,
+          "ENTER A CODE times out 5 minutes after the press");
 
     // A request.
     pairing = {};

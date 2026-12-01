@@ -642,7 +642,7 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
 
 void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWindowAction* action,
                               NetShareLink* link, const NetShareLinkStatus* status, const char* beacon,
-                              bool share_open)
+                              bool share_open, uint64_t now_ms)
 {
     if (action->ticks_changed)
     {
@@ -668,12 +668,12 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
     case PairWindowPress::pair:
         if (window->enter_selected)
         {
-            pairing_start_with_code(pairing);
+            pairing_start_with_code(pairing, now_ms);
             window->focus = true;
         }
         else if (pairing_picked(pairing, status) != nullptr && !pairing_picked(pairing, status)->paired)
         {
-            pairing_start_with_device(pairing, pairing_picked(pairing, status), link);
+            pairing_start_with_device(pairing, pairing_picked(pairing, status), link, now_ms);
             window->focus = true;
         }
         break;
