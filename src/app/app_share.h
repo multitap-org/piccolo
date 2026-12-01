@@ -6,6 +6,7 @@
 // (app_share.cpp; each function's comment is at its definition.)
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "libretro.h"
@@ -29,6 +30,7 @@ struct AppShare
     ShareBrowser       browser;          // what FILE TRANSFER browses: the panes, saves and states, conflicts (share_browser.h)
     NetShareFolders    folders;    // this piccolo's shared folders: game folders, saves, states
     NetShareLink       link;       // SHARE's connection to another piccolo, as its client
+    std::string        link_name;  // the NAME the link was last given (net_update follows SETTINGS)
     NetShareLinkStatus status;     // read once per loop while SHARE is open
     bool               connected = false;   // last loop: connected with FILE TRANSFER (SHARE) granted
     std::vector<NetShareClientDone> done;

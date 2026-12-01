@@ -444,6 +444,15 @@ void net_update(App* app)
     {
         app->net.listen_failed = false;
     }
+    // A new NAME reaches SHARE's connection too, networking on or off (it
+    // kept the name of its first start: review b1). The other device sees it
+    // from the next connection.
+    const char* name = settings_get_text(&app->settings, PICCOLO_NET_NAME);
+    if (net_share_link_started(&app->share.link) && std::strcmp(name, app->share.link_name.c_str()) != 0)
+    {
+        app->share.link_name = name;
+        net_share_link_set_name(&app->share.link, name);
+    }
     if (!app->net.running)
     {
         headless_back(app, false);   // networking went off: nobody streams
