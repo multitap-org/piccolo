@@ -98,6 +98,7 @@ struct DebugWindowState
     bool keep_revert_allowed = false; // KEEP / REVERT isn't asking already
     bool pair_request_card = false;   // the fake pairing request's card is up
     bool pair_open = false;           // the real PAIR is open (no preview of it meanwhile)
+    bool devices_unreadable = false;  // the fake "paired devices list couldn't be read" is on
     bool about_open = false;          // the real ABOUT
     bool settings_error_open = false; // the real SETTINGS COULD NOT BE READ dialog
     bool guest_open = false;          // the real REMOTE PLAY
@@ -150,6 +151,7 @@ struct DebugWindowAction
     bool closed = false;
     bool icons_forced[DEBUG_WINDOW_ICON_COUNT] = {};   // the checkboxes after this frame
     bool pair_request_card = false;                    // its checkbox after this frame
+    bool devices_unreadable = false;                   // its checkbox after this frame
     DebugPreview preview = DebugPreview::none;         // a preview to show
     DebugSnow snow = DebugSnow::automatic;             // SNOW after this frame
     SnowParams snow_params = {};                       // the knobs after this frame

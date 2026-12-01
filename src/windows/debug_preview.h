@@ -54,6 +54,9 @@ struct DebugPreviews
     Pairing     card_pairing;          // ...what that card shows
     bool        request_card = false;  // the fake request's card is up
     NetClientRefusal card_refusal = NetClientRefusal::none;   // the refused card's reason, the last shown
+    // The paired devices' file "couldn't be read": its line in the real PAIR
+    // and SETTINGS > NETWORK > DEVICES, and in PAIR's previews (nothing else changes).
+    bool        devices_unreadable = false;
 
     // The window shown, and the fake state its draw function gets.
     DebugPreview       shown = DebugPreview::none;

@@ -450,7 +450,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     if (is_pair(previews->shown))
     {
         // The network runs (GENERATE PAIRING CODE works).
-        pair_window_state(&view->pair, strings, &previews->pair_link, true);
+        pair_window_state(&view->pair, strings, &previews->pair_link, true, previews->devices_unreadable);
     }
     else if (is_guest(previews->shown))
     {

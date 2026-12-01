@@ -59,6 +59,7 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
     state->uses = uses;
     state->link_known = link != nullptr;
     state->devices_known = access != nullptr || link != nullptr;
+    state->devices_unreadable = access != nullptr && !access->trust_readable;
     state->devices.clear();
     state->link_connected = false;
     state->link_name.clear();
@@ -641,6 +642,12 @@ static void draw_devices(NetWindow* window, const NetWindowState* state, NetWind
     {
         retro_ui_dim_text(piccolo_text(strings, state->listen_failed ? Str::net_listen_failed : Str::net_off), nullptr);
         return;
+    }
+    if (state->devices_unreadable)
+    {
+        // The library keeps the list it had and never saves over the file:
+        // without this line a pairing looks done and is lost on restart.
+        retro_ui_text_wrapped(piccolo_text(strings, Str::net_devices_unreadable));
     }
     uint32_t connected = state->link_connected ? 1u : 0u;
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)

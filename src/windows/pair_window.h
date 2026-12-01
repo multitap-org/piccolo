@@ -120,6 +120,7 @@ struct PairWindowState
     const Localization*       strings = nullptr;
     const NetShareLinkStatus* link = nullptr;   // nullptr: FILE TRANSFER's connection couldn't start
     bool                      network = false;  // the NetAccess runs (GENERATE PAIRING CODE works)
+    bool                      devices_unreadable = false;   // the paired devices' file couldn't be read: pairings won't be saved
     NetCaps                   offers = NET_CAPS_ALL;   // what this piccolo offers
     NetCaps                   uses = NET_CAP_SHARE | NET_CAP_SETTINGS;   // ...and uses
 };
@@ -163,8 +164,9 @@ void pair_window_open(PairWindow* window, Pairing* pairing);
 // a card shows it instead). Stamps when each waiting step began.
 void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLinkStatus* link, bool in_game,
                         uint64_t now_ms);
+// `devices_unreadable`: the NetAccess's trust_readable is false (read under the network lock).
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
-                       bool network);
+                       bool network, bool devices_unreadable);
 // Draws from the Pairing without writing it: ticks changed in the window
 // come back in `action`.
 void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWindowState* state,

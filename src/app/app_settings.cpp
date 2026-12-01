@@ -309,6 +309,8 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     {
         net_service_unlock(&app->net_service);
     }
+    // MENU > DEBUG's fake unreadable list (the real line can't be made on purpose).
+    view->network.devices_unreadable = view->network.devices_unreadable || app->debug.debug_previews.devices_unreadable;
     settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
                           app->game.core_name, app->game.game_name, &notes, &app->files.themes, &image, &view->network);
 }

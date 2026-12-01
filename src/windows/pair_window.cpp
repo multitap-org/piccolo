@@ -132,11 +132,12 @@ void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLink
 }
 
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
-                       bool network)
+                       bool network, bool devices_unreadable)
 {
     state->strings = strings;
     state->link = link;
     state->network = network;
+    state->devices_unreadable = devices_unreadable;
 }
 
 // --- Drawing ----------------------------------------------------------------
@@ -524,6 +525,13 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
             }
         }
         retro_ui_end_list();
+        // Under the panel, both modes: a pairing done now would look fine and
+        // be gone on restart. (It doesn't change between steps, so the
+        // window's skeleton still stays the same while pairing.)
+        if (state->devices_unreadable)
+        {
+            retro_ui_text_wrapped(piccolo_text(strings, Str::net_devices_unreadable));
+        }
         // The only status line: WAITING FOR ..., blinking (on 0.6 s, off
         // 0.6 s); its line is kept when it's off or not shown.
         bool lit = std::fmod(retro_ui_seconds(), 1.2) < 0.6;

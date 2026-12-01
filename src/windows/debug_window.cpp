@@ -163,6 +163,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     {
         retro_ui_dim_text("PAIR is open: close it to preview it.", nullptr);
     }
+    // Shown in the real windows too (PAIR, SETTINGS > NETWORK > DEVICES).
+    retro_ui_check("devices_unreadable", "Paired devices list unreadable (fake)", &action->devices_unreadable);
     retro_ui_begin_disabled(state->guest_open);
     retro_ui_text("REMOTE PLAY");
     preview_button(action, "No link", DebugPreview::remote_no_link, false);
@@ -271,6 +273,7 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
         action->icons_forced[i] = state->icons_forced[i];
     }
     action->pair_request_card = state->pair_request_card;
+    action->devices_unreadable = state->devices_unreadable;
     action->snow = state->snow;
     action->snow_params = state->snow_params;
 

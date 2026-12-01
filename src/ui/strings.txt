@@ -957,6 +957,7 @@ net_speed_down = DOWN
 net_speed_up = UP
 net_section_devices = PAIRED DEVICES
 net_no_devices = NO DEVICES PAIRED YET (TOOLS > PAIR...)
+net_devices_unreadable = THE PAIRED DEVICES LIST COULDN'T BE READ: NEW PAIRINGS WON'T BE SAVED.
 net_online = ONLINE
 net_offline = OFFLINE
 net_last_known = (LAST KNOWN)
