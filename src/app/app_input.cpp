@@ -471,7 +471,7 @@ void app_update_input(App* app)
         app->input.port_devices[port] = app->session.host->port_devices[port];
     }
     // The touch gamepad: a controller while SHOW allows it; what its parts
-    // held (drawn last frame) goes to the router while a game plays.
+    // hold (played in onscreen_pad_update) goes to the router while a game plays.
     OnscreenPadShow show = static_cast<OnscreenPadShow>(piccolo_settings_touch_pad(&app->settings));
     // The browser's page pad (web_pad.h) takes its place while it shows.
     bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !web_pad_active();
