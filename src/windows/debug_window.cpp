@@ -173,6 +173,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     }
     // Shown in the real windows too (PAIR, SETTINGS > NETWORK > DEVICES).
     retro_ui_check("devices_unreadable", "Paired devices list unreadable (fake)", &action->devices_unreadable);
+    // A card with the link glyph (its beacon in the tooltip), in the real SETTINGS > NETWORK > DEVICES.
+    retro_ui_check("device_beacon", "Paired device with its own beacon in SETTINGS > NETWORK (fake)", &action->device_beacon);
     retro_ui_begin_disabled(state->guest_open);
     retro_ui_text("REMOTE PLAY");
     preview_button(action, "Network off", DebugPreview::remote_network_off, false);
@@ -289,6 +291,7 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
     }
     action->pair_request_card = state->pair_request_card;
     action->devices_unreadable = state->devices_unreadable;
+    action->device_beacon = state->device_beacon;
     action->snow = state->snow;
     action->snow_params = state->snow_params;
 

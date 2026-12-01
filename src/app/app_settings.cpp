@@ -323,6 +323,18 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     }
     // MENU > DEBUG's fake unreadable list (the real line can't be made on purpose).
     view->network.devices_unreadable = view->network.devices_unreadable || app->debug.debug_previews.devices_unreadable;
+    // MENU > DEBUG's fake device with its own beacon (its link glyph): shown only.
+    if (app->debug.debug_previews.device_beacon)
+    {
+        NetWindowDevice fake;
+        fake.record.name = "LIVING ROOM PC";
+        fake.record.kind = NetAppKind::piccolo;
+        fake.record.signed_build = true;
+        fake.record.key[0] = 0xB5;
+        fake.record.beacon = "beacon.example.org";
+        view->network.devices.push_back(fake);
+        view->network.devices_known = true;
+    }
     settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
                           app->game.core_name, app->game.game_name, &notes, &app->files.themes, &image, &view->network);
 }

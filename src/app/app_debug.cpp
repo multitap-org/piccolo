@@ -81,6 +81,7 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->pair_request_card = app->debug.debug_previews.request_card;
     state->pair_open = app->share.pair_window.open;
     state->devices_unreadable = app->debug.debug_previews.devices_unreadable;
+    state->device_beacon = app->debug.debug_previews.device_beacon;
     state->about_open = app->debug.about_window.open;
     state->settings_error_open = app->files.settings_error_open;
     state->guest_open = app->guest.guest_window.open;
@@ -108,6 +109,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     uint64_t now_ms = SDL_GetTicks();
     debug_preview_request_card(&app->debug.debug_previews, action->pair_request_card, now_ms);
     app->debug.debug_previews.devices_unreadable = action->devices_unreadable;
+    app->debug.debug_previews.device_beacon = action->device_beacon;
     if (action->preview != DebugPreview::none)
     {
         debug_preview_show(&app->debug.debug_previews, action->preview);

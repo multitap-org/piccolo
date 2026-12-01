@@ -61,6 +61,9 @@ struct DebugPreviews
     // The paired devices' file "couldn't be read": its line in the real PAIR
     // and SETTINGS > NETWORK > DEVICES, and in PAIR's previews (nothing else changes).
     bool        devices_unreadable = false;
+    // A fake paired device with its own beacon, added to SETTINGS > NETWORK >
+    // DEVICES' cards (its link glyph and tooltip; nothing else knows it).
+    bool        device_beacon = false;
 
     // The window shown, and the fake state its draw function gets.
     DebugPreview       shown = DebugPreview::none;
