@@ -62,6 +62,8 @@ enum class GuestWindowPress
     make_link,
     new_link,
     end,
+    enable_network,    // ENABLE NETWORK: networking on for this run (app_net.cpp)
+    enable_internet,   // ENABLE INTERNET DISCOVERY: the beacon on for this run (app_net.cpp)
 };
 
 struct GuestWindow
@@ -92,6 +94,7 @@ struct GuestWindowState
 {
     const Localization* strings = nullptr;
     bool             network = false;            // the network runs (else: NETWORK IS OFF)
+    bool             network_enabled = false;    // ENABLE NETWORKING (or its switch): else ENABLE NETWORK is offered
     bool             game = false;               // a game runs (a link needs one)
     bool             internet = false;           // the beacon is on (a link needs it)
     GuestWindowGuest guests[NET_MAX_PEERS];
@@ -115,10 +118,12 @@ struct GuestWindowAction
 void guest_window_open(GuestWindow* window);
 
 // Under the network lock (`access` nullptr: the network is off). `game`: a
-// game runs, `internet`: the beacon is on. `input_net` / `input`: the router,
-// for who plays where.
+// game runs, `network_enabled`: ENABLE NETWORKING is on (its setting or this
+// run's switch), `internet`: the beacon is on. `input_net` / `input`: the
+// router, for who plays where.
 void guest_window_state(GuestWindowState* state, const NetAccess* access, const InputNet* input_net,
-                        const InputSystem* input, bool game, bool internet, const Localization* strings);
+                        const InputSystem* input, bool game, bool network_enabled, bool internet,
+                        const Localization* strings);
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
 // Under the network lock (`access` nullptr: the network is off): guests,

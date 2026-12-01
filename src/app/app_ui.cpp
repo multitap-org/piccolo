@@ -337,7 +337,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
             unreadable = unreadable || !pair_link->trust_readable;
         }
         // (A request shows it over anything, the game paused: ui_derive.)
-        pair_window_state(&view->pair, &app->strings, pair_link, app->net.running, unreadable);
+        pair_window_state(&view->pair, &app->strings, pair_link, app->net.running, net_enabled_now(app), net_internet_now(app),
+                          unreadable);
     }
     // TOOLS > REMOTE PLAY: reads the NetAccess, so under the lock.
     view->guest_shown = app->guest.guest_window.open;
@@ -349,7 +350,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
             net_service_lock(&app->net_service);
         }
         guest_window_state(&view->guest, access, &app->net.input_net, &app->input, game_running(app),
-                           !app->net.beacon_applied.empty(), &app->strings);
+                           net_enabled_now(app), !app->net.beacon_applied.empty(), &app->strings);
         if (access != nullptr)
         {
             net_service_unlock(&app->net_service);
@@ -663,6 +664,16 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         pair_apply(app, &actions->pair);
     }
     pair_expire(app);
+    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY in REMOTE PLAY: for this
+    // run, nothing saved (net_update starts what they turn on).
+    if (view->guest_shown && actions->guest.press == GuestWindowPress::enable_network)
+    {
+        net_enable_for_session(app);
+    }
+    if (view->guest_shown && actions->guest.press == GuestWindowPress::enable_internet)
+    {
+        net_internet_for_session(app);
+    }
     // TOOLS > REMOTE PLAY: acts on the NetAccess, so under the lock.
     if (view->guest_shown)
     {

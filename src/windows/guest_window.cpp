@@ -15,10 +15,12 @@
 // State
 
 void guest_window_state(GuestWindowState* state, const NetAccess* access, const InputNet* input_net,
-                        const InputSystem* input, bool game, bool internet, const Localization* strings)
+                        const InputSystem* input, bool game, bool network_enabled, bool internet,
+                        const Localization* strings)
 {
     state->strings = strings;
     state->network = access != nullptr;
+    state->network_enabled = network_enabled;
     state->game = game;
     state->internet = internet;
     if (access == nullptr)
@@ -347,17 +349,34 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
         retro_ui_end_group();
         draw_guests(seats, level, state, action);
         // STOP REMOTE PLAY (greyed out with no link; while one is made it
-        // stops that) and CLOSE, splitting the full width.
+        // stops that) and CLOSE, splitting the full width. With no link and
+        // no network (or no beacon) the first is ENABLE NETWORK (ENABLE
+        // INTERNET DISCOVERY): on for this run only, nothing saved.
+        GuestWindowPress first = GuestWindowPress::end;
         RetroUiRowButton buttons[2];
         buttons[0].id = "guest_stop";
         buttons[0].label = piccolo_text(strings, Str::guests_end);
         buttons[0].enabled = session->live;
+        if (!session->live && !state->network && !state->network_enabled)
+        {
+            first = GuestWindowPress::enable_network;
+            buttons[0].id = "guest_enable_network";
+            buttons[0].label = piccolo_text(strings, Str::net_enable_network);
+            buttons[0].enabled = true;
+        }
+        else if (!session->live && state->network && !state->internet)
+        {
+            first = GuestWindowPress::enable_internet;
+            buttons[0].id = "guest_enable_internet";
+            buttons[0].label = piccolo_text(strings, Str::net_enable_internet);
+            buttons[0].enabled = true;
+        }
         buttons[1].id = "guest_close";
         buttons[1].label = piccolo_text(strings, Str::guests_close);
         int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);
         if (pressed == 0)
         {
-            action->press = GuestWindowPress::end;
+            action->press = first;
         }
         else if (pressed == 1)
         {

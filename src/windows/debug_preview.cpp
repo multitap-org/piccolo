@@ -132,7 +132,7 @@ static void show_cores(DebugPreviews* previews)
 
 static bool is_guest(DebugPreview preview)
 {
-    return preview >= DebugPreview::remote_no_link && preview <= DebugPreview::remote_guests;
+    return preview >= DebugPreview::remote_network_off && preview <= DebugPreview::remote_guests;
 }
 
 // ---------------------------------------------------------------------------
@@ -286,6 +286,7 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
         pairing->newly_paired = true;
         break;
     case DebugPreview::pair_code_shown:
+    case DebugPreview::pair_code_no_internet:
         pairing->shown.active = true;
         pairing->shown.grants = PAIRING_SHOWN_DEFAULT;
         std::snprintf(pairing->shown.code, sizeof(pairing->shown.code), "%s", PREVIEW_CODE);
@@ -330,7 +331,8 @@ static void show_guest(DebugPreviews* previews, DebugPreview which)
     std::snprintf(session->title, sizeof(session->title), "%s (JAPAN, USA)", PREVIEW_GAME);
     session->seats = 2;
     session->level = static_cast<uint32_t>(NetGuestLevel::play);
-    session->live = which != DebugPreview::remote_no_link;
+    session->live = which != DebugPreview::remote_no_link && which != DebugPreview::remote_network_off &&
+                    which != DebugPreview::remote_no_internet;
     if (session->live)
     {
         std::snprintf(session->link_text, sizeof(session->link_text), "%s", PREVIEW_LINK);
@@ -438,9 +440,10 @@ static void guest_state(GuestWindowState* state, const Localization* strings, De
 {
     *state = {};
     state->strings = strings;
-    state->network = true;
+    state->network = shown != DebugPreview::remote_network_off;
+    state->network_enabled = state->network;
     state->game = true;
-    state->internet = true;
+    state->internet = state->network && shown != DebugPreview::remote_no_internet;
     if (shown != DebugPreview::remote_guests)
     {
         return;
@@ -524,8 +527,12 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     }
     if (is_pair(previews->shown))
     {
-        // The network runs (GENERATE PAIRING CODE works).
-        pair_window_state(&view->pair, strings, &previews->pair_link, true, previews->devices_unreadable);
+        // The network runs (GENERATE PAIRING CODE works), the beacon too,
+        // but in the previews of their absence.
+        const NetShareLinkStatus* link = previews->shown == DebugPreview::pair_device_no_network ? nullptr : &previews->pair_link;
+        bool network = previews->shown != DebugPreview::pair_code_network_off;
+        bool internet = previews->shown != DebugPreview::pair_code_no_internet;
+        pair_window_state(&view->pair, strings, link, network, network, internet, previews->devices_unreadable);
     }
     else if (is_guest(previews->shown))
     {

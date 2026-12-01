@@ -190,6 +190,35 @@ void net_answer_load_refused(App* app)
     }
 }
 
+// --- ENABLE NETWORK / ENABLE INTERNET DISCOVERY -------------------------------
+
+// The network windows' buttons (PAIR's GENERATE PAIRING CODE, REMOTE PLAY
+// TOGETHER): on for this run, piccolo.cfg untouched (net_update starts it).
+void net_enable_for_session(App* app)
+{
+    SDL_Log("Network: on for this run (ENABLE NETWORK)");
+    session_switch_turn_on(&app->net.network_switch, settings_get_bool(&app->settings, PICCOLO_NET_ENABLED));
+}
+
+void net_internet_for_session(App* app)
+{
+    SDL_Log("Network: discovery over the internet on for this run (ENABLE INTERNET DISCOVERY)");
+    session_switch_turn_on(&app->net.internet_switch, settings_get_bool(&app->settings, PICCOLO_NET_INTERNET));
+}
+
+// ENABLE NETWORKING, or its switch for this run.
+bool net_enabled_now(const App* app)
+{
+    return session_switch_effective(&app->net.network_switch, settings_get_bool(&app->settings, PICCOLO_NET_ENABLED));
+}
+
+// INTERNET (always in the browser), or its switch for this run.
+bool net_internet_now(const App* app)
+{
+    return PICCOLO_BROWSER ||
+           session_switch_effective(&app->net.internet_switch, settings_get_bool(&app->settings, PICCOLO_NET_INTERNET));
+}
+
 // --- Once per loop ----------------------------------------------------------
 
 // TOOLS > PAIR is open, or a pairing event of this loop opened it: the window
@@ -428,7 +457,9 @@ static void net_update_locked(App* app)
 // router (input_net); everyone else needs the pairing code.
 void net_update(App* app)
 {
-    bool enabled = settings_get_bool(&app->settings, PICCOLO_NET_ENABLED);
+    // (A switch for this run counts too, until the setting itself changes.)
+    bool enabled = session_switch_follow(&app->net.network_switch, settings_get_bool(&app->settings, PICCOLO_NET_ENABLED));
+    session_switch_follow(&app->net.internet_switch, settings_get_bool(&app->settings, PICCOLO_NET_INTERNET));
     uint16_t port = static_cast<uint16_t>(settings_get_int(&app->settings, PICCOLO_NET_PORT));
     if (app->net.running && (!enabled || port != app->net.port))
     {
@@ -461,9 +492,7 @@ void net_update(App* app)
     // INTERNET and BEACON SERVER: the service resolves the name on its own
     // thread. Only when they change (an empty name is off too).
     // Compared as text: a std::string is built only when the name changed (not every frame).
-    const char* beacon = PICCOLO_BROWSER || settings_get_bool(&app->settings, PICCOLO_NET_INTERNET)
-                             ? settings_get_text(&app->settings, PICCOLO_NET_BEACON)
-                             : "";
+    const char* beacon = net_internet_now(app) ? settings_get_text(&app->settings, PICCOLO_NET_BEACON) : "";
     if (std::strcmp(beacon, app->net.beacon_applied.c_str()) != 0)
     {
         app->net.beacon_applied = beacon;

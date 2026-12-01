@@ -3474,6 +3474,14 @@ msgctxt "net_off"
 msgid "NETWORKING IS OFF"
 msgstr "LA RED ESTÁ APAGADA"
 
+msgctxt "net_enable_network"
+msgid "ENABLE NETWORK"
+msgstr "ACTIVAR LA RED"
+
+msgctxt "net_enable_internet"
+msgid "ENABLE INTERNET DISCOVERY"
+msgstr "ACTIVAR BÚSQUEDA POR INTERNET"
+
 msgctxt "net_listen_failed"
 msgid "THE PORT COULD NOT BE OPENED (IN USE?)"
 msgstr "NO SE PUDO ABRIR EL PUERTO (¿EN USO?)"
@@ -4571,6 +4579,10 @@ msgstr "VINCULAR"
 msgctxt "pair_no_local_devices"
 msgid "NO LOCAL DEVICES FOUND"
 msgstr "NO SE ENCONTRARON DISPOSITIVOS LOCALES"
+
+msgctxt "pair_network_error"
+msgid "NETWORK ERROR"
+msgstr "ERROR DE RED"
 
 msgctxt "pair_enter_code"
 msgid "ENTER A CODE"

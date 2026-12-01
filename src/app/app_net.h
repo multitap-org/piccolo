@@ -14,6 +14,7 @@
 #include "net_host.h"
 #include "net_noise.h"
 #include "net_remote.h"
+#include "session_switch.h"
 
 struct App;
 
@@ -42,6 +43,11 @@ struct AppNet
     bool       load_refused = false; // SAFE START was closed (maybe under the lock): the main loop answers the load
     NetRemote  net_remote = {};          // settings and actions from devices (net_remote.h)
     bool       net_remote_ready = false;
+    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY (PAIR, REMOTE PLAY
+    // TOGETHER): ENABLE NETWORKING and INTERNET on for this run only, never
+    // saved; changing the setting in SETTINGS ends them (session_switch.h).
+    SessionSwitch network_switch;
+    SessionSwitch internet_switch;
 };
 
 // Starting and stopping
@@ -51,6 +57,12 @@ void net_shutdown_all(App* app);
 // A device asked for a game
 void net_answer_load(App* app, NetContentStatus status);
 void net_answer_load_refused(App* app);
+
+// ENABLE NETWORK / ENABLE INTERNET DISCOVERY, and what is on now
+void net_enable_for_session(App* app);
+void net_internet_for_session(App* app);
+bool net_enabled_now(const App* app);
+bool net_internet_now(const App* app);
 
 // Once per loop
 void net_update(App* app);

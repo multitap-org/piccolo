@@ -152,6 +152,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_text("PAIR A DEVICE");
     preview_button(action, "Devices", DebugPreview::pair_device_list, false);
     preview_button(action, "None found", DebugPreview::pair_device_empty, true);
+    preview_button(action, "Network error", DebugPreview::pair_device_no_network, true);
     preview_button(action, "Refused", DebugPreview::pair_device_refused, true);
     preview_button(action, "Code: this network", DebugPreview::pair_device_type, true);
     preview_button(action, "Enter a code", DebugPreview::pair_device_internet, true);
@@ -159,6 +160,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_text("GENERATE PAIRING CODE");
     preview_button(action, "Our code", DebugPreview::pair_code_shown, false);
     preview_button(action, "Timed out", DebugPreview::pair_code_timed_out, true);
+    preview_button(action, "Network off", DebugPreview::pair_code_network_off, true);
+    preview_button(action, "No internet", DebugPreview::pair_code_no_internet, true);
     preview_button(action, "A request", DebugPreview::pair_code_request, true);
     preview_button(action, "Unsigned build", DebugPreview::pair_code_unsigned, true);
     preview_button(action, "Paired", DebugPreview::pair_code_done, true);
@@ -171,7 +174,9 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_check("devices_unreadable", "Paired devices list unreadable (fake)", &action->devices_unreadable);
     retro_ui_begin_disabled(state->guest_open);
     retro_ui_text("REMOTE PLAY");
-    preview_button(action, "No link", DebugPreview::remote_no_link, false);
+    preview_button(action, "Network off", DebugPreview::remote_network_off, false);
+    preview_button(action, "No internet", DebugPreview::remote_no_internet, true);
+    preview_button(action, "No link", DebugPreview::remote_no_link, true);
     preview_button(action, "Link, no guests", DebugPreview::remote_no_guests, true);
     preview_button(action, "Link and guests", DebugPreview::remote_guests, true);
     retro_ui_end_disabled();

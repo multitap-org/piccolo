@@ -130,11 +130,13 @@ void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLink
 }
 
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
-                       bool network, bool devices_unreadable)
+                       bool network, bool network_enabled, bool internet, bool devices_unreadable)
 {
     state->strings = strings;
     state->link = link;
     state->network = network;
+    state->network_enabled = network_enabled;
+    state->internet = internet;
     state->devices_unreadable = devices_unreadable;
 }
 
@@ -217,7 +219,9 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
     const NetShareLinkStatus* link = state->link;
     if (link == nullptr)
     {
-        retro_ui_dim_text(piccolo_text(strings, Str::share_network_off), nullptr);
+        // FILE TRANSFER's connection couldn't start (it is tried again every
+        // frame while PAIR is open: no TRY AGAIN needed).
+        retro_ui_dim_text(piccolo_text(strings, Str::pair_network_error), nullptr);
         add_button(buttons, "pair", piccolo_text(strings, Str::pair_button), PairWindowPress::pair, false, nullptr);
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
@@ -341,7 +345,14 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
     {
         action->on_request = request->active;
         action->request_peer = request->peer;
-        retro_ui_dim_text(piccolo_text(strings, Str::net_off), nullptr);
+        // Off: ENABLE NETWORK, for this run only (the setting stays as saved).
+        // On but not running: the port couldn't be opened.
+        retro_ui_dim_text(piccolo_text(strings, state->network_enabled ? Str::net_listen_failed : Str::net_off), nullptr);
+        if (!state->network_enabled)
+        {
+            add_button(buttons, "enable_network", piccolo_text(strings, Str::net_enable_network),
+                       PairWindowPress::enable_network, true, nullptr);
+        }
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
     }
@@ -426,6 +437,13 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
         action->shown_grants = true;
         action->shown_grants_value = grants;
     }
+    // Without the beacon the code waits on this network only: a device
+    // elsewhere can't reach it. ENABLE INTERNET DISCOVERY, for this run only.
+    if (!state->internet)
+    {
+        add_button(buttons, "enable_internet", piccolo_text(strings, Str::net_enable_internet),
+                   PairWindowPress::enable_internet, true, nullptr);
+    }
     add_button(buttons, "cancel", piccolo_text(strings, Str::pair_cancel), PairWindowPress::cancel, true, nullptr);
     std::snprintf(buttons->waiting, sizeof(buttons->waiting), "%s %s · %s", piccolo_text(strings, Str::pair_waiting_for),
                   piccolo_text(strings, Str::pair_other_device), piccolo_text(strings, Str::pair_wait_minutes));
@@ -479,6 +497,9 @@ static float content_width(const Localization* strings)
         float line = retro_ui_text_width(piccolo_text(strings, lines[i])) + font * 2.0f;
         width = line > width ? line : width;
     }
+    // Two buttons side by side, the longest of them (ENABLE INTERNET DISCOVERY) whole.
+    float buttons = (retro_ui_button_width(piccolo_text(strings, Str::net_enable_internet)) + font) * 2.0f;
+    width = buttons > width ? buttons : width;
     float device = retro_ui_text_width(piccolo_text(strings, Str::pair_mode_device));
     float code = retro_ui_text_width(piccolo_text(strings, Str::pair_mode_code));
     float tabs = ((device > code ? device : code) + font * 2.0f) * 2.0f;

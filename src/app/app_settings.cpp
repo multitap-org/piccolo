@@ -38,6 +38,7 @@
 
 #include "app_files.h"
 #include "app_game.h"
+#include "app_net.h"
 #include "app_picture.h"
 #include "app_share.h"
 
@@ -313,7 +314,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     NetAccess* network_access = app->net.running ? &app->net_service.access : nullptr;
     net_window_state(&view->network, &app->settings, &app->strings, network_access, link, app->net.listen_failed,
                      app->net.fingerprint, &app->remote.speed_results,
-                     PICCOLO_BROWSER || settings_get_bool(&app->settings, PICCOLO_NET_INTERNET),
+                     net_internet_now(app),   // (ENABLE INTERNET DISCOVERY's switch counts)
                      net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
     if (network_locked)
     {

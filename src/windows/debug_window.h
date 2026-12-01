@@ -32,17 +32,22 @@ enum class DebugPreview
     // PAIR, each step of both modes (pair_window.h).
     pair_device_list,          // PAIR A DEVICE: the devices found, ENTER A CODE
     pair_device_empty,         // nothing found on this network: NO LOCAL DEVICES FOUND, ENTER A CODE
+    pair_device_no_network,    // FILE TRANSFER's connection couldn't start: NETWORK ERROR, PAIR greyed
     pair_device_refused,       // the list after a refused try: its reason above the devices
     pair_device_type,          // the code a device on this network popped up, to type
     pair_device_internet,      // ENTER A CODE: the code from a device elsewhere
     pair_device_done,          // paired: its permissions here (an unsigned build)
     pair_code_shown,           // GENERATE PAIRING CODE: our code, waiting
     pair_code_timed_out,       // our code ran out: PAIRING TIMED OUT, NEW CODE
+    pair_code_network_off,     // networking off: NETWORKING IS OFF, ENABLE NETWORK
+    pair_code_no_internet,     // our code without the beacon: ENABLE INTERNET DISCOVERY
     pair_code_request,         // a device asking: its code and permissions
     pair_code_unsigned,        // the red UNSIGNED BUILD question (FILE TRANSFER ticked)
     pair_code_done,            // paired: permissions granted here and there
     about,                     // MISC > ABOUT (about_window.h)
     // REMOTE PLAY (guest_window.h).
+    remote_network_off,        // networking off: ENABLE NETWORK
+    remote_no_internet,        // no beacon: ENABLE INTERNET DISCOVERY
     remote_no_link,            // before CREATE LINK
     remote_no_guests,          // a link, nobody in
     remote_guests,             // a link, a player on a port and a spectator

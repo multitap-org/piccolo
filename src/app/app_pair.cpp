@@ -19,6 +19,7 @@
 #include "piccolo_settings.h"
 #include "settings.h"
 
+#include "app_net.h"
 #include "app_ui_modes.h"
 
 // TOOLS > PAIR, before drawing: the connection's status, which SHARE reads
@@ -36,6 +37,15 @@ void pair_update(App* app)
 // NetAccess, so under the network lock (the network thread waits meanwhile).
 void pair_apply(App* app, const PairWindowAction* action)
 {
+    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY: for this run, nothing saved.
+    if (action->press == PairWindowPress::enable_network)
+    {
+        net_enable_for_session(app);
+    }
+    else if (action->press == PairWindowPress::enable_internet)
+    {
+        net_internet_for_session(app);
+    }
     pair_window_apply_device(&app->share.pair_window, &app->share.pairing, action, &app->share.link, &app->share.status,
                              settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.share_window.open);
     if (app->net.running)

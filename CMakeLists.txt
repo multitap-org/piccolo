@@ -235,6 +235,7 @@ set(PICCOLO_SOURCES
     src/net/net_games.cpp
     src/net/net_remote.cpp
     src/net/pairing.cpp
+    src/net/session_switch.cpp
     src/net/share_browser.cpp
     src/net/share_paths.cpp
     src/net/speed_summary.cpp
@@ -626,6 +627,10 @@ if(MULTITAP_BUILD_TESTS)
     # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.
     piccolo_add_test(pairing SOURCES tests/pairing_test.cpp src/net/pairing.cpp
                      LIBS piccolo_logic frontend_net)   # piccolo_logic: Str
+
+    # ENABLE NETWORK / ENABLE INTERNET DISCOVERY: on for this run only, the setting never written.
+    piccolo_add_test(session_switch SOURCES tests/session_switch_test.cpp src/net/session_switch.cpp
+                     PASS "session switch: all checks passed")
 
     # REMOTE PLAY's guest-link session (its preparing time-out, the card's refresh, ending, GUESTS / ROLE), no GUI.
     # The card's upload fails at once without PICCOLO_GUEST_CARD (no HTTP): no beacon is needed.
