@@ -87,6 +87,7 @@
 #include "settings_file.h"
 #include "vk_shader_chain.h"
 #include "state_undo.h"
+#include "touch_ui.h"
 #include "ui.h"
 #include "ui_toolkit.h"
 #include "video_output.h"
@@ -460,10 +461,8 @@ static bool app_startup(App* app, const AppOptions* options)
     }
     if (app->window.phone_window)
     {
-        // piccoletto's desktop window: a phone's shape, 2 window pixels per
-        // retro pixel (its short side holds touch_ui's 195).
-        config.window_width  = landscape ? 900 : 420;
-        config.window_height = landscape ? 420 : 900;
+        // A phone's shape, the same window as piccoletto's (retroui).
+        touch_ui_phone_window_size(landscape, &config.window_width, &config.window_height);
         SDL_Log("Phone UI: %s window", landscape ? "landscape" : "portrait");
     }
 
