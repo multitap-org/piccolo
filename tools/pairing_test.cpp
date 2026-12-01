@@ -313,8 +313,26 @@ static void test_state()
     check(!pairing.code_done, "PAIRED WITH is dismissed");
 }
 
+static void test_texts()
+{
+    // Every refusal has its words, the same for PAIR and FILE TRANSFER.
+    check(pairing_refusal_text(NetClientRefusal::not_paired) == Str::share_refused_not_paired, "text: not paired");
+    check(pairing_refusal_text(NetClientRefusal::pairing_closed) == Str::share_refused_pairing_closed,
+          "text: pairing closed");
+    check(pairing_refusal_text(NetClientRefusal::wrong_code) == Str::share_refused_wrong_code, "text: wrong code");
+    check(pairing_refusal_text(NetClientRefusal::refused) == Str::share_refused_refused, "text: refused");
+    check(pairing_refusal_text(NetClientRefusal::unknown_host) == Str::share_refused_unknown_host, "text: unknown host");
+    check(pairing_refusal_text(NetClientRefusal::connection) == Str::share_refused_connection, "text: connection");
+    check(pairing_refusal_text(NetClientRefusal::beacon_unreachable) == Str::share_refused_beacon, "text: beacon");
+    check(pairing_refusal_text(NetClientRefusal::host_offline) == Str::share_refused_host_offline, "text: offline");
+    check(pairing_refusal_text(NetClientRefusal::no_route) == Str::share_refused_no_route, "text: no route");
+    // The guest's own reasons: neither window is a guest, COULDN'T CONNECT. as before.
+    check(pairing_refusal_text(NetClientRefusal::guest_kicked) == Str::share_refused_connection, "text: a guest's");
+}
+
 int main()
 {
+    test_texts();
     test_follow();
     test_expire();
     test_events();

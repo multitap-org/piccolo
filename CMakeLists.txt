@@ -684,7 +684,7 @@ if(MULTITAP_BUILD_TESTS)
     # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.
     add_executable(piccolo_pairing_test tools/pairing_test.cpp src/net/pairing.cpp)
     target_include_directories(piccolo_pairing_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_pairing_test PRIVATE frontend_net)
+    target_link_libraries(piccolo_pairing_test PRIVATE piccolo_logic frontend_net)   # piccolo_logic: Str
     multitap_set_project_flags(piccolo_pairing_test)
     add_test(NAME piccolo_pairing COMMAND piccolo_pairing_test)
     set_tests_properties(piccolo_pairing PROPERTIES

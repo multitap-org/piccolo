@@ -47,6 +47,7 @@
 #include "net_access.h"
 #include "net_service.h"
 #include "net_share_link.h"
+#include "piccolo_strings.h"   // generated: enum class Str (the texts are ids here, no GUI)
 
 constexpr uint64_t PAIRING_WAIT_MS = 5 * 60 * 1000;   // a waiting step gives up after this
 // GENERATE PAIRING CODE's ticks before anyone typed it (the mockup's): all we
@@ -146,6 +147,14 @@ enum class PairingFollowed : uint8_t
 constexpr uint32_t PAIRING_EXPIRED_DEVICE = 1u << 0;    // PAIR A DEVICE's typing / checking (back to its list)
 constexpr uint32_t PAIRING_EXPIRED_REQUEST = 1u << 1;   // a request (refused)
 constexpr uint32_t PAIRING_EXPIRED_SHOWN = 1u << 2;     // our shown code (ended)
+
+// --- Texts ---------------------------------------------------------------------
+
+// Why a connection to another device ended, in words: the one mapping for
+// PAIR and FILE TRANSFER, so the two windows (and piccoletto, which uses the
+// same words) can't drift. The guest-only reasons and `none` fall back to
+// COULDN'T CONNECT.: neither window connects as a guest.
+Str pairing_refusal_text(NetClientRefusal refusal);
 
 // --- The state ---------------------------------------------------------------
 

@@ -11,6 +11,40 @@ static void set_notice(Pairing* pairing, PairNotice notice, uint64_t now_ms)
     pairing->notice_ms = now_ms;
 }
 
+// --- Texts ------------------------------------------------------------------
+
+Str pairing_refusal_text(NetClientRefusal refusal)
+{
+    // No default: a new refusal in multitap-net warns here until it has words.
+    switch (refusal)
+    {
+    case NetClientRefusal::not_paired:
+        return Str::share_refused_not_paired;
+    case NetClientRefusal::pairing_closed:
+        return Str::share_refused_pairing_closed;
+    case NetClientRefusal::wrong_code:
+        return Str::share_refused_wrong_code;
+    case NetClientRefusal::refused:
+        return Str::share_refused_refused;
+    case NetClientRefusal::unknown_host:
+        return Str::share_refused_unknown_host;
+    case NetClientRefusal::connection:
+        return Str::share_refused_connection;
+    case NetClientRefusal::beacon_unreachable:
+        return Str::share_refused_beacon;
+    case NetClientRefusal::host_offline:
+        return Str::share_refused_host_offline;
+    case NetClientRefusal::no_route:
+        return Str::share_refused_no_route;
+    case NetClientRefusal::none:
+    case NetClientRefusal::guest_full:
+    case NetClientRefusal::guest_link:
+    case NetClientRefusal::guest_kicked:
+        break;
+    }
+    return Str::share_refused_connection;
+}
+
 // --- State ------------------------------------------------------------------
 
 void pairing_reset_device(Pairing* pairing)

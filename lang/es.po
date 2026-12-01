@@ -3745,16 +3745,16 @@ msgid "CONNECTING..."
 msgstr "CONECTANDO..."
 
 msgctxt "share_refused_not_paired"
-msgid "NOT PAIRED YET: TYPE THE CODE IT SHOWS."
-msgstr "AÚN NO EMPAREJADOS: ESCRIBE EL CÓDIGO QUE MUESTRA."
+msgid "DEVICE UNPAIRED, PAIR AGAIN"
+msgstr "DISPOSITIVO DESVINCULADO, VINCULA DE NUEVO"
 
 msgctxt "share_refused_pairing_closed"
 msgid "IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST."
 msgstr "NO ESTÁ EMPAREJANDO: ABRE EL EMPAREJAMIENTO EN ÉL PRIMERO."
 
 msgctxt "share_refused_wrong_code"
-msgid "WRONG CODE."
-msgstr "CÓDIGO INCORRECTO."
+msgid "TOO MANY WRONG PAIRING ATTEMPTS"
+msgstr "DEMASIADOS INTENTOS FALLIDOS DE VINCULACIÓN"
 
 msgctxt "share_refused_unknown_host"
 msgid "IT ISN'T THE PICCOLO WE PAIRED WITH."
@@ -3763,6 +3763,10 @@ msgstr "NO ES EL PICCOLO CON EL QUE NOS EMPAREJAMOS."
 msgctxt "share_refused_connection"
 msgid "COULDN'T CONNECT."
 msgstr "NO SE PUDO CONECTAR."
+
+msgctxt "share_refused_refused"
+msgid "HOST REFUSED PAIRING REQUEST"
+msgstr "EL ANFITRIÓN RECHAZÓ LA SOLICITUD DE VINCULACIÓN"
 
 msgctxt "share_internet"
 msgid "PAIRED, ACROSS THE INTERNET"
@@ -4537,8 +4541,8 @@ msgid "WANTS TO PAIR"
 msgstr "QUIERE VINCULARSE"
 
 msgctxt "pair_wrong_code"
-msgid "WRONG CODE. TYPE THE NEW ONE ON ITS SCREEN."
-msgstr "CÓDIGO ERRÓNEO. ESCRIBE EL NUEVO DE SU PANTALLA."
+msgid "INCORRECT CODE, TYPE THE NEW ONE"
+msgstr "CÓDIGO INCORRECTO, ESCRIBE EL NUEVO"
 
 msgctxt "pair_permissions"
 msgid "PERMISSIONS"

@@ -1,6 +1,7 @@
 #include "share_window.h"
 
 #include "net_window.h"
+#include "pairing.h"
 #include "share_paths.h"
 
 #include <cstddef>
@@ -192,29 +193,6 @@ static void draw_pane(const SharePane* pane, const std::vector<NetShareEntry>* r
 
 // --- Drawing: connecting to another piccolo ---------------------------------
 
-static Str refusal_text(NetClientRefusal refusal)
-{
-    switch (refusal)
-    {
-    case NetClientRefusal::not_paired:
-        return Str::share_refused_not_paired;
-    case NetClientRefusal::pairing_closed:
-        return Str::share_refused_pairing_closed;
-    case NetClientRefusal::wrong_code:
-        return Str::share_refused_wrong_code;
-    case NetClientRefusal::unknown_host:
-        return Str::share_refused_unknown_host;
-    case NetClientRefusal::host_offline:
-        return Str::share_refused_host_offline;
-    case NetClientRefusal::no_route:
-        return Str::share_refused_no_route;
-    case NetClientRefusal::beacon_unreachable:
-        return Str::share_refused_beacon;
-    default:
-        return Str::share_refused_connection;
-    }
-}
-
 // The other side while no piccolo is connected with FILE TRANSFER
 // granted: the piccolos on this network, the code (only the first time) and
 // CONNECT; or, connected without it, what to ask for there.
@@ -351,7 +329,7 @@ static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, co
         }
         else if (link->refusal != NetClientRefusal::none)
         {
-            retro_ui_dim_text_wrapped_at(piccolo_text(strings, refusal_text(link->refusal)), 0.0f);
+            retro_ui_dim_text_wrapped_at(piccolo_text(strings, pairing_refusal_text(link->refusal)), 0.0f);
         }
     }
     retro_ui_end_list();
