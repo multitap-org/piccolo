@@ -57,6 +57,15 @@ Str pairing_notice_text(const Pairing* pairing)
     return Str::pair_failed;
 }
 
+Str pairing_shown_gone_text(const Pairing* pairing)
+{
+    if (pairing->shown.gone == PairNotice::too_many_wrong)
+    {
+        return Str::net_refused_wrong_code;   // as its notice
+    }
+    return Str::pair_timed_out;
+}
+
 // --- State ------------------------------------------------------------------
 
 void pairing_reset_device(Pairing* pairing)
@@ -336,6 +345,12 @@ void pairing_show_code(Pairing* pairing, NetAccess* access)
     }
 }
 
+void pairing_new_code(Pairing* pairing, NetAccess* access)
+{
+    pairing->shown.gone = PairNotice::none;
+    pairing_show_code(pairing, access);
+}
+
 void pairing_end_shown(Pairing* pairing, NetAccess* access)
 {
     if (access != nullptr && pairing->shown.active)
@@ -414,6 +429,7 @@ uint32_t pairing_expire(Pairing* pairing, NetShareLink* link, NetAccess* access,
     {
         SDL_Log("Pair: the pairing code timed out");
         pairing_end_shown(pairing, access);
+        pairing->shown.gone = PairNotice::timed_out;   // the window says it, with NEW CODE
         set_notice(pairing, PairNotice::timed_out, now_ms);
         timed_out |= PAIRING_EXPIRED_SHOWN;
     }
@@ -486,10 +502,7 @@ static void shown_code_gone(Pairing* pairing, PairNotice notice, uint64_t now_ms
     NetCaps grants = pairing->shown.grants;
     pairing->shown = {};
     pairing->shown.grants = grants;
-    if (!pairing->request.active && !pairing->code_done)
-    {
-        pairing->news |= PAIRING_NEWS_CODE_EXPIRED;   // the window closes if it is on this mode
-    }
+    pairing->shown.gone = notice;   // GENERATE PAIRING CODE says it, with NEW CODE
     set_notice(pairing, notice, now_ms);
 }
 

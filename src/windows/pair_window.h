@@ -31,7 +31,8 @@
 // GENERATE PAIRING CODE (a device comes to this one; the NetAccess):
 //   the code    our code in three boxes, PERMISSIONS (whoever types it gets
 //               them, kept to what it uses), WAITING FOR THE OTHER DEVICE · 5 MIN;
-//               CANCEL. It waits on this network and on the beacon.
+//               CANCEL. It waits on this network and on the beacon. Run out:
+//               PAIRING TIMED OUT, NEW CODE / CLOSE.
 //   a request   a device on this network picked us in its PAIR A DEVICE: TYPE
 //               THIS CODE ON <DEVICE> (kind and UNSIGNED BUILD chips), our code
 //               for it, PERMISSIONS (what it uses; FILE TRANSFER and SETTINGS
@@ -134,6 +135,7 @@ enum class PairWindowPress
     cancel,     // CANCEL: back to the list, or the code / request given up
     done,       // DONE: the ticks for the device just paired
     show,       // GENERATE PAIRING CODE wants a code (its mode is shown without one)
+    new_code,   // NEW CODE: the last one went by itself (PAIRING TIMED OUT)
     close,      // closed (the title bar, CLOSE)
 };
 
@@ -191,7 +193,8 @@ void pair_window_back_action(const PairWindow* window, const Pairing* pairing, P
 // Every frame, after the presses: a waiting step past PAIRING_WAIT_MS goes
 // back to its start (pairing_expire: the link closed, the request refused on
 // `access`, under the network lock; nullptr: networking is off), and the
-// window follows: the list's picks go, a shown code's mode closes.
+// window follows: the list's picks go; a shown code's mode stays, saying
+// PAIRING TIMED OUT with NEW CODE.
 void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link, NetAccess* access,
                         uint64_t now_ms);
 // The request's card in the game (`in_game` as pair_window_update's): START

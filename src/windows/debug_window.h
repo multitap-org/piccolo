@@ -37,6 +37,7 @@ enum class DebugPreview
     pair_device_internet,      // ENTER A CODE: the code from a device elsewhere
     pair_device_done,          // paired: its permissions here (an unsigned build)
     pair_code_shown,           // GENERATE PAIRING CODE: our code, waiting
+    pair_code_timed_out,       // our code ran out: PAIRING TIMED OUT, NEW CODE
     pair_code_request,         // a device asking: its code and permissions
     pair_code_unsigned,        // the red UNSIGNED BUILD question (FILE TRANSFER ticked)
     pair_code_done,            // paired: permissions granted here and there

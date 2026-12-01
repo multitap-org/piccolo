@@ -205,6 +205,14 @@ static void test_expire()
     timed_out = pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS);
     check(timed_out == PAIRING_EXPIRED_SHOWN && !pairing.shown.active, "our code times out");
     check(pairing.shown.grants == NET_CAP_SHARE, "the ticks stay for the next code");
+    check(pairing.shown.gone == PairNotice::timed_out, "a code timed out: the window says so");
+    check(pairing_shown_gone_text(&pairing) == Str::pair_timed_out, "a code timed out: PAIRING TIMED OUT");
+    pairing_new_code(&pairing, nullptr);
+    check(pairing.shown.gone == PairNotice::none, "NEW CODE: the timed-out line goes");
+    pairing.shown.gone = PairNotice::timed_out;
+    pairing_end_shown(&pairing, nullptr);
+    check(pairing.shown.gone == PairNotice::none && pairing.shown.grants == NET_CAP_SHARE,
+          "leaving the mode forgets why the code went, keeps the ticks");
 
     // Nothing waiting: nothing expires, however late.
     pairing = {};
@@ -287,12 +295,14 @@ static void test_events()
     pairing_code_expired(&pairing, NOW);
     check(!pairing.shown.active && pairing.shown.grants == NET_CAP_STREAM, "an expired code ends and keeps its ticks");
     check(pairing.notice == PairNotice::timed_out && pairing.notice_ms == NOW, "an expired code gives its notice");
-    check((pairing.news & PAIRING_NEWS_CODE_EXPIRED) != 0, "an expired code is news for the window");
+    check(pairing.shown.gone == PairNotice::timed_out && pairing.news == 0,
+          "an expired code: the window stays on it, saying so");
     pairing = {};
     pairing.shown.active = true;
     pairing_take_request(&pairing, &first);
     pairing_code_expired(&pairing, NOW);
-    check(pairing.news == 0, "an expired code behind a request is no news");
+    check(pairing.news == 0 && pairing.shown.gone == PairNotice::timed_out,
+          "an expired code behind a request: said once the request is done");
     pairing = {};
     pairing_code_expired(&pairing, NOW);
     check(pairing.notice == PairNotice::none, "no shown code, nothing expires");
@@ -313,7 +323,8 @@ static void test_events()
     check(!pairing.shown.active && pairing.shown.grants == NET_CAP_STREAM, "an ended code goes and keeps its ticks");
     check(pairing.notice == PairNotice::too_many_wrong && pairing.notice_ms == NOW + 2,
           "an ended code gives the too-many notice");
-    check((pairing.news & PAIRING_NEWS_CODE_EXPIRED) != 0, "an ended code is news for the window");
+    check(pairing.shown.gone == PairNotice::too_many_wrong, "an ended code: the window says why");
+    check(pairing_shown_gone_text(&pairing) == Str::net_refused_wrong_code, "an ended code: its words");
 
     // Networking stopped: the request goes, the shown code's ticks stay.
     pairing = {};

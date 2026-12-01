@@ -1234,6 +1234,7 @@ pair_granted_on = PERMISSIONS GRANTED ON
 pair_done = PAIRED WITH
 pair_done_button = DONE
 pair_cancel = CANCEL
+pair_new_code = NEW CODE
 pair_close = CLOSE
 pair_card_accept = TO ACCEPT
 pair_timed_out = PAIRING TIMED OUT

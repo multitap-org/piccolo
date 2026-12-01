@@ -38,9 +38,10 @@
 // (pairing_try_refusal_text); without a reason it is the failed notice.
 //
 // The network's events change only this struct. What the window does about
-// them (opening on a pairing, closing when the shown code expires) it learns
-// from `news`: bits the events set, which pair_window_update reads and clears
-// on its next call, each consumed once.
+// them (opening on a pairing) it learns from `news`: bits the events set,
+// which pair_window_update reads and clears on its next call, each consumed
+// once. A shown code that runs out leaves the window open on it, saying so
+// (PairShown::gone), with NEW CODE.
 
 #include <cstdint>
 #include <string>
@@ -65,6 +66,17 @@ enum class PairDevicePhase : uint8_t
     done,       // PAIRED WITH: the ticks for it
 };
 
+// Why the last pairing step went back to its start, as a notification card.
+enum class PairNotice : uint8_t
+{
+    none,
+    timed_out,   // PAIRING TIMED OUT
+    failed,      // PAIRING FAILED: PAIR A DEVICE ended with no reason given
+    refused,     // PAIR A DEVICE ended on the other side's answer: Pairing::refusal says which
+    too_many_wrong,   // TOO MANY WRONG PAIRING ATTEMPTS: our shown code was ended, or a device typed 5 wrong codes for it
+    forget_here_only,   // FORGET (DEVICES) couldn't tell the device: REMOVE THIS DEVICE ON IT TOO
+};
+
 // GENERATE PAIRING CODE's own code, shown before anyone typed it.
 struct PairShown
 {
@@ -72,6 +84,10 @@ struct PairShown
     char     code[NET_PAIR_CODE_DIGITS + 1] = {};
     NetCaps  grants = PAIRING_SHOWN_DEFAULT;
     uint64_t since_ms = 0;
+    // Why the last code went by itself (timed_out, too_many_wrong; none: no
+    // code went): the window stays on it, says so (PAIRING TIMED OUT) and
+    // offers NEW CODE instead of making one at once.
+    PairNotice gone = PairNotice::none;
 };
 
 // A device asking to pair on this network (NetAccessEventType::pairing_requested).
@@ -90,20 +106,8 @@ struct PairRequest
     uint64_t    since_ms = 0;      // when it came (pairing_follow stamps it): its card, its timeout
 };
 
-// Why the last pairing step went back to its start, as a notification card.
-enum class PairNotice : uint8_t
-{
-    none,
-    timed_out,   // PAIRING TIMED OUT
-    failed,      // PAIRING FAILED: PAIR A DEVICE ended with no reason given
-    refused,     // PAIR A DEVICE ended on the other side's answer: Pairing::refusal says which
-    too_many_wrong,   // TOO MANY WRONG PAIRING ATTEMPTS: our shown code was ended, or a device typed 5 wrong codes for it
-    forget_here_only,   // FORGET (DEVICES) couldn't tell the device: REMOVE THIS DEVICE ON IT TOO
-};
-
 // Bits of Pairing::news.
 constexpr uint32_t PAIRING_NEWS_PAIRED = 1u << 0;         // a device paired (code_done): the window opens on GENERATE PAIRING CODE
-constexpr uint32_t PAIRING_NEWS_CODE_EXPIRED = 1u << 1;   // the shown code ran out with nothing else up on that mode: the window closes if it is on it
 
 struct Pairing
 {
@@ -163,7 +167,7 @@ enum class PairingFollowed : uint8_t
 // Bits pairing_expire returns: the steps that timed out.
 constexpr uint32_t PAIRING_EXPIRED_DEVICE = 1u << 0;    // PAIR A DEVICE's typing / checking (back to its list)
 constexpr uint32_t PAIRING_EXPIRED_REQUEST = 1u << 1;   // a request (refused)
-constexpr uint32_t PAIRING_EXPIRED_SHOWN = 1u << 2;     // our shown code (ended)
+constexpr uint32_t PAIRING_EXPIRED_SHOWN = 1u << 2;     // our shown code (ended: PairShown::gone says so)
 
 // --- Texts ---------------------------------------------------------------------
 
@@ -179,6 +183,9 @@ Str pairing_try_refusal_text(NetClientRefusal refusal);
 // The notice's words (its card): for `refused`, the try's
 // (pairing_try_refusal_text).
 Str pairing_notice_text(const Pairing* pairing);
+// Why our shown code went by itself (PairShown::gone), in words: PAIRING
+// TIMED OUT, or the too-many-wrong notice's.
+Str pairing_shown_gone_text(const Pairing* pairing);
 
 // --- The state ---------------------------------------------------------------
 
@@ -231,7 +238,10 @@ void pairing_leave_device(Pairing* pairing, NetShareLink* link, bool share_open)
 
 // A code for this mode, with the ticks it has.
 void pairing_show_code(Pairing* pairing, NetAccess* access);
-// Our own code goes (its mode left, the window closed); its ticks stay for the next one.
+// NEW CODE, after the last one went by itself (PairShown::gone): another one.
+void pairing_new_code(Pairing* pairing, NetAccess* access);
+// Our own code goes (its mode left, the window closed); its ticks stay for
+// the next one. Why the last one went is forgotten too.
 void pairing_end_shown(Pairing* pairing, NetAccess* access);
 // PAIRED WITH is dismissed.
 void pairing_end_done(Pairing* pairing);

@@ -290,6 +290,9 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
         pairing->shown.grants = PAIRING_SHOWN_DEFAULT;
         std::snprintf(pairing->shown.code, sizeof(pairing->shown.code), "%s", PREVIEW_CODE);
         break;
+    case DebugPreview::pair_code_timed_out:
+        pairing->shown.gone = PairNotice::timed_out;
+        break;
     case DebugPreview::pair_code_request:
     case DebugPreview::pair_code_unsigned:
         request->active = true;

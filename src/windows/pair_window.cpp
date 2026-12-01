@@ -72,10 +72,6 @@ static void apply_news(PairWindow* window, Pairing* pairing)
 {
     uint32_t news = pairing->news;
     pairing->news = 0;
-    if ((news & PAIRING_NEWS_CODE_EXPIRED) != 0 && window->mode == PairMode::code)
-    {
-        window->open = false;   // the shown code ran out, nothing else was up on its mode
-    }
     if ((news & PAIRING_NEWS_PAIRED) != 0)
     {
         // PAIRED WITH, on GENERATE PAIRING CODE.
@@ -400,6 +396,16 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
     }
+    if (!pairing->shown.active && pairing->shown.gone != PairNotice::none)
+    {
+        // The last code ran out (or was guessed at too often): said, and a
+        // new one only when asked (c16: the window no longer just closes).
+        retro_ui_dim_text_wrapped_at(piccolo_text(strings, pairing_shown_gone_text(pairing)), 0.0f);
+        add_button(buttons, "new_code", piccolo_text(strings, Str::pair_new_code), PairWindowPress::new_code, true,
+                   nullptr);
+        add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
+        return;
+    }
     if (!pairing->shown.active)
     {
         action->press = PairWindowPress::show;   // a code for this mode (pair_window_apply_code)
@@ -673,8 +679,9 @@ static bool same_request(const Pairing* pairing, const PairWindowAction* action)
 
 void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWindowAction* action, NetAccess* access)
 {
-    // Leaving GENERATE PAIRING CODE (the other tab, or closed): its code goes.
-    if (pairing->shown.active && (action->mode != PairMode::code || action->press == PairWindowPress::close ||
+    // Leaving GENERATE PAIRING CODE (the other tab, or closed): its code goes
+    // (or why the last one went).
+    if ((pairing->shown.active || pairing->shown.gone != PairNotice::none) && (action->mode != PairMode::code || action->press == PairWindowPress::close ||
                                   !window->open))
     {
         pairing_end_shown(pairing, access);
@@ -695,6 +702,9 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
     {
     case PairWindowPress::show:
         pairing_show_code(pairing, access);
+        break;
+    case PairWindowPress::new_code:
+        pairing_new_code(pairing, access);
         break;
     case PairWindowPress::cancel:
         if (same_request(pairing, action))
@@ -746,10 +756,6 @@ void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link
     if ((timed_out & PAIRING_EXPIRED_REQUEST) != 0)
     {
         input_hold_reset(&window->accept_hold);
-    }
-    if ((timed_out & PAIRING_EXPIRED_SHOWN) != 0)
-    {
-        window->open = false;
     }
 }
 
