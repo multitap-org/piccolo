@@ -306,11 +306,15 @@ static PortsViewText view_text(const Localization* strings)
     return text;
 }
 
-void ports_widget_state(PortsWidgetState* state, const Localization* strings, bool menu_shown, bool rows, uint64_t now_ms)
+void ports_widget_state(PortsWidgetState* state, const Localization* strings, bool menu_shown, bool rows, bool touch,
+                        uint64_t now_ms)
 {
     state->text = view_text(strings);
     state->menu_shown = menu_shown;
     state->rows = rows;
+    state->touch = touch;
+    state->touch_pick_help = piccolo_text(strings, Str::ports_tap_device);
+    state->touch_port_help = piccolo_text(strings, Str::ports_tap_new_port);
     state->now_ms = now_ms;
 }
 
@@ -333,7 +337,12 @@ void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state,
     }
     PortsViewBoardInput clicks;
     widget->view.rows = state->rows;
-    ports_view_draw_board(&widget->view, pixel_font, scale, &state->text, state->now_ms, &clicks);
+    PortsViewText text = state->text;
+    if (state->touch)
+    {
+        text.help = widget->view.has_pick ? state->touch_port_help : state->touch_pick_help;
+    }
+    ports_view_draw_board(&widget->view, pixel_font, scale, &text, state->now_ms, &clicks);
     action->move = clicks.move;
     action->key = clicks.key;
     action->port = clicks.port;

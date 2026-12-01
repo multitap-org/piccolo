@@ -476,8 +476,8 @@ static void cores_state(CoresWindowState* state, const DebugPreviews* previews, 
 }
 
 void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, const Localization* strings,
-                         const char* version, const RetroUiMenu* menus, int32_t menu_count, bool phone_upright,
-                         const OnscreenPadState* pad)
+                         const char* version, const RetroUiMenu* menus, int32_t menu_count, bool phone_ui,
+                         bool phone_upright, const OnscreenPadState* pad)
 {
     if (previews->shown == DebugPreview::pad_menu)
     {
@@ -485,7 +485,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     }
     if (previews->shown == DebugPreview::devices)
     {
-        ports_widget_state(&view->devices, strings, false, phone_upright, SDL_GetTicks());
+        ports_widget_state(&view->devices, strings, false, phone_upright, phone_ui, SDL_GetTicks());
     }
     view->shown = previews->shown;
     if (previews->shown == DebugPreview::phone_dvr)

@@ -3976,6 +3976,14 @@ msgctxt "ports_help"
 msgid "LEFT / RIGHT: MOVE YOUR CONTROLLER. PORT 1: UP / DOWN PICKS ANY OR DONE, B: DONE (THE MOVES HAPPEN THEN)"
 msgstr "IZQUIERDA / DERECHA: MUEVE TU CONTROL. PUERTO 1: ARRIBA / ABAJO ELIGE CUALQUIERA O LISTO, B: LISTO (AHÍ SE APLICA)"
 
+msgctxt "ports_tap_device"
+msgid "TAP A DEVICE TO MOVE IT"
+msgstr "TOCA UN DISPOSITIVO PARA MOVERLO"
+
+msgctxt "ports_tap_new_port"
+msgid "TAP ITS NEW PORT"
+msgstr "TOCA SU NUEVO PUERTO"
+
 msgctxt "value_touch_pad_auto"
 msgid "AUTO"
 msgstr "AUTO"

@@ -122,11 +122,12 @@ void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_op
                           bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open);
 // `version`: ABOUT's (PICCOLO_VERSION). `menus`: the menu bar's, for the
 // phone's ☰ (the real items; only the games and the paused game are fake).
-// `phone_upright`: the phone UI held upright (DEVICES' rows). `pad`: the
-// touch gamepad's state (onscreen_pad_state), for the burger menu's look.
+// `phone_ui`: the phone UI (DEVICES' touch help), `phone_upright`: held upright
+// (DEVICES' rows). `pad`: the touch gamepad's state (onscreen_pad_state), for
+// the burger menu's look.
 void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, const Localization* strings,
-                         const char* version, const RetroUiMenu* menus, int32_t menu_count, bool phone_upright,
-                         const OnscreenPadState* pad);
+                         const char* version, const RetroUiMenu* menus, int32_t menu_count, bool phone_ui,
+                         bool phone_upright, const OnscreenPadState* pad);
 // Draws the window shown, if any.
 void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, RetroUiFont* pixel_font,
                         int32_t scale, DebugPreviewActions* actions);

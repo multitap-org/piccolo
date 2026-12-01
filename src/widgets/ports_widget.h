@@ -71,6 +71,11 @@ struct PortsWidgetState
     PortsViewText text;          // the words, in the player's language
     bool          menu_shown = false;   // the tabs peek
     bool          rows = false;         // the phone held upright: DEVICES has a row per port
+    // The phone UI: DEVICES is tapped, so its help line is piccoletto's
+    // (TAP A DEVICE TO MOVE IT, then TAP ITS NEW PORT), not the gamepad's.
+    bool          touch = false;
+    const char*   touch_pick_help = "";   // nothing picked
+    const char*   touch_port_help = "";   // a device picked
     uint64_t      now_ms = 0;
 };
 
@@ -83,8 +88,10 @@ struct PortsWidgetAction
     bool     done = false;   // DONE: closes it
 };
 
-// `rows`: the phone UI held upright (the board's ports under each other).
-void ports_widget_state(PortsWidgetState* state, const Localization* strings, bool menu_shown, bool rows, uint64_t now_ms);
+// `rows`: the phone UI held upright (the board's ports under each other);
+// `touch`: the phone UI (the touch help lines).
+void ports_widget_state(PortsWidgetState* state, const Localization* strings, bool menu_shown, bool rows, bool touch,
+                        uint64_t now_ms);
 
 // The tabs, behind every window.
 void ports_widget_draw_tabs(PortsWidget* widget, const PortsWidgetState* state, RetroUiFont* pixel_font, int32_t scale);
