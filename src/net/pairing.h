@@ -107,6 +107,12 @@ struct Pairing
 {
     // PAIR A DEVICE.
     PairDevicePhase phase = PairDevicePhase::list;
+    // DISCOVER DEVICES' pick, by address and port: the list's rows move as
+    // devices come and go, and every install is called PICCOLO, so neither a
+    // row nor a name says which device was meant. Dropped when that address
+    // leaves the list (pairing_follow).
+    bool            picked = false;
+    NetAddress      picked_address;
     bool            internet = false;       // typing / checking across the internet (no device picked)
     bool            wrong = false;          // the last code was wrong: WRONG CODE...
     std::string     host_name;              // typing / checking / done: who
@@ -176,11 +182,19 @@ void pairing_reset_for_window(Pairing* pairing);
 // (pairing_expire's time-outs; a card slides in from then too), then, with
 // `link` (nullptr: only the stamping), follows PAIR A DEVICE's typing /
 // checking / done from FILE TRANSFER's connection. A failed one goes back to
-// its list with PAIRING FAILED. The window answers what is returned.
+// its list with its notice. On the list, a pick whose address left the list
+// is dropped. The window answers what is returned.
 PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms);
 
 // --- PAIR A DEVICE's presses, on FILE TRANSFER's connection -------------------
 // (`link` not started: only the state changes.)
+
+// A device picked in DISCOVER DEVICES (kept by its address).
+void pairing_pick(Pairing* pairing, const NetShareLinkFound* found);
+void pairing_unpick(Pairing* pairing);
+// The device picked, in `link`'s list as it is now; nullptr if none is
+// picked or it is no longer there.
+const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link);
 
 // PAIR on a device found on this network: it pops its code up for us to type.
 void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link);

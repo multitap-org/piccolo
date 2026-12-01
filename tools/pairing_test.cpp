@@ -372,9 +372,50 @@ static void test_texts()
     check(pairing_refusal_text(NetClientRefusal::guest_kicked) == Str::share_refused_connection, "text: a guest's");
 }
 
+static NetShareLinkFound found_at(const char* name, const char* ip, uint16_t port)
+{
+    NetShareLinkFound found;
+    found.name = name;
+    net_address_from_text(ip, port, &found.address);
+    return found;
+}
+
+static void test_pick()
+{
+    // Two devices both called PICCOLO, a third on the same machine as the
+    // second (another port): the pick is the address, not the row or the name.
+    NetShareLinkStatus link;
+    link.state = NetShareLinkState::idle;
+    link.found.push_back(found_at("PICCOLO", "192.168.1.20", 55420));
+    link.found.push_back(found_at("PICCOLO", "192.168.1.21", 55420));
+    link.found.push_back(found_at("PICCOLO", "192.168.1.21", 55421));
+    Pairing pairing;
+    pairing_pick(&pairing, &link.found[1]);
+    const NetShareLinkFound* picked = pairing_picked(&pairing, &link);
+    check(picked == &link.found[1], "the picked device is found by its address");
+
+    // The first device stops answering: the rows move up, the pick stays on its device.
+    link.found.erase(link.found.begin());
+    pairing_follow(&pairing, &link, NOW);
+    picked = pairing_picked(&pairing, &link);
+    check(pairing.picked && picked == &link.found[0], "a reordered list keeps the pick on its device");
+    check(picked != nullptr && picked->address.port == 55420, "the same address and port, not the neighbour's port");
+
+    // The picked device goes: the pick goes, nobody else takes it.
+    link.found.erase(link.found.begin());
+    pairing_follow(&pairing, &link, NOW + 10);
+    check(!pairing.picked && pairing_picked(&pairing, &link) == nullptr, "a device that left drops the pick");
+
+    // Back to the list: no pick.
+    pairing_pick(&pairing, &link.found[0]);
+    pairing_reset_device(&pairing);
+    check(!pairing.picked, "back to the list, the pick goes");
+}
+
 int main()
 {
     test_texts();
+    test_pick();
     test_follow();
     test_expire();
     test_events();

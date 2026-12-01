@@ -67,6 +67,7 @@ Str pairing_notice_text(const Pairing* pairing)
 void pairing_reset_device(Pairing* pairing)
 {
     pairing->phase = PairDevicePhase::list;
+    pairing_unpick(pairing);
     pairing->internet = false;
     pairing->wrong = false;
     pairing->host_name.clear();
@@ -128,8 +129,18 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
     {
         pairing->device_since_ms = now_ms;
     }
-    if (link == nullptr || pairing->phase == PairDevicePhase::list)
+    if (link == nullptr)
     {
+        return PairingFollowed::nothing;
+    }
+    if (pairing->phase == PairDevicePhase::list)
+    {
+        // A device that stopped answering leaves the list: its pick goes
+        // with it, so PAIR never asks whichever device took its row.
+        if (pairing->picked && pairing_picked(pairing, link) == nullptr)
+        {
+            pairing_unpick(pairing);
+        }
         return PairingFollowed::nothing;
     }
     if (pairing->phase == PairDevicePhase::done)
@@ -188,6 +199,30 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
 }
 
 // --- PAIR A DEVICE's presses ------------------------------------------------
+
+void pairing_pick(Pairing* pairing, const NetShareLinkFound* found)
+{
+    pairing->picked = true;
+    pairing->picked_address = found->address;
+}
+
+void pairing_unpick(Pairing* pairing)
+{
+    pairing->picked = false;
+    pairing->picked_address = {};
+}
+
+const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link)
+{
+    for (size_t i = 0; pairing->picked && link != nullptr && i < link->found.size(); i++)
+    {
+        if (net_address_equal(link->found[i].address, pairing->picked_address))
+        {
+            return &link->found[i];
+        }
+    }
+    return nullptr;
+}
 
 void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link)
 {

@@ -320,12 +320,22 @@ void share_update(App* app, ShareTransferLine* line)
 // stays connected.
 void share_pair(App* app, bool internet)
 {
-    pair_window_open(&app->share.pair_window, &app->share.pairing, nullptr);
+    pair_window_open(&app->share.pair_window, &app->share.pairing);
     if (app->share.pair_window.mode != PairMode::device || app->share.pairing.phase != PairDevicePhase::list)
     {
         return;
     }
-    app->share.pair_window.selected = internet ? -1 : app->share.share_window.found_selected;
+    // FILE TRANSFER's pick is a row of the same list, this frame: PAIR keeps
+    // that device by its address from here on.
+    int32_t row = app->share.share_window.found_selected;
+    if (!internet && row >= 0 && static_cast<size_t>(row) < app->share.status.found.size())
+    {
+        pairing_pick(&app->share.pairing, &app->share.status.found[static_cast<size_t>(row)]);
+    }
+    else
+    {
+        pairing_unpick(&app->share.pairing);   // not an earlier pick of PAIR's own
+    }
     app->share.pair_window.enter_selected = internet;
     PairWindowAction pair_action = {};
     pair_action.press = PairWindowPress::pair;

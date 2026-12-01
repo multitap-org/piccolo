@@ -29,13 +29,12 @@ static bool code_in_progress(const Pairing* pairing)
     return pairing->request.active || pairing->code_done;
 }
 
-// What PAIR A DEVICE's list keeps in the window: the pick, the code typed.
+// What PAIR A DEVICE's list keeps in the window: ENTER A CODE picked, the
+// code typed. (A device's pick is the Pairing's: pairing_reset_device.)
 static void reset_window_device(PairWindow* window)
 {
-    window->selected = -1;
     window->enter_selected = false;
     std::memset(window->typed, 0, sizeof(window->typed));
-    window->preselect.clear();
 }
 
 // The window on GENERATE PAIRING CODE, over every other one, for the request.
@@ -53,7 +52,7 @@ static void open_on_request(PairWindow* window, Pairing* pairing)
     pairing_end_done(pairing);
 }
 
-void pair_window_open(PairWindow* window, Pairing* pairing, const char* preselect)
+void pair_window_open(PairWindow* window, Pairing* pairing)
 {
     if (window->open)
     {
@@ -64,7 +63,6 @@ void pair_window_open(PairWindow* window, Pairing* pairing, const char* preselec
     window->open = true;
     window->mode = PairMode::device;
     window->select_mode = true;
-    window->preselect = preselect != nullptr ? preselect : "";
 }
 
 // --- State: following the connection and the requests -----------------------
@@ -120,23 +118,7 @@ void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLink
     {
         return;
     }
-    if (pairing->phase == PairDevicePhase::list)
-    {
-        if (window->selected >= static_cast<int32_t>(link->found.size()))
-        {
-            window->selected = -1;
-        }
-        for (size_t i = 0; i < link->found.size() && !window->preselect.empty(); i++)
-        {
-            if (link->found[i].name == window->preselect)
-            {
-                window->selected = static_cast<int32_t>(i);
-                window->enter_selected = false;
-                window->preselect.clear();
-            }
-        }
-        return;
-    }
+    // (On the list: a picked device that left it is dropped.)
     PairingFollowed followed = pairing_follow(pairing, link, now_ms);
     if (followed == PairingFollowed::code_wrong)
     {
@@ -262,10 +244,12 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
             // By key (the library's answer), never by name: every install is called PICCOLO.
             const char* note = found->paired ? piccolo_text(strings, Str::pair_paired)
                                              : net_caps_ui_kind(strings, found->kind);
-            bool selected = !window->enter_selected && window->selected == static_cast<int32_t>(i);
+            bool selected = !window->enter_selected && pairing->picked &&
+                            net_address_equal(found->address, pairing->picked_address);
             if (retro_ui_list_item(row, name->c_str(), selected, note))
             {
-                window->selected = static_cast<int32_t>(i);
+                action->pick = true;   // the Pairing keeps it (pair_window_apply_device)
+                action->picked = *found;
                 window->enter_selected = false;
             }
             row++;
@@ -274,9 +258,8 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
         if (retro_ui_list_item(row, piccolo_text(strings, Str::pair_enter_code), window->enter_selected, nullptr))
         {
             window->enter_selected = true;
-            window->selected = -1;
         }
-        bool picked = window->enter_selected || window->selected >= 0;
+        bool picked = window->enter_selected || pairing_picked(pairing, link) != nullptr;
         add_button(buttons, "pair", piccolo_text(strings, Str::pair_button), PairWindowPress::pair, picked,
                    picked ? nullptr : piccolo_text(strings, Str::pair_select_help));
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
@@ -616,6 +599,10 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
     {
         pairing_set_ticks(pairing, action->ticks);
     }
+    if (action->pick)
+    {
+        pairing_pick(pairing, &action->picked);
+    }
     if (action->press == PairWindowPress::close)
     {
         pairing_leave_device(pairing, link, share_open);
@@ -635,10 +622,9 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
             pairing_start_with_code(pairing);
             window->focus = true;
         }
-        else if (window->selected >= 0 && static_cast<size_t>(window->selected) < status->found.size())
+        else if (pairing_picked(pairing, status) != nullptr)
         {
-            const NetShareLinkFound* found = &status->found[static_cast<size_t>(window->selected)];
-            pairing_start_with_device(pairing, found, link);
+            pairing_start_with_device(pairing, pairing_picked(pairing, status), link);
             window->focus = true;
         }
         break;

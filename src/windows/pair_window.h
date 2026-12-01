@@ -102,12 +102,10 @@ struct PairWindow
     bool            select_mode = false;   // the drawing switches the tabs to `mode` (a request came)
     bool            raise = false;         // the drawing brings the window over every other one
 
-    // PAIR A DEVICE.
-    int32_t         selected = -1;          // in the status' `found`
+    // PAIR A DEVICE (a device picked on the list is the Pairing's: by address).
     bool            enter_selected = false; // ENTER A CODE is the one picked
     char            typed[NET_PAIR_CODE_DIGITS + 1] = {};
     bool            focus = false;          // the code boxes take the keyboard next frame
-    std::string     preselect;              // pair_window_open's name to pick, until the list shows it
 
     // The red question (FILE TRANSFER / SETTINGS for an unsigned build).
     NetCapsUnsignedAsk ask;
@@ -129,7 +127,7 @@ struct PairWindowState
 enum class PairWindowPress
 {
     none,
-    pair,       // PAIR on the list: found[selected] (connect, it pops its code up) or ENTER A CODE
+    pair,       // PAIR on the list: the device picked (connect, it pops its code up) or ENTER A CODE
     submit,     // PAIR (or Enter) with nine digits typed
     cancel,     // CANCEL: back to the list, or the code / request given up
     done,       // DONE: the ticks for the device just paired
@@ -141,6 +139,8 @@ struct PairWindowAction
 {
     PairWindowPress press = PairWindowPress::none;
     PairMode        mode = PairMode::device;   // the mode it was pressed in
+    bool            pick = false;              // a device on the list was clicked: this one (pairing_pick)
+    NetShareLinkFound picked;
     bool            on_request = false;        // cancel / close on a request...
     uint32_t        request_peer = 0;          // ...drawn for this device
     // The ticks changed on this frame, with their new values (the drawing
@@ -153,10 +153,9 @@ struct PairWindowAction
     NetCaps         shown_grants_value = 0;
 };
 
-// `preselect`: a name in the LAN list to pick (FILE TRANSFER's PAIR), or
-// nullptr. Opens on PAIR A DEVICE; already open, it stays as it is. The
-// Pairing starts clean too, but for the request and the notice.
-void pair_window_open(PairWindow* window, Pairing* pairing, const char* preselect);
+// Opens on PAIR A DEVICE; already open, it stays as it is. The Pairing
+// starts clean too, but for the request and the notice.
+void pair_window_open(PairWindow* window, Pairing* pairing);
 // Before drawing, every frame: does what the network's events asked of the
 // window (Pairing::news), follows FILE TRANSFER's connection (`link`
 // nullptr: it doesn't run) through the Pairing, and opens the window on a

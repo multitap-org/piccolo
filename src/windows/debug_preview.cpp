@@ -193,8 +193,10 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     found.kind = NetAppKind::piccolo;
     found.offers = NET_CAPS_ALL;
     found.offers_known = true;
+    net_address_from_text("192.168.1.20", 55420, &found.address);   // a pick is by address: each its own
     link->found.push_back(found);
     found.name = PREVIEW_DEVICE_PAIRED;
+    net_address_from_text("192.168.1.21", 55420, &found.address);
     link->found.push_back(found);
     link->paired.push_back(PREVIEW_DEVICE_PAIRED);
 
@@ -210,7 +212,7 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     switch (which)
     {
     case DebugPreview::pair_device_list:
-        window->selected = 0;
+        pairing_pick(pairing, &link->found[0]);
         break;
     case DebugPreview::pair_device_refused:
         pairing->refusal = NetClientRefusal::host_offline;   // a long one: it wraps
