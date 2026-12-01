@@ -191,6 +191,18 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->cores_open);
     preview_button(action, "CORE MANAGER, unusable cores", DebugPreview::cores_unusable, true);
     retro_ui_end_disabled();
+    retro_ui_text("FILE MANAGER");
+    retro_ui_begin_disabled(state->file_manager_open);
+    preview_button(action, "Two folders here", DebugPreview::file_manager, false);
+    preview_button(action, "CONNECT grey, CHECK AGAIN", DebugPreview::file_manager_denied, true);
+    preview_button(action, "DELETE", DebugPreview::file_manager_delete, true);
+    preview_button(action, "RENAME", DebugPreview::file_manager_rename, true);
+    preview_button(action, "NEW FOLDER", DebugPreview::file_manager_new_folder, true);
+    retro_ui_end_disabled();
+    if (state->file_manager_open)
+    {
+        retro_ui_dim_text("FILE MANAGER is open: close it to preview it.", nullptr);
+    }
     // The phone's screens (on any screen: drawn at the phone's scale).
     retro_ui_text("PHONE UI");
     preview_button(action, "HOME", DebugPreview::phone_home, false);

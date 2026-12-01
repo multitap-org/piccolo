@@ -292,7 +292,7 @@ void handle_menu_action(App* app, MenuAction action)
             open_cores_window(app);
             break;
         case MenuAction::share:
-            open_share_window(app);
+            open_file_manager_window(app);
             break;
         case MenuAction::pair:
             pair_window_open(&app->share.pair_window, &app->share.pairing);   // app_ui_update starts FILE TRANSFER's connection

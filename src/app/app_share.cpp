@@ -1,5 +1,5 @@
-// FILE TRANSFER and TOOLS > PAIR: what this device shares and says about
-// itself, the connection both windows use, and their glue.
+// FILE MANAGER and TOOLS > PAIR: what this device shares and says about
+// itself, the connection both windows use, and FILE MANAGER's glue.
 
 #include "app_share.h"
 
@@ -10,10 +10,12 @@
 
 #include <SDL3/SDL.h>
 
+#include "device_pick.h"
 #include "host_fs.h"
 #include "net_device_info.h"
 #include "net_share.h"
 #include "net_share_engine.h"
+#include "net_share_host.h"
 #include "net_trust.h"
 #include "pairing.h"
 #include "share_browser.h"
@@ -81,23 +83,56 @@ bool start_share_link(App* app)
     return net_share_link_started(&app->share.link);
 }
 
-// --- FILE TRANSFER ----------------------------------------------------------
+// --- FILE MANAGER -----------------------------------------------------------
 
-void open_share_window(App* app)
+// What the shared folders are now, as one text (a change of it is SETTINGS
+// changing them).
+static std::string folders_key(const NetShareFolderPaths* paths)
 {
-    NetShareFolderPaths paths;
-    share_folder_paths(app, &paths);
-    net_share_set_folders(&app->share.folders, &paths);
+    std::string key = paths->saves + "\n" + paths->states + "\n" + paths->screenshots;
+    for (size_t i = 0; i < paths->games.size(); i++)
+    {
+        key += "\n" + paths->games[i];
+    }
+    return key;
+}
+
+// Our shared folders handed to whoever uses them: the browser's listings, the
+// connection (where gets land, what puts send) and the changes' thread.
+static void set_folders(App* app, const NetShareFolderPaths* paths)
+{
+    net_share_set_folders(&app->share.folders, paths);
+    share_local_ops_set_folders(&app->share.local_ops, &app->share.folders);
+    if (net_share_link_started(&app->share.link))
+    {
+        net_share_link_set_folders(&app->share.link, paths);
+    }
+    app->share.folders_key = folders_key(paths);
+    app->share.folders_revision = app->settings.revision;
+}
+
+void open_file_manager_window(App* app)
+{
+    share_local_ops_start(&app->share.local_ops);
     if (start_share_link(app))
     {
         // The paired piccolos' ONLINE / OFFLINE is asked through BEACON SERVER.
         net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
-        net_share_link_set_folders(&app->share.link, &paths);
     }
-    share_window_open(&app->share.share_window, &app->share.browser);
+    NetShareFolderPaths paths;
+    share_folder_paths(app, &paths);
+    set_folders(app, &paths);
+    bool connected = app->share.status.state == NetShareLinkState::ready && (app->share.status.caps & NET_CAP_SHARE) != 0;
+    file_manager_window_open(&app->share.file_manager_window, &app->share.browser, connected);
 }
 
-// What a copy that didn't go well says on SHARE's bottom line.
+// The changes' thread ends (what runs is finished first): at exit.
+void stop_file_manager(App* app)
+{
+    share_local_ops_stop(&app->share.local_ops);
+}
+
+// What a copy or change that didn't go well says on the bottom line.
 static Str share_done_text(NetShareStatus status)
 {
     switch (status)
@@ -120,14 +155,183 @@ static Str share_done_text(NetShareStatus status)
     }
 }
 
-// SHARE, once per loop while the window is open or the connection runs,
-// before drawing: the connection's answers go to the browser (the window's
-// clicks go to it and to the connection in share_window_apply, after drawing).
+static std::string done_message(const App* app, NetShareStatus status, bool remove, const std::string* path)
+{
+    Str text = share_done_text(status);
+    if (remove && status == NetShareStatus::refused)
+    {
+        text = Str::fm_done_not_empty;   // a folder with something in it, most likely
+    }
+    else if (status == NetShareStatus::busy)
+    {
+        text = Str::fm_done_busy;
+    }
+    return std::string(piccolo_text(&app->strings, text)) + ": " + *path;
+}
+
+// SETTINGS changed the shared folders while FILE MANAGER is open: everyone
+// gets the new ones, and the panes on this piccolo go back to the top.
+static void follow_folders(App* app)
+{
+    if (app->settings.revision == app->share.folders_revision)
+    {
+        return;
+    }
+    NetShareFolderPaths paths;
+    share_folder_paths(app, &paths);
+    std::string before = app->share.folders_key;
+    set_folders(app, &paths);
+    if (app->share.folders_key != before)
+    {
+        share_browser_folders_changed(&app->share.browser);
+    }
+}
+
+// A copy ended (`to_remote`: its direction; `here`: both ends on this
+// piccolo): the panes, a conflict to ask about, a MOVE's original to delete,
+// or what went wrong.
+static void copy_ended(App* app, bool to_remote, bool here, const std::string* from, const std::string* to,
+                       uint64_t size, uint64_t mtime, NetShareStatus status)
+{
+    ShareBrowser* browser = &app->share.browser;
+    bool move = share_browser_is_move(browser, to_remote, from, to);
+    std::vector<ShareOp> ops;
+    std::vector<ShareCopy> none;
+    share_browser_move_ended(browser, to_remote, from, to, status, &ops);
+    file_manager_window_dispatch(browser, &ops, &none, &app->share.local_ops, &app->share.link);
+    if (status == NetShareStatus::ok)
+    {
+        share_browser_copy_done(browser);
+        return;
+    }
+    if (status == NetShareStatus::exists)
+    {
+        // Another file with that name there: asks whether to replace it (a
+        // MOVE stays one: REPLACE starts it again).
+        ShareCopy conflict;
+        conflict.to_remote = to_remote;
+        conflict.here = here;
+        conflict.move = move;
+        conflict.from = *from;
+        conflict.to = *to;
+        conflict.size = size;
+        conflict.mtime = mtime;
+        share_browser_add_conflict(browser, &conflict);
+        return;
+    }
+    std::string message = done_message(app, status, false, to_remote ? from : to);
+    share_browser_set_message(browser, &message);
+}
+
+// The changes' thread: our files a copy uses go in (they aren't renamed or
+// deleted meanwhile), what ended comes out.
+static void follow_local_ops(App* app)
+{
+    ShareBrowser* browser = &app->share.browser;
+    std::vector<std::string> host_busy;
+    if (net_share_link_started(&app->share.link))
+    {
+        net_share_link_busy_paths(&app->share.link, &app->share.busy);
+    }
+    else
+    {
+        app->share.busy.clear();
+    }
+    if (app->net.running)
+    {
+        net_service_lock(&app->net_service);
+        net_share_host_busy_paths(&app->net_service.share, &host_busy);
+        net_service_unlock(&app->net_service);
+        app->share.busy.insert(app->share.busy.end(), host_busy.begin(), host_busy.end());
+    }
+    share_local_ops_set_busy(&app->share.local_ops, &app->share.busy);
+
+    share_local_ops_take_done(&app->share.local_ops, &app->share.local_done);
+    for (size_t i = 0; i < app->share.local_done.size(); i++)
+    {
+        const LocalOpDone* done = &app->share.local_done[i];
+        const LocalOp* op = &done->op;
+        // A copy between the two panes here, or a MOVE's rename: which way it went.
+        bool to_remote = true;
+        bool move = share_browser_is_move(browser, true, &op->path, &op->to);
+        if (!move && share_browser_is_move(browser, false, &op->path, &op->to))
+        {
+            move = true;
+            to_remote = false;
+        }
+        if (op->kind == LocalOpKind::rename && move && done->status == NetShareStatus::failed)
+        {
+            // Another disk: the MOVE copies, then deletes once the copy is there.
+            share_local_ops_queue(&app->share.local_ops, LocalOpKind::copy, op->path.c_str(), op->to.c_str(), false);
+            continue;
+        }
+        if (op->kind == LocalOpKind::copy || move)
+        {
+            uint64_t size = 0;
+            uint64_t mtime = 0;
+            copy_ended(app, to_remote, true, &op->path, &op->to, size, mtime, done->status);
+            continue;
+        }
+        std::string message = done_message(app, done->status, op->kind == LocalOpKind::remove, &op->path);
+        share_browser_op_done(browser, done->status, &message);
+    }
+}
+
+// The rate of the copy shown (`id`: a new one starts it over), over about a second.
+static uint32_t line_rate(App* app, uint32_t id, uint64_t done)
+{
+    uint64_t now = SDL_GetTicks();
+    if (id != app->share.rate_id)
+    {
+        app->share.rate_id = id;
+        app->share.rate_done = done;
+        app->share.rate_ticks = now;
+        app->share.rate_kbps = 0;
+    }
+    else if (now - app->share.rate_ticks >= 1000)
+    {
+        uint64_t bytes = done - app->share.rate_done;
+        app->share.rate_kbps = static_cast<uint32_t>(bytes * 8 / (now - app->share.rate_ticks));
+        app->share.rate_done = done;
+        app->share.rate_ticks = now;
+    }
+    return app->share.rate_kbps;
+}
+
+// A copy between two folders here, on the bottom line (the connection's own
+// copy, when one runs too, takes the line after this).
+static void local_line(App* app, ShareTransferLine* line)
+{
+    LocalOp op;
+    uint64_t done = 0;
+    uint64_t size = 0;
+    if (!share_local_ops_copying(&app->share.local_ops, &op, &done, &size))
+    {
+        return;
+    }
+    line->active = true;
+    line->local = true;
+    size_t slash = op.path.rfind('/');
+    line->name = slash == std::string::npos ? op.path : op.path.substr(slash + 1);
+    line->done = done;
+    line->size = size;
+    line->rate_kbps = line_rate(app, 0x80000000u | op.id, done);   // (apart from the connection's ids)
+}
+
+// FILE MANAGER, once per loop while the window is open, before drawing: the
+// folders, the changes' thread and the connection's answers go to the
+// browser (the window's clicks go out in file_manager_window_apply, after
+// drawing).
 void share_update(App* app, ShareTransferLine* line)
 {
-    const ShareWindow* window = &app->share.share_window;
+    const FileManagerWindow* window = &app->share.file_manager_window;
     ShareBrowser* browser = &app->share.browser;
     NetShareLink* link = &app->share.link;
+    follow_folders(app);
+    follow_local_ops(app);
+    *line = ShareTransferLine();
+    line->local_busy = !share_local_ops_idle(&app->share.local_ops);
+    local_line(app, line);
     if (!net_share_link_started(link))
     {
         return;
@@ -141,7 +345,10 @@ void share_update(App* app, ShareTransferLine* line)
     if (connected != app->share.connected)
     {
         app->share.connected = connected;
-        share_browser_reset_remote(browser);   // a new piccolo, or none: its side starts over
+        if (!browser->right_here)
+        {
+            share_browser_reset_remote(browser);   // a new piccolo, or none: its side starts over
+        }
     }
     std::string path;
     if (connected && share_browser_remote_wants_list(browser, window->open, &path))
@@ -157,27 +364,17 @@ void share_update(App* app, ShareTransferLine* line)
     net_share_link_take_done(link, &app->share.done);
     for (size_t i = 0; i < app->share.done.size(); i++)
     {
-        const NetShareClientDone* done = &app->share.done[i];
-        if (done->status == NetShareStatus::ok)
-        {
-            share_browser_copy_done(browser);
-            continue;
-        }
-        if (done->status == NetShareStatus::exists)
-        {
-            // Another file with that name there: SHARE asks whether to replace it.
-            ShareCopy conflict;
-            conflict.to_remote = done->copy.to_remote;
-            conflict.from = done->copy.to_remote ? done->copy.local : done->copy.remote;
-            conflict.to = done->copy.to_remote ? done->copy.remote : done->copy.local;
-            conflict.size = done->copy.size;
-            conflict.mtime = done->copy.mtime;
-            share_browser_add_conflict(browser, &conflict);
-            continue;
-        }
-        const std::string* name = done->copy.to_remote ? &done->copy.local : &done->copy.remote;
-        std::string message = std::string(piccolo_text(&app->strings, share_done_text(done->status))) + ": " + *name;
-        share_browser_set_message(browser, &message);
+        const NetShareClientCopy* copy = &app->share.done[i].copy;
+        const std::string* from = copy->to_remote ? &copy->local : &copy->remote;
+        const std::string* to = copy->to_remote ? &copy->remote : &copy->local;
+        copy_ended(app, copy->to_remote, false, from, to, copy->size, copy->mtime, app->share.done[i].status);
+    }
+    net_share_link_take_ops_done(link, &app->share.ops_done);
+    for (size_t i = 0; i < app->share.ops_done.size(); i++)
+    {
+        const NetShareClientOpDone* done = &app->share.ops_done[i];
+        std::string message = done_message(app, done->status, done->op.kind == NetShareOpKind::remove, &done->op.path);
+        share_browser_op_done(browser, done->status, &message);
     }
 
     // The bottom line, with the rate over about a second.
@@ -185,30 +382,16 @@ void share_update(App* app, ShareTransferLine* line)
     NetShareClientCopy copy;
     uint32_t queued = 0;
     net_share_link_progress(link, &progress, &copy, &queued);
-    line->active = progress.role != NetShareRole::none;
-    if (line->active)
+    if (progress.role != NetShareRole::none)
     {
-        uint64_t now = SDL_GetTicks();
-        if (progress.id != app->share.rate_id)
-        {
-            app->share.rate_id = progress.id;
-            app->share.rate_done = progress.done;
-            app->share.rate_ticks = now;
-            app->share.rate_kbps = 0;
-        }
-        else if (now - app->share.rate_ticks >= 1000)
-        {
-            uint64_t bytes = progress.done - app->share.rate_done;
-            app->share.rate_kbps = static_cast<uint32_t>(bytes * 8 / (now - app->share.rate_ticks));
-            app->share.rate_done = progress.done;
-            app->share.rate_ticks = now;
-        }
+        line->active = true;
+        line->local = false;
+        line->rate_kbps = line_rate(app, progress.id, progress.done);
         size_t slash = copy.remote.rfind('/');
         line->name = slash == std::string::npos ? copy.remote : copy.remote.substr(slash + 1);
         line->sending = copy.to_remote;
         line->done = progress.done;
         line->size = progress.size;
-        line->rate_kbps = app->share.rate_kbps;
         line->queued = queued;
     }
 }
@@ -224,10 +407,10 @@ void share_pair(App* app, bool internet)
     {
         return;
     }
-    // FILE TRANSFER's pick is a row of the same list, this frame: PAIR keeps
-    // that device by its address from here on.
-    int32_t row = app->share.share_window.found_selected;
-    if (!internet && row >= 0 && static_cast<size_t>(row) < app->share.status.found.size())
+    // FILE MANAGER's pick, held by address (device_pick.h): PAIR keeps that
+    // device by its address from here on.
+    int32_t row = device_pick_found_row(&app->share.status, &app->share.file_manager_window.pick);
+    if (!internet && row >= 0)
     {
         pairing_pick(&app->share.pairing, &app->share.status.found[static_cast<size_t>(row)]);
     }

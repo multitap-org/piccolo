@@ -44,7 +44,7 @@
 #include "settings_window.h"
 #include "shader_check_view.h"
 #include "share_browser.h"
-#include "share_window.h"
+#include "file_manager_window.h"
 #include "snow_view.h"
 #include "shown_image.h"
 #include "text_input_window.h"
@@ -110,7 +110,7 @@ struct UiView
     CoresWindowState        cores = {};
     bool                    share_shown = false;
     ShareTransferLine       share_line;
-    ShareWindowState        share = {};
+    FileManagerWindowState        share = {};
     bool                    pair_shown = false;
     PairWindowState         pair = {};
     bool                    guest_shown = false;
@@ -158,7 +158,7 @@ struct UiWindows
     DvrWidget*         dvr = nullptr;
     bool*              manager_open = nullptr;   // the CORE OPTIONS MANAGER
     CoresWindow*       cores = nullptr;
-    ShareWindow*       share = nullptr;
+    FileManagerWindow*       share = nullptr;
     const ShareBrowser* share_browser = nullptr;   // ...what it shows
     PairWindow*        pair = nullptr;      // TOOLS > PAIR... (a pairing request too)
     const Pairing*     pairing = nullptr;   // ...what it shows
@@ -191,7 +191,7 @@ struct UiActions
     DvrWidgetAction          dvr = {};
     CoreOptionsManagerAction manager = {};
     CoresWindowAction        cores = {};
-    ShareWindowAction        share = {};
+    FileManagerWindowAction        share = {};
     PairWindowAction         pair = {};
     GuestWindowAction        guest = {};
     InputWindowAction        input = {};

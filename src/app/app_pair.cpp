@@ -25,7 +25,7 @@
 // itself while open (pair_window.h).
 void pair_update(App* app)
 {
-    if (net_share_link_started(&app->share.link) && app->share.pair_window.open && !app->share.share_window.open)
+    if (net_share_link_started(&app->share.link) && app->share.pair_window.open && !app->share.file_manager_window.open)
     {
         net_share_link_status(&app->share.link, &app->share.status);
     }
@@ -37,7 +37,7 @@ void pair_update(App* app)
 void pair_apply(App* app, const PairWindowAction* action)
 {
     pair_window_apply_device(&app->share.pair_window, &app->share.pairing, action, &app->share.link, &app->share.status,
-                             settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.share_window.open);
+                             settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.file_manager_window.open);
     if (app->net.running)
     {
         net_service_lock(&app->net_service);
