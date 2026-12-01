@@ -1,5 +1,8 @@
 #pragma once
 
+// The CONTINUE card (continue_panel.h): the last game closed, on the empty
+// screen under MAIN MENU's bar; whether it shows, its view, and what its
+// buttons and tiles do.
 // (app_continue.cpp; each function's comment is at its definition.)
 
 #include "app.h"

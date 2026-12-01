@@ -1,5 +1,9 @@
 #pragma once
 
+// The frame's UI, once per loop: what moves on its own (app_ui_update), the
+// UiView filled from the App (app_ui_view), the windows ui_draw draws into
+// (app_ui_windows), and what the UI asked for done (app_apply_ui). None of
+// them draw: ui_draw does, between the view and the apply.
 // (app_ui.cpp; each function's comment is at its definition.)
 
 #include "app.h"
