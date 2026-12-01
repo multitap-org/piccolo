@@ -6,15 +6,12 @@
 #include "app.h"
 
 #include <cstddef>
-#include <cstdio>
 #include <string>
 
 #include <SDL3/SDL.h>
 
-#include "build_target.h"
 #include "host_fs.h"
-#include "net_build.h"
-#include "net_caps_ui.h"
+#include "net_device_info.h"
 #include "net_share.h"
 #include "net_share_engine.h"
 #include "net_trust.h"
@@ -62,29 +59,13 @@ void share_folder_paths(const App* app, NetShareFolderPaths* paths)
 // This device as its hello tells it (net_pairing.h): its name (read again
 // each time: SETTINGS may have changed it), piccolo, what it offers and
 // uses, and its build proof when this is a signed release (net_build.h; only
-// tags are signed). A proof not kept yet is fetched on a thread of its own
-// and used from the next launch.
+// tags are signed), all by frontends-common's net_device_info_fill.
 const NetDeviceInfo* net_device_info(App* app)
 {
     NetDeviceInfo* info = &app->share.net_info;
-    std::snprintf(info->name, sizeof(info->name), "%s", settings_get_text(&app->settings, PICCOLO_NET_NAME));
-    info->kind = NetAppKind::piccolo;
-    info->offers = net_caps_ui_kind_offers(NetAppKind::piccolo);
-    info->uses = net_caps_ui_kind_uses(NetAppKind::piccolo);
-    NetBuildIdentity build;
-    // (In the browser the page may still be hashing the program: asked again next time.)
-    if (!app->share.net_proof_tried && !app->paths.settings.empty() && net_build_find_program("piccolo", &build))
-    {
-        app->share.net_proof_tried = true;
-        build.app = "piccolo";
-        build.version = PICCOLO_VERSION;
-        build.target = build_target();   // as the release names its assets
-        if (!net_build_proof_load(&build, app->paths.settings.c_str(), false, info))
-        {
-            net_build_proof_fetch_later(&build, app->paths.settings.c_str());
-        }
-        SDL_Log("Network: this build is %s", info->record_size > 0 ? "signed" : "unsigned");
-    }
+    net_device_info_fill(info, settings_get_text(&app->settings, PICCOLO_NET_NAME), NetAppKind::piccolo,
+                         net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo), PICCOLO_VERSION,
+                         app->paths.settings.c_str(), &app->share.net_proof_tried);
     return info;
 }
 
