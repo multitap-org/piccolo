@@ -243,6 +243,7 @@ if [ "$with_librashader" = 1 ]; then
     RUSTFLAGS="-C target-feature=+crt-static" CARGO_TARGET_DIR="$src_dir/local-builds/librashader" \
         cargo build --manifest-path deps/librashader/Cargo.toml -p librashader-capi \
         --release --locked --no-default-features --features runtime-vulkan
+    mkdir -p "$piccolo_dir"   # a first install: the build may not have made it yet
     cp -u local-builds/librashader/release/librashader_capi.dll "$piccolo_dir/librashader.dll"
     cp -u deps/librashader/LICENSE.md "$piccolo_dir/librashader-LICENSE.md"
 fi
