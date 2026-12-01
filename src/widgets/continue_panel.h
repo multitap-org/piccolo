@@ -72,6 +72,10 @@ struct ContinuePanel
     ContinuePicture card_picture;
     ContinuePicture tile_pictures[CONTINUE_VIEW_TILES_MAX];   // the shelf page shown
 
+    // The desktop: SHOW RECENTS (RECENT's first item) opened the panel; Esc /
+    // back or a game starting closes it. The phone's card needs no opening.
+    bool                        opened = false;
+
     ContinuePreview             preview = ContinuePreview::none;
     std::vector<ContinueRecord> fakes;   // the fake games (preview), `order` indexes them then
 };

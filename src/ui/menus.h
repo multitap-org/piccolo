@@ -46,6 +46,7 @@ enum class MenuAction
     debug_window,  // MISC > DEBUG
     recent_game,   // from the RECENT menu (see retro_ui_menu_bar)
     clear_recents, // RECENT > CLEAR ALL
+    show_recents,  // RECENT > SHOW RECENTS (the desktop: the CONTINUE card)
     game_dvr,      // TOOLS > GAME DVR (the rewind DVR; also QUICK MENU's)
     options_manager,   // TOOLS > CORE OPTIONS MANAGER (stored core options)
     cores,         // TOOLS > CORE MANAGER (the core downloader)
