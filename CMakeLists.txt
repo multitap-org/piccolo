@@ -37,8 +37,10 @@ option(MULTITAP_BUILD_TESTS        "Build tests and register CTest tests"       
 # (MULTITAP_GPU=gl forces it). ImGui's GL backend is built either in its desktop mode
 # (GLES 3 / desktop GL, functions loaded at run time) or, with this ON, for GLES 2:
 # the Android 5 APK (Tegra 4), or a Linux build that tests like it.
-option(MULTITAP_GPU_VULKAN         "Vulkan in the build (OFF: OpenGL ES only, the Android 5 APK)" ON)
 option(MULTITAP_GL_ES2             "ImGui's GL backend for GLES 2 (and GLES 2.0 contexts)" OFF)
+# Vulkan in the build. OFF: OpenGL ES only, nothing links libvulkan (the
+# browser build, web/build.sh: WebGL 2; the Android 5 APK, android/build-apk.sh --legacy).
+option(MULTITAP_GPU_VULKAN         "Vulkan in the build (OFF: OpenGL ES only, the browser and the Android 5 APK)" ON)
 
 # Where builds are copied so they're easy to find and run: piccolo's own
 # folder, the same one it uses for its data (frontends-common's app_paths.h).
@@ -194,6 +196,7 @@ add_subdirectory(deps/libretro/frontend-libretro)
 # (retroui: themed ImGui widgets with the pixel font).
 
 set(PICCOLO_SOURCES
+    # app/: main and the glue (struct App and one file per topic)
     src/app/main.cpp
     src/app/app_continue.cpp
     src/app/app_debug.cpp
@@ -213,65 +216,72 @@ set(PICCOLO_SOURCES
     src/app/app_states.cpp
     src/app/app_ui.cpp
     src/app/app_ui_modes.cpp
-    src/windows/file_picker.cpp
-    src/settings/piccolo_settings.cpp
-    src/windows/settings_ui.cpp
-    src/windows/settings_window.cpp
-    src/ui/button_names.cpp
-    src/windows/input_window.cpp
-    src/input/bind_capture.cpp
-    src/input/map_result.cpp
-    src/input/remap_prompt.cpp
-    src/input/touch_device.cpp
-    src/input/macro_recorder.cpp
-    src/windows/net_caps_ui.cpp
-    src/windows/net_window.cpp
-    src/windows/guest_window.cpp
-    src/net/guest_card.cpp
-    src/net/guest_session.cpp
-    src/widgets/qr_view.cpp
-    src/net/headless.cpp
-    src/net/net_games.cpp
-    src/net/net_remote.cpp
-    src/windows/map_window.cpp
-    src/windows/image_window.cpp
-    src/platform/piccolo_window.cpp
-    src/platform/platform.cpp
-    src/settings/recent_games.cpp
-    src/ui/ui.cpp
-    src/ui/ui_toolkit_imgui.cpp
-    src/windows/debug_window.cpp
-    src/windows/debug_preview.cpp
+    # windows/: the windows and what only they use
     src/windows/about_window.cpp
-    src/windows/mobile_home.cpp
+    src/windows/core_config_editors.cpp
+    src/windows/core_config_remap.cpp
+    src/windows/core_config_window.cpp
     src/windows/core_options_ui.cpp
     src/windows/cores_window.cpp
-    src/windows/share_window.cpp
-    src/net/share_paths.cpp
-    src/net/share_browser.cpp
-    src/net/pairing.cpp
-    src/net/speed_summary.cpp
-    src/net/core_update_all.cpp
-    src/settings/rewind_setup.cpp
-    src/settings/state_undo.cpp
+    src/windows/debug_preview.cpp
+    src/windows/debug_window.cpp
+    src/windows/file_picker.cpp
+    src/windows/guest_window.cpp
+    src/windows/image_window.cpp
+    src/windows/input_window.cpp
+    src/windows/map_window.cpp
+    src/windows/mobile_home.cpp
+    src/windows/net_caps_ui.cpp
+    src/windows/net_window.cpp
     src/windows/pair_window.cpp
     src/windows/safe_start_window.cpp
     src/windows/settings_error_window.cpp
+    src/windows/settings_ui.cpp
+    src/windows/settings_window.cpp
+    src/windows/share_window.cpp
     src/windows/text_input_window.cpp
-    src/widgets/quick_menu.cpp
-    src/ui/ui_picture.cpp
-    src/settings/continue_card.cpp
+    # widgets/: what draws over the game or the empty screen
     src/widgets/continue_panel.cpp
-    src/windows/core_config_window.cpp
-    src/windows/core_config_remap.cpp
-    src/windows/core_config_editors.cpp
-    src/widgets/ports_widget.cpp
     src/widgets/dvr_widget.cpp
     src/widgets/fps_meter.cpp
-    src/widgets/remap_widget.cpp
-    src/widgets/state_widget.cpp
     src/widgets/message_widget.cpp
     src/widgets/onscreen_pad.cpp
+    src/widgets/ports_widget.cpp
+    src/widgets/qr_view.cpp
+    src/widgets/quick_menu.cpp
+    src/widgets/remap_widget.cpp
+    src/widgets/state_widget.cpp
+    # net/: the network's piccolo side (processes without GUI)
+    src/net/core_update_all.cpp
+    src/net/guest_card.cpp
+    src/net/guest_session.cpp
+    src/net/headless.cpp
+    src/net/net_games.cpp
+    src/net/net_remote.cpp
+    src/net/pairing.cpp
+    src/net/share_browser.cpp
+    src/net/share_paths.cpp
+    src/net/speed_summary.cpp
+    # input/: input processes without GUI
+    src/input/bind_capture.cpp
+    src/input/macro_recorder.cpp
+    src/input/map_result.cpp
+    src/input/remap_prompt.cpp
+    src/input/touch_device.cpp
+    # settings/: piccolo's settings and the other small files it keeps
+    src/settings/continue_card.cpp
+    src/settings/piccolo_settings.cpp
+    src/settings/recent_games.cpp
+    src/settings/rewind_setup.cpp
+    src/settings/state_undo.cpp
+    # ui/: the UI's own core (the rest is in piccolo_logic, below)
+    src/ui/button_names.cpp
+    src/ui/ui.cpp
+    src/ui/ui_picture.cpp
+    src/ui/ui_toolkit_imgui.cpp
+    # platform/: what differs by platform (the per-platform files are added below)
+    src/platform/piccolo_window.cpp
+    src/platform/platform.cpp
 )
 if(ANDROID)
     # Android (hosts-common's cmake/android-toolchain.cmake, android/build-apk.sh):
