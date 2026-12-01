@@ -33,15 +33,8 @@
 #include "retro_ui.h"   // RetroUiMenu
 
 #include "retro_ui_font.h"
-
-// A finger dragging a list: it starts on a row (a button) too, and once it
-// has moved a few pixels it scrolls and the row's tap is dropped.
-struct MobileDrag
-{
-    bool  armed    = false;   // pressed inside the list
-    bool  dragging = false;   // moved far enough: scrolling
-    float moved    = 0.0f;    // retro pixels since the press
-};
+#include "touch_list.h"      // TouchDrag
+#include "touch_sidebar.h"   // TouchSidebar
 
 struct MobileHome
 {
@@ -49,9 +42,11 @@ struct MobileHome
     int32_t submenu     = 0;       // 0: the menus' names; else the menu open (its index in the menus)
     float   scroll      = 0.0f;    // HOME's list, retro pixels
     float   menu_scroll = 0.0f;    // the sidebar's
-    MobileDrag drag;               // HOME's list
+    TouchDrag drag;                // HOME's list
     int32_t selected = -1;         // the recent game tapped (games[]): its row shows RESUME, which starts it
-    MobileDrag menu_drag;          // the sidebar's
+    TouchDrag menu_drag;           // the sidebar's
+    TouchSidebar sidebar;          // the ☰ sidebar: it slides in each time it shows (78% upright, 62% sideways)
+    bool sidebar_was_shown = false;   // it showed last frame (it slides in when it starts showing)
 };
 
 // A recent game's two lines.

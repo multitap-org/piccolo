@@ -4,12 +4,13 @@
 #include <cstdio>
 #include <cstring>
 
-#include "imgui.h"
-#include "imgui_internal.h"   // ClearActiveID: a drag drops the row's tap
+#include <SDL3/SDL.h>   // SDL_GetTicks: the sidebar's slide
 
 #include "piccolo_text.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_MENU, _ROTATE
 #include "touch_header.h"
+#include "touch_list.h"
+#include "touch_sidebar.h"
 #include "touch_ui.h"
 
 // Layout, in retro pixels (piccoletto's HOME and quick menu).
@@ -17,18 +18,13 @@ constexpr float MARGIN       = 8.0f;
 constexpr float CARD_PADDING = 10.0f;
 constexpr float MAIN_BUTTON  = 36.0f;   // LOAD GAME
 constexpr float SMALL_BUTTON = 18.0f;   // CLEAR ALL
-constexpr float GAME_ROW     = 34.0f;   // a recent game: two lines
-constexpr float MENU_ROW     = 24.0f;   // an item in the sidebar
+constexpr float GAME_ROW     = TOUCH_ROW_TWO_LINES;   // a recent game: two lines
+constexpr float MENU_ROW     = TOUCH_ROW_ONE_LINE;    // an item in the sidebar
 constexpr float ROW_GAP      = 4.0f;
-constexpr float ROW_INSET    = 5.0f;    // RESUME inside a selected row
 constexpr float SECTION_GAP  = 8.0f;    // above a menu's name in the sidebar
 constexpr float SIDE_COLUMN  = 120.0f;  // landscape HOME: LOAD GAME's column
 constexpr int32_t HEADER_ICONS = 2;     // ROTATE, ☰
 constexpr float COVER_SHARE  = 0.55f;   // sideways: the CONTINUE picture's widest, of the screen's content
-
-// The sidebar's share of the screen's width (the mockup: 78% upright, 62% sideways).
-constexpr float MENU_WIDTH_PORTRAIT  = 0.78f;
-constexpr float MENU_WIDTH_LANDSCAPE = 0.62f;
 
 static bool landscape(const TouchUi* ui)
 {
@@ -47,112 +43,27 @@ static void page_label(const char* label, char* out, size_t out_size)
     }
 }
 
-constexpr float DRAG_START = 3.0f;   // retro pixels a finger moves before a press is a drag
-
-// Drag to scroll a list in (x, y, width, height); `content` its whole
-// height. Called after the list's rows: a press on a row that moves
-// DRAG_START scrolls instead, and the row (ImGui's active item) lets go, so
-// lifting the finger doesn't tap it.
-static void drag_scroll(const TouchUi* ui, MobileDrag* drag, float x, float y, float width, float height,
-                        float content, float* scroll)
-{
-    float scale = static_cast<float>(ui->scale);
-    bool inside = ImGui::IsMouseHoveringRect(ImVec2(x * scale, y * scale),
-                                             ImVec2((x + width) * scale, (y + height) * scale), false);
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-    {
-        drag->armed = inside;
-        drag->dragging = false;
-        drag->moved = 0.0f;
-    }
-    if (drag->armed && ImGui::IsMouseDown(ImGuiMouseButton_Left))
-    {
-        float delta = ImGui::GetIO().MouseDelta.y / scale;
-        if (!drag->dragging)
-        {
-            drag->moved += std::fabs(delta);
-            if (drag->moved >= DRAG_START)
-            {
-                drag->dragging = true;
-                ImGui::ClearActiveID();
-            }
-        }
-        if (drag->dragging)
-        {
-            *scroll -= delta;
-        }
-    }
-    else
-    {
-        drag->armed = false;
-        drag->dragging = false;
-    }
-    if (inside)
-    {
-        *scroll -= ImGui::GetIO().MouseWheel * 16.0f;
-    }
-    float most = content > height ? content - height : 0.0f;
-    *scroll = *scroll < 0.0f ? 0.0f : (*scroll > most ? most : *scroll);
-}
-
-// The keyboard's or gamepad's focus kept in view in a scrolled list: the
-// focused row was drawn at `focus` this frame; the scroll moves for the next.
-static void keep_focus_in_view(const TouchFocus* focus, float top, float height, float* scroll)
-{
-    if (!focus->has)
-    {
-        return;
-    }
-    float row_top = focus->y - ROW_GAP;
-    float row_bottom = focus->y + focus->height + ROW_GAP;
-    if (row_top < top)
-    {
-        *scroll -= top - row_top;
-    }
-    else if (row_bottom > top + height)
-    {
-        *scroll += row_bottom - (top + height);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // HOME
 
-// One recent game: its name, the core under it; tapping it starts it.
-// A recent game's row. A tap only selects it (Andrés: a game opening on a
-// tap is bound for mistakes, a scroll or a stray touch): the selected row is
-// outlined and has RESUME at its right, which starts the game (its
-// automatic state, if it has one). Returns the row tapped; *resume RESUME.
+// A recent game's row: its name, the core under it. A tap only selects it
+// (Andrés: a game opening on a tap is bound for mistakes, a scroll or a
+// stray touch): the selected row is outlined and has RESUME at its right,
+// which starts the game (its automatic state, if it has one). Returns the
+// row tapped; *resume RESUME.
 static bool draw_game(const TouchUi* ui, const MobileGameRow* game, int32_t index, float x, float y, float width,
                       bool selected, const char* resume_label, bool* resume)
 {
-    const RetroUiPalette* palette = &ui->palette;
     char id[32];
-    float row_width = width;
-    if (selected)
-    {
-        float button_width = touch_ui_text_width(ui, resume_label, TouchText::normal) + 16.0f;
-        float button_x = x + width - ROW_INSET - button_width;
-        row_width = button_x - ROW_INSET - x;
-        touch_ui_rect(ui, x, y, width, GAME_ROW, palette->panel_face);   // under RESUME
-        std::snprintf(id, sizeof(id), "##resume%d", static_cast<int>(index));
-        *resume = touch_ui_button(ui, id, button_x, y + ROW_INSET, button_width, GAME_ROW - 2.0f * ROW_INSET,
-                                  resume_label, TouchButton::primary, TouchText::normal);
-    }
     std::snprintf(id, sizeof(id), "##game%d", static_cast<int>(index));
-    bool tapped = touch_ui_button(ui, id, x, y, row_width, GAME_ROW, nullptr, TouchButton::card, TouchText::normal);
-    if (selected)
-    {
-        touch_ui_outline(ui, x, y, width, GAME_ROW, 1.0f, palette->highlight);
-    }
-    // A long name is cut at the row's edge (RESUME's, when selected).
-    touch_ui_push_clip(ui, x, y, row_width - CARD_PADDING * 0.5f, GAME_ROW);
-    float line = y + 7.0f;
-    touch_ui_text(ui, x + CARD_PADDING, line, game->name, palette->text_highlight, TouchText::normal);
-    line += touch_ui_text_height(ui, TouchText::normal) + 5.0f;
-    touch_ui_text(ui, x + CARD_PADDING, line, game->core, palette->text_disabled, TouchText::normal);
-    touch_ui_pop_clip();
-    return tapped;
+    TouchRow row;
+    row.name = game->name;
+    row.detail = game->core;
+    row.selected = selected;
+    row.action = resume_label;
+    TouchRowTap tap = touch_ui_row(ui, id, x, y, width, GAME_ROW, &row);
+    *resume = tap == TouchRowTap::action;
+    return tap == TouchRowTap::row;
 }
 
 // No recent games: one card that says so, LOAD GAME as its button
@@ -209,8 +120,8 @@ static void draw_games(MobileHome* home, const TouchUi* ui, const MobileHomeStat
             action->picked = state->first_game_id + i;
         }
     }
-    keep_focus_in_view(&focus, y, height, &home->scroll);
-    drag_scroll(ui, &home->drag, x, y, width, height, content, &home->scroll);
+    touch_ui_keep_focus_in_view(&focus, y, height, &home->scroll);
+    touch_ui_drag_scroll(ui, &home->drag, x, y, width, height, content, &home->scroll);
     touch_ui_pop_clip();
 }
 
@@ -382,11 +293,10 @@ static void draw_home(MobileHome* home, const TouchUi* ui, const MobileHomeState
 // A row with a name and ▶ at its right: opens that menu's items.
 static bool draw_menu_row(const TouchUi* ui, const char* id, const char* label, float x, float y, float width)
 {
-    bool tapped = touch_ui_button(ui, id, x, y, width, MENU_ROW, label, TouchButton::card, TouchText::normal);
-    float arrow_width = touch_ui_text_width(ui, PIXEL_FONT_UTF8_ARROW_RIGHT, TouchText::normal);
-    touch_ui_text(ui, x + width - CARD_PADDING - arrow_width, touch_ui_centered_text_y(ui, y, MENU_ROW, TouchText::normal),
-                  PIXEL_FONT_UTF8_ARROW_RIGHT, ui->palette.text_disabled, TouchText::normal);
-    return tapped;
+    TouchRow row;
+    row.name = label;
+    row.opens = true;
+    return touch_ui_row(ui, id, x, y, width, MENU_ROW, &row) == TouchRowTap::row;
 }
 
 // One menu's items, a row each; a greyed item is drawn dim and takes no
@@ -394,7 +304,6 @@ static bool draw_menu_row(const TouchUi* ui, const char* id, const char* label, 
 // item's id.
 static float draw_menu_items(const TouchUi* ui, const RetroUiMenu* menu, float x, float y, float width, int32_t* picked)
 {
-    const RetroUiPalette* palette = &ui->palette;
     for (int32_t i = 0; i < menu->item_count; i++)
     {
         const RetroUiMenuItem* item = &menu->items[i];
@@ -405,68 +314,48 @@ static float draw_menu_items(const TouchUi* ui, const RetroUiMenu* menu, float x
         }
         char label[200];
         page_label(item->label, label, sizeof(label));
-        if (!item->enabled)
+        char id[32];
+        std::snprintf(id, sizeof(id), "##item%d", static_cast<int>(i));
+        TouchRow row;
+        row.name = label;
+        row.enabled = item->enabled;
+        if (touch_ui_row(ui, id, x, y, width, MENU_ROW, &row) == TouchRowTap::row)
         {
-            touch_ui_rect(ui, x, y, width, MENU_ROW, palette->panel_face);
-            touch_ui_text(ui, x + CARD_PADDING, touch_ui_centered_text_y(ui, y, MENU_ROW, TouchText::normal), label,
-                          palette->text_disabled, TouchText::normal);
-        }
-        else
-        {
-            char id[32];
-            std::snprintf(id, sizeof(id), "##item%d", static_cast<int>(i));
-            if (touch_ui_button(ui, id, x, y, width, MENU_ROW, label, TouchButton::card, TouchText::normal))
-            {
-                *picked = item->id;
-            }
+            *picked = item->id;
         }
         y += MENU_ROW + ROW_GAP;
     }
     return y;
 }
 
-static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, MobileHomeAction* action)
+static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, uint64_t now_ms,
+                         MobileHomeAction* action)
 {
-    const RetroUiPalette* palette = &ui->palette;
-    float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
-    bool wide = landscape(ui);
-    float side_width = std::floor(width * (wide ? MENU_WIDTH_LANDSCAPE : MENU_WIDTH_PORTRAIT));
-    float side_x = width - side_width;
     int32_t open = home->submenu > 0 && home->submenu < state->menu_count ? home->submenu : 0;
 
-    // The rest of the screen dimmed: a tap there closes it.
-    bool held = false;
-    if (touch_ui_area(ui, "##menu_outside", 0.0f, 0.0f, side_x, height, &held, TouchNav::taps_only))
+    // It slides in over the screen, dimmed: a tap there closes it.
+    float side_x = 0.0f;
+    float side_width = 0.0f;
+    if (touch_sidebar_begin(ui, "##mobile_menu", &home->sidebar, now_ms, &side_x, &side_width))
     {
         action->close_menu = true;
     }
-    touch_ui_rect(ui, 0.0f, 0.0f, side_x, height, 0x99000000u);
-    touch_ui_rect(ui, side_x, 0.0f, side_width, height, palette->background);
 
     // Its header where the screen's is: MENU, or ◀ and the open menu's name;
     // › at the right closes it.
-    float header_y = touch_header_y(ui);
-    float title_x = side_x + MARGIN + 4.0f;
-    const char* title = piccolo_text(state->strings, Str::mobile_menu);
-    if (open > 0)
+    const char* title = open > 0 ? state->menus[open].label : piccolo_text(state->strings, Str::mobile_menu);
+    TouchSidebarTap header = touch_sidebar_header(ui, side_x, side_width, title, open > 0);
+    if (header == TouchSidebarTap::back)
     {
-        if (touch_ui_button(ui, "##menu_back", side_x + MARGIN - 2.0f, header_y, TOUCH_HEADER_ICON, TOUCH_HEADER_ICON,
-                            PIXEL_FONT_UTF8_ARROW_LEFT, TouchButton::plain, TouchText::big))
-        {
-            action->submenu_back = true;
-        }
-        title_x = side_x + MARGIN + TOUCH_HEADER_ICON + 2.0f;
-        title = state->menus[open].label;
+        action->submenu_back = true;
     }
-    touch_ui_text(ui, title_x, touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big), title,
-                  palette->text_highlight, TouchText::big);
-    if (touch_header_icon(ui, "##menu_close", 0, 1, PIXEL_FONT_UTF8_ARROW_RIGHT))
+    else if (header == TouchSidebarTap::close)
     {
         action->close_menu = true;
     }
 
-    float top = touch_header_bottom(ui) + 4.0f;
+    float top = touch_sidebar_top(ui);
     float list_height = height - top;
     float x = side_x + MARGIN;
     float row_width = side_width - 2.0f * MARGIN;
@@ -513,9 +402,10 @@ static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeSt
         }
     }
     float content = y + home->menu_scroll - top + MARGIN;
-    keep_focus_in_view(&focus, top, list_height, &home->menu_scroll);
-    drag_scroll(ui, &home->menu_drag, side_x, top, side_width, list_height, content, &home->menu_scroll);
+    touch_ui_keep_focus_in_view(&focus, top, list_height, &home->menu_scroll);
+    touch_ui_drag_scroll(ui, &home->menu_drag, side_x, top, side_width, list_height, content, &home->menu_scroll);
     touch_ui_pop_clip();
+    touch_sidebar_end();
 }
 
 // ---------------------------------------------------------------------------
@@ -528,6 +418,14 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
     {
         home->selected = -1;   // a game runs (the list changes when it closes), or the list got shorter
     }
+    // The sidebar slides in whenever it starts showing: from ☰, over a
+    // paused game, or MENU > DEBUG's preview.
+    uint64_t now_ms = SDL_GetTicks();
+    if (state->menu_shown && !home->sidebar_was_shown)
+    {
+        touch_sidebar_open(&home->sidebar, now_ms);
+    }
+    home->sidebar_was_shown = state->menu_shown;
     if (!state->home_shown && !state->menu_shown)
     {
         return;
@@ -544,9 +442,7 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
     }
     if (state->menu_shown)
     {
-        touch_ui_begin_overlay(&ui, "##mobile_menu");
-        draw_sidebar(home, &ui, state, action);
-        touch_ui_end_screen();
+        draw_sidebar(home, &ui, state, now_ms, action);   // its own overlay
     }
 }
 
