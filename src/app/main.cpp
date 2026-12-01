@@ -375,15 +375,65 @@ static void app_name_this_device()
     }
 }
 
+// What the command line asked for.
+//
+// Desktop testing of the phone UI (Andrés, 2026-11-25): --mobile opens a
+// phone-shaped window with HOME, ☰ and the windows as pages (Android
+// always has them); --landscape turns it on its side (ROTATE does too).
+// --menu NAME runs a menu item at start, by its log name (menus.cpp:
+// SOUND, LOAD_GAME); --phone-menu opens ☰; --continue-preview CASE shows
+// DEBUG's fake CONTINUE card (resume, no_states, newer_save, vertical).
+// For trying screens out.
+struct AppOptions
+{
+    const char* link = nullptr;               // a piccolo:// link among the arguments (app_links_from_args)
+    bool        mobile = false;               // --mobile
+    bool        landscape = false;            // --landscape
+    bool        phone_menu = false;           // --phone-menu
+    const char* start_menu = nullptr;         // --menu NAME
+    const char* continue_preview = nullptr;   // --continue-preview CASE
+};
+
+// Reads the arguments (pointers into argv: they last as long as the program).
+static void parse_options(int argc, char** argv, AppOptions* options)
+{
+    options->link = app_links_from_args(argc, argv, "piccolo");
+    for (int i = 1; i < argc; i++)
+    {
+        if (std::strcmp(argv[i], "--mobile") == 0)
+        {
+            options->mobile = true;
+        }
+        else if (std::strcmp(argv[i], "--landscape") == 0)
+        {
+            options->landscape = true;
+        }
+        else if (std::strcmp(argv[i], "--phone-menu") == 0)
+        {
+            options->phone_menu = true;
+        }
+        else if (std::strcmp(argv[i], "--menu") == 0 && i + 1 < argc)
+        {
+            options->start_menu = argv[i + 1];
+            i++;
+        }
+        else if (std::strcmp(argv[i], "--continue-preview") == 0 && i + 1 < argc)
+        {
+            options->continue_preview = argv[i + 1];
+            i++;
+        }
+    }
+}
+
 // Everything piccolo needs before its loop: the link hand-over, the window,
 // the settings and the other files, shaders, controllers, sound. False when
 // piccolo can't go on (or handed its link to the copy already running:
 // link_handed_over); app_shutdown() then undoes what was made.
-static bool app_startup(App* app, int argc, char** argv)
+static bool app_startup(App* app, const AppOptions* options)
 {
     // A launch with a piccolo:// link hands it to the copy already running
     // and quits before any window; otherwise this copy takes the links.
-    if (!app_links_start(&app->links, "piccolo", app_links_from_args(argc, argv, "piccolo")))
+    if (!app_links_start(&app->links, "piccolo", options->link))
     {
         app->link_handed_over = true;
         return false;
@@ -399,41 +449,18 @@ static bool app_startup(App* app, int argc, char** argv)
     config.icons      = app_icon_images;
     config.icon_count = app_icon_image_count;
 
-    // Desktop testing of the phone UI (Andrés, 2026-11-25): --mobile opens a
-    // phone-shaped window with HOME, ☰ and the windows as pages (Android
-    // always has them); --landscape turns it on its side (ROTATE does too).
-    // --menu NAME runs a menu item at start, by its log name (menus.cpp:
-    // SOUND, LOAD_GAME); --phone-menu opens ☰; --continue-preview CASE shows
-    // DEBUG's fake CONTINUE card (resume, no_states, newer_save, vertical).
-    // For trying screens out.
-    bool landscape = false;
-    const char* start_menu = nullptr;
-    const char* continue_preview = nullptr;
-    for (int i = 1; i < argc; i++)
+    // The options (parse_options) that change how piccolo starts.
+    bool landscape = options->landscape;
+    const char* start_menu = options->start_menu;
+    const char* continue_preview = options->continue_preview;
+    if (options->mobile)
     {
-        if (std::strcmp(argv[i], "--mobile") == 0)
-        {
-            app->phone_ui = true;
-            app->window.phone_window = !PICCOLO_MOBILE;
-        }
-        else if (std::strcmp(argv[i], "--landscape") == 0)
-        {
-            landscape = true;
-        }
-        else if (std::strcmp(argv[i], "--phone-menu") == 0)
-        {
-            app->input_state.mobile_home.menu_open = true;
-        }
-        else if (std::strcmp(argv[i], "--menu") == 0 && i + 1 < argc)
-        {
-            start_menu = argv[i + 1];
-            i++;
-        }
-        else if (std::strcmp(argv[i], "--continue-preview") == 0 && i + 1 < argc)
-        {
-            continue_preview = argv[i + 1];
-            i++;
-        }
+        app->phone_ui = true;
+        app->window.phone_window = !PICCOLO_MOBILE;
+    }
+    if (options->phone_menu)
+    {
+        app->input_state.mobile_home.menu_open = true;
     }
     if (app->window.phone_window)
     {
@@ -731,7 +758,9 @@ int main(int argc, char** argv)
 
     // The session, catalog and file picker are large (paths, file lists): off the stack.
     App* app = new App{};
-    bool started = app_startup(app, argc, argv);
+    AppOptions options;
+    parse_options(argc, argv, &options);
+    bool started = app_startup(app, &options);
     if (started)
     {
         app->running = true;
