@@ -95,3 +95,9 @@ constexpr uint64_t PICCOLO_REWIND_AUTO_MEMORY_MEGABYTES = 256;
 // localtime_r elsewhere: the arguments differ and each exists on one side
 // only). False when the time cannot be converted.
 bool platform_local_time(std::time_t time, std::tm* out);
+
+// This machine's host name into `out` (GetComputerNameA on Windows,
+// gethostname elsewhere), always ended, cut to fit `capacity`. False, and
+// `out` empty, when there is none to show: Android and the browser have no
+// host name worth showing, and the call can fail.
+bool platform_host_name(char* out, size_t capacity);

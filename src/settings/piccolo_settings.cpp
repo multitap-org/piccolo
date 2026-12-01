@@ -200,6 +200,12 @@ constexpr uint32_t TIMING_COUNT = sizeof(TIMING_VALUES) / sizeof(TIMING_VALUES[0
 
 constexpr int32_t CROP_MAX = 128;   // core pixels per edge
 
+// The device name's default (NET > NAME). It starts as PICCOLO and app startup
+// replaces it with "HOSTNAME (piccolo)" before the settings are created, so the
+// table can point at it: settings_get returns this pointer for a name nobody
+// saved. Room for the longest device name the network carries.
+static char g_default_net_name[PICCOLO_DEVICE_NAME_SIZE] = "PICCOLO";
+
 static const SettingDescriptor SETTINGS[] = {
     // General (global-only)
     {.key = PICCOLO_LANGUAGE, .type = SettingType::enumeration, .default_value = "auto", .values = LANGUAGE_VALUES,
@@ -278,7 +284,7 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_net_enabled), .help = text_id(Str::setting_net_enabled_help)},
     {.key = PICCOLO_NET_PORT, .type = SettingType::integer, .default_value = "55420", .min = 1024, .max = 65535,
      .label = text_id(Str::setting_net_port), .help = text_id(Str::setting_net_port_help)},
-    {.key = PICCOLO_NET_NAME, .type = SettingType::text, .default_value = "PICCOLO",
+    {.key = PICCOLO_NET_NAME, .type = SettingType::text, .default_value = g_default_net_name,
      .label = text_id(Str::setting_net_name), .help = text_id(Str::setting_net_name_help)},
     // Off by default: on, piccolo tells the beacon server it's here (Andrés
     // decides the default). beacon.get-piccolo.app = NET_BEACON_DEFAULT_SERVER.
@@ -613,6 +619,66 @@ static const SettingDescriptor SETTINGS[] = {
 };
 static_assert(sizeof(PICCOLO_INPUT_PORT_DEVICES) / sizeof(PICCOLO_INPUT_PORT_DEVICES[0]) == INPUT_PORT_COUNT,
               "one device setting per input port");
+
+// The bytes of `text` that fit `limit` without leaving a UTF-8 character in
+// half: the first byte left out is a continuation byte when one straddles.
+static size_t utf8_fit(const char* text, size_t limit)
+{
+    size_t length = std::strlen(text);
+    if (length <= limit)
+    {
+        return length;
+    }
+    size_t cut = limit;
+    while (cut > 0 && (static_cast<uint8_t>(text[cut]) & 0xC0u) == 0x80u)
+    {
+        cut--;
+    }
+    return cut;
+}
+
+void piccolo_default_name(const char* host_name, char* out, size_t capacity)
+{
+    static const char SUFFIX[] = " (piccolo)";
+    if (capacity == 0)
+    {
+        return;
+    }
+    out[0] = '\0';
+    size_t suffix = sizeof(SUFFIX) - 1;
+    size_t host = 0;
+    while (host_name[host] != '\0' && host_name[host] != '.')
+    {
+        host++;   // (the first label: "kitchen.local" is KITCHEN)
+    }
+    if (host == 0 || capacity <= suffix + 1)
+    {
+        return;
+    }
+    // Copy at most the room there is: a host name can be longer than anything we keep.
+    char label[PICCOLO_DEVICE_NAME_SIZE] = {};
+    std::snprintf(label, sizeof(label), "%.*s", static_cast<int>(host), host_name);
+    size_t kept = utf8_fit(label, capacity - 1 - suffix);
+    for (size_t i = 0; i < kept; i++)
+    {
+        if (label[i] >= 'a' && label[i] <= 'z')
+        {
+            label[i] = static_cast<char>(label[i] - 'a' + 'A');
+        }
+    }
+    std::snprintf(out, capacity, "%.*s%s", static_cast<int>(kept), label, SUFFIX);
+}
+
+void piccolo_settings_set_default_name(const char* name)
+{
+    if (name[0] == '\0')
+    {
+        return;
+    }
+    size_t bytes = utf8_fit(name, sizeof(g_default_net_name) - 1);
+    std::memcpy(g_default_net_name, name, bytes);
+    g_default_net_name[bytes] = '\0';
+}
 
 const SettingDescriptor* piccolo_settings_table()
 {
