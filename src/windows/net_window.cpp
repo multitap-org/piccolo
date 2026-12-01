@@ -727,6 +727,20 @@ static int32_t link_device(const NetShareLinkStatus* status, const uint8_t* key)
     return -1;
 }
 
+// A device with `key` is connected to us right now (the NetAccess side).
+static bool access_connected(const NetAccess* access, const uint8_t* key)
+{
+    for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
+    {
+        const NetAccessPeer* peer = &access->peers[i];
+        if (peer->state == NetAccessPeerState::authorized && std::memcmp(peer->key, key, NET_KEY_SIZE) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAccess* access, NetShareLink* link,
                       const NetShareLinkStatus* link_status)
 {
@@ -746,13 +760,19 @@ bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAcce
         {
             net_share_link_set_grants(link, static_cast<uint32_t>(linked), action->grants);
         }
-        if (device >= 0 && action->forget)
+        // FORGET tells the device whenever it can be told (review n15): a
+        // device connected to us is told by the NetAccess; otherwise SHARE's
+        // connection tells it if it's connected there or answers on this
+        // network (it connects to tell it), else it's forgotten here only.
+        // Either side's change reaches the other through the file.
+        bool connected_here = device >= 0 && access_connected(access, action->key);
+        if (device >= 0 && action->forget && (connected_here || linked < 0))
         {
             net_access_remove_device(access, static_cast<uint32_t>(device));   // tells it, if connected
         }
         else if (linked >= 0 && action->forget)
         {
-            net_share_link_forget_host(link, static_cast<uint32_t>(linked));
+            net_share_link_forget_host_reachable(link, static_cast<uint32_t>(linked));
         }
     }
     // DISCONNECT names a connection as drawn: closed only if it's still that

@@ -40,6 +40,18 @@ Str pairing_refusal_text(NetClientRefusal refusal)
     return text_for_key(net_client_refusal_key(refusal), Str::net_refused_connection);
 }
 
+Str pairing_try_refusal_text(NetClientRefusal refusal)
+{
+    // Welcomed without a code by a device whose key we don't have: it still
+    // lists us (a FORGET here it never heard of), so it didn't ask for the
+    // code, and its key can't be trusted without it.
+    if (refusal == NetClientRefusal::unknown_host)
+    {
+        return Str::pair_remove_first;
+    }
+    return pairing_refusal_text(refusal);
+}
+
 Str pairing_notice_text(const Pairing* pairing)
 {
     switch (pairing->notice)
@@ -47,7 +59,7 @@ Str pairing_notice_text(const Pairing* pairing)
     case PairNotice::timed_out:
         return Str::pair_timed_out;
     case PairNotice::refused:
-        return pairing_refusal_text(pairing->refusal);
+        return pairing_try_refusal_text(pairing->refusal);
     case PairNotice::too_many_wrong:
         return Str::net_refused_wrong_code;   // the same words the typer gets (piccoletto's too)
     case PairNotice::none:

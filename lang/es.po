@@ -4604,6 +4604,10 @@ msgctxt "pair_failed"
 msgid "PAIRING FAILED"
 msgstr "NO SE PUDO VINCULAR"
 
+msgctxt "pair_remove_first"
+msgid "REMOVE THIS DEVICE ON IT FIRST"
+msgstr "QUITA ESTE DISPOSITIVO EN ÉL PRIMERO"
+
 msgctxt "pair_close"
 msgid "CLOSE"
 msgstr "CERRAR"

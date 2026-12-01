@@ -1228,6 +1228,7 @@ pair_close = CLOSE
 pair_card_accept = TO ACCEPT
 pair_timed_out = PAIRING TIMED OUT
 pair_failed = PAIRING FAILED
+pair_remove_first = REMOVE THIS DEVICE ON IT FIRST
 
 # Browser frontend (emulator chooser, game page and FILES panel)
 web_page_title = piccolo: play

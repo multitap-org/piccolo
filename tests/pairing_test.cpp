@@ -373,6 +373,13 @@ static void test_texts()
     check(pairing_refusal_text(NetClientRefusal::guest_link) == Str::net_refused_guest_link, "text: guest link");
     check(pairing_refusal_text(NetClientRefusal::guest_kicked) == Str::net_refused_guest_kicked, "text: guest kicked");
     check(pairing_refusal_text(NetClientRefusal::none) == Str::net_refused_connection, "text: no reason");
+    // PAIR A DEVICE: a device that still lists us (we forgot it, it wasn't told) asks to be cleared there.
+    check(pairing_try_refusal_text(NetClientRefusal::unknown_host) == Str::pair_remove_first, "try: still known there");
+    check(pairing_try_refusal_text(NetClientRefusal::refused) == Str::net_refused_refused, "try: other reasons as they are");
+    Pairing known;
+    known.notice = PairNotice::refused;
+    known.refusal = NetClientRefusal::unknown_host;
+    check(pairing_notice_text(&known) == Str::pair_remove_first, "try: the card says it too");
 }
 
 static NetShareLinkFound found_at(const char* name, const char* ip, uint16_t port)

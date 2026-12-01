@@ -35,7 +35,7 @@
 // Every waiting step gives up after PAIRING_WAIT_MS (5 minutes at most): back
 // to its start, with the timed-out notice. PAIR A DEVICE refused by the other
 // side keeps the reason (`refusal`): its notice and the list say it in words
-// (pairing_refusal_text); without a reason it is the failed notice.
+// (pairing_try_refusal_text); without a reason it is the failed notice.
 //
 // The network's events change only this struct. What the window does about
 // them (opening on a pairing, closing when the shown code expires) it learns
@@ -168,7 +168,12 @@ constexpr uint32_t PAIRING_EXPIRED_SHOWN = 1u << 2;     // our shown code (ended
 // (net_client_refusal_key), the keys piccoletto uses too, so the words can't
 // drift. `none` (and a key strings.txt lacks) falls back to COULDN'T CONNECT.
 Str pairing_refusal_text(NetClientRefusal refusal);
-// The notice's words (its card): for `refused`, the refusal's.
+// Why a PAIR A DEVICE try ended: the refusal's words, except unknown_host,
+// which there means the device still lists this one (we forgot it, it
+// wasn't told): REMOVE THIS DEVICE ON IT FIRST, piccoletto's words.
+Str pairing_try_refusal_text(NetClientRefusal refusal);
+// The notice's words (its card): for `refused`, the try's
+// (pairing_try_refusal_text).
 Str pairing_notice_text(const Pairing* pairing);
 
 // --- The state ---------------------------------------------------------------

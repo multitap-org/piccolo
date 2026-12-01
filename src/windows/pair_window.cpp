@@ -230,7 +230,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
         // Why the last try ended, until the next one (its card goes in seconds).
         if (pairing->refusal != NetClientRefusal::none)
         {
-            retro_ui_dim_text_wrapped_at(piccolo_text(strings, pairing_refusal_text(pairing->refusal)), 0.0f);
+            retro_ui_dim_text_wrapped_at(piccolo_text(strings, pairing_try_refusal_text(pairing->refusal)), 0.0f);
         }
         uint32_t row = 0;
         for (size_t i = 0; i < link->found.size(); i++)
