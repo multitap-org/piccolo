@@ -7,6 +7,7 @@
 #include "net_trust.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_LINK
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_ui.h"
@@ -474,51 +475,6 @@ static void draw_connected(const DeviceColumns* columns, const NetWindowState* s
 
 // --- Drawing: DEVICES, PAIRED DEVICES ---------------------------------------
 
-// A device's own beacon: a chain link (two rings), drawn in pixels as the
-// font's are (the pixel font has no link glyph), the beacon's URL in its
-// tooltip (Andrés, 2026-12-01: "es un URL, talvez un glyph de link y si se
-// hace hover en el tooltip").
-static const char* const LINK_GLYPH[4] = {
-    ".##..##.",
-    "#..##..#",
-    "#..##..#",
-    ".##..##.",
-};
-constexpr int32_t LINK_GLYPH_WIDTH = 8;
-constexpr int32_t LINK_GLYPH_HEIGHT = 4;
-
-// One of the font's pixels (its cell is 8 tall), in window pixels.
-static float link_glyph_block()
-{
-    float block = std::floor(retro_ui_font_size() / 8.0f);
-    return block < 1.0f ? 1.0f : block;
-}
-
-static float link_glyph_width()
-{
-    return link_glyph_block() * static_cast<float>(LINK_GLYPH_WIDTH);
-}
-
-static void draw_link_glyph(const char* url)
-{
-    float block = link_glyph_block();
-    retro_ui_canvas(block * static_cast<float>(LINK_GLYPH_WIDTH), retro_ui_font_size());
-    uint32_t ink = retro_ui_palette()->text;
-    for (int32_t row = 0; row < LINK_GLYPH_HEIGHT; row++)
-    {
-        for (int32_t column = 0; column < LINK_GLYPH_WIDTH; column++)
-        {
-            if (LINK_GLYPH[row][column] == '#')
-            {
-                // Rows 2..5 of the 8-row cell: where a letter's middle is.
-                retro_ui_canvas_rect(block * static_cast<float>(column), block * static_cast<float>(row + 2), block, block,
-                                     ink);
-            }
-        }
-    }
-    retro_ui_item_tooltip(url);
-}
-
 // One PAIRED DEVICES card (the pairing v3 page):
 //
 //   KITCHEN PC  PICCOLO  UNSIGNED BUILD  (a link glyph: its own beacon)
@@ -546,7 +502,7 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     }
     if (!record->beacon.empty())
     {
-        chips += link_glyph_width() + retro_ui_item_spacing();
+        chips += retro_ui_text_width(PIXEL_FONT_UTF8_LINK) + retro_ui_item_spacing();
     }
     float name_width = width - chips > width * 0.4f ? width - chips : width * 0.4f;
     draw_card_name(light, record->name.c_str(), name_width);
@@ -563,7 +519,11 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     if (!record->beacon.empty())
     {
         retro_ui_same_line();
-        draw_link_glyph(record->beacon.c_str());   // it is reached through its own beacon: hover for the URL
+        // It is reached through its own beacon: a link glyph, the URL in its
+        // tooltip (Andrés, 2026-12-01: "es un URL, talvez un glyph de link y
+        // si se hace hover en el tooltip").
+        retro_ui_text(PIXEL_FONT_UTF8_LINK);
+        retro_ui_item_tooltip(record->beacon.c_str());
     }
     retro_ui_set_cursor_x(x);
     // GRANTED HERE: what the device uses (its kind tells) and we offer, plus
