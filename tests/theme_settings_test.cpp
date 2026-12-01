@@ -16,7 +16,6 @@
 
 #include "host_fs.h"
 #include "piccolo_settings.h"
-#include "platform.h"
 #include "retro_ui_theme.h"
 
 static int g_failures = 0;
@@ -201,28 +200,6 @@ int main(int argc, char** argv)
     piccolo_settings_compact_game_folders(&settings);
     check(!settings.dirty, "an already compact list is not marked dirty");
 
-    // The device name's default: the host name, capitals, " (piccolo)".
-    char name[64];
-    piccolo_default_name("kitchen", name, sizeof(name));
-    check(std::strcmp(name, "KITCHEN (piccolo)") == 0, "default name: host name, capitals, suffix");
-    piccolo_default_name("desktop.local", name, sizeof(name));
-    check(std::strcmp(name, "DESKTOP (piccolo)") == 0, "default name: only the first label");
-    piccolo_default_name("a-very-long-machine-name-indeed-and-then-some-more-and-more-and-more", name, sizeof(name));
-    check(std::strlen(name) <= 63 && std::strcmp(name + std::strlen(name) - 10, " (piccolo)") == 0 &&
-              std::strncmp(name, "A-VERY-LONG-MACHINE-NAME", 24) == 0,
-          "default name: a long host name is cut, the suffix stays");
-    char small[16];
-    piccolo_default_name("0123456789\xC3\xB1x", small, sizeof(small));   // 5 bytes fit: 2-byte char would end at 11 > 5
-    check(std::strcmp(small, "01234 (piccolo)") == 0, "default name: cut at a character boundary");
-    piccolo_default_name("0123\xC3\xB1x", small, sizeof(small));   // the character straddles the limit of 5
-    check(std::strcmp(small, "0123 (piccolo)") == 0, "default name: a character cut in half is dropped");
-    piccolo_default_name("", name, sizeof(name));
-    check(name[0] == '\0', "default name: no host name, no name");
-    piccolo_default_name(".local", name, sizeof(name));
-    check(name[0] == '\0', "default name: nothing before the dot, no name");
-    piccolo_default_name("kitchen", small, 10);
-    check(small[0] == '\0', "default name: no room, no name");
-
     // The table's default follows piccolo_settings_set_default_name.
     {
         Settings names;
@@ -235,14 +212,6 @@ int main(int argc, char** argv)
               "names: the default is the host's");
         check(settings_init(&names, piccolo_settings_table(), piccolo_settings_count()), "names: still valid");
     }
-
-    // The platform's (Linux here): some name, and it fits what was asked.
-    char host[64];
-    bool found = platform_host_name(host, sizeof(host));
-    check(found == (host[0] != '\0') && std::strlen(host) < sizeof(host), "platform: a host name or nothing, within the buffer");
-    char tiny[4];
-    platform_host_name(tiny, sizeof(tiny));
-    check(std::strlen(tiny) <= 3, "platform: a small buffer is ended");
 
     if (g_failures == 0)
     {

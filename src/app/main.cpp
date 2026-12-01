@@ -66,6 +66,7 @@
 #include "localization.h"
 #include "menus.h"
 #include "net_content.h"
+#include "net_device_info.h"
 #include "net_stream.h"
 #include "net_trust.h"
 #include "onscreen_pad.h"
@@ -366,11 +367,9 @@ static_assert(PICCOLO_DEVICE_NAME_SIZE == NET_DEVICE_NAME_MAX + 1, "the default 
 
 static void app_name_this_device()
 {
-    char host_name[PICCOLO_DEVICE_NAME_SIZE];
     char name[PICCOLO_DEVICE_NAME_SIZE];
-    if (platform_host_name(host_name, sizeof(host_name)))
+    if (net_device_default_name_here(NetAppKind::piccolo, name, sizeof(name)))
     {
-        piccolo_default_name(host_name, name, sizeof(name));
         piccolo_settings_set_default_name(name);
     }
 }
