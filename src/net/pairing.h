@@ -33,7 +33,9 @@
 //             once it says)
 //
 // Every waiting step gives up after PAIRING_WAIT_MS (5 minutes at most): back
-// to its start, with the timed-out notice. PAIR A DEVICE refused by the other
+// to its start, with the timed-out notice. PAIR A DEVICE's wait is timed here
+// (pairing_expire), from the press; GENERATE PAIRING CODE's request and shown
+// code by the NetAccess, whose events end them. PAIR A DEVICE refused by the other
 // side keeps the reason (`refusal`): its notice and the list say it in words
 // (pairing_try_refusal_text); without a reason it is the failed notice.
 //
@@ -53,6 +55,10 @@
 #include "piccolo_strings.h"   // generated: enum class Str (the texts are ids here, no GUI)
 
 constexpr uint64_t PAIRING_WAIT_MS = static_cast<uint64_t>(NET_PAIR_WAIT_SECONDS) * 1000;   // a waiting step gives up after this (net_pairing.h)
+// A request gone this close to PAIRING_WAIT_MS after its last ask is taken
+// for the NetAccess's time-out (pairing_request_gone): the event reaches us a
+// little after the NetAccess's clock started (a frame, a busy loop).
+constexpr uint64_t PAIRING_REQUEST_EXPIRY_SLACK_MS = 5000;
 // GENERATE PAIRING CODE's ticks before anyone typed it (the mockup's): all we
 // offer but GAMEPAD (someone across the internet playing with our pads is
 // rarely what's meant).
@@ -83,7 +89,6 @@ struct PairShown
     bool     active = false;
     char     code[NET_PAIR_CODE_DIGITS + 1] = {};
     NetCaps  grants = PAIRING_SHOWN_DEFAULT;
-    uint64_t since_ms = 0;
     // Why the last code went by itself (timed_out, too_many_wrong; none: no
     // code went): the window stays on it, says so (PAIRING TIMED OUT) and
     // offers NEW CODE instead of making one at once.
@@ -103,7 +108,8 @@ struct PairRequest
     NetCaps     uses = 0;
     char        code[NET_PAIR_CODE_DIGITS + 1] = {};
     NetCaps     grants = 0;        // the ticks
-    uint64_t    since_ms = 0;      // when it came (pairing_follow stamps it): its card, its timeout
+    uint64_t    since_ms = 0;      // when it came: its card slides in from then
+    uint64_t    asked_ms = 0;      // its last ask (a new code too): the NetAccess's wait restarts there
 };
 
 // Bits of Pairing::news.
@@ -168,11 +174,6 @@ enum class PairingFollowed : uint8_t
     failed,       // PAIR A DEVICE went back to its list (PAIRING FAILED): the window's picks go too
 };
 
-// Bits pairing_expire returns: the steps that timed out.
-constexpr uint32_t PAIRING_EXPIRED_DEVICE = 1u << 0;    // PAIR A DEVICE's typing / checking (back to its list)
-constexpr uint32_t PAIRING_EXPIRED_REQUEST = 1u << 1;   // a request (refused)
-constexpr uint32_t PAIRING_EXPIRED_SHOWN = 1u << 2;     // our shown code (ended: PairShown::gone says so)
-
 // --- Texts ---------------------------------------------------------------------
 
 // Why a connection to another device ended, in words: the one mapping for
@@ -199,13 +200,11 @@ void pairing_reset_device(Pairing* pairing);
 // waiting (the window opens: nothing of an earlier step stays).
 void pairing_reset_for_window(Pairing* pairing);
 
-// Every frame, before the window reacts: stamps when GENERATE PAIRING CODE's
-// waiting steps began (pairing_expire's time-outs; a card slides in from then
-// too; PAIR A DEVICE's is stamped by its start), then, with
-// `link` (nullptr: only the stamping), follows PAIR A DEVICE's typing /
-// checking / done from FILE TRANSFER's connection. A failed one goes back to
-// its list with its notice. On the list, a pick whose address left the list
-// is dropped. The window answers what is returned.
+// Every frame the window is open, before it reacts: follows PAIR A DEVICE's
+// typing / checking / done from FILE TRANSFER's connection (`link`; nullptr:
+// nothing). A failed one goes back to its list with its notice. On the list,
+// a pick whose address left the list is dropped. The window answers what is
+// returned.
 PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms);
 
 // FORGET's end (DEVICES): when the link's forget_count is not the one seen last, a
@@ -261,18 +260,19 @@ void pairing_refuse_request(Pairing* pairing, NetAccess* access);
 
 // --- Time-outs ----------------------------------------------------------------
 
-// Every frame, after the presses: a waiting step past PAIRING_WAIT_MS goes
-// back to its start with the timed-out notice (the link closed, the request
-// refused on `access`, under the network lock; nullptr: networking is off).
-// Returns the steps that timed out (PAIRING_EXPIRED_*).
-uint32_t pairing_expire(Pairing* pairing, NetShareLink* link, NetAccess* access, uint64_t now_ms);
+// Every frame, after the presses: PAIR A DEVICE waiting past PAIRING_WAIT_MS
+// since its press goes back to its list with the timed-out notice (the link
+// closed). True if it did. (GENERATE PAIRING CODE's waits are the NetAccess's:
+// pairing_code_expired, pairing_request_gone.)
+bool pairing_expire(Pairing* pairing, NetShareLink* link, uint64_t now_ms);
 
 // --- The NetAccess's events for GENERATE PAIRING CODE (under the network lock) --
 
 // A device asks on this network: a request (one at a time: another one asks
 // again on its own once this one is done). Asking again from the same peer
-// keeps the ticks.
-void pairing_take_request(Pairing* pairing, const NetAccessEvent* event);
+// keeps the ticks. `now_ms`: when it came (its card; its wait, which the
+// NetAccess restarts at every ask).
+void pairing_take_request(Pairing* pairing, const NetAccessEvent* event, uint64_t now_ms);
 // A device paired (`name`: as the list calls it now): PAIRED WITH, if it was
 // the request or our shown code (news: PAIRING_NEWS_PAIRED).
 void pairing_paired(Pairing* pairing, const NetAccessEvent* event, const char* name);
@@ -284,8 +284,10 @@ void pairing_code_expired(Pairing* pairing, uint64_t now_ms);
 // it (NET_PAIR_SHOWN_CODE_MAX_FAILURES): the too-many-wrong notice (the
 // library asks that the user be told why); the user shows a new one.
 void pairing_code_ended(Pairing* pairing, uint64_t now_ms);
-// A request ended without pairing (it cancelled, left, or failed).
-void pairing_request_gone(Pairing* pairing, uint32_t peer);
+// A request ended without pairing (it cancelled, left, failed, or the
+// NetAccess's wait ran out: then the timed-out notice, told apart by its
+// age, PAIRING_REQUEST_EXPIRY_SLACK_MS).
+void pairing_request_gone(Pairing* pairing, uint32_t peer, uint64_t now_ms);
 // A device typed too many wrong codes for the code shown (the code stays):
 // the too-many-wrong notice, the same words as a code ended for it.
 void pairing_failed(Pairing* pairing, uint64_t now_ms);

@@ -90,8 +90,6 @@ void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLink
                         uint64_t now_ms)
 {
     apply_news(window, pairing);
-    // When each waiting step began (pairing_expire's timeouts).
-    pairing_follow(pairing, nullptr, now_ms);
     // FORGET's result (SETTINGS > NETWORK > DEVICES), its card whichever window is open.
     pairing_note_forget(pairing, link, now_ms);
     // A device asks to pair: the window opens on GENERATE PAIRING CODE,
@@ -772,17 +770,11 @@ void pair_window_back_action(const PairWindow* window, const Pairing* pairing, P
 
 // --- Apply: waiting steps that time out -------------------------------------
 
-void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link, NetAccess* access,
-                        uint64_t now_ms)
+void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link, uint64_t now_ms)
 {
-    uint32_t timed_out = pairing_expire(pairing, link, access, now_ms);
-    if ((timed_out & PAIRING_EXPIRED_DEVICE) != 0)
+    if (pairing_expire(pairing, link, now_ms))
     {
         reset_window_device(window);
-    }
-    if ((timed_out & PAIRING_EXPIRED_REQUEST) != 0)
-    {
-        input_hold_reset(&window->accept_hold);
     }
 }
 

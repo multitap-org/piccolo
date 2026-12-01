@@ -197,13 +197,12 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
 // CLOSE would give now, for the applies (a request shown is refused, as CLOSE does).
 void pair_window_back_action(const PairWindow* window, const Pairing* pairing, PairWindowAction* action);
 
-// Every frame, after the presses: a waiting step past PAIRING_WAIT_MS goes
-// back to its start (pairing_expire: the link closed, the request refused on
-// `access`, under the network lock; nullptr: networking is off), and the
-// window follows: the list's picks go; a shown code's mode stays, saying
-// PAIRING TIMED OUT with NEW CODE.
-void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link, NetAccess* access,
-                        uint64_t now_ms);
+// Every frame, after the presses: PAIR A DEVICE waiting past PAIRING_WAIT_MS
+// goes back to its list (pairing_expire: the link closed), and the window
+// follows: the list's picks go. (A request or a shown code that runs out is
+// the NetAccess's event: a shown code's mode stays, saying PAIRING TIMED OUT
+// with NEW CODE.)
+void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link, uint64_t now_ms);
 // The request's card in the game (`in_game` as pair_window_update's): START
 // (`held`, on any controller) held as long as HOLD START TO REMAP opens the
 // window on the request. True when it did.

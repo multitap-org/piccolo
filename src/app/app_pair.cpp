@@ -61,23 +61,12 @@ void pair_apply(App* app, const PairWindowAction* action)
     }
 }
 
-// TOOLS > PAIR...'s waiting steps, every frame (also closed: a request in
-// the game waits as a card): 5 minutes at most (pair_window.h). Our own
-// code's wait and a request are the NetAccess's, so under the network lock.
+// TOOLS > PAIR...'s PAIR A DEVICE wait, every frame: 5 minutes at most from
+// the press (pair_window.h). Our own code's wait and a request's are the
+// NetAccess's: their ends come as its events (app_net.cpp).
 void pair_expire(App* app)
 {
-    uint64_t now_ms = SDL_GetTicks();
-    // (The lock only when a NetAccess step waits: not taken every frame for nothing.)
-    if (app->net.running && (app->share.pairing.request.active || app->share.pairing.shown.active))
-    {
-        net_service_lock(&app->net_service);
-        pair_window_expire(&app->share.pair_window, &app->share.pairing, &app->share.link, &app->net_service.access, now_ms);
-        net_service_unlock(&app->net_service);
-    }
-    else
-    {
-        pair_window_expire(&app->share.pair_window, &app->share.pairing, &app->share.link, nullptr, now_ms);
-    }
+    pair_window_expire(&app->share.pair_window, &app->share.pairing, &app->share.link, SDL_GetTicks());
 }
 
 // A pairing request shows as a card, not its window (testing round 1): the

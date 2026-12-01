@@ -223,43 +223,59 @@ static void test_expire()
     Pairing pairing;
     start_typing(&pairing);
     pairing_follow(&pairing, nullptr, NOW);
-    check(pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS - 1) == 0, "typing waits until its time");
-    uint32_t timed_out = pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS);
-    check(timed_out == PAIRING_EXPIRED_DEVICE, "typing times out");
+    check(!pairing_expire(&pairing, &link, NOW + PAIRING_WAIT_MS - 1), "typing waits until its time");
+    check(pairing_expire(&pairing, &link, NOW + PAIRING_WAIT_MS), "typing times out");
     check(pairing.phase == PairDevicePhase::list && pairing.notice == PairNotice::timed_out, "typing times out to the list");
 
     // The 5 minutes count from the press, typing included (u33-clock), not
     // from the first follow: here the window drew a minute late.
     start_typing(&pairing);
     pairing_follow(&pairing, nullptr, NOW + 60000);
-    check(pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS) == PAIRING_EXPIRED_DEVICE,
+    check(pairing_expire(&pairing, &link, NOW + PAIRING_WAIT_MS),
           "typing times out 5 minutes after PAIR, however late the first follow");
     pairing = {};
     pairing_start_with_code(&pairing, NOW);
     pairing_follow(&pairing, nullptr, NOW + 60000);
     check(pairing.device_since_ms == NOW, "ENTER A CODE is stamped by the press");
-    check(pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS) == PAIRING_EXPIRED_DEVICE,
+    check(pairing_expire(&pairing, &link, NOW + PAIRING_WAIT_MS),
           "ENTER A CODE times out 5 minutes after the press");
 
-    // A request.
+    // A request is the NetAccess's to time out: it closes it, earlier than
+    // anything stamped here, and only its `closed` comes. That end, about
+    // PAIRING_WAIT_MS after the last ask, says PAIRING TIMED OUT (it used to
+    // go silently: piccolo's own timer never got there first).
     pairing = {};
     NetAccessEvent event = request_event(3, "PHONE", "123456789", NET_CAP_GAMEPAD);
-    pairing_take_request(&pairing, &event);
-    pairing_follow(&pairing, nullptr, NOW);
-    check(pairing.request.since_ms == NOW, "the request is stamped");
-    check(pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS - 1) == 0, "a request waits until its time");
-    timed_out = pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS);
-    check(timed_out == PAIRING_EXPIRED_REQUEST && !pairing.request.active, "a request times out");
-    check(pairing.notice == PairNotice::timed_out, "a request gives its notice");
+    pairing_take_request(&pairing, &event, NOW);
+    check(pairing.request.since_ms == NOW && pairing.request.asked_ms == NOW, "the request is stamped when it comes");
+    check(!pairing_expire(&pairing, &link, NOW * 1000) && pairing.request.active, "no timer of ours ends a request");
+    uint64_t ran_out = NOW + PAIRING_WAIT_MS - PAIRING_REQUEST_EXPIRY_SLACK_MS;
+    pairing_request_gone(&pairing, 3, ran_out);
+    check(!pairing.request.active && pairing.notice == PairNotice::timed_out && pairing.notice_ms == ran_out,
+          "a request the NetAccess timed out gives the timed-out notice");
+    // Gone earlier: the device cancelled or left, no notice.
+    pairing = {};
+    pairing_take_request(&pairing, &event, NOW);
+    pairing_request_gone(&pairing, 3, ran_out - 1);
+    check(!pairing.request.active && pairing.notice == PairNotice::none, "a request cancelled in time: no notice");
+    // A new code after a wrong one: the NetAccess's wait starts again, ours too.
+    pairing = {};
+    pairing_take_request(&pairing, &event, NOW);
+    NetAccessEvent again = event;
+    again.retry = true;
+    pairing_take_request(&pairing, &again, NOW + 60000);
+    check(pairing.request.since_ms == NOW && pairing.request.asked_ms == NOW + 60000,
+          "a new code restarts the wait, not the card");
+    pairing_request_gone(&pairing, 3, ran_out);
+    check(pairing.notice == PairNotice::none, "a request asked again: its wait counts from the new code");
 
-    // Our code (no NetAccess: only the state).
+    // Our code: the NetAccess's too (code_expired, test_events); no timer here.
     pairing = {};
     pairing.shown.active = true;
-    pairing_follow(&pairing, nullptr, NOW);
-    check(pairing.shown.since_ms == NOW, "the shown code is stamped");
     pairing.shown.grants = NET_CAP_SHARE;
-    timed_out = pairing_expire(&pairing, &link, nullptr, NOW + PAIRING_WAIT_MS);
-    check(timed_out == PAIRING_EXPIRED_SHOWN && !pairing.shown.active, "our code times out");
+    check(!pairing_expire(&pairing, &link, NOW * 1000) && pairing.shown.active, "no timer of ours ends the shown code");
+    pairing_code_expired(&pairing, NOW + PAIRING_WAIT_MS);
+    check(!pairing.shown.active && pairing.notice == PairNotice::timed_out, "our code times out on the NetAccess's word");
     check(pairing.shown.grants == NET_CAP_SHARE, "the ticks stay for the next code");
     check(pairing.shown.gone == PairNotice::timed_out, "a code timed out: the window says so");
     check(pairing_shown_gone_text(&pairing) == Str::pair_timed_out, "a code timed out: PAIRING TIMED OUT");
@@ -272,21 +288,21 @@ static void test_expire()
 
     // Nothing waiting: nothing expires, however late.
     pairing = {};
-    check(pairing_expire(&pairing, &link, nullptr, NOW * 1000) == 0, "nothing waiting, nothing expires");
+    check(!pairing_expire(&pairing, &link, NOW * 1000), "nothing waiting, nothing expires");
 }
 
 static void test_events()
 {
     Pairing pairing;
     NetAccessEvent first = request_event(3, "PHONE", "111111111", NET_CAP_GAMEPAD);
-    pairing_take_request(&pairing, &first);
+    pairing_take_request(&pairing, &first, NOW);
     check(pairing.request.active && pairing.request.fresh && pairing.request.peer == 3, "a request is taken");
     check(std::strcmp(pairing.request.name, "PHONE") == 0 && pairing.request.grants == NET_CAP_GAMEPAD,
           "the request keeps its name and default ticks");
 
     // One at a time.
     NetAccessEvent other = request_event(4, "TABLET", "222222222", NET_CAP_SHARE);
-    pairing_take_request(&pairing, &other);
+    pairing_take_request(&pairing, &other, NOW);
     check(pairing.request.peer == 3 && std::strcmp(pairing.request.name, "PHONE") == 0, "one request at a time");
 
     // A retry from the same peer: a new code, the ticks as the user set them.
@@ -294,7 +310,7 @@ static void test_events()
     pairing.request.fresh = false;
     NetAccessEvent retry = request_event(3, "PHONE", "333333333", NET_CAP_GAMEPAD);
     retry.retry = true;
-    pairing_take_request(&pairing, &retry);
+    pairing_take_request(&pairing, &retry, NOW);
     check(std::strcmp(pairing.request.code, "333333333") == 0 && pairing.request.retry && pairing.request.fresh,
           "a retry brings the new code");
     check(pairing.request.grants == (NET_CAP_GAMEPAD | NET_CAP_SHARE), "a retry keeps the ticks");
@@ -302,14 +318,14 @@ static void test_events()
     check(pairing.request.grants == (NET_CAP_GAMEPAD | NET_CAP_SHARE), "ticks for another peer are not stored");
 
     // The request is gone (another peer's end changes nothing).
-    pairing_request_gone(&pairing, 4);
+    pairing_request_gone(&pairing, 4, NOW);
     check(pairing.request.active, "another peer's end leaves the request");
-    pairing_request_gone(&pairing, 3);
+    pairing_request_gone(&pairing, 3, NOW);
     check(!pairing.request.active, "the request is gone");
 
     // Paired from a request.
     pairing = {};
-    pairing_take_request(&pairing, &first);
+    pairing_take_request(&pairing, &first, NOW);
     NetAccessEvent paired;
     paired.type = NetAccessEventType::paired;
     paired.peer = 3;
@@ -355,7 +371,7 @@ static void test_events()
           "an expired code: the window stays on it, saying so");
     pairing = {};
     pairing.shown.active = true;
-    pairing_take_request(&pairing, &first);
+    pairing_take_request(&pairing, &first, NOW);
     pairing_code_expired(&pairing, NOW);
     check(pairing.news == 0 && pairing.shown.gone == PairNotice::timed_out,
           "an expired code behind a request: said once the request is done");
@@ -384,7 +400,7 @@ static void test_events()
 
     // Networking stopped: the request goes, the shown code's ticks stay.
     pairing = {};
-    pairing_take_request(&pairing, &first);
+    pairing_take_request(&pairing, &first, NOW);
     pairing.shown.active = true;
     pairing.shown.grants = NET_CAP_SHARE;
     pairing_network_stopped(&pairing);
@@ -406,7 +422,7 @@ static void test_state()
 
     // A new window starts clean, but for what came from the network.
     NetAccessEvent event = request_event(3, "PHONE", "123456789", NET_CAP_GAMEPAD);
-    pairing_take_request(&pairing, &event);
+    pairing_take_request(&pairing, &event, NOW);
     pairing_failed(&pairing, NOW);
     pairing.news = PAIRING_NEWS_PAIRED;
     pairing.phase = PairDevicePhase::typing;

@@ -303,8 +303,8 @@ static void net_update_locked(App* app)
         case NetAccessEventType::closed:
             if (event.device < 0)
             {
-                // It cancelled, or left.
-                pairing_request_gone(&app->share.pairing, event.peer);
+                // It cancelled, or left, or its wait ran out (the timed-out notice).
+                pairing_request_gone(&app->share.pairing, event.peer, SDL_GetTicks());
             }
             if (app->remote.headless.on && app->remote.headless.peer == event.peer)
             {
@@ -325,8 +325,8 @@ static void net_update_locked(App* app)
         case NetAccessEventType::pairing_failed:
             // TOO MANY WRONG PAIRING ATTEMPTS is the pairing window's own notice (its card).
             SDL_Log("Network: pairing failed (too many wrong codes)");
-            pairing_request_gone(&app->share.pairing, event.peer);
-            pairing_failed(&app->share.pairing, SDL_GetTicks());
+            pairing_request_gone(&app->share.pairing, event.peer, SDL_GetTicks());
+            pairing_failed(&app->share.pairing, SDL_GetTicks());   // (its notice over any other)
             break;
         case NetAccessEventType::pairing_requested:
             // A device asks (Andrés, 2026-11-25: the one asked has the code):
@@ -334,7 +334,7 @@ static void net_update_locked(App* app)
             // the permissions to tick; the game pauses while it's up. One at a
             // time: another waits until this one is done (it asks again on its
             // own if refused).
-            pairing_take_request(&app->share.pairing, &event);
+            pairing_take_request(&app->share.pairing, &event, SDL_GetTicks());
             if (app->share.pairing.request.active && app->share.pairing.request.peer == event.peer)
             {
                 SDL_Log("Network: \"%s\" asks to pair%s", event.info.name, event.retry ? " (new code)" : "");
