@@ -30,6 +30,7 @@
 #include "app_loop.h"
 #include "app_menus.h"
 #include "app_net.h"
+#include "app_share.h"
 #include "app_net_remote.h"
 #include "app_paths.h"
 #include "app_picture.h"
@@ -727,6 +728,7 @@ static void app_shutdown(App* app)
         }
         input_sdl_shutdown(&app->input_state.input_sdl);
         onscreen_pad_shutdown(&app->input_state.onscreen_pad);
+        stop_file_manager(app);   // FILE MANAGER's changes: the one running ends first
         net_shutdown_all(app);
     }
     core_session_destroy(&app->session, &app->shell);   // (gone already after a full start: nothing happens)

@@ -141,7 +141,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     cores_window_draw(windows->cores, &view->cores, pixel_font, scale, &actions->cores);
     if (view->share_shown)
     {
-        share_window_draw(windows->share, windows->share_browser, &view->share, pixel_font, scale, &actions->share);
+        file_manager_window_draw(windows->share, windows->share_browser, &view->share, pixel_font, scale, &actions->share);
     }
     // TOOLS > PAIR..., also a device asking to pair (over anything).
     if (view->pair_shown)

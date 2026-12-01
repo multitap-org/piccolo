@@ -1,6 +1,6 @@
 #pragma once
 
-// Where FILE TRANSFER's copies land (share_window.h), without the GUI, so
+// Where FILE MANAGER's copies land (file_manager_window.h), without the GUI, so
 // tests/share_paths_test.cpp checks the rule.
 //
 // MIRROR FOLDER STRUCTURE (a checkbox in FILE TRANSFER, global, on by default; Andrés,

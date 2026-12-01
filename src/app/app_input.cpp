@@ -182,6 +182,15 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     }
     app->input_state.ui_back_down = back_down;
 
+    // FILE MANAGER on top: Y on a gamepad (OPEN MENU's button, which does
+    // nothing over a window) marks the entry with the focus (Andrés,
+    // 2026-12-01: pad-mark). The keyboard's F10 stays the menu bar's.
+    if (ui_up && ui_top_window(&app->ui) == UiWindow::share &&
+        frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)] &&
+        !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
+    {
+        app->share.pad_mark = true;
+    }
     // OPEN MENU (Y on a gamepad, START too on a RetroPad device): the menu
     // bar's first menu, when the bar is up and nothing else is open on top of it.
     // Not for the START that just joined a port.

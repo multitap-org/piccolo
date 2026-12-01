@@ -201,6 +201,7 @@ set(PICCOLO_SOURCES
     src/windows/cores_window.cpp
     src/windows/debug_preview.cpp
     src/windows/debug_window.cpp
+    src/windows/file_manager_window.cpp
     src/windows/file_picker.cpp
     src/windows/guest_window.cpp
     src/windows/image_window.cpp
@@ -214,7 +215,6 @@ set(PICCOLO_SOURCES
     src/windows/settings_error_window.cpp
     src/windows/settings_ui.cpp
     src/windows/settings_window.cpp
-    src/windows/share_window.cpp
     src/windows/text_input_window.cpp
     # widgets/: what draws over the game or the empty screen
     src/widgets/continue_panel.cpp
@@ -230,6 +230,7 @@ set(PICCOLO_SOURCES
     src/widgets/state_widget.cpp
     # net/: the network's piccolo side (processes without GUI)
     src/net/core_update_all.cpp
+    src/net/device_pick.cpp
     src/net/guest_card.cpp
     src/net/guest_session.cpp
     src/net/headless.cpp
@@ -238,6 +239,7 @@ set(PICCOLO_SOURCES
     src/net/pairing.cpp
     src/net/session_switch.cpp
     src/net/share_browser.cpp
+    src/net/share_local_ops.cpp
     src/net/share_paths.cpp
     src/net/speed_summary.cpp
     # input/: input processes without GUI
@@ -599,13 +601,27 @@ if(MULTITAP_BUILD_TESTS)
     # FILE TRANSFER's target paths (MIRROR FOLDER STRUCTURE), no GUI.
     piccolo_add_test(share_paths SOURCES tests/share_paths_test.cpp src/net/share_paths.cpp LIBS frontend_net)
 
-    # FILE TRANSFER's browser (panes, a game's saves and states, grey marks, conflicts, copies), no GUI.
+    # FILE MANAGER's browser (panes, a game's saves and states, grey marks, conflicts, copies), no GUI.
     # This side is read from folders made under the scratch folder.
     piccolo_add_test(share_browser
                      SOURCES tests/share_browser_test.cpp src/net/share_browser.cpp src/net/share_paths.cpp
-                             src/settings/state_undo.cpp
+                             src/net/share_local_ops.cpp src/settings/state_undo.cpp
                      LIBS frontend_net host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/share_browser_test"
                      PASS "share browser: all checks passed")
+
+    # The pick in FILE TRANSFER's and PAIR's device lists, held by address or key while the lists move,
+    # and a paired device known not to give us FILE TRANSFER; no GUI, no network.
+    piccolo_add_test(device_pick
+                     SOURCES tests/device_pick_test.cpp src/net/device_pick.cpp
+                     LIBS frontend_net
+                     PASS "device pick: all checks passed")
+
+    # FILE MANAGER's changes on this piccolo's own folders (copy, rename / move, delete, new folder) on
+    # their own thread, the refusals the other device gets too, and the names typed for them; real folders.
+    piccolo_add_test(share_local_ops
+                     SOURCES tests/share_local_ops_test.cpp src/net/share_local_ops.cpp
+                     LIBS frontend_net host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/share_local_ops_test"
+                     PASS "share local ops: all checks passed")
 
     # The speed test's summary of SETTINGS > NETWORK (best clean rate per device, a lower step = a new test), no GUI.
     piccolo_add_test(speed_summary SOURCES tests/speed_summary_test.cpp src/net/speed_summary.cpp LIBS frontend_net

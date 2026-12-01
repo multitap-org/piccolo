@@ -61,7 +61,7 @@ static bool window_flag(const App* app, UiWindow window)
         case UiWindow::cores:
             return app->settings_state.cores_window.open;
         case UiWindow::share:
-            return app->share.share_window.open;
+            return app->share.file_manager_window.open;
         case UiWindow::input:
             return app->input_state.input_window.open;
         case UiWindow::map_controller:
@@ -107,7 +107,7 @@ static void window_close(App* app, UiWindow window)
             app->settings_state.cores_window.open = false;
             break;
         case UiWindow::share:
-            app->share.share_window.open = false;
+            app->share.file_manager_window.open = false;
             break;
         case UiWindow::input:
             app->input_state.input_window.open = false;
@@ -576,9 +576,11 @@ static void do_back(App* app, UiBack back)
         case UiBack::close_window:
         {
             UiWindow top = ui_top_window(&app->ui);
-            if (top == UiWindow::share && !app->share.browser.conflicts.empty())
+            if (top == UiWindow::share &&
+                (!app->share.browser.conflicts.empty() || !app->share.browser.delete_asked.empty() ||
+                 app->share.file_manager_window.name_mode != FileManagerNameMode::none))
             {
-                break;   // its REPLACE? question takes Escape
+                break;   // its question (REPLACE?, DELETE, the name) takes Escape
             }
             window_close(app, top);
             ui_remove_window(&app->ui, top);

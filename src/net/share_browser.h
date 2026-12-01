@@ -1,6 +1,6 @@
 #pragma once
 
-// The file browser of FILE TRANSFER (share_window.h), with no GUI: two panes
+// The file browser of FILE TRANSFER (file_manager_window.h), with no GUI: two panes
 // of listings inside the shared folders, a game's saves and states looked up
 // on its side, the marks for files that are on both sides, the copies that
 // found another file with their name, and the copies the arrows ask for.
@@ -36,6 +36,19 @@
 // queue, and share_browser_answer_conflict answers the one in front (or all
 // of them) with the copies that replace.
 //
+// FILE MANAGER (Andrés, 2026-12-01; docs/file-manager.md in piccolo-agents):
+// the left pane is always this piccolo; the right one is another piccolo
+// over the connection, or THIS PICCOLO again (`right_here`: another folder
+// here, listed like the left one, nothing asked over the network). One pane
+// has the focus: COPY and MOVE go from it to the other, RENAME, DELETE and
+// NEW FOLDER act in it. Several entries of a pane can be picked (`picked`;
+// `selected` is the last one clicked, where a range starts). The changes
+// come out as ShareOps (rename, delete, new folder; on this piccolo or the
+// other one) for the caller to hand to share_local_ops.h or the connection;
+// a game renamed takes its saves and states with it, and DELETE waits in
+// `delete_asked` for YES or NO. MOVE is a copy with `move` set: once it is
+// confirmed, the original goes (share_browser_move_source).
+//
 // Everything here changes the browser only through these functions, so a
 // caller (the window) draws it `const` and says what it asked for.
 
@@ -46,6 +59,7 @@
 #include "net_share.h"
 #include "net_share_folders.h"
 #include "net_share_link.h"
+#include "share_local_ops.h"
 
 struct SharePane
 {
@@ -54,7 +68,8 @@ struct SharePane
     NetShareStatus             status = NetShareStatus::ok;
     bool                       stale = true;     // list again
     bool                       waiting = false;  // the other side: asked, no answer yet
-    int32_t                    selected = -1;    // a file in `entries`
+    int32_t                    selected = -1;    // the entry clicked last (where a Shift range starts)
+    std::vector<uint8_t>       picked;           // per entry: 1 = picked (Ctrl / Shift click, a pad's mark)
     std::vector<uint8_t>       same;             // per entry: 1 = on the other side too (grey)
 };
 
@@ -90,6 +105,26 @@ struct ShareCopy
     uint64_t    size = 0;
     uint64_t    mtime = 0;
     bool        replace = false;    // another file there may be replaced (asked first)
+    bool        here = false;       // both ends on this piccolo (THIS PICCOLO on the right)
+    bool        move = false;       // MOVE: the original goes once this copy is confirmed
+};
+
+// A change in one pane's folders (FILE MANAGER), for share_local_ops.h when
+// it is on this piccolo, for the connection (net_share_link_op) when not.
+struct ShareOp
+{
+    bool        here = true;   // on this piccolo (else the other one)
+    LocalOpKind kind = LocalOpKind::rename;   // rename, remove or make_folder
+    std::string path;          // virtual
+    std::string to;            // rename: the new path, whole
+};
+
+// How a click picks in a pane.
+enum class SharePickMode
+{
+    only,     // this one alone (a plain click)
+    toggle,   // this one in or out, the others kept (Ctrl; a pad's mark button)
+    range,    // from the last one clicked to this one (Shift)
 };
 
 // How the conflict in front of the queue is answered.
@@ -115,6 +150,11 @@ struct ShareBrowser
     bool      remote_asked = false;        // a listing of the other side is on its way
     bool      same_stale = true;           // the grey marks need working out again
     bool      any_same = false;            // some file is grey (the legend shows)
+
+    bool      right_here = false;          // the right pane is THIS PICCOLO too (no connection needed)
+    bool      focus_remote = false;        // the right pane has the focus (else the left one)
+    std::vector<ShareOp> delete_asked;     // DELETE's window: what goes, waiting for YES / NO
+    std::vector<ShareCopy> moves;          // MOVEs handed out whose copy hasn't ended yet
 };
 
 // --- Paths in the shared folders --------------------------------------------
@@ -158,10 +198,76 @@ void share_browser_set_remote_list(ShareBrowser* browser, const char* path, NetS
 void share_browser_go_to(ShareBrowser* browser, bool remote, const std::string* path);
 void share_browser_go_up(ShareBrowser* browser, bool remote);
 
-// A file of the pane selected (an index in its `entries`). When it's a game
-// the saves and states are looked up: on this side at once (in
+// A file of the pane selected (an index in its `entries`), picked alone. When
+// it's a game the saves and states are looked up: on this side at once (in
 // `local_folders`), on the other one by share_browser_remote_wants_list.
 void share_browser_select(ShareBrowser* browser, bool remote, int32_t index, const NetShareFolders* local_folders);
+
+// A click on an entry, picking as `mode` says; the pane takes the focus. The
+// saves and states are looked up for the entry clicked (as select).
+void share_browser_pick(ShareBrowser* browser, bool remote, int32_t index, SharePickMode mode,
+                        const NetShareFolders* local_folders);
+// How many entries of the pane are picked.
+uint32_t share_browser_picked_count(const ShareBrowser* browser, bool remote);
+// The virtual paths of the pane's picked entries, in listing order.
+void share_browser_picked_paths(const ShareBrowser* browser, bool remote, std::vector<std::string>* paths);
+
+// --- FILE MANAGER: the panes ------------------------------------------------
+
+// The pane in focus: COPY / MOVE go from it, RENAME / DELETE / NEW FOLDER act in it.
+void share_browser_set_focus(ShareBrowser* browser, bool remote);
+// The right pane's device: THIS PICCOLO (`here`) or the connection's. It
+// starts over at the shared folders either way.
+void share_browser_set_right_here(ShareBrowser* browser, bool here);
+// Is the pane's device this piccolo? (The left one always is.)
+bool share_browser_pane_here(const ShareBrowser* browser, bool remote);
+// SETTINGS changed the shared folders: the panes on this piccolo go back to them.
+void share_browser_folders_changed(ShareBrowser* browser);
+
+// --- FILE MANAGER: rename, delete, new folder --------------------------------
+
+// What's wrong with `name` in the pane's folder (share_name_problem):
+// `renaming` the one picked entry (its own name isn't taken) or a new folder.
+ShareNameProblem share_browser_name_problem(const ShareBrowser* browser, bool remote, const std::string* name,
+                                            bool renaming);
+
+// RENAME can act: one entry picked, inside a shared folder (not one).
+bool share_browser_can_rename(const ShareBrowser* browser, bool remote);
+// The picked entry to `name` (false, nothing added, while share_browser_can_rename
+// isn't true or the name has a problem). A game whose saves and states were
+// all found takes them along: "Fusion.srm" becomes "<new stem>.srm".
+bool share_browser_rename(const ShareBrowser* browser, bool remote, const std::string* name,
+                          std::vector<ShareOp>* ops);
+
+// NEW FOLDER can act: the pane is inside a shared folder.
+bool share_browser_can_make_folder(const ShareBrowser* browser, bool remote);
+bool share_browser_make_folder(const ShareBrowser* browser, bool remote, const std::string* name,
+                               std::vector<ShareOp>* ops);
+
+// DELETE can act: something picked, inside a shared folder.
+bool share_browser_can_delete(const ShareBrowser* browser, bool remote);
+// DELETE pressed: what would go waits in `delete_asked` (the picked entries,
+// and a lone game's saves and states when `with_companions` and all found).
+void share_browser_ask_delete(ShareBrowser* browser, bool remote, bool with_companions);
+// YES (`yes`: the deletes are added to `ops`) or NO: the window closes.
+void share_browser_answer_delete(ShareBrowser* browser, bool yes, std::vector<ShareOp>* ops);
+
+// A MOVE's copy was confirmed: the delete of its original.
+ShareOp share_browser_move_source(const ShareBrowser* browser, const ShareCopy* copy);
+
+// A MOVE handed to the connection or share_local_ops: kept until its copy ends.
+void share_browser_move_started(ShareBrowser* browser, const ShareCopy* copy);
+// Was the copy from `from` to `to` (in that direction) a MOVE still waiting?
+bool share_browser_is_move(const ShareBrowser* browser, bool to_remote, const std::string* from, const std::string* to);
+// That copy ended with `status`: no longer waiting; when it was a MOVE and
+// went well, the delete of its original is added to `ops` (only then: a
+// copy that failed keeps the original). True if it was a MOVE.
+bool share_browser_move_ended(ShareBrowser* browser, bool to_remote, const std::string* from, const std::string* to,
+                              NetShareStatus status, std::vector<ShareOp>* ops);
+
+// A change ended: well, the panes are listed again; not, what it said is the
+// message (the caller's words for `status`).
+void share_browser_op_done(ShareBrowser* browser, NetShareStatus status, const std::string* message);
 
 // --- A game's saves and states ----------------------------------------------
 
@@ -173,19 +279,19 @@ bool share_browser_companions_looking(const ShareCompanions* companions);
 
 // --- Copies -----------------------------------------------------------------
 
-// The arrow copying the selected file of one side to the other can be used:
-// there's a file, somewhere to put it (`mirror_folders`: share_paths.h), the
-// other side isn't being listed and, with `with_companions`, its saves and
-// states have all been found.
+// COPY / MOVE from one side to the other can be used: files picked (folders
+// aren't copied), somewhere to put each (`mirror_folders`: share_paths.h),
+// the other side isn't being listed and, with `with_companions` and one game
+// picked, its saves and states have all been found.
 bool share_browser_can_copy(const ShareBrowser* browser, bool to_remote, bool with_companions, bool mirror_folders);
 
-// Adds to `copies` the selected file to the other side, and its saves and
-// states when `with_companions` and they were looked up for it (into the
-// other side's SAVES and STATES under the same core folder, whatever
-// `mirror_folders` says). False (nothing added) when share_browser_can_copy
-// isn't true.
+// Adds to `copies` the picked files to the other side, and a lone game's
+// saves and states when `with_companions` and they were looked up for it
+// (into the other side's SAVES and STATES under the same core folder,
+// whatever `mirror_folders` says); `move` marks them MOVE. False (nothing
+// added) when share_browser_can_copy isn't true.
 bool share_browser_copies(const ShareBrowser* browser, bool to_remote, bool with_companions, bool mirror_folders,
-                          std::vector<ShareCopy>* copies);
+                          bool move, std::vector<ShareCopy>* copies);
 
 // --- What the connection says -----------------------------------------------
 

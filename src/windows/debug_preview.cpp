@@ -3,6 +3,8 @@
 
 #include "debug_preview.h"
 
+#include <cstring>
+
 #include "net_caps_ui.h"
 #include "net_trust.h"
 #include "piccolo_text.h"
@@ -367,6 +369,120 @@ static void show_quick(DebugPreviews* previews)
     menu->undo[1] = true;
 }
 
+// --- FILE MANAGER's previews --------------------------------------------------
+
+static bool is_file_manager(DebugPreview which)
+{
+    return which == DebugPreview::file_manager || which == DebugPreview::file_manager_denied ||
+           which == DebugPreview::file_manager_delete || which == DebugPreview::file_manager_rename ||
+           which == DebugPreview::file_manager_new_folder;
+}
+
+static NetShareEntry preview_entry(NetShareKind kind, const char* name, uint64_t size)
+{
+    NetShareEntry entry;
+    entry.kind = kind;
+    entry.name = name;
+    entry.size = size;
+    entry.mtime = 1764000000;
+    return entry;
+}
+
+static void preview_picks(SharePane* pane, int32_t first, int32_t second)
+{
+    pane->picked.assign(pane->entries.size(), 0);
+    pane->picked[static_cast<size_t>(first)] = 1;
+    if (second >= 0)
+    {
+        pane->picked[static_cast<size_t>(second)] = 1;
+    }
+    pane->selected = first;
+}
+
+// The mockup's folders (piccolo-agents notes/piccolo-files/mockup): ROMS/gba
+// on the left, ROMS 2/gba on the right, Metroid Fusion with a save and two
+// states. Nothing is listed from disk: the panes are never stale.
+static void show_file_manager(DebugPreviews* previews, DebugPreview which)
+{
+    constexpr uint64_t MIB = 1024 * 1024;
+    previews->file_manager = FileManagerWindow();
+    previews->file_manager.open = true;
+    previews->file_link = NetShareLinkStatus();
+    previews->file_line = ShareTransferLine();
+    ShareBrowser* browser = &previews->file_browser;
+    *browser = ShareBrowser();
+    browser->local_roots.push_back(preview_entry(NetShareKind::games, "ROMS", 0));
+    browser->local_roots.push_back(preview_entry(NetShareKind::games, "ROMS 2", 0));
+    browser->local_roots.push_back(preview_entry(NetShareKind::saves, "SAVES", 0));
+    browser->local_roots.push_back(preview_entry(NetShareKind::states, "STATES", 0));
+    browser->remote_roots = browser->local_roots;
+    browser->right_here = true;
+    browser->same_stale = false;
+    browser->local.path = "ROMS/gba";
+    browser->local.stale = false;
+    browser->local.entries.push_back(preview_entry(NetShareKind::folder, "hacks", 0));
+    browser->local.entries.push_back(preview_entry(NetShareKind::file, "Advance Wars.gba", 8 * MIB));
+    browser->local.entries.push_back(preview_entry(NetShareKind::file, "Golden Sun.gba", 16 * MIB));
+    browser->local.entries.push_back(preview_entry(NetShareKind::file, "Metroid Fusion.gba", 8 * MIB));
+    browser->remote.path = "ROMS 2/gba";
+    browser->remote.stale = false;
+    browser->remote.entries.push_back(preview_entry(NetShareKind::file, "Mother 3.gba", 32 * MIB));
+    browser->remote.picked.assign(1, 0);
+    ShareCompanions* companions = &browser->companions;
+    companions->game = "ROMS/gba/Metroid Fusion.gba";
+    companions->stem = "Metroid Fusion";
+    const char* files[] = {"SAVES/mGBA/Metroid Fusion.srm", "STATES/mGBA/Metroid Fusion.state1",
+                           "STATES/mGBA/Metroid Fusion.state2"};
+    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++)
+    {
+        ShareCompanion companion;
+        companion.path = files[i];
+        companions->files.push_back(companion);
+    }
+    companions->saves = 1;
+    companions->states = 2;
+    preview_picks(&browser->local, 3, which == DebugPreview::file_manager ? 2 : -1);
+
+    if (which == DebugPreview::file_manager_denied)
+    {
+        // OFFICE PC, paired, online, whose last word was GAMEPAD only.
+        browser->right_here = false;
+        browser->remote = SharePane();
+        NetShareLinkStatus* link = &previews->file_link;
+        link->state = NetShareLinkState::idle;
+        NetTrustedDevice office;
+        std::memset(office.key, 0x42, sizeof(office.key));
+        office.name = "OFFICE PC";
+        office.granted = NET_CAP_GAMEPAD;
+        link->paired.push_back(office.name);
+        link->paired_devices.push_back(office);
+        link->paired_online.push_back(1);
+        previews->file_manager.pick = device_pick_paired(link, 0);
+    }
+    else if (which == DebugPreview::file_manager_delete)
+    {
+        const char* gone[] = {"ROMS/gba/Metroid Fusion.gba", files[0], files[1], files[2]};
+        for (size_t i = 0; i < sizeof(gone) / sizeof(gone[0]); i++)
+        {
+            ShareOp op;
+            op.kind = LocalOpKind::remove;
+            op.path = gone[i];
+            browser->delete_asked.push_back(op);
+        }
+    }
+    else if (which == DebugPreview::file_manager_rename)
+    {
+        previews->file_manager.name_mode = FileManagerNameMode::rename;
+        std::snprintf(previews->file_manager.name, sizeof(previews->file_manager.name), "Metroid Fusion (USA).gba");
+        previews->file_manager.name_focus = true;
+    }
+    else if (which == DebugPreview::file_manager_new_folder)
+    {
+        previews->file_manager.name_mode = FileManagerNameMode::new_folder;
+        previews->file_manager.name_focus = true;
+    }
+}
+
 void debug_preview_show(DebugPreviews* previews, DebugPreview which)
 {
     debug_preview_end(previews);
@@ -399,6 +515,10 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         show_cores(previews);
     }
+    else if (is_file_manager(which))
+    {
+        show_file_manager(previews, which);
+    }
 }
 
 void debug_preview_end(DebugPreviews* previews)
@@ -413,6 +533,8 @@ void debug_preview_end(DebugPreviews* previews)
     previews->phone = {};
     previews->devices.open = false;
     previews->cores.open = false;
+    previews->file_manager = FileManagerWindow();
+    previews->file_browser = ShareBrowser();
 }
 
 bool debug_preview_shown(const DebugPreviews* previews)
@@ -426,10 +548,12 @@ bool debug_preview_covers_screen(const DebugPreviews* previews)
 }
 
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
-                          bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open)
+                          bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open,
+                          bool file_manager_open)
 {
     DebugPreview shown = previews->shown;
     if ((pair_open && is_pair(shown)) || (about_open && shown == DebugPreview::about) ||
+        (file_manager_open && is_file_manager(shown)) ||
         (guest_open && is_guest(shown)) || (quick_open && shown == DebugPreview::quick_menu) ||
         (settings_error_open && shown == DebugPreview::settings_error) ||
         (devices_open && shown == DebugPreview::devices) || (dvr_open && shown == DebugPreview::phone_dvr) ||
@@ -560,6 +684,12 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         cores_state(&view->cores, previews, strings);
     }
+    else if (is_file_manager(previews->shown))
+    {
+        const NetShareLinkStatus* link =
+            previews->shown == DebugPreview::file_manager_denied ? &previews->file_link : nullptr;
+        file_manager_window_state(&view->file_manager, strings, link, &previews->file_line, false);
+    }
     else if (previews->shown == DebugPreview::quick_menu)
     {
         quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, false, true);
@@ -595,6 +725,11 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     else if (view->shown == DebugPreview::settings_error)
     {
         settings_error_window_draw(&view->settings_error, pixel_font, scale, &actions->settings_error);
+    }
+    else if (is_file_manager(view->shown))
+    {
+        file_manager_window_draw(&previews->file_manager, &previews->file_browser, &view->file_manager, pixel_font,
+                                 scale, &actions->file_manager);
     }
     else if (view->shown == DebugPreview::quick_menu)
     {
@@ -670,6 +805,15 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // SETTINGS COULD NOT BE READ: OK ends it (the real one's answer isn't applied).
     closed = closed || (previews->shown == DebugPreview::settings_error &&
                         settings_error_window_apply(&actions->settings_error));
+    // FILE MANAGER: its X; DELETE's YES / NO and the name window's OK /
+    // CANCEL end theirs. Nothing is deleted, renamed or made.
+    const FileManagerWindowAction* file_action = &actions->file_manager;
+    closed = closed || (is_file_manager(previews->shown) && !previews->file_manager.open);
+    closed = closed || (previews->shown == DebugPreview::file_manager_delete &&
+                        (file_action->delete_yes || file_action->delete_no));
+    closed = closed || ((previews->shown == DebugPreview::file_manager_rename ||
+                         previews->shown == DebugPreview::file_manager_new_folder) &&
+                        (file_action->name_ok || file_action->name_cancel));
     // The phone's: ☰ on HOME moves on to the sidebar, a menu's name opens
     // its items, ◀ goes back; any other tap ends it.
     if (is_phone(previews->shown))

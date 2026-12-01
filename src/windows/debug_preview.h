@@ -24,6 +24,7 @@
 #include "cores_window.h"
 #include "debug_window.h"
 #include "dvr_view.h"
+#include "file_manager_window.h"
 #include "guest_window.h"
 #include "hud_view.h"
 #include "localization.h"
@@ -79,6 +80,10 @@ struct DebugPreviews
     PortsWidget        devices;        // DEVICES: its board open, fake controllers
     CoresWindow        cores;          // CORE MANAGER: CAN'T BE USED under a short list
     CoreUpdater        cores_updater;  // ...its list: two cores, never set up (nothing downloads)
+    FileManagerWindow  file_manager;   // FILE MANAGER, with fake folders
+    ShareBrowser       file_browser;
+    NetShareLinkStatus file_link;      // ...a paired piccolo that gave no FILE TRANSFER
+    ShareTransferLine  file_line;
 };
 
 // What the preview shows this frame (UiView).
@@ -93,6 +98,7 @@ struct DebugPreviewView
     DvrViewText      dvr_text = {};
     PortsWidgetState devices = {};
     SettingsErrorWindowState settings_error = {};
+    FileManagerWindowState file_manager = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
     RotateWidgetState rotate = {};    // ROTATE during play: the chip, shown (no game behind it)
     CoresWindowState cores = {};
@@ -109,6 +115,7 @@ struct DebugPreviewActions
     DvrViewInput      dvr = {};
     PortsWidgetAction devices = {};
     SettingsErrorWindowAction settings_error = {};
+    FileManagerWindowAction file_manager = {};
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
     bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)
     CoresWindowAction cores = {};
@@ -125,7 +132,8 @@ bool debug_preview_covers_screen(const DebugPreviews* previews);
 // (`devices_open`: the ports widget's DEVICES board; `dvr_open`: the DVR;
 // `cores_open`: CORE MANAGER).
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
-                          bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open);
+                          bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open,
+                          bool file_manager_open);
 // `version`: ABOUT's (PICCOLO_VERSION). `menus`: the menu bar's, for the
 // phone's ☰ (the real items; only the games and the paused game are fake).
 // `phone_ui`: the phone UI (DEVICES' touch help), `phone_upright`: held upright

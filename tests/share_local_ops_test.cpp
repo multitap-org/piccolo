@@ -1,0 +1,276 @@
+// Checks FILE MANAGER's changes on this piccolo's own folders
+// (share_local_ops.h) in real folders under the scratch folder given as the
+// first argument: copy, rename / move, delete and new folder inside the
+// shared folders only, the same refusals as the other device gets, the
+// thread that runs them in order, and the names typed for RENAME / NEW FOLDER.
+//
+// Exit code 0 = all checks passed. Each failure is printed.
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <ctime>
+#include <string>
+#include <thread>
+#include <vector>
+
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
+
+#include "host_fs.h"
+#include "net_share_folders.h"
+#include "share_local_ops.h"
+
+static int g_failures = 0;
+
+static void check(bool condition, const char* what)
+{
+    if (!condition)
+    {
+        std::printf("FAIL %s\n", what);
+        g_failures++;
+    }
+}
+
+static void write_text(const std::string* path, const char* text)
+{
+    host_fs_write_file(path->c_str(), text, std::string(text).size());
+}
+
+static std::string read_text(const std::string* path)
+{
+    uint8_t* data = nullptr;
+    size_t size = 0;
+    if (!host_fs_read_file(path->c_str(), &data, &size))
+    {
+        return "";
+    }
+    std::string text(reinterpret_cast<const char*>(data), size);
+    delete[] data;
+    return text;
+}
+
+struct Fixture
+{
+    std::string     roms;
+    std::string     saves;
+    std::string     outside;
+    NetShareFolders folders;
+};
+
+static bool make_fixture(Fixture* fixture, const char* scratch)
+{
+    std::string run = std::string(scratch) + "/run-" + std::to_string(std::time(nullptr)) + "-" +
+                      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    char base[4096] = {};
+    if (!host_fs_make_directories(run.c_str()) || !host_fs_canonical(run.c_str(), base, sizeof(base)))
+    {
+        std::printf("FAIL scratch folder\n");
+        return false;
+    }
+    fixture->roms = std::string(base) + "/roms";
+    fixture->saves = std::string(base) + "/saves";
+    fixture->outside = std::string(base) + "/outside";
+    host_fs_make_directories((fixture->roms + "/gba").c_str());
+    host_fs_make_directories((fixture->saves + "/mGBA").c_str());
+    host_fs_make_directories(fixture->outside.c_str());
+    NetShareFolderPaths paths;
+    paths.games.push_back(fixture->roms);
+    paths.saves = fixture->saves;
+    net_share_set_folders(&fixture->folders, &paths);
+    return true;
+}
+
+static LocalOp op_of(LocalOpKind kind, const char* path, const char* to, bool replace)
+{
+    LocalOp op;
+    op.kind = kind;
+    op.path = path;
+    op.to = to != nullptr ? to : "";
+    op.replace = replace;
+    return op;
+}
+
+static void check_copy(Fixture* fixture)
+{
+    const NetShareFolders* folders = &fixture->folders;
+    std::vector<std::string> none;
+    std::string game = fixture->roms + "/gba/Fusion.gba";
+    write_text(&game, "FUSION");
+    host_fs_set_mtime(game.c_str(), 1700000000);
+
+    LocalOp copy = op_of(LocalOpKind::copy, "roms/gba/Fusion.gba", "roms/Fusion.gba", false);
+    std::string copied = fixture->roms + "/Fusion.gba";
+    uint64_t size = 0;
+    uint64_t mtime = 0;
+    std::atomic<uint64_t> done{0};
+    std::atomic<uint64_t> total{0};
+    LocalCopyProgress progress;
+    progress.done = &done;
+    progress.size = &total;
+    check(share_local_ops_run(folders, &copy, &none, &progress) == NetShareStatus::ok && read_text(&copied) == "FUSION",
+          "a file copied to another folder");
+    check(done.load() == 6 && total.load() == 6, "the copy counts what it wrote, and the size");
+    check(host_fs_file_info(copied.c_str(), &size, &mtime) && mtime == 1700000000, "the copy keeps the date");
+    check(!host_fs_exists((fixture->roms + "/.Fusion.gba.piccolo-part").c_str()), "no part file left");
+    check(share_local_ops_run(folders, &copy, &none, nullptr) == NetShareStatus::same, "the same file there: same");
+    write_text(&copied, "OTHER");
+    check(share_local_ops_run(folders, &copy, &none, nullptr) == NetShareStatus::exists && read_text(&copied) == "OTHER",
+          "another file there: exists, kept");
+    copy.replace = true;
+    check(share_local_ops_run(folders, &copy, &none, nullptr) == NetShareStatus::ok && read_text(&copied) == "FUSION",
+          "REPLACE copies over it");
+    LocalOp out = op_of(LocalOpKind::copy, "roms/gba/Fusion.gba", "../outside/Fusion.gba", false);
+    check(share_local_ops_run(folders, &out, &none, nullptr) != NetShareStatus::ok &&
+              !host_fs_exists((fixture->outside + "/Fusion.gba").c_str()),
+          "never copied out of the shared folders");
+    LocalOp hidden = op_of(LocalOpKind::copy, "roms/gba/Fusion.gba", "roms/.Fusion.gba", false);
+    check(share_local_ops_run(folders, &hidden, &none, nullptr) == NetShareStatus::refused, "never to a hidden name");
+    LocalOp folder = op_of(LocalOpKind::copy, "roms/gba", "roms/gba2", false);
+    check(share_local_ops_run(folders, &folder, &none, nullptr) == NetShareStatus::refused, "a folder isn't copied as a file");
+}
+
+static void check_rename_delete_folder(Fixture* fixture)
+{
+    const NetShareFolders* folders = &fixture->folders;
+    std::vector<std::string> none;
+    std::string save = fixture->saves + "/mGBA/Fusion.srm";
+    write_text(&save, "SRAM");
+
+    LocalOp rename = op_of(LocalOpKind::rename, "SAVES/mGBA/Fusion.srm", "SAVES/mGBA/Metroid Fusion.srm", false);
+    check(share_local_ops_run(folders, &rename, &none, nullptr) == NetShareStatus::ok &&
+              host_fs_exists((fixture->saves + "/mGBA/Metroid Fusion.srm").c_str()) && !host_fs_exists(save.c_str()),
+          "renamed");
+    LocalOp move = op_of(LocalOpKind::rename, "SAVES/mGBA/Metroid Fusion.srm", "roms/Metroid Fusion.srm", false);
+    check(share_local_ops_run(folders, &move, &none, nullptr) == NetShareStatus::ok &&
+              host_fs_exists((fixture->roms + "/Metroid Fusion.srm").c_str()),
+          "moved to another shared folder");
+
+    std::vector<std::string> busy;
+    busy.push_back(fixture->roms + "/Metroid Fusion.srm");
+    LocalOp remove = op_of(LocalOpKind::remove, "roms/Metroid Fusion.srm", nullptr, false);
+    check(share_local_ops_run(folders, &remove, &busy, nullptr) == NetShareStatus::busy,
+          "a file the connection is copying isn't deleted");
+    check(share_local_ops_run(folders, &remove, &none, nullptr) == NetShareStatus::ok &&
+              !host_fs_exists((fixture->roms + "/Metroid Fusion.srm").c_str()),
+          "deleted");
+
+    LocalOp make = op_of(LocalOpKind::make_folder, "roms/new", nullptr, false);
+    check(share_local_ops_run(folders, &make, &none, nullptr) == NetShareStatus::ok &&
+              host_fs_is_directory((fixture->roms + "/new").c_str()),
+          "new folder made");
+    check(share_local_ops_run(folders, &make, &none, nullptr) == NetShareStatus::exists, "a new folder's name taken");
+    std::string inside = fixture->roms + "/new/a.txt";
+    write_text(&inside, "A");
+    LocalOp remove_folder = op_of(LocalOpKind::remove, "roms/new", nullptr, false);
+    check(share_local_ops_run(folders, &remove_folder, &none, nullptr) == NetShareStatus::refused,
+          "a folder with something in it stays");
+    host_fs_remove_file(inside.c_str());
+    check(share_local_ops_run(folders, &remove_folder, &none, nullptr) == NetShareStatus::ok &&
+              !host_fs_exists((fixture->roms + "/new").c_str()),
+          "an empty folder deleted");
+#if !defined(_WIN32)
+    std::string link = fixture->roms + "/out";
+    check(symlink(fixture->outside.c_str(), link.c_str()) == 0, "link out made");
+    LocalOp through = op_of(LocalOpKind::make_folder, "roms/out/x", nullptr, false);
+    check(share_local_ops_run(folders, &through, &none, nullptr) == NetShareStatus::refused &&
+              !host_fs_exists((fixture->outside + "/x").c_str()),
+          "nothing made through a link out");
+    LocalOp remove_link = op_of(LocalOpKind::remove, "roms/out", nullptr, false);
+    check(share_local_ops_run(folders, &remove_link, &none, nullptr) != NetShareStatus::ok && host_fs_exists(link.c_str()),
+          "a link out isn't deleted");
+#endif
+}
+
+// The thread: changes run in the order asked and end in `done`.
+static void check_thread(Fixture* fixture)
+{
+    ShareLocalOps ops;
+    share_local_ops_start(&ops);
+    share_local_ops_set_folders(&ops, &fixture->folders);
+    uint32_t first = share_local_ops_queue(&ops, LocalOpKind::make_folder, "roms/thread", nullptr, false);
+    uint32_t second = share_local_ops_queue(&ops, LocalOpKind::make_folder, "roms/thread/inner", nullptr, false);
+    uint32_t third = share_local_ops_queue(&ops, LocalOpKind::remove, "roms/thread", nullptr, false);
+    std::vector<LocalOpDone> done;
+    std::vector<LocalOpDone> taken;
+    std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (done.size() < 3 && std::chrono::steady_clock::now() < deadline)
+    {
+        share_local_ops_take_done(&ops, &taken);
+        done.insert(done.end(), taken.begin(), taken.end());
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    check(done.size() == 3 && done[0].op.id == first && done[1].op.id == second && done[2].op.id == third,
+          "the thread runs the changes in the order asked");
+    check(done.size() == 3 && done[0].status == NetShareStatus::ok && done[1].status == NetShareStatus::ok &&
+              done[2].status == NetShareStatus::refused,
+          "each in turn: the folder, the one inside, then not deleting a folder that isn't empty");
+    check(share_local_ops_idle(&ops), "idle once all ended");
+    share_local_ops_stop(&ops);
+}
+
+static void check_names()
+{
+    std::vector<NetShareEntry> entries;
+    NetShareEntry game;
+    game.name = "Fusion.gba";
+    entries.push_back(game);
+    NetShareEntry other;
+    other.name = "Zero Mission.gba";
+    entries.push_back(other);
+    std::string name;
+    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::empty, "empty");
+    name = "a/b";
+    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::slash, "a slash");
+    name = "a\\b";
+    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::slash, "a backslash");
+    name = ".hidden";
+    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::hidden, "a leading dot");
+    name = "..";
+    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::reserved, "..");
+    // The platform's reserved names (net_content_part_is_safe): Windows' only there.
+    name = "CON";
+    ShareNameProblem device = share_name_problem(&name, &entries, -1);
+    name = "trailing.";
+    ShareNameProblem trailing = share_name_problem(&name, &entries, -1);
+#if defined(_WIN32)
+    check(device == ShareNameProblem::reserved, "a Windows device name");
+    check(trailing == ShareNameProblem::reserved, "a trailing dot");
+#else
+    check(device == ShareNameProblem::none && trailing == ShareNameProblem::none,
+          "Windows' reserved names are fine elsewhere");
+#endif
+    name = std::string(SHARE_NAME_MAX + 1, 'a');
+    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::too_long, "over 255 bytes");
+    name = std::string(SHARE_NAME_MAX, 'a');
+    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::none, "255 bytes is fine");
+    name = "zero mission.gba";
+    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::exists, "taken, whatever the case");
+    check(share_name_problem(&name, &entries, 1) == ShareNameProblem::none, "its own name isn't taken (renaming it)");
+    name = "Metroid Fusion.gba";
+    check(share_name_problem(&name, &entries, 0) == ShareNameProblem::none, "a new name");
+}
+
+int main(int argc, char** argv)
+{
+    if (argc < 2)
+    {
+        std::printf("FAIL no scratch folder given\n");
+        return 1;
+    }
+    Fixture fixture;
+    if (!make_fixture(&fixture, argv[1]))
+    {
+        return 1;
+    }
+    check_copy(&fixture);
+    check_rename_delete_folder(&fixture);
+    check_thread(&fixture);
+    check_names();
+    if (g_failures == 0)
+    {
+        std::printf("share local ops: all checks passed\n");
+    }
+    return g_failures == 0 ? 0 : 1;
+}

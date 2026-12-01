@@ -63,6 +63,12 @@ enum class DebugPreview
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
     rotate,                    // ROTATE during play (rotate_widget.h): the chip after the phone was turned
     cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED
+    // TOOLS > FILE MANAGER (file_manager_window.h): fake folders, nothing on disk.
+    file_manager,              // two folders of this piccolo, two files picked
+    file_manager_denied,       // the right pane on a paired piccolo that gave no FILE TRANSFER: CHECK AGAIN
+    file_manager_delete,       // DELETE's question: a game, its save and states
+    file_manager_rename,       // RENAME's window, a game picked
+    file_manager_new_folder,   // NEW FOLDER's window
 };
 
 // MENU > DEBUG > SNOW: the menu snow (an easter egg with no setting) forced
@@ -112,6 +118,7 @@ struct DebugWindowState
     bool device_beacon = false;       // the fake paired device with its own beacon is in SETTINGS > NETWORK > DEVICES
     bool about_open = false;          // the real ABOUT
     bool settings_error_open = false; // the real SETTINGS COULD NOT BE READ dialog
+    bool file_manager_open = false;   // the real FILE MANAGER (no preview of it meanwhile)
     bool guest_open = false;          // the real REMOTE PLAY
     bool cores_open = false;          // the real CORE MANAGER
 
