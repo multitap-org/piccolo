@@ -66,6 +66,7 @@
 #include "app_screenshots.h"
 #include "app_settings.h"
 #include "app_shaders.h"
+#include "app_pair.h"
 #include "app_share.h"
 #include "app_states.h"
 #include "app_ui_modes.h"

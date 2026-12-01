@@ -1,7 +1,8 @@
 #pragma once
 
 // FILE TRANSFER and TOOLS > PAIR: what this device shares and says about
-// itself, the connection both windows use, and their glue.
+// itself, the connection both windows use, and FILE TRANSFER's glue (PAIR's
+// is app_pair.h; its state is here, in AppShare, with the connection).
 // (app_share.cpp; each function's comment is at its definition.)
 
 #include <cstdint>
@@ -43,13 +44,6 @@ struct AppShare
 void share_folder_paths(const App* app, NetShareFolderPaths* paths);
 const NetDeviceInfo* net_device_info(App* app);
 bool start_share_link(App* app);
-
-// TOOLS > PAIR and pairing requests
-void pair_update(App* app);
-void pair_apply(App* app, const PairWindowAction* action);
-void pair_expire(App* app);
-bool pair_request_in_game(const App* app);
-bool pair_accept_held(const App* app);
 
 // FILE TRANSFER
 void open_share_window(App* app);

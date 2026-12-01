@@ -204,6 +204,7 @@ set(PICCOLO_SOURCES
     src/app/app_menus.cpp
     src/app/app_net.cpp
     src/app/app_net_remote.cpp
+    src/app/app_pair.cpp
     src/app/app_picture.cpp
     src/app/app_screenshots.cpp
     src/app/app_settings.cpp

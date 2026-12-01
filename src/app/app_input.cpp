@@ -39,6 +39,7 @@
 #include "app_menus.h"
 #include "app_picture.h"
 #include "app_screenshots.h"
+#include "app_pair.h"
 #include "app_share.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
