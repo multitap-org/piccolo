@@ -21,3 +21,12 @@ leak:X11_AddXRandRDisplay
 # SDL loads it (eglGetDisplay inside SDL_EGL_LoadLibrary) and never frees them,
 # even after eglTerminate. Seen on Wayland with panfrost.
 leak:SDL_EGL_LoadLibrary
+
+# SDL3's ALSA driver on a machine with no sound card (CI runners): ALSA's
+# config evaluation fails ("snd_func_card_inum ... No such file or directory")
+# and alsa-lib never frees what it allocated while opening the default device
+# (piccoletto_hosts streams audio to a client that opens it, SDL_OpenAudioDeviceStream
+# in frontends-common's audio_output.cpp). Every leak of that run (86 of them)
+# has these two SDL frames in its stack, none of ours does.
+leak:ALSA_OpenDevice
+leak:ALSA_guess_device_prefix
