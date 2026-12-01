@@ -17,7 +17,7 @@
 // Part files (review share A9, as multitap-net's host does for a device's
 // puts): the hidden part files in our shared folders, a copy's here or a
 // get from another piccolo that stopped (kept there to resume), are swept by
-// this thread when 30 days old (net_share_sweep_parts: when the folders are
+// this thread when 30 days old (NetPartSweeper: when the folders are
 // set, then once a day), and a copy here begins only while they all stay
 // under the cap (net_share_check_parts: NOT ENOUGH SPACE otherwise).
 
@@ -76,13 +76,12 @@ struct ShareLocalOps
     std::atomic<uint64_t>    copy_done{0};
     std::atomic<uint64_t>    copy_size{0};
 
-    // Old part files: a sweep is due (the folders were set), how many ran.
-    bool                     sweep_wanted = false;
-    uint32_t                 sweeps = 0;
-    // The thread's alone (no lock): when it last swept, and the part files it
-    // knows for the cap (the sweep's, then each copy's).
-    std::chrono::steady_clock::time_point swept_at{};
-    std::vector<std::string> parts;
+    // Old part files: swept when the folders are set, then once a day, as
+    // multitap-net's host does (NetPartSweeper). Its roots and `wanted` are
+    // under `lock`; the rest is the thread's alone (no lock), `parts` being
+    // the part files known for the cap (the sweep's, then each copy's).
+    NetPartSweeper           sweeper;
+    uint32_t                 sweeps = 0;   // sweeps done, counted under `lock` (tests)
 };
 
 // How far a copy has got: the thread adds what it wrote (`done`) and the

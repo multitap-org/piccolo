@@ -144,55 +144,35 @@ NetShareStatus share_local_ops_run_capped(const NetShareFolders* folders, const 
 
 // --- The thread -------------------------------------------------------------
 
-// The old part files swept, with `guard` held on entry and on return; the
-// disk is walked without it. The connection's copy's files are left (its
-// part file is written now). No change of ours runs meanwhile (this thread).
-static void sweep_run(ShareLocalOps* ops, std::unique_lock<std::mutex>* guard)
-{
-    std::vector<NetShareRoot> roots = ops->folders.roots;
-    std::vector<std::string> busy = ops->busy;
-    ops->sweep_wanted = false;
-    guard->unlock();
-    std::vector<std::string> kept;
-    net_share_sweep_parts(&roots, static_cast<uint64_t>(std::time(nullptr)), &busy, &kept);
-    ops->parts = kept;
-    ops->swept_at = std::chrono::steady_clock::now();
-    guard->lock();
-    ops->sweeps++;
-}
-
-// A sweep once a day after the last, while there are folders to sweep.
-static bool sweep_due(const ShareLocalOps* ops)
-{
-    if (ops->folders.roots.empty())
-    {
-        return false;
-    }
-    return ops->sweep_wanted ||
-           std::chrono::steady_clock::now() - ops->swept_at >= std::chrono::seconds(NET_SHARE_PART_SWEEP_INTERVAL);
-}
-
 static void worker_run(ShareLocalOps* ops)
 {
     std::unique_lock<std::mutex> guard(ops->lock);
     while (!ops->quit)
     {
-        if (sweep_due(ops))
+        // Old part files: swept when the folders were set, then once a day
+        // (NetPartSweeper, as the host does). The disk is walked without the
+        // lock; the connection's copy's files are left (its part is written now).
+        std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        std::vector<NetShareRoot> sweep_roots;
+        if (net_part_sweeper_begin(&ops->sweeper, now, &sweep_roots))
         {
-            sweep_run(ops, &guard);
+            std::vector<std::string> sweep_busy = ops->busy;
+            guard.unlock();
+            net_part_sweeper_finish(&ops->sweeper, &sweep_roots, now, &sweep_busy);
+            guard.lock();
+            ops->sweeps++;
             continue;
         }
         if (ops->queue.empty())
         {
-            if (ops->folders.roots.empty())
+            if (ops->sweeper.roots.empty())
             {
                 ops->wake.wait(guard);
             }
             else
             {
                 // Woken by a change or the folders; else for the next day's sweep.
-                ops->wake.wait_for(guard, ops->swept_at + std::chrono::seconds(NET_SHARE_PART_SWEEP_INTERVAL) -
-                                              std::chrono::steady_clock::now());
+                ops->wake.wait_until(guard, net_part_sweeper_next(&ops->sweeper));
             }
             continue;
         }
@@ -207,7 +187,7 @@ static void worker_run(ShareLocalOps* ops)
         LocalCopyProgress progress;
         progress.done = &ops->copy_done;
         progress.size = &ops->copy_size;
-        NetShareStatus status = share_local_ops_run_capped(&folders, &op, &busy, &ops->parts, &progress);
+        NetShareStatus status = share_local_ops_run_capped(&folders, &op, &busy, &ops->sweeper.parts, &progress);
         guard.lock();
         ops->working = false;
         if (!ops->queue.empty() && ops->queue[0].id == op.id)
@@ -257,7 +237,7 @@ void share_local_ops_set_folders(ShareLocalOps* ops, const NetShareFolders* fold
         std::lock_guard<std::mutex> guard(ops->lock);
         ops->folders.roots = folders->roots;
         ops->folders.config_refused = folders->config_refused;
-        ops->sweep_wanted = true;
+        net_part_sweeper_folders_changed(&ops->sweeper, &folders->roots);
     }
     ops->wake.notify_all();
 }
