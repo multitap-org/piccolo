@@ -1220,6 +1220,7 @@ pair_mode_code = GENERATE PAIRING CODE
 pair_discover = DISCOVER DEVICES
 pair_select_help = SELECT A DEVICE TO PAIR WITH
 pair_paired = PAIRED
+pair_already_paired = ALREADY PAIRED
 pair_button = PAIR
 pair_enter_code = ENTER A CODE
 pair_no_local_devices = NO LOCAL DEVICES FOUND

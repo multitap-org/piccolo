@@ -239,6 +239,7 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     net_address_from_text("192.168.1.20", 55420, &found.address);   // a pick is by address: each its own
     link->found.push_back(found);
     found.name = PREVIEW_DEVICE_PAIRED;
+    found.paired = true;   // listed with PAIRED
     net_address_from_text("192.168.1.21", 55420, &found.address);
     link->found.push_back(found);
     link->paired.push_back(PREVIEW_DEVICE_PAIRED);
@@ -256,6 +257,9 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     {
     case DebugPreview::pair_device_list:
         pairing_pick(pairing, &link->found[0]);
+        break;
+    case DebugPreview::pair_device_paired:
+        pairing_pick(pairing, &link->found[1]);   // PAIR greyed: ALREADY PAIRED
         break;
     case DebugPreview::pair_device_empty:
         link->found.clear();

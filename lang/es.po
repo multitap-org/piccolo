@@ -4572,6 +4572,10 @@ msgctxt "pair_paired"
 msgid "PAIRED"
 msgstr "VINCULADO"
 
+msgctxt "pair_already_paired"
+msgid "ALREADY PAIRED"
+msgstr "YA ESTÁ VINCULADO"
+
 msgctxt "pair_button"
 msgid "PAIR"
 msgstr "VINCULAR"

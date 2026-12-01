@@ -19,8 +19,8 @@
 //
 // PAIR A DEVICE (this piccolo starts; FILE TRANSFER's connection):
 //   1  DISCOVER DEVICES: the devices on this network that offer something we
-//      use (a kind chip each; none: NO LOCAL DEVICES FOUND), then ENTER A
-//      CODE; PAIR / CLOSE
+//      use (a kind chip each, or PAIRED: picked, PAIR is greyed; none: NO
+//      LOCAL DEVICES FOUND), then ENTER A CODE; PAIR / CLOSE
 //   2  TYPE THE CODE SHOWN ON <DEVICE> (the picked device pops its code up), or
 //      TYPE THE CODE SHOWN ON THE OTHER DEVICE (ENTER A CODE: across the
 //      internet, the other device's GENERATE PAIRING CODE); the boxes typed

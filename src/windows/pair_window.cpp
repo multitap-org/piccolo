@@ -268,9 +268,15 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
         {
             window->enter_selected = true;
         }
-        bool picked = window->enter_selected || pairing_picked(pairing, link) != nullptr;
-        add_button(buttons, "pair", piccolo_text(strings, Str::pair_button), PairWindowPress::pair, picked,
-                   picked ? nullptr : piccolo_text(strings, Str::pair_select_help));
+        // A device we're already paired with is listed (PAIRED) but not
+        // paired again: its PAIR is greyed, ALREADY PAIRED in its tooltip.
+        const NetShareLinkFound* picked_device = window->enter_selected ? nullptr : pairing_picked(pairing, link);
+        bool already = picked_device != nullptr && picked_device->paired;
+        bool picked = window->enter_selected || (picked_device != nullptr && !already);
+        const char* help = already ? piccolo_text(strings, Str::pair_already_paired)
+                         : picked  ? nullptr
+                                   : piccolo_text(strings, Str::pair_select_help);
+        add_button(buttons, "pair", piccolo_text(strings, Str::pair_button), PairWindowPress::pair, picked, help);
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
     }
@@ -665,7 +671,7 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
             pairing_start_with_code(pairing);
             window->focus = true;
         }
-        else if (pairing_picked(pairing, status) != nullptr)
+        else if (pairing_picked(pairing, status) != nullptr && !pairing_picked(pairing, status)->paired)
         {
             pairing_start_with_device(pairing, pairing_picked(pairing, status), link);
             window->focus = true;

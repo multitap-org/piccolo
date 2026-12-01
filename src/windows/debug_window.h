@@ -31,6 +31,7 @@ enum class DebugPreview
     none,
     // PAIR, each step of both modes (pair_window.h).
     pair_device_list,          // PAIR A DEVICE: the devices found, ENTER A CODE
+    pair_device_paired,        // a device already paired picked: PAIR greyed (ALREADY PAIRED)
     pair_device_empty,         // nothing found on this network: NO LOCAL DEVICES FOUND, ENTER A CODE
     pair_device_no_network,    // FILE TRANSFER's connection couldn't start: NETWORK ERROR, PAIR greyed
     pair_device_refused,       // the list after a refused try: its reason above the devices
