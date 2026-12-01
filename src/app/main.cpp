@@ -503,9 +503,9 @@ static bool app_startup(App* app, const AppOptions* options)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "piccolo's strings table is broken (see above)");
     }
 
-    // Everything in piccolo's folder, migrated once from ~/.host-libretro.
+    // Everything in piccolo's folder.
     // Without it nothing is saved, but games still run.
-    if (app_paths_init(&app->paths, bundled_files_folder_name(), "piccolo.cfg"))
+    if (app_paths_init(&app->paths, bundled_files_folder_name()))
     {
         bundled_files_install_cores(app->paths.cores.c_str());   // before the catalog first looks
         ui_toolkit_set_layout_file((app->paths.settings + "/imgui.ini").c_str());

@@ -289,9 +289,6 @@ and next to `piccolo.exe` on Windows.
 | `settings/imgui.ini` | window layout |
 | `core_info_cache.cfg` | what each core said about itself (refreshed when a core file changes) |
 
-The first time it runs, piccolo copies `cores/`, `saves/` and `states/` from the
-old `~/.host-libretro/` folder if there is one. The old folder is left as it is.
-
 ## Building
 
 Clone piccolo with its submodules and build it:
