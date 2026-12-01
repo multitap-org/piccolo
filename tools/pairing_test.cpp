@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "net_host.h"
 #include "pairing.h"
 
 static int g_failures = 0;
@@ -414,12 +415,19 @@ static void test_pick()
 
 int main()
 {
+    // net_address_from_text needs the network set up on Windows (WSAStartup).
+    if (!net_init())
+    {
+        std::printf("FAIL net_init\n");
+        return 1;
+    }
     test_texts();
     test_pick();
     test_follow();
     test_expire();
     test_events();
     test_state();
+    net_shutdown();
     if (g_failures == 0)
     {
         std::printf("pairing: all checks passed\n");
