@@ -42,41 +42,22 @@ option(MULTITAP_GL_ES2             "ImGui's GL backend for GLES 2 (and GLES 2.0 
 # browser build, web/build.sh: WebGL 2; the Android 5 APK, android/build-apk.sh --legacy).
 option(MULTITAP_GPU_VULKAN         "Vulkan in the build (OFF: OpenGL ES only, the browser and the Android 5 APK)" ON)
 
-# Where builds are copied so they're easy to find and run: piccolo's own
-# folder, the same one it uses for its data (frontends-common's app_paths.h).
-# Linux: $XDG_DATA_HOME/piccolo (default ~/.local/share/piccolo). macOS:
-# ~/Library/Application Support/piccolo. Windows: portable (its data goes next
-# to the .exe), so any folder works; default %USERPROFILE%/piccolo.
-# Only from normal builds: sanitizer builds need the ASan runtime (an ASan core
-# can't be loaded by a normal frontend), so they keep everything in the build
-# folder. Empty = don't copy.
-if(MULTITAP_SANITIZE)
-    set(_programs_base "")
-elseif(WIN32)
-    set(_programs_base "$ENV{USERPROFILE}")
-elseif(APPLE)
-    set(_programs_base "$ENV{HOME}/Library/Application Support")
-elseif(DEFINED ENV{XDG_DATA_HOME} AND IS_ABSOLUTE "$ENV{XDG_DATA_HOME}")
-    set(_programs_base "$ENV{XDG_DATA_HOME}")
-else()
-    set(_programs_base "$ENV{HOME}/.local/share")
-endif()
-set(_piccolo_dir_default "")
-if(_programs_base)
-    set(_piccolo_dir_default "${_programs_base}/piccolo")
-endif()
-set(MULTITAP_PICCOLO_DIR "${_piccolo_dir_default}" CACHE PATH "Copy piccolo here after building (empty = don't)")
+# The project's CMake helpers (hosts-common's cmake/multitap.cmake), here
+# already for the install folder below and MULTITAP_COPY_PRESETS_SCRIPT: set
+# in hosts-common's own scope they would not reach this file. hosts-common's
+# include of it later does nothing (include_guard).
+include("${CMAKE_CURRENT_SOURCE_DIR}/deps/common/hosts-common/cmake/multitap.cmake")
 
-# A git worktree (its .git is a file, not a folder; so is a submodule
-# checkout) doesn't copy there unless asked: parallel work in worktrees would
-# otherwise overwrite the piccolo the main checkout installed (the one being
-# tried). Run ./build/piccolo from the worktree instead, or turn this on.
-option(MULTITAP_COPY_FROM_WORKTREE "Copy to MULTITAP_PICCOLO_DIR from a git worktree too" OFF)
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git" AND NOT IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.git" AND
-   NOT MULTITAP_COPY_FROM_WORKTREE)
-    message(STATUS "piccolo: a git worktree, not copied to ${MULTITAP_PICCOLO_DIR} (MULTITAP_COPY_FROM_WORKTREE=ON to copy)")
-    set(MULTITAP_PICCOLO_DIR "")   # hides the cache value for this configure only
-endif()
+# Where builds are copied so they're easy to find and run: piccolo's own
+# folder, the same one it uses for its data (frontends-common's app_paths.h;
+# multitap_default_install_dir says where). Empty = don't copy. A git
+# worktree doesn't copy there unless MULTITAP_COPY_FROM_WORKTREE is on
+# (multitap_install_dir_for_checkout): parallel work in worktrees would
+# otherwise overwrite the piccolo the main checkout installed. The copy
+# steps use _piccolo_install.
+multitap_default_install_dir(_piccolo_dir_default piccolo)
+set(MULTITAP_PICCOLO_DIR "${_piccolo_dir_default}" CACHE PATH "Copy piccolo here after building (empty = don't)")
+multitap_install_dir_for_checkout(_piccolo_install "${MULTITAP_PICCOLO_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" piccolo)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
@@ -177,8 +158,8 @@ add_subdirectory(deps/common/hosts-common)
 # ): into piccolo's cores folder, and host-libretro's tests run with it.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/test-libretro/CMakeLists.txt")
     add_subdirectory(deps/test-libretro)
-    if(MULTITAP_PICCOLO_DIR)
-        multitap_copy_after_build(test_libretro "${MULTITAP_PICCOLO_DIR}/cores")
+    if(_piccolo_install)
+        multitap_copy_after_build(test_libretro "${_piccolo_install}/cores")
     endif()
 endif()
 add_subdirectory(deps/libretro/host-libretro)
@@ -352,11 +333,11 @@ target_link_libraries(piccolo PRIVATE piccolo_logic)
 add_custom_command(TARGET piccolo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "$<TARGET_FILE_DIR:piccolo>/lang"
     VERBATIM)
-if(MULTITAP_PICCOLO_DIR)
+if(_piccolo_install)
     add_custom_target(copy_piccolo_lang ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "${MULTITAP_PICCOLO_DIR}/lang"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "${_piccolo_install}/lang"
         DEPENDS piccolo
-        COMMENT "Copying piccolo's translations to ${MULTITAP_PICCOLO_DIR}/lang"
+        COMMENT "Copying piccolo's translations to ${_piccolo_install}/lang"
         VERBATIM)
 endif()
 
@@ -365,11 +346,11 @@ endif()
 add_custom_command(TARGET piccolo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/layouts" "$<TARGET_FILE_DIR:piccolo>/layouts"
     VERBATIM)
-if(MULTITAP_PICCOLO_DIR)
+if(_piccolo_install)
     add_custom_target(copy_piccolo_layouts ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/layouts" "${MULTITAP_PICCOLO_DIR}/layouts"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/layouts" "${_piccolo_install}/layouts"
         DEPENDS piccolo
-        COMMENT "Copying piccolo's controller layouts to ${MULTITAP_PICCOLO_DIR}/layouts"
+        COMMENT "Copying piccolo's controller layouts to ${_piccolo_install}/layouts"
         VERBATIM)
 endif()
 
@@ -378,11 +359,11 @@ endif()
 add_custom_command(TARGET piccolo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/themes" "$<TARGET_FILE_DIR:piccolo>/themes"
     VERBATIM)
-if(MULTITAP_PICCOLO_DIR)
+if(_piccolo_install)
     add_custom_target(copy_piccolo_themes ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/themes" "${MULTITAP_PICCOLO_DIR}/themes"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/themes" "${_piccolo_install}/themes"
         DEPENDS piccolo
-        COMMENT "Copying piccolo's interface themes to ${MULTITAP_PICCOLO_DIR}/themes"
+        COMMENT "Copying piccolo's interface themes to ${_piccolo_install}/themes"
         VERBATIM)
 endif()
 
@@ -391,11 +372,11 @@ endif()
 add_custom_command(TARGET piccolo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "$<TARGET_FILE_DIR:piccolo>/shaders"
     VERBATIM)
-if(MULTITAP_PICCOLO_DIR)
+if(_piccolo_install)
     add_custom_target(copy_piccolo_shaders ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "${MULTITAP_PICCOLO_DIR}/shaders"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "${_piccolo_install}/shaders"
         DEPENDS piccolo
-        COMMENT "Copying piccolo's shader presets to ${MULTITAP_PICCOLO_DIR}/shaders"
+        COMMENT "Copying piccolo's shader presets to ${_piccolo_install}/shaders"
         VERBATIM)
 endif()
 
@@ -407,14 +388,14 @@ set(PICCOLO_PRESETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders")
 if(EXISTS "${PICCOLO_PRESETS_DIR}/LICENSES")
     add_custom_command(TARGET piccolo POST_BUILD
         COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_PRESETS_DIR} -DDESTINATION=$<TARGET_FILE_DIR:piccolo>/shaders/presets
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake"
+                -P "${MULTITAP_COPY_PRESETS_SCRIPT}"
         VERBATIM)
-    if(MULTITAP_PICCOLO_DIR)
+    if(_piccolo_install)
         add_custom_target(copy_piccolo_presets ALL
-            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_PRESETS_DIR} -DDESTINATION=${MULTITAP_PICCOLO_DIR}/shaders/presets
-                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake"
+            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_PRESETS_DIR} -DDESTINATION=${_piccolo_install}/shaders/presets
+                    -P "${MULTITAP_COPY_PRESETS_SCRIPT}"
             DEPENDS piccolo
-            COMMENT "Copying the curated shader presets to ${MULTITAP_PICCOLO_DIR}/shaders/presets"
+            COMMENT "Copying the curated shader presets to ${_piccolo_install}/shaders/presets"
             VERBATIM)
     endif()
 else()
@@ -429,14 +410,14 @@ set(PICCOLO_GL_PRESETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-leg
 if(EXISTS "${PICCOLO_GL_PRESETS_DIR}/LICENSE")
     add_custom_command(TARGET piccolo POST_BUILD
         COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_GL_PRESETS_DIR} -DDESTINATION=$<TARGET_FILE_DIR:piccolo>/shaders/gl/presets
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake"
+                -P "${MULTITAP_COPY_PRESETS_SCRIPT}"
         VERBATIM)
-    if(MULTITAP_PICCOLO_DIR)
+    if(_piccolo_install)
         add_custom_target(copy_piccolo_gl_presets ALL
-            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_GL_PRESETS_DIR} -DDESTINATION=${MULTITAP_PICCOLO_DIR}/shaders/gl/presets
-                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake"
+            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_GL_PRESETS_DIR} -DDESTINATION=${_piccolo_install}/shaders/gl/presets
+                    -P "${MULTITAP_COPY_PRESETS_SCRIPT}"
             DEPENDS piccolo
-            COMMENT "Copying the OpenGL ES shader presets to ${MULTITAP_PICCOLO_DIR}/shaders/gl/presets"
+            COMMENT "Copying the OpenGL ES shader presets to ${_piccolo_install}/shaders/gl/presets"
             VERBATIM)
     endif()
 else()
@@ -514,7 +495,7 @@ endif()
 if(ANDROID)
     return()   # the APK needs only libmain.so (and Test libretro); no tools or tests
 endif()
-multitap_copy_after_build(piccolo "${MULTITAP_PICCOLO_DIR}")
+multitap_copy_after_build(piccolo "${_piccolo_install}")
 
 # Development tool: what remote play's lossless codec (frame_delta.h) sends for a
 # real game, and its cost (netcode milestone 6).

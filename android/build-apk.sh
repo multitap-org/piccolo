@@ -200,13 +200,13 @@ cp -r "$root/lang" "$root/layouts" "$root/themes" "$root/shaders" "$apk_dir/asse
 # desktop build puts them: shaders/presets. Copied out at start like the rest.
 if [ -e "$root/deps/piccolo-shaders/LICENSES" ]; then
     cmake -DSOURCE="$root/deps/piccolo-shaders" -DDESTINATION="$apk_dir/assets/shaders/presets" \
-        -P "$root/cmake/copy_presets.cmake"
+        -P "$root/deps/common/hosts-common/cmake/copy_presets.cmake"
 fi
 # The OpenGL ES presets (deps/piccolo-shaders-legacy, optional) in
 # shaders/gl/presets, where the desktop build puts them too.
 if [ -e "$root/deps/piccolo-shaders-legacy/LICENSE" ]; then
     cmake -DSOURCE="$root/deps/piccolo-shaders-legacy" -DDESTINATION="$apk_dir/assets/shaders/gl/presets" \
-        -P "$root/cmake/copy_presets.cmake"
+        -P "$root/deps/common/hosts-common/cmake/copy_presets.cmake"
 fi
 if [ -n "$librashader" ]; then
     mkdir -p "$apk_dir/assets/licenses"
