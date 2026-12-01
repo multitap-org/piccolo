@@ -92,4 +92,4 @@ modules:
           - build
           - build-flatpak
           - .flatpak-builder
-          # deps/librashader stays: shader_chain.h includes its C headers.
+          # deps/librashader stays: vk_shader_chain.h includes its C headers.

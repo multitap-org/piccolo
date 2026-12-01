@@ -12,7 +12,7 @@
 #include "libretro.h"
 #include "piccolo_settings.h"
 #include "settings.h"
-#include "shader_chain.h"
+#include "vk_shader_chain.h"
 #include "shader_check.h"
 #include "shader_check_view.h"
 #include "viewport.h"
