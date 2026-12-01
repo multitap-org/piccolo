@@ -173,6 +173,10 @@ bool start_game(App* app, const FilePickerChoice* choice)
     app->files.marker_core_path = choice->core_path;
     app->files.marker_content_path = choice->content_path;
     write_running_marker(app);
+    // load_error says why the last core load failed; cleared first so a
+    // failure before the load (an archive that won't extract) isn't read as
+    // an older refusal.
+    app->session.host->load_error = LibretroCoreError::none;
     bool started = core_session_start(&app->session, &app->shell, choice->core_path, choice->content_path);
     update_settings_context(app);
     if (started)
@@ -199,6 +203,13 @@ bool start_game(App* app, const FilePickerChoice* choice)
         {
             set_status(app, piccolo_text(&app->strings, Str::status_save_unreadable));
         }
+    }
+    if (!started && app->session.host->load_error == LibretroCoreError::already_loaded)
+    {
+        // The core library is already loaded in this app (another host runs
+        // it): the reason in piccolo's words instead of "see the log".
+        std::snprintf(app->session.message, sizeof(app->session.message), "%s",
+                      piccolo_text(&app->strings, Str::core_error_already_loaded));
     }
     if (!started)
     {
