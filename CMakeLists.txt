@@ -249,6 +249,7 @@ set(PICCOLO_SOURCES
     src/net/share_paths.cpp
     src/net/share_browser.cpp
     src/net/device_pick.cpp
+    src/net/share_local_ops.cpp
     src/net/pairing.cpp
     src/net/speed_summary.cpp
     src/net/core_update_all.cpp
@@ -653,6 +654,18 @@ if(MULTITAP_BUILD_TESTS)
     add_test(NAME piccolo_device_pick COMMAND piccolo_device_pick_test)
     set_tests_properties(piccolo_device_pick PROPERTIES
         PASS_REGULAR_EXPRESSION "device pick: all checks passed"
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # FILE MANAGER's changes on this piccolo's own folders (copy, rename / move, delete, new folder) on
+    # their own thread, the refusals the other device gets too, and the names typed for them; real folders.
+    add_executable(piccolo_share_local_ops_test tools/share_local_ops_test.cpp src/net/share_local_ops.cpp)
+    target_include_directories(piccolo_share_local_ops_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_share_local_ops_test PRIVATE frontend_net host_common)
+    multitap_set_project_flags(piccolo_share_local_ops_test)
+    add_test(NAME piccolo_share_local_ops
+             COMMAND piccolo_share_local_ops_test "${CMAKE_CURRENT_BINARY_DIR}/share_local_ops_test")
+    set_tests_properties(piccolo_share_local_ops PROPERTIES
+        PASS_REGULAR_EXPRESSION "share local ops: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The speed test's summary of SETTINGS > NETWORK (best clean rate per device, a lower step = a new test), no GUI.
