@@ -140,6 +140,10 @@ void debug_preview_show_card(DebugPreviews* previews, DebugCard card, uint64_t n
         previews->card_pairing.notice = PairNotice::refused;
         previews->card_pairing.notice_ms = now_ms;
         break;
+    case DebugCard::pair_too_many:
+        previews->card_pairing.notice = PairNotice::too_many_wrong;
+        previews->card_pairing.notice_ms = now_ms;
+        break;
     }
 }
 

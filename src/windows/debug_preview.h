@@ -43,6 +43,7 @@ enum class DebugCard
     pair_timed_out,   // PAIRING TIMED OUT
     pair_failed,      // PAIRING FAILED
     pair_refused,     // PAIR A DEVICE refused: the next reason each time (all of them can be seen)
+    pair_too_many,    // TOO MANY WRONG PAIRING ATTEMPTS
 };
 
 struct DebugPreviews

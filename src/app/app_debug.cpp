@@ -192,6 +192,9 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::card_pair_refused:
         debug_preview_show_card(&app->debug.debug_previews, DebugCard::pair_refused, now_ms);
         break;
+    case DebugWindowPress::card_pair_too_many:
+        debug_preview_show_card(&app->debug.debug_previews, DebugCard::pair_too_many, now_ms);
+        break;
     case DebugWindowPress::card_undo_save:
         report_undo_save(app, true, 3, true);   // the real cards, nothing undone
         break;

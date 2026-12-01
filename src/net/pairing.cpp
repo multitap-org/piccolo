@@ -53,6 +53,8 @@ Str pairing_notice_text(const Pairing* pairing)
         return Str::pair_timed_out;
     case PairNotice::refused:
         return pairing_refusal_text(pairing->refusal);
+    case PairNotice::too_many_wrong:
+        return Str::share_refused_wrong_code;   // the same words the typer gets (piccoletto's too)
     case PairNotice::none:
     case PairNotice::failed:
         break;
@@ -453,7 +455,7 @@ void pairing_code_expired(Pairing* pairing, uint64_t now_ms)
 
 void pairing_code_ended(Pairing* pairing, uint64_t now_ms)
 {
-    shown_code_gone(pairing, PairNotice::failed, now_ms);
+    shown_code_gone(pairing, PairNotice::too_many_wrong, now_ms);
 }
 
 void pairing_network_stopped(Pairing* pairing)
@@ -466,7 +468,7 @@ void pairing_network_stopped(Pairing* pairing)
 
 void pairing_failed(Pairing* pairing, uint64_t now_ms)
 {
-    set_notice(pairing, PairNotice::failed, now_ms);
+    set_notice(pairing, PairNotice::too_many_wrong, now_ms);
 }
 
 void pairing_request_gone(Pairing* pairing, uint32_t peer)

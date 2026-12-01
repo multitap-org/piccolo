@@ -296,9 +296,23 @@ static void test_events()
     pairing_code_expired(&pairing, NOW);
     check(pairing.notice == PairNotice::none, "no shown code, nothing expires");
 
-    // Too many wrong codes.
+    // A device typed too many wrong codes for ours: the code stays, the notice says so.
+    pairing.shown.active = true;
     pairing_failed(&pairing, NOW + 1);
-    check(pairing.notice == PairNotice::failed && pairing.notice_ms == NOW + 1, "failed gives its notice");
+    check(pairing.notice == PairNotice::too_many_wrong && pairing.notice_ms == NOW + 1,
+          "a device's wrong codes give the too-many notice");
+    check(pairing.shown.active, "a device's wrong codes leave the shown code");
+    check(pairing_notice_text(&pairing) == Str::share_refused_wrong_code, "too many wrong: its words");
+
+    // Our code guessed at too often: it ends, with the same notice.
+    pairing = {};
+    pairing.shown.active = true;
+    pairing.shown.grants = NET_CAP_STREAM;
+    pairing_code_ended(&pairing, NOW + 2);
+    check(!pairing.shown.active && pairing.shown.grants == NET_CAP_STREAM, "an ended code goes and keeps its ticks");
+    check(pairing.notice == PairNotice::too_many_wrong && pairing.notice_ms == NOW + 2,
+          "an ended code gives the too-many notice");
+    check((pairing.news & PAIRING_NEWS_CODE_EXPIRED) != 0, "an ended code is news for the window");
 
     // Networking stopped: the request goes, the shown code's ticks stay.
     pairing = {};
@@ -331,7 +345,7 @@ static void test_state()
     pairing_reset_for_window(&pairing);
     check(pairing.phase == PairDevicePhase::list && pairing.shown.grants == PAIRING_SHOWN_DEFAULT,
           "a new window starts at the list");
-    check(pairing.request.active && pairing.notice == PairNotice::failed && pairing.news == PAIRING_NEWS_PAIRED,
+    check(pairing.request.active && pairing.notice == PairNotice::too_many_wrong && pairing.news == PAIRING_NEWS_PAIRED,
           "a new window keeps the request, the notice and the news");
 
     pairing_refuse_request(&pairing, nullptr);

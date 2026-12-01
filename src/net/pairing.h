@@ -96,6 +96,7 @@ enum class PairNotice : uint8_t
     timed_out,   // PAIRING TIMED OUT
     failed,      // PAIRING FAILED: PAIR A DEVICE ended with no reason given
     refused,     // PAIR A DEVICE ended on the other side's answer: Pairing::refusal says which
+    too_many_wrong,   // TOO MANY WRONG PAIRING ATTEMPTS: our shown code was ended, or a device typed 5 wrong codes for it
 };
 
 // Bits of Pairing::news.
@@ -234,12 +235,13 @@ void pairing_granted(Pairing* pairing, const NetAccessEvent* event);
 // The shown code's time ran out on the NetAccess: the timed-out notice.
 void pairing_code_expired(Pairing* pairing, uint64_t now_ms);
 // The shown code got too many wrong guesses in total and the NetAccess ended
-// it (NET_PAIR_SHOWN_CODE_MAX_FAILURES): the failed notice; the user shows a
-// new one.
+// it (NET_PAIR_SHOWN_CODE_MAX_FAILURES): the too-many-wrong notice (the
+// library asks that the user be told why); the user shows a new one.
 void pairing_code_ended(Pairing* pairing, uint64_t now_ms);
 // A request ended without pairing (it cancelled, left, or failed).
 void pairing_request_gone(Pairing* pairing, uint32_t peer);
-// A device typed too many wrong codes for the code shown: the failed notice.
+// A device typed too many wrong codes for the code shown (the code stays):
+// the too-many-wrong notice, the same words as a code ended for it.
 void pairing_failed(Pairing* pairing, uint64_t now_ms);
 // Networking stopped (turned off, or the listener restarted): the request
 // and the shown code belonged to the NetAccess that's gone.

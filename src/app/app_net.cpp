@@ -306,7 +306,7 @@ static void net_update_locked(App* app)
             net_peer_forget(app, event.peer);
             break;
         case NetAccessEventType::pairing_failed:
-            // PAIRING FAILED is the pairing window's own notice (in it, or its card in the game).
+            // TOO MANY WRONG PAIRING ATTEMPTS is the pairing window's own notice (its card).
             SDL_Log("Network: pairing failed (too many wrong codes)");
             pairing_request_gone(&app->share.pairing, event.peer);
             pairing_failed(&app->share.pairing, SDL_GetTicks());
