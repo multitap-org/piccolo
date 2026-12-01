@@ -130,7 +130,11 @@ struct Pairing
     int32_t         device = -1;            // done: its index in the status' `paired` when it connected (>= 0: a device was paired)
     uint8_t         device_key[NET_KEY_SIZE] = {};   // done: its key; DONE looks the index up again (the list may have changed)
     bool            newly_paired = false;
-    bool            seen_connecting = false;   // the link took our connect
+    // The link took this try's connect (its call returned true; it was
+    // connecting from that moment, under its lock): its next idle is this
+    // try's end. Set by the call, not by a follow seeing connecting, which a
+    // refusal within one frame skips (connecting -> idle between two follows).
+    bool            connection_started = false;
     uint64_t        device_since_ms = 0;    // typing / checking since (pairing_follow stamps it)
     // Why the last try ended (none: no reason, or a new try started). Kept
     // past the reset to the list, so the list can say it until PAIR again.

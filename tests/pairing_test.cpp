@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "net_host.h"
+#include "net_noise.h"
 #include "pairing.h"
 
 static int g_failures = 0;
@@ -33,6 +34,17 @@ static void start_typing(Pairing* pairing)
     found.kind = NetAppKind::piccolo;
     NetShareLink link;   // never started: nothing is connected
     pairing_start_with_device(pairing, &found, &link);
+    // As if the link took the connect, as a started one does
+    // (test_one_frame_refusal makes the real call).
+    pairing->connection_started = true;
+}
+
+static NetShareLinkFound found_at(const char* name, const char* ip, uint16_t port)
+{
+    NetShareLinkFound found;
+    found.name = name;
+    net_address_from_text(ip, port, &found.address);
+    return found;
 }
 
 static NetShareLinkStatus connecting_status()
@@ -87,7 +99,6 @@ static void test_follow()
     // A wrong code: checking goes back to typing.
     NetShareLinkStatus link = connecting_status();
     pairing_follow(&pairing, &link, NOW);
-    check(pairing.seen_connecting, "the connect was seen");
     pairing.phase = PairDevicePhase::checking;
     PairingFollowed followed = pairing_follow(&pairing, &link, NOW + 100);
     check(followed == PairingFollowed::code_wrong, "a wrong code is reported");
@@ -166,11 +177,44 @@ static void test_follow()
     pairing_start_with_code(&pairing);
     check(pairing.refusal == NetClientRefusal::none, "a new try clears the last reason");
 
-    // Idle without having connected: nothing happened yet.
+    // Idle while the link never took the connect (not started): nothing
+    // of this try has happened, the idle isn't its end.
     start_typing(&pairing);
+    pairing.connection_started = false;
     followed = pairing_follow(&pairing, &link, NOW);
     check(followed == PairingFollowed::nothing && pairing.phase == PairDevicePhase::typing,
           "idle before connecting is not a failure");
+}
+
+// A LAN refusal that lands within one frame (a device that isn't pairing
+// answers pairing_closed in a few ms): the link went connecting -> idle
+// between two follows, so no follow ever saw connecting. The try still ends
+// on its reason instead of waiting 5 minutes. Needs a started link: only one
+// that took the connect makes its next idle this try's end.
+static void test_one_frame_refusal()
+{
+    NetKeypair key;
+    check(net_keypair_generate(&key), "one frame: a key");
+    NetDeviceInfo info;
+    net_device_info_set_name(&info, "PAIRING TEST");
+    NetShareLink* link = new NetShareLink();
+    // Never written: nothing pairs here (the file is only read, missing = no devices).
+    check(net_share_link_start(link, &key, &info, "pairing_test_devices.cfg"), "one frame: link started");
+    NetShareLinkFound found = found_at("LIVING ROOM", "127.0.0.1", 9);
+
+    Pairing pairing;
+    pairing_start_with_device(&pairing, &found, link);
+    NetShareLinkStatus status;
+    status.state = NetShareLinkState::idle;   // as the next frame copies it: already refused
+    status.refusal = NetClientRefusal::pairing_closed;
+    PairingFollowed followed = pairing_follow(&pairing, &status, NOW);
+    check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list,
+          "one frame: a refusal before any follow saw connecting ends the try");
+    check(pairing.notice == PairNotice::refused && pairing.refusal == NetClientRefusal::pairing_closed,
+          "one frame: the refusal keeps its reason");
+
+    net_share_link_stop(link);
+    delete link;
 }
 
 static void test_expire()
@@ -421,14 +465,6 @@ static void test_forget()
     check(pairing.notice == PairNotice::forget_here_only, "forget: a new count shows again");
 }
 
-static NetShareLinkFound found_at(const char* name, const char* ip, uint16_t port)
-{
-    NetShareLinkFound found;
-    found.name = name;
-    net_address_from_text(ip, port, &found.address);
-    return found;
-}
-
 static void test_pick()
 {
     // Two devices both called PICCOLO, a third on the same machine as the
@@ -473,6 +509,7 @@ int main()
     test_pick();
     test_forget();
     test_follow();
+    test_one_frame_refusal();
     test_expire();
     test_events();
     test_state();

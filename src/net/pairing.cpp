@@ -83,7 +83,7 @@ void pairing_reset_device(Pairing* pairing)
     pairing->device = -1;
     std::memset(pairing->device_key, 0, sizeof(pairing->device_key));
     pairing->newly_paired = false;
-    pairing->seen_connecting = false;
+    pairing->connection_started = false;
     pairing->device_since_ms = 0;
 }
 
@@ -171,7 +171,6 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
     // Typing or checking: the outcome, from FILE TRANSFER's connection.
     if (link->state == NetShareLinkState::connecting)
     {
-        pairing->seen_connecting = true;
         if (link->code_needed && pairing->phase == PairDevicePhase::checking)
         {
             // The code was wrong: the device shows a new one, typed again.
@@ -204,8 +203,10 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
             pairing->ticks = link->paired_devices[static_cast<size_t>(link->device)].grants;   // as it is
         }
     }
-    else if (pairing->seen_connecting && link->state == NetShareLinkState::idle)
+    else if (pairing->connection_started && link->state == NetShareLinkState::idle)
     {
+        // (Whether a follow saw connecting or not: a refusal can land
+        // between two frames' copies of the status.)
         // Refused, gone, too many wrong codes, or cancelled on the other
         // side: the link says which, when it knows.
         NetClientRefusal refusal = link->refusal;
@@ -247,13 +248,14 @@ void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found,
 {
     // On this network: the device pops its code up for us to type.
     pairing->refusal = NetClientRefusal::none;   // a new try: the last one's reason goes
+    pairing->connection_started = false;
     pairing->internet = false;
     pairing->phase = PairDevicePhase::typing;
     pairing->host_name = found->name;
     pairing->host_kind = found->kind;
     if (net_share_link_started(link))
     {
-        net_share_link_connect(link, found->address, true);
+        pairing->connection_started = net_share_link_connect(link, found->address, true);
     }
 }
 
@@ -261,6 +263,7 @@ void pairing_start_with_code(Pairing* pairing)
 {
     // Across the internet: the code first, then the connection.
     pairing->refusal = NetClientRefusal::none;
+    pairing->connection_started = false;   // the code first: pairing_submit_code connects
     pairing->internet = true;
     pairing->phase = PairDevicePhase::typing;
     pairing->host_name.clear();
@@ -272,11 +275,12 @@ void pairing_submit_code(Pairing* pairing, const char* typed, NetShareLink* link
     {
         return;
     }
-    if (pairing->internet && !pairing->seen_connecting)
+    if (pairing->internet && !pairing->connection_started)
     {
         net_share_link_set_beacon(link, beacon);   // as FILE TRANSFER does
         if (net_share_link_pair_beacon(link, typed))
         {
+            pairing->connection_started = true;
             pairing->phase = PairDevicePhase::checking;
             pairing->wrong = false;
         }
