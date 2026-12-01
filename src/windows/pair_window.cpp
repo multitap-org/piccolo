@@ -166,6 +166,28 @@ static void add_button(PairButtons* row, const char* id, const char* label, Pair
     row->count++;
 }
 
+// The buttons, side by side while each label fits whole in its column, else
+// one under the other at full width, in the same order (a narrow portrait
+// phone, or a longer translation: ENABLE INTERNET DISCOVERY showed as "LE
+// INTERNET DISCOV..."). The width needed comes from the translated labels.
+// Returns the index of the one pressed, or -1.
+static int32_t draw_button_row(const PairButtons* row)
+{
+    if (row->count < 2 || retro_ui_equal_buttons_width(row->buttons, row->count, row->count) <= retro_ui_width_left())
+    {
+        return retro_ui_equal_buttons(row->buttons, row->count, 0.0f);
+    }
+    int32_t pressed = -1;
+    for (uint32_t i = 0; i < row->count; i++)
+    {
+        if (retro_ui_equal_buttons(&row->buttons[i], 1, 0.0f) == 0)
+        {
+            pressed = static_cast<int32_t>(i);
+        }
+    }
+    return pressed;
+}
+
 // "<PREFIX> <NAME>", cut to the panel's width with "..." (all of it in the tooltip).
 static void draw_prefixed(const char* prefix, const char* name)
 {
@@ -581,7 +603,7 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
         {
             retro_ui_space(1.0f, retro_ui_font_size());
         }
-        int32_t pressed = retro_ui_equal_buttons(buttons.buttons, buttons.count, 0.0f);
+        int32_t pressed = draw_button_row(&buttons);
         if (pressed >= 0)
         {
             action->press = buttons.presses[pressed];
