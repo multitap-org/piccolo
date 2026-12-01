@@ -488,7 +488,7 @@ static void test_state()
     Pairing pairing;
     pairing_show_code(&pairing, nullptr, NOW);
     check(!pairing.offer.shown, "no network, no code");
-    check(pairing.offer.shown_grants == PAIRING_SHOWN_DEFAULT, "the shown ticks start at the default");
+    check(pairing.offer.shown_grants == 0, "the shown ticks start empty");
     pairing_set_shown_grants(&pairing, nullptr, NET_CAP_GAMEPAD);
     check(pairing.offer.shown_grants == NET_CAP_GAMEPAD, "the shown ticks are stored");
     pairing_set_ticks(&pairing, NET_CAP_SHARE);
@@ -503,8 +503,9 @@ static void test_state()
     pairing.try_.step = NetPairStep::typing;
     pairing.try_.notice = NetPairNotice::timed_out;
     pairing.offer.done = true;
+    pairing.offer.shown_grants = NET_CAP_GAMEPAD | NET_CAP_SHARE;   // ticked in the last window
     pairing_reset_for_window(&pairing);
-    check(pairing.try_.step == NetPairStep::list && pairing.offer.shown_grants == PAIRING_SHOWN_DEFAULT &&
+    check(pairing.try_.step == NetPairStep::list && pairing.offer.shown_grants == 0 &&
               !pairing.offer.done && pairing.ticks == 0,
           "a new window starts at the list");
     check(pairing.offer.request && pairing.offer.notice == NetPairNotice::too_many_wrong &&

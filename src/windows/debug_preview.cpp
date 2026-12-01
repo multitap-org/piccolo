@@ -300,7 +300,7 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     case DebugPreview::pair_code_shown:
     case DebugPreview::pair_code_no_internet:
         offer->shown = true;
-        offer->shown_grants = PAIRING_SHOWN_DEFAULT;
+        offer->shown_grants = 0;   // as the window opens: nothing ticked
         std::snprintf(offer->shown_code, sizeof(offer->shown_code), "%s", PREVIEW_CODE);
         break;
     case DebugPreview::pair_code_timed_out:

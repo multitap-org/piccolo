@@ -65,10 +65,6 @@
 #include "piccolo_strings.h"   // generated: enum class Str (the texts are ids here, no GUI)
 
 constexpr uint64_t PAIRING_WAIT_MS = static_cast<uint64_t>(NET_PAIR_WAIT_SECONDS) * 1000;   // a waiting step gives up after this (net_pairing.h)
-// GENERATE PAIRING CODE's ticks before anyone typed it (the mockup's): all we
-// offer but GAMEPAD (someone across the internet playing with our pads is
-// rarely what's meant).
-constexpr NetCaps PAIRING_SHOWN_DEFAULT = NET_CAP_STREAM | NET_CAP_SETTINGS | NET_CAP_SHARE;
 
 // Bits of Pairing::news.
 constexpr uint32_t PAIRING_NEWS_PAIRED = 1u << 0;         // a device paired (offer.done): the window opens on GENERATE PAIRING CODE
@@ -89,7 +85,7 @@ struct Pairing
     std::vector<NetClientEvent> events;
 
     // GENERATE PAIRING CODE: the shown code, the request, PAIRED WITH.
-    NetPairOffer    offer = {.shown_grants = PAIRING_SHOWN_DEFAULT};
+    NetPairOffer    offer = {};   // shown_grants 0: GENERATE PAIRING CODE starts with nothing ticked
     // Why the last shown code went by itself (timed_out, too_many_wrong;
     // none: no code went): the window stays on it, says so (PAIRING TIMED
     // OUT) and offers NEW CODE instead of making one at once (c16).

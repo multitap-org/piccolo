@@ -187,7 +187,9 @@ void pairing_reset_for_window(Pairing* pairing)
     pairing->try_ = kept_try;
     pairing->offer = offer;
     net_pair_offer_end_done(&pairing->offer);
-    pairing->offer.shown_grants = PAIRING_SHOWN_DEFAULT;
+    // Nothing ticked, nothing remembered from the last window (Andrés, 2026-12-01):
+    // every permission is a choice made for this code.
+    pairing->offer.shown_grants = 0;
     pairing->forget_notice_ms = forget_notice_ms;
     pairing->forget_seen = forget_seen;
     pairing->news = news;
