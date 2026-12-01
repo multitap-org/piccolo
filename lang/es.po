@@ -3498,7 +3498,7 @@ msgstr "OLVIDAR"
 
 msgctxt "net_device_forget_help"
 msgid "Unpairs this device: if it's connected now it forgets this piccolo too; either way it has to pair again to connect."
-msgstr "Desempareja este dispositivo: si está conectado ahora también olvida este piccolo; en todo caso tiene que emparejarse de nuevo para conectarse."
+msgstr "Desvincula este dispositivo: si está conectado ahora también olvida este piccolo; en todo caso tiene que vincularse de nuevo para conectarse."
 
 msgctxt "net_device_disconnect"
 msgid "DISCONNECT"
@@ -3538,7 +3538,7 @@ msgstr "TODAVÍA NADA ABRE ESTE ENLACE:"
 
 msgctxt "status_net_unpaired"
 msgid "UNPAIRED:"
-msgstr "DESEMPAREJADO:"
+msgstr "DESVINCULADO:"
 
 msgctxt "net_section_connected"
 msgid "CONNECTED NOW"
@@ -3762,7 +3762,7 @@ msgstr "DISPOSITIVO DESVINCULADO, VINCULA DE NUEVO"
 
 msgctxt "net_refused_pairing_closed"
 msgid "IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST."
-msgstr "NO ESTÁ EMPAREJANDO: ABRE EL EMPAREJAMIENTO EN ÉL PRIMERO."
+msgstr "NO ESTÁ VINCULANDO: ABRE LA VINCULACIÓN EN ÉL PRIMERO."
 
 msgctxt "net_refused_wrong_code"
 msgid "TOO MANY WRONG PAIRING ATTEMPTS"
@@ -3770,7 +3770,7 @@ msgstr "DEMASIADOS INTENTOS FALLIDOS DE VINCULACIÓN"
 
 msgctxt "net_refused_unknown_host"
 msgid "IT ISN'T THE PICCOLO WE PAIRED WITH."
-msgstr "NO ES EL PICCOLO CON EL QUE NOS EMPAREJAMOS."
+msgstr "NO ES EL PICCOLO CON EL QUE NOS VINCULAMOS."
 
 msgctxt "net_refused_connection"
 msgid "COULDN'T CONNECT."
