@@ -23,6 +23,7 @@
 
 #include "app_files.h"
 #include "app_game.h"
+#include "app_guest.h"
 #include "app_icon.h"
 #include "app_input.h"
 #include "app_links.h"
@@ -33,6 +34,7 @@
 #include "app_paths.h"
 #include "app_picture.h"
 #include "app_screenshots.h"
+#include "app_settings.h"
 #include "app_shaders.h"
 #include "app_shell.h"
 #include "app_states.h"

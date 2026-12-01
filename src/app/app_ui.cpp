@@ -62,11 +62,11 @@
 #include "app_input.h"
 #include "app_menus.h"
 #include "app_net.h"
+#include "app_pair.h"
 #include "app_picture.h"
 #include "app_screenshots.h"
 #include "app_settings.h"
 #include "app_shaders.h"
-#include "app_pair.h"
 #include "app_share.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
@@ -760,4 +760,26 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     about_window_apply(&app->debug.about_window, &actions->about);
     save_after_options_windows(app);
     onscreen_pad_end_frame(&app->input_state.onscreen_pad);   // (the fingers seen by this frame are done)
+}
+
+// ---------------------------------------------------------------------------
+// The UI's language
+// ---------------------------------------------------------------------------
+
+// The language setting -> the UI text and what cores are told (GET_LANGUAGE,
+// from the next core start). Only redone when the setting changes: "auto"
+// asks the system, which allocates.
+void update_language(App* app)
+{
+    uint32_t setting = settings_get_enum(&app->settings, PICCOLO_LANGUAGE);
+    if (setting == app->language_setting)
+    {
+        return;
+    }
+    app->language_setting = setting;
+    uint32_t language = piccolo_settings_language(&app->settings);
+    app->session.language = piccolo_language_retro(language);
+    piccolo_text_load_language(&app->strings, language, app->paths.root.c_str());
+    web_page_set_language(piccolo_language_code(language));
+    refresh_recent_labels(app);
 }

@@ -62,7 +62,6 @@ struct AppInputState
     TouchDevice touch_device;          // its device in the router, and AUTO hiding it (touch_device.h)
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
     RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
-    uint32_t    language_setting = UINT32_MAX;   // the language setting the UI text was loaded for
 };
 
 // The controllers, once per loop
@@ -72,7 +71,4 @@ const InputLayout* auto_layout(const App* app);
 void app_update_input(App* app);
 
 // Events
-void handle_links(App* app);
-void update_language(App* app);
-void refresh_audio_devices(App* app);
 void app_handle_events(App* app);

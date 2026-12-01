@@ -55,6 +55,7 @@ struct App
     float   ui_display_width  = 0.0f;   // the screen's size last frame (a turn changes it)
     float   ui_display_height = 0.0f;
     Localization strings = {};   // UI text (piccolo_text.h)
+    uint32_t language_setting = UINT32_MAX;   // the language setting `strings` was loaded for (update_language)
     // Playback devices connected now, for the Sound tab: listed at start and
     // again when one comes or goes (not every frame).
     bool                     audio_ready = false;   // we initialized SDL's audio subsystem

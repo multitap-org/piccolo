@@ -134,6 +134,16 @@ void choose_folder_done(App* app, const FilePickerChoice* picked)
 
 // --- SETTINGS ---------------------------------------------------------------
 
+void refresh_audio_devices(App* app)
+{
+    audio_output_list_devices(&app->audio_devices);
+    app->audio_device_pointers.clear();
+    for (size_t i = 0; i < app->audio_devices.size(); i++)
+    {
+        app->audio_device_pointers.push_back(app->audio_devices[i].c_str());
+    }
+}
+
 // SETTINGS' state: its notes as text, IMAGE SETTINGS' picture, and the
 // NETWORK tab (read under the network lock).
 void settings_view(App* app, UiView* view, const AppUiFrame* frame)
