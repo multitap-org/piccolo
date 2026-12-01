@@ -46,11 +46,12 @@
 #include <string>
 
 #include "net_access.h"
+#include "net_pairing.h"
 #include "net_service.h"
 #include "net_share_link.h"
 #include "piccolo_strings.h"   // generated: enum class Str (the texts are ids here, no GUI)
 
-constexpr uint64_t PAIRING_WAIT_MS = 5 * 60 * 1000;   // a waiting step gives up after this
+constexpr uint64_t PAIRING_WAIT_MS = static_cast<uint64_t>(NET_PAIR_WAIT_SECONDS) * 1000;   // a waiting step gives up after this (net_pairing.h)
 // GENERATE PAIRING CODE's ticks before anyone typed it (the mockup's): all we
 // offer but GAMEPAD (someone across the internet playing with our pads is
 // rarely what's meant).
