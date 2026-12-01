@@ -358,10 +358,6 @@ static bool app_frame_callback(void* data)
 
 // --- Start and quit ---------------------------------------------------------
 
-// Everything piccolo needs before its loop: the link hand-over, the window,
-// the settings and the other files, shaders, controllers, sound. False when
-// piccolo can't go on (or handed its link to the copy already running:
-// link_handed_over); app_shutdown() then undoes what was made.
 // The device name other devices see starts as "HOSTNAME (piccolo)" when this
 // machine has a name; settings_init and every later read must come after it.
 static_assert(PICCOLO_DEVICE_NAME_SIZE == NET_DEVICE_NAME_MAX + 1, "the default name fits what the network carries");
@@ -377,6 +373,10 @@ static void app_name_this_device()
     }
 }
 
+// Everything piccolo needs before its loop: the link hand-over, the window,
+// the settings and the other files, shaders, controllers, sound. False when
+// piccolo can't go on (or handed its link to the copy already running:
+// link_handed_over); app_shutdown() then undoes what was made.
 static bool app_startup(App* app, int argc, char** argv)
 {
     // A launch with a piccolo:// link hands it to the copy already running
