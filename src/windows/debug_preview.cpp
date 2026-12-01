@@ -257,6 +257,9 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     case DebugPreview::pair_device_list:
         pairing_pick(pairing, &link->found[0]);
         break;
+    case DebugPreview::pair_device_empty:
+        link->found.clear();
+        break;
     case DebugPreview::pair_device_refused:
         pairing->refusal = NetClientRefusal::host_offline;   // a long one: it wraps
         break;

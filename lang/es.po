@@ -4568,6 +4568,10 @@ msgctxt "pair_button"
 msgid "PAIR"
 msgstr "VINCULAR"
 
+msgctxt "pair_no_local_devices"
+msgid "NO LOCAL DEVICES FOUND"
+msgstr "NO SE ENCONTRARON DISPOSITIVOS LOCALES"
+
 msgctxt "pair_enter_code"
 msgid "ENTER A CODE"
 msgstr "ESCRIBIR UN CÓDIGO"

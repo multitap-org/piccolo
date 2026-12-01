@@ -31,6 +31,7 @@ enum class DebugPreview
     none,
     // PAIR, each step of both modes (pair_window.h).
     pair_device_list,          // PAIR A DEVICE: the devices found, ENTER A CODE
+    pair_device_empty,         // nothing found on this network: NO LOCAL DEVICES FOUND, ENTER A CODE
     pair_device_refused,       // the list after a refused try: its reason above the devices
     pair_device_type,          // the code a device on this network popped up, to type
     pair_device_internet,      // ENTER A CODE: the code from a device elsewhere

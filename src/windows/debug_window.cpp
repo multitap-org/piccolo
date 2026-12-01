@@ -151,6 +151,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->pair_open);
     retro_ui_text("PAIR A DEVICE");
     preview_button(action, "Devices", DebugPreview::pair_device_list, false);
+    preview_button(action, "None found", DebugPreview::pair_device_empty, true);
     preview_button(action, "Refused", DebugPreview::pair_device_refused, true);
     preview_button(action, "Code: this network", DebugPreview::pair_device_type, true);
     preview_button(action, "Enter a code", DebugPreview::pair_device_internet, true);

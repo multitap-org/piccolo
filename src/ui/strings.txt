@@ -1220,6 +1220,7 @@ pair_select_help = SELECT A DEVICE TO PAIR WITH
 pair_paired = PAIRED
 pair_button = PAIR
 pair_enter_code = ENTER A CODE
+pair_no_local_devices = NO LOCAL DEVICES FOUND
 pair_type_shown_on = TYPE THE CODE SHOWN ON
 pair_type_this_on = TYPE THIS CODE ON
 pair_other_device = THE OTHER DEVICE

@@ -257,6 +257,12 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
             }
             row++;
         }
+        // Nobody answered on this network: said, so ENTER A CODE alone isn't
+        // read as the list (piccoletto says it too).
+        if (row == 0)
+        {
+            retro_ui_dim_text(piccolo_text(strings, Str::pair_no_local_devices), nullptr);
+        }
         // Last: ENTER A CODE (a device elsewhere shows one: GENERATE PAIRING CODE).
         if (retro_ui_list_item(row, piccolo_text(strings, Str::pair_enter_code), window->enter_selected, nullptr))
         {
