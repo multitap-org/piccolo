@@ -248,20 +248,3 @@ void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window)
     state->saved_y = y;
     state->has_saved = true;
 }
-
-void piccolo_window_rotate(SDL_Window* window)
-{
-    int width = 0;
-    int height = 0;
-    SDL_GetWindowSize(window, &width, &height);
-#if defined(SDL_PLATFORM_ANDROID)
-    // As piccoletto: the orientations allowed, then the activity told again
-    // (SDL applies the hint when the window's resizable flag changes).
-    const char* other = (width > height) ? "Portrait" : "LandscapeLeft LandscapeRight";
-    SDL_SetHint(SDL_HINT_ORIENTATIONS, other);
-    SDL_SetWindowResizable(window, false);
-    SDL_SetWindowResizable(window, true);
-#else
-    SDL_SetWindowSize(window, height, width);
-#endif
-}

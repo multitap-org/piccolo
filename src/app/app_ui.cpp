@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include "about_window.h"
+#include "app_window.h"
 #include "continue_panel.h"
 #include "core_catalog.h"
 #include "core_config_window.h"
@@ -39,7 +40,6 @@
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_version.h"
-#include "piccolo_window.h"
 #include "ports_widget.h"
 #include "quick_menu.h"
 #include "safe_start_window.h"
@@ -501,7 +501,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         mobile_home_apply(&app->input_state.mobile_home, phone, view->mobile_home.menu_shown);
         if (phone->rotate)
         {
-            piccolo_window_rotate(app->shell.window);
+            app_window_rotate(app->shell.window);
         }
         if (phone->close_menu && view->mobile_home.menu_in_game)
         {
