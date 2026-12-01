@@ -60,7 +60,9 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
     state->uses = uses;
     state->link_known = link != nullptr;
     state->devices_known = access != nullptr || link != nullptr;
-    state->devices_unreadable = access != nullptr && !access->trust_readable;
+    // The NetAccess's last load while networking runs, else FILE TRANSFER's
+    // connection's (the same file: review n14).
+    state->devices_unreadable = access != nullptr ? !access->trust_readable : link != nullptr && !link->trust_readable;
     state->devices.clear();
     state->link_connected = false;
     state->link_name.clear();

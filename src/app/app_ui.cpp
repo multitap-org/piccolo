@@ -322,13 +322,19 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
             pair_link = &app->share.status;
         }
         // The paired devices' file unreadable: the NetAccess knows (its last
-        // load), read under the network lock. MENU > DEBUG can fake it.
+        // load), read under the network lock; with networking off, FILE
+        // TRANSFER's connection does (the same file: review n14). MENU > DEBUG
+        // can fake it.
         bool unreadable = app->debug.debug_previews.devices_unreadable;
         if (app->net.running)
         {
             net_service_lock(&app->net_service);
             unreadable = unreadable || !app->net_service.access.trust_readable;
             net_service_unlock(&app->net_service);
+        }
+        else if (pair_link != nullptr)
+        {
+            unreadable = unreadable || !pair_link->trust_readable;
         }
         // (A request shows it over anything, the game paused: ui_derive.)
         pair_window_state(&view->pair, &app->strings, pair_link, app->net.running, unreadable);
