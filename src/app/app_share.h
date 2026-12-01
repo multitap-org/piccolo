@@ -1,6 +1,6 @@
 #pragma once
 
-// FILE TRANSFER and TOOLS > PAIR: what this device shares and says about
+// FILE MANAGER and TOOLS > PAIR: what this device shares and says about
 // itself, the connection both windows use, and their glue.
 // (app_share.cpp; each function's comment is at its definition.)
 
@@ -15,7 +15,8 @@
 #include "pair_window.h"
 #include "pairing.h"
 #include "share_browser.h"
-#include "share_window.h"
+#include "share_local_ops.h"
+#include "file_manager_window.h"
 
 struct App;
 
@@ -24,8 +25,14 @@ struct AppShare
 {
     PairWindow         pair_window;      // TOOLS > PAIR (our code, to be let into another piccolo)
     Pairing            pairing;          // what TOOLS > PAIR is doing: the process, without the window (pairing.h)
-    ShareWindow        share_window;     // TOOLS > SHARE (files with another piccolo granting FILE TRANSFER)
-    ShareBrowser       browser;          // what FILE TRANSFER browses: the panes, saves and states, conflicts (share_browser.h)
+    FileManagerWindow  file_manager_window;   // TOOLS > FILE MANAGER (our folders, and another piccolo granting FILE TRANSFER)
+    ShareBrowser       browser;          // what FILE MANAGER browses: the panes, picks, saves and states, questions (share_browser.h)
+    ShareLocalOps      local_ops;        // FILE MANAGER's changes on this piccolo, on their own thread (share_local_ops.h)
+    std::vector<LocalOpDone>          local_done;
+    std::vector<NetShareClientOpDone> ops_done;   // the other piccolo's answers to our changes there
+    std::vector<std::string>          busy;       // our files a copy uses now (theirs or ours)
+    uint32_t           folders_revision = 0;   // the settings' revision the folders were read at
+    std::string        folders_key;            // ...and what they were (a change sends the panes to the top)
     NetShareFolders    folders;    // this piccolo's shared folders: game folders, saves, states
     NetShareLink       link;       // SHARE's connection to another piccolo, as its client
     NetShareLinkStatus status;     // read once per loop while SHARE is open
@@ -51,7 +58,8 @@ void pair_expire(App* app);
 bool pair_request_in_game(const App* app);
 bool pair_accept_held(const App* app);
 
-// FILE TRANSFER
-void open_share_window(App* app);
+// FILE MANAGER
+void open_file_manager_window(App* app);
+void stop_file_manager(App* app);
 void share_update(App* app, ShareTransferLine* line);
 void share_pair(App* app, bool internet);

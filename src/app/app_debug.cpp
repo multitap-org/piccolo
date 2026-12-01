@@ -82,6 +82,7 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->pair_open = app->share.pair_window.open;
     state->about_open = app->debug.about_window.open;
     state->settings_error_open = app->files.settings_error_open;
+    state->file_manager_open = app->share.file_manager_window.open;
     state->guest_open = app->guest.guest_window.open;
     state->snow = app->picture.snow_debug;
     state->snow_in_season = app->picture.snow_in_season;

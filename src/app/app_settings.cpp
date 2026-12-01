@@ -355,7 +355,7 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
         {
             if (std::memcmp(link_status.paired_devices[i].key, action->network.key, NET_KEY_SIZE) == 0)
             {
-                open_share_window(app);
+                open_file_manager_window(app);
                 net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
                 net_share_link_connect_paired(&app->share.link, static_cast<uint32_t>(i));
             }

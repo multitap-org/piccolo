@@ -115,3 +115,21 @@ bool device_pick_denies_share(const NetShareLinkStatus* status, const DevicePick
     const NetTrustedDevice* record = picked_record(status, pick);
     return record != nullptr && record->granted != 0 && (record->granted & NET_CAP_SHARE) == 0;
 }
+
+// --- State: CHECK AGAIN -----------------------------------------------------
+
+DevicePickCheck device_pick_check_step(const NetShareLinkStatus* status)
+{
+    if (status->state == NetShareLinkState::ready)
+    {
+        return (status->caps & NET_CAP_SHARE) != 0 ? DevicePickCheck::granted : DevicePickCheck::still_denied;
+    }
+    if (status->state == NetShareLinkState::connecting)
+    {
+        return DevicePickCheck::waiting;
+    }
+    // Idle (or off): a connect clears the last refusal, so one here is this try's.
+    return status->refusal != NetClientRefusal::none || status->state == NetShareLinkState::off
+               ? DevicePickCheck::failed
+               : DevicePickCheck::waiting;
+}

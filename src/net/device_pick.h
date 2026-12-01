@@ -57,3 +57,16 @@ void device_pick_follow(DevicePick* pick, const NetShareLinkStatus* status);
 // and older lists have 0 too. A device on this network is matched to its
 // record by the start of its key (discovery's key id).
 bool device_pick_denies_share(const NetShareLinkStatus* status, const DevicePick* pick);
+
+// CHECK AGAIN (FILE MANAGER, Andrés 2026-12-01): connected to a piccolo whose
+// last word was no FILE TRANSFER only to read what it gives us now (the
+// client keeps that as its record's `granted`). What the connection's status
+// says of it, each frame after CONNECT was asked:
+enum class DevicePickCheck
+{
+    waiting,        // still connecting
+    granted,        // connected with FILE TRANSFER: stay, the pane opens
+    still_denied,   // connected without it: disconnect at once (CONNECT stays grey)
+    failed,         // didn't connect (the refusal says why)
+};
+DevicePickCheck device_pick_check_step(const NetShareLinkStatus* status);

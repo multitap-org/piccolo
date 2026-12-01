@@ -645,6 +645,19 @@ static void check_file_manager(const std::string* folder)
     fetched.to_remote = false;
     fetched.from = "ROMS/x.gba";
     check(!share_browser_move_source(&browser, &fetched).here, "a MOVE from the other piccolo deletes there");
+    share_browser_move_started(&browser, &copies[0]);
+    share_browser_move_started(&browser, &copies[1]);
+    std::vector<ShareOp> after;
+    check(share_browser_is_move(&browser, true, &copies[0].from, &copies[0].to), "a MOVE waits for its copy");
+    check(share_browser_move_ended(&browser, true, &copies[0].from, &copies[0].to, NetShareStatus::mismatch, &after) &&
+              after.empty(),
+          "a MOVE whose copy failed keeps the original");
+    check(share_browser_move_ended(&browser, true, &copies[1].from, &copies[1].to, NetShareStatus::ok, &after) &&
+              after.size() == 1 && after[0].kind == LocalOpKind::remove && after[0].path == copies[1].from,
+          "a MOVE whose copy was confirmed deletes the original");
+    check(browser.moves.empty() && !share_browser_move_ended(&browser, true, &copies[1].from, &copies[1].to,
+                                                             NetShareStatus::ok, &after),
+          "each MOVE ends once; a plain copy isn't one");
 
     // RENAME: one entry, not at the top; a game takes its saves and states.
     check(!share_browser_can_rename(&browser, false), "RENAME with two picked: grey");

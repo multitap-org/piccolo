@@ -245,7 +245,7 @@ set(PICCOLO_SOURCES
     src/windows/mobile_home.cpp
     src/windows/core_options_ui.cpp
     src/windows/cores_window.cpp
-    src/windows/share_window.cpp
+    src/windows/file_manager_window.cpp
     src/net/share_paths.cpp
     src/net/share_browser.cpp
     src/net/device_pick.cpp

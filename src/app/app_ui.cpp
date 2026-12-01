@@ -48,7 +48,7 @@
 #include "settings_window.h"
 #include "shader_check_view.h"
 #include "share_browser.h"
-#include "share_window.h"
+#include "file_manager_window.h"
 #include "text_input.h"
 #include "text_input_window.h"
 #include "ui_mode.h"
@@ -194,7 +194,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
                              app->game.running_core_file);
     }
     // SHARE: this side from our folders, the other from the connection.
-    if (app->share.share_window.open)
+    if (app->share.file_manager_window.open)
     {
         share_update(app, &view->share_line);
         const NetShareLinkStatus* share_link = nullptr;   // nullptr: no connection
@@ -202,7 +202,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         {
             share_link = &app->share.status;
         }
-        app->share.share_window.mirror_folders = settings_get_bool(&app->settings, PICCOLO_SHARE_MIRROR_FOLDERS);
+        app->share.file_manager_window.mirror_folders = settings_get_bool(&app->settings, PICCOLO_SHARE_MIRROR_FOLDERS);
         share_browser_update(&app->share.browser, &app->share.folders, share_link);
     }
     // TOOLS > PAIR... (PAIR WITH A HOST on SHARE's connection). Also while
@@ -224,7 +224,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     // The debug window's preview of a window ends when the real one opens.
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
-                         app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open);
+                         app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open,
+                         app->share.file_manager_window.open);
     frame->input_now = SDL_GetTicks();
     input_window_update(&app->input_state.input_window, &app->input_state.bind_capture, &app->input, frame->input_now);
     frame->map_now = SDL_GetTicks();
@@ -300,7 +301,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     core_options_state(app, &view->manager);
     cores_window_state(&view->cores, &app->settings_state.core_updater, &app->settings, &app->strings, app->game.running_core_file);
 
-    view->share_shown = app->share.share_window.open;
+    view->share_shown = app->share.file_manager_window.open;
     if (view->share_shown)
     {
         const NetShareLinkStatus* share_link = nullptr;   // nullptr: no connection
@@ -308,7 +309,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         {
             share_link = &app->share.status;
         }
-        share_window_state(&view->share, &app->strings, share_link, &view->share_line);
+        file_manager_window_state(&view->share, &app->strings, share_link, &view->share_line);
     }
     view->pair_shown = app->share.pair_window.open;
     if (view->pair_shown)
@@ -418,7 +419,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->dvr = &app->game.dvr;
     windows->manager_open = &app->settings_state.core_options_manager;
     windows->cores = &app->settings_state.cores_window;
-    windows->share = &app->share.share_window;
+    windows->share = &app->share.file_manager_window;
     windows->share_browser = &app->share.browser;
     windows->pair = &app->share.pair_window;
     windows->pairing = &app->share.pairing;
@@ -626,12 +627,13 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
 
     if (view->share_shown)
     {
-        ShareWindowRequest share_request =
-            share_window_apply(&app->share.share_window, &app->share.browser, &actions->share, &app->share.folders, &app->share.link,
-                               &app->share.status, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
-        if (share_request != ShareWindowRequest::none)
+        FileManagerWindowRequest share_request =
+            file_manager_window_apply(&app->share.file_manager_window, &app->share.browser, &actions->share,
+                                      &app->share.folders, &app->share.local_ops, &app->share.link,
+                                      &app->share.status, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+        if (share_request != FileManagerWindowRequest::none)
         {
-            share_pair(app, share_request == ShareWindowRequest::pair_internet);
+            share_pair(app, share_request == FileManagerWindowRequest::pair_internet);
         }
         if (actions->share.mirror_folders_set &&
             settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_SHARE_MIRROR_FOLDERS,

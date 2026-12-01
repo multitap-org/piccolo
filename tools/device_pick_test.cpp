@@ -1,7 +1,8 @@
 // Checks the pick in FILE TRANSFER's and PAIR's device lists (device_pick.h)
 // with no window and no network: the pick stays on its device while the found
 // list moves, is dropped when its device leaves, a paired device is held by
-// its key, and which paired devices are known not to give us FILE TRANSFER.
+// its key, which paired devices are known not to give us FILE TRANSFER, and
+// what CHECK AGAIN decides from the connection's status.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -144,11 +145,30 @@ static void check_denies_share()
     check(!device_pick_denies_share(&status, &code), "ENTER A CODE: not denied");
 }
 
+static void check_again()
+{
+    NetShareLinkStatus status;
+    status.state = NetShareLinkState::connecting;
+    check(device_pick_check_step(&status) == DevicePickCheck::waiting, "CHECK AGAIN: connecting, wait");
+    status.state = NetShareLinkState::ready;
+    status.caps = NET_CAP_GAMEPAD;
+    check(device_pick_check_step(&status) == DevicePickCheck::still_denied,
+          "CHECK AGAIN: connected, still no FILE TRANSFER: disconnect");
+    status.caps = NET_CAP_GAMEPAD | NET_CAP_SHARE;
+    check(device_pick_check_step(&status) == DevicePickCheck::granted, "CHECK AGAIN: FILE TRANSFER now: stay");
+    status.state = NetShareLinkState::idle;
+    status.refusal = NetClientRefusal::host_offline;
+    check(device_pick_check_step(&status) == DevicePickCheck::failed, "CHECK AGAIN: refused: ends");
+    status.refusal = NetClientRefusal::none;
+    check(device_pick_check_step(&status) == DevicePickCheck::waiting, "CHECK AGAIN: idle, nothing said yet: wait");
+}
+
 int main()
 {
     check_found_list_moves();
     check_paired_and_code();
     check_denies_share();
+    check_again();
     if (g_failures == 0)
     {
         std::printf("device pick: all checks passed\n");

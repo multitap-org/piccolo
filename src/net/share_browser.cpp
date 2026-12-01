@@ -802,3 +802,45 @@ void share_browser_op_done(ShareBrowser* browser, NetShareStatus status, const s
     }
     browser->message = *message;
 }
+
+// --- FILE MANAGER: MOVE -----------------------------------------------------
+
+void share_browser_move_started(ShareBrowser* browser, const ShareCopy* copy)
+{
+    browser->moves.push_back(*copy);
+}
+
+static int32_t move_index(const ShareBrowser* browser, bool to_remote, const std::string* from, const std::string* to)
+{
+    for (size_t i = 0; i < browser->moves.size(); i++)
+    {
+        const ShareCopy* move = &browser->moves[i];
+        if (move->to_remote == to_remote && move->from == *from && move->to == *to)
+        {
+            return static_cast<int32_t>(i);
+        }
+    }
+    return -1;
+}
+
+bool share_browser_is_move(const ShareBrowser* browser, bool to_remote, const std::string* from, const std::string* to)
+{
+    return move_index(browser, to_remote, from, to) >= 0;
+}
+
+bool share_browser_move_ended(ShareBrowser* browser, bool to_remote, const std::string* from, const std::string* to,
+                              NetShareStatus status, std::vector<ShareOp>* ops)
+{
+    int32_t index = move_index(browser, to_remote, from, to);
+    if (index < 0)
+    {
+        return false;
+    }
+    ShareCopy move = browser->moves[static_cast<size_t>(index)];
+    browser->moves.erase(browser->moves.begin() + index);
+    if (status == NetShareStatus::ok)
+    {
+        ops->push_back(share_browser_move_source(browser, &move));
+    }
+    return true;
+}

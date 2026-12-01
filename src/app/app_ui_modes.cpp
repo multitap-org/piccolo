@@ -58,7 +58,7 @@ static bool window_flag(const App* app, UiWindow window)
         case UiWindow::cores:
             return app->settings_state.cores_window.open;
         case UiWindow::share:
-            return app->share.share_window.open;
+            return app->share.file_manager_window.open;
         case UiWindow::input:
             return app->input_state.input_window.open;
         case UiWindow::map_controller:
@@ -104,7 +104,7 @@ static void window_close(App* app, UiWindow window)
             app->settings_state.cores_window.open = false;
             break;
         case UiWindow::share:
-            app->share.share_window.open = false;
+            app->share.file_manager_window.open = false;
             break;
         case UiWindow::input:
             app->input_state.input_window.open = false;

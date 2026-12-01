@@ -22,6 +22,7 @@
 #include "about_window.h"
 #include "debug_window.h"
 #include "dvr_view.h"
+#include "file_manager_window.h"
 #include "guest_window.h"
 #include "hud_view.h"
 #include "localization.h"
@@ -64,6 +65,10 @@ struct DebugPreviews
     MobileHome         phone;          // the phone's HOME and ☰
     DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, a kept lane
     PortsWidget        devices;        // DEVICES: its board open, fake controllers
+    FileManagerWindow  file_manager;   // FILE MANAGER, with fake folders
+    ShareBrowser       file_browser;
+    NetShareLinkStatus file_link;      // ...a paired piccolo that gave no FILE TRANSFER
+    ShareTransferLine  file_line;
 };
 
 // What the preview shows this frame (UiView).
@@ -78,6 +83,7 @@ struct DebugPreviewView
     DvrViewText      dvr_text = {};
     PortsWidgetState devices = {};
     SettingsErrorWindowState settings_error = {};
+    FileManagerWindowState file_manager = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
 };
 
@@ -92,6 +98,7 @@ struct DebugPreviewActions
     DvrViewInput      dvr = {};
     PortsWidgetAction devices = {};
     SettingsErrorWindowAction settings_error = {};
+    FileManagerWindowAction file_manager = {};
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
 };
 
@@ -105,7 +112,7 @@ bool debug_preview_covers_screen(const DebugPreviews* previews);
 // Before the view, every frame: the real window open ends its preview
 // (`devices_open`: the ports widget's DEVICES board; `dvr_open`: the DVR).
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
-                          bool settings_error_open, bool devices_open, bool dvr_open);
+                          bool settings_error_open, bool devices_open, bool dvr_open, bool file_manager_open);
 // `version`: ABOUT's (PICCOLO_VERSION). `menus`: the menu bar's, for the
 // phone's ☰ (the real items; only the games and the paused game are fake).
 // `phone_upright`: the phone UI held upright (DEVICES' rows). `pad`: the

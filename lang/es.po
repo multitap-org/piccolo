@@ -3219,8 +3219,8 @@ msgid "CORE MANAGER..."
 msgstr "ADMINISTRAR CORES..."
 
 msgctxt "menu_share"
-msgid "FILE TRANSFER..."
-msgstr "TRANSFERIR ARCHIVOS..."
+msgid "FILE MANAGER..."
+msgstr "ADMINISTRADOR DE ARCHIVOS..."
 
 msgctxt "cores_title"
 msgid "CORES"
@@ -3645,8 +3645,8 @@ msgid "NO GAME RUNNING"
 msgstr "NINGÚN JUEGO CORRIENDO"
 
 msgctxt "share_title"
-msgid "FILE TRANSFER"
-msgstr "TRANSFERIR ARCHIVOS"
+msgid "FILE MANAGER"
+msgstr "ADMINISTRADOR DE ARCHIVOS"
 
 msgctxt "share_this_piccolo"
 msgid "THIS PICCOLO"
@@ -3879,6 +3879,162 @@ msgstr "REEMPLAZAR TODOS (%u)"
 msgctxt "share_skip_all"
 msgid "SKIP ALL"
 msgstr "SALTAR TODOS"
+
+msgctxt "fm_copy_right"
+msgid "COPY >"
+msgstr "COPIAR >"
+
+msgctxt "fm_copy_left"
+msgid "< COPY"
+msgstr "< COPIAR"
+
+msgctxt "fm_move_right"
+msgid "MOVE >"
+msgstr "MOVER >"
+
+msgctxt "fm_move_left"
+msgid "< MOVE"
+msgstr "< MOVER"
+
+msgctxt "fm_copy_help"
+msgid "Copies the picked files from the pane in focus to the other pane."
+msgstr "Copia los archivos marcados del panel con el foco al otro panel."
+
+msgctxt "fm_move_help"
+msgid "Moves the picked files to the other pane: each original is deleted once its copy is confirmed there."
+msgstr "Mueve los archivos marcados al otro panel: cada original se borra cuando su copia está confirmada allí."
+
+msgctxt "fm_rename"
+msgid "RENAME"
+msgstr "RENOMBRAR"
+
+msgctxt "fm_rename_help"
+msgid "Renames the one file or folder picked (F2). A game's save and states are renamed with it."
+msgstr "Renombra el archivo o carpeta marcado (F2). La partida y los estados de un juego se renombran con él."
+
+msgctxt "fm_delete"
+msgid "DELETE"
+msgstr "BORRAR"
+
+msgctxt "fm_delete_help"
+msgid "Deletes the picked files, or an empty folder (Delete). It asks first."
+msgstr "Borra los archivos marcados, o una carpeta vacía (Supr). Pregunta antes."
+
+msgctxt "fm_new_folder"
+msgid "NEW FOLDER"
+msgstr "NUEVA CARPETA"
+
+msgctxt "fm_new_folder_help"
+msgid "Makes a folder in the folder open in the pane in focus."
+msgstr "Crea una carpeta en la carpeta abierta del panel con el foco."
+
+msgctxt "fm_pick_help"
+msgid "Ctrl + click adds a file, Shift + click picks a range."
+msgstr "Ctrl + clic añade un archivo, Mayús + clic marca un rango."
+
+msgctxt "fm_picked"
+msgid "%u PICKED"
+msgstr "%u MARCADOS"
+
+msgctxt "fm_device_this"
+msgid "THIS PICCOLO"
+msgstr "ESTE PICCOLO"
+
+msgctxt "fm_device_help"
+msgid "This piccolo (another of its folders) or another piccolo, on this network or paired across the internet."
+msgstr "Este piccolo (otra de sus carpetas) u otro piccolo, en esta red o vinculado por internet."
+
+msgctxt "fm_delete_title"
+msgid "DELETE"
+msgstr "BORRAR"
+
+msgctxt "fm_delete_text"
+msgid "ARE YOU SURE THAT YOU WANT TO DELETE THESE FILES?"
+msgstr "¿SEGURO QUE QUIERES BORRAR ESTOS ARCHIVOS?"
+
+msgctxt "fm_delete_gone"
+msgid "THEY CAN'T BE BROUGHT BACK."
+msgstr "NO SE PUEDEN RECUPERAR."
+
+msgctxt "fm_yes"
+msgid "YES"
+msgstr "SÍ"
+
+msgctxt "fm_no"
+msgid "NO"
+msgstr "NO"
+
+msgctxt "fm_rename_title"
+msgid "RENAME"
+msgstr "RENOMBRAR"
+
+msgctxt "fm_new_folder_title"
+msgid "NEW FOLDER"
+msgstr "NUEVA CARPETA"
+
+msgctxt "fm_rename_along"
+msgid "ITS SAVE AND STATES ARE RENAMED WITH IT."
+msgstr "SU PARTIDA Y SUS ESTADOS SE RENOMBRAN CON ÉL."
+
+msgctxt "fm_ok"
+msgid "OK"
+msgstr "ACEPTAR"
+
+msgctxt "fm_cancel"
+msgid "CANCEL"
+msgstr "CANCELAR"
+
+msgctxt "fm_name_empty"
+msgid "TYPE A NAME."
+msgstr "ESCRIBE UN NOMBRE."
+
+msgctxt "fm_name_slash"
+msgid "A NAME CAN'T HAVE / OR \\."
+msgstr "UN NOMBRE NO PUEDE LLEVAR / NI \\."
+
+msgctxt "fm_name_hidden"
+msgid "A NAME CAN'T START WITH A DOT."
+msgstr "UN NOMBRE NO PUEDE EMPEZAR CON UN PUNTO."
+
+msgctxt "fm_name_reserved"
+msgid "THAT NAME CAN'T BE USED."
+msgstr "ESE NOMBRE NO SE PUEDE USAR."
+
+msgctxt "fm_name_too_long"
+msgid "THAT NAME IS TOO LONG."
+msgstr "ESE NOMBRE ES DEMASIADO LARGO."
+
+msgctxt "fm_name_exists"
+msgid "THERE IS ALREADY ONE WITH THAT NAME."
+msgstr "YA HAY UNO CON ESE NOMBRE."
+
+msgctxt "fm_done_not_empty"
+msgid "NOT DELETED: THE FOLDER ISN'T EMPTY, OR IT ISN'T ALLOWED"
+msgstr "NO SE BORRÓ: LA CARPETA NO ESTÁ VACÍA, O NO SE PERMITE"
+
+msgctxt "fm_done_busy"
+msgid "IN USE BY A COPY, TRY AGAIN"
+msgstr "LO USA UNA COPIA, PRUEBA OTRA VEZ"
+
+msgctxt "fm_check_again"
+msgid "CHECK AGAIN"
+msgstr "COMPROBAR OTRA VEZ"
+
+msgctxt "fm_check_again_help"
+msgid "Connects, reads what that piccolo gives us now, and disconnects at once if FILE TRANSFER is still missing."
+msgstr "Conecta, lee lo que ese piccolo nos da ahora, y desconecta enseguida si todavía falta TRANSFERIR ARCHIVOS."
+
+msgctxt "fm_checking"
+msgid "CHECKING..."
+msgstr "COMPROBANDO..."
+
+msgctxt "fm_pick_device"
+msgid "PICK A PICCOLO IN THE LIST ABOVE."
+msgstr "ELIGE UN PICCOLO EN LA LISTA DE ARRIBA."
+
+msgctxt "fm_working"
+msgid "WORKING..."
+msgstr "TRABAJANDO..."
 
 msgctxt "input_action_hotkey_ports"
 msgid "DEVICES"

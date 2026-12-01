@@ -1,6 +1,6 @@
 #pragma once
 
-// The file browser of FILE TRANSFER (share_window.h), with no GUI: two panes
+// The file browser of FILE TRANSFER (file_manager_window.h), with no GUI: two panes
 // of listings inside the shared folders, a game's saves and states looked up
 // on its side, the marks for files that are on both sides, the copies that
 // found another file with their name, and the copies the arrows ask for.
@@ -154,6 +154,7 @@ struct ShareBrowser
     bool      right_here = false;          // the right pane is THIS PICCOLO too (no connection needed)
     bool      focus_remote = false;        // the right pane has the focus (else the left one)
     std::vector<ShareOp> delete_asked;     // DELETE's window: what goes, waiting for YES / NO
+    std::vector<ShareCopy> moves;          // MOVEs handed out whose copy hasn't ended yet
 };
 
 // --- Paths in the shared folders --------------------------------------------
@@ -253,6 +254,16 @@ void share_browser_answer_delete(ShareBrowser* browser, bool yes, std::vector<Sh
 
 // A MOVE's copy was confirmed: the delete of its original.
 ShareOp share_browser_move_source(const ShareBrowser* browser, const ShareCopy* copy);
+
+// A MOVE handed to the connection or share_local_ops: kept until its copy ends.
+void share_browser_move_started(ShareBrowser* browser, const ShareCopy* copy);
+// Was the copy from `from` to `to` (in that direction) a MOVE still waiting?
+bool share_browser_is_move(const ShareBrowser* browser, bool to_remote, const std::string* from, const std::string* to);
+// That copy ended with `status`: no longer waiting; when it was a MOVE and
+// went well, the delete of its original is added to `ops` (only then: a
+// copy that failed keeps the original). True if it was a MOVE.
+bool share_browser_move_ended(ShareBrowser* browser, bool to_remote, const std::string* from, const std::string* to,
+                              NetShareStatus status, std::vector<ShareOp>* ops);
 
 // A change ended: well, the panes are listed again; not, what it said is the
 // message (the caller's words for `status`).

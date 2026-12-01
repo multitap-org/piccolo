@@ -52,6 +52,12 @@ enum class DebugPreview
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
+    // TOOLS > FILE MANAGER (file_manager_window.h): fake folders, nothing on disk.
+    file_manager,              // two folders of this piccolo, two files picked
+    file_manager_denied,       // the right pane on a paired piccolo that gave no FILE TRANSFER: CHECK AGAIN
+    file_manager_delete,       // DELETE's question: a game, its save and states
+    file_manager_rename,       // RENAME's window, a game picked
+    file_manager_new_folder,   // NEW FOLDER's window
 };
 
 // MENU > DEBUG > SNOW: the menu snow (an easter egg with no setting) forced
@@ -99,6 +105,7 @@ struct DebugWindowState
     bool pair_open = false;           // the real PAIR is open (no preview of it meanwhile)
     bool about_open = false;          // the real ABOUT
     bool settings_error_open = false; // the real SETTINGS COULD NOT BE READ dialog
+    bool file_manager_open = false;   // the real FILE MANAGER (no preview of it meanwhile)
     bool guest_open = false;          // the real REMOTE PLAY
 
     // EASTER EGGS
