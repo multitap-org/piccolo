@@ -17,12 +17,13 @@
 #include <cstring>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include <SDL3/SDL.h>
 
+#include "app_assets.h"
 #include "app_files.h"
 #include "app_game.h"
+#include "app_guest.h"
 #include "app_icon.h"
 #include "app_input.h"
 #include "app_links.h"
@@ -34,6 +35,7 @@
 #include "app_paths.h"
 #include "app_picture.h"
 #include "app_screenshots.h"
+#include "app_settings.h"
 #include "app_shaders.h"
 #include "app_shell.h"
 #include "app_states.h"
@@ -65,6 +67,7 @@
 #include "localization.h"
 #include "menus.h"
 #include "net_content.h"
+#include "net_device_info.h"
 #include "net_stream.h"
 #include "net_trust.h"
 #include "onscreen_pad.h"
@@ -85,6 +88,7 @@
 #include "settings_file.h"
 #include "vk_shader_chain.h"
 #include "state_undo.h"
+#include "touch_ui.h"
 #include "ui.h"
 #include "ui_toolkit.h"
 #include "video_output.h"
@@ -365,12 +369,60 @@ static_assert(PICCOLO_DEVICE_NAME_SIZE == NET_DEVICE_NAME_MAX + 1, "the default 
 
 static void app_name_this_device()
 {
-    char host_name[PICCOLO_DEVICE_NAME_SIZE];
     char name[PICCOLO_DEVICE_NAME_SIZE];
-    if (platform_host_name(host_name, sizeof(host_name)))
+    if (net_device_default_name_here(NetAppKind::piccolo, name, sizeof(name)))
     {
-        piccolo_default_name(host_name, name, sizeof(name));
         piccolo_settings_set_default_name(name);
+    }
+}
+
+// What the command line asked for.
+//
+// Desktop testing of the phone UI (Andrés, 2026-11-25): --mobile opens a
+// phone-shaped window with HOME, ☰ and the windows as pages (Android
+// always has them); --landscape turns it on its side (ROTATE does too).
+// --menu NAME runs a menu item at start, by its log name (menus.cpp:
+// SOUND, LOAD_GAME); --phone-menu opens ☰; --continue-preview CASE shows
+// DEBUG's fake CONTINUE card (resume, no_states, newer_save, vertical).
+// For trying screens out.
+struct AppOptions
+{
+    const char* link = nullptr;               // a piccolo:// link among the arguments (app_links_from_args)
+    bool        mobile = false;               // --mobile
+    bool        landscape = false;            // --landscape
+    bool        phone_menu = false;           // --phone-menu
+    const char* start_menu = nullptr;         // --menu NAME
+    const char* continue_preview = nullptr;   // --continue-preview CASE
+};
+
+// Reads the arguments (pointers into argv: they last as long as the program).
+static void parse_options(int argc, char** argv, AppOptions* options)
+{
+    options->link = app_links_from_args(argc, argv, "piccolo");
+    for (int i = 1; i < argc; i++)
+    {
+        if (std::strcmp(argv[i], "--mobile") == 0)
+        {
+            options->mobile = true;
+        }
+        else if (std::strcmp(argv[i], "--landscape") == 0)
+        {
+            options->landscape = true;
+        }
+        else if (std::strcmp(argv[i], "--phone-menu") == 0)
+        {
+            options->phone_menu = true;
+        }
+        else if (std::strcmp(argv[i], "--menu") == 0 && i + 1 < argc)
+        {
+            options->start_menu = argv[i + 1];
+            i++;
+        }
+        else if (std::strcmp(argv[i], "--continue-preview") == 0 && i + 1 < argc)
+        {
+            options->continue_preview = argv[i + 1];
+            i++;
+        }
     }
 }
 
@@ -378,19 +430,16 @@ static void app_name_this_device()
 // the settings and the other files, shaders, controllers, sound. False when
 // piccolo can't go on (or handed its link to the copy already running:
 // link_handed_over); app_shutdown() then undoes what was made.
-static bool app_startup(App* app, int argc, char** argv)
+static bool app_startup(App* app, const AppOptions* options)
 {
     // A launch with a piccolo:// link hands it to the copy already running
     // and quits before any window; otherwise this copy takes the links.
-    if (!app_links_start(&app->links, "piccolo", app_links_from_args(argc, argv, "piccolo")))
+    if (!app_links_start(&app->links, "piccolo", options->link))
     {
         app->link_handed_over = true;
         return false;
     }
     app_links_register("piccolo", "piccolo");   // Windows: this program opens piccolo:// links (per user)
-    // Android: the back button comes to piccolo (app_back_button) instead of
-    // leaving the app (SDLActivity reads this when it's pressed).
-    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
 
     AppShellConfig config = {};
     config.name       = "piccolo";
@@ -398,48 +447,23 @@ static bool app_startup(App* app, int argc, char** argv)
     config.icons      = app_icon_images;
     config.icon_count = app_icon_image_count;
 
-    // Desktop testing of the phone UI (Andrés, 2026-11-25): --mobile opens a
-    // phone-shaped window with HOME, ☰ and the windows as pages (Android
-    // always has them); --landscape turns it on its side (ROTATE does too).
-    // --menu NAME runs a menu item at start, by its log name (menus.cpp:
-    // SOUND, LOAD_GAME); --phone-menu opens ☰; --continue-preview CASE shows
-    // DEBUG's fake CONTINUE card (resume, no_states, newer_save, vertical).
-    // For trying screens out.
-    bool landscape = false;
-    const char* start_menu = nullptr;
-    const char* continue_preview = nullptr;
-    for (int i = 1; i < argc; i++)
+    // The options (parse_options) that change how piccolo starts.
+    bool landscape = options->landscape;
+    const char* start_menu = options->start_menu;
+    const char* continue_preview = options->continue_preview;
+    if (options->mobile)
     {
-        if (std::strcmp(argv[i], "--mobile") == 0)
-        {
-            app->phone_ui = true;
-            app->window.phone_window = !PICCOLO_MOBILE;
-        }
-        else if (std::strcmp(argv[i], "--landscape") == 0)
-        {
-            landscape = true;
-        }
-        else if (std::strcmp(argv[i], "--phone-menu") == 0)
-        {
-            app->input_state.mobile_home.menu_open = true;
-        }
-        else if (std::strcmp(argv[i], "--menu") == 0 && i + 1 < argc)
-        {
-            start_menu = argv[i + 1];
-            i++;
-        }
-        else if (std::strcmp(argv[i], "--continue-preview") == 0 && i + 1 < argc)
-        {
-            continue_preview = argv[i + 1];
-            i++;
-        }
+        app->phone_ui = true;
+        app->window.phone_window = !PICCOLO_MOBILE;
+    }
+    if (options->phone_menu)
+    {
+        app->input_state.mobile_home.menu_open = true;
     }
     if (app->window.phone_window)
     {
-        // piccoletto's desktop window: a phone's shape, 2 window pixels per
-        // retro pixel (its short side holds touch_ui's 195).
-        config.window_width  = landscape ? 900 : 420;
-        config.window_height = landscape ? 420 : 900;
+        // A phone's shape, the same window as piccoletto's (retroui).
+        touch_ui_phone_window_size(landscape, &config.window_width, &config.window_height);
         SDL_Log("Phone UI: %s window", landscape ? "landscape" : "portrait");
     }
 
@@ -524,20 +548,15 @@ static bool app_startup(App* app, int argc, char** argv)
     }
 
     // The files that come with piccolo (layouts, themes, shaders): next to the
-    // program; on Android a copy out of the APK (bundled_files.h).
-    std::string program_folder = bundled_files_data_folder();
+    // program; on Android a copy out of the APK (frontends-common's app_assets).
+    const char* const shipped_folders[3] = {"layouts", "themes", "shaders"};   // shaders: piccolo's own presets + the curated ones
+    std::string program_folder = app_assets_shipped_folder(shipped_folders, 3);
 
     // librashader (shader presets): next to the program, in piccolo's folder,
     // or wherever the system finds it (on Android: the APK's native
     // libraries, where dlopen looks for a bare name). Without it, presets are off.
-    std::vector<std::string> shader_library_folders;
+    shader_library_load_default(&app->shaders.library, app->paths.root.c_str());
     const char* program_folder_for_shaders = SDL_GetBasePath();   // SDL owns it
-    if (program_folder_for_shaders != nullptr)
-    {
-        shader_library_folders.push_back(program_folder_for_shaders);
-    }
-    shader_library_folders.push_back(app->paths.root);
-    shader_library_load(&app->shaders.library, shader_library_folders);
     // piccolo's own presets: the user's copy in piccolo's folder wins over
     // the ones that come with piccolo (next to the program), like lang/.
     {
@@ -731,7 +750,9 @@ int main(int argc, char** argv)
 
     // The session, catalog and file picker are large (paths, file lists): off the stack.
     App* app = new App{};
-    bool started = app_startup(app, argc, argv);
+    AppOptions options;
+    parse_options(argc, argv, &options);
+    bool started = app_startup(app, &options);
     if (started)
     {
         app->running = true;

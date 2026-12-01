@@ -1,6 +1,7 @@
 #pragma once
 
-// REMOTE PLAY's guest links: the link, its card on the beacon, the window.
+// REMOTE PLAY's guest links: the link, its card on the beacon, the window;
+// and piccolo:// links handed to piccolo (a guest link among them).
 // (app_guest.cpp; each function's comment is at its definition.)
 
 #include "guest_session.h"
@@ -25,3 +26,6 @@ void open_guest_window(App* app);
 void guest_make_link(App* app);
 void guest_end(App* app, NetAccess* access);
 void guest_update_locked(App* app);
+
+// piccolo:// links
+void handle_links(App* app);

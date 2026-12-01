@@ -273,13 +273,8 @@ void piccolo_color_profile_params(const Settings* settings, float values[PICCOLO
 // do not depend on the net library, so the number is kept here.
 constexpr size_t PICCOLO_DEVICE_NAME_SIZE = 64;
 
-// The device name's default (CONFIG > NETWORK > NAME): this machine's host name
-// in capitals, only its first label, then " (piccolo)" ("kitchen.local" gives
-// "KITCHEN (piccolo)"), cut to `capacity` at a character boundary with the
-// suffix kept. `out` is "" when there is no host name or no room.
-void piccolo_default_name(const char* host_name, char* out, size_t capacity);
-
-// Makes `name` the default of the NAME setting (a non-empty name; "" leaves it
+// Makes `name` (frontends-common's net_device_default_name_here: "KITCHEN
+// (piccolo)") the default of the NAME setting (a non-empty name; "" leaves it
 // as it was, PICCOLO at first). Call it before settings_init: nothing is
 // written to piccolo.cfg for it, so a saved name always wins.
 void piccolo_settings_set_default_name(const char* name);

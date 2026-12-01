@@ -17,7 +17,9 @@
 #include "guest_session.h"
 #include "libretro.h"
 #include "libretro_video.h"
+#include "app_links.h"
 #include "net_beacon.h"
+#include "net_guest.h"
 #include "net_http.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
@@ -141,4 +143,54 @@ void guest_update_locked(App* app)
         }
     }
     guest_session_tell_ports(session, access, &app->net.input_net, &app->input);
+}
+
+// --- piccolo:// links ------------------------------------------------------
+
+// piccolo:// links (app_links.h; Andrés, 2026-11-22: for links to come, such
+// as joining a game from the lobby: piccolo://join/<room> is kept for that).
+// Nothing opens one yet: the window comes forward and says so.
+void handle_links(App* app)
+{
+    std::string link;
+    while (app_links_next(&app->links, &link))
+    {
+        SDL_RaiseWindow(app->shell.window);
+        // A guest link (piccolo://join/...): guests play in piccoletto; piccolo
+        // has no player of its own yet (it may get one), so it only says so
+        // (Andrés, testing round 3: no more handing it to the browser).
+        NetGuestLink guest;
+        char beacon[NET_GUEST_MAX_BEACON];
+        if (net_guest_link_parse(link.c_str(), &guest, beacon, sizeof(beacon)))
+        {
+            net_guest_link_wipe(&guest);
+            set_status(app, piccolo_text(&app->strings, Str::status_guest_link));
+            continue;
+        }
+        // A join link that didn't parse may still hold a token: only its
+        // scheme and host are shown or logged. Any other link is logged cut at
+        // the query / fragment and at a sane length.
+        std::string shown = link;
+        bool join_link = link.compare(0, 14, "piccolo://join") == 0;
+        if (join_link)
+        {
+            shown = link.substr(0, 14);   // "piccolo://join"
+        }
+        else
+        {
+            size_t cut = shown.find_first_of("?#");
+            if (cut != std::string::npos)
+            {
+                shown.resize(cut);
+            }
+            if (shown.size() > 200)
+            {
+                shown.resize(200);
+            }
+        }
+        SDL_Log("Link: %s", shown.c_str());
+        std::string text = std::string(piccolo_text(&app->strings, Str::status_link_unknown)) + " " +
+                           (join_link ? shown : link);
+        set_status(app, text.c_str());
+    }
 }

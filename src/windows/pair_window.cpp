@@ -29,13 +29,12 @@ static bool code_in_progress(const Pairing* pairing)
     return pairing->request.active || pairing->code_done;
 }
 
-// What PAIR A DEVICE's list keeps in the window: the pick, the code typed.
+// What PAIR A DEVICE's list keeps in the window: ENTER A CODE picked, the
+// code typed. (A device's pick is the Pairing's: pairing_reset_device.)
 static void reset_window_device(PairWindow* window)
 {
-    window->selected = -1;
     window->enter_selected = false;
     std::memset(window->typed, 0, sizeof(window->typed));
-    window->preselect.clear();
 }
 
 // The window on GENERATE PAIRING CODE, over every other one, for the request.
@@ -53,7 +52,7 @@ static void open_on_request(PairWindow* window, Pairing* pairing)
     pairing_end_done(pairing);
 }
 
-void pair_window_open(PairWindow* window, Pairing* pairing, const char* preselect)
+void pair_window_open(PairWindow* window, Pairing* pairing)
 {
     if (window->open)
     {
@@ -64,7 +63,6 @@ void pair_window_open(PairWindow* window, Pairing* pairing, const char* preselec
     window->open = true;
     window->mode = PairMode::device;
     window->select_mode = true;
-    window->preselect = preselect != nullptr ? preselect : "";
 }
 
 // --- State: following the connection and the requests -----------------------
@@ -98,6 +96,8 @@ void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLink
     apply_news(window, pairing);
     // When each waiting step began (pairing_expire's timeouts).
     pairing_follow(pairing, nullptr, now_ms);
+    // FORGET's result (SETTINGS > NETWORK > DEVICES), its card whichever window is open.
+    pairing_note_forget(pairing, link, now_ms);
     // A device asks to pair: the window opens on GENERATE PAIRING CODE,
     // unless PAIR A DEVICE is halfway through a step (it waits until that
     // ends), or the player is in the game with the window closed (a card
@@ -120,23 +120,7 @@ void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLink
     {
         return;
     }
-    if (pairing->phase == PairDevicePhase::list)
-    {
-        if (window->selected >= static_cast<int32_t>(link->found.size()))
-        {
-            window->selected = -1;
-        }
-        for (size_t i = 0; i < link->found.size() && !window->preselect.empty(); i++)
-        {
-            if (link->found[i].name == window->preselect)
-            {
-                window->selected = static_cast<int32_t>(i);
-                window->enter_selected = false;
-                window->preselect.clear();
-            }
-        }
-        return;
-    }
+    // (On the list: a picked device that left it is dropped.)
     PairingFollowed followed = pairing_follow(pairing, link, now_ms);
     if (followed == PairingFollowed::code_wrong)
     {
@@ -150,11 +134,12 @@ void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLink
 }
 
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
-                       bool network)
+                       bool network, bool devices_unreadable)
 {
     state->strings = strings;
     state->link = link;
     state->network = network;
+    state->devices_unreadable = devices_unreadable;
 }
 
 // --- Drawing ----------------------------------------------------------------
@@ -244,6 +229,11 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
     if (pairing->phase == PairDevicePhase::list)
     {
         draw_heading(piccolo_text(strings, Str::pair_discover));
+        // Why the last try ended, until the next one (its card goes in seconds).
+        if (pairing->refusal != NetClientRefusal::none)
+        {
+            retro_ui_dim_text_wrapped_at(piccolo_text(strings, pairing_try_refusal_text(pairing->refusal)), 0.0f);
+        }
         uint32_t row = 0;
         for (size_t i = 0; i < link->found.size(); i++)
         {
@@ -257,10 +247,12 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
             // By key (the library's answer), never by name: every install is called PICCOLO.
             const char* note = found->paired ? piccolo_text(strings, Str::pair_paired)
                                              : net_caps_ui_kind(strings, found->kind);
-            bool selected = !window->enter_selected && window->selected == static_cast<int32_t>(i);
+            bool selected = !window->enter_selected && pairing->picked &&
+                            net_address_equal(found->address, pairing->picked_address);
             if (retro_ui_list_item(row, name->c_str(), selected, note))
             {
-                window->selected = static_cast<int32_t>(i);
+                action->pick = true;   // the Pairing keeps it (pair_window_apply_device)
+                action->picked = *found;
                 window->enter_selected = false;
             }
             row++;
@@ -269,9 +261,8 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
         if (retro_ui_list_item(row, piccolo_text(strings, Str::pair_enter_code), window->enter_selected, nullptr))
         {
             window->enter_selected = true;
-            window->selected = -1;
         }
-        bool picked = window->enter_selected || window->selected >= 0;
+        bool picked = window->enter_selected || pairing_picked(pairing, link) != nullptr;
         add_button(buttons, "pair", piccolo_text(strings, Str::pair_button), PairWindowPress::pair, picked,
                    picked ? nullptr : piccolo_text(strings, Str::pair_select_help));
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
@@ -536,6 +527,13 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
             }
         }
         retro_ui_end_list();
+        // Under the panel, both modes: a pairing done now would look fine and
+        // be gone on restart. (It doesn't change between steps, so the
+        // window's skeleton still stays the same while pairing.)
+        if (state->devices_unreadable)
+        {
+            retro_ui_text_wrapped(piccolo_text(strings, Str::net_devices_unreadable));
+        }
         // The only status line: WAITING FOR ..., blinking (on 0.6 s, off
         // 0.6 s); its line is kept when it's off or not shown.
         bool lit = std::fmod(retro_ui_seconds(), 1.2) < 0.6;
@@ -611,6 +609,10 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
     {
         pairing_set_ticks(pairing, action->ticks);
     }
+    if (action->pick)
+    {
+        pairing_pick(pairing, &action->picked);
+    }
     if (action->press == PairWindowPress::close)
     {
         pairing_leave_device(pairing, link, share_open);
@@ -630,10 +632,9 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
             pairing_start_with_code(pairing);
             window->focus = true;
         }
-        else if (window->selected >= 0 && static_cast<size_t>(window->selected) < status->found.size())
+        else if (pairing_picked(pairing, status) != nullptr)
         {
-            const NetShareLinkFound* found = &status->found[static_cast<size_t>(window->selected)];
-            pairing_start_with_device(pairing, found, link);
+            pairing_start_with_device(pairing, pairing_picked(pairing, status), link);
             window->focus = true;
         }
         break;
@@ -753,7 +754,7 @@ bool pair_window_hold_accept(PairWindow* window, Pairing* pairing, bool in_game,
 
 // --- Notification cards -----------------------------------------------------
 
-constexpr uint64_t NOTICE_CARD_MS = 2500;      // PAIRING TIMED OUT / FAILED stays this long (as the DVR's)...
+constexpr uint64_t NOTICE_CARD_MS = 2500;      // PAIRING TIMED OUT / FAILED / a refusal stays this long (as the DVR's)...
 constexpr uint64_t NOTICE_CARD_FADE_MS = 500;  // ...then fades out
 
 static void add_notice_card(const Pairing* pairing, const Localization* strings, HudStack* stack, uint64_t now_ms)
@@ -765,8 +766,7 @@ static void add_notice_card(const Pairing* pairing, const Localization* strings,
         return;
     }
     HudCard card = {};
-    hud_view_card_text(&card, piccolo_text(strings, pairing->notice == PairNotice::timed_out ? Str::pair_timed_out
-                                                                                             : Str::pair_failed));
+    hud_view_card_text(&card, piccolo_text(strings, pairing_notice_text(pairing)));
     card.since_ms = since;
     if (now_ms - since > NOTICE_CARD_MS)
     {

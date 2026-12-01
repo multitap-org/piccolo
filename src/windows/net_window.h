@@ -93,6 +93,10 @@ struct NetWindowState
     NetCaps             offers = 0;           // what this device offers (GRANTED HERE's choices)
     NetCaps             uses = 0;             // what it uses (CONNECT greyed without any there)
     bool                devices_known = false;   // the list below means something (NetAccess or FILE TRANSFER runs)
+    // The paired devices' file couldn't be read (multitap-net's trust_readable:
+    // the NetAccess's, or FILE TRANSFER's connection's when networking is off):
+    // pairings and changes stay in memory only.
+    bool                devices_unreadable = false;
     bool                link_known = false;   // FILE TRANSFER's connection runs (CONNECT works)
     std::vector<NetWindowDevice> devices;     // copied: drawn without the network lock
     NetWindowPeer       peers[NET_MAX_PEERS]; // their connections to us

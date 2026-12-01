@@ -1,6 +1,7 @@
 #include "file_manager_window.h"
 
 #include "net_window.h"
+#include "pairing.h"
 #include "share_paths.h"
 
 #include <cstddef>
@@ -344,29 +345,6 @@ static void draw_device_combo(const FileManagerWindow* window, const ShareBrowse
     retro_ui_end_choice();
 }
 
-static Str refusal_text(NetClientRefusal refusal)
-{
-    switch (refusal)
-    {
-    case NetClientRefusal::not_paired:
-        return Str::share_refused_not_paired;
-    case NetClientRefusal::pairing_closed:
-        return Str::share_refused_pairing_closed;
-    case NetClientRefusal::wrong_code:
-        return Str::share_refused_wrong_code;
-    case NetClientRefusal::unknown_host:
-        return Str::share_refused_unknown_host;
-    case NetClientRefusal::host_offline:
-        return Str::share_refused_host_offline;
-    case NetClientRefusal::no_route:
-        return Str::share_refused_no_route;
-    case NetClientRefusal::beacon_unreachable:
-        return Str::share_refused_beacon;
-    default:
-        return Str::share_refused_connection;
-    }
-}
-
 // The right pane while the piccolo picked isn't connected with FILE TRANSFER:
 // what's happening, and CONNECT / PAIR (CONNECT grey with CHECK AGAIN when
 // its last word was no FILE TRANSFER).
@@ -450,7 +428,7 @@ static void draw_connect(const FileManagerWindow* window, const NetShareLinkStat
         }
         else if (link->refusal != NetClientRefusal::none)
         {
-            retro_ui_dim_text_wrapped_at(piccolo_text(strings, refusal_text(link->refusal)), 0.0f);
+            retro_ui_dim_text_wrapped_at(piccolo_text(strings, pairing_refusal_text(link->refusal)), 0.0f);
         }
     }
     retro_ui_end_list();

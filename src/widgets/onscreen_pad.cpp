@@ -80,6 +80,27 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
     {
         finger_began = finger_began || pad->fingers.fingers[f].began;
     }
+    // The parts are played here, before touch_device_update reads pad->pad
+    // (retroui's pad_layout_play): the pad never waits a frame for the
+    // drawing, and a frame that isn't drawn lets go of what it held.
+    // onscreen_pad_draw only draws what this found. While the burger menu is
+    // up the parts take no finger (as in the drawing).
+    if (pad->shown && !pad->editor.active)
+    {
+        float screen_width = 0.0f;
+        float screen_height = 0.0f;
+        ui_toolkit_screen_size(&screen_width, &screen_height);
+        TouchUi ui;
+        ui.scale = touch_ui_scale_for(screen_width, screen_height);
+        ui.fingers = pad->menu_open ? nullptr : &pad->fingers;
+        ui.pad = &pad->pad;
+        PadFrame frame = pad->placement.frame;
+        pad_layout_play(&ui, &frame, pad_layouts_get(&pad->layouts, pad->layout));
+    }
+    else
+    {
+        pad->pad = RetroPad{};
+    }
     touch_device_update(touch, input, enabled, show == OnscreenPadShow::automatic, finger_began,
                         playing && !pad->editor.active, &pad->pad);
 }
@@ -366,7 +387,6 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
                        OnscreenPadAction* action)
 {
     *action = {};
-    pad->pad = RetroPad{};
     if (!pad->shown)
     {
         pad->menu_open = false;

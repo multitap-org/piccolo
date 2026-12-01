@@ -1,10 +1,12 @@
 #pragma once
 
 // FILE MANAGER and TOOLS > PAIR: what this device shares and says about
-// itself, the connection both windows use, and their glue.
+// itself, the connection both windows use, and FILE MANAGER's glue (PAIR's
+// is app_pair.h; its state is here, in AppShare, with the connection).
 // (app_share.cpp; each function's comment is at its definition.)
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "libretro.h"
@@ -36,6 +38,7 @@ struct AppShare
     std::string        folders_key;            // ...and what they were (a change sends the panes to the top)
     NetShareFolders    folders;    // this piccolo's shared folders: game folders, saves, states
     NetShareLink       link;       // SHARE's connection to another piccolo, as its client
+    std::string        link_name;  // the NAME the link was last given (net_update follows SETTINGS)
     NetShareLinkStatus status;     // read once per loop while SHARE is open
     bool               connected = false;   // last loop: connected with FILE TRANSFER (SHARE) granted
     std::vector<NetShareClientDone> done;
@@ -51,13 +54,6 @@ struct AppShare
 void share_folder_paths(const App* app, NetShareFolderPaths* paths);
 const NetDeviceInfo* net_device_info(App* app);
 bool start_share_link(App* app);
-
-// TOOLS > PAIR and pairing requests
-void pair_update(App* app);
-void pair_apply(App* app, const PairWindowAction* action);
-void pair_expire(App* app);
-bool pair_request_in_game(const App* app);
-bool pair_accept_held(const App* app);
 
 // FILE MANAGER
 void open_file_manager_window(App* app);

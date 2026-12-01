@@ -34,6 +34,7 @@
 
 #include "app_files.h"
 #include "app_game.h"
+#include "app_pair.h"
 #include "app_shaders.h"
 #include "app_share.h"
 #include "app_ui_modes.h"

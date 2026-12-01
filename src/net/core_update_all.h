@@ -10,13 +10,21 @@
 // and the window's list agree: installed cores are always listed, the others
 // when the switches allow their license and their type.
 //
+// Files in the cores folder that aren't usable cores (frontend-libretro's
+// catalog says why: a bad file, a libretro API we don't support, missing
+// symbols, a crash while it was inspected) are listed too, greyed, so the
+// reason isn't only in the log.
+//
 // The app owns the job (next to the cores window) and steps it every frame
 // while the window is open; every press that ends the run (REFRESH, CANCEL,
 // opening the window again) stops it.
 
 #include <cstdint>
 
+#include "core_catalog.h"
 #include "core_updater.h"
+#include "libretro_host_peek.h"
+#include "piccolo_strings.h"   // generated: enum class Str (the texts are ids here, no GUI)
 
 // The SHOW switches (settings).
 struct CoresShow
@@ -37,6 +45,28 @@ bool core_update_all_listed(const CoresShow* show, const CoreUpdater* updater, i
 // The next core UPDATE ALL installs: listed, with an update, not the running
 // core, free when the updater is free_only. -1 = none left.
 int32_t core_update_all_next(const CoresShow* show, const CoreUpdater* updater, const char* running_file);
+
+// A file of the catalog that can't be used, and why. Both point into the
+// catalog, so they last until its next scan.
+struct CoreUnusable
+{
+    const char* file_name = "";
+    // The catalog's own words (English, as the host or the catalog wrote
+    // them); "" when it gave none. Shown only when `code` has no words of
+    // piccolo's (core_unusable_text).
+    const char* reason = "";
+    LibretroCoreError code = LibretroCoreError::none;   // why, as host-libretro tells it
+};
+
+// The catalog's unusable files, in its order (by file name), at most `max`.
+// Returns how many were written.
+int32_t core_update_all_unusable(const CoreCatalog* catalog, CoreUnusable* out, int32_t max);
+
+// piccolo's words for why a core can't be used (strings.txt's
+// core_error_<reason>: host-libretro's libretro_core_error_key) into `text`.
+// False for none and unknown (a reason from a newer version's cache): the
+// catalog's own text says more then, and NOT A USABLE CORE without one.
+bool core_unusable_text(LibretroCoreError code, Str* text);
 
 // A new run: the last error does not stop it.
 void core_update_all_start(CoreUpdateAll* job, CoreUpdater* updater);

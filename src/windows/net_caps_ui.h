@@ -20,14 +20,8 @@ const char* net_caps_ui_label(const Localization* strings, NetCaps cap);
 void net_caps_ui_list(const Localization* strings, NetCaps caps, char* out, size_t size);
 // PICCOLO / PICCOLETTO / PICCOLINO.
 const char* net_caps_ui_kind(const Localization* strings, NetAppKind kind);
-
-// What a kind of device offers and uses (the model on the pairing page): a
-// device's own word is only known while it's connected, so the lists show
-// what its kind can use. piccolo offers everything and uses FILE TRANSFER and
-// SETTINGS; piccoletto offers nothing and uses GAMEPAD, REMOTE PLAY and
-// SETTINGS; piccolino offers FILE TRANSFER and SETTINGS and uses nothing.
-NetCaps net_caps_ui_kind_offers(NetAppKind kind);
-NetCaps net_caps_ui_kind_uses(NetAppKind kind);
+// (What a kind of device offers and uses: multitap-net's net_app_kind_offers
+// and net_app_kind_uses, net_trust.h.)
 
 // The PERMISSIONS checkboxes: one per capability in `choices`, two to a
 // row, in bit order. Unticking applies at once (`*value` changes, true is

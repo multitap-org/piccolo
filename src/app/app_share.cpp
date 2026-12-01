@@ -1,24 +1,18 @@
-// FILE TRANSFER and TOOLS > PAIR: what this device shares and says about
-// itself, the connection both windows use, and their glue.
+// FILE MANAGER and TOOLS > PAIR: what this device shares and says about
+// itself, the connection both windows use, and FILE MANAGER's glue.
 
 #include "app_share.h"
 
 #include "app.h"
 
 #include <cstddef>
-#include <cstdio>
 #include <string>
 
 #include <SDL3/SDL.h>
 
-#include "build_target.h"
 #include "device_pick.h"
 #include "host_fs.h"
-#include "input_bindings.h"
-#include "input_devices.h"
-#include "net_build.h"
-#include "net_caps_ui.h"
-#include "net_service.h"
+#include "net_device_info.h"
 #include "net_share.h"
 #include "net_share_engine.h"
 #include "net_share_host.h"
@@ -32,7 +26,7 @@
 
 #include "app_files.h"
 #include "app_net.h"
-#include "app_ui_modes.h"
+#include "app_pair.h"
 
 // --- This device, and the connection both windows use -----------------------
 
@@ -67,29 +61,13 @@ void share_folder_paths(const App* app, NetShareFolderPaths* paths)
 // This device as its hello tells it (net_pairing.h): its name (read again
 // each time: SETTINGS may have changed it), piccolo, what it offers and
 // uses, and its build proof when this is a signed release (net_build.h; only
-// tags are signed). A proof not kept yet is fetched on a thread of its own
-// and used from the next launch.
+// tags are signed), all by frontends-common's net_device_info_fill.
 const NetDeviceInfo* net_device_info(App* app)
 {
     NetDeviceInfo* info = &app->share.net_info;
-    std::snprintf(info->name, sizeof(info->name), "%s", settings_get_text(&app->settings, PICCOLO_NET_NAME));
-    info->kind = NetAppKind::piccolo;
-    info->offers = net_caps_ui_kind_offers(NetAppKind::piccolo);
-    info->uses = net_caps_ui_kind_uses(NetAppKind::piccolo);
-    NetBuildIdentity build;
-    // (In the browser the page may still be hashing the program: asked again next time.)
-    if (!app->share.net_proof_tried && !app->paths.settings.empty() && net_build_find_program("piccolo", &build))
-    {
-        app->share.net_proof_tried = true;
-        build.app = "piccolo";
-        build.version = PICCOLO_VERSION;
-        build.target = build_target();   // as the release names its assets
-        if (!net_build_proof_load(&build, app->paths.settings.c_str(), false, info))
-        {
-            net_build_proof_fetch_later(&build, app->paths.settings.c_str());
-        }
-        SDL_Log("Network: this build is %s", info->record_size > 0 ? "signed" : "unsigned");
-    }
+    net_device_info_fill(info, settings_get_text(&app->settings, PICCOLO_NET_NAME), NetAppKind::piccolo,
+                         net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo), PICCOLO_VERSION,
+                         app->paths.settings.c_str(), &app->share.net_proof_tried);
     return info;
 }
 
@@ -99,89 +77,10 @@ bool start_share_link(App* app)
 {
     if (!net_share_link_started(&app->share.link) && net_prepare(app))
     {
-        std::string devices_path = app->paths.settings + "/net_devices.cfg";
+        std::string devices_path = app->paths.settings + "/" + NET_DEVICES_FILE;
         net_share_link_start(&app->share.link, &app->net.identity, net_device_info(app), devices_path.c_str());
     }
     return net_share_link_started(&app->share.link);
-}
-
-// --- TOOLS > PAIR and pairing requests --------------------------------------
-
-// TOOLS > PAIR, before drawing: the connection's status, which SHARE reads
-// itself while open (pair_window.h).
-void pair_update(App* app)
-{
-    if (net_share_link_started(&app->share.link) && app->share.pair_window.open && !app->share.file_manager_window.open)
-    {
-        net_share_link_status(&app->share.link, &app->share.status);
-    }
-}
-
-// TOOLS > PAIR...: what was pressed. PAIR A DEVICE on FILE TRANSFER's
-// connection; GENERATE PAIRING CODE (and a device's request) on the
-// NetAccess, so under the network lock (the network thread waits meanwhile).
-void pair_apply(App* app, const PairWindowAction* action)
-{
-    pair_window_apply_device(&app->share.pair_window, &app->share.pairing, action, &app->share.link, &app->share.status,
-                             settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.file_manager_window.open);
-    if (app->net.running)
-    {
-        net_service_lock(&app->net_service);
-        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, &app->net_service.access);
-        net_service_unlock(&app->net_service);
-    }
-    else
-    {
-        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, nullptr);
-    }
-}
-
-// TOOLS > PAIR...'s waiting steps, every frame (also closed: a request in
-// the game waits as a card): 5 minutes at most (pair_window.h). Our own
-// code's wait and a request are the NetAccess's, so under the network lock.
-void pair_expire(App* app)
-{
-    uint64_t now_ms = SDL_GetTicks();
-    // (The lock only when a NetAccess step waits: not taken every frame for nothing.)
-    if (app->net.running && (app->share.pairing.request.active || app->share.pairing.shown.active))
-    {
-        net_service_lock(&app->net_service);
-        pair_window_expire(&app->share.pair_window, &app->share.pairing, &app->share.link, &app->net_service.access, now_ms);
-        net_service_unlock(&app->net_service);
-    }
-    else
-    {
-        pair_window_expire(&app->share.pair_window, &app->share.pairing, &app->share.link, nullptr, now_ms);
-    }
-}
-
-// A pairing request shows as a card, not its window (testing round 1): the
-// player is in the game with no window over it (pair_window.h).
-bool pair_request_in_game(const App* app)
-{
-    return game_has_keyboard(app) && !app->share.pair_window.open && !app->guest.guest_window.open;
-}
-
-// START held on any controller, for the pairing request's card: REMAP on a
-// gamepad (START by default, as HOLD START TO REMAP), the keyboard player's
-// START (Enter by default: the keyboard has no REMAP key).
-bool pair_accept_held(const App* app)
-{
-    for (size_t i = 0; i < app->input.controllers.size(); i++)
-    {
-        uint32_t controller = static_cast<uint32_t>(i);
-        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[i].device_id);
-        if (device == nullptr)
-        {
-            continue;
-        }
-        InputAction action = device->kind == InputDeviceKind::keyboard ? InputAction::pad_start : InputAction::hotkey_remap;
-        if (input_controller_action_held(&app->input, controller, action))
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 // --- FILE MANAGER -----------------------------------------------------------
@@ -503,13 +402,22 @@ void share_update(App* app, ShareTransferLine* line)
 // stays connected.
 void share_pair(App* app, bool internet)
 {
-    pair_window_open(&app->share.pair_window, &app->share.pairing, nullptr);
+    pair_window_open(&app->share.pair_window, &app->share.pairing);
     if (app->share.pair_window.mode != PairMode::device || app->share.pairing.phase != PairDevicePhase::list)
     {
         return;
     }
-    app->share.pair_window.selected =
-        internet ? -1 : device_pick_found_row(&app->share.status, &app->share.file_manager_window.pick);
+    // FILE MANAGER's pick, held by address (device_pick.h): PAIR keeps that
+    // device by its address from here on.
+    int32_t row = device_pick_found_row(&app->share.status, &app->share.file_manager_window.pick);
+    if (!internet && row >= 0)
+    {
+        pairing_pick(&app->share.pairing, &app->share.status.found[static_cast<size_t>(row)]);
+    }
+    else
+    {
+        pairing_unpick(&app->share.pairing);   // not an earlier pick of PAIR's own
+    }
     app->share.pair_window.enter_selected = internet;
     PairWindowAction pair_action = {};
     pair_action.press = PairWindowPress::pair;

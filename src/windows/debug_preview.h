@@ -20,6 +20,8 @@
 #include <cstdint>
 
 #include "about_window.h"
+#include "core_updater.h"
+#include "cores_window.h"
 #include "debug_window.h"
 #include "dvr_view.h"
 #include "file_manager_window.h"
@@ -43,6 +45,9 @@ enum class DebugCard
     link_copied,      // REMOTE PLAY's LINK COPIED TO THE CLIPBOARD
     pair_timed_out,   // PAIRING TIMED OUT
     pair_failed,      // PAIRING FAILED
+    pair_refused,     // PAIR A DEVICE refused: the next reason each time (all of them can be seen)
+    pair_too_many,    // TOO MANY WRONG PAIRING ATTEMPTS
+    forget_here_only, // FORGET couldn't tell the device: REMOVE THIS DEVICE ON IT TOO
 };
 
 struct DebugPreviews
@@ -52,6 +57,10 @@ struct DebugPreviews
     PairWindow  card_pair;             // PAIRING TIMED OUT / FAILED, and a request in the game
     Pairing     card_pairing;          // ...what that card shows
     bool        request_card = false;  // the fake request's card is up
+    NetClientRefusal card_refusal = NetClientRefusal::none;   // the refused card's reason, the last shown
+    // The paired devices' file "couldn't be read": its line in the real PAIR
+    // and SETTINGS > NETWORK > DEVICES, and in PAIR's previews (nothing else changes).
+    bool        devices_unreadable = false;
 
     // The window shown, and the fake state its draw function gets.
     DebugPreview       shown = DebugPreview::none;
@@ -65,6 +74,8 @@ struct DebugPreviews
     MobileHome         phone;          // the phone's HOME and ☰
     DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, a kept lane
     PortsWidget        devices;        // DEVICES: its board open, fake controllers
+    CoresWindow        cores;          // CORE MANAGER: CAN'T BE USED under a short list
+    CoreUpdater        cores_updater;  // ...its list: two cores, never set up (nothing downloads)
     FileManagerWindow  file_manager;   // FILE MANAGER, with fake folders
     ShareBrowser       file_browser;
     NetShareLinkStatus file_link;      // ...a paired piccolo that gave no FILE TRANSFER
@@ -85,6 +96,7 @@ struct DebugPreviewView
     SettingsErrorWindowState settings_error = {};
     FileManagerWindowState file_manager = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
+    CoresWindowState cores = {};
 };
 
 // What was pressed in it (UiActions): only closing it counts.
@@ -100,6 +112,7 @@ struct DebugPreviewActions
     SettingsErrorWindowAction settings_error = {};
     FileManagerWindowAction file_manager = {};
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
+    CoresWindowAction cores = {};
 };
 
 // Shows `which` (another one shown ends), from its first step's fake state.
@@ -110,9 +123,11 @@ bool debug_preview_shown(const DebugPreviews* previews);
 // (and the phone's own HOME) step aside until it ends.
 bool debug_preview_covers_screen(const DebugPreviews* previews);
 // Before the view, every frame: the real window open ends its preview
-// (`devices_open`: the ports widget's DEVICES board; `dvr_open`: the DVR).
+// (`devices_open`: the ports widget's DEVICES board; `dvr_open`: the DVR;
+// `cores_open`: CORE MANAGER).
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
-                          bool settings_error_open, bool devices_open, bool dvr_open, bool file_manager_open);
+                          bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open,
+                          bool file_manager_open);
 // `version`: ABOUT's (PICCOLO_VERSION). `menus`: the menu bar's, for the
 // phone's ☰ (the real items; only the games and the paused game are fake).
 // `phone_upright`: the phone UI held upright (DEVICES' rows). `pad`: the

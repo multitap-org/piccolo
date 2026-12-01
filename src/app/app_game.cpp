@@ -118,7 +118,7 @@ void update_pause(App* app)
 // update_settings_context, so everything lands in this game's own layers.
 void app_game_ending(App* app)
 {
-    shader_check_end_for_game(app);
+    shader_check_end(app);
     save_core_options(app);
     if (game_running(app))
     {

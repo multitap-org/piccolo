@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include "about_window.h"
+#include "app_window.h"
 #include "continue_panel.h"
 #include "core_catalog.h"
 #include "core_config_window.h"
@@ -39,7 +40,6 @@
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_version.h"
-#include "piccolo_window.h"
 #include "ports_widget.h"
 #include "quick_menu.h"
 #include "safe_start_window.h"
@@ -62,6 +62,7 @@
 #include "app_input.h"
 #include "app_menus.h"
 #include "app_net.h"
+#include "app_pair.h"
 #include "app_picture.h"
 #include "app_screenshots.h"
 #include "app_settings.h"
@@ -225,7 +226,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // The debug window's preview of a window ends when the real one opens.
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
                          app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open,
-                         app->share.file_manager_window.open);
+                         app->settings_state.cores_window.open, app->share.file_manager_window.open);
     frame->input_now = SDL_GetTicks();
     input_window_update(&app->input_state.input_window, &app->input_state.bind_capture, &app->input, frame->input_now);
     frame->map_now = SDL_GetTicks();
@@ -299,7 +300,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     app->game.dvr.core_aspect = game_aspect;
     dvr_widget_state(&view->dvr, &app->game.dvr, &app->game.rewind, &app->strings, app->phone_ui, game_aspect);
     core_options_state(app, &view->manager);
-    cores_window_state(&view->cores, &app->settings_state.core_updater, &app->settings, &app->strings, app->game.running_core_file);
+    cores_window_state(&view->cores, &app->settings_state.core_updater, &app->game.catalog, &app->settings, &app->strings,
+                       app->game.running_core_file);
 
     view->share_shown = app->share.file_manager_window.open;
     if (view->share_shown)
@@ -320,8 +322,23 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         {
             pair_link = &app->share.status;
         }
+        // The paired devices' file unreadable: the NetAccess knows (its last
+        // load), read under the network lock; with networking off, FILE
+        // TRANSFER's connection does (the same file: review n14). MENU > DEBUG
+        // can fake it.
+        bool unreadable = app->debug.debug_previews.devices_unreadable;
+        if (app->net.running)
+        {
+            net_service_lock(&app->net_service);
+            unreadable = unreadable || !app->net_service.access.trust_readable;
+            net_service_unlock(&app->net_service);
+        }
+        else if (pair_link != nullptr)
+        {
+            unreadable = unreadable || !pair_link->trust_readable;
+        }
         // (A request shows it over anything, the game paused: ui_derive.)
-        pair_window_state(&view->pair, &app->strings, pair_link, app->net.running);
+        pair_window_state(&view->pair, &app->strings, pair_link, app->net.running, unreadable);
     }
     // TOOLS > REMOTE PLAY: reads the NetAccess, so under the lock.
     view->guest_shown = app->guest.guest_window.open;
@@ -491,7 +508,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         mobile_home_apply(&app->input_state.mobile_home, phone, view->mobile_home.menu_shown);
         if (phone->rotate)
         {
-            piccolo_window_rotate(app->shell.window);
+            app_window_rotate(app->shell.window);
         }
         if (phone->close_menu && view->mobile_home.menu_in_game)
         {
@@ -751,4 +768,26 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     about_window_apply(&app->debug.about_window, &actions->about);
     save_after_options_windows(app);
     onscreen_pad_end_frame(&app->input_state.onscreen_pad);   // (the fingers seen by this frame are done)
+}
+
+// ---------------------------------------------------------------------------
+// The UI's language
+// ---------------------------------------------------------------------------
+
+// The language setting -> the UI text and what cores are told (GET_LANGUAGE,
+// from the next core start). Only redone when the setting changes: "auto"
+// asks the system, which allocates.
+void update_language(App* app)
+{
+    uint32_t setting = settings_get_enum(&app->settings, PICCOLO_LANGUAGE);
+    if (setting == app->language_setting)
+    {
+        return;
+    }
+    app->language_setting = setting;
+    uint32_t language = piccolo_settings_language(&app->settings);
+    app->session.language = piccolo_language_retro(language);
+    piccolo_text_load_language(&app->strings, language, app->paths.root.c_str());
+    web_page_set_language(piccolo_language_code(language));
+    refresh_recent_labels(app);
 }

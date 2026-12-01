@@ -37,44 +37,10 @@ option(MULTITAP_BUILD_TESTS        "Build tests and register CTest tests"       
 # (MULTITAP_GPU=gl forces it). ImGui's GL backend is built either in its desktop mode
 # (GLES 3 / desktop GL, functions loaded at run time) or, with this ON, for GLES 2:
 # the Android 5 APK (Tegra 4), or a Linux build that tests like it.
-option(MULTITAP_GPU_VULKAN         "Vulkan in the build (OFF: OpenGL ES only, the Android 5 APK)" ON)
 option(MULTITAP_GL_ES2             "ImGui's GL backend for GLES 2 (and GLES 2.0 contexts)" OFF)
-
-# Where builds are copied so they're easy to find and run: piccolo's own
-# folder, the same one it uses for its data (frontends-common's app_paths.h).
-# Linux: $XDG_DATA_HOME/piccolo (default ~/.local/share/piccolo). macOS:
-# ~/Library/Application Support/piccolo. Windows: portable (its data goes next
-# to the .exe), so any folder works; default %USERPROFILE%/piccolo.
-# Only from normal builds: sanitizer builds need the ASan runtime (an ASan core
-# can't be loaded by a normal frontend), so they keep everything in the build
-# folder. Empty = don't copy.
-if(MULTITAP_SANITIZE)
-    set(_programs_base "")
-elseif(WIN32)
-    set(_programs_base "$ENV{USERPROFILE}")
-elseif(APPLE)
-    set(_programs_base "$ENV{HOME}/Library/Application Support")
-elseif(DEFINED ENV{XDG_DATA_HOME} AND IS_ABSOLUTE "$ENV{XDG_DATA_HOME}")
-    set(_programs_base "$ENV{XDG_DATA_HOME}")
-else()
-    set(_programs_base "$ENV{HOME}/.local/share")
-endif()
-set(_piccolo_dir_default "")
-if(_programs_base)
-    set(_piccolo_dir_default "${_programs_base}/piccolo")
-endif()
-set(MULTITAP_PICCOLO_DIR "${_piccolo_dir_default}" CACHE PATH "Copy piccolo here after building (empty = don't)")
-
-# A git worktree (its .git is a file, not a folder; so is a submodule
-# checkout) doesn't copy there unless asked: parallel work in worktrees would
-# otherwise overwrite the piccolo the main checkout installed (the one being
-# tried). Run ./build/piccolo from the worktree instead, or turn this on.
-option(MULTITAP_COPY_FROM_WORKTREE "Copy to MULTITAP_PICCOLO_DIR from a git worktree too" OFF)
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git" AND NOT IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.git" AND
-   NOT MULTITAP_COPY_FROM_WORKTREE)
-    message(STATUS "piccolo: a git worktree, not copied to ${MULTITAP_PICCOLO_DIR} (MULTITAP_COPY_FROM_WORKTREE=ON to copy)")
-    set(MULTITAP_PICCOLO_DIR "")   # hides the cache value for this configure only
-endif()
+# Vulkan in the build. OFF: OpenGL ES only, nothing links libvulkan (the
+# browser build, web/build.sh: WebGL 2; the Android 5 APK, android/build-apk.sh --legacy).
+option(MULTITAP_GPU_VULKAN         "Vulkan in the build (OFF: OpenGL ES only, the browser and the Android 5 APK)" ON)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
@@ -170,13 +136,25 @@ endif()
 # ---------------------------------------------------------------------------
 set(MULTITAP_DEPS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps")
 add_subdirectory(deps/common/hosts-common)
+
+# Where builds are copied so they're easy to find and run: piccolo's own
+# folder, the same one it uses for its data (frontends-common's app_paths.h;
+# multitap_default_install_dir says where). Empty = don't copy. A git
+# worktree doesn't copy there unless MULTITAP_COPY_FROM_WORKTREE is on
+# (multitap_install_dir_for_checkout): parallel work in worktrees would
+# otherwise overwrite the piccolo the main checkout installed. The copy
+# steps use _piccolo_install.
+multitap_default_install_dir(_piccolo_dir_default piccolo)
+set(MULTITAP_PICCOLO_DIR "${_piccolo_dir_default}" CACHE PATH "Copy piccolo here after building (empty = don't)")
+multitap_install_dir_for_checkout(_piccolo_install "${MULTITAP_PICCOLO_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" piccolo)
+
 # Test libretro (optional submodule, not cloned by default:
 #   git submodule update --init --recursive --checkout deps/test-libretro
 # ): into piccolo's cores folder, and host-libretro's tests run with it.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/test-libretro/CMakeLists.txt")
     add_subdirectory(deps/test-libretro)
-    if(MULTITAP_PICCOLO_DIR)
-        multitap_copy_after_build(test_libretro "${MULTITAP_PICCOLO_DIR}/cores")
+    if(_piccolo_install)
+        multitap_copy_after_build(test_libretro "${_piccolo_install}/cores")
     endif()
 endif()
 add_subdirectory(deps/libretro/host-libretro)
@@ -194,6 +172,7 @@ add_subdirectory(deps/libretro/frontend-libretro)
 # (retroui: themed ImGui widgets with the pixel font).
 
 set(PICCOLO_SOURCES
+    # app/: main and the glue (struct App and one file per topic)
     src/app/main.cpp
     src/app/app_continue.cpp
     src/app/app_debug.cpp
@@ -204,6 +183,7 @@ set(PICCOLO_SOURCES
     src/app/app_menus.cpp
     src/app/app_net.cpp
     src/app/app_net_remote.cpp
+    src/app/app_pair.cpp
     src/app/app_picture.cpp
     src/app/app_screenshots.cpp
     src/app/app_settings.cpp
@@ -212,73 +192,80 @@ set(PICCOLO_SOURCES
     src/app/app_states.cpp
     src/app/app_ui.cpp
     src/app/app_ui_modes.cpp
-    src/windows/file_picker.cpp
-    src/settings/piccolo_settings.cpp
-    src/windows/settings_ui.cpp
-    src/windows/settings_window.cpp
-    src/ui/button_names.cpp
-    src/windows/input_window.cpp
-    src/input/bind_capture.cpp
-    src/input/map_result.cpp
-    src/input/remap_prompt.cpp
-    src/input/touch_device.cpp
-    src/input/macro_recorder.cpp
-    src/windows/net_caps_ui.cpp
-    src/windows/net_window.cpp
-    src/windows/guest_window.cpp
-    src/net/guest_card.cpp
-    src/net/guest_session.cpp
-    src/widgets/qr_view.cpp
-    src/net/headless.cpp
-    src/net/net_games.cpp
-    src/net/net_remote.cpp
-    src/windows/map_window.cpp
-    src/windows/image_window.cpp
-    src/platform/piccolo_window.cpp
-    src/platform/platform.cpp
-    src/settings/recent_games.cpp
-    src/ui/ui.cpp
-    src/ui/ui_toolkit_imgui.cpp
-    src/windows/debug_window.cpp
-    src/windows/debug_preview.cpp
+    # windows/: the windows and what only they use
     src/windows/about_window.cpp
-    src/windows/mobile_home.cpp
+    src/windows/core_config_editors.cpp
+    src/windows/core_config_remap.cpp
+    src/windows/core_config_window.cpp
     src/windows/core_options_ui.cpp
     src/windows/cores_window.cpp
+    src/windows/debug_preview.cpp
+    src/windows/debug_window.cpp
     src/windows/file_manager_window.cpp
-    src/net/share_paths.cpp
-    src/net/share_browser.cpp
-    src/net/device_pick.cpp
-    src/net/share_local_ops.cpp
-    src/net/pairing.cpp
-    src/net/speed_summary.cpp
-    src/net/core_update_all.cpp
-    src/settings/rewind_setup.cpp
-    src/settings/state_undo.cpp
+    src/windows/file_picker.cpp
+    src/windows/guest_window.cpp
+    src/windows/image_window.cpp
+    src/windows/input_window.cpp
+    src/windows/map_window.cpp
+    src/windows/mobile_home.cpp
+    src/windows/net_caps_ui.cpp
+    src/windows/net_window.cpp
     src/windows/pair_window.cpp
     src/windows/safe_start_window.cpp
     src/windows/settings_error_window.cpp
+    src/windows/settings_ui.cpp
+    src/windows/settings_window.cpp
     src/windows/text_input_window.cpp
-    src/widgets/quick_menu.cpp
-    src/ui/ui_picture.cpp
-    src/settings/continue_card.cpp
+    # widgets/: what draws over the game or the empty screen
     src/widgets/continue_panel.cpp
-    src/windows/core_config_window.cpp
-    src/windows/core_config_remap.cpp
-    src/windows/core_config_editors.cpp
-    src/widgets/ports_widget.cpp
     src/widgets/dvr_widget.cpp
     src/widgets/fps_meter.cpp
-    src/widgets/remap_widget.cpp
-    src/widgets/state_widget.cpp
     src/widgets/message_widget.cpp
     src/widgets/onscreen_pad.cpp
+    src/widgets/ports_widget.cpp
+    src/widgets/qr_view.cpp
+    src/widgets/quick_menu.cpp
+    src/widgets/remap_widget.cpp
+    src/widgets/state_widget.cpp
+    # net/: the network's piccolo side (processes without GUI)
+    src/net/core_update_all.cpp
+    src/net/device_pick.cpp
+    src/net/guest_card.cpp
+    src/net/guest_session.cpp
+    src/net/headless.cpp
+    src/net/net_games.cpp
+    src/net/net_remote.cpp
+    src/net/pairing.cpp
+    src/net/share_browser.cpp
+    src/net/share_local_ops.cpp
+    src/net/share_paths.cpp
+    src/net/speed_summary.cpp
+    # input/: input processes without GUI
+    src/input/bind_capture.cpp
+    src/input/macro_recorder.cpp
+    src/input/map_result.cpp
+    src/input/remap_prompt.cpp
+    src/input/touch_device.cpp
+    # settings/: piccolo's settings and the other small files it keeps
+    src/settings/continue_card.cpp
+    src/settings/piccolo_settings.cpp
+    src/settings/recent_games.cpp
+    src/settings/rewind_setup.cpp
+    src/settings/state_undo.cpp
+    # ui/: the UI's own core (the rest is in piccolo_logic, below)
+    src/ui/button_names.cpp
+    src/ui/ui.cpp
+    src/ui/ui_picture.cpp
+    src/ui/ui_toolkit_imgui.cpp
+    # platform/: what differs by platform (the per-platform files are added below)
+    src/platform/piccolo_window.cpp
+    src/platform/platform.cpp
 )
 if(ANDROID)
     # Android (hosts-common's cmake/android-toolchain.cmake, android/build-apk.sh):
     # the same piccolo as libmain.so, which SDL's Java activity loads and whose
     # SDL_main (app/main.cpp's main, renamed by SDL_main.h) it calls.
-    add_library(piccolo SHARED ${PICCOLO_SOURCES} src/platform/bundled_files_android.cpp src/platform/clipboard.cpp src/platform/web_pad.cpp)
+    add_library(piccolo SHARED ${PICCOLO_SOURCES} src/platform/bundled_files_android.cpp src/platform/web_pad.cpp)
     set_target_properties(piccolo PROPERTIES
         OUTPUT_NAME "main"
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")   # where build-apk.sh picks it up
@@ -296,13 +283,13 @@ elseif(EMSCRIPTEN)
     if(NOT EXISTS "${PICCOLO_LINKED_CORE}" OR PICCOLO_LINKED_CORE_FILE STREQUAL "")
         message(FATAL_ERROR "The browser build needs PICCOLO_LINKED_CORE (an archive) and PICCOLO_LINKED_CORE_FILE (see web/build.sh)")
     endif()
-    add_executable(piccolo ${PICCOLO_SOURCES} src/platform/bundled_files_web.cpp src/platform/clipboard_web.cpp src/platform/web_pad_web.cpp)
+    add_executable(piccolo ${PICCOLO_SOURCES} src/platform/bundled_files_web.cpp src/platform/web_pad_web.cpp)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/piccolo_linked_core.h"
          "// Generated by CMake (PICCOLO_LINKED_CORE_FILE). Do not edit.\n#pragma once\n"
          "constexpr const char* PICCOLO_LINKED_CORE_FILE = \"${PICCOLO_LINKED_CORE_FILE}\";\n")
     target_link_libraries(piccolo PRIVATE host_libretro_linked "${PICCOLO_LINKED_CORE}")
 else()
-    add_executable(piccolo ${PICCOLO_SOURCES} src/platform/bundled_files.cpp src/platform/clipboard.cpp src/platform/web_pad.cpp)
+    add_executable(piccolo ${PICCOLO_SOURCES} src/platform/bundled_files.cpp src/platform/web_pad.cpp)
 endif()
 
 # UI text: src/ui/strings.txt is the one English source. The build turns it into
@@ -343,11 +330,11 @@ target_link_libraries(piccolo PRIVATE piccolo_logic)
 add_custom_command(TARGET piccolo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "$<TARGET_FILE_DIR:piccolo>/lang"
     VERBATIM)
-if(MULTITAP_PICCOLO_DIR)
+if(_piccolo_install)
     add_custom_target(copy_piccolo_lang ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "${MULTITAP_PICCOLO_DIR}/lang"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "${_piccolo_install}/lang"
         DEPENDS piccolo
-        COMMENT "Copying piccolo's translations to ${MULTITAP_PICCOLO_DIR}/lang"
+        COMMENT "Copying piccolo's translations to ${_piccolo_install}/lang"
         VERBATIM)
 endif()
 
@@ -356,11 +343,11 @@ endif()
 add_custom_command(TARGET piccolo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/layouts" "$<TARGET_FILE_DIR:piccolo>/layouts"
     VERBATIM)
-if(MULTITAP_PICCOLO_DIR)
+if(_piccolo_install)
     add_custom_target(copy_piccolo_layouts ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/layouts" "${MULTITAP_PICCOLO_DIR}/layouts"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/layouts" "${_piccolo_install}/layouts"
         DEPENDS piccolo
-        COMMENT "Copying piccolo's controller layouts to ${MULTITAP_PICCOLO_DIR}/layouts"
+        COMMENT "Copying piccolo's controller layouts to ${_piccolo_install}/layouts"
         VERBATIM)
 endif()
 
@@ -369,11 +356,11 @@ endif()
 add_custom_command(TARGET piccolo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/themes" "$<TARGET_FILE_DIR:piccolo>/themes"
     VERBATIM)
-if(MULTITAP_PICCOLO_DIR)
+if(_piccolo_install)
     add_custom_target(copy_piccolo_themes ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/themes" "${MULTITAP_PICCOLO_DIR}/themes"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/themes" "${_piccolo_install}/themes"
         DEPENDS piccolo
-        COMMENT "Copying piccolo's interface themes to ${MULTITAP_PICCOLO_DIR}/themes"
+        COMMENT "Copying piccolo's interface themes to ${_piccolo_install}/themes"
         VERBATIM)
 endif()
 
@@ -382,11 +369,11 @@ endif()
 add_custom_command(TARGET piccolo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "$<TARGET_FILE_DIR:piccolo>/shaders"
     VERBATIM)
-if(MULTITAP_PICCOLO_DIR)
+if(_piccolo_install)
     add_custom_target(copy_piccolo_shaders ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "${MULTITAP_PICCOLO_DIR}/shaders"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "${_piccolo_install}/shaders"
         DEPENDS piccolo
-        COMMENT "Copying piccolo's shader presets to ${MULTITAP_PICCOLO_DIR}/shaders"
+        COMMENT "Copying piccolo's shader presets to ${_piccolo_install}/shaders"
         VERBATIM)
 endif()
 
@@ -398,14 +385,14 @@ set(PICCOLO_PRESETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders")
 if(EXISTS "${PICCOLO_PRESETS_DIR}/LICENSES")
     add_custom_command(TARGET piccolo POST_BUILD
         COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_PRESETS_DIR} -DDESTINATION=$<TARGET_FILE_DIR:piccolo>/shaders/presets
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake"
+                -P "${MULTITAP_COPY_PRESETS_SCRIPT}"
         VERBATIM)
-    if(MULTITAP_PICCOLO_DIR)
+    if(_piccolo_install)
         add_custom_target(copy_piccolo_presets ALL
-            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_PRESETS_DIR} -DDESTINATION=${MULTITAP_PICCOLO_DIR}/shaders/presets
-                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake"
+            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_PRESETS_DIR} -DDESTINATION=${_piccolo_install}/shaders/presets
+                    -P "${MULTITAP_COPY_PRESETS_SCRIPT}"
             DEPENDS piccolo
-            COMMENT "Copying the curated shader presets to ${MULTITAP_PICCOLO_DIR}/shaders/presets"
+            COMMENT "Copying the curated shader presets to ${_piccolo_install}/shaders/presets"
             VERBATIM)
     endif()
 else()
@@ -420,14 +407,14 @@ set(PICCOLO_GL_PRESETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-leg
 if(EXISTS "${PICCOLO_GL_PRESETS_DIR}/LICENSE")
     add_custom_command(TARGET piccolo POST_BUILD
         COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_GL_PRESETS_DIR} -DDESTINATION=$<TARGET_FILE_DIR:piccolo>/shaders/gl/presets
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake"
+                -P "${MULTITAP_COPY_PRESETS_SCRIPT}"
         VERBATIM)
-    if(MULTITAP_PICCOLO_DIR)
+    if(_piccolo_install)
         add_custom_target(copy_piccolo_gl_presets ALL
-            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_GL_PRESETS_DIR} -DDESTINATION=${MULTITAP_PICCOLO_DIR}/shaders/gl/presets
-                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake"
+            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLO_GL_PRESETS_DIR} -DDESTINATION=${_piccolo_install}/shaders/gl/presets
+                    -P "${MULTITAP_COPY_PRESETS_SCRIPT}"
             DEPENDS piccolo
-            COMMENT "Copying the OpenGL ES shader presets to ${MULTITAP_PICCOLO_DIR}/shaders/gl/presets"
+            COMMENT "Copying the OpenGL ES shader presets to ${_piccolo_install}/shaders/gl/presets"
             VERBATIM)
     endif()
 else()
@@ -505,7 +492,7 @@ endif()
 if(ANDROID)
     return()   # the APK needs only libmain.so (and Test libretro); no tools or tests
 endif()
-multitap_copy_after_build(piccolo "${MULTITAP_PICCOLO_DIR}")
+multitap_copy_after_build(piccolo "${_piccolo_install}")
 
 # Development tool: what remote play's lossless codec (frame_delta.h) sends for a
 # real game, and its cost (netcode milestone 6).
@@ -519,6 +506,28 @@ add_executable(netplay_measure tools/netplay_measure.cpp tools/measure_common.cp
 target_link_libraries(netplay_measure PRIVATE host_libretro frontend_common)
 multitap_set_project_flags(netplay_measure)
 
+
+# One of piccolo's tests (tests/<name>_test.cpp): the program
+# piccolo_<name>_test built from SOURCES (the test's file first, then what it
+# checks from src/), with src/'s folders to include from, linked with LIBS,
+# with the project's flags; the CTest test piccolo_<name> runs it with ARGS.
+# It fails on a FAIL line or a sanitizer's report; PASS (a regular
+# expression), when given, is the line it must also print to pass.
+#   piccolo_add_test(<name> SOURCES <files>... LIBS <targets>... [ARGS <arguments>...] [PASS <regex>])
+function(piccolo_add_test name)
+    cmake_parse_arguments(PARSE_ARGV 1 TEST "" "PASS" "SOURCES;LIBS;ARGS")
+    set(target "piccolo_${name}_test")
+    add_executable(${target} ${TEST_SOURCES})
+    target_include_directories(${target} PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(${target} PRIVATE ${TEST_LIBS})
+    multitap_set_project_flags(${target})
+    add_test(NAME "piccolo_${name}" COMMAND ${target} ${TEST_ARGS})
+    set_tests_properties("piccolo_${name}" PROPERTIES
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    if(DEFINED TEST_PASS)
+        set_tests_properties("piccolo_${name}" PROPERTIES PASS_REGULAR_EXPRESSION "${TEST_PASS}")
+    endif()
+endfunction()
 
 if(MULTITAP_BUILD_TESTS)
 
@@ -550,231 +559,115 @@ if(MULTITAP_BUILD_TESTS)
                          PASS_REGULAR_EXPRESSION "gl presets: all [0-9]+ load, run and come out even"
                          FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
-    add_executable(piccolo_ui_mode_test tools/ui_mode_test.cpp)
-    target_link_libraries(piccolo_ui_mode_test PRIVATE piccolo_logic)
-    multitap_set_project_flags(piccolo_ui_mode_test)
-    add_test(NAME piccolo_ui_mode COMMAND piccolo_ui_mode_test)
-    set_tests_properties(piccolo_ui_mode PROPERTIES
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    # The UI modes' pure core (ui_mode.h): modes, windows and widgets opening and closing, no GUI.
+    piccolo_add_test(ui_mode SOURCES tests/ui_mode_test.cpp LIBS piccolo_logic)
 
-    add_executable(piccolo_settings_view_test tools/settings_view_test.cpp)
-    target_link_libraries(piccolo_settings_view_test PRIVATE piccolo_logic)
-    multitap_set_project_flags(piccolo_settings_view_test)
-    add_test(NAME piccolo_settings_view COMMAND piccolo_settings_view_test)
-    add_executable(piccolo_theme_settings_test tools/theme_settings_test.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp)
-    target_link_libraries(piccolo_theme_settings_test PRIVATE piccolo_logic retroui host_common SDL3::SDL3)
-    multitap_set_project_flags(piccolo_theme_settings_test)
-    add_test(NAME piccolo_theme_settings COMMAND piccolo_theme_settings_test
-             "${CMAKE_CURRENT_BINARY_DIR}/theme_settings_scratch" "${CMAKE_CURRENT_SOURCE_DIR}/themes")
-    set_tests_properties(piccolo_theme_settings PROPERTIES
-        PASS_REGULAR_EXPRESSION "theme settings: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
-    set_tests_properties(piccolo_settings_view PROPERTIES
-        PASS_REGULAR_EXPRESSION "settings view: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    # The settings rows as plain data (settings_view.h): what a row shows at each scope, how an action lands.
+    piccolo_add_test(settings_view SOURCES tests/settings_view_test.cpp LIBS piccolo_logic
+                     PASS "settings view: all checks passed")
 
-    add_executable(piccolo_screen_effects_test tools/screen_effects_test.cpp)
-    target_link_libraries(piccolo_screen_effects_test PRIVATE piccolo_logic)
-    multitap_set_project_flags(piccolo_screen_effects_test)
-    add_test(NAME piccolo_screen_effects COMMAND piccolo_screen_effects_test)
-    set_tests_properties(piccolo_screen_effects PROPERTIES
-        PASS_REGULAR_EXPRESSION "screen effects: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    # How piccolo.cfg keeps the interface theme (ui_theme names it; the colors are never saved).
+    piccolo_add_test(theme_settings
+                     SOURCES tests/theme_settings_test.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic retroui host_common SDL3::SDL3
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/theme_settings_scratch" "${CMAKE_CURRENT_SOURCE_DIR}/themes"
+                     PASS "theme settings: all checks passed")
 
-    add_executable(piccolo_recent_games_test tools/recent_games_test.cpp src/settings/recent_games.cpp)
-    target_include_directories(piccolo_recent_games_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_recent_games_test PRIVATE frontend_libretro)
-    multitap_set_project_flags(piccolo_recent_games_test)
-    add_test(NAME piccolo_recent_games
-             COMMAND piccolo_recent_games_test "${CMAKE_CURRENT_BINARY_DIR}/recent_games_test")
-    set_tests_properties(piccolo_recent_games PROPERTIES
-        FAIL_REGULAR_EXPRESSION "ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    # The screen effects (screen_effects.h): when SNAP and SHUTTER start and end, their curves, EFFECTS. No window.
+    piccolo_add_test(screen_effects SOURCES tests/screen_effects_test.cpp LIBS piccolo_logic
+                     PASS "screen effects: all checks passed")
+
+    # The recent games list (recent_games.h): order, the limit, labels, save and load.
+    piccolo_add_test(recent_games SOURCES tests/recent_games_test.cpp src/settings/recent_games.cpp
+                     LIBS frontend_libretro ARGS "${CMAKE_CURRENT_BINARY_DIR}/recent_games_test")
 
     # The CONTINUE card's model: which card for which files, its record, the dates.
-    add_executable(piccolo_continue_card_test tools/continue_card_test.cpp src/settings/continue_card.cpp)
-    target_include_directories(piccolo_continue_card_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_continue_card_test PRIVATE host_common)
-    multitap_set_project_flags(piccolo_continue_card_test)
-    add_test(NAME piccolo_continue_card
-             COMMAND piccolo_continue_card_test "${CMAKE_CURRENT_BINARY_DIR}/continue_card_test")
-    set_tests_properties(piccolo_continue_card PROPERTIES
-        PASS_REGULAR_EXPRESSION "continue card: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(continue_card SOURCES tests/continue_card_test.cpp src/settings/continue_card.cpp
+                     LIBS host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/continue_card_test"
+                     PASS "continue card: all checks passed")
 
     # UNDO SAVE STATE's files: the slot and its undo swapped, no core.
-    add_executable(piccolo_state_undo_test tools/state_undo_test.cpp src/settings/state_undo.cpp)
-    target_include_directories(piccolo_state_undo_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_state_undo_test PRIVATE host_common)
-    multitap_set_project_flags(piccolo_state_undo_test)
-    add_test(NAME piccolo_state_undo
-             COMMAND piccolo_state_undo_test "${CMAKE_CURRENT_BINARY_DIR}/state_undo_test")
-    set_tests_properties(piccolo_state_undo PROPERTIES
-        PASS_REGULAR_EXPRESSION "state undo: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(state_undo SOURCES tests/state_undo_test.cpp src/settings/state_undo.cpp
+                     LIBS host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/state_undo_test"
+                     PASS "state undo: all checks passed")
 
     # How controls are named (the DVR's hints, INPUT): layouts, SDL's labels, the font's glyphs. No SDL.
-    add_executable(piccolo_button_names_test tools/button_names_test.cpp src/ui/button_names.cpp)
-    target_include_directories(piccolo_button_names_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_button_names_test PRIVATE frontend_common retroui_font)
-    multitap_set_project_flags(piccolo_button_names_test)
-    add_test(NAME piccolo_button_names
-             COMMAND piccolo_button_names_test "${CMAKE_CURRENT_SOURCE_DIR}/layouts")
-    set_tests_properties(piccolo_button_names PROPERTIES
-        PASS_REGULAR_EXPRESSION "button names: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(button_names SOURCES tests/button_names_test.cpp src/ui/button_names.cpp
+                     LIBS frontend_common retroui_font ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts"
+                     PASS "button names: all checks passed")
 
     # FILE TRANSFER's target paths (MIRROR FOLDER STRUCTURE), no GUI.
-    add_executable(piccolo_share_paths_test tools/share_paths_test.cpp src/net/share_paths.cpp)
-    target_include_directories(piccolo_share_paths_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_share_paths_test PRIVATE frontend_net)
-    multitap_set_project_flags(piccolo_share_paths_test)
-    add_test(NAME piccolo_share_paths COMMAND piccolo_share_paths_test)
-    set_tests_properties(piccolo_share_paths PROPERTIES
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(share_paths SOURCES tests/share_paths_test.cpp src/net/share_paths.cpp LIBS frontend_net)
 
-    # FILE TRANSFER's browser (panes, a game's saves and states, grey marks, conflicts, copies), no GUI.
+    # FILE MANAGER's browser (panes, a game's saves and states, grey marks, conflicts, copies), no GUI.
     # This side is read from folders made under the scratch folder.
-    add_executable(piccolo_share_browser_test tools/share_browser_test.cpp src/net/share_browser.cpp
-                   src/net/share_paths.cpp src/net/share_local_ops.cpp src/settings/state_undo.cpp)
-    target_include_directories(piccolo_share_browser_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_share_browser_test PRIVATE frontend_net host_common)
-    multitap_set_project_flags(piccolo_share_browser_test)
-    add_test(NAME piccolo_share_browser
-             COMMAND piccolo_share_browser_test "${CMAKE_CURRENT_BINARY_DIR}/share_browser_test")
-    set_tests_properties(piccolo_share_browser PROPERTIES
-        PASS_REGULAR_EXPRESSION "share browser: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(share_browser
+                     SOURCES tests/share_browser_test.cpp src/net/share_browser.cpp src/net/share_paths.cpp
+                             src/net/share_local_ops.cpp src/settings/state_undo.cpp
+                     LIBS frontend_net host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/share_browser_test"
+                     PASS "share browser: all checks passed")
 
     # The pick in FILE TRANSFER's and PAIR's device lists, held by address or key while the lists move,
     # and a paired device known not to give us FILE TRANSFER; no GUI, no network.
-    add_executable(piccolo_device_pick_test tools/device_pick_test.cpp src/net/device_pick.cpp)
-    target_include_directories(piccolo_device_pick_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_device_pick_test PRIVATE frontend_net)
-    multitap_set_project_flags(piccolo_device_pick_test)
-    add_test(NAME piccolo_device_pick COMMAND piccolo_device_pick_test)
-    set_tests_properties(piccolo_device_pick PROPERTIES
-        PASS_REGULAR_EXPRESSION "device pick: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(device_pick
+                     SOURCES tests/device_pick_test.cpp src/net/device_pick.cpp
+                     LIBS frontend_net
+                     PASS "device pick: all checks passed")
 
     # FILE MANAGER's changes on this piccolo's own folders (copy, rename / move, delete, new folder) on
     # their own thread, the refusals the other device gets too, and the names typed for them; real folders.
-    add_executable(piccolo_share_local_ops_test tools/share_local_ops_test.cpp src/net/share_local_ops.cpp)
-    target_include_directories(piccolo_share_local_ops_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_share_local_ops_test PRIVATE frontend_net host_common)
-    multitap_set_project_flags(piccolo_share_local_ops_test)
-    add_test(NAME piccolo_share_local_ops
-             COMMAND piccolo_share_local_ops_test "${CMAKE_CURRENT_BINARY_DIR}/share_local_ops_test")
-    set_tests_properties(piccolo_share_local_ops PROPERTIES
-        PASS_REGULAR_EXPRESSION "share local ops: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(share_local_ops
+                     SOURCES tests/share_local_ops_test.cpp src/net/share_local_ops.cpp
+                     LIBS frontend_net host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/share_local_ops_test"
+                     PASS "share local ops: all checks passed")
 
     # The speed test's summary of SETTINGS > NETWORK (best clean rate per device, a lower step = a new test), no GUI.
-    add_executable(piccolo_speed_summary_test tools/speed_summary_test.cpp src/net/speed_summary.cpp)
-    target_include_directories(piccolo_speed_summary_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_speed_summary_test PRIVATE frontend_net)
-    multitap_set_project_flags(piccolo_speed_summary_test)
-    add_test(NAME piccolo_speed_summary COMMAND piccolo_speed_summary_test)
-    set_tests_properties(piccolo_speed_summary PROPERTIES
-        PASS_REGULAR_EXPRESSION "speed summary: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(speed_summary SOURCES tests/speed_summary_test.cpp src/net/speed_summary.cpp LIBS frontend_net
+                     PASS "speed summary: all checks passed")
 
-    # TOOLS > CORES' UPDATE ALL (the listing filter, the next core, the job's steps), no GUI and no network.
-    add_executable(piccolo_core_update_all_test tools/core_update_all_test.cpp src/net/core_update_all.cpp)
-    target_include_directories(piccolo_core_update_all_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_core_update_all_test PRIVATE frontend_libretro host_common)
-    multitap_set_project_flags(piccolo_core_update_all_test)
-    add_test(NAME piccolo_core_update_all
-             COMMAND piccolo_core_update_all_test "${CMAKE_CURRENT_BINARY_DIR}/core_update_all_test")
-    set_tests_properties(piccolo_core_update_all PROPERTIES
-        PASS_REGULAR_EXPRESSION "core update all: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    # TOOLS > CORES' UPDATE ALL (the listing filter, the next core, the job's steps) and CAN'T BE USED,
+    # no GUI and no network.
+    piccolo_add_test(core_update_all SOURCES tests/core_update_all_test.cpp src/net/core_update_all.cpp
+                     LIBS piccolo_logic frontend_libretro host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/core_update_all_test"
+                     PASS "core update all: all checks passed")
 
     # platform.h's functions (the local time), no GUI.
-    add_executable(piccolo_platform_test tools/platform_test.cpp src/platform/platform.cpp)
-    target_include_directories(piccolo_platform_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_platform_test PRIVATE SDL3::SDL3)
-    multitap_set_project_flags(piccolo_platform_test)
-    add_test(NAME piccolo_platform COMMAND piccolo_platform_test)
+    piccolo_add_test(platform SOURCES tests/platform_test.cpp src/platform/platform.cpp LIBS SDL3::SDL3)
 
     # The rewind's setup (REWIND settings to the history's configuration, AUTO's verdict), no GUI and no core.
-    add_executable(piccolo_rewind_setup_test tools/rewind_setup_test.cpp src/settings/rewind_setup.cpp)
-    target_include_directories(piccolo_rewind_setup_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_rewind_setup_test PRIVATE piccolo_logic frontend_libretro retroui host_common SDL3::SDL3)
-    multitap_set_project_flags(piccolo_rewind_setup_test)
-    add_test(NAME piccolo_rewind_setup COMMAND piccolo_rewind_setup_test)
-    set_tests_properties(piccolo_rewind_setup PROPERTIES
-        PASS_REGULAR_EXPRESSION "rewind setup: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(rewind_setup SOURCES tests/rewind_setup_test.cpp src/settings/rewind_setup.cpp
+                     LIBS piccolo_logic frontend_libretro retroui host_common SDL3::SDL3
+                     PASS "rewind setup: all checks passed")
 
     # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.
-    add_executable(piccolo_pairing_test tools/pairing_test.cpp src/net/pairing.cpp)
-    target_include_directories(piccolo_pairing_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_pairing_test PRIVATE frontend_net)
-    multitap_set_project_flags(piccolo_pairing_test)
-    add_test(NAME piccolo_pairing COMMAND piccolo_pairing_test)
-    set_tests_properties(piccolo_pairing PROPERTIES
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(pairing SOURCES tests/pairing_test.cpp src/net/pairing.cpp
+                     LIBS piccolo_logic frontend_net)   # piccolo_logic: Str
 
     # REMOTE PLAY's guest-link session (its preparing time-out, the card's refresh, ending, GUESTS / ROLE), no GUI.
     # The card's upload fails at once without PICCOLO_GUEST_CARD (no HTTP): no beacon is needed.
-    add_executable(piccolo_guest_session_test tools/guest_session_test.cpp src/net/guest_session.cpp
-                   src/net/guest_card.cpp src/platform/clipboard.cpp)
-    target_include_directories(piccolo_guest_session_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_guest_session_test PRIVATE frontend_net)
-    multitap_set_project_flags(piccolo_guest_session_test)
-    add_test(NAME piccolo_guest_session COMMAND piccolo_guest_session_test)
-    set_tests_properties(piccolo_guest_session PROPERTIES
-        PASS_REGULAR_EXPRESSION "guest session: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(guest_session
+                     SOURCES tests/guest_session_test.cpp src/net/guest_session.cpp src/net/guest_card.cpp
+                     LIBS frontend_net PASS "guest session: all checks passed")
 
     # SET / BIND ALL and the macro recorder (their steps, time-outs and conversion), no GUI and no SDL.
-    add_executable(piccolo_bind_capture_test tools/bind_capture_test.cpp src/input/bind_capture.cpp)
-    target_include_directories(piccolo_bind_capture_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_bind_capture_test PRIVATE frontend_common)
-    multitap_set_project_flags(piccolo_bind_capture_test)
-    add_test(NAME piccolo_bind_capture COMMAND piccolo_bind_capture_test)
-    set_tests_properties(piccolo_bind_capture PROPERTIES
-        PASS_REGULAR_EXPRESSION "bind capture: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(bind_capture SOURCES tests/bind_capture_test.cpp src/input/bind_capture.cpp LIBS frontend_common
+                     PASS "bind capture: all checks passed")
 
     # HOLD START TO REMAP's decision (its countdown, hold, answers, what keeping the RetroPad writes), no GUI and no SDL.
-    add_executable(piccolo_remap_prompt_test tools/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp)
-    target_include_directories(piccolo_remap_prompt_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_remap_prompt_test PRIVATE frontend_common retroui_font)
-    multitap_set_project_flags(piccolo_remap_prompt_test)
-    add_test(NAME piccolo_remap_prompt COMMAND piccolo_remap_prompt_test)
-    set_tests_properties(piccolo_remap_prompt PROPERTIES
-        PASS_REGULAR_EXPRESSION "remap prompt: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp
+                     LIBS frontend_common retroui_font PASS "remap prompt: all checks passed")
 
     # The touch pad as a router device (plugging, AUTO hiding, the RetroPad handed over), no GUI and no SDL window.
-    add_executable(piccolo_touch_device_test tools/touch_device_test.cpp src/input/touch_device.cpp)
-    target_include_directories(piccolo_touch_device_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_touch_device_test PRIVATE frontend_common retroui_font)
-    multitap_set_project_flags(piccolo_touch_device_test)
-    add_test(NAME piccolo_touch_device COMMAND piccolo_touch_device_test)
-    set_tests_properties(piccolo_touch_device PROPERTIES
-        PASS_REGULAR_EXPRESSION "touch device: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(touch_device SOURCES tests/touch_device_test.cpp src/input/touch_device.cpp
+                     LIBS frontend_common retroui_font PASS "touch device: all checks passed")
 
     # What a finished MAP CONTROLLER writes into the profile (mapping, type, roles, L4 / R4 names), no GUI and no SDL.
-    add_executable(piccolo_map_result_test tools/map_result_test.cpp src/input/map_result.cpp)
-    target_include_directories(piccolo_map_result_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_map_result_test PRIVATE frontend_common)
-    multitap_set_project_flags(piccolo_map_result_test)
-    add_test(NAME piccolo_map_result COMMAND piccolo_map_result_test)
-    set_tests_properties(piccolo_map_result PROPERTIES
-        PASS_REGULAR_EXPRESSION "map result: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    piccolo_add_test(map_result SOURCES tests/map_result_test.cpp src/input/map_result.cpp LIBS frontend_common
+                     PASS "map result: all checks passed")
 
-    add_executable(piccolo_macro_recorder_test tools/macro_recorder_test.cpp src/input/macro_recorder.cpp)
-    target_include_directories(piccolo_macro_recorder_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(piccolo_macro_recorder_test PRIVATE frontend_common)
-    multitap_set_project_flags(piccolo_macro_recorder_test)
-    add_test(NAME piccolo_macro_recorder COMMAND piccolo_macro_recorder_test)
-    set_tests_properties(piccolo_macro_recorder PROPERTIES
-        PASS_REGULAR_EXPRESSION "macro recorder: all checks passed"
-        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+    # The macro recorder (macro_recorder.h): its steps and the recording turned into steps, no GUI and no SDL.
+    piccolo_add_test(macro_recorder SOURCES tests/macro_recorder_test.cpp src/input/macro_recorder.cpp
+                     LIBS frontend_common PASS "macro recorder: all checks passed")
 endif()
 
 

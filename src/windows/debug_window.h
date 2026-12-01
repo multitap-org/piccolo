@@ -31,6 +31,7 @@ enum class DebugPreview
     none,
     // PAIR, each step of both modes (pair_window.h).
     pair_device_list,          // PAIR A DEVICE: the devices found, ENTER A CODE
+    pair_device_refused,       // the list after a refused try: its reason above the devices
     pair_device_type,          // the code a device on this network popped up, to type
     pair_device_internet,      // ENTER A CODE: the code from a device elsewhere
     pair_device_done,          // paired: its permissions here (an unsigned build)
@@ -52,6 +53,7 @@ enum class DebugPreview
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
+    cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED
     // TOOLS > FILE MANAGER (file_manager_window.h): fake folders, nothing on disk.
     file_manager,              // two folders of this piccolo, two files picked
     file_manager_denied,       // the right pane on a paired piccolo that gave no FILE TRANSFER: CHECK AGAIN
@@ -103,10 +105,12 @@ struct DebugWindowState
     bool keep_revert_allowed = false; // KEEP / REVERT isn't asking already
     bool pair_request_card = false;   // the fake pairing request's card is up
     bool pair_open = false;           // the real PAIR is open (no preview of it meanwhile)
+    bool devices_unreadable = false;  // the fake "paired devices list couldn't be read" is on
     bool about_open = false;          // the real ABOUT
     bool settings_error_open = false; // the real SETTINGS COULD NOT BE READ dialog
     bool file_manager_open = false;   // the real FILE MANAGER (no preview of it meanwhile)
     bool guest_open = false;          // the real REMOTE PLAY
+    bool cores_open = false;          // the real CORE MANAGER
 
     // EASTER EGGS
     DebugSnow snow = DebugSnow::automatic;
@@ -131,6 +135,9 @@ enum class DebugWindowPress
     card_link_copied,     // REMOTE PLAY's LINK COPIED TO THE CLIPBOARD
     card_pair_timed_out,  // PAIRING TIMED OUT
     card_pair_failed,     // PAIRING FAILED
+    card_pair_refused,    // PAIR A DEVICE refused: each press the next reason's words
+    card_pair_too_many,   // TOO MANY WRONG PAIRING ATTEMPTS (our code ended, or a device failed 5 codes)
+    card_forget_here_only,   // FORGET couldn't tell the device: REMOVE THIS DEVICE ON IT TOO
     card_undo_save,       // SAVE STATE UNDONE, SLOT 3
     card_undo_load,       // LOAD STATE UNDONE
     card_undo_nothing,    // NOTHING TO UNDO
@@ -154,6 +161,7 @@ struct DebugWindowAction
     bool closed = false;
     bool icons_forced[DEBUG_WINDOW_ICON_COUNT] = {};   // the checkboxes after this frame
     bool pair_request_card = false;                    // its checkbox after this frame
+    bool devices_unreadable = false;                   // its checkbox after this frame
     DebugPreview preview = DebugPreview::none;         // a preview to show
     DebugSnow snow = DebugSnow::automatic;             // SNOW after this frame
     SnowParams snow_params = {};                       // the knobs after this frame

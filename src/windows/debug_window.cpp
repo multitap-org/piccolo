@@ -68,6 +68,11 @@ static void draw_hud_widgets(DebugWindowAction* action)
     press(action, retro_ui_button("PAIRING TIMED OUT card"), DebugWindowPress::card_pair_timed_out);
     retro_ui_same_line();
     press(action, retro_ui_button("PAIRING FAILED card"), DebugWindowPress::card_pair_failed);
+    retro_ui_same_line();
+    press(action, retro_ui_button("REFUSED card (next reason)"), DebugWindowPress::card_pair_refused);
+    press(action, retro_ui_button("TOO MANY WRONG ATTEMPTS card"), DebugWindowPress::card_pair_too_many);
+    retro_ui_same_line();
+    press(action, retro_ui_button("FORGET HERE ONLY card"), DebugWindowPress::card_forget_here_only);
     // The undos' cards (a hotkey's or a device's), with a fake slot.
     press(action, retro_ui_button("UNDO SAVE card"), DebugWindowPress::card_undo_save);
     retro_ui_same_line();
@@ -146,6 +151,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->pair_open);
     retro_ui_text("PAIR A DEVICE");
     preview_button(action, "Devices", DebugPreview::pair_device_list, false);
+    preview_button(action, "Refused", DebugPreview::pair_device_refused, true);
     preview_button(action, "Code: this network", DebugPreview::pair_device_type, true);
     preview_button(action, "Enter a code", DebugPreview::pair_device_internet, true);
     preview_button(action, "Paired", DebugPreview::pair_device_done, true);
@@ -159,6 +165,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     {
         retro_ui_dim_text("PAIR is open: close it to preview it.", nullptr);
     }
+    // Shown in the real windows too (PAIR, SETTINGS > NETWORK > DEVICES).
+    retro_ui_check("devices_unreadable", "Paired devices list unreadable (fake)", &action->devices_unreadable);
     retro_ui_begin_disabled(state->guest_open);
     retro_ui_text("REMOTE PLAY");
     preview_button(action, "No link", DebugPreview::remote_no_link, false);
@@ -178,6 +186,10 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "QUICK MENU, SAVE STATES open", DebugPreview::quick_menu, true);
     retro_ui_begin_disabled(state->settings_error_open);
     preview_button(action, "SETTINGS COULD NOT BE READ", DebugPreview::settings_error, false);
+    retro_ui_end_disabled();
+    // Fake files in the cores folder that can't be used, one per reason.
+    retro_ui_begin_disabled(state->cores_open);
+    preview_button(action, "CORE MANAGER, unusable cores", DebugPreview::cores_unusable, true);
     retro_ui_end_disabled();
     retro_ui_text("FILE MANAGER");
     retro_ui_begin_disabled(state->file_manager_open);
@@ -279,6 +291,7 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
         action->icons_forced[i] = state->icons_forced[i];
     }
     action->pair_request_card = state->pair_request_card;
+    action->devices_unreadable = state->devices_unreadable;
     action->snow = state->snow;
     action->snow_params = state->snow_params;
 

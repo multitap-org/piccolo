@@ -80,10 +80,12 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->keep_revert_allowed = state->game_running && !shader_check_asking(app);
     state->pair_request_card = app->debug.debug_previews.request_card;
     state->pair_open = app->share.pair_window.open;
+    state->devices_unreadable = app->debug.debug_previews.devices_unreadable;
     state->about_open = app->debug.about_window.open;
     state->settings_error_open = app->files.settings_error_open;
     state->file_manager_open = app->share.file_manager_window.open;
     state->guest_open = app->guest.guest_window.open;
+    state->cores_open = app->settings_state.cores_window.open;
     state->snow = app->picture.snow_debug;
     state->snow_in_season = app->picture.snow_in_season;
     state->snow_falling = app->picture.snow_was_shown;
@@ -106,6 +108,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
 
     uint64_t now_ms = SDL_GetTicks();
     debug_preview_request_card(&app->debug.debug_previews, action->pair_request_card, now_ms);
+    app->debug.debug_previews.devices_unreadable = action->devices_unreadable;
     if (action->preview != DebugPreview::none)
     {
         debug_preview_show(&app->debug.debug_previews, action->preview);
@@ -189,6 +192,15 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         break;
     case DebugWindowPress::card_pair_failed:
         debug_preview_show_card(&app->debug.debug_previews, DebugCard::pair_failed, now_ms);
+        break;
+    case DebugWindowPress::card_pair_refused:
+        debug_preview_show_card(&app->debug.debug_previews, DebugCard::pair_refused, now_ms);
+        break;
+    case DebugWindowPress::card_pair_too_many:
+        debug_preview_show_card(&app->debug.debug_previews, DebugCard::pair_too_many, now_ms);
+        break;
+    case DebugWindowPress::card_forget_here_only:
+        debug_preview_show_card(&app->debug.debug_previews, DebugCard::forget_here_only, now_ms);
         break;
     case DebugWindowPress::card_undo_save:
         report_undo_save(app, true, 3, true);   // the real cards, nothing undone

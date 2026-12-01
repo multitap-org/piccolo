@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "net_trust.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "retro_ui.h"
@@ -59,6 +60,9 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
     state->uses = uses;
     state->link_known = link != nullptr;
     state->devices_known = access != nullptr || link != nullptr;
+    // The NetAccess's last load while networking runs, else FILE TRANSFER's
+    // connection's (the same file: review n14).
+    state->devices_unreadable = access != nullptr ? !access->trust_readable : link != nullptr && !link->trust_readable;
     state->devices.clear();
     state->link_connected = false;
     state->link_name.clear();
@@ -513,7 +517,7 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     // hand-edited file, an older version) can always be seen and unticked.
     draw_card_heading(piccolo_text(strings, Str::pair_granted_here), width);
     retro_ui_item_tooltip(piccolo_text(strings, Str::net_device_grants_help));
-    NetCaps choices = (net_caps_ui_kind_uses(record->kind) & state->offers) | record->grants;
+    NetCaps choices = (net_app_kind_uses(record->kind) & state->offers) | record->grants;
     if (choices == 0)
     {
         retro_ui_text(piccolo_text(strings, Str::cap_none));
@@ -561,7 +565,7 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     retro_ui_text_fit(granted, width);
     retro_ui_set_cursor_x(x);
     // CONNECT: FILE TRANSFER with it; greyed when we use nothing there.
-    bool can_connect = state->link_known && (net_caps_ui_kind_offers(record->kind) & state->uses) != 0;
+    bool can_connect = state->link_known && (net_app_kind_offers(record->kind) & state->uses) != 0;
     RetroUiRowButton buttons[2] = {};
     buttons[0].id = "connect";
     buttons[0].label = piccolo_text(strings, Str::net_host_connect);
@@ -642,6 +646,12 @@ static void draw_devices(NetWindow* window, const NetWindowState* state, NetWind
         retro_ui_dim_text(piccolo_text(strings, state->listen_failed ? Str::net_listen_failed : Str::net_off), nullptr);
         return;
     }
+    if (state->devices_unreadable)
+    {
+        // The library keeps the list it had and never saves over the file:
+        // without this line a pairing looks done and is lost on restart.
+        retro_ui_text_wrapped(piccolo_text(strings, Str::net_devices_unreadable));
+    }
     uint32_t connected = state->link_connected ? 1u : 0u;
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
@@ -719,6 +729,20 @@ static int32_t link_device(const NetShareLinkStatus* status, const uint8_t* key)
     return -1;
 }
 
+// A device with `key` is connected to us right now (the NetAccess side).
+static bool access_connected(const NetAccess* access, const uint8_t* key)
+{
+    for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
+    {
+        const NetAccessPeer* peer = &access->peers[i];
+        if (peer->state == NetAccessPeerState::authorized && std::memcmp(peer->key, key, NET_KEY_SIZE) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAccess* access, NetShareLink* link,
                       const NetShareLinkStatus* link_status)
 {
@@ -738,13 +762,19 @@ bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAcce
         {
             net_share_link_set_grants(link, static_cast<uint32_t>(linked), action->grants);
         }
-        if (device >= 0 && action->forget)
+        // FORGET tells the device whenever it can be told (review n15): a
+        // device connected to us is told by the NetAccess; otherwise SHARE's
+        // connection tells it if it's connected there or answers on this
+        // network (it connects to tell it), else it's forgotten here only.
+        // Either side's change reaches the other through the file.
+        bool connected_here = device >= 0 && access_connected(access, action->key);
+        if (device >= 0 && action->forget && (connected_here || linked < 0))
         {
             net_access_remove_device(access, static_cast<uint32_t>(device));   // tells it, if connected
         }
         else if (linked >= 0 && action->forget)
         {
-            net_share_link_forget_host(link, static_cast<uint32_t>(linked));
+            net_share_link_forget_host_reachable(link, static_cast<uint32_t>(linked));
         }
     }
     // DISCONNECT names a connection as drawn: closed only if it's still that

@@ -3486,6 +3486,10 @@ msgctxt "net_no_devices"
 msgid "NO DEVICES PAIRED YET (TOOLS > PAIR...)"
 msgstr "TODAVÍA NO HAY DISPOSITIVOS VINCULADOS (HERRAMIENTAS > VINCULAR...)"
 
+msgctxt "net_devices_unreadable"
+msgid "THE PAIRED DEVICES LIST COULDN'T BE READ: NEW PAIRINGS WON'T BE SAVED."
+msgstr "NO SE PUDO LEER LA LISTA DE DISPOSITIVOS VINCULADOS: LAS NUEVAS VINCULACIONES NO SE GUARDARÁN."
+
 
 
 msgctxt "net_device_forget"
@@ -3493,8 +3497,8 @@ msgid "FORGET"
 msgstr "OLVIDAR"
 
 msgctxt "net_device_forget_help"
-msgid "Unpairs this device: if it's connected now it forgets this piccolo too; either way it has to pair again to connect."
-msgstr "Desempareja este dispositivo: si está conectado ahora también olvida este piccolo; en todo caso tiene que emparejarse de nuevo para conectarse."
+msgid "Unpairs this device: if it can be reached now it forgets this piccolo too; either way it has to pair again to connect."
+msgstr "Desvincula este dispositivo: si se le puede contactar ahora también olvida este piccolo; en todo caso tiene que vincularse de nuevo para conectarse."
 
 msgctxt "net_device_disconnect"
 msgid "DISCONNECT"
@@ -3534,7 +3538,7 @@ msgstr "TODAVÍA NADA ABRE ESTE ENLACE:"
 
 msgctxt "status_net_unpaired"
 msgid "UNPAIRED:"
-msgstr "DESEMPAREJADO:"
+msgstr "DESVINCULADO:"
 
 msgctxt "net_section_connected"
 msgid "CONNECTED NOW"
@@ -3619,6 +3623,38 @@ msgstr "VERSIÓN VIEJA DE UN CORE: PARA EQUIPOS DÉBILES O SETS DE JUEGOS VIEJOS
 msgctxt "cores_experimental_note"
 msgid "EXPERIMENTAL: UNSUPPORTED, OR NOT FULLY WORKING IN PICCOLO YET."
 msgstr "EXPERIMENTAL: SIN SOPORTE, O TODAVÍA NO FUNCIONA DEL TODO EN PICCOLO."
+
+msgctxt "cores_unusable_title"
+msgid "CAN'T BE USED"
+msgstr "NO SE PUEDEN USAR"
+
+msgctxt "core_error_path_too_long"
+msgid "ITS PATH IS TOO LONG"
+msgstr "SU RUTA ES DEMASIADO LARGA"
+
+msgctxt "core_error_already_loaded"
+msgid "IN USE (RUNNING?): NOT INSPECTED"
+msgstr "EN USO (¿EN MARCHA?): NO SE INSPECCIONÓ"
+
+msgctxt "core_error_cant_load"
+msgid "NOT A LIBRARY THIS SYSTEM CAN LOAD"
+msgstr "NO ES UNA BIBLIOTECA QUE ESTE SISTEMA PUEDA CARGAR"
+
+msgctxt "core_error_missing_symbol"
+msgid "BROKEN CORE: A LIBRETRO FUNCTION IS MISSING"
+msgstr "CORE ROTO: LE FALTA UNA FUNCIÓN DE LIBRETRO"
+
+msgctxt "core_error_api_version"
+msgid "MADE FOR ANOTHER LIBRETRO API VERSION"
+msgstr "HECHO PARA OTRA VERSIÓN DE LA API DE LIBRETRO"
+
+msgctxt "core_error_crashed"
+msgid "IT CRASHED THE APP WHILE IT WAS INSPECTED"
+msgstr "CERRÓ LA APP DE GOLPE MIENTRAS SE INSPECCIONABA"
+
+msgctxt "core_error_unknown"
+msgid "NOT A USABLE CORE"
+msgstr "NO ES UN CORE USABLE"
 
 msgctxt "setting_run_ahead"
 msgid "RUN-AHEAD"
@@ -3748,25 +3784,41 @@ msgctxt "share_connecting"
 msgid "CONNECTING..."
 msgstr "CONECTANDO..."
 
-msgctxt "share_refused_not_paired"
-msgid "NOT PAIRED YET: TYPE THE CODE IT SHOWS."
-msgstr "AÚN NO EMPAREJADOS: ESCRIBE EL CÓDIGO QUE MUESTRA."
+msgctxt "net_refused_not_paired"
+msgid "DEVICE UNPAIRED, PAIR AGAIN"
+msgstr "DISPOSITIVO DESVINCULADO, VINCULA DE NUEVO"
 
-msgctxt "share_refused_pairing_closed"
+msgctxt "net_refused_pairing_closed"
 msgid "IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST."
-msgstr "NO ESTÁ EMPAREJANDO: ABRE EL EMPAREJAMIENTO EN ÉL PRIMERO."
+msgstr "NO ESTÁ VINCULANDO: ABRE LA VINCULACIÓN EN ÉL PRIMERO."
 
-msgctxt "share_refused_wrong_code"
-msgid "WRONG CODE."
-msgstr "CÓDIGO INCORRECTO."
+msgctxt "net_refused_wrong_code"
+msgid "TOO MANY WRONG PAIRING ATTEMPTS"
+msgstr "DEMASIADOS INTENTOS FALLIDOS DE VINCULACIÓN"
 
-msgctxt "share_refused_unknown_host"
+msgctxt "net_refused_unknown_host"
 msgid "IT ISN'T THE PICCOLO WE PAIRED WITH."
-msgstr "NO ES EL PICCOLO CON EL QUE NOS EMPAREJAMOS."
+msgstr "NO ES EL PICCOLO CON EL QUE NOS VINCULAMOS."
 
-msgctxt "share_refused_connection"
+msgctxt "net_refused_connection"
 msgid "COULDN'T CONNECT."
 msgstr "NO SE PUDO CONECTAR."
+
+msgctxt "net_refused_refused"
+msgid "HOST REFUSED PAIRING REQUEST"
+msgstr "EL ANFITRIÓN RECHAZÓ LA SOLICITUD DE VINCULACIÓN"
+
+msgctxt "net_refused_guest_full"
+msgid "SESSION FULL: ALL SEATS ARE TAKEN"
+msgstr "SESIÓN LLENA: TODOS LOS PUESTOS ESTÁN OCUPADOS"
+
+msgctxt "net_refused_guest_link"
+msgid "THIS SESSION ENDED, OR THE HOST MADE A NEW LINK"
+msgstr "ESTA SESIÓN TERMINÓ, O EL ANFITRIÓN HIZO UN ENLACE NUEVO"
+
+msgctxt "net_refused_guest_kicked"
+msgid "THE HOST REMOVED YOU FROM THIS SESSION"
+msgstr "EL ANFITRIÓN TE SACÓ DE ESTA SESIÓN"
 
 msgctxt "share_internet"
 msgid "PAIRED, ACROSS THE INTERNET"
@@ -3784,15 +3836,15 @@ msgctxt "share_pair_internet_help"
 msgid "PAIR opens ENTER A CODE: type the code the other piccolo shows in TOOLS > PAIR > GENERATE PAIRING CODE. Both need the same BEACON SERVER."
 msgstr "VINCULAR abre ESCRIBIR UN CÓDIGO: escribe el código que muestra el otro piccolo en HERRAMIENTAS > VINCULAR > GENERAR CÓDIGO. Los dos necesitan el mismo SERVIDOR BEACON."
 
-msgctxt "share_refused_host_offline"
+msgctxt "net_refused_host_offline"
 msgid "IT ISN'T ONLINE (INTERNET ON THERE?)."
 msgstr "NO ESTÁ EN LÍNEA (¿TIENE INTERNET ACTIVADO?)."
 
-msgctxt "share_refused_no_route"
+msgctxt "net_refused_no_route"
 msgid "THE NETWORKS DIDN'T LET US THROUGH."
 msgstr "LAS REDES NO NOS DEJARON PASAR."
 
-msgctxt "share_refused_beacon"
+msgctxt "net_refused_beacon_unreachable"
 msgid "NO ANSWER FROM THE BEACON SERVER."
 msgstr "EL SERVIDOR BEACON NO RESPONDE."
 
@@ -4701,8 +4753,8 @@ msgid "WANTS TO PAIR"
 msgstr "QUIERE VINCULARSE"
 
 msgctxt "pair_wrong_code"
-msgid "WRONG CODE. TYPE THE NEW ONE ON ITS SCREEN."
-msgstr "CÓDIGO ERRÓNEO. ESCRIBE EL NUEVO DE SU PANTALLA."
+msgid "INCORRECT CODE, TYPE THE NEW ONE"
+msgstr "CÓDIGO INCORRECTO, ESCRIBE EL NUEVO"
 
 msgctxt "pair_permissions"
 msgid "PERMISSIONS"
@@ -4739,6 +4791,14 @@ msgstr "SE AGOTÓ EL TIEMPO PARA VINCULAR"
 msgctxt "pair_failed"
 msgid "PAIRING FAILED"
 msgstr "NO SE PUDO VINCULAR"
+
+msgctxt "pair_remove_first"
+msgid "REMOVE THIS DEVICE ON IT FIRST"
+msgstr "QUITA ESTE DISPOSITIVO EN ÉL PRIMERO"
+
+msgctxt "pair_forget_here_only"
+msgid "REMOVE THIS DEVICE ON IT TOO"
+msgstr "QUITA ESTE DISPOSITIVO EN ÉL TAMBIÉN"
 
 msgctxt "pair_close"
 msgid "CLOSE"

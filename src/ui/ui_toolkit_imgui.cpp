@@ -6,24 +6,15 @@
 
 #include "imgui.h"
 
-#include "debug_ui.h"
 #include "pixel_font_imgui.h"
 #include "retro_ui.h"
 #include "touch_ui.h"   // touch_ui_scale_for
 
-static int32_t g_scale = 1;
 static std::string g_layout_file;   // ImGui keeps a pointer to it
-
-// The theme's text shadows, added to what ImGui is about to draw.
-static void add_text_shadows(ImDrawData* draw_data, void* user)
-{
-    static_cast<void>(user);
-    retro_ui_text_shadows(draw_data, g_scale);
-}
 
 RetroUiFont* ui_toolkit_start()
 {
-    debug_ui_set_draw_data_hook(add_text_shadows, nullptr);
+    retro_ui_start_text_shadows();   // the theme's text shadows, added to what ImGui is about to draw
     return pixel_font_imgui_add();
 }
 
@@ -40,7 +31,7 @@ void ui_toolkit_set_layout_file(const char* path)
 
 void ui_toolkit_set_scale(int32_t scale)
 {
-    g_scale = scale;
+    retro_ui_set_text_shadow_scale(scale);
 }
 
 int32_t ui_toolkit_scale_for_screen(float width, float height)

@@ -54,28 +54,16 @@ bool net_prepare(App* app)
     }
     if (!app->net.has_identity)
     {
-        std::string identity_path = app->paths.settings + "/net_identity.cfg";
-        app->net.has_identity = net_identity_load_or_create(identity_path.c_str(), &app->net.identity);
+        // The identity, and the paired list with the list from before
+        // 2026-11-25 merged once (multitap-net's net_open_identity).
+        std::string devices_path;
+        app->net.has_identity = net_open_identity(app->paths.settings.c_str(), &app->net.identity, &devices_path);
         if (!app->net.has_identity)
         {
             return false;
         }
         net_key_fingerprint(app->net.identity.public_key, app->net.fingerprint, sizeof(app->net.fingerprint));
         SDL_Log("Network: this device is %s", app->net.fingerprint);
-        // Before 2026-11-25 the devices we connect to had a list of their
-        // own: it joins the paired devices once (one record per device).
-        std::string devices_path = app->paths.settings + "/net_devices.cfg";
-        std::string hosts_path = app->paths.settings + "/net_hosts.cfg";
-        NetTrust trust;
-        net_trust_file_lock();
-        // A list that is there but unreadable is not an empty one: merging
-        // into it would save over every pairing. The merge waits for a start
-        // where the file reads.
-        if (net_trust_load(&trust, devices_path.c_str()))
-        {
-            net_trust_merge_old_hosts(&trust, devices_path.c_str(), hosts_path.c_str());
-        }
-        net_trust_file_unlock();
     }
     return true;
 }
@@ -96,7 +84,7 @@ static void net_start(App* app)
     {
         app->net.net_remote_ready = net_remote_init(&app->net.net_remote, &app->settings);
     }
-    std::string devices_path = app->paths.settings + "/net_devices.cfg";
+    std::string devices_path = app->paths.settings + "/" + NET_DEVICES_FILE;
     if (!net_service_start(&app->net_service, app->net.port, net_device_info(app), &app->net.identity,
                            devices_path.c_str()))
     {
@@ -306,7 +294,7 @@ static void net_update_locked(App* app)
             net_peer_forget(app, event.peer);
             break;
         case NetAccessEventType::pairing_failed:
-            // PAIRING FAILED is the pairing window's own notice (in it, or its card in the game).
+            // TOO MANY WRONG PAIRING ATTEMPTS is the pairing window's own notice (its card).
             SDL_Log("Network: pairing failed (too many wrong codes)");
             pairing_request_gone(&app->share.pairing, event.peer);
             pairing_failed(&app->share.pairing, SDL_GetTicks());
@@ -455,6 +443,15 @@ void net_update(App* app)
     if (!enabled)
     {
         app->net.listen_failed = false;
+    }
+    // A new NAME reaches SHARE's connection too, networking on or off (it
+    // kept the name of its first start: review b1). The other device sees it
+    // from the next connection.
+    const char* name = settings_get_text(&app->settings, PICCOLO_NET_NAME);
+    if (net_share_link_started(&app->share.link) && std::strcmp(name, app->share.link_name.c_str()) != 0)
+    {
+        app->share.link_name = name;
+        net_share_link_set_name(&app->share.link, name);
     }
     if (!app->net.running)
     {

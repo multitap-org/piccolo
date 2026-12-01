@@ -54,10 +54,6 @@ void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Sett
 void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settings* settings,
                           const ViewportInput* picture);
 
-// The phone UI's ROTATE: Android turns the screen (portrait <-> landscape,
-// as piccoletto); the desktop's phone window swaps its width and height.
-void piccolo_window_rotate(SDL_Window* window);
-
 // Before saving the "last used" file: the window's current windowed size and
 // position (skipped while fullscreen, so the windowed ones are kept).
 void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window);

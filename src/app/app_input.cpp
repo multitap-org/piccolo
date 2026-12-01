@@ -13,7 +13,6 @@
 
 #include "app_links.h"
 #include "app_shell.h"
-#include "audio_output.h"
 #include "continue_panel.h"
 #include "core_config_window.h"
 #include "core_session.h"
@@ -22,7 +21,6 @@
 #include "input_devices.h"
 #include "libretro_input.h"
 #include "net_access.h"
-#include "net_guest.h"
 #include "net_host.h"
 #include "net_service.h"
 #include "pair_window.h"
@@ -37,8 +35,10 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_menus.h"
+#include "app_pair.h"
 #include "app_picture.h"
 #include "app_screenshots.h"
+#include "app_settings.h"
 #include "app_share.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
@@ -480,7 +480,7 @@ void app_update_input(App* app)
         app->input.port_devices[port] = app->session.host->port_devices[port];
     }
     // The touch gamepad: a controller while SHOW allows it; what its parts
-    // held (drawn last frame) goes to the router while a game plays.
+    // hold (played in onscreen_pad_update) goes to the router while a game plays.
     OnscreenPadShow show = static_cast<OnscreenPadShow>(piccolo_settings_touch_pad(&app->settings));
     // The browser's page pad (web_pad.h) takes its place while it shows.
     bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !web_pad_active();
@@ -597,82 +597,6 @@ void app_update_input(App* app)
 }
 
 // --- Events -----------------------------------------------------------------
-
-// piccolo:// links (app_links.h; Andrés, 2026-11-22: for links to come, such
-// as joining a game from the lobby: piccolo://join/<room> is kept for that).
-// Nothing opens one yet: the window comes forward and says so.
-void handle_links(App* app)
-{
-    std::string link;
-    while (app_links_next(&app->links, &link))
-    {
-        SDL_RaiseWindow(app->shell.window);
-        // A guest link (piccolo://join/...): guests play in piccoletto; piccolo
-        // has no player of its own yet (it may get one), so it only says so
-        // (Andrés, testing round 3: no more handing it to the browser).
-        NetGuestLink guest;
-        char beacon[NET_GUEST_MAX_BEACON];
-        if (net_guest_link_parse(link.c_str(), &guest, beacon, sizeof(beacon)))
-        {
-            net_guest_link_wipe(&guest);
-            set_status(app, piccolo_text(&app->strings, Str::status_guest_link));
-            continue;
-        }
-        // A join link that didn't parse may still hold a token: only its
-        // scheme and host are shown or logged. Any other link is logged cut at
-        // the query / fragment and at a sane length.
-        std::string shown = link;
-        bool join_link = link.compare(0, 14, "piccolo://join") == 0;
-        if (join_link)
-        {
-            shown = link.substr(0, 14);   // "piccolo://join"
-        }
-        else
-        {
-            size_t cut = shown.find_first_of("?#");
-            if (cut != std::string::npos)
-            {
-                shown.resize(cut);
-            }
-            if (shown.size() > 200)
-            {
-                shown.resize(200);
-            }
-        }
-        SDL_Log("Link: %s", shown.c_str());
-        std::string text = std::string(piccolo_text(&app->strings, Str::status_link_unknown)) + " " +
-                           (join_link ? shown : link);
-        set_status(app, text.c_str());
-    }
-}
-
-// The language setting -> the UI text and what cores are told (GET_LANGUAGE,
-// from the next core start). Only redone when the setting changes: "auto"
-// asks the system, which allocates.
-void update_language(App* app)
-{
-    uint32_t setting = settings_get_enum(&app->settings, PICCOLO_LANGUAGE);
-    if (setting == app->input_state.language_setting)
-    {
-        return;
-    }
-    app->input_state.language_setting = setting;
-    uint32_t language = piccolo_settings_language(&app->settings);
-    app->session.language = piccolo_language_retro(language);
-    piccolo_text_load_language(&app->strings, language, app->paths.root.c_str());
-    web_page_set_language(piccolo_language_code(language));
-    refresh_recent_labels(app);
-}
-
-void refresh_audio_devices(App* app)
-{
-    audio_output_list_devices(&app->audio_devices);
-    app->audio_device_pointers.clear();
-    for (size_t i = 0; i < app->audio_devices.size(); i++)
-    {
-        app->audio_device_pointers.push_back(app->audio_devices[i].c_str());
-    }
-}
 
 void app_handle_events(App* app)
 {

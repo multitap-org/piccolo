@@ -14,6 +14,21 @@ const char* piccolo_text(const Localization* strings, Str id)
     return localization_get(strings, text_id(id));
 }
 
+bool piccolo_text_find(const char* key, Str* id)
+{
+    const LocalizedString* table = piccolo_strings_table();
+    uint32_t count = text_id(Str::count);
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (std::strcmp(table[i].key, key) == 0)
+        {
+            *id = static_cast<Str>(i);
+            return true;
+        }
+    }
+    return false;
+}
+
 const char* piccolo_text_id(const Localization* strings, uint32_t id)
 {
     return id == SETTING_NO_TEXT ? "" : localization_get(strings, id);

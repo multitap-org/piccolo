@@ -5,10 +5,56 @@
 
 #include <SDL3/SDL_log.h>
 
+#include "net_client.h"
+#include "piccolo_text.h"
+
 static void set_notice(Pairing* pairing, PairNotice notice, uint64_t now_ms)
 {
     pairing->notice = notice;
     pairing->notice_ms = now_ms;
+}
+
+// --- Texts ------------------------------------------------------------------
+
+Str pairing_refusal_text(NetClientRefusal refusal)
+{
+    // multitap-net names each refusal's words (net_client_refusal_key:
+    // "net_refused_not_paired"), the same keys piccoletto uses; strings.txt
+    // has one entry per key (pairing_test checks every refusal finds its own).
+    Str text = Str::net_refused_connection;
+    piccolo_text_find(net_client_refusal_key(refusal), &text);
+    return text;
+}
+
+Str pairing_try_refusal_text(NetClientRefusal refusal)
+{
+    // Welcomed without a code by a device whose key we don't have: it still
+    // lists us (a FORGET here it never heard of), so it didn't ask for the
+    // code, and its key can't be trusted without it.
+    if (refusal == NetClientRefusal::unknown_host)
+    {
+        return Str::pair_remove_first;
+    }
+    return pairing_refusal_text(refusal);
+}
+
+Str pairing_notice_text(const Pairing* pairing)
+{
+    switch (pairing->notice)
+    {
+    case PairNotice::timed_out:
+        return Str::pair_timed_out;
+    case PairNotice::refused:
+        return pairing_try_refusal_text(pairing->refusal);
+    case PairNotice::too_many_wrong:
+        return Str::net_refused_wrong_code;   // the same words the typer gets (piccoletto's too)
+    case PairNotice::forget_here_only:
+        return Str::pair_forget_here_only;
+    case PairNotice::none:
+    case PairNotice::failed:
+        break;
+    }
+    return Str::pair_failed;
 }
 
 // --- State ------------------------------------------------------------------
@@ -16,6 +62,7 @@ static void set_notice(Pairing* pairing, PairNotice notice, uint64_t now_ms)
 void pairing_reset_device(Pairing* pairing)
 {
     pairing->phase = PairDevicePhase::list;
+    pairing_unpick(pairing);
     pairing->internet = false;
     pairing->wrong = false;
     pairing->host_name.clear();
@@ -37,11 +84,26 @@ void pairing_reset_for_window(Pairing* pairing)
     PairNotice notice = pairing->notice;
     uint64_t notice_ms = pairing->notice_ms;
     uint32_t news = pairing->news;
+    uint32_t forget_seen = pairing->forget_seen;   // (a result already shown stays shown)
     *pairing = {};
     pairing->request = request;
     pairing->notice = notice;
     pairing->notice_ms = notice_ms;
     pairing->news = news;
+    pairing->forget_seen = forget_seen;
+}
+
+void pairing_note_forget(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms)
+{
+    if (link == nullptr || link->forget_count == pairing->forget_seen)
+    {
+        return;
+    }
+    pairing->forget_seen = link->forget_count;
+    if (link->forget_result == NetClientForget::here_only)
+    {
+        set_notice(pairing, PairNotice::forget_here_only, now_ms);
+    }
 }
 
 // --- Following the connection -----------------------------------------------
@@ -77,8 +139,18 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
     {
         pairing->device_since_ms = now_ms;
     }
-    if (link == nullptr || pairing->phase == PairDevicePhase::list)
+    if (link == nullptr)
     {
+        return PairingFollowed::nothing;
+    }
+    if (pairing->phase == PairDevicePhase::list)
+    {
+        // A device that stopped answering leaves the list: its pick goes
+        // with it, so PAIR never asks whichever device took its row.
+        if (pairing->picked && pairing_picked(pairing, link) == nullptr)
+        {
+            pairing_unpick(pairing);
+        }
         return PairingFollowed::nothing;
     }
     if (pairing->phase == PairDevicePhase::done)
@@ -125,9 +197,12 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
     }
     else if (pairing->seen_connecting && link->state == NetShareLinkState::idle)
     {
-        // Refused, gone, too many wrong codes, or cancelled on the other side.
+        // Refused, gone, too many wrong codes, or cancelled on the other
+        // side: the link says which, when it knows.
+        NetClientRefusal refusal = link->refusal;
         pairing_reset_device(pairing);
-        set_notice(pairing, PairNotice::failed, now_ms);
+        pairing->refusal = refusal;
+        set_notice(pairing, refusal != NetClientRefusal::none ? PairNotice::refused : PairNotice::failed, now_ms);
         followed = PairingFollowed::failed;
     }
     return followed;
@@ -135,9 +210,34 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
 
 // --- PAIR A DEVICE's presses ------------------------------------------------
 
+void pairing_pick(Pairing* pairing, const NetShareLinkFound* found)
+{
+    pairing->picked = true;
+    pairing->picked_address = found->address;
+}
+
+void pairing_unpick(Pairing* pairing)
+{
+    pairing->picked = false;
+    pairing->picked_address = {};
+}
+
+const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link)
+{
+    for (size_t i = 0; pairing->picked && link != nullptr && i < link->found.size(); i++)
+    {
+        if (net_address_equal(link->found[i].address, pairing->picked_address))
+        {
+            return &link->found[i];
+        }
+    }
+    return nullptr;
+}
+
 void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link)
 {
     // On this network: the device pops its code up for us to type.
+    pairing->refusal = NetClientRefusal::none;   // a new try: the last one's reason goes
     pairing->internet = false;
     pairing->phase = PairDevicePhase::typing;
     pairing->host_name = found->name;
@@ -151,6 +251,7 @@ void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found,
 void pairing_start_with_code(Pairing* pairing)
 {
     // Across the internet: the code first, then the connection.
+    pairing->refusal = NetClientRefusal::none;
     pairing->internet = true;
     pairing->phase = PairDevicePhase::typing;
     pairing->host_name.clear();
@@ -399,7 +500,7 @@ void pairing_code_expired(Pairing* pairing, uint64_t now_ms)
 
 void pairing_code_ended(Pairing* pairing, uint64_t now_ms)
 {
-    shown_code_gone(pairing, PairNotice::failed, now_ms);
+    shown_code_gone(pairing, PairNotice::too_many_wrong, now_ms);
 }
 
 void pairing_network_stopped(Pairing* pairing)
@@ -412,7 +513,7 @@ void pairing_network_stopped(Pairing* pairing)
 
 void pairing_failed(Pairing* pairing, uint64_t now_ms)
 {
-    set_notice(pairing, PairNotice::failed, now_ms);
+    set_notice(pairing, PairNotice::too_many_wrong, now_ms);
 }
 
 void pairing_request_gone(Pairing* pairing, uint32_t peer)

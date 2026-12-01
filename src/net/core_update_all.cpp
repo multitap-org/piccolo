@@ -2,6 +2,8 @@
 
 #include <cstddef>
 
+#include "piccolo_text.h"
+
 // Listed: installed cores always (so they can still be removed or updated);
 // the others when the SHOW switches allow both their license and their type.
 bool core_update_all_listed(const CoresShow* show, const CoreUpdater* updater, int32_t entry)
@@ -22,6 +24,33 @@ bool core_update_all_listed(const CoresShow* show, const CoreUpdater* updater, i
         case CoreType::experimental: return show->experimental;
     }
     return false;
+}
+
+int32_t core_update_all_unusable(const CoreCatalog* catalog, CoreUnusable* out, int32_t max)
+{
+    int32_t count = 0;
+    for (int32_t i = 0; i < catalog->count && count < max; i++)
+    {
+        const CoreCatalogEntry* entry = &catalog->entries[i];
+        if (entry->info.usable)
+        {
+            continue;
+        }
+        out[count].file_name = entry->file_name;
+        out[count].reason = entry->info.error;
+        out[count].code = entry->info.error_code;
+        count++;
+    }
+    return count;
+}
+
+bool core_unusable_text(LibretroCoreError code, Str* text)
+{
+    if (code == LibretroCoreError::none || code == LibretroCoreError::unknown)
+    {
+        return false;
+    }
+    return piccolo_text_find(libretro_core_error_key(code), text);
 }
 
 int32_t core_update_all_next(const CoresShow* show, const CoreUpdater* updater, const char* running_file)

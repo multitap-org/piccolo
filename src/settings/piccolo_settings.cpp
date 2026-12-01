@@ -637,38 +637,6 @@ static size_t utf8_fit(const char* text, size_t limit)
     return cut;
 }
 
-void piccolo_default_name(const char* host_name, char* out, size_t capacity)
-{
-    static const char SUFFIX[] = " (piccolo)";
-    if (capacity == 0)
-    {
-        return;
-    }
-    out[0] = '\0';
-    size_t suffix = sizeof(SUFFIX) - 1;
-    size_t host = 0;
-    while (host_name[host] != '\0' && host_name[host] != '.')
-    {
-        host++;   // (the first label: "kitchen.local" is KITCHEN)
-    }
-    if (host == 0 || capacity <= suffix + 1)
-    {
-        return;
-    }
-    // Copy at most the room there is: a host name can be longer than anything we keep.
-    char label[PICCOLO_DEVICE_NAME_SIZE] = {};
-    std::snprintf(label, sizeof(label), "%.*s", static_cast<int>(host), host_name);
-    size_t kept = utf8_fit(label, capacity - 1 - suffix);
-    for (size_t i = 0; i < kept; i++)
-    {
-        if (label[i] >= 'a' && label[i] <= 'z')
-        {
-            label[i] = static_cast<char>(label[i] - 'a' + 'A');
-        }
-    }
-    std::snprintf(out, capacity, "%.*s%s", static_cast<int>(kept), label, SUFFIX);
-}
-
 void piccolo_settings_set_default_name(const char* name)
 {
     if (name[0] == '\0')

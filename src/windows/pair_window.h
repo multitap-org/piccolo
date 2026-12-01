@@ -56,8 +56,10 @@
 // pauses as before. With the menu or a window up (or no game) the window
 // opens at once.
 //
-// A waiting step that gives up shows a PAIRING TIMED OUT card, a pairing that
-// fails PAIRING FAILED (the same cards).
+// A waiting step that gives up shows a PAIRING TIMED OUT card; PAIR A DEVICE
+// refused says why (HOST REFUSED PAIRING REQUEST, IT ISN'T ONLINE...: the same
+// words as FILE TRANSFER), on a card and on the list until the next try; a
+// pairing that fails with no reason PAIRING FAILED.
 //
 // The window and the pairing are two structs. PairWindow holds the window:
 // whether it is open, its tab, the list pick, the code being typed, the red
@@ -100,12 +102,10 @@ struct PairWindow
     bool            select_mode = false;   // the drawing switches the tabs to `mode` (a request came)
     bool            raise = false;         // the drawing brings the window over every other one
 
-    // PAIR A DEVICE.
-    int32_t         selected = -1;          // in the status' `found`
+    // PAIR A DEVICE (a device picked on the list is the Pairing's: by address).
     bool            enter_selected = false; // ENTER A CODE is the one picked
     char            typed[NET_PAIR_CODE_DIGITS + 1] = {};
     bool            focus = false;          // the code boxes take the keyboard next frame
-    std::string     preselect;              // pair_window_open's name to pick, until the list shows it
 
     // The red question (FILE TRANSFER / SETTINGS for an unsigned build).
     NetCapsUnsignedAsk ask;
@@ -120,6 +120,7 @@ struct PairWindowState
     const Localization*       strings = nullptr;
     const NetShareLinkStatus* link = nullptr;   // nullptr: FILE TRANSFER's connection couldn't start
     bool                      network = false;  // the NetAccess runs (GENERATE PAIRING CODE works)
+    bool                      devices_unreadable = false;   // the paired devices' file couldn't be read: pairings won't be saved
     NetCaps                   offers = NET_CAPS_ALL;   // what this piccolo offers
     NetCaps                   uses = NET_CAP_SHARE | NET_CAP_SETTINGS;   // ...and uses
 };
@@ -127,7 +128,7 @@ struct PairWindowState
 enum class PairWindowPress
 {
     none,
-    pair,       // PAIR on the list: found[selected] (connect, it pops its code up) or ENTER A CODE
+    pair,       // PAIR on the list: the device picked (connect, it pops its code up) or ENTER A CODE
     submit,     // PAIR (or Enter) with nine digits typed
     cancel,     // CANCEL: back to the list, or the code / request given up
     done,       // DONE: the ticks for the device just paired
@@ -139,6 +140,8 @@ struct PairWindowAction
 {
     PairWindowPress press = PairWindowPress::none;
     PairMode        mode = PairMode::device;   // the mode it was pressed in
+    bool            pick = false;              // a device on the list was clicked: this one (pairing_pick)
+    NetShareLinkFound picked;
     bool            on_request = false;        // cancel / close on a request...
     uint32_t        request_peer = 0;          // ...drawn for this device
     // The ticks changed on this frame, with their new values (the drawing
@@ -151,10 +154,9 @@ struct PairWindowAction
     NetCaps         shown_grants_value = 0;
 };
 
-// `preselect`: a name in the LAN list to pick (FILE TRANSFER's PAIR), or
-// nullptr. Opens on PAIR A DEVICE; already open, it stays as it is. The
-// Pairing starts clean too, but for the request and the notice.
-void pair_window_open(PairWindow* window, Pairing* pairing, const char* preselect);
+// Opens on PAIR A DEVICE; already open, it stays as it is. The Pairing
+// starts clean too, but for the request and the notice.
+void pair_window_open(PairWindow* window, Pairing* pairing);
 // Before drawing, every frame: does what the network's events asked of the
 // window (Pairing::news), follows FILE TRANSFER's connection (`link`
 // nullptr: it doesn't run) through the Pairing, and opens the window on a
@@ -162,8 +164,10 @@ void pair_window_open(PairWindow* window, Pairing* pairing, const char* preselec
 // a card shows it instead). Stamps when each waiting step began.
 void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLinkStatus* link, bool in_game,
                         uint64_t now_ms);
+// `devices_unreadable`: the NetAccess's trust_readable is false (read under the
+// network lock), or with networking off FILE TRANSFER's connection's.
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
-                       bool network);
+                       bool network, bool devices_unreadable);
 // Draws from the Pairing without writing it: ticks changed in the window
 // come back in `action`.
 void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWindowState* state,
@@ -189,7 +193,7 @@ void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link
 // (`held`, on any controller) held as long as HOLD START TO REMAP opens the
 // window on the request. True when it did.
 bool pair_window_hold_accept(PairWindow* window, Pairing* pairing, bool in_game, bool held, uint64_t now_ms);
-// Its notification cards: the request in the game (`in_game`), and PAIRING
-// TIMED OUT / PAIRING FAILED for a few seconds.
+// Its notification cards: the request in the game (`in_game`), and the
+// notice (PAIRING TIMED OUT, a refusal, ...) for a few seconds.
 void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const Localization* strings, bool in_game,
                          HudStack* stack, uint64_t now_ms);

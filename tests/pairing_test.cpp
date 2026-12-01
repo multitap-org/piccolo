@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "net_host.h"
 #include "pairing.h"
 
 static int g_failures = 0;
@@ -136,6 +137,34 @@ static void test_follow()
     check(followed == PairingFollowed::failed, "idle after connecting is a failure");
     check(pairing.phase == PairDevicePhase::list && pairing.host_name.empty(), "a failure goes back to the list");
     check(pairing.notice == PairNotice::failed && pairing.notice_ms == NOW + 500, "a failure gives its notice");
+    check(pairing.refusal == NetClientRefusal::none && pairing_notice_text(&pairing) == Str::pair_failed,
+          "no reason given: PAIRING FAILED");
+
+    // Refused with a reason: the reason is kept past the list, in words.
+    start_typing(&pairing);
+    link = connecting_status();
+    pairing_follow(&pairing, &link, NOW);
+    link = NetShareLinkStatus();
+    link.state = NetShareLinkState::idle;
+    link.refusal = NetClientRefusal::refused;
+    followed = pairing_follow(&pairing, &link, NOW + 600);
+    check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list, "a refusal goes back to the list");
+    check(pairing.notice == PairNotice::refused && pairing.refusal == NetClientRefusal::refused,
+          "a refusal keeps its reason");
+    check(pairing_notice_text(&pairing) == Str::net_refused_refused, "a refusal's card says why");
+    // Our own five wrong codes: the host's last word.
+    start_typing(&pairing);
+    link = connecting_status();
+    pairing_follow(&pairing, &link, NOW);
+    link = NetShareLinkStatus();
+    link.state = NetShareLinkState::idle;
+    link.refusal = NetClientRefusal::wrong_code;
+    pairing_follow(&pairing, &link, NOW + 700);
+    check(pairing_notice_text(&pairing) == Str::net_refused_wrong_code, "too many wrong codes typed: its words");
+    // A new try clears the last reason.
+    pairing.refusal = NetClientRefusal::host_offline;
+    pairing_start_with_code(&pairing);
+    check(pairing.refusal == NetClientRefusal::none, "a new try clears the last reason");
 
     // Idle without having connected: nothing happened yet.
     start_typing(&pairing);
@@ -268,9 +297,23 @@ static void test_events()
     pairing_code_expired(&pairing, NOW);
     check(pairing.notice == PairNotice::none, "no shown code, nothing expires");
 
-    // Too many wrong codes.
+    // A device typed too many wrong codes for ours: the code stays, the notice says so.
+    pairing.shown.active = true;
     pairing_failed(&pairing, NOW + 1);
-    check(pairing.notice == PairNotice::failed && pairing.notice_ms == NOW + 1, "failed gives its notice");
+    check(pairing.notice == PairNotice::too_many_wrong && pairing.notice_ms == NOW + 1,
+          "a device's wrong codes give the too-many notice");
+    check(pairing.shown.active, "a device's wrong codes leave the shown code");
+    check(pairing_notice_text(&pairing) == Str::net_refused_wrong_code, "too many wrong: its words");
+
+    // Our code guessed at too often: it ends, with the same notice.
+    pairing = {};
+    pairing.shown.active = true;
+    pairing.shown.grants = NET_CAP_STREAM;
+    pairing_code_ended(&pairing, NOW + 2);
+    check(!pairing.shown.active && pairing.shown.grants == NET_CAP_STREAM, "an ended code goes and keeps its ticks");
+    check(pairing.notice == PairNotice::too_many_wrong && pairing.notice_ms == NOW + 2,
+          "an ended code gives the too-many notice");
+    check((pairing.news & PAIRING_NEWS_CODE_EXPIRED) != 0, "an ended code is news for the window");
 
     // Networking stopped: the request goes, the shown code's ticks stay.
     pairing = {};
@@ -303,7 +346,7 @@ static void test_state()
     pairing_reset_for_window(&pairing);
     check(pairing.phase == PairDevicePhase::list && pairing.shown.grants == PAIRING_SHOWN_DEFAULT,
           "a new window starts at the list");
-    check(pairing.request.active && pairing.notice == PairNotice::failed && pairing.news == PAIRING_NEWS_PAIRED,
+    check(pairing.request.active && pairing.notice == PairNotice::too_many_wrong && pairing.news == PAIRING_NEWS_PAIRED,
           "a new window keeps the request, the notice and the news");
 
     pairing_refuse_request(&pairing, nullptr);
@@ -313,12 +356,116 @@ static void test_state()
     check(!pairing.code_done, "PAIRED WITH is dismissed");
 }
 
+static void test_texts()
+{
+    // Every refusal has its words, the same for PAIR and FILE TRANSFER.
+    check(pairing_refusal_text(NetClientRefusal::not_paired) == Str::net_refused_not_paired, "text: not paired");
+    check(pairing_refusal_text(NetClientRefusal::pairing_closed) == Str::net_refused_pairing_closed,
+          "text: pairing closed");
+    check(pairing_refusal_text(NetClientRefusal::wrong_code) == Str::net_refused_wrong_code, "text: wrong code");
+    check(pairing_refusal_text(NetClientRefusal::refused) == Str::net_refused_refused, "text: refused");
+    check(pairing_refusal_text(NetClientRefusal::unknown_host) == Str::net_refused_unknown_host, "text: unknown host");
+    check(pairing_refusal_text(NetClientRefusal::connection) == Str::net_refused_connection, "text: connection");
+    check(pairing_refusal_text(NetClientRefusal::beacon_unreachable) == Str::net_refused_beacon_unreachable, "text: beacon");
+    check(pairing_refusal_text(NetClientRefusal::host_offline) == Str::net_refused_host_offline, "text: offline");
+    check(pairing_refusal_text(NetClientRefusal::no_route) == Str::net_refused_no_route, "text: no route");
+    check(pairing_refusal_text(NetClientRefusal::guest_full) == Str::net_refused_guest_full, "text: guest full");
+    check(pairing_refusal_text(NetClientRefusal::guest_link) == Str::net_refused_guest_link, "text: guest link");
+    check(pairing_refusal_text(NetClientRefusal::guest_kicked) == Str::net_refused_guest_kicked, "text: guest kicked");
+    check(pairing_refusal_text(NetClientRefusal::none) == Str::net_refused_connection, "text: no reason");
+    // PAIR A DEVICE: a device that still lists us (we forgot it, it wasn't told) asks to be cleared there.
+    check(pairing_try_refusal_text(NetClientRefusal::unknown_host) == Str::pair_remove_first, "try: still known there");
+    check(pairing_try_refusal_text(NetClientRefusal::refused) == Str::net_refused_refused, "try: other reasons as they are");
+    Pairing known;
+    known.notice = PairNotice::refused;
+    known.refusal = NetClientRefusal::unknown_host;
+    check(pairing_notice_text(&known) == Str::pair_remove_first, "try: the card says it too");
+}
+
+static void test_forget()
+{
+    // FORGET's result: only a new here_only gives the notice, once.
+    Pairing pairing;
+    NetShareLinkStatus link;
+    pairing_note_forget(&pairing, nullptr, NOW);
+    pairing_note_forget(&pairing, &link, NOW);
+    check(pairing.notice == PairNotice::none, "forget: no FORGET, no notice");
+    link.forget_result = NetClientForget::told;
+    link.forget_count = 1;
+    pairing_note_forget(&pairing, &link, NOW + 1);
+    check(pairing.notice == PairNotice::none && pairing.forget_seen == 1, "forget: told gives no notice");
+    link.forget_result = NetClientForget::here_only;
+    link.forget_count = 2;
+    pairing_note_forget(&pairing, &link, NOW + 2);
+    check(pairing.notice == PairNotice::forget_here_only && pairing.notice_ms == NOW + 2, "forget: here only gives the notice");
+    check(pairing_notice_text(&pairing) == Str::pair_forget_here_only, "forget: its words");
+    pairing.notice = PairNotice::none;
+    pairing_note_forget(&pairing, &link, NOW + 3);
+    check(pairing.notice == PairNotice::none, "forget: the same result shows once");
+    pairing_reset_for_window(&pairing);
+    pairing_note_forget(&pairing, &link, NOW + 4);
+    check(pairing.notice == PairNotice::none, "forget: opening the window doesn't show it again");
+    link.forget_count = 3;
+    pairing_note_forget(&pairing, &link, NOW + 5);
+    check(pairing.notice == PairNotice::forget_here_only, "forget: a new count shows again");
+}
+
+static NetShareLinkFound found_at(const char* name, const char* ip, uint16_t port)
+{
+    NetShareLinkFound found;
+    found.name = name;
+    net_address_from_text(ip, port, &found.address);
+    return found;
+}
+
+static void test_pick()
+{
+    // Two devices both called PICCOLO, a third on the same machine as the
+    // second (another port): the pick is the address, not the row or the name.
+    NetShareLinkStatus link;
+    link.state = NetShareLinkState::idle;
+    link.found.push_back(found_at("PICCOLO", "192.168.1.20", 55420));
+    link.found.push_back(found_at("PICCOLO", "192.168.1.21", 55420));
+    link.found.push_back(found_at("PICCOLO", "192.168.1.21", 55421));
+    Pairing pairing;
+    pairing_pick(&pairing, &link.found[1]);
+    const NetShareLinkFound* picked = pairing_picked(&pairing, &link);
+    check(picked == &link.found[1], "the picked device is found by its address");
+
+    // The first device stops answering: the rows move up, the pick stays on its device.
+    link.found.erase(link.found.begin());
+    pairing_follow(&pairing, &link, NOW);
+    picked = pairing_picked(&pairing, &link);
+    check(pairing.picked && picked == &link.found[0], "a reordered list keeps the pick on its device");
+    check(picked != nullptr && picked->address.port == 55420, "the same address and port, not the neighbour's port");
+
+    // The picked device goes: the pick goes, nobody else takes it.
+    link.found.erase(link.found.begin());
+    pairing_follow(&pairing, &link, NOW + 10);
+    check(!pairing.picked && pairing_picked(&pairing, &link) == nullptr, "a device that left drops the pick");
+
+    // Back to the list: no pick.
+    pairing_pick(&pairing, &link.found[0]);
+    pairing_reset_device(&pairing);
+    check(!pairing.picked, "back to the list, the pick goes");
+}
+
 int main()
 {
+    // net_address_from_text needs the network set up on Windows (WSAStartup).
+    if (!net_init())
+    {
+        std::printf("FAIL net_init\n");
+        return 1;
+    }
+    test_texts();
+    test_pick();
+    test_forget();
     test_follow();
     test_expire();
     test_events();
     test_state();
+    net_shutdown();
     if (g_failures == 0)
     {
         std::printf("pairing: all checks passed\n");
