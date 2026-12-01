@@ -56,8 +56,10 @@
 // pauses as before. With the menu or a window up (or no game) the window
 // opens at once.
 //
-// A waiting step that gives up shows a PAIRING TIMED OUT card, a pairing that
-// fails PAIRING FAILED (the same cards).
+// A waiting step that gives up shows a PAIRING TIMED OUT card; PAIR A DEVICE
+// refused says why (HOST REFUSED PAIRING REQUEST, IT ISN'T ONLINE...: the same
+// words as FILE TRANSFER), on a card and on the list until the next try; a
+// pairing that fails with no reason PAIRING FAILED.
 //
 // The window and the pairing are two structs. PairWindow holds the window:
 // whether it is open, its tab, the list pick, the code being typed, the red
@@ -189,7 +191,7 @@ void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link
 // (`held`, on any controller) held as long as HOLD START TO REMAP opens the
 // window on the request. True when it did.
 bool pair_window_hold_accept(PairWindow* window, Pairing* pairing, bool in_game, bool held, uint64_t now_ms);
-// Its notification cards: the request in the game (`in_game`), and PAIRING
-// TIMED OUT / PAIRING FAILED for a few seconds.
+// Its notification cards: the request in the game (`in_game`), and the
+// notice (PAIRING TIMED OUT, a refusal, ...) for a few seconds.
 void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const Localization* strings, bool in_game,
                          HudStack* stack, uint64_t now_ms);

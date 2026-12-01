@@ -244,6 +244,11 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
     if (pairing->phase == PairDevicePhase::list)
     {
         draw_heading(piccolo_text(strings, Str::pair_discover));
+        // Why the last try ended, until the next one (its card goes in seconds).
+        if (pairing->refusal != NetClientRefusal::none)
+        {
+            retro_ui_dim_text_wrapped_at(piccolo_text(strings, pairing_refusal_text(pairing->refusal)), 0.0f);
+        }
         uint32_t row = 0;
         for (size_t i = 0; i < link->found.size(); i++)
         {
@@ -753,7 +758,7 @@ bool pair_window_hold_accept(PairWindow* window, Pairing* pairing, bool in_game,
 
 // --- Notification cards -----------------------------------------------------
 
-constexpr uint64_t NOTICE_CARD_MS = 2500;      // PAIRING TIMED OUT / FAILED stays this long (as the DVR's)...
+constexpr uint64_t NOTICE_CARD_MS = 2500;      // PAIRING TIMED OUT / FAILED / a refusal stays this long (as the DVR's)...
 constexpr uint64_t NOTICE_CARD_FADE_MS = 500;  // ...then fades out
 
 static void add_notice_card(const Pairing* pairing, const Localization* strings, HudStack* stack, uint64_t now_ms)
@@ -765,8 +770,7 @@ static void add_notice_card(const Pairing* pairing, const Localization* strings,
         return;
     }
     HudCard card = {};
-    hud_view_card_text(&card, piccolo_text(strings, pairing->notice == PairNotice::timed_out ? Str::pair_timed_out
-                                                                                             : Str::pair_failed));
+    hud_view_card_text(&card, piccolo_text(strings, pairing_notice_text(pairing)));
     card.since_ms = since;
     if (now_ms - since > NOTICE_CARD_MS)
     {

@@ -68,6 +68,8 @@ static void draw_hud_widgets(DebugWindowAction* action)
     press(action, retro_ui_button("PAIRING TIMED OUT card"), DebugWindowPress::card_pair_timed_out);
     retro_ui_same_line();
     press(action, retro_ui_button("PAIRING FAILED card"), DebugWindowPress::card_pair_failed);
+    retro_ui_same_line();
+    press(action, retro_ui_button("REFUSED card (next reason)"), DebugWindowPress::card_pair_refused);
     // The undos' cards (a hotkey's or a device's), with a fake slot.
     press(action, retro_ui_button("UNDO SAVE card"), DebugWindowPress::card_undo_save);
     retro_ui_same_line();
@@ -146,6 +148,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->pair_open);
     retro_ui_text("PAIR A DEVICE");
     preview_button(action, "Devices", DebugPreview::pair_device_list, false);
+    preview_button(action, "Refused", DebugPreview::pair_device_refused, true);
     preview_button(action, "Code: this network", DebugPreview::pair_device_type, true);
     preview_button(action, "Enter a code", DebugPreview::pair_device_internet, true);
     preview_button(action, "Paired", DebugPreview::pair_device_done, true);

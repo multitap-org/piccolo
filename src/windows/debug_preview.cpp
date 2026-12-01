@@ -99,6 +99,26 @@ static bool is_guest(DebugPreview preview)
 // ---------------------------------------------------------------------------
 // State
 
+// The refused card's reasons in turn: each one PAIR A DEVICE can be told
+// (not the guest's, a guest never pairs), then round again.
+static NetClientRefusal next_refusal(NetClientRefusal refusal)
+{
+    static const NetClientRefusal REASONS[] = {
+        NetClientRefusal::refused,      NetClientRefusal::wrong_code,         NetClientRefusal::pairing_closed,
+        NetClientRefusal::not_paired,   NetClientRefusal::unknown_host,       NetClientRefusal::connection,
+        NetClientRefusal::host_offline, NetClientRefusal::beacon_unreachable, NetClientRefusal::no_route,
+    };
+    const size_t count = sizeof(REASONS) / sizeof(REASONS[0]);
+    for (size_t i = 0; i < count; i++)
+    {
+        if (REASONS[i] == refusal)
+        {
+            return REASONS[(i + 1) % count];
+        }
+    }
+    return REASONS[0];
+}
+
 void debug_preview_show_card(DebugPreviews* previews, DebugCard card, uint64_t now_ms)
 {
     switch (card)
@@ -112,6 +132,12 @@ void debug_preview_show_card(DebugPreviews* previews, DebugCard card, uint64_t n
         break;
     case DebugCard::pair_failed:
         previews->card_pairing.notice = PairNotice::failed;
+        previews->card_pairing.notice_ms = now_ms;
+        break;
+    case DebugCard::pair_refused:
+        previews->card_refusal = next_refusal(previews->card_refusal);
+        previews->card_pairing.refusal = previews->card_refusal;
+        previews->card_pairing.notice = PairNotice::refused;
         previews->card_pairing.notice_ms = now_ms;
         break;
     }
@@ -181,6 +207,9 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     {
     case DebugPreview::pair_device_list:
         window->selected = 0;
+        break;
+    case DebugPreview::pair_device_refused:
+        pairing->refusal = NetClientRefusal::host_offline;   // a long one: it wraps
         break;
     case DebugPreview::pair_device_type:
         pairing->phase = PairDevicePhase::typing;

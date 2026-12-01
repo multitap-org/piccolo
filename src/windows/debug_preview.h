@@ -42,6 +42,7 @@ enum class DebugCard
     link_copied,      // REMOTE PLAY's LINK COPIED TO THE CLIPBOARD
     pair_timed_out,   // PAIRING TIMED OUT
     pair_failed,      // PAIRING FAILED
+    pair_refused,     // PAIR A DEVICE refused: the next reason each time (all of them can be seen)
 };
 
 struct DebugPreviews
@@ -51,6 +52,7 @@ struct DebugPreviews
     PairWindow  card_pair;             // PAIRING TIMED OUT / FAILED, and a request in the game
     Pairing     card_pairing;          // ...what that card shows
     bool        request_card = false;  // the fake request's card is up
+    NetClientRefusal card_refusal = NetClientRefusal::none;   // the refused card's reason, the last shown
 
     // The window shown, and the fake state its draw function gets.
     DebugPreview       shown = DebugPreview::none;

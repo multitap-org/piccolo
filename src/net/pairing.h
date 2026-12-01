@@ -33,8 +33,9 @@
 //             once it says)
 //
 // Every waiting step gives up after PAIRING_WAIT_MS (5 minutes at most): back
-// to its start, with the timed-out notice. A pairing that fails otherwise
-// gives the failed notice.
+// to its start, with the timed-out notice. PAIR A DEVICE refused by the other
+// side keeps the reason (`refusal`): its notice and the list say it in words
+// (pairing_refusal_text); without a reason it is the failed notice.
 //
 // The network's events change only this struct. What the window does about
 // them (opening on a pairing, closing when the shown code expires) it learns
@@ -93,7 +94,8 @@ enum class PairNotice : uint8_t
 {
     none,
     timed_out,   // PAIRING TIMED OUT
-    failed,      // PAIRING FAILED
+    failed,      // PAIRING FAILED: PAIR A DEVICE ended with no reason given
+    refused,     // PAIR A DEVICE ended on the other side's answer: Pairing::refusal says which
 };
 
 // Bits of Pairing::news.
@@ -117,6 +119,9 @@ struct Pairing
     bool            newly_paired = false;
     bool            seen_connecting = false;   // the link took our connect
     uint64_t        device_since_ms = 0;    // typing / checking since (pairing_follow stamps it)
+    // Why the last try ended (none: no reason, or a new try started). Kept
+    // past the reset to the list, so the list can say it until PAIR again.
+    NetClientRefusal refusal = NetClientRefusal::none;
 
     // GENERATE PAIRING CODE.
     PairShown       shown;
@@ -155,6 +160,8 @@ constexpr uint32_t PAIRING_EXPIRED_SHOWN = 1u << 2;     // our shown code (ended
 // same words) can't drift. The guest-only reasons and `none` fall back to
 // COULDN'T CONNECT.: neither window connects as a guest.
 Str pairing_refusal_text(NetClientRefusal refusal);
+// The notice's words (its card): for `refused`, the refusal's.
+Str pairing_notice_text(const Pairing* pairing);
 
 // --- The state ---------------------------------------------------------------
 

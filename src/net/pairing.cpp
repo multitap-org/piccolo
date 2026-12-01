@@ -45,6 +45,21 @@ Str pairing_refusal_text(NetClientRefusal refusal)
     return Str::share_refused_connection;
 }
 
+Str pairing_notice_text(const Pairing* pairing)
+{
+    switch (pairing->notice)
+    {
+    case PairNotice::timed_out:
+        return Str::pair_timed_out;
+    case PairNotice::refused:
+        return pairing_refusal_text(pairing->refusal);
+    case PairNotice::none:
+    case PairNotice::failed:
+        break;
+    }
+    return Str::pair_failed;
+}
+
 // --- State ------------------------------------------------------------------
 
 void pairing_reset_device(Pairing* pairing)
@@ -159,9 +174,12 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
     }
     else if (pairing->seen_connecting && link->state == NetShareLinkState::idle)
     {
-        // Refused, gone, too many wrong codes, or cancelled on the other side.
+        // Refused, gone, too many wrong codes, or cancelled on the other
+        // side: the link says which, when it knows.
+        NetClientRefusal refusal = link->refusal;
         pairing_reset_device(pairing);
-        set_notice(pairing, PairNotice::failed, now_ms);
+        pairing->refusal = refusal;
+        set_notice(pairing, refusal != NetClientRefusal::none ? PairNotice::refused : PairNotice::failed, now_ms);
         followed = PairingFollowed::failed;
     }
     return followed;
@@ -172,6 +190,7 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
 void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link)
 {
     // On this network: the device pops its code up for us to type.
+    pairing->refusal = NetClientRefusal::none;   // a new try: the last one's reason goes
     pairing->internet = false;
     pairing->phase = PairDevicePhase::typing;
     pairing->host_name = found->name;
@@ -185,6 +204,7 @@ void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found,
 void pairing_start_with_code(Pairing* pairing)
 {
     // Across the internet: the code first, then the connection.
+    pairing->refusal = NetClientRefusal::none;
     pairing->internet = true;
     pairing->phase = PairDevicePhase::typing;
     pairing->host_name.clear();

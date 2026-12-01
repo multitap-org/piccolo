@@ -136,6 +136,34 @@ static void test_follow()
     check(followed == PairingFollowed::failed, "idle after connecting is a failure");
     check(pairing.phase == PairDevicePhase::list && pairing.host_name.empty(), "a failure goes back to the list");
     check(pairing.notice == PairNotice::failed && pairing.notice_ms == NOW + 500, "a failure gives its notice");
+    check(pairing.refusal == NetClientRefusal::none && pairing_notice_text(&pairing) == Str::pair_failed,
+          "no reason given: PAIRING FAILED");
+
+    // Refused with a reason: the reason is kept past the list, in words.
+    start_typing(&pairing);
+    link = connecting_status();
+    pairing_follow(&pairing, &link, NOW);
+    link = NetShareLinkStatus();
+    link.state = NetShareLinkState::idle;
+    link.refusal = NetClientRefusal::refused;
+    followed = pairing_follow(&pairing, &link, NOW + 600);
+    check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list, "a refusal goes back to the list");
+    check(pairing.notice == PairNotice::refused && pairing.refusal == NetClientRefusal::refused,
+          "a refusal keeps its reason");
+    check(pairing_notice_text(&pairing) == Str::share_refused_refused, "a refusal's card says why");
+    // Our own five wrong codes: the host's last word.
+    start_typing(&pairing);
+    link = connecting_status();
+    pairing_follow(&pairing, &link, NOW);
+    link = NetShareLinkStatus();
+    link.state = NetShareLinkState::idle;
+    link.refusal = NetClientRefusal::wrong_code;
+    pairing_follow(&pairing, &link, NOW + 700);
+    check(pairing_notice_text(&pairing) == Str::share_refused_wrong_code, "too many wrong codes typed: its words");
+    // A new try clears the last reason.
+    pairing.refusal = NetClientRefusal::host_offline;
+    pairing_start_with_code(&pairing);
+    check(pairing.refusal == NetClientRefusal::none, "a new try clears the last reason");
 
     // Idle without having connected: nothing happened yet.
     start_typing(&pairing);

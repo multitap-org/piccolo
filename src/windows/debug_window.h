@@ -31,6 +31,7 @@ enum class DebugPreview
     none,
     // PAIR, each step of both modes (pair_window.h).
     pair_device_list,          // PAIR A DEVICE: the devices found, ENTER A CODE
+    pair_device_refused,       // the list after a refused try: its reason above the devices
     pair_device_type,          // the code a device on this network popped up, to type
     pair_device_internet,      // ENTER A CODE: the code from a device elsewhere
     pair_device_done,          // paired: its permissions here (an unsigned build)
@@ -124,6 +125,7 @@ enum class DebugWindowPress
     card_link_copied,     // REMOTE PLAY's LINK COPIED TO THE CLIPBOARD
     card_pair_timed_out,  // PAIRING TIMED OUT
     card_pair_failed,     // PAIRING FAILED
+    card_pair_refused,    // PAIR A DEVICE refused: each press the next reason's words
     card_undo_save,       // SAVE STATE UNDONE, SLOT 3
     card_undo_load,       // LOAD STATE UNDONE
     card_undo_nothing,    // NOTHING TO UNDO
