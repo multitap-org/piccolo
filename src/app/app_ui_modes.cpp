@@ -543,9 +543,11 @@ void ui_do_back(App* app)
         case UiBack::close_window:
         {
             UiWindow top = ui_top_window(&app->ui);
-            if (top == UiWindow::share && !app->share.browser.conflicts.empty())
+            if (top == UiWindow::share &&
+                (!app->share.browser.conflicts.empty() || !app->share.browser.delete_asked.empty() ||
+                 app->share.file_manager_window.name_mode != FileManagerNameMode::none))
             {
-                break;   // its REPLACE? question takes Escape
+                break;   // its question (REPLACE?, DELETE, the name) takes Escape
             }
             window_close(app, top);
             ui_remove_window(&app->ui, top);

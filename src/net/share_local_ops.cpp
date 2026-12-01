@@ -5,10 +5,54 @@
 
 // --- One change -------------------------------------------------------------
 
+constexpr size_t COPY_PIECE = 1024 * 1024;   // bytes read and written at a time (the bar moves each piece)
+
+// `from` into `to` (a new file) piece by piece, counting into `progress`.
+static bool copy_pieces(const char* from, const char* to, const LocalCopyProgress* progress)
+{
+    HostFsFile* in = host_fs_open_read(from, 0);
+    if (in == nullptr)
+    {
+        return false;
+    }
+    HostFsFile* out = host_fs_open_append(to);
+    if (out == nullptr)
+    {
+        host_fs_file_close(in);
+        return false;
+    }
+    std::vector<uint8_t> piece(COPY_PIECE);
+    bool ok = true;
+    for (;;)
+    {
+        size_t read = 0;
+        if (!host_fs_file_read(in, piece.data(), piece.size(), &read))
+        {
+            ok = false;
+            break;
+        }
+        if (read == 0)
+        {
+            break;
+        }
+        if (!host_fs_file_write(out, piece.data(), read))
+        {
+            ok = false;
+            break;
+        }
+        if (progress != nullptr && progress->done != nullptr)
+        {
+            progress->done->fetch_add(read);
+        }
+    }
+    host_fs_file_close(in);
+    return host_fs_file_close(out) && ok;
+}
+
 // A file copied inside our shared folders: checked as a get from `path` and a
 // put to `to`, written whole into the put's hidden part file and renamed over
 // the target once it's all there, with the date it had (copies keep it).
-static NetShareStatus copy_file(const NetShareFolders* folders, const LocalOp* op)
+static NetShareStatus copy_file(const NetShareFolders* folders, const LocalOp* op, const LocalCopyProgress* progress)
 {
     std::string from;
     uint64_t size = 0;
@@ -31,8 +75,12 @@ static NetShareStatus copy_file(const NetShareFolders* folders, const LocalOp* o
     {
         return NetShareStatus::same;   // onto itself
     }
-    // host_fs_copy keeps what is there: a part left by an earlier try goes first.
-    if (!host_fs_remove_file(part.c_str()) || !host_fs_copy(from.c_str(), part.c_str()))
+    if (progress != nullptr && progress->size != nullptr)
+    {
+        progress->size->store(size);
+    }
+    // A part left by an earlier try goes first (the copy starts over).
+    if (!host_fs_remove_file(part.c_str()) || !copy_pieces(from.c_str(), part.c_str(), progress))
     {
         net_share_discard_put(part.c_str());
         return NetShareStatus::failed;
@@ -45,12 +93,12 @@ static NetShareStatus copy_file(const NetShareFolders* folders, const LocalOp* o
 }
 
 NetShareStatus share_local_ops_run(const NetShareFolders* folders, const LocalOp* op,
-                                   const std::vector<std::string>* busy)
+                                   const std::vector<std::string>* busy, const LocalCopyProgress* progress)
 {
     switch (op->kind)
     {
     case LocalOpKind::copy:
-        return copy_file(folders, op);
+        return copy_file(folders, op, progress);
     case LocalOpKind::rename:
         return net_share_rename(folders, op->path.c_str(), op->to.c_str(), busy);
     case LocalOpKind::remove:
@@ -78,8 +126,13 @@ static void worker_run(ShareLocalOps* ops)
         NetShareFolders folders = ops->folders;
         std::vector<std::string> busy = ops->busy;
         ops->working = true;
+        ops->copy_done.store(0);
+        ops->copy_size.store(0);
         guard.unlock();
-        NetShareStatus status = share_local_ops_run(&folders, &op, &busy);
+        LocalCopyProgress progress;
+        progress.done = &ops->copy_done;
+        progress.size = &ops->copy_size;
+        NetShareStatus status = share_local_ops_run(&folders, &op, &busy, &progress);
         guard.lock();
         ops->working = false;
         if (!ops->queue.empty() && ops->queue[0].id == op.id)
@@ -163,6 +216,19 @@ bool share_local_ops_idle(ShareLocalOps* ops)
 {
     std::lock_guard<std::mutex> guard(ops->lock);
     return ops->queue.empty() && !ops->working;
+}
+
+bool share_local_ops_copying(ShareLocalOps* ops, LocalOp* op, uint64_t* done, uint64_t* size)
+{
+    std::lock_guard<std::mutex> guard(ops->lock);
+    if (!ops->working || ops->queue.empty() || ops->queue[0].kind != LocalOpKind::copy)
+    {
+        return false;
+    }
+    *op = ops->queue[0];
+    *done = ops->copy_done.load();
+    *size = ops->copy_size.load();
+    return true;
 }
 
 // --- Names typed by the user ------------------------------------------------

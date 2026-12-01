@@ -14,6 +14,7 @@
 // exists unless a copy says REPLACE, a folder deleted only when empty, a file
 // the connection is copying now is `busy`.
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -62,6 +63,18 @@ struct ShareLocalOps
     bool                     working = false;
     std::vector<LocalOpDone> done;
     uint32_t                 next_id = 1;
+
+    // The copy running, for the bottom line's bar (written by the thread).
+    std::atomic<uint64_t>    copy_done{0};
+    std::atomic<uint64_t>    copy_size{0};
+};
+
+// How far a copy has got: the thread adds what it wrote (`done`) and the
+// size once known; nullptr: nobody looks.
+struct LocalCopyProgress
+{
+    std::atomic<uint64_t>* done = nullptr;
+    std::atomic<uint64_t>* size = nullptr;
 };
 
 void share_local_ops_start(ShareLocalOps* ops);
@@ -79,10 +92,13 @@ uint32_t share_local_ops_queue(ShareLocalOps* ops, LocalOpKind kind, const char*
 void share_local_ops_take_done(ShareLocalOps* ops, std::vector<LocalOpDone>* done);
 // Nothing queued or running.
 bool share_local_ops_idle(ShareLocalOps* ops);
+// The change running, when it is a copy: what it is and how far it got.
+bool share_local_ops_copying(ShareLocalOps* ops, LocalOp* op, uint64_t* done, uint64_t* size);
 
 // One change, now, on the caller's thread (the worker's call; tests).
+// `progress` (may be null) follows a copy.
 NetShareStatus share_local_ops_run(const NetShareFolders* folders, const LocalOp* op,
-                                   const std::vector<std::string>* busy);
+                                   const std::vector<std::string>* busy, const LocalCopyProgress* progress);
 
 // --- Names typed by the user (RENAME, NEW FOLDER) ----------------------------
 

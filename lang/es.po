@@ -3929,8 +3929,8 @@ msgid "Makes a folder in the folder open in the pane in focus."
 msgstr "Crea una carpeta en la carpeta abierta del panel con el foco."
 
 msgctxt "fm_pick_help"
-msgid "Ctrl + click adds a file, Shift + click picks a range."
-msgstr "Ctrl + clic añade un archivo, Mayús + clic marca un rango."
+msgid "Ctrl + click adds a file or picks a folder, Shift + click picks a range. On a gamepad, Y marks the file or folder with the focus."
+msgstr "Ctrl + clic añade un archivo o marca una carpeta, Mayús + clic marca un rango. Con un mando, Y marca el archivo o la carpeta con el foco."
 
 msgctxt "fm_picked"
 msgid "%u PICKED"
@@ -4035,6 +4035,10 @@ msgstr "ELIGE UN PICCOLO EN LA LISTA DE ARRIBA."
 msgctxt "fm_working"
 msgid "WORKING..."
 msgstr "TRABAJANDO..."
+
+msgctxt "fm_copying"
+msgid "COPYING"
+msgstr "COPIANDO"
 
 msgctxt "input_action_hotkey_ports"
 msgid "DEVICES"

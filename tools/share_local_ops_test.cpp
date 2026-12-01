@@ -6,6 +6,7 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <ctime>
@@ -103,25 +104,31 @@ static void check_copy(Fixture* fixture)
     std::string copied = fixture->roms + "/Fusion.gba";
     uint64_t size = 0;
     uint64_t mtime = 0;
-    check(share_local_ops_run(folders, &copy, &none) == NetShareStatus::ok && read_text(&copied) == "FUSION",
+    std::atomic<uint64_t> done{0};
+    std::atomic<uint64_t> total{0};
+    LocalCopyProgress progress;
+    progress.done = &done;
+    progress.size = &total;
+    check(share_local_ops_run(folders, &copy, &none, &progress) == NetShareStatus::ok && read_text(&copied) == "FUSION",
           "a file copied to another folder");
+    check(done.load() == 6 && total.load() == 6, "the copy counts what it wrote, and the size");
     check(host_fs_file_info(copied.c_str(), &size, &mtime) && mtime == 1700000000, "the copy keeps the date");
     check(!host_fs_exists((fixture->roms + "/.Fusion.gba.piccolo-part").c_str()), "no part file left");
-    check(share_local_ops_run(folders, &copy, &none) == NetShareStatus::same, "the same file there: same");
+    check(share_local_ops_run(folders, &copy, &none, nullptr) == NetShareStatus::same, "the same file there: same");
     write_text(&copied, "OTHER");
-    check(share_local_ops_run(folders, &copy, &none) == NetShareStatus::exists && read_text(&copied) == "OTHER",
+    check(share_local_ops_run(folders, &copy, &none, nullptr) == NetShareStatus::exists && read_text(&copied) == "OTHER",
           "another file there: exists, kept");
     copy.replace = true;
-    check(share_local_ops_run(folders, &copy, &none) == NetShareStatus::ok && read_text(&copied) == "FUSION",
+    check(share_local_ops_run(folders, &copy, &none, nullptr) == NetShareStatus::ok && read_text(&copied) == "FUSION",
           "REPLACE copies over it");
     LocalOp out = op_of(LocalOpKind::copy, "roms/gba/Fusion.gba", "../outside/Fusion.gba", false);
-    check(share_local_ops_run(folders, &out, &none) != NetShareStatus::ok &&
+    check(share_local_ops_run(folders, &out, &none, nullptr) != NetShareStatus::ok &&
               !host_fs_exists((fixture->outside + "/Fusion.gba").c_str()),
           "never copied out of the shared folders");
     LocalOp hidden = op_of(LocalOpKind::copy, "roms/gba/Fusion.gba", "roms/.Fusion.gba", false);
-    check(share_local_ops_run(folders, &hidden, &none) == NetShareStatus::refused, "never to a hidden name");
+    check(share_local_ops_run(folders, &hidden, &none, nullptr) == NetShareStatus::refused, "never to a hidden name");
     LocalOp folder = op_of(LocalOpKind::copy, "roms/gba", "roms/gba2", false);
-    check(share_local_ops_run(folders, &folder, &none) == NetShareStatus::refused, "a folder isn't copied as a file");
+    check(share_local_ops_run(folders, &folder, &none, nullptr) == NetShareStatus::refused, "a folder isn't copied as a file");
 }
 
 static void check_rename_delete_folder(Fixture* fixture)
@@ -132,46 +139,46 @@ static void check_rename_delete_folder(Fixture* fixture)
     write_text(&save, "SRAM");
 
     LocalOp rename = op_of(LocalOpKind::rename, "SAVES/mGBA/Fusion.srm", "SAVES/mGBA/Metroid Fusion.srm", false);
-    check(share_local_ops_run(folders, &rename, &none) == NetShareStatus::ok &&
+    check(share_local_ops_run(folders, &rename, &none, nullptr) == NetShareStatus::ok &&
               host_fs_exists((fixture->saves + "/mGBA/Metroid Fusion.srm").c_str()) && !host_fs_exists(save.c_str()),
           "renamed");
     LocalOp move = op_of(LocalOpKind::rename, "SAVES/mGBA/Metroid Fusion.srm", "roms/Metroid Fusion.srm", false);
-    check(share_local_ops_run(folders, &move, &none) == NetShareStatus::ok &&
+    check(share_local_ops_run(folders, &move, &none, nullptr) == NetShareStatus::ok &&
               host_fs_exists((fixture->roms + "/Metroid Fusion.srm").c_str()),
           "moved to another shared folder");
 
     std::vector<std::string> busy;
     busy.push_back(fixture->roms + "/Metroid Fusion.srm");
     LocalOp remove = op_of(LocalOpKind::remove, "roms/Metroid Fusion.srm", nullptr, false);
-    check(share_local_ops_run(folders, &remove, &busy) == NetShareStatus::busy,
+    check(share_local_ops_run(folders, &remove, &busy, nullptr) == NetShareStatus::busy,
           "a file the connection is copying isn't deleted");
-    check(share_local_ops_run(folders, &remove, &none) == NetShareStatus::ok &&
+    check(share_local_ops_run(folders, &remove, &none, nullptr) == NetShareStatus::ok &&
               !host_fs_exists((fixture->roms + "/Metroid Fusion.srm").c_str()),
           "deleted");
 
     LocalOp make = op_of(LocalOpKind::make_folder, "roms/new", nullptr, false);
-    check(share_local_ops_run(folders, &make, &none) == NetShareStatus::ok &&
+    check(share_local_ops_run(folders, &make, &none, nullptr) == NetShareStatus::ok &&
               host_fs_is_directory((fixture->roms + "/new").c_str()),
           "new folder made");
-    check(share_local_ops_run(folders, &make, &none) == NetShareStatus::exists, "a new folder's name taken");
+    check(share_local_ops_run(folders, &make, &none, nullptr) == NetShareStatus::exists, "a new folder's name taken");
     std::string inside = fixture->roms + "/new/a.txt";
     write_text(&inside, "A");
     LocalOp remove_folder = op_of(LocalOpKind::remove, "roms/new", nullptr, false);
-    check(share_local_ops_run(folders, &remove_folder, &none) == NetShareStatus::refused,
+    check(share_local_ops_run(folders, &remove_folder, &none, nullptr) == NetShareStatus::refused,
           "a folder with something in it stays");
     host_fs_remove_file(inside.c_str());
-    check(share_local_ops_run(folders, &remove_folder, &none) == NetShareStatus::ok &&
+    check(share_local_ops_run(folders, &remove_folder, &none, nullptr) == NetShareStatus::ok &&
               !host_fs_exists((fixture->roms + "/new").c_str()),
           "an empty folder deleted");
 #if !defined(_WIN32)
     std::string link = fixture->roms + "/out";
     check(symlink(fixture->outside.c_str(), link.c_str()) == 0, "link out made");
     LocalOp through = op_of(LocalOpKind::make_folder, "roms/out/x", nullptr, false);
-    check(share_local_ops_run(folders, &through, &none) == NetShareStatus::refused &&
+    check(share_local_ops_run(folders, &through, &none, nullptr) == NetShareStatus::refused &&
               !host_fs_exists((fixture->outside + "/x").c_str()),
           "nothing made through a link out");
     LocalOp remove_link = op_of(LocalOpKind::remove, "roms/out", nullptr, false);
-    check(share_local_ops_run(folders, &remove_link, &none) != NetShareStatus::ok && host_fs_exists(link.c_str()),
+    check(share_local_ops_run(folders, &remove_link, &none, nullptr) != NetShareStatus::ok && host_fs_exists(link.c_str()),
           "a link out isn't deleted");
 #endif
 }

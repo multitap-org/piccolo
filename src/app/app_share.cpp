@@ -378,6 +378,47 @@ static void follow_local_ops(App* app)
     }
 }
 
+// The rate of the copy shown (`id`: a new one starts it over), over about a second.
+static uint32_t line_rate(App* app, uint32_t id, uint64_t done)
+{
+    uint64_t now = SDL_GetTicks();
+    if (id != app->share.rate_id)
+    {
+        app->share.rate_id = id;
+        app->share.rate_done = done;
+        app->share.rate_ticks = now;
+        app->share.rate_kbps = 0;
+    }
+    else if (now - app->share.rate_ticks >= 1000)
+    {
+        uint64_t bytes = done - app->share.rate_done;
+        app->share.rate_kbps = static_cast<uint32_t>(bytes * 8 / (now - app->share.rate_ticks));
+        app->share.rate_done = done;
+        app->share.rate_ticks = now;
+    }
+    return app->share.rate_kbps;
+}
+
+// A copy between two folders here, on the bottom line (the connection's own
+// copy, when one runs too, takes the line after this).
+static void local_line(App* app, ShareTransferLine* line)
+{
+    LocalOp op;
+    uint64_t done = 0;
+    uint64_t size = 0;
+    if (!share_local_ops_copying(&app->share.local_ops, &op, &done, &size))
+    {
+        return;
+    }
+    line->active = true;
+    line->local = true;
+    size_t slash = op.path.rfind('/');
+    line->name = slash == std::string::npos ? op.path : op.path.substr(slash + 1);
+    line->done = done;
+    line->size = size;
+    line->rate_kbps = line_rate(app, 0x80000000u | op.id, done);   // (apart from the connection's ids)
+}
+
 // FILE MANAGER, once per loop while the window is open, before drawing: the
 // folders, the changes' thread and the connection's answers go to the
 // browser (the window's clicks go out in file_manager_window_apply, after
@@ -391,6 +432,7 @@ void share_update(App* app, ShareTransferLine* line)
     follow_local_ops(app);
     *line = ShareTransferLine();
     line->local_busy = !share_local_ops_idle(&app->share.local_ops);
+    local_line(app, line);
     if (!net_share_link_started(link))
     {
         return;
@@ -441,30 +483,16 @@ void share_update(App* app, ShareTransferLine* line)
     NetShareClientCopy copy;
     uint32_t queued = 0;
     net_share_link_progress(link, &progress, &copy, &queued);
-    line->active = progress.role != NetShareRole::none;
-    if (line->active)
+    if (progress.role != NetShareRole::none)
     {
-        uint64_t now = SDL_GetTicks();
-        if (progress.id != app->share.rate_id)
-        {
-            app->share.rate_id = progress.id;
-            app->share.rate_done = progress.done;
-            app->share.rate_ticks = now;
-            app->share.rate_kbps = 0;
-        }
-        else if (now - app->share.rate_ticks >= 1000)
-        {
-            uint64_t bytes = progress.done - app->share.rate_done;
-            app->share.rate_kbps = static_cast<uint32_t>(bytes * 8 / (now - app->share.rate_ticks));
-            app->share.rate_done = progress.done;
-            app->share.rate_ticks = now;
-        }
+        line->active = true;
+        line->local = false;
+        line->rate_kbps = line_rate(app, progress.id, progress.done);
         size_t slash = copy.remote.rfind('/');
         line->name = slash == std::string::npos ? copy.remote : copy.remote.substr(slash + 1);
         line->sending = copy.to_remote;
         line->done = progress.done;
         line->size = progress.size;
-        line->rate_kbps = app->share.rate_kbps;
         line->queued = queued;
     }
 }

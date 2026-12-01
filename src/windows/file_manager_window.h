@@ -33,7 +33,8 @@
 // go from it to the other pane (their arrows point there), RENAME (F2),
 // DELETE (Delete) and NEW FOLDER act in it. Ctrl + click adds a file to the
 // pick, Shift + click picks a range; Ctrl + click on a folder picks it
-// (RENAME, DELETE) instead of opening it. A button that can't act is grey.
+// (RENAME, DELETE) instead of opening it. On a gamepad, Y marks or unmarks
+// the file or folder with the focus (A still opens a folder). A button that can't act is grey.
 // DELETE asks first in its own window (every file that goes, on which
 // device; NO is the default); RENAME and NEW FOLDER ask for the name in a
 // window of their own, with what's wrong with it on a line under the field.
@@ -81,6 +82,7 @@ struct ShareTransferLine
     uint32_t    rate_kbps = 0;
     uint32_t    queued = 0;       // copies after this one
     bool        local_busy = false;   // changes on this piccolo still running (share_local_ops)
+    bool        local = false;        // `active` is a copy between two folders here (no CANCEL)
 };
 
 // RENAME and NEW FOLDER's window.
@@ -122,6 +124,7 @@ struct FileManagerWindowState
     const NetShareLinkStatus* link = nullptr;   // our connection to another piccolo (nullptr: none)
     const ShareTransferLine*  line = nullptr;
     bool                      connected = false;   // ready, FILE TRANSFER granted: the other piccolo can show
+    bool                      mark = false;        // Y on a gamepad: the entry with the focus is marked or unmarked
 };
 
 enum class FileManagerWindowPress
@@ -193,8 +196,9 @@ enum class FileManagerWindowRequest
     pair_internet,   // open TOOLS > PAIR across the internet
 };
 
+// `mark`: Y was pressed on a gamepad this frame (app_input.cpp).
 void file_manager_window_state(FileManagerWindowState* state, const Localization* strings,
-                               const NetShareLinkStatus* link, const ShareTransferLine* line);
+                               const NetShareLinkStatus* link, const ShareTransferLine* line, bool mark);
 void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* browser,
                               const FileManagerWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                               FileManagerWindowAction* action);
