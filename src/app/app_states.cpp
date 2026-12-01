@@ -78,6 +78,13 @@ bool load_state_keeping_undo(App* app)
     {
         undo_load_commit(app, true);
     }
+    if (!loaded && game_running(app) && libretro_host_state_unreadable(app->session.host, app->session.state_slot))
+    {
+        // There but unreadable (permissions), not empty: the host won't save
+        // over it this game. Every caller shows the session's message.
+        std::snprintf(app->session.message, sizeof(app->session.message), "%s",
+                      piccolo_text(&app->strings, Str::status_state_unreadable));
+    }
     return loaded;
 }
 

@@ -115,6 +115,7 @@ struct DebugWindowState
     bool pair_request_card = false;   // the fake pairing request's card is up
     bool pair_open = false;           // the real PAIR is open (no preview of it meanwhile)
     bool devices_unreadable = false;  // the fake "paired devices list couldn't be read" is on
+    bool identity_unreadable = false; // the fake "network identity couldn't be read" is on
     bool device_beacon = false;       // the fake paired device with its own beacon is in SETTINGS > NETWORK > DEVICES
     bool about_open = false;          // the real ABOUT
     bool settings_error_open = false; // the real SETTINGS COULD NOT BE READ dialog
@@ -153,6 +154,8 @@ enum class DebugWindowPress
     card_undo_nothing,    // NOTHING TO UNDO
     card_resumed,         // RESUMED WHERE YOU LEFT OFF (SAVE STATE ON EXIT)
     card_resume_failed,   // COULD NOT RESUME WHERE YOU LEFT OFF
+    card_save_unreadable,    // THE SAVE FILE COULDN'T BE READ (as a game starts)
+    card_state_unreadable,   // THAT STATE COULDN'T BE READ (a load)
     effect_snap,          // the REWIND screen effect (SNAP), as after PLAY FROM HERE
     effect_shutter,       // the SCREENSHOT screen effect (SHUTTER), without a screenshot
     sleigh_now,           // the December 25 sleigh crosses now (the snow must be falling)
@@ -172,6 +175,7 @@ struct DebugWindowAction
     bool icons_forced[DEBUG_WINDOW_ICON_COUNT] = {};   // the checkboxes after this frame
     bool pair_request_card = false;                    // its checkbox after this frame
     bool devices_unreadable = false;                   // its checkbox after this frame
+    bool identity_unreadable = false;                  // its checkbox after this frame
     bool device_beacon = false;                        // its checkbox after this frame
     DebugPreview preview = DebugPreview::none;         // a preview to show
     DebugSnow snow = DebugSnow::automatic;             // SNOW after this frame

@@ -83,6 +83,10 @@ static void draw_hud_widgets(DebugWindowAction* action)
     press(action, retro_ui_button("RESUMED card"), DebugWindowPress::card_resumed);
     retro_ui_same_line();
     press(action, retro_ui_button("COULD NOT RESUME card"), DebugWindowPress::card_resume_failed);
+    // A save file or a state there but unreadable (permissions).
+    press(action, retro_ui_button("SAVE UNREADABLE card"), DebugWindowPress::card_save_unreadable);
+    retro_ui_same_line();
+    press(action, retro_ui_button("STATE UNREADABLE card"), DebugWindowPress::card_state_unreadable);
     retro_ui_check("pair_request_card", "Pairing request card (a fake device)", &action->pair_request_card);
     retro_ui_dim_text("In the game, START held fills its key and the card goes; nothing opens.", nullptr);
 }
@@ -173,6 +177,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     }
     // Shown in the real windows too (PAIR, SETTINGS > NETWORK > DEVICES).
     retro_ui_check("devices_unreadable", "Paired devices list unreadable (fake)", &action->devices_unreadable);
+    // Its line in the real SETTINGS > NETWORK > DEVICES.
+    retro_ui_check("identity_unreadable", "Network identity unreadable (fake)", &action->identity_unreadable);
     // A card with the link glyph (its beacon in the tooltip), in the real SETTINGS > NETWORK > DEVICES.
     retro_ui_check("device_beacon", "Paired device with its own beacon in SETTINGS > NETWORK (fake)", &action->device_beacon);
     retro_ui_begin_disabled(state->guest_open);
@@ -303,6 +309,7 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
     }
     action->pair_request_card = state->pair_request_card;
     action->devices_unreadable = state->devices_unreadable;
+    action->identity_unreadable = state->identity_unreadable;
     action->device_beacon = state->device_beacon;
     action->snow = state->snow;
     action->snow_params = state->snow_params;

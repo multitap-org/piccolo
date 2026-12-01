@@ -81,6 +81,7 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->pair_request_card = app->debug.debug_previews.request_card;
     state->pair_open = app->share.pair_window.open;
     state->devices_unreadable = app->debug.debug_previews.devices_unreadable;
+    state->identity_unreadable = app->debug.debug_previews.identity_unreadable;
     state->device_beacon = app->debug.debug_previews.device_beacon;
     state->about_open = app->debug.about_window.open;
     state->settings_error_open = app->files.settings_error_open;
@@ -110,6 +111,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     uint64_t now_ms = SDL_GetTicks();
     debug_preview_request_card(&app->debug.debug_previews, action->pair_request_card, now_ms);
     app->debug.debug_previews.devices_unreadable = action->devices_unreadable;
+    app->debug.debug_previews.identity_unreadable = action->identity_unreadable;
     app->debug.debug_previews.device_beacon = action->device_beacon;
     if (action->preview != DebugPreview::none)
     {
@@ -218,6 +220,12 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         break;
     case DebugWindowPress::card_resume_failed:
         set_status(app, piccolo_text(&app->strings, Str::status_resume_failed));
+        break;
+    case DebugWindowPress::card_save_unreadable:
+        set_status(app, piccolo_text(&app->strings, Str::status_save_unreadable));
+        break;
+    case DebugWindowPress::card_state_unreadable:
+        set_status(app, piccolo_text(&app->strings, Str::status_state_unreadable));
         break;
     case DebugWindowPress::sleigh_now:
         snow_view_sleigh_now(&app->picture.snow);

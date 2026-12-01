@@ -323,6 +323,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     }
     // MENU > DEBUG's fake unreadable list (the real line can't be made on purpose).
     view->network.devices_unreadable = view->network.devices_unreadable || app->debug.debug_previews.devices_unreadable;
+    view->network.identity_unreadable = app->net.identity_unreadable || app->debug.debug_previews.identity_unreadable;
     // MENU > DEBUG's fake device with its own beacon (its link glyph): shown only.
     if (app->debug.debug_previews.device_beacon)
     {

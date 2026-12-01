@@ -54,6 +54,17 @@ bool net_prepare(App* app)
     }
     if (!app->net.has_identity)
     {
+        // A key file that is there but can't be read (permissions) is not a
+        // missing one: networking stays off and SETTINGS > NETWORK says why
+        // (a new key would undo every pairing). net_open_identity can't tell
+        // the two apart, so the file is opened on its own first.
+        std::string identity_path = app->paths.settings + "/" + NET_IDENTITY_FILE;
+        NetIdentityLoad opened = net_identity_open_file(identity_path.c_str(), &app->net.identity);
+        app->net.identity_unreadable = opened == NetIdentityLoad::unreadable;
+        if (opened != NetIdentityLoad::loaded && opened != NetIdentityLoad::created)
+        {
+            return false;
+        }
         // The identity, and the paired list with the list from before
         // 2026-11-25 merged once (multitap-net's net_open_identity).
         std::string devices_path;

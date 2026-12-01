@@ -65,6 +65,8 @@ status_undo_load = LOAD STATE UNDONE
 status_undo_nothing = NOTHING TO UNDO
 status_resumed = RESUMED WHERE YOU LEFT OFF
 status_resume_failed = COULD NOT RESUME WHERE YOU LEFT OFF
+status_save_unreadable = THE SAVE FILE COULDN'T BE READ: IT WON'T BE WRITTEN OVER.
+status_state_unreadable = THAT STATE COULDN'T BE READ.
 
 # The CONTINUE card (continue_panel.h): the last game, with no game running
 continue_resume = RESUME
@@ -969,6 +971,7 @@ net_speed_up = UP
 net_section_devices = PAIRED DEVICES
 net_no_devices = NO PAIRED DEVICES
 net_devices_unreadable = THE PAIRED DEVICES LIST COULDN'T BE READ: NEW PAIRINGS WON'T BE SAVED.
+net_identity_unreadable = THIS DEVICE'S NETWORK IDENTITY COULDN'T BE READ: NETWORKING IS OFF.
 net_online = ONLINE
 net_offline = OFFLINE
 net_last_known = (LAST KNOWN)

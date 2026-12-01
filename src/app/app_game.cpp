@@ -192,6 +192,13 @@ bool start_game(App* app, const FilePickerChoice* choice)
         {
             resume_state_on_start(app);
         }
+        // Its save file is there but couldn't be read (permissions): the
+        // game runs as new and the host never writes over the file this
+        // session, so the player is told why the progress is missing.
+        if (libretro_host_save_unreadable(app->session.host))
+        {
+            set_status(app, piccolo_text(&app->strings, Str::status_save_unreadable));
+        }
     }
     if (!started)
     {

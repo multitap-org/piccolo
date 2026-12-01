@@ -655,9 +655,18 @@ static void draw_devices(NetWindow* window, const NetWindowState* state, NetWind
     {
         return;
     }
+    if (state->identity_unreadable)
+    {
+        // Why networking is off: without this line it just stays off.
+        retro_ui_text_wrapped(piccolo_text(strings, Str::net_identity_unreadable));
+    }
     if (!state->devices_known)
     {
-        retro_ui_dim_text(piccolo_text(strings, state->listen_failed ? Str::net_listen_failed : Str::net_off), nullptr);
+        if (!state->identity_unreadable)
+        {
+            retro_ui_dim_text(piccolo_text(strings, state->listen_failed ? Str::net_listen_failed : Str::net_off),
+                              nullptr);
+        }
         return;
     }
     if (state->devices_unreadable)

@@ -28,6 +28,7 @@ struct AppNet
     bool       running = false;      // `net` is listening
     bool       listen_failed = false;
     bool       has_identity = false;
+    bool       identity_unreadable = false;   // the key file is there but can't be read: networking stays off (NETWORK says so)
     NetKeypair identity = {};
     char       fingerprint[32] = "";
     uint16_t   port = 0;             // what `net` listens on

@@ -99,6 +99,10 @@ struct NetWindowState
     // the NetAccess's, or FILE TRANSFER's connection's when networking is off):
     // pairings and changes stay in memory only.
     bool                devices_unreadable = false;
+    // This device's key file is there but couldn't be read (multitap-net's
+    // NetIdentityLoad::unreadable): networking can't start (a new key would
+    // undo every pairing) until its permissions are fixed or it is deleted.
+    bool                identity_unreadable = false;
     bool                link_known = false;   // FILE TRANSFER's connection runs (CONNECT works)
     std::vector<NetWindowDevice> devices;     // copied: drawn without the network lock
     NetWindowPeer       peers[NET_MAX_PEERS]; // their connections to us
