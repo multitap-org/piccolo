@@ -33,6 +33,7 @@
 #include "net_share_link.h"
 #include "net_window.h"
 #include "onscreen_pad.h"
+#include "rotate_widget.h"
 #include "pair_window.h"
 #include "pairing.h"
 #include "ports_widget.h"
@@ -76,6 +77,7 @@ struct UiView
 
     // The touch gamepad over the game, the ports' tabs, the HUD.
     OnscreenPadState pad = {};
+    RotateWidgetState rotate = {};      // ROTATE during play on the phone UI (over the pad)
     PortsWidgetState ports_tabs = {};
     const HudStack*  hud = nullptr;     // the App's, built this frame
     HudArea          hud_area = {};     // retro pixels
@@ -177,6 +179,7 @@ struct UiWindows
 struct UiActions
 {
     OnscreenPadAction        pad = {};
+    bool                     rotate = false;     // the ROTATE chip tapped
     int32_t                  menu_picked = -1;   // the menu bar's item id (-1: none)
     MobileHomeAction         mobile_home = {};   // the phone's HOME and ☰ (their picks are the bar's ids)
     ContinueViewButton       continue_pressed = ContinueViewButton::none;   // the CONTINUE card's button

@@ -650,6 +650,19 @@ void app_handle_events(App* app)
         }
         // Android: the BACKGROUND pause cause (SDL keeps running a little while
         // the app is behind another one).
+        // The device turned (Android's sensor; no such event on the
+        // desktop): on the phone UI in a game, a ROTATE chip for a few
+        // seconds if the window no longer matches.
+        if (event.type == SDL_EVENT_DISPLAY_ORIENTATION && event.display.data1 != SDL_ORIENTATION_UNKNOWN)
+        {
+            bool upright = event.display.data1 == SDL_ORIENTATION_PORTRAIT ||
+                           event.display.data1 == SDL_ORIENTATION_PORTRAIT_FLIPPED;
+            float width = 0.0f;
+            float height = 0.0f;
+            ui_toolkit_screen_size(&width, &height);
+            rotate_widget_device_turned(&app->input_state.rotate_widget, upright, height > width,
+                                        app->phone_ui && game_has_keyboard(app), SDL_GetTicks());
+        }
         if (event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
         {
             app->game.android_background = true;

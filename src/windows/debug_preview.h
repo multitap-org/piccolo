@@ -34,6 +34,7 @@
 #include "pair_window.h"
 #include "pairing.h"
 #include "quick_menu.h"
+#include "rotate_widget.h"
 #include "settings_error_window.h"
 
 #include "retro_ui_font.h"
@@ -90,6 +91,7 @@ struct DebugPreviewView
     PortsWidgetState devices = {};
     SettingsErrorWindowState settings_error = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
+    RotateWidgetState rotate = {};    // ROTATE during play: the chip, shown (no game behind it)
     CoresWindowState cores = {};
 };
 
@@ -105,6 +107,7 @@ struct DebugPreviewActions
     PortsWidgetAction devices = {};
     SettingsErrorWindowAction settings_error = {};
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
+    bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)
     CoresWindowAction cores = {};
 };
 

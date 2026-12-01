@@ -108,6 +108,8 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     // The touch gamepad over the game (or its EDIT LAYOUT).
     onscreen_pad_draw(windows->pad, &view->pad, pixel_font, &actions->pad);
+    // ROTATE for a few seconds after the phone was turned, over the pad.
+    actions->rotate = rotate_widget_draw(&view->rotate, pixel_font, "##rotate_widget");
     // The ports' tabs, behind every window (they peek while the menu is up).
     ports_widget_draw_tabs(windows->ports, &view->ports_tabs, pixel_font, scale);
     draw_hud(view, pixel_font, scale);

@@ -208,6 +208,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     // The touch gamepad's pop-up (the pad itself shows only in a game).
     retro_ui_text("TOUCH GAMEPAD");
     preview_button(action, "BURGER MENU", DebugPreview::pad_menu, false);
+    preview_button(action, "ROTATE (phone turned)", DebugPreview::rotate, true);
 }
 
 // The knobs' sliders line up in a column after the widest label.

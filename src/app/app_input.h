@@ -19,6 +19,7 @@
 #include "onscreen_pad.h"
 #include "ports_widget.h"
 #include "remap_prompt.h"
+#include "rotate_widget.h"
 #include "ui_toolkit.h"
 
 struct App;
@@ -61,6 +62,7 @@ struct AppInputState
     OnscreenPad onscreen_pad;          // the touch gamepad over the game (onscreen_pad.h)
     TouchDevice touch_device;          // its device in the router, and AUTO hiding it (touch_device.h)
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
+    RotateWidget rotate_widget;        // ROTATE during play on the phone UI, a few seconds after a turn (rotate_widget.h)
     RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
 };
 

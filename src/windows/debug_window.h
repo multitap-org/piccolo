@@ -60,6 +60,7 @@ enum class DebugPreview
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
+    rotate,                    // ROTATE during play (rotate_widget.h): the chip after the phone was turned
     cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED
 };
 

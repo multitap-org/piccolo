@@ -259,6 +259,14 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
 void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
 {
     onscreen_pad_state(&view->pad, &app->settings, &app->strings);
+    // ROTATE during play: gone once the time is up, the window matches the
+    // device or play stops.
+    {
+        uint64_t now_ms = SDL_GetTicks();
+        rotate_widget_update(&app->input_state.rotate_widget, view->screen_height > view->screen_width,
+                             app->phone_ui && game_has_keyboard(app), now_ms);
+        rotate_widget_state(&view->rotate, &app->input_state.rotate_widget, now_ms);
+    }
     // Where the picture is (prepare_game_picture, a moment ago): the pad
     // draws its empty space around it.
     view->pad.picture.shown = app->input.view_width > 0.0f;
@@ -480,6 +488,11 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     continue_panel_page(&app->continue_panel, actions->continue_page);
     // The burger menu's other picks (the pad shows in GAME mode, with a
     // game, or in EDIT LAYOUT: there they have no use).
+    if (actions->rotate && game_has_keyboard(app))
+    {
+        rotate_widget_hide(&app->input_state.rotate_widget);
+        app_window_rotate(app->shell.window);   // the phone's ROTATE, as HOME's
+    }
     if (actions->pad.main_menu && game_has_keyboard(app))
     {
         app_enter_main_menu(app);

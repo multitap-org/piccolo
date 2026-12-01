@@ -492,6 +492,11 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         view->pad_menu = *pad;
     }
+    if (previews->shown == DebugPreview::rotate)
+    {
+        view->rotate = {};
+        view->rotate.shown = true;   // until tapped or Escape: no fading here
+    }
     if (previews->shown == DebugPreview::devices)
     {
         ports_widget_state(&view->devices, strings, false, phone_upright, phone_ui, SDL_GetTicks());
@@ -595,6 +600,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         cores_window_draw(&previews->cores, &view->cores, pixel_font, scale, &actions->cores);
     }
+    else if (view->shown == DebugPreview::rotate)
+    {
+        actions->rotate = rotate_widget_draw(&view->rotate, pixel_font, "##rotate_preview");
+    }
     else if (view->shown == DebugPreview::pad_menu)
     {
         actions->pad_menu = onscreen_pad_menu_preview(&view->pad_menu, pixel_font);
@@ -669,6 +678,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     }
     // The burger menu: a tap outside ends it; a pick is ignored.
     closed = closed || (previews->shown == DebugPreview::pad_menu && actions->pad_menu == OnscreenPadMenuPress::close);
+    closed = closed || (previews->shown == DebugPreview::rotate && actions->rotate);
     // DEVICES: DONE ends it; a move is ignored (the pick still shows).
     closed = closed || (previews->shown == DebugPreview::devices && actions->devices.done);
     // The DVR's: BACK TO NOW or PLAY FROM HERE ends it; the rest is ignored.

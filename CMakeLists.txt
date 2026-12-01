@@ -219,6 +219,7 @@ set(PICCOLO_SOURCES
     # widgets/: what draws over the game or the empty screen
     src/widgets/continue_panel.cpp
     src/widgets/dvr_widget.cpp
+    src/widgets/rotate_widget.cpp
     src/widgets/fps_meter.cpp
     src/widgets/message_widget.cpp
     src/widgets/onscreen_pad.cpp
