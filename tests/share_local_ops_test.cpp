@@ -2,7 +2,9 @@
 // (share_local_ops.h) in real folders under the scratch folder given as the
 // first argument: copy, rename / move, delete and new folder inside the
 // shared folders only, the same refusals as the other device gets, the
-// thread that runs them in order, and the names typed for RENAME / NEW FOLDER.
+// thread that runs them in order, the names typed for RENAME / NEW FOLDER,
+// and the part files: the thread sweeps old ones when the folders are set,
+// and a copy is refused while the part files there would pass the cap.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -10,6 +12,7 @@
 #include <chrono>
 #include <cstdio>
 #include <ctime>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -210,6 +213,90 @@ static void check_thread(Fixture* fixture)
     share_local_ops_stop(&ops);
 }
 
+static bool exists(const std::string* path)
+{
+    return host_fs_exists(path->c_str());
+}
+
+static void check_parts(Fixture* fixture)
+{
+    // The sweep: the thread runs it when the folders are set.
+    uint64_t now = static_cast<uint64_t>(std::time(nullptr));
+    std::string old_part = fixture->roms + "/gba/.Old.gba.piccolo-part";
+    std::string young_part = fixture->roms + "/.Young.gba.piccolo-part";
+    std::string user_file = fixture->roms + "/Old.gba.piccolo-part";   // not a part file's name
+    std::string old_save = fixture->saves + "/mGBA/.Old.sav.piccolo-part";
+    write_text(&old_part, "OLD");
+    write_text(&young_part, "YOUNG");
+    write_text(&user_file, "MINE");
+    write_text(&old_save, "OLD");
+    uint64_t month_ago = now - 31ull * 24 * 60 * 60;
+    host_fs_set_mtime(old_part.c_str(), month_ago);
+    host_fs_set_mtime(user_file.c_str(), month_ago);
+    host_fs_set_mtime(old_save.c_str(), month_ago);
+
+    ShareLocalOps ops;
+    share_local_ops_start(&ops);
+    share_local_ops_set_folders(&ops, &fixture->folders);
+    std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    uint32_t sweeps = 0;
+    while (sweeps == 0 && std::chrono::steady_clock::now() < deadline)
+    {
+        {
+            std::lock_guard<std::mutex> guard(ops.lock);
+            sweeps = ops.sweeps;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    check(sweeps == 1, "setting the folders sweeps once");
+    check(!exists(&old_part), "a part file a month old is swept, deep down too");
+    check(!exists(&old_save), "... in SAVES too");
+    check(exists(&young_part), "a young part file stays");
+    check(exists(&user_file), "a file that only looks like a part file stays");
+    share_local_ops_set_folders(&ops, &fixture->folders);
+    deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (sweeps < 2 && std::chrono::steady_clock::now() < deadline)
+    {
+        {
+            std::lock_guard<std::mutex> guard(ops.lock);
+            sweeps = ops.sweeps;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    check(sweeps == 2, "setting the folders again sweeps again");
+    share_local_ops_stop(&ops);
+    host_fs_remove_file(young_part.c_str());
+    host_fs_remove_file(user_file.c_str());
+
+#if !defined(_WIN32)
+    // The cap: a part file left over 4 GiB (sparse) means no copy begins.
+    std::vector<std::string> none;
+    std::string big_part = fixture->roms + "/.Big.iso.piccolo-part";
+    write_text(&big_part, "");
+    check(truncate(big_part.c_str(), static_cast<off_t>(NET_SHARE_PARTS_CAP + 1)) == 0, "a sparse part file");
+    std::vector<std::string> parts;
+    parts.push_back(big_part);
+    std::string game = fixture->roms + "/gba/Cap.gba";
+    write_text(&game, "CAP");
+    LocalOp copy = op_of(LocalOpKind::copy, "roms/gba/Cap.gba", "roms/Cap.gba", false);
+    std::string copied = fixture->roms + "/Cap.gba";
+    check(share_local_ops_run_capped(&fixture->folders, &copy, &none, &parts, nullptr) == NetShareStatus::no_space &&
+              !exists(&copied),
+          "the part files over the cap: NOT ENOUGH SPACE, nothing copied");
+    check(share_local_ops_run(&fixture->folders, &copy, &none, nullptr) == NetShareStatus::ok,
+          "without the cap (tests' call) it copies");
+    host_fs_remove_file(copied.c_str());
+    host_fs_remove_file(big_part.c_str());
+    check(share_local_ops_run_capped(&fixture->folders, &copy, &none, &parts, nullptr) == NetShareStatus::ok &&
+              exists(&copied),
+          "the big part file gone: the copy begins");
+    // (The copy's own part joined the list; it's dropped at the next check, gone.)
+    check(parts.size() == 1 && parts[0] != big_part, "the part files known: the gone big one dropped");
+    host_fs_remove_file(copied.c_str());
+    host_fs_remove_file(game.c_str());
+#endif
+}
+
 static void check_names()
 {
     std::vector<NetShareEntry> entries;
@@ -267,6 +354,7 @@ int main(int argc, char** argv)
     check_copy(&fixture);
     check_rename_delete_folder(&fixture);
     check_thread(&fixture);
+    check_parts(&fixture);
     check_names();
     if (g_failures == 0)
     {

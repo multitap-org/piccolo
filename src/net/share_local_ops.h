@@ -13,8 +13,16 @@
 // the shared folders, no hidden or reserved name, never over a name that
 // exists unless a copy says REPLACE, a folder deleted only when empty, a file
 // the connection is copying now is `busy`.
+//
+// Part files (review share A9, as multitap-net's host does for a device's
+// puts): the hidden part files in our shared folders, a copy's here or a
+// get from another piccolo that stopped (kept there to resume), are swept by
+// this thread when 30 days old (net_share_sweep_parts: when the folders are
+// set, then once a day), and a copy here begins only while they all stay
+// under the cap (net_share_check_parts: NOT ENOUGH SPACE otherwise).
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -67,6 +75,14 @@ struct ShareLocalOps
     // The copy running, for the bottom line's bar (written by the thread).
     std::atomic<uint64_t>    copy_done{0};
     std::atomic<uint64_t>    copy_size{0};
+
+    // Old part files: a sweep is due (the folders were set), how many ran.
+    bool                     sweep_wanted = false;
+    uint32_t                 sweeps = 0;
+    // The thread's alone (no lock): when it last swept, and the part files it
+    // knows for the cap (the sweep's, then each copy's).
+    std::chrono::steady_clock::time_point swept_at{};
+    std::vector<std::string> parts;
 };
 
 // How far a copy has got: the thread adds what it wrote (`done`) and the
@@ -81,7 +97,8 @@ void share_local_ops_start(ShareLocalOps* ops);
 // Waits for the change running (a copy is finished, not cut); the rest are dropped.
 void share_local_ops_stop(ShareLocalOps* ops);
 
-// Our shared folders as SETTINGS has them now (changes queued later use them).
+// Our shared folders as SETTINGS has them now (changes queued later use
+// them); the thread sweeps their old part files next.
 void share_local_ops_set_folders(ShareLocalOps* ops, const NetShareFolders* folders);
 // The host paths the connection's copy is reading or writing now.
 void share_local_ops_set_busy(ShareLocalOps* ops, const std::vector<std::string>* busy);
@@ -95,10 +112,16 @@ bool share_local_ops_idle(ShareLocalOps* ops);
 // The change running, when it is a copy: what it is and how far it got.
 bool share_local_ops_copying(ShareLocalOps* ops, LocalOp* op, uint64_t* done, uint64_t* size);
 
-// One change, now, on the caller's thread (the worker's call; tests).
-// `progress` (may be null) follows a copy.
+// One change, now, on the caller's thread (tests). `progress` (may be null)
+// follows a copy. No cap on part files.
 NetShareStatus share_local_ops_run(const NetShareFolders* folders, const LocalOp* op,
                                    const std::vector<std::string>* busy, const LocalCopyProgress* progress);
+// The same with the part files' cap (the worker's call): a copy begins only
+// if `parts` (the part files known, net_share_check_parts) plus its size stay
+// under net_share_parts_cap of the folder it goes to; `parts` null: no cap.
+NetShareStatus share_local_ops_run_capped(const NetShareFolders* folders, const LocalOp* op,
+                                          const std::vector<std::string>* busy, std::vector<std::string>* parts,
+                                          const LocalCopyProgress* progress);
 
 // --- Names typed by the user (RENAME, NEW FOLDER) ----------------------------
 

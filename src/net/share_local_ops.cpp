@@ -1,5 +1,7 @@
 #include "share_local_ops.h"
 
+#include <ctime>
+
 #include "host_fs.h"
 #include "net_content_path.h"
 
@@ -49,10 +51,23 @@ static bool copy_pieces(const char* from, const char* to, const LocalCopyProgres
     return host_fs_file_close(out) && ok;
 }
 
+// The folder a part file is in (it exists once net_share_begin_put said ok).
+static std::string part_folder(const std::string* part)
+{
+    size_t slash = part->rfind('/');
+    if (slash == std::string::npos)
+    {
+        return ".";
+    }
+    return part->substr(0, slash == 0 ? 1 : slash);
+}
+
 // A file copied inside our shared folders: checked as a get from `path` and a
 // put to `to`, written whole into the put's hidden part file and renamed over
 // the target once it's all there, with the date it had (copies keep it).
-static NetShareStatus copy_file(const NetShareFolders* folders, const LocalOp* op, const LocalCopyProgress* progress)
+// `parts` (may be null): the part files known, for the cap.
+static NetShareStatus copy_file(const NetShareFolders* folders, const LocalOp* op, std::vector<std::string>* parts,
+                                const LocalCopyProgress* progress)
 {
     std::string from;
     uint64_t size = 0;
@@ -75,6 +90,17 @@ static NetShareStatus copy_file(const NetShareFolders* folders, const LocalOp* o
     {
         return NetShareStatus::same;   // onto itself
     }
+    if (parts != nullptr)
+    {
+        // The part files left in our folders (stopped gets, a crash) and this
+        // one together stay under the cap, as for a device's put on the host.
+        std::string folder = part_folder(&part);
+        status = net_share_check_parts(parts, part.c_str(), size, net_share_parts_cap(folder.c_str()));
+        if (status != NetShareStatus::ok)
+        {
+            return status;
+        }
+    }
     if (progress != nullptr && progress->size != nullptr)
     {
         progress->size->store(size);
@@ -95,10 +121,17 @@ static NetShareStatus copy_file(const NetShareFolders* folders, const LocalOp* o
 NetShareStatus share_local_ops_run(const NetShareFolders* folders, const LocalOp* op,
                                    const std::vector<std::string>* busy, const LocalCopyProgress* progress)
 {
+    return share_local_ops_run_capped(folders, op, busy, nullptr, progress);
+}
+
+NetShareStatus share_local_ops_run_capped(const NetShareFolders* folders, const LocalOp* op,
+                                          const std::vector<std::string>* busy, std::vector<std::string>* parts,
+                                          const LocalCopyProgress* progress)
+{
     switch (op->kind)
     {
     case LocalOpKind::copy:
-        return copy_file(folders, op, progress);
+        return copy_file(folders, op, parts, progress);
     case LocalOpKind::rename:
         return net_share_rename(folders, op->path.c_str(), op->to.c_str(), busy);
     case LocalOpKind::remove:
@@ -111,14 +144,56 @@ NetShareStatus share_local_ops_run(const NetShareFolders* folders, const LocalOp
 
 // --- The thread -------------------------------------------------------------
 
+// The old part files swept, with `guard` held on entry and on return; the
+// disk is walked without it. The connection's copy's files are left (its
+// part file is written now). No change of ours runs meanwhile (this thread).
+static void sweep_run(ShareLocalOps* ops, std::unique_lock<std::mutex>* guard)
+{
+    std::vector<NetShareRoot> roots = ops->folders.roots;
+    std::vector<std::string> busy = ops->busy;
+    ops->sweep_wanted = false;
+    guard->unlock();
+    std::vector<std::string> kept;
+    net_share_sweep_parts(&roots, static_cast<uint64_t>(std::time(nullptr)), &busy, &kept);
+    ops->parts = kept;
+    ops->swept_at = std::chrono::steady_clock::now();
+    guard->lock();
+    ops->sweeps++;
+}
+
+// A sweep once a day after the last, while there are folders to sweep.
+static bool sweep_due(const ShareLocalOps* ops)
+{
+    if (ops->folders.roots.empty())
+    {
+        return false;
+    }
+    return ops->sweep_wanted ||
+           std::chrono::steady_clock::now() - ops->swept_at >= std::chrono::seconds(NET_SHARE_PART_SWEEP_INTERVAL);
+}
+
 static void worker_run(ShareLocalOps* ops)
 {
     std::unique_lock<std::mutex> guard(ops->lock);
     while (!ops->quit)
     {
+        if (sweep_due(ops))
+        {
+            sweep_run(ops, &guard);
+            continue;
+        }
         if (ops->queue.empty())
         {
-            ops->wake.wait(guard);
+            if (ops->folders.roots.empty())
+            {
+                ops->wake.wait(guard);
+            }
+            else
+            {
+                // Woken by a change or the folders; else for the next day's sweep.
+                ops->wake.wait_for(guard, ops->swept_at + std::chrono::seconds(NET_SHARE_PART_SWEEP_INTERVAL) -
+                                              std::chrono::steady_clock::now());
+            }
             continue;
         }
         // Works on copies: the folders and the busy files may change meanwhile.
@@ -132,7 +207,7 @@ static void worker_run(ShareLocalOps* ops)
         LocalCopyProgress progress;
         progress.done = &ops->copy_done;
         progress.size = &ops->copy_size;
-        NetShareStatus status = share_local_ops_run(&folders, &op, &busy, &progress);
+        NetShareStatus status = share_local_ops_run_capped(&folders, &op, &busy, &ops->parts, &progress);
         guard.lock();
         ops->working = false;
         if (!ops->queue.empty() && ops->queue[0].id == op.id)
@@ -178,9 +253,13 @@ void share_local_ops_stop(ShareLocalOps* ops)
 
 void share_local_ops_set_folders(ShareLocalOps* ops, const NetShareFolders* folders)
 {
-    std::lock_guard<std::mutex> guard(ops->lock);
-    ops->folders.roots = folders->roots;
-    ops->folders.config_refused = folders->config_refused;
+    {
+        std::lock_guard<std::mutex> guard(ops->lock);
+        ops->folders.roots = folders->roots;
+        ops->folders.config_refused = folders->config_refused;
+        ops->sweep_wanted = true;
+    }
+    ops->wake.notify_all();
 }
 
 void share_local_ops_set_busy(ShareLocalOps* ops, const std::vector<std::string>* busy)
