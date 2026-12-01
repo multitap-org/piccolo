@@ -22,11 +22,6 @@ void bundled_files_install_cores(const char* cores_directory)
     }
 }
 
-std::string bundled_files_data_folder()
-{
-    return "/";
-}
-
 const char* bundled_files_folder_name()
 {
     return "piccolo";

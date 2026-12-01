@@ -7,7 +7,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "app_assets.h"
 #include "host_fs.h"
 
 // The folder Android extracted our native libraries to: the one libmain.so
@@ -63,21 +62,6 @@ void bundled_files_install_cores(const char* cores_directory)
         delete[] data;
     }
     SDL_free(names);
-}
-
-std::string bundled_files_data_folder()
-{
-    const char* internal = SDL_GetAndroidInternalStoragePath();   // SDL owns it
-    if (internal == nullptr)
-    {
-        return "";
-    }
-    // Copied again only when the APK changed (the activity's stamp; without
-    // one, every start copies).
-    std::string destination = std::string(internal) + "/bundled/";
-    const char* const folders[3] = {"layouts", "themes", "shaders"};   // shaders: piccolo's own presets + the curated ones
-    app_assets_unpack(folders, 3, destination.c_str(), app_assets_apk_stamp());
-    return destination;
 }
 
 const char* bundled_files_folder_name()

@@ -17,10 +17,10 @@
 #include <cstring>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include <SDL3/SDL.h>
 
+#include "app_assets.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_guest.h"
@@ -548,20 +548,15 @@ static bool app_startup(App* app, const AppOptions* options)
     }
 
     // The files that come with piccolo (layouts, themes, shaders): next to the
-    // program; on Android a copy out of the APK (bundled_files.h).
-    std::string program_folder = bundled_files_data_folder();
+    // program; on Android a copy out of the APK (frontends-common's app_assets).
+    const char* const shipped_folders[3] = {"layouts", "themes", "shaders"};   // shaders: piccolo's own presets + the curated ones
+    std::string program_folder = app_assets_shipped_folder(shipped_folders, 3);
 
     // librashader (shader presets): next to the program, in piccolo's folder,
     // or wherever the system finds it (on Android: the APK's native
     // libraries, where dlopen looks for a bare name). Without it, presets are off.
-    std::vector<std::string> shader_library_folders;
+    shader_library_load_default(&app->shaders.library, app->paths.root.c_str());
     const char* program_folder_for_shaders = SDL_GetBasePath();   // SDL owns it
-    if (program_folder_for_shaders != nullptr)
-    {
-        shader_library_folders.push_back(program_folder_for_shaders);
-    }
-    shader_library_folders.push_back(app->paths.root);
-    shader_library_load(&app->shaders.library, shader_library_folders);
     // piccolo's own presets: the user's copy in piccolo's folder wins over
     // the ones that come with piccolo (next to the program), like lang/.
     {

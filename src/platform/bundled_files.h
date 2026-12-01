@@ -12,19 +12,13 @@
 // lib/<abi>/lib<name>_libretro.so (Android only extracts files named lib*.so),
 // next to libmain.so; layouts/, themes/ and shaders/ are APK assets, which SDL
 // can list and read but host_fs (no SDL in hosts) and librashader can't. They
-// are copied out at start.
+// are copied out at start (frontends-common's app_assets_shipped_folder).
 
 // Copies the cores shipped in the package into piccolo's cores folder as
 // <name>_libretro.so, replacing older copies, so the core catalog lists them
 // like any other core. Call before the catalog first looks. Unchanged files
 // aren't rewritten on desktop.
 void bundled_files_install_cores(const char* cores_directory);
-
-// The folder that holds the shipped layouts/, themes/ and shaders/, ending with a
-// separator. Desktop: the program's folder. Android: a copy of the APK's
-// assets in the app's private storage, refreshed when the APK changed (the
-// activity's MULTITAP_APK_STAMP; frontends-common's app_assets). Empty if there's none.
-std::string bundled_files_data_folder();
 
 // The name of piccolo's folder (app_paths: ~/.local/share/<name>,
 // /sdcard/<name>). "piccolo", except Android debug builds: "piccolo-debug",
