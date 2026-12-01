@@ -5,6 +5,9 @@
 
 #include <SDL3/SDL_log.h>
 
+#include "net_client.h"
+#include "piccolo_text.h"
+
 static void set_notice(Pairing* pairing, PairNotice notice, uint64_t now_ms)
 {
     pairing->notice = notice;
@@ -13,36 +16,28 @@ static void set_notice(Pairing* pairing, PairNotice notice, uint64_t now_ms)
 
 // --- Texts ------------------------------------------------------------------
 
+// The text whose key in strings.txt is `key`, or `fallback`. A plain walk
+// of the table: it is only read while a failure card shows.
+static Str text_for_key(const char* key, Str fallback)
+{
+    const LocalizedString* table = piccolo_strings_table();
+    uint32_t count = text_id(Str::count);
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (std::strcmp(table[i].key, key) == 0)
+        {
+            return static_cast<Str>(i);
+        }
+    }
+    return fallback;
+}
+
 Str pairing_refusal_text(NetClientRefusal refusal)
 {
-    // No default: a new refusal in multitap-net warns here until it has words.
-    switch (refusal)
-    {
-    case NetClientRefusal::not_paired:
-        return Str::share_refused_not_paired;
-    case NetClientRefusal::pairing_closed:
-        return Str::share_refused_pairing_closed;
-    case NetClientRefusal::wrong_code:
-        return Str::share_refused_wrong_code;
-    case NetClientRefusal::refused:
-        return Str::share_refused_refused;
-    case NetClientRefusal::unknown_host:
-        return Str::share_refused_unknown_host;
-    case NetClientRefusal::connection:
-        return Str::share_refused_connection;
-    case NetClientRefusal::beacon_unreachable:
-        return Str::share_refused_beacon;
-    case NetClientRefusal::host_offline:
-        return Str::share_refused_host_offline;
-    case NetClientRefusal::no_route:
-        return Str::share_refused_no_route;
-    case NetClientRefusal::none:
-    case NetClientRefusal::guest_full:
-    case NetClientRefusal::guest_link:
-    case NetClientRefusal::guest_kicked:
-        break;
-    }
-    return Str::share_refused_connection;
+    // multitap-net names each refusal's words (net_client_refusal_key:
+    // "net_refused_not_paired"), the same keys piccoletto uses; strings.txt
+    // has one entry per key (pairing_test checks every refusal finds its own).
+    return text_for_key(net_client_refusal_key(refusal), Str::net_refused_connection);
 }
 
 Str pairing_notice_text(const Pairing* pairing)
@@ -54,7 +49,7 @@ Str pairing_notice_text(const Pairing* pairing)
     case PairNotice::refused:
         return pairing_refusal_text(pairing->refusal);
     case PairNotice::too_many_wrong:
-        return Str::share_refused_wrong_code;   // the same words the typer gets (piccoletto's too)
+        return Str::net_refused_wrong_code;   // the same words the typer gets (piccoletto's too)
     case PairNotice::none:
     case PairNotice::failed:
         break;

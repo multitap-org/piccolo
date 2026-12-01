@@ -3756,29 +3756,41 @@ msgctxt "share_connecting"
 msgid "CONNECTING..."
 msgstr "CONECTANDO..."
 
-msgctxt "share_refused_not_paired"
+msgctxt "net_refused_not_paired"
 msgid "DEVICE UNPAIRED, PAIR AGAIN"
 msgstr "DISPOSITIVO DESVINCULADO, VINCULA DE NUEVO"
 
-msgctxt "share_refused_pairing_closed"
+msgctxt "net_refused_pairing_closed"
 msgid "IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST."
 msgstr "NO ESTÁ EMPAREJANDO: ABRE EL EMPAREJAMIENTO EN ÉL PRIMERO."
 
-msgctxt "share_refused_wrong_code"
+msgctxt "net_refused_wrong_code"
 msgid "TOO MANY WRONG PAIRING ATTEMPTS"
 msgstr "DEMASIADOS INTENTOS FALLIDOS DE VINCULACIÓN"
 
-msgctxt "share_refused_unknown_host"
+msgctxt "net_refused_unknown_host"
 msgid "IT ISN'T THE PICCOLO WE PAIRED WITH."
 msgstr "NO ES EL PICCOLO CON EL QUE NOS EMPAREJAMOS."
 
-msgctxt "share_refused_connection"
+msgctxt "net_refused_connection"
 msgid "COULDN'T CONNECT."
 msgstr "NO SE PUDO CONECTAR."
 
-msgctxt "share_refused_refused"
+msgctxt "net_refused_refused"
 msgid "HOST REFUSED PAIRING REQUEST"
 msgstr "EL ANFITRIÓN RECHAZÓ LA SOLICITUD DE VINCULACIÓN"
+
+msgctxt "net_refused_guest_full"
+msgid "SESSION FULL: ALL SEATS ARE TAKEN"
+msgstr "SESIÓN LLENA: TODOS LOS PUESTOS ESTÁN OCUPADOS"
+
+msgctxt "net_refused_guest_link"
+msgid "THIS SESSION ENDED, OR THE HOST MADE A NEW LINK"
+msgstr "ESTA SESIÓN TERMINÓ, O EL ANFITRIÓN HIZO UN ENLACE NUEVO"
+
+msgctxt "net_refused_guest_kicked"
+msgid "THE HOST REMOVED YOU FROM THIS SESSION"
+msgstr "EL ANFITRIÓN TE SACÓ DE ESTA SESIÓN"
 
 msgctxt "share_internet"
 msgid "PAIRED, ACROSS THE INTERNET"
@@ -3796,15 +3808,15 @@ msgctxt "share_pair_internet_help"
 msgid "PAIR opens ENTER A CODE: type the code the other piccolo shows in TOOLS > PAIR > GENERATE PAIRING CODE. Both need the same BEACON SERVER."
 msgstr "VINCULAR abre ESCRIBIR UN CÓDIGO: escribe el código que muestra el otro piccolo en HERRAMIENTAS > VINCULAR > GENERAR CÓDIGO. Los dos necesitan el mismo SERVIDOR BEACON."
 
-msgctxt "share_refused_host_offline"
+msgctxt "net_refused_host_offline"
 msgid "IT ISN'T ONLINE (INTERNET ON THERE?)."
 msgstr "NO ESTÁ EN LÍNEA (¿TIENE INTERNET ACTIVADO?)."
 
-msgctxt "share_refused_no_route"
+msgctxt "net_refused_no_route"
 msgid "THE NETWORKS DIDN'T LET US THROUGH."
 msgstr "LAS REDES NO NOS DEJARON PASAR."
 
-msgctxt "share_refused_beacon"
+msgctxt "net_refused_beacon_unreachable"
 msgid "NO ANSWER FROM THE BEACON SERVER."
 msgstr "EL SERVIDOR BEACON NO RESPONDE."
 

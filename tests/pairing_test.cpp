@@ -151,7 +151,7 @@ static void test_follow()
     check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list, "a refusal goes back to the list");
     check(pairing.notice == PairNotice::refused && pairing.refusal == NetClientRefusal::refused,
           "a refusal keeps its reason");
-    check(pairing_notice_text(&pairing) == Str::share_refused_refused, "a refusal's card says why");
+    check(pairing_notice_text(&pairing) == Str::net_refused_refused, "a refusal's card says why");
     // Our own five wrong codes: the host's last word.
     start_typing(&pairing);
     link = connecting_status();
@@ -160,7 +160,7 @@ static void test_follow()
     link.state = NetShareLinkState::idle;
     link.refusal = NetClientRefusal::wrong_code;
     pairing_follow(&pairing, &link, NOW + 700);
-    check(pairing_notice_text(&pairing) == Str::share_refused_wrong_code, "too many wrong codes typed: its words");
+    check(pairing_notice_text(&pairing) == Str::net_refused_wrong_code, "too many wrong codes typed: its words");
     // A new try clears the last reason.
     pairing.refusal = NetClientRefusal::host_offline;
     pairing_start_with_code(&pairing);
@@ -303,7 +303,7 @@ static void test_events()
     check(pairing.notice == PairNotice::too_many_wrong && pairing.notice_ms == NOW + 1,
           "a device's wrong codes give the too-many notice");
     check(pairing.shown.active, "a device's wrong codes leave the shown code");
-    check(pairing_notice_text(&pairing) == Str::share_refused_wrong_code, "too many wrong: its words");
+    check(pairing_notice_text(&pairing) == Str::net_refused_wrong_code, "too many wrong: its words");
 
     // Our code guessed at too often: it ends, with the same notice.
     pairing = {};
@@ -359,18 +359,20 @@ static void test_state()
 static void test_texts()
 {
     // Every refusal has its words, the same for PAIR and FILE TRANSFER.
-    check(pairing_refusal_text(NetClientRefusal::not_paired) == Str::share_refused_not_paired, "text: not paired");
-    check(pairing_refusal_text(NetClientRefusal::pairing_closed) == Str::share_refused_pairing_closed,
+    check(pairing_refusal_text(NetClientRefusal::not_paired) == Str::net_refused_not_paired, "text: not paired");
+    check(pairing_refusal_text(NetClientRefusal::pairing_closed) == Str::net_refused_pairing_closed,
           "text: pairing closed");
-    check(pairing_refusal_text(NetClientRefusal::wrong_code) == Str::share_refused_wrong_code, "text: wrong code");
-    check(pairing_refusal_text(NetClientRefusal::refused) == Str::share_refused_refused, "text: refused");
-    check(pairing_refusal_text(NetClientRefusal::unknown_host) == Str::share_refused_unknown_host, "text: unknown host");
-    check(pairing_refusal_text(NetClientRefusal::connection) == Str::share_refused_connection, "text: connection");
-    check(pairing_refusal_text(NetClientRefusal::beacon_unreachable) == Str::share_refused_beacon, "text: beacon");
-    check(pairing_refusal_text(NetClientRefusal::host_offline) == Str::share_refused_host_offline, "text: offline");
-    check(pairing_refusal_text(NetClientRefusal::no_route) == Str::share_refused_no_route, "text: no route");
-    // The guest's own reasons: neither window is a guest, COULDN'T CONNECT. as before.
-    check(pairing_refusal_text(NetClientRefusal::guest_kicked) == Str::share_refused_connection, "text: a guest's");
+    check(pairing_refusal_text(NetClientRefusal::wrong_code) == Str::net_refused_wrong_code, "text: wrong code");
+    check(pairing_refusal_text(NetClientRefusal::refused) == Str::net_refused_refused, "text: refused");
+    check(pairing_refusal_text(NetClientRefusal::unknown_host) == Str::net_refused_unknown_host, "text: unknown host");
+    check(pairing_refusal_text(NetClientRefusal::connection) == Str::net_refused_connection, "text: connection");
+    check(pairing_refusal_text(NetClientRefusal::beacon_unreachable) == Str::net_refused_beacon_unreachable, "text: beacon");
+    check(pairing_refusal_text(NetClientRefusal::host_offline) == Str::net_refused_host_offline, "text: offline");
+    check(pairing_refusal_text(NetClientRefusal::no_route) == Str::net_refused_no_route, "text: no route");
+    check(pairing_refusal_text(NetClientRefusal::guest_full) == Str::net_refused_guest_full, "text: guest full");
+    check(pairing_refusal_text(NetClientRefusal::guest_link) == Str::net_refused_guest_link, "text: guest link");
+    check(pairing_refusal_text(NetClientRefusal::guest_kicked) == Str::net_refused_guest_kicked, "text: guest kicked");
+    check(pairing_refusal_text(NetClientRefusal::none) == Str::net_refused_connection, "text: no reason");
 }
 
 static NetShareLinkFound found_at(const char* name, const char* ip, uint16_t port)

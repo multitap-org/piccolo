@@ -164,9 +164,9 @@ constexpr uint32_t PAIRING_EXPIRED_SHOWN = 1u << 2;     // our shown code (ended
 // --- Texts ---------------------------------------------------------------------
 
 // Why a connection to another device ended, in words: the one mapping for
-// PAIR and FILE TRANSFER, so the two windows (and piccoletto, which uses the
-// same words) can't drift. The guest-only reasons and `none` fall back to
-// COULDN'T CONNECT.: neither window connects as a guest.
+// PAIR and FILE TRANSFER, through multitap-net's key for each refusal
+// (net_client_refusal_key), the keys piccoletto uses too, so the words can't
+// drift. `none` (and a key strings.txt lacks) falls back to COULDN'T CONNECT.
 Str pairing_refusal_text(NetClientRefusal refusal);
 // The notice's words (its card): for `refused`, the refusal's.
 Str pairing_notice_text(const Pairing* pairing);
