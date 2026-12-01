@@ -2,12 +2,14 @@
 // no network: the card's title, the beacon's host name, whether a game is the
 // session's, the preparing time-out and the card's refresh timing (driven on a
 // NetAccess that was never started, with no beacon: the card's upload fails at
-// once, "no HTTP in this build"), ending the session, and GUESTS / ROLE /
-// KICK with no link.
+// once, "no HTTP in this build"), ending the session, GUESTS / ROLE / KICK
+// with no link, and KICK / BAN of a guest put in the NetAccess's peer table
+// by hand (which one is touched, and what BAN keeps refused).
 //
 // Left out: a guest actually joining (net_access_guest_ready true, guests
-// told their port, KICK of a real guest) and a card that reaches a beacon:
-// those need the network and a beacon.
+// told their port, a kicked or banned guest refused when it comes back) and a
+// card that reaches a beacon: those need the network and a beacon
+// (frontends-common's net_guest_link test covers coming back).
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -218,6 +220,69 @@ static void test_guests_and_role_without_link()
     guest_session_kick(nullptr, 0, key);     // no network: nothing happens
 }
 
+// The banned keys (NetAccess::guest_banned, NET_KEY_SIZE each) hold `key`.
+static bool banned(const NetAccess* access, const uint8_t* key)
+{
+    for (size_t at = 0; at + NET_KEY_SIZE <= access->guest_banned.size(); at += NET_KEY_SIZE)
+    {
+        if (std::memcmp(&access->guest_banned[at], key, NET_KEY_SIZE) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A guest in peer slot `peer` with a key filled with `fill`, as if it had
+// joined (the NetAccess was never started: the bye and the close go nowhere).
+static void put_guest(NetAccess* access, uint32_t peer, uint8_t fill)
+{
+    access->peers[peer].state = NetAccessPeerState::guest;
+    access->peers[peer].guest_leaving = false;
+    std::memset(access->peers[peer].key, fill, NET_KEY_SIZE);
+}
+
+static void test_kick_and_ban()
+{
+    g_access = NetAccess();
+    uint8_t first[NET_KEY_SIZE];
+    uint8_t second[NET_KEY_SIZE];
+    std::memset(first, 0x11, sizeof(first));
+    std::memset(second, 0x22, sizeof(second));
+    put_guest(&g_access, 1, 0x11);
+    put_guest(&g_access, 2, 0x22);
+
+    // The window's key is not the one in that slot now (another guest took
+    // it while the lock was let go): nothing happens.
+    guest_session_ban(&g_access, 1, second);
+    check(net_access_guest(&g_access, 1) != nullptr, "ban with another key: the guest stays");
+    check(g_access.guest_banned.empty(), "ban with another key: nobody banned");
+    guest_session_kick(&g_access, 2, first);
+    check(net_access_guest(&g_access, 2) != nullptr, "kick with another key: the guest stays");
+
+    // BAN: out, and its key refused for the rest of the session.
+    guest_session_ban(&g_access, 1, first);
+    check(net_access_guest(&g_access, 1) == nullptr, "ban: the guest is on its way out");
+    check(banned(&g_access, first), "ban: its key is kept refused");
+    check(net_access_guest(&g_access, 2) != nullptr, "ban: the other guest stays");
+    guest_session_ban(&g_access, 1, first);   // already leaving: nothing more
+    check(g_access.guest_banned.size() == NET_KEY_SIZE, "ban: one key listed once");
+
+    // KICK: out, but it may come back with the link.
+    guest_session_kick(&g_access, 2, second);
+    check(net_access_guest(&g_access, 2) == nullptr, "kick: the guest is on its way out");
+    check(!banned(&g_access, second), "kick: its key is not refused");
+
+    // No network: nothing (and nothing crashes).
+    put_guest(&g_access, 3, 0x33);
+    uint8_t third[NET_KEY_SIZE];
+    std::memset(third, 0x33, sizeof(third));
+    guest_session_ban(nullptr, 3, third);
+    check(net_access_guest(&g_access, 3) != nullptr, "ban without network: nothing happens");
+    guest_session_ban(&g_access, NET_MAX_PEERS, third);   // past the table: nothing happens
+    check(!banned(&g_access, third), "ban past the peer table: nobody banned");
+}
+
 int main()
 {
     test_title();
@@ -226,6 +291,7 @@ int main()
     test_preparing_and_refresh();
     test_end();
     test_guests_and_role_without_link();
+    test_kick_and_ban();
     if (g_failures == 0)
     {
         std::printf("guest session: all checks passed\n");

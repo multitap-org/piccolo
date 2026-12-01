@@ -11,8 +11,8 @@
 //   |  +---------+  LINK   [https://beacon.get-piccolo.app/j/k3x9][REFRESH LINK]
 //   |  | preview |  GUESTS [- 2 +]          ROLE [SPECTATOR ][PLAYER      ]
 //   |  +---------+                                                     |
-//   |  | KITCHEN PC     PLAYER, PORT 2              ping  [KICK] |      |
-//   |  | PHONE          SPECTATOR                   ping  [KICK] |      |
+//   |  | KITCHEN PC     PLAYER, PORT 2        ping  [KICK] [BAN] |      |
+//   |  | PHONE          SPECTATOR             ping  [KICK] [BAN] |      |
 //   |  [ STOP REMOTE PLAY              ][ CLOSE                   ]     |
 //   +-----------------------------------------------------------------+
 //
@@ -110,6 +110,7 @@ struct GuestWindowAction
     uint32_t level = 0;                          // NetGuestLevel
     bool     copy_link = false;                  // the link field was clicked: it goes to the clipboard
     bool     kick = false;                       // KICK on `kick_peer`, if it's still `kick_key`
+    bool     ban = false;                        // BAN on `kick_peer`, if it's still `kick_key`
     uint32_t kick_peer = 0;
     uint8_t  kick_key[NET_KEY_SIZE] = {};
 };

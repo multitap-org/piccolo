@@ -242,3 +242,16 @@ void guest_session_kick(NetAccess* access, uint32_t peer, const uint8_t* key)
         net_access_guest_kick(access, peer);
     }
 }
+
+void guest_session_ban(NetAccess* access, uint32_t peer, const uint8_t* key)
+{
+    if (access == nullptr)
+    {
+        return;
+    }
+    const NetAccessPeer* guest = net_access_guest(access, peer);
+    if (guest != nullptr && std::memcmp(guest->key, key, NET_KEY_SIZE) == 0)
+    {
+        net_access_ban_guest(access, peer);
+    }
+}

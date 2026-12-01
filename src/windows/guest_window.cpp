@@ -241,7 +241,7 @@ static void draw_guests_row(int32_t* seats, uint32_t* level, const Localization*
     }
 }
 
-// The guests in, a line each: the name, its role, the ping and KICK.
+// The guests in, a line each: the name, its role, the ping, KICK and BAN.
 static void draw_guests(int32_t seats, uint32_t level, const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
@@ -275,14 +275,16 @@ static void draw_guests(int32_t seats, uint32_t level, const GuestWindowState* s
         {
             retro_ui_dim_text(piccolo_text(strings, Str::guests_watch), nullptr);
         }
-        // Ping bars, then KICK, at the right.
+        // Ping bars, then KICK and BAN, at the right.
         float block = std::floor(retro_ui_font_size() / 7.0f);
         block = block < 1.0f ? 1.0f : block;
         float kick_width = retro_ui_button_width(piccolo_text(strings, Str::guests_kick));
+        float ban_width = retro_ui_button_width(piccolo_text(strings, Str::guests_ban));
+        float buttons = kick_width + retro_ui_item_spacing() + ban_width;
         float right = retro_ui_right_edge();
-        retro_ui_same_line_at(right - kick_width - port_indicators_ping_width(block) - retro_ui_font_size());
+        retro_ui_same_line_at(right - buttons - port_indicators_ping_width(block) - retro_ui_font_size());
         retro_ui_ping_bars(guest->ping_known, guest->round_trip_ms, block);
-        retro_ui_same_line_at(right - kick_width);
+        retro_ui_same_line_at(right - buttons);
         if (retro_ui_button(piccolo_text(strings, Str::guests_kick)))
         {
             action->kick = true;
@@ -290,6 +292,14 @@ static void draw_guests(int32_t seats, uint32_t level, const GuestWindowState* s
             std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
         }
         retro_ui_item_tooltip(piccolo_text(strings, Str::guests_kick_tip));
+        retro_ui_same_line_at(right - ban_width);
+        if (retro_ui_button(piccolo_text(strings, Str::guests_ban)))
+        {
+            action->ban = true;
+            action->kick_peer = peer;
+            std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
+        }
+        retro_ui_item_tooltip(piccolo_text(strings, Str::guests_ban_tip));
         retro_ui_pop_id();
     }
     if (shown == 0)
@@ -421,6 +431,10 @@ GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowActi
     if (action->kick)
     {
         guest_session_kick(access, action->kick_peer, action->kick_key);
+    }
+    if (action->ban)
+    {
+        guest_session_ban(access, action->kick_peer, action->kick_key);
     }
     if (access == nullptr)
     {

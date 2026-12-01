@@ -137,3 +137,7 @@ void guest_session_set_level(GuestSession* session, NetAccess* access, uint32_t 
 // let go while drawing: another may have taken its place). `access` nullptr:
 // nothing.
 void guest_session_kick(NetAccess* access, uint32_t peer, const uint8_t* key);
+// BAN: the same as KICK (and the same check), but the guest's key stays
+// refused until the session ends (END; a NEW link keeps it). A kicked guest
+// can come back with the link.
+void guest_session_ban(NetAccess* access, uint32_t peer, const uint8_t* key);
