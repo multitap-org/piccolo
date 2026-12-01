@@ -282,6 +282,7 @@ quick_menu_title = QUICK MENU
 quick_menu_tab_states = SAVE STATES
 quick_menu_slot = SLOT
 quick_menu_empty = EMPTY
+quick_menu_unreadable = CAN'T BE READ
 quick_menu_save = SAVE
 quick_menu_load = LOAD
 quick_menu_undo_save = UNDO SAVE

@@ -201,7 +201,8 @@ static void draw_preview(QuickMenu* menu, const QuickMenuState* state, float gri
     }
     else if (!menu->slots[menu->slot].used)
     {
-        const char* empty = piccolo_text(state->strings, Str::quick_menu_empty);
+        const char* empty = piccolo_text(state->strings, menu->slots[menu->slot].unreadable ? Str::quick_menu_unreadable
+                                                                                            : Str::quick_menu_empty);
         float text_x = static_cast<float>(static_cast<int>((grid - retro_ui_text_width(empty)) * 0.5f));
         float text_y = static_cast<float>(static_cast<int>((box_height - retro_ui_font_size()) * 0.5f));
         retro_ui_canvas_text(text_x, text_y, empty, retro_ui_palette()->text_disabled);
@@ -231,6 +232,7 @@ static void draw_slots(QuickMenu* menu, const QuickMenuState* state, float block
     }
     float aspect = picture_aspect(menu);
     const char* empty = piccolo_text(state->strings, Str::quick_menu_empty);
+    const char* unreadable = piccolo_text(state->strings, Str::quick_menu_unreadable);
     for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
         if ((slot - QUICK_MENU_SLOT_FIRST) % SLOT_COLUMNS != 0)
@@ -253,7 +255,7 @@ static void draw_slots(QuickMenu* menu, const QuickMenuState* state, float block
         }
         else if (!menu->slots[slot].used)
         {
-            tile.empty = empty;
+            tile.empty = menu->slots[slot].unreadable ? unreadable : empty;   // not loadable: `used` is false
         }
         // The focused slot is the selection (arrows move it).
         tile.focus = focus_now && selected;

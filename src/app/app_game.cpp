@@ -56,11 +56,21 @@ void set_status(App* app, const char* text)
 // started): its failures always; its successes only when `announce` (Andrés,
 // testing round 3: a hotkey or another device's action, where no menu shows
 // what happened).
+const char* session_message(App* app)
+{
+    Str id = {};
+    if (app->session.message_key[0] != '\0' && piccolo_text_find(app->session.message_key, &id))
+    {
+        return piccolo_text(&app->strings, id);
+    }
+    return app->session.message;
+}
+
 void report_session(App* app, bool ok, bool announce)
 {
     if (!ok || announce)
     {
-        set_status(app, app->session.message);
+        set_status(app, session_message(app));
     }
 }
 
@@ -173,12 +183,11 @@ bool start_game(App* app, const FilePickerChoice* choice)
     app->files.marker_core_path = choice->core_path;
     app->files.marker_content_path = choice->content_path;
     write_running_marker(app);
-    // load_error says why the last core load failed; cleared first so a
-    // failure before the load (an archive that won't extract) isn't read as
-    // an older refusal.
-    app->session.host->load_error = LibretroCoreError::none;
     bool started = core_session_start(&app->session, &app->shell, choice->core_path, choice->content_path);
     update_settings_context(app);
+    // Its save file there but unreadable (permissions): the game runs as new
+    // and the host never writes over the file this session; said below.
+    bool save_unreadable = started && std::strcmp(app->session.message_key, CORE_SESSION_KEY_SAVE_UNREADABLE) == 0;
     if (started)
     {
         rewind_setup_start(&app->game.rewind, &app->session, &app->settings);   // the game's REWIND settings
@@ -196,20 +205,10 @@ bool start_game(App* app, const FilePickerChoice* choice)
         {
             resume_state_on_start(app);
         }
-        // Its save file is there but couldn't be read (permissions): the
-        // game runs as new and the host never writes over the file this
-        // session, so the player is told why the progress is missing.
-        if (libretro_host_save_unreadable(app->session.host))
+        if (save_unreadable)
         {
             set_status(app, piccolo_text(&app->strings, Str::status_save_unreadable));
         }
-    }
-    if (!started && app->session.host->load_error == LibretroCoreError::already_loaded)
-    {
-        // The core library is already loaded in this app (another host runs
-        // it): the reason in piccolo's words instead of "see the log".
-        std::snprintf(app->session.message, sizeof(app->session.message), "%s",
-                      piccolo_text(&app->strings, Str::core_error_already_loaded));
     }
     if (!started)
     {

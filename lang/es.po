@@ -1474,6 +1474,10 @@ msgctxt "quick_menu_empty"
 msgid "EMPTY"
 msgstr "VACÍO"
 
+msgctxt "quick_menu_unreadable"
+msgid "CAN'T BE READ"
+msgstr "NO SE PUEDE LEER"
+
 msgctxt "quick_menu_save"
 msgid "SAVE"
 msgstr "GUARDAR"

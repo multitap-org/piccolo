@@ -53,6 +53,9 @@ struct AppGame
 bool game_running(const App* app);
 bool text_input_pending(const App* app);
 void set_status(App* app, const char* text);
+// What the core session last said, in piccolo's words when its message_key
+// names a string (core errors, unreadable save or state), else its English.
+const char* session_message(App* app);
 void report_session(App* app, bool ok, bool announce);
 
 // Pause

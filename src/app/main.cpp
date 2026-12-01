@@ -284,7 +284,7 @@ static bool app_frame(App* app)
     {
         // The core shut down on its own: a proper end (its state can't be saved any more).
         app_game_ending(app);
-        set_status(app, app->session.message);
+        set_status(app, session_message(app));
         app_game_ended(app);
     }
 
