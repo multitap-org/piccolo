@@ -630,7 +630,7 @@ setting_window_remember = REMEMBER WINDOW SIZE AND POSITION
 setting_window_remember_help = Start where and how big the window was last time. (Some desktops, like Wayland ones, place windows themselves.)
 
 # Setting values
-value_language_auto = AUTOMATIC (SYSTEM)
+value_language_auto = AUTO
 value_language_english = ENGLISH
 value_language_spanish = ESPAÑOL
 value_aspect_core = CORE PROVIDED

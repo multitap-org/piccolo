@@ -995,8 +995,8 @@ msgid "Start where and how big the window was last time. (Some desktops, like Wa
 msgstr "Empezar donde y del tamaño que tenía la ventana la última vez. (Algunos escritorios, como los de Wayland, ubican las ventanas ellos mismos.)"
 
 msgctxt "value_language_auto"
-msgid "AUTOMATIC (SYSTEM)"
-msgstr "AUTOMÁTICO (SISTEMA)"
+msgid "AUTO"
+msgstr "AUTO"
 
 msgctxt "value_aspect_core"
 msgid "CORE PROVIDED"
