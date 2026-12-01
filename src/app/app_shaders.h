@@ -54,7 +54,7 @@ void update_shader_stages(App* app, ViewportFilter filter);
 // The slow preset question
 bool shader_check_asking(const App* app);
 void shader_check_answer(App* app, ShaderCheckChoice choice);
-void shader_check_end_for_game(App* app);
+void shader_check_end(App* app);
 void measure_shader_check(App* app);
 
 // The preset picker

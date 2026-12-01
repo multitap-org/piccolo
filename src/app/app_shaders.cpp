@@ -196,7 +196,7 @@ void shader_check_answer(App* app, ShaderCheckChoice choice)
 // must come BEFORE update_settings_context switches the core and game layers,
 // or the revert would write the old preset into the new game's settings
 // (widget_left's own revert then finds the check stopped and does nothing).
-void shader_check_end_for_game(App* app)
+void shader_check_end(App* app)
 {
     if (shader_check_asking(app))
     {
