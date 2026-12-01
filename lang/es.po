@@ -3957,8 +3957,8 @@ msgid "OFF"
 msgstr "DESC."
 
 msgctxt "ports_out"
-msgid "OUT"
-msgstr "SIN PUERTO"
+msgid "DISABLED"
+msgstr "DESACTIVADOS"
 
 msgctxt "ports_title"
 msgid "DEVICES"
