@@ -12,6 +12,7 @@
 #include <SDL3/SDL.h>
 
 #include "build_target.h"
+#include "device_pick.h"
 #include "host_fs.h"
 #include "input_bindings.h"
 #include "input_devices.h"
@@ -325,7 +326,8 @@ void share_pair(App* app, bool internet)
     {
         return;
     }
-    app->share.pair_window.selected = internet ? -1 : app->share.share_window.found_selected;
+    app->share.pair_window.selected =
+        internet ? -1 : device_pick_found_row(&app->share.status, &app->share.share_window.pick);
     app->share.pair_window.enter_selected = internet;
     PairWindowAction pair_action = {};
     pair_action.press = PairWindowPress::pair;

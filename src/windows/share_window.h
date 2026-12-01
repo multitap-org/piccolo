@@ -44,7 +44,8 @@
 // PAIR is app_share.cpp's: it opens TOOLS > PAIR.
 //
 // The window keeps only what it shows: whether it is open, the pick in the
-// list of piccolos to connect to, and the two checkboxes.
+// list of piccolos to connect to (by address or key, device_pick.h), and the
+// two checkboxes.
 
 #include <cstdint>
 #include <string>
@@ -54,6 +55,7 @@
 #include "net_share.h"
 #include "net_share_folders.h"
 #include "net_share_link.h"
+#include "device_pick.h"
 #include "share_browser.h"
 
 #include "retro_ui_font.h"
@@ -75,10 +77,12 @@ struct ShareWindow
 {
     bool      open = false;
 
-    // Connecting (the other side, while no piccolo is connected with FILE TRANSFER granted).
-    int32_t found_selected = -1;     // in the link's found list
-    int32_t paired_selected = -1;    // in the link's paired list: across the internet (through the beacon)
-    bool    invite_selected = false; // pair across the internet: we type the code the other shows (GENERATE PAIRING CODE)
+    // Connecting (the other side, while no piccolo is connected with FILE
+    // TRANSFER granted): a piccolo on this network, a paired one across the
+    // internet (through the beacon), or ENTER A CODE (pair across the
+    // internet: we type the code the other shows, GENERATE PAIRING CODE).
+    // Held by address or key, not by row: the lists change while shown.
+    DevicePick pick;
 
     bool      with_companions = true;      // WITH ITS SAVE AND N STATES
     bool      mirror_folders = true;       // MIRROR FOLDER STRUCTURE (the caller's, from the setting)
@@ -95,7 +99,7 @@ struct ShareWindowState
 enum class ShareWindowPress
 {
     none,
-    connect,         // CONNECT: to found / paired_selected, or INVITE's code across the internet
+    connect,         // CONNECT: to the picked piccolo (never one known not to give us FILE TRANSFER)
     pair,            // PAIR on a piccolo we aren't paired with: TOOLS > PAIR on it
     pair_internet,   // PAIR on "another network": TOOLS > PAIR across the internet
     disconnect,      // DISCONNECT
@@ -134,7 +138,7 @@ struct ShareWindowAction
 enum class ShareWindowRequest
 {
     none,
-    pair,            // open TOOLS > PAIR on found_selected (on the LAN)
+    pair,            // open TOOLS > PAIR on the picked piccolo (on the LAN)
     pair_internet,   // open TOOLS > PAIR across the internet
 };
 

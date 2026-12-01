@@ -218,14 +218,6 @@ static Str refusal_text(NetClientRefusal refusal)
 // The other side while no piccolo is connected with FILE TRANSFER
 // granted: the piccolos on this network, the code (only the first time) and
 // CONNECT; or, connected without it, what to ask for there.
-// A piccolo on the LAN we paired with: the link says so by key (an older one
-// that sends no key id is never "paired" here: PAIR stays offered, and a
-// device that does know us just welcomes the pairing).
-static bool found_is_paired(const NetShareLinkStatus* link, int32_t index)
-{
-    return link->found[static_cast<size_t>(index)].paired;
-}
-
 static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, const PaneLayout* layout,
                          const Localization* strings, ShareWindowAction* action)
 {
@@ -256,22 +248,19 @@ static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, co
     else
     {
         retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::share_found), 0.0f);
-        if (window->found_selected >= static_cast<int32_t>(link->found.size()))
-        {
-            window->found_selected = -1;
-        }
+        // Where the pick is in the lists as they are now (-1: elsewhere, or
+        // its device left: share_window_apply drops it).
+        int32_t found_row = device_pick_found_row(link, &window->pick);
+        int32_t paired_row = device_pick_paired_row(link, &window->pick);
         for (size_t i = 0; i < link->found.size(); i++)
         {
             char address[64] = {};
             net_address_to_text(link->found[i].address, address, sizeof(address));
             char label[160] = {};
             std::snprintf(label, sizeof(label), "%s  %s", link->found[i].name.c_str(), address);
-            if (retro_ui_list_item(static_cast<uint32_t>(i), label, window->found_selected == static_cast<int32_t>(i),
-                                   nullptr))
+            if (retro_ui_list_item(static_cast<uint32_t>(i), label, found_row == static_cast<int32_t>(i), nullptr))
             {
-                window->found_selected = static_cast<int32_t>(i);
-                window->paired_selected = -1;
-                window->invite_selected = false;
+                window->pick = device_pick_found(link, static_cast<int32_t>(i));
             }
         }
         if (link->found.empty())
@@ -280,10 +269,6 @@ static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, co
         }
         // The piccolos paired before, reached through the beacon when they
         // aren't on this network (Andrés, 2026-11-21).
-        if (window->paired_selected >= static_cast<int32_t>(link->paired.size()))
-        {
-            window->paired_selected = -1;
-        }
         if (!link->paired.empty())
         {
             retro_ui_spacing();
@@ -298,12 +283,10 @@ static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, co
                 }
                 char label[160] = {};
                 std::snprintf(label, sizeof(label), "%s  %s", link->paired[i].c_str(), state);
-                if (retro_ui_list_item(static_cast<uint32_t>(1000 + i), label,
-                                       window->paired_selected == static_cast<int32_t>(i), nullptr))
+                if (retro_ui_list_item(static_cast<uint32_t>(1000 + i), label, paired_row == static_cast<int32_t>(i),
+                                       nullptr))
                 {
-                    window->paired_selected = static_cast<int32_t>(i);
-                    window->found_selected = -1;
-                    window->invite_selected = false;
+                    window->pick = device_pick_paired(link, static_cast<int32_t>(i));
                 }
             }
         }
@@ -312,11 +295,10 @@ static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, co
         // PAIRING CODE, which waits for us on the beacon.
         retro_ui_spacing();
         retro_ui_push_id("invite");
-        if (retro_ui_list_item(0, piccolo_text(strings, Str::share_pair_internet), window->invite_selected, nullptr))
+        bool code_picked = window->pick.kind == DevicePickKind::code;
+        if (retro_ui_list_item(0, piccolo_text(strings, Str::share_pair_internet), code_picked, nullptr))
         {
-            window->invite_selected = true;
-            window->found_selected = -1;
-            window->paired_selected = -1;
+            window->pick = device_pick_code();
         }
         retro_ui_pop_id();
         retro_ui_item_tooltip(piccolo_text(strings, Str::share_pair_internet_help));
@@ -325,13 +307,19 @@ static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, co
         // A piccolo we aren't paired with (on this network, or "another
         // network"): PAIR opens TOOLS > PAIR on it, the one place pairing
         // happens (Andrés, 2026-11-22). A paired one: CONNECT.
-        bool unpaired = window->invite_selected ||
-                        (window->found_selected >= 0 && !found_is_paired(link, window->found_selected));
-        retro_ui_begin_disabled((window->found_selected < 0 && window->paired_selected < 0 && !window->invite_selected) ||
-                                connecting);
+        // (An older piccolo that sends no key id is never "paired" here:
+        // PAIR stays offered, and a device that does know us just welcomes
+        // the pairing.)
+        bool unpaired = code_picked || (found_row >= 0 && !link->found[static_cast<size_t>(found_row)].paired);
+        // A paired one whose last word was no FILE TRANSFER for us: CONNECT
+        // grey and why (Andrés, 2026-11-30: "piccolo no deberia conectar si
+        // no tenemos el permiso, ponerle gris está bien").
+        bool denied = device_pick_denies_share(link, &window->pick);
+        bool nothing = found_row < 0 && paired_row < 0 && !code_picked;
+        retro_ui_begin_disabled(nothing || connecting || denied);
         if (retro_ui_button(piccolo_text(strings, unpaired ? Str::pair_button : Str::share_connect)))
         {
-            if (window->invite_selected)
+            if (code_picked)
             {
                 action->press = ShareWindowPress::pair_internet;
             }
@@ -348,6 +336,10 @@ static void draw_connect(ShareWindow* window, const NetShareLinkStatus* link, co
         if (connecting)
         {
             retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::share_connecting), 0.0f);
+        }
+        else if (denied)
+        {
+            retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::share_not_granted), 0.0f);
         }
         else if (link->refusal != NetClientRefusal::none)
         {
@@ -747,6 +739,8 @@ ShareWindowRequest share_window_apply(ShareWindow* window, ShareBrowser* browser
         share_browser_copies(browser, false, window->with_companions, window->mirror_folders, &copies);
     }
     share_browser_answer_conflict(browser, action->answer, &copies);
+    // A picked piccolo that left the list (or was forgotten) is no longer picked.
+    device_pick_follow(&window->pick, status);
     if (!net_share_link_started(link))
     {
         return ShareWindowRequest::none;   // nothing to connect, copy or cancel on
@@ -766,15 +760,21 @@ ShareWindowRequest share_window_apply(ShareWindow* window, ShareBrowser* browser
         // Across the internet through BEACON SERVER (whatever INTERNET says:
         // that switch is about being reachable here, not reaching others).
         net_share_link_set_beacon(link, beacon);
-        if (window->found_selected >= 0 && static_cast<size_t>(window->found_selected) < status->found.size())
+        // Never to a device known not to give us FILE TRANSFER (the button
+        // is grey then; the status may have changed since it was drawn).
+        if (device_pick_denies_share(status, &window->pick))
+        {
+            break;
+        }
+        if (window->pick.kind == DevicePickKind::found)
         {
             // A device that knows us welcomes us; pairing with a new one is
             // the PAIR window's (the press above opens it instead).
-            net_share_link_connect(link, status->found[static_cast<size_t>(window->found_selected)].address, false);
+            net_share_link_connect(link, window->pick.address, false);
         }
-        else if (window->paired_selected >= 0)
+        else if (device_pick_paired_row(status, &window->pick) >= 0)
         {
-            net_share_link_connect_paired(link, static_cast<uint32_t>(window->paired_selected));
+            net_share_link_connect_paired(link, static_cast<uint32_t>(device_pick_paired_row(status, &window->pick)));
         }
         break;
     case ShareWindowPress::disconnect:
