@@ -248,6 +248,7 @@ set(PICCOLO_SOURCES
     src/windows/share_window.cpp
     src/net/share_paths.cpp
     src/net/share_browser.cpp
+    src/net/device_pick.cpp
     src/net/pairing.cpp
     src/net/speed_summary.cpp
     src/net/core_update_all.cpp
@@ -641,6 +642,17 @@ if(MULTITAP_BUILD_TESTS)
              COMMAND piccolo_share_browser_test "${CMAKE_CURRENT_BINARY_DIR}/share_browser_test")
     set_tests_properties(piccolo_share_browser PROPERTIES
         PASS_REGULAR_EXPRESSION "share browser: all checks passed"
+        FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+
+    # The pick in FILE TRANSFER's and PAIR's device lists, held by address or key while the lists move,
+    # and a paired device known not to give us FILE TRANSFER; no GUI, no network.
+    add_executable(piccolo_device_pick_test tools/device_pick_test.cpp src/net/device_pick.cpp)
+    target_include_directories(piccolo_device_pick_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
+    target_link_libraries(piccolo_device_pick_test PRIVATE frontend_net)
+    multitap_set_project_flags(piccolo_device_pick_test)
+    add_test(NAME piccolo_device_pick COMMAND piccolo_device_pick_test)
+    set_tests_properties(piccolo_device_pick PROPERTIES
+        PASS_REGULAR_EXPRESSION "device pick: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The speed test's summary of SETTINGS > NETWORK (best clean rate per device, a lower step = a new test), no GUI.
