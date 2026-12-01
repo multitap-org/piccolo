@@ -11,7 +11,7 @@
 //            70 ms and opens in 180 ms.
 //
 // SETTINGS > INTERFACE > EFFECTS turns them all off, or each one. Pure CPU, no clock of
-// its own: the caller passes the time (tools/screen_effects_test.cpp).
+// its own: the caller passes the time (tests/screen_effects_test.cpp).
 
 #include <cstdint>
 

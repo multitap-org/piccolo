@@ -14,7 +14,7 @@
 // names, and FILE TRANSFER drops these files (state_undo_is_undo_file).
 //
 // Paths are the state file's (libretro_host_state_path); everything here is
-// files only, no core, so tools/state_undo_test.cpp checks it. Not a hot path.
+// files only, no core, so tests/state_undo_test.cpp checks it. Not a hot path.
 
 #include <string>
 

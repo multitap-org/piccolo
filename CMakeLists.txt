@@ -559,18 +559,18 @@ if(MULTITAP_BUILD_TESTS)
                          PASS_REGULAR_EXPRESSION "gl presets: all [0-9]+ load, run and come out even"
                          FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
-    add_executable(piccolo_ui_mode_test tools/ui_mode_test.cpp)
+    add_executable(piccolo_ui_mode_test tests/ui_mode_test.cpp)
     target_link_libraries(piccolo_ui_mode_test PRIVATE piccolo_logic)
     multitap_set_project_flags(piccolo_ui_mode_test)
     add_test(NAME piccolo_ui_mode COMMAND piccolo_ui_mode_test)
     set_tests_properties(piccolo_ui_mode PROPERTIES
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
-    add_executable(piccolo_settings_view_test tools/settings_view_test.cpp)
+    add_executable(piccolo_settings_view_test tests/settings_view_test.cpp)
     target_link_libraries(piccolo_settings_view_test PRIVATE piccolo_logic)
     multitap_set_project_flags(piccolo_settings_view_test)
     add_test(NAME piccolo_settings_view COMMAND piccolo_settings_view_test)
-    add_executable(piccolo_theme_settings_test tools/theme_settings_test.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp)
+    add_executable(piccolo_theme_settings_test tests/theme_settings_test.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp)
     target_link_libraries(piccolo_theme_settings_test PRIVATE piccolo_logic retroui host_common SDL3::SDL3)
     multitap_set_project_flags(piccolo_theme_settings_test)
     add_test(NAME piccolo_theme_settings COMMAND piccolo_theme_settings_test
@@ -582,7 +582,7 @@ if(MULTITAP_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "settings view: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
-    add_executable(piccolo_screen_effects_test tools/screen_effects_test.cpp)
+    add_executable(piccolo_screen_effects_test tests/screen_effects_test.cpp)
     target_link_libraries(piccolo_screen_effects_test PRIVATE piccolo_logic)
     multitap_set_project_flags(piccolo_screen_effects_test)
     add_test(NAME piccolo_screen_effects COMMAND piccolo_screen_effects_test)
@@ -590,7 +590,7 @@ if(MULTITAP_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "screen effects: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
-    add_executable(piccolo_recent_games_test tools/recent_games_test.cpp src/settings/recent_games.cpp)
+    add_executable(piccolo_recent_games_test tests/recent_games_test.cpp src/settings/recent_games.cpp)
     target_include_directories(piccolo_recent_games_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_recent_games_test PRIVATE frontend_libretro)
     multitap_set_project_flags(piccolo_recent_games_test)
@@ -600,7 +600,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The CONTINUE card's model: which card for which files, its record, the dates.
-    add_executable(piccolo_continue_card_test tools/continue_card_test.cpp src/settings/continue_card.cpp)
+    add_executable(piccolo_continue_card_test tests/continue_card_test.cpp src/settings/continue_card.cpp)
     target_include_directories(piccolo_continue_card_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_continue_card_test PRIVATE host_common)
     multitap_set_project_flags(piccolo_continue_card_test)
@@ -611,7 +611,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # UNDO SAVE STATE's files: the slot and its undo swapped, no core.
-    add_executable(piccolo_state_undo_test tools/state_undo_test.cpp src/settings/state_undo.cpp)
+    add_executable(piccolo_state_undo_test tests/state_undo_test.cpp src/settings/state_undo.cpp)
     target_include_directories(piccolo_state_undo_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_state_undo_test PRIVATE host_common)
     multitap_set_project_flags(piccolo_state_undo_test)
@@ -622,7 +622,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # How controls are named (the DVR's hints, INPUT): layouts, SDL's labels, the font's glyphs. No SDL.
-    add_executable(piccolo_button_names_test tools/button_names_test.cpp src/ui/button_names.cpp)
+    add_executable(piccolo_button_names_test tests/button_names_test.cpp src/ui/button_names.cpp)
     target_include_directories(piccolo_button_names_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_button_names_test PRIVATE frontend_common retroui_font)
     multitap_set_project_flags(piccolo_button_names_test)
@@ -633,7 +633,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # FILE TRANSFER's target paths (MIRROR FOLDER STRUCTURE), no GUI.
-    add_executable(piccolo_share_paths_test tools/share_paths_test.cpp src/net/share_paths.cpp)
+    add_executable(piccolo_share_paths_test tests/share_paths_test.cpp src/net/share_paths.cpp)
     target_include_directories(piccolo_share_paths_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_share_paths_test PRIVATE frontend_net)
     multitap_set_project_flags(piccolo_share_paths_test)
@@ -643,7 +643,7 @@ if(MULTITAP_BUILD_TESTS)
 
     # FILE TRANSFER's browser (panes, a game's saves and states, grey marks, conflicts, copies), no GUI.
     # This side is read from folders made under the scratch folder.
-    add_executable(piccolo_share_browser_test tools/share_browser_test.cpp src/net/share_browser.cpp
+    add_executable(piccolo_share_browser_test tests/share_browser_test.cpp src/net/share_browser.cpp
                    src/net/share_paths.cpp src/settings/state_undo.cpp)
     target_include_directories(piccolo_share_browser_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_share_browser_test PRIVATE frontend_net host_common)
@@ -655,7 +655,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The speed test's summary of SETTINGS > NETWORK (best clean rate per device, a lower step = a new test), no GUI.
-    add_executable(piccolo_speed_summary_test tools/speed_summary_test.cpp src/net/speed_summary.cpp)
+    add_executable(piccolo_speed_summary_test tests/speed_summary_test.cpp src/net/speed_summary.cpp)
     target_include_directories(piccolo_speed_summary_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_speed_summary_test PRIVATE frontend_net)
     multitap_set_project_flags(piccolo_speed_summary_test)
@@ -665,7 +665,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # TOOLS > CORES' UPDATE ALL (the listing filter, the next core, the job's steps), no GUI and no network.
-    add_executable(piccolo_core_update_all_test tools/core_update_all_test.cpp src/net/core_update_all.cpp)
+    add_executable(piccolo_core_update_all_test tests/core_update_all_test.cpp src/net/core_update_all.cpp)
     target_include_directories(piccolo_core_update_all_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_core_update_all_test PRIVATE frontend_libretro host_common)
     multitap_set_project_flags(piccolo_core_update_all_test)
@@ -676,14 +676,14 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # platform.h's functions (the local time), no GUI.
-    add_executable(piccolo_platform_test tools/platform_test.cpp src/platform/platform.cpp)
+    add_executable(piccolo_platform_test tests/platform_test.cpp src/platform/platform.cpp)
     target_include_directories(piccolo_platform_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_platform_test PRIVATE SDL3::SDL3)
     multitap_set_project_flags(piccolo_platform_test)
     add_test(NAME piccolo_platform COMMAND piccolo_platform_test)
 
     # The rewind's setup (REWIND settings to the history's configuration, AUTO's verdict), no GUI and no core.
-    add_executable(piccolo_rewind_setup_test tools/rewind_setup_test.cpp src/settings/rewind_setup.cpp)
+    add_executable(piccolo_rewind_setup_test tests/rewind_setup_test.cpp src/settings/rewind_setup.cpp)
     target_include_directories(piccolo_rewind_setup_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_rewind_setup_test PRIVATE piccolo_logic frontend_libretro retroui host_common SDL3::SDL3)
     multitap_set_project_flags(piccolo_rewind_setup_test)
@@ -693,7 +693,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.
-    add_executable(piccolo_pairing_test tools/pairing_test.cpp src/net/pairing.cpp)
+    add_executable(piccolo_pairing_test tests/pairing_test.cpp src/net/pairing.cpp)
     target_include_directories(piccolo_pairing_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_pairing_test PRIVATE piccolo_logic frontend_net)   # piccolo_logic: Str
     multitap_set_project_flags(piccolo_pairing_test)
@@ -703,7 +703,7 @@ if(MULTITAP_BUILD_TESTS)
 
     # REMOTE PLAY's guest-link session (its preparing time-out, the card's refresh, ending, GUESTS / ROLE), no GUI.
     # The card's upload fails at once without PICCOLO_GUEST_CARD (no HTTP): no beacon is needed.
-    add_executable(piccolo_guest_session_test tools/guest_session_test.cpp src/net/guest_session.cpp
+    add_executable(piccolo_guest_session_test tests/guest_session_test.cpp src/net/guest_session.cpp
                    src/net/guest_card.cpp src/platform/clipboard.cpp)
     target_include_directories(piccolo_guest_session_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_guest_session_test PRIVATE frontend_net)
@@ -714,7 +714,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # SET / BIND ALL and the macro recorder (their steps, time-outs and conversion), no GUI and no SDL.
-    add_executable(piccolo_bind_capture_test tools/bind_capture_test.cpp src/input/bind_capture.cpp)
+    add_executable(piccolo_bind_capture_test tests/bind_capture_test.cpp src/input/bind_capture.cpp)
     target_include_directories(piccolo_bind_capture_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_bind_capture_test PRIVATE frontend_common)
     multitap_set_project_flags(piccolo_bind_capture_test)
@@ -724,7 +724,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # HOLD START TO REMAP's decision (its countdown, hold, answers, what keeping the RetroPad writes), no GUI and no SDL.
-    add_executable(piccolo_remap_prompt_test tools/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp)
+    add_executable(piccolo_remap_prompt_test tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp)
     target_include_directories(piccolo_remap_prompt_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_remap_prompt_test PRIVATE frontend_common retroui_font)
     multitap_set_project_flags(piccolo_remap_prompt_test)
@@ -734,7 +734,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The touch pad as a router device (plugging, AUTO hiding, the RetroPad handed over), no GUI and no SDL window.
-    add_executable(piccolo_touch_device_test tools/touch_device_test.cpp src/input/touch_device.cpp)
+    add_executable(piccolo_touch_device_test tests/touch_device_test.cpp src/input/touch_device.cpp)
     target_include_directories(piccolo_touch_device_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_touch_device_test PRIVATE frontend_common retroui_font)
     multitap_set_project_flags(piccolo_touch_device_test)
@@ -744,7 +744,7 @@ if(MULTITAP_BUILD_TESTS)
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # What a finished MAP CONTROLLER writes into the profile (mapping, type, roles, L4 / R4 names), no GUI and no SDL.
-    add_executable(piccolo_map_result_test tools/map_result_test.cpp src/input/map_result.cpp)
+    add_executable(piccolo_map_result_test tests/map_result_test.cpp src/input/map_result.cpp)
     target_include_directories(piccolo_map_result_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_map_result_test PRIVATE frontend_common)
     multitap_set_project_flags(piccolo_map_result_test)
@@ -753,7 +753,7 @@ if(MULTITAP_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "map result: all checks passed"
         FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
-    add_executable(piccolo_macro_recorder_test tools/macro_recorder_test.cpp src/input/macro_recorder.cpp)
+    add_executable(piccolo_macro_recorder_test tests/macro_recorder_test.cpp src/input/macro_recorder.cpp)
     target_include_directories(piccolo_macro_recorder_test PRIVATE ${PICCOLO_SOURCE_FOLDERS})
     target_link_libraries(piccolo_macro_recorder_test PRIVATE frontend_common)
     multitap_set_project_flags(piccolo_macro_recorder_test)

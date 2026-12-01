@@ -2,7 +2,7 @@
 
 // What has piccolo's screen and input: one mode at a time (docs/design-notes.md,
 // "UI modes" and "What pauses a core", decided 2026-11-21). No ImGui and no
-// SDL here, so the rules can be tested alone (tools/ui_mode_test.cpp);
+// SDL here, so the rules can be tested alone (tests/ui_mode_test.cpp);
 // app_ui_modes.cpp opens and closes the windows themselves.
 //
 //   GAME        the game has the input (the on-screen pad too).
