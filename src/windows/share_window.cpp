@@ -732,11 +732,11 @@ ShareWindowRequest share_window_apply(ShareWindow* window, ShareBrowser* browser
     std::vector<ShareCopy> copies;
     if (action->copy_to_remote)
     {
-        share_browser_copies(browser, true, window->with_companions, window->mirror_folders, &copies);
+        share_browser_copies(browser, true, window->with_companions, window->mirror_folders, false, &copies);
     }
     if (action->copy_to_local)
     {
-        share_browser_copies(browser, false, window->with_companions, window->mirror_folders, &copies);
+        share_browser_copies(browser, false, window->with_companions, window->mirror_folders, false, &copies);
     }
     share_browser_answer_conflict(browser, action->answer, &copies);
     // A picked piccolo that left the list (or was forgotten) is no longer picked.

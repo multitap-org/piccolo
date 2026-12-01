@@ -13,19 +13,26 @@ std::string share_browser_child(const std::string* path, const std::string* name
     return path->empty() ? *name : *path + "/" + *name;
 }
 
+// A new listing (or none yet): nothing picked in it.
+static void pane_unpick(SharePane* pane)
+{
+    pane->selected = -1;
+    pane->picked.assign(pane->entries.size(), 0);
+}
+
 static void go_up(SharePane* pane)
 {
     size_t slash = pane->path.rfind('/');
     pane->path = slash == std::string::npos ? std::string() : pane->path.substr(0, slash);
     pane->stale = true;
-    pane->selected = -1;
+    pane_unpick(pane);
 }
 
 static void go_to(SharePane* pane, const std::string* path)
 {
     pane->path = *path;
     pane->stale = true;
-    pane->selected = -1;
+    pane_unpick(pane);
 }
 
 NetShareKind share_browser_root_kind(const std::vector<NetShareEntry>* roots, const std::string* path)
@@ -144,9 +151,9 @@ static void companions_start(ShareBrowser* browser, bool remote, const NetShareF
             companions->folders.push_back((*roots)[i].name);
         }
     }
-    if (remote || local_folders == nullptr)
+    if ((remote && !browser->right_here) || local_folders == nullptr)
     {
-        return;
+        return;   // the other device's: a listing at a time
     }
     std::vector<NetShareEntry> entries;
     while (!companions->folders.empty())
@@ -238,7 +245,7 @@ void share_browser_reset_remote(ShareBrowser* browser)
 
 bool share_browser_remote_wants_list(ShareBrowser* browser, bool shown, std::string* path)
 {
-    if (!shown || browser->remote_asked)
+    if (!shown || browser->remote_asked || browser->right_here)
     {
         return false;
     }
@@ -292,11 +299,28 @@ void share_browser_set_remote_list(ShareBrowser* browser, const char* path, NetS
     pane->status = status;
     pane->entries = *entries;
     drop_undo_files(&pane->entries);
-    pane->selected = -1;
+    pane_unpick(pane);
     browser->same_stale = true;
     if (pane->path.empty() && status == NetShareStatus::ok)
     {
         browser->remote_roots = *entries;   // its shared folders, for the combo while it's browsed further in
+    }
+}
+
+// A pane of this piccolo listed from its folders.
+static void list_here(ShareBrowser* browser, SharePane* pane, const NetShareFolders* local_folders)
+{
+    pane->stale = false;
+    pane->waiting = false;
+    net_share_list(local_folders, "", &browser->local_roots);
+    pane->status = net_share_list(local_folders, pane->path.c_str(), &pane->entries);
+    drop_undo_files(&pane->entries);
+    pane_unpick(pane);
+    browser->same_stale = true;
+    if (pane->status != NetShareStatus::ok && !pane->path.empty())
+    {
+        std::string top;
+        go_to(pane, &top);   // gone meanwhile: back to the shared folders
     }
 }
 
@@ -305,18 +329,14 @@ void share_browser_update(ShareBrowser* browser, const NetShareFolders* local_fo
     bool connected = link != nullptr && link->state == NetShareLinkState::ready && (link->caps & NET_CAP_SHARE) != 0;
     if (browser->local.stale && local_folders != nullptr)
     {
-        browser->local.stale = false;
-        net_share_list(local_folders, "", &browser->local_roots);
-        browser->local.status = net_share_list(local_folders, browser->local.path.c_str(), &browser->local.entries);
-        drop_undo_files(&browser->local.entries);
-        browser->local.selected = -1;
-        browser->same_stale = true;
-        if (browser->local.status != NetShareStatus::ok && !browser->local.path.empty())
-        {
-            std::string top;
-            go_to(&browser->local, &top);   // gone meanwhile: back to the shared folders
-        }
+        list_here(browser, &browser->local, local_folders);
     }
+    if (browser->right_here && browser->remote.stale && local_folders != nullptr)
+    {
+        list_here(browser, &browser->remote, local_folders);
+        browser->remote_roots = browser->local_roots;
+    }
+    connected = connected || browser->right_here;
 
     if (browser->same_stale)
     {
@@ -352,20 +372,81 @@ void share_browser_select(ShareBrowser* browser, bool remote, int32_t index, con
 {
     SharePane* pane = remote ? &browser->remote : &browser->local;
     pane->selected = index;
+    pane->picked.assign(pane->entries.size(), 0);
+    if (index >= 0 && static_cast<size_t>(index) < pane->entries.size())
+    {
+        pane->picked[static_cast<size_t>(index)] = 1;
+    }
     companions_start(browser, remote, local_folders);
 }
 
-// --- Copies -----------------------------------------------------------------
-
-static const NetShareEntry* selected_file(const SharePane* pane)
+void share_browser_pick(ShareBrowser* browser, bool remote, int32_t index, SharePickMode mode,
+                        const NetShareFolders* local_folders)
 {
-    if (pane->selected < 0 || static_cast<size_t>(pane->selected) >= pane->entries.size())
+    SharePane* pane = remote ? &browser->remote : &browser->local;
+    browser->focus_remote = remote;
+    if (index < 0 || static_cast<size_t>(index) >= pane->entries.size() || mode == SharePickMode::only)
     {
-        return nullptr;
+        share_browser_select(browser, remote, index, local_folders);
+        return;
     }
-    const NetShareEntry* entry = &pane->entries[static_cast<size_t>(pane->selected)];
-    return entry->kind == NetShareKind::file ? entry : nullptr;
+    pane->picked.resize(pane->entries.size(), 0);
+    size_t at = static_cast<size_t>(index);
+    if (mode == SharePickMode::toggle)
+    {
+        pane->picked[at] = pane->picked[at] != 0 ? 0 : 1;
+    }
+    else
+    {
+        size_t from = pane->selected >= 0 ? static_cast<size_t>(pane->selected) : at;
+        size_t low = from < at ? from : at;
+        size_t high = from < at ? at : from;
+        for (size_t i = 0; i < pane->picked.size(); i++)
+        {
+            pane->picked[i] = i >= low && i <= high ? 1 : 0;
+        }
+    }
+    if (mode == SharePickMode::toggle || pane->selected < 0)
+    {
+        pane->selected = index;   // a range keeps where it started
+    }
+    companions_start(browser, remote, local_folders);
+    if (!share_browser_companions_for(browser, remote))
+    {
+        browser->companions = ShareCompanions();   // looked up for the entry selected only
+    }
 }
+
+static bool entry_picked(const SharePane* pane, size_t i)
+{
+    return i < pane->picked.size() && pane->picked[i] != 0;
+}
+
+uint32_t share_browser_picked_count(const ShareBrowser* browser, bool remote)
+{
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    uint32_t count = 0;
+    for (size_t i = 0; i < pane->entries.size(); i++)
+    {
+        count += entry_picked(pane, i) ? 1u : 0u;
+    }
+    return count;
+}
+
+void share_browser_picked_paths(const ShareBrowser* browser, bool remote, std::vector<std::string>* paths)
+{
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    paths->clear();
+    for (size_t i = 0; i < pane->entries.size(); i++)
+    {
+        if (entry_picked(pane, i))
+        {
+            paths->push_back(share_browser_child(&pane->path, &pane->entries[i].name));
+        }
+    }
+}
+
+// --- Copies -----------------------------------------------------------------
 
 // The game's saves and states go into the other side's SAVES and STATES,
 // under the same core folder (made there when missing): mirrored, with
@@ -393,63 +474,74 @@ static void queue_companions(const ShareBrowser* browser, bool to_remote, std::v
     }
 }
 
-// What the copy of the selected file from `from` to the other side needs:
-// the file, where it goes (to the same path in the other side's shared
-// folder of its kind, or into the folder open in the other pane:
-// share_paths.h), and whether its saves and states go along. False: it can't
-// be copied now.
+// The copies of the picked files from one side to the other: each to the
+// same path in the other side's shared folder of its kind, or into the folder
+// open in the other pane (share_paths.h); `along`: a lone game's saves and
+// states go too. False: it can't be copied now (nothing picked, a folder
+// picked, nowhere to put one, the other side being listed, or the saves and
+// states still being looked for).
 static bool copy_plan(const ShareBrowser* browser, bool to_remote, bool with_companions, bool mirror_folders,
-                      const NetShareEntry** file, std::string* from_path, std::string* target, bool* along)
+                      std::vector<ShareCopy>* planned, bool* along)
 {
     const SharePane* from = to_remote ? &browser->local : &browser->remote;
     const SharePane* to = to_remote ? &browser->remote : &browser->local;
     const std::vector<NetShareEntry>* from_roots = to_remote ? &browser->local_roots : &browser->remote_roots;
     const std::vector<NetShareEntry>* to_roots = to_remote ? &browser->remote_roots : &browser->local_roots;
-    *file = selected_file(from);
-    if (*file == nullptr)
+    planned->clear();
+    for (size_t i = 0; i < from->entries.size(); i++)
     {
-        return false;
+        if (!entry_picked(from, i))
+        {
+            continue;
+        }
+        const NetShareEntry* file = &from->entries[i];
+        if (file->kind != NetShareKind::file)
+        {
+            return false;   // a folder is its files, one by one
+        }
+        ShareCopy copy;
+        copy.to_remote = to_remote;
+        copy.here = browser->right_here;
+        copy.from = share_browser_child(&from->path, &file->name);
+        copy.size = file->size;
+        copy.mtime = file->mtime;
+        if (!share_paths_target(mirror_folders, from_roots, to_roots, &copy.from, &to->path, &copy.to))
+        {
+            return false;
+        }
+        planned->push_back(copy);
     }
-    *from_path = share_browser_child(&from->path, &(*file)->name);
-    if (!share_paths_target(mirror_folders, from_roots, to_roots, from_path, &to->path, target))
-    {
-        return false;
-    }
-    // With its saves and states: wait until they've all been found.
-    *along = with_companions && companions_for(browser, !to_remote, from);
-    return !to->waiting && !(*along && share_browser_companions_looking(&browser->companions));
+    // With its saves and states (one game picked): wait until they've all been found.
+    *along = with_companions && planned->size() == 1 && companions_for(browser, !to_remote, from);
+    return !planned->empty() && !to->waiting && !(*along && share_browser_companions_looking(&browser->companions));
 }
 
 bool share_browser_can_copy(const ShareBrowser* browser, bool to_remote, bool with_companions, bool mirror_folders)
 {
-    const NetShareEntry* file = nullptr;
-    std::string from_path;
-    std::string target;
+    std::vector<ShareCopy> planned;
     bool along = false;
-    return copy_plan(browser, to_remote, with_companions, mirror_folders, &file, &from_path, &target, &along);
+    return copy_plan(browser, to_remote, with_companions, mirror_folders, &planned, &along);
 }
 
 bool share_browser_copies(const ShareBrowser* browser, bool to_remote, bool with_companions, bool mirror_folders,
-                          std::vector<ShareCopy>* copies)
+                          bool move, std::vector<ShareCopy>* copies)
 {
-    const NetShareEntry* file = nullptr;
-    std::string from_path;
-    std::string target;
+    std::vector<ShareCopy> planned;
     bool along = false;
-    if (!copy_plan(browser, to_remote, with_companions, mirror_folders, &file, &from_path, &target, &along))
+    if (!copy_plan(browser, to_remote, with_companions, mirror_folders, &planned, &along))
     {
         return false;
     }
-    ShareCopy copy;
-    copy.to_remote = to_remote;
-    copy.from = from_path;
-    copy.to = target;
-    copy.size = file->size;
-    copy.mtime = file->mtime;
-    copies->push_back(copy);
+    size_t first = copies->size();
+    copies->insert(copies->end(), planned.begin(), planned.end());
     if (along)
     {
         queue_companions(browser, to_remote, copies);
+    }
+    for (size_t i = first; i < copies->size(); i++)
+    {
+        (*copies)[i].here = browser->right_here;
+        (*copies)[i].move = move;
     }
     return true;
 }
@@ -506,4 +598,207 @@ void share_browser_answer_conflict(ShareBrowser* browser, ShareAnswer answer, st
         browser->conflicts.clear();
         break;
     }
+}
+
+// --- FILE MANAGER: the panes ------------------------------------------------
+
+void share_browser_set_focus(ShareBrowser* browser, bool remote)
+{
+    browser->focus_remote = remote;
+}
+
+void share_browser_set_right_here(ShareBrowser* browser, bool here)
+{
+    share_browser_reset_remote(browser);
+    browser->right_here = here;
+    browser->delete_asked.clear();
+}
+
+bool share_browser_pane_here(const ShareBrowser* browser, bool remote)
+{
+    return !remote || browser->right_here;
+}
+
+void share_browser_folders_changed(ShareBrowser* browser)
+{
+    std::string top;
+    go_to(&browser->local, &top);
+    if (browser->right_here)
+    {
+        go_to(&browser->remote, &top);
+    }
+    browser->companions = ShareCompanions();
+    browser->delete_asked.clear();
+    browser->same_stale = true;
+}
+
+// --- FILE MANAGER: rename, delete, new folder --------------------------------
+
+// The one picked entry of the pane (-1: none, or more than one).
+static int32_t lone_pick(const SharePane* pane)
+{
+    int32_t found = -1;
+    for (size_t i = 0; i < pane->entries.size(); i++)
+    {
+        if (entry_picked(pane, i))
+        {
+            if (found >= 0)
+            {
+                return -1;
+            }
+            found = static_cast<int32_t>(i);
+        }
+    }
+    return found;
+}
+
+ShareNameProblem share_browser_name_problem(const ShareBrowser* browser, bool remote, const std::string* name,
+                                            bool renaming)
+{
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    return share_name_problem(name, &pane->entries, renaming ? lone_pick(pane) : -1);
+}
+
+bool share_browser_can_rename(const ShareBrowser* browser, bool remote)
+{
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    return !pane->path.empty() && !pane->waiting && lone_pick(pane) >= 0;
+}
+
+static ShareOp op_in(const ShareBrowser* browser, bool remote, LocalOpKind kind, const std::string* path)
+{
+    ShareOp op;
+    op.here = share_browser_pane_here(browser, remote);
+    op.kind = kind;
+    op.path = *path;
+    return op;
+}
+
+// "SAVES/mGBA/Fusion.state1.png" with the stem "Fusion" -> the same folder,
+// "<stem>.state1.png".
+static std::string with_stem(const std::string* path, const std::string* old_stem, const std::string* stem)
+{
+    size_t slash = path->rfind('/');
+    size_t name_at = slash == std::string::npos ? 0 : slash + 1;
+    return path->substr(0, name_at) + *stem + path->substr(name_at + old_stem->size());
+}
+
+bool share_browser_rename(const ShareBrowser* browser, bool remote, const std::string* name,
+                          std::vector<ShareOp>* ops)
+{
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    if (!share_browser_can_rename(browser, remote) ||
+        share_browser_name_problem(browser, remote, name, true) != ShareNameProblem::none)
+    {
+        return false;
+    }
+    int32_t index = lone_pick(pane);
+    std::string path = share_browser_child(&pane->path, &pane->entries[static_cast<size_t>(index)].name);
+    ShareOp op = op_in(browser, remote, LocalOpKind::rename, &path);
+    op.to = share_browser_child(&pane->path, name);
+    ops->push_back(op);
+    // Its saves and states, when it's the game they were all found for
+    // (Andrés, 2026-12-01: rename-companions).
+    const ShareCompanions* companions = &browser->companions;
+    if (pane->entries[static_cast<size_t>(index)].kind != NetShareKind::file ||
+        !companions_for(browser, remote, pane) || share_browser_companions_looking(companions))
+    {
+        return true;
+    }
+    size_t dot = name->rfind('.');
+    std::string stem = dot == std::string::npos || dot == 0 ? *name : name->substr(0, dot);
+    if (stem == companions->stem)
+    {
+        return true;   // only the extension changed: the core still finds them
+    }
+    for (size_t i = 0; i < companions->files.size(); i++)
+    {
+        ShareOp along = op_in(browser, remote, LocalOpKind::rename, &companions->files[i].path);
+        along.to = with_stem(&along.path, &companions->stem, &stem);
+        ops->push_back(along);
+    }
+    return true;
+}
+
+bool share_browser_can_make_folder(const ShareBrowser* browser, bool remote)
+{
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    return !pane->path.empty() && !pane->waiting && pane->status == NetShareStatus::ok;
+}
+
+bool share_browser_make_folder(const ShareBrowser* browser, bool remote, const std::string* name,
+                               std::vector<ShareOp>* ops)
+{
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    if (!share_browser_can_make_folder(browser, remote) ||
+        share_browser_name_problem(browser, remote, name, false) != ShareNameProblem::none)
+    {
+        return false;
+    }
+    std::string path = share_browser_child(&pane->path, name);
+    ops->push_back(op_in(browser, remote, LocalOpKind::make_folder, &path));
+    return true;
+}
+
+bool share_browser_can_delete(const ShareBrowser* browser, bool remote)
+{
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    return !pane->path.empty() && !pane->waiting && share_browser_picked_count(browser, remote) > 0;
+}
+
+void share_browser_ask_delete(ShareBrowser* browser, bool remote, bool with_companions)
+{
+    browser->delete_asked.clear();
+    if (!share_browser_can_delete(browser, remote))
+    {
+        return;
+    }
+    std::vector<std::string> paths;
+    share_browser_picked_paths(browser, remote, &paths);
+    for (size_t i = 0; i < paths.size(); i++)
+    {
+        browser->delete_asked.push_back(op_in(browser, remote, LocalOpKind::remove, &paths[i]));
+    }
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    const ShareCompanions* companions = &browser->companions;
+    if (with_companions && paths.size() == 1 && companions_for(browser, remote, pane) &&
+        !share_browser_companions_looking(companions))
+    {
+        for (size_t i = 0; i < companions->files.size(); i++)
+        {
+            browser->delete_asked.push_back(op_in(browser, remote, LocalOpKind::remove, &companions->files[i].path));
+        }
+    }
+}
+
+void share_browser_answer_delete(ShareBrowser* browser, bool yes, std::vector<ShareOp>* ops)
+{
+    if (yes)
+    {
+        ops->insert(ops->end(), browser->delete_asked.begin(), browser->delete_asked.end());
+    }
+    browser->delete_asked.clear();
+}
+
+ShareOp share_browser_move_source(const ShareBrowser* browser, const ShareCopy* copy)
+{
+    ShareOp op;
+    // From this piccolo when it went to the other side, or when both ends are here.
+    (void)browser;
+    op.here = copy->to_remote || copy->here;
+    op.kind = LocalOpKind::remove;
+    op.path = copy->from;
+    return op;
+}
+
+void share_browser_op_done(ShareBrowser* browser, NetShareStatus status, const std::string* message)
+{
+    if (status == NetShareStatus::ok)
+    {
+        browser->local.stale = true;
+        browser->remote.stale = true;
+        browser->companions = ShareCompanions();
+        return;
+    }
+    browser->message = *message;
 }

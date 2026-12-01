@@ -251,7 +251,7 @@ static void check_local(const std::string* folder)
     browser.remote.stale = false;
     std::vector<ShareCopy> copies;
     check(share_browser_can_copy(&browser, true, true, true), "the arrow to the other side can be used");
-    check(share_browser_copies(&browser, true, true, true, &copies), "copies built");
+    check(share_browser_copies(&browser, true, true, true, false, &copies), "copies built");
     std::string game_from = gba + "/Metroid Fusion.gba";
     std::string game_to = "ROMS/gba/Metroid Fusion.gba";
     check(copies.size() == 5 && copies[0].from == game_from && copies[0].to == game_to && copies[0].to_remote &&
@@ -266,18 +266,18 @@ static void check_local(const std::string* folder)
 
     // Without its saves and states, and with MIRROR FOLDER STRUCTURE off.
     copies.clear();
-    check(share_browser_copies(&browser, true, false, true, &copies) && copies.size() == 1, "without companions: the game only");
+    check(share_browser_copies(&browser, true, false, true, false, &copies) && copies.size() == 1, "without companions: the game only");
     copies.clear();
-    check(share_browser_copies(&browser, true, true, false, &copies) && copies.size() == 5 &&
+    check(share_browser_copies(&browser, true, true, false, false, &copies) && copies.size() == 5 &&
               copies[0].to == "ROMS/old/Metroid Fusion.gba",
           "mirror off: the game goes into the folder open there");
     check(has_copy(&copies, &save_path, &save_to), "mirror off: the saves still go by path");
     copies.clear();
     browser.remote.path.clear();
-    check(!share_browser_can_copy(&browser, true, true, false) && !share_browser_copies(&browser, true, true, false, &copies) &&
+    check(!share_browser_can_copy(&browser, true, true, false) && !share_browser_copies(&browser, true, true, false, false, &copies) &&
               copies.empty(),
           "mirror off, nothing open there: nowhere to copy");
-    check(share_browser_copies(&browser, true, true, true, &copies) && copies[0].to == game_to,
+    check(share_browser_copies(&browser, true, true, true, false, &copies) && copies[0].to == game_to,
           "mirror on, nothing open there: mirrored");
     copies.clear();
 
@@ -291,19 +291,19 @@ static void check_local(const std::string* folder)
     browser.companions.folders.clear();
     // A file that's no game's: no companions go along.
     share_browser_select(&browser, false, find_entry(&browser.local, "Metroid Fusion Extra.gba"), &folders);
-    check(share_browser_copies(&browser, true, true, true, &copies) && copies.size() == 2,
+    check(share_browser_copies(&browser, true, true, true, false, &copies) && copies.size() == 2,
           "the other game's own save goes with it");
     copies.clear();
     // No file selected.
-    browser.local.selected = -1;
-    check(!share_browser_can_copy(&browser, true, true, true) && !share_browser_copies(&browser, true, true, true, &copies),
+    share_browser_select(&browser, false, -1, &folders);
+    check(!share_browser_can_copy(&browser, true, true, true) && !share_browser_copies(&browser, true, true, true, false, &copies),
           "no file selected: nothing to copy");
     // A folder isn't copied.
     browser.local.path.clear();
     update(&browser, &folders);
     browser.local.stale = true;
     update(&browser, &folders);
-    browser.local.selected = 0;
+    share_browser_select(&browser, false, 0, &folders);
     check(!share_browser_can_copy(&browser, true, true, true), "a folder selected isn't copied");
 }
 
@@ -405,14 +405,14 @@ static void check_remote()
     browser.local.path = "roms/here";
     browser.local.stale = false;
     std::vector<ShareCopy> copies;
-    check(share_browser_copies(&browser, false, true, true, &copies) && copies.size() == 5 && !copies[0].to_remote &&
+    check(share_browser_copies(&browser, false, true, true, false, &copies) && copies.size() == 5 && !copies[0].to_remote &&
               copies[0].from == "ROMS/gba/Metroid Fusion.gba" && copies[0].to == "roms/gba/Metroid Fusion.gba",
           "to this side, mirrored");
     std::string from = "STATES/mGBA/Metroid Fusion.state2";
     std::string to = "STATES/mGBA/Metroid Fusion.state2";
     check(has_copy(&copies, &from, &to), "its states come along");
     copies.clear();
-    check(share_browser_copies(&browser, false, true, false, &copies) && copies[0].to == "roms/here/Metroid Fusion.gba",
+    check(share_browser_copies(&browser, false, true, false, false, &copies) && copies[0].to == "roms/here/Metroid Fusion.gba",
           "to this side, into the folder open");
 
     // A lookup interrupted by a listing that fails: the folder is skipped.
@@ -568,6 +568,161 @@ static void check_conflicts()
     check(browser.local.stale && browser.remote.stale, "a finished copy lists both sides again");
 }
 
+static bool has_op(const std::vector<ShareOp>* ops, LocalOpKind kind, const char* path, const char* to)
+{
+    for (size_t i = 0; i < ops->size(); i++)
+    {
+        const ShareOp* op = &(*ops)[i];
+        if (op->kind == kind && op->path == path && (to == nullptr || op->to == to))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// FILE MANAGER (2026-12-01): focus, several picks, both panes on this
+// piccolo, the changes it builds (rename with the saves and states, DELETE
+// asked first, new folder), MOVE, and back to the top when SETTINGS changes.
+static void check_file_manager(const std::string* folder)
+{
+    NetShareFolders folders;
+    NetShareFolderPaths paths;
+    paths.games.push_back(*folder + "/roms");
+    paths.saves = *folder + "/saves";
+    paths.states = *folder + "/states";
+    net_share_set_folders(&folders, &paths);
+
+    ShareBrowser browser;
+    share_browser_set_right_here(&browser, true);
+    update(&browser, &folders);
+    std::string path;
+    check(!browser.remote.stale && browser.remote.entries.size() == browser.local_roots.size() &&
+              browser.remote_roots.size() == browser.local_roots.size(),
+          "THIS PICCOLO on the right: listed from our folders");
+    check(!share_browser_remote_wants_list(&browser, true, &path), "nothing asked over the network");
+    check(share_browser_pane_here(&browser, true) && share_browser_pane_here(&browser, false), "both panes here");
+
+    std::string games = root_name(&browser.local_roots, NetShareKind::games);
+    std::string gba = games + "/gba";
+    share_browser_go_to(&browser, false, &gba);
+    share_browser_go_to(&browser, true, &games);
+    update(&browser, &folders);
+
+    // Picks: a click, Ctrl, Shift; the pane clicked takes the focus.
+    int32_t fusion = find_entry(&browser.local, "Metroid Fusion.gba");
+    int32_t extra = find_entry(&browser.local, "Metroid Fusion Extra.gba");
+    share_browser_set_focus(&browser, true);
+    share_browser_pick(&browser, false, fusion, SharePickMode::only, &folders);
+    check(!browser.focus_remote, "a click on the left gives it the focus");
+    check(share_browser_picked_count(&browser, false) == 1 && browser.companions.game == gba + "/Metroid Fusion.gba",
+          "one game picked, its saves and states found");
+    share_browser_pick(&browser, false, extra, SharePickMode::toggle, &folders);
+    check(share_browser_picked_count(&browser, false) == 2, "Ctrl adds one");
+    share_browser_pick(&browser, false, extra, SharePickMode::toggle, &folders);
+    check(share_browser_picked_count(&browser, false) == 1, "Ctrl again takes it out");
+    share_browser_pick(&browser, false, 0, SharePickMode::only, &folders);
+    share_browser_pick(&browser, false, static_cast<int32_t>(browser.local.entries.size()) - 1, SharePickMode::range,
+                       &folders);
+    check(share_browser_picked_count(&browser, false) == browser.local.entries.size(), "Shift picks the range");
+
+    // COPY of several files, here: no saves and states with more than one.
+    share_browser_pick(&browser, false, fusion, SharePickMode::only, &folders);
+    share_browser_pick(&browser, false, extra, SharePickMode::toggle, &folders);
+    std::vector<ShareCopy> copies;
+    std::string fusion_from = gba + "/Metroid Fusion.gba";
+    std::string fusion_to = games + "/Metroid Fusion.gba";
+    check(share_browser_copies(&browser, true, true, false, false, &copies) && copies.size() == 2 && copies[0].here &&
+              !copies[0].move && has_copy(&copies, &fusion_from, &fusion_to),
+          "two files copied into the folder open on the right, here");
+    copies.clear();
+    check(share_browser_copies(&browser, true, true, false, true, &copies) && copies.size() == 2 && copies[1].move,
+          "MOVE marks them");
+    ShareOp source = share_browser_move_source(&browser, &copies[0]);
+    check(source.here && source.kind == LocalOpKind::remove && source.path == copies[0].from,
+          "a confirmed MOVE deletes the original here");
+    ShareCopy fetched;
+    fetched.to_remote = false;
+    fetched.from = "ROMS/x.gba";
+    check(!share_browser_move_source(&browser, &fetched).here, "a MOVE from the other piccolo deletes there");
+
+    // RENAME: one entry, not at the top; a game takes its saves and states.
+    check(!share_browser_can_rename(&browser, false), "RENAME with two picked: grey");
+    share_browser_pick(&browser, false, fusion, SharePickMode::only, &folders);
+    check(share_browser_can_rename(&browser, false), "RENAME with one picked");
+    std::string taken = "metroid fusion extra.gba";
+    std::vector<ShareOp> ops;
+    check(share_browser_name_problem(&browser, false, &taken, true) == ShareNameProblem::exists &&
+              !share_browser_rename(&browser, false, &taken, &ops) && ops.empty(),
+          "not to a name taken");
+    std::string name = "Fusion.gba";
+    check(share_browser_rename(&browser, false, &name, &ops) && ops.size() == 5 && ops[0].here,
+          "the game and its save, two states and a picture");
+    std::string saves = root_name(&browser.local_roots, NetShareKind::saves);
+    std::string states = root_name(&browser.local_roots, NetShareKind::states);
+    check(has_op(&ops, LocalOpKind::rename, (gba + "/Metroid Fusion.gba").c_str(), (gba + "/Fusion.gba").c_str()) &&
+              has_op(&ops, LocalOpKind::rename, (saves + "/mGBA/Metroid Fusion.srm").c_str(),
+                     (saves + "/mGBA/Fusion.srm").c_str()) &&
+              has_op(&ops, LocalOpKind::rename, (states + "/mGBA/Metroid Fusion.state1.png").c_str(),
+                     (states + "/mGBA/Fusion.state1.png").c_str()),
+          "each to the new name");
+    ops.clear();
+    name = "Metroid Fusion.agb";
+    check(share_browser_rename(&browser, false, &name, &ops) && ops.size() == 1,
+          "only the extension changed: the saves and states stay");
+    ops.clear();
+
+    // NEW FOLDER: inside a shared folder, a name not taken.
+    name = "new";
+    check(share_browser_make_folder(&browser, false, &name, &ops) && ops.size() == 1 &&
+              ops[0].kind == LocalOpKind::make_folder && ops[0].path == gba + "/new",
+          "a new folder in the folder open");
+    name = ".hidden";
+    check(!share_browser_make_folder(&browser, false, &name, &ops) && ops.size() == 1, "not a hidden name");
+    ops.clear();
+
+    // DELETE: asked first, with the saves and states when ticked.
+    share_browser_ask_delete(&browser, false, true);
+    check(browser.delete_asked.size() == 5 && browser.delete_asked[0].kind == LocalOpKind::remove,
+          "DELETE lists the game, its save and states");
+    share_browser_answer_delete(&browser, false, &ops);
+    check(ops.empty() && browser.delete_asked.empty(), "NO deletes nothing");
+    share_browser_ask_delete(&browser, false, false);
+    check(browser.delete_asked.size() == 1, "without its saves and states: the game alone");
+    share_browser_answer_delete(&browser, true, &ops);
+    check(ops.size() == 1 && ops[0].path == gba + "/Metroid Fusion.gba" && browser.delete_asked.empty(),
+          "YES gives the deletes");
+    ops.clear();
+
+    // At the top: the shared folders are SETTINGS' to change.
+    std::string top;
+    share_browser_go_to(&browser, true, &top);
+    update(&browser, &folders);
+    share_browser_pick(&browser, true, 0, SharePickMode::only, &folders);
+    check(browser.focus_remote && !share_browser_can_rename(&browser, true) && !share_browser_can_delete(&browser, true) &&
+              !share_browser_can_make_folder(&browser, true),
+          "no RENAME / DELETE / NEW FOLDER among the shared folders");
+
+    // A change that failed says so; one that worked lists again.
+    std::string said = "THAT NAME IS TAKEN.";
+    share_browser_op_done(&browser, NetShareStatus::exists, &said);
+    check(browser.message == said, "a failed change's message");
+    share_browser_op_done(&browser, NetShareStatus::ok, &said);
+    check(browser.local.stale && browser.remote.stale, "a change done: both panes listed again");
+
+    // SETTINGS changed: both panes here back to the top.
+    share_browser_go_to(&browser, true, &gba);
+    update(&browser, &folders);
+    share_browser_folders_changed(&browser);
+    check(browser.local.path.empty() && browser.remote.path.empty() && browser.local.stale, "back to the top");
+
+    // The other piccolo on the right again: asked over the network.
+    share_browser_set_right_here(&browser, false);
+    check(!browser.right_here && share_browser_remote_wants_list(&browser, true, &path) && path.empty() &&
+              !share_browser_pane_here(&browser, true),
+          "the other piccolo's pane is asked for again");
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -590,6 +745,7 @@ int main(int argc, char** argv)
     check_remote();
     check_same();
     check_conflicts();
+    check_file_manager(&scratch);
     if (g_failures == 0)
     {
         std::printf("share browser: all checks passed\n");
