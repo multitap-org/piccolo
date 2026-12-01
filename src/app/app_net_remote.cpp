@@ -410,8 +410,9 @@ static void net_change_port_device(App* app, uint32_t peer, uint8_t pad, uint32_
 
 // --- Devices ----------------------------------------------------------------
 
-// Who plays on piccolo's ports now (devices): only controllers that joined
-// a port and whose device is connected. `peer` is the device asking (its own
+// Who could play on piccolo's ports now (devices): every controller whose
+// device is connected, on a port or not (ports 0: DEVICES' DISABLED column,
+// where the device can move it from). `peer` is the device asking (its own
 // pads are marked).
 static void net_devices_for(const App* app, uint32_t peer, std::vector<NetDevice>* devices)
 {
@@ -428,7 +429,7 @@ static void net_devices_for(const App* app, uint32_t peer, std::vector<NetDevice
             }
         }
         const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
-        if (ports == 0 || device == nullptr || !device->connected)
+        if (device == nullptr || !device->connected)
         {
             continue;
         }
@@ -458,7 +459,8 @@ static void net_devices_for(const App* app, uint32_t peer, std::vector<NetDevice
     }
 }
 
-// A summary of net_devices_for, compared every loop (no allocation).
+// A summary of net_devices_for, compared every loop (no allocation): a
+// controller leaving its port or joining one changes it, so it is sent again.
 static uint64_t net_devices_summary(const App* app, uint32_t peer)
 {
     uint64_t summary = 1469598103934665603ull;
@@ -471,7 +473,7 @@ static uint64_t net_devices_summary(const App* app, uint32_t peer)
             ports |= input_port_has(&app->input, p, controller) ? (1u << p) : 0u;
         }
         const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
-        if (ports == 0 || device == nullptr || !device->connected)
+        if (device == nullptr || !device->connected)
         {
             continue;
         }
