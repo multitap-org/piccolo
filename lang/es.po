@@ -688,7 +688,7 @@ msgstr "ESCALA"
 
 msgctxt "setting_scaling_help"
 msgid "Integer sizes keep every pixel the same size. Integer (auto): one size up if it goes past the window by at most the % below."
-msgstr "Los tamaños enteros dejan todos los píxeles del mismo tamaño. Entero (auto): un tamaño más si se sale de la ventana como mucho el % de abajo."
+msgstr "Los tamaños enteros dejan todos los píxeles del mismo tamaño. Entero (auto): un tamaño más si se sale de la ventana como mucho el porcentaje de abajo."
 
 msgctxt "setting_max_offscreen"
 msgid "INTEGER (AUTO): MAX OFFSCREEN"
@@ -2628,7 +2628,7 @@ msgstr "Otro botón para la misma acción, en una fila nueva: cualquiera de ello
 
 msgctxt "remap_percent_help"
 msgid "How far this key or button pushes the stick: 20 % walks where 100 % runs."
-msgstr "Cuánto empuja el stick esta tecla o botón: con 20 % se camina, con 100 % se corre."
+msgstr "Cuánto empuja el stick esta tecla o botón: con un 20 %, se camina; con un 100 %, se corre."
 
 msgctxt "input_reset"
 msgid "RESET"

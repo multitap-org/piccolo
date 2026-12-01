@@ -222,10 +222,18 @@ static void check_names()
     check(share_name_problem(&name, &entries, -1) == ShareNameProblem::hidden, "a leading dot");
     name = "..";
     check(share_name_problem(&name, &entries, -1) == ShareNameProblem::reserved, "..");
+    // The platform's reserved names (net_content_part_is_safe): Windows' only there.
     name = "CON";
-    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::reserved, "a Windows device name");
+    ShareNameProblem device = share_name_problem(&name, &entries, -1);
     name = "trailing.";
-    check(share_name_problem(&name, &entries, -1) == ShareNameProblem::reserved, "a trailing dot");
+    ShareNameProblem trailing = share_name_problem(&name, &entries, -1);
+#if defined(_WIN32)
+    check(device == ShareNameProblem::reserved, "a Windows device name");
+    check(trailing == ShareNameProblem::reserved, "a trailing dot");
+#else
+    check(device == ShareNameProblem::none && trailing == ShareNameProblem::none,
+          "Windows' reserved names are fine elsewhere");
+#endif
     name = std::string(SHARE_NAME_MAX + 1, 'a');
     check(share_name_problem(&name, &entries, -1) == ShareNameProblem::too_long, "over 255 bytes");
     name = std::string(SHARE_NAME_MAX, 'a');
