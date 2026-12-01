@@ -42,23 +42,6 @@ option(MULTITAP_GL_ES2             "ImGui's GL backend for GLES 2 (and GLES 2.0 
 # browser build, web/build.sh: WebGL 2; the Android 5 APK, android/build-apk.sh --legacy).
 option(MULTITAP_GPU_VULKAN         "Vulkan in the build (OFF: OpenGL ES only, the browser and the Android 5 APK)" ON)
 
-# The project's CMake helpers (hosts-common's cmake/multitap.cmake), here
-# already for the install folder below and MULTITAP_COPY_PRESETS_SCRIPT: set
-# in hosts-common's own scope they would not reach this file. hosts-common's
-# include of it later does nothing (include_guard).
-include("${CMAKE_CURRENT_SOURCE_DIR}/deps/common/hosts-common/cmake/multitap.cmake")
-
-# Where builds are copied so they're easy to find and run: piccolo's own
-# folder, the same one it uses for its data (frontends-common's app_paths.h;
-# multitap_default_install_dir says where). Empty = don't copy. A git
-# worktree doesn't copy there unless MULTITAP_COPY_FROM_WORKTREE is on
-# (multitap_install_dir_for_checkout): parallel work in worktrees would
-# otherwise overwrite the piccolo the main checkout installed. The copy
-# steps use _piccolo_install.
-multitap_default_install_dir(_piccolo_dir_default piccolo)
-set(MULTITAP_PICCOLO_DIR "${_piccolo_dir_default}" CACHE PATH "Copy piccolo here after building (empty = don't)")
-multitap_install_dir_for_checkout(_piccolo_install "${MULTITAP_PICCOLO_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" piccolo)
-
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 endif()
@@ -153,6 +136,18 @@ endif()
 # ---------------------------------------------------------------------------
 set(MULTITAP_DEPS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps")
 add_subdirectory(deps/common/hosts-common)
+
+# Where builds are copied so they're easy to find and run: piccolo's own
+# folder, the same one it uses for its data (frontends-common's app_paths.h;
+# multitap_default_install_dir says where). Empty = don't copy. A git
+# worktree doesn't copy there unless MULTITAP_COPY_FROM_WORKTREE is on
+# (multitap_install_dir_for_checkout): parallel work in worktrees would
+# otherwise overwrite the piccolo the main checkout installed. The copy
+# steps use _piccolo_install.
+multitap_default_install_dir(_piccolo_dir_default piccolo)
+set(MULTITAP_PICCOLO_DIR "${_piccolo_dir_default}" CACHE PATH "Copy piccolo here after building (empty = don't)")
+multitap_install_dir_for_checkout(_piccolo_install "${MULTITAP_PICCOLO_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" piccolo)
+
 # Test libretro (optional submodule, not cloned by default:
 #   git submodule update --init --recursive --checkout deps/test-libretro
 # ): into piccolo's cores folder, and host-libretro's tests run with it.
