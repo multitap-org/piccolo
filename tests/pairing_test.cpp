@@ -156,9 +156,11 @@ static void test_follow()
     check(pairing.ticks == (event.host.uses & NET_CAPS_ALL), "a signed build gets all it uses");
     check(pairing.try_.caps == NET_CAP_SHARE && pairing.try_.host_key[0] == 7, "done keeps what it gave and its key");
     check(pairing.try_.newly_paired, "done knows it is new");
-    // ...what it lets us use is refreshed while done (from the status: the link passes no caps events).
-    status.caps = NET_CAP_SHARE | NET_CAP_STREAM;
-    pairing_follow(&pairing, &idle_link, &status, NOW + 300);
+    // ...what it lets us use is refreshed while done (by the link's caps events).
+    event = NetClientEvent();
+    event.type = NetClientEventType::caps;
+    event.caps = NET_CAP_SHARE | NET_CAP_STREAM;
+    pairing_take_client_event(&pairing, &event, &status, NOW + 300);
     check(pairing.try_.caps == (NET_CAP_SHARE | NET_CAP_STREAM), "done follows what the device grants");
 
     // ...and an unsigned build gets no FILE TRANSFER or SETTINGS.

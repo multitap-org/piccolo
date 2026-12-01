@@ -101,9 +101,7 @@ Str pairing_try_notice_text(const Pairing* pairing)
 Str pairing_shown_gone_text(const Pairing* pairing)
 {
     // The showing side's words for that notice (as its card).
-    NetPairOffer said;
-    said.notice = pairing->shown_gone;
-    return key_text(net_pair_offer_notice_key(&said), Str::net_pair_timed_out);
+    return key_text(net_pair_notice_key(pairing->shown_gone, NetClientRefusal::none), Str::net_pair_timed_out);
 }
 
 Str pairing_wrong_code_text()
@@ -279,10 +277,6 @@ NetPairTryNews pairing_follow(Pairing* pairing, NetShareLink* link, const NetSha
     if (status == nullptr)
     {
         return result;
-    }
-    if (pairing->try_.step == NetPairStep::done && status->state == NetShareLinkState::ready)
-    {
-        pairing->try_.caps = status->caps;   // what it lets us use, as it changes
     }
     // A device that stopped answering leaves the list: its pick goes with
     // it, so PAIR never asks whichever device took its row.
