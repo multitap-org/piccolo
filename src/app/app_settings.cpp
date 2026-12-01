@@ -39,6 +39,7 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_net.h"
+#include "app_pair.h"
 #include "app_picture.h"
 #include "app_share.h"
 
@@ -373,6 +374,12 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
                 net_share_link_connect_paired(&app->share.link, static_cast<uint32_t>(i));
             }
         }
+    }
+    // DEVICES' PAIR: TOOLS > PAIR, over SETTINGS (app_ui_update starts FILE
+    // TRANSFER's connection for it).
+    if (action->network.pair)
+    {
+        pair_window_open(&app->share.pair_window, &app->share.pairing);
     }
     choose_folder_start(app, action->choose_folder);
     if (action->search_frame_delay)
