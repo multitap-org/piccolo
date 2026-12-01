@@ -77,7 +77,8 @@ struct UiView
 
     // The touch gamepad over the game, the ports' tabs, the HUD.
     OnscreenPadState pad = {};
-    RotateWidgetState rotate = {};      // ROTATE during play on the phone UI (over the pad)
+    HudChip          rotate = {};       // ROTATE during play on the phone UI (over the pad): RotateWidget's chip
+    uint64_t         rotate_now_ms = 0;
     PortsWidgetState ports_tabs = {};
     const HudStack*  hud = nullptr;     // the App's, built this frame
     HudArea          hud_area = {};     // retro pixels

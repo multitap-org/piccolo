@@ -100,7 +100,8 @@ struct DebugPreviewView
     SettingsErrorWindowState settings_error = {};
     FileManagerWindowState file_manager = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
-    RotateWidgetState rotate = {};    // ROTATE during play: the chip, shown (no game behind it)
+    HudChip          rotate = {};     // ROTATE during play: the chip, shown until tapped (no game behind it)
+    uint64_t         rotate_now_ms = 0;
     CoresWindowState cores = {};
 };
 

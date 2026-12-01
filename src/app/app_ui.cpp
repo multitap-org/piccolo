@@ -266,7 +266,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         uint64_t now_ms = SDL_GetTicks();
         rotate_widget_update(&app->input_state.rotate_widget, view->screen_height > view->screen_width,
                              app->phone_ui && game_has_keyboard(app), now_ms);
-        rotate_widget_state(&view->rotate, &app->input_state.rotate_widget, now_ms);
+        view->rotate = app->input_state.rotate_widget.chip;   // a tap hides the copy; actions->rotate the real one
+        view->rotate_now_ms = now_ms;
     }
     // Where the picture is (prepare_game_picture, a moment ago): the pad
     // draws its empty space around it.

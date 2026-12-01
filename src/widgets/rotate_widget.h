@@ -14,26 +14,20 @@
 //
 // Split like every widget: the State functions follow the device and the
 // clock (no GUI), rotate_widget_draw draws the chip and says if it was tapped.
+// The chip itself (its time, its fade, its look) is retroui's HudChip.
 
 #include <cstdint>
 
+#include "hud_chip.h"
 #include "retro_ui_font.h"
 
-constexpr uint64_t ROTATE_WIDGET_SHOWN_MS = 4000;   // the chip stays this long...
-constexpr uint64_t ROTATE_WIDGET_FADE_MS = 500;     // ...the last part of it fading out
+constexpr uint64_t ROTATE_WIDGET_SHOWN_MS = 4000;   // the chip stays this long, fading out at the end (HUD_CHIP_FADE_MS)
 
 struct RotateWidget
 {
-    bool     device_known = false;    // an orientation event came
-    bool     device_upright = false;  // the device as held, last said
-    bool     shown = false;
-    uint64_t since_ms = 0;            // when it appeared
-};
-
-struct RotateWidgetState
-{
-    bool  shown = false;
-    float alpha = 1.0f;   // fading out at the end
+    bool    device_known = false;    // an orientation event came
+    bool    device_upright = false;  // the device as held, last said
+    HudChip chip;                    // shown for ROTATE_WIDGET_SHOWN_MS after a turn
 };
 
 // The device turned (`upright`: held in portrait). `window_upright`: the
@@ -46,8 +40,8 @@ void rotate_widget_device_turned(RotateWidget* widget, bool upright, bool window
 void rotate_widget_update(RotateWidget* widget, bool window_upright, bool playing, uint64_t now_ms);
 // Tapped: it goes (the window turns).
 void rotate_widget_hide(RotateWidget* widget);
-void rotate_widget_state(RotateWidgetState* state, const RotateWidget* widget, uint64_t now_ms);
 
-// The chip, over the game (and over the touch gamepad). True when tapped.
-// `id` unique on the screen (the debug preview draws its own).
-bool rotate_widget_draw(const RotateWidgetState* state, RetroUiFont* pixel_font, const char* id);
+// The chip, over the game (and over the touch gamepad), as it is at
+// `now_ms`: the caller's copy (UiView's), hidden there when tapped. True when
+// tapped. `id` unique on the screen (the debug preview draws its own).
+bool rotate_widget_draw(HudChip* chip, RetroUiFont* pixel_font, const char* id, uint64_t now_ms);

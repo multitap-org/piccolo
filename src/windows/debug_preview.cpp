@@ -628,8 +628,8 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     }
     if (previews->shown == DebugPreview::rotate)
     {
-        view->rotate = {};
-        view->rotate.shown = true;   // until tapped or Escape: no fading here
+        view->rotate_now_ms = SDL_GetTicks();
+        hud_chip_show(&view->rotate, view->rotate_now_ms, 0);   // until tapped or Escape: no fading here
     }
     if (previews->shown == DebugPreview::devices)
     {
@@ -747,7 +747,8 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     }
     else if (view->shown == DebugPreview::rotate)
     {
-        actions->rotate = rotate_widget_draw(&view->rotate, pixel_font, "##rotate_preview");
+        HudChip rotate = view->rotate;
+        actions->rotate = rotate_widget_draw(&rotate, pixel_font, "##rotate_preview", view->rotate_now_ms);
     }
     else if (view->shown == DebugPreview::pad_menu)
     {
