@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "net_trust.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "retro_ui.h"
@@ -514,7 +515,7 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     // hand-edited file, an older version) can always be seen and unticked.
     draw_card_heading(piccolo_text(strings, Str::pair_granted_here), width);
     retro_ui_item_tooltip(piccolo_text(strings, Str::net_device_grants_help));
-    NetCaps choices = (net_caps_ui_kind_uses(record->kind) & state->offers) | record->grants;
+    NetCaps choices = (net_app_kind_uses(record->kind) & state->offers) | record->grants;
     if (choices == 0)
     {
         retro_ui_text(piccolo_text(strings, Str::cap_none));
@@ -562,7 +563,7 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     retro_ui_text_fit(granted, width);
     retro_ui_set_cursor_x(x);
     // CONNECT: FILE TRANSFER with it; greyed when we use nothing there.
-    bool can_connect = state->link_known && (net_caps_ui_kind_offers(record->kind) & state->uses) != 0;
+    bool can_connect = state->link_known && (net_app_kind_offers(record->kind) & state->uses) != 0;
     RetroUiRowButton buttons[2] = {};
     buttons[0].id = "connect";
     buttons[0].label = piccolo_text(strings, Str::net_host_connect);

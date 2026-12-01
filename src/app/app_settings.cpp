@@ -314,7 +314,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     net_window_state(&view->network, &app->settings, &app->strings, network_access, link, app->net.listen_failed,
                      app->net.fingerprint, &app->remote.speed_results,
                      PICCOLO_BROWSER || settings_get_bool(&app->settings, PICCOLO_NET_INTERNET),
-                     net_caps_ui_kind_offers(NetAppKind::piccolo), net_caps_ui_kind_uses(NetAppKind::piccolo));
+                     net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
     if (network_locked)
     {
         net_service_unlock(&app->net_service);

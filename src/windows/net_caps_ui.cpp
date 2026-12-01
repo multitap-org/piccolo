@@ -57,34 +57,6 @@ const char* net_caps_ui_kind(const Localization* strings, NetAppKind kind)
     return piccolo_text(strings, Str::kind_piccolo);
 }
 
-NetCaps net_caps_ui_kind_offers(NetAppKind kind)
-{
-    switch (kind)
-    {
-    case NetAppKind::piccolo:
-        return NET_CAPS_ALL;
-    case NetAppKind::piccoletto:
-        return 0;
-    case NetAppKind::piccolino:
-        return NET_CAP_SHARE | NET_CAP_SETTINGS;
-    }
-    return 0;
-}
-
-NetCaps net_caps_ui_kind_uses(NetAppKind kind)
-{
-    switch (kind)
-    {
-    case NetAppKind::piccolo:
-        return NET_CAP_SHARE | NET_CAP_SETTINGS;
-    case NetAppKind::piccoletto:
-        return NET_CAP_GAMEPAD | NET_CAP_STREAM | NET_CAP_SETTINGS;
-    case NetAppKind::piccolino:
-        return 0;
-    }
-    return 0;
-}
-
 bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps choices, bool signed_build,
                             NetCaps* value, NetCaps* asked)
 {

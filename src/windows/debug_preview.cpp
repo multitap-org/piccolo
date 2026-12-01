@@ -4,6 +4,7 @@
 #include "debug_preview.h"
 
 #include "net_caps_ui.h"
+#include "net_trust.h"
 #include "piccolo_text.h"
 
 #include <cstdio>
@@ -282,7 +283,7 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
         std::snprintf(request->name, sizeof(request->name), "%s", PREVIEW_DEVICE_PAIRED);
         request->kind = NetAppKind::piccoletto;
         request->signed_build = false;
-        request->uses = net_caps_ui_kind_uses(NetAppKind::piccoletto) | NET_CAP_SHARE;
+        request->uses = net_app_kind_uses(NetAppKind::piccoletto) | NET_CAP_SHARE;
         request->grants = NET_CAP_GAMEPAD | NET_CAP_STREAM;   // the default ticks for an unsigned build
         std::snprintf(request->code, sizeof(request->code), "%s", PREVIEW_CODE);
         if (which == DebugPreview::pair_code_unsigned)
