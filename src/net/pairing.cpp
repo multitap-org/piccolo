@@ -16,28 +16,14 @@ static void set_notice(Pairing* pairing, PairNotice notice, uint64_t now_ms)
 
 // --- Texts ------------------------------------------------------------------
 
-// The text whose key in strings.txt is `key`, or `fallback`. A plain walk
-// of the table: it is only read while a failure card shows.
-static Str text_for_key(const char* key, Str fallback)
-{
-    const LocalizedString* table = piccolo_strings_table();
-    uint32_t count = text_id(Str::count);
-    for (uint32_t i = 0; i < count; i++)
-    {
-        if (std::strcmp(table[i].key, key) == 0)
-        {
-            return static_cast<Str>(i);
-        }
-    }
-    return fallback;
-}
-
 Str pairing_refusal_text(NetClientRefusal refusal)
 {
     // multitap-net names each refusal's words (net_client_refusal_key:
     // "net_refused_not_paired"), the same keys piccoletto uses; strings.txt
     // has one entry per key (pairing_test checks every refusal finds its own).
-    return text_for_key(net_client_refusal_key(refusal), Str::net_refused_connection);
+    Str text = Str::net_refused_connection;
+    piccolo_text_find(net_client_refusal_key(refusal), &text);
+    return text;
 }
 
 Str pairing_try_refusal_text(NetClientRefusal refusal)

@@ -18,6 +18,11 @@ constexpr uint32_t text_id(Str id)
 // The text for `id` in the current language (English when untranslated).
 const char* piccolo_text(const Localization* strings, Str id);
 
+// The text whose key in strings.txt is `key` (a library's key for its words:
+// net_client_refusal_key, libretro_core_error_key) into `id`. False when
+// strings.txt has no such key. A plain walk of the table: not for every
+// frame of a long list.
+bool piccolo_text_find(const char* key, Str* id);
 // Same for a stored ID; "" for SETTING_NO_TEXT.
 const char* piccolo_text_id(const Localization* strings, uint32_t id);
 

@@ -23,6 +23,8 @@
 
 #include "core_catalog.h"
 #include "core_updater.h"
+#include "libretro_host_peek.h"
+#include "piccolo_strings.h"   // generated: enum class Str (the texts are ids here, no GUI)
 
 // The SHOW switches (settings).
 struct CoresShow
@@ -50,13 +52,21 @@ struct CoreUnusable
 {
     const char* file_name = "";
     // The catalog's own words (English, as the host or the catalog wrote
-    // them: it keeps no reason code yet); "" when it gave none.
+    // them); "" when it gave none. Shown only when `code` has no words of
+    // piccolo's (core_unusable_text).
     const char* reason = "";
+    LibretroCoreError code = LibretroCoreError::none;   // why, as host-libretro tells it
 };
 
 // The catalog's unusable files, in its order (by file name), at most `max`.
 // Returns how many were written.
 int32_t core_update_all_unusable(const CoreCatalog* catalog, CoreUnusable* out, int32_t max);
+
+// piccolo's words for why a core can't be used (strings.txt's
+// core_error_<reason>: host-libretro's libretro_core_error_key) into `text`.
+// False for none and unknown (a reason from a newer version's cache): the
+// catalog's own text says more then, and NOT A USABLE CORE without one.
+bool core_unusable_text(LibretroCoreError code, Str* text);
 
 // A new run: the last error does not stop it.
 void core_update_all_start(CoreUpdateAll* job, CoreUpdater* updater);

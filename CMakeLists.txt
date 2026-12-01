@@ -617,7 +617,7 @@ if(MULTITAP_BUILD_TESTS)
     # TOOLS > CORES' UPDATE ALL (the listing filter, the next core, the job's steps) and CAN'T BE USED,
     # no GUI and no network.
     piccolo_add_test(core_update_all SOURCES tests/core_update_all_test.cpp src/net/core_update_all.cpp
-                     LIBS frontend_libretro host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/core_update_all_test"
+                     LIBS piccolo_logic frontend_libretro host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/core_update_all_test"
                      PASS "core update all: all checks passed")
 
     # platform.h's functions (the local time), no GUI.

@@ -3628,9 +3628,33 @@ msgctxt "cores_unusable_title"
 msgid "CAN'T BE USED"
 msgstr "NO SE PUEDEN USAR"
 
-msgctxt "cores_unusable_no_reason"
-msgid "NOT A USABLE CORE."
-msgstr "NO ES UN CORE USABLE."
+msgctxt "core_error_path_too_long"
+msgid "ITS PATH IS TOO LONG"
+msgstr "SU RUTA ES DEMASIADO LARGA"
+
+msgctxt "core_error_already_loaded"
+msgid "IN USE (RUNNING?): NOT INSPECTED"
+msgstr "EN USO (¿EN MARCHA?): NO SE INSPECCIONÓ"
+
+msgctxt "core_error_cant_load"
+msgid "NOT A LIBRARY THIS SYSTEM CAN LOAD"
+msgstr "NO ES UNA BIBLIOTECA QUE ESTE SISTEMA PUEDA CARGAR"
+
+msgctxt "core_error_missing_symbol"
+msgid "BROKEN CORE: A LIBRETRO FUNCTION IS MISSING"
+msgstr "CORE ROTO: LE FALTA UNA FUNCIÓN DE LIBRETRO"
+
+msgctxt "core_error_api_version"
+msgid "MADE FOR ANOTHER LIBRETRO API VERSION"
+msgstr "HECHO PARA OTRA VERSIÓN DE LA API DE LIBRETRO"
+
+msgctxt "core_error_crashed"
+msgid "IT CRASHED THE APP WHILE IT WAS INSPECTED"
+msgstr "CERRÓ LA APP DE GOLPE MIENTRAS SE INSPECCIONABA"
+
+msgctxt "core_error_unknown"
+msgid "NOT A USABLE CORE"
+msgstr "NO ES UN CORE USABLE"
 
 msgctxt "setting_run_ahead"
 msgid "RUN-AHEAD"

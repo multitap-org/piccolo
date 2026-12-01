@@ -75,6 +75,7 @@ static void test_unusable_listing()
         entry->info.usable = usable[i];
     }
     std::snprintf(catalog->entries[1].info.error, sizeof(catalog->entries[1].info.error), "%s", "a reason");
+    catalog->entries[1].info.error_code = LibretroCoreError::missing_symbol;
     catalog->count = 4;
 
     CoreUnusable unusable[CORE_CATALOG_MAX];
@@ -85,6 +86,8 @@ static void test_unusable_listing()
           "in the catalog's order");
     check(count == 2 && std::strcmp(unusable[0].reason, "a reason") == 0, "the reason is the catalog's");
     check(count == 2 && unusable[1].reason[0] == '\0', "no reason given: empty (the window says its own)");
+    check(count == 2 && unusable[0].code == LibretroCoreError::missing_symbol, "the code is the catalog's");
+    check(count == 2 && unusable[1].code == LibretroCoreError::none, "no code given: none");
     check(core_update_all_unusable(catalog, unusable, 1) == 1, "at most max");
     catalog->count = 0;
     check(core_update_all_unusable(catalog, unusable, CORE_CATALOG_MAX) == 0, "an empty catalog lists none");
@@ -126,8 +129,45 @@ static void test_unusable_scan(const std::string* scratch)
         check(std::strcmp(unusable[1].file_name, "crashed_libretro.so") == 0, "the crashed file is second");
         check(unusable[1].reason[0] != '\0', "the crashed file says why");
         check(std::strcmp(unusable[0].reason, unusable[1].reason) != 0, "each with its own reason");
+        check(unusable[0].code == LibretroCoreError::cant_load, "the broken file: can't be loaded");
+        check(unusable[1].code == LibretroCoreError::crashed, "the crashed file: crashed");
     }
     delete catalog;
+}
+
+// Each reason in piccolo's words (strings.txt has every key host-libretro
+// names); none and unknown leave it to the catalog's text.
+static void test_unusable_texts()
+{
+    struct Expected
+    {
+        LibretroCoreError code;
+        Str               text;
+    };
+    const Expected expected[] = {
+        {LibretroCoreError::path_too_long, Str::core_error_path_too_long},
+        {LibretroCoreError::already_loaded, Str::core_error_already_loaded},
+        {LibretroCoreError::cant_load, Str::core_error_cant_load},
+        {LibretroCoreError::missing_symbol, Str::core_error_missing_symbol},
+        {LibretroCoreError::api_version, Str::core_error_api_version},
+        {LibretroCoreError::crashed, Str::core_error_crashed},
+    };
+    for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++)
+    {
+        Str text = Str::count;
+        check(core_unusable_text(expected[i].code, &text) && text == expected[i].text,
+              libretro_core_error_key(expected[i].code));
+        // The English stays the library's (the log's words, piccoletto's).
+        check(std::strcmp(piccolo_strings_table()[static_cast<size_t>(expected[i].text)].english,
+                          libretro_core_error_english(expected[i].code)) == 0,
+              "the English is host-libretro's");
+    }
+    Str text = Str::count;
+    check(!core_unusable_text(LibretroCoreError::none, &text), "none: no words");
+    check(!core_unusable_text(LibretroCoreError::unknown, &text), "unknown: the catalog's text");
+    check(std::strcmp(piccolo_strings_table()[static_cast<size_t>(Str::core_error_unknown)].english,
+                      libretro_core_error_english(LibretroCoreError::unknown)) == 0,
+          "NOT A USABLE CORE is host-libretro's too");
 }
 
 int main(int argc, char** argv)
@@ -136,6 +176,7 @@ int main(int argc, char** argv)
     host_fs_make_directories(scratch.c_str());
     // CAN'T BE USED doesn't need the downloader.
     test_unusable_listing();
+    test_unusable_texts();
     test_unusable_scan(&scratch);
     if (!core_updater_available())
     {

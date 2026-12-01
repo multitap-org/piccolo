@@ -94,11 +94,17 @@ static void show_phone_dvr(DebugPreviews* previews)
 
 // CORE MANAGER's CAN'T BE USED: one fake file per reason the catalog gives
 // (its words: host-libretro's peek and core_catalog's crash marker).
+// One per reason (each in piccolo's words), then a newer version's reason
+// (the catalog's text) and one with neither (NOT A USABLE CORE).
 static const CoreUnusable PREVIEW_UNUSABLE[] = {
-    {"broken_libretro.so", "not a usable libretro core (can't load it, or a retro_* symbol is missing)"},
-    {"crashy_libretro.so", "crashed the app while it was being inspected"},
-    {"future_libretro.so", "libretro API version 2, we support 1"},
-    {"silent_libretro.so", ""},   // no reason given: the window's own words
+    {"longpath_libretro.so", "path too long", LibretroCoreError::path_too_long},
+    {"running_libretro.so", "already loaded", LibretroCoreError::already_loaded},
+    {"broken_libretro.so", "not a library", LibretroCoreError::cant_load},
+    {"partial_libretro.so", "retro_run missing", LibretroCoreError::missing_symbol},
+    {"future_libretro.so", "libretro API version 2, we support 1", LibretroCoreError::api_version},
+    {"crashy_libretro.so", "crashed the app while it was being inspected", LibretroCoreError::crashed},
+    {"newer_libretro.so", "a reason from a newer piccolo's cache", LibretroCoreError::unknown},
+    {"silent_libretro.so", "", LibretroCoreError::unknown},
 };
 
 // Its list above: one core installed, one not (nothing on disk: both read

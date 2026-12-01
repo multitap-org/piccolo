@@ -100,8 +100,9 @@ static void press(CoresWindowAction* action, bool pressed, CoresWindowPress what
     }
 }
 
-// CAN'T BE USED: each file greyed, under its name, the reason wrapped (it can
-// be long: the catalog's words, not ours).
+// CAN'T BE USED: each file greyed, under its name, the reason wrapped: ours
+// for each code (core_unusable_text), else the catalog's words (they can be
+// long), else NOT A USABLE CORE.
 static void draw_unusable(const CoresWindowState* state)
 {
     if (state->unusable_count == 0)
@@ -113,7 +114,12 @@ static void draw_unusable(const CoresWindowState* state)
     for (int32_t i = 0; i < state->unusable_count; i++)
     {
         const CoreUnusable* core = &state->unusable[i];
-        const char* reason = core->reason[0] != '\0' ? core->reason : piccolo_text(strings, Str::cores_unusable_no_reason);
+        Str text = Str::core_error_unknown;
+        const char* reason = core->reason;
+        if (core_unusable_text(core->code, &text) || reason[0] == '\0')
+        {
+            reason = piccolo_text(strings, text);
+        }
         char line[600];
         std::snprintf(line, sizeof(line), "%s: %s", core->file_name, reason);
         retro_ui_dim_text_wrapped_at(line, 0.0f);
