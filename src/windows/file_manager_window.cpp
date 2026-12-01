@@ -586,12 +586,13 @@ static void draw_line(const ShareBrowser* browser, const ShareTransferLine* line
 
 // --- Drawing: a game's saves and states, the grey legend --------------------
 
-// Under one side: WITH ITS SAVE AND N STATES for the game selected there.
-// False when that side has nothing to show (the legend may go there).
+// Under one side: WITH ITS SAVE AND N STATES for the game picked there
+// alone (with more files picked they don't go along). False when that side
+// has nothing to show (the legend may go there).
 static bool companions_shown(const ShareBrowser* browser, bool remote)
 {
     const ShareCompanions* companions = &browser->companions;
-    return share_browser_companions_for(browser, remote) &&
+    return share_browser_companions_for(browser, remote) && share_browser_picked_count(browser, remote) == 1 &&
            (share_browser_companions_looking(companions) || companions->saves > 0 || companions->states > 0);
 }
 
