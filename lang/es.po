@@ -3497,8 +3497,8 @@ msgid "FORGET"
 msgstr "OLVIDAR"
 
 msgctxt "net_device_forget_help"
-msgid "Unpairs this device: if it's connected now it forgets this piccolo too; either way it has to pair again to connect."
-msgstr "Desvincula este dispositivo: si está conectado ahora también olvida este piccolo; en todo caso tiene que vincularse de nuevo para conectarse."
+msgid "Unpairs this device: if it can be reached now it forgets this piccolo too; either way it has to pair again to connect."
+msgstr "Desvincula este dispositivo: si se le puede contactar ahora también olvida este piccolo; en todo caso tiene que vincularse de nuevo para conectarse."
 
 msgctxt "net_device_disconnect"
 msgid "DISCONNECT"
