@@ -475,7 +475,7 @@ UiDerived app_derive(const App* app)
     facts.background = app->game.android_background;
     // A request pauses once its window shows (in the game it's a card first:
     // no pause until START held opens the window).
-    facts.pairing_request = app->share.pairing.request.active && app->share.pair_window.open;
+    facts.pairing_request = app->share.pairing.offer.request && app->share.pair_window.open;
     return ui_derive(&app->ui, &facts);
 }
 

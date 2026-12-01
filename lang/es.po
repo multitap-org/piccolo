@@ -4780,7 +4780,7 @@ msgctxt "pair_wants"
 msgid "WANTS TO PAIR"
 msgstr "QUIERE VINCULARSE"
 
-msgctxt "pair_wrong_code"
+msgctxt "net_pair_wrong_code"
 msgid "INCORRECT CODE, TYPE THE NEW ONE"
 msgstr "CÓDIGO INCORRECTO, ESCRIBE EL NUEVO"
 
@@ -4816,15 +4816,15 @@ msgctxt "pair_card_accept"
 msgid "TO ACCEPT"
 msgstr "PARA ACEPTAR"
 
-msgctxt "pair_timed_out"
+msgctxt "net_pair_timed_out"
 msgid "PAIRING TIMED OUT"
 msgstr "SE AGOTÓ EL TIEMPO PARA VINCULAR"
 
-msgctxt "pair_failed"
+msgctxt "net_pair_failed"
 msgid "PAIRING FAILED"
 msgstr "NO SE PUDO VINCULAR"
 
-msgctxt "pair_remove_first"
+msgctxt "net_pair_remove_first"
 msgid "REMOVE THIS DEVICE ON IT FIRST"
 msgstr "QUITA ESTE DISPOSITIVO EN ÉL PRIMERO"
 

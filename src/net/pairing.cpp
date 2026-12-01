@@ -1,5 +1,6 @@
 #include "pairing.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -8,98 +9,190 @@
 #include "net_client.h"
 #include "piccolo_text.h"
 
-static void set_notice(Pairing* pairing, PairNotice notice, uint64_t now_ms)
+// The library's clocks are seconds, piccolo's SDL_GetTicks() milliseconds.
+static double seconds(uint64_t ms)
 {
-    pairing->notice = notice;
-    pairing->notice_ms = now_ms;
+    return static_cast<double>(ms) / 1000.0;
+}
+
+static uint64_t milliseconds(double seconds)
+{
+    return seconds > 0.0 ? static_cast<uint64_t>(std::llround(seconds * 1000.0)) : 0;
+}
+
+// --- PAIR A DEVICE's connection ---------------------------------------------
+// NetPairTry reaches FILE TRANSFER's NetShareLink through these (net_pair_flow.h:
+// NetPairLinkCalls). Built for each call that may use them: the link, and
+// BEACON SERVER for ENTER A CODE.
+
+struct PairLink
+{
+    NetShareLink* link = nullptr;
+    const char*   beacon = nullptr;   // nullptr: not pairing through the beacon now
+};
+
+static bool link_connect(void* user, NetAddress address)
+{
+    PairLink* pair_link = static_cast<PairLink*>(user);
+    return net_share_link_started(pair_link->link) && net_share_link_connect(pair_link->link, address, true);
+}
+
+static bool link_pair_beacon(void* user, const char* code)
+{
+    PairLink* pair_link = static_cast<PairLink*>(user);
+    if (!net_share_link_started(pair_link->link))
+    {
+        return false;
+    }
+    if (pair_link->beacon != nullptr)
+    {
+        net_share_link_set_beacon(pair_link->link, pair_link->beacon);   // as FILE TRANSFER does
+    }
+    return net_share_link_pair_beacon(pair_link->link, code);
+}
+
+static bool link_enter_code(void* user, const char* code)
+{
+    PairLink* pair_link = static_cast<PairLink*>(user);
+    return net_share_link_started(pair_link->link) && net_share_link_enter_code(pair_link->link, code);
+}
+
+static void link_close(void* user)
+{
+    PairLink* pair_link = static_cast<PairLink*>(user);
+    if (net_share_link_started(pair_link->link))
+    {
+        net_share_link_disconnect(pair_link->link);
+    }
+}
+
+static NetPairLinkCalls link_calls(PairLink* pair_link)
+{
+    NetPairLinkCalls calls;
+    calls.user = pair_link;
+    calls.connect = link_connect;
+    calls.pair_beacon = link_pair_beacon;
+    calls.enter_code = link_enter_code;
+    calls.close = link_close;
+    return calls;
 }
 
 // --- Texts ------------------------------------------------------------------
 
-Str pairing_refusal_text(NetClientRefusal refusal)
+// The words of a library key; `fallback` for a key strings.txt lacks
+// (pairing_test checks every key the library gives finds its own).
+static Str key_text(const char* key, Str fallback)
 {
-    // multitap-net names each refusal's words (net_client_refusal_key:
-    // "net_refused_not_paired"), the same keys piccoletto uses; strings.txt
-    // has one entry per key (pairing_test checks every refusal finds its own).
-    Str text = Str::net_refused_connection;
-    piccolo_text_find(net_client_refusal_key(refusal), &text);
+    Str text = fallback;
+    piccolo_text_find(key, &text);
     return text;
 }
 
-Str pairing_try_refusal_text(NetClientRefusal refusal)
+Str pairing_refusal_text(NetClientRefusal refusal)
 {
-    // Welcomed without a code by a device whose key we don't have: it still
-    // lists us (a FORGET here it never heard of), so it didn't ask for the
-    // code, and its key can't be trusted without it.
-    if (refusal == NetClientRefusal::unknown_host)
-    {
-        return Str::pair_remove_first;
-    }
-    return pairing_refusal_text(refusal);
+    return key_text(net_client_refusal_key(refusal), Str::net_refused_connection);
 }
 
-Str pairing_notice_text(const Pairing* pairing)
+Str pairing_try_notice_text(const Pairing* pairing)
 {
-    switch (pairing->notice)
-    {
-    case PairNotice::timed_out:
-        return Str::pair_timed_out;
-    case PairNotice::refused:
-        return pairing_try_refusal_text(pairing->refusal);
-    case PairNotice::too_many_wrong:
-        return Str::net_refused_wrong_code;   // the same words the typer gets (piccoletto's too)
-    case PairNotice::forget_here_only:
-        return Str::pair_forget_here_only;
-    case PairNotice::none:
-    case PairNotice::failed:
-        break;
-    }
-    return Str::pair_failed;
+    return key_text(net_pair_try_notice_key(&pairing->try_), Str::net_pair_failed);
 }
 
 Str pairing_shown_gone_text(const Pairing* pairing)
 {
-    if (pairing->shown.gone == PairNotice::too_many_wrong)
+    // The showing side's words for that notice (as its card).
+    NetPairOffer said;
+    said.notice = pairing->shown_gone;
+    return key_text(net_pair_offer_notice_key(&said), Str::net_pair_timed_out);
+}
+
+Str pairing_wrong_code_text()
+{
+    return key_text(net_pair_wrong_code_key(), Str::net_pair_wrong_code);
+}
+
+bool pairing_notice_card(const Pairing* pairing, Str* text, uint64_t* since_ms)
+{
+    // The latest of the three: each side keeps its own until its next start.
+    // (Its words looked up only when asked: a walk of the strings table.)
+    enum class Source : uint8_t
     {
-        return Str::net_refused_wrong_code;   // as its notice
+        none,
+        attempt,
+        offer,
+        forget,
+    };
+    Source source = Source::none;
+    uint64_t latest = 0;
+    if (pairing->try_.notice != NetPairNotice::none)
+    {
+        source = Source::attempt;
+        latest = milliseconds(pairing->try_.notice_at);
     }
-    return Str::pair_timed_out;
+    uint64_t offer_at = milliseconds(pairing->offer.notice_at);
+    if (pairing->offer.notice != NetPairNotice::none && (source == Source::none || offer_at >= latest))
+    {
+        source = Source::offer;
+        latest = offer_at;
+    }
+    if (pairing->forget_notice_ms != 0 && (source == Source::none || pairing->forget_notice_ms >= latest))
+    {
+        source = Source::forget;
+        latest = pairing->forget_notice_ms;
+    }
+    *since_ms = latest;
+    if (text != nullptr && source == Source::attempt)
+    {
+        *text = pairing_try_notice_text(pairing);
+    }
+    else if (text != nullptr && source == Source::offer)
+    {
+        *text = key_text(net_pair_offer_notice_key(&pairing->offer), Str::net_pair_failed);
+    }
+    else if (text != nullptr && source == Source::forget)
+    {
+        *text = Str::pair_forget_here_only;
+    }
+    return source != Source::none;
 }
 
 // --- State ------------------------------------------------------------------
 
+// The try back to its list, its notice kept, the connection untouched.
+static void reset_try(NetPairTry* t)
+{
+    NetPairNotice notice = t->notice;
+    NetClientRefusal refusal = t->refusal;
+    double notice_at = t->notice_at;
+    *t = {};
+    t->notice = notice;
+    t->refusal = refusal;
+    t->notice_at = notice_at;
+}
+
 void pairing_reset_device(Pairing* pairing)
 {
-    pairing->phase = PairDevicePhase::list;
+    reset_try(&pairing->try_);
     pairing_unpick(pairing);
-    pairing->internet = false;
-    pairing->wrong = false;
-    pairing->host_name.clear();
-    pairing->host_kind = NetAppKind::piccolo;
-    pairing->host_signed = false;
-    pairing->host_uses = 0;
-    pairing->given = 0;
     pairing->ticks = 0;
-    pairing->device = -1;
-    std::memset(pairing->device_key, 0, sizeof(pairing->device_key));
-    pairing->newly_paired = false;
-    pairing->connection_started = false;
-    pairing->device_since_ms = 0;
 }
 
 void pairing_reset_for_window(Pairing* pairing)
 {
-    PairRequest request = pairing->request;   // (none while closed: a request opens the window)
-    PairNotice notice = pairing->notice;
-    uint64_t notice_ms = pairing->notice_ms;
-    uint32_t news = pairing->news;
+    NetPairTry kept_try = pairing->try_;
+    NetPairOffer offer = pairing->offer;   // the request (none while closed: a request opens the window) and its notice
+    uint64_t forget_notice_ms = pairing->forget_notice_ms;
     uint32_t forget_seen = pairing->forget_seen;   // (a result already shown stays shown)
+    uint32_t news = pairing->news;
     *pairing = {};
-    pairing->request = request;
-    pairing->notice = notice;
-    pairing->notice_ms = notice_ms;
-    pairing->news = news;
+    reset_try(&kept_try);
+    pairing->try_ = kept_try;
+    pairing->offer = offer;
+    net_pair_offer_end_done(&pairing->offer);
+    pairing->offer.shown_grants = PAIRING_SHOWN_DEFAULT;
+    pairing->forget_notice_ms = forget_notice_ms;
     pairing->forget_seen = forget_seen;
+    pairing->news = news;
 }
 
 void pairing_note_forget(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms)
@@ -111,7 +204,7 @@ void pairing_note_forget(Pairing* pairing, const NetShareLinkStatus* link, uint6
     pairing->forget_seen = link->forget_count;
     if (link->forget_result == NetClientForget::here_only)
     {
-        set_notice(pairing, PairNotice::forget_here_only, now_ms);
+        pairing->forget_notice_ms = now_ms;
     }
 }
 
@@ -129,76 +222,75 @@ static NetCaps default_ticks(NetCaps uses, bool signed_build)
     return ticks;
 }
 
-PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms)
+NetPairTryNews pairing_take_client_event(Pairing* pairing, const NetClientEvent* event,
+                                         const NetShareLinkStatus* status, uint64_t now_ms)
 {
-    if (link == nullptr)
+    NetPairTryNews news = net_pair_try_take(&pairing->try_, event, seconds(now_ms));
+    if (news != NetPairTryNews::paired)
     {
-        return PairingFollowed::nothing;
+        return news;
     }
-    if (pairing->phase == PairDevicePhase::list)
+    const NetPairTry* t = &pairing->try_;
+    pairing->ticks = default_ticks(t->host.uses, t->host_signed);
+    // A device that knew us (paired before): its grants as they are.
+    for (size_t i = 0; !t->newly_paired && status != nullptr && i < status->paired_devices.size(); i++)
     {
-        // A device that stopped answering leaves the list: its pick goes
-        // with it, so PAIR never asks whichever device took its row.
-        if (pairing->picked && pairing_picked(pairing, link) == nullptr)
+        if (std::memcmp(status->paired_devices[i].key, t->host_key, NET_KEY_SIZE) == 0)
         {
-            pairing_unpick(pairing);
-        }
-        return PairingFollowed::nothing;
-    }
-    if (pairing->phase == PairDevicePhase::done)
-    {
-        pairing->given = link->state == NetShareLinkState::ready ? link->caps : pairing->given;
-        return PairingFollowed::nothing;
-    }
-    PairingFollowed followed = PairingFollowed::nothing;
-    // Typing or checking: the outcome, from FILE TRANSFER's connection.
-    if (link->state == NetShareLinkState::connecting)
-    {
-        if (link->code_needed && pairing->phase == PairDevicePhase::checking)
-        {
-            // The code was wrong: the device shows a new one, typed again.
-            pairing->phase = PairDevicePhase::typing;
-            pairing->wrong = true;
-            followed = PairingFollowed::code_wrong;
-        }
-        if (link->code_needed && !link->host_name.empty())
-        {
-            pairing->host_name = link->host_name;   // across the internet: now we know who
+            pairing->ticks = status->paired_devices[i].grants;
         }
     }
-    else if (link->state == NetShareLinkState::ready)
+    return news;
+}
+
+// Which of a frame's answers the window must act on: an end over everything.
+static int32_t news_rank(NetPairTryNews news)
+{
+    switch (news)
     {
-        // Ours: connecting set the state under the link's lock before this
-        // step began, so a ready now is this connection's. Without
-        // newly_paired the device already knew us (paired before).
-        pairing->phase = PairDevicePhase::done;
-        pairing->newly_paired = link->newly_paired;
-        pairing->host_name = link->host_name;
-        pairing->host_kind = link->host_kind;
-        pairing->host_signed = link->host_signed;
-        pairing->host_uses = link->host_uses;
-        pairing->given = link->caps;
-        pairing->device = link->device;
-        std::memcpy(pairing->device_key, link->host_key, NET_KEY_SIZE);
-        pairing->ticks = default_ticks(link->host_uses, link->host_signed);
-        if (!link->newly_paired && link->device >= 0 && static_cast<size_t>(link->device) < link->paired_devices.size())
+    case NetPairTryNews::none:
+        return 0;
+    case NetPairTryNews::code_asked:
+        return 1;
+    case NetPairTryNews::code_wrong:
+        return 2;
+    case NetPairTryNews::paired:
+        return 3;
+    case NetPairTryNews::ended:
+        return 4;
+    }
+    return 0;
+}
+
+NetPairTryNews pairing_follow(Pairing* pairing, NetShareLink* link, const NetShareLinkStatus* status,
+                              uint64_t now_ms)
+{
+    NetPairTryNews result = NetPairTryNews::none;
+    if (net_share_link_started(link))
+    {
+        net_share_link_take_events(link, &pairing->events);
+        for (size_t i = 0; i < pairing->events.size(); i++)
         {
-            pairing->ticks = link->paired_devices[static_cast<size_t>(link->device)].grants;   // as it is
+            NetPairTryNews news = pairing_take_client_event(pairing, &pairing->events[i], status, now_ms);
+            result = news_rank(news) > news_rank(result) ? news : result;
         }
+        pairing->events.clear();
     }
-    else if (pairing->connection_started && link->state == NetShareLinkState::idle)
+    if (status == nullptr)
     {
-        // (Whether a follow saw connecting or not: a refusal can land
-        // between two frames' copies of the status.)
-        // Refused, gone, too many wrong codes, or cancelled on the other
-        // side: the link says which, when it knows.
-        NetClientRefusal refusal = link->refusal;
-        pairing_reset_device(pairing);
-        pairing->refusal = refusal;
-        set_notice(pairing, refusal != NetClientRefusal::none ? PairNotice::refused : PairNotice::failed, now_ms);
-        followed = PairingFollowed::failed;
+        return result;
     }
-    return followed;
+    if (pairing->try_.step == NetPairStep::done && status->state == NetShareLinkState::ready)
+    {
+        pairing->try_.caps = status->caps;   // what it lets us use, as it changes
+    }
+    // A device that stopped answering leaves the list: its pick goes with
+    // it, so PAIR never asks whichever device took its row.
+    if (pairing->try_.step == NetPairStep::list && pairing->picked && pairing_picked(pairing, status) == nullptr)
+    {
+        pairing_unpick(pairing);
+    }
+    return result;
 }
 
 // --- PAIR A DEVICE's presses ------------------------------------------------
@@ -228,62 +320,29 @@ const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLi
 }
 
 // The 5 minutes count from PAIR, the time spent typing included (Andrés,
-// u33-clock): stamped by the press, not by the first follow, which runs
-// only once the window draws. Started first, this side's wait always ends
-// before the other side's request (its clock starts when our ask lands).
-static void start_waiting(Pairing* pairing, uint64_t now_ms)
+// u33-clock): the start's `now` is the press. Started first, this side's
+// wait always ends before the other side's request (its clock starts when
+// our ask lands).
+bool pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link, uint64_t now_ms)
 {
-    pairing->device_since_ms = now_ms;
-}
-
-void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link, uint64_t now_ms)
-{
-    // On this network: the device pops its code up for us to type.
-    pairing->refusal = NetClientRefusal::none;   // a new try: the last one's reason goes
-    pairing->connection_started = false;
-    pairing->internet = false;
-    pairing->phase = PairDevicePhase::typing;
-    pairing->host_name = found->name;
-    pairing->host_kind = found->kind;
-    start_waiting(pairing, now_ms);
-    if (net_share_link_started(link))
-    {
-        pairing->connection_started = net_share_link_connect(link, found->address, true);
-    }
+    PairLink pair_link;
+    pair_link.link = link;
+    NetPairLinkCalls calls = link_calls(&pair_link);
+    return net_pair_try_start_device(&pairing->try_, &calls, found, seconds(now_ms));
 }
 
 void pairing_start_with_code(Pairing* pairing, uint64_t now_ms)
 {
-    // Across the internet: the code first, then the connection.
-    pairing->refusal = NetClientRefusal::none;
-    pairing->connection_started = false;   // the code first: pairing_submit_code connects
-    pairing->internet = true;
-    pairing->phase = PairDevicePhase::typing;
-    pairing->host_name.clear();
-    start_waiting(pairing, now_ms);
+    net_pair_try_start_code(&pairing->try_, seconds(now_ms));
 }
 
 void pairing_submit_code(Pairing* pairing, const char* typed, NetShareLink* link, const char* beacon)
 {
-    if (!net_pair_code_valid(typed) || !net_share_link_started(link))
-    {
-        return;
-    }
-    if (pairing->internet && !pairing->connection_started)
-    {
-        net_share_link_set_beacon(link, beacon);   // as FILE TRANSFER does
-        if (net_share_link_pair_beacon(link, typed))
-        {
-            pairing->connection_started = true;
-            pairing->phase = PairDevicePhase::checking;
-            pairing->wrong = false;
-        }
-    }
-    else if (net_share_link_enter_code(link, typed))
-    {
-        pairing->phase = PairDevicePhase::checking;
-        pairing->wrong = false;
-    }
+    PairLink pair_link;
+    pair_link.link = link;
+    pair_link.beacon = beacon;
+    NetPairLinkCalls calls = link_calls(&pair_link);
+    net_pair_try_submit(&pairing->try_, &calls, typed);
 }
 
 void pairing_set_ticks(Pairing* pairing, NetCaps ticks)
@@ -295,7 +354,7 @@ void pairing_apply_ticks(Pairing* pairing, NetShareLink* link, const NetShareLin
 {
     // The last screen's ticks: what the device just paired may use here
     // (told to it at once: one pairing, both ways).
-    if (!net_share_link_started(link) || pairing->device < 0)
+    if (!net_share_link_started(link) || pairing->try_.step != NetPairStep::done)
     {
         return;
     }
@@ -304,7 +363,7 @@ void pairing_apply_ticks(Pairing* pairing, NetShareLink* link, const NetShareLin
     int32_t index = -1;
     for (size_t i = 0; status != nullptr && i < status->paired_devices.size(); i++)
     {
-        if (std::memcmp(status->paired_devices[i].key, pairing->device_key, NET_KEY_SIZE) == 0)
+        if (std::memcmp(status->paired_devices[i].key, pairing->try_.host_key, NET_KEY_SIZE) == 0)
         {
             index = static_cast<int32_t>(i);
         }
@@ -312,223 +371,106 @@ void pairing_apply_ticks(Pairing* pairing, NetShareLink* link, const NetShareLin
     if (index >= 0)
     {
         net_share_link_set_grants(link, static_cast<uint32_t>(index), pairing->ticks);
-        SDL_Log("Pair: \"%s\" may use here: %s", pairing->host_name.c_str(), net_caps_name(pairing->ticks).c_str());
+        SDL_Log("Pair: \"%s\" may use here: %s", pairing->try_.host.name, net_caps_name(pairing->ticks).c_str());
     }
     else
     {
-        SDL_Log("Pair: \"%s\" is no longer in the list, its ticks are not applied", pairing->host_name.c_str());
+        SDL_Log("Pair: \"%s\" is no longer in the list, its ticks are not applied", pairing->try_.host.name);
     }
 }
 
 void pairing_leave_device(Pairing* pairing, NetShareLink* link, bool share_open)
 {
-    bool started = net_share_link_started(link);
-    bool waiting = pairing->phase == PairDevicePhase::typing || pairing->phase == PairDevicePhase::checking;
-    if (started && (waiting || (pairing->phase == PairDevicePhase::done && !share_open)))
-    {
-        net_share_link_disconnect(link);   // a code given up; or paired: FILE TRANSFER connects again when used
-    }
-    pairing_reset_device(pairing);
+    PairLink pair_link;
+    pair_link.link = link;
+    NetPairLinkCalls calls = link_calls(&pair_link);
+    // A code given up closes; paired: FILE TRANSFER connects again when used.
+    net_pair_try_leave(&pairing->try_, &calls, share_open);
+    pairing_unpick(pairing);
+    pairing->ticks = 0;
 }
 
 // --- GENERATE PAIRING CODE's presses ----------------------------------------
 
-void pairing_show_code(Pairing* pairing, NetAccess* access)
+void pairing_show_code(Pairing* pairing, NetAccess* access, uint64_t now_ms)
 {
-    if (access != nullptr && !pairing->shown.active &&
-        net_access_show_code(access, pairing->shown.grants, pairing->shown.code))
-    {
-        pairing->shown.active = true;
-    }
+    net_pair_offer_show(&pairing->offer, access, seconds(now_ms));
 }
 
-void pairing_new_code(Pairing* pairing, NetAccess* access)
+void pairing_new_code(Pairing* pairing, NetAccess* access, uint64_t now_ms)
 {
-    pairing->shown.gone = PairNotice::none;
-    pairing_show_code(pairing, access);
+    pairing->shown_gone = NetPairNotice::none;
+    pairing_show_code(pairing, access, now_ms);
 }
 
 void pairing_end_shown(Pairing* pairing, NetAccess* access)
 {
-    if (access != nullptr && pairing->shown.active)
-    {
-        net_access_end_code(access);
-    }
-    NetCaps grants = pairing->shown.grants;
-    pairing->shown = {};
-    pairing->shown.grants = grants;   // the ticks stay for the next code
+    net_pair_offer_end_shown(&pairing->offer, access);
+    pairing->shown_gone = NetPairNotice::none;
 }
 
 void pairing_end_done(Pairing* pairing)
 {
-    pairing->code_done = false;
+    net_pair_offer_end_done(&pairing->offer);
 }
 
 void pairing_set_request_grants(Pairing* pairing, NetAccess* access, uint32_t peer, NetCaps grants)
 {
-    // The request drawn is still the one showing.
-    if (!pairing->request.active || pairing->request.peer != peer)
-    {
-        return;
-    }
-    pairing->request.grants = grants;
-    if (access != nullptr)
-    {
-        net_access_set_pairing_grants(access, pairing->request.peer, pairing->request.grants);
-    }
+    net_pair_offer_set_request_grants(&pairing->offer, access, peer, grants);
 }
 
 void pairing_set_shown_grants(Pairing* pairing, NetAccess* access, NetCaps grants)
 {
-    pairing->shown.grants = grants;
-    if (access != nullptr && pairing->shown.active)
-    {
-        net_access_set_shown_grants(access, pairing->shown.grants);
-    }
+    net_pair_offer_set_shown_grants(&pairing->offer, access, grants);
 }
 
 void pairing_refuse_request(Pairing* pairing, NetAccess* access)
 {
-    if (access != nullptr)
-    {
-        net_access_refuse_pairing(access, pairing->request.peer);
-    }
-    pairing->request = {};
+    net_pair_offer_refuse(&pairing->offer, access);
+}
+
+void pairing_network_stopped(Pairing* pairing)
+{
+    net_pair_offer_network_stopped(&pairing->offer);
 }
 
 // --- Time-outs --------------------------------------------------------------
-
-static bool expired(uint64_t since_ms, uint64_t now_ms)
-{
-    return since_ms != 0 && now_ms >= since_ms && now_ms - since_ms >= PAIRING_WAIT_MS;
-}
 
 bool pairing_expire(Pairing* pairing, NetShareLink* link, uint64_t now_ms)
 {
     // Only PAIR A DEVICE's wait is ours. GENERATE PAIRING CODE's request and
     // shown code are timed by the NetAccess, which starts its clock before
-    // piccolo hears of them, so a timer here never fired first: its end
-    // comes as an event (code_expired, request_expired).
-    if ((pairing->phase == PairDevicePhase::typing || pairing->phase == PairDevicePhase::checking) &&
-        expired(pairing->device_since_ms, now_ms))
+    // piccolo hears of them: their ends come as events (request_expired,
+    // code_expired).
+    PairLink pair_link;
+    pair_link.link = link;
+    NetPairLinkCalls calls = link_calls(&pair_link);
+    if (!net_pair_try_expire(&pairing->try_, &calls, seconds(now_ms)))
     {
-        SDL_Log("Pair: waiting for the code timed out");
-        pairing_leave_device(pairing, link, true);
-        set_notice(pairing, PairNotice::timed_out, now_ms);
-        return true;
+        return false;
     }
-    return false;
+    pairing_unpick(pairing);
+    pairing->ticks = 0;
+    return true;
 }
 
 // --- Events from the network (NetAccess) ------------------------------------
 
-void pairing_take_request(Pairing* pairing, const NetAccessEvent* event, uint64_t now_ms)
+uint32_t pairing_take_access_event(Pairing* pairing, const NetAccessEvent* event, const char* name, uint64_t now_ms)
 {
-    PairRequest* request = &pairing->request;
-    if (request->active && request->peer != event->peer)
+    bool was_shown = pairing->offer.shown;
+    uint32_t news = net_pair_offer_take(&pairing->offer, event, seconds(now_ms));
+    if ((news & NET_PAIR_NEWS_PAIRED) != 0)
     {
-        return;   // one at a time
+        pairing->done_name = name;
+        pairing->news |= PAIRING_NEWS_PAIRED;
     }
-    bool same = request->active && request->peer == event->peer;
-    request->active = true;
-    request->retry = event->retry;
-    request->peer = event->peer;
-    std::snprintf(request->name, sizeof(request->name), "%s", event->info.name);
-    request->kind = event->info.kind;
-    request->signed_build = event->signed_build;
-    request->uses = event->info.uses;
-    std::snprintf(request->code, sizeof(request->code), "%s", event->code);
-    if (!same)
+    else if (was_shown && !pairing->offer.shown)
     {
-        request->grants = event->caps;   // the default ticks, until the user changes them
-        request->since_ms = now_ms;      // its card slides in from now
+        // Our code went by itself (ran out, or guessed at too often): the
+        // window stays on its mode and says why, with NEW CODE (c16), also
+        // behind a request or PAIRED WITH (said once they're done).
+        pairing->shown_gone = pairing->offer.notice;
     }
-    request->fresh = true;
-}
-
-void pairing_paired(Pairing* pairing, const NetAccessEvent* event, const char* name)
-{
-    bool from_request = pairing->request.active && pairing->request.peer == event->peer;
-    // Not the request's: the shown code's (it ends once a device paired with it).
-    bool from_shown = !from_request && pairing->shown.active;
-    if (!from_request && !from_shown)
-    {
-        return;
-    }
-    pairing->request = {};
-    pairing->shown.active = false;
-    pairing->code_done = true;
-    pairing->done_name = name;
-    pairing->done_kind = event->info.kind;
-    pairing->done_here = event->caps;
-    pairing->done_there = 0;
-    pairing->done_there_known = false;
-    pairing->done_peer = event->peer;
-    pairing->news |= PAIRING_NEWS_PAIRED;
-}
-
-void pairing_granted(Pairing* pairing, const NetAccessEvent* event)
-{
-    if (pairing->code_done && event->peer == pairing->done_peer)
-    {
-        pairing->done_there = event->caps;
-        pairing->done_there_known = true;
-    }
-}
-
-// The shown code is gone on the NetAccess (its time ran out, or it was guessed
-// at too many times): the window leaves the code and shows why.
-static void shown_code_gone(Pairing* pairing, PairNotice notice, uint64_t now_ms)
-{
-    if (!pairing->shown.active)
-    {
-        return;
-    }
-    NetCaps grants = pairing->shown.grants;
-    pairing->shown = {};
-    pairing->shown.grants = grants;
-    pairing->shown.gone = notice;   // GENERATE PAIRING CODE says it, with NEW CODE
-    set_notice(pairing, notice, now_ms);
-}
-
-void pairing_code_expired(Pairing* pairing, uint64_t now_ms)
-{
-    shown_code_gone(pairing, PairNotice::timed_out, now_ms);
-}
-
-void pairing_code_ended(Pairing* pairing, uint64_t now_ms)
-{
-    shown_code_gone(pairing, PairNotice::too_many_wrong, now_ms);
-}
-
-void pairing_network_stopped(Pairing* pairing)
-{
-    pairing->request = {};
-    NetCaps grants = pairing->shown.grants;
-    pairing->shown = {};
-    pairing->shown.grants = grants;
-}
-
-void pairing_failed(Pairing* pairing, uint64_t now_ms)
-{
-    set_notice(pairing, PairNotice::too_many_wrong, now_ms);
-}
-
-void pairing_request_gone(Pairing* pairing, uint32_t peer)
-{
-    if (pairing->request.active && pairing->request.peer == peer)
-    {
-        pairing->request = {};
-    }
-}
-
-void pairing_request_expired(Pairing* pairing, uint32_t peer, uint64_t now_ms)
-{
-    if (!pairing->request.active || pairing->request.peer != peer)
-    {
-        return;
-    }
-    SDL_Log("Pair: the request from \"%s\" timed out", pairing->request.name);
-    set_notice(pairing, PairNotice::timed_out, now_ms);
-    pairing->request = {};
+    return news;
 }

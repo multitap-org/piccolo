@@ -349,7 +349,7 @@ uint32_t menu_backdrop(const App* app)
     uint32_t transparency = palette.background_transparency > 100 ? 100 : palette.background_transparency;
     // (Not DEBUG: it's watched while playing.)
     bool window_over_game = app->share.pair_window.open || app->guest.guest_window.open ||
-                            (app->share.pairing.request.active && !pair_request_in_game(app));
+                            (app->share.pairing.offer.request && !pair_request_in_game(app));
     // (No game: the screen is that color already, background_over_black.)
     if ((!ui_is_up(app) && !window_over_game) || transparency >= 100 || !game_running(app))
     {

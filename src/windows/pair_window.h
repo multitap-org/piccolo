@@ -15,7 +15,8 @@
 //   +--------------------------------------------------------+
 //
 // The steps of both modes, and the process behind them (who has the code, both
-// directions, the time-outs), are described in pairing.h.
+// directions, the time-outs), are described in pairing.h (the steps
+// themselves are multitap-net's net_pair_flow.h).
 //
 // PAIR A DEVICE (this piccolo starts; FILE TRANSFER's connection):
 //   1  DISCOVER DEVICES: the devices on this network that offer something we
@@ -155,22 +156,23 @@ struct PairWindowAction
     // never writes the Pairing: the applies store them).
     bool            ticks_changed = false;     // the last screen's ticks of PAIR A DEVICE (Pairing::ticks)
     NetCaps         ticks = 0;
-    bool            request_grants = false;    // the request's ticks (request.grants)
+    bool            request_grants = false;    // the request's ticks (offer.request_grants)
     NetCaps         request_grants_value = 0;
-    bool            shown_grants = false;      // the shown code's ticks (shown.grants)
+    bool            shown_grants = false;      // the shown code's ticks (offer.shown_grants)
     NetCaps         shown_grants_value = 0;
 };
 
 // Opens on PAIR A DEVICE; already open, it stays as it is. The Pairing
 // starts clean too, but for the request and the notice.
 void pair_window_open(PairWindow* window, Pairing* pairing);
-// Before drawing, every frame: does what the network's events asked of the
-// window (Pairing::news), follows FILE TRANSFER's connection (`link`
-// nullptr: it doesn't run) through the Pairing, and opens the window on a
-// request, unless `in_game` (the player is in the game, no menu or window up:
-// a card shows it instead). Stamps when each waiting step began.
-void pair_window_update(PairWindow* window, Pairing* pairing, const NetShareLinkStatus* link, bool in_game,
-                        uint64_t now_ms);
+// Before drawing, every frame, the window open or not: follows FILE
+// TRANSFER's connection (`connection`'s events; `link`, its last status, nullptr
+// when it doesn't run) through the Pairing, does what the network's events
+// asked of the window (Pairing::news), and opens the window on a request,
+// unless `in_game` (the player is in the game, no menu or window up: a card
+// shows it instead).
+void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* connection,
+                        const NetShareLinkStatus* link, bool in_game, uint64_t now_ms);
 // `devices_unreadable`: the NetAccess's trust_readable is false (read under the
 // network lock), or with networking off FILE TRANSFER's connection's.
 // `network_enabled`: ENABLE NETWORKING is on (its setting or this run's
@@ -190,8 +192,10 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
                               NetShareLink* link, const NetShareLinkStatus* status, const char* beacon,
                               bool share_open, uint64_t now_ms);
 // GENERATE PAIRING CODE's presses and ticks, on the NetAccess (under the
-// network lock; nullptr: networking is off, only the state changes).
-void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWindowAction* action, NetAccess* access);
+// network lock; nullptr: networking is off, only the state changes). `now_ms`:
+// when a code is shown.
+void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWindowAction* action, NetAccess* access,
+                            uint64_t now_ms);
 
 // Back (Escape, B, Android's back button) is CLOSE: the action the window's
 // CLOSE would give now, for the applies (a request shown is refused, as CLOSE does).

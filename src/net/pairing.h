@@ -1,11 +1,14 @@
 #pragma once
 
-// The pairing process of TOOLS > PAIR..., with no GUI: which step it is in,
-// with whom, the request received, the code we show, the permissions both
-// ways, the device's key, the time-outs and the outcome notice. The window
-// (pair_window.h) shows it and passes the presses on; a request can be
-// answered from a card over the game with the window closed, and the
-// network's events (app_net.cpp) land here.
+// The pairing process of TOOLS > PAIR..., with no GUI. Its steps are
+// multitap-net's (net_pair_flow.h, shared with piccoletto): NetPairTry for PAIR
+// A DEVICE, NetPairOffer for GENERATE PAIRING CODE and a device's request. What
+// stays piccolo's is around them: the device picked on the list, the ticks of
+// PAIR A DEVICE's last screen, how a shown code that ran out is shown, PAIRED
+// WITH's name as the list calls it, FORGET's notice, the texts (by the
+// library's keys) and the window's news. The window (pair_window.h) shows it
+// and passes the presses on; a request can be answered from a card over the
+// game with the window closed, and the network's events (app_net.cpp) land here.
 //
 // The device that receives a pairing request has the code and grants (it
 // shows the code with its PERMISSIONS ticks); the device that starts types it.
@@ -21,6 +24,9 @@
 //   checking  the code typed is being checked
 //   done      paired: the ticks for what the device may use here, and what it
 //             lets us use; DONE sends the ticks
+// It learns what happened from the connection's events
+// (net_share_link_take_events), every frame, so a refusal within one frame is
+// never lost.
 //
 // GENERATE PAIRING CODE (a device comes to this one; the NetAccess):
 //   shown     our code, PERMISSIONS (whoever types it gets them, kept to what
@@ -32,23 +38,27 @@
 //   done      paired: the two directions (what the device lets us use shows
 //             once it says)
 //
-// Every waiting step gives up after PAIRING_WAIT_MS (5 minutes at most): back
-// to its start, with the timed-out notice. PAIR A DEVICE's wait is timed here
+// Every waiting step gives up after NET_PAIR_WAIT_SECONDS (5 minutes): back to
+// its start, with the timed-out notice. PAIR A DEVICE's wait is timed here
 // (pairing_expire), from the press; GENERATE PAIRING CODE's request and shown
-// code by the NetAccess, whose events end them. PAIR A DEVICE refused by the other
-// side keeps the reason (`refusal`): its notice and the list say it in words
-// (pairing_try_refusal_text); without a reason it is the failed notice.
+// code by the NetAccess, whose events end them (request_expired,
+// code_expired). PAIR A DEVICE refused by the other side keeps the reason:
+// its notice and the list say it in words; without a reason it is the failed
+// notice. A shown code that runs out leaves the window open on it, saying so
+// (shown_gone), with NEW CODE.
 //
 // The network's events change only this struct. What the window does about
 // them (opening on a pairing) it learns from `news`: bits the events set,
 // which pair_window_update reads and clears on its next call, each consumed
-// once. A shown code that runs out leaves the window open on it, saying so
-// (PairShown::gone), with NEW CODE.
+// once. Clocks here are SDL_GetTicks() milliseconds; the library's are those
+// in seconds.
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "net_access.h"
+#include "net_pair_flow.h"
 #include "net_pairing.h"
 #include "net_service.h"
 #include "net_share_link.h"
@@ -60,147 +70,87 @@ constexpr uint64_t PAIRING_WAIT_MS = static_cast<uint64_t>(NET_PAIR_WAIT_SECONDS
 // rarely what's meant).
 constexpr NetCaps PAIRING_SHOWN_DEFAULT = NET_CAP_STREAM | NET_CAP_SETTINGS | NET_CAP_SHARE;
 
-enum class PairDevicePhase : uint8_t
-{
-    list,       // DISCOVER DEVICES
-    typing,     // TYPE THE CODE SHOWN ON ...
-    checking,   // the code typed is being checked
-    done,       // PAIRED WITH: the ticks for it
-};
-
-// Why the last pairing step went back to its start, as a notification card.
-enum class PairNotice : uint8_t
-{
-    none,
-    timed_out,   // PAIRING TIMED OUT
-    failed,      // PAIRING FAILED: PAIR A DEVICE ended with no reason given
-    refused,     // PAIR A DEVICE ended on the other side's answer: Pairing::refusal says which
-    too_many_wrong,   // TOO MANY WRONG PAIRING ATTEMPTS: our shown code was ended, or a device typed 5 wrong codes for it
-    forget_here_only,   // FORGET (DEVICES) couldn't tell the device: REMOVE THIS DEVICE ON IT TOO
-};
-
-// GENERATE PAIRING CODE's own code, shown before anyone typed it.
-struct PairShown
-{
-    bool     active = false;
-    char     code[NET_PAIR_CODE_DIGITS + 1] = {};
-    NetCaps  grants = PAIRING_SHOWN_DEFAULT;
-    // Why the last code went by itself (timed_out, too_many_wrong; none: no
-    // code went): the window stays on it, says so (PAIRING TIMED OUT) and
-    // offers NEW CODE instead of making one at once.
-    PairNotice gone = PairNotice::none;
-};
-
-// A device asking to pair on this network (NetAccessEventType::pairing_requested).
-struct PairRequest
-{
-    bool        active = false;
-    bool        fresh = false;     // just came (or came back with a new code): the window is raised for it
-    bool        retry = false;     // the last code typed there was wrong (a new one now)
-    uint32_t    peer = 0;
-    char        name[NET_DEVICE_NAME_MAX + 1] = {};
-    NetAppKind  kind = NetAppKind::piccolo;
-    bool        signed_build = false;
-    NetCaps     uses = 0;
-    char        code[NET_PAIR_CODE_DIGITS + 1] = {};
-    NetCaps     grants = 0;        // the ticks
-    uint64_t    since_ms = 0;      // when it came: its card slides in from then
-};
-
 // Bits of Pairing::news.
-constexpr uint32_t PAIRING_NEWS_PAIRED = 1u << 0;         // a device paired (code_done): the window opens on GENERATE PAIRING CODE
+constexpr uint32_t PAIRING_NEWS_PAIRED = 1u << 0;         // a device paired (offer.done): the window opens on GENERATE PAIRING CODE
 
 struct Pairing
 {
-    // PAIR A DEVICE.
-    PairDevicePhase phase = PairDevicePhase::list;
+    // PAIR A DEVICE: the steps (net_pair_flow.h).
+    NetPairTry      try_;
     // DISCOVER DEVICES' pick, by address and port: the list's rows move as
     // devices come and go, and every install is called PICCOLO, so neither a
     // row nor a name says which device was meant. Dropped when that address
     // leaves the list (pairing_follow).
     bool            picked = false;
     NetAddress      picked_address;
-    bool            internet = false;       // typing / checking across the internet (no device picked)
-    bool            wrong = false;          // the last code was wrong: WRONG CODE...
-    std::string     host_name;              // typing / checking / done: who
-    NetAppKind      host_kind = NetAppKind::piccolo;
-    bool            host_signed = false;
-    NetCaps         host_uses = 0;
-    NetCaps         given = 0;              // done: what it lets us use
-    NetCaps         ticks = 0;              // done: what it may use here
-    int32_t         device = -1;            // done: its index in the status' `paired` when it connected (>= 0: a device was paired)
-    uint8_t         device_key[NET_KEY_SIZE] = {};   // done: its key; DONE looks the index up again (the list may have changed)
-    bool            newly_paired = false;
-    // The link took this try's connect (its call returned true; it was
-    // connecting from that moment, under its lock): its next idle is this
-    // try's end. Set by the call, not by a follow seeing connecting, which a
-    // refusal within one frame skips (connecting -> idle between two follows).
-    bool            connection_started = false;
-    uint64_t        device_since_ms = 0;    // typing / checking since: the PAIR / ENTER A CODE press (its start stamps it)
-    // Why the last try ended (none: no reason, or a new try started). Kept
-    // past the reset to the list, so the list can say it until PAIR again.
-    NetClientRefusal refusal = NetClientRefusal::none;
+    NetCaps         ticks = 0;              // done: what it may use here (DONE sends them)
+    // The connection's events of one frame (net_share_link_take_events swaps
+    // its buffer with this one: after the first frames neither allocates).
+    std::vector<NetClientEvent> events;
 
-    // GENERATE PAIRING CODE.
-    PairShown       shown;
-    PairRequest     request;
-    bool            code_done = false;      // PAIRED WITH: who, and the two directions
-    std::string     done_name;
-    NetAppKind      done_kind = NetAppKind::piccolo;
-    NetCaps         done_here = 0;
-    NetCaps         done_there = 0;
-    bool            done_there_known = false;
-    uint32_t        done_peer = 0;
+    // GENERATE PAIRING CODE: the shown code, the request, PAIRED WITH.
+    NetPairOffer    offer = {.shown_grants = PAIRING_SHOWN_DEFAULT};
+    // Why the last shown code went by itself (timed_out, too_many_wrong;
+    // none: no code went): the window stays on it, says so (PAIRING TIMED
+    // OUT) and offers NEW CODE instead of making one at once (c16).
+    NetPairNotice   shown_gone = NetPairNotice::none;
+    std::string     done_name;              // PAIRED WITH: the device as the list calls it
 
-    PairNotice      notice = PairNotice::none;
-    uint64_t        notice_ms = 0;          // when it came: its card shows for a few seconds
-    // The last FORGET's count (NetShareLinkStatus::forget_count) pairing_note_forget saw:
-    // a different one is a new result, shown once.
+    // FORGET (DEVICES) couldn't tell the device: REMOVE THIS DEVICE ON IT TOO,
+    // a card from then (0: none). The last forget_count seen: a different one
+    // is a new result, shown once.
+    uint64_t        forget_notice_ms = 0;
     uint32_t        forget_seen = 0;
 
     uint32_t        news = 0;               // PAIRING_NEWS_*: set by the network's events, consumed by the window
 };
 
-// What pairing_follow found that the window must answer.
-enum class PairingFollowed : uint8_t
-{
-    nothing,
-    code_wrong,   // checking went back to typing: the boxes are emptied and take the keyboard
-    failed,       // PAIR A DEVICE went back to its list (PAIRING FAILED): the window's picks go too
-};
-
 // --- Texts ---------------------------------------------------------------------
+// By the keys multitap-net gives (net_client_refusal_key, net_pair_try_notice_key,
+// net_pair_offer_notice_key, net_pair_wrong_code_key), the same keys piccoletto
+// uses, so the words can't drift; strings.txt has one entry per key.
 
 // Why a connection to another device ended, in words: the one mapping for
-// PAIR and FILE TRANSFER, through multitap-net's key for each refusal
-// (net_client_refusal_key), the keys piccoletto uses too, so the words can't
-// drift. `none` (and a key strings.txt lacks) falls back to COULDN'T CONNECT.
+// PAIR and FILE TRANSFER. `none` (and a key strings.txt lacks) falls back to
+// COULDN'T CONNECT.
 Str pairing_refusal_text(NetClientRefusal refusal);
-// Why a PAIR A DEVICE try ended: the refusal's words, except unknown_host,
-// which there means the device still lists this one (we forgot it, it
-// wasn't told): REMOVE THIS DEVICE ON IT FIRST, piccoletto's words.
-Str pairing_try_refusal_text(NetClientRefusal refusal);
-// The notice's words (its card): for `refused`, the try's
-// (pairing_try_refusal_text).
-Str pairing_notice_text(const Pairing* pairing);
-// Why our shown code went by itself (PairShown::gone), in words: PAIRING
-// TIMED OUT, or the too-many-wrong notice's.
+// Why the last PAIR A DEVICE try ended (the list says it until PAIR again):
+// a refusal's words, but REMOVE THIS DEVICE ON IT FIRST for unknown_host;
+// PAIRING TIMED OUT, PAIRING FAILED.
+Str pairing_try_notice_text(const Pairing* pairing);
+// Why our shown code went by itself (shown_gone), in words: PAIRING TIMED
+// OUT, or TOO MANY WRONG PAIRING ATTEMPTS.
 Str pairing_shown_gone_text(const Pairing* pairing);
+// The line under the boxes after a wrong code (NetPairTry::wrong).
+Str pairing_wrong_code_text();
+// The notice card: the latest of PAIR A DEVICE's notice, GENERATE PAIRING
+// CODE's and FORGET's, when it came and its words (`text` nullptr: not
+// looked up). False: none.
+bool pairing_notice_card(const Pairing* pairing, Str* text, uint64_t* since_ms);
 
 // --- The state ---------------------------------------------------------------
 
-// PAIR A DEVICE back to its list.
+// PAIR A DEVICE back to its list (its notice stays), without touching the
+// connection: the pick and the ticks go.
 void pairing_reset_device(Pairing* pairing);
-// Everything back to its start, but the request, the notice and what news is
+// Everything back to its start, but the request, the notices and what news is
 // waiting (the window opens: nothing of an earlier step stays).
 void pairing_reset_for_window(Pairing* pairing);
 
-// Every frame the window is open, before it reacts: follows PAIR A DEVICE's
-// typing / checking / done from FILE TRANSFER's connection (`link`; nullptr:
-// nothing). A failed one goes back to its list with its notice. On the list,
-// a pick whose address left the list is dropped. The window answers what is
-// returned.
-PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms);
+// One event of PAIR A DEVICE's connection (pairing_follow takes them; a test
+// gives them itself): net_pair_try_take, and on `paired` the last screen's
+// ticks: the default for what it uses (default_ticks), or, for a device that
+// knew us, its grants stored in `status` (by key; nullptr: the default).
+NetPairTryNews pairing_take_client_event(Pairing* pairing, const NetClientEvent* event,
+                                         const NetShareLinkStatus* status, uint64_t now_ms);
+// Every frame, the window open or not: the connection's events in order
+// (`link` not started: none), and while done, what the device lets us use from
+// `status` (the link passes no `caps` events). On the list, a pick whose
+// address left `status`'s list is dropped (nullptr: kept). The window answers
+// what is returned: ended if the try ended, else paired, code_wrong,
+// code_asked, none.
+NetPairTryNews pairing_follow(Pairing* pairing, NetShareLink* link, const NetShareLinkStatus* status,
+                              uint64_t now_ms);
 
 // FORGET's end (DEVICES): when the link's forget_count is not the one seen last, a
 // result that only reached our own list (here_only) gives the notice REMOVE THIS
@@ -208,7 +158,7 @@ PairingFollowed pairing_follow(Pairing* pairing, const NetShareLinkStatus* link,
 void pairing_note_forget(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms);
 
 // --- PAIR A DEVICE's presses, on FILE TRANSFER's connection -------------------
-// (`link` not started: only the state changes.)
+// (`link` not started: its calls fail.)
 
 // A device picked in DISCOVER DEVICES (kept by its address).
 void pairing_pick(Pairing* pairing, const NetShareLinkFound* found);
@@ -218,12 +168,15 @@ void pairing_unpick(Pairing* pairing);
 const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link);
 
 // PAIR on a device found on this network: it pops its code up for us to type.
-// `now_ms`: the press, where PAIRING_WAIT_MS counts from (typing included).
-void pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link, uint64_t now_ms);
+// `now_ms`: the press, where PAIRING_WAIT_MS counts from (typing included). A
+// connect that can't start ends the try at once (refused, COULDN'T CONNECT):
+// false.
+bool pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link, uint64_t now_ms);
 // PAIR on ENTER A CODE: across the internet, the code first, then the
 // connection. `now_ms` as above.
 void pairing_start_with_code(Pairing* pairing, uint64_t now_ms);
-// PAIR (or Enter) with the code typed; `beacon`: BEACON SERVER.
+// PAIR (or Enter) with the code typed; `beacon`: BEACON SERVER (set on the
+// link before pairing through it, as FILE TRANSFER does).
 void pairing_submit_code(Pairing* pairing, const char* typed, NetShareLink* link, const char* beacon);
 // The ticks on the last screen changed.
 void pairing_set_ticks(Pairing* pairing, NetCaps ticks);
@@ -238,9 +191,9 @@ void pairing_leave_device(Pairing* pairing, NetShareLink* link, bool share_open)
 // (under the network lock; `access` nullptr: networking is off, only the state changes.)
 
 // A code for this mode, with the ticks it has.
-void pairing_show_code(Pairing* pairing, NetAccess* access);
-// NEW CODE, after the last one went by itself (PairShown::gone): another one.
-void pairing_new_code(Pairing* pairing, NetAccess* access);
+void pairing_show_code(Pairing* pairing, NetAccess* access, uint64_t now_ms);
+// NEW CODE, after the last one went by itself (shown_gone): another one.
+void pairing_new_code(Pairing* pairing, NetAccess* access, uint64_t now_ms);
 // Our own code goes (its mode left, the window closed); its ticks stay for
 // the next one. Why the last one went is forgotten too.
 void pairing_end_shown(Pairing* pairing, NetAccess* access);
@@ -252,40 +205,23 @@ void pairing_set_request_grants(Pairing* pairing, NetAccess* access, uint32_t pe
 void pairing_set_shown_grants(Pairing* pairing, NetAccess* access, NetCaps grants);
 // The request is refused (CANCEL, CLOSE): the device stops asking (it may ask again).
 void pairing_refuse_request(Pairing* pairing, NetAccess* access);
+// Networking stopped (turned off, or the listener restarted): the request
+// and the shown code belonged to the NetAccess that's gone.
+void pairing_network_stopped(Pairing* pairing);
 
 // --- Time-outs ----------------------------------------------------------------
 
 // Every frame, after the presses: PAIR A DEVICE waiting past PAIRING_WAIT_MS
 // since its press goes back to its list with the timed-out notice (the link
 // closed). True if it did. (GENERATE PAIRING CODE's waits are the NetAccess's:
-// pairing_code_expired, pairing_request_expired.)
+// its events.)
 bool pairing_expire(Pairing* pairing, NetShareLink* link, uint64_t now_ms);
 
 // --- The NetAccess's events for GENERATE PAIRING CODE (under the network lock) --
 
-// A device asks on this network: a request (one at a time: another one asks
-// again on its own once this one is done). Asking again from the same peer
-// keeps the ticks. `now_ms`: when it came (its card).
-void pairing_take_request(Pairing* pairing, const NetAccessEvent* event, uint64_t now_ms);
-// A device paired (`name`: as the list calls it now): PAIRED WITH, if it was
-// the request or our shown code (news: PAIRING_NEWS_PAIRED).
-void pairing_paired(Pairing* pairing, const NetAccessEvent* event, const char* name);
-// The device just paired says what it lets us use there.
-void pairing_granted(Pairing* pairing, const NetAccessEvent* event);
-// The shown code's time ran out on the NetAccess: the timed-out notice.
-void pairing_code_expired(Pairing* pairing, uint64_t now_ms);
-// The shown code got too many wrong guesses in total and the NetAccess ended
-// it (NET_PAIR_SHOWN_CODE_MAX_FAILURES): the too-many-wrong notice (the
-// library asks that the user be told why); the user shows a new one.
-void pairing_code_ended(Pairing* pairing, uint64_t now_ms);
-// A request ended without pairing (it cancelled, left or failed): no notice.
-void pairing_request_gone(Pairing* pairing, uint32_t peer);
-// The request's wait ran out on the NetAccess (request_expired, which comes
-// before its `closed`): the timed-out notice.
-void pairing_request_expired(Pairing* pairing, uint32_t peer, uint64_t now_ms);
-// A device typed too many wrong codes for the code shown (the code stays):
-// the too-many-wrong notice, the same words as a code ended for it.
-void pairing_failed(Pairing* pairing, uint64_t now_ms);
-// Networking stopped (turned off, or the listener restarted): the request
-// and the shown code belonged to the NetAccess that's gone.
-void pairing_network_stopped(Pairing* pairing);
+// One NetAccess event (net_pair_offer_take: a request, paired, granted, a
+// request's closed or time-out, too many wrong codes, our code's end; the rest
+// are ignored). `name`: the device as the list calls it now (PAIRED WITH).
+// PAIRED WITH sets PAIRING_NEWS_PAIRED; a shown code that went by itself sets
+// shown_gone. Returns the library's NET_PAIR_NEWS_* bits.
+uint32_t pairing_take_access_event(Pairing* pairing, const NetAccessEvent* event, const char* name, uint64_t now_ms);

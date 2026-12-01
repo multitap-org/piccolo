@@ -52,12 +52,13 @@ void pair_apply(App* app, const PairWindowAction* action)
     if (app->net.running)
     {
         net_service_lock(&app->net_service);
-        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, &app->net_service.access);
+        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, &app->net_service.access,
+                               SDL_GetTicks());
         net_service_unlock(&app->net_service);
     }
     else
     {
-        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, nullptr);
+        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, nullptr, SDL_GetTicks());
     }
 }
 

@@ -1272,7 +1272,7 @@ pair_other_device = THE OTHER DEVICE
 pair_waiting_for = WAITING FOR
 pair_wait_minutes = 5 MIN
 pair_wants = WANTS TO PAIR
-pair_wrong_code = INCORRECT CODE, TYPE THE NEW ONE
+net_pair_wrong_code = INCORRECT CODE, TYPE THE NEW ONE
 pair_permissions = PERMISSIONS
 pair_granted_here = PERMISSIONS GRANTED HERE
 pair_granted_on = PERMISSIONS GRANTED ON
@@ -1282,9 +1282,9 @@ pair_cancel = CANCEL
 pair_new_code = NEW CODE
 pair_close = CLOSE
 pair_card_accept = TO ACCEPT
-pair_timed_out = PAIRING TIMED OUT
-pair_failed = PAIRING FAILED
-pair_remove_first = REMOVE THIS DEVICE ON IT FIRST
+net_pair_timed_out = PAIRING TIMED OUT
+net_pair_failed = PAIRING FAILED
+net_pair_remove_first = REMOVE THIS DEVICE ON IT FIRST
 pair_forget_here_only = REMOVE THIS DEVICE ON IT TOO
 
 # Browser frontend (emulator chooser, game page and FILES panel)

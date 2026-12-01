@@ -160,6 +160,14 @@ static NetClientRefusal next_refusal(NetClientRefusal refusal)
     return REASONS[0];
 }
 
+// PAIR A DEVICE's notice, as the try leaves it (the library's clock is seconds).
+static void show_try_notice(Pairing* pairing, NetPairNotice notice, NetClientRefusal refusal, uint64_t now_ms)
+{
+    pairing->try_.notice = notice;
+    pairing->try_.refusal = refusal;
+    pairing->try_.notice_at = static_cast<double>(now_ms) / 1000.0;
+}
+
 void debug_preview_show_card(DebugPreviews* previews, DebugCard card, uint64_t now_ms)
 {
     switch (card)
@@ -168,26 +176,22 @@ void debug_preview_show_card(DebugPreviews* previews, DebugCard card, uint64_t n
         previews->card_guest.copied_ms = now_ms;
         break;
     case DebugCard::pair_timed_out:
-        previews->card_pairing.notice = PairNotice::timed_out;
-        previews->card_pairing.notice_ms = now_ms;
+        show_try_notice(&previews->card_pairing, NetPairNotice::timed_out, NetClientRefusal::none, now_ms);
         break;
     case DebugCard::pair_failed:
-        previews->card_pairing.notice = PairNotice::failed;
-        previews->card_pairing.notice_ms = now_ms;
+        show_try_notice(&previews->card_pairing, NetPairNotice::failed, NetClientRefusal::none, now_ms);
         break;
     case DebugCard::pair_refused:
         previews->card_refusal = next_refusal(previews->card_refusal);
-        previews->card_pairing.refusal = previews->card_refusal;
-        previews->card_pairing.notice = PairNotice::refused;
-        previews->card_pairing.notice_ms = now_ms;
+        show_try_notice(&previews->card_pairing, NetPairNotice::refused, previews->card_refusal, now_ms);
         break;
     case DebugCard::forget_here_only:
-        previews->card_pairing.notice = PairNotice::forget_here_only;
-        previews->card_pairing.notice_ms = now_ms;
+        previews->card_pairing.forget_notice_ms = now_ms;
         break;
     case DebugCard::pair_too_many:
-        previews->card_pairing.notice = PairNotice::too_many_wrong;
-        previews->card_pairing.notice_ms = now_ms;
+        // The showing side's (a device typed too many wrong codes for ours).
+        previews->card_pairing.offer.notice = NetPairNotice::too_many_wrong;
+        previews->card_pairing.offer.notice_at = static_cast<double>(now_ms) / 1000.0;
         break;
     }
 }
@@ -202,13 +206,13 @@ void debug_preview_request_card(DebugPreviews* previews, bool shown, uint64_t no
     PairWindow* window = &previews->card_pair;
     Pairing* pairing = &previews->card_pairing;
     window->open = false;
-    pairing->request = {};
+    net_pair_offer_refuse(&pairing->offer, nullptr);   // (no NetAccess: only the state)
     input_hold_reset(&window->accept_hold);
     if (shown)
     {
-        pairing->request.active = true;
-        pairing->request.since_ms = now_ms;   // the card slides in from now
-        std::snprintf(pairing->request.name, sizeof(pairing->request.name), "%s", PREVIEW_DEVICE);
+        pairing->offer.request = true;
+        pairing->offer.request_since = static_cast<double>(now_ms) / 1000.0;   // the card slides in from now
+        std::snprintf(pairing->offer.request_info.name, sizeof(pairing->offer.request_info.name), "%s", PREVIEW_DEVICE);
     }
 }
 
@@ -254,7 +258,8 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     window->select_mode = true;   // the tabs follow `mode`
     window->raise = true;         // over the debug window
     window->mode = which >= DebugPreview::pair_code_shown ? PairMode::code : PairMode::device;
-    PairRequest* request = &pairing->request;
+    NetPairTry* attempt = &pairing->try_;
+    NetPairOffer* offer = &pairing->offer;
     switch (which)
     {
     case DebugPreview::pair_device_list:
@@ -267,62 +272,63 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
         link->found.clear();
         break;
     case DebugPreview::pair_device_refused:
-        pairing->refusal = NetClientRefusal::host_offline;   // a long one: it wraps
+        attempt->notice = NetPairNotice::refused;
+        attempt->refusal = NetClientRefusal::host_offline;   // a long one: it wraps
         break;
     case DebugPreview::pair_device_type:
-        pairing->phase = PairDevicePhase::typing;
-        pairing->host_name = PREVIEW_DEVICE;
+        attempt->step = NetPairStep::typing;
+        std::snprintf(attempt->host.name, sizeof(attempt->host.name), "%s", PREVIEW_DEVICE);
+        attempt->code_asked = true;   // its code is up: PAIR works once nine digits are in
         link->state = NetShareLinkState::connecting;
-        link->code_needed = true;   // its code is up: PAIR works once nine digits are in
         std::snprintf(window->typed, sizeof(window->typed), "%s", "482");
         break;
     case DebugPreview::pair_device_internet:
-        pairing->phase = PairDevicePhase::typing;
-        pairing->internet = true;
+        attempt->step = NetPairStep::typing;
+        attempt->internet = true;
         window->enter_selected = true;
         break;
     case DebugPreview::pair_device_done:
-        pairing->phase = PairDevicePhase::done;
-        pairing->host_name = PREVIEW_DEVICE;
-        pairing->host_kind = NetAppKind::piccolo;
-        pairing->host_signed = false;   // its UNSIGNED BUILD chip; FILE TRANSFER and SETTINGS not ticked
-        pairing->host_uses = NET_CAP_SHARE | NET_CAP_SETTINGS;
+        attempt->step = NetPairStep::done;
+        std::snprintf(attempt->host.name, sizeof(attempt->host.name), "%s", PREVIEW_DEVICE);
+        attempt->host.kind = NetAppKind::piccolo;
+        attempt->host_signed = false;   // its UNSIGNED BUILD chip; FILE TRANSFER and SETTINGS not ticked
+        attempt->host.uses = NET_CAP_SHARE | NET_CAP_SETTINGS;
+        attempt->caps = NET_CAP_SHARE;
+        attempt->newly_paired = true;
         pairing->ticks = 0;
-        pairing->given = NET_CAP_SHARE;
-        pairing->newly_paired = true;
         break;
     case DebugPreview::pair_code_shown:
     case DebugPreview::pair_code_no_internet:
-        pairing->shown.active = true;
-        pairing->shown.grants = PAIRING_SHOWN_DEFAULT;
-        std::snprintf(pairing->shown.code, sizeof(pairing->shown.code), "%s", PREVIEW_CODE);
+        offer->shown = true;
+        offer->shown_grants = PAIRING_SHOWN_DEFAULT;
+        std::snprintf(offer->shown_code, sizeof(offer->shown_code), "%s", PREVIEW_CODE);
         break;
     case DebugPreview::pair_code_timed_out:
-        pairing->shown.gone = PairNotice::timed_out;
+        pairing->shown_gone = NetPairNotice::timed_out;
         break;
     case DebugPreview::pair_code_request:
     case DebugPreview::pair_code_unsigned:
-        request->active = true;
-        std::snprintf(request->name, sizeof(request->name), "%s", PREVIEW_DEVICE_PAIRED);
-        request->kind = NetAppKind::piccoletto;
-        request->signed_build = false;
-        request->uses = net_app_kind_uses(NetAppKind::piccoletto) | NET_CAP_SHARE;
-        request->grants = NET_CAP_GAMEPAD | NET_CAP_STREAM;   // the default ticks for an unsigned build
-        std::snprintf(request->code, sizeof(request->code), "%s", PREVIEW_CODE);
+        offer->request = true;
+        std::snprintf(offer->request_info.name, sizeof(offer->request_info.name), "%s", PREVIEW_DEVICE_PAIRED);
+        offer->request_info.kind = NetAppKind::piccoletto;
+        offer->request_signed = false;
+        offer->request_info.uses = net_app_kind_uses(NetAppKind::piccoletto) | NET_CAP_SHARE;
+        offer->request_grants = NET_CAP_GAMEPAD | NET_CAP_STREAM;   // the default ticks for an unsigned build
+        std::snprintf(offer->request_code, sizeof(offer->request_code), "%s", PREVIEW_CODE);
         if (which == DebugPreview::pair_code_unsigned)
         {
             window->ask.cap = NET_CAP_SHARE;   // as if FILE TRANSFER was just ticked
-            window->ask.name = request->name;
+            window->ask.name = offer->request_info.name;
             window->ask.target = 1;            // (pair_window.cpp's ASK_REQUEST)
         }
         break;
     case DebugPreview::pair_code_done:
-        pairing->code_done = true;
+        offer->done = true;
         pairing->done_name = PREVIEW_DEVICE;
-        pairing->done_kind = NetAppKind::piccolo;
-        pairing->done_here = NET_CAP_SHARE | NET_CAP_SETTINGS;
-        pairing->done_there = NET_CAP_SHARE;
-        pairing->done_there_known = true;
+        offer->done_info.kind = NetAppKind::piccolo;
+        offer->done_here = NET_CAP_SHARE | NET_CAP_SETTINGS;
+        offer->done_there = NET_CAP_SHARE;
+        offer->done_there_known = true;
         break;
     default:
         break;

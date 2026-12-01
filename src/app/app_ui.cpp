@@ -221,7 +221,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         {
             pair_link = &app->share.status;
         }
-        pair_window_update(&app->share.pair_window, &app->share.pairing, pair_link, pair_request_in_game(app), SDL_GetTicks());
+        pair_window_update(&app->share.pair_window, &app->share.pairing, &app->share.link, pair_link,
+                           pair_request_in_game(app), SDL_GetTicks());
     }
     // The debug window's preview of a window ends when the real one opens.
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,

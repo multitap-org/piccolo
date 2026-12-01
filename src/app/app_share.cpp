@@ -403,7 +403,7 @@ void share_update(App* app, ShareTransferLine* line)
 void share_pair(App* app, bool internet)
 {
     pair_window_open(&app->share.pair_window, &app->share.pairing);
-    if (app->share.pair_window.mode != PairMode::device || app->share.pairing.phase != PairDevicePhase::list)
+    if (app->share.pair_window.mode != PairMode::device || app->share.pairing.try_.step != NetPairStep::list)
     {
         return;
     }
