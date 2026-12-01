@@ -1091,6 +1091,7 @@ share_done_refused = NOT ALLOWED
 share_done_busy = THE OTHER PICCOLO IS BUSY, TRY AGAIN
 share_done_failed = FAILED
 share_done_same = ALREADY THERE, SAME FILE
+share_done_timed_out = THE COPY STOPPED: NO DATA FOR A MINUTE. TRY AGAIN TO RESUME.
 share_same_legend = GREY: ALREADY ON THE OTHER SIDE, SAME FILE
 share_same_help = The same name, size and date: piccolo's copies keep the date, so it's the file copied before.
 share_with_save = WITH ITS SAVE

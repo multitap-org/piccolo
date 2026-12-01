@@ -150,6 +150,8 @@ static Str share_done_text(NetShareStatus status)
         return Str::share_done_refused;
     case NetShareStatus::busy:
         return Str::share_done_busy;
+    case NetShareStatus::timed_out:
+        return Str::share_done_timed_out;   // nothing moved for NET_SHARE_IDLE_TIMEOUT; the part file stays
     default:
         return Str::share_done_failed;
     }
