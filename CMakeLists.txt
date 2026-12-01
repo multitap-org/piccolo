@@ -559,7 +559,7 @@ if(MULTITAP_BUILD_TESTS)
     target_link_libraries(piccolo_settings_view_test PRIVATE piccolo_logic)
     multitap_set_project_flags(piccolo_settings_view_test)
     add_test(NAME piccolo_settings_view COMMAND piccolo_settings_view_test)
-    add_executable(piccolo_theme_settings_test tools/theme_settings_test.cpp src/settings/piccolo_settings.cpp)
+    add_executable(piccolo_theme_settings_test tools/theme_settings_test.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp)
     target_link_libraries(piccolo_theme_settings_test PRIVATE piccolo_logic retroui host_common SDL3::SDL3)
     multitap_set_project_flags(piccolo_theme_settings_test)
     add_test(NAME piccolo_theme_settings COMMAND piccolo_theme_settings_test

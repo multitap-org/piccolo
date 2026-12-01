@@ -65,6 +65,7 @@
 #include "menus.h"
 #include "net_content.h"
 #include "net_stream.h"
+#include "net_trust.h"
 #include "onscreen_pad.h"
 #include "pad_layout.h"
 #include "piccolo_settings.h"
@@ -361,6 +362,21 @@ static bool app_frame_callback(void* data)
 // the settings and the other files, shaders, controllers, sound. False when
 // piccolo can't go on (or handed its link to the copy already running:
 // link_handed_over); app_shutdown() then undoes what was made.
+// The device name other devices see starts as "HOSTNAME (piccolo)" when this
+// machine has a name; settings_init and every later read must come after it.
+static_assert(PICCOLO_DEVICE_NAME_SIZE == NET_DEVICE_NAME_MAX + 1, "the default name fits what the network carries");
+
+static void app_name_this_device()
+{
+    char host_name[PICCOLO_DEVICE_NAME_SIZE];
+    char name[PICCOLO_DEVICE_NAME_SIZE];
+    if (platform_host_name(host_name, sizeof(host_name)))
+    {
+        piccolo_default_name(host_name, name, sizeof(name));
+        piccolo_settings_set_default_name(name);
+    }
+}
+
 static bool app_startup(App* app, int argc, char** argv)
 {
     // A launch with a piccolo:// link hands it to the copy already running
@@ -451,6 +467,7 @@ static bool app_startup(App* app, int argc, char** argv)
         return false;
     }
 
+    app_name_this_device();
     if (!settings_init(&app->settings, piccolo_settings_table(), piccolo_settings_count()))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "piccolo's settings table is broken (see above)");
