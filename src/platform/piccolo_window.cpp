@@ -4,6 +4,10 @@
 
 #include <SDL3/SDL.h>
 
+#if defined(SDL_PLATFORM_ANDROID)
+#include <jni.h>
+#endif
+
 #include "piccolo_settings.h"
 #include "window_size.h"
 
@@ -247,4 +251,40 @@ void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window)
     state->saved_x = x;
     state->saved_y = y;
     state->has_saved = true;
+}
+
+bool piccolo_window_to_background()
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    // Activity.moveTaskToBack(true): the task (piccolo) goes behind the
+    // others, kept running; SDL then sends DID_ENTER_BACKGROUND as for HOME.
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr)
+    {
+        SDL_Log("Back: no activity to send to the background");
+        return false;
+    }
+    bool moved = false;
+    jclass type = env->GetObjectClass(activity);
+    jmethodID method = env->GetMethodID(type, "moveTaskToBack", "(Z)Z");
+    if (method != nullptr)
+    {
+        moved = env->CallBooleanMethod(activity, method, JNI_TRUE) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        moved = false;
+    }
+    if (!moved)
+    {
+        SDL_Log("Back: the app couldn't go to the background");
+    }
+    env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    return moved;
+#else
+    return false;
+#endif
 }

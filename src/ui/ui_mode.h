@@ -121,19 +121,50 @@ void ui_grab_end(UiState* state);
 bool ui_grab_orphaned(const UiState* state);
 
 // Esc / B ("back"): UI navigation, never a hotkey, no modifier in any mode.
+// Android's back button is the same, plus (Andrés, 2026-12-01: "si estamos
+// en un juego, quick menu, si estamos en una ventana, cierra la ventana
+// (quick menu cuenta como ventana), si estamos en el menu principal sin abrir
+// nada, segundo plano"; every window closes on back) QUICK MENU from the game
+// and the background from the root.
 enum class UiBack
 {
-    none,             // GAME: the key is the game's
-    cancel_grab,      // a grab is on: it's cancelled, nothing closes
-    close_sub_view,   // a view inside the window that's up (CORE CONFIGURATION's remap view, its shader picker)
-    close_widget,     // the widget's own back (text box: cancel; KEEP / REVERT: REVERT), then GAME
-    close_window,     // MAIN MENU's top window
-    to_game,          // the bar alone with a game running
+    none,                 // GAME: the key is the game's; MAIN MENU with nothing open and no game: nothing
+    cancel_grab,          // a grab is on: it's cancelled, nothing closes
+    close_popup,          // the back button: an open list or popup, the touch pad's burger menu
+    close_preview,        // MENU > DEBUG's preview of a window (over everything)
+    close_loose_window,   // PAIR or REMOTE PLAY TOGETHER: outside MAIN MENU's stack, over everything
+    close_phone_submenu,  // the phone's ☰ shows a menu's items: back to the menus' names
+    close_phone_menu,     // the phone's ☰ open over HOME closes
+    close_sub_view,       // a view inside the window that's up (CORE CONFIGURATION's remap view, its shader picker)
+    close_widget,         // the widget's own back (text box: cancel; KEEP / REVERT: REVERT), then GAME
+    close_window,         // MAIN MENU's top window
+    to_game,              // the bar alone with a game running
+    open_quick_menu,      // the back button in the game, nothing else up
+    to_background,        // the back button at the root (no game, nothing open): the app goes behind the others
 };
 
-// `sub_view`: the window that's up (the widget, or MAIN MENU's top window)
-// shows a view of its own that BACK leaves first.
-UiBack ui_back(const UiState* state, bool sub_view);
+// What is up besides the modes and MAIN MENU's stack: the windows that live
+// outside it, the phone's ☰, a view inside the window that's up.
+struct UiBackFacts
+{
+    bool popup = false;          // a list or popup, or the touch pad's burger menu (only the back button
+                                 // looks: Escape and B reach the toolkit's popup themselves)
+    bool preview = false;        // MENU > DEBUG shows a window's preview
+    bool loose_window = false;   // PAIR or REMOTE PLAY TOGETHER is open
+    bool phone_submenu = false;  // the phone's ☰ shows a menu's items (MAIN MENU's stack empty)
+    bool phone_menu = false;     // the phone's ☰ is open over HOME (MAIN MENU's stack empty)
+    bool sub_view = false;       // the window that's up (the widget, or MAIN MENU's top window) shows a view
+                                 // of its own that back leaves first
+};
+
+// Escape / B: what closes, in order: a grab, the preview, PAIR or REMOTE
+// PLAY, the phone's ☰ (a menu's items, then the sidebar), a sub view, the
+// widget or MAIN MENU's top window, then the game. Nothing in GAME, nothing
+// at the root.
+UiBack ui_back(const UiState* state, const UiBackFacts* facts);
+// Android's back button: as ui_back, after a popup; in the game QUICK MENU
+// (back again closes it: a widget), at the root the background.
+UiBack ui_back_button(const UiState* state, const UiBackFacts* facts);
 
 // The pause causes (a bit each; the pause is their sum).
 enum class UiPause

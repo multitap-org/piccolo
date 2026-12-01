@@ -66,24 +66,92 @@ static void test_transitions()
 static void test_back()
 {
     UiState state = {};
-    check(ui_back(&state, false) == UiBack::none, "back: the bar alone with nothing running stays");
+    UiBackFacts none = {};
+    UiBackFacts sub_view = {};
+    sub_view.sub_view = true;
+    check(ui_back(&state, &none) == UiBack::none, "back: the bar alone with nothing running stays");
     ui_game_started(&state);
-    check(ui_back(&state, false) == UiBack::none, "back: in GAME it's the game's");
+    check(ui_back(&state, &none) == UiBack::none, "back: in GAME it's the game's");
     ui_enter_widget(&state, UiWidget::quick_menu);
-    check(ui_back(&state, false) == UiBack::close_widget, "back: QUICK MENU closes (a widget)");
+    check(ui_back(&state, &none) == UiBack::close_widget, "back: QUICK MENU closes (a widget)");
     ui_push_window(&state, UiWindow::core_config);
-    check(ui_back(&state, true) == UiBack::close_sub_view, "back: CORE CONFIGURATION's remap view first");
-    check(ui_back(&state, false) == UiBack::close_window, "back: then the window");
+    check(ui_back(&state, &sub_view) == UiBack::close_sub_view, "back: CORE CONFIGURATION's remap view first");
+    check(ui_back(&state, &none) == UiBack::close_window, "back: then the window");
     ui_remove_window(&state, UiWindow::core_config);
     ui_enter_widget(&state, UiWidget::shader_check);
-    check(ui_back(&state, false) == UiBack::close_widget, "back: a widget's own back");
+    check(ui_back(&state, &none) == UiBack::close_widget, "back: a widget's own back");
     ui_push_window(&state, UiWindow::settings);
-    check(ui_back(&state, false) == UiBack::close_window, "back: MAIN MENU's top window");
+    check(ui_back(&state, &none) == UiBack::close_window, "back: MAIN MENU's top window");
     ui_remove_window(&state, UiWindow::settings);
-    check(ui_back(&state, false) == UiBack::to_game, "back: the bar alone to GAME");
+    check(ui_back(&state, &none) == UiBack::to_game, "back: the bar alone to GAME");
     ui_push_window(&state, UiWindow::input);
     ui_grab_begin(&state, UiGrab::capture);
-    check(ui_back(&state, false) == UiBack::cancel_grab, "back: a grab is cancelled first");
+    check(ui_back(&state, &none) == UiBack::cancel_grab, "back: a grab is cancelled first");
+}
+
+// PAIR and REMOTE PLAY TOGETHER live outside MAIN MENU's stack: back closes
+// them first, wherever they are up (c7).
+static void test_back_loose_windows()
+{
+    UiState state = {};
+    UiBackFacts loose = {};
+    loose.loose_window = true;
+    check(ui_back(&state, &loose) == UiBack::close_loose_window, "back: PAIR over the bar alone closes");
+    ui_push_window(&state, UiWindow::settings);
+    check(ui_back(&state, &loose) == UiBack::close_loose_window, "back: PAIR over SETTINGS closes first");
+    ui_game_started(&state);
+    check(ui_back(&state, &loose) == UiBack::close_loose_window, "back: PAIR over the game (a request) closes");
+    check(ui_back_button(&state, &loose) == UiBack::close_loose_window, "back button: PAIR over the game closes, no QUICK MENU");
+    UiBackFacts preview = loose;
+    preview.preview = true;
+    check(ui_back(&state, &preview) == UiBack::close_preview, "back: the debug preview is over PAIR");
+    ui_grab_begin(&state, UiGrab::capture);
+    check(ui_back(&state, &preview) == UiBack::cancel_grab, "back: a grab before anything closes");
+}
+
+// The phone's ☰ over HOME: a menu's items, then the sidebar (c4).
+static void test_back_phone_menu()
+{
+    UiState state = {};
+    UiBackFacts menu = {};
+    menu.phone_menu = true;
+    UiBackFacts submenu = menu;
+    submenu.phone_submenu = true;
+    check(ui_back(&state, &submenu) == UiBack::close_phone_submenu, "back: ☰'s items back to the menus");
+    check(ui_back(&state, &menu) == UiBack::close_phone_menu, "back: then ☰ closes");
+    check(ui_back_button(&state, &menu) == UiBack::close_phone_menu, "back button: ☰ closes, no background");
+    ui_push_window(&state, UiWindow::settings);
+    check(ui_back(&state, &menu) == UiBack::close_window, "back: a window over ☰ closes first");
+}
+
+// Android's back button (c5): in the game QUICK MENU, back again closes it;
+// a window closes; at the root the background.
+static void test_back_button()
+{
+    UiState state = {};
+    UiBackFacts none = {};
+    UiBackFacts popup = {};
+    popup.popup = true;
+    check(ui_back_button(&state, &none) == UiBack::to_background, "back button: HOME with nothing open: background");
+    check(ui_back_button(&state, &popup) == UiBack::close_popup, "back button: an open list closes first");
+    ui_push_window(&state, UiWindow::load_game);
+    check(ui_back_button(&state, &none) == UiBack::close_window, "back button: LOAD GAME closes");
+    ui_remove_window(&state, UiWindow::load_game);
+    ui_game_started(&state);
+    check(ui_back_button(&state, &none) == UiBack::open_quick_menu, "back button: in the game, QUICK MENU");
+    ui_enter_widget(&state, UiWidget::quick_menu);
+    check(ui_back_button(&state, &none) == UiBack::close_widget, "back button: again, QUICK MENU closes");
+    ui_enter_widget(&state, UiWidget::ports);
+    check(ui_back_button(&state, &none) == UiBack::close_widget, "back button: DEVICES closes");
+    ui_enter_main_menu(&state);
+    check(ui_back_button(&state, &none) == UiBack::to_game, "back button: the menu alone over a game: the game");
+    ui_push_window(&state, UiWindow::core_config);
+    ui_grab_begin(&state, UiGrab::capture);
+    check(ui_back_button(&state, &popup) == UiBack::cancel_grab, "back button: a grab first");
+    ui_grab_end(&state);
+    ui_remove_window(&state, UiWindow::core_config);   // (app_ui closes it: its core is gone)
+    ui_game_stopped(&state);
+    check(ui_back_button(&state, &none) == UiBack::to_background, "back button: the game closed, nothing open: background");
 }
 
 static void test_grabs()
@@ -190,6 +258,9 @@ int main()
 {
     test_transitions();
     test_back();
+    test_back_loose_windows();
+    test_back_phone_menu();
+    test_back_button();
     test_grabs();
     test_derive();
     if (g_failures == 0)

@@ -13,7 +13,9 @@
 #include "libretro_host.h"
 #include "map_window.h"
 #include "onscreen_pad.h"
+#include "pair_window.h"
 #include "pairing.h"
+#include "piccolo_window.h"
 #include "piccolo_settings.h"
 #include "ports_widget.h"
 #include "remap_prompt.h"
@@ -24,6 +26,7 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_input.h"
+#include "app_pair.h"
 #include "app_shaders.h"
 
 // ---------------------------------------------------------------------------
@@ -491,40 +494,70 @@ bool ui_is_up(const App* app)
     return !game_has_keyboard(app);
 }
 
-// Escape / B: back, the same in every mode (ui_back): a grab is cancelled,
-// CORE CONFIGURATION's view, the widget or MAIN MENU's top window closes,
-// then the game.
-void ui_do_back(App* app)
+// What is up besides the modes and MAIN MENU's stack, for ui_back.
+static UiBackFacts back_facts(const App* app)
 {
-    // The debug window's preview first: it's on top, and not a MAIN MENU window.
-    if (debug_preview_shown(&app->debug.debug_previews))
-    {
-        debug_preview_end(&app->debug.debug_previews);
-        return;
-    }
+    UiBackFacts facts = {};
+    facts.popup = app->input_state.onscreen_pad.menu_open || ui_toolkit_has_popup();
+    facts.preview = debug_preview_shown(&app->debug.debug_previews);
+    facts.loose_window = app->share.pair_window.open || app->guest.guest_window.open;
+    facts.phone_submenu = app->phone_ui && app->input_state.mobile_home.submenu > 0;
+    facts.phone_menu = app->phone_ui && app->input_state.mobile_home.menu_open;
     // A view inside CORE CONFIGURATION (its shader picker, the remap view)
     // closes before the window, while it's the top one.
-    bool sub_view = ui_top_window(&app->ui) == UiWindow::core_config &&
-                    (app->shaders.picker.open || core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture));
-    // The phone's ☰: from a menu's items back to the names; then over HOME
-    // it closes (over a game, back goes to the game below).
-    if (app->phone_ui && app->ui.window_count == 0 && app->input_state.mobile_home.submenu > 0)
+    facts.sub_view = ui_top_window(&app->ui) == UiWindow::core_config &&
+                     (app->shaders.picker.open || core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture));
+    return facts;
+}
+
+// PAIR (as its CLOSE: a request shown is refused) or REMOTE PLAY TOGETHER
+// (its link stays): they live outside MAIN MENU's stack. PAIR first: a
+// request raises it over everything.
+static void close_loose_window(App* app)
+{
+    if (app->share.pair_window.open)
     {
-        app->input_state.mobile_home.submenu = 0;
-        app->input_state.mobile_home.menu_scroll = 0.0f;
+        PairWindowAction action;
+        pair_window_back_action(&app->share.pair_window, &app->share.pairing, &action);
+        pair_apply(app, &action);
         return;
     }
-    if (app->phone_ui && app->input_state.mobile_home.menu_open && app->ui.window_count == 0)
-    {
-        app->input_state.mobile_home.menu_open = false;
-        return;
-    }
-    switch (ui_back(&app->ui, sub_view))
+    app->guest.guest_window.open = false;
+}
+
+// What ui_back / ui_back_button decided.
+static void do_back(App* app, UiBack back)
+{
+    switch (back)
     {
         case UiBack::none:
             break;
         case UiBack::cancel_grab:
             cancel_grabs(app);
+            break;
+        case UiBack::close_popup:
+            if (app->input_state.onscreen_pad.menu_open)
+            {
+                app->input_state.onscreen_pad.menu_open = false;
+            }
+            else
+            {
+                ui_toolkit_nav_key(UiNavKey::back, true);   // the toolkit's own: it closes on Escape
+                ui_toolkit_nav_key(UiNavKey::back, false);
+            }
+            break;
+        case UiBack::close_preview:
+            debug_preview_end(&app->debug.debug_previews);
+            break;
+        case UiBack::close_loose_window:
+            close_loose_window(app);
+            break;
+        case UiBack::close_phone_submenu:
+            app->input_state.mobile_home.submenu = 0;
+            app->input_state.mobile_home.menu_scroll = 0.0f;
+            break;
+        case UiBack::close_phone_menu:
+            app->input_state.mobile_home.menu_open = false;
             break;
         case UiBack::close_sub_view:
             if (app->shaders.picker.open)
@@ -551,36 +584,34 @@ void ui_do_back(App* app)
             ui_remove_window(&app->ui, top);
             break;
         }
+        case UiBack::open_quick_menu:
+            app_open_quick_menu(app);
+            break;
+        case UiBack::to_background:
+            piccolo_window_to_background();   // the desktop has none: nothing happens there
+            break;
     }
 }
 
-// Android's back button (SDL_SCANCODE_AC_BACK): in a game the QUICK MENU;
-// anywhere else back, as Escape (the grab, the pad's burger menu, an open
-// list, then the window or widget on top closes). Andrés, 2026-11-27.
+// Escape / B: back, the same in every mode (ui_back): a grab is cancelled,
+// the debug preview, PAIR or REMOTE PLAY, the phone's ☰, CORE
+// CONFIGURATION's view, the widget or MAIN MENU's top window closes, then
+// the game.
+void ui_do_back(App* app)
+{
+    UiBackFacts facts = back_facts(app);
+    do_back(app, ui_back(&app->ui, &facts));
+}
+
+// Android's back button (SDL_SCANCODE_AC_BACK; ui_back_button): in a game
+// the QUICK MENU, back again closes it; anywhere else back, as Escape (the
+// grab, the pad's burger menu, an open list, then the window or widget on
+// top closes); at the root the app goes to the background (Andrés,
+// 2026-11-27 and 2026-12-01).
 void app_back_button(App* app)
 {
-    if (grab_now(app) != UiGrab::none)
-    {
-        cancel_grabs(app);
-        return;
-    }
-    if (app->input_state.onscreen_pad.menu_open)
-    {
-        app->input_state.onscreen_pad.menu_open = false;
-        return;
-    }
-    if (ui_toolkit_has_popup())
-    {
-        ui_toolkit_nav_key(UiNavKey::back, true);   // the toolkit's own: it closes on Escape
-        ui_toolkit_nav_key(UiNavKey::back, false);
-        return;
-    }
-    if (app->ui.mode == UiMode::game && game_running(app) && !debug_preview_shown(&app->debug.debug_previews))
-    {
-        app_open_quick_menu(app);
-        return;
-    }
-    ui_do_back(app);
+    UiBackFacts facts = back_facts(app);
+    do_back(app, ui_back_button(&app->ui, &facts));
 }
 
 // GAME > RESUME: back to the game whatever is up, every grab cancelled

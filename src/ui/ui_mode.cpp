@@ -134,24 +134,72 @@ bool ui_grab_orphaned(const UiState* state)
     return state->grab_window != UiWindow::none && !ui_window_open(state, state->grab_window);
 }
 
-UiBack ui_back(const UiState* state, bool sub_view)
+UiBack ui_back(const UiState* state, const UiBackFacts* facts)
 {
     if (state->grab != UiGrab::none)
     {
         return UiBack::cancel_grab;
+    }
+    // Drawn over everything else, so they close first.
+    if (facts->preview)
+    {
+        return UiBack::close_preview;
+    }
+    if (facts->loose_window)
+    {
+        return UiBack::close_loose_window;
+    }
+    // The phone's ☰ over HOME: a menu's items back to the names, then it
+    // closes (over a game, back goes to the game below: to_game).
+    if (state->mode == UiMode::main_menu && state->window_count == 0)
+    {
+        if (facts->phone_submenu)
+        {
+            return UiBack::close_phone_submenu;
+        }
+        if (facts->phone_menu)
+        {
+            return UiBack::close_phone_menu;
+        }
     }
     switch (state->mode)
     {
         case UiMode::game:
             return UiBack::none;
         case UiMode::widget:
-            return sub_view ? UiBack::close_sub_view : UiBack::close_widget;
+            return facts->sub_view ? UiBack::close_sub_view : UiBack::close_widget;
         case UiMode::main_menu:
             if (state->window_count > 0)
             {
-                return sub_view ? UiBack::close_sub_view : UiBack::close_window;
+                return facts->sub_view ? UiBack::close_sub_view : UiBack::close_window;
             }
             return state->game_running ? UiBack::to_game : UiBack::none;   // the bar stays while nothing runs
+    }
+    return UiBack::none;
+}
+
+UiBack ui_back_button(const UiState* state, const UiBackFacts* facts)
+{
+    if (state->grab != UiGrab::none)
+    {
+        return UiBack::cancel_grab;
+    }
+    if (facts->popup)
+    {
+        return UiBack::close_popup;
+    }
+    UiBack back = ui_back(state, facts);
+    if (back != UiBack::none)
+    {
+        return back;
+    }
+    if (state->mode == UiMode::game && state->game_running)
+    {
+        return UiBack::open_quick_menu;   // a window widget: the next back closes it
+    }
+    if (state->mode == UiMode::main_menu && !state->game_running)
+    {
+        return UiBack::to_background;   // the root: main menu / HOME with nothing open
     }
     return UiBack::none;
 }

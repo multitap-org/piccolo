@@ -715,6 +715,18 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
     }
 }
 
+// --- Apply: back ------------------------------------------------------------
+
+void pair_window_back_action(const PairWindow* window, const Pairing* pairing, PairWindowAction* action)
+{
+    *action = {};
+    action->press = PairWindowPress::close;
+    action->mode = window->mode;
+    // As drawn: GENERATE PAIRING CODE showing a request (networking on or off).
+    action->on_request = window->mode == PairMode::code && pairing->request.active;
+    action->request_peer = pairing->request.peer;
+}
+
 // --- Apply: waiting steps that time out -------------------------------------
 
 void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link, NetAccess* access,

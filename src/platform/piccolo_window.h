@@ -54,6 +54,12 @@ void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Sett
 void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settings* settings,
                           const ViewportInput* picture);
 
+// Android's back button at the root: the app goes behind the others, as
+// Android's own apps do (the activity's moveTaskToBack, through JNI; SDL has
+// no call for it). False where there is no such thing (the desktop: back at
+// the root does nothing there) or the call failed.
+bool piccolo_window_to_background();
+
 // Before saving the "last used" file: the window's current windowed size and
 // position (skipped while fullscreen, so the windowed ones are kept).
 void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window);

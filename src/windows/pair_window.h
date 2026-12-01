@@ -183,6 +183,10 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
 // network lock; nullptr: networking is off, only the state changes).
 void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWindowAction* action, NetAccess* access);
 
+// Back (Escape, B, Android's back button) is CLOSE: the action the window's
+// CLOSE would give now, for the applies (a request shown is refused, as CLOSE does).
+void pair_window_back_action(const PairWindow* window, const Pairing* pairing, PairWindowAction* action);
+
 // Every frame, after the presses: a waiting step past PAIRING_WAIT_MS goes
 // back to its start (pairing_expire: the link closed, the request refused on
 // `access`, under the network lock; nullptr: networking is off), and the
