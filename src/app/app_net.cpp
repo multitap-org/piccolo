@@ -303,8 +303,8 @@ static void net_update_locked(App* app)
         case NetAccessEventType::closed:
             if (event.device < 0)
             {
-                // It cancelled, or left, or its wait ran out (the timed-out notice).
-                pairing_request_gone(&app->share.pairing, event.peer, SDL_GetTicks());
+                // It cancelled, or left (a wait that ran out said so first: request_expired).
+                pairing_request_gone(&app->share.pairing, event.peer);
             }
             if (app->remote.headless.on && app->remote.headless.peer == event.peer)
             {
@@ -325,7 +325,7 @@ static void net_update_locked(App* app)
         case NetAccessEventType::pairing_failed:
             // TOO MANY WRONG PAIRING ATTEMPTS is the pairing window's own notice (its card).
             SDL_Log("Network: pairing failed (too many wrong codes)");
-            pairing_request_gone(&app->share.pairing, event.peer, SDL_GetTicks());
+            pairing_request_gone(&app->share.pairing, event.peer);
             pairing_failed(&app->share.pairing, SDL_GetTicks());   // (its notice over any other)
             break;
         case NetAccessEventType::pairing_requested:
@@ -339,6 +339,10 @@ static void net_update_locked(App* app)
             {
                 SDL_Log("Network: \"%s\" asks to pair%s", event.info.name, event.retry ? " (new code)" : "");
             }
+            break;
+        case NetAccessEventType::request_expired:
+            // The request's 5 minutes ran out on the NetAccess (its `closed` follows).
+            pairing_request_expired(&app->share.pairing, event.peer, SDL_GetTicks());
             break;
         case NetAccessEventType::code_expired:
             pairing_code_expired(&app->share.pairing, SDL_GetTicks());

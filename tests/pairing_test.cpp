@@ -240,34 +240,25 @@ static void test_expire()
     check(pairing_expire(&pairing, &link, NOW + PAIRING_WAIT_MS),
           "ENTER A CODE times out 5 minutes after the press");
 
-    // A request is the NetAccess's to time out: it closes it, earlier than
-    // anything stamped here, and only its `closed` comes. That end, about
-    // PAIRING_WAIT_MS after the last ask, says PAIRING TIMED OUT (it used to
-    // go silently: piccolo's own timer never got there first).
+    // A request is the NetAccess's to time out: it says so (request_expired,
+    // before its `closed`), and that end says PAIRING TIMED OUT.
     pairing = {};
     NetAccessEvent event = request_event(3, "PHONE", "123456789", NET_CAP_GAMEPAD);
     pairing_take_request(&pairing, &event, NOW);
-    check(pairing.request.since_ms == NOW && pairing.request.asked_ms == NOW, "the request is stamped when it comes");
+    check(pairing.request.since_ms == NOW, "the request is stamped when it comes");
     check(!pairing_expire(&pairing, &link, NOW * 1000) && pairing.request.active, "no timer of ours ends a request");
-    uint64_t ran_out = NOW + PAIRING_WAIT_MS - PAIRING_REQUEST_EXPIRY_SLACK_MS;
-    pairing_request_gone(&pairing, 3, ran_out);
-    check(!pairing.request.active && pairing.notice == PairNotice::timed_out && pairing.notice_ms == ran_out,
+    pairing_request_expired(&pairing, 4, NOW + 1);
+    check(pairing.request.active && pairing.notice == PairNotice::none, "another peer's time-out is not ours");
+    pairing_request_expired(&pairing, 3, NOW + 2);
+    check(!pairing.request.active && pairing.notice == PairNotice::timed_out && pairing.notice_ms == NOW + 2,
           "a request the NetAccess timed out gives the timed-out notice");
-    // Gone earlier: the device cancelled or left, no notice.
+    pairing_request_gone(&pairing, 3);
+    check(pairing.notice == PairNotice::timed_out, "its `closed` after it changes nothing");
+    // Gone otherwise (cancelled, left), however late: no notice.
     pairing = {};
     pairing_take_request(&pairing, &event, NOW);
-    pairing_request_gone(&pairing, 3, ran_out - 1);
-    check(!pairing.request.active && pairing.notice == PairNotice::none, "a request cancelled in time: no notice");
-    // A new code after a wrong one: the NetAccess's wait starts again, ours too.
-    pairing = {};
-    pairing_take_request(&pairing, &event, NOW);
-    NetAccessEvent again = event;
-    again.retry = true;
-    pairing_take_request(&pairing, &again, NOW + 60000);
-    check(pairing.request.since_ms == NOW && pairing.request.asked_ms == NOW + 60000,
-          "a new code restarts the wait, not the card");
-    pairing_request_gone(&pairing, 3, ran_out);
-    check(pairing.notice == PairNotice::none, "a request asked again: its wait counts from the new code");
+    pairing_request_gone(&pairing, 3);
+    check(!pairing.request.active && pairing.notice == PairNotice::none, "a request cancelled: no notice");
 
     // Our code: the NetAccess's too (code_expired, test_events); no timer here.
     pairing = {};
@@ -318,9 +309,9 @@ static void test_events()
     check(pairing.request.grants == (NET_CAP_GAMEPAD | NET_CAP_SHARE), "ticks for another peer are not stored");
 
     // The request is gone (another peer's end changes nothing).
-    pairing_request_gone(&pairing, 4, NOW);
+    pairing_request_gone(&pairing, 4);
     check(pairing.request.active, "another peer's end leaves the request");
-    pairing_request_gone(&pairing, 3, NOW);
+    pairing_request_gone(&pairing, 3);
     check(!pairing.request.active, "the request is gone");
 
     // Paired from a request.

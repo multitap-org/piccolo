@@ -408,7 +408,7 @@ bool pairing_expire(Pairing* pairing, NetShareLink* link, uint64_t now_ms)
     // Only PAIR A DEVICE's wait is ours. GENERATE PAIRING CODE's request and
     // shown code are timed by the NetAccess, which starts its clock before
     // piccolo hears of them, so a timer here never fired first: its end
-    // comes as an event (code_expired; a request's closed, pairing_request_gone).
+    // comes as an event (code_expired, request_expired).
     if ((pairing->phase == PairDevicePhase::typing || pairing->phase == PairDevicePhase::checking) &&
         expired(pairing->device_since_ms, now_ms))
     {
@@ -443,9 +443,6 @@ void pairing_take_request(Pairing* pairing, const NetAccessEvent* event, uint64_
         request->grants = event->caps;   // the default ticks, until the user changes them
         request->since_ms = now_ms;      // its card slides in from now
     }
-    // The NetAccess restarts the request's wait at every ask, a new code
-    // after a wrong one too (net_access_on_pair_ask): so does ours.
-    request->asked_ms = now_ms;
     request->fresh = true;
 }
 
@@ -517,22 +514,21 @@ void pairing_failed(Pairing* pairing, uint64_t now_ms)
     set_notice(pairing, PairNotice::too_many_wrong, now_ms);
 }
 
-void pairing_request_gone(Pairing* pairing, uint32_t peer, uint64_t now_ms)
+void pairing_request_gone(Pairing* pairing, uint32_t peer)
+{
+    if (pairing->request.active && pairing->request.peer == peer)
+    {
+        pairing->request = {};
+    }
+}
+
+void pairing_request_expired(Pairing* pairing, uint32_t peer, uint64_t now_ms)
 {
     if (!pairing->request.active || pairing->request.peer != peer)
     {
         return;
     }
-    // The NetAccess closes a request whose wait ran out with the same
-    // `closed` as one the device cancelled: no event says which. Its wait
-    // began a moment before we took the ask, so a request gone about
-    // PAIRING_WAIT_MS after it is taken for one that ran out.
-    // (multitap-net's request_expired, u33 step 1, will say it outright.)
-    uint64_t asked = pairing->request.asked_ms;
-    if (now_ms >= asked && now_ms - asked + PAIRING_REQUEST_EXPIRY_SLACK_MS >= PAIRING_WAIT_MS)
-    {
-        SDL_Log("Pair: the request from \"%s\" timed out", pairing->request.name);
-        set_notice(pairing, PairNotice::timed_out, now_ms);
-    }
+    SDL_Log("Pair: the request from \"%s\" timed out", pairing->request.name);
+    set_notice(pairing, PairNotice::timed_out, now_ms);
     pairing->request = {};
 }
