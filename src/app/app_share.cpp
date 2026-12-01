@@ -75,7 +75,7 @@ bool start_share_link(App* app)
 {
     if (!net_share_link_started(&app->share.link) && net_prepare(app))
     {
-        std::string devices_path = app->paths.settings + "/net_devices.cfg";
+        std::string devices_path = app->paths.settings + "/" + NET_DEVICES_FILE;
         net_share_link_start(&app->share.link, &app->net.identity, net_device_info(app), devices_path.c_str());
     }
     return net_share_link_started(&app->share.link);

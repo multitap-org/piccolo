@@ -54,28 +54,16 @@ bool net_prepare(App* app)
     }
     if (!app->net.has_identity)
     {
-        std::string identity_path = app->paths.settings + "/net_identity.cfg";
-        app->net.has_identity = net_identity_load_or_create(identity_path.c_str(), &app->net.identity);
+        // The identity, and the paired list with the list from before
+        // 2026-11-25 merged once (multitap-net's net_open_identity).
+        std::string devices_path;
+        app->net.has_identity = net_open_identity(app->paths.settings.c_str(), &app->net.identity, &devices_path);
         if (!app->net.has_identity)
         {
             return false;
         }
         net_key_fingerprint(app->net.identity.public_key, app->net.fingerprint, sizeof(app->net.fingerprint));
         SDL_Log("Network: this device is %s", app->net.fingerprint);
-        // Before 2026-11-25 the devices we connect to had a list of their
-        // own: it joins the paired devices once (one record per device).
-        std::string devices_path = app->paths.settings + "/net_devices.cfg";
-        std::string hosts_path = app->paths.settings + "/net_hosts.cfg";
-        NetTrust trust;
-        net_trust_file_lock();
-        // A list that is there but unreadable is not an empty one: merging
-        // into it would save over every pairing. The merge waits for a start
-        // where the file reads.
-        if (net_trust_load(&trust, devices_path.c_str()))
-        {
-            net_trust_merge_old_hosts(&trust, devices_path.c_str(), hosts_path.c_str());
-        }
-        net_trust_file_unlock();
     }
     return true;
 }
@@ -96,7 +84,7 @@ static void net_start(App* app)
     {
         app->net.net_remote_ready = net_remote_init(&app->net.net_remote, &app->settings);
     }
-    std::string devices_path = app->paths.settings + "/net_devices.cfg";
+    std::string devices_path = app->paths.settings + "/" + NET_DEVICES_FILE;
     if (!net_service_start(&app->net_service, app->net.port, net_device_info(app), &app->net.identity,
                            devices_path.c_str()))
     {
