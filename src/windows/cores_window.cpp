@@ -35,8 +35,8 @@ void cores_window_update(CoresWindow* window, CoreUpdater* updater)
     window->was_refreshing = refreshing;
 }
 
-void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const Settings* settings,
-                        const Localization* strings, const char* running_file)
+void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const CoreCatalog* catalog,
+                        const Settings* settings, const Localization* strings, const char* running_file)
 {
     state->strings = strings;
     state->updater = updater;
@@ -44,6 +44,7 @@ void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const Set
     state->available = core_updater_available();
     state->show = cores_window_show(settings);
     core_updater_progress(updater, &state->received, &state->total);
+    state->unusable_count = core_update_all_unusable(catalog, state->unusable, CORE_CATALOG_MAX);
 }
 
 // ---------------------------------------------------------------------------
@@ -99,6 +100,26 @@ static void press(CoresWindowAction* action, bool pressed, CoresWindowPress what
     }
 }
 
+// CAN'T BE USED: each file greyed, under its name, the reason wrapped (it can
+// be long: the catalog's words, not ours).
+static void draw_unusable(const CoresWindowState* state)
+{
+    if (state->unusable_count == 0)
+    {
+        return;
+    }
+    const Localization* strings = state->strings;
+    retro_ui_separator_text(piccolo_text(strings, Str::cores_unusable_title));
+    for (int32_t i = 0; i < state->unusable_count; i++)
+    {
+        const CoreUnusable* core = &state->unusable[i];
+        const char* reason = core->reason[0] != '\0' ? core->reason : piccolo_text(strings, Str::cores_unusable_no_reason);
+        char line[600];
+        std::snprintf(line, sizeof(line), "%s: %s", core->file_name, reason);
+        retro_ui_dim_text_wrapped_at(line, 0.0f);
+    }
+}
+
 static void draw_list(CoresWindow* window, const CoresWindowState* state, float block, float height)
 {
     const CoreUpdater* updater = state->updater;
@@ -135,6 +156,7 @@ static void draw_list(CoresWindow* window, const CoresWindowState* state, float 
         }
         retro_ui_end_table();
     }
+    draw_unusable(state);
     retro_ui_end_list();
 }
 
@@ -315,6 +337,7 @@ void cores_window_draw(CoresWindow* window, const CoresWindowState* state, Retro
         if (!state->available)
         {
             retro_ui_dim_text(piccolo_text(strings, Str::cores_unavailable), nullptr);
+            draw_unusable(state);
         }
         else
         {

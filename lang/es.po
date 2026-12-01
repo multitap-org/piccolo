@@ -3624,6 +3624,14 @@ msgctxt "cores_experimental_note"
 msgid "EXPERIMENTAL: UNSUPPORTED, OR NOT FULLY WORKING IN PICCOLO YET."
 msgstr "EXPERIMENTAL: SIN SOPORTE, O TODAVÍA NO FUNCIONA DEL TODO EN PICCOLO."
 
+msgctxt "cores_unusable_title"
+msgid "CAN'T BE USED"
+msgstr "NO SE PUEDEN USAR"
+
+msgctxt "cores_unusable_no_reason"
+msgid "NOT A USABLE CORE."
+msgstr "NO ES UN CORE USABLE."
+
 msgctxt "setting_run_ahead"
 msgid "RUN-AHEAD"
 msgstr "RUN-AHEAD"

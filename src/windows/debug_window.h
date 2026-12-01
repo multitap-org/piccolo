@@ -53,6 +53,7 @@ enum class DebugPreview
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
+    cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED
 };
 
 // MENU > DEBUG > SNOW: the menu snow (an easter egg with no setting) forced
@@ -102,6 +103,7 @@ struct DebugWindowState
     bool about_open = false;          // the real ABOUT
     bool settings_error_open = false; // the real SETTINGS COULD NOT BE READ dialog
     bool guest_open = false;          // the real REMOTE PLAY
+    bool cores_open = false;          // the real CORE MANAGER
 
     // EASTER EGGS
     DebugSnow snow = DebugSnow::automatic;

@@ -224,7 +224,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     // The debug window's preview of a window ends when the real one opens.
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
-                         app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open);
+                         app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open,
+                         app->settings_state.cores_window.open);
     frame->input_now = SDL_GetTicks();
     input_window_update(&app->input_state.input_window, &app->input_state.bind_capture, &app->input, frame->input_now);
     frame->map_now = SDL_GetTicks();
@@ -298,7 +299,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     app->game.dvr.core_aspect = game_aspect;
     dvr_widget_state(&view->dvr, &app->game.dvr, &app->game.rewind, &app->strings, app->phone_ui, game_aspect);
     core_options_state(app, &view->manager);
-    cores_window_state(&view->cores, &app->settings_state.core_updater, &app->settings, &app->strings, app->game.running_core_file);
+    cores_window_state(&view->cores, &app->settings_state.core_updater, &app->game.catalog, &app->settings, &app->strings,
+                       app->game.running_core_file);
 
     view->share_shown = app->share.share_window.open;
     if (view->share_shown)

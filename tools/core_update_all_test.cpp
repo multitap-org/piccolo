@@ -2,7 +2,10 @@
 // network: which cores are listed (the SHOW switches), which one is next (an
 // outdated listed one; not the running core; only free ones when the updater
 // is free_only), and the job's steps: it stays while the downloader is busy,
-// stops on an error and when none is left.
+// stops on an error and when none is left. Also CAN'T BE USED: which of the
+// catalog's files are listed, and that each carries the catalog's reason,
+// from a real scan of a scratch folder (a file that isn't a core, and one a
+// left peek marker says crashed the app).
 //
 // The updater is set up by hand (an index, an installed.cfg and files in a
 // scratch cores folder); it is never initialized, so core_updater_install
@@ -13,7 +16,10 @@
 // Exit code 0 = all checks passed. Each failure is printed.
 
 #include <cstdio>
+#include <cstring>
 #include <string>
+
+#include <SDL3/SDL.h>
 
 #include "core_update_all.h"
 #include "host_fs.h"
@@ -55,15 +61,90 @@ static void add_core(CoreUpdater* updater, const char* file, bool free, CoreType
     }
 }
 
+// CAN'T BE USED from a catalog made by hand: only the unusable files, in the
+// catalog's order, the reason pointing at the entry's; `max` is kept.
+static void test_unusable_listing()
+{
+    CoreCatalog* catalog = new CoreCatalog{};
+    const char* files[4] = {"a_libretro.so", "b_libretro.so", "c_libretro.so", "d_libretro.so"};
+    const bool usable[4] = {true, false, true, false};
+    for (int32_t i = 0; i < 4; i++)
+    {
+        CoreCatalogEntry* entry = &catalog->entries[i];
+        std::snprintf(entry->file_name, sizeof(entry->file_name), "%s", files[i]);
+        entry->info.usable = usable[i];
+    }
+    std::snprintf(catalog->entries[1].info.error, sizeof(catalog->entries[1].info.error), "%s", "a reason");
+    catalog->count = 4;
+
+    CoreUnusable unusable[CORE_CATALOG_MAX];
+    int32_t count = core_update_all_unusable(catalog, unusable, CORE_CATALOG_MAX);
+    check(count == 2, "only the unusable files are listed");
+    check(count == 2 && std::strcmp(unusable[0].file_name, "b_libretro.so") == 0 &&
+              std::strcmp(unusable[1].file_name, "d_libretro.so") == 0,
+          "in the catalog's order");
+    check(count == 2 && std::strcmp(unusable[0].reason, "a reason") == 0, "the reason is the catalog's");
+    check(count == 2 && unusable[1].reason[0] == '\0', "no reason given: empty (the window says its own)");
+    check(core_update_all_unusable(catalog, unusable, 1) == 1, "at most max");
+    catalog->count = 0;
+    check(core_update_all_unusable(catalog, unusable, CORE_CATALOG_MAX) == 0, "an empty catalog lists none");
+    delete catalog;
+}
+
+// CAN'T BE USED from a real scan: a file that isn't a library, and one whose
+// peek "crashed the app" (the marker the catalog leaves, written by hand).
+// Both listed, each with the reason the host or the catalog gave.
+static void test_unusable_scan(const std::string* scratch)
+{
+    std::string cores = *scratch + "/catalog_cores";
+    std::string cache = *scratch + "/catalog_cache.cfg";
+    host_fs_make_directories(cores.c_str());
+    host_fs_remove_file(cache.c_str());
+    std::string broken = cores + "/broken_libretro.so";
+    std::string crashed = cores + "/crashed_libretro.so";
+    check(host_fs_write_file(broken.c_str(), "not a library", 13), "write the broken core");
+    check(host_fs_write_file(crashed.c_str(), "not a library either", 20), "write the crashed core");
+
+    SDL_PathInfo info = {};
+    check(SDL_GetPathInfo(crashed.c_str(), &info), "file info of the crashed core");
+    char marker[512] = {};
+    std::snprintf(marker, sizeof(marker), "[crashed_libretro.so]\nsize=%llu\nmtime=%lld\n",
+                  static_cast<unsigned long long>(info.size), static_cast<long long>(info.modify_time));
+    std::string marker_path = cache + ".peeking";
+    check(host_fs_write_file(marker_path.c_str(), marker, std::strlen(marker)), "write the peek marker");
+
+    CoreCatalog* catalog = new CoreCatalog{};
+    core_catalog_init(catalog, cores.c_str(), cache.c_str());
+    core_catalog_scan(catalog, nullptr);
+    CoreUnusable unusable[CORE_CATALOG_MAX];
+    int32_t count = core_update_all_unusable(catalog, unusable, CORE_CATALOG_MAX);
+    check(count == 2, "both files can't be used");
+    if (count == 2)
+    {
+        check(std::strcmp(unusable[0].file_name, "broken_libretro.so") == 0, "the broken file is first (by name)");
+        check(unusable[0].reason[0] != '\0', "the broken file says why");
+        check(std::strcmp(unusable[1].file_name, "crashed_libretro.so") == 0, "the crashed file is second");
+        check(unusable[1].reason[0] != '\0', "the crashed file says why");
+        check(std::strcmp(unusable[0].reason, unusable[1].reason) != 0, "each with its own reason");
+    }
+    delete catalog;
+}
+
 int main(int argc, char** argv)
 {
-    if (!core_updater_available())
-    {
-        std::printf("core update all: all checks passed (no downloader in this build: skipped)\n");
-        return 0;
-    }
     std::string scratch = argc > 1 ? argv[1] : "core_update_all_test";
     host_fs_make_directories(scratch.c_str());
+    // CAN'T BE USED doesn't need the downloader.
+    test_unusable_listing();
+    test_unusable_scan(&scratch);
+    if (!core_updater_available())
+    {
+        if (g_failures == 0)
+        {
+            std::printf("core update all: all checks passed (no downloader in this build: the rest skipped)\n");
+        }
+        return g_failures == 0 ? 0 : 1;
+    }
 
     CoreUpdater updater;
     updater.cores_dir = scratch;

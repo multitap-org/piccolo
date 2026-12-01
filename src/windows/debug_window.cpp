@@ -185,6 +185,10 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->settings_error_open);
     preview_button(action, "SETTINGS COULD NOT BE READ", DebugPreview::settings_error, false);
     retro_ui_end_disabled();
+    // Fake files in the cores folder that can't be used, one per reason.
+    retro_ui_begin_disabled(state->cores_open);
+    preview_button(action, "CORE MANAGER, unusable cores", DebugPreview::cores_unusable, true);
+    retro_ui_end_disabled();
     // The phone's screens (on any screen: drawn at the phone's scale).
     retro_ui_text("PHONE UI");
     preview_button(action, "HOME", DebugPreview::phone_home, false);

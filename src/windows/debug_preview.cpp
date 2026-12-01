@@ -91,6 +91,38 @@ static void show_phone_dvr(DebugPreviews* previews)
     view->lower_end = 4.8f;
 }
 
+// CORE MANAGER's CAN'T BE USED: one fake file per reason the catalog gives
+// (its words: host-libretro's peek and core_catalog's crash marker).
+static const CoreUnusable PREVIEW_UNUSABLE[] = {
+    {"broken_libretro.so", "not a usable libretro core (can't load it, or a retro_* symbol is missing)"},
+    {"crashy_libretro.so", "crashed the app while it was being inspected"},
+    {"future_libretro.so", "libretro API version 2, we support 1"},
+    {"silent_libretro.so", ""},   // no reason given: the window's own words
+};
+
+// Its list above: one core installed, one not (nothing on disk: both read
+// as not installed, which is fine for a look).
+static void show_cores(DebugPreviews* previews)
+{
+    previews->cores = {};
+    previews->cores.open = true;
+    previews->cores_updater.index.entries.clear();
+    CoreIndexEntry entry;
+    entry.name = "SameBoy";
+    entry.file = "sameboy_libretro.so";
+    entry.systems = "Game Boy|Game Boy Color";
+    entry.version = "v1.0.5";
+    entry.license = "MIT";
+    previews->cores_updater.index.entries.push_back(entry);
+    entry.name = "Snes9x";
+    entry.file = "snes9x_libretro.so";
+    entry.systems = "Super Nintendo";
+    entry.version = "1.63";
+    entry.license = "Non-commercial";
+    entry.free = false;
+    previews->cores_updater.index.entries.push_back(entry);
+}
+
 static bool is_guest(DebugPreview preview)
 {
     return preview >= DebugPreview::remote_no_link && preview <= DebugPreview::remote_guests;
@@ -340,6 +372,10 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         show_devices(previews);
     }
+    else if (which == DebugPreview::cores_unusable)
+    {
+        show_cores(previews);
+    }
 }
 
 void debug_preview_end(DebugPreviews* previews)
@@ -353,6 +389,7 @@ void debug_preview_end(DebugPreviews* previews)
     previews->quick = {};
     previews->phone = {};
     previews->devices.open = false;
+    previews->cores.open = false;
 }
 
 bool debug_preview_shown(const DebugPreviews* previews)
@@ -366,13 +403,14 @@ bool debug_preview_covers_screen(const DebugPreviews* previews)
 }
 
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
-                          bool settings_error_open, bool devices_open, bool dvr_open)
+                          bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open)
 {
     DebugPreview shown = previews->shown;
     if ((pair_open && is_pair(shown)) || (about_open && shown == DebugPreview::about) ||
         (guest_open && is_guest(shown)) || (quick_open && shown == DebugPreview::quick_menu) ||
         (settings_error_open && shown == DebugPreview::settings_error) ||
-        (devices_open && shown == DebugPreview::devices) || (dvr_open && shown == DebugPreview::phone_dvr))
+        (devices_open && shown == DebugPreview::devices) || (dvr_open && shown == DebugPreview::phone_dvr) ||
+        (cores_open && shown == DebugPreview::cores_unusable))
     {
         debug_preview_end(previews);
     }
@@ -404,6 +442,26 @@ static void guest_state(GuestWindowState* state, const Localization* strings, De
     spectator->ping_known = true;
     spectator->round_trip_ms = 61;
     spectator->key[0] = 2;
+}
+
+// CORE MANAGER with a downloader (its list drawn), every SHOW switch on (the
+// non-free core listed), the fake unusable files.
+static void cores_state(CoresWindowState* state, const DebugPreviews* previews, const Localization* strings)
+{
+    CoresWindowState fresh;   // (GCC won't take `= {}` for it: the array of structs with defaults)
+    *state = fresh;
+    state->strings = strings;
+    state->updater = &previews->cores_updater;
+    state->available = true;
+    state->show.non_free = true;
+    state->show.legacy = true;
+    state->show.experimental = true;
+    int32_t count = static_cast<int32_t>(sizeof(PREVIEW_UNUSABLE) / sizeof(PREVIEW_UNUSABLE[0]));
+    for (int32_t i = 0; i < count; i++)
+    {
+        state->unusable[i] = PREVIEW_UNUSABLE[i];
+    }
+    state->unusable_count = count;
 }
 
 void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, const Localization* strings,
@@ -465,6 +523,10 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         settings_error_window_state(&view->settings_error, strings);
         view->settings_error.files = "piccolo.cfg, input.cfg";   // a fake list
     }
+    else if (previews->shown == DebugPreview::cores_unusable)
+    {
+        cores_state(&view->cores, previews, strings);
+    }
     else if (previews->shown == DebugPreview::quick_menu)
     {
         quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, false, true);
@@ -504,6 +566,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     else if (view->shown == DebugPreview::quick_menu)
     {
         quick_menu_draw(&previews->quick, &view->quick, pixel_font, scale, &actions->quick);
+    }
+    else if (view->shown == DebugPreview::cores_unusable)
+    {
+        cores_window_draw(&previews->cores, &view->cores, pixel_font, scale, &actions->cores);
     }
     else if (view->shown == DebugPreview::pad_menu)
     {
@@ -562,6 +628,8 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (is_guest(previews->shown) && !previews->guest.open);
     closed = closed || (previews->shown == DebugPreview::about && actions->about.closed);
     closed = closed || (previews->shown == DebugPreview::quick_menu && actions->quick.closed);
+    // CORE MANAGER closes itself (its X); its buttons and switches are ignored.
+    closed = closed || (previews->shown == DebugPreview::cores_unusable && !previews->cores.open);
     // SETTINGS COULD NOT BE READ: OK ends it (the real one's answer isn't applied).
     closed = closed || (previews->shown == DebugPreview::settings_error &&
                         settings_error_window_apply(&actions->settings_error));

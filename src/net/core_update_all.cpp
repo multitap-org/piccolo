@@ -24,6 +24,23 @@ bool core_update_all_listed(const CoresShow* show, const CoreUpdater* updater, i
     return false;
 }
 
+int32_t core_update_all_unusable(const CoreCatalog* catalog, CoreUnusable* out, int32_t max)
+{
+    int32_t count = 0;
+    for (int32_t i = 0; i < catalog->count && count < max; i++)
+    {
+        const CoreCatalogEntry* entry = &catalog->entries[i];
+        if (entry->info.usable)
+        {
+            continue;
+        }
+        out[count].file_name = entry->file_name;
+        out[count].reason = entry->info.error;
+        count++;
+    }
+    return count;
+}
+
 int32_t core_update_all_next(const CoresShow* show, const CoreUpdater* updater, const char* running_file)
 {
     for (size_t i = 0; i < updater->index.entries.size(); i++)

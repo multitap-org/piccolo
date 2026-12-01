@@ -25,6 +25,13 @@
 // chooses it). OLDER VERSIONS (legacy: Snes9x 2005, ...) and EXPERIMENTAL
 // are off by default and need no confirmation. Installed cores are always
 // listed, whatever the switches say. The three switches are one SHOW row.
+//
+// Under the list, CAN'T BE USED: the files in the cores folder that aren't
+// usable cores, greyed, each under its file name with the catalog's reason
+// (a bad file, an unsupported libretro API, missing symbols, a crash while it
+// was inspected), so the reason isn't only in the log. Builds without a
+// downloader show them too. The reason is the catalog's English text as is:
+// it keeps no reason code yet (core_update_all.h).
 
 //
 // Split like every window: cores_window_state fills what the window shows (no GUI), cores_window_draw
@@ -56,6 +63,8 @@ struct CoresWindowState
     const Localization* strings = nullptr;
     const CoreUpdater*  updater = nullptr;   // the index and what the downloader does; only read
     const char*         running_file = "";   // the running core's file name, "" = none
+    CoreUnusable        unusable[CORE_CATALOG_MAX] = {};   // CAN'T BE USED (points into the catalog)
+    int32_t             unusable_count = 0;
     bool                available = false;   // this build has a downloader
     CoresShow           show;
     int64_t             received = 0;        // the download's progress (total 0: unknown)
@@ -89,8 +98,9 @@ CoresShow cores_window_show(const Settings* settings);
 // Before drawing, every frame: a refresh that just ended goes back to the first core.
 void cores_window_update(CoresWindow* window, CoreUpdater* updater);
 // `updater` isn't changed: core_updater_progress only takes it non-const.
-void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const Settings* settings,
-                        const Localization* strings, const char* running_file);
+// `catalog`: the cores folder's, for CAN'T BE USED.
+void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const CoreCatalog* catalog,
+                        const Settings* settings, const Localization* strings, const char* running_file);
 void cores_window_draw(CoresWindow* window, const CoresWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                        CoresWindowAction* action);
 // Starts the job pressed (UPDATE ALL's is `job`) and stores changed SHOW

@@ -20,6 +20,8 @@
 #include <cstdint>
 
 #include "about_window.h"
+#include "core_updater.h"
+#include "cores_window.h"
 #include "debug_window.h"
 #include "dvr_view.h"
 #include "guest_window.h"
@@ -70,6 +72,8 @@ struct DebugPreviews
     MobileHome         phone;          // the phone's HOME and ☰
     DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, a kept lane
     PortsWidget        devices;        // DEVICES: its board open, fake controllers
+    CoresWindow        cores;          // CORE MANAGER: CAN'T BE USED under a short list
+    CoreUpdater        cores_updater;  // ...its list: two cores, never set up (nothing downloads)
 };
 
 // What the preview shows this frame (UiView).
@@ -85,6 +89,7 @@ struct DebugPreviewView
     PortsWidgetState devices = {};
     SettingsErrorWindowState settings_error = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
+    CoresWindowState cores = {};
 };
 
 // What was pressed in it (UiActions): only closing it counts.
@@ -99,6 +104,7 @@ struct DebugPreviewActions
     PortsWidgetAction devices = {};
     SettingsErrorWindowAction settings_error = {};
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
+    CoresWindowAction cores = {};
 };
 
 // Shows `which` (another one shown ends), from its first step's fake state.
@@ -109,9 +115,10 @@ bool debug_preview_shown(const DebugPreviews* previews);
 // (and the phone's own HOME) step aside until it ends.
 bool debug_preview_covers_screen(const DebugPreviews* previews);
 // Before the view, every frame: the real window open ends its preview
-// (`devices_open`: the ports widget's DEVICES board; `dvr_open`: the DVR).
+// (`devices_open`: the ports widget's DEVICES board; `dvr_open`: the DVR;
+// `cores_open`: CORE MANAGER).
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
-                          bool settings_error_open, bool devices_open, bool dvr_open);
+                          bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open);
 // `version`: ABOUT's (PICCOLO_VERSION). `menus`: the menu bar's, for the
 // phone's ☰ (the real items; only the games and the paused game are fake).
 // `phone_upright`: the phone UI held upright (DEVICES' rows). `pad`: the
