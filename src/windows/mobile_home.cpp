@@ -359,9 +359,9 @@ static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeSt
     }
 
     // Its header where the screen's is: MENU, or ◀ and the open menu's name;
-    // › at the right closes it.
+    // X at the right closes it (Andrés, 2026-12-02).
     const char* title = open > 0 ? state->menus[open].label : piccolo_text(state->strings, Str::mobile_menu);
-    TouchSidebarTap header = touch_sidebar_header(ui, side_x, side_width, title, open > 0);
+    TouchSidebarTap header = touch_sidebar_header(ui, side_x, side_width, title, open > 0, TouchSidebarClose::cross);
     if (header == TouchSidebarTap::back)
     {
         action->submenu_back = true;
