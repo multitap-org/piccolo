@@ -569,6 +569,11 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(menu_focus SOURCES tests/menu_focus_test.cpp src/windows/mobile_home.cpp LIBS piccolo_logic retroui
                      SDL3::SDL3 PASS "menu focus: all checks passed")
 
+    # MAP CONTROLLER: no role's, button's or layout's name leaves the window, in English and Spanish.
+    piccolo_add_test(map_text SOURCES tests/map_text_test.cpp src/windows/map_window.cpp src/input/map_result.cpp
+                     src/ui/ui_toolkit_imgui.cpp LIBS piccolo_logic frontend_common retroui SDL3::SDL3
+                     ARGS "${CMAKE_CURRENT_SOURCE_DIR}" PASS "map text: all checks passed")
+
     # The UI modes' pure core (ui_mode.h): modes, windows and widgets opening and closing, no GUI.
     piccolo_add_test(ui_mode SOURCES tests/ui_mode_test.cpp LIBS piccolo_logic)
 

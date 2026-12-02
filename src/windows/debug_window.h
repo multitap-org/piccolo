@@ -72,6 +72,7 @@ enum class DebugPreview
     safe_start,                // SAFE START
     shader_check,              // KEEP / REVERT a slow shader
     map_waiting,               // MAP CONTROLLER, STEP 2 waiting for a button
+    map_role,                  // ... STEP 3 asking for its longest role
     map_taken,                 // ... a button already bound was pressed
     map_question,              // STEP 4's question
     load_game,                 // LOAD GAME with a file picked (core after the file)

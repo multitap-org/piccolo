@@ -704,13 +704,13 @@ static bool app_startup(App* app, const AppOptions* options)
         // The QUICK MENU's previews by name (more can be added the same way).
         const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
                                "quick_menu_touch", "quick_menu_tabs", "pair_code", "settings_error", "safe_start",
-                               "shader_check", "map_waiting", "map_taken", "map_question", "load_game",
+                               "shader_check", "map_waiting", "map_role", "map_taken", "map_question", "load_game",
                                "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "dvr_replace_1", "dvr_replace_2"};
         const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
                                          DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
                                          DebugPreview::quick_menu_touch, DebugPreview::quick_menu_tabs,
                                          DebugPreview::pair_code_shown, DebugPreview::settings_error, DebugPreview::safe_start,
-                                         DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_taken,
+                                         DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_role, DebugPreview::map_taken,
                                          DebugPreview::map_question, DebugPreview::load_game,
                                          DebugPreview::load_game_long, DebugPreview::load_game_cores, DebugPreview::load_game_archive,
                                          DebugPreview::load_game_standalone, DebugPreview::dvr_replace_first,

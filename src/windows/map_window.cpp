@@ -493,16 +493,14 @@ static void wrapped(const char* text)
     retro_ui_text_wrapped(text);
 }
 
+static uint32_t section_color()
+{
+    return retro_ui_page_mode() ? YELLOW : retro_ui_section_color();   // (the full screen's, as the mockup's)
+}
+
 static void section(const char* text)
 {
-    if (retro_ui_page_mode())
-    {
-        retro_ui_text_colored(YELLOW, text);   // the full screen's, as the mockup's
-        return;
-    }
-    retro_ui_push_section_text();
-    retro_ui_text(text);
-    retro_ui_pop_section_text();
+    retro_ui_text_wrapped_colored(section_color(), text);
 }
 
 // On a page (phones and consoles) the wizard is a modal over the whole screen,
@@ -728,7 +726,7 @@ static void refused(const MapWindow* window, const MapWindowState* state)
 // the ring closing, what holding means.
 static void prompt(const MapWindow* window, const MapWindowState* state, const char* text, Str hint)
 {
-    section(text);
+    retro_ui_text_wrapped_before_ring(section_color(), text);   // (a role's or a button's name can be long)
     retro_ui_hold_ring(input_sdl_mapper_hold_progress(&window->mapper, state->now_ms), YELLOW);
     wrapped(piccolo_text(state->strings, hint));
     retro_ui_text_wrapped_colored(retro_ui_palette()->highlight, piccolo_text(state->strings, Str::map_other_device));
@@ -1040,20 +1038,20 @@ static void draw_summary(const MapWindow* window, const MapWindowState* state, f
 
     retro_ui_text(piccolo_text(strings, Str::map_summary_type));
     retro_ui_same_line_at(label_width);
-    retro_ui_text(window->skip_type || layout == nullptr ? unchanged : layout->name.c_str());
+    wrapped(window->skip_type || layout == nullptr ? unchanged : layout->name.c_str());
     retro_ui_text(piccolo_text(strings, Str::map_summary_buttons));
     retro_ui_same_line_at(label_width);
-    retro_ui_text(window->skip_buttons ? unchanged : changed);
+    wrapped(window->skip_buttons ? unchanged : changed);
     retro_ui_text(piccolo_text(strings, Str::map_summary_interface));
     retro_ui_same_line_at(label_width);
-    retro_ui_text(window->roles_done ? changed : unchanged);
+    wrapped(window->roles_done ? changed : unchanged);
     if (!window->offered)
     {
         char text[64] = {};
         std::snprintf(text, sizeof(text), piccolo_text(strings, Str::map_summary_added), static_cast<int>(window->extras_mapped));
         retro_ui_text(piccolo_text(strings, Str::map_summary_extras));
         retro_ui_same_line_at(label_width);
-        retro_ui_text(window->extras_mapped > 0 ? text : unchanged);
+        wrapped(window->extras_mapped > 0 ? text : unchanged);
     }
     retro_ui_spacing();
     wrapped(piccolo_text(strings, Str::map_summary_text));
