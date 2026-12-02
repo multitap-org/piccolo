@@ -5508,3 +5508,23 @@ msgstr "NO"
 msgctxt "picker_standalone"
 msgid "STANDALONE CORES"
 msgstr "CORES INDEPENDIENTES"
+
+msgctxt "map_other_device"
+msgid "TO CANCEL, RESET OR SKIP, USE ANOTHER DEVICE."
+msgstr "PARA CANCELAR, REINICIAR U OMITIR, USA OTRO DISPOSITIVO."
+
+msgctxt "map_cancel_help"
+msgid "CANCELS THE WHOLE MAPPING. NO CHANGES ARE KEPT."
+msgstr "CANCELA TODA LA ASIGNACIÓN. NO SE GUARDA NINGÚN CAMBIO."
+
+msgctxt "map_skip_help"
+msgid "SKIPS THIS BUTTON OR AXIS."
+msgstr "OMITE ESTE BOTÓN O EJE."
+
+msgctxt "map_reset_help"
+msgid "STARTS THIS STEP OVER."
+msgstr "EMPIEZA ESTE PASO DE NUEVO."
+
+msgctxt "map_back_help"
+msgid "GOES BACK TO THE PREVIOUS BUTTON OR AXIS."
+msgstr "VUELVE AL BOTÓN O EJE ANTERIOR."

@@ -734,6 +734,12 @@ static bool app_startup(App* app, const AppOptions* options)
                 found = true;
             }
         }
+        if (SDL_strcasecmp("map_help", debug_preview) == 0)   // MAP CONTROLLER's buttons driven by another controller: the help bar
+        {
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            debug_preview_show(&app->debug.debug_previews, DebugPreview::map_taken);
+            found = true;
+        }
         if (SDL_strcasecmp("guide_quick", debug_preview) == 0)   // the QUICK MENU with the line in its last row
         {
             app->debug.guide_preview = ButtonGuidePreview::xbox;

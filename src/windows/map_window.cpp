@@ -227,7 +227,6 @@ static void start_mapper(MapWindow* window, InputSystem* input, const InputLayou
     }
     window->mapper.hold_ms = input->settings.hold_ms;   // SETTINGS > INPUT
     window->mapper.optional_wait_ms = input->settings.press_ms;
-    window->mapper.skip_first = positions;   // (the on-screen buttons are greyed: nothing taken yet, only time gets out)
     if (!positions)
     {
         char* mapping = SDL_GetGamepadMappingForID(static_cast<SDL_JoystickID>(window->joystick_id));
@@ -237,6 +236,7 @@ static void start_mapper(MapWindow* window, InputSystem* input, const InputLayou
     window->interface_intro_done = false;
     go(window, now_ms, MapStage::mapping);
     input->suspended = true;   // its presses are the mapping's alone
+    input->suspended_one = true;   // (the others drive the wizard's buttons)
 }
 
 // After STEP 3: STEP 4 from SETTINGS, else the summary.
@@ -339,6 +339,7 @@ static void start_extras(MapWindow* window, InputSystem* input, uint64_t now_ms,
     window->extras_part = part;
     go(window, now_ms, MapStage::extras_mapping);
     input->suspended = true;
+    input->suspended_one = true;
 }
 
 // A STEP 4 part's inputs done: into the mapping SDL uses now; the next part.
@@ -392,12 +393,6 @@ void map_window_update(MapWindow* window, InputSystem* input, uint64_t now_ms)
         else if (!window->mapper.active)
         {
             map_window_close(window, input);   // went away
-        }
-        else if (input_sdl_mapper_role(&window->mapper) >= 0 && !window->skip_buttons &&
-                 !input_sdl_mapper_any_taken(&window->mapper))
-        {
-            SDL_Log("Map: closed, every button was skipped");
-            map_window_close(window, input);   // STEP 3 would wait for buttons that aren't there
         }
         else if (input_sdl_mapper_role(&window->mapper) >= 0 && !window->interface_intro_done)
         {
@@ -612,7 +607,7 @@ struct MapButton
     const char*    label = nullptr;
     MapWindowPress press = MapWindowPress::none;
     bool           enabled = true;
-    bool           dim = false;   // greyed, but the mouse and a finger can press it
+    const char*    help = nullptr;
     int            seconds = -1;
 };
 constexpr uint32_t MAP_BUTTONS_MAX = 4;
@@ -660,7 +655,7 @@ static void draw_page_buttons(const MapWindow* window, const MapButton* buttons,
         shown[i].id = buttons[i].id;
         shown[i].label = labels[i];
         shown[i].enabled = buttons[i].enabled;
-        shown[i].dim = buttons[i].dim;
+        shown[i].help = buttons[i].help;
     }
     int32_t pressed = retro_ui_modal_buttons(shown, count);
     if (pressed >= 0)
@@ -677,11 +672,6 @@ static void draw_buttons(const MapWindow* window, const MapButton* buttons, uint
         return;
     }
     retro_ui_down_to(retro_ui_bottom_line_y());
-    bool grey = false;   // one is greyed but works: all the greyed ones look the same
-    for (uint32_t i = 0; i < count; i++)
-    {
-        grey = grey || buttons[i].dim;
-    }
     for (uint32_t i = 0; i < count; i++)
     {
         if (i > 0)
@@ -689,9 +679,12 @@ static void draw_buttons(const MapWindow* window, const MapButton* buttons, uint
             retro_ui_same_line();
         }
         retro_ui_begin_disabled(!buttons[i].enabled);
-        bool hit = grey && (buttons[i].dim || !buttons[i].enabled) ? retro_ui_dim_button_sized(buttons[i].label, 0.0f, 0.0f)
-                   : buttons[i].seconds >= 0 ? retro_ui_countdown_button(buttons[i].label, buttons[i].seconds, buttons[i].id)
+        bool hit = buttons[i].seconds >= 0 ? retro_ui_countdown_button(buttons[i].label, buttons[i].seconds, buttons[i].id)
                                              : retro_ui_button(buttons[i].label);
+        if (buttons[i].help != nullptr)
+        {
+            retro_ui_named_item_tooltip(buttons[i].label, buttons[i].help);
+        }
         retro_ui_end_disabled();
         if (hit && action->press == MapWindowPress::none)
         {
@@ -733,13 +726,14 @@ static void prompt(const MapWindow* window, const MapWindowState* state, const c
     section(text);
     retro_ui_hold_ring(input_sdl_mapper_hold_progress(&window->mapper, state->now_ms), YELLOW);
     wrapped(piccolo_text(state->strings, hint));
+    retro_ui_text_wrapped_colored(retro_ui_palette()->highlight, piccolo_text(state->strings, Str::map_other_device));
     refused(window, state);
 }
 
-// A step's own buttons while it takes its inputs: greyed, since it waits for a
-// button (Andrés, 2026-12-02); SKIP counts down when it skips by itself. CANCEL,
-// grey too, takes the mouse and a finger: the pad is being listened to and
-// can't cancel.
+// A step's own buttons while it takes its inputs. The controller being mapped
+// can't press them (it's being listened to): another one, the keyboard, the mouse
+// and a finger can. BACK (the previous button or axis), RESET (the step's first),
+// SKIP (this one; counting down when it skips by itself), CANCEL (nothing kept).
 static void step_buttons(const MapWindow* window, const MapWindowState* state, MapWindowAction* action)
 {
     const Localization* strings = state->strings;
@@ -751,12 +745,11 @@ static void step_buttons(const MapWindow* window, const MapWindowState* state, M
                  : map_button("skip", piccolo_text(strings, Str::map_skip), MapWindowPress::step_skip),
         map_button("cancel", piccolo_text(strings, Str::map_cancel), MapWindowPress::cancel),
     };
-    for (uint32_t i = 0; i < 4; i++)
-    {
-        buttons[i].enabled = false;
-    }
-    buttons[3].enabled = true;
-    buttons[3].dim = true;
+    buttons[0].enabled = !input_sdl_mapper_at_phase_start(&window->mapper);
+    buttons[0].help = buttons[0].enabled ? piccolo_text(strings, Str::map_back_help) : nullptr;   // (a greyed one's help would say why)
+    buttons[1].help = piccolo_text(strings, Str::map_reset_help);
+    buttons[2].help = piccolo_text(strings, Str::map_skip_help);
+    buttons[3].help = piccolo_text(strings, Str::map_cancel_help);
     draw_buttons(window, buttons, 4, action);
 }
 

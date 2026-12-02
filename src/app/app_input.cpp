@@ -636,6 +636,17 @@ void app_update_input(App* app)
     bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !web_pad_active();
     onscreen_pad_update(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->input, onscreen_on, show,
                         app->ui_derived.overlay_active);
+    // MAP CONTROLLER holds one controller: the others drive its buttons.
+    app->input.suspended_device = 0;
+    for (size_t d = 0; app->input.suspended_one && d < app->input.devices.devices.size(); d++)
+    {
+        uint32_t id = app->input.devices.devices[d].id;
+        uint32_t joystick = input_sdl_joystick_of(&app->input_state.input_sdl, id);
+        if (joystick != 0 && joystick == app->input_state.map_window.joystick_id)
+        {
+            app->input.suspended_device = id;
+        }
+    }
     InputFrame frame = {};
     input_update(&app->input, SDL_GetTicks(), &frame);
     if (rewind_measuring(app))

@@ -598,6 +598,9 @@ static void show_map(DebugPreviews* previews, DebugPreview which)
     InputSdlMapper* mapper = &window->mapper;
     mapper->active = true;
     mapper->role_count = 1;
+    mapper->wanted[static_cast<uint32_t>(InputMapControl::south)] = true;
+    mapper->wanted[static_cast<uint32_t>(InputMapControl::east)] = true;
+    mapper->wanted[static_cast<uint32_t>(InputMapControl::west)] = true;
     mapper->elements[static_cast<uint32_t>(InputMapControl::south)] = "b0";
     mapper->elements[static_cast<uint32_t>(InputMapControl::east)] = "b1";
     mapper->step = static_cast<uint32_t>(InputMapControl::west);
