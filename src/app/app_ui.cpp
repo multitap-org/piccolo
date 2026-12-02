@@ -296,8 +296,29 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
 
     settings_view(app, view, frame);
     file_picker_state(&view->picker, &app->settings_state.picker, &app->game.catalog, &app->strings);
-    quick_menu_state(&view->quick, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->ui.user_paused,
+    quick_menu_state(&view->quick, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
                      app->savestates.undo_load_size > 0);
+    // REMOTE PLAY TOGETHER's guests, under the network lock (as TOOLS > REMOTE PLAY's).
+    view->quick.remote_live = app->guest.session.live;
+    if (app->modes.quick_menu.open && app->modes.quick_menu.page == QuickMenuPage::remote)
+    {
+        NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
+        if (access != nullptr)
+        {
+            net_service_lock(&app->net_service);
+        }
+        GuestWindowState guests;
+        guest_window_state(&guests, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app),
+                           !app->net.beacon_applied.empty(), &app->strings);
+        if (access != nullptr)
+        {
+            net_service_unlock(&app->net_service);
+        }
+        for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
+        {
+            view->quick.guests[i] = guests.guests[i];
+        }
+    }
     core_options_state(app, &view->config_options);
     core_config_window_state(&view->config, &app->modes.core_config, &app->strings, &view->config_options, &app->input,
                              app->session.host, &app->settings, &app->input_state.input_sdl, &app->files.layouts, app->game.core_name,
@@ -552,6 +573,17 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
     }
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
+    // KICK / BAN on REMOTE PLAY TOGETHER: TOOLS > REMOTE PLAY's own, under the network lock.
+    if (actions->quick.guest.kick || actions->quick.guest.ban)
+    {
+        NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
+        if (access != nullptr)
+        {
+            net_service_lock(&app->net_service);
+            guest_window_apply(&app->guest.session, &actions->quick.guest, access, SDL_GetTicks());
+            net_service_unlock(&app->net_service);
+        }
+    }
     CoreConfigRequest config_request = core_config_window_apply(&app->modes.core_config, &app->modes.remap_capture,
                                                                 &app->modes.macro_recorder, &actions->config, &app->input,
                                                                 app->session.host, &app->settings, frame->config_now);
@@ -574,7 +606,13 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     // QUICK MENU's presses: the actions it shares with the GAME menu are the
     // same functions; what stays up afterwards is QUICK MENU's own.
-    switch (actions->quick.press)
+    QuickMenuPress quick_press = actions->quick.press;
+    if (quick_press == QuickMenuPress::none)
+    {
+        quick_press = app->modes.quick_pad_press;   // X / Y on SAVE STATES
+    }
+    app->modes.quick_pad_press = QuickMenuPress::none;
+    switch (quick_press)
     {
     case QuickMenuPress::save:
     {
@@ -634,8 +672,16 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         close_game(app);
         app_enter_game(app);
         break;
-    case QuickMenuPress::pause:
-        toggle_user_pause(app);   // QUICK MENU stays: RESUME, or back to the game
+    case QuickMenuPress::resume:
+        // Straight back to the game, running: the player's own pause too (B3).
+        if (app->ui.user_paused)
+        {
+            toggle_user_pause(app);
+        }
+        app_enter_game(app);
+        break;
+    case QuickMenuPress::remote_open:
+        open_guest_window(app);   // TOOLS > REMOTE PLAY (a MAIN MENU window: QUICK MENU closes)
         break;
     case QuickMenuPress::dvr:
         open_game_dvr(app);   // a window widget: it replaces the QUICK MENU

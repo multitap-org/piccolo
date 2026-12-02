@@ -599,8 +599,32 @@ static void do_back(App* app, UiBack back)
 // the debug preview, PAIR or REMOTE PLAY, the phone's ☰, CORE
 // CONFIGURATION's view, the widget or MAIN MENU's top window closes, then
 // the game.
+// BACK on the QUICK MENU: a page inside it (SAVE STATES, REMOTE PLAY
+// TOGETHER) goes back to its list first (true: done). Closing it lifts the
+// player's pause only with QUICK_MENU_BACK_RESUMES (Andrés: BACK only closes).
+static bool quick_menu_back_step(App* app)
+{
+    if (!quick_menu_up(app))
+    {
+        return false;
+    }
+    if (quick_menu_back(&app->modes.quick_menu))
+    {
+        return true;
+    }
+    if (QUICK_MENU_BACK_RESUMES && app->ui.user_paused)
+    {
+        toggle_user_pause(app);
+    }
+    return false;
+}
+
 void ui_do_back(App* app)
 {
+    if (quick_menu_back_step(app))
+    {
+        return;
+    }
     UiBackFacts facts = back_facts(app);
     do_back(app, ui_back(&app->ui, &facts));
 }
@@ -612,6 +636,10 @@ void ui_do_back(App* app)
 // 2026-11-27 and 2026-12-01).
 void app_back_button(App* app)
 {
+    if (quick_menu_back_step(app))
+    {
+        return;
+    }
     UiBackFacts facts = back_facts(app);
     do_back(app, ui_back_button(&app->ui, &facts));
 }

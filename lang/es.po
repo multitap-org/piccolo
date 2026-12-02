@@ -5192,3 +5192,131 @@ msgstr "Guardados en este navegador (OPFS)"
 msgctxt "web_files_storage_usage"
 msgid "{storage} ({size} used)"
 msgstr "{storage} ({size} en uso)"
+
+msgctxt "quick_menu_resume_help"
+msgid "BACK TO THE GAME, WHERE IT WAS."
+msgstr "VUELVE AL JUEGO, DONDE ESTABA."
+
+msgctxt "quick_menu_quick_save_help"
+msgid "SAVES TO SLOT 0 AT ONCE."
+msgstr "GUARDA EN LA RANURA 0 AL INSTANTE."
+
+msgctxt "quick_menu_quick_load_help"
+msgid "LOADS SLOT 0 AND GOES BACK TO THE GAME."
+msgstr "CARGA LA RANURA 0 Y VUELVE AL JUEGO."
+
+msgctxt "quick_menu_quick_load_empty"
+msgid "SLOT 0 IS EMPTY: NOTHING TO LOAD."
+msgstr "LA RANURA 0 ESTÁ VACÍA: NO HAY NADA QUE CARGAR."
+
+msgctxt "quick_menu_states_help"
+msgid "TEN SLOTS: SAVE, LOAD AND UNDO."
+msgstr "DIEZ RANURAS: GUARDAR, CARGAR Y DESHACER."
+
+msgctxt "quick_menu_dvr_help"
+msgid "GO BACK IN TIME AND PLAY FROM THERE."
+msgstr "VUELVE ATRÁS EN EL TIEMPO Y JUEGA DESDE AHÍ."
+
+msgctxt "quick_menu_screenshot_help"
+msgid "THE GAME'S PICTURE AS A PNG, IN THE SCREENSHOTS FOLDER."
+msgstr "LA IMAGEN DEL JUEGO COMO PNG, EN LA CARPETA DE CAPTURAS."
+
+msgctxt "quick_menu_reset_help"
+msgid "THE CONSOLE'S RESET BUTTON."
+msgstr "EL BOTÓN DE RESET DE LA CONSOLA."
+
+msgctxt "quick_menu_hard_reset_help"
+msgid "THE CORE AND THE GAME START AGAIN, AS FROM POWER OFF."
+msgstr "EL CORE Y EL JUEGO EMPIEZAN DE NUEVO, COMO AL ENCENDER."
+
+msgctxt "quick_menu_close_game_help"
+msgid "STOPS THE GAME AND GOES BACK TO THE MENU."
+msgstr "DETIENE EL JUEGO Y VUELVE AL MENÚ."
+
+msgctxt "quick_menu_remote"
+msgid "REMOTE PLAY TOGETHER"
+msgstr "JUGAR JUNTOS A DISTANCIA"
+
+msgctxt "quick_menu_remote_help"
+msgid "WHO PLAYS OR WATCHES OVER A LINK: KICK OR BAN THEM."
+msgstr "QUIÉN JUEGA O MIRA POR UN ENLACE: EXPULSAR O BLOQUEAR."
+
+msgctxt "quick_menu_remote_open"
+msgid "LINK AND SETTINGS"
+msgstr "ENLACE Y AJUSTES"
+
+msgctxt "quick_menu_remote_open_help"
+msgid "TOOLS > REMOTE PLAY: THE LINK, HOW MANY GUESTS, PLAYER OR SPECTATOR."
+msgstr "HERRAMIENTAS > JUEGO REMOTO: EL ENLACE, CUÁNTOS INVITADOS, JUGADOR O ESPECTADOR."
+
+msgctxt "quick_menu_netplay"
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgctxt "quick_menu_cheats"
+msgid "CHEATS"
+msgstr "TRUCOS"
+
+msgctxt "quick_menu_achievements"
+msgid "ACHIEVEMENTS"
+msgstr "LOGROS"
+
+msgctxt "quick_menu_not_yet"
+msgid "NOT YET."
+msgstr "TODAVÍA NO."
+
+msgctxt "quick_menu_touch_idle"
+msgid "TAP AN ITEM TO SEE WHAT IT DOES, TAP IT AGAIN TO USE IT."
+msgstr "TOCA UNA OPCIÓN PARA VER QUÉ HACE, TÓCALA OTRA VEZ PARA USARLA."
+
+msgctxt "quick_menu_save_help"
+msgid "WRITES THE SELECTED SLOT NOW."
+msgstr "ESCRIBE LA RANURA ELEGIDA AHORA."
+
+msgctxt "quick_menu_load_help"
+msgid "LOADS THE SELECTED SLOT AND GOES BACK TO THE GAME."
+msgstr "CARGA LA RANURA ELEGIDA Y VUELVE AL JUEGO."
+
+msgctxt "quick_menu_load_empty"
+msgid "THIS SLOT IS EMPTY: NOTHING TO LOAD."
+msgstr "ESTA RANURA ESTÁ VACÍA: NO HAY NADA QUE CARGAR."
+
+msgctxt "quick_menu_load_unreadable"
+msgid "THIS SLOT CAN'T BE READ: NOTHING TO LOAD. SAVE WRITES A NEW STATE OVER IT."
+msgstr "ESTA RANURA NO SE PUEDE LEER: NO HAY NADA QUE CARGAR. GUARDAR ESCRIBE UN ESTADO NUEVO ENCIMA."
+
+msgctxt "quick_menu_undo_save_help"
+msgid "PUTS THE SELECTED SLOT BACK AS BEFORE ITS LAST SAVE."
+msgstr "DEJA LA RANURA ELEGIDA COMO ANTES DE SU ÚLTIMO GUARDADO."
+
+msgctxt "quick_menu_undo_save_none"
+msgid "NOTHING TO UNDO IN THIS SLOT."
+msgstr "NO HAY NADA QUE DESHACER EN ESTA RANURA."
+
+msgctxt "quick_menu_undo_load_help"
+msgid "PUTS THE GAME BACK AS BEFORE THE LAST LOAD."
+msgstr "DEJA EL JUEGO COMO ANTES DE LA ÚLTIMA CARGA."
+
+msgctxt "quick_menu_undo_load_none"
+msgid "NO LOAD TO UNDO."
+msgstr "NO HAY CARGA QUE DESHACER."
+
+msgctxt "quick_menu_slot_help"
+msgid "PICK THIS SLOT. 0 IS THE QUICK SLOT."
+msgstr "ELIGE ESTA RANURA. LA 0 ES LA RÁPIDA."
+
+msgctxt "quick_menu_latest"
+msgid "LATEST"
+msgstr "ÚLTIMO"
+
+msgctxt "quick_menu_unreadable_long"
+msgid "THIS STATE CAN'T BE READ."
+msgstr "ESTE ESTADO NO SE PUEDE LEER."
+
+msgctxt "quick_menu_tab_game"
+msgid "GAME"
+msgstr "JUEGO"
+
+msgctxt "quick_menu_tab_config_help"
+msgid "OPENS CORE CONFIGURATION ON THIS PART."
+msgstr "ABRE LA CONFIGURACIÓN DEL CORE EN ESTA PARTE."

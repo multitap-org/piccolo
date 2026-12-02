@@ -78,6 +78,7 @@ struct DebugPreviews
     GuestWindow        guest;          // REMOTE PLAY (its picture: none)
     GuestSession       guest_session;  // ...and its link
     QuickMenu          quick;          // its slots: a few used, no pictures
+    bool               quick_touch = false;   // the touch preview: a finger drives it
     MobileHome         phone;          // the phone's HOME and ☰
     DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, a kept lane
     PortsWidget        devices;        // DEVICES: its board open, fake controllers

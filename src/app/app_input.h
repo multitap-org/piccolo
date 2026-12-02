@@ -64,6 +64,8 @@ struct AppInputState
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
     RotateWidget rotate_widget;        // ROTATE during play on the phone UI, a few seconds after a turn (rotate_widget.h)
     RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
+    int32_t     ui_gamepad_last = -1;  // the controller whose interface action went down last (InputFrame::ui_gamepad)
+    bool        ui_top_down = false;   // the UI's gamepad's top button was held (QUICK MENU's Y: an edge)
 };
 
 // The controllers, once per loop

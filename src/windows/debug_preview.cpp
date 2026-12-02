@@ -351,28 +351,61 @@ static void show_guest(DebugPreviews* previews, DebugPreview which)
     }
 }
 
-// QUICK MENU on slot 1, SAVE STATES open: the quick slot and two others
-// used (today and an older day), no pictures. UNDO SAVE: slot 1 has an
-// undo, slot 3 none (greyed when picked); UNDO LOAD is on.
-static void show_quick(DebugPreviews* previews)
+static bool is_quick(DebugPreview which)
+{
+    return which == DebugPreview::quick_menu || which == DebugPreview::quick_menu_states ||
+           which == DebugPreview::quick_menu_unreadable || which == DebugPreview::quick_menu_remote ||
+           which == DebugPreview::quick_menu_touch;
+}
+
+// QUICK MENU with a fake game's slots: the quick slot and 1, 3, 5 used (3
+// saved last; 5 an older day), 4 unreadable, no pictures. UNDO SAVE: slot 1
+// has an undo; UNDO LOAD is on. Each preview opens on its page.
+static void show_quick(DebugPreviews* previews, DebugPreview which)
 {
     QuickMenu* menu = &previews->quick;
-    menu->open = true;
+    quick_menu_open(menu, 1);
     menu->refresh = false;   // nothing on disk to read: these slots stay
-    menu->states_open = true;
-    menu->slot = 1;
-    menu->focus_slot = true;
     SDL_Time now = 0;
     SDL_GetCurrentTime(&now);
     const SDL_Time day = static_cast<SDL_Time>(24) * 3600 * 1000000000;   // SDL_Time: nanoseconds
-    const uint32_t used[3] = {QUICK_SLOT, 1, 3};
-    const SDL_Time when[3] = {now, now, now - 40 * day};
-    for (uint32_t i = 0; i < 3; i++)
+    const SDL_Time minute = static_cast<SDL_Time>(60) * 1000000000;
+    const uint32_t used[4] = {QUICK_SLOT, 1, 3, 5};
+    const SDL_Time when[4] = {now - 30 * minute, now - 2 * day, now - 5 * minute, now - 40 * day};
+    for (uint32_t i = 0; i < 4; i++)
     {
         menu->slots[used[i]].used = true;
         menu->slots[used[i]].modified = when[i];
     }
+    menu->slots[4].unreadable = true;
     menu->undo[1] = true;
+    previews->quick_touch = which == DebugPreview::quick_menu_touch;
+    if (which == DebugPreview::quick_menu_states)
+    {
+        menu->page = QuickMenuPage::states;
+        menu->slot = 3;   // the slot saved last, as SAVE STATES opens
+    }
+    else if (which == DebugPreview::quick_menu_unreadable)
+    {
+        menu->page = QuickMenuPage::states;
+        menu->slot = 4;
+    }
+    else if (which == DebugPreview::quick_menu_remote)
+    {
+        menu->page = QuickMenuPage::remote;
+    }
+}
+
+// REMOTE PLAY TOGETHER's preview: a live link, a player on port 2 and a spectator.
+static void preview_quick_guests(QuickMenuState* state)
+{
+    state->remote_live = true;
+    state->guests[0].present = true;
+    std::snprintf(state->guests[0].name, sizeof(state->guests[0].name), "%s", "KITCHEN PC");
+    state->guests[0].port = 1;
+    state->guests[1].present = true;
+    std::snprintf(state->guests[1].name, sizeof(state->guests[1].name), "%s", "PHONE");
+    state->guests[1].port = INPUT_NO_PORT;
 }
 
 // --- FILE MANAGER's previews --------------------------------------------------
@@ -505,9 +538,9 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         previews->about.open = true;
     }
-    else if (which == DebugPreview::quick_menu)
+    else if (is_quick(which))
     {
-        show_quick(previews);
+        show_quick(previews, which);
     }
     else if (which == DebugPreview::phone_dvr)
     {
@@ -560,7 +593,7 @@ void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_op
     DebugPreview shown = previews->shown;
     if ((pair_open && is_pair(shown)) || (about_open && shown == DebugPreview::about) ||
         (file_manager_open && is_file_manager(shown)) ||
-        (guest_open && is_guest(shown)) || (quick_open && shown == DebugPreview::quick_menu) ||
+        (guest_open && is_guest(shown)) || (quick_open && is_quick(shown)) ||
         (settings_error_open && shown == DebugPreview::settings_error) ||
         (devices_open && shown == DebugPreview::devices) || (dvr_open && shown == DebugPreview::phone_dvr) ||
         (cores_open && shown == DebugPreview::cores_unusable))
@@ -696,9 +729,13 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
             previews->shown == DebugPreview::file_manager_denied ? &previews->file_link : nullptr;
         file_manager_window_state(&view->file_manager, strings, link, &previews->file_line, false);
     }
-    else if (previews->shown == DebugPreview::quick_menu)
+    else if (is_quick(previews->shown))
     {
-        quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, false, true);
+        quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, previews->quick_touch, true);
+        if (previews->shown == DebugPreview::quick_menu_remote)
+        {
+            preview_quick_guests(&view->quick);
+        }
     }
 }
 
@@ -737,9 +774,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
         file_manager_window_draw(&previews->file_manager, &previews->file_browser, &view->file_manager, pixel_font,
                                  scale, &actions->file_manager);
     }
-    else if (view->shown == DebugPreview::quick_menu)
+    else if (is_quick(view->shown))
     {
         quick_menu_draw(&previews->quick, &view->quick, pixel_font, scale, &actions->quick);
+        quick_menu_apply_page(&previews->quick, &actions->quick);   // ◀ and the pages work; the actions are ignored
     }
     else if (view->shown == DebugPreview::cores_unusable)
     {
@@ -806,7 +844,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // REMOTE PLAY closes itself (its X, CLOSE); STOP REMOTE PLAY is ignored.
     closed = closed || (is_guest(previews->shown) && !previews->guest.open);
     closed = closed || (previews->shown == DebugPreview::about && actions->about.closed);
-    closed = closed || (previews->shown == DebugPreview::quick_menu && actions->quick.closed);
+    closed = closed || (is_quick(previews->shown) && actions->quick.closed);
     // CORE MANAGER closes itself (its X); its buttons and switches are ignored.
     closed = closed || (previews->shown == DebugPreview::cores_unusable && !previews->cores.open);
     // SETTINGS COULD NOT BE READ: OK ends it (the real one's answer isn't applied).

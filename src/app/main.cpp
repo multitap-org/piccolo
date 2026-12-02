@@ -393,6 +393,7 @@ struct AppOptions
     bool        phone_menu = false;           // --phone-menu
     const char* start_menu = nullptr;         // --menu NAME
     const char* continue_preview = nullptr;   // --continue-preview CASE
+    const char* debug_preview = nullptr;      // --debug-preview NAME: a MENU > DEBUG preview at start (screenshots)
 };
 
 // Reads the arguments (pointers into argv: they last as long as the program).
@@ -423,6 +424,11 @@ static void parse_options(int argc, char** argv, AppOptions* options)
             options->continue_preview = argv[i + 1];
             i++;
         }
+        else if (std::strcmp(argv[i], "--debug-preview") == 0 && i + 1 < argc)
+        {
+            options->debug_preview = argv[i + 1];
+            i++;
+        }
     }
 }
 
@@ -451,6 +457,7 @@ static bool app_startup(App* app, const AppOptions* options)
     bool landscape = options->landscape;
     const char* start_menu = options->start_menu;
     const char* continue_preview = options->continue_preview;
+    const char* debug_preview = options->debug_preview;
     if (options->mobile)
     {
         app->phone_ui = true;
@@ -687,6 +694,29 @@ static bool app_startup(App* app, const AppOptions* options)
         if (!found)
         {
             SDL_Log("--continue-preview %s: no such card", continue_preview);
+        }
+    }
+
+    if (debug_preview != nullptr)
+    {
+        // The QUICK MENU's previews by name (more can be added the same way).
+        const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
+                               "quick_menu_touch"};
+        const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
+                                         DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
+                                         DebugPreview::quick_menu_touch};
+        bool found = false;
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+        {
+            if (SDL_strcasecmp(names[i], debug_preview) == 0)
+            {
+                debug_preview_show(&app->debug.debug_previews, previews[i]);
+                found = true;
+            }
+        }
+        if (!found)
+        {
+            SDL_Log("--debug-preview %s: no such preview", debug_preview);
         }
     }
 
