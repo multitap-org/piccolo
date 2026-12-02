@@ -312,11 +312,11 @@ static OnscreenPadMenuPress draw_menu(const TouchUi* ui, const OnscreenPadState*
             touch_ui_outline(ui, x, item_y, MENU_ITEM_WIDTH, MENU_ITEM_HEIGHT, 1.0f,
                              retro_ui_color_with_alpha(palette->pad_border, state->look.border));
         }
-        float text_width = touch_ui_text_width(ui, labels[i], TouchText::big);
+        float text_width = touch_ui_text_width(ui, labels[i], TouchText::normal);
         touch_ui_text(ui, std::floor(x + (MENU_ITEM_WIDTH - text_width) * 0.5f),
-                      touch_ui_centered_text_y(ui, item_y, MENU_ITEM_HEIGHT, TouchText::big), labels[i],
+                      touch_ui_centered_text_y(ui, item_y, MENU_ITEM_HEIGHT, TouchText::normal), labels[i],
                       retro_ui_color_with_alpha(palette->pad_center_text, item_held ? 1.0f : state->look.labels),
-                      TouchText::big);
+                      TouchText::normal);
     }
     // The backdrop: submitted after the items. In ImGui the first item under
     // the finger takes it (later ones overlapping it are not hovered), so
