@@ -205,7 +205,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     else if (!app->input_state.ui_back_done && now - app->input_state.ui_back_since_ms >= piccolo_settings_close_ms(&app->settings))
     {
         app->input_state.ui_back_done = true;   // once per hold
-        if (app->game.dvr.asking != 0)
+        if (app->game.dvr.asking)
         {
             dvr_widget_cancel_question(&app->game.dvr);   // held SELECT: the question, not the DVR under it
         }
@@ -727,13 +727,13 @@ void app_update_input(App* app)
     // The DVR reads its buttons itself (before the hotkeys: the one that
     // opens it doesn't act in it the same frame).
     bool dvr_was_open = app->game.dvr.open;
-    bool asking = app->game.dvr.asking != 0;   // (its question, before this frame's buttons)
+    bool asking = app->game.dvr.asking;   // (its question, before this frame's buttons)
     uint64_t played_from_ms = dvr_widget_update(&app->game.dvr, &app->game.rewind, &frame, SDL_GetTicks());
     if (played_from_ms != 0)
     {
         app->game.played_from_ms = played_from_ms;
     }
-    if (!asking && app->game.dvr.asking != 0)
+    if (!asking && app->game.dvr.asking)
     {
         input_hold_until_released(&app->input);   // the button that asked doesn't answer (the toolkit's keys stay down)
     }
