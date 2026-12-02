@@ -26,10 +26,57 @@ void safe_start_window_state(SafeStartWindowState* state, const Localization* st
 // ---------------------------------------------------------------------------
 // Drawing
 
+// On a page: the red question, YES (the core's defaults, this time) or NO
+// (as usual); its X doesn't start the game.
+static void draw_page(const SafeStartWindowState* state, RetroUiFont* pixel_font, int32_t scale,
+                      SafeStartWindowAction* action)
+{
+    const Localization* strings = state->strings;
+    retro_ui_push_theme(pixel_font, scale);
+    RetroUiPalette red;
+    retro_ui_danger_palette(retro_ui_palette(), &red);
+    retro_ui_push_palette(&red);
+    RetroUiWindow window = {};
+    window.id = "safe_start";
+    window.title = piccolo_text(strings, Str::safe_start_title);
+    window.modal = true;
+    window.focus = true;
+    bool closed = false;
+    if (retro_ui_window_begin(&window, scale, &closed))
+    {
+        retro_ui_spacing();
+        retro_ui_text_wrapped(piccolo_text(strings, Str::safe_start_crashed_any));
+        retro_ui_spacing();
+        retro_ui_text_wrapped(piccolo_text(strings, Str::safe_start_safe_mode));
+        RetroUiModalButton buttons[2] = {};
+        buttons[0].id = "yes";
+        buttons[0].label = piccolo_text(strings, Str::safe_start_yes);
+        buttons[1].id = "no";
+        buttons[1].label = piccolo_text(strings, Str::safe_start_no);
+        int32_t pressed = retro_ui_modal_buttons(buttons, 2);
+        if (pressed >= 0)
+        {
+            action->choice = pressed == 0 ? SafeStartChoice::defaults : SafeStartChoice::stored;
+        }
+    }
+    retro_ui_window_end();
+    retro_ui_pop_palette();
+    retro_ui_pop_theme();
+    if (closed)
+    {
+        action->choice = SafeStartChoice::cancel;
+    }
+}
+
 void safe_start_window_draw(const SafeStartWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                             SafeStartWindowAction* action)
 {
     *action = {};
+    if (retro_ui_page_mode())
+    {
+        draw_page(state, pixel_font, scale, action);
+        return;
+    }
     const Localization* strings = state->strings;
     float block = static_cast<float>(scale);
     float screen_width = 0.0f;

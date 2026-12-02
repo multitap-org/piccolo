@@ -57,6 +57,7 @@
 #include "localization.h"
 
 #include "retro_ui_font.h"
+#include "touch_list.h"   // TouchDrag
 
 constexpr size_t  FILE_PICKER_NAME_MAX    = 256;
 
@@ -65,6 +66,15 @@ enum class FilePickerMode
     game,            // LOAD GAME: a core and a file
     folder,          // CHOOSE FOLDER: a folder
     shader_preset,   // a preset for the SHADER setting (shader_extension)
+};
+
+// LOAD GAME on a page: what it shows (load_game_page.h).
+enum class FilePickerPage
+{
+    files,
+    places,       // FOLDER's list
+    cores,        // the cores for the file picked
+    standalone,   // STANDALONE CORES
 };
 
 struct FilePicker
@@ -105,6 +115,18 @@ struct FilePicker
     // The archive selected in the file list, from its listing.
     int32_t     peek_loadable = 0;   // files inside the chosen core can load
     std::string peek_single;         // the one file, when peek_loadable == 1
+
+    // On a page the core is asked after the file (load_game_rules.h).
+    bool                 core_after = false;
+    FilePickerPage       page = FilePickerPage::files;
+    bool                 page_opened = false;    // a list just came up: its first row takes the focus
+    std::vector<int32_t> cores;                  // cores / standalone: what's listed (indices into the catalog)
+    bool                 browse_offered = false; // cores: BROWSE ARCHIVE first (an archive with several games)
+    std::string          core_file;              // cores: the file, under `directory` ("a.zip#Game.gb")
+    float                page_scroll = 0.0f;     // retro pixels
+    TouchDrag            page_drag;
+    uint64_t             tapped_ms = 0;          // the last tap on a file's name
+    bool                 focus_load = false;     // LOAD takes the focus (its file was just picked)
 };
 
 // What the user chose. CHOOSE FOLDER: the folder in content_path, no core.
@@ -120,6 +142,11 @@ struct FilePickerChoice
 // folder / the first usable core).
 void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,
                       const std::vector<std::string>* game_folders);
+
+// After file_picker_open, on a page: the core is asked after the file.
+void file_picker_core_after(FilePicker* picker);
+// A gamepad's BACK there: out of a list, or up one folder. False: nothing to go back to.
+bool file_picker_back(FilePicker* picker);
 
 // Opens CHOOSE FOLDER in `directory` (if it's a folder that exists; else
 // the first game folder that does, else the home folder).
@@ -143,6 +170,7 @@ struct FilePickerState
     char        core_preview[LIBRETRO_INFO_TEXT_MAX * 2 + 8] = {};   // the chosen core, its version
     const char* folder_preview = "";         // FOLDER's text (a game folder, HOME or where we are)
     bool        no_game = false;             // the core starts without a game: START WITHOUT GAME shows
+    bool        standalone = false;          // some core starts alone: STANDALONE CORES shows (core_after)
     bool        selected_archive = false;    // the selected file is an archive (BROWSE)
     char        where[LIBRETRO_PATH_MAX + 300] = {};   // the line under the lists
 };
@@ -160,6 +188,9 @@ enum class FilePickerPress
     load,          // LOAD, or a double click on a file
     browse,        // BROWSE: the selected archive as a folder
     start_alone,   // START WITHOUT GAME
+    places,        // FOLDER's list (core_after)
+    standalone,    // STANDALONE CORES' list (core_after)
+    page_back,     // out of a list (core_after)
     use_folder,    // USE THIS FOLDER (CHOOSE FOLDER)
     shader_none,   // NONE (shader preset)
     shader_use,    // USE (shader preset)

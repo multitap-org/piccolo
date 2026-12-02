@@ -703,11 +703,17 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         // The QUICK MENU's previews by name (more can be added the same way).
         const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
-                               "quick_menu_touch", "quick_menu_tabs", "pair_code", "dvr_replace_1", "dvr_replace_2"};
+                               "quick_menu_touch", "quick_menu_tabs", "pair_code", "settings_error", "safe_start",
+                               "shader_check", "map_waiting", "map_taken", "map_question", "load_game",
+                               "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "dvr_replace_1", "dvr_replace_2"};
         const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
                                          DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
                                          DebugPreview::quick_menu_touch, DebugPreview::quick_menu_tabs,
-                                         DebugPreview::pair_code_shown, DebugPreview::dvr_replace_first,
+                                         DebugPreview::pair_code_shown, DebugPreview::settings_error, DebugPreview::safe_start,
+                                         DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_taken,
+                                         DebugPreview::map_question, DebugPreview::load_game,
+                                         DebugPreview::load_game_long, DebugPreview::load_game_cores, DebugPreview::load_game_archive,
+                                         DebugPreview::load_game_standalone, DebugPreview::dvr_replace_first,
                                          DebugPreview::dvr_replace_second};
         bool found = false;
         for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
@@ -728,6 +734,12 @@ static bool app_startup(App* app, const AppOptions* options)
                 settings_window_open(&app->settings_state.settings_window, SettingsTab::general);
                 found = true;
             }
+        }
+        if (SDL_strcasecmp("map_help", debug_preview) == 0)   // MAP CONTROLLER's buttons driven by another controller: the help bar
+        {
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            debug_preview_show(&app->debug.debug_previews, DebugPreview::map_taken);
+            found = true;
         }
         if (SDL_strcasecmp("guide_quick", debug_preview) == 0)   // the QUICK MENU with the line in its last row
         {

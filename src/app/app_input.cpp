@@ -18,6 +18,7 @@
 #include "core_session.h"
 #include "debug_preview.h"
 #include "dvr_widget.h"
+#include "file_picker.h"
 #include "input_devices.h"
 #include "libretro_input.h"
 #include "net_access.h"
@@ -182,6 +183,10 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         else if (quick_menu_up(app) && quick_menu_back(&app->modes.quick_menu))
         {
             // a page inside the QUICK MENU: back to its list
+        }
+        else if (ui_top_window(&app->ui) == UiWindow::load_game && app->settings_state.picker.core_after)
+        {
+            file_picker_back(&app->settings_state.picker);   // up a folder, or out of a list; held, it closes
         }
         else if (ui_top_window(&app->ui) == UiWindow::core_config && core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture))
         {
@@ -635,6 +640,17 @@ void app_update_input(App* app)
     bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !web_pad_active();
     onscreen_pad_update(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->input, onscreen_on, show,
                         app->ui_derived.overlay_active);
+    // MAP CONTROLLER holds one controller: the others drive its buttons.
+    app->input.suspended_device = 0;
+    for (size_t d = 0; app->input.suspended_one && d < app->input.devices.devices.size(); d++)
+    {
+        uint32_t id = app->input.devices.devices[d].id;
+        uint32_t joystick = input_sdl_joystick_of(&app->input_state.input_sdl, id);
+        if (joystick != 0 && joystick == app->input_state.map_window.joystick_id)
+        {
+            app->input.suspended_device = id;
+        }
+    }
     InputFrame frame = {};
     input_update(&app->input, SDL_GetTicks(), &frame);
     if (rewind_measuring(app))

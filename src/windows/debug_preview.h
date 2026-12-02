@@ -25,10 +25,14 @@
 #include "debug_window.h"
 #include "dvr_view.h"
 #include "dvr_widget.h"
+#include "file_picker.h"
 #include "file_manager_window.h"
 #include "guest_window.h"
 #include "hud_view.h"
+#include "input_bindings.h"
+#include "input_layouts.h"
 #include "localization.h"
+#include "map_window.h"
 #include "mobile_home.h"
 #include "ports_widget.h"
 #include "net_share_link.h"
@@ -37,7 +41,9 @@
 #include "pairing.h"
 #include "quick_menu.h"
 #include "rotate_widget.h"
+#include "safe_start_window.h"
 #include "settings_error_window.h"
+#include "shader_check_view.h"
 
 #include "retro_ui_font.h"
 
@@ -90,6 +96,10 @@ struct DebugPreviews
     ShareBrowser       file_browser;
     NetShareLinkStatus file_link;      // ...a paired piccolo that gave no FILE TRANSFER
     ShareTransferLine  file_line;
+    MapWindow          map;            // MAP CONTROLLER, its mapper never begun (no joystick)
+    InputLayouts       map_layouts;    // ...none: every part, the default names
+    FilePicker         load;           // LOAD GAME: a fake folder
+    CoreCatalog        load_catalog;   // ...and fake cores
 };
 
 // What the preview shows this frame (UiView).
@@ -107,6 +117,11 @@ struct DebugPreviewView
     char             dvr_words[4][64] = {};   // the words of it made here
     PortsWidgetState devices = {};
     SettingsErrorWindowState settings_error = {};
+    SafeStartWindowState safe_start = {};
+    ShaderCheckText  shader_text;
+    uint64_t         now_ms = 0;
+    MapWindowState   map = {};
+    FilePickerState  load = {};
     FileManagerWindowState file_manager = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
     HudChip          rotate = {};     // ROTATE during play: the chip, shown until tapped (no game behind it)
@@ -126,6 +141,10 @@ struct DebugPreviewActions
     RetroUiAnswer     dvr_answer = RetroUiAnswer::none;   // the DVR's question
     PortsWidgetAction devices = {};
     SettingsErrorWindowAction settings_error = {};
+    SafeStartWindowAction safe_start = {};
+    ShaderCheckChoice shader_check = ShaderCheckChoice::none;
+    MapWindowAction   map = {};
+    FilePickerAction  load = {};
     FileManagerWindowAction file_manager = {};
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
     bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)

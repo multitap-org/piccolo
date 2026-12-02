@@ -1,0 +1,86 @@
+// LOAD GAME with the core asked after (load_game_rules.h).
+
+#include "load_game_rules.h"
+
+#include "content_archive.h"
+#include "libretro_host.h"
+
+bool load_game_opens(const CoreCatalog* catalog, const char* name)
+{
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        const LibretroCoreInfo* info = &catalog->entries[i].info;
+        if (info->usable && libretro_core_info_accepts(info, name))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void load_game_cores_for(const CoreCatalog* catalog, const char* name, std::vector<int32_t>* cores)
+{
+    cores->clear();
+    bool any = load_game_opens(catalog, name);
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        const LibretroCoreInfo* info = &catalog->entries[i].info;
+        if (info->usable && (!any || libretro_core_info_accepts(info, name)))
+        {
+            cores->push_back(i);
+        }
+    }
+}
+
+void load_game_archive_cores(const CoreCatalog* catalog, const char* name, std::vector<int32_t>* cores)
+{
+    cores->clear();
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        const LibretroCoreInfo* info = &catalog->entries[i].info;
+        if (info->usable && content_archive_core_takes_whole(info, name))
+        {
+            cores->push_back(i);
+        }
+    }
+}
+
+void load_game_standalone(const CoreCatalog* catalog, std::vector<int32_t>* cores)
+{
+    cores->clear();
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        const LibretroCoreInfo* info = &catalog->entries[i].info;
+        if (info->usable && info->supports_no_game)
+        {
+            cores->push_back(i);
+        }
+    }
+}
+
+int32_t load_game_archive_files(const CoreCatalog* catalog, const std::vector<ArchiveEntry>* entries, std::string* single)
+{
+    int32_t count = 0;
+    single->clear();
+    for (size_t e = 0; e < entries->size(); e++)
+    {
+        // (One entry at a time: content_archive_loadable knows which are hidden.)
+        std::vector<ArchiveEntry> one(1, (*entries)[e]);
+        std::string name;
+        bool opens = false;
+        for (int32_t i = 0; i < catalog->count && !opens; i++)
+        {
+            opens = catalog->entries[i].info.usable && content_archive_loadable(&catalog->entries[i].info, &one, &name) == 1;
+        }
+        if (opens)
+        {
+            count++;
+            *single = name;
+        }
+    }
+    if (count != 1)
+    {
+        single->clear();
+    }
+    return count;
+}

@@ -581,6 +581,112 @@ static void show_file_manager(DebugPreviews* previews, DebugPreview which)
     }
 }
 
+static bool is_map(DebugPreview which)
+{
+    return which >= DebugPreview::map_waiting && which <= DebugPreview::map_question;
+}
+
+static bool is_load(DebugPreview which)
+{
+    return which >= DebugPreview::load_game && which <= DebugPreview::load_game_standalone;
+}
+
+// STEP 2 asking for the left button; the bottom and right ones taken (b0, b1).
+static void show_map(DebugPreviews* previews, DebugPreview which)
+{
+    MapWindow* window = &previews->map;
+    window->name = "8BITDO SN30 PRO";
+    window->take_focus = true;
+    window->stage = which == DebugPreview::map_question ? MapStage::extras_guide : MapStage::mapping;
+    window->page_started_ms = SDL_GetTicks();
+    window->drawn_stage = window->stage;
+    InputSdlMapper* mapper = &window->mapper;
+    mapper->active = true;
+    mapper->role_count = 1;
+    mapper->wanted[static_cast<uint32_t>(InputMapControl::south)] = true;
+    mapper->wanted[static_cast<uint32_t>(InputMapControl::east)] = true;
+    mapper->wanted[static_cast<uint32_t>(InputMapControl::west)] = true;
+    mapper->elements[static_cast<uint32_t>(InputMapControl::south)] = "b0";
+    mapper->elements[static_cast<uint32_t>(InputMapControl::east)] = "b1";
+    mapper->step = static_cast<uint32_t>(InputMapControl::west);
+    if (which == DebugPreview::map_taken)
+    {
+        mapper->taken_by = static_cast<int32_t>(InputMapControl::east);
+        mapper->taken = "b1";
+    }
+}
+
+static void add_core(CoreCatalog* catalog, const char* name, const char* version, const char* extensions, bool alone)
+{
+    LibretroCoreInfo* info = &catalog->entries[catalog->count].info;
+    *info = LibretroCoreInfo{};
+    info->usable = true;
+    info->supports_no_game = alone;
+    std::snprintf(info->name, sizeof(info->name), "%s", name);
+    std::snprintf(info->version, sizeof(info->version), "%s", version);
+    std::snprintf(info->extensions, sizeof(info->extensions), "%s", extensions);
+    catalog->count++;
+}
+
+// A fake folder, a zip in it picked; nothing is read from disk.
+static void show_load(DebugPreviews* previews, DebugPreview which)
+{
+    CoreCatalog* catalog = &previews->load_catalog;
+    catalog->count = 0;
+    add_core(catalog, "Gambatte", "v0.5.0", "gb|gbc", false);
+    add_core(catalog, "mGBA", "0.11", "gb|gbc|gba", false);
+    add_core(catalog, "SameBoy", "1.0", "gb|gbc", false);
+    add_core(catalog, "2048", "v1.0", "2048", true);
+    add_core(catalog, "Mr.Boom", "5.2", "mrboom", true);
+    add_core(catalog, "FinalBurn Neo", "v1.0.0.03", "zip|7z", false);
+    add_core(catalog, "piccobots", "0.3", "bots", true);
+    FilePicker* picker = &previews->load;
+    *picker = FilePicker{};
+    file_picker_core_after(picker);
+    picker->open = true;
+    picker->listing_stale = false;
+    std::snprintf(picker->directory, sizeof(picker->directory), "/roms");
+    const char* folders[] = {"demos", "homebrew"};
+    const char* files[] = {"2048.gb", "adjustris.gb", "compo.zip", "libbet.zip", "tobu tobu girl deluxe (world).gbc", "ucity.gbc"};
+    for (uint32_t i = 0; i < 2; i++)
+    {
+        picker->folders.push_back(folders[i]);
+        picker->shown_folders.push_back(i);
+    }
+    for (uint32_t i = 0; i < 6; i++)
+    {
+        picker->files.push_back(files[i]);
+        picker->shown_files.push_back(i);
+    }
+    picker->game_folders.push_back("/roms");
+    picker->selected_file = 3;
+    picker->archive_readable = true;
+    picker->peek_loadable = 1;
+    picker->peek_single = "libbet.gb";
+    if (which == DebugPreview::load_game_long)
+    {
+        picker->selected_file = 4;
+    }
+    if (which == DebugPreview::load_game_cores)
+    {
+        picker->page = FilePickerPage::cores;
+        picker->cores = {0, 1, 2};
+        picker->core_file = "libbet.zip#libbet.gb";
+    }
+    else if (which == DebugPreview::load_game_archive)
+    {
+        picker->page = FilePickerPage::cores;
+        picker->cores = {5};
+        picker->core_file = "compo.zip";
+        picker->browse_offered = true;
+    }
+    else if (which == DebugPreview::load_game_standalone)
+    {
+        picker->page = FilePickerPage::standalone;
+        picker->cores = {3, 4, 6};
+    }
+}
+
 void debug_preview_show(DebugPreviews* previews, DebugPreview which)
 {
     debug_preview_end(previews);
@@ -617,6 +723,14 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         show_file_manager(previews, which);
     }
+    else if (is_map(which))
+    {
+        show_map(previews, which);
+    }
+    else if (is_load(which))
+    {
+        show_load(previews, which);
+    }
 }
 
 void debug_preview_end(DebugPreviews* previews)
@@ -631,6 +745,8 @@ void debug_preview_end(DebugPreviews* previews)
     previews->phone = {};
     previews->devices.open = false;
     previews->cores.open = false;
+    previews->map = MapWindow{};
+    previews->load = FilePicker{};
     previews->file_manager = FileManagerWindow();
     previews->file_browser = ShareBrowser();
 }
@@ -793,6 +909,26 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         settings_error_window_state(&view->settings_error, strings);
         view->settings_error.files = "piccolo.cfg, input.cfg";   // a fake list
     }
+    else if (previews->shown == DebugPreview::safe_start)
+    {
+        safe_start_window_state(&view->safe_start, strings, PREVIEW_CORE, false);
+    }
+    else if (previews->shown == DebugPreview::shader_check)
+    {
+        view->shader_text.title = piccolo_text(strings, Str::shader_slow_title);
+        view->shader_text.speed = piccolo_text(strings, Str::shader_slow_text);
+        view->shader_text.question = piccolo_text(strings, Str::shader_slow_question);
+        view->shader_text.keep = piccolo_text(strings, Str::shader_slow_keep);
+        view->shader_text.revert = piccolo_text(strings, Str::shader_slow_revert_n);
+    }
+    else if (is_map(previews->shown))
+    {
+        map_window_state(&view->map, &previews->map, strings, &previews->map_layouts, SDL_GetTicks());
+    }
+    else if (is_load(previews->shown))
+    {
+        file_picker_state(&view->load, &previews->load, &previews->load_catalog, strings);
+    }
     else if (previews->shown == DebugPreview::cores_unusable)
     {
         cores_state(&view->cores, previews, strings);
@@ -848,6 +984,25 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     else if (view->shown == DebugPreview::settings_error)
     {
         settings_error_window_draw(&view->settings_error, pixel_font, scale, &actions->settings_error);
+    }
+    else if (view->shown == DebugPreview::safe_start)
+    {
+        safe_start_window_draw(&view->safe_start, pixel_font, scale, &actions->safe_start);
+    }
+    else if (view->shown == DebugPreview::shader_check)
+    {
+        // Its countdown stands still: nothing reverts by itself.
+        actions->shader_check = shader_check_view_draw_window(pixel_font, scale, &view->shader_text, "crt-geom", 38.0, 60.0, 0, 5000);
+    }
+    else if (is_map(view->shown))
+    {
+        MapWindow* window = &previews->map;
+        window->page_started_ms = view->map.now_ms;   // its countdown stands still
+        map_window_draw(window, &view->map, pixel_font, scale, &actions->map);
+    }
+    else if (is_load(view->shown))
+    {
+        file_picker_draw(&previews->load, &view->load, pixel_font, scale, &actions->load);
     }
     else if (is_file_manager(view->shown))
     {
@@ -931,6 +1086,10 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (is_replace(previews->shown) && actions->dvr_answer != RetroUiAnswer::none);
     closed = closed || (previews->shown == DebugPreview::settings_error &&
                         settings_error_window_apply(&actions->settings_error));
+    closed = closed || (previews->shown == DebugPreview::safe_start && actions->safe_start.choice != SafeStartChoice::none);
+    closed = closed || (previews->shown == DebugPreview::shader_check && actions->shader_check != ShaderCheckChoice::none);
+    closed = closed || (is_map(previews->shown) && actions->map.press != MapWindowPress::none);
+    closed = closed || (is_load(previews->shown) && (actions->load.closed || actions->load.press == FilePickerPress::page_back));
     // FILE MANAGER: its X; DELETE's YES / NO and the name window's OK /
     // CANCEL end theirs. Nothing is deleted, renamed or made.
     const FileManagerWindowAction* file_action = &actions->file_manager;
