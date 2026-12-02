@@ -33,7 +33,7 @@
 // CONFIGURATION (GAME menu) until they have their own screens.
 //
 // Leaving it always resumes the game, however it closes (Andrés, 2026-12-02:
-// "salir del menú es un resume forzoso"): RESUME, BACK (Esc, B), ›, a tap
+// "salir del menú es un resume forzoso"): RESUME, BACK (Esc, B), X, a tap
 // beside it. The player's own pause (PAUSE) is lifted too; ui_mode.cpp does it.
 //
 // SAVE STATES opens on the slot saved last. A press (A, Enter, a tap) on a
@@ -65,7 +65,7 @@ struct AppShell;
 
 // Each choice Andrés may flip after trying it (2026-12-01).
 constexpr bool QUICK_MENU_QUICK_SLOTS_ON_LIST = true;    // QUICK SAVE / QUICK LOAD on the main list
-constexpr bool QUICK_MENU_TOUCH_RESUME_FIRST_TAP = true; // touch: RESUME acts on the first tap (BACK and › always do)
+constexpr bool QUICK_MENU_TOUCH_RESUME_FIRST_TAP = true; // touch: RESUME acts on the first tap (BACK and X always do)
 // Not there yet: hidden (Andrés, 2026-12-02). true shows them greyed, IN DEVELOPMENT.
 constexpr bool QUICK_MENU_SHOW_NETPLAY = false;
 constexpr bool QUICK_MENU_SHOW_CHEATS = false;
@@ -198,7 +198,7 @@ struct QuickMenuState
 struct QuickMenuAction
 {
     QuickMenuPress    press = QuickMenuPress::none;
-    bool              closed = false;        // ›, or a tap beside it
+    bool              closed = false;        // X, or a tap beside it
     bool              slot_picked = false;   // `slot` changed this frame (a slot, 0-9)
     bool              open_page = false;     // go to `page` (◀ back to the list too)
     QuickMenuPage     page = QuickMenuPage::list;
@@ -228,7 +228,7 @@ void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenu
 // BACK with a row's list of values up: the list closes, true. Else false (BACK
 // closes the panel).
 bool quick_menu_back(QuickMenu* menu);
-// Closes it (› or beside it), makes the picked slot the session's (F2 / F4
+// Closes it (X or beside it), makes the picked slot the session's (F2 / F4
 // follow it), changes page and loads the slots' thumbnails and the big
 // picture. What `press` asks is app_ui.cpp's.
 void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSession* session);
