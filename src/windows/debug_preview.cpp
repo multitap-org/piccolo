@@ -74,7 +74,7 @@ static void show_devices(DebugPreviews* previews)
 
 static bool is_replace(DebugPreview which)
 {
-    return which == DebugPreview::dvr_replace_first || which == DebugPreview::dvr_replace_second;
+    return which == DebugPreview::dvr_replace;
 }
 
 static bool is_phone_dvr(DebugPreview which)
@@ -854,7 +854,6 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         DvrViewText* text = &view->dvr_text;
         std::snprintf(view->dvr_words[0], sizeof(view->dvr_words[0]), piccolo_text(strings, Str::dvr_recorded), "4:12");
-        std::snprintf(view->dvr_words[1], sizeof(view->dvr_words[1]), piccolo_text(strings, Str::dvr_timeline), 1u);
         std::snprintf(view->dvr_words[2], sizeof(view->dvr_words[2]), piccolo_text(strings, Str::dvr_hold_button),
                       piccolo_text(strings, Str::dvr_fork_here));
         std::snprintf(view->dvr_words[3], sizeof(view->dvr_words[3]), piccolo_text(strings, Str::dvr_hold_button),
@@ -864,14 +863,14 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         text->mode = piccolo_text(strings, Str::dvr_mode_scrub);
         text->readout = "-0:27.8";
         text->recorded = view->dvr_words[0];
-        text->timeline = view->dvr_words[1];
-        text->fork_tag = piccolo_text(strings, Str::dvr_fork_tag_2);
+        text->timeline = piccolo_text(strings, Str::dvr_current);
+        text->fork_tag = piccolo_text(strings, Str::dvr_tag_previous);
         text->hold_fork = view->dvr_words[2];
         text->hold_resume = view->dvr_words[3];
         text->watch = piccolo_text(strings, Str::dvr_watch);
         text->jump_back = piccolo_text(strings, Str::dvr_jump_back);
         text->jump_forward = piccolo_text(strings, Str::dvr_jump_forward);
-        text->switch_timeline = piccolo_text(strings, Str::dvr_hint_timeline);
+        text->switch_timeline = piccolo_text(strings, Str::dvr_to_previous);
     }
     if (is_phone(previews->shown))
     {
@@ -978,8 +977,7 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     }
     else if (is_replace(view->shown))
     {
-        actions->dvr_answer = dvr_widget_draw_question(view->strings, view->shown == DebugPreview::dvr_replace_first ? 1 : 2,
-                                                       pixel_font, scale);
+        actions->dvr_answer = dvr_widget_draw_question(view->strings, pixel_font, scale);
     }
     else if (view->shown == DebugPreview::settings_error)
     {

@@ -248,8 +248,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "DVR", DebugPreview::phone_dvr, true);
     preview_button(action, "DVR, FORK FROM HERE held", DebugPreview::phone_dvr_held, true);
     retro_ui_text("DVR");
-    preview_button(action, "FORK REPLACES TIMELINE 1", DebugPreview::dvr_replace_first, false);
-    preview_button(action, "FORK REPLACES TIMELINE 2", DebugPreview::dvr_replace_second, true);
+    preview_button(action, "FORK: PREVIOUS WILL BE LOST", DebugPreview::dvr_replace, false);
     preview_button(action, "DEVICES", DebugPreview::devices, true);
     // The touch gamepad's pop-up (the pad itself shows only in a game).
     retro_ui_text("TOUCH GAMEPAD");
