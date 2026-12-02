@@ -629,7 +629,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::save:
     {
         bool saved = save_state_with_thumbnail(app);   // QUICK MENU stays: the slot's new picture shows
-        report_session(app, saved, false);
+        report_session(app, saved, true);
         break;
     }
     case QuickMenuPress::load:
@@ -639,13 +639,13 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         {
             app_enter_game(app);   // back to the game
         }
-        report_session(app, loaded, false);
+        report_session(app, loaded, true);
         break;
     }
     case QuickMenuPress::undo_save:
     {
         uint32_t slot = app->modes.quick_menu.slot;   // the slot selected there
-        report_undo_save(app, undo_save_state(app, slot), slot, false);   // QUICK MENU stays: the picture shows it
+        report_undo_save(app, undo_save_state(app, slot), slot);   // QUICK MENU stays: the picture shows it
         break;
     }
     case QuickMenuPress::undo_load:
@@ -655,7 +655,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         {
             app_enter_game(app);   // back to the game, as LOAD
         }
-        report_undo_load(app, undone, false);
+        report_undo_load(app, undone);
         break;
     }
     case QuickMenuPress::quick_save:

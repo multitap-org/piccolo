@@ -244,7 +244,7 @@ void handle_menu_action(App* app, MenuAction action)
             about_window_open(&app->debug.about_window);
             break;
         case MenuAction::save_state:
-            save_state_from(app, false);
+            save_state_from(app);
             break;
         case MenuAction::screenshot:
             if (game_running(app))
@@ -254,13 +254,13 @@ void handle_menu_action(App* app, MenuAction action)
             take_screenshot(app);
             break;
         case MenuAction::load_state:
-            load_state_from(app, false);
+            load_state_from(app);
             break;
         case MenuAction::undo_save_state:
-            undo_save_from(app, false);
+            undo_save_from(app);
             break;
         case MenuAction::undo_load_state:
-            undo_load_from(app, false);
+            undo_load_from(app);
             break;
         case MenuAction::quit:
             app->running = false;

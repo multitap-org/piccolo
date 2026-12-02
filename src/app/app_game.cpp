@@ -53,9 +53,8 @@ void set_status(App* app, const char* text)
 }
 
 // What the core session reports after an action (a state saved, a game
-// started): its failures always; its successes only when `announce` (Andrés,
-// testing round 3: a hotkey or another device's action, where no menu shows
-// what happened).
+// started): its failures always; its successes only when `announce` (a state
+// saved or loaded, from anywhere; not a game that starts, which is seen).
 const char* session_message(App* app)
 {
     Str id = {};

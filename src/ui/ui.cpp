@@ -25,7 +25,7 @@ static void draw_game(const UiView* view)
 // behind every window.
 static void draw_hud(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
 {
-    hud_view_draw(view->hud, &view->hud_area, pixel_font, scale, view->hud_now_ms);
+    hud_view_draw(view->hud, &view->hud_area, pixel_font, scale, view->hud_now_ms, view->hud_front);
 }
 
 // INTERFACE > BACKGROUND TRANSPARENCY: the whole screen covered by the

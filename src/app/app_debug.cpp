@@ -239,13 +239,13 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         debug_preview_show_card(&app->debug.debug_previews, DebugCard::forget_here_only, now_ms);
         break;
     case DebugWindowPress::card_undo_save:
-        report_undo_save(app, true, 3, true);   // the real cards, nothing undone
+        report_undo_save(app, true, 3);   // the real cards, nothing undone
         break;
     case DebugWindowPress::card_undo_load:
-        report_undo_load(app, true, true);
+        report_undo_load(app, true);
         break;
     case DebugWindowPress::card_undo_nothing:
-        report_undo_load(app, false, true);
+        report_undo_load(app, false);
         break;
     case DebugWindowPress::card_resumed:
         set_status(app, piccolo_text(&app->strings, Str::status_resumed));

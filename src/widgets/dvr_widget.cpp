@@ -1,5 +1,7 @@
 #include "dvr_widget.h"
 
+#include "input_hold.h"   // INPUT_LONG_PRESS_MS
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -22,7 +24,7 @@
 // Previews every 5 s in CONTINUOUS (Andrés: "se ven frames cada 5 segundos").
 constexpr double PREVIEW_SECONDS = 5.0;
 // FORK FROM HERE and RESUME GAME: held this long (fixed, Andrés 2026-12-02).
-constexpr uint64_t DVR_HOLD_MS = 1000;
+constexpr uint64_t DVR_HOLD_MS = INPUT_LONG_PRESS_MS;
 // LEFT / RIGHT (Andrés, 2026-11-22). CONTINUOUS: held this long, 2x while held.
 // SNAPSHOTS: held, one more snapshot every SNAPSHOT_REPEAT_MS.
 constexpr uint64_t SCRUB_FAST_AFTER_MS = 300;

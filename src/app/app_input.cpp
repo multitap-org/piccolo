@@ -118,19 +118,19 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_save_state)])
     {
-        save_state_from(app, true);
+        save_state_from(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_load_state)])
     {
-        load_state_from(app, true);
+        load_state_from(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_save_state)])
     {
-        undo_save_from(app, true);
+        undo_save_from(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_load_state)])
     {
-        undo_load_from(app, true);
+        undo_load_from(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_screenshot)])
     {
@@ -472,7 +472,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     }
     if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)
     {
-        state->held = static_cast<float>(SDL_GetTicks() - app->input_state.ui_back_since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
+        uint64_t close_ms = piccolo_settings_close_ms(&app->settings);   // HOLD TO CLOSE WINDOW, as drive_ui_with_gamepads
+        state->held = static_cast<float>(SDL_GetTicks() - app->input_state.ui_back_since_ms) / static_cast<float>(close_ms);
         state->held = state->held < 0.01f ? 0.01f : state->held > 1.0f ? 1.0f : state->held;
     }
     bool keyboard = guide->driver == ButtonGuideDriver::keyboard;

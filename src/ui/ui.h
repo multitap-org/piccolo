@@ -82,6 +82,7 @@ struct UiView
     uint64_t         rotate_now_ms = 0;
     PortsWidgetState ports_tabs = {};
     const HudStack*  hud = nullptr;     // the App's, built this frame
+    bool    hud_front = false;   // over the windows (QUICK MENU covers where the cards go)
     HudArea          hud_area = {};     // retro pixels
     uint64_t         hud_now_ms = 0;
     ContinuePanelView continue_card;  // the CONTINUE card on the empty screen (or the debug window's fake one)

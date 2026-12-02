@@ -402,6 +402,16 @@ void hud_fill(App* app, UiView* view)
     area.right = view->screen_width / block;
     area.top = 0.0f;
     area.bottom = view->screen_height / block - HUD_VIEW_MARGIN;
+    // QUICK MENU covers the right of the screen: the cards go beside it, or
+    // over it when there's no room there (a phone held upright).
+    view->hud_front = false;
+    if (app->modes.quick_menu.open)
+    {
+        float room = app->modes.quick_menu.panel_left;
+        bool beside = room >= HUD_VIEW_CARD_WIDTH + 2.0f * HUD_VIEW_MARGIN;
+        area.right = beside ? room : area.right;
+        view->hud_front = !beside;
+    }
     if (view->guide.shown)
     {
         area.bottom -= SIDE_PANEL_GUIDE;   // over the button guide

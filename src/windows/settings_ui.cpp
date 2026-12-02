@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "piccolo_text.h"
 #include "retro_ui.h"
@@ -231,6 +232,13 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
 {
     bool checkbox = state->descriptor->type == SettingType::boolean;
     RetroUiRow row = make_row(context, state, !checkbox, true);
+    // The note has no focus of its own: with a gamepad its help is the row's.
+    std::string help;
+    if (!checkbox && note[0] != '\0' && note_help != nullptr && row.help != nullptr)
+    {
+        help = std::string(row.help) + " " + note_help;
+        row.help = help.c_str();
+    }
     retro_ui_row_begin(&row);
     if (note[0] != '\0' && !checkbox)
     {
