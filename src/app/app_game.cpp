@@ -364,6 +364,53 @@ void close_game(App* app)
     }
 }
 
+// --- MEASURE AGAIN ----------------------------------------------------------
+
+bool rewind_measure_possible(const App* app)
+{
+    CoreRewindState state = app->game.rewind.state;
+    return game_running(app) && app->game.rewind.settings.mode == RewindMode::automatic &&
+           (state == CoreRewindState::scrub || state == CoreRewindState::snapshots || state == CoreRewindState::measuring);
+}
+
+bool rewind_measuring(const App* app)
+{
+    return app->game.measure_until_ms != 0;
+}
+
+void rewind_measure_start(App* app)
+{
+    if (!rewind_measure_possible(app) || rewind_measuring(app))
+    {
+        return;
+    }
+    settings_reset(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN);
+    save_settings(app);
+    rewind_setup_start(&app->game.rewind, &app->session, &app->settings);   // a new history, measured
+    if (app->game.rewind.state != CoreRewindState::measuring)
+    {
+        return;   // a core AUTO never measures (its states aren't whole)
+    }
+    cancel_grabs(app);
+    app->game.measure_until_ms = SDL_GetTicks() + REWIND_MEASURE_MS;
+    SDL_Log("Rewind: MEASURE AGAIN");
+}
+
+void rewind_measure_update(App* app)
+{
+    if (!rewind_measuring(app))
+    {
+        return;
+    }
+    if (SDL_GetTicks() < app->game.measure_until_ms && game_running(app) && !app->game.android_background)
+    {
+        return;
+    }
+    app->game.measure_until_ms = 0;
+    release_input(app);   // what's held now doesn't press anything in the menu that comes back
+    SDL_Log("Rewind: MEASURE AGAIN is over%s", app->game.rewind.state == CoreRewindState::measuring ? ", not decided yet" : "");
+}
+
 // TOOLS > GAME DVR, QUICK MENU's GAME DVR: the rewind DVR, a window widget
 // (it refuses, its HUD saying why, with nothing to go back to).
 void open_game_dvr(App* app)

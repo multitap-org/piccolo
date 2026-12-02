@@ -125,6 +125,12 @@ static void draw_button_guide(const UiView* view, const UiWindows* windows, Retr
 void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, int32_t scale, UiActions* actions)
 {
     draw_game(view);   // background, behind everything
+    if (view->game_alone)
+    {
+        draw_hud(view, pixel_font, scale);
+        retro_ui_cursor(scale, false);
+        return;
+    }
     // The menu snow, on the same background list after the game: over the
     // picture, behind every window and the menu bar.
     if (view->snow != nullptr)

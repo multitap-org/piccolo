@@ -102,6 +102,7 @@ void debug_window_state(App* app, DebugWindowState* state)
     {
         state->icons_forced[i] = app->picture.state_icons.debug_show[i];
     }
+    state->measure_possible = rewind_measure_possible(app);
     state->devices_available = app->input_state.ports_widget.port_count > 0;
     // Any request of the core's (TEXT or KEYS) is left alone: the debug box would overwrite it.
     state->text_box_allowed = state->game_running && app->session.host->text_input.mode == RETRO_EXT_TEXT_INPUT_OFF;
@@ -190,6 +191,9 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         break;
     case DebugWindowPress::open_dvr:
         app_open_widget(app, UiWidget::dvr);
+        break;
+    case DebugWindowPress::measure_again:
+        rewind_measure_start(app);
         break;
     case DebugWindowPress::text_box:
     {

@@ -349,9 +349,36 @@ static void test_gamepad_back()
     check(!ui_takes_gamepad_back(&state, false), "gamepad back: while a control is bound it's the button");
 }
 
+// MEASURE AGAIN: the game runs over the menu that asked for it, whatever
+// else would pause it, and nothing takes input; the menu is there after it.
+static void test_measuring()
+{
+    UiState state = {};
+    ui_game_started(&state);
+    ui_push_window(&state, UiWindow::settings);
+    state.user_paused = true;
+    UiFacts facts = {};
+    facts.pause_in_menu = true;
+    facts.pause_on_focus_loss = true;
+    facts.focused = false;
+    check(ui_derive(&state, &facts).pause != 0, "measuring: paused in the menu before it");
+    facts.measuring = true;
+    UiDerived derived = ui_derive(&state, &facts);
+    check(derived.pause == 0, "measuring: the game runs (menu, focus and the player's pause don't count)");
+    check(derived.interface_layer && !derived.overlay_active && !derived.keyboard_hotkeys_free,
+          "measuring: no input for the core, the touch pad or the menu's free hotkeys");
+    check(ui_top_window(&state) == UiWindow::settings, "measuring: the window stays up underneath");
+    facts.background = true;
+    check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::background), "measuring: the background still pauses");
+    facts.background = false;
+    facts.measuring = false;
+    check(ui_derive(&state, &facts).pause != 0 && state.user_paused, "measuring: over, paused as before");
+}
+
 int main()
 {
     test_gamepad_back();
+    test_measuring();
     test_loose_window_from_quick_menu();
     test_quick_menu_resumes();
     test_transitions();

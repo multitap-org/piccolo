@@ -30,6 +30,7 @@ struct AppModes
 // Windows and input grabs
 UiGrab grab_now(const App* app);
 void cancel_grabs(App* app);
+void release_input(App* app);   // every held key is let go, as a mode change does
 
 // Changing mode
 void ui_follow_changes(App* app);

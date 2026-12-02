@@ -269,6 +269,7 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
 // GUI calls, nothing changes but what the states themselves fill in.
 void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
 {
+    view->game_alone = rewind_measuring(app);
     onscreen_pad_state(&view->pad, &app->settings, &app->strings);
     // ROTATE during play: gone once the time is up, the window matches the
     // device or play stops.
@@ -447,7 +448,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         text_input_window_update(&app->game.text_input_window, &view->text_input);
     }
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
-    view->debug_shown = app->debug.show_debug_window && !debug_preview_covers_screen(&app->debug.debug_previews);
+    view->debug_shown = app->debug.show_debug_window && !view->game_alone && !debug_preview_covers_screen(&app->debug.debug_previews);
     if (view->debug_shown)
     {
         debug_window_state(app, &view->debug);

@@ -81,7 +81,7 @@ struct DebugPreviews
     CoreOptionsUi      quick_options;
     bool               quick_touch = false;   // the touch preview: a finger drives it
     MobileHome         phone;          // the phone's HOME and ☰
-    DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, a kept lane
+    DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, two timelines
     PortsWidget        devices;        // DEVICES: its board open, fake controllers
     CoresWindow        cores;          // CORE MANAGER: CAN'T BE USED under a short list
     CoreUpdater        cores_updater;  // ...its list: two cores, never set up (nothing downloads)
@@ -102,6 +102,7 @@ struct DebugPreviewView
     CoreConfigWindowState quick_config;   // CORE OPTIONS' fake options
     MobileHomeState  phone = {};
     DvrViewText      dvr_text = {};
+    char             dvr_words[4][64] = {};   // the words of it made here
     PortsWidgetState devices = {};
     SettingsErrorWindowState settings_error = {};
     FileManagerWindowState file_manager = {};

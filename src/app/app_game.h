@@ -45,7 +45,8 @@ struct AppGame
     GameMode game_mode = {};   // held while a game runs (GAME MODE setting)
     CoreRewind  rewind;                // the rewind's history (CoreSession::rewind points here; set up by rewind_setup.h)
     DvrWidget   dvr;                   // the rewind DVR's GUI over that history (dvr_widget.h)
-    uint64_t    played_from_ms = 0;    // the last PLAY FROM HERE (SDL ticks, 0 = none): the PLAY state icon, the screen effects
+    uint64_t    measure_until_ms = 0;  // MEASURE AGAIN: the game alone, no input taken, until then (0: not measuring)
+    uint64_t    played_from_ms = 0;    // the last FORK FROM HERE (SDL ticks, 0 = none): the PLAY state icon, the screen effects
     bool screensaver_allowed = false;   // what we last told SDL
 };
 
@@ -74,4 +75,16 @@ bool soft_reset(App* app);
 bool hard_reset(App* app);
 void close_game(App* app);
 void open_game_dvr(App* app);
+
+// MEASURE AGAIN (SETTINGS > GENERAL > REWIND; Andrés, 2026-12-02): AUTO forgets
+// the game's verdict and measures it again, the game alone on the screen and
+// no input taken, for REWIND_MEASURE_MS; then back to the menu it came from,
+// which stayed up underneath. AUTO's own measurement is
+// CORE_REWIND_WARMUP_SECONDS and CORE_REWIND_MEASURE_FRAMES frames: 7 s at 60
+// fps, 7.4 s at 50. A game too slow to finish goes on measuring when played.
+constexpr uint64_t REWIND_MEASURE_MS = 10000;
+bool rewind_measure_possible(const App* app);   // AUTO decides for the game that runs
+void rewind_measure_start(App* app);
+bool rewind_measuring(const App* app);
+void rewind_measure_update(App* app);   // every loop, before the input: ends it
 void open_controllers(App* app);

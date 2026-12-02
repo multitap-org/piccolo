@@ -66,6 +66,10 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit);
 // value (the change is in context->edit, applied after drawing).
 bool settings_ui_row(const SettingsUiContext* context, const char* key, const char* hint);
 
+// The same with a note after the control, on the same line (what it does
+// now); `note_help` is the note's tooltip (nullptr: none). "" = no note.
+bool settings_ui_row_with_note(const SettingsUiContext* context, const char* key, const char* note, const char* note_help);
+
 // A folder setting changed with CHOOSE FOLDER: the row of settings_ui_row,
 // but the field is read-only and a click on it returns true (the caller
 // opens the picker). `hint` as in settings_ui_row; RESET as usual.

@@ -165,7 +165,10 @@ static void draw_enum(const SettingsUiContext* context, const SettingRowState* s
 static void draw_integer(const SettingRowState* state, SettingRowAction* action)
 {
     int32_t number = state->integer;
-    if (retro_ui_number_field("value", &number, state->descriptor->step))
+    const char* format = state->descriptor->integer_format;
+    bool changed = format != nullptr ? retro_ui_number_field_unit("value", &number, state->descriptor->step, format)
+                                     : retro_ui_number_field("value", &number, state->descriptor->step);
+    if (changed)
     {
         action->edit = SettingRowEdit::set_integer;
         action->integer = number;
@@ -203,12 +206,36 @@ static void draw_text(const SettingRowState* state, const char* hint, SettingRow
     }
 }
 
-static void draw_row(const SettingsUiContext* context, const SettingRowState* state, const char* hint,
-                     SettingRowAction* action)
+// A note after the control. A greyed out row dims it already: dimmed twice
+// it can't be read.
+static void draw_note(const SettingRowState* state, const char* note, const char* note_help)
+{
+    retro_ui_same_line();
+    if (state->descriptor->type == SettingType::boolean)
+    {
+        retro_ui_dim_label("\xC2\xB7", nullptr);   // · between the check box's label and the note
+        retro_ui_same_line();
+    }
+    if (state->enabled)
+    {
+        retro_ui_dim_label(note, note_help);
+    }
+    else
+    {
+        retro_ui_label(note);
+    }
+}
+
+static void draw_row(const SettingsUiContext* context, const SettingRowState* state, const char* hint, const char* note,
+                     const char* note_help, SettingRowAction* action)
 {
     bool checkbox = state->descriptor->type == SettingType::boolean;
     RetroUiRow row = make_row(context, state, !checkbox, true);
     retro_ui_row_begin(&row);
+    if (note[0] != '\0' && !checkbox)
+    {
+        retro_ui_reserve_button(note);   // the note's room after the control (a check box takes only its own)
+    }
     switch (state->descriptor->type)
     {
     case SettingType::boolean:
@@ -230,6 +257,10 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     case SettingType::color:
         draw_color(state, action);
         break;
+    }
+    if (note[0] != '\0')
+    {
+        draw_note(state, note, note_help);
     }
     if (retro_ui_row_end(&row))
     {
@@ -277,7 +308,7 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)
     return changed;
 }
 
-bool settings_ui_row(const SettingsUiContext* context, const char* key, const char* hint)
+static bool row_with(const SettingsUiContext* context, const char* key, const char* hint, const char* note, const char* note_help)
 {
     SettingRowState state = {};
     if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
@@ -285,8 +316,18 @@ bool settings_ui_row(const SettingsUiContext* context, const char* key, const ch
         return false;
     }
     SettingRowAction action = {};
-    draw_row(context, &state, hint, &action);
+    draw_row(context, &state, hint, note, note_help, &action);
     return finish_row(context, key, &action);
+}
+
+bool settings_ui_row(const SettingsUiContext* context, const char* key, const char* hint)
+{
+    return row_with(context, key, hint, "", nullptr);
+}
+
+bool settings_ui_row_with_note(const SettingsUiContext* context, const char* key, const char* note, const char* note_help)
+{
+    return row_with(context, key, nullptr, note, note_help);
 }
 
 bool settings_ui_folder_row(const SettingsUiContext* context, const char* key, const char* hint)

@@ -21,7 +21,7 @@
 
 // The state icons the window can force on (StateIcon order: pause, rewind,
 // play, fast forward).
-constexpr uint32_t DEBUG_WINDOW_ICON_COUNT = 4;
+constexpr uint32_t DEBUG_WINDOW_ICON_COUNT = 5;
 
 // The windows the debug window shows as previews (debug_preview.h), one at a
 // time: drawn by their own draw functions with fake state, what's pressed in
@@ -62,7 +62,8 @@ enum class DebugPreview
     phone_home,                // HOME with recent games
     phone_home_empty,          // HOME, no recent games yet
     phone_menu,                // the ☰ sidebar over a paused game (RESUME first)
-    phone_dvr,                 // the DVR's phone panel (dvr_view_draw_phone): a kept lane, no pictures
+    phone_dvr,                 // the DVR's phone panel (dvr_view_draw_phone): two timelines, no pictures
+    phone_dvr_held,            // ... FORK FROM HERE half held
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
@@ -114,6 +115,7 @@ struct DebugWindowState
 
     // WIDGETS
     bool icons_forced[DEBUG_WINDOW_ICON_COUNT] = {};
+    bool measure_possible = false;    // AUTO decides the rewind's mode for the game that runs
     bool devices_available = false;   // a port has a controller (DEVICES has something to show)
     bool text_box_allowed  = false;   // no text box is pending already
     bool keep_revert_allowed = false; // KEEP / REVERT isn't asking already
@@ -139,13 +141,14 @@ enum class DebugWindowPress
 {
     none,
     remap_card,       // a remap card for port 1's first controller
-    play_from_here,   // the PLAY icon as after PLAY FROM HERE
+    play_from_here,   // the PLAY icon as after FORK FROM HERE
     dvr_card_off,
     dvr_card_unsupported,
     dvr_card_nothing,
     ports_rise,       // the ports' tabs rise
     open_devices,
     open_dvr,
+    measure_again,    // SETTINGS > GENERAL > REWIND > MEASURE AGAIN
     text_box,         // a fake TEXT request from the game
     keep_revert,      // the KEEP / REVERT question
     card_link_copied,     // REMOTE PLAY's LINK COPIED TO THE CLIPBOARD
@@ -161,7 +164,7 @@ enum class DebugWindowPress
     card_resume_failed,   // COULD NOT RESUME WHERE YOU LEFT OFF
     card_save_unreadable,    // THE SAVE FILE COULDN'T BE READ (as a game starts)
     card_state_unreadable,   // THAT STATE COULDN'T BE READ (a load)
-    effect_snap,          // the REWIND screen effect (SNAP), as after PLAY FROM HERE
+    effect_snap,          // the REWIND screen effect (SNAP), as after FORK FROM HERE
     effect_shutter,       // the SCREENSHOT screen effect (SHUTTER), without a screenshot
     sleigh_now,           // the December 25 sleigh crosses now (the snow must be falling)
     guide_next,           // the button guide as the next controller's (then the real one)

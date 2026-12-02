@@ -46,11 +46,36 @@
 
 // --- Hotkeys ----------------------------------------------------------------
 
+// REWIND, held: the game rewinds; let go, it plays on from there, or the DVR
+// shows if nothing was rewound. Another hotkey meanwhile lets go of it first
+// (it acts on the game the player sees).
+static void handle_rewind(App* app, const InputFrame* frame)
+{
+    bool other = false;
+    for (uint32_t a = static_cast<uint32_t>(InputAction::hotkey_enable) + 1; a < INPUT_ACTION_COUNT; a++)
+    {
+        InputAction action = static_cast<InputAction>(a);
+        other = other || (frame->pressed[a] && action != InputAction::hotkey_rewind && action != InputAction::hotkey_fast_forward);
+    }
+    bool held = frame->held[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app) && !other;
+    uint64_t played_from_ms = 0;
+    DvrRewind done = dvr_widget_rewind(&app->game.dvr, &app->game.rewind, held, SDL_GetTicks(), &played_from_ms);
+    if (done == DvrRewind::played_on)
+    {
+        app->game.played_from_ms = played_from_ms;
+    }
+    else if (done == DvrRewind::show_dvr && game_has_keyboard(app) && !other)
+    {
+        app_open_widget(app, UiWidget::dvr);
+    }
+}
+
 // The hotkeys of this frame (input_bindings: the keyboard's F1 / F2 / F3 /
 // F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
 // without Shift in MAIN MENU).
 static void app_handle_hotkeys(App* app, const InputFrame* frame)
 {
+    handle_rewind(app, frame);
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_menu)])
     {
         if (app->ui.mode == UiMode::main_menu)
@@ -85,18 +110,11 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
             app_open_widget(app, UiWidget::ports);
         }
     }
-    // The DVR: a window widget (it replaces what's up); the same hotkey goes
-    // back to now.
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_dvr)])
+    // The DVR: a window widget (it replaces what's up). The hotkey only opens
+    // it: the ways out are the DVR's own, held (Andrés, 2026-12-02).
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_dvr)] && game_running(app))
     {
-        if (app->ui.mode == UiMode::widget && app->ui.widget == UiWidget::dvr)
-        {
-            app_enter_game(app);
-        }
-        else if (game_running(app))
-        {
-            app_open_widget(app, UiWidget::dvr);
-        }
+        app_open_widget(app, UiWidget::dvr);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_save_state)])
     {
@@ -614,6 +632,10 @@ void app_update_input(App* app)
                         app->ui_derived.overlay_active);
     InputFrame frame = {};
     input_update(&app->input, SDL_GetTicks(), &frame);
+    if (rewind_measuring(app))
+    {
+        frame = InputFrame{};   // MEASURE AGAIN: no input is taken
+    }
     follow_ui_driver(app, &frame);
     offer_mapping(app, &frame);
     update_cursors(app, &frame, ui_up);
@@ -765,7 +787,7 @@ void app_handle_events(App* app)
         }
         // While INPUT waits for a key (SET), keys are the binding's, not the menus'.
         bool key_event = event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP || event.type == SDL_EVENT_TEXT_INPUT;
-        if (!(key_event && (app->input_state.bind_capture.active || app->modes.remap_capture.active)))
+        if (!(key_event && (app->input_state.bind_capture.active || app->modes.remap_capture.active || rewind_measuring(app))))
         {
             app_shell_process_event(&app->shell, &event);
         }
@@ -829,7 +851,7 @@ void app_handle_events(App* app)
         }
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
         {
-            switch (event.key.key)
+            switch (rewind_measuring(app) ? SDLK_UNKNOWN : event.key.key)
             {
                 case SDLK_F11:
                     toggle_fullscreen(app);

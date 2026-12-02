@@ -98,6 +98,7 @@ struct UiView
     bool            phone = false;
     MobileHomeState mobile_home = {};
 
+    bool                    game_alone = false;   // MEASURE AGAIN: the game, its HUD and nothing else
     // The windows, in drawing order.
     UiSettingsText          settings_text;
     NetWindowState          network = {};

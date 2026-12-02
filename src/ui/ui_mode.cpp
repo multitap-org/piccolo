@@ -268,6 +268,15 @@ UiDerived ui_derive(const UiState* state, const UiFacts* facts)
             derived.pause |= ui_pause_bit(UiPause::pairing);
         }
     }
+    if (facts->measuring)
+    {
+        // The game runs over the menu that asked for it and nobody plays it:
+        // only the app being in the background pauses it.
+        derived.interface_layer = true;
+        derived.keyboard_hotkeys_free = false;
+        derived.overlay_active = false;
+        derived.pause &= ui_pause_bit(UiPause::background);
+    }
     derived.frame_delay_interrupt = !in_game || derived.pause != 0;
     return derived;
 }
