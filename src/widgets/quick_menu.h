@@ -19,7 +19,7 @@
 //   | |+| [CLOSE GAME                ] |
 //   | |o|                              |   tabs: GAME, SAVE STATES, REMOTE PLAY
 //   | |=|                              |   TOGETHER, NETPLAY, CHEATS, ACHIEVEMENTS
-//   | GAME: RESUME, THE QUICK SLOT...  |   (the last three greyed: NOT YET),
+//   | GAME: RESUME, THE QUICK SLOT...  |   (the last three greyed: IN DEVELOPMENT),
 //   +----------------------------------+   CONTROLS, SHADER, CORE OPTIONS
 //
 // A glyph is explained by the title (the open tab) and by its own help: the
@@ -60,7 +60,7 @@ constexpr bool QUICK_MENU_QUICK_SLOTS_ON_LIST = true;    // QUICK SAVE / QUICK L
 constexpr bool QUICK_MENU_PAD_SAVE_LOAD = true;          // X / Y save / load the picked slot on SAVE STATES
 constexpr bool QUICK_MENU_TOUCH_RESUME_FIRST_TAP = true; // touch: RESUME acts on the first tap (BACK and › always do)
 constexpr bool QUICK_MENU_BACK_RESUMES = false;          // BACK also lifts the player's pause, as RESUME
-// Placeholders, so the list is as long as it will be: greyed, NOT YET.
+// Placeholders, so the list is as long as it will be: greyed, IN DEVELOPMENT.
 constexpr bool QUICK_MENU_SHOW_NETPLAY = true;
 constexpr bool QUICK_MENU_SHOW_CHEATS = true;
 constexpr bool QUICK_MENU_SHOW_ACHIEVEMENTS = true;
@@ -97,7 +97,7 @@ enum class QuickMenuPage
     list,           // GAME
     states,         // SAVE STATES
     remote,         // REMOTE PLAY TOGETHER
-    netplay,        // placeholders (QUICK_MENU_SHOW_*): greyed, NOT YET
+    netplay,        // placeholders (QUICK_MENU_SHOW_*): greyed, IN DEVELOPMENT
     cheats,
     achievements,
     controls,       // CORE CONFIGURATION's parts: a button that opens it there

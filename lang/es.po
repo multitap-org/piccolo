@@ -5262,8 +5262,8 @@ msgid "ACHIEVEMENTS"
 msgstr "LOGROS"
 
 msgctxt "quick_menu_not_yet"
-msgid "NOT YET."
-msgstr "TODAVÍA NO."
+msgid "IN DEVELOPMENT."
+msgstr "EN DESARROLLO."
 
 msgctxt "quick_menu_touch_idle"
 msgid "TAP AN ITEM TO SEE WHAT IT DOES, TAP IT AGAIN TO USE IT."

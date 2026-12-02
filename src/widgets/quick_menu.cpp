@@ -371,7 +371,7 @@ static void draw_glyph(const TouchUi* ui, QuickMenuPage page, float x, float y, 
 
 // The strip of tabs down the panel's left edge, from `top`: a glyph each,
 // the open one lit with a bar at its left. A tab opens on the first tap (a
-// tab does nothing to the game); a greyed one says NOT YET.
+// tab does nothing to the game); a greyed one says IN DEVELOPMENT.
 static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame,
                        float top, float strip_width, QuickMenuAction* action)
 {
