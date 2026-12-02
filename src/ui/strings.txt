@@ -317,7 +317,6 @@ quick_menu_netplay = NETPLAY
 quick_menu_cheats = CHEATS
 quick_menu_achievements = ACHIEVEMENTS
 quick_menu_not_yet = IN DEVELOPMENT.
-quick_menu_touch_idle = TAP AN ITEM TO SEE WHAT IT DOES, TAP IT AGAIN TO USE IT.
 quick_menu_save_help = WRITES THE SELECTED SLOT NOW.
 quick_menu_load_help = LOADS THE SELECTED SLOT AND GOES BACK TO THE GAME.
 quick_menu_load_empty = THIS SLOT IS EMPTY: NOTHING TO LOAD.

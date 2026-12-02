@@ -839,7 +839,7 @@ void quick_menu_draw(QuickMenu* menu, const QuickMenuState* state, RetroUiFont* 
         break;
     }
     side_panel_list_end(&ui, &menu->panel, &frame, y);
-    side_panel_help_bar(&ui, &menu->panel, &frame, piccolo_text(strings, Str::quick_menu_touch_idle));
+    side_panel_help_bar(&ui, &menu->panel, &frame);
     side_panel_end();
     retro_ui_pop_theme();
     handle_keys(menu, state, action);
