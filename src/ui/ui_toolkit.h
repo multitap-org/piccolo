@@ -63,6 +63,10 @@ bool ui_toolkit_has_popup();
 
 // A text field is being typed in: keys are text, not commands.
 bool ui_toolkit_wants_text();
+// The mouse moved, clicked or turned its wheel this frame (a finger counts).
+bool ui_toolkit_mouse_used();
+// A gamepad or the keyboard drives the UI: help bars in place of tooltips. Every frame.
+void ui_toolkit_set_help_bar(bool on);
 
 // An interface key went down or up (from a gamepad; the keyboard reaches the
 // toolkit through its own events).

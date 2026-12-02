@@ -172,6 +172,7 @@ constexpr const char* PICCOLO_SCREEN_EFFECT_REWIND = "screen_effect_rewind";
 constexpr const char* PICCOLO_SCREEN_EFFECT_SCREENSHOT = "screen_effect_screenshot";
 constexpr const char* PICCOLO_UI_MENU_BOXES = "ui_menu_boxes";
 constexpr const char* PICCOLO_UI_SHADOWS = "ui_shadows";
+constexpr const char* PICCOLO_BUTTON_GUIDE = "button_guide";
 constexpr const char* PICCOLO_UI_COLOR_BACKGROUND = "ui_color_background";
 constexpr const char* PICCOLO_UI_COLOR_TITLE = "ui_color_title";
 constexpr const char* PICCOLO_UI_COLOR_TITLE_BOTTOM = "ui_color_title_bottom";

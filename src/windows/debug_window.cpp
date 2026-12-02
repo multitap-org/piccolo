@@ -61,6 +61,7 @@ static void draw_hud_widgets(DebugWindowAction* action)
     retro_ui_same_line();
     press(action, retro_ui_button("DVR card: NOTHING YET"), DebugWindowPress::dvr_card_nothing);
     press(action, retro_ui_button("Ports' tabs rise"), DebugWindowPress::ports_rise);
+    press(action, retro_ui_button("BUTTON GUIDE: the next controller's"), DebugWindowPress::guide_next);
     // The cards REMOTE PLAY and PAIR leave (debug_preview.h: fake ones, the
     // real windows don't know).
     press(action, retro_ui_button("LINK COPIED card"), DebugWindowPress::card_link_copied);

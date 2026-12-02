@@ -625,6 +625,11 @@ void debug_preview_end(DebugPreviews* previews)
     previews->file_browser = ShareBrowser();
 }
 
+bool debug_preview_shows_quick(const DebugPreviews* previews)
+{
+    return is_quick(previews->shown);
+}
+
 bool debug_preview_shown(const DebugPreviews* previews)
 {
     return previews->shown != DebugPreview::none;

@@ -33,6 +33,7 @@
 #include "web_pad.h"
 
 #include "app_continue.h"
+#include "app_debug.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_menus.h"
@@ -357,6 +358,120 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
     }
 }
 
+// --- The button guide ---------------------------------------------------------
+
+// A gamepad that can drive the menus: connected and on port 1.
+static bool drives_ui(const App* app, int32_t controller)
+{
+    if (controller < 0 || static_cast<size_t>(controller) >= app->input.controllers.size())
+    {
+        return false;
+    }
+    const InputDevice* device =
+        input_devices_find_const(&app->input.devices, app->input.controllers[static_cast<size_t>(controller)].device_id);
+    return device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad && !device->game_only &&
+           input_controller_port(&app->input, static_cast<uint32_t>(controller)) == 0;
+}
+
+// Who drives the menus now (the line at the bottom, and the help bars).
+static void follow_ui_driver(App* app, const InputFrame* frame)
+{
+    ButtonGuide* guide = &app->input_state.button_guide;
+    ButtonGuideUse use;
+    use.gamepad = frame->ui_gamepad;
+    for (uint32_t a = 0; a < INPUT_ACTION_COUNT; a++)
+    {
+        use.keyboard = use.keyboard || frame->keyboard_pressed[a];
+    }
+    use.mouse = ui_toolkit_mouse_used();
+    use.gamepad_ok = drives_ui(app, guide->gamepad);
+    for (size_t c = 0; c < app->input.controllers.size() && use.gamepad_there < 0; c++)
+    {
+        use.gamepad_there = drives_ui(app, static_cast<int32_t>(c)) ? static_cast<int32_t>(c) : -1;
+    }
+    button_guide_follow(guide, &use);
+    bool nav = guide->driver == ButtonGuideDriver::gamepad || guide->driver == ButtonGuideDriver::keyboard;
+    // (MENU > DEBUG's pretend controller: as if it drove.)
+    if (app->debug.guide_preview != ButtonGuidePreview::none)
+    {
+        nav = app->debug.guide_preview != ButtonGuidePreview::mouse;
+    }
+    ui_toolkit_set_help_bar(nav);
+}
+
+// The keyboard's controller, or -1.
+static int32_t keyboard_controller(const App* app)
+{
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+        if (device != nullptr && device->kind == InputDeviceKind::keyboard)
+        {
+            return static_cast<int32_t>(c);
+        }
+    }
+    return -1;
+}
+
+static void guide_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out)
+{
+    input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, controller, action, out,
+                              BUTTON_GUIDE_NAME_MAX);
+    if (keyboard)
+    {
+        button_guide_short_key(out, BUTTON_GUIDE_NAME_MAX);
+    }
+}
+
+// The line for this frame. Not on the phone UI (Andrés: to be decided), not
+// over DEVICES or the DVR (they have their own hints) nor while a control is
+// being read for a binding.
+void button_guide_fill(const App* app, ButtonGuideBarState* state)
+{
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    bool menu = app->ui.mode == UiMode::main_menu ||
+                (app->ui.mode == UiMode::widget && app->ui.widget != UiWidget::ports && app->ui.widget != UiWidget::dvr);
+    state->strings = &app->strings;
+    state->driver = guide->driver;
+    state->shown = menu && !app->phone_ui && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
+                   grab_now(app) == UiGrab::none && !app->input_state.onscreen_pad.editor.active;
+    debug_guide_preview(app, state);
+    if (!state->shown)
+    {
+        return;
+    }
+    if (ui_toolkit_has_popup())
+    {
+        state->place = ButtonGuidePlace::list_open;
+    }
+    else if (quick_menu_up(app) || debug_preview_shows_quick(&app->debug.debug_previews))
+    {
+        state->place = ButtonGuidePlace::quick_menu;
+    }
+    else if (app->ui.mode == UiMode::main_menu && app->ui.window_count == 0 && !app->share.pair_window.open &&
+             !app->guest.guest_window.open && !debug_preview_shown(&app->debug.debug_previews))
+    {
+        state->place = game_running(app) ? ButtonGuidePlace::menu_bar_game : ButtonGuidePlace::menu_bar;
+    }
+    if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)
+    {
+        state->held = static_cast<float>(SDL_GetTicks() - app->input_state.ui_back_since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
+        state->held = state->held < 0.01f ? 0.01f : state->held > 1.0f ? 1.0f : state->held;
+    }
+    bool keyboard = guide->driver == ButtonGuideDriver::keyboard;
+    int32_t controller = keyboard ? keyboard_controller(app) : guide->gamepad;
+    if (app->debug.guide_preview != ButtonGuidePreview::none || controller < 0 || guide->driver == ButtonGuideDriver::mouse ||
+        static_cast<size_t>(controller) >= app->input.controllers.size())
+    {
+        return;
+    }
+    uint32_t index = static_cast<uint32_t>(controller);
+    guide_name(app, index, InputAction::ui_accept, keyboard, state->names.accept);
+    guide_name(app, index, InputAction::ui_back, keyboard, state->names.back);
+    guide_name(app, index, InputAction::ui_page_left, keyboard, state->names.page_left);
+    guide_name(app, index, InputAction::ui_page_right, keyboard, state->names.page_right);
+}
+
 // --- The controllers, once per loop -----------------------------------------
 
 // Is a connected gamepad (local or remote) on any port?
@@ -500,6 +615,7 @@ void app_update_input(App* app)
                         app->ui_derived.overlay_active);
     InputFrame frame = {};
     input_update(&app->input, SDL_GetTicks(), &frame);
+    follow_ui_driver(app, &frame);
     offer_mapping(app, &frame);
     update_cursors(app, &frame, ui_up);
     if (frame.profiles_changed && !app->files.input_config_path.empty())

@@ -714,6 +714,23 @@ static bool app_startup(App* app, const AppOptions* options)
                 found = true;
             }
         }
+        // "guide_xbox"...: SETTINGS with the button guide as that controller's.
+        const char* guides[] = {"guide_xbox", "guide_playstation", "guide_nintendo", "guide_nes", "guide_keyboard", "guide_mouse"};
+        for (uint32_t i = 0; i < sizeof(guides) / sizeof(guides[0]); i++)
+        {
+            if (SDL_strcasecmp(guides[i], debug_preview) == 0)
+            {
+                app->debug.guide_preview = static_cast<ButtonGuidePreview>(i + 1);
+                settings_window_open(&app->settings_state.settings_window, SettingsTab::general);
+                found = true;
+            }
+        }
+        if (SDL_strcasecmp("guide_quick", debug_preview) == 0)   // the QUICK MENU with the line in its last row
+        {
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            debug_preview_show(&app->debug.debug_previews, DebugPreview::quick_menu);
+            found = true;
+        }
         if (!found)
         {
             SDL_Log("--debug-preview %s: no such preview", debug_preview);

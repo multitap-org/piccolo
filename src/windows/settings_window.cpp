@@ -737,6 +737,7 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     draw_save_theme(window, ui, state->themes, action);
     settings_ui_row(ui, PICCOLO_UI_MENU_BOXES, nullptr);
     settings_ui_row(ui, PICCOLO_UI_SHADOWS, nullptr);
+    settings_ui_row(ui, PICCOLO_BUTTON_GUIDE, nullptr);
     settings_ui_row(ui, PICCOLO_UI_THEME_CURSOR, nullptr);
     settings_ui_row(ui, PICCOLO_UI_BACKGROUND_TRANSPARENCY, nullptr);
     // COLORS, then EFFECTS (Andrés, testing round 1). COLORS is a long list

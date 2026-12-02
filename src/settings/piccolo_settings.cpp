@@ -471,6 +471,8 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_ui_pad_background), .help = text_id(Str::setting_ui_pad_background_help)},
     {.key = PICCOLO_UI_SHADOWS, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_ui_shadows), .help = text_id(Str::setting_ui_shadows_help)},
+    {.key = PICCOLO_BUTTON_GUIDE, .type = SettingType::boolean, .default_value = "true",
+     .label = text_id(Str::setting_button_guide), .help = text_id(Str::setting_button_guide_help)},
     {.key = PICCOLO_SCREEN_EFFECTS, .type = SettingType::boolean, .default_value = "true",
      .label = text_id(Str::setting_screen_effects), .help = text_id(Str::setting_screen_effects_help)},
     {.key = PICCOLO_SCREEN_EFFECT_REWIND, .type = SettingType::boolean, .default_value = "true",

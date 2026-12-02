@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "button_guide.h"
 #include "input_bindings.h"
 #include "input_layouts.h"
 #include "input_sdl.h"
@@ -20,6 +21,7 @@
 #include "ports_widget.h"
 #include "remap_prompt.h"
 #include "rotate_widget.h"
+#include "button_guide_bar.h"
 #include "ui_toolkit.h"
 
 struct App;
@@ -57,6 +59,7 @@ struct AppInputState
     LibretroInputState cursor_input = {};
     bool               mouse_grabbed = false;
     bool               mouse_released = false;   // MOUSE GRAB let it go
+    ButtonGuide button_guide;          // who drives the menus, for the line at the bottom (button_guide.h)
     PortsWidget ports_widget;          // the ports' tabs over the game, and DEVICES (the ports hotkey)
     uint64_t    ports_ping_ms = 0;     // when the tabs' pings were last read
     OnscreenPad onscreen_pad;          // the touch gamepad over the game (onscreen_pad.h)
@@ -71,6 +74,7 @@ bool gamepad_on_a_port(const App* app);
 const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* name);
 const InputLayout* auto_layout(const App* app);
 void app_update_input(App* app);
+void button_guide_fill(const App* app, ButtonGuideBarState* state);
 
 // Events
 void app_handle_events(App* app);
