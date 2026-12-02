@@ -3183,8 +3183,8 @@ msgid "MAIN MENU"
 msgstr "MENÚ PRINCIPAL"
 
 msgctxt "map_role_quick_menu"
-msgid "QUICK MENU (A HOTKEY)"
-msgstr "MENÚ RÁPIDO (UN HOTKEY)"
+msgid "QUICK MENU (HOTKEY)"
+msgstr "MENÚ RÁPIDO (HOTKEY)"
 
 msgctxt "map_detected"
 msgid "NEW CONTROLLER DETECTED"

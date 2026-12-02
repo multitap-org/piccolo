@@ -609,6 +609,12 @@ static void show_map(DebugPreviews* previews, DebugPreview which)
     mapper->elements[static_cast<uint32_t>(InputMapControl::south)] = "b0";
     mapper->elements[static_cast<uint32_t>(InputMapControl::east)] = "b1";
     mapper->step = static_cast<uint32_t>(InputMapControl::west);
+    if (which == DebugPreview::map_role)
+    {
+        mapper->role_count = MAP_RESULT_ROLE_COUNT;
+        mapper->step = INPUT_MAP_CONTROL_COUNT + MAP_RESULT_ROLE_COUNT - 1;   // QUICK MENU
+        window->interface_intro_done = true;
+    }
     if (which == DebugPreview::map_taken)
     {
         mapper->taken_by = static_cast<int32_t>(InputMapControl::east);

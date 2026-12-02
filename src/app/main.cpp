@@ -73,6 +73,7 @@
 #include "onscreen_pad.h"
 #include "pad_layout.h"
 #include "piccolo_settings.h"
+#include "platform.h"
 #include "piccolo_text.h"
 #include "piccolo_version.h"
 #include "piccolo_window.h"
@@ -395,6 +396,7 @@ struct AppOptions
     bool        phone_menu = false;           // --phone-menu
     const char* start_menu = nullptr;         // --menu NAME
     const char* continue_preview = nullptr;   // --continue-preview CASE
+    bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
     const char* debug_preview = nullptr;      // --debug-preview NAME: a MENU > DEBUG preview at start (screenshots)
 };
 
@@ -425,6 +427,10 @@ static void parse_options(int argc, char** argv, AppOptions* options)
         {
             options->continue_preview = argv[i + 1];
             i++;
+        }
+        else if (std::strcmp(argv[i], "--console") == 0)
+        {
+            options->console = true;
         }
         else if (std::strcmp(argv[i], "--debug-preview") == 0 && i + 1 < argc)
         {
@@ -496,6 +502,14 @@ static bool app_startup(App* app, const AppOptions* options)
     app_loop_prepare_window(app->shell.window);
     app->pixel_font = ui_toolkit_start();
     ui_toolkit_set_phone(app->phone_ui);
+    // A console or a phone, once: it's the device. (--console pretends on the desktop.)
+    PlatformDevice device;
+    platform_read_device(&device);
+    device.tv = SDL_IsTV();
+    bool console = platform_is_console(&device);
+    SDL_Log("Device: %s %s, TV %s, built-in gamepad %s: %s", device.maker, device.model, device.tv ? "yes" : "no",
+            device.built_in_gamepad ? "yes" : "no", console ? "a console" : "not a console");
+    ui_toolkit_set_console(options->console || console);
     if (app->pixel_font == nullptr)
     {
         return false;
@@ -704,13 +718,13 @@ static bool app_startup(App* app, const AppOptions* options)
         // The QUICK MENU's previews by name (more can be added the same way).
         const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
                                "quick_menu_touch", "quick_menu_tabs", "pair_code", "settings_error", "safe_start",
-                               "shader_check", "map_waiting", "map_taken", "map_question", "load_game",
+                               "shader_check", "map_waiting", "map_role", "map_taken", "map_question", "load_game",
                                "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "dvr_replace"};
         const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
                                          DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
                                          DebugPreview::quick_menu_touch, DebugPreview::quick_menu_tabs,
                                          DebugPreview::pair_code_shown, DebugPreview::settings_error, DebugPreview::safe_start,
-                                         DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_taken,
+                                         DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_role, DebugPreview::map_taken,
                                          DebugPreview::map_question, DebugPreview::load_game,
                                          DebugPreview::load_game_long, DebugPreview::load_game_cores, DebugPreview::load_game_archive,
                                          DebugPreview::load_game_standalone, DebugPreview::dvr_replace};

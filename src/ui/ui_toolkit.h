@@ -65,6 +65,8 @@ bool ui_toolkit_has_popup();
 bool ui_toolkit_wants_text();
 // The mouse moved, clicked or turned its wheel this frame (a finger counts).
 bool ui_toolkit_mouse_used();
+// The device is a console, not a phone (once, at the start).
+void ui_toolkit_set_console(bool on);
 // A gamepad or the keyboard drives the UI: help bars in place of tooltips. Every frame.
 void ui_toolkit_set_help_bar(bool on);
 

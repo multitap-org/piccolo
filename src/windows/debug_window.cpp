@@ -217,6 +217,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "SAFE START", DebugPreview::safe_start, false);
     preview_button(action, "SHADER TOO SLOW", DebugPreview::shader_check, true);
     preview_button(action, "MAP CONTROLLER, waiting", DebugPreview::map_waiting, false);
+    preview_button(action, "... STEP 3, a long role", DebugPreview::map_role, true);
     preview_button(action, "... already bound", DebugPreview::map_taken, true);
     preview_button(action, "... a question", DebugPreview::map_question, true);
     preview_button(action, "LOAD GAME", DebugPreview::load_game, false);

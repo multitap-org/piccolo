@@ -94,6 +94,11 @@ bool ui_toolkit_wants_text()
     return ImGui::GetIO().WantTextInput;
 }
 
+void ui_toolkit_set_console(bool on)
+{
+    retro_ui_set_console(on);
+}
+
 bool ui_toolkit_mouse_used()
 {
     const ImGuiIO& io = ImGui::GetIO();
