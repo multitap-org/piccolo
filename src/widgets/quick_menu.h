@@ -19,7 +19,7 @@
 //   | |+| [CLOSE GAME                ] |
 //   | |o|                              |   tabs: GAME, SAVE STATES, REMOTE PLAY
 //   | |=|                              |   TOGETHER, NETPLAY, CHEATS, ACHIEVEMENTS
-//   | GAME: RESUME, THE QUICK SLOT...  |   (the last three greyed: IN DEVELOPMENT),
+//   | GAME: RESUME, THE QUICK SLOT...  |   (the last three hidden for now),        
 //   +----------------------------------+   CONTROLS, SHADER, CORE OPTIONS
 //
 // A glyph is explained by the title (the open tab) and by its own help: the
@@ -60,10 +60,10 @@ struct AppShell;
 // Each choice Andrés may flip after trying it (2026-12-01).
 constexpr bool QUICK_MENU_QUICK_SLOTS_ON_LIST = true;    // QUICK SAVE / QUICK LOAD on the main list
 constexpr bool QUICK_MENU_TOUCH_RESUME_FIRST_TAP = true; // touch: RESUME acts on the first tap (BACK and › always do)
-// Placeholders, so the list is as long as it will be: greyed, IN DEVELOPMENT.
-constexpr bool QUICK_MENU_SHOW_NETPLAY = true;
-constexpr bool QUICK_MENU_SHOW_CHEATS = true;
-constexpr bool QUICK_MENU_SHOW_ACHIEVEMENTS = true;
+// Not there yet: hidden (Andrés, 2026-12-02). true shows them greyed, IN DEVELOPMENT.
+constexpr bool QUICK_MENU_SHOW_NETPLAY = false;
+constexpr bool QUICK_MENU_SHOW_CHEATS = false;
+constexpr bool QUICK_MENU_SHOW_ACHIEVEMENTS = false;
 
 // piccolo's savestate slots to pick from, 1..9 (host-libretro takes any
 // number: the range is piccolo's); the quick slot isn't picked (Andrés,
