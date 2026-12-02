@@ -5265,10 +5265,6 @@ msgctxt "quick_menu_not_yet"
 msgid "IN DEVELOPMENT."
 msgstr "EN DESARROLLO."
 
-msgctxt "quick_menu_touch_idle"
-msgid "TAP AN ITEM TO SEE WHAT IT DOES, TAP IT AGAIN TO USE IT."
-msgstr "TOCA UNA OPCIÓN PARA VER QUÉ HACE, TÓCALA OTRA VEZ PARA USARLA."
-
 msgctxt "quick_menu_save_help"
 msgid "WRITES THE SELECTED SLOT NOW."
 msgstr "ESCRIBE LA RANURA ELEGIDA AHORA."
