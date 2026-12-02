@@ -26,14 +26,17 @@ static bool upright(const TouchUi* ui)
     return touch_ui_height(ui) > touch_ui_width(ui);
 }
 
-// The title's row, the only one with a background of its own: its name, ◀ on a
+// The title's row, the only one with a background of its own (a phone's): its name, ◀ on a
 // list opened from the files, X. Returns its height.
 static float draw_header(const TouchUi* ui, const char* title, bool back, FilePickerAction* action)
 {
     const RetroUiPalette* palette = &ui->palette;
     float bottom = touch_header_bottom(ui);
     float width = touch_ui_width(ui);
-    touch_ui_rect(ui, 0.0f, 0.0f, width, bottom, palette->panel_dark);
+    if (!retro_ui_console())
+    {
+        touch_ui_rect(ui, 0.0f, 0.0f, width, bottom, palette->panel_dark);
+    }
     touch_ui_rect(ui, 0.0f, bottom - 1.0f, width, 1.0f, palette->panel_light);
     float y = touch_header_y(ui);
     float x = TOUCH_HEADER_MARGIN + GAP;

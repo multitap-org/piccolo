@@ -395,6 +395,7 @@ struct AppOptions
     bool        phone_menu = false;           // --phone-menu
     const char* start_menu = nullptr;         // --menu NAME
     const char* continue_preview = nullptr;   // --continue-preview CASE
+    bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
     const char* debug_preview = nullptr;      // --debug-preview NAME: a MENU > DEBUG preview at start (screenshots)
 };
 
@@ -425,6 +426,10 @@ static void parse_options(int argc, char** argv, AppOptions* options)
         {
             options->continue_preview = argv[i + 1];
             i++;
+        }
+        else if (std::strcmp(argv[i], "--console") == 0)
+        {
+            options->console = true;
         }
         else if (std::strcmp(argv[i], "--debug-preview") == 0 && i + 1 < argc)
         {
@@ -496,6 +501,8 @@ static bool app_startup(App* app, const AppOptions* options)
     app_loop_prepare_window(app->shell.window);
     app->pixel_font = ui_toolkit_start();
     ui_toolkit_set_phone(app->phone_ui);
+    // A TV; --console pretends on the desktop. (A handheld with its own gamepad: to be decided.)
+    ui_toolkit_set_console(options->console || SDL_IsTV());
     if (app->pixel_font == nullptr)
     {
         return false;
