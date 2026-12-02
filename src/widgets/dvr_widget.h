@@ -15,15 +15,15 @@
 //     game shrinks into the space above the strip.
 //     No navigation: every button acts by itself.
 //       UP / DOWN      two timelines (Andrés, 2026-11-22, "Timelines: two for
-//                      now"): FORK FROM HERE keeps the future it leaves (a
-//                      history of its own, as big as the recorded one).
-//                      Timeline 1 is the one that started, 2 the fork
-//                      (Andrés, 2026-12-03); only the one the cursor is on
+//                      now"; 2026-12-03). The first FORK FROM HERE keeps the
+//                      timeline whole: 1, the one that started; the fork is 2
+//                      (a history of its own, as big). Never a third one:
+//                      FORK FROM HERE then replaces what comes after the
+//                      cursor on its timeline, the other one stays, and it
+//                      asks first, naming it. Only the one the cursor is on
 //                      is drawn, with a stub where the other leaves it. UP
 //                      goes to 2, DOWN to 1, at the same frame (or that
-//                      timeline's newest). Never a third one: a FORK FROM
-//                      HERE that would lose one asks first, naming it (not
-//                      REWIND's, let go while playing: no question there).
+//                      timeline's newest).
 //       LEFT / RIGHT   CONTINUOUS: plays that way at 1x (back: silent), until
 //                      the other way, WATCH REPLAY or an end; held, 2x while
 //                      held. SNAPSHOTS: a snapshot; held, one a second
@@ -51,7 +51,8 @@
 //     keyboard's keys when it was used last (dvr_widget_name_keys).
 //   - REWIND, the hotkey (held, Andrés 2026-12-02): rewinds as LEFT does in
 //     the DVR, over the whole screen with no strip; let go, the game plays on
-//     from there (as FORK FROM HERE). Nothing rewound: the DVR opens
+//     from there and what was rewound is gone, on the timeline the game is on
+//     (never a second one, no question). Nothing rewound: the DVR opens
 //     (dvr_widget_rewind).
 //   - HUD (no input, never pauses): the PLAY state icon after FORK FROM
 //     HERE (state_widget), REWINDING while the hotkey rewinds, or a notification card saying why it didn't open.
@@ -127,7 +128,7 @@ struct DvrWidget
     uint64_t      hold_since_ms = 0;
     bool          hold_pointer = false;
 
-    // FORK FROM HERE would lose a timeline: the question is up (1 or 2; 0: no
+    // FORK FROM HERE would replace a timeline's future: the question is up (1 or 2; 0: no
     // question). The DVR takes no buttons meanwhile.
     uint32_t asking = 0;
 
@@ -219,7 +220,7 @@ struct DvrWidgetState
     DvrViewText text;   // the header's words, the phone's buttons
     bool  phone = false;          // the phone UI: dvr_view_draw_phone, at the touch scale
     const Localization* strings = nullptr;
-    uint32_t asking = 0;          // the question: which timeline FORK FROM HERE loses
+    uint32_t asking = 0;          // the question: which timeline FORK FROM HERE replaces
     float game_aspect = 4.0f / 3.0f;   // the game's picture (the phone's layout leaves it room)
 };
 
@@ -245,7 +246,7 @@ void dvr_widget_state(DvrWidgetState* state, const DvrWidget* widget, const Core
 bool dvr_widget_phone_game_area(const DvrWidget* widget, const CoreRewind* rewind, float screen_width, float screen_height, int32_t scale,
                                 float game_aspect, float* width, float* height);
 
-// The question FORK FROM HERE asks before it loses timeline `replaced`
+// The question FORK FROM HERE asks before it replaces what's ahead on timeline `replaced`
 // (MENU > DEBUG shows it too).
 RetroUiAnswer dvr_widget_draw_question(const Localization* strings, uint32_t replaced, RetroUiFont* pixel_font, int32_t scale);
 

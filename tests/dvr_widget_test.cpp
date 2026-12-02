@@ -1,12 +1,12 @@
 // Checks the DVR widget's input (dvr_widget.h) on host-libretro's test core,
 // with no window and nothing drawn:
 //
-//   REWIND held rewinds and, let go, plays on from there (a fork); let go
-//   with nothing rewound, or where rewind is off, the DVR should show.
+//   REWIND held rewinds and, let go, plays on from there (never a
+//   second timeline, no question); let go with nothing rewound, or where rewind is off, the DVR should show.
 //   The gamepad's two ways out need a hold of 1 s: let go before, nothing
 //   happens; the fill follows the time. The mouse's / a finger's the same.
 //   The keyboard's back (Escape) leaves at once, the game as it was.
-//   A fork that would lose a timeline asks first; CANCEL changes nothing,
+//   A fork that would replace a timeline's future asks first; CANCEL changes nothing,
 //   YES forks. REWIND's doesn't ask.
 //
 // Left out: the drawing, the thumbnails and the key names (stubs below).
@@ -118,18 +118,40 @@ static void test_rewind(LibretroHost* host, const Localization* strings)
     check(at < 200, "REWIND: 2x while it's held");
     check(dvr_widget_rewind(widget, &rewind, false, 3216, &played) == DvrRewind::played_on && played == 3216,
           "REWIND: let go, the game plays on");
-    check(!widget->rewinding && !rewind.dvr_open && rewind.frame == at && rewind.has_kept, "REWIND: from there, the future kept");
+    check(!widget->rewinding && !rewind.dvr_open && rewind.frame == at && !rewind.has_kept, "REWIND: from there, no second timeline");
 
-    // The second one loses timeline 1 and asks nothing.
+    // With two timelines: on the one the game is on, the other untouched.
     play(&rewind, host, 200);
+    core_rewind_dvr_open(&rewind);
+    core_rewind_dvr_seek(&rewind, 150);
+    core_rewind_dvr_resume_here(&rewind);   // a fork: the game is on 2
+    play(&rewind, host, 200);
+    uint32_t kept_count = rewind.kept.count;
     dvr_widget_rewind(widget, &rewind, true, 5000, &played);
-    for (uint64_t now = 5016; now <= 6000; now += 16)
+    for (uint64_t now = 5016; now <= 5500; now += 16)
     {
         dvr_widget_rewind(widget, &rewind, true, now, &played);
     }
-    check(core_rewind_dvr_fork_replaces(&rewind) == 1, "REWIND: the second one loses timeline 1");
-    check(dvr_widget_rewind(widget, &rewind, false, 6016, &played) == DvrRewind::played_on && widget->asking == 0,
-          "REWIND: without a question");
+    check(core_rewind_dvr_timeline(&rewind) == 2, "REWIND: on 2, the active one");
+    check(dvr_widget_rewind(widget, &rewind, false, 5516, &played) == DvrRewind::played_on && widget->asking == 0,
+          "REWIND: with two, no question");
+    check(rewind.has_kept && rewind.kept_is_first && rewind.kept.count == kept_count, "REWIND: 1 untouched");
+
+    // After switching: the game on 1, 2 untouched.
+    core_rewind_dvr_open(&rewind);
+    core_rewind_dvr_switch_lane(&rewind);
+    core_rewind_dvr_resume_here(&rewind);
+    play(&rewind, host, 200);
+    kept_count = rewind.kept.count;
+    dvr_widget_rewind(widget, &rewind, true, 6000, &played);
+    for (uint64_t now = 6016; now <= 6500; now += 16)
+    {
+        dvr_widget_rewind(widget, &rewind, true, now, &played);
+    }
+    check(core_rewind_dvr_timeline(&rewind) == 1, "REWIND: on 1 after switching to it");
+    check(dvr_widget_rewind(widget, &rewind, false, 6516, &played) == DvrRewind::played_on && !rewind.kept_is_first &&
+              rewind.kept.count == kept_count,
+          "REWIND: 2 untouched");
 
     // The oldest frame: it waits there; let go, it plays on from it.
     for (uint64_t now = 8000; now <= 40000; now += 16)
@@ -245,26 +267,37 @@ static void test_question(LibretroHost* host, const Localization* strings)
     dvr_widget_open(widget, &rewind, strings, 3000);
     core_rewind_dvr_seek(&rewind, 200);
     step(widget, &rewind, InputAction::ui_accept, true, false, 3000);
-    check(step(widget, &rewind, InputAction::ui_accept, false, false, 4000) == 0 && widget->open && widget->asking == 1,
-          "question: the second fork asks, naming timeline 1");
+    check(step(widget, &rewind, InputAction::ui_accept, false, false, 4000) == 0 && widget->open && widget->asking == 2,
+          "question: the second fork asks, naming timeline 2, the one it is on");
     uint64_t fork_before = rewind.fork_frame;
     step(widget, &rewind, InputAction::ui_back, true, true, 4100);
     step(widget, &rewind, InputAction::ui_up, true, false, 4150);
-    check(widget->open && widget->asking == 1 && core_rewind_dvr_timeline(&rewind) == 2, "question: the DVR takes no buttons under it");
+    check(widget->open && widget->asking == 2 && core_rewind_dvr_timeline(&rewind) == 2, "question: the DVR takes no buttons under it");
     DvrWidgetAction action = {};
     action.answer = RetroUiAnswer::no;
     check(dvr_widget_apply(widget, &rewind, &action, 4200) == 0 && widget->open && widget->asking == 0, "question: CANCEL, the DVR stays");
-    check(rewind.fork_frame == fork_before && rewind.frame == 300 && core_rewind_dvr_fork_replaces(&rewind) == 1,
+    check(rewind.fork_frame == fork_before && rewind.frame == 300 && core_rewind_dvr_fork_replaces(&rewind) == 2,
           "question: CANCEL changes nothing");
     step(widget, &rewind, InputAction::ui_accept, false, false, 5500);
     check(widget->asking == 0, "question: the button still down doesn't ask again");
 
     step(widget, &rewind, InputAction::ui_accept, true, false, 6000);
     step(widget, &rewind, InputAction::ui_accept, false, false, 7000);
-    check(widget->asking == 1, "question: asked again");
+    check(widget->asking == 2, "question: asked again");
     action.answer = RetroUiAnswer::yes;
     check(dvr_widget_apply(widget, &rewind, &action, 7100) == 7100 && !widget->open && widget->asking == 0 && rewind.frame == 200,
           "question: YES forks");
+
+    // On timeline 1 it names 1, and 2 stays.
+    play(&rewind, host, 100);
+    dvr_widget_open(widget, &rewind, strings, 7500);
+    step(widget, &rewind, InputAction::ui_down, true, false, 7500);
+    core_rewind_dvr_seek(&rewind, 180);
+    step(widget, &rewind, InputAction::ui_accept, true, false, 7500);
+    step(widget, &rewind, InputAction::ui_accept, false, false, 8500);
+    check(widget->asking == 1, "question: a fork on 1 names 1");
+    check(dvr_widget_apply(widget, &rewind, &action, 8600) == 8600 && rewind.frame == 180 && !rewind.kept_is_first && rewind.has_kept,
+          "question: YES, the game is on 1 and 2 is kept");
 
     // The game stops with the question up.
     play(&rewind, host, 100);
