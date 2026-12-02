@@ -13,6 +13,8 @@
 
 #include "app_paths.h"
 
+#include "load_game_page.h"
+#include "load_game_rules.h"
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
@@ -164,6 +166,7 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
 {
     picker->open = true;
     picker->mode = FilePickerMode::game;
+    picker->core_after = false;
     picker->game_folders = *game_folders;
     picker->listing_stale = true;
 
@@ -203,6 +206,40 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
             picker->core_index = i;
         }
     }
+}
+
+static void show_page(FilePicker* picker, FilePickerPage page)
+{
+    picker->page = page;
+    picker->page_opened = true;
+    picker->page_scroll = 0.0f;
+    picker->page_drag = TouchDrag{};
+    picker->focus_load = false;
+}
+
+void file_picker_core_after(FilePicker* picker)
+{
+    picker->core_after = true;
+    picker->core_index = -1;
+    picker->selected_file = -1;
+    show_page(picker, FilePickerPage::files);
+}
+
+bool file_picker_back(FilePicker* picker)
+{
+    if (!picker->core_after)
+    {
+        return false;
+    }
+    if (picker->page != FilePickerPage::files)
+    {
+        show_page(picker, FilePickerPage::files);
+        return true;
+    }
+    std::string before = picker->directory;
+    go_to_parent(picker->directory);
+    picker->listing_stale = true;
+    return before != picker->directory;
 }
 
 void file_picker_open_folder(FilePicker* picker, const char* directory, const std::vector<std::string>* game_folders)
@@ -309,8 +346,8 @@ static void read_archive(FilePicker* picker, const std::string* archive)
 
 // The folder `folder` ("" = the top) inside the archive: its subfolders and
 // the files the core can load.
-static void list_archive(FilePicker* picker, const LibretroCoreInfo* core, const std::string* archive,
-                         const std::string* folder)
+static void list_archive(FilePicker* picker, const CoreCatalog* catalog, const LibretroCoreInfo* core,
+                         const std::string* archive, const std::string* folder)
 {
     read_archive(picker, archive);
     std::string prefix = folder->empty() ? std::string() : *folder + "/";
@@ -336,7 +373,8 @@ static void list_archive(FilePicker* picker, const LibretroCoreInfo* core, const
         {
             add_folder_once(picker, first.c_str());
         }
-        else if (picker->show_all || core == nullptr || libretro_core_info_accepts(core, rest.c_str()))
+        else if (picker->show_all || (picker->core_after ? load_game_opens(catalog, rest.c_str())
+                                                         : core == nullptr || libretro_core_info_accepts(core, rest.c_str())))
         {
             add_file(picker, rest.c_str());
         }
@@ -352,7 +390,7 @@ static bool is_shader_preset(const char* name, const char* extension)
 }
 
 // Whether a file goes in the list.
-static bool listed_file(const FilePicker* picker, const LibretroCoreInfo* core, const char* name)
+static bool listed_file(const FilePicker* picker, const CoreCatalog* catalog, const LibretroCoreInfo* core, const char* name)
 {
     if (picker->mode == FilePickerMode::folder)
     {
@@ -361,6 +399,10 @@ static bool listed_file(const FilePicker* picker, const LibretroCoreInfo* core, 
     if (picker->mode == FilePickerMode::shader_preset)
     {
         return is_shader_preset(name, picker->shader_extension);
+    }
+    if (picker->core_after)   // what some core opens
+    {
+        return picker->show_all || archive_format(name) != ArchiveFormat::none || load_game_opens(catalog, name);
     }
     // Only what the chosen core says it loads (its own extension list), and
     // every archive: what's inside is only known later.
@@ -427,6 +469,7 @@ static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
     if (std::strcmp(picker->filter_folder, picker->directory) != 0)
     {
         picker->filter[0] = '\0';
+        picker->page_scroll = 0.0f;
         std::snprintf(picker->filter_folder, sizeof(picker->filter_folder), "%s", picker->directory);
     }
     picker->folders.clear();
@@ -439,7 +482,7 @@ static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
     std::string folder;
     if (split_archive_path(picker->directory, &archive, &folder))
     {
-        list_archive(picker, core, &archive, &folder);
+        list_archive(picker, catalog, core, &archive, &folder);
         sort_names(&picker->folders);
         sort_names(&picker->files);
         return;
@@ -460,7 +503,7 @@ static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
         {
             add_folder(picker, name);
         }
-        else if (listed_file(picker, core, name))
+        else if (listed_file(picker, catalog, core, name))
         {
             add_file(picker, name);
         }
@@ -574,6 +617,14 @@ static void where_text(const FilePicker* picker, const LibretroCoreInfo* core, c
         {
             std::snprintf(where, where_size, "%s: %s", name, piccolo_text(strings, Str::picker_peek_unreadable));
         }
+        else if (picker->peek_loadable > 1 && picker->core_after)
+        {
+            std::snprintf(where, where_size, "%s", name);   // LOAD asks: a core that takes archives, or BROWSE ARCHIVE
+        }
+        else if (picker->peek_loadable == 1 && picker->core_after)
+        {
+            std::snprintf(where, where_size, "%s: %s", name, picker->peek_single.c_str());   // (LOAD asks for the core)
+        }
         else if (picker->peek_loadable == 1)
         {
             std::snprintf(where, where_size, "%s: %s %s", name, piccolo_text(strings, Str::picker_peek_loads),
@@ -610,6 +661,12 @@ void file_picker_state(FilePickerState* state, const FilePicker* picker, const C
                   core != nullptr ? core->name : piccolo_text(strings, Str::picker_no_cores), core != nullptr ? core->version : "");
     state->folder_preview = folder_preview(picker, strings);
     state->selected_archive = selected_archive(picker);
+    if (picker->core_after)
+    {
+        std::vector<int32_t> alone;
+        load_game_standalone(catalog, &alone);
+        state->standalone = !alone.empty();
+    }
     where_text(picker, core, strings, state->where, sizeof(state->where));
 }
 
@@ -750,6 +807,11 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
 {
     if (!picker->open)
     {
+        return;
+    }
+    if (picker->core_after && picker->mode == FilePickerMode::game)
+    {
+        load_game_page_draw(picker, state, pixel_font, scale, action);
         return;
     }
     const Localization* strings = state->strings;
@@ -945,6 +1007,11 @@ static void peek_selected(FilePicker* picker, const CoreCatalog* catalog)
     }
     std::string archive = path;
     read_archive(picker, &archive);
+    if (picker->core_after)
+    {
+        picker->peek_loadable = load_game_archive_files(catalog, &picker->archive_entries, &picker->peek_single);
+        return;
+    }
     picker->peek_loadable = content_archive_loadable(selected_core(picker, catalog), &picker->archive_entries,
                                                      &picker->peek_single);
 }
@@ -1003,6 +1070,54 @@ static bool load_selected(FilePicker* picker, const CoreCatalog* catalog, FilePi
     return false;
 }
 
+// LOAD with the core asked after: the cores for the file (the one inside an
+// archive with one game). An archive with more: the cores that take archives
+// and BROWSE ARCHIVE; none takes them: as BROWSE. One core and no BROWSE
+// ARCHIVE: it starts. True if something was picked.
+static bool load_core_after(FilePicker* picker, const CoreCatalog* catalog, FilePickerChoice* choice)
+{
+    std::string file = picker->files[static_cast<size_t>(picker->selected_file)];
+    if (selected_archive(picker))
+    {
+        if (picker->peek_loadable != 1)
+        {
+            load_game_archive_cores(catalog, file.c_str(), &picker->cores);
+            if (picker->cores.empty())
+            {
+                browse_selected(picker);   // as BROWSE
+                return false;
+            }
+            picker->core_file = file;
+            picker->browse_offered = true;
+            show_page(picker, FilePickerPage::cores);
+            return false;
+        }
+        file += "#" + picker->peek_single;
+    }
+    load_game_cores_for(catalog, file.c_str(), &picker->cores);
+    picker->browse_offered = false;
+    picker->core_file = file;
+    if (picker->cores.size() == 1)
+    {
+        picker->core_index = picker->cores[0];
+        return pick_file(picker, catalog, file.c_str(), choice);
+    }
+    show_page(picker, FilePickerPage::cores);
+    return false;
+}
+
+// A core from the list: the file with it, or the core alone.
+static bool core_after_picked(FilePicker* picker, const CoreCatalog* catalog, int32_t index, FilePickerChoice* choice)
+{
+    if (index < 0 || index >= catalog->count)
+    {
+        return false;
+    }
+    picker->core_index = index;
+    bool alone = picker->page == FilePickerPage::standalone;
+    return pick_file(picker, catalog, alone ? nullptr : picker->core_file.c_str(), choice);
+}
+
 bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const CoreCatalog* catalog,
                        FilePickerChoice* choice)
 {
@@ -1020,6 +1135,11 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
     case FilePickerPress::none:
         break;
     case FilePickerPress::core:
+        if (picker->core_after)
+        {
+            picked = core_after_picked(picker, catalog, index, choice);
+            break;
+        }
         picker->core_index = index;
         picker->listing_stale = true;
         break;
@@ -1059,17 +1179,31 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
     case FilePickerPress::load:
         if (picker->selected_file >= 0)
         {
-            picked = load_selected(picker, catalog, choice);
+            picked = picker->core_after ? load_core_after(picker, catalog, choice) : load_selected(picker, catalog, choice);
         }
         break;
     case FilePickerPress::browse:
         if (selected_archive(picker))
         {
             browse_selected(picker);
+            if (picker->core_after && picker->page != FilePickerPage::files)
+            {
+                show_page(picker, FilePickerPage::files);   // BROWSE ARCHIVE, from the list of cores
+            }
         }
         break;
     case FilePickerPress::start_alone:
         picked = pick_file(picker, catalog, nullptr, choice);
+        break;
+    case FilePickerPress::places:
+        show_page(picker, FilePickerPage::places);
+        break;
+    case FilePickerPress::standalone:
+        load_game_standalone(catalog, &picker->cores);
+        show_page(picker, FilePickerPage::standalone);
+        break;
+    case FilePickerPress::page_back:
+        show_page(picker, FilePickerPage::files);
         break;
     case FilePickerPress::use_folder:
         // CHOOSE FOLDER: the folder shown.
@@ -1087,6 +1221,11 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
             picked = pick_file(picker, catalog, picker->files[static_cast<size_t>(picker->selected_file)].c_str(), choice);
         }
         break;
+    }
+    if (picker->core_after && picker->page == FilePickerPage::places &&
+        (action->press == FilePickerPress::game_folder || action->press == FilePickerPress::home || action->press == FilePickerPress::volume))
+    {
+        show_page(picker, FilePickerPage::files);   // picked: the list closes
     }
     if (action->volumes_opened)
     {

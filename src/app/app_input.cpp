@@ -18,6 +18,7 @@
 #include "core_session.h"
 #include "debug_preview.h"
 #include "dvr_widget.h"
+#include "file_picker.h"
 #include "input_devices.h"
 #include "libretro_input.h"
 #include "net_access.h"
@@ -182,6 +183,10 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         else if (quick_menu_up(app) && quick_menu_back(&app->modes.quick_menu))
         {
             // a page inside the QUICK MENU: back to its list
+        }
+        else if (ui_top_window(&app->ui) == UiWindow::load_game && app->settings_state.picker.core_after)
+        {
+            file_picker_back(&app->settings_state.picker);   // up a folder, or out of a list; held, it closes
         }
         else if (ui_top_window(&app->ui) == UiWindow::core_config && core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture))
         {

@@ -695,16 +695,35 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
         }
 
         bool can_save = !name.empty();
-        retro_ui_begin_disabled(!can_save);
-        if ((retro_ui_button(piccolo_text(strings, Str::ui_theme_save_button)) || enter) && can_save)
+        bool save = false;
+        bool cancel = false;
+        if (retro_ui_page_mode())
+        {
+            RetroUiModalButton buttons[2] = {};
+            buttons[0].id = "save";
+            buttons[0].label = piccolo_text(strings, Str::ui_theme_save_button);
+            buttons[0].enabled = can_save;
+            buttons[1].id = "cancel";
+            buttons[1].label = piccolo_text(strings, Str::map_cancel);
+            int32_t pressed = retro_ui_modal_buttons(buttons, 2);
+            save = pressed == 0;
+            cancel = pressed == 1;
+        }
+        else
+        {
+            retro_ui_begin_disabled(!can_save);
+            save = retro_ui_button(piccolo_text(strings, Str::ui_theme_save_button));
+            retro_ui_end_disabled();
+            retro_ui_same_line();
+            cancel = retro_ui_button(piccolo_text(strings, Str::map_cancel));
+        }
+        if ((save || enter) && can_save)
         {
             action->save_theme = true;
             action->save_theme_name = name;
             window->save_theme_open = false;
         }
-        retro_ui_end_disabled();
-        retro_ui_same_line();
-        if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
+        if (cancel)
         {
             window->save_theme_open = false;
         }

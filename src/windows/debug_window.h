@@ -66,6 +66,16 @@ enum class DebugPreview
     phone_dvr_held,            // ... FORK FROM HERE half held
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
+    // The full screen modals' previews: modals on a phone, windows elsewhere.
+    safe_start,                // SAFE START
+    shader_check,              // KEEP / REVERT a slow shader
+    map_waiting,               // MAP CONTROLLER, STEP 2 waiting for a button
+    map_taken,                 // ... a button already bound was pressed
+    map_question,              // STEP 4's question
+    load_game,                 // LOAD GAME with a file picked (core after the file)
+    load_game_cores,           // ... its cores
+    load_game_archive,         // ... an archive with several games: BROWSE ARCHIVE and the cores that take archives
+    load_game_standalone,      // ... STANDALONE CORES
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
     rotate,                    // ROTATE during play (rotate_widget.h): the chip after the phone was turned
     cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED

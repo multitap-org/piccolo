@@ -203,6 +203,8 @@ set(PICCOLO_SOURCES
     src/windows/debug_window.cpp
     src/windows/file_manager_window.cpp
     src/windows/file_picker.cpp
+    src/windows/load_game_page.cpp
+    src/windows/load_game_rules.cpp
     src/windows/guest_window.cpp
     src/windows/image_window.cpp
     src/windows/input_window.cpp
@@ -607,6 +609,10 @@ if(MULTITAP_BUILD_TESTS)
     # The button guide: who drives the menus, the line's items.
     piccolo_add_test(button_guide SOURCES tests/button_guide_test.cpp src/ui/button_guide.cpp LIBS piccolo_logic
                      PASS "button guide: all checks passed")
+
+    # LOAD GAME with the core asked after: the cores for a file, archives, standalone cores.
+    piccolo_add_test(load_game_rules SOURCES tests/load_game_rules_test.cpp src/windows/load_game_rules.cpp LIBS frontend_libretro
+                     PASS "load game rules: all checks passed")
 
     # FILE TRANSFER's target paths (MIRROR FOLDER STRUCTURE), no GUI.
     piccolo_add_test(share_paths SOURCES tests/share_paths_test.cpp src/net/share_paths.cpp LIBS frontend_net)

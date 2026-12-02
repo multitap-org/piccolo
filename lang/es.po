@@ -3019,8 +3019,8 @@ msgid "HOLD THE BUTTON FOR %s"
 msgstr "MANTÉN EL BOTÓN PARA %s"
 
 msgctxt "map_hold_hint"
-msgid "Let go before the ring closes if you want to choose another button."
-msgstr "Suéltalo antes de que se cierre el círculo si quieres elegir otro botón."
+msgid "RELEASE BEFORE THE RING CLOSES IF YOU WANT TO PICK ANOTHER BUTTON OR AXIS."
+msgstr "SUELTA ANTES DE QUE SE CIERRE EL ANILLO SI QUIERES ELEGIR OTRO BOTÓN O EJE."
 
 msgctxt "map_step_extras"
 msgid "STEP 4: EXTRA BUTTONS"
@@ -5468,3 +5468,43 @@ msgstr "DESPLAZAR"
 msgctxt "guide_hold"
 msgid "HOLD"
 msgstr "MANTENER"
+
+msgctxt "picker_browse_archive"
+msgid "BROWSE ARCHIVE"
+msgstr "EXPLORAR ARCHIVO"
+
+msgctxt "map_taken_button"
+msgid "BUTTON %d IS ALREADY BOUND TO %s"
+msgstr "EL BOTÓN %d YA ESTÁ ASIGNADO A %s"
+
+msgctxt "map_taken_axis"
+msgid "AXIS %d IS ALREADY BOUND TO %s"
+msgstr "EL EJE %d YA ESTÁ ASIGNADO A %s"
+
+msgctxt "map_taken_other"
+msgid "THAT ONE IS ALREADY BOUND TO %s"
+msgstr "ESE YA ESTÁ ASIGNADO A %s"
+
+msgctxt "modal_understand"
+msgid "I UNDERSTAND"
+msgstr "ENTENDIDO"
+
+msgctxt "safe_start_crashed_any"
+msgid "piccolo crashed the last time this core was loaded (a crash or a hang)."
+msgstr "piccolo se cerró la última vez que se cargó este core (un fallo o un bloqueo)."
+
+msgctxt "safe_start_safe_mode"
+msgid "Do you want to start in safe mode?"
+msgstr "¿Quieres empezar en modo seguro?"
+
+msgctxt "safe_start_yes"
+msgid "YES"
+msgstr "SÍ"
+
+msgctxt "safe_start_no"
+msgid "NO"
+msgstr "NO"
+
+msgctxt "picker_standalone"
+msgid "STANDALONE CORES"
+msgstr "CORES INDEPENDIENTES"

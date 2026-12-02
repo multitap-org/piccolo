@@ -196,6 +196,10 @@ void handle_menu_action(App* app, MenuAction action)
             std::vector<std::string> game_folders;
             piccolo_settings_game_folders(&app->settings, &game_folders);
             file_picker_open(&app->settings_state.picker, &app->game.catalog, app->files.last_folder, app->files.last_core, &game_folders);
+            if (app->phone_ui)
+            {
+                file_picker_core_after(&app->settings_state.picker);
+            }
             break;
         }
         case MenuAction::pause:

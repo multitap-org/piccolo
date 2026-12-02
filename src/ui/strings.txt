@@ -929,7 +929,7 @@ map_type_goes_on = It goes on by itself when you leave it alone.
 map_type_goes_on_any = It goes on by itself when you leave it alone, or when you press any button on the controller.
 map_starts_any = Mapping starts by itself, or when you press any button on the controller.
 map_press_for = HOLD THE BUTTON FOR %s
-map_hold_hint = Let go before the ring closes if you want to choose another button.
+map_hold_hint = RELEASE BEFORE THE RING CLOSES IF YOU WANT TO PICK ANOTHER BUTTON OR AXIS.
 map_step_extras = STEP 4: EXTRA BUTTONS
 map_extras_guide = Does it have a GUIDE / HOME button (the logo in the middle)?
 map_extras_paddles = Does it have paddles on the back?
@@ -1425,3 +1425,15 @@ guide_tabs = TABS
 guide_select = SELECT
 guide_scroll = SCROLL
 guide_hold = HOLD
+
+# Full screen modals, MAP CONTROLLER and LOAD GAME on phones and consoles
+picker_browse_archive = BROWSE ARCHIVE
+map_taken_button = BUTTON %d IS ALREADY BOUND TO %s
+map_taken_axis = AXIS %d IS ALREADY BOUND TO %s
+map_taken_other = THAT ONE IS ALREADY BOUND TO %s
+modal_understand = I UNDERSTAND
+safe_start_crashed_any = piccolo crashed the last time this core was loaded (a crash or a hang).
+safe_start_safe_mode = Do you want to start in safe mode?
+safe_start_yes = YES
+safe_start_no = NO
+picker_standalone = STANDALONE CORES

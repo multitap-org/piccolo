@@ -213,6 +213,16 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->settings_error_open);
     preview_button(action, "SETTINGS COULD NOT BE READ", DebugPreview::settings_error, false);
     retro_ui_end_disabled();
+    retro_ui_text("FULL SCREEN MODALS (on the phone UI)");
+    preview_button(action, "SAFE START", DebugPreview::safe_start, false);
+    preview_button(action, "SHADER TOO SLOW", DebugPreview::shader_check, true);
+    preview_button(action, "MAP CONTROLLER, waiting", DebugPreview::map_waiting, false);
+    preview_button(action, "... already bound", DebugPreview::map_taken, true);
+    preview_button(action, "... a question", DebugPreview::map_question, true);
+    preview_button(action, "LOAD GAME", DebugPreview::load_game, false);
+    preview_button(action, "... its cores", DebugPreview::load_game_cores, true);
+    preview_button(action, "... an archive's", DebugPreview::load_game_archive, true);
+    preview_button(action, "... STANDALONE CORES", DebugPreview::load_game_standalone, true);
     // Fake files in the cores folder that can't be used, one per reason.
     retro_ui_begin_disabled(state->cores_open);
     preview_button(action, "CORE MANAGER, unusable cores", DebugPreview::cores_unusable, true);
