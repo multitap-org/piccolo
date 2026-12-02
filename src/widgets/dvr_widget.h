@@ -17,11 +17,13 @@
 //       UP / DOWN      two timelines (Andrés, 2026-11-22, "Timelines: two for
 //                      now"): FORK FROM HERE keeps the future it leaves (a
 //                      history of its own, as big as the recorded one).
-//                      Timeline 1 is the game's, 2 the kept one; only the
-//                      one the cursor is on is drawn, with a stub where the
-//                      other leaves it. UP goes to 2, DOWN to 1, at the same
-//                      frame (or that timeline's newest). FORK FROM HERE on
-//                      2 plays on there and keeps the other one instead.
+//                      Timeline 1 is the one that started, 2 the fork
+//                      (Andrés, 2026-12-03); only the one the cursor is on
+//                      is drawn, with a stub where the other leaves it. UP
+//                      goes to 2, DOWN to 1, at the same frame (or that
+//                      timeline's newest). Never a third one: a FORK FROM
+//                      HERE that would lose one asks first, naming it (not
+//                      REWIND's, let go while playing: no question there).
 //       LEFT / RIGHT   CONTINUOUS: plays that way at 1x (back: silent), until
 //                      the other way, WATCH REPLAY or an end; held, 2x while
 //                      held. SNAPSHOTS: a snapshot; held, one a second
@@ -30,7 +32,9 @@
 //       B (accept)     held 1 s, FORK FROM HERE: play on from the cursor
 //       Y (menu)       WATCH REPLAY = RIGHT; while it plays either way,
 //                      pauses (keyboard: Space)
-//       A (back)       held 1 s, RESUME GAME: the game as it was (Escape too)
+//       A (back)       held 1 s, RESUME GAME: the game as it was. The
+//                      keyboard's back (Escape) at once, without a hold
+//                      (Andrés, 2026-12-03)
 //     (The RetroPad's names for INTERFACE's default buttons: the bottom,
 //     left and right face buttons and the shoulders.)
 //     The two ways out are held, by the mouse or a finger too, and their key
@@ -67,6 +71,7 @@
 
 #include "core_rewind.h"
 #include "dvr_view.h"
+#include "retro_ui_controls.h"
 #include "video_texture.h"
 
 struct AppShell;
@@ -121,6 +126,10 @@ struct DvrWidget
     DvrViewAction hold = DvrViewAction::none;
     uint64_t      hold_since_ms = 0;
     bool          hold_pointer = false;
+
+    // FORK FROM HERE would lose a timeline: the question is up (1 or 2; 0: no
+    // question). The DVR takes no buttons meanwhile.
+    uint32_t asking = 0;
 
     // REWIND held: the history is open with no strip (`open` is false).
     bool rewinding = false;
@@ -184,6 +193,9 @@ enum class DvrRewind : uint8_t
 };
 DvrRewind dvr_widget_rewind(DvrWidget* widget, CoreRewind* rewind, bool held, uint64_t now_ms, uint64_t* played_from_ms);
 
+// The question's CANCEL (a held SELECT: the app closes what's on top).
+void dvr_widget_cancel_question(DvrWidget* widget);
+
 // While open, before dvr_widget_prepare: names the hints' controls from the
 // INTERFACE bindings of the gamepad used last, or the keyboard's.
 void dvr_widget_name_keys(DvrWidget* widget, const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts);
@@ -206,6 +218,8 @@ struct DvrWidgetState
 {
     DvrViewText text;   // the header's words, the phone's buttons
     bool  phone = false;          // the phone UI: dvr_view_draw_phone, at the touch scale
+    const Localization* strings = nullptr;
+    uint32_t asking = 0;          // the question: which timeline FORK FROM HERE loses
     float game_aspect = 4.0f / 3.0f;   // the game's picture (the phone's layout leaves it room)
 };
 
@@ -213,6 +227,7 @@ struct DvrWidgetState
 struct DvrWidgetAction
 {
     DvrViewAction press = DvrViewAction::none;
+    RetroUiAnswer answer = RetroUiAnswer::none;   // the question's
     DvrViewAction held  = DvrViewAction::none;   // a way out held by the mouse or a finger
     int32_t       clicked = -1;      // a thumbnail clicked (-1 none): the cursor goes there
     bool          keyboard = false;  // Space was WATCH REPLAY: the hints name the keyboard's keys
@@ -229,6 +244,10 @@ void dvr_widget_state(DvrWidgetState* state, const DvrWidget* widget, const Core
 // False when closed.
 bool dvr_widget_phone_game_area(const DvrWidget* widget, const CoreRewind* rewind, float screen_width, float screen_height, int32_t scale,
                                 float game_aspect, float* width, float* height);
+
+// The question FORK FROM HERE asks before it loses timeline `replaced`
+// (MENU > DEBUG shows it too).
+RetroUiAnswer dvr_widget_draw_question(const Localization* strings, uint32_t replaced, RetroUiFont* pixel_font, int32_t scale);
 
 // The strip, above every window.
 void dvr_widget_draw(DvrWidget* widget, const DvrWidgetState* state, RetroUiFont* pixel_font, int32_t scale,

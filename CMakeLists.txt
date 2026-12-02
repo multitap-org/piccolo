@@ -599,6 +599,14 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/state_undo_test"
                      PASS "state undo: all checks passed")
 
+    # The DVR widget's input on host-libretro's test core, no window: REWIND held and let go, the two holds,
+    # Escape at once, the question before a fork that would lose a timeline.
+    if(TARGET test_core)
+        piccolo_add_test(dvr_widget SOURCES tests/dvr_widget_test.cpp src/widgets/dvr_widget.cpp src/ui/button_names.cpp
+                         LIBS piccolo_logic retroui frontend_libretro SDL3::SDL3 ARGS "$<TARGET_FILE:test_core>"
+                         PASS "dvr widget: all checks passed")
+    endif()
+
     # How controls are named (the DVR's hints, INPUT): layouts, SDL's labels, the font's glyphs. No SDL.
     piccolo_add_test(button_names SOURCES tests/button_names_test.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts"

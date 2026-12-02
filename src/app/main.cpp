@@ -703,11 +703,12 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         // The QUICK MENU's previews by name (more can be added the same way).
         const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
-                               "quick_menu_touch", "quick_menu_tabs", "pair_code"};
+                               "quick_menu_touch", "quick_menu_tabs", "pair_code", "dvr_replace_1", "dvr_replace_2"};
         const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
                                          DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
                                          DebugPreview::quick_menu_touch, DebugPreview::quick_menu_tabs,
-                                         DebugPreview::pair_code_shown};
+                                         DebugPreview::pair_code_shown, DebugPreview::dvr_replace_first,
+                                         DebugPreview::dvr_replace_second};
         bool found = false;
         for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
         {

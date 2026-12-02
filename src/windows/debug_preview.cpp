@@ -72,6 +72,11 @@ static void show_devices(DebugPreviews* previews)
     ports_view_open_board(view);
 }
 
+static bool is_replace(DebugPreview which)
+{
+    return which == DebugPreview::dvr_replace_first || which == DebugPreview::dvr_replace_second;
+}
+
 static bool is_phone_dvr(DebugPreview which)
 {
     return which == DebugPreview::phone_dvr || which == DebugPreview::phone_dvr_held;
@@ -728,6 +733,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         ports_widget_state(&view->devices, strings, false, phone_upright, phone_ui, SDL_GetTicks());
     }
     view->shown = previews->shown;
+    view->strings = strings;
     if (is_phone_dvr(previews->shown))
     {
         DvrViewText* text = &view->dvr_text;
@@ -834,6 +840,11 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         about_window_draw(&previews->about, &view->about, pixel_font, scale, &actions->about);
     }
+    else if (is_replace(view->shown))
+    {
+        actions->dvr_answer = dvr_widget_draw_question(view->strings, view->shown == DebugPreview::dvr_replace_first ? 1 : 2,
+                                                       pixel_font, scale);
+    }
     else if (view->shown == DebugPreview::settings_error)
     {
         settings_error_window_draw(&view->settings_error, pixel_font, scale, &actions->settings_error);
@@ -917,6 +928,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // CORE MANAGER closes itself (its X); its buttons and switches are ignored.
     closed = closed || (previews->shown == DebugPreview::cores_unusable && !previews->cores.open);
     // SETTINGS COULD NOT BE READ: OK ends it (the real one's answer isn't applied).
+    closed = closed || (is_replace(previews->shown) && actions->dvr_answer != RetroUiAnswer::none);
     closed = closed || (previews->shown == DebugPreview::settings_error &&
                         settings_error_window_apply(&actions->settings_error));
     // FILE MANAGER: its X; DELETE's YES / NO and the name window's OK /

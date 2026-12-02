@@ -200,7 +200,11 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     else if (!app->input_state.ui_back_done && now - app->input_state.ui_back_since_ms >= piccolo_settings_close_ms(&app->settings))
     {
         app->input_state.ui_back_done = true;   // once per hold
-        if (quick_menu_up(app))
+        if (app->game.dvr.asking != 0)
+        {
+            dvr_widget_cancel_question(&app->game.dvr);   // held SELECT: the question, not the DVR under it
+        }
+        else if (quick_menu_up(app))
         {
             // Held on the QUICK MENU: straight back to the game, from any page.
             app_enter_game(app);
@@ -707,16 +711,21 @@ void app_update_input(App* app)
     // The DVR reads its buttons itself (before the hotkeys: the one that
     // opens it doesn't act in it the same frame).
     bool dvr_was_open = app->game.dvr.open;
+    bool asking = app->game.dvr.asking != 0;   // (its question, before this frame's buttons)
     uint64_t played_from_ms = dvr_widget_update(&app->game.dvr, &app->game.rewind, &frame, SDL_GetTicks());
     if (played_from_ms != 0)
     {
         app->game.played_from_ms = played_from_ms;
     }
+    if (!asking && app->game.dvr.asking != 0)
+    {
+        input_hold_until_released(&app->input);   // the button that asked doesn't answer (the toolkit's keys stay down)
+    }
     app_handle_hotkeys(app, &frame);
     // DEVICES reads the pads itself: they don't drive the menus meanwhile, and
     // its BACK (Escape too) only closes it. The DVR the same.
     bool board = board_was_open || app->input_state.ports_widget.open || dvr_was_open || app->game.dvr.open;
-    drive_ui_with_gamepads(app, &frame, ui_up && !board);
+    drive_ui_with_gamepads(app, &frame, ui_up && (!board || asking));   // the DVR's question is the toolkit's
     // Escape in the UI: back, at once (an open list or popup is the toolkit's:
     // it closes on the same key).
     if (frame.keyboard_pressed[static_cast<uint32_t>(InputAction::ui_back)] && !board_was_open && !dvr_was_open &&

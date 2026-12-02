@@ -4528,6 +4528,26 @@ msgctxt "dvr_hold_key"
 msgid "HOLD %s"
 msgstr "MANTÉN %s"
 
+msgctxt "dvr_replace_title"
+msgid "ONLY TWO TIMELINES"
+msgstr "SOLO DOS LÍNEAS"
+
+msgctxt "dvr_replace_first"
+msgid "This fork replaces TIMELINE 1. TIMELINE 2 becomes TIMELINE 1, and the fork is the new TIMELINE 2."
+msgstr "Esta bifurcación reemplaza la LÍNEA 1. La LÍNEA 2 pasa a ser la LÍNEA 1, y la bifurcación es la nueva LÍNEA 2."
+
+msgctxt "dvr_replace_second"
+msgid "This fork replaces TIMELINE 2. TIMELINE 1 stays, and the fork is the new TIMELINE 2."
+msgstr "Esta bifurcación reemplaza la LÍNEA 2. La LÍNEA 1 se queda, y la bifurcación es la nueva LÍNEA 2."
+
+msgctxt "dvr_replace_yes"
+msgid "REPLACE TIMELINE %u"
+msgstr "REEMPLAZAR LÍNEA %u"
+
+msgctxt "dvr_replace_no"
+msgid "CANCEL"
+msgstr "CANCELAR"
+
 msgctxt "dvr_hold_button"
 msgid "HOLD: %s"
 msgstr "MANTÉN: %s"

@@ -63,6 +63,8 @@ enum class DebugPreview
     phone_home_empty,          // HOME, no recent games yet
     phone_menu,                // the ☰ sidebar over a paused game (RESUME first)
     phone_dvr,                 // the DVR's phone panel (dvr_view_draw_phone): two timelines, no pictures
+    dvr_replace_first,         // FORK FROM HERE's question: it would lose timeline 1
+    dvr_replace_second,        // ... or timeline 2
     phone_dvr_held,            // ... FORK FROM HERE half held
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)

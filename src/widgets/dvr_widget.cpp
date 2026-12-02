@@ -223,6 +223,7 @@ void dvr_widget_add_hud(const DvrWidget* widget, HudStack* stack, uint64_t now_m
 static void follow_history(DvrWidget* widget, const CoreRewind* rewind)
 {
     widget->open = widget->open && rewind->dvr_open;
+    widget->asking = widget->open ? widget->asking : 0;
     widget->rewinding = widget->rewinding && rewind->dvr_open;
 }
 
@@ -249,6 +250,7 @@ bool dvr_widget_open(DvrWidget* widget, CoreRewind* rewind, const Localization* 
         return false;
     }
     widget->open = true;
+    widget->asking = 0;
     widget->hud_since_ms = 0;
     widget->held_direction = 0;
     widget->play_direction = 0;
@@ -263,7 +265,7 @@ bool dvr_widget_open(DvrWidget* widget, CoreRewind* rewind, const Localization* 
             static_cast<unsigned long long>(position.newest), state == CoreRewindState::snapshots ? "SNAPSHOTS" : "CONTINUOUS");
     if (position.lanes)
     {
-        SDL_Log("DVR: timeline 2 from frame %llu to %llu", static_cast<unsigned long long>(position.fork),
+        SDL_Log("DVR: another timeline from frame %llu to %llu", static_cast<unsigned long long>(position.fork),
                 static_cast<unsigned long long>(position.kept_newest));
     }
     for (uint32_t i = 0; i < DVR_VIEW_MAX_THUMBS; i++)
@@ -280,6 +282,7 @@ void dvr_widget_close(DvrWidget* widget, CoreRewind* rewind)
     {
         core_rewind_dvr_close(rewind);
         widget->open = false;
+        widget->asking = 0;
     }
 }
 
@@ -315,14 +318,45 @@ static uint64_t fork_here(DvrWidget* widget, CoreRewind* rewind, uint64_t now_ms
 {
     CoreRewindPosition position = {};
     core_rewind_dvr_position(rewind, &position);
-    SDL_Log("DVR: FORK FROM HERE, frame %llu%s", static_cast<unsigned long long>(position.cursor),
-            position.on_kept ? " on timeline 2" : "");
+    SDL_Log("DVR: FORK FROM HERE, frame %llu on timeline %u", static_cast<unsigned long long>(position.cursor),
+            core_rewind_dvr_timeline(rewind));
     core_rewind_dvr_resume_here(rewind);
     widget->open = false;
     widget->rewinding = false;
+    widget->asking = 0;
     widget->hold = DvrViewAction::none;
     widget->hud_since_ms = 0;
     return now_ms == 0 ? 1 : now_ms;
+}
+
+// FORK FROM HERE held long enough: it happens, or (it would lose a timeline)
+// the question comes up. Returns when it happened.
+static uint64_t fork_or_ask(DvrWidget* widget, CoreRewind* rewind, uint64_t now_ms)
+{
+    uint32_t replaced = core_rewind_dvr_fork_replaces(rewind);
+    if (replaced == 0)
+    {
+        return fork_here(widget, rewind, now_ms);
+    }
+    SDL_Log("DVR: FORK FROM HERE would replace timeline %u: asked", replaced);
+    widget->asking = replaced;
+    widget->hold = DvrViewAction::none;
+    widget->held_direction = 0;
+    if (scrubbing(rewind))
+    {
+        widget->play_direction = 0;
+    }
+    core_rewind_dvr_set_playing(rewind, false);
+    return 0;
+}
+
+void dvr_widget_cancel_question(DvrWidget* widget)
+{
+    if (widget->asking != 0)
+    {
+        SDL_Log("DVR: the question cancelled");
+    }
+    widget->asking = 0;
 }
 
 static void resume_game(DvrWidget* widget, CoreRewind* rewind)
@@ -358,7 +392,7 @@ static uint64_t hold(DvrWidget* widget, CoreRewind* rewind, DvrViewAction action
     }
     if (action == DvrViewAction::fork_here)
     {
-        return fork_here(widget, rewind, now_ms);
+        return fork_or_ask(widget, rewind, now_ms);
     }
     resume_game(widget, rewind);
     return 0;
@@ -503,13 +537,13 @@ static void scrub_motion(DvrWidget* widget, CoreRewind* rewind, bool fast, uint6
     }
 }
 
-// UP / DOWN: to timeline 2 (the kept one) or 1 (the game's), at the same
-// frame. Any motion stops; the previews are the new timeline's.
-static void switch_timeline(DvrWidget* widget, CoreRewind* rewind, bool second, uint64_t now_ms)
+// UP / DOWN: to timeline 2 (the fork) or 1 (the one that started), at the
+// same frame. Any motion stops; the previews are the new timeline's.
+static void switch_timeline(DvrWidget* widget, CoreRewind* rewind, uint32_t timeline, uint64_t now_ms)
 {
     CoreRewindPosition position = {};
     core_rewind_dvr_position(rewind, &position);
-    if (!position.lanes || position.on_kept == second)
+    if (!position.lanes || core_rewind_dvr_timeline(rewind) == timeline)
     {
         return;
     }
@@ -517,8 +551,8 @@ static void switch_timeline(DvrWidget* widget, CoreRewind* rewind, bool second, 
     uint64_t from = position.cursor;
     bool switched = core_rewind_dvr_switch_lane(rewind);
     build_previews(widget, rewind);
-    SDL_Log("DVR: SWITCH TIMELINE, frame %llu -> %llu on timeline %d%s", static_cast<unsigned long long>(from),
-            static_cast<unsigned long long>(cursor_of(rewind)), second ? 2 : 1, switched ? "" : " (failed)");
+    SDL_Log("DVR: SWITCH TIMELINE, frame %llu -> %llu on timeline %u%s", static_cast<unsigned long long>(from),
+            static_cast<unsigned long long>(cursor_of(rewind)), timeline, switched ? "" : " (failed)");
 }
 
 // --- State: REWIND held -----------------------------------------------------
@@ -628,6 +662,16 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
             widget->keyboard = false;
         }
     }
+    if (widget->asking != 0)
+    {
+        return 0;   // the question has the buttons
+    }
+    // The keyboard's back (Escape) leaves at once.
+    if (frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_back)])
+    {
+        resume_game(widget, rewind);
+        return 0;
+    }
     // The two ways out, held. Only a press in here starts one (the button
     // that opened the DVR may still be down).
     DvrViewAction out = DvrViewAction::none;
@@ -648,11 +692,11 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
     }
     if (pressed(frame, InputAction::ui_up))
     {
-        switch_timeline(widget, rewind, true, now_ms);
+        switch_timeline(widget, rewind, 2, now_ms);
     }
     if (pressed(frame, InputAction::ui_down))
     {
-        switch_timeline(widget, rewind, false, now_ms);
+        switch_timeline(widget, rewind, 1, now_ms);
     }
     // RetroPad Y (the keyboard's open-menu key, F1, isn't WATCH: Space is, in dvr_widget_draw).
     if (pressed(frame, InputAction::ui_open_menu) && !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
@@ -921,6 +965,7 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     visible_previews(widget, rewind, &position, &first, &count, &selected);
 
     view->touch = touch;
+    view->covered = widget->asking != 0;
     view->count = count;
     view->selected = selected;
     bool is_moving = moving(widget, rewind);
@@ -989,7 +1034,7 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     widget->timeline[0] = '\0';
     if (position.lanes)
     {
-        std::snprintf(widget->timeline, sizeof(widget->timeline), piccolo_text(strings, Str::dvr_timeline), position.on_kept ? 2u : 1u);
+        std::snprintf(widget->timeline, sizeof(widget->timeline), piccolo_text(strings, Str::dvr_timeline), core_rewind_dvr_timeline(rewind));
     }
     view->fork_fill = hold_fill(widget, DvrViewAction::fork_here, now_ms);
     view->resume_fill = hold_fill(widget, DvrViewAction::resume_game, now_ms);
@@ -997,7 +1042,8 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     const char* hold_key = piccolo_text(strings, Str::dvr_hold_key);
     const char* hold_button = piccolo_text(strings, Str::dvr_hold_button);
     std::snprintf(widget->fork_key, sizeof(widget->fork_key), hold_key, named(widget->key_accept, "B"));
-    std::snprintf(widget->resume_key, sizeof(widget->resume_key), hold_key, named(widget->key_back, "A"));
+    // (The keyboard's back isn't held.)
+    std::snprintf(widget->resume_key, sizeof(widget->resume_key), widget->keyboard ? "%s" : hold_key, named(widget->key_back, "A"));
     std::snprintf(widget->hold_fork, sizeof(widget->hold_fork), hold_button, piccolo_text(strings, Str::dvr_fork_here));
     std::snprintf(widget->hold_resume, sizeof(widget->hold_resume), hold_button, piccolo_text(strings, Str::dvr_resume_game));
 
@@ -1047,6 +1093,8 @@ void dvr_widget_state(DvrWidgetState* state, const DvrWidget* widget, const Core
 {
     state->phone = phone;
     state->game_aspect = game_aspect;
+    state->strings = strings;
+    state->asking = widget->asking;
     Str what = Str::dvr_state_paused;
     if (scrubbing(rewind) ? widget->play_direction > 0 : rewind->playing)
     {
@@ -1064,7 +1112,7 @@ void dvr_widget_state(DvrWidgetState* state, const DvrWidget* widget, const Core
     state->text.timeline = widget->timeline;
     state->text.recorded = widget->recorded;
     state->text.readout = widget->readout;
-    state->text.fork_tag = piccolo_text(strings, rewind->on_kept ? Str::dvr_fork_tag_1 : Str::dvr_fork_tag_2);
+    state->text.fork_tag = piccolo_text(strings, core_rewind_dvr_timeline(rewind) == 2 ? Str::dvr_fork_tag_1 : Str::dvr_fork_tag_2);
     state->text.resume_key = widget->view.touch ? "" : widget->resume_key;
     state->text.resume = widget->view.touch ? widget->hold_resume : piccolo_text(strings, Str::dvr_resume_game);
     // The phone's buttons. SNAPSHOTS: ◀◀ / ▶▶ go to the oldest / newest.
@@ -1094,6 +1142,27 @@ bool dvr_widget_phone_game_area(const DvrWidget* widget, const CoreRewind* rewin
 
 // --- Drawing ----------------------------------------------------------------
 
+RetroUiAnswer dvr_widget_draw_question(const Localization* strings, uint32_t replaced, RetroUiFont* pixel_font, int32_t scale)
+{
+    char yes[64] = {};
+    std::snprintf(yes, sizeof(yes), piccolo_text(strings, Str::dvr_replace_yes), replaced);
+    // As wide as the text wants, never wider than the screen.
+    float width = 240.0f * static_cast<float>(scale);
+    float room = ImGui::GetIO().DisplaySize.x - 8.0f * static_cast<float>(scale);
+    RetroUiQuestion question = {};
+    question.id = "dvr_replace";
+    question.title = piccolo_text(strings, Str::dvr_replace_title);
+    question.text = piccolo_text(strings, replaced == 1 ? Str::dvr_replace_first : Str::dvr_replace_second);
+    question.yes = yes;
+    question.no = piccolo_text(strings, Str::dvr_replace_no);
+    question.width = width < room ? width : room;
+    question.no_first = true;
+    retro_ui_push_theme(pixel_font, scale);
+    RetroUiAnswer answer = retro_ui_question(&question, true);
+    retro_ui_pop_theme();
+    return answer;
+}
+
 void dvr_widget_draw(DvrWidget* widget, const DvrWidgetState* state, RetroUiFont* pixel_font, int32_t scale,
                      DvrWidgetAction* action)
 {
@@ -1120,6 +1189,14 @@ void dvr_widget_draw(DvrWidget* widget, const DvrWidgetState* state, RetroUiFont
         dvr_view_draw(&widget->view, pixel_font, scale, &state->text, &input);
     }
     action->held = input.held;
+    if (state->asking != 0)
+    {
+        // The question over the strip: nothing under it is touched.
+        action->dragging = false;
+        action->held = DvrViewAction::none;
+        action->answer = dvr_widget_draw_question(state->strings, state->asking, pixel_font, scale);
+        return;
+    }
     // WATCH REPLAY on the keyboard: Space (not an interface action of the router).
     if (input.action == DvrViewAction::none && !ui_toolkit_wants_text() && retro_ui_key_pressed(RetroUiKey::space, false))
     {
@@ -1219,6 +1296,18 @@ static void drag(DvrWidget* widget, CoreRewind* rewind, const DvrWidgetAction* a
 uint64_t dvr_widget_apply(DvrWidget* widget, CoreRewind* rewind, const DvrWidgetAction* action, uint64_t now_ms)
 {
     uint64_t played_from_ms = 0;
+    if (widget->asking != 0)
+    {
+        if (action->answer == RetroUiAnswer::yes)
+        {
+            return fork_here(widget, rewind, now_ms);
+        }
+        if (action->answer == RetroUiAnswer::no)
+        {
+            dvr_widget_cancel_question(widget);
+        }
+        return 0;
+    }
     if (action->keyboard)
     {
         widget->keyboard = true;
@@ -1262,7 +1351,7 @@ uint64_t dvr_widget_apply(DvrWidget* widget, CoreRewind* rewind, const DvrWidget
         watch(widget, rewind, now_ms);
         break;
     case DvrViewAction::switch_timeline:
-        switch_timeline(widget, rewind, !rewind->on_kept, now_ms);
+        switch_timeline(widget, rewind, core_rewind_dvr_timeline(rewind) == 1 ? 2 : 1, now_ms);
         break;
     case DvrViewAction::fork_here:
     case DvrViewAction::resume_game:

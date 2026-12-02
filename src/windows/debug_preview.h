@@ -24,6 +24,7 @@
 #include "cores_window.h"
 #include "debug_window.h"
 #include "dvr_view.h"
+#include "dvr_widget.h"
 #include "file_manager_window.h"
 #include "guest_window.h"
 #include "hud_view.h"
@@ -101,6 +102,7 @@ struct DebugPreviewView
     QuickMenuState   quick = {};
     CoreConfigWindowState quick_config;   // CORE OPTIONS' fake options
     MobileHomeState  phone = {};
+    const Localization* strings = nullptr;
     DvrViewText      dvr_text = {};
     char             dvr_words[4][64] = {};   // the words of it made here
     PortsWidgetState devices = {};
@@ -121,6 +123,7 @@ struct DebugPreviewActions
     QuickMenuAction   quick = {};
     MobileHomeAction  phone = {};
     DvrViewInput      dvr = {};
+    RetroUiAnswer     dvr_answer = RetroUiAnswer::none;   // the DVR's question
     PortsWidgetAction devices = {};
     SettingsErrorWindowAction settings_error = {};
     FileManagerWindowAction file_manager = {};
