@@ -214,6 +214,11 @@ UiBack ui_back_button(const UiState* state, const UiBackFacts* facts)
     return UiBack::none;
 }
 
+bool ui_takes_gamepad_back(const UiState* state, bool loose_window)
+{
+    return state->grab == UiGrab::none && (state->mode != UiMode::game || loose_window);
+}
+
 uint32_t ui_pause_bit(UiPause cause)
 {
     return 1u << static_cast<uint32_t>(cause);

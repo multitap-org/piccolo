@@ -6,6 +6,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.util.Log;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 
 import java.io.File;
 
@@ -22,6 +24,49 @@ import org.libsdl.app.SDLActivity;
 // runs. Without access it's the app's Android/media folder.
 public class PiccoloActivity extends SDLActivity {
     private static final String TAG = "piccolo";
+
+    // From piccolo (piccolo_window_gamepad_back): a menu or a window is up (1) or not (0).
+    private static final int COMMAND_GAMEPAD_BACK = 0x8001;
+    private boolean menus_up = false;
+    private boolean back_taken = false;   // the BACK held now went to the app as the system's
+
+    @Override
+    protected boolean onUnhandledMessage(int command, Object param) {
+        if (command == COMMAND_GAMEPAD_BACK && param instanceof Integer) {
+            menus_up = (Integer) param != 0;
+            return true;
+        }
+        return super.onUnhandledMessage(command, param);
+    }
+
+    // BACK on a gamepad (the SHIELD's) is Android's back: with a menu or a window
+    // up it closes it at once, whatever it is bound to (Andrés, 2026-12-02), as
+    // the system's does. SDL would make it the gamepad's SELECT; a gamepad's real
+    // SELECT (KEYCODE_BUTTON_SELECT) stays that. In the game it's the button.
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int source = event.getSource();
+        boolean gamepad = (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                          || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && gamepad && !mBrokenLibraries) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (event.getRepeatCount() == 0) {
+                    back_taken = menus_up;
+                    if (back_taken) {
+                        onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+                    }
+                }
+                if (back_taken) {
+                    return true;
+                }
+            } else if (event.getAction() == KeyEvent.ACTION_UP && back_taken) {
+                back_taken = false;
+                onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
 
     @Override
     protected String[] getLibraries() {

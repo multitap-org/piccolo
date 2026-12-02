@@ -29,7 +29,7 @@
 #include "input_hold.h"
 
 constexpr uint64_t REMAP_PROMPT_ASK_MS = 5000;    // untouched this long: the RetroPad is kept
-constexpr uint64_t REMAP_PROMPT_HOLD_MS = 1000;   // REMAP held this long opens the remap (also the pairing card's accept hold)
+constexpr uint64_t REMAP_PROMPT_HOLD_MS = INPUT_LONG_PRESS_MS;   // REMAP held this long opens the remap (also the pairing card's accept hold)
 
 struct RemapCard
 {

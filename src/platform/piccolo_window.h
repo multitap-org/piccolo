@@ -60,6 +60,11 @@ void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settin
 // the root does nothing there) or the call failed.
 bool piccolo_window_to_background();
 
+// Android: while `menus`, BACK on a gamepad reaches the app as the system's back
+// (SDL_SCANCODE_AC_BACK), not as the gamepad's button (PiccoloActivity, which is
+// told only when it changes). Nothing elsewhere.
+void piccolo_window_gamepad_back(bool menus);
+
 // Before saving the "last used" file: the window's current windowed size and
 // position (skipped while fullscreen, so the windowed ones are kept).
 void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window);

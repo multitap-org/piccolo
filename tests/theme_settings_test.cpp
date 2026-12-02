@@ -51,6 +51,22 @@ static std::string theme_of(const Settings* settings)
     return settings_get_text(settings, PICCOLO_UI_THEME);
 }
 
+// INPUT > TIMERS (Andrés, 2026-12-02): the holds 1 s by default, the timeout 5 s, each the player's.
+static void test_timers()
+{
+    Settings settings;
+    fresh(&settings);
+    InputSettings input;
+    piccolo_settings_input(&settings, &input);
+    check(input.hold_ms == 1000, "timers: HOLD TO BIND 1 s");
+    check(input.press_ms == 5000, "timers: INPUT TIMEOUT 5 s");
+    check(piccolo_settings_close_ms(&settings) == 1000, "timers: HOLD TO CLOSE WINDOW 1 s");
+    settings_set_real(&settings, SettingLayer::global, PICCOLO_INPUT_CLOSE_TIME, 0.3);
+    settings_set_real(&settings, SettingLayer::global, PICCOLO_INPUT_HOLD_TIME, 2.0);
+    piccolo_settings_input(&settings, &input);
+    check(piccolo_settings_close_ms(&settings) == 300 && input.hold_ms == 2000, "timers: each its own");
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 3)
@@ -58,6 +74,7 @@ int main(int argc, char** argv)
         std::printf("usage: %s <scratch directory> <shipped themes directory>\n", argv[0]);
         return 2;
     }
+    test_timers();
     std::string scratch = argv[1];
     std::string themes_dir = scratch + "/themes";
     std::string saved_file = themes_dir + "/saved-theme-custom.cfg";

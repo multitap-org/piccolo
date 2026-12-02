@@ -19,7 +19,6 @@
 #include "debug_preview.h"
 #include "dvr_widget.h"
 #include "input_devices.h"
-#include "input_hold.h"   // INPUT_LONG_PRESS_MS
 #include "libretro_input.h"
 #include "net_access.h"
 #include "net_host.h"
@@ -148,7 +147,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     }
     // BACK (RetroPad B): a tap closes an open list or popup, or backs out of
     // a view inside a window; a window closes only when BACK, or SELECT by
-    // itself, is held INPUT_LONG_PRESS_MS (a tap must not close a window by
+    // itself, is held HOLD TO CLOSE WINDOW (a tap must not close a window by
     // accident).
     uint32_t back = static_cast<uint32_t>(InputAction::ui_back);
     bool back_down = ui_up && frame->gamepad_held[back];
@@ -179,7 +178,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     {
         app->input_state.ui_back_since_ms = now;
     }
-    else if (!app->input_state.ui_back_done && now - app->input_state.ui_back_since_ms >= INPUT_LONG_PRESS_MS)
+    else if (!app->input_state.ui_back_done && now - app->input_state.ui_back_since_ms >= piccolo_settings_close_ms(&app->settings))
     {
         app->input_state.ui_back_done = true;   // once per hold
         if (quick_menu_up(app))
@@ -635,7 +634,7 @@ void app_handle_events(App* app)
         {
             if (!event.key.repeat)
             {
-                SDL_Log("Back button");
+                SDL_Log("Back button");   // (a gamepad's too, while a menu is up: PiccoloActivity)
                 app_back_button(app);
             }
             continue;

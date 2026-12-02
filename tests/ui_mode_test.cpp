@@ -333,8 +333,25 @@ static void test_loose_window_from_quick_menu()
     check(state.user_paused, "loose window: the player's own pause stays");
 }
 
+// Android's BACK on a gamepad: the system's back with a menu up, the button in the game.
+static void test_gamepad_back()
+{
+    UiState state = {};
+    check(ui_takes_gamepad_back(&state, false), "gamepad back: at the main menu it's the system's");
+    ui_game_started(&state);
+    check(!ui_takes_gamepad_back(&state, false), "gamepad back: in the game it's the button");
+    check(ui_takes_gamepad_back(&state, true), "gamepad back: PAIR or REMOTE PLAY over the game: the system's");
+    ui_enter_widget(&state, UiWidget::quick_menu);
+    check(ui_takes_gamepad_back(&state, false), "gamepad back: QUICK MENU: the system's");
+    ui_push_window(&state, UiWindow::input);
+    check(ui_takes_gamepad_back(&state, false), "gamepad back: a window: the system's");
+    ui_grab_begin(&state, UiGrab::capture);
+    check(!ui_takes_gamepad_back(&state, false), "gamepad back: while a control is bound it's the button");
+}
+
 int main()
 {
+    test_gamepad_back();
     test_loose_window_from_quick_menu();
     test_quick_menu_resumes();
     test_transitions();

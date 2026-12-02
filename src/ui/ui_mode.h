@@ -175,6 +175,11 @@ UiBack ui_back(const UiState* state, const UiBackFacts* facts);
 // (back again closes it: a widget), at the root the background.
 UiBack ui_back_button(const UiState* state, const UiBackFacts* facts);
 
+// Android: BACK on a gamepad is the system's back (ui_back_button), whatever it
+// is bound to: while a menu or a window is up. In the game it's the gamepad's
+// button, and while a control is being read for a binding too.
+bool ui_takes_gamepad_back(const UiState* state, bool loose_window);
+
 // The pause causes (a bit each; the pause is their sum).
 enum class UiPause
 {

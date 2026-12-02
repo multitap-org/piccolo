@@ -303,8 +303,8 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
 
 // GENERAL (the tab was SETTINGS): one SCOPE for the whole tab (it was drawn
 // once per group, two controls with one id), then the general rows, always
-// shown (Andrés, testing round 2: no section of their own), and ON-SCREEN
-// GAMEPAD, which folds away. The rows hand their edit out
+// shown (Andrés, testing round 2: no section of their own), and TIMERS and
+// ON-SCREEN GAMEPAD, which fold away. The rows hand their edit out
 // (input_window_apply).
 static void draw_settings(InputWindow* window, const InputWindowState* state, InputWindowAction* action)
 {
@@ -317,11 +317,20 @@ static void draw_settings(InputWindow* window, const InputWindowState* state, In
     ui.label_width = settings_ui_label_width(state->settings, state->strings);
     ui.edit = &action->setting;
 
-    static const char* const KEYS[] = {PICCOLO_INPUT_SHARE_PORT1, PICCOLO_INPUT_PORTS, PICCOLO_INPUT_PRESS_TIME,
-                                       PICCOLO_INPUT_HOLD_TIME, PICCOLO_INPUT_OSK};
+    static const char* const KEYS[] = {PICCOLO_INPUT_SHARE_PORT1, PICCOLO_INPUT_PORTS, PICCOLO_INPUT_OSK};
     for (uint32_t k = 0; k < sizeof(KEYS) / sizeof(KEYS[0]); k++)
     {
         settings_ui_row(&ui, KEYS[k], nullptr);
+    }
+
+    // TIMERS (Andrés, 2026-12-02): the ones the player sets; the other holds are 1 s.
+    if (settings_ui_section("timers", piccolo_text(state->strings, Str::input_section_timers), nullptr, true))
+    {
+        static const char* const TIMER_KEYS[] = {PICCOLO_INPUT_HOLD_TIME, PICCOLO_INPUT_PRESS_TIME, PICCOLO_INPUT_CLOSE_TIME};
+        for (uint32_t k = 0; k < sizeof(TIMER_KEYS) / sizeof(TIMER_KEYS[0]); k++)
+        {
+            settings_ui_row(&ui, TIMER_KEYS[k], nullptr);
+        }
     }
 
     // ON-SCREEN GAMEPAD (onscreen_pad.h): its settings and EDIT LAYOUT. Open

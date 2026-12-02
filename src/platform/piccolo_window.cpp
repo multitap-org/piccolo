@@ -253,6 +253,22 @@ void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window)
     state->has_saved = true;
 }
 
+void piccolo_window_gamepad_back(bool menus)
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    constexpr Uint32 COMMAND_GAMEPAD_BACK = 0x8001;   // PiccoloActivity.COMMAND_GAMEPAD_BACK
+    static bool told = false;
+    static bool last = false;
+    if ((!told || last != menus) && SDL_SendAndroidMessage(COMMAND_GAMEPAD_BACK, menus ? 1 : 0))
+    {
+        told = true;
+        last = menus;
+    }
+#else
+    (void)menus;
+#endif
+}
+
 bool piccolo_window_to_background()
 {
 #if defined(SDL_PLATFORM_ANDROID)

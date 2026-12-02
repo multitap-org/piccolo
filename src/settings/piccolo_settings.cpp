@@ -228,9 +228,12 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_INPUT_PRESS_TIME, .type = SettingType::real, .default_value = "5", .min_real = 1.0, .max_real = 15.0,
      .step_real = 0.5, .label = text_id(Str::setting_input_press_time),
      .help = text_id(Str::setting_input_press_time_help), .real_format = "%.1f S"},
-    {.key = PICCOLO_INPUT_HOLD_TIME, .type = SettingType::real, .default_value = "0.5", .min_real = 0.1, .max_real = 5.0,
+    {.key = PICCOLO_INPUT_HOLD_TIME, .type = SettingType::real, .default_value = "1", .min_real = 0.1, .max_real = 5.0,
      .step_real = 0.1, .label = text_id(Str::setting_input_hold_time),
      .help = text_id(Str::setting_input_hold_time_help), .real_format = "%.1f S"},
+    {.key = PICCOLO_INPUT_CLOSE_TIME, .type = SettingType::real, .default_value = "1", .min_real = 0.1, .max_real = 5.0,
+     .step_real = 0.1, .label = text_id(Str::setting_input_close_time),
+     .help = text_id(Str::setting_input_close_time_help), .real_format = "%.1f S"},
     {.key = PICCOLO_INPUT_OSK, .type = SettingType::enumeration, .default_value = "auto", .values = OSK_VALUES,
      .value_count = OSK_COUNT, .label = text_id(Str::setting_input_osk), .help = text_id(Str::setting_input_osk_help)},
     {.key = PICCOLO_TOUCH_PAD, .type = SettingType::enumeration, .default_value = "auto", .values = TOUCH_PAD_VALUES,
@@ -972,6 +975,11 @@ void piccolo_settings_input(const Settings* settings, InputSettings* input)
     input->keyboard_shares_port1 = settings_get_bool(settings, PICCOLO_INPUT_SHARE_PORT1);
     input->press_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_PRESS_TIME) * 1000.0 + 0.5);
     input->hold_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_HOLD_TIME) * 1000.0 + 0.5);
+}
+
+uint64_t piccolo_settings_close_ms(const Settings* settings)
+{
+    return static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_CLOSE_TIME) * 1000.0 + 0.5);
 }
 
 uint32_t piccolo_settings_ports(const Settings* settings, uint32_t core_ports)
