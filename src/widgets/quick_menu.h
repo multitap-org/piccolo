@@ -151,6 +151,7 @@ struct QuickMenu
     bool          refresh = true;   // read the slots again on the next update
     bool          pick_latest = false;   // SAVE STATES just opened: pick the slot saved last once they're read
     SidePanel     panel;
+    float         panel_left = 0.0f;   // where it was drawn, retro pixels (the button guide's line)
     QuickMenuPicker picker = QuickMenuPicker::none;   // its list is up
     uint32_t        picker_index = 0;
     QuickMenuPicker back_to = QuickMenuPicker::none;  // the list closed: the focus goes back to its row

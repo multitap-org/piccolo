@@ -3,6 +3,7 @@
 // The debug window's glue (MENU > DEBUG): what it shows and what it forces.
 // (app_debug.cpp; each function's comment is at its definition.)
 
+#include "button_guide_bar.h"
 #include "about_window.h"
 #include "debug_preview.h"
 #include "debug_window.h"
@@ -11,13 +12,28 @@
 struct App;
 
 // The debug window, ABOUT: what app_debug.cpp keeps between frames (app->debug).
+// MENU > DEBUG: the button guide as a controller's that isn't here.
+enum class ButtonGuidePreview
+{
+    none,
+    xbox,
+    playstation,
+    nintendo,
+    nes,
+    keyboard,
+    mouse,
+    count,
+};
+
 struct AppDebug
 {
     bool     show_debug_window = false;
     DebugPreviews    debug_previews;          // the debug window's fake cards and windows (debug_preview.h)
     AboutWindow      about_window = {};       // MISC > ABOUT
+    ButtonGuidePreview guide_preview = ButtonGuidePreview::none;
 };
 
 // The debug window
 void debug_window_state(App* app, DebugWindowState* state);
+void debug_guide_preview(const App* app, ButtonGuideBarState* state);
 void debug_window_apply(App* app, const DebugWindowAction* action);

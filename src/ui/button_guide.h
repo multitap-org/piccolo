@@ -1,0 +1,101 @@
+#pragma once
+
+// The button guide (B6): one line with what the buttons do now, named as on
+// the controller that drives the menus ("A OK  B BACK  HOLD B CLOSE  LB RB
+// TABS"). No SDL and no GUI here (tests/button_guide_test.cpp): the app says
+// who pressed what and what is up, widgets/button_guide_bar draws the items.
+//
+// It shows who can drive the menus, not who pressed last: a pad that isn't on
+// port 1 never gets here (InputFrame::ui_gamepad and the keyboard's actions
+// only come from controllers that can). A control with no button bound is not
+// shown, nor its word.
+
+#include <cstddef>
+#include <cstdint>
+
+enum class ButtonGuideDriver
+{
+    none,       // nothing used yet
+    gamepad,
+    keyboard,
+    mouse,      // (also a finger: it has no focus either)
+};
+
+// What a frame's input said.
+struct ButtonGuideUse
+{
+    int32_t gamepad = -1;       // the gamepad controller that drove the UI this frame (-1: none)
+    bool    keyboard = false;   // a key did something in the UI
+    bool    mouse = false;      // it moved, clicked or turned its wheel
+    int32_t gamepad_there = -1;   // the gamepad to take at the start and when the one shown is gone (-1: none)
+    bool    gamepad_ok = false;   // the one shown still can (connected, on port 1)
+};
+
+struct ButtonGuide
+{
+    ButtonGuideDriver driver = ButtonGuideDriver::none;
+    int32_t           gamepad = -1;   // driver gamepad: its controller
+};
+
+void button_guide_follow(ButtonGuide* guide, const ButtonGuideUse* use);
+
+// The driver's controls, by name ("" : none bound).
+constexpr size_t BUTTON_GUIDE_NAME_MAX = 32;
+struct ButtonGuideNames
+{
+    char accept[BUTTON_GUIDE_NAME_MAX] = {};
+    char back[BUTTON_GUIDE_NAME_MAX] = {};
+    char page_left[BUTTON_GUIDE_NAME_MAX] = {};
+    char page_right[BUTTON_GUIDE_NAME_MAX] = {};
+};
+
+// The keyboard's names as they're written on its keys, short: ENTER, ESC, PG UP, PG DN.
+void button_guide_short_key(char* name, size_t size);
+
+// What is up.
+enum class ButtonGuidePlace
+{
+    window,       // a window
+    list_open,    // a list or popup over anything
+    menu_bar,     // the menu bar, nothing over it, no game running
+    menu_bar_game,   // ...over a game: back goes to it
+    quick_menu,
+};
+
+enum class ButtonGuideGlyph
+{
+    none,
+    mouse_left,    // a mouse with its left button lit
+    mouse_wheel,   // ...its wheel
+    mouse_right,   // ...its right button (nothing uses it yet)
+};
+
+enum class ButtonGuideWord
+{
+    ok,
+    pick,
+    open,
+    back,
+    close,
+    close_list,
+    game,
+    tabs,
+    select,
+    scroll,
+};
+
+struct ButtonGuideItem
+{
+    ButtonGuideGlyph glyph = ButtonGuideGlyph::none;   // else the names
+    const char* keys[2] = {nullptr, nullptr};          // into the ButtonGuideNames
+    uint32_t    key_count = 0;
+    ButtonGuideWord word = ButtonGuideWord::ok;
+    bool        hold = false;       // HOLD before it: it acts when held
+    bool        extra = false;      // goes first when the line doesn't fit
+};
+
+constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 4;
+
+// The line's items, in order; how many.
+uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* names, ButtonGuidePlace place,
+                            ButtonGuideItem* items);

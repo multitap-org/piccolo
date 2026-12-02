@@ -1336,6 +1336,7 @@ void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenu
     }
     side_panel_list_end(&ui, &menu->panel, &frame, y);
     side_panel_help_bar(&ui, &menu->panel, &frame);
+    menu->panel_left = frame.x;
     side_panel_end();
     retro_ui_pop_theme();
     handle_keys(menu, state, action);

@@ -94,6 +94,18 @@ bool ui_toolkit_wants_text()
     return ImGui::GetIO().WantTextInput;
 }
 
+bool ui_toolkit_mouse_used()
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    return io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f || io.MouseWheel != 0.0f ||
+           ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+}
+
+void ui_toolkit_set_help_bar(bool on)
+{
+    retro_ui_set_help_bar(on);
+}
+
 void ui_toolkit_nav_key(UiNavKey key, bool down)
 {
     ImGui::GetIO().AddKeyEvent(imgui_key(key), down);

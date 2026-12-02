@@ -514,6 +514,8 @@ setting_ui_menu_boxes = MENU TITLE BOXES
 setting_ui_menu_boxes_help = A raised box behind each menu title on the bar.
 setting_ui_shadows = DROP SHADOWS
 setting_ui_shadows_help = Shadows under windows, open menus and menu text.
+setting_button_guide = BUTTON GUIDE
+setting_button_guide_help = A line at the bottom with what the buttons do, in menus and windows.
 section_effects = EFFECTS
 setting_screen_effects = SCREEN EFFECTS
 setting_screen_effects_help = Short effects on the game picture: a camera snap when the DVR plays from here, a shutter when a screenshot is taken.
@@ -1403,3 +1405,16 @@ web_files_empty = Empty
 web_files_not_kept = Files aren't saved: this browser has no OPFS
 web_files_kept = Kept in this browser (OPFS)
 web_files_storage_usage = {storage} ({size} used)
+
+# The button guide's words (the line at the bottom of menus and windows)
+guide_ok = OK
+guide_pick = PICK
+guide_open = OPEN
+guide_back = BACK
+guide_close = CLOSE
+guide_close_list = CLOSE LIST
+guide_game = GAME
+guide_tabs = TABS
+guide_select = SELECT
+guide_scroll = SCROLL
+guide_hold = HOLD

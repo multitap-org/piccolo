@@ -11,6 +11,7 @@
 
 #include "app_shell.h"
 #include "audio_output.h"
+#include "button_names.h"
 #include "continue_panel.h"
 #include "core_session.h"
 #include "frame_timing.h"
@@ -32,6 +33,33 @@
 #include "app_ui_modes.h"
 
 // --- The debug window -------------------------------------------------------
+
+// The button guide as another controller's: its names in place of the real ones.
+void debug_guide_preview(const App* app, ButtonGuideBarState* state)
+{
+    static const char* const NAMES[static_cast<uint32_t>(ButtonGuidePreview::count)][4] = {
+        {"", "", "", ""},   // none
+        {"A", "B", "LB", "RB"},
+        {BUTTON_NAME_CROSS, BUTTON_NAME_CIRCLE, "L1", "R1"},
+        {"B", "A", "L", "R"},
+        {"B", "A", "", ""},   // an NES pad: no shoulders
+        {"ENTER", "ESC", "PG UP", "PG DN"},
+        {"", "", "", ""},   // the mouse
+    };
+    ButtonGuidePreview preview = app->debug.guide_preview;
+    if (preview == ButtonGuidePreview::none)
+    {
+        return;
+    }
+    const char* const* names = NAMES[static_cast<uint32_t>(preview)];
+    state->driver = preview == ButtonGuidePreview::mouse      ? ButtonGuideDriver::mouse
+                    : preview == ButtonGuidePreview::keyboard ? ButtonGuideDriver::keyboard
+                                                              : ButtonGuideDriver::gamepad;
+    std::snprintf(state->names.accept, sizeof(state->names.accept), "%s", names[0]);
+    std::snprintf(state->names.back, sizeof(state->names.back), "%s", names[1]);
+    std::snprintf(state->names.page_left, sizeof(state->names.page_left), "%s", names[2]);
+    std::snprintf(state->names.page_right, sizeof(state->names.page_right), "%s", names[3]);
+}
 
 // The debug window's text box answers here (a fake TEXT request).
 static void debug_text_done(const char* text)
@@ -230,6 +258,12 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::sleigh_now:
         snow_view_sleigh_now(&app->picture.snow);
         break;
+    case DebugWindowPress::guide_next:
+    {
+        uint32_t next = static_cast<uint32_t>(app->debug.guide_preview) + 1;
+        app->debug.guide_preview = static_cast<ButtonGuidePreview>(next % static_cast<uint32_t>(ButtonGuidePreview::count));
+        break;
+    }
     case DebugWindowPress::snow_restart:
         snow_view_restart(&app->picture.snow);
         break;

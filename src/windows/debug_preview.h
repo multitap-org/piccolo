@@ -132,6 +132,7 @@ struct DebugPreviewActions
 void debug_preview_show(DebugPreviews* previews, DebugPreview which);
 void debug_preview_end(DebugPreviews* previews);
 bool debug_preview_shown(const DebugPreviews* previews);
+bool debug_preview_shows_quick(const DebugPreviews* previews);   // the QUICK MENU's
 // A phone screen is shown: it covers the whole screen, so the debug window
 // (and the phone's own HOME) step aside until it ends.
 bool debug_preview_covers_screen(const DebugPreviews* previews);

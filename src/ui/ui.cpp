@@ -6,6 +6,7 @@
 
 #include "continue_view.h"
 #include "game_view.h"
+#include "ports_view.h"
 #include "touch_ui.h"
 
 // ---------------------------------------------------------------------------
@@ -92,6 +93,30 @@ static ContinueViewButton draw_continue_phone(const UiView* view, RetroUiFont* p
                                                          phone - 16.0f, &height);
     touch_ui_end_screen();
     return pressed;
+}
+
+// The button guide: the QUICK MENU panel's last row, else right of the ports' tabs.
+static void draw_button_guide(const UiView* view, const UiWindows* windows, RetroUiFont* pixel_font, int32_t scale)
+{
+    float block = static_cast<float>(scale > 0 ? scale : 1);
+    float left = view->ports_tabs.menu_shown ? ports_view_tabs_right(&windows->ports->view) : 0.0f;
+    float right = view->screen_width / block;
+    const QuickMenu* quick = windows->quick->open ? windows->quick : nullptr;
+    bool touch = view->quick.touch;
+    if (quick == nullptr && debug_preview_shows_quick(windows->previews))
+    {
+        quick = &windows->previews->quick;
+        touch = view->preview.quick.touch;
+    }
+    if (quick != nullptr && touch)
+    {
+        return;   // a finger drives it: the panel keeps no row for the line
+    }
+    if (quick != nullptr)
+    {
+        left = quick->panel_left;
+    }
+    button_guide_bar_draw(&view->guide, pixel_font, scale, left, right, view->screen_height / block, quick != nullptr);
 }
 
 // ---------------------------------------------------------------------------
@@ -191,6 +216,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         fps_meter_draw(view->fps_meter, view->fps_target, pixel_font, scale, view->screen_width);
     }
+    draw_button_guide(view, windows, pixel_font, scale);
     retro_ui_scrollbars(scale);
     retro_ui_cursor(scale, view->cursor_shown);   // the theme's cursor, on top of everything
 }

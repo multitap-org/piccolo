@@ -16,6 +16,7 @@
 #include <string>
 
 #include "about_window.h"
+#include "button_guide_bar.h"
 #include "core_config_window.h"
 #include "continue_panel.h"
 #include "core_options_ui.h"
@@ -140,6 +141,7 @@ struct UiView
     bool                    fps_shown = false;
     const FpsMeter*         fps_meter = nullptr;
     double                  fps_target = 0.0;
+    ButtonGuideBarState     guide;                  // the line with what the buttons do
     bool                    cursor_shown = false;   // the theme's cursor (a menu or window is up)
 };
 

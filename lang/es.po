@@ -5388,3 +5388,55 @@ msgstr "NINGÚN SHADER ELEGIDO: ELIGE UN PRESET."
 msgctxt "quick_menu_tab_game_help"
 msgid "RESUME, THE QUICK SLOT, GAME DVR, SCREENSHOT, THE RESETS, CLOSE GAME."
 msgstr "VOLVER, LA RANURA RÁPIDA, GAME DVR, CAPTURA, LOS RESETS, CERRAR JUEGO."
+
+msgctxt "setting_button_guide"
+msgid "BUTTON GUIDE"
+msgstr "GUÍA DE BOTONES"
+
+msgctxt "setting_button_guide_help"
+msgid "A line at the bottom with what the buttons do, in menus and windows."
+msgstr "Una línea abajo con lo que hacen los botones, en menús y ventanas."
+
+msgctxt "guide_ok"
+msgid "OK"
+msgstr "ACEPTAR"
+
+msgctxt "guide_pick"
+msgid "PICK"
+msgstr "ELEGIR"
+
+msgctxt "guide_open"
+msgid "OPEN"
+msgstr "ABRIR"
+
+msgctxt "guide_back"
+msgid "BACK"
+msgstr "ATRÁS"
+
+msgctxt "guide_close"
+msgid "CLOSE"
+msgstr "CERRAR"
+
+msgctxt "guide_close_list"
+msgid "CLOSE LIST"
+msgstr "CERRAR LISTA"
+
+msgctxt "guide_game"
+msgid "GAME"
+msgstr "JUEGO"
+
+msgctxt "guide_tabs"
+msgid "TABS"
+msgstr "PESTAÑAS"
+
+msgctxt "guide_select"
+msgid "SELECT"
+msgstr "ELEGIR"
+
+msgctxt "guide_scroll"
+msgid "SCROLL"
+msgstr "DESPLAZAR"
+
+msgctxt "guide_hold"
+msgid "HOLD"
+msgstr "MANTENER"

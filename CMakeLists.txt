@@ -218,6 +218,7 @@ set(PICCOLO_SOURCES
     src/windows/text_input_window.cpp
     # widgets/: what draws over the game or the empty screen
     src/widgets/continue_panel.cpp
+    src/widgets/button_guide_bar.cpp
     src/widgets/dvr_widget.cpp
     src/widgets/rotate_widget.cpp
     src/widgets/fps_meter.cpp
@@ -255,6 +256,7 @@ set(PICCOLO_SOURCES
     src/settings/rewind_setup.cpp
     src/settings/state_undo.cpp
     # ui/: the UI's own core (the rest is in piccolo_logic, below)
+    src/ui/button_guide.cpp
     src/ui/button_names.cpp
     src/ui/ui.cpp
     src/ui/ui_picture.cpp
@@ -601,6 +603,10 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(button_names SOURCES tests/button_names_test.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts"
                      PASS "button names: all checks passed")
+
+    # The button guide: who drives the menus, the line's items.
+    piccolo_add_test(button_guide SOURCES tests/button_guide_test.cpp src/ui/button_guide.cpp LIBS piccolo_logic
+                     PASS "button guide: all checks passed")
 
     # FILE TRANSFER's target paths (MIRROR FOLDER STRUCTURE), no GUI.
     piccolo_add_test(share_paths SOURCES tests/share_paths_test.cpp src/net/share_paths.cpp LIBS frontend_net)

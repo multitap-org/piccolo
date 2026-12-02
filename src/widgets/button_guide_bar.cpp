@@ -1,0 +1,227 @@
+// The button guide's line (button_guide_bar.h).
+
+#include "button_guide_bar.h"
+
+#include <cmath>
+
+#include "piccolo_text.h"
+#include "pixel_font.h"
+#include "retro_ui.h"
+#include "side_panel.h"   // SIDE_PANEL_GUIDE: the line's height everywhere
+
+// Retro pixels.
+constexpr float CHIP_HEIGHT = 11.0f;
+constexpr float CHIP_PADDING = 3.0f;
+constexpr float CHIP_LIP = 1.0f;
+constexpr float KEY_GAP = 2.0f;     // between two keys of one item, and before its word
+constexpr float ITEM_GAP = 7.0f;    // between items
+constexpr float SIDE_GAP = 5.0f;    // inside the line's ends
+constexpr float GLYPH_WIDTH = 9.0f;
+constexpr uint32_t LINE_ALPHA = 0xD8000000u;
+
+// The mouse, 9 x 11 retro pixels: '#' its outline, 'l' / 'w' / 'r' its left
+// button, wheel and right button (lit when the glyph is theirs).
+static const char* const MOUSE_SHAPE[] = {
+    "..#####..",
+    ".#ll#rr#.",
+    "#llwwwrr#",
+    "#llwwwrr#",
+    "#llwwwrr#",
+    "#########",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    ".#.....#.",
+    "..#####..",
+};
+constexpr int32_t MOUSE_ROWS = static_cast<int32_t>(sizeof(MOUSE_SHAPE) / sizeof(MOUSE_SHAPE[0]));
+
+static const char* word_text(const Localization* strings, ButtonGuideWord word)
+{
+    switch (word)
+    {
+    case ButtonGuideWord::ok:         return piccolo_text(strings, Str::guide_ok);
+    case ButtonGuideWord::pick:       return piccolo_text(strings, Str::guide_pick);
+    case ButtonGuideWord::open:       return piccolo_text(strings, Str::guide_open);
+    case ButtonGuideWord::back:       return piccolo_text(strings, Str::guide_back);
+    case ButtonGuideWord::close:      return piccolo_text(strings, Str::guide_close);
+    case ButtonGuideWord::close_list: return piccolo_text(strings, Str::guide_close_list);
+    case ButtonGuideWord::game:       return piccolo_text(strings, Str::guide_game);
+    case ButtonGuideWord::tabs:       return piccolo_text(strings, Str::guide_tabs);
+    case ButtonGuideWord::select:     return piccolo_text(strings, Str::guide_select);
+    case ButtonGuideWord::scroll:     return piccolo_text(strings, Str::guide_scroll);
+    }
+    return "";
+}
+
+// The ring that fills while BACK is held (the pixel font's spinner, UTF-8).
+static void spinner_text(float held, char out[4])
+{
+    uint32_t last = PIXEL_FONT_SPINNER_FRAMES - 1;
+    uint32_t frame = static_cast<uint32_t>(held * static_cast<float>(last));
+    uint32_t code = PIXEL_FONT_SPINNER_FIRST + (frame < last ? frame : last);
+    out[0] = static_cast<char>(0xE0u | (code >> 12));
+    out[1] = static_cast<char>(0x80u | ((code >> 6) & 0x3Fu));
+    out[2] = static_cast<char>(0x80u | (code & 0x3Fu));
+    out[3] = '\0';
+}
+
+static float text_width(const char* text, float block)
+{
+    return retro_ui_layer_text_width(text) / block;
+}
+
+static float chip_width(const char* key, float block)
+{
+    return text_width(key, block) + 2.0f * CHIP_PADDING;
+}
+
+static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem* item, float block)
+{
+    float width = 0.0f;
+    if (item->glyph != ButtonGuideGlyph::none)
+    {
+        width += GLYPH_WIDTH + KEY_GAP;
+    }
+    if (item->hold)
+    {
+        width += text_width(piccolo_text(state->strings, Str::guide_hold), block) + KEY_GAP;
+    }
+    for (uint32_t k = 0; k < item->key_count; k++)
+    {
+        width += chip_width(item->keys[k], block) + KEY_GAP;
+    }
+    if (item->hold && state->held > 0.0f)
+    {
+        width += text_width("\xEE\x80\x80", block) + KEY_GAP;   // the ring
+    }
+    return width + text_width(word_text(state->strings, item->word), block);
+}
+
+static float line_width(const ButtonGuideBarState* state, const ButtonGuideItem* items, uint32_t count, float block)
+{
+    float width = 2.0f * SIDE_GAP;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        width += item_width(state, &items[i], block) + (i > 0 ? ITEM_GAP : 0.0f);
+    }
+    return width;
+}
+
+static void remove_item(ButtonGuideItem* items, uint32_t* count, uint32_t index)
+{
+    for (uint32_t i = index; i + 1 < *count; i++)
+    {
+        items[i] = items[i + 1];
+    }
+    (*count)--;
+}
+
+// What doesn't fit goes: the extra items, then from the end.
+static void fit(const ButtonGuideBarState* state, ButtonGuideItem* items, uint32_t* count, float room, float block)
+{
+    while (*count > 0 && line_width(state, items, *count, block) > room)
+    {
+        uint32_t index = *count - 1;
+        for (uint32_t i = 0; i < *count; i++)
+        {
+            index = items[i].extra ? i : index;
+        }
+        remove_item(items, count, index);
+    }
+}
+
+static void draw_mouse(ButtonGuideGlyph glyph, float x, float y, float block)
+{
+    const RetroUiPalette* palette = retro_ui_palette();
+    char lit = glyph == ButtonGuideGlyph::mouse_left ? 'l' : glyph == ButtonGuideGlyph::mouse_wheel ? 'w' : 'r';
+    for (int32_t row = 0; row < MOUSE_ROWS; row++)
+    {
+        for (int32_t column = 0; MOUSE_SHAPE[row][column] != '\0'; column++)
+        {
+            char part = MOUSE_SHAPE[row][column];
+            if (part == '.')
+            {
+                continue;
+            }
+            uint32_t color = part == '#' ? palette->text : palette->panel_dark;
+            if (part == lit)
+            {
+                color = palette->check;
+            }
+            retro_ui_layer_rect((x + static_cast<float>(column)) * block, (y + static_cast<float>(row)) * block, block, block,
+                                color);
+        }
+    }
+}
+
+static void draw_chip(const char* key, bool lit, float x, float y, float width, float block)
+{
+    const RetroUiPalette* palette = retro_ui_palette();
+    retro_ui_layer_rect(x * block, y * block, width * block, CHIP_HEIGHT * block, lit ? palette->highlight : palette->button_face);
+    retro_ui_layer_rect(x * block, (y + CHIP_HEIGHT - CHIP_LIP) * block, width * block, CHIP_LIP * block, palette->button_dark);
+    retro_ui_layer_text((x + CHIP_PADDING) * block, (y + 1.0f) * block, key, lit ? palette->text_highlight : palette->button_text);
+}
+
+void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
+                           float right, float screen_height, bool row)
+{
+    if (!state->shown)
+    {
+        return;
+    }
+    float block = static_cast<float>(scale);
+    retro_ui_begin_layer("##button_guide", pixel_font, scale, true);
+    ButtonGuideItem items[BUTTON_GUIDE_ITEMS_MAX];
+    uint32_t count = button_guide_items(state->driver, &state->names, state->place, items);
+    fit(state, items, &count, right - left, block);
+    if (count > 0)
+    {
+        const RetroUiPalette* palette = retro_ui_palette();
+        float top = std::floor(screen_height) - SIDE_PANEL_GUIDE;
+        float width = line_width(state, items, count, block);
+        float x = std::floor(right - width);
+        if (!row)
+        {
+            retro_ui_layer_rect(x * block, top * block, width * block, SIDE_PANEL_GUIDE * block,
+                                (palette->panel_dark & 0x00FFFFFFu) | LINE_ALPHA);
+        }
+        x += SIDE_GAP;
+        float chip_y = top + std::floor((SIDE_PANEL_GUIDE - CHIP_HEIGHT) * 0.5f);
+        float text_y = (chip_y + 1.0f) * block;
+        for (uint32_t i = 0; i < count; i++)
+        {
+            const ButtonGuideItem* item = &items[i];
+            bool lit = item->hold && state->held > 0.0f;
+            x += i > 0 ? ITEM_GAP : 0.0f;
+            if (item->glyph != ButtonGuideGlyph::none)
+            {
+                draw_mouse(item->glyph, x, chip_y, block);
+                x += GLYPH_WIDTH + KEY_GAP;
+            }
+            if (item->hold)
+            {
+                const char* hold = piccolo_text(state->strings, Str::guide_hold);
+                retro_ui_layer_text(x * block, text_y, hold, palette->text_disabled);
+                x += text_width(hold, block) + KEY_GAP;
+            }
+            for (uint32_t k = 0; k < item->key_count; k++)
+            {
+                float chip = chip_width(item->keys[k], block);
+                draw_chip(item->keys[k], lit, x, chip_y, chip, block);
+                x += chip + KEY_GAP;
+            }
+            if (lit)
+            {
+                char ring[4] = {};
+                spinner_text(state->held, ring);
+                retro_ui_layer_text(x * block, text_y, ring, palette->check);
+                x += text_width(ring, block) + KEY_GAP;
+            }
+            const char* word = word_text(state->strings, item->word);
+            retro_ui_layer_text(x * block, text_y, word, palette->text);
+            x += text_width(word, block);
+        }
+    }
+    retro_ui_end_layer();
+}

@@ -27,6 +27,7 @@
 #include "screen_effect_params.h"
 #include "screen_effects.h"
 #include "settings.h"
+#include "side_panel.h"   // SIDE_PANEL_GUIDE
 #include "settings_file.h"
 #include "ui_mode.h"
 #include "ui_toolkit.h"
@@ -390,6 +391,10 @@ void hud_fill(App* app, UiView* view)
     area.right = view->screen_width / block;
     area.top = 0.0f;
     area.bottom = view->screen_height / block - HUD_VIEW_MARGIN;
+    if (view->guide.shown)
+    {
+        area.bottom -= SIDE_PANEL_GUIDE;   // over the button guide
+    }
     float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->game.dvr, &app->game.rewind, app->ui_scale) / block;
     if (strip > 0.0f && view->screen_height / block - strip - HUD_VIEW_GAP < area.bottom)
     {
