@@ -239,7 +239,8 @@ void save_core_options(App* app)
 // option that crashes the core at once is not kept.)
 void save_after_options_windows(App* app)
 {
-    bool open = app->modes.core_config.open || app->settings_state.core_options_manager;
+    bool open = app->modes.core_config.open || app->settings_state.core_options_manager ||
+                (app->modes.quick_menu.open && app->modes.quick_menu.config_used);
     if (app->files.options_window_was_open && !open)
     {
         save_core_options(app);

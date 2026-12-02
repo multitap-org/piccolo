@@ -39,6 +39,7 @@
 #include "localization.h"
 
 struct CoreSession;
+struct LibretroOption;
 struct LibretroOptions;
 #include "retro_ui_font.h"
 
@@ -105,6 +106,24 @@ void core_options_ui_state(CoreOptionsUiState* state, const Localization* string
 // labels (the options size their own column).
 void core_options_ui_draw_running(CoreOptionsUi* ui, const CoreOptionsUiState* state, float label_width,
                                   CoreOptionsUiAction* action);
+// What both show of the running core's options, with no GUI (QUICK MENU's CORE
+// OPTIONS draws its own rows with these).
+// SAVE TO: picks the most specific layer in use when asked (choose_layer), and
+// falls back to the core's when the layer is gone.
+void core_options_ui_fix_layer(CoreOptionsUi* ui, const CoreOptionsUiState* state);
+const char* core_options_ui_layer_name(const CoreOptionsUiState* state, CoreOptionLayer layer, char* buffer, size_t size);
+// SECTION: a section that no longer exists goes to the first one. Returns
+// whether there are options without a category (GENERAL).
+bool core_options_ui_fix_section(CoreOptionsUi* ui, const LibretroOptions* options);
+bool core_options_ui_in_section(const LibretroOptions* options, const LibretroOption* option, const std::string& section);
+const char* core_options_ui_option_label(const LibretroOption* option, bool in_category);
+const char* core_options_ui_value_label(const LibretroOption* option, uint32_t index);
+// The value as it resolves at the edited layer (or the core's default).
+uint32_t core_options_ui_current(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option);
+bool core_options_ui_stored_here(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option);
+// "C" / "D" / "G": the layer that stores it for what runs ("": none).
+const char* core_options_ui_marker(const CoreOptionsUiState* state, const char* key);
+
 // The running core's option changed or reset, live.
 void core_options_ui_apply(const CoreOptionsUi* ui, const CoreOptionsUiAction* action, CoreSession* session);
 

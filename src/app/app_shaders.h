@@ -58,5 +58,6 @@ void shader_check_end(App* app);
 void measure_shader_check(App* app);
 
 // The preset picker
+const char* shader_extension(const App* app);
 void open_shader_picker(App* app, SettingLayer scope);
 void shader_picker_apply(App* app, const FilePickerAction* action);

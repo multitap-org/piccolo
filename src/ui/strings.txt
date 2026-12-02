@@ -331,7 +331,20 @@ quick_menu_latest = LATEST
 quick_menu_unreadable_long = ERROR: UNREADABLE SAVE STATE
 quick_menu_tab_game = GAME
 quick_menu_tab_game_help = RESUME, THE QUICK SLOT, GAME DVR, SCREENSHOT, THE RESETS, CLOSE GAME.
-quick_menu_tab_config_help = OPENS CORE CONFIGURATION ON THIS PART.
+quick_menu_tab_core_options = CORE OPTIONS
+quick_menu_tab_options_help = THIS CORE'S OPTIONS.
+quick_menu_tab_controls_help = WHAT EACH PORT HAS PLUGGED IN.
+quick_menu_tab_shader_help = THE SHADER AND THE FILTER.
+quick_menu_section_help = WHICH OPTIONS ARE LISTED.
+quick_menu_device_help = THE CONTROLLER THE CORE SEES ON THIS PORT.
+quick_menu_controls_none = NOTHING TO CHOOSE FOR THIS CORE. BUTTONS: GAME > CORE CONFIGURATION.
+quick_menu_on = ON
+quick_menu_off = OFF
+quick_menu_shader_preset = PRESET
+quick_menu_shader_preset_help = THE SHADER IN USE. MORE: GAME > CORE CONFIGURATION > SHADER.
+quick_menu_shader_toggle_help = TURNS THE SHADER OFF AND BACK ON.
+quick_menu_shader_inherited = THIS SHADER COMES FROM A WIDER SCOPE: CHANGE SCOPE TO TURN IT OFF.
+quick_menu_shader_none = NO SHADER CHOSEN: PICK A PRESET.
 status_no_core_for_file = NO CORE FOUND FOR THIS FILE TYPE
 
 # IMAGE SETTINGS window

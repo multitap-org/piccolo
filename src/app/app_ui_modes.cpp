@@ -315,6 +315,8 @@ void app_open_widget(App* app, UiWidget widget)
         else if (widget == UiWidget::quick_menu)
         {
             quick_menu_open(&app->modes.quick_menu, app->session.state_slot);
+            app->modes.quick_menu_presets = false;
+            app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the most specific layer in use
         }
     }
     ui_follow_changes(app);

@@ -78,6 +78,7 @@ struct DebugPreviews
     GuestWindow        guest;          // REMOTE PLAY (its picture: none)
     GuestSession       guest_session;  // ...and its link
     QuickMenu          quick;          // its slots: a few used, no pictures
+    CoreOptionsUi      quick_options;
     bool               quick_touch = false;   // the touch preview: a finger drives it
     MobileHome         phone;          // the phone's HOME and ☰
     DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, a kept lane
@@ -98,6 +99,7 @@ struct DebugPreviewView
     AboutWindowState about = {};
     GuestWindowState guest = {};
     QuickMenuState   quick = {};
+    CoreConfigWindowState quick_config;   // CORE OPTIONS' fake options
     MobileHomeState  phone = {};
     DvrViewText      dvr_text = {};
     PortsWidgetState devices = {};

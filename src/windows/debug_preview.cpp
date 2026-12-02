@@ -401,6 +401,50 @@ static void show_quick(DebugPreviews* previews, DebugPreview which)
     }
 }
 
+// CORE OPTIONS' preview: a fake core's, in two sections.
+static void preview_quick_options(DebugPreviewView* view)
+{
+    static char video_key[] = "video";
+    static char video_label[] = "Video";
+    static char sound_key[] = "sound";
+    static char sound_label[] = "Sound";
+    static char on[] = "ON";
+    static char off[] = "OFF";
+    static char* switch_values[] = {on, off};
+    static char* no_labels[] = {nullptr, nullptr};
+    static char names[4][32] = {"Show the overscan", "NTSC filter", "Widescreen", "Interpolation"};
+    static char keys[4][16] = {"overscan", "ntsc", "wide", "interp"};
+    static char info[] = "The lines an old TV hid behind its edges.";
+    static LibretroOptionCategory categories[2];
+    static LibretroOption options[4];
+    static LibretroOptions all;
+    static const CoreOptionsStore store;
+    categories[0].key = video_key;
+    categories[0].label = video_label;
+    categories[1].key = sound_key;
+    categories[1].label = sound_label;
+    for (uint32_t i = 0; i < 4; i++)
+    {
+        options[i].key = keys[i];
+        options[i].label = names[i];
+        options[i].info = info;
+        options[i].category_key = i < 3 ? video_key : sound_key;
+        options[i].values = switch_values;
+        options[i].value_labels = no_labels;
+        options[i].value_count = 2;
+    }
+    all.options = options;
+    all.count = 4;
+    all.categories = categories;
+    all.category_count = 2;
+    view->quick_config.strings = view->quick.strings;
+    view->quick_config.options.strings = view->quick.strings;
+    view->quick_config.options.options = &all;
+    view->quick_config.options.store = &store;
+    view->quick_config.options.running_core = PREVIEW_CORE;
+    view->quick.config = &view->quick_config;
+}
+
 // REMOTE PLAY TOGETHER's preview: a live link, a player on port 2 and a spectator.
 static void preview_quick_guests(QuickMenuState* state)
 {
@@ -737,6 +781,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     else if (is_quick(previews->shown))
     {
         quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, previews->quick_touch, true);
+        preview_quick_options(view);
         if (previews->shown == DebugPreview::quick_menu_remote)
         {
             preview_quick_guests(&view->quick);
@@ -781,7 +826,7 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     }
     else if (is_quick(view->shown))
     {
-        quick_menu_draw(&previews->quick, &view->quick, pixel_font, scale, &actions->quick);
+        quick_menu_draw(&previews->quick, &previews->quick_options, &view->quick, pixel_font, scale, &actions->quick);
         quick_menu_apply_page(&previews->quick, &actions->quick);   // ◀ and the pages work; the actions are ignored
     }
     else if (view->shown == DebugPreview::cores_unusable)

@@ -24,8 +24,13 @@
 //
 // A glyph is explained by the title (the open tab) and by its own help: the
 // tooltip under the mouse, the help bar for the focused one. LB / RB (PAGE UP /
-// DOWN) change tabs from anywhere; the d-pad's left enters the strip. CONTROLS,
-// SHADER and CORE OPTIONS open CORE CONFIGURATION on that part.
+// DOWN) change tabs from anywhere; the d-pad's left enters the strip.
+//
+// No window opens from CORE OPTIONS, CONTROLS or SHADER (Andrés, 2026-12-02):
+// CORE OPTIONS has every option, CONTROLS each port's core device, SHADER its
+// scope, ON / OFF, the preset and the filter. A row's values are a list in its
+// place. Remapping, the preset browser and the rest stay in CORE
+// CONFIGURATION (GAME menu) until they have their own screens.
 //
 // Leaving it always resumes the game, however it closes (Andrés, 2026-12-02:
 // "salir del menú es un resume forzoso"): RESUME, BACK (Esc, B), ›, a tap
@@ -48,6 +53,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core_config_window.h"   // its state and action: CORE OPTIONS, CONTROLS, SHADER
 #include "core_session.h"
 #include "guest_window.h"   // GuestWindowGuest, GuestWindowAction: REMOTE PLAY TOGETHER's guests
 #include "localization.h"
@@ -82,7 +88,6 @@ enum class QuickMenuPress
     screenshot,
     soft_reset,
     hard_reset,   // the core and the game loaded again
-    config,       // open CORE CONFIGURATION (a MAIN MENU window: QUICK MENU closes)
     close_game,
     save,         // save to `slot`
     load,         // load `slot`
@@ -101,7 +106,7 @@ enum class QuickMenuPage
     netplay,        // placeholders (QUICK_MENU_SHOW_*): greyed, IN DEVELOPMENT
     cheats,
     achievements,
-    controls,       // CORE CONFIGURATION's parts: a button that opens it there
+    controls,       // the ports' core devices; the rest is CORE CONFIGURATION's
     shader,
     options,
     count,
@@ -109,6 +114,29 @@ enum class QuickMenuPage
 
 constexpr uint32_t QUICK_MENU_SLOTS = QUICK_MENU_SLOT_LAST + 1;   // [FIRST..LAST] used
 constexpr size_t   QUICK_MENU_LABEL_MAX = 24;
+
+// A row's list of values, in place of the tab's rows (BACK closes it).
+enum class QuickMenuPicker
+{
+    none,
+    layer,     // CORE OPTIONS: SAVE TO
+    section,   // SECTION
+    option,    // an option (`picker_index`)
+    device,    // CONTROLS: a port's core device (`picker_index`)
+    scope,     // SHADER: SCOPE
+    preset,
+    filter,
+};
+
+struct QuickMenuPreset
+{
+    std::string path;
+    std::string label;   // its file name, without the extension
+};
+
+constexpr uint32_t QUICK_MENU_PRESETS_MAX = 64;    // SHADER's list
+constexpr uint32_t QUICK_MENU_TEXTS = 48;          // texts made while drawing a frame
+constexpr size_t   QUICK_MENU_TEXT_MAX = 320;
 
 struct QuickMenu
 {
@@ -123,6 +151,18 @@ struct QuickMenu
     bool          refresh = true;   // read the slots again on the next update
     bool          pick_latest = false;   // SAVE STATES just opened: pick the slot saved last once they're read
     SidePanel     panel;
+    QuickMenuPicker picker = QuickMenuPicker::none;   // its list is up
+    uint32_t        picker_index = 0;
+    QuickMenuPicker back_to = QuickMenuPicker::none;  // the list closed: the focus goes back to its row
+    uint32_t        back_to_index = 0;
+    // SHADER: where changes go, and the presets to choose from (read when the tab opens).
+    SettingLayer  shader_scope = SettingLayer::global;
+    bool          shader_choose_scope = true;
+    std::vector<QuickMenuPreset> presets;
+    std::string   shader_off;            // the preset OFF took off, for ON
+    bool          config_used = false;   // something was changed: saved when it closes
+    char          texts[QUICK_MENU_TEXTS][QUICK_MENU_TEXT_MAX] = {};
+    uint32_t      text_count = 0;
 
     // Each slot's thumbnail as saved (the picture at x1, at the aspect in
     // use: core_session.h), and the selected one scaled up by a whole number
@@ -143,6 +183,7 @@ struct QuickMenuState
     const char*         core_name = "";
     const char*         game_name = "";
     bool                touch = false;         // a finger drives it (the phone UI)
+    const CoreConfigWindowState* config = nullptr;   // CORE OPTIONS, CONTROLS, SHADER read it (nullptr: not there)
     bool                undo_load = false;     // a state load can be undone (UNDO LOAD)
     uint32_t            latest = QUICK_MENU_SLOTS;   // the slot saved last (QUICK_MENU_SLOTS: none)
     char                labels[QUICK_MENU_SLOTS][QUICK_MENU_LABEL_MAX] = {};   // "3 · 00:30" (today), "1 · 11-24", "2"
@@ -162,7 +203,8 @@ struct QuickMenuAction
     bool              open_page = false;     // go to `page` (◀ back to the list too)
     QuickMenuPage     page = QuickMenuPage::list;
     GuestWindowAction guest;                 // KICK / BAN (guest_window_apply takes it, under the network lock)
-    uint32_t          config_tab = UINT32_MAX;   // with `config`: open CORE CONFIGURATION on this part (CoreConfigTab)
+    // CORE OPTIONS, CONTROLS, SHADER: CORE CONFIGURATION's own action, applied by its apply.
+    CoreConfigWindowAction config;
 };
 
 // Opens on `slot` (the session's current slot), on its main list.
@@ -175,11 +217,16 @@ void quick_menu_refresh(QuickMenu* menu);
 void quick_menu_update(QuickMenu* menu, const CoreSession* session);
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
                       const char* game_name, bool touch, bool undo_load);
+// SHADER's scope (its tab up), before the state.
+void quick_menu_update_shader(QuickMenu* menu, const Settings* settings, const char* core_name, const char* game_name);
+// SHADER's presets: the ones in `folder` and one folder down, ending in `extension`.
+void quick_menu_read_presets(QuickMenu* menu, const char* folder, const char* extension);
 // Draws the panel while open.
-void quick_menu_draw(QuickMenu* menu, const QuickMenuState* state, RetroUiFont* pixel_font, int32_t scale,
-                     QuickMenuAction* action);
-// BACK on a page inside it: back to its list, true. Option B's tabs aren't
-// pages: always false (BACK closes the panel).
+// `options_ui`: CORE OPTIONS' SAVE TO and SECTION (the window's own).
+void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
+                     int32_t scale, QuickMenuAction* action);
+// BACK with a row's list of values up: the list closes, true. Else false (BACK
+// closes the panel).
 bool quick_menu_back(QuickMenu* menu);
 // Closes it (› or beside it), makes the picked slot the session's (F2 / F4
 // follow it), changes page and loads the slots' thumbnails and the big

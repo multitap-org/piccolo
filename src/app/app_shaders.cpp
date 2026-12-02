@@ -47,7 +47,7 @@ static bool shader_failed_before(const App* app, const std::string& path)
 
 // The presets this GPU path takes: librashader's .slangp on Vulkan, our own
 // .glpreset on OpenGL ES (frontends-common's gl_shader_chain.h).
-static const char* shader_extension(const App* app)
+const char* shader_extension(const App* app)
 {
     return app->shell.api == GpuApi::gl ? ".glpreset" : ".slangp";
 }

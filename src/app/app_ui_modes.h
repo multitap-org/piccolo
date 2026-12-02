@@ -16,6 +16,7 @@ struct App;
 // What has the screen and the input: what app_ui_modes.cpp keeps between frames (app->modes).
 struct AppModes
 {
+    bool quick_menu_presets = false;   // SHADER's presets were read (its tab is up)
     // What was last followed of app->ui (ui_mode.h: GAME, a window widget or
     // MAIN MENU has the screen and the input).
     uint32_t    ui_changes_seen = 0;               // ui.changes already followed (ui_follow_changes)

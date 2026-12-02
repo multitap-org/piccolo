@@ -131,7 +131,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
                          &actions->settings);
     // After SETTINGS, so CHOOSE FOLDER opened from it is drawn on top.
     file_picker_draw(windows->picker, &view->picker, pixel_font, scale, &actions->picker);
-    quick_menu_draw(windows->quick, &view->quick, pixel_font, scale, &actions->quick);
+    quick_menu_draw(windows->quick, windows->options_ui, &view->quick, pixel_font, scale, &actions->quick);
     core_config_window_draw(windows->config, windows->remap_capture, windows->macro_recorder, windows->options_ui, &view->config, pixel_font, scale, &actions->config);
     // CORE CONFIGURATION > SHADER > CHOOSE's picker, over that window.
     file_picker_draw(windows->shader_picker, &view->shader_picker, pixel_font, scale, &actions->shader_picker);

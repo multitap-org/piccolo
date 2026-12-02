@@ -168,6 +168,16 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     settings_window_update(&app->settings_state.settings_window, &app->settings, app->game.core_name, app->game.game_name);
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
     quick_menu_update(&app->modes.quick_menu, &app->session);
+    quick_menu_update_shader(&app->modes.quick_menu, &app->settings, app->game.core_name, app->game.game_name);
+    if (quick_menu_up(app))
+    {
+        app->modes.quick_menu_presets = app->modes.quick_menu.page == QuickMenuPage::shader && app->modes.quick_menu_presets;
+        if (app->modes.quick_menu.page == QuickMenuPage::shader && !app->modes.quick_menu_presets)
+        {
+            app->modes.quick_menu_presets = true;   // once each time the tab opens
+            quick_menu_read_presets(&app->modes.quick_menu, app->shaders.presets_folder.c_str(), shader_extension(app));
+        }
+    }
     if (!game_running(app))
     {
         app->modes.core_config.open = false;   // the core it configured is gone
@@ -323,6 +333,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     core_config_window_state(&view->config, &app->modes.core_config, &app->strings, &view->config_options, &app->input,
                              app->session.host, &app->settings, &app->input_state.input_sdl, &app->files.layouts, app->game.core_name,
                              app->game.game_name, app->shaders.library.loaded, frame->config_now);
+    view->quick.config = &view->config;
     file_picker_state(&view->shader_picker, &app->shaders.picker, &app->game.catalog, &app->strings);
     // A phone held upright: DEVICES has a row per port (five columns don't fit).
     bool upright_phone = app->phone_ui && view->screen_height > view->screen_width;
@@ -584,6 +595,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             net_service_unlock(&app->net_service);
         }
     }
+    if (app->modes.quick_menu.open && !app->modes.core_config.open)
+    {
+        actions->config = actions->quick.config;   // CORE OPTIONS, CONTROLS and SHADER in the QUICK MENU: the same apply
+    }
     CoreConfigRequest config_request = core_config_window_apply(&app->modes.core_config, &app->modes.remap_capture,
                                                                 &app->modes.macro_recorder, &actions->config, &app->input,
                                                                 app->session.host, &app->settings, frame->config_now);
@@ -675,14 +690,6 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         break;
     case QuickMenuPress::dvr:
         open_game_dvr(app);   // a window widget: it replaces the QUICK MENU
-        break;
-    case QuickMenuPress::config:
-        app_open_core_config(app, UINT32_MAX, 0);   // a MAIN MENU window: QUICK MENU closes
-        if (actions->quick.config_tab < static_cast<uint32_t>(CoreConfigTab::count))
-        {
-            app->modes.core_config.tab = static_cast<CoreConfigTab>(actions->quick.config_tab);   // on the part its tab named
-            app->modes.core_config.select_tab = true;
-        }
         break;
     case QuickMenuPress::none:
         break;
