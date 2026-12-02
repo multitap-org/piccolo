@@ -3,6 +3,7 @@ package site.multitap.piccolo;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.util.Log;
@@ -93,6 +94,28 @@ public class PiccoloActivity extends SDLActivity {
         }
     }
 
+    // A gamepad that is part of the device (a handheld's). Android says so since
+    // 10 (API 29); before that, no answer.
+    private static boolean hasBuiltInGamepad() {
+        if (Build.VERSION.SDK_INT < 29) {
+            return false;
+        }
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device == null || device.isVirtual() || device.isExternal()) {
+                continue;
+            }
+            // Sticks and an A button: some phones' own sensors claim to be gamepads.
+            boolean gamepad = device.supportsSource(InputDevice.SOURCE_GAMEPAD)
+                              && device.supportsSource(InputDevice.SOURCE_JOYSTICK);
+            if (gamepad && device.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0]) {
+                Log.i(TAG, "built-in gamepad: " + device.getName());
+                return true;
+            }
+        }
+        return false;
+    }
+
     // The intent's piccolo:// link, or null.
     private static String link(Intent intent) {
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) {
@@ -121,6 +144,10 @@ public class PiccoloActivity extends SDLActivity {
         // .legacy -> piccolo-legacy, .legacy.debug -> piccolo-legacy-debug.
         String folder = getPackageName().replaceFirst("^site\\.multitap\\.", "").replace('.', '-');
         nativeSetenv("PICCOLO_FOLDER_NAME", folder);
+        // Whether it's a console (platform_is_console): these facts don't change.
+        nativeSetenv("PICCOLO_DEVICE_MAKER", Build.MANUFACTURER);
+        nativeSetenv("PICCOLO_DEVICE_MODEL", Build.MODEL);
+        nativeSetenv("PICCOLO_DEVICE_GAMEPAD", hasBuiltInGamepad() ? "1" : "0");
         // When this APK was installed: the files it ships are copied out of
         // it again only when this changes (frontends-common's app_assets).
         try {

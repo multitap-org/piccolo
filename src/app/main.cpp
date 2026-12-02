@@ -73,6 +73,7 @@
 #include "onscreen_pad.h"
 #include "pad_layout.h"
 #include "piccolo_settings.h"
+#include "platform.h"
 #include "piccolo_text.h"
 #include "piccolo_version.h"
 #include "piccolo_window.h"
@@ -501,8 +502,14 @@ static bool app_startup(App* app, const AppOptions* options)
     app_loop_prepare_window(app->shell.window);
     app->pixel_font = ui_toolkit_start();
     ui_toolkit_set_phone(app->phone_ui);
-    // A TV; --console pretends on the desktop. (A handheld with its own gamepad: to be decided.)
-    ui_toolkit_set_console(options->console || SDL_IsTV());
+    // A console or a phone, once: it's the device. (--console pretends on the desktop.)
+    PlatformDevice device;
+    platform_read_device(&device);
+    device.tv = SDL_IsTV();
+    bool console = platform_is_console(&device);
+    SDL_Log("Device: %s %s, TV %s, built-in gamepad %s: %s", device.maker, device.model, device.tv ? "yes" : "no",
+            device.built_in_gamepad ? "yes" : "no", console ? "a console" : "not a console");
+    ui_toolkit_set_console(options->console || console);
     if (app->pixel_font == nullptr)
     {
         return false;
