@@ -640,6 +640,10 @@ static void where_text(const FilePicker* picker, const LibretroCoreInfo* core, c
                           static_cast<int>(picker->peek_loadable));
         }
     }
+    else if (picker->core_after && picker->selected_file >= 0)
+    {
+        std::snprintf(where, where_size, "%s", picker->files[static_cast<size_t>(picker->selected_file)].c_str());   // whole: its row may cut it
+    }
     else
     {
         std::snprintf(where, where_size, "%s", picker->directory);

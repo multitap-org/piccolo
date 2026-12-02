@@ -658,6 +658,10 @@ static void show_load(DebugPreviews* previews, DebugPreview which)
     picker->archive_readable = true;
     picker->peek_loadable = 1;
     picker->peek_single = "libbet.gb";
+    if (which == DebugPreview::load_game_long)
+    {
+        picker->selected_file = 4;
+    }
     if (which == DebugPreview::load_game_cores)
     {
         picker->page = FilePickerPage::cores;

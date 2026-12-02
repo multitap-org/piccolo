@@ -73,6 +73,7 @@ enum class DebugPreview
     map_taken,                 // ... a button already bound was pressed
     map_question,              // STEP 4's question
     load_game,                 // LOAD GAME with a file picked (core after the file)
+    load_game_long,            // ... a long name picked
     load_game_cores,           // ... its cores
     load_game_archive,         // ... an archive with several games: BROWSE ARCHIVE and the cores that take archives
     load_game_standalone,      // ... STANDALONE CORES

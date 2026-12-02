@@ -495,6 +495,11 @@ static void wrapped(const char* text)
 
 static void section(const char* text)
 {
+    if (retro_ui_page_mode())
+    {
+        retro_ui_text_colored(YELLOW, text);   // the full screen's, as the mockup's
+        return;
+    }
     retro_ui_push_section_text();
     retro_ui_text(text);
     retro_ui_pop_section_text();

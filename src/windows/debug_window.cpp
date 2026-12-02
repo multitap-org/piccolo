@@ -220,6 +220,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "... already bound", DebugPreview::map_taken, true);
     preview_button(action, "... a question", DebugPreview::map_question, true);
     preview_button(action, "LOAD GAME", DebugPreview::load_game, false);
+    preview_button(action, "... a long name", DebugPreview::load_game_long, true);
     preview_button(action, "... its cores", DebugPreview::load_game_cores, true);
     preview_button(action, "... an archive's", DebugPreview::load_game_archive, true);
     preview_button(action, "... STANDALONE CORES", DebugPreview::load_game_standalone, true);
