@@ -688,6 +688,11 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         break;
     case QuickMenuPress::config:
         app_open_core_config(app, UINT32_MAX, 0);   // a MAIN MENU window: QUICK MENU closes
+        if (actions->quick.config_tab < static_cast<uint32_t>(CoreConfigTab::count))
+        {
+            app->modes.core_config.tab = static_cast<CoreConfigTab>(actions->quick.config_tab);   // on the part its tab named
+            app->modes.core_config.select_tab = true;
+        }
         break;
     case QuickMenuPress::none:
         break;

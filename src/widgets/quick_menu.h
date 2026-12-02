@@ -4,26 +4,28 @@
 // while a game runs): the actions on the running game, a panel from the right
 // edge over the game, the same on the desktop, a TV, a phone and the browser
 // (B19, Andrés 2026-12-01; mockup https://claude.ai/artifact/DDbbL7SGu1FMnC7w6xdUMn,
-// option A: one list). retroui's side panel draws it (side_panel.h: how wide by
-// the screen's shape, tooltips with the mouse, the help bar with the keyboard
-// or a gamepad, first tap picks and second tap uses on touch).
+// option B: vertical tabs, glyphs only). retroui's side panel draws it
+// (side_panel.h: how wide by the screen's shape, tooltips with the mouse, the
+// help bar with the keyboard or a gamepad, first tap picks and second tap uses
+// on touch).
 //
-//   +- QUICK MENU ------------- > +
-//   | SUPER METROID - SNES9X      |
-//   | [RESUME                   ] |   the focus is here when it opens
-//   | [QUICK SAVE ][QUICK LOAD  ] |   QUICK_MENU_QUICK_SLOTS_ON_LIST
-//   | [SAVE STATES  SLOT 3 14:32>]|   a page: the picked slot's picture, 0-9, SAVE / LOAD / undos
-//   | [GAME DVR                 ] |
-//   | [SCREENSHOT               ] |
-//   | [SOFT RESET ][HARD RESET  ] |
-//   | [REMOTE PLAY TOGETHER    >] |   a page: the guests, KICK / BAN
-//   | [NETPLAY                  ] |   greyed: NOT YET (QUICK_MENU_SHOW_NETPLAY)
-//   | [CHEATS                   ] |   greyed: NOT YET (QUICK_MENU_SHOW_CHEATS)
-//   | [ACHIEVEMENTS             ] |   greyed: NOT YET (QUICK_MENU_SHOW_ACHIEVEMENTS)
-//   | [CORE CONFIG             >] |   CORE CONFIGURATION (a MAIN MENU window: QUICK MENU closes)
-//   | [CLOSE GAME               ] |
-//   | RESUME: BACK TO THE GAME... |   the help bar (keyboard / gamepad, touch)
-//   +-----------------------------+
+//   +- GAME ------------- QUICK MENU > +
+//   | |>| SUPER METROID - SNES9X       |   the title: the open tab's name
+//   | |#| [RESUME                    ] |
+//   | |@| [QUICK SAVE ][QUICK LOAD   ] |
+//   | |o| [GAME DVR                  ] |   GAME: RESUME, the quick slot, GAME DVR,
+//   | |*| [SCREENSHOT                ] |   SCREENSHOT, the resets, CLOSE GAME
+//   | |T| [SOFT RESET ][HARD RESET   ] |
+//   | |+| [CLOSE GAME                ] |
+//   | |o|                              |   tabs: GAME, SAVE STATES, REMOTE PLAY
+//   | |=|                              |   TOGETHER, NETPLAY, CHEATS, ACHIEVEMENTS
+//   | GAME: RESUME, THE QUICK SLOT...  |   (the last three greyed: NOT YET),
+//   +----------------------------------+   CONTROLS, SHADER, CORE OPTIONS
+//
+// A glyph is explained by the title (the open tab) and by its own help: the
+// tooltip under the mouse, the help bar for the focused one. LB / RB (PAGE UP /
+// DOWN) change tabs from anywhere; the d-pad's left enters the strip. CONTROLS,
+// SHADER and CORE OPTIONS open CORE CONFIGURATION on that part.
 //
 // RESUME goes straight back to the game, running: it also lifts the player's
 // own pause (PAUSE), so one press always plays (B3). BACK (Esc, B, ›, a tap
@@ -89,12 +91,19 @@ enum class QuickMenuPress
     remote_open,  // LINK AND SETTINGS: TOOLS > REMOTE PLAY (a MAIN MENU window)
 };
 
-// The pages inside the panel.
+// The tabs (option B): each a glyph down the panel's left edge.
 enum class QuickMenuPage
 {
-    list,
-    states,
-    remote,
+    list,           // GAME
+    states,         // SAVE STATES
+    remote,         // REMOTE PLAY TOGETHER
+    netplay,        // placeholders (QUICK_MENU_SHOW_*): greyed, NOT YET
+    cheats,
+    achievements,
+    controls,       // CORE CONFIGURATION's parts: a button that opens it there
+    shader,
+    options,
+    count,
 };
 
 constexpr uint32_t QUICK_MENU_SLOTS = QUICK_MENU_SLOT_LAST + 1;   // [FIRST..LAST] used
@@ -151,6 +160,7 @@ struct QuickMenuAction
     bool              open_page = false;     // go to `page` (◀ back to the list too)
     QuickMenuPage     page = QuickMenuPage::list;
     GuestWindowAction guest;                 // KICK / BAN (guest_window_apply takes it, under the network lock)
+    uint32_t          config_tab = UINT32_MAX;   // with `config`: open CORE CONFIGURATION on this part (CoreConfigTab)
 };
 
 // Opens on `slot` (the session's current slot), on its main list.
@@ -170,8 +180,8 @@ void quick_menu_draw(QuickMenu* menu, const QuickMenuState* state, RetroUiFont* 
 // controller that drives the UI): save / load the picked slot, as S / L.
 // Returns the press, or none when SAVE STATES isn't the page up.
 QuickMenuPress quick_menu_pad_button(const QuickMenu* menu, bool save);
-// BACK on a page inside it (SAVE STATES, REMOTE PLAY TOGETHER): back to its
-// list, true. False on the list (BACK closes the panel then).
+// BACK on a page inside it: back to its list, true. Option B's tabs aren't
+// pages: always false (BACK closes the panel).
 bool quick_menu_back(QuickMenu* menu);
 // Closes it (› or beside it), makes the picked slot the session's (F2 / F4
 // follow it), changes page and loads the slots' thumbnails and the big

@@ -10,6 +10,7 @@
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "core_config_window.h"   // CoreConfigTab: CONTROLS, SHADER, CORE OPTIONS open it there
 #include "state_undo.h"
 #include "ui_toolkit.h"
 
@@ -24,6 +25,26 @@ constexpr float NUMBER_GAP = 2.0f;
 constexpr float PICTURE_MIN_HEIGHT = 40.0f;
 constexpr uint32_t SLOT_UNREADABLE_FACE = 0xFF5A2424u;   // an unreadable slot's number
 constexpr float TEXT_LINE = 10.0f;                       // a line of dim text in the list
+
+// Option B: the tabs' strip down the panel's left edge, a glyph each.
+constexpr float STRIP_WIDTH = 24.0f;         // retro pixels (touch: wider)
+constexpr float STRIP_WIDTH_TOUCH = 28.0f;
+constexpr float TAB_HEIGHT = 20.0f;
+constexpr float TAB_HEIGHT_TOUCH = 24.0f;
+constexpr uint32_t GLYPH_SIZE = 9;           // a glyph is 9 x 9 retro pixels
+
+// The tabs' glyphs, drawn for piccolo ('#' lit), in QuickMenuPage's order.
+static const char* const GLYPHS[static_cast<uint32_t>(QuickMenuPage::count)][GLYPH_SIZE] = {
+    {"..#......", "..##.....", "..###....", "..####...", "..#####..", "..####...", "..###....", "..##.....", "..#......"},
+    {"####.####", "#..#.#..#", "####.####", ".........", "####.####", "#..#.#..#", "####.####", ".........", "........."},
+    {".##...##.", "#..#.#..#", "#..#.#..#", ".##...##.", ".........", "####.####", "#..#.#..#", "#..#.#..#", "........."},
+    {"..#####..", ".#..#..#.", "#..#.#..#", "#########", "#..#.#..#", "#########", "#..#.#..#", ".#..#..#.", "..#####.."},
+    {"....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##.", ".#.....#."},
+    {"#########", "#.#####.#", "#.#####.#", ".#######.", "..#####..", "...###...", "....#....", "...###...", "..#####.."},
+    {"...###...", "...#.#...", "...#.#...", "####.####", "#.......#", "####.####", "...#.#...", "...#.#...", "...###..."},
+    {"#########", "#.......#", "#.#####.#", "#.......#", "#.#####.#", "#.......#", "#########", "...###...", ".#######."},
+    {".#.......", "#########", ".#.......", ".....#...", "#########", ".....#...", "..#......", "#########", "..#......"},
+};
 
 // ---------------------------------------------------------------------------
 // State
@@ -170,6 +191,16 @@ static void running_text(const QuickMenuState* state, char* out, size_t out_size
     }
 }
 
+// Two items share a row when both labels fit in half of it; otherwise
+// (option B's narrow column on a phone) they stack.
+static bool pair_fits(const TouchUi* ui, const char* first, const char* second, float half)
+{
+    float widest = touch_ui_text_width(ui, first, TouchText::normal);
+    float other = touch_ui_text_width(ui, second, TouchText::normal);
+    widest = other > widest ? other : widest;
+    return widest + 8.0f <= half;
+}
+
 // One item of the list (a whole row, or half of a pair).
 static bool item(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, const char* id, float x, float y,
                  float width, const SidePanelItem* entry)
@@ -207,33 +238,29 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         SidePanelItem quick_save;
         quick_save.label = piccolo_text(strings, Str::quick_menu_quick_save);
         quick_save.help = piccolo_text(strings, Str::quick_menu_quick_save_help);
-        if (item(ui, menu, frame, "##quick_save", x, y, half, &quick_save))
+        bool side_by_side = pair_fits(ui, quick_save.label, piccolo_text(strings, Str::quick_menu_quick_load), half);
+        float pair_width = side_by_side ? half : width;
+        quick_save.centered = side_by_side;
+        if (item(ui, menu, frame, "##quick_save", x, y, pair_width, &quick_save))
         {
             action->press = QuickMenuPress::quick_save;
         }
+        if (!side_by_side)
+        {
+            y += step;
+        }
         SidePanelItem quick_load;
         quick_load.label = piccolo_text(strings, Str::quick_menu_quick_load);
-        quick_load.enabled = menu->slots[QUICK_SLOT].used;   // as LOAD: nothing to load from an empty slot
+        quick_load.enabled = menu->slots[QUICK_SLOT].used;
+        quick_load.centered = side_by_side;   // as LOAD: nothing to load from an empty slot
         quick_load.help = piccolo_text(strings, quick_load.enabled ? Str::quick_menu_quick_load_help
                                                                    : Str::quick_menu_quick_load_empty);
-        if (item(ui, menu, frame, "##quick_load", x + width - half, y, half, &quick_load))
+        if (item(ui, menu, frame, "##quick_load", x + width - pair_width, y, pair_width, &quick_load))
         {
             action->press = QuickMenuPress::quick_load;
         }
         y += step;
     }
-
-    SidePanelItem states;
-    states.label = piccolo_text(strings, Str::quick_menu_tab_states);
-    states.help = piccolo_text(strings, Str::quick_menu_states_help);
-    states.opens = true;
-    states.detail = state->latest < QUICK_MENU_SLOTS ? state->labels[state->latest] : nullptr;
-    if (item(ui, menu, frame, "##states", x, y, width, &states))
-    {
-        action->open_page = true;
-        action->page = QuickMenuPage::states;
-    }
-    y += step;
 
     SidePanelItem dvr;
     dvr.label = piccolo_text(strings, Str::quick_menu_dvr);
@@ -256,57 +283,24 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     SidePanelItem soft;
     soft.label = piccolo_text(strings, Str::quick_menu_reset);
     soft.help = piccolo_text(strings, Str::quick_menu_reset_help);
-    if (item(ui, menu, frame, "##soft_reset", x, y, half, &soft))
-    {
-        action->press = QuickMenuPress::soft_reset;
-    }
     SidePanelItem hard;
     hard.label = piccolo_text(strings, Str::quick_menu_hard_reset);
     hard.help = piccolo_text(strings, Str::quick_menu_hard_reset_help);
-    if (item(ui, menu, frame, "##hard_reset", x + width - half, y, half, &hard))
+    bool resets_side_by_side = pair_fits(ui, soft.label, hard.label, half);
+    float resets_width = resets_side_by_side ? half : width;
+    soft.centered = resets_side_by_side;
+    hard.centered = resets_side_by_side;
+    if (item(ui, menu, frame, "##soft_reset", x, y, resets_width, &soft))
     {
-        action->press = QuickMenuPress::hard_reset;
+        action->press = QuickMenuPress::soft_reset;
     }
-    y += step;
-
-    SidePanelItem remote;
-    remote.label = piccolo_text(strings, Str::quick_menu_remote);
-    remote.help = piccolo_text(strings, Str::quick_menu_remote_help);
-    remote.opens = true;
-    if (item(ui, menu, frame, "##remote", x, y, width, &remote))
+    if (!resets_side_by_side)
     {
-        action->open_page = true;
-        action->page = QuickMenuPage::remote;
-    }
-    y += step;
-
-    // What will live here, greyed until it exists (Andrés, 2026-12-01: so the
-    // list is as long as it will be).
-    const char* not_yet = piccolo_text(strings, Str::quick_menu_not_yet);
-    const bool shown[3] = {QUICK_MENU_SHOW_NETPLAY, QUICK_MENU_SHOW_CHEATS, QUICK_MENU_SHOW_ACHIEVEMENTS};
-    const Str names[3] = {Str::quick_menu_netplay, Str::quick_menu_cheats, Str::quick_menu_achievements};
-    const char* ids[3] = {"##netplay", "##cheats", "##achievements"};
-    for (uint32_t i = 0; i < 3; i++)
-    {
-        if (!shown[i])
-        {
-            continue;
-        }
-        SidePanelItem later;
-        later.label = piccolo_text(strings, names[i]);
-        later.help = not_yet;
-        later.enabled = false;
-        item(ui, menu, frame, ids[i], x, y, width, &later);
         y += step;
     }
-
-    SidePanelItem config;
-    config.label = piccolo_text(strings, Str::quick_menu_config);
-    config.help = piccolo_text(strings, Str::quick_menu_config_help);
-    config.opens = true;
-    if (item(ui, menu, frame, "##config", x, y, width, &config))
+    if (item(ui, menu, frame, "##hard_reset", x + width - resets_width, y, resets_width, &hard))
     {
-        action->press = QuickMenuPress::config;   // a MAIN MENU window: QUICK MENU closes
+        action->press = QuickMenuPress::hard_reset;
     }
     y += step;
 
@@ -320,6 +314,133 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     }
     y += step;
     return y;
+}
+
+// A tab: its name, its help, and whether it's there and usable.
+struct TabInfo
+{
+    Str  name;
+    Str  help;
+    bool shown;
+    bool enabled;
+};
+
+static TabInfo tab_info(QuickMenuPage page)
+{
+    switch (page)
+    {
+    case QuickMenuPage::list:
+        return {Str::quick_menu_tab_game, Str::quick_menu_tab_game_help, true, true};
+    case QuickMenuPage::states:
+        return {Str::quick_menu_tab_states, Str::quick_menu_states_help, true, true};
+    case QuickMenuPage::remote:
+        return {Str::quick_menu_remote, Str::quick_menu_remote_help, true, true};
+    case QuickMenuPage::netplay:
+        return {Str::quick_menu_netplay, Str::quick_menu_not_yet, QUICK_MENU_SHOW_NETPLAY, false};
+    case QuickMenuPage::cheats:
+        return {Str::quick_menu_cheats, Str::quick_menu_not_yet, QUICK_MENU_SHOW_CHEATS, false};
+    case QuickMenuPage::achievements:
+        return {Str::quick_menu_achievements, Str::quick_menu_not_yet, QUICK_MENU_SHOW_ACHIEVEMENTS, false};
+    case QuickMenuPage::controls:
+        return {Str::quick_menu_tab_controls, Str::quick_menu_tab_config_help, true, true};
+    case QuickMenuPage::shader:
+        return {Str::quick_menu_tab_shader, Str::quick_menu_tab_config_help, true, true};
+    case QuickMenuPage::options:
+        return {Str::quick_menu_tab_options, Str::quick_menu_tab_config_help, true, true};
+    case QuickMenuPage::count:
+        break;
+    }
+    return {Str::quick_menu_tab_game, Str::quick_menu_tab_game_help, false, false};
+}
+
+// A glyph, its top left at (x, y), in `argb`.
+static void draw_glyph(const TouchUi* ui, QuickMenuPage page, float x, float y, uint32_t argb)
+{
+    const char* const* rows = GLYPHS[static_cast<uint32_t>(page)];
+    for (uint32_t row = 0; row < GLYPH_SIZE; row++)
+    {
+        for (uint32_t column = 0; column < GLYPH_SIZE; column++)
+        {
+            if (rows[row][column] == '#')
+            {
+                touch_ui_rect(ui, x + static_cast<float>(column), y + static_cast<float>(row), 1.0f, 1.0f, argb);
+            }
+        }
+    }
+}
+
+// The strip of tabs down the panel's left edge, from `top`: a glyph each,
+// the open one lit with a bar at its left. A tab opens on the first tap (a
+// tab does nothing to the game); a greyed one says NOT YET.
+static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame,
+                       float top, float strip_width, QuickMenuAction* action)
+{
+    const RetroUiPalette* palette = &ui->palette;
+    float tab_height = state->touch ? TAB_HEIGHT_TOUCH : TAB_HEIGHT;
+    touch_ui_rect(ui, frame->x, top, strip_width, frame->list_bottom - top, palette->field_face);
+    float y = top + SIDE_PANEL_GAP;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count); i++)
+    {
+        QuickMenuPage page = static_cast<QuickMenuPage>(i);
+        TabInfo info = tab_info(page);
+        if (!info.shown)
+        {
+            continue;
+        }
+        bool open = page == menu->page;
+        char id[16];
+        std::snprintf(id, sizeof(id), "##tab%u", i);
+        SidePanelItem tab;
+        tab.label = "";
+        tab.name = piccolo_text(state->strings, info.name);
+        tab.help = piccolo_text(state->strings, info.help);
+        tab.enabled = info.enabled;
+        tab.style = TouchButton::plain;   // no face: the strip is the background
+        tab.first_tap_acts = true;
+        if (open)
+        {
+            touch_ui_rect(ui, frame->x, y, strip_width, tab_height, palette->panel_face);
+            touch_ui_rect(ui, frame->x, y, 2.0f, tab_height, palette->highlight);
+        }
+        if (side_panel_item(ui, &menu->panel, frame, id, frame->x, y, strip_width, tab_height, &tab))
+        {
+            action->open_page = true;
+            action->page = page;
+        }
+        uint32_t color = !info.enabled ? palette->text_disabled : open ? palette->text_highlight : palette->text;
+        float glyph = static_cast<float>(GLYPH_SIZE);
+        draw_glyph(ui, page, std::floor(frame->x + (strip_width - glyph) * 0.5f), std::floor(y + (tab_height - glyph) * 0.5f),
+                   color);
+        y += tab_height + SIDE_PANEL_GAP * 0.5f;
+    }
+}
+
+// A tab whose part isn't there yet.
+static float draw_not_yet(const TouchUi* ui, const QuickMenuState* state, float x, float y)
+{
+    touch_ui_text(ui, x, y, piccolo_text(state->strings, Str::quick_menu_not_yet), ui->palette.text_disabled,
+                  TouchText::normal);
+    return y + TEXT_LINE + SIDE_PANEL_GAP;
+}
+
+// CONTROLS, SHADER, CORE OPTIONS: CORE CONFIGURATION opened on that part.
+static float draw_config_tab(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame,
+                             float x, float width, float y, uint32_t config_tab, QuickMenuAction* action)
+{
+    float height = touch_ui_text_wrapped(ui, x, y, width, piccolo_text(state->strings, Str::quick_menu_tab_config_help),
+                                         ui->palette.text_disabled, TouchText::normal);
+    y += height + SIDE_PANEL_GAP;
+    SidePanelItem open;
+    open.label = piccolo_text(state->strings, Str::core_config_title);
+    open.help = piccolo_text(state->strings, Str::quick_menu_config_help);
+    open.opens = true;
+    open.focus_now = true;
+    if (item(ui, menu, frame, "##config", x, y, width, &open))
+    {
+        action->press = QuickMenuPress::config;
+        action->config_tab = config_tab;
+    }
+    return y + SIDE_PANEL_ROW + SIDE_PANEL_GAP;
 }
 
 // The picked slot's picture, `width` across, at most `height` tall: the one
@@ -451,6 +572,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
         entry.name = state->slot_names[slot];   // the help bar's name: SLOT 3 (it keeps the pointer past this loop)
         entry.help = slot_help;
         entry.chosen = slot == menu->slot;
+        entry.centered = true;
         entry.first_tap_acts = true;
         entry.focus_now = slot == menu->slot;
         entry.face = info->used ? 0u : info->unreadable ? SLOT_UNREADABLE_FACE : ui->palette.field_face;
@@ -466,6 +588,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     const StateSlotInfo* info = &menu->slots[menu->slot];
     SidePanelItem save;
     save.label = piccolo_text(strings, Str::quick_menu_save);
+    save.centered = true;
     save.help = piccolo_text(strings, Str::quick_menu_save_help);
     if (item(ui, menu, frame, "##save", x, y, half, &save))
     {
@@ -473,6 +596,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     }
     SidePanelItem load;
     load.label = piccolo_text(strings, Str::quick_menu_load);
+    load.centered = true;
     load.enabled = info->used;
     load.help = piccolo_text(strings, info->used         ? Str::quick_menu_load_help
                                       : info->unreadable ? Str::quick_menu_load_unreadable
@@ -486,6 +610,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     // The undos (Andrés, 2026-11-26): the picked slot's last save, the last state load.
     SidePanelItem undo_save;
     undo_save.label = piccolo_text(strings, Str::quick_menu_undo_save);
+    undo_save.centered = true;
     undo_save.enabled = menu->undo[menu->slot];
     undo_save.help = piccolo_text(strings, undo_save.enabled ? Str::quick_menu_undo_save_help : Str::quick_menu_undo_save_none);
     if (item(ui, menu, frame, "##undo_save", x, y, half, &undo_save))
@@ -494,6 +619,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     }
     SidePanelItem undo_load;
     undo_load.label = piccolo_text(strings, Str::quick_menu_undo_load);
+    undo_load.centered = true;
     undo_load.enabled = state->undo_load;
     undo_load.help = piccolo_text(strings, undo_load.enabled ? Str::quick_menu_undo_load_help : Str::quick_menu_undo_load_none);
     if (item(ui, menu, frame, "##undo_load", x + width - half, y, half, &undo_load))
@@ -549,9 +675,11 @@ static float draw_remote(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
             kick.label = piccolo_text(strings, Str::guests_kick);
             kick.help = piccolo_text(strings, Str::guests_kick_tip);
             kick.focus_now = first;
+            kick.centered = true;
             SidePanelItem ban;
             ban.label = piccolo_text(strings, Str::guests_ban);
             ban.help = piccolo_text(strings, Str::guests_ban_tip);
+            ban.centered = true;
             bool kicked = item(ui, menu, frame, kick_id, x, y, half, &kick);
             bool banned = item(ui, menu, frame, ban_id, x + width - half, y, half, &ban);
             if (kicked || banned)
@@ -643,10 +771,30 @@ void quick_menu_draw(QuickMenu* menu, const QuickMenuState* state, RetroUiFont* 
     {
         action->closed = true;
     }
-    Str title = menu->page == QuickMenuPage::states   ? Str::quick_menu_tab_states
-              : menu->page == QuickMenuPage::remote   ? Str::guests_title
-                                                      : Str::quick_menu_title;
-    TouchSidebarTap tap = side_panel_header(&ui, &frame, piccolo_text(strings, title), menu->page != QuickMenuPage::list);
+    // LB / RB (PAGE UP / DOWN): the next or previous tab that's there and usable.
+    uint32_t usable[static_cast<uint32_t>(QuickMenuPage::count)] = {};
+    int usable_count = 0;
+    int current = 0;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count); i++)
+    {
+        TabInfo info = tab_info(static_cast<QuickMenuPage>(i));
+        if (info.shown && info.enabled)
+        {
+            if (static_cast<QuickMenuPage>(i) == menu->page)
+            {
+                current = usable_count;
+            }
+            usable[usable_count] = i;
+            usable_count++;
+        }
+    }
+    int next = retro_ui_tab_switch(current, usable_count);
+    if (next >= 0)
+    {
+        action->open_page = true;
+        action->page = static_cast<QuickMenuPage>(usable[next]);
+    }
+    TouchSidebarTap tap = side_panel_header(&ui, &frame, piccolo_text(strings, tab_info(menu->page).name), false);
     if (tap == TouchSidebarTap::back)
     {
         action->open_page = true;
@@ -657,20 +805,38 @@ void quick_menu_draw(QuickMenu* menu, const QuickMenuState* state, RetroUiFont* 
         action->closed = true;
     }
 
-    float y = side_panel_list_begin(&ui, &menu->panel, &frame, side_panel_top(&ui));
-    float x = frame.x + SIDE_PANEL_MARGIN;
-    float width = frame.width - 2.0f * SIDE_PANEL_MARGIN;
-    if (menu->page == QuickMenuPage::states)
+    float top = side_panel_top(&ui);
+    float strip = state->touch ? STRIP_WIDTH_TOUCH : STRIP_WIDTH;
+    draw_strip(&ui, menu, state, &frame, top, strip, action);
+    float y = side_panel_list_begin(&ui, &menu->panel, &frame, top);
+    float x = frame.x + strip + SIDE_PANEL_MARGIN;
+    float width = frame.width - strip - 2.0f * SIDE_PANEL_MARGIN;
+    switch (menu->page)
     {
+    case QuickMenuPage::states:
         y = draw_states(&ui, menu, state, &frame, x, width, y, action);
-    }
-    else if (menu->page == QuickMenuPage::remote)
-    {
+        break;
+    case QuickMenuPage::remote:
         y = draw_remote(&ui, menu, state, &frame, x, width, y, action);
-    }
-    else
-    {
+        break;
+    case QuickMenuPage::netplay:
+    case QuickMenuPage::cheats:
+    case QuickMenuPage::achievements:
+        y = draw_not_yet(&ui, state, x, y);
+        break;
+    case QuickMenuPage::controls:
+        y = draw_config_tab(&ui, menu, state, &frame, x, width, y, static_cast<uint32_t>(CoreConfigTab::controls), action);
+        break;
+    case QuickMenuPage::shader:
+        y = draw_config_tab(&ui, menu, state, &frame, x, width, y, static_cast<uint32_t>(CoreConfigTab::shader), action);
+        break;
+    case QuickMenuPage::options:
+        y = draw_config_tab(&ui, menu, state, &frame, x, width, y, static_cast<uint32_t>(CoreConfigTab::options), action);
+        break;
+    case QuickMenuPage::list:
+    case QuickMenuPage::count:
         y = draw_list(&ui, menu, state, &frame, x, width, y, action);
+        break;
     }
     side_panel_list_end(&ui, &menu->panel, &frame, y);
     side_panel_help_bar(&ui, &menu->panel, &frame, piccolo_text(strings, Str::quick_menu_touch_idle));
@@ -695,13 +861,8 @@ QuickMenuPress quick_menu_pad_button(const QuickMenu* menu, bool save)
 
 bool quick_menu_back(QuickMenu* menu)
 {
-    if (!menu->open || menu->page == QuickMenuPage::list)
-    {
-        return false;
-    }
-    menu->page = QuickMenuPage::list;
-    menu->page_changed = true;
-    return true;
+    (void)menu;
+    return false;   // tabs, not pages: BACK closes the panel
 }
 
 // ---------------------------------------------------------------------------

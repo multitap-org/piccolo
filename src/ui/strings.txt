@@ -330,6 +330,7 @@ quick_menu_slot_help = PICK THIS SLOT. 0 IS THE QUICK SLOT.
 quick_menu_latest = LATEST
 quick_menu_unreadable_long = THIS STATE CAN'T BE READ.
 quick_menu_tab_game = GAME
+quick_menu_tab_game_help = RESUME, THE QUICK SLOT, GAME DVR, SCREENSHOT, THE RESETS, CLOSE GAME.
 quick_menu_tab_config_help = OPENS CORE CONFIGURATION ON THIS PART.
 status_no_core_for_file = NO CORE FOUND FOR THIS FILE TYPE
 
