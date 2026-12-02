@@ -606,13 +606,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     // QUICK MENU's presses: the actions it shares with the GAME menu are the
     // same functions; what stays up afterwards is QUICK MENU's own.
-    QuickMenuPress quick_press = actions->quick.press;
-    if (quick_press == QuickMenuPress::none)
-    {
-        quick_press = app->modes.quick_pad_press;   // X / Y on SAVE STATES
-    }
-    app->modes.quick_pad_press = QuickMenuPress::none;
-    switch (quick_press)
+    switch (actions->quick.press)
     {
     case QuickMenuPress::save:
     {
@@ -673,11 +667,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_enter_game(app);
         break;
     case QuickMenuPress::resume:
-        // Straight back to the game, running: the player's own pause too (B3).
-        if (app->ui.user_paused)
-        {
-            toggle_user_pause(app);
-        }
+        // Straight back to the game, running: leaving lifts the player's own pause too (B3, ui_mode.cpp).
         app_enter_game(app);
         break;
     case QuickMenuPress::remote_open:

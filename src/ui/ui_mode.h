@@ -92,6 +92,7 @@ struct UiState
     UiMode   grab_mode = UiMode::main_menu;    // its owner...
     UiWindow grab_window = UiWindow::none;     // ...and MAIN MENU's window that took it (none: the mode itself)
     bool     user_paused = false;              // the USER pause cause: only the user lifts it
+    bool     user_pause_lifted = false;        // leaving QUICK MENU lifted it (the app shows PLAY and clears this)
     uint32_t changes = 0;                      // counts mode changes
 };
 
@@ -103,6 +104,8 @@ void ui_game_stopped(UiState* state);
 // The transitions. True when the mode (or the widget) changed. Entering a
 // mode closes what the old one had open (MAIN MENU's stack, the widget).
 // GAME and the widgets need a running game (refused otherwise).
+// From QUICK MENU to GAME, however it closes, the USER pause is lifted: leaving
+// it always resumes (Andrés, 2026-12-02). Other windows leave it as it is.
 bool ui_enter_game(UiState* state);
 bool ui_enter_widget(UiState* state, UiWidget widget);
 bool ui_enter_main_menu(UiState* state);

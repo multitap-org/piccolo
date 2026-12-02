@@ -27,15 +27,17 @@
 // DOWN) change tabs from anywhere; the d-pad's left enters the strip. CONTROLS,
 // SHADER and CORE OPTIONS open CORE CONFIGURATION on that part.
 //
-// RESUME goes straight back to the game, running: it also lifts the player's
-// own pause (PAUSE), so one press always plays (B3). BACK (Esc, B, ›, a tap
-// beside the panel) only closes it: a pause of the player's stays
-// (QUICK_MENU_BACK_RESUMES flips that; app_ui_modes.cpp).
+// Leaving it always resumes the game, however it closes (Andrés, 2026-12-02:
+// "salir del menú es un resume forzoso"): RESUME, BACK (Esc, B), ›, a tap
+// beside it. The player's own pause (PAUSE) is lifted too; ui_mode.cpp does it.
 //
-// SAVE STATES opens on the slot saved last. The keyboard: 0-9 pick a slot, S
-// saves, L loads; a gamepad: X saves, Y loads (QUICK_MENU_PAD_SAVE_LOAD).
-// A / Enter on a slot only picks it, so a state is never overwritten by
-// accident.
+// SAVE STATES opens on the slot saved last. A press (A, Enter, a tap) on a
+// number only picks it, so a state is never overwritten by accident; A or
+// Enter held on it saves into it. The keyboard: 1-9 pick, S saves, L loads.
+// A slot that can't be read says so and can be saved over, not loaded.
+//
+// The arrows and the d-pad: side_panel.h (LEFT: the neighbour, then the open
+// tab; RIGHT: the list; UP / DOWN stay in their column).
 //
 // Split like every window: quick_menu_update reads the slots and
 // quick_menu_state fills what the panel shows (no GUI), quick_menu_draw
@@ -57,18 +59,17 @@ struct AppShell;
 
 // Each choice Andrés may flip after trying it (2026-12-01).
 constexpr bool QUICK_MENU_QUICK_SLOTS_ON_LIST = true;    // QUICK SAVE / QUICK LOAD on the main list
-constexpr bool QUICK_MENU_PAD_SAVE_LOAD = true;          // X / Y save / load the picked slot on SAVE STATES
 constexpr bool QUICK_MENU_TOUCH_RESUME_FIRST_TAP = true; // touch: RESUME acts on the first tap (BACK and › always do)
-constexpr bool QUICK_MENU_BACK_RESUMES = false;          // BACK also lifts the player's pause, as RESUME
 // Placeholders, so the list is as long as it will be: greyed, IN DEVELOPMENT.
 constexpr bool QUICK_MENU_SHOW_NETPLAY = true;
 constexpr bool QUICK_MENU_SHOW_CHEATS = true;
 constexpr bool QUICK_MENU_SHOW_ACHIEVEMENTS = true;
 
-// piccolo's savestate slots, 0..9 (host-libretro takes any number: the
-// range is piccolo's). The quick slot, 0: QUICK SAVE / QUICK LOAD (the GAME
+// piccolo's savestate slots to pick from, 1..9 (host-libretro takes any
+// number: the range is piccolo's); the quick slot isn't picked (Andrés,
+// 2026-12-02). The quick slot, 0: QUICK SAVE / QUICK LOAD (the GAME
 // menu's and QUICK MENU's) save and load it whatever slot is selected.
-constexpr uint32_t QUICK_MENU_SLOT_FIRST = 0;
+constexpr uint32_t QUICK_MENU_SLOT_FIRST = 1;
 constexpr uint32_t QUICK_MENU_SLOT_LAST = 9;
 constexpr uint32_t QUICK_SLOT = 0;
 
@@ -118,6 +119,7 @@ struct QuickMenu
     uint32_t      slot = QUICK_MENU_SLOT_FIRST;   // the selected slot
     StateSlotInfo slots[QUICK_MENU_SLOTS] = {};
     bool          undo[QUICK_MENU_SLOTS] = {};   // the slot has an undo (UNDO SAVE), read with `slots`
+    bool          focus_tabs = false;    // MENU > DEBUG: opens with the focus on the open tab
     bool          refresh = true;   // read the slots again on the next update
     bool          pick_latest = false;   // SAVE STATES just opened: pick the slot saved last once they're read
     SidePanel     panel;
@@ -176,10 +178,6 @@ void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Locali
 // Draws the panel while open.
 void quick_menu_draw(QuickMenu* menu, const QuickMenuState* state, RetroUiFont* pixel_font, int32_t scale,
                      QuickMenuAction* action);
-// A gamepad's X / Y on SAVE STATES (app_input.cpp reads them from the
-// controller that drives the UI): save / load the picked slot, as S / L.
-// Returns the press, or none when SAVE STATES isn't the page up.
-QuickMenuPress quick_menu_pad_button(const QuickMenu* menu, bool save);
 // BACK on a page inside it: back to its list, true. Option B's tabs aren't
 // pages: always false (BACK closes the panel).
 bool quick_menu_back(QuickMenu* menu);

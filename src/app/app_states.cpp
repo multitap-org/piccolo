@@ -219,7 +219,15 @@ void save_state_on_exit(App* app)
     LibretroHost* host = app->session.host;
     ContinueRecord record = {};
     record.saved = ContinueSaved::off;
-    if (settings_get_bool(&app->settings, PICCOLO_SAVESTATE_ON_EXIT))
+    bool unreadable = host_fs_access(path) == HostFsAccess::unreadable;
+    if (unreadable)
+    {
+        // Protected, as the game's save file: nobody asked for this one to be
+        // written, so what can't be read isn't written over (Andrés, 2026-12-02).
+        record.saved = ContinueSaved::no_states;
+        SDL_Log("Save state on exit: %s is there but unreadable, not saving over it", path);
+    }
+    else if (settings_get_bool(&app->settings, PICCOLO_SAVESTATE_ON_EXIT))
     {
         size_t size = libretro_host_state_size(host);
         std::vector<uint8_t> state;   // once, as the game closes: not a hot path

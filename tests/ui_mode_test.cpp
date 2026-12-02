@@ -254,8 +254,55 @@ static void test_derive()
     check(!state.user_paused && ui_derive(&state, &facts).pause == 0, "derive: nothing runs: no pause, USER forgotten");
 }
 
+// Leaving QUICK MENU for the game lifts the player's pause, however it closes
+// (every way ends in ui_enter_game); other windows don't.
+static void test_quick_menu_resumes()
+{
+    UiState state = {};
+    UiFacts facts = {};
+    facts.pause_in_menu = true;
+    ui_game_started(&state);
+    state.user_paused = true;
+    ui_enter_widget(&state, UiWidget::quick_menu);
+    check(state.user_paused && ui_derive(&state, &facts).pause == (ui_pause_bit(UiPause::menu) | ui_pause_bit(UiPause::user)),
+          "quick menu: paused by the player, opening keeps it");
+    ui_enter_game(&state);
+    check(!state.user_paused && state.user_pause_lifted && ui_derive(&state, &facts).pause == 0,
+          "quick menu: leaving resumes, the player's pause too, and says so");
+
+    state.user_pause_lifted = false;
+    ui_enter_widget(&state, UiWidget::quick_menu);
+    ui_enter_game(&state);
+    check(!state.user_pause_lifted, "quick menu: nothing lifted without a pause");
+
+    ui_enter_widget(&state, UiWidget::quick_menu);
+    state.user_paused = true;   // the PAUSE hotkey with it up
+    UiBackFacts back = {};
+    check(ui_back(&state, &back) == UiBack::close_widget, "quick menu: BACK closes it");
+    ui_enter_game(&state);
+    check(!state.user_paused, "quick menu: paused with it up, BACK resumes");
+
+    // Another window opened from it isn't leaving to the game: the pause stays.
+    state.user_paused = true;
+    ui_enter_widget(&state, UiWidget::quick_menu);
+    ui_push_window(&state, UiWindow::core_config);
+    check(state.user_paused, "quick menu: CORE CONFIGURATION opened from it keeps the pause");
+    ui_enter_game(&state);
+    check(state.user_paused, "main menu: leaving it keeps the player's pause");
+    ui_enter_widget(&state, UiWidget::ports);
+    ui_enter_game(&state);
+    check(state.user_paused, "another widget: keeps the player's pause");
+
+    // Other causes aren't the menu's to lift.
+    ui_enter_widget(&state, UiWidget::quick_menu);
+    ui_enter_game(&state);
+    facts.background = true;
+    check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::background), "quick menu: other causes stay");
+}
+
 int main()
 {
+    test_quick_menu_resumes();
     test_transitions();
     test_back();
     test_back_loose_windows();

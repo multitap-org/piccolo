@@ -8,6 +8,7 @@
 
 #include "app_shell.h"
 #include "piccolo_text.h"
+#include "input_hold.h"   // INPUT_LONG_PRESS_MS
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "core_config_window.h"   // CoreConfigTab: CONTROLS, SHADER, CORE OPTIONS open it there
@@ -19,10 +20,11 @@ constexpr uint32_t THUMBNAIL_CAPACITY = 1024;
 // The big picture scaled up: never more than this across or down.
 constexpr uint32_t PREVIEW_CAPACITY = 4096;
 
-// SAVE STATES: the slot numbers, a row of ten; a picture shorter than this
-// isn't drawn (a phone on its side: one line says what the slot holds).
+// SAVE STATES: the slot numbers, a row of nine; the picture is never shorter
+// than this.
 constexpr float NUMBER_GAP = 2.0f;
 constexpr float PICTURE_MIN_HEIGHT = 40.0f;
+constexpr float PICTURE_LONG_TEXT_HEIGHT = 56.0f;   // shorter: an unreadable slot says ERROR only
 constexpr uint32_t SLOT_UNREADABLE_FACE = 0xFF5A2424u;   // an unreadable slot's number
 constexpr float TEXT_LINE = 10.0f;                       // a line of dim text in the list
 
@@ -253,8 +255,9 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         quick_load.label = piccolo_text(strings, Str::quick_menu_quick_load);
         quick_load.enabled = menu->slots[QUICK_SLOT].used;
         quick_load.centered = side_by_side;   // as LOAD: nothing to load from an empty slot
-        quick_load.help = piccolo_text(strings, quick_load.enabled ? Str::quick_menu_quick_load_help
-                                                                   : Str::quick_menu_quick_load_empty);
+        quick_load.help = piccolo_text(strings, quick_load.enabled                  ? Str::quick_menu_quick_load_help
+                                             : menu->slots[QUICK_SLOT].unreadable ? Str::quick_menu_load_unreadable
+                                                                                  : Str::quick_menu_quick_load_empty);
         if (item(ui, menu, frame, "##quick_load", x + width - pair_width, y, pair_width, &quick_load))
         {
             action->press = QuickMenuPress::quick_load;
@@ -377,8 +380,7 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
 {
     const RetroUiPalette* palette = &ui->palette;
     float tab_height = state->touch ? TAB_HEIGHT_TOUCH : TAB_HEIGHT;
-    touch_ui_rect(ui, frame->x, top, strip_width, frame->list_bottom - top, palette->field_face);
-    float y = top + SIDE_PANEL_GAP;
+    float y = side_panel_strip_begin(ui, &menu->panel, frame, top, strip_width) + SIDE_PANEL_GAP;
     for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count); i++)
     {
         QuickMenuPage page = static_cast<QuickMenuPage>(i);
@@ -397,12 +399,14 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         tab.enabled = info.enabled;
         tab.style = TouchButton::plain;   // no face: the strip is the background
         tab.first_tap_acts = true;
+        tab.open_tab = open;
+        tab.focus_now = open && menu->focus_tabs;
         if (open)
         {
-            touch_ui_rect(ui, frame->x, y, strip_width, tab_height, palette->panel_face);
-            touch_ui_rect(ui, frame->x, y, 2.0f, tab_height, palette->highlight);
+            touch_ui_rect(ui, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, palette->panel_face);
+            touch_ui_rect(ui, frame->x + 1.0f, y, 2.0f, tab_height, palette->highlight);
         }
-        if (side_panel_item(ui, &menu->panel, frame, id, frame->x, y, strip_width, tab_height, &tab))
+        if (side_panel_item(ui, &menu->panel, frame, id, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, &tab))
         {
             action->open_page = true;
             action->page = page;
@@ -413,6 +417,8 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
                    color);
         y += tab_height + SIDE_PANEL_GAP * 0.5f;
     }
+    side_panel_strip_end(ui, &menu->panel, frame, strip_width, y);
+    menu->focus_tabs = false;
 }
 
 // A tab whose part isn't there yet.
@@ -455,6 +461,7 @@ static float draw_picture(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
     float box_width = 0.0f;
     float box_height = 0.0f;
     fit_picture(width, height, aspect, &box_width, &box_height);
+    touch_ui_push_clip(ui, x, y, width, box_height);   // nothing on it runs past it
     touch_ui_rect(ui, x, y, width, box_height, 0xFF000000u);
     float picture_x = std::floor(x + (width - box_width) * 0.5f);
     float scale = static_cast<float>(ui->scale);
@@ -481,9 +488,20 @@ static float draw_picture(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
     float line = touch_ui_text_height(ui, TouchText::normal);
     if (state->when[0] != '\0')
     {
-        char when[64];
-        std::snprintf(when, sizeof(when), "%s %u \xC2\xB7 %s", piccolo_text(state->strings, Str::quick_menu_slot), menu->slot,
+        // The most that fits: the slot and its date, the slot and its time or
+        // day, or the slot alone.
+        char full[64];
+        std::snprintf(full, sizeof(full), "%s %u \xC2\xB7 %s", piccolo_text(state->strings, Str::quick_menu_slot), menu->slot,
                       state->when);
+        const char* when = full;
+        if (touch_ui_text_width(ui, when, TouchText::normal) + 2.0f * pad > width)
+        {
+            when = state->labels[menu->slot];
+        }
+        if (touch_ui_text_width(ui, when, TouchText::normal) + 2.0f * pad > width)
+        {
+            when = state->numbers[menu->slot];
+        }
         float text_width = touch_ui_text_width(ui, when, TouchText::normal);
         touch_ui_rect(ui, x, y + box_height - line - 2.0f * pad, text_width + 2.0f * pad, line + 2.0f * pad, 0xC0000000u);
         touch_ui_text(ui, x + pad, y + box_height - line - pad, when, palette->text, TouchText::normal);
@@ -499,37 +517,22 @@ static float draw_picture(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
     {
         const char* empty = piccolo_text(state->strings, info->unreadable ? Str::quick_menu_unreadable_long
                                                                            : Str::quick_menu_empty);
+        float room = width - 2.0f * pad;
+        // Two lines at most of the long text; a small picture says ERROR only.
+        if (info->unreadable && (touch_ui_text_wrapped_height(ui, room, empty, TouchText::normal) > 2.0f * line + 1.0f ||
+                                 box_height < PICTURE_LONG_TEXT_HEIGHT))
+        {
+            empty = piccolo_text(state->strings, Str::quick_menu_unreadable);
+        }
         uint32_t color = info->unreadable ? 0xFFFF9A8Au : palette->text_disabled;
         float text_width = touch_ui_text_width(ui, empty, TouchText::normal);
-        float text_x = text_width < width ? std::floor(x + (width - text_width) * 0.5f) : x + pad;
-        touch_ui_text_wrapped(ui, text_x, std::floor(y + (box_height - line) * 0.5f), width - 2.0f * pad, empty, color,
+        float text_height = touch_ui_text_wrapped_height(ui, room, empty, TouchText::normal);
+        float text_x = text_width < room ? std::floor(x + (width - text_width) * 0.5f) : x + pad;
+        touch_ui_text_wrapped(ui, text_x, std::floor(y + (box_height - text_height) * 0.5f), room, empty, color,
                               TouchText::normal);
     }
-    return box_height;
-}
-
-// The picked slot in one line, when there's no room for its picture.
-static void draw_slot_line(const TouchUi* ui, const QuickMenu* menu, const QuickMenuState* state, float x, float y,
-                           float width)
-{
-    const StateSlotInfo* info = &menu->slots[menu->slot];
-    char line[128];
-    if (info->used)
-    {
-        std::snprintf(line, sizeof(line), "%s %u \xC2\xB7 %s", piccolo_text(state->strings, Str::quick_menu_slot), menu->slot,
-                      state->when);
-    }
-    else
-    {
-        std::snprintf(line, sizeof(line), "%s %u \xC2\xB7 %s", piccolo_text(state->strings, Str::quick_menu_slot), menu->slot,
-                      piccolo_text(state->strings, info->unreadable ? Str::quick_menu_unreadable : Str::quick_menu_empty));
-    }
-    touch_ui_rect(ui, x, y, width, SIDE_PANEL_ROW, ui->palette.field_face);
-    touch_ui_push_clip(ui, x, y, width, SIDE_PANEL_ROW);
-    uint32_t color = !info->used && info->unreadable ? 0xFFFF9A8Au : ui->palette.text;
-    touch_ui_text(ui, x + 4.0f, touch_ui_centered_text_y(ui, y, SIDE_PANEL_ROW, TouchText::normal), line, color,
-                  TouchText::normal);
     touch_ui_pop_clip();
+    return box_height;
 }
 
 // SAVE STATES: the picture, the slot numbers, SAVE / LOAD, the undos.
@@ -545,23 +548,15 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     float room = frame->list_bottom - y - rest;
     float tallest = width * 3.0f / 4.0f;
     float height = room < tallest ? room : tallest;
-    if (height >= PICTURE_MIN_HEIGHT)
-    {
-        y += draw_picture(ui, menu, state, x, y, width, height) + SIDE_PANEL_GAP;
-    }
-    else
-    {
-        menu->preview_width = 0.0f;
-        draw_slot_line(ui, menu, state, x, y, width);
-        y += step;
-    }
+    height = height < PICTURE_MIN_HEIGHT ? PICTURE_MIN_HEIGHT : height;   // shorter than that, the page scrolls
+    y += draw_picture(ui, menu, state, x, y, width, height) + SIDE_PANEL_GAP;
 
-    // The numbers: lit when the slot holds a state, red when it can't be
-    // read, outlined when picked. Picking isn't an action: one tap does it,
-    // and the keyboard's or gamepad's focus picks too.
-    float number = std::floor((width - NUMBER_GAP * static_cast<float>(QUICK_MENU_SLOTS - 1)) /
-                              static_cast<float>(QUICK_MENU_SLOTS));
-    const char* slot_help = piccolo_text(strings, Str::quick_menu_slot_help);
+    // The numbers, as wide as the picture: lit when the slot holds a state,
+    // red when it can't be read, outlined when picked. A press picks (touch:
+    // one tap), so nothing is overwritten by accident; A or Enter held saves
+    // into it. The quick slot isn't one of them.
+    const float slot_count = static_cast<float>(QUICK_MENU_SLOT_LAST - QUICK_MENU_SLOT_FIRST + 1);
+    const char* slot_help = piccolo_text(strings, state->touch ? Str::quick_menu_slot_help_touch : Str::quick_menu_slot_help);
     for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
         const StateSlotInfo* info = &menu->slots[slot];
@@ -575,12 +570,21 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
         entry.centered = true;
         entry.first_tap_acts = true;
         entry.focus_now = slot == menu->slot;
+        entry.hold_ms = state->touch ? 0 : static_cast<uint32_t>(INPUT_LONG_PRESS_MS);
         entry.face = info->used ? 0u : info->unreadable ? SLOT_UNREADABLE_FACE : ui->palette.field_face;
-        float slot_x = x + static_cast<float>(slot) * (number + NUMBER_GAP);
-        bool picked = side_panel_item(ui, &menu->panel, frame, id, slot_x, y, number, SIDE_PANEL_ROW, &entry);
-        if (picked || (frame->input == SidePanelInput::nav && side_panel_last_focused()))
+        // Whole pixels, the first at the picture's left edge and the last at its right.
+        float index = static_cast<float>(slot - QUICK_MENU_SLOT_FIRST);
+        float left = std::floor(index * (width + NUMBER_GAP) / slot_count);
+        float right = std::floor((index + 1.0f) * (width + NUMBER_GAP) / slot_count) - NUMBER_GAP;
+        bool picked = side_panel_item(ui, &menu->panel, frame, id, x + left, y, right - left, SIDE_PANEL_ROW, &entry);
+        bool held = side_panel_last_held(frame);
+        if (picked || held)
         {
             menu->slot = slot;
+        }
+        if (held)
+        {
+            action->press = QuickMenuPress::save;
         }
     }
     y += step;
@@ -712,8 +716,7 @@ static float draw_remote(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     return y;
 }
 
-// The keys of SAVE STATES: 0-9 pick a slot, S saves, L loads (the keyboard;
-// a gamepad's X / Y come through quick_menu_pad_button).
+// The keyboard's keys on SAVE STATES: 1-9 pick a slot, S saves, L loads.
 static void handle_keys(QuickMenu* menu, const QuickMenuState* state, QuickMenuAction* action)
 {
     if (state->touch || menu->page != QuickMenuPage::states || ui_toolkit_wants_text())
@@ -846,19 +849,6 @@ void quick_menu_draw(QuickMenu* menu, const QuickMenuState* state, RetroUiFont* 
     action->slot_picked = menu->slot != slot_before;
 }
 
-QuickMenuPress quick_menu_pad_button(const QuickMenu* menu, bool save)
-{
-    if (!QUICK_MENU_PAD_SAVE_LOAD || !menu->open || menu->page != QuickMenuPage::states)
-    {
-        return QuickMenuPress::none;
-    }
-    if (save)
-    {
-        return QuickMenuPress::save;
-    }
-    return menu->slots[menu->slot].used ? QuickMenuPress::load : QuickMenuPress::none;
-}
-
 bool quick_menu_back(QuickMenu* menu)
 {
     (void)menu;
@@ -957,9 +947,13 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
         }
         menu->pick_latest = false;
     }
-    if (action->slot_picked || menu->open)
+    bool used = action->press == QuickMenuPress::save || action->press == QuickMenuPress::load ||
+                action->press == QuickMenuPress::undo_save;
+    if (action->slot_picked || used)
     {
-        session->state_slot = menu->slot;   // F2 / F4 follow the picked slot
+        // F2 / F4 follow the picked slot. Only looking at the page changes
+        // nothing: they stay on the quick slot until a slot is picked or used.
+        session->state_slot = menu->slot;
     }
     if (menu->open)
     {

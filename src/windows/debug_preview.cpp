@@ -355,7 +355,7 @@ static bool is_quick(DebugPreview which)
 {
     return which == DebugPreview::quick_menu || which == DebugPreview::quick_menu_states ||
            which == DebugPreview::quick_menu_unreadable || which == DebugPreview::quick_menu_remote ||
-           which == DebugPreview::quick_menu_touch;
+           which == DebugPreview::quick_menu_touch || which == DebugPreview::quick_menu_tabs;
 }
 
 // QUICK MENU with a fake game's slots: the quick slot and 1, 3, 5 used (3
@@ -380,6 +380,11 @@ static void show_quick(DebugPreviews* previews, DebugPreview which)
     menu->slots[4].unreadable = true;
     menu->undo[1] = true;
     previews->quick_touch = which == DebugPreview::quick_menu_touch;
+    menu->focus_tabs = which == DebugPreview::quick_menu_tabs;
+    if (menu->focus_tabs)
+    {
+        menu->page = QuickMenuPage::options;   // the last one: a short window scrolls to it
+    }
     if (which == DebugPreview::quick_menu_states)
     {
         menu->page = QuickMenuPage::states;

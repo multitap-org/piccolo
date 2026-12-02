@@ -133,24 +133,6 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
 
 // --- Gamepads in the UI -----------------------------------------------------
 
-// The top face button (Y on an Xbox pad) of the controller that drives the
-// UI, held now. No interface action has it, so it's read from SDL by position.
-static bool ui_gamepad_top_button(App* app, const InputFrame* frame)
-{
-    if (frame->ui_gamepad >= 0)
-    {
-        app->input_state.ui_gamepad_last = frame->ui_gamepad;   // the controller that drove the UI last
-    }
-    int32_t controller = app->input_state.ui_gamepad_last;
-    if (controller < 0 || static_cast<size_t>(controller) >= app->input.controllers.size())
-    {
-        return false;
-    }
-    uint32_t device_id = app->input.controllers[static_cast<size_t>(controller)].device_id;
-    SDL_Gamepad* gamepad = input_sdl_gamepad(&app->input_state.input_sdl, device_id);
-    return gamepad != nullptr && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_NORTH);
-}
-
 static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, bool ui_up)
 {
     const InputFrame* frame = source_frame;
@@ -203,10 +185,6 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         if (quick_menu_up(app))
         {
             // Held on the QUICK MENU: straight back to the game, from any page.
-            if (QUICK_MENU_BACK_RESUMES && app->ui.user_paused)
-            {
-                toggle_user_pause(app);
-            }
             app_enter_game(app);
         }
         else
@@ -224,24 +202,6 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
     {
         app->share.pad_mark = true;
-    }
-    // QUICK MENU > SAVE STATES: X (the left face button, OPEN MENU's, which
-    // does nothing over the panel) saves the picked slot, Y (the top one, read
-    // from the controller that drives the UI) loads it (Andrés, 2026-12-01).
-    if (ui_up && quick_menu_up(app) && !ui_toolkit_wants_text())
-    {
-        bool save = frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)] &&
-                    !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)];
-        bool load_down = ui_gamepad_top_button(app, frame);
-        bool load = load_down && !app->input_state.ui_top_down;
-        app->input_state.ui_top_down = load_down;
-        QuickMenuPress press = save ? quick_menu_pad_button(&app->modes.quick_menu, true)
-                             : load ? quick_menu_pad_button(&app->modes.quick_menu, false)
-                                    : QuickMenuPress::none;
-        if (press != QuickMenuPress::none)
-        {
-            app->modes.quick_pad_press = press;
-        }
     }
     // OPEN MENU (Y on a gamepad, START too on a RetroPad device): the menu
     // bar's first menu, when the bar is up and nothing else is open on top of it.

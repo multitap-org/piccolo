@@ -21,7 +21,6 @@ struct AppModes
     uint32_t    ui_changes_seen = 0;               // ui.changes already followed (ui_follow_changes)
     UiWidget    ui_widget_applied = UiWidget::none; // the widget the windows were last set up for
     QuickMenu quick_menu;              // F1 while a game runs: the actions (a window widget)
-    QuickMenuPress quick_pad_press = QuickMenuPress::none;   // X / Y on SAVE STATES this frame (app_input.cpp)
     CoreConfigWindow core_config;      // CORE CONFIGURATION: the core's options, controls, shader (a MAIN MENU window)
     BindCapture remap_capture;         // ...its remap view's SET / BIND ALL in progress
     MacroRecorder macro_recorder;      // ...its macro editor's recording

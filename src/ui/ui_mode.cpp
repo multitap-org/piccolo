@@ -13,6 +13,11 @@ static bool change_mode(UiState* state, UiMode mode, UiWidget widget)
     {
         state->window_count = 0;   // MAIN MENU's windows close with it
     }
+    if (state->mode == UiMode::widget && state->widget == UiWidget::quick_menu && mode == UiMode::game && state->user_paused)
+    {
+        state->user_paused = false;   // leaving QUICK MENU always resumes
+        state->user_pause_lifted = true;
+    }
     state->mode = mode;
     state->widget = widget;
     state->grab = UiGrab::none;
