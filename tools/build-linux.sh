@@ -6,7 +6,7 @@
 #   tools/build-linux.sh                  Release, installed
 #   tools/build-linux.sh --deps           first install the packages (apt, sudo)
 #   tools/build-linux.sh --debug          Debug with warnings as errors (local-builds/debug/)
-#   tools/build-linux.sh --test           also run the tests (ctest)
+#   tools/build-linux.sh --test           also build and run the tests (ctest)
 #   tools/build-linux.sh --no-librashader skip librashader (no Rust needed)
 #   tools/build-linux.sh --no-update      build what's here, without pulling first
 #
@@ -80,7 +80,8 @@ for tool in git cmake ninja cc c++; do
 done
 
 cd "$(dirname "$0")/.."
-src_dir=$(pwd)
+src_dir=$(pwd -P)
+cd "$src_dir"   # the real path: entered through a symlink, CMake would see other paths and rebuild everything
 
 # The branch checked out, brought up to date first: fast-forwarded to its
 # upstream, never merged or rebased. A detached HEAD or a branch with no
@@ -197,7 +198,13 @@ else
 fi
 
 echo "== piccolo: $build_type in $build_dir, installed to $piccolo_dir"
+# Building the tests takes a while: only with --test.
+build_tests=OFF
+if [ "$run_tests" = 1 ]; then
+    build_tests=ON
+fi
 cmake -S . -B "$build_dir" -G Ninja \
+    -DMULTITAP_BUILD_TESTS="$build_tests" \
     -DCMAKE_BUILD_TYPE="$build_type" \
     -DMULTITAP_WARNINGS_AS_ERRORS="$warnings_as_errors" \
     -DMULTITAP_PICCOLO_DIR="$piccolo_dir" \
