@@ -300,8 +300,42 @@ static void test_quick_menu_resumes()
     check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::background), "quick menu: other causes stay");
 }
 
+// REMOTE PLAY TOGETHER from QUICK MENU (LINK AND SETTINGS): as from MAIN MENU.
+static void test_loose_window_from_quick_menu()
+{
+    UiFacts facts = {};
+    facts.pause_in_menu = true;
+    UiState from_bar = {};
+    ui_game_started(&from_bar);
+    ui_enter_main_menu(&from_bar);
+    ui_open_loose_window(&from_bar);
+
+    UiState state = {};
+    ui_game_started(&state);
+    ui_enter_widget(&state, UiWidget::quick_menu);
+    check(ui_open_loose_window(&state), "loose window: opening it from QUICK MENU changes the mode");
+    check(state.mode == UiMode::main_menu && state.widget == UiWidget::none, "loose window: QUICK MENU is closed");
+    check(state.mode == from_bar.mode && state.widget == from_bar.widget, "loose window: the same as from MAIN MENU");
+    UiDerived derived = ui_derive(&state, &facts);
+    check(derived.pause == ui_pause_bit(UiPause::menu) && derived.interface_layer,
+          "loose window: the game is paused and the window has the input");
+    UiBackFacts back = {};
+    back.loose_window = true;
+    check(ui_back(&state, &back) == UiBack::close_loose_window, "loose window: BACK closes it");
+    back.loose_window = false;
+    check(ui_back(&state, &back) == UiBack::to_game, "loose window: closed, MAIN MENU is there and BACK goes to the game");
+    ui_enter_game(&state);
+    check(ui_derive(&state, &facts).pause == 0, "loose window: and the game runs");
+
+    state.user_paused = true;
+    ui_enter_widget(&state, UiWidget::quick_menu);
+    ui_open_loose_window(&state);
+    check(state.user_paused, "loose window: the player's own pause stays");
+}
+
 int main()
 {
+    test_loose_window_from_quick_menu();
     test_quick_menu_resumes();
     test_transitions();
     test_back();

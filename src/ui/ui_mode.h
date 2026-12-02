@@ -110,6 +110,12 @@ bool ui_enter_game(UiState* state);
 bool ui_enter_widget(UiState* state, UiWidget widget);
 bool ui_enter_main_menu(UiState* state);
 
+// A window outside MAIN MENU's stack opens (REMOTE PLAY TOGETHER): MAIN MENU is
+// under it, whatever opened it. Over QUICK MENU instead, that menu stayed on top
+// with the input, and closing it left the window over the running game.
+// True when the mode changed.
+bool ui_open_loose_window(UiState* state);
+
 // MAIN MENU's stack. Pushing enters MAIN MENU (from any mode); a window
 // already open moves to the top. Removing keeps MAIN MENU (the bar alone).
 void     ui_push_window(UiState* state, UiWindow window);

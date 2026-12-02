@@ -687,10 +687,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_enter_game(app);
         break;
     case QuickMenuPress::remote_open:
-        // As from the main menu: QUICK MENU closes and the main menu (which keeps
-        // the game paused and gives the window the input) is under the window.
-        app_enter_main_menu(app);
-        open_guest_window(app);   // TOOLS > REMOTE PLAY
+        open_guest_window(app);   // TOOLS > REMOTE PLAY (QUICK MENU closes)
         break;
     case QuickMenuPress::dvr:
         open_game_dvr(app);   // a window widget: it replaces the QUICK MENU

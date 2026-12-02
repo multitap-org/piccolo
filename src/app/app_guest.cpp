@@ -1,6 +1,7 @@
 // REMOTE PLAY's guest links: the link, its card on the beacon, the window.
 
 #include "app_guest.h"
+#include "app_ui_modes.h"
 
 #include "app.h"
 
@@ -79,6 +80,8 @@ void open_guest_window(App* app)
         guest_session_title(app->game.game_name, app->game.core_name, session->title);
         guest_capture(app);
     }
+    ui_open_loose_window(&app->ui);   // from QUICK MENU too: that closes
+    ui_follow_changes(app);
     guest_window_open(&app->guest.guest_window);
 }
 

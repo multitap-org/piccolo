@@ -67,6 +67,11 @@ bool ui_enter_main_menu(UiState* state)
     return change_mode(state, UiMode::main_menu, UiWidget::none);
 }
 
+bool ui_open_loose_window(UiState* state)
+{
+    return ui_enter_main_menu(state);
+}
+
 bool ui_window_open(const UiState* state, UiWindow window)
 {
     for (uint32_t i = 0; i < state->window_count; i++)
