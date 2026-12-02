@@ -17,9 +17,9 @@
 //   | [SCREENSHOT               ] |
 //   | [SOFT RESET ][HARD RESET  ] |
 //   | [REMOTE PLAY TOGETHER    >] |   a page: the guests, KICK / BAN
-//   | [NETPLAY                  ] |   greyed: NOT YET (QUICK_MENU_SHOW_NETPLAY)
-//   | [CHEATS                   ] |   greyed: NOT YET (QUICK_MENU_SHOW_CHEATS)
-//   | [ACHIEVEMENTS             ] |   greyed: NOT YET (QUICK_MENU_SHOW_ACHIEVEMENTS)
+//   | [NETPLAY                  ] |   greyed: IN DEVELOPMENT (QUICK_MENU_SHOW_NETPLAY)
+//   | [CHEATS                   ] |   greyed: IN DEVELOPMENT (QUICK_MENU_SHOW_CHEATS)
+//   | [ACHIEVEMENTS             ] |   greyed: IN DEVELOPMENT (QUICK_MENU_SHOW_ACHIEVEMENTS)
 //   | [CORE CONFIG             >] |   CORE CONFIGURATION (a MAIN MENU window: QUICK MENU closes)
 //   | [CLOSE GAME               ] |
 //   | RESUME: BACK TO THE GAME... |   the help bar (keyboard / gamepad, touch)
@@ -58,7 +58,7 @@ constexpr bool QUICK_MENU_QUICK_SLOTS_ON_LIST = true;    // QUICK SAVE / QUICK L
 constexpr bool QUICK_MENU_PAD_SAVE_LOAD = true;          // X / Y save / load the picked slot on SAVE STATES
 constexpr bool QUICK_MENU_TOUCH_RESUME_FIRST_TAP = true; // touch: RESUME acts on the first tap (BACK and › always do)
 constexpr bool QUICK_MENU_BACK_RESUMES = false;          // BACK also lifts the player's pause, as RESUME
-// Placeholders, so the list is as long as it will be: greyed, NOT YET.
+// Placeholders, so the list is as long as it will be: greyed, IN DEVELOPMENT.
 constexpr bool QUICK_MENU_SHOW_NETPLAY = true;
 constexpr bool QUICK_MENU_SHOW_CHEATS = true;
 constexpr bool QUICK_MENU_SHOW_ACHIEVEMENTS = true;
