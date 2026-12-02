@@ -40,6 +40,7 @@ struct MobileHome
 {
     bool    menu_open   = false;   // the ☰ sidebar over HOME
     int32_t submenu     = 0;       // 0: the menus' names; else the menu open (its index in the menus)
+    int32_t focus_menu = -1;   // the sidebar's list just came: 0 its first entry, or that menu's row (back from it)
     float   scroll      = 0.0f;    // HOME's list, retro pixels
     float   menu_scroll = 0.0f;    // the sidebar's
     TouchDrag drag;                // HOME's list

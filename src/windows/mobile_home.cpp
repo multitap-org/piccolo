@@ -74,8 +74,8 @@ static bool draw_empty(const TouchUi* ui, const Localization* strings, float x, 
     touch_ui_rect(ui, x, y, width, height, palette->panel_face);
     float inner_x = x + CARD_PADDING;
     float line = y + CARD_PADDING;
-    touch_ui_text(ui, inner_x, line, piccolo_text(strings, Str::mobile_no_games), palette->text_highlight, TouchText::big);
-    line += touch_ui_text_height(ui, TouchText::big) + 8.0f;
+    touch_ui_text(ui, inner_x, line, piccolo_text(strings, Str::mobile_no_games), palette->text_highlight, TouchText::normal);
+    line += touch_ui_text_height(ui, TouchText::normal) + 8.0f;
     touch_ui_text(ui, inner_x, line, piccolo_text(strings, Str::mobile_no_games_hint), palette->text_disabled,
                   TouchText::normal);
     line += touch_ui_text_height(ui, TouchText::normal) + 6.0f;
@@ -83,7 +83,7 @@ static bool draw_empty(const TouchUi* ui, const Localization* strings, float x, 
                   TouchText::normal);
     float button_y = y + height - CARD_PADDING - MAIN_BUTTON;
     return touch_ui_button(ui, "##empty_load", inner_x, button_y, width - 2.0f * CARD_PADDING, MAIN_BUTTON,
-                           piccolo_text(strings, Str::mobile_load_game), TouchButton::primary, TouchText::big);
+                           piccolo_text(strings, Str::mobile_load_game), TouchButton::primary, TouchText::normal);
 }
 
 // The games' list: one column upright, two sideways; scrolls when it doesn't fit.
@@ -279,7 +279,7 @@ static void draw_home(MobileHome* home, const TouchUi* ui, const MobileHomeState
     // With the CONTINUE card RESUME is the main action, not LOAD GAME.
     TouchButton load_style = state->card != nullptr ? TouchButton::normal : TouchButton::primary;
     if (touch_ui_button(ui, "##load_game", button_x, button_y, button_width, MAIN_BUTTON,
-                        piccolo_text(strings, Str::mobile_load_game), load_style, TouchText::big))
+                        piccolo_text(strings, Str::mobile_load_game), load_style, TouchText::normal))
     {
         action->picked = state->load_game_id;
     }
@@ -289,6 +289,18 @@ static void draw_home(MobileHome* home, const TouchUi* ui, const MobileHomeState
 // The ☰ sidebar: the menus' names, then one menu's items (Andrés,
 // 2026-11-25: "tap on game you get on the game menu and a back button to go
 // back to the list")
+
+// The sidebar's list just came: entry `which` (from 1; 0: RESUME, first when
+// it's there) takes the focus if it's the one asked for, or any when the first
+// is asked for.
+static void focus_entry(MobileHome* home, int32_t which)
+{
+    if (home->focus_menu == 0 || (home->focus_menu > 0 && home->focus_menu == which))
+    {
+        touch_ui_focus_next();
+        home->focus_menu = -1;
+    }
+}
 
 // A row with a name and ▶ at its right: opens that menu's items.
 static bool draw_menu_row(const TouchUi* ui, const char* id, const char* label, float x, float y, float width)
@@ -302,7 +314,7 @@ static bool draw_menu_row(const TouchUi* ui, const char* id, const char* label, 
 // One menu's items, a row each; a greyed item is drawn dim and takes no
 // taps; separators are a gap. Returns the y under them; *picked the tapped
 // item's id.
-static float draw_menu_items(const TouchUi* ui, const RetroUiMenu* menu, float x, float y, float width, int32_t* picked)
+static float draw_menu_items(MobileHome* home, const TouchUi* ui, const RetroUiMenu* menu, float x, float y, float width, int32_t* picked)
 {
     for (int32_t i = 0; i < menu->item_count; i++)
     {
@@ -319,6 +331,10 @@ static float draw_menu_items(const TouchUi* ui, const RetroUiMenu* menu, float x
         TouchRow row;
         row.name = label;
         row.enabled = item->enabled;
+        if (item->enabled)
+        {
+            focus_entry(home, i + 1);
+        }
         if (touch_ui_row(ui, id, x, y, width, MENU_ROW, &row) == TouchRowTap::row)
         {
             *picked = item->id;
@@ -373,6 +389,7 @@ static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeSt
         // like the others in the highlight color.
         if (state->menu_in_game)
         {
+            focus_entry(home, 0);
             if (touch_ui_button(&list_ui, "##menu_resume", x, y, row_width, MENU_ROW,
                                 piccolo_text(state->strings, Str::menu_resume), TouchButton::primary, TouchText::normal))
             {
@@ -385,6 +402,7 @@ static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeSt
         {
             char id[32];
             std::snprintf(id, sizeof(id), "##menu%d", static_cast<int>(m));
+            focus_entry(home, m);
             if (draw_menu_row(&list_ui, id, state->menus[m].label, x, y, row_width))
             {
                 action->open_submenu = m;
@@ -395,7 +413,7 @@ static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeSt
     else
     {
         int32_t picked = RETRO_UI_MENU_NONE;
-        y = draw_menu_items(&list_ui, &state->menus[open], x, y, row_width, &picked);
+        y = draw_menu_items(home, &list_ui, &state->menus[open], x, y, row_width, &picked);
         if (picked != RETRO_UI_MENU_NONE)
         {
             action->picked = picked;
@@ -423,6 +441,7 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
     uint64_t now_ms = SDL_GetTicks();
     if (state->menu_shown && !home->sidebar_was_shown)
     {
+        home->focus_menu = 0;
         touch_sidebar_open(&home->sidebar, now_ms);
     }
     home->sidebar_was_shown = state->menu_shown;
@@ -456,10 +475,12 @@ void mobile_home_apply(MobileHome* home, const MobileHomeAction* action, bool me
     if (action->open_submenu > 0)
     {
         home->submenu = action->open_submenu;
+        home->focus_menu = 0;   // its first entry, not the row the focus was on
         home->menu_scroll = 0.0f;
     }
     if (action->submenu_back)
     {
+        home->focus_menu = home->submenu;   // back on the menu it was in
         home->submenu = 0;
         home->menu_scroll = 0.0f;
     }

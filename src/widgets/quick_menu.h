@@ -5,7 +5,7 @@
 // edge over the game, the same on the desktop, a TV, a phone and the browser
 // (B19, Andrés 2026-12-01; mockup https://claude.ai/artifact/DDbbL7SGu1FMnC7w6xdUMn,
 // option B: vertical tabs, glyphs only). retroui's side panel draws it
-// (side_panel.h: how wide by the screen's shape, tooltips with the mouse, the
+// (side_panel.h: how wide by the screen's size, tooltips with the mouse, the
 // help bar with the keyboard or a gamepad, first tap picks and second tap uses
 // on touch).
 //

@@ -70,6 +70,7 @@ struct PortsWidgetState
 {
     PortsViewText text;          // the words, in the player's language
     bool          menu_shown = false;   // the tabs peek
+    bool          front = false;        // the tabs over every window (the phone's HOME covers the screen)
     bool          rows = false;         // the phone held upright: DEVICES has a row per port
     // The phone UI: DEVICES is tapped, so its help line is piccoletto's
     // (TAP A DEVICE TO MOVE IT, then TAP ITS NEW PORT), not the gamepad's.
@@ -93,7 +94,7 @@ struct PortsWidgetAction
 void ports_widget_state(PortsWidgetState* state, const Localization* strings, bool menu_shown, bool rows, bool touch,
                         uint64_t now_ms);
 
-// The tabs, behind every window.
+// The tabs, behind every window (`front`: over them).
 void ports_widget_draw_tabs(PortsWidget* widget, const PortsWidgetState* state, RetroUiFont* pixel_font, int32_t scale);
 
 // DEVICES: open (what's held now is ignored until let go), close.

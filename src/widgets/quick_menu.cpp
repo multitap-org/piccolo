@@ -213,6 +213,13 @@ static bool item(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, cons
     return side_panel_item(ui, &menu->panel, frame, id, x, y, width, SIDE_PANEL_ROW, entry);
 }
 
+// A text in as many lines as it needs (never cut). Returns the y under it.
+static float text_lines(const TouchUi* ui, const char* text, uint32_t color, float x, float width, float y)
+{
+    float height = touch_ui_text_wrapped(ui, x, y, width, text, color, TouchText::normal);
+    return y + (height > TEXT_LINE ? height : TEXT_LINE) + SIDE_PANEL_GAP;
+}
+
 // The main list. Returns the y under it.
 static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame,
                          float x, float width, float y, QuickMenuAction* action)
@@ -223,10 +230,7 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
 
     char running[600] = {};
     running_text(state, running, sizeof(running));
-    touch_ui_push_clip(ui, x, y, width, TEXT_LINE);
-    touch_ui_text(ui, x, y, running, ui->palette.text_disabled, TouchText::normal);
-    touch_ui_pop_clip();
-    y += TEXT_LINE + SIDE_PANEL_GAP;
+    y = text_lines(ui, running, ui->palette.text_disabled, x, width, y);
 
     SidePanelItem resume;
     resume.label = piccolo_text(strings, Str::quick_menu_resume);
@@ -497,16 +501,13 @@ static bool choice_item(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* fram
 // The list's title: the row it belongs to.
 static float picker_title(const TouchUi* ui, const char* title, float x, float width, float y)
 {
-    touch_ui_push_clip(ui, x, y, width, TEXT_LINE);
-    touch_ui_text(ui, x, y, title, ui->palette.text_disabled, TouchText::normal);
-    touch_ui_pop_clip();
-    return y + TEXT_LINE + SIDE_PANEL_GAP;
+    return text_lines(ui, title, ui->palette.text_disabled, x, width, y);
 }
 
 // A wrapped dim line.
 static float note(const TouchUi* ui, const char* text, float x, float width, float y)
 {
-    return y + touch_ui_text_wrapped(ui, x, y, width, text, ui->palette.text_disabled, TouchText::normal) + SIDE_PANEL_GAP;
+    return text_lines(ui, text, ui->palette.text_disabled, x, width, y);
 }
 
 // RESET, the list's last item: the value below applies again.
@@ -1113,10 +1114,7 @@ static float draw_remote(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
                 std::snprintf(who, sizeof(who), "%s \xC2\xB7 %s", guest->name[0] != '\0' ? guest->name : "?",
                               piccolo_text(strings, Str::guests_watch));
             }
-            touch_ui_push_clip(ui, x, y, width, TEXT_LINE);
-            touch_ui_text(ui, x, y, who, palette->text, TouchText::normal);
-            touch_ui_pop_clip();
-            y += TEXT_LINE + SIDE_PANEL_GAP;
+            y = text_lines(ui, who, palette->text, x, width, y);
             char kick_id[24];
             char ban_id[24];
             std::snprintf(kick_id, sizeof(kick_id), "##kick%u", peer);
@@ -1146,8 +1144,7 @@ static float draw_remote(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     if (shown == 0)
     {
         const char* none = piccolo_text(strings, state->remote_live ? Str::guests_none : Str::guests_no_link);
-        touch_ui_text(ui, x, y, none, palette->text_disabled, TouchText::normal);
-        y += TEXT_LINE + SIDE_PANEL_GAP;
+        y = text_lines(ui, none, palette->text_disabled, x, width, y);
     }
     SidePanelItem open;
     open.label = piccolo_text(strings, Str::quick_menu_remote_open);

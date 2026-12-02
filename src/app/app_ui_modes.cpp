@@ -560,6 +560,7 @@ static void do_back(App* app, UiBack back)
             close_loose_window(app);
             break;
         case UiBack::close_phone_submenu:
+            app->input_state.mobile_home.focus_menu = app->input_state.mobile_home.submenu;   // back on its row
             app->input_state.mobile_home.submenu = 0;
             app->input_state.mobile_home.menu_scroll = 0.0f;
             break;

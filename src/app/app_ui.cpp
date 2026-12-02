@@ -296,6 +296,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         phone_view(app, main_menu, &view->mobile_home);
     }
     ports_widget_state(&view->ports_tabs, &app->strings, view->menu_shown, false, false, SDL_GetTicks());
+    view->ports_tabs.front = app->phone_ui && main_menu;   // HOME and the pages are windows over the whole screen
     snow_fill(app, view);
     hud_fill(app, view);
     continue_card_view(app, view);
@@ -686,7 +687,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_enter_game(app);
         break;
     case QuickMenuPress::remote_open:
-        open_guest_window(app);   // TOOLS > REMOTE PLAY (a MAIN MENU window: QUICK MENU closes)
+        // As from the main menu: QUICK MENU closes and the main menu (which keeps
+        // the game paused and gives the window the input) is under the window.
+        app_enter_main_menu(app);
+        open_guest_window(app);   // TOOLS > REMOTE PLAY
         break;
     case QuickMenuPress::dvr:
         open_game_dvr(app);   // a window widget: it replaces the QUICK MENU

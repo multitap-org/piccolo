@@ -561,6 +561,10 @@ if(MULTITAP_BUILD_TESTS)
                          PASS_REGULAR_EXPRESSION "gl presets: all [0-9]+ load, run and come out even"
                          FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
+    # The main menu by keys: entering a submenu puts the focus on its first entry.
+    piccolo_add_test(menu_focus SOURCES tests/menu_focus_test.cpp src/windows/mobile_home.cpp LIBS piccolo_logic retroui
+                     SDL3::SDL3 PASS "menu focus: all checks passed")
+
     # The UI modes' pure core (ui_mode.h): modes, windows and widgets opening and closing, no GUI.
     piccolo_add_test(ui_mode SOURCES tests/ui_mode_test.cpp LIBS piccolo_logic)
 
