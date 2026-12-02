@@ -34,7 +34,8 @@ struct AppSettingsState
     CoreUpdater        core_updater;
     CoresWindow        cores_window;
     CoreUpdateAll      update_all;         // UPDATE ALL (stepped in app_ui.cpp while the window is open)
-    char        rewind_note[96] = {};  // SETTINGS > GENERAL: what AUTO chose for this game
+    char        rewind_note[96] = {};  // SETTINGS > GENERAL: what the rewind does now
+    char        rewind_memory[16] = {};   // ... what MEMORY's AUTO is
     NetWindow      net_window;         // SETTINGS > NETWORK between frames (the red question)
 };
 

@@ -42,8 +42,8 @@ static void press(DebugWindowAction* action, bool pressed, DebugWindowPress what
 static void draw_hud_widgets(DebugWindowAction* action)
 {
     static const char* const ICON_NAMES[DEBUG_WINDOW_ICON_COUNT] = {"PAUSED icon", "REWINDING icon", "PLAY icon",
-                                                                    "FAST FORWARD icon"};
-    static const char* const ICON_IDS[DEBUG_WINDOW_ICON_COUNT] = {"pause", "rewind", "play", "fast_forward"};
+                                                                    "FAST FORWARD icon", "NO INPUT icon"};
+    static const char* const ICON_IDS[DEBUG_WINDOW_ICON_COUNT] = {"pause", "rewind", "play", "fast_forward", "no_input"};
 
     press(action, retro_ui_button("Remap card: port 1's first controller"), DebugWindowPress::remap_card);
     for (uint32_t i = 0; i < DEBUG_WINDOW_ICON_COUNT; i++)
@@ -54,7 +54,7 @@ static void draw_hud_widgets(DebugWindowAction* action)
         }
         retro_ui_check(ICON_IDS[i], ICON_NAMES[i], &action->icons_forced[i]);
     }
-    press(action, retro_ui_button("PLAY icon as after PLAY FROM HERE (2.5 s)"), DebugWindowPress::play_from_here);
+    press(action, retro_ui_button("PLAY icon as after FORK FROM HERE (2.5 s)"), DebugWindowPress::play_from_here);
     press(action, retro_ui_button("DVR card: OFF"), DebugWindowPress::dvr_card_off);
     retro_ui_same_line();
     press(action, retro_ui_button("DVR card: NO SAVESTATES"), DebugWindowPress::dvr_card_unsupported);
@@ -98,6 +98,10 @@ static void draw_window_widgets(const DebugWindowState* state, DebugWindowAction
     press(action, retro_ui_button("DEVICES") && state->devices_available, DebugWindowPress::open_devices);
     retro_ui_same_line();
     press(action, retro_ui_button("DVR"), DebugWindowPress::open_dvr);
+    retro_ui_same_line();
+    retro_ui_begin_disabled(!state->measure_possible);
+    press(action, retro_ui_button("MEASURE AGAIN (10 s)"), DebugWindowPress::measure_again);
+    retro_ui_end_disabled();
     // Asked for by the game: they wait until the menu is closed.
     retro_ui_same_line();
     press(action, retro_ui_button("Text box") && state->text_box_allowed, DebugWindowPress::text_box);
@@ -230,6 +234,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "HOME, no games", DebugPreview::phone_home_empty, true);
     preview_button(action, "MENU over a game", DebugPreview::phone_menu, true);
     preview_button(action, "DVR", DebugPreview::phone_dvr, true);
+    preview_button(action, "DVR, FORK FROM HERE held", DebugPreview::phone_dvr_held, true);
     preview_button(action, "DEVICES", DebugPreview::devices, true);
     // The touch gamepad's pop-up (the pad itself shows only in a game).
     retro_ui_text("TOUCH GAMEPAD");

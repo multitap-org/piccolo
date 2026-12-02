@@ -78,8 +78,9 @@ struct SettingsWindowNotes
     uint32_t           audio_device_count = 0;
     const char*        audio_latency = "";  // the latency in use, for the Sound tab
     const char*        game_mode = "";      // GameMode's state, for the General tab
-    const char*        rewind_note = "";    // the running game's rewind: AUTO's choice, the mode now ("" = no game)
-    bool               rewind_known = false;   // the running game has AUTO's verdict (MEASURE AGAIN shows)
+    const char*        rewind_note = "";    // the running game's rewind: the mode now, or measuring ("" = no game)
+    const char*        rewind_memory = "";  // MEMORY's AUTO: how much it is ("" = MEMORY isn't AUTO)
+    bool               rewind_can_measure = false;   // AUTO measures the running game (MEASURE AGAIN shows)
 };
 
 constexpr uint32_t SETTINGS_FOLDER_COUNT = 5;   // CORES, SYSTEM, SAVES, STATES, SCREENSHOTS

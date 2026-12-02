@@ -344,6 +344,10 @@ uint32_t background_over_black(const RetroUiPalette* palette)
 
 uint32_t menu_backdrop(const App* app)
 {
+    if (rewind_measuring(app))
+    {
+        return 0;   // MEASURE AGAIN: the game alone
+    }
     RetroUiPalette palette = {};
     piccolo_settings_palette(&app->settings, &palette);
     uint32_t transparency = palette.background_transparency > 100 ? 100 : palette.background_transparency;
@@ -373,12 +377,19 @@ void hud_fill(App* app, UiView* view)
     hud_view_clear(&app->picture.hud);
     StateFacts facts = {};
     facts.paused = game_running(app) && app->session.paused;
-    facts.rewinding = app->game.dvr.open;
+    facts.rewinding = app->game.dvr.rewinding;   // (not the DVR: its strip says it)
+    uint64_t measure_left = 0;
+    if (app->game.measure_until_ms > now_ms)
+    {
+        measure_left = app->game.measure_until_ms - now_ms;
+    }
+    facts.no_input_ms = measure_left;
     facts.fast_forwarding = game_running(app) && core_session_fast_forwarding(&app->session);
     facts.played_from_ms = app->game.played_from_ms;
     facts.resumed_ms = app->game.resumed_ms;
     state_widget_add_hud(&app->picture.state_icons, &facts, &app->picture.hud, now_ms);
     dvr_widget_add_hud(&app->game.dvr, &app->picture.hud, now_ms);
+    state_widget_add_measure_card(&app->strings, measure_left, REWIND_MEASURE_MS, &app->picture.hud);
     remap_widget_add_hud(&app->input_state.remap_prompt, &app->input, &app->input_state.input_sdl, &app->files.layouts, &app->strings, &app->picture.hud, now_ms);
     guest_window_add_hud(&app->guest.session, &app->strings, &app->picture.hud, now_ms);
     pair_window_add_hud(&app->share.pair_window, &app->share.pairing, &app->strings, pair_request_in_game(app), &app->picture.hud, now_ms);

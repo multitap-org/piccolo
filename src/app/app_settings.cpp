@@ -31,6 +31,7 @@
 #include "net_trust.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "rewind_setup.h"
 #include "piccolo_version.h"
 #include "settings.h"
 #include "video_output.h"
@@ -218,9 +219,18 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     notes.audio_latency = audio_latency;
     dvr_widget_note(&app->game.rewind, &app->strings, app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note));
     notes.rewind_note = app->settings_state.rewind_note;
-    notes.rewind_known = settings_get_layer(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN) != nullptr;
-    // The mode the running game records in now: "CURRENT MODE: SCRUB"
-    // (Andrés, testing round 3; REWIND's header used to say it). Measuring or
+    // MEASURE AGAIN: while AUTO decides for the running game.
+    notes.rewind_can_measure = rewind_measure_possible(app);
+    const char* memory = settings_get(&app->settings, PICCOLO_REWIND_MEMORY, nullptr);
+    app->settings_state.rewind_memory[0] = '\0';
+    if (memory != nullptr && std::strcmp(memory, "auto") == 0)
+    {
+        std::snprintf(app->settings_state.rewind_memory, sizeof(app->settings_state.rewind_memory), "%llu MB",
+                      static_cast<unsigned long long>(rewind_setup_memory_megabytes(0, SDL_GetSystemRAM())));
+    }
+    notes.rewind_memory = app->settings_state.rewind_memory;
+    // The mode the running game records in now: "CONTINUOUS",
+    // on REWIND's own line (Andrés, 2026-12-02). Measuring or
     // no savestates: that note instead.
     if (game_running(app) && (app->game.rewind.state == CoreRewindState::off ||
                               app->game.rewind.state == CoreRewindState::scrub ||
@@ -235,9 +245,13 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         {
             mode = Str::value_rewind_snapshots;
         }
-        size_t used = std::strlen(app->settings_state.rewind_note);
-        std::snprintf(app->settings_state.rewind_note + used, sizeof(app->settings_state.rewind_note) - used, "%s%s %s", used > 0 ? " / " : "",
-                      piccolo_text(&app->strings, Str::rewind_note_current), piccolo_text(&app->strings, mode));
+        std::snprintf(app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note), "%s", piccolo_text(&app->strings, mode));
+    }
+    // (Only AUTO needs it: the other values say the mode themselves.)
+    const char* rewind_value = settings_get(&app->settings, PICCOLO_REWIND, nullptr);
+    if (rewind_value == nullptr || std::strcmp(rewind_value, "auto") != 0)
+    {
+        app->settings_state.rewind_note[0] = '\0';
     }
     Str game_mode = Str::game_mode_off;
     switch (app->game.game_mode.state)
@@ -399,11 +413,9 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     {
         search_frame_delay_again(app);
     }
-    // MEASURE AGAIN: AUTO forgets this game's verdict (measured at its next start).
     if (action->rewind_measure_again)
     {
-        settings_reset(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN);
-        save_settings(app);
+        rewind_measure_start(app);
     }
     // SAVE THEME: into themes/ in piccolo's folder, then listed in THEME.
     if (action->save_theme)

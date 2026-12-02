@@ -176,22 +176,18 @@ static void draw_game_folders(SettingsWindow* window, const SettingsUiContext* u
 }
 
 // REWIND, folded at first. Its header is just REWIND (testing round 3); what
-// runs now is the note under the rows.
+// runs now is the note on REWIND's own line (Andrés, 2026-12-02).
 static void draw_rewind(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
 {
     if (!settings_ui_section("rewind", piccolo_text(ui->strings, Str::section_rewind), nullptr, false))
     {
         return;
     }
-    settings_ui_row(ui, PICCOLO_REWIND, nullptr);
+    settings_ui_row_with_note(ui, PICCOLO_REWIND, state->notes.rewind_note, piccolo_text(ui->strings, Str::rewind_note_help));
     settings_ui_row(ui, PICCOLO_REWIND_LENGTH, nullptr);
     settings_ui_row(ui, PICCOLO_REWIND_SNAPSHOT_FREQUENCY, nullptr);
-    settings_ui_row(ui, PICCOLO_REWIND_MEMORY, nullptr);
-    if (state->notes.rewind_note != nullptr && state->notes.rewind_note[0] != '\0')
-    {
-        retro_ui_dim_text(state->notes.rewind_note, nullptr);
-    }
-    if (state->notes.rewind_known)
+    settings_ui_row_with_note(ui, PICCOLO_REWIND_MEMORY, state->notes.rewind_memory, nullptr);   // what AUTO is
+    if (state->notes.rewind_can_measure)
     {
         if (retro_ui_button(piccolo_text(ui->strings, Str::rewind_measure_again)))
         {
@@ -212,8 +208,7 @@ static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, co
     settings_ui_row(ui, PICCOLO_SAVESTATE_ON_EXIT, nullptr);
     if (state->game_mode_supported)   // Linux only: nothing to turn on elsewhere
     {
-        settings_ui_row(ui, PICCOLO_GAME_MODE, nullptr);
-        retro_ui_dim_text(state->notes.game_mode, nullptr);
+        settings_ui_row_with_note(ui, PICCOLO_GAME_MODE, state->notes.game_mode, nullptr);
     }
     settings_ui_row(ui, PICCOLO_SHOW_FPS, nullptr);
     settings_ui_row(ui, PICCOLO_SCREENSHOT_MODE, nullptr);

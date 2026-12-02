@@ -244,6 +244,7 @@ static bool app_frame(App* app)
         app->files.marker_options_changed = true;   // recorded in case this change brings the core down
         write_running_marker(app);
     }
+    rewind_measure_update(app);
     app_update_input(app);
     uint64_t frames_before = app->session.stats.frames;   // SHOW FPS counts what really ran (fast forward too)
     CoreSessionFrame ran = core_session_run_frame(&app->session, &app->shell, &app->input_state.cursor_input, game_has_keyboard(app));
@@ -267,7 +268,7 @@ static bool app_frame(App* app)
     // LEFT let go stayed "held" and the cursor kept stepping (Andrés,
     // 2026-11-22). It reads its keys in app_update_input, earlier this loop.
     bool minimized = (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_MINIMIZED) != 0;
-    bool frame_coming = game_running(app) && !app->session.paused && !app->game.dvr.open && !minimized;
+    bool frame_coming = game_running(app) && !app->session.paused && !app->game.dvr.open && !app->game.dvr.rewinding && !minimized;
     if (ran != CoreSessionFrame::skipped || !frame_coming)
     {
         input_devices_end_frame(&app->input.devices);

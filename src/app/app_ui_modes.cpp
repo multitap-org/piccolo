@@ -174,7 +174,7 @@ void cancel_grabs(App* app)
 
 // What changed hands: nothing held acts in the new mode (the key that did
 // it included), on the router's side and the toolkit's.
-static void release_input(App* app)
+void release_input(App* app)
 {
     input_hold_until_released(&app->input);
     cancel_grabs(app);
@@ -480,6 +480,7 @@ UiDerived app_derive(const App* app)
     facts.played_with_gamepad = app->game.played_with_gamepad;
     facts.gamepad_on_port = gamepad_on_a_port(app);
     facts.background = app->game.android_background;
+    facts.measuring = rewind_measuring(app);
     // A request pauses once its window shows (in the game it's a card first:
     // no pause until START held opens the window).
     facts.pairing_request = app->share.pairing.offer.request && app->share.pair_window.open;
@@ -639,6 +640,10 @@ void ui_do_back(App* app)
 // 2026-11-27 and 2026-12-01).
 void app_back_button(App* app)
 {
+    if (rewind_measuring(app))
+    {
+        return;   // no input is taken
+    }
     if (quick_menu_back_step(app))
     {
         return;

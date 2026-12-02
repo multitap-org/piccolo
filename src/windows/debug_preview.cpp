@@ -72,9 +72,15 @@ static void show_devices(DebugPreviews* previews)
     ports_view_open_board(view);
 }
 
-// The DVR's phone panel: SCRUB 27 s back, five pictures (not made: empty
-// cards), a kept lane from between the third and fourth.
-static void show_phone_dvr(DebugPreviews* previews)
+static bool is_phone_dvr(DebugPreview which)
+{
+    return which == DebugPreview::phone_dvr || which == DebugPreview::phone_dvr_held;
+}
+
+// The DVR's phone panel, 27 s back, five pictures (not made: empty cards),
+// another timeline leaving between the third and the fourth; `held`: FORK
+// FROM HERE part of the way.
+static void show_phone_dvr(DebugPreviews* previews, bool held)
 {
     DvrView* view = &previews->phone_dvr;
     *view = DvrView{};
@@ -88,10 +94,9 @@ static void show_phone_dvr(DebugPreviews* previews)
         std::snprintf(view->thumbs[i].label, sizeof(view->thumbs[i].label), "%s", labels[i]);
         view->thumbs[i].after = i > view->selected;
     }
-    view->lanes = true;
-    view->fork_at = 2.6f;
-    view->upper_end = 4.3f;
-    view->lower_end = 4.8f;
+    view->timelines = true;
+    view->fork_at = 2.8f;
+    view->fork_fill = held ? 0.6f : 0.0f;
 }
 
 // CORE MANAGER's CAN'T BE USED: one fake file per reason the catalog gives
@@ -591,9 +596,9 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         show_quick(previews, which);
     }
-    else if (which == DebugPreview::phone_dvr)
+    else if (is_phone_dvr(which))
     {
-        show_phone_dvr(previews);
+        show_phone_dvr(previews, which == DebugPreview::phone_dvr_held);
     }
     else if (which == DebugPreview::devices)
     {
@@ -632,7 +637,7 @@ bool debug_preview_shown(const DebugPreviews* previews)
 
 bool debug_preview_covers_screen(const DebugPreviews* previews)
 {
-    return is_phone(previews->shown) || previews->shown == DebugPreview::phone_dvr;
+    return is_phone(previews->shown) || is_phone_dvr(previews->shown);
 }
 
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
@@ -644,7 +649,7 @@ void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_op
         (file_manager_open && is_file_manager(shown)) ||
         (guest_open && is_guest(shown)) || (quick_open && is_quick(shown)) ||
         (settings_error_open && shown == DebugPreview::settings_error) ||
-        (devices_open && shown == DebugPreview::devices) || (dvr_open && shown == DebugPreview::phone_dvr) ||
+        (devices_open && shown == DebugPreview::devices) || (dvr_open && is_phone_dvr(shown)) ||
         (cores_open && shown == DebugPreview::cores_unusable))
     {
         debug_preview_end(previews);
@@ -718,19 +723,28 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         ports_widget_state(&view->devices, strings, false, phone_upright, phone_ui, SDL_GetTicks());
     }
     view->shown = previews->shown;
-    if (previews->shown == DebugPreview::phone_dvr)
+    if (is_phone_dvr(previews->shown))
     {
         DvrViewText* text = &view->dvr_text;
+        std::snprintf(view->dvr_words[0], sizeof(view->dvr_words[0]), piccolo_text(strings, Str::dvr_recorded), "4:12");
+        std::snprintf(view->dvr_words[1], sizeof(view->dvr_words[1]), piccolo_text(strings, Str::dvr_timeline), 1u);
+        std::snprintf(view->dvr_words[2], sizeof(view->dvr_words[2]), piccolo_text(strings, Str::dvr_hold_button),
+                      piccolo_text(strings, Str::dvr_fork_here));
+        std::snprintf(view->dvr_words[3], sizeof(view->dvr_words[3]), piccolo_text(strings, Str::dvr_hold_button),
+                      piccolo_text(strings, Str::dvr_resume_game));
         text->title = piccolo_text(strings, Str::dvr_title);
+        text->state = piccolo_text(strings, Str::dvr_state_paused);
         text->mode = piccolo_text(strings, Str::dvr_mode_scrub);
         text->readout = "-0:27.8";
-        text->exit = piccolo_text(strings, Str::dvr_back_to_now);
-        text->play_here = piccolo_text(strings, Str::dvr_play_here);
+        text->recorded = view->dvr_words[0];
+        text->timeline = view->dvr_words[1];
+        text->fork_tag = piccolo_text(strings, Str::dvr_fork_tag_2);
+        text->hold_fork = view->dvr_words[2];
+        text->hold_resume = view->dvr_words[3];
         text->watch = piccolo_text(strings, Str::dvr_watch);
         text->jump_back = piccolo_text(strings, Str::dvr_jump_back);
         text->jump_forward = piccolo_text(strings, Str::dvr_jump_forward);
-        text->lane_recorded = piccolo_text(strings, Str::dvr_tab_recorded);
-        text->lane_kept = piccolo_text(strings, Str::dvr_tab_kept);
+        text->switch_timeline = piccolo_text(strings, Str::dvr_hint_timeline);
     }
     if (is_phone(previews->shown))
     {
@@ -846,7 +860,7 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         ports_widget_draw_board(&previews->devices, &view->devices, pixel_font, scale, &actions->devices);
     }
-    else if (view->shown == DebugPreview::phone_dvr)
+    else if (is_phone_dvr(view->shown))
     {
         // At the phone's touch scale; the game's room is left empty.
         const ImGuiIO& io = ImGui::GetIO();
@@ -924,9 +938,8 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (previews->shown == DebugPreview::rotate && actions->rotate);
     // DEVICES: DONE ends it; a move is ignored (the pick still shows).
     closed = closed || (previews->shown == DebugPreview::devices && actions->devices.done);
-    // The DVR's: BACK TO NOW or PLAY FROM HERE ends it; the rest is ignored.
-    closed = closed || (previews->shown == DebugPreview::phone_dvr && (actions->dvr.action == DvrViewAction::back_to_now ||
-                                                                        actions->dvr.action == DvrViewAction::play_here));
+    // The DVR's: RESUME GAME or FORK FROM HERE touched ends it; the rest is ignored.
+    closed = closed || (is_phone_dvr(previews->shown) && actions->dvr.held != DvrViewAction::none);
     closed = closed || (is_phone(previews->shown) &&
                         (actions->phone.close_menu || actions->phone.picked != RETRO_UI_MENU_NONE || actions->phone.rotate));
     if (closed)
