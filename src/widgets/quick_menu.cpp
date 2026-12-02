@@ -223,7 +223,9 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
 
     char running[600] = {};
     running_text(state, running, sizeof(running));
+    touch_ui_push_clip(ui, x, y, width, TEXT_LINE);
     touch_ui_text(ui, x, y, running, ui->palette.text_disabled, TouchText::normal);
+    touch_ui_pop_clip();
     y += TEXT_LINE + SIDE_PANEL_GAP;
 
     SidePanelItem resume;
@@ -999,7 +1001,8 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     // one tap), so nothing is overwritten by accident; A or Enter held saves
     // into it. The quick slot isn't one of them.
     const float slot_count = static_cast<float>(QUICK_MENU_SLOT_LAST - QUICK_MENU_SLOT_FIRST + 1);
-    const char* slot_help = piccolo_text(strings, state->touch ? Str::quick_menu_slot_help_touch : Str::quick_menu_slot_help);
+    const char* slot_help = piccolo_text(strings, frame->input == SidePanelInput::touch ? Str::quick_menu_slot_help_touch
+                                                                                      : Str::quick_menu_slot_help);
     for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
         const StateSlotInfo* info = &menu->slots[slot];
@@ -1013,7 +1016,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
         entry.centered = true;
         entry.first_tap_acts = true;
         entry.focus_now = slot == menu->slot;
-        entry.hold_ms = state->touch ? 0 : static_cast<uint32_t>(INPUT_LONG_PRESS_MS);
+        entry.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);   // (keys and gamepads only)
         entry.face = info->used ? 0u : info->unreadable ? SLOT_UNREADABLE_FACE : ui->palette.field_face;
         // Whole pixels, the first at the picture's left edge and the last at its right.
         float index = static_cast<float>(slot - QUICK_MENU_SLOT_FIRST);
