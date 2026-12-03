@@ -81,6 +81,8 @@ enum class DebugPreview
     load_game_cores,           // ... its cores
     load_game_archive,         // ... an archive with several games: BROWSE ARCHIVE and the cores that take archives
     load_game_standalone,      // ... STANDALONE CORES
+    image_settings,            // IMAGE SETTINGS, no game
+    image_settings_off,        // ... with COLOR and GEOMETRY off
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
     rotate,                    // ROTATE during play (rotate_widget.h): the chip after the phone was turned
     cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED

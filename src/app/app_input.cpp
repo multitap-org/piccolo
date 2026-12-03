@@ -131,6 +131,8 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
 
 // --- Gamepads in the UI -----------------------------------------------------
 
+static bool drives_ui(const App* app, int32_t controller);
+
 static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, bool ui_up)
 {
     const InputFrame* frame = source_frame;
@@ -197,6 +199,20 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     {
         app->share.pad_mark = true;
     }
+    // IMAGE SETTINGS on top: OPEN MENU's button held shows the original
+    // picture; the RetroPad's X puts what has the focus back.
+    ImageWindow* image = &app->settings_state.settings_window.image;
+    bool image_up = ui_up && ui_top(&app->ui) == UiLayer::image_settings && !ui_toolkit_has_popup();
+    image->pad_original = image_up && frame->gamepad_held[static_cast<uint32_t>(InputAction::ui_open_menu)];
+    bool reset = false;
+    for (size_t c = 0; image_up && c < app->input.controllers.size(); c++)
+    {
+        uint32_t pad_x = static_cast<uint32_t>(InputAction::pad_x);
+        reset = reset || (drives_ui(app, static_cast<int32_t>(c)) && app->input.controllers[c].held_last[pad_x]);
+    }
+    image->pad_reset = reset && !app->input_state.image_reset_down;
+    app->input_state.image_reset_down = reset;
+
     // OPEN MENU (Y on a gamepad, START too on a RetroPad device): the menu
     // bar's first menu, when the bar is up and nothing else is open on top of it.
     // Not for the START that just joined a port.
@@ -496,6 +512,11 @@ void button_guide_reset_name(const App* app, char* out, size_t size)
 
 // The line for this frame, with a control that isn't touch. Not over DEVICES or the DVR (they have their own hints) nor while a control is
 // being read for a binding.
+static bool image_settings_up(const App* app)
+{
+    return ui_top(&app->ui) == UiLayer::image_settings || debug_preview_shows_image(&app->debug.debug_previews);
+}
+
 void button_guide_fill(const App* app, ButtonGuideBarState* state)
 {
     const ButtonGuide* guide = &app->input_state.button_guide;
@@ -509,8 +530,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     bool there = preview || button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
     state->shown = menu && there && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    grab_now(app) == UiGrab::none && !app->input_state.onscreen_pad.editor.active;
-    // (The phone UI keeps its place while a control is read: nothing moves.)
-    state->strip = menu && there && app->phone_ui && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
+    // (The phone UI, and IMAGE SETTINGS on any, keep its place while a control is read: nothing moves.)
+    state->strip = menu && there && (app->phone_ui || image_settings_up(app)) && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    !app->input_state.onscreen_pad.editor.active;
     int32_t shown_pad = guide->gamepad;
     if (app->phone_ui && (guide->driver == ButtonGuideDriver::mouse || guide->driver == ButtonGuideDriver::none))
@@ -543,6 +564,11 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::quick_menu;
     }
+    else if (image_settings_up(app))
+    {
+        state->place = ButtonGuidePlace::image_settings;
+        state->facts.knob = app->settings_state.settings_window.image.knob_focused;
+    }
     else if (top == UiLayer::main_menu)
     {
         // (The phone's ☰ is a window with pages: a tap goes up one, held it closes.)
@@ -572,6 +598,11 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     guide_name(app, index, InputAction::ui_back, keyboard, state->names.back);
     guide_name(app, index, InputAction::ui_page_left, keyboard, state->names.page_left);
     guide_name(app, index, InputAction::ui_page_right, keyboard, state->names.page_right);
+    if (!keyboard)
+    {
+        guide_name(app, index, InputAction::ui_open_menu, false, state->names.original);
+        guide_name(app, index, InputAction::pad_x, false, state->names.reset);
+    }
 }
 
 // --- The controllers, once per loop -----------------------------------------

@@ -55,7 +55,8 @@ enum class FolderSection
 struct SettingsWindow
 {
     bool         open        = false;
-    bool         image_open  = false;   // the IMAGE SETTINGS window
+    bool         image_open  = false;   // IMAGE SETTINGS
+    ImageWindow  image;                 // ... what it keeps
     SettingsPage page        = SettingsPage::general;
     SettingLayer scope       = SettingLayer::global;
     bool         choose_scope = false;  // pick the scope on the next update (just opened)

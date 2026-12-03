@@ -54,12 +54,16 @@ struct SettingsUiContext
     const Localization* strings     = nullptr;   // UI text (piccolo_text.h)
     SettingLayer scope       = SettingLayer::global;
     float        label_width = 0.0f;   // width of the label column
+    bool         no_reset    = false;    // no RESET on the rows (a button of the gamepad does it)
     SettingsUiEdit* edit     = nullptr;   // where a change goes (the window applies it after drawing)
 };
 
 // Applies the pending edits to the settings, in order, and clears them. True
 // when a value changed (as settings_view_apply).
 bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit);
+
+// Adds an edit made by something other than a row (a knob, a button).
+void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action);
 
 // One setting's row. `hint` is shown in an empty path field (e.g. the
 // default folder); may be nullptr. Returns true if the user changed the

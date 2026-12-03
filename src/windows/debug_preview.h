@@ -28,6 +28,7 @@
 #include "file_picker.h"
 #include "file_manager_window.h"
 #include "guest_window.h"
+#include "image_window.h"
 #include "hud_view.h"
 #include "input_bindings.h"
 #include "input_layouts.h"
@@ -100,6 +101,8 @@ struct DebugPreviews
     InputLayouts       map_layouts;    // ...none: every part, the default names
     FilePicker         load;           // LOAD GAME: a fake folder
     CoreCatalog        load_catalog;   // ...and fake cores
+    bool               image_open = false;   // IMAGE SETTINGS
+    ImageWindow        image;
 };
 
 // What the preview shows this frame (UiView).
@@ -122,6 +125,7 @@ struct DebugPreviewView
     uint64_t         now_ms = 0;
     MapWindowState   map = {};
     FilePickerState  load = {};
+    ImageWindowState image = {};      // (app_ui.cpp: the real settings, read)
     FileManagerWindowState file_manager = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
     HudChip          rotate = {};     // ROTATE during play: the chip, shown until tapped (no game behind it)
@@ -145,6 +149,7 @@ struct DebugPreviewActions
     ShaderCheckChoice shader_check = ShaderCheckChoice::none;
     MapWindowAction   map = {};
     FilePickerAction  load = {};
+    ImageWindowAction image = {};     // ignored
     FileManagerWindowAction file_manager = {};
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
     bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)
@@ -156,6 +161,7 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which);
 void debug_preview_end(DebugPreviews* previews);
 bool debug_preview_shown(const DebugPreviews* previews);
 bool debug_preview_shows_quick(const DebugPreviews* previews);   // the QUICK MENU's
+bool debug_preview_shows_image(const DebugPreviews* previews);   // IMAGE SETTINGS'
 // A phone screen is shown: it covers the whole screen, so the debug window
 // (and the phone's own HOME) step aside until it ends.
 bool debug_preview_covers_screen(const DebugPreviews* previews);

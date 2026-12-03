@@ -725,7 +725,8 @@ static bool app_startup(App* app, const AppOptions* options)
         const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
                                "quick_menu_touch", "quick_menu_tabs", "quick_menu_picture", "quick_menu_params", "pair_code", "settings_error", "safe_start",
                                "shader_check", "map_waiting", "map_role", "map_taken", "map_question", "load_game",
-                               "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "dvr_replace"};
+                               "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "dvr_replace",
+                               "image_settings", "image_settings_off"};
         const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
                                          DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
                                          DebugPreview::quick_menu_touch, DebugPreview::quick_menu_tabs, DebugPreview::quick_menu_picture, DebugPreview::quick_menu_params,
@@ -733,7 +734,8 @@ static bool app_startup(App* app, const AppOptions* options)
                                          DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_role, DebugPreview::map_taken,
                                          DebugPreview::map_question, DebugPreview::load_game,
                                          DebugPreview::load_game_long, DebugPreview::load_game_cores, DebugPreview::load_game_archive,
-                                         DebugPreview::load_game_standalone, DebugPreview::dvr_replace};
+                                         DebugPreview::load_game_standalone, DebugPreview::dvr_replace,
+                                         DebugPreview::image_settings, DebugPreview::image_settings_off};
         bool found = false;
         for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
         {
@@ -758,6 +760,12 @@ static bool app_startup(App* app, const AppOptions* options)
         {
             app->debug.guide_preview = ButtonGuidePreview::xbox;
             debug_preview_show(&app->debug.debug_previews, DebugPreview::map_taken);
+            found = true;
+        }
+        if (SDL_strcasecmp("image_open", debug_preview) == 0)   // the real IMAGE SETTINGS, over the game given
+        {
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            app->settings_state.settings_window.image_open = true;
             found = true;
         }
         if (SDL_strcasecmp("guide_quick", debug_preview) == 0)   // the QUICK MENU with the line in its last row

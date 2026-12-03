@@ -227,6 +227,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "... its cores", DebugPreview::load_game_cores, true);
     preview_button(action, "... an archive's", DebugPreview::load_game_archive, true);
     preview_button(action, "... STANDALONE CORES", DebugPreview::load_game_standalone, true);
+    preview_button(action, "IMAGE SETTINGS", DebugPreview::image_settings, false);
+    preview_button(action, "... COLOR and GEOMETRY off", DebugPreview::image_settings_off, true);
     // Fake files in the cores folder that can't be used, one per reason.
     retro_ui_begin_disabled(state->cores_open);
     preview_button(action, "CORE MANAGER, unusable cores", DebugPreview::cores_unusable, true);

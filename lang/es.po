@@ -526,9 +526,37 @@ msgctxt "image_title"
 msgid "IMAGE SETTINGS"
 msgstr "AJUSTES DE IMAGEN"
 
-msgctxt "image_editing"
-msgid "EDITING"
-msgstr "EDITANDO"
+msgctxt "image_scope_core"
+msgid "CORE"
+msgstr "CORE"
+
+msgctxt "image_scope_game"
+msgid "GAME"
+msgstr "JUEGO"
+
+msgctxt "image_scope_global"
+msgid "GLOBAL"
+msgstr "GLOBAL"
+
+msgctxt "image_original"
+msgid "ORIGINAL"
+msgstr "ORIGINAL"
+
+msgctxt "image_hold_original"
+msgid "HOLD: ORIGINAL"
+msgstr "MANTENER: ORIGINAL"
+
+msgctxt "image_hold_original_help"
+msgid "While it is held, the picture shows without these settings."
+msgstr "Mientras se mantiene, la imagen se ve sin estos ajustes."
+
+msgctxt "image_reset_all_help"
+msgid "Every image setting back, in this scope."
+msgstr "Todos los ajustes de imagen vuelven, en este alcance."
+
+msgctxt "image_reset_all_question"
+msgid "EVERY IMAGE SETTING IN THIS SCOPE GOES BACK."
+msgstr "TODOS LOS AJUSTES DE IMAGEN DE ESTE ALCANCE VUELVEN."
 
 msgctxt "image_no_picture"
 msgid "START A GAME TO\nSEE ITS PICTURE HERE"
@@ -5568,6 +5596,18 @@ msgstr "DESPLAZAR"
 msgctxt "guide_hold"
 msgid "HOLD"
 msgstr "MANTENER"
+
+msgctxt "guide_turn"
+msgid "TURN"
+msgstr "GIRAR"
+
+msgctxt "guide_original"
+msgid "ORIGINAL"
+msgstr "ORIGINAL"
+
+msgctxt "guide_reset"
+msgid "RESET"
+msgstr "RESTABLECER"
 
 msgctxt "guide_play_both"
 msgid "PRESS %s OR %s TO PLAY"

@@ -207,6 +207,7 @@ set(PICCOLO_SOURCES
     src/windows/load_game_rules.cpp
     src/windows/guest_window.cpp
     src/windows/image_window.cpp
+    src/windows/image_window_state.cpp
     src/windows/input_window.cpp
     src/windows/map_window.cpp
     src/windows/mobile_home.cpp
@@ -589,6 +590,12 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS piccolo_logic retroui host_common SDL3::SDL3
                      ARGS "${CMAKE_CURRENT_BINARY_DIR}/theme_settings_scratch" "${CMAKE_CURRENT_SOURCE_DIR}/themes"
                      PASS "theme settings: all checks passed")
+
+    # IMAGE SETTINGS: what COLOR and GEOMETRY grey, at the scope being edited.
+    piccolo_add_test(image_window SOURCES tests/image_window_test.cpp src/windows/image_window_state.cpp
+                     src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic retroui host_common SDL3::SDL3
+                     PASS "image window: all checks passed")
 
     # The screen effects (screen_effects.h): when SNAP and SHUTTER start and end, their curves, EFFECTS. No window.
     piccolo_add_test(screen_effects SOURCES tests/screen_effects_test.cpp LIBS piccolo_logic

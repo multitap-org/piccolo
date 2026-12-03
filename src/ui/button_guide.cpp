@@ -145,6 +145,24 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
             add_pages(items, &count, names);
         }
         break;
+    case ButtonGuidePlace::image_settings:
+        // (Taken, a knob follows left and right: accept and back let it go.)
+        add_key(items, &count, names->accept, facts->knob && !facts->page_up ? ButtonGuideWord::turn : ButtonGuideWord::ok, false);
+        if (facts->page_up)
+        {
+            add_key(items, &count, names->back, ButtonGuideWord::back, false);
+        }
+        add_key(items, &count, names->original, ButtonGuideWord::original, true);
+        add_key(items, &count, names->reset, ButtonGuideWord::reset, false);
+        for (uint32_t i = 0; i < count; i++)
+        {
+            items[i].extra = items[i].word == ButtonGuideWord::original || items[i].word == ButtonGuideWord::reset;
+        }
+        if (held || !facts->page_up)
+        {
+            add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        }
+        break;
     case ButtonGuidePlace::menu_bar:
         add_key(items, &count, names->accept, ButtonGuideWord::open, false);
         break;

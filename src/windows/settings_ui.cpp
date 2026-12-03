@@ -115,7 +115,7 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
     }
     row.enabled = state->enabled;
     row.disabled_help = piccolo_text(context->strings, Str::global_only_help);
-    if (state->can_reset || reset_room)
+    if (!context->no_reset && (state->can_reset || reset_room))
     {
         row.end_button = piccolo_text(context->strings, Str::reset);
         row.end_button_hidden = !state->can_reset;
@@ -299,6 +299,11 @@ static bool finish_row(const SettingsUiContext* context, const char* key, const 
     std::snprintf(entry->key, sizeof(entry->key), "%s", key);
     entry->action = *action;
     return true;
+}
+
+void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action)
+{
+    finish_row(context, key, action);
 }
 
 bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)

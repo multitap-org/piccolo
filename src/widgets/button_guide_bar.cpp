@@ -51,6 +51,9 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::tabs:       return piccolo_text(strings, Str::guide_tabs);
     case ButtonGuideWord::select:     return piccolo_text(strings, Str::guide_select);
     case ButtonGuideWord::scroll:     return piccolo_text(strings, Str::guide_scroll);
+    case ButtonGuideWord::turn:       return piccolo_text(strings, Str::guide_turn);
+    case ButtonGuideWord::original:   return piccolo_text(strings, Str::guide_original);
+    case ButtonGuideWord::reset:      return piccolo_text(strings, Str::guide_reset);
     }
     return "";
 }
@@ -92,7 +95,7 @@ static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem*
     {
         width += chip_width(item->keys[k], block) + KEY_GAP;
     }
-    if (item->hold && state->held > 0.0f)
+    if (item->hold && item->word != ButtonGuideWord::original && state->held > 0.0f)
     {
         width += text_width("\xEE\x80\x80", block) + KEY_GAP;   // the ring
     }
@@ -242,7 +245,7 @@ void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_
         for (uint32_t i = 0; i < count; i++)
         {
             const ButtonGuideItem* item = &items[i];
-            bool lit = item->hold && state->held > 0.0f;
+            bool lit = item->hold && item->word != ButtonGuideWord::original && state->held > 0.0f;
             x += i > 0 ? ITEM_GAP : 0.0f;
             if (item->glyph != ButtonGuideGlyph::none)
             {

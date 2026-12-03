@@ -230,6 +230,8 @@ static bool layer_has_page(const App* app, UiLayer layer)
             return app->modes.quick_menu.picker != QuickMenuPicker::none;
         case UiLayer::load_game:
             return file_picker_has_back(&app->settings_state.picker);
+        case UiLayer::image_settings:
+            return image_window_takes_back(&app->settings_state.settings_window.image);
         case UiLayer::core_config:
             return core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture);
         default:
@@ -252,6 +254,9 @@ static bool layer_page_up(App* app, UiLayer layer)
             return quick_menu_back(&app->modes.quick_menu);
         case UiLayer::load_game:
             return file_picker_back(&app->settings_state.picker);   // up a folder, or out of a list
+        case UiLayer::image_settings:
+            image_window_back(&app->settings_state.settings_window.image);   // the knob taken is let go
+            return true;
         case UiLayer::core_config:
             core_config_window_close_sub_view(&app->modes.core_config);
             return true;

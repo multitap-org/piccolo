@@ -56,6 +56,8 @@ struct ButtonGuideNames
     char back[BUTTON_GUIDE_NAME_MAX] = {};
     char page_left[BUTTON_GUIDE_NAME_MAX] = {};
     char page_right[BUTTON_GUIDE_NAME_MAX] = {};
+    char original[BUTTON_GUIDE_NAME_MAX] = {};   // IMAGE SETTINGS' two
+    char reset[BUTTON_GUIDE_NAME_MAX] = {};
 };
 
 // The keyboard's names as they're written on its keys, short: ENTER, ESC, PG UP, PG DN.
@@ -69,6 +71,7 @@ enum class ButtonGuidePlace
     menu_bar,     // the menu bar, nothing over it, no game running
     menu_bar_game,   // ...over a game: back goes to it
     quick_menu,
+    image_settings,
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -76,6 +79,7 @@ struct ButtonGuideFacts
 {
     bool page_up = false;   // a tap of back goes up a page inside it
     bool tabs = false;      // the page buttons change tabs
+    bool knob = false;      // IMAGE SETTINGS: the focus is on a knob
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
 };
 
@@ -99,6 +103,9 @@ enum class ButtonGuideWord
     tabs,
     select,
     scroll,
+    turn,
+    original,
+    reset,
 };
 
 struct ButtonGuideItem
@@ -111,7 +118,7 @@ struct ButtonGuideItem
     bool        extra = false;      // goes first when the line doesn't fit
 };
 
-constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 4;
+constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 5;
 
 // The line's items, in order; how many.
 uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* names, ButtonGuidePlace place,
