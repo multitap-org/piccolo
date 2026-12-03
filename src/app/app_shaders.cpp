@@ -14,6 +14,7 @@
 #include "core_session.h"
 #include "frame_timing.h"
 #include "host_fs.h"
+#include "shader_presets.h"
 #include "video_output.h"
 
 #include "app_files.h"
@@ -119,14 +120,15 @@ void update_shader_stages(App* app, ViewportFilter filter)
     if (app->shaders.preset_seen != preset)
     {
         app->shaders.preset_seen = preset;   // a new choice: everything may be tried again
+        app->shaders.preset_file = shader_presets_resolve(&app->shaders.preset_folders, preset);   // the user's of that name wins
         app->shaders.failed.clear();
     }
     load_shader_stage(app, 0, app->shaders.pass0_path);
     const std::string* scale = &app->shaders.scale_paths[static_cast<uint32_t>(filter)];
     if (preset[0] != '\0' && shader_fits(app, app->shaders.preset_seen) &&
-        !shader_failed_before(app, app->shaders.preset_seen))
+        !shader_failed_before(app, app->shaders.preset_file))
     {
-        load_shader_stage(app, 1, app->shaders.preset_seen);
+        load_shader_stage(app, 1, app->shaders.preset_file);
     }
     else
     {
@@ -241,6 +243,12 @@ void open_shader_picker(App* app, SettingLayer scope)
     }
     app->shaders.picker_scope = scope;
     file_picker_open_shader(&app->shaders.picker, folder.c_str(), shader_extension(app));
+    // FOLDER also offers the user's shaders and the curated ones.
+    if (!app->paths.root.empty())
+    {
+        app->shaders.picker.game_folders.push_back(app->paths.root + "/shaders");
+    }
+    app->shaders.picker.game_folders.push_back(app->shaders.presets_folder);
 }
 
 // CORE CONFIGURATION > SHADER > CHOOSE's picker (drawn over that window):

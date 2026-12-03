@@ -84,6 +84,7 @@
 #include "remap_prompt.h"
 #include "vk_renderer.h"
 #include "retro_ui.h"
+#include "shader_presets.h"
 #include "screenshot_writer.h"
 #include "settings.h"
 #include "settings_file.h"
@@ -571,23 +572,28 @@ static bool app_startup(App* app, const AppOptions* options)
     }
 
     // The files that come with piccolo (layouts, themes, shaders): next to the
-    // program; on Android a copy out of the APK (frontends-common's app_assets).
+    // program; on Android a copy out of the APK (frontends-common's app_assets),
+    // which an update replaces. The user's own are in piccolo's folder: made
+    // empty here, never written to. Lists show both; the same name there wins.
     const char* const shipped_folders[3] = {"layouts", "themes", "shaders"};   // shaders: piccolo's own presets + the curated ones
     std::string program_folder = app_assets_shipped_folder(shipped_folders, 3);
+    host_fs_forward_slashes(program_folder.data());
+    for (uint32_t i = 0; i < 3 && !app->paths.root.empty(); i++)
+    {
+        host_fs_make_directories((app->paths.root + "/" + shipped_folders[i]).c_str());   // (a failure is logged)
+    }
 
     // librashader (shader presets): next to the program, in piccolo's folder,
     // or wherever the system finds it (on Android: the APK's native
     // libraries, where dlopen looks for a bare name). Without it, presets are off.
     shader_library_load_default(&app->shaders.library, app->paths.root.c_str());
-    const char* program_folder_for_shaders = SDL_GetBasePath();   // SDL owns it
     // piccolo's own presets: the user's copy in piccolo's folder wins over
     // the ones that come with piccolo (next to the program), like lang/.
     {
         // OpenGL ES: our own presets, in shaders/gl/ (same layout).
         const char* subfolder = app->shell.api == GpuApi::gl ? "shaders/gl/" : "shaders/";
         std::string user_folder = app->paths.root.empty() ? std::string() : app->paths.root + "/" + subfolder;
-        std::string bundled_folder = std::string(program_folder_for_shaders != nullptr ? program_folder_for_shaders : "") +
-                                     subfolder;
+        std::string bundled_folder = program_folder + subfolder;
         host_fs_forward_slashes(bundled_folder.data());
         const char* vulkan_names[4] = {"pass0.slangp", "scale-nearest.slangp", "scale-bilinear.slangp",
                                        "scale-sharp-bilinear.slangp"};
@@ -601,13 +607,13 @@ static bool app_startup(App* app, const AppOptions* options)
             std::string user_copy = user_folder.empty() ? std::string() : user_folder + names[i];
             *targets[i] = !user_copy.empty() && host_fs_exists(user_copy.c_str()) ? user_copy : bundled_folder + names[i];
         }
-        // The curated presets: the copy in piccolo's folder when the build
-        // put one there, else the one next to the program. On OpenGL ES they
-        // come from deps/piccolo-shaders-legacy (the build copies them to
+        // The presets to choose from (shader_presets.h): the user's and the
+        // curated ones. On OpenGL ES those come from
+        // deps/piccolo-shaders-legacy (the build copies them to
         // shaders/gl/presets, like deps/piccolo-shaders to shaders/presets).
-        std::string user_presets = user_folder.empty() ? std::string() : user_folder + "presets";
-        app->shaders.presets_folder = !user_presets.empty() && host_fs_exists(user_presets.c_str()) ? user_presets
-                                                                                                  : bundled_folder + "presets";
+        shader_presets_folders(app->paths.root.c_str(), program_folder.c_str(), app->shell.api == GpuApi::gl,
+                               &app->shaders.preset_folders);
+        app->shaders.presets_folder = bundled_folder + "presets";
     }
 
     // Controllers: MAP CONTROLLER's mappings are in their profiles (input.cfg);

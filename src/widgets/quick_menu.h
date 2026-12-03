@@ -220,8 +220,8 @@ void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Locali
                       const char* game_name, bool touch, bool undo_load);
 // SHADER's scope (its tab up), before the state.
 void quick_menu_update_shader(QuickMenu* menu, const Settings* settings, const char* core_name, const char* game_name);
-// SHADER's presets: the ones in `folder` and one folder down, ending in `extension`.
-void quick_menu_read_presets(QuickMenu* menu, const char* folder, const char* extension);
+// SHADER's presets: the user's and the shipped ones (shader_presets.h), ending in `extension`.
+void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension);
 // Draws the panel while open.
 // `options_ui`: CORE OPTIONS' SAVE TO and SECTION (the window's own).
 void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,

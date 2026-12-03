@@ -27,9 +27,11 @@ struct AppShaders
     // filter (nearest, bilinear, sharp bilinear) when no preset is chosen.
     std::string   pass0_path;
     std::string   presets_folder;   // the curated presets (shaders/presets/): where CHOOSE opens
+    std::vector<std::string> preset_folders;   // the user's, then the curated ones (shader_presets.h)
     std::string   scale_paths[3];
     std::vector<std::string> failed;   // presets that failed: not retried until the setting changes
     std::string   preset_seen;         // the preset setting those failures are for
+    std::string   preset_file;      // the file it's read from (shader_presets_resolve)
     // A preset just applied that's too slow asks KEEP / REVERT
     // (shader_check.h). REVERT puts the preset setting of every layer
     // (global, core, game) back as it was before the change.
