@@ -90,6 +90,7 @@ static void test_picture_switches()
     check(input.crop.top == 8 && input.crop.left == 4, "geometry on: the crop");
 
     // Off for this game only.
+    settings_set_context(&settings, "mgba", "A GAME");
     settings_set(&settings, SettingLayer::game, PICCOLO_IMAGE_COLOR, "false");
     float off[PICCOLO_PROFILE_PARAM_COUNT] = {};
     piccolo_color_profile_params(&settings, off);
