@@ -231,9 +231,10 @@ bool file_picker_has_back(const FilePicker* picker)
     {
         return picker->core_after;
     }
-    std::string parent = picker->directory;
+    char parent[LIBRETRO_PATH_MAX];
+    std::snprintf(parent, sizeof(parent), "%s", picker->directory);
     go_to_parent(parent);
-    return parent != picker->directory;
+    return std::strcmp(parent, picker->directory) != 0;
 }
 
 bool file_picker_back(FilePicker* picker)
