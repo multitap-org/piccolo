@@ -47,6 +47,7 @@ static ImageWindow  g_window;
 static ImFont*      g_font = nullptr;
 static int32_t      g_scale = 1;
 static bool         g_open = true;
+static ImageWindowAction g_action;   // the last frame's, applied
 
 static void frame()
 {
@@ -56,8 +57,9 @@ static void frame()
     ImageWindowState state;
     image_window_state(&state, &g_settings, &g_strings, SettingLayer::global, true, true, nullptr);
     state.source.controls_available = true;
-    ImageWindowAction action;
-    image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &action);
+    g_action = ImageWindowAction{};
+    image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &g_action);
+    image_window_apply(&g_action, &g_settings);
     ImGui::Render();
 }
 
@@ -167,6 +169,54 @@ static void test_value_row()
     check(focus().Min.x - list.Min.x > 60.0f * static_cast<float>(g_scale), "the next row keeps one line");
 }
 
+// COLOR PROFILE's full screen list over it: every key is the list's. `accept`:
+// the keyboard's Enter, or the key a gamepad's A sends.
+static void test_list_over(ImGuiKey accept)
+{
+    const ImGuiContext* context = ImGui::GetCurrentContext();
+    const SettingDescriptor* profile = settings_find(&g_settings, PICCOLO_IMAGE_COLOR_PROFILE);
+    const uint32_t checked = profile->value_count - 2;   // far down: the list must scroll to it
+    settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, checked);
+    for (int i = 0; i < 4; i++)
+    {
+        press(ImGuiKey_RightArrow);
+    }
+    for (int i = 0; i < 16 && !g_window.list_first; i++)
+    {
+        press(ImGuiKey_UpArrow);
+    }
+    press(ImGuiKey_DownArrow);
+    ImGuiID row = focused();
+    const ImGuiWindow* behind = context->NavWindow;
+    float behind_scroll = behind->Scroll.y;
+    press(accept);
+    const ImGuiWindow* list = context->NavWindow;
+    check(context->OpenPopupStack.Size == 1 && list != nullptr && (list->Flags & ImGuiWindowFlags_Popup) != 0, "the list opens, with the keys");
+    check(list->Scroll.y > 0.0f, "... on the checked row: it scrolled to it");
+    ImGuiKey keys[] = {ImGuiKey_DownArrow, ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_UpArrow};
+    for (ImGuiKey key : keys)
+    {
+        press(key);
+        check(context->NavWindow == list, "every arrow stays in the list");
+        ImRect item = focus();
+        check(item.Min.y >= list->Pos.y && item.Max.y <= list->Pos.y + list->Size.y, "its row is seen");
+    }
+    check(behind->Scroll.y == behind_scroll, "what is behind doesn't scroll");
+    press(ImGuiKey_Escape);
+    check(context->OpenPopupStack.Size == 0 && focused() == row, "back closes it, on the row that opened it");
+    check(settings_get_enum(&g_settings, PICCOLO_IMAGE_COLOR_PROFILE) == checked, "and changes nothing");
+    press(accept);
+    press(ImGuiKey_UpArrow);
+    press(accept);
+    check(context->OpenPopupStack.Size == 0 && focused() == row, "a pick closes it, on the same row");
+    check(settings_get_enum(&g_settings, PICCOLO_IMAGE_COLOR_PROFILE) == checked - 1, "the row over the checked one was picked");
+    // Nothing behind moved or was pressed: down goes on from that row.
+    press(ImGuiKey_DownArrow);
+    press(ImGuiKey_UpArrow);
+    check(focused() == row, "the rows behind are as they were");
+    settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, 0);
+}
+
 // TV at the left, list at the right. `rows`: the list's; `under`: the two buttons are under it.
 static void walk_sideways(int rows, bool under)
 {
@@ -267,6 +317,14 @@ int main()
     check(settings_init(&g_settings, piccolo_settings_table(), piccolo_settings_count()), "the table is valid");
     settings_set_context(&g_settings, "core", "game");
     check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
+    open_window("console, a list over it, keyboard", 1920.0f, 1080.0f, 5, true, true);
+    test_list_over(ImGuiKey_Enter);
+    g_open = false;
+    frames(4);
+    open_window("console, a list over it, gamepad", 1920.0f, 1080.0f, 5, true, true);
+    test_list_over(ImGuiKey_Space);
+    g_open = false;
+    frames(4);
     open_window("console, the profile", 1920.0f, 1080.0f, 5, true, true);
     test_value_row();
     g_open = false;
