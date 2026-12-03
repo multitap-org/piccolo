@@ -353,8 +353,7 @@ uint32_t menu_backdrop(const App* app)
     piccolo_settings_palette(&app->settings, &palette);
     uint32_t transparency = palette.background_transparency > 100 ? 100 : palette.background_transparency;
     // (Not DEBUG: it's watched while playing.)
-    bool window_over_game = app->share.pair_window.open || app->guest.guest_window.open ||
-                            (app->share.pairing.offer.request && !pair_request_in_game(app));
+    bool window_over_game = (app->share.pairing.offer.request && !pair_request_in_game(app));
     // (No game: the screen is that color already, background_over_black.)
     if ((!ui_is_up(app) && !window_over_game) || transparency >= 100 || !game_running(app))
     {
@@ -362,7 +361,7 @@ uint32_t menu_backdrop(const App* app)
     }
     // The DVR is about the game's picture: never dimmed under it (Andrés,
     // 2026-11-25: "the game darkens a lot on DVR"), on every platform.
-    if (app->ui.mode == UiMode::widget && app->ui.widget == UiWidget::dvr)
+    if (ui_top(&app->ui) == UiLayer::dvr)
     {
         return 0;
     }
@@ -405,7 +404,7 @@ void hud_fill(App* app, UiView* view)
     // QUICK MENU covers the right of the screen: the cards go beside it, or
     // over it when there's no room there (a phone held upright).
     view->hud_front = false;
-    if (app->modes.quick_menu.open)
+    if (quick_menu_up(app))
     {
         float room = app->modes.quick_menu.panel_left;
         bool beside = room >= HUD_VIEW_CARD_WIDTH + 2.0f * HUD_VIEW_MARGIN;
@@ -456,7 +455,7 @@ void snow_fill(App* app, UiView* view)
     {
         wanted = false;
     }
-    bool shown = wanted && (view->menu_shown || app->ui.mode == UiMode::widget);
+    bool shown = wanted && (view->menu_shown || ui_layer_needs_game(ui_top(&app->ui)));
     if (shown && !app->picture.snow_was_shown)
     {
         if (!app->picture.snow_started)

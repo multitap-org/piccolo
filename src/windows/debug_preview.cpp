@@ -1107,7 +1107,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // its items, ◀ goes back; any other tap ends it.
     if (is_phone(previews->shown))
     {
-        mobile_home_apply(&previews->phone, &actions->phone, previews->shown == DebugPreview::phone_menu);
+        mobile_home_apply(&previews->phone, &actions->phone);
     }
     if (is_phone(previews->shown) && actions->phone.open_menu)
     {

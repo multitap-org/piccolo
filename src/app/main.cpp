@@ -153,7 +153,7 @@ static bool app_frame(App* app)
         net_answer_load_refused(app);
     }
     update_pause(app);
-    piccolo_window_gamepad_back(ui_takes_gamepad_back(&app->ui, app->share.pair_window.open || app->guest.guest_window.open));
+    piccolo_window_gamepad_back(ui_takes_gamepad_back(&app->ui));
     if (app->savestates.quick_slot_stale)
     {
         // Read only after a save or a start, never every frame (a file check).

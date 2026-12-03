@@ -60,7 +60,7 @@ static void frame(Page* page)
         state.menu_count = 3;
         MobileHomeAction action;
         mobile_home_draw(&page->home, &state, ImGui::GetFont(), 1, &action);
-        mobile_home_apply(&page->home, &action, state.menu_shown);
+        mobile_home_apply(&page->home, &action);
         page->picked = action.picked != RETRO_UI_MENU_NONE ? action.picked : page->picked;
     }
     ImGui::Render();

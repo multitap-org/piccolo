@@ -32,7 +32,7 @@
 
 static bool continue_card_wanted(const App* app)
 {
-    return !game_running(app) && app->ui.mode == UiMode::main_menu && !app->input_state.onscreen_pad.editor.active;
+    return !game_running(app) && ui_menu_shown(&app->ui) && !app->input_state.onscreen_pad.editor.active;
 }
 
 // Shown at all this frame (the real one has a card to show; a fake one
@@ -53,9 +53,7 @@ bool continue_card_active(const App* app)
     {
         return true;   // over everything
     }
-    bool nothing_open = app->ui.window_count == 0 && !ui_toolkit_has_popup() && !app->share.pair_window.open &&
-                        !app->guest.guest_window.open && !debug_preview_shown(&app->debug.debug_previews) &&
-                        app->ui.mode == UiMode::main_menu;
+    bool nothing_open = ui_top(&app->ui) == UiLayer::main_menu && !ui_toolkit_has_popup();
     return continue_card_shown(app) && nothing_open;
 }
 

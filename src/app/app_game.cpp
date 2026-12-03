@@ -414,7 +414,7 @@ void rewind_measure_update(App* app)
 // (it refuses, its HUD saying why, with nothing to go back to).
 void open_game_dvr(App* app)
 {
-    app_open_widget(app, UiWidget::dvr);
+    app_open_widget(app, UiLayer::dvr);
 }
 
 // The burger menu's CONTROLLERS: the ports widget, as the DEVICES hotkey
@@ -424,6 +424,6 @@ void open_controllers(App* app)
 {
     if (game_running(app) && app->input_state.ports_widget.port_count > 0)
     {
-        app_open_widget(app, UiWidget::ports);
+        app_open_widget(app, UiLayer::ports);
     }
 }

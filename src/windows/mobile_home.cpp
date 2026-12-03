@@ -465,7 +465,7 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
     }
 }
 
-void mobile_home_apply(MobileHome* home, const MobileHomeAction* action, bool menu_shown)
+void mobile_home_apply(MobileHome* home, const MobileHomeAction* action)
 {
     if (action->open_menu)
     {
@@ -480,19 +480,25 @@ void mobile_home_apply(MobileHome* home, const MobileHomeAction* action, bool me
     }
     if (action->submenu_back)
     {
-        home->focus_menu = home->submenu;   // back on the menu it was in
-        home->submenu = 0;
-        home->menu_scroll = 0.0f;
+        mobile_home_page_up(home);
     }
-    if (action->close_menu || action->picked != RETRO_UI_MENU_NONE)
+    // A pick leaves it as it is: what opens goes over it.
+    if (action->close_menu)
     {
         home->menu_open = false;
-    }
-    // It opens on the menus' names every time.
-    bool closed = action->close_menu || action->picked != RETRO_UI_MENU_NONE;
-    if (!menu_shown || closed)
-    {
-        home->submenu = 0;
+        home->submenu = 0;   // it opens on the menus' names every time
         home->menu_scroll = 0.0f;
     }
+}
+
+bool mobile_home_page_up(MobileHome* home)
+{
+    if (home->submenu == 0)
+    {
+        return false;
+    }
+    home->focus_menu = home->submenu;   // back on the menu it was in
+    home->submenu = 0;
+    home->menu_scroll = 0.0f;
+    return true;
 }

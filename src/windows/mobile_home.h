@@ -105,4 +105,6 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
 // The sidebar opens with ☰ and closes with any pick or close; a menu's name
 // opens its items, ◀ goes back. `menu_shown`: the sidebar was drawn this
 // frame (it opens on the names again next time).
-void mobile_home_apply(MobileHome* home, const MobileHomeAction* action, bool menu_shown);
+void mobile_home_apply(MobileHome* home, const MobileHomeAction* action);
+// ☰ up a page: a menu's items back to the menus' names. False: on its first page.
+bool mobile_home_page_up(MobileHome* home);

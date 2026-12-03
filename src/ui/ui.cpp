@@ -101,7 +101,7 @@ static void draw_button_guide(const UiView* view, const UiWindows* windows, Retr
     float block = static_cast<float>(scale > 0 ? scale : 1);
     float left = view->ports_tabs.menu_shown ? ports_view_tabs_right(&windows->ports->view) : 0.0f;
     float right = view->screen_width / block;
-    const QuickMenu* quick = windows->quick->open ? windows->quick : nullptr;
+    const QuickMenu* quick = view->quick_shown ? windows->quick : nullptr;
     bool touch = view->quick.touch;
     if (quick == nullptr && debug_preview_shows_quick(windows->previews))
     {
@@ -162,12 +162,21 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
                          &actions->settings);
     // After SETTINGS, so CHOOSE FOLDER opened from it is drawn on top.
     file_picker_draw(windows->picker, &view->picker, pixel_font, scale, &actions->picker);
-    quick_menu_draw(windows->quick, windows->options_ui, &view->quick, pixel_font, scale, &actions->quick);
+    if (view->quick_shown)
+    {
+        quick_menu_draw(windows->quick, windows->options_ui, &view->quick, pixel_font, scale, &actions->quick);
+    }
     core_config_window_draw(windows->config, windows->remap_capture, windows->macro_recorder, windows->options_ui, &view->config, pixel_font, scale, &actions->config);
     // CORE CONFIGURATION > SHADER > CHOOSE's picker, over that window.
     file_picker_draw(windows->shader_picker, &view->shader_picker, pixel_font, scale, &actions->shader_picker);
-    ports_widget_draw_board(windows->ports, &view->ports_board, pixel_font, scale, &actions->ports);
-    dvr_widget_draw(windows->dvr, &view->dvr, pixel_font, scale, &actions->dvr);
+    if (view->ports_shown)
+    {
+        ports_widget_draw_board(windows->ports, &view->ports_board, pixel_font, scale, &actions->ports);
+    }
+    if (view->dvr_shown)
+    {
+        dvr_widget_draw(windows->dvr, &view->dvr, pixel_font, scale, &actions->dvr);
+    }
     core_options_manager_draw(windows->manager_open, windows->options_ui, &view->manager, pixel_font, scale,
                               &actions->manager);
     cores_window_draw(windows->cores, &view->cores, pixel_font, scale, &actions->cores);

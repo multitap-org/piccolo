@@ -80,8 +80,6 @@ void open_guest_window(App* app)
         guest_session_title(app->game.game_name, app->game.core_name, session->title);
         guest_capture(app);
     }
-    ui_open_loose_window(&app->ui);   // from QUICK MENU too: that closes
-    ui_follow_changes(app);
     guest_window_open(&app->guest.guest_window);
 }
 

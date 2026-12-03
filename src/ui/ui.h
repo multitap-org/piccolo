@@ -89,6 +89,9 @@ struct UiView
     uint32_t         backdrop = 0;   // ARGB behind the windows: BACKGROUND, at 100 - BACKGROUND TRANSPARENCY (alpha 0: none)
 
     // The menu bar (messages are HUD cards: message_widget.h).
+    bool               quick_shown = false;  // QUICK MENU, DEVICES, the DVR: on top of everything
+    bool               ports_shown = false;
+    bool               dvr_shown = false;
     bool               menu_shown = false;   // the MAIN MENU's bar (not during EDIT LAYOUT)
     const RetroUiMenu* menus = nullptr;
     int32_t            menu_count = 0;
