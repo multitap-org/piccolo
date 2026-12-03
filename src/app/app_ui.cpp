@@ -153,8 +153,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     quick_menu_update_shader(&app->modes.quick_menu, &app->settings, app->game.core_name, app->game.game_name);
     if (quick_menu_up(app))
     {
-        app->modes.quick_menu_presets = app->modes.quick_menu.page == QuickMenuPage::shader && app->modes.quick_menu_presets;
-        if (app->modes.quick_menu.page == QuickMenuPage::shader && !app->modes.quick_menu_presets)
+        app->modes.quick_menu_presets = app->modes.quick_menu.page == QuickMenuPage::picture && app->modes.quick_menu_presets;
+        if (app->modes.quick_menu.page == QuickMenuPage::picture && !app->modes.quick_menu_presets)
         {
             app->modes.quick_menu_presets = true;   // once each time the tab opens
             quick_menu_read_presets(&app->modes.quick_menu, &app->shaders.preset_folders, shader_extension(app));
@@ -675,6 +675,11 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::resume:
         // Straight back to the game, running: leaving lifts the player's own pause too (B3, ui_mode.cpp).
         app_enter_game(app);
+        break;
+    case QuickMenuPress::image_settings:
+        app->settings_state.settings_window.scope = app->modes.quick_menu.shader_scope;
+        app->settings_state.settings_window.choose_scope = false;
+        app->settings_state.settings_window.image_open = true;
         break;
     case QuickMenuPress::remote_open:
         open_guest_window(app);   // TOOLS > REMOTE PLAY, over QUICK MENU

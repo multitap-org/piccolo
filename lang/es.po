@@ -2702,6 +2702,10 @@ msgctxt "quick_menu_tab_shader"
 msgid "SHADER"
 msgstr "SHADER"
 
+msgctxt "quick_menu_tab_picture"
+msgid "PICTURE"
+msgstr "IMAGEN"
+
 msgctxt "quick_menu_no_ports"
 msgid "NOBODY HAS JOINED: PRESS START ON A CONTROLLER"
 msgstr "NADIE SE UNIÓ: PRESIONA START EN UN CONTROL"
@@ -5417,9 +5421,9 @@ msgctxt "quick_menu_tab_controls_help"
 msgid "WHAT EACH PORT HAS PLUGGED IN."
 msgstr "QUÉ TIENE CONECTADO CADA PUERTO."
 
-msgctxt "quick_menu_tab_shader_help"
-msgid "THE SHADER AND THE FILTER."
-msgstr "EL SHADER Y EL FILTRO."
+msgctxt "quick_menu_tab_picture_help"
+msgid "THE SHADER, THE FILTER AND THE COLORS."
+msgstr "EL SHADER, EL FILTRO Y LOS COLORES."
 
 msgctxt "quick_menu_section_help"
 msgid "WHICH OPTIONS ARE LISTED."
@@ -5440,6 +5444,18 @@ msgstr "SÍ"
 msgctxt "quick_menu_off"
 msgid "OFF"
 msgstr "NO"
+
+msgctxt "quick_menu_scope_core"
+msgid "CORE"
+msgstr "CORE"
+
+msgctxt "quick_menu_scope_game"
+msgid "GAME"
+msgstr "JUEGO"
+
+msgctxt "quick_menu_image_settings_help"
+msgid "BRIGHTNESS, COLORS AND THE CROP, OVER THE GAME."
+msgstr "BRILLO, COLORES Y RECORTE, SOBRE EL JUEGO."
 
 msgctxt "quick_menu_shader_preset"
 msgid "PRESET"

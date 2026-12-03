@@ -20,15 +20,16 @@
 //   | |o|                              |   tabs: GAME, SAVE STATES, REMOTE PLAY
 //   | |=|                              |   TOGETHER, NETPLAY, CHEATS, ACHIEVEMENTS
 //   | GAME: RESUME, THE QUICK SLOT...  |   (the last three hidden for now),        
-//   +----------------------------------+   CONTROLS, SHADER, CORE OPTIONS
+//   +----------------------------------+   CONTROLS, PICTURE, CORE OPTIONS
 //
 // A glyph is explained by the title (the open tab) and by its own help: the
 // tooltip under the mouse, the help bar for the focused one. LB / RB (PAGE UP /
 // DOWN) change tabs from anywhere; the d-pad's left enters the strip.
 //
-// No window opens from CORE OPTIONS, CONTROLS or SHADER (Andrés, 2026-12-02):
-// CORE OPTIONS has every option, CONTROLS each port's core device, SHADER its
-// scope, ON / OFF, the preset and the filter. A row's values are a list in its
+// No window opens from CORE OPTIONS or CONTROLS (Andrés, 2026-12-02): CORE
+// OPTIONS has every option, CONTROLS each port's core device. PICTURE
+// (2026-12-03): its scope, the preset, the filter, SHADER / COLOR / GEOMETRY
+// on or off, and IMAGE SETTINGS (a window, over this). A row's values are a list in its
 // place. Remapping, the preset browser and the rest stay in CORE
 // CONFIGURATION (GAME menu) until they have their own screens.
 //
@@ -94,6 +95,7 @@ enum class QuickMenuPress
     dvr,          // GAME DVR: the rewind DVR (a window widget: it replaces QUICK MENU)
     undo_save,    // UNDO SAVE: `slot` back as before its last save
     undo_load,    // UNDO LOAD: the game back as before the last state load
+    image_settings,   // PICTURE: the IMAGE SETTINGS window, at PICTURE's scope
     remote_open,  // LINK AND SETTINGS: TOOLS > REMOTE PLAY (a MAIN MENU window)
 };
 
@@ -107,7 +109,7 @@ enum class QuickMenuPage
     cheats,
     achievements,
     controls,       // the ports' core devices; the rest is CORE CONFIGURATION's
-    shader,
+    picture,        // the shader, the filter, COLOR and GEOMETRY
     options,
     count,
 };

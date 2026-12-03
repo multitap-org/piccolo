@@ -56,6 +56,7 @@ enum class DebugPreview
     quick_menu_states,         // ...SAVE STATES on the slot saved last
     quick_menu_unreadable,     // ...SAVE STATES on a slot that can't be read
     quick_menu_remote,         // ...REMOTE PLAY TOGETHER with two guests
+    quick_menu_picture,        // ...PICTURE
     quick_menu_tabs,           // ...with the focus on the tabs, the last one open
     quick_menu_touch,          // ...as a finger drives it: a first tap picked HARD RESET
     // The phone UI (mobile_home.h), at the phone's touch scale.
