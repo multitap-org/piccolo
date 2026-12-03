@@ -153,7 +153,7 @@ static bool app_frame(App* app)
         net_answer_load_refused(app);
     }
     update_pause(app);
-    piccolo_window_gamepad_back(ui_takes_gamepad_back(&app->ui, app->share.pair_window.open || app->guest.guest_window.open));
+    piccolo_window_gamepad_back(ui_takes_gamepad_back(&app->ui));
     if (app->savestates.quick_slot_stale)
     {
         // Read only after a save or a start, never every frame (a file check).
@@ -744,7 +744,7 @@ static bool app_startup(App* app, const AppOptions* options)
             if (SDL_strcasecmp(guides[i], debug_preview) == 0)
             {
                 app->debug.guide_preview = static_cast<ButtonGuidePreview>(i + 1);
-                settings_window_open(&app->settings_state.settings_window, SettingsTab::general);
+                settings_window_open(&app->settings_state.settings_window, SettingsPage::general);
                 found = true;
             }
         }

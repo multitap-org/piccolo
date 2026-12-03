@@ -2,15 +2,16 @@
 
 // piccolo's settings window, in the retro style:
 //
-//   +- SETTINGS ------------------------------------------+
+//   +- PICTURE -------------------------------------------+
 //   | SCOPE [ THIS CORE (SNES9X)                       v ] |   only while a game runs
-//   | [GENERAL] [INTERFACE] [VIDEO] [SOUND] [NETWORK]     |
-//   |   [PICTURE] [DISPLAY] [SYNC]                        |
 //   |   ASPECT RATIO  [ CORE PROVIDED            v ]      |
 //   | C SCALING       [ INTEGER (OVER)           v ] [RESET]
 //   |   ...                                               |
 //   |   [IMAGE SETTINGS...]                               |
 //   +-----------------------------------------------------+
+//
+// One page per entry of the SETTINGS menu (no tabs: the menu is the way
+// between them); another entry changes the page.
 //
 // The scope says which layer changes go to: GLOBAL, THIS CORE or THIS GAME
 // (plan-settings: avoids "which layer did my change go to"). When the window
@@ -31,11 +32,13 @@
 
 #include "retro_ui_font.h"
 
-enum class SettingsTab
+enum class SettingsPage
 {
     general,
     interface,
-    video,
+    picture,
+    display,
+    sync,
     sound,
     network,
 };
@@ -53,8 +56,7 @@ struct SettingsWindow
 {
     bool         open        = false;
     bool         image_open  = false;   // the IMAGE SETTINGS window
-    SettingsTab  tab         = SettingsTab::general;
-    bool         select_tab  = false;   // select `tab` on the next draw
+    SettingsPage page        = SettingsPage::general;
     SettingLayer scope       = SettingLayer::global;
     bool         choose_scope = false;  // pick the scope on the next update (just opened)
     bool         save_theme_open = false;      // the SAVE THEME popup (asks for the name)
@@ -138,7 +140,7 @@ struct SettingsWindowAction
     NetWindowAction   network;                 // the NETWORK tab
 };
 
-void settings_window_open(SettingsWindow* window, SettingsTab tab);
+void settings_window_open(SettingsWindow* window, SettingsPage page);
 
 // Before the state: picks the scope when just opened (the most specific one
 // in use), or back to GLOBAL when the core or game it edited has gone.

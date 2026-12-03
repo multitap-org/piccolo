@@ -38,7 +38,7 @@ struct AppMenus
     // The menu bar as retroui draws it (rebuilt with the labels: language, RECENT).
     std::vector<std::string>     texts;   // the translated labels the items point to
     std::vector<RetroUiMenuItem> items;   // every menu's items, back to back
-    std::vector<RetroUiMenu>     bar;
+    std::vector<RetroUiMenu>     bar;     // the bar's (1 + menus_count()), then the menus their items open
     bool       built_paused = false;    // GAME > PAUSE read RESUME when the menus were built
     bool       built_running = false;   // a game ran when the menus were built (GAME's items, GAME DVR)
     bool       built_quick_used = false;   // the quick slot held a state then (QUICK LOAD greyed out if not)

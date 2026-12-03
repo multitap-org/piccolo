@@ -5,7 +5,11 @@ struct MenuItem
     Str         label;
     MenuAction  action;
     MenuShown   shown;
+    int32_t     submenu = -1;   // MenuAction::submenu: the menu it opens (an index in MENUS)
 };
+
+// The menus items open, after the bar's in MENUS.
+constexpr int32_t MENU_VIDEO = 4;
 
 struct Menu
 {
@@ -30,15 +34,20 @@ static const MenuItem GAME_ITEMS[] = {
     { Str::menu_quit,        MenuAction::quit,        MenuShown::always },
 };
 
-// The window's tabs in order, then INPUT (it stays here: a menu of its own
-// would confuse people once a game runs).
+// INPUT stays here: a menu of its own would confuse people once a game runs.
 static const MenuItem CONFIG_ITEMS[] = {
     { Str::menu_general,   MenuAction::general,   MenuShown::always },
     { Str::menu_interface, MenuAction::interface, MenuShown::always },
-    { Str::menu_video,     MenuAction::video,     MenuShown::always },
+    { Str::menu_video,     MenuAction::submenu,   MenuShown::always, MENU_VIDEO },
     { Str::menu_sound,     MenuAction::sound,     MenuShown::always },
     { Str::menu_network,   MenuAction::network,   MenuShown::always },
     { Str::menu_input,     MenuAction::input,     MenuShown::always },
+};
+
+static const MenuItem VIDEO_ITEMS[] = {
+    { Str::menu_picture, MenuAction::picture, MenuShown::always },
+    { Str::menu_display, MenuAction::display, MenuShown::with_display },
+    { Str::menu_sync,    MenuAction::sync,    MenuShown::always },
 };
 
 // Tools: the game's DVR, the core tools, then the network tools. Where there
@@ -63,13 +72,19 @@ static const Menu MENUS[] = {
     { Str::menu_config, CONFIG_ITEMS, static_cast<int32_t>(sizeof(CONFIG_ITEMS) / sizeof(CONFIG_ITEMS[0])) },
     { Str::menu_tools,  TOOLS_ITEMS,  static_cast<int32_t>(sizeof(TOOLS_ITEMS) / sizeof(TOOLS_ITEMS[0])) },
     { Str::menu_misc,   MISC_ITEMS,   static_cast<int32_t>(sizeof(MISC_ITEMS) / sizeof(MISC_ITEMS[0])) },
+    { Str::menu_video,  VIDEO_ITEMS,  static_cast<int32_t>(sizeof(VIDEO_ITEMS) / sizeof(VIDEO_ITEMS[0])) },   // MENU_VIDEO
 };
 
-constexpr int32_t MENU_COUNT = static_cast<int32_t>(sizeof(MENUS) / sizeof(MENUS[0]));
+constexpr int32_t MENU_TOTAL = static_cast<int32_t>(sizeof(MENUS) / sizeof(MENUS[0]));
 
 int32_t menus_count()
 {
-    return MENU_COUNT;
+    return MENU_VIDEO;   // the first one that isn't on it
+}
+
+int32_t menus_total()
+{
+    return MENU_TOTAL;
 }
 
 Str menus_label(int32_t menu)
@@ -90,6 +105,11 @@ Str menus_item_label(int32_t menu, int32_t item)
 MenuAction menus_item_action(int32_t menu, int32_t item)
 {
     return MENUS[menu].items[item].action;
+}
+
+int32_t menus_item_submenu(int32_t menu, int32_t item)
+{
+    return MENUS[menu].items[item].submenu;
 }
 
 MenuShown menus_item_shown(int32_t menu, int32_t item)
@@ -117,7 +137,9 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::quit:       return "QUIT";
         case MenuAction::general:    return "GENERAL";
         case MenuAction::interface:  return "INTERFACE";
-        case MenuAction::video:      return "VIDEO";
+        case MenuAction::picture:    return "PICTURE";
+        case MenuAction::display:    return "DISPLAY";
+        case MenuAction::sync:       return "SYNC";
         case MenuAction::sound:      return "SOUND";
         case MenuAction::input:      return "INPUT";
         case MenuAction::about:      return "ABOUT";

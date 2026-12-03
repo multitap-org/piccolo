@@ -75,8 +75,20 @@ msgid "GENERAL..."
 msgstr "GENERAL..."
 
 msgctxt "menu_video"
-msgid "VIDEO..."
-msgstr "VIDEO..."
+msgid "VIDEO"
+msgstr "VIDEO"
+
+msgctxt "menu_picture"
+msgid "PICTURE..."
+msgstr "IMAGEN..."
+
+msgctxt "menu_display"
+msgid "DISPLAY..."
+msgstr "PANTALLA..."
+
+msgctxt "menu_sync"
+msgid "SYNC..."
+msgstr "SINCRONÍA..."
 
 msgctxt "menu_input"
 msgid "INPUT..."

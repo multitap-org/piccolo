@@ -39,6 +39,10 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running)
     {
         return PICCOLO_HAS_CORE_MANAGER;
     }
+    if (shown == MenuShown::with_display)
+    {
+        return !PICCOLO_BROWSER && !PICCOLO_MOBILE;   // the browser's page owns the window, a phone is always full screen
+    }
     return running || shown != MenuShown::with_game;
 }
 
@@ -59,7 +63,7 @@ void build_menus(App* app)
     app->menus.built_undo_save = app->savestates.undo_save_ready;
     app->menus.built_undo_load = app->savestates.undo_load_size > 0;
     // The labels first: the items point into them (push_back may move them).
-    for (int32_t menu = 0; menu < menus_count(); menu++)
+    for (int32_t menu = 0; menu < menus_total(); menu++)
     {
         app->menus.texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
         for (int32_t item = 0; item < menus_item_count(menu); item++)
@@ -90,7 +94,7 @@ void build_menus(App* app)
     int32_t recent_count = static_cast<int32_t>(app->menus.items.size());
     std::vector<int32_t> counts;
     size_t text = 0;
-    for (int32_t menu = 0; menu < menus_count(); menu++)
+    for (int32_t menu = 0; menu < menus_total(); menu++)
     {
         text++;   // (the menu's own label)
         int32_t count = 0;
@@ -112,7 +116,8 @@ void build_menus(App* app)
             {
                 enabled = false;   // nothing to undo
             }
-            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled});
+            int32_t submenu = menus_item_submenu(menu, item);
+            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1});   // (RECENT is 0 in the bar)
             text++;
             count++;
         }
@@ -122,7 +127,7 @@ void build_menus(App* app)
                                      piccolo_text(&app->strings, Str::menu_recent_empty)});
     size_t first_item = static_cast<size_t>(recent_count);
     text = 0;
-    for (int32_t menu = 0; menu < menus_count(); menu++)
+    for (int32_t menu = 0; menu < menus_total(); menu++)
     {
         int32_t count = counts[static_cast<size_t>(menu)];
         app->menus.bar.push_back(RetroUiMenu{app->menus.texts[text].c_str(), app->menus.items.data() + first_item, count, nullptr});
@@ -272,19 +277,25 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::recent_game:
             break;   // handled in app_apply_ui (it needs the index)
         case MenuAction::general:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::general);
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::general);
             break;
         case MenuAction::input:
             input_window_open(&app->input_state.input_window);
             break;
         case MenuAction::interface:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::interface);
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::interface);
             break;
-        case MenuAction::video:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::video);
+        case MenuAction::picture:
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::picture);
+            break;
+        case MenuAction::display:
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::display);
+            break;
+        case MenuAction::sync:
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::sync);
             break;
         case MenuAction::sound:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::sound);
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::sound);
             break;
         case MenuAction::options_manager:
             core_options_manager_open(&app->settings_state.core_options_manager, &app->settings_state.core_options_ui);
@@ -305,7 +316,7 @@ void handle_menu_action(App* app, MenuAction action)
             open_guest_window(app);
             break;
         case MenuAction::network:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::network);
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::network);
             break;
         case MenuAction::debug_window:
             app->debug.show_debug_window = !app->debug.show_debug_window;

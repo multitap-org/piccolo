@@ -187,10 +187,10 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         break;
     }
     case DebugWindowPress::open_devices:
-        app_open_widget(app, UiWidget::ports);
+        app_open_widget(app, UiLayer::ports);
         break;
     case DebugWindowPress::open_dvr:
-        app_open_widget(app, UiWidget::dvr);
+        app_open_widget(app, UiLayer::dvr);
         break;
     case DebugWindowPress::measure_again:
         rewind_measure_start(app);

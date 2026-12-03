@@ -21,15 +21,14 @@
 
 // --- State: opening the window, what it shows -------------------------------
 
-void settings_window_open(SettingsWindow* window, SettingsTab tab)
+void settings_window_open(SettingsWindow* window, SettingsPage page)
 {
     if (!window->open)
     {
         window->choose_scope = true;   // needs the settings: done on the next update
     }
     window->open = true;
-    window->tab = tab;
-    window->select_tab = true;
+    window->page = page;
 }
 
 void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
@@ -779,7 +778,7 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     }
 }
 
-// --- Drawing: the window and its tabs ---------------------------------------
+// --- Drawing: the window and its pages --------------------------------------
 
 // GLOBAL / THIS CORE / THIS GAME (settings_ui_scope).
 static void draw_scope(SettingsWindow* window, const SettingsWindowState* state)
@@ -788,107 +787,57 @@ static void draw_scope(SettingsWindow* window, const SettingsWindowState* state)
                       &window->choose_scope);
 }
 
-// A tab's contents scroll on their own, under the scope and tabs, which stay
-// put (the window itself doesn't scroll: a scrolling window with this layout
-// jumped back to the top, as the core options list in the quick menu did).
-static void begin_tab_content()
+static Str page_title(SettingsPage page)
 {
-    retro_ui_begin_scroll_area("content", 0.0f, 0.0f);
+    switch (page)
+    {
+        case SettingsPage::general:   return Str::tab_general;
+        case SettingsPage::interface: return Str::tab_interface;
+        case SettingsPage::picture:   return Str::tab_picture;
+        case SettingsPage::display:   return Str::tab_display;
+        case SettingsPage::sync:      return Str::tab_sync;
+        case SettingsPage::sound:     return Str::tab_sound;
+        case SettingsPage::network:   return Str::net_title;
+    }
+    return Str::settings_title;
 }
 
-static void end_tab_content()
-{
-    retro_ui_end_scroll_area();
-}
-
-static void draw_tabs(SettingsWindow* window, NetWindow* network_window, const SettingsUiContext* ui,
+// The page scrolls on its own, under the scope, which stays put (the window
+// itself doesn't scroll: a scrolling window with this layout jumped back to
+// the top, as the core options list in the quick menu did).
+static void draw_page(SettingsWindow* window, NetWindow* network_window, const SettingsUiContext* ui,
                       const SettingsWindowState* state, SettingsWindowAction* action)
 {
-    const Localization* strings = state->strings;
-    if (!retro_ui_begin_tabs("tabs"))
+    const char* const ids[] = {"general", "interface", "picture", "display", "sync", "sound", "network"};
+    retro_ui_begin_scroll_area(ids[static_cast<size_t>(window->page)], 0.0f, 0.0f);   // each keeps its own scroll
+    switch (window->page)
     {
-        return;
-    }
-    int target = retro_ui_tab_switch(static_cast<int>(window->tab), 5);
-    if (target >= 0)
-    {
-        window->tab = static_cast<SettingsTab>(target);
-        window->select_tab = true;
-    }
-    // Which tab is chosen now, decided before any tab is drawn (a tab shown
-    // becomes window->tab).
-    bool select_general = window->select_tab && window->tab == SettingsTab::general;
-    bool select_interface = window->select_tab && window->tab == SettingsTab::interface;
-    bool select_video = window->select_tab && window->tab == SettingsTab::video;
-    bool select_sound = window->select_tab && window->tab == SettingsTab::sound;
-    bool select_network = window->select_tab && window->tab == SettingsTab::network;
-    window->select_tab = false;
-    if (retro_ui_begin_tab("general", piccolo_text(strings, Str::tab_general), select_general))
-    {
-        window->tab = SettingsTab::general;
-        begin_tab_content();
-        draw_general(window, ui, state, action);
-        end_tab_content();
-        retro_ui_end_tab();
-    }
-    if (retro_ui_begin_tab("interface", piccolo_text(strings, Str::tab_interface), select_interface))
-    {
-        window->tab = SettingsTab::interface;
-        begin_tab_content();
-        draw_interface(window, ui, state, action);
-        end_tab_content();
-        retro_ui_end_tab();
-    }
-    if (retro_ui_begin_tab("video", piccolo_text(strings, Str::tab_video), select_video))
-    {
-        window->tab = SettingsTab::video;
-        if (retro_ui_begin_tabs("video_tabs"))
-        {
-            if (retro_ui_begin_tab("picture", piccolo_text(strings, Str::tab_picture), false))
+        case SettingsPage::general:
+            draw_general(window, ui, state, action);
+            break;
+        case SettingsPage::interface:
+            draw_interface(window, ui, state, action);
+            break;
+        case SettingsPage::picture:
+            draw_picture(window, ui, state);
+            break;
+        case SettingsPage::display:
+            draw_display(ui, state);
+            break;
+        case SettingsPage::sync:
+            draw_sync(ui, state, action);
+            break;
+        case SettingsPage::sound:
+            draw_sound(ui, state);
+            break;
+        case SettingsPage::network:
+            if (state->network != nullptr)
             {
-                begin_tab_content();
-                draw_picture(window, ui, state);
-                end_tab_content();
-                retro_ui_end_tab();
+                net_window_draw_tab(network_window, state->network, ui->label_width, &action->network);
             }
-            // DISPLAY (full screen, the window): the browser's page owns them;
-            // a phone is always full screen.
-            if (!PICCOLO_BROWSER && !PICCOLO_MOBILE && retro_ui_begin_tab("display", piccolo_text(strings, Str::tab_display), false))
-            {
-                begin_tab_content();
-                draw_display(ui, state);
-                end_tab_content();
-                retro_ui_end_tab();
-            }
-            if (retro_ui_begin_tab("sync", piccolo_text(strings, Str::tab_sync), false))
-            {
-                begin_tab_content();
-                draw_sync(ui, state, action);
-                end_tab_content();
-                retro_ui_end_tab();
-            }
-            retro_ui_end_tabs();
-        }
-        retro_ui_end_tab();
+            break;
     }
-    if (retro_ui_begin_tab("sound", piccolo_text(strings, Str::tab_sound), select_sound))
-    {
-        window->tab = SettingsTab::sound;
-        begin_tab_content();
-        draw_sound(ui, state);
-        end_tab_content();
-        retro_ui_end_tab();
-    }
-    if (state->network != nullptr &&
-        retro_ui_begin_tab("network", piccolo_text(strings, Str::net_title), select_network))
-    {
-        window->tab = SettingsTab::network;
-        begin_tab_content();
-        net_window_draw_tab(network_window, state->network, ui->label_width, &action->network);
-        end_tab_content();
-        retro_ui_end_tab();
-    }
-    retro_ui_end_tabs();
+    retro_ui_end_scroll_area();
 }
 
 void settings_window_draw(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
@@ -911,10 +860,10 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         float height = 240.0f * block;
         width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
         height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
-        // The window itself never scrolls: each tab's contents do.
+        // The window itself never scrolls: the page does.
         RetroUiWindow frame = {};
         frame.id = "settings";
-        frame.title = piccolo_text(state->strings, Str::settings_title);
+        frame.title = piccolo_text(state->strings, page_title(window->page));
         frame.width = width;
         frame.height = height;
         frame.centered_on_open = true;
@@ -935,7 +884,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
             ui.scope = window->scope;
             ui.label_width = settings_ui_label_width(state->settings, state->strings);
             ui.edit = &action->setting;
-            draw_tabs(window, network_window, &ui, state, action);
+            draw_page(window, network_window, &ui, state, action);
         }
         retro_ui_window_end();
         retro_ui_pop_theme();

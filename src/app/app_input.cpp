@@ -67,7 +67,7 @@ static void handle_rewind(App* app, const InputFrame* frame)
     }
     else if (done == DvrRewind::show_dvr && game_has_keyboard(app) && !other)
     {
-        app_open_widget(app, UiWidget::dvr);
+        app_open_widget(app, UiLayer::dvr);
     }
 }
 
@@ -79,43 +79,21 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     handle_rewind(app, frame);
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_menu)])
     {
-        if (app->ui.mode == UiMode::main_menu)
-        {
-            ui_do_back(app);   // its top window, then the game
-        }
-        else
-        {
-            app_enter_main_menu(app);
-        }
+        app_toggle_main_menu(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_quick_menu)])
     {
-        if (quick_menu_up(app))
-        {
-            app_enter_game(app);
-        }
-        else if (game_running(app))
-        {
-            app_open_quick_menu(app);
-        }
+        app_toggle_widget(app, UiLayer::quick_menu);
     }
-    // DEVICES: the same hotkey closes it; from any mode it replaces what's up.
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_ports)])
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_ports)] && app->input_state.ports_widget.port_count > 0)
     {
-        if (app->ui.mode == UiMode::widget && app->ui.widget == UiWidget::ports)
-        {
-            app_enter_game(app);
-        }
-        else if (game_running(app) && app->input_state.ports_widget.port_count > 0)
-        {
-            app_open_widget(app, UiWidget::ports);
-        }
+        app_toggle_widget(app, UiLayer::ports);
     }
-    // The DVR: a window widget (it replaces what's up). The hotkey only opens
+    // The DVR. The hotkey only opens
     // it: the ways out are the DVR's own, held (Andrés, 2026-12-02).
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_dvr)] && game_running(app))
     {
-        app_open_widget(app, UiWidget::dvr);
+        app_open_widget(app, UiLayer::dvr);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_save_state)])
     {
@@ -165,10 +143,9 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
             app->input_state.ui_keys_down[i] = down;
         }
     }
-    // BACK (RetroPad B): a tap closes an open list or popup, or backs out of
-    // a view inside a window; a window closes only when BACK, or SELECT by
-    // itself, is held HOLD TO CLOSE WINDOW (a tap must not close a window by
-    // accident).
+    // BACK (RetroPad B), the one rule (ui_mode.h): a tap closes an open list,
+    // else goes up a page in what is on top; held (or SELECT by itself), HOLD
+    // TO CLOSE WINDOW, it closes what is on top.
     uint32_t back = static_cast<uint32_t>(InputAction::ui_back);
     bool back_down = ui_up && frame->gamepad_held[back];
     bool hold_down = ui_up && (back_down || frame->gamepad_enable_alone);
@@ -179,18 +156,12 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         {
             ui_toolkit_nav_key(UiNavKey::back, true);   // a list or popup closes first
             ui_toolkit_nav_key(UiNavKey::back, false);
+            app->input_state.ui_back_since_ms = now;
+            app->input_state.ui_back_done = true;   // that was this press's: held, nothing else closes
         }
-        else if (quick_menu_up(app) && quick_menu_back(&app->modes.quick_menu))
+        else
         {
-            // a page inside the QUICK MENU: back to its list
-        }
-        else if (ui_top_window(&app->ui) == UiWindow::load_game && app->settings_state.picker.core_after)
-        {
-            file_picker_back(&app->settings_state.picker);   // up a folder, or out of a list; held, it closes
-        }
-        else if (ui_top_window(&app->ui) == UiWindow::core_config && core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture))
-        {
-            core_config_window_close_sub_view(&app->modes.core_config);   // a view inside a window: back out of it
+            ui_top_page_up(app);
         }
     }
     if (!hold_down)
@@ -205,26 +176,14 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     else if (!app->input_state.ui_back_done && now - app->input_state.ui_back_since_ms >= piccolo_settings_close_ms(&app->settings))
     {
         app->input_state.ui_back_done = true;   // once per hold
-        if (app->game.dvr.asking)
-        {
-            dvr_widget_cancel_question(&app->game.dvr);   // held SELECT: the question, not the DVR under it
-        }
-        else if (quick_menu_up(app))
-        {
-            // Held on the QUICK MENU: straight back to the game, from any page.
-            app_enter_game(app);
-        }
-        else
-        {
-            ui_do_back(app);
-        }
+        ui_hold_back(app);
     }
     app->input_state.ui_back_down = back_down;
 
     // FILE MANAGER on top: Y on a gamepad (OPEN MENU's button, which does
     // nothing over a window) marks the entry with the focus (Andrés,
     // 2026-12-01: pad-mark). The keyboard's F10 stays the menu bar's.
-    if (ui_up && ui_top_window(&app->ui) == UiWindow::share &&
+    if (ui_up && ui_top(&app->ui) == UiLayer::share &&
         frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)] &&
         !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
     {
@@ -233,8 +192,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // OPEN MENU (Y on a gamepad, START too on a RetroPad device): the menu
     // bar's first menu, when the bar is up and nothing else is open on top of it.
     // Not for the START that just joined a port.
-    bool bar_alone = app->ui.mode == UiMode::main_menu && app->ui.window_count == 0 &&
-                     !ui_toolkit_has_popup();
+    bool bar_alone = ui_top(&app->ui) == UiLayer::main_menu && !ui_toolkit_has_popup();
     if (bar_alone && frame->joined_port == INPUT_NO_PORT && frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
     {
         app->menus.open_first_menu = true;
@@ -455,8 +413,8 @@ static void guide_name(const App* app, uint32_t controller, InputAction action, 
 void button_guide_fill(const App* app, ButtonGuideBarState* state)
 {
     const ButtonGuide* guide = &app->input_state.button_guide;
-    bool menu = app->ui.mode == UiMode::main_menu ||
-                (app->ui.mode == UiMode::widget && app->ui.widget != UiWidget::ports && app->ui.widget != UiWidget::dvr);
+    UiLayer top = ui_top(&app->ui);
+    bool menu = top != UiLayer::none && top != UiLayer::ports && top != UiLayer::dvr;
     state->strings = &app->strings;
     state->driver = guide->driver;
     state->shown = menu && !app->phone_ui && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
@@ -474,8 +432,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::quick_menu;
     }
-    else if (app->ui.mode == UiMode::main_menu && app->ui.window_count == 0 && !app->share.pair_window.open &&
-             !app->guest.guest_window.open && !debug_preview_shown(&app->debug.debug_previews))
+    else if (top == UiLayer::main_menu)
     {
         state->place = game_running(app) ? ButtonGuidePlace::menu_bar_game : ButtonGuidePlace::menu_bar;
     }
@@ -618,7 +575,6 @@ void app_update_input(App* app)
         ui_game_stopped(&app->ui);
     }
     ui_sync_windows(app);
-    ui_follow_widgets(app);
     ui_follow_grabs(app);
     app->ui_derived = app_derive(app);
     bool ui_up = app->ui_derived.interface_layer;
@@ -687,17 +643,20 @@ void app_update_input(App* app)
             app->game.played_with_gamepad && !gamepad_on_a_port(app))
         {
             SDL_Log("Paused: the last gamepad playing went away");
-            if (app->ui.mode == UiMode::game && app->input_state.ports_widget.port_count > 0)
+            if (ui_top(&app->ui) == UiLayer::none && app->input_state.ports_widget.port_count > 0)
             {
-                app_open_widget(app, UiWidget::ports);
+                app_open_widget(app, UiLayer::ports);
             }
         }
     }
     follow_what_plays(app);
     // The ports' tabs and DEVICES: its moves first (each controller reads
     // its own buttons), then who is where.
-    bool board_was_open = app->input_state.ports_widget.open;
-    ports_widget_board_update(&app->input_state.ports_widget, &app->input);
+    bool board_was_open = ui_top(&app->ui) == UiLayer::ports;
+    if (board_was_open)
+    {
+        ports_widget_board_update(&app->input_state.ports_widget, &app->input);
+    }
     // Without a game, the PORTS setting's: a pad joining at the menu (START)
     // makes the tabs rise too, as in a game (Andrés: that's what shows a join).
     uint32_t shown_ports = game_running(app) ? piccolo_settings_ports(&app->settings, app->session.host->input_info.port_count)
@@ -706,7 +665,7 @@ void app_update_input(App* app)
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
     // opens QUICK MENU on that controller's remap.
     RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),
-                                                  app->ui.mode == UiMode::game, app->remote.headless.on, SDL_GetTicks());
+                                                  ui_top(&app->ui) == UiLayer::none, app->remote.headless.on, SDL_GetTicks());
     if (remap.save && !app->files.input_config_path.empty())
     {
         save_input_config(app);   // a RetroPad remembered as decided
@@ -726,9 +685,10 @@ void app_update_input(App* app)
     update_port_pings(app);
     // The DVR reads its buttons itself (before the hotkeys: the one that
     // opens it doesn't act in it the same frame).
-    bool dvr_was_open = app->game.dvr.open;
+    bool dvr_was_open = ui_top(&app->ui) == UiLayer::dvr;
     bool asking = app->game.dvr.asking;   // (its question, before this frame's buttons)
-    uint64_t played_from_ms = dvr_widget_update(&app->game.dvr, &app->game.rewind, &frame, SDL_GetTicks());
+    uint64_t played_from_ms =
+        dvr_was_open || !app->game.dvr.open ? dvr_widget_update(&app->game.dvr, &app->game.rewind, &frame, SDL_GetTicks()) : 0;
     if (played_from_ms != 0)
     {
         app->game.played_from_ms = played_from_ms;
@@ -740,7 +700,8 @@ void app_update_input(App* app)
     app_handle_hotkeys(app, &frame);
     // DEVICES reads the pads itself: they don't drive the menus meanwhile, and
     // its BACK (Escape too) only closes it. The DVR the same.
-    bool board = board_was_open || app->input_state.ports_widget.open || dvr_was_open || app->game.dvr.open;
+    UiLayer top = ui_top(&app->ui);
+    bool board = board_was_open || dvr_was_open || top == UiLayer::ports || top == UiLayer::dvr;
     drive_ui_with_gamepads(app, &frame, ui_up && (!board || asking));   // the DVR's question is the toolkit's
     // Escape in the UI: back, at once (an open list or popup is the toolkit's:
     // it closes on the same key).

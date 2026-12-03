@@ -122,29 +122,11 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // middle of drawing).
     if (web_pad_take_main_menu())
     {
-        if (app->ui.mode == UiMode::main_menu)
-        {
-            ui_do_back(app);   // its top window, then the game
-        }
-        else
-        {
-            app_enter_main_menu(app);
-        }
+        app_toggle_main_menu(app);
     }
     if (web_pad_take_quick_menu() && game_running(app))
     {
-        if (app->ui.mode == UiMode::game)
-        {
-            app_open_quick_menu(app);
-        }
-        else if (quick_menu_up(app))
-        {
-            app_enter_game(app);
-        }
-        else
-        {
-            ui_do_back(app);
-        }
+        app_toggle_widget(app, UiLayer::quick_menu);
     }
     if (web_pad_take_game_dvr() && game_has_keyboard(app))
     {
@@ -159,7 +141,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // SETTINGS > NETWORK's hosts list (our client side): SHARE's connection
     // knows it, started for it.
     frame->hosts_known = false;
-    if (app->settings_state.settings_window.open && app->settings_state.settings_window.tab == SettingsTab::network && start_share_link(app))
+    if (app->settings_state.settings_window.open && app->settings_state.settings_window.page == SettingsPage::network && start_share_link(app))
     {
         net_share_link_status(&app->share.link, &view->settings_hosts);
         net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
@@ -250,8 +232,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
 static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
 {
     bool running = game_running(app);
-    bool nothing_open = app->ui.window_count == 0 && !app->share.pair_window.open && !app->guest.guest_window.open &&
-                        !debug_preview_shown(&app->debug.debug_previews);
+    bool nothing_open = ui_top(&app->ui) == UiLayer::main_menu;
     state->strings = &app->strings;
     state->home_shown = main_menu && !running && !debug_preview_covers_screen(&app->debug.debug_previews);
     state->menu_in_game = main_menu && running && nothing_open;
@@ -262,7 +243,7 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->load_game_id = static_cast<int32_t>(MenuAction::load_game);
     state->clear_recents_id = static_cast<int32_t>(MenuAction::clear_recents);
     state->menus = app->menus.bar.data();
-    state->menu_count = static_cast<int32_t>(app->menus.bar.size());
+    state->menu_count = 1 + menus_count();
 }
 
 // Everything the frame shows, as plain data (ui.h), after the updates: no
@@ -288,9 +269,13 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->pad.picture.width = app->input.view_width;
     view->pad.picture.height = app->input.view_height;
     // (EDIT LAYOUT has the whole screen: no menu bar meanwhile.)
-    bool main_menu = app->ui.mode == UiMode::main_menu && !app->input_state.onscreen_pad.editor.active;
+    bool main_menu = ui_menu_shown(&app->ui) && !app->input_state.onscreen_pad.editor.active;
     // The phone has HOME and ☰ instead of the bar.
     view->menu_shown = main_menu && !app->phone_ui;
+    // These take the controllers themselves: out of sight under anything else.
+    view->quick_shown = ui_top(&app->ui) == UiLayer::quick_menu;
+    view->ports_shown = ui_top(&app->ui) == UiLayer::ports;
+    view->dvr_shown = ui_top(&app->ui) == UiLayer::dvr;
     view->phone = app->phone_ui;
     if (app->phone_ui)
     {
@@ -304,7 +289,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     continue_card_view(app, view);
     view->backdrop = menu_backdrop(app);
     view->menus = app->menus.bar.data();
-    view->menu_count = static_cast<int32_t>(app->menus.bar.size());
+    view->menu_count = 1 + menus_count();
     view->open_first_menu = app->menus.open_first_menu;
 
     settings_view(app, view, frame);
@@ -454,7 +439,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         debug_window_state(app, &view->debug);
     }
     debug_preview_state(&view->preview, &app->debug.debug_previews, &app->strings, PICCOLO_VERSION, app->menus.bar.data(),
-                        static_cast<int32_t>(app->menus.bar.size()), app->phone_ui,
+                        1 + menus_count(), app->phone_ui,
                         app->phone_ui && view->screen_height > view->screen_width, &view->pad);
     view->fps_shown = app->picture.fps_from_env || settings_get_bool(&app->settings, PICCOLO_SHOW_FPS);
     if (view->fps_shown)
@@ -556,14 +541,14 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (view->phone)
     {
         const MobileHomeAction* phone = &actions->mobile_home;
-        mobile_home_apply(&app->input_state.mobile_home, phone, view->mobile_home.menu_shown);
+        mobile_home_apply(&app->input_state.mobile_home, phone);
         if (phone->rotate)
         {
             app_window_rotate(app->shell.window);
         }
         if (phone->close_menu && view->mobile_home.menu_in_game)
         {
-            app_enter_game(app);   // RESUME, ›, a tap outside: back to the paused game
+            app_close(app, UiLayer::main_menu);   // RESUME, ›, a tap outside: what was under it
         }
         apply_menu_pick(app, phone->picked);
         continue_card_press(app, phone->continue_pressed);
@@ -598,7 +583,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             net_service_unlock(&app->net_service);
         }
     }
-    if (app->modes.quick_menu.open && !app->modes.core_config.open)
+    if (quick_menu_up(app))
     {
         actions->config = actions->quick.config;   // CORE OPTIONS, CONTROLS and SHADER in the QUICK MENU: the same apply
     }
@@ -689,10 +674,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_enter_game(app);
         break;
     case QuickMenuPress::remote_open:
-        open_guest_window(app);   // TOOLS > REMOTE PLAY (QUICK MENU closes)
+        open_guest_window(app);   // TOOLS > REMOTE PLAY, over QUICK MENU
         break;
     case QuickMenuPress::dvr:
-        open_game_dvr(app);   // a window widget: it replaces the QUICK MENU
+        open_game_dvr(app);
         break;
     case QuickMenuPress::none:
         break;
