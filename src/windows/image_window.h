@@ -65,7 +65,8 @@ struct ImageWindow
     bool knob_focused = false;     // the keys' focus is on a knob
     bool value_taken = false;      // ... or a slider or a field
     bool original = false;         // HOLD: ORIGINAL's button is down
-    bool asking_reset = false;     // RESET ALL's question
+    float reset_hold = 0.0f;       // how much of RESET ALL's hold is done
+    bool reset_focused = false;    // the keys' focus is on it
     // From the gamepad (app_input.cpp), before the drawing:
     bool pad_original = false;     // X held
     bool pad_reset = false;        // Y pressed: what has the focus goes back to its start value (this frame)
@@ -82,6 +83,7 @@ struct ImageWindowState
     float               crop[4]    = {};        // top, bottom, left, right as they resolve at `scope`
     bool                color      = true;      // false: the color controls do nothing now, they're grey
     bool                geometry   = true;      // ... the crop
+    bool                tv         = true;      // the TV with its knobs (image_window_has_tv)
     ImageWindowSource   source;                 // no picture: texture_id 0
 };
 
@@ -89,10 +91,16 @@ struct ImageWindowState
 struct ImageWindowAction
 {
     SettingsUiEdit setting;
-    bool           reset_all = false;       // RESET ALL answered YES
+    bool           reset_all = false;       // RESET ALL was held
     bool           set_scope = false;       // a scope picked
     SettingLayer   scope = SettingLayer::global;   // the one picked, or where reset_all goes
 };
+
+// The TV with its knobs, or a thin picture with their sliders first in the list
+// (Andrés, 2026-12-03): the TV on consoles, the desktop and big tablets, which
+// have at least 600 dp on their short side, as Android's own rule. `short_side`:
+// the screen's, pixels; `scale`: SDL's content scale (Android's density).
+bool image_window_has_tv(bool phone_ui, bool console, float short_side, float scale);
 
 // Fills *state. `source` may be nullptr (no picture).
 void image_window_state(ImageWindowState* state, const Settings* settings, const Localization* strings,

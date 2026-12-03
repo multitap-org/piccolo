@@ -42,6 +42,17 @@ void image_window_state(ImageWindowState* state, const Settings* settings, const
     state->source = source != nullptr ? *source : ImageWindowSource{};
 }
 
+constexpr float TABLET_DP = 600.0f;
+
+bool image_window_has_tv(bool phone_ui, bool console, float short_side, float scale)
+{
+    if (!phone_ui || console)
+    {
+        return true;
+    }
+    return short_side / (scale > 0.0f ? scale : 1.0f) >= TABLET_DP;
+}
+
 bool image_window_setting_on(const ImageWindowState* state, const char* key)
 {
     for (int32_t i = 0; i < CROP_KEY_COUNT; i++)

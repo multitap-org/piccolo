@@ -568,6 +568,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::image_settings;
         state->facts.knob = app->settings_state.settings_window.image.knob_focused;
+        state->facts.reset_all = app->settings_state.settings_window.image.reset_focused;
     }
     else if (top == UiLayer::main_menu)
     {

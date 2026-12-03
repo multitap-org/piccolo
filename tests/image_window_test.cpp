@@ -44,8 +44,22 @@ static bool crop_on(const ImageWindowState* state)
     return on;
 }
 
+// Phones have no TV; consoles, the desktop and big tablets do.
+static void test_tv()
+{
+    check(image_window_has_tv(false, false, 720.0f, 1.0f), "desktop: the TV");
+    check(!image_window_has_tv(true, false, 1080.0f, 2.625f), "a phone (1080 x 2340, 420 dpi: 411 dp): no TV");
+    check(!image_window_has_tv(true, false, 1440.0f, 3.5f), "a big phone (1440 x 3120, 560 dpi: 411 dp): no TV");
+    check(image_window_has_tv(true, false, 1752.0f, 2.125f), "a Tab S8+ (2800 x 1752, 340 dpi: 824 dp): the TV");
+    check(image_window_has_tv(true, true, 1080.0f, 2.0f), "the X1, a console: the TV, whatever its size");
+    check(image_window_has_tv(true, true, 720.0f, 2.0f), "... (and a smaller one)");
+    check(image_window_has_tv(true, false, 1200.0f, 2.0f) && !image_window_has_tv(true, false, 1198.0f, 2.0f), "600 dp is the first with it");
+    check(!image_window_has_tv(true, false, 420.0f, 0.0f), "no scale known: 1");
+}
+
 int main()
 {
+    test_tv();
     Settings settings;
     check(settings_init(&settings, piccolo_settings_table(), piccolo_settings_count()), "the table is valid");
     settings_set_context(&settings, "core", "game");

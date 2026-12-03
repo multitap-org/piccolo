@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "input_hold.h"   // INPUT_LONG_PRESS_MS
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "retro_ui.h"
@@ -55,14 +56,6 @@ struct KnobSetting
 static const KnobSetting KNOBS[] = {
     {PICCOLO_IMAGE_BRIGHTNESS, 0.02f}, {PICCOLO_IMAGE_CONTRAST, 0.02f}, {PICCOLO_IMAGE_SATURATION, 0.02f}, {PICCOLO_IMAGE_HUE, 2.0f}};
 constexpr int32_t KNOB_COUNT = 4;
-
-// The TV with its knobs: not on phones (Andrés, 2026-12-03), where the picture
-// has a thin edge and the knobs' settings are the list's first rows. The only
-// place that decides it.
-static bool tv_drawn()
-{
-    return !retro_ui_page_mode() || retro_ui_console();
-}
 
 static bool is_knob(const char* key)
 {
@@ -429,13 +422,37 @@ static bool draw_section(ImageWindow* window, const char* id, const char* label)
     return open;
 }
 
+// RESET ALL's words: what to do, or while it's held what it does and the ring.
+static void reset_label(const ImageWindow* window, const ImageWindowState* state, char* out, size_t out_size)
+{
+    if (window->reset_hold > 0.0f)
+    {
+        retro_ui_hold_label(piccolo_text(state->strings, Str::core_options_reset_all), window->reset_hold, out, out_size);
+        return;
+    }
+    std::snprintf(out, out_size, "%s", piccolo_text(state->strings, Str::image_hold_reset_all));
+}
+
+// After its button: the hold (a tap does nothing).
+static void hold_reset(ImageWindow* window, const ImageWindowState* state, ImageWindowAction* action)
+{
+    bool done = false;
+    window->reset_hold = retro_ui_item_hold(static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f, &done);
+    window->reset_focused = retro_ui_item_focused();
+    if (done)
+    {
+        action->reset_all = true;
+        action->scope = state->scope;
+    }
+}
+
 // The other controls, each group a section that folds.
-static void draw_list(ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows)
+static void draw_list(ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows, ImageWindowAction* action)
 {
     const Localization* strings = state->strings;
     window->list_first = false;
     window->list_drawn = false;
-    for (int32_t i = 0; i < KNOB_COUNT && !tv_drawn(); i++)
+    for (int32_t i = 0; i < KNOB_COUNT && !state->tv; i++)
     {
         draw_list_row(window, state, rows, KNOBS[i].key);
     }
@@ -470,10 +487,12 @@ static void draw_list(ImageWindow* window, const ImageWindowState* state, const 
     if (retro_ui_console())
     {
         // (The gamepad has no button for it; HOLD: ORIGINAL has.)
-        if (retro_ui_button_sized(piccolo_text(strings, Str::core_options_reset_all), retro_ui_width_left(), retro_ui_line_height()))
-        {
-            window->asking_reset = true;
-        }
+        char words[128] = {};
+        reset_label(window, state, words, sizeof(words));
+        char label[160] = {};
+        std::snprintf(label, sizeof(label), "%s###reset_all", words);   // (the same button while its words change)
+        retro_ui_button_sized(label, retro_ui_width_left(), retro_ui_line_height());
+        hold_reset(window, state, action);
         window->list_last = retro_ui_item_focused();
         retro_ui_item_help(piccolo_text(strings, Str::core_options_reset_all), piccolo_text(strings, Str::image_reset_all_help));
     }
@@ -529,7 +548,7 @@ static bool buttons_side_by_side(const TouchUi* ui, const ImageWindowState* stat
 {
     float half = std::floor((width - GAP * 0.5f) * 0.5f);
     float original = touch_ui_text_width(ui, piccolo_text(state->strings, Str::image_hold_original), TouchText::smaller);
-    float reset = touch_ui_text_width(ui, piccolo_text(state->strings, Str::core_options_reset_all), TouchText::smaller);
+    float reset = touch_ui_text_width(ui, piccolo_text(state->strings, Str::image_hold_reset_all), TouchText::smaller);
     return (original > reset ? original : reset) + 2.0f * SCOPE_PADDING <= half;
 }
 
@@ -538,7 +557,8 @@ static float buttons_height(const TouchUi* ui, const ImageWindowState* state, fl
     return buttons_side_by_side(ui, state, width) ? BUTTON : 2.0f * BUTTON + GAP * 0.5f;
 }
 
-static void draw_buttons(const TouchUi* ui, ImageWindow* window, const ImageWindowState* state, const Area* area)
+static void draw_buttons(const TouchUi* ui, ImageWindow* window, const ImageWindowState* state, const Area* area,
+                         ImageWindowAction* action)
 {
     const Localization* strings = state->strings;
     bool beside = buttons_side_by_side(ui, state, area->width);
@@ -553,34 +573,13 @@ static void draw_buttons(const TouchUi* ui, ImageWindow* window, const ImageWind
     window->original = retro_ui_item_held();
     window->buttons_focused = retro_ui_item_focused();
     retro_ui_item_help(piccolo_text(strings, Str::image_original), piccolo_text(strings, Str::image_hold_original_help));
-    if (touch_ui_button(ui, "##reset_all", area->x + area->width - width, area->y + area->height - BUTTON, width, BUTTON,
-                        piccolo_text(strings, Str::core_options_reset_all), TouchButton::normal, TouchText::smaller))
-    {
-        window->asking_reset = true;
-    }
+    char words[128] = {};
+    reset_label(window, state, words, sizeof(words));
+    touch_ui_button(ui, "##reset_all", area->x + area->width - width, area->y + area->height - BUTTON, width, BUTTON, words,
+                    TouchButton::normal, TouchText::smaller);
+    hold_reset(window, state, action);
     window->buttons_focused = window->buttons_focused || retro_ui_item_focused();
     retro_ui_item_help(piccolo_text(strings, Str::core_options_reset_all), piccolo_text(strings, Str::image_reset_all_help));
-}
-
-static void ask_reset(ImageWindow* window, const ImageWindowState* state, ImageWindowAction* action)
-{
-    const Localization* strings = state->strings;
-    RetroUiQuestion question = {};
-    question.id = "image_reset_all";
-    question.title = piccolo_text(strings, Str::core_options_reset_all);
-    question.text = piccolo_text(strings, Str::image_reset_all_question);
-    question.yes = piccolo_text(strings, Str::core_options_reset_all);
-    question.no = piccolo_text(strings, Str::cores_cancel);
-    RetroUiAnswer answer = retro_ui_question(&question, window->asking_reset);
-    if (answer == RetroUiAnswer::yes)
-    {
-        action->reset_all = true;
-        action->scope = state->scope;
-    }
-    if (answer != RetroUiAnswer::none)
-    {
-        window->asking_reset = false;
-    }
 }
 
 // The width of the list's names (on a console, of those that keep one line).
@@ -624,7 +623,7 @@ static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state
     if (retro_ui_finger_area_focused())
     {
         bool row_start = retro_ui_finger_area_row_start(start + ROW_START_SLACK * block);
-        bool tv = tv_drawn();
+        bool tv = state->tv;
         bool to_knobs = tv && (upright ? window->list_first && retro_ui_take_arrow(RetroUiMove::up)
                                        : row_start && retro_ui_take_arrow(RetroUiMove::left));
         if ((!tv || !upright) && window->list_first && retro_ui_take_arrow(RetroUiMove::up))
@@ -674,7 +673,7 @@ static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state
     // The title's row: the scopes and X.
     if (retro_ui_take_arrow(RetroUiMove::down))
     {
-        if (tv_drawn() && upright && state->color)
+        if (state->tv && upright && state->color)
         {
             window->focus_knob = window->last_knob;
         }
@@ -687,7 +686,7 @@ static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state
 
 // The list, at the cursor.
 static void draw_list_area(ImageWindow* window, const ImageWindowState* state, SettingsUiContext* rows, const Area* area,
-                           float block, bool upright)
+                           float block, bool upright, ImageWindowAction* action)
 {
     window->block = block;
     rows->label_width = names_width(state, block);
@@ -717,7 +716,7 @@ static void draw_list_area(ImageWindow* window, const ImageWindowState* state, S
         {
             retro_ui_push_close_rows();
         }
-        draw_list(window, state, rows);
+        draw_list(window, state, rows, action);
         if (console)
         {
             retro_ui_pop_close_rows();
@@ -762,7 +761,7 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
     }
     tv.y = top;
     float room = upright ? std::floor(height * UPRIGHT_SHARE) : bottom - top;
-    if (tv_drawn())
+    if (state->tv)
     {
         float names = knob_row(ui, state, tv.width - 4.0f, radius).name_lines;
         float around = EDGE + 2.0f * STRIP + touch_knob_height(ui, radius, names) + 2.0f + 2.0f * BEZEL;   // the TV less its picture
@@ -789,8 +788,8 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
     buttons.y = bottom - buttons.height;
     list.height = bottom - list.y - (console ? 2.0f : buttons.height + 4.0f);
     // (The list first: it goes at the window's own cursor, which only goes down.)
-    draw_list_area(window, state, &rows, &list, block, upright);
-    if (tv_drawn())
+    draw_list_area(window, state, &rows, &list, block, upright, action);
+    if (state->tv)
     {
         draw_tv(ui, window, state, &rows, &tv, radius);
     }
@@ -804,7 +803,7 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
         window->original = false;
         return;
     }
-    draw_buttons(ui, window, state, &buttons);
+    draw_buttons(ui, window, state, &buttons, action);
 }
 
 void image_window_draw(bool* open, ImageWindow* window, const ImageWindowState* state, RetroUiFont* pixel_font,
@@ -832,7 +831,6 @@ void image_window_draw(bool* open, ImageWindow* window, const ImageWindowState* 
         float bottom = std::floor((retro_ui_cursor_y() + retro_ui_height_left()) / static_cast<float>(scale));
         draw_contents(window, state, &ui, bottom, action);
         window->value_taken = retro_ui_value_taken();
-        ask_reset(window, state, action);
         window->was_open = true;
     }
     retro_ui_window_end();

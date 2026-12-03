@@ -47,6 +47,9 @@ static ImageWindow  g_window;
 static ImFont*      g_font = nullptr;
 static int32_t      g_scale = 1;
 static bool         g_open = true;
+static bool         g_tv = true;
+static float        g_reset_x = 0.0f;   // RESET ALL's middle, on a phone
+static float        g_reset_y = 0.0f;
 static ImageWindowAction g_action;   // the last frame's, applied
 
 static void frame()
@@ -57,6 +60,7 @@ static void frame()
     ImageWindowState state;
     image_window_state(&state, &g_settings, &g_strings, SettingLayer::global, true, true, nullptr);
     state.source.controls_available = true;
+    state.tv = g_tv;
     g_action = ImageWindowAction{};
     image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &g_action);
     image_window_apply(&g_action, &g_settings);
@@ -103,6 +107,7 @@ static void open_window(const char* screen, float width, float height, int32_t s
     g_scale = scale;
     g_window = ImageWindow{};
     g_open = true;
+    g_tv = image_window_has_tv(page, console, width < height ? width : height, 2.625f);
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(width, height);
     retro_ui_set_page_mode(page);
@@ -111,6 +116,59 @@ static void open_window(const char* screen, float width, float height, int32_t s
     ImGui::ClosePopupsOverWindow(nullptr, false);
     ImGui::SetNavCursorVisible(true);
     frames(8);
+}
+
+// RESET ALL with the focus: a tap does nothing, held a second it resets, once.
+static void hold(ImGuiKey key)
+{
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, "8");
+    press(key);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "a tap does nothing");
+    ImGui::GetIO().AddKeyEvent(key, true);
+    frames(55);   // 0.88 s
+    check(g_window.reset_hold > 0.8f && settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "held, not yet a second: nothing");
+    frames(10);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.0 && settings_get_int(&g_settings, PICCOLO_VIDEO_CROP_TOP) == 0,
+          "a second: every setting back");
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
+    frames(80);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "once a hold");
+    ImGui::GetIO().AddKeyEvent(key, false);
+    frames(4);
+    settings_reset(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS);
+    check(ImGui::GetCurrentContext()->OpenPopupStack.Size == 0, "no question");
+}
+
+// ... with the mouse or a finger, on its button under the list.
+static void hold_pointer(bool finger, float x, float y)
+{
+    ImGuiIO& io = ImGui::GetIO();
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
+    io.AddMouseSourceEvent(finger ? ImGuiMouseSource_TouchScreen : ImGuiMouseSource_Mouse);
+    io.AddMousePosEvent(x, y);
+    frames(3);
+    io.AddMouseButtonEvent(0, true);
+    frames(4);
+    io.AddMouseButtonEvent(0, false);
+    frames(4);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "a tap on it does nothing");
+    io.AddMouseButtonEvent(0, true);
+    frames(40);
+    io.AddMousePosEvent(x, y - 400.0f);
+    frames(40);
+    io.AddMouseButtonEvent(0, false);
+    frames(4);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "moved off it: nothing");
+    io.AddMousePosEvent(x, y);
+    frames(3);
+    io.AddMouseButtonEvent(0, true);
+    frames(70);
+    io.AddMouseButtonEvent(0, false);
+    frames(4);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.0, "held a second on it: back");
+    io.AddMousePosEvent(-1.0f, -1.0f);
+    frames(3);
 }
 
 // The whole list, from its first row: down to its last and back up, always seen.
@@ -274,8 +332,9 @@ static void walk_sideways(int rows, bool under)
     check(in_list() != under && g_window.buttons_focused == under, "down past the last row: the buttons under it, if any");
     if (!under)
     {
-        press(ImGuiKey_Enter);
-        check(g_window.asking_reset, "the last row is RESET ALL");
+        check(g_window.reset_focused, "the last row is RESET ALL");
+        hold(ImGuiKey_Space);
+        hold(ImGuiKey_Enter);
     }
 }
 
@@ -306,6 +365,11 @@ static void walk_phone(int rows)
     check(!in_list() && g_window.buttons_focused, "down past the last row: the buttons under it");
     press(ImGuiKey_UpArrow);
     check(in_list(), "and back up");
+    press(ImGuiKey_DownArrow);
+    press(ImGuiKey_RightArrow);
+    check(g_window.reset_focused, "right of the first: RESET ALL");
+    g_reset_x = focus().GetCenter().x;
+    g_reset_y = focus().GetCenter().y;
 }
 
 int main()
@@ -344,10 +408,14 @@ int main()
     frames(4);
     open_window("phone sideways", 2160.0f, 1080.0f, 5, true, false);
     walk_phone(19);
+    hold_pointer(true, g_reset_x, g_reset_y);
+    hold_pointer(false, g_reset_x, g_reset_y);
     g_open = false;
     frames(4);
     open_window("phone upright", 1080.0f, 2340.0f, 5, true, false);
     walk_phone(19);
+    hold_pointer(true, g_reset_x, g_reset_y);
+    hold_pointer(false, g_reset_x, g_reset_y);
     if (g_failures == 0)
     {
         std::printf("image window arrows: all checks passed\n");

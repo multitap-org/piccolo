@@ -45,6 +45,7 @@ void choose_folder_done(App* app, const FilePickerChoice* picked);
 // SETTINGS
 void refresh_audio_devices(App* app);
 void settings_view(App* app, UiView* view, const AppUiFrame* frame);
+bool image_settings_has_tv(const App* app, const UiView* view);
 void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* action);
 
 // CORE OPTIONS and CORES

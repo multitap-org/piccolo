@@ -101,6 +101,10 @@ static void test_items()
     check(count == 4 && items[0].word == ButtonGuideWord::turn && items[1].word == ButtonGuideWord::original && items[1].hold &&
               items[2].word == ButtonGuideWord::reset && items[3].word == ButtonGuideWord::close && items[3].hold,
           "IMAGE SETTINGS, a knob: TURN, HOLD ORIGINAL, RESET, HOLD CLOSE");
+    knob_facts.reset_all = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::image_settings, &knob_facts, items);
+    check(count == 3 && items[0].word == ButtonGuideWord::reset && items[0].hold, "... RESET ALL: HOLD A RESET");
+    knob_facts.reset_all = false;
     knob_facts.page_up = true;
     count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::image_settings, &knob_facts, items);
     check(count == 5 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back, "... taken: OK or BACK let it go");

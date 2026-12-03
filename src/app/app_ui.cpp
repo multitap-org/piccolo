@@ -452,6 +452,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     {
         bool on = app->debug.debug_previews.shown == DebugPreview::image_settings;
         image_window_state(&view->preview.image, &app->settings, &app->strings, SettingLayer::global, true, true, nullptr);
+        view->preview.image.tv = image_settings_has_tv(app, view);
         view->preview.image.color = on;
         view->preview.image.geometry = on;
         view->preview.image.source.controls_available = true;

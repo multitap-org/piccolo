@@ -554,9 +554,9 @@ msgctxt "image_reset_all_help"
 msgid "Every image setting back, in this scope."
 msgstr "Todos los ajustes de imagen vuelven, en este alcance."
 
-msgctxt "image_reset_all_question"
-msgid "EVERY IMAGE SETTING IN THIS SCOPE GOES BACK."
-msgstr "TODOS LOS AJUSTES DE IMAGEN DE ESTE ALCANCE VUELVEN."
+msgctxt "image_hold_reset_all"
+msgid "HOLD: RESET ALL"
+msgstr "MANTENER: RESTABLECER TODO"
 
 msgctxt "image_no_picture"
 msgid "START A GAME TO\nSEE ITS PICTURE HERE"

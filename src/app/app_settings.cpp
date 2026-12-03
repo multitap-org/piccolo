@@ -33,6 +33,7 @@
 #include "piccolo_text.h"
 #include "rewind_setup.h"
 #include "piccolo_version.h"
+#include "retro_ui.h"   // retro_ui_console
 #include "settings.h"
 #include "video_output.h"
 #include "video_texture.h"
@@ -145,6 +146,14 @@ void refresh_audio_devices(App* app)
     {
         app->audio_device_pointers.push_back(app->audio_devices[i].c_str());
     }
+}
+
+// IMAGE SETTINGS' TV on this screen (image_window_has_tv).
+bool image_settings_has_tv(const App* app, const UiView* view)
+{
+    float short_side = view->screen_width < view->screen_height ? view->screen_width : view->screen_height;
+    float scale = SDL_GetDisplayContentScale(SDL_GetDisplayForWindow(app->shell.window));
+    return image_window_has_tv(app->phone_ui, retro_ui_console(), short_side, scale);
 }
 
 // SETTINGS' state: its notes as text, IMAGE SETTINGS' picture, and the
@@ -352,6 +361,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     }
     settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
                           app->game.core_name, app->game.game_name, &notes, &app->files.themes, &image, &view->network);
+    view->settings.image.tv = image_settings_has_tv(app, view);
 }
 
 // What was done in SETTINGS (its NETWORK tab under the network lock: it
