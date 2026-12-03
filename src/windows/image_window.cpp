@@ -32,6 +32,8 @@ constexpr float STRIP = 3.0f;           // over and under the knobs
 constexpr float KNOB_RADIUS = 11.0f;
 constexpr float KNOB_RADIUS_LOW = 8.0f;   // on a low screen
 constexpr float LOW_SCREEN = 230.0f;
+constexpr float ROW_START_SLACK = 12.0f;   // a row's first control starts at most this far from the column's start
+constexpr float CONSOLE_NAME_MAX = 104.0f;  // a row's name on a console, at most
 constexpr float BUTTON = 18.0f;         // the two under the list
 constexpr float SCOPE_HEIGHT = 16.0f;
 constexpr float SCOPE_PADDING = 4.0f;   // inside each, at its sides
@@ -216,13 +218,15 @@ static void draw_knobs(const TouchUi* ui, ImageWindow* window, const ImageWindow
         bool turning = window->turning == i;
         bool was = turning;
         TouchKnobResult result;
-        if (!window->was_open && i == 0 && state->color)
+        if ((!window->was_open && i == 0 && state->color) || window->focus_knob == i)
         {
-            touch_ui_focus_next();
+            window->focus_knob = -1;
+            touch_ui_focus_next_quiet();
         }
         touch_knob(ui, KNOBS[i].key, x, area->y, row.pitch, &knob,
                    &value, &turning, &result);
         window->knob_focused = window->knob_focused || result.focused;
+        window->last_knob = result.focused ? i : window->last_knob;
         if (setting.help != nullptr)
         {
             retro_ui_item_help(setting.label, setting.help);
@@ -306,6 +310,17 @@ static void draw_tv(const TouchUi* ui, ImageWindow* window, const ImageWindowSta
     touch_ui_rect(ui, light_x, light_y, 3.0f, 2.0f, state->color ? TOUCH_UI_LAMP_ONLINE : palette->field_face);
 }
 
+// On a console: a name that would leave its control too little goes over it.
+static bool name_too_long(const ImageWindowState* state, const char* key, float block)
+{
+    SettingRowState setting = {};
+    if (!retro_ui_console() || !settings_view_row(state->settings, state->strings, state->scope, key, &setting))
+    {
+        return false;
+    }
+    return retro_ui_text_width(setting.label) > CONSOLE_NAME_MAX * block;
+}
+
 // One of the list's rows; Y puts it back when it has the focus.
 static void draw_list_row(ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows, const char* key)
 {
@@ -314,11 +329,21 @@ static void draw_list_row(ImageWindow* window, const ImageWindowState* state, co
     {
         retro_ui_begin_disabled(true);
     }
+    bool over = name_too_long(state, key, window->block);
+    if (over)
+    {
+        retro_ui_set_rows_stacked(true);
+    }
     settings_ui_row(rows, key, nullptr);
+    if (over)
+    {
+        retro_ui_set_rows_stacked(false);
+    }
     if (!on)
     {
         retro_ui_end_disabled();
     }
+    window->list_last = on ? retro_ui_row_focused() : window->list_last;
     if (window->pad_reset && on && retro_ui_row_focused())
     {
         SettingRowAction action = {};
@@ -327,11 +352,23 @@ static void draw_list_row(ImageWindow* window, const ImageWindowState* state, co
     }
 }
 
+// A section's header; true while it's open.
+static bool draw_section(ImageWindow* window, const char* id, const char* label)
+{
+    bool open = retro_ui_section_header(id, label, true);
+    window->list_last = retro_ui_item_focused();
+    window->list_first = window->list_first || (!window->list_drawn && window->list_last);
+    window->list_drawn = true;
+    return open;
+}
+
 // The other controls, each group a section that folds.
 static void draw_list(ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows)
 {
     const Localization* strings = state->strings;
-    if (retro_ui_section_header("profile", piccolo_text(strings, Str::image_section_profile), true))
+    window->list_first = false;
+    window->list_drawn = false;
+    if (draw_section(window, "profile", piccolo_text(strings, Str::image_section_profile)))
     {
         if (!state->source.controls_available)
         {
@@ -342,7 +379,7 @@ static void draw_list(ImageWindow* window, const ImageWindowState* state, const 
         draw_list_row(window, state, rows, PICCOLO_IMAGE_COLOR_PROFILE);
         draw_list_row(window, state, rows, PICCOLO_IMAGE_PROFILE_STRENGTH);
     }
-    if (retro_ui_section_header("controls", piccolo_text(strings, Str::image_section_controls), true))
+    if (draw_section(window, "controls", piccolo_text(strings, Str::image_section_controls)))
     {
         for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
         {
@@ -352,7 +389,7 @@ static void draw_list(ImageWindow* window, const ImageWindowState* state, const 
             }
         }
     }
-    if (retro_ui_section_header("crop", piccolo_text(strings, Str::image_section_crop), true))
+    if (draw_section(window, "crop", piccolo_text(strings, Str::image_section_crop)))
     {
         for (int32_t i = 0; i < CROP_KEY_COUNT; i++)
         {
@@ -366,18 +403,20 @@ static void draw_list(ImageWindow* window, const ImageWindowState* state, const 
         {
             window->asking_reset = true;
         }
+        window->list_last = retro_ui_item_focused();
         retro_ui_item_help(piccolo_text(strings, Str::core_options_reset_all), piccolo_text(strings, Str::image_reset_all_help));
     }
 }
 
 // SCOPE: [GLOBAL][CORE][GAME], right aligned at `right`; only those there are.
 // Returns its width.
-static float draw_scope(const TouchUi* ui, const ImageWindowState* state, float left, float right, float y, bool fill,
+static float draw_scope(const TouchUi* ui, ImageWindow* window, const ImageWindowState* state, float left, float right, float y, bool fill,
                         ImageWindowAction* action)
 {
     const SettingLayer layers[3] = {SettingLayer::global, SettingLayer::core, SettingLayer::game};
     const Str names[3] = {Str::image_scope_global, Str::image_scope_core, Str::image_scope_game};
     uint32_t count = state->has_game ? 3 : state->has_core ? 2 : 1;
+    window->scope_focused = false;
     const char* title = piccolo_text(state->strings, Str::scope);
     float title_width = touch_ui_text_width(ui, title, TouchText::normal) + SCOPE_PADDING;
     float width = title_width;
@@ -396,31 +435,59 @@ static float draw_scope(const TouchUi* ui, const ImageWindowState* state, float 
         TouchButton style = layers[i] == state->scope ? TouchButton::primary : TouchButton::normal;
         char id[16];
         std::snprintf(id, sizeof(id), "##scope%u", static_cast<unsigned>(i));
+        if (window->focus_scope && layers[i] == state->scope)
+        {
+            window->focus_scope = false;
+            touch_ui_focus_next_quiet();
+        }
         if (touch_ui_button(ui, id, x, y, widths[i] + more, SCOPE_HEIGHT, piccolo_text(state->strings, names[i]), style, TouchText::normal))
         {
             action->set_scope = true;
             action->scope = layers[i];
         }
+        window->scope_focused = window->scope_focused || retro_ui_item_focused();
         retro_ui_item_help(title, piccolo_text(state->strings, Str::scope_help));
         x += widths[i] + more + 1.0f;
     }
     return width;
 }
 
-// HOLD: ORIGINAL and RESET ALL, side by side.
+// HOLD: ORIGINAL and RESET ALL, side by side; one over the other where their
+// words don't fit (Spanish, upright).
+static bool buttons_side_by_side(const TouchUi* ui, const ImageWindowState* state, float width)
+{
+    float half = std::floor((width - GAP * 0.5f) * 0.5f);
+    float original = touch_ui_text_width(ui, piccolo_text(state->strings, Str::image_hold_original), TouchText::smaller);
+    float reset = touch_ui_text_width(ui, piccolo_text(state->strings, Str::core_options_reset_all), TouchText::smaller);
+    return (original > reset ? original : reset) + 2.0f * SCOPE_PADDING <= half;
+}
+
+static float buttons_height(const TouchUi* ui, const ImageWindowState* state, float width)
+{
+    return buttons_side_by_side(ui, state, width) ? BUTTON : 2.0f * BUTTON + GAP * 0.5f;
+}
+
 static void draw_buttons(const TouchUi* ui, ImageWindow* window, const ImageWindowState* state, const Area* area)
 {
     const Localization* strings = state->strings;
-    float half = std::floor((area->width - GAP * 0.5f) * 0.5f);
-    touch_ui_button(ui, "##original", area->x, area->y, half, area->height, piccolo_text(strings, Str::image_hold_original),
+    bool beside = buttons_side_by_side(ui, state, area->width);
+    float width = beside ? std::floor((area->width - GAP * 0.5f) * 0.5f) : area->width;
+    if (window->focus_buttons)
+    {
+        window->focus_buttons = false;
+        touch_ui_focus_next_quiet();
+    }
+    touch_ui_button(ui, "##original", area->x, area->y, width, BUTTON, piccolo_text(strings, Str::image_hold_original),
                     TouchButton::normal, TouchText::smaller);
     window->original = retro_ui_item_held();
+    window->buttons_focused = retro_ui_item_focused();
     retro_ui_item_help(piccolo_text(strings, Str::image_original), piccolo_text(strings, Str::image_hold_original_help));
-    if (touch_ui_button(ui, "##reset_all", area->x + area->width - half, area->y, half, area->height,
+    if (touch_ui_button(ui, "##reset_all", area->x + area->width - width, area->y + area->height - BUTTON, width, BUTTON,
                         piccolo_text(strings, Str::core_options_reset_all), TouchButton::normal, TouchText::smaller))
     {
         window->asking_reset = true;
     }
+    window->buttons_focused = window->buttons_focused || retro_ui_item_focused();
     retro_ui_item_help(piccolo_text(strings, Str::core_options_reset_all), piccolo_text(strings, Str::image_reset_all_help));
 }
 
@@ -445,9 +512,8 @@ static void ask_reset(ImageWindow* window, const ImageWindowState* state, ImageW
     }
 }
 
-// The list, at the cursor.
-static void draw_list_area(ImageWindow* window, const ImageWindowState* state, SettingsUiContext* rows, const Area* area,
-                           float block)
+// The width of the list's names (on a console, of those that keep one line).
+static float names_width(const ImageWindowState* state, float block)
 {
     const char* keys[CROP_KEY_COUNT + 2 + PICCOLO_PASS0_CONTROL_COUNT] = {};
     uint32_t count = 0;
@@ -465,7 +531,94 @@ static void draw_list_area(ImageWindow* window, const ImageWindowState* state, S
         keys[count] = PICCOLO_PASS0_CONTROLS[i].key;
         count++;
     }
-    rows->label_width = settings_ui_label_width_of(state->settings, state->strings, keys, count);
+    uint32_t kept = 0;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (!name_too_long(state, keys[i], block))
+        {
+            keys[kept] = keys[i];
+            kept++;
+        }
+    }
+    count = kept;
+    return settings_ui_label_width_of(state->settings, state->strings, keys, count);
+}
+
+// The arrows between the parts (the title's scopes, the knobs, the list, the
+// buttons under it), from where last frame's focus was; within each the toolkit
+// moves the focus. Sideways the list is at the knobs' right, upright under them.
+static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state, float label_width, float block, bool upright)
+{
+    float start = label_width > 0.0f ? retro_ui_text_width("C") + retro_ui_item_spacing() + label_width : 0.0f;
+    if (retro_ui_finger_area_focused())
+    {
+        bool row_start = retro_ui_finger_area_row_start(start + ROW_START_SLACK * block);
+        bool to_knobs = upright ? window->list_first && retro_ui_take_arrow(RetroUiMove::up)
+                                : row_start && retro_ui_take_arrow(RetroUiMove::left);
+        if (!upright && window->list_first && retro_ui_take_arrow(RetroUiMove::up))
+        {
+            window->focus_scope = true;
+        }
+        else if (to_knobs && state->color)
+        {
+            window->focus_knob = window->last_knob;
+        }
+        else if (to_knobs)
+        {
+            window->focus_scope = true;   // (grey knobs take no focus)
+        }
+        else if (window->list_last && !retro_ui_console() && retro_ui_take_arrow(RetroUiMove::down))
+        {
+            window->focus_buttons = true;
+        }
+        return;
+    }
+    if (window->buttons_focused)
+    {
+        if (retro_ui_take_arrow(RetroUiMove::up))
+        {
+            retro_ui_focus_finger_area();
+        }
+        return;
+    }
+    if (window->knob_focused)
+    {
+        bool last = window->last_knob == KNOB_COUNT - 1;
+        RetroUiMove to_list = upright ? RetroUiMove::down : RetroUiMove::right;
+        if ((upright || last) && retro_ui_take_arrow(to_list))
+        {
+            retro_ui_focus_finger_area();
+        }
+        else if (retro_ui_take_arrow(RetroUiMove::up))
+        {
+            window->focus_scope = true;
+        }
+        else
+        {
+            retro_ui_take_arrow(RetroUiMove::down);   // nothing is under them
+        }
+        return;
+    }
+    // The title's row: the scopes and X.
+    if (retro_ui_take_arrow(RetroUiMove::down))
+    {
+        if (upright && state->color)
+        {
+            window->focus_knob = window->last_knob;
+        }
+        else
+        {
+            retro_ui_focus_finger_area();
+        }
+    }
+}
+
+// The list, at the cursor.
+static void draw_list_area(ImageWindow* window, const ImageWindowState* state, SettingsUiContext* rows, const Area* area,
+                           float block, bool upright)
+{
+    window->block = block;
+    rows->label_width = names_width(state, block);
     // The controls under their labels where a column of these would leave
     // them too little (Andrés, testing round 1: they were about 30 pixels, "1.").
     constexpr float CONTROL_MIN_WIDTH = 80.0f;   // retro pixels
@@ -474,7 +627,9 @@ static void draw_list_area(ImageWindow* window, const ImageWindowState* state, S
                    retro_ui_button_width(piccolo_text(state->strings, Str::reset)) + (CONTROL_MIN_WIDTH + SCROLL_BAR_ROOM) * block;
     bool console = retro_ui_console();
     rows->no_reset = console;
-    retro_ui_set_rows_stacked(!console && beside > area->width * block);
+    bool stacked = retro_ui_page_upright() || (!console && beside > area->width * block);
+    retro_ui_set_rows_stacked(stacked);
+    cross_with_arrows(window, state, stacked ? 0.0f : rows->label_width, block, upright);
     retro_ui_set_cursor_x(area->x * block);
     retro_ui_down_to(area->y * block);
     if (retro_ui_begin_finger_area("controls", area->width * block, area->height * block))
@@ -515,14 +670,14 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
     tv.x = MARGIN;
     if (upright)
     {
-        draw_scope(ui, state, MARGIN, width - MARGIN, top, true, action);
+        draw_scope(ui, window, state, MARGIN, width - MARGIN, top, true, action);
         top += SCOPE_HEIGHT + 4.0f;
         tv.width = width - 2.0f * MARGIN;
     }
     else
     {
         retro_ui_begin_title_items();
-        draw_scope(ui, state, 0.0f, width - HEADER - 4.0f, std::floor((HEADER - SCOPE_HEIGHT) * 0.5f), false, action);
+        draw_scope(ui, window, state, 0.0f, width - HEADER - 4.0f, std::floor((HEADER - SCOPE_HEIGHT) * 0.5f), false, action);
         retro_ui_end_title_items();
         tv.width = std::floor((width - 2.0f * MARGIN - GAP) * (console ? CONSOLE_SHARE : SIDE_SHARE));
     }
@@ -535,13 +690,13 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
     list.x = upright ? MARGIN : tv.x + tv.width + GAP;
     list.y = upright ? tv.y + tv.height + 4.0f : top;
     list.width = width - MARGIN - list.x;
-    list.height = bottom - list.y - (console ? 2.0f : BUTTON + 4.0f);
     buttons.x = list.x;
-    buttons.y = bottom - BUTTON;
     buttons.width = list.width;
-    buttons.height = BUTTON;
+    buttons.height = buttons_height(ui, state, list.width);
+    buttons.y = bottom - buttons.height;
+    list.height = bottom - list.y - (console ? 2.0f : buttons.height + 4.0f);
     // (The list first: it goes at the window's own cursor, which only goes down.)
-    draw_list_area(window, state, &rows, &list, block);
+    draw_list_area(window, state, &rows, &list, block, upright);
     draw_tv(ui, window, state, &rows, &tv, radius);
     if (console)
     {

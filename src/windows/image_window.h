@@ -47,6 +47,16 @@ struct ImageWindow
 {
     bool was_open = false;         // it was drawn last frame: the first one takes the focus
     int32_t turning = -1;          // the knob the keys took (-1: none): left and right turn it
+    int32_t last_knob = 0;         // where the keys' focus was in each part: left from the list goes back to it
+    int32_t focus_knob = -1;       // this knob takes the focus (-1: none)
+    bool focus_scope = false;      // the scope chosen takes the focus
+    bool focus_buttons = false;    // HOLD: ORIGINAL does
+    bool scope_focused = false;    // the focus is on a scope
+    bool buttons_focused = false;  // ... on a button under the list
+    bool list_first = false;       // ... on the list's first, or last, item
+    bool list_last = false;
+    float block = 1.0f;            // window pixels per retro pixel
+    bool list_drawn = false;       // the list's first item was drawn, this frame
     bool knob_focused = false;     // the keys' focus is on a knob
     bool value_taken = false;      // ... or a slider or a field
     bool original = false;         // HOLD: ORIGINAL's button is down
