@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "shader_param.h"
+
 #include "file_picker.h"
 #include "libretro.h"
 #include "piccolo_settings.h"
@@ -45,6 +47,10 @@ struct AppShaders
     bool          reverted = false;            // the next change is REVERT's: not checked
     float         pass0_applied[PICCOLO_PASS0_CONTROL_COUNT] = {};   // what pass 0's parameters hold
     float         profile_applied[PICCOLO_PROFILE_PARAM_COUNT] = {};  // the same for the color profile's
+    std::vector<float> params_applied;        // what the preset's own parameters hold
+    uint32_t      params_revision = 0;        // the settings they were read from
+    bool          params_stale = true;        // set them all (the preset was just loaded)
+    std::string   params_shader;              // whose they are ("" : no preset, or none)
     bool          pass0_stale = true;         // set them all (pass 0 was just loaded)
     FilePicker  picker = {};   // CORE CONFIGURATION > SHADER > CHOOSE
     SettingLayer picker_scope = SettingLayer::global;   // where its pick goes
@@ -61,5 +67,6 @@ void measure_shader_check(App* app);
 
 // The preset picker
 const char* shader_extension(const App* app);
+const std::vector<ShaderParam>* shader_preset_params(const App* app);
 void open_shader_picker(App* app, SettingLayer scope);
 void shader_picker_apply(App* app, const FilePickerAction* action);

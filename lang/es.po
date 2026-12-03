@@ -5445,6 +5445,42 @@ msgctxt "quick_menu_off"
 msgid "OFF"
 msgstr "NO"
 
+msgctxt "quick_menu_params"
+msgid "PARAMETERS"
+msgstr "PARÁMETROS"
+
+msgctxt "quick_menu_params_help"
+msgid "THE SHADER'S OWN CONTROLS."
+msgstr "LOS CONTROLES DEL SHADER."
+
+msgctxt "quick_menu_params_none"
+msgid "THIS SHADER HAS NO CONTROLS OF ITS OWN."
+msgstr "ESTE SHADER NO TIENE CONTROLES PROPIOS."
+
+msgctxt "quick_menu_param_help"
+msgid "LEFT AND RIGHT CHANGE IT."
+msgstr "IZQUIERDA Y DERECHA LO CAMBIAN."
+
+msgctxt "quick_menu_param_help_reset"
+msgid "LEFT AND RIGHT CHANGE IT. %s RESETS IT."
+msgstr "IZQUIERDA Y DERECHA LO CAMBIAN. %s LO RESTABLECE."
+
+msgctxt "quick_menu_param_help_drag"
+msgid "DRAG THE BAR TO CHANGE IT."
+msgstr "ARRASTRA LA BARRA PARA CAMBIARLO."
+
+msgctxt "quick_menu_params_reset"
+msgid "RESET ALL"
+msgstr "RESTABLECER TODO"
+
+msgctxt "quick_menu_params_reset_help"
+msgid "THE SHADER'S OWN VALUES, OR THE WIDER SCOPE'S."
+msgstr "LOS VALORES DEL SHADER, O LOS DEL ALCANCE MAYOR."
+
+msgctxt "quick_menu_params_reset_none"
+msgid "NOTHING WAS CHANGED AT THIS SCOPE."
+msgstr "NADA CAMBIADO EN ESTE ALCANCE."
+
 msgctxt "quick_menu_scope_core"
 msgid "CORE"
 msgstr "CORE"

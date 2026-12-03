@@ -14,6 +14,7 @@
 #include "core_session.h"
 #include "frame_timing.h"
 #include "host_fs.h"
+#include "shader_params.h"
 #include "shader_presets.h"
 #include "video_output.h"
 
@@ -75,6 +76,58 @@ static void load_shader_stage(App* app, uint32_t stage, const std::string& path)
     {
         app->shaders.pass0_stale = true;
     }
+    else
+    {
+        app->shaders.params_stale = true;
+    }
+}
+
+// The chosen preset's own parameters, nullptr: none (no preset, the final
+// scale in its place, or OpenGL ES's).
+const std::vector<ShaderParam>* shader_preset_params(const App* app)
+{
+    if (app->shaders.preset_file.empty() || video_output_stage_preset(&app->picture.video, 1) != app->shaders.preset_file)
+    {
+        return nullptr;
+    }
+    return video_output_stage_params(&app->picture.video, 1);
+}
+
+// Gives the preset the values set for it (shader_params.h), only the ones that
+// changed, and only after a change in the settings.
+static void update_shader_params(App* app)
+{
+    const std::vector<ShaderParam>* params = shader_preset_params(app);
+    if (params == nullptr)
+    {
+        app->shaders.params_shader.clear();
+        return;
+    }
+    if (app->shaders.params_stale)
+    {
+        app->shaders.params_shader = shader_params_shader(app->shaders.preset_file.c_str());
+        app->shaders.params_applied.clear();
+        for (size_t i = 0; i < params->size(); i++)
+        {
+            app->shaders.params_applied.push_back((*params)[i].initial);   // as loaded
+        }
+    }
+    else if (app->shaders.params_revision == app->settings.revision)
+    {
+        return;
+    }
+    app->shaders.params_stale = false;
+    app->shaders.params_revision = app->settings.revision;
+    for (size_t i = 0; i < params->size() && i < app->shaders.params_applied.size(); i++)
+    {
+        const ShaderParam* param = &(*params)[i];
+        float value = shader_params_value(&app->settings, SettingLayer::game, app->shaders.params_shader, param);
+        if (value != app->shaders.params_applied[i])
+        {
+            video_output_set_param(&app->picture.video, &app->shaders.library, &app->shell, 1, param->name.c_str(), value);
+            app->shaders.params_applied[i] = value;
+        }
+    }
 }
 
 // Loads what each shader stage should hold when it changes: stage 0 = pass 0,
@@ -134,6 +187,7 @@ void update_shader_stages(App* app, ViewportFilter filter)
     {
         load_shader_stage(app, 1, *scale);
     }
+    update_shader_params(app);
 
     if (!video_output_stage_loaded(&app->picture.video, 0))
     {

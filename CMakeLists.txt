@@ -256,6 +256,7 @@ set(PICCOLO_SOURCES
     src/settings/piccolo_settings.cpp
     src/settings/recent_games.cpp
     src/settings/rewind_setup.cpp
+    src/settings/shader_params.cpp
     src/settings/shader_presets.cpp
     src/settings/state_undo.cpp
     # ui/: the UI's own core (the rest is in piccolo_logic, below)
@@ -615,6 +616,11 @@ if(MULTITAP_BUILD_TESTS)
                          PASS "dvr widget: all checks passed")
     endif()
 
+    # The shaders' own parameters: the values by shader and SCOPE, and their order.
+    piccolo_add_test(shader_params SOURCES tests/shader_params_test.cpp src/settings/shader_params.cpp
+                     src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic frontend_common_core retroui host_common SDL3::SDL3
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/shader_params_scratch")
     # The shader presets' folders and list (shader_presets.h): the user's and the shipped ones together.
     piccolo_add_test(shader_presets SOURCES tests/shader_presets_test.cpp src/settings/shader_presets.cpp
                      LIBS host_common SDL3::SDL3 ARGS "${CMAKE_CURRENT_BINARY_DIR}/shader_presets_test"

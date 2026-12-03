@@ -299,6 +299,10 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     file_picker_state(&view->picker, &app->settings_state.picker, &app->game.catalog, &app->strings);
     quick_menu_state(&view->quick, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
                      app->savestates.undo_load_size > 0);
+    view->quick.params = shader_preset_params(app);
+    view->quick.shader = &app->shaders.params_shader;
+    button_guide_reset_name(app, view->quick.reset_button, sizeof(view->quick.reset_button));
+    quick_menu_update_params(&app->modes.quick_menu, &view->quick, &app->settings);
     // REMOTE PLAY TOGETHER's guests, under the network lock (as TOOLS > REMOTE PLAY's).
     view->quick.remote_live = app->guest.session.live;
     if (app->modes.quick_menu.open && app->modes.quick_menu.page == QuickMenuPage::remote)
@@ -574,6 +578,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             app->game.has_pending_start = true;   // see pending_start
         }
     }
+    quick_menu_apply_params(&app->modes.quick_menu, &actions->quick, shader_preset_params(app), &app->shaders.params_shader, &app->settings);
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
     // KICK / BAN on REMOTE PLAY TOGETHER: TOOLS > REMOTE PLAY's own, under the network lock.
     if (actions->quick.guest.kick || actions->quick.guest.ban)

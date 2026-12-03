@@ -184,6 +184,13 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // FILE MANAGER on top: Y on a gamepad (OPEN MENU's button, which does
     // nothing over a window) marks the entry with the focus (Andrés,
     // 2026-12-01: pad-mark). The keyboard's F10 stays the menu bar's.
+    // PARAMETERS: the same button puts the one with the focus back.
+    if (ui_up && quick_menu_up(app) && app->modes.quick_menu.picker == QuickMenuPicker::params &&
+        frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)] &&
+        !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
+    {
+        app->modes.quick_menu.param_reset = true;
+    }
     if (ui_up && ui_top(&app->ui) == UiLayer::share &&
         frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)] &&
         !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
@@ -471,6 +478,19 @@ static bool is_input(const SDL_Event* event)
         return event->gaxis.value > GUIDE_STICK || event->gaxis.value < -GUIDE_STICK;
     default:
         return false;
+    }
+}
+
+// PARAMETERS' reset button, on the gamepad that drives the menus ("": another drives).
+void button_guide_reset_name(const App* app, char* out, size_t size)
+{
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    out[0] = '\0';
+    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
+    {
+        input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts,
+                                  static_cast<uint32_t>(guide->gamepad), InputAction::ui_open_menu, out, size);
     }
 }
 
