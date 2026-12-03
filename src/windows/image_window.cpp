@@ -73,6 +73,13 @@ static float crop_at_scope(const Settings* settings, SettingLayer scope, const c
     return value != nullptr ? static_cast<float>(std::strtol(value, nullptr, 10)) : 0.0f;
 }
 
+// COLOR or GEOMETRY as it resolves there.
+static bool on_at_scope(const Settings* settings, SettingLayer scope, const char* key)
+{
+    const char* value = settings_get_at(settings, scope, key, nullptr);
+    return value != nullptr && std::strcmp(value, "true") == 0;
+}
+
 void image_window_state(ImageWindowState* state, const Settings* settings, const Localization* strings,
                         SettingLayer scope, bool has_core, bool has_game, const ImageWindowSource* source)
 {
@@ -81,9 +88,8 @@ void image_window_state(ImageWindowState* state, const Settings* settings, const
     state->scope = scope;
     state->has_core = has_core;
     state->has_game = has_game;
-    // COLOR's and GEOMETRY's settings, as they resolve at `scope`, go here.
-    state->color = true;
-    state->geometry = true;
+    state->color = on_at_scope(settings, scope, PICCOLO_IMAGE_COLOR);
+    state->geometry = on_at_scope(settings, scope, PICCOLO_VIDEO_GEOMETRY);
     for (int32_t i = 0; i < CROP_KEY_COUNT; i++)
     {
         state->crop[i] = crop_at_scope(settings, scope, CROP_KEYS[i]);
