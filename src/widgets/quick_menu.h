@@ -145,6 +145,7 @@ constexpr size_t   QUICK_MENU_TEXT_MAX = 320;
 struct QuickMenu
 {
     bool          open = false;
+    bool          covered = false;   // something was over it: back, the focus is where it was
     bool          opening = false;   // opened since the last draw: the panel slides in, the focus on RESUME
     QuickMenuPage page = QuickMenuPage::list;
     bool          page_changed = false;   // a new page this frame: the focus on its first item

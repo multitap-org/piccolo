@@ -176,6 +176,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         quick_menu_draw(windows->quick, windows->options_ui, &view->quick, pixel_font, scale, &actions->quick);
     }
+    else
+    {
+        windows->quick->covered = windows->quick->open;
+    }
     core_config_window_draw(windows->config, windows->remap_capture, windows->macro_recorder, windows->options_ui, &view->config, pixel_font, scale, &actions->config);
     // CORE CONFIGURATION > SHADER > CHOOSE's picker, over that window.
     file_picker_draw(windows->shader_picker, &view->shader_picker, pixel_font, scale, &actions->shader_picker);

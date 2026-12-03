@@ -1463,6 +1463,11 @@ void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenu
     {
         side_panel_page(&menu->panel);
     }
+    else if (menu->covered)
+    {
+        menu->panel.move_to = menu->panel.list_focused;
+    }
+    menu->covered = false;
     menu->page_changed = false;
 
     retro_ui_push_theme(pixel_font, scale);   // tooltips are the theme's
