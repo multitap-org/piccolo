@@ -1,0 +1,293 @@
+// IMAGE SETTINGS walked with the arrows, as a gamepad or the keyboard does it:
+// every knob, the scopes and every row of the list down to RESET ALL, and
+// back (ImGui, no window or GPU). Console (1920 x 1080), desktop, and a phone
+// both ways.
+
+#include <cstdio>
+#include <cstring>
+
+#include "image_window.h"
+#include "imgui.h"
+#include "imgui_internal.h"   // what has the focus
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "pixel_font.h"
+#include "pixel_font_imgui.h"
+#include "retro_ui.h"
+#include "ui_toolkit.h"
+
+static int g_failures = 0;
+static const char* g_screen = "";
+
+static void check(bool ok, const char* what)
+{
+    if (!ok)
+    {
+        std::printf("FAIL %s: %s\n", g_screen, what);
+        g_failures++;
+    }
+}
+
+static void no_callback(const ImDrawList* list, const ImDrawCmd* command)
+{
+    (void)list;
+    (void)command;
+}
+
+// What IMAGE SETTINGS asks of the toolkit.
+void ui_toolkit_nav_key(UiNavKey key, bool down)
+{
+    (void)key;
+    (void)down;
+}
+
+static Settings     g_settings;
+static Localization g_strings;
+static ImageWindow  g_window;
+static ImFont*      g_font = nullptr;
+static int32_t      g_scale = 1;
+static bool         g_open = true;
+
+static void frame()
+{
+    ImGui::GetIO().DeltaTime = 0.016f;
+    ImGui::NewFrame();
+    retro_ui_set_help_bar(true);
+    ImageWindowState state;
+    image_window_state(&state, &g_settings, &g_strings, SettingLayer::global, true, true, nullptr);
+    state.source.controls_available = true;
+    ImageWindowAction action;
+    image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &action);
+    ImGui::Render();
+}
+
+static void frames(int count)
+{
+    for (int i = 0; i < count; i++)
+    {
+        frame();
+    }
+}
+
+static void press(ImGuiKey key)
+{
+    ImGui::GetIO().AddKeyEvent(key, true);
+    frame();
+    ImGui::GetIO().AddKeyEvent(key, false);
+    frames(4);
+}
+
+static ImRect focus()
+{
+    const ImGuiContext* context = ImGui::GetCurrentContext();
+    return ImGui::WindowRectRelToAbs(context->NavWindow, context->NavWindow->NavRectRel[ImGuiNavLayer_Main]);
+}
+
+static ImGuiID focused()
+{
+    return ImGui::GetCurrentContext()->NavId;
+}
+
+// In the list: the only part of the window that scrolls.
+static bool in_list()
+{
+    const ImGuiWindow* window = ImGui::GetCurrentContext()->NavWindow;
+    return window != nullptr && (window->Flags & ImGuiWindowFlags_ChildWindow) != 0;
+}
+
+static void open_window(const char* screen, float width, float height, int32_t scale, bool page, bool console)
+{
+    g_screen = screen;
+    g_scale = scale;
+    g_window = ImageWindow{};
+    g_open = true;
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(width, height);
+    retro_ui_set_page_mode(page);
+    retro_ui_set_console(console);
+    retro_ui_set_bottom_reserved(16.0f * static_cast<float>(scale));
+    ImGui::ClosePopupsOverWindow(nullptr, false);
+    ImGui::SetNavCursorVisible(true);
+    frames(8);
+}
+
+// The whole list, from its first row: down to its last and back up, always seen.
+static void walk_list(int rows)
+{
+    for (int i = 0; i < rows && !g_window.list_first; i++)
+    {
+        press(ImGuiKey_UpArrow);   // (it was left elsewhere)
+    }
+    check(g_window.list_first, "up to the first row");
+    ImGuiID first = focused();
+    int moves = 0;
+    for (int i = 0; i < rows - 1; i++)
+    {
+        ImGuiID before = focused();
+        press(ImGuiKey_DownArrow);
+        moves += focused() != before ? 1 : 0;
+        const ImGuiWindow* list = ImGui::GetCurrentContext()->NavWindow;
+        ImRect item = focus();
+        check(in_list(), "down: still in the list");
+        check(item.Min.y >= list->Pos.y - 1.0f && item.Max.y <= list->Pos.y + list->Size.y + 1.0f, "the row with the focus is seen");
+    }
+    check(moves == rows - 1, "down goes through every row");
+    for (int i = 0; i < rows - 1; i++)
+    {
+        press(ImGuiKey_UpArrow);
+    }
+    check(focused() == first, "up goes back to the first");
+}
+
+// COLOR PROFILE's row on a console: its values don't fit beside its name, so
+// the name goes over it, the same whatever is picked.
+static void test_value_row()
+{
+    for (int i = 0; i < 4; i++)
+    {
+        press(ImGuiKey_RightArrow);
+    }
+    for (int i = 0; i < 16 && !g_window.list_first; i++)
+    {
+        press(ImGuiKey_UpArrow);
+    }
+    press(ImGuiKey_DownArrow);
+    ImRect list = ImGui::GetCurrentContext()->NavWindow->Rect();
+    ImRect before = focus();
+    check(before.Min.x - list.Min.x < 10.0f * static_cast<float>(g_scale), "the profile's list starts at the left: its name is over it");
+    const SettingDescriptor* profile = settings_find(&g_settings, PICCOLO_IMAGE_COLOR_PROFILE);
+    for (uint32_t i = 0; i < profile->value_count; i++)
+    {
+        settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, i);
+        frames(3);
+        check(focus().GetWidth() == before.GetWidth() && focus().Min.x == before.Min.x, "... whatever is picked");
+    }
+    settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, 0);
+    press(ImGuiKey_DownArrow);
+    check(focus().Min.x - list.Min.x > 60.0f * static_cast<float>(g_scale), "the next row keeps one line");
+}
+
+// TV at the left, list at the right. `rows`: the list's; `under`: the two buttons are under it.
+static void walk_sideways(int rows, bool under)
+{
+    ImGuiID knobs[4] = {};
+    check(g_window.knob_focused && g_window.last_knob == 0, "it opens on the first knob");
+    for (int i = 0; i < 4; i++)
+    {
+        knobs[i] = focused();
+        check(g_window.knob_focused && g_window.last_knob == i, "right: the next knob");
+        if (i < 3)
+        {
+            press(ImGuiKey_RightArrow);
+        }
+    }
+    press(ImGuiKey_DownArrow);
+    check(focused() == knobs[3], "down from a knob: nothing is under it");
+    press(ImGuiKey_RightArrow);
+    check(in_list(), "right past the last knob: the list");
+    walk_list(rows);
+    // Back to the knob, and to the row.
+    for (int i = 0; i < 4; i++)
+    {
+        press(ImGuiKey_DownArrow);   // GAMMA
+    }
+    ImGuiID row = focused();
+    press(ImGuiKey_LeftArrow);
+    check(focused() == knobs[3], "left from a row: the knob it was on");
+    press(ImGuiKey_RightArrow);
+    check(focused() == row, "right: the row it was on");
+    // A slider taken keeps left and right.
+    press(ImGuiKey_Enter);
+    check(g_window.value_taken, "enter takes the slider");
+    press(ImGuiKey_LeftArrow);
+    check(focused() == row && in_list(), "taken: left is its own");
+    press(ImGuiKey_Enter);
+    check(!g_window.value_taken, "and lets it go");
+    press(ImGuiKey_LeftArrow);
+    check(focused() == knobs[3], "left leaves it again");
+    // From the scopes.
+    press(ImGuiKey_UpArrow);
+    check(g_window.scope_focused, "up from the knobs: the scopes");
+    for (int i = 0; i < 4; i++)
+    {
+        press(ImGuiKey_RightArrow);
+    }
+    check(!g_window.scope_focused && !in_list(), "right there: X");
+    press(ImGuiKey_LeftArrow);
+    check(g_window.scope_focused, "left: the scopes again");
+    press(ImGuiKey_DownArrow);
+    check(focused() == row, "down from a scope: the list, where it was");
+    for (int i = 0; i < rows; i++)
+    {
+        press(ImGuiKey_DownArrow);
+    }
+    check(in_list() != under && g_window.buttons_focused == under, "down past the last row: the buttons under it, if any");
+    if (!under)
+    {
+        press(ImGuiKey_Enter);
+        check(g_window.asking_reset, "the last row is RESET ALL");
+    }
+}
+
+// TV over the list: the toolkit's own arrows.
+static void walk_upright(int rows)
+{
+    press(ImGuiKey_DownArrow);
+    check(in_list(), "down from the knobs: the list");
+    for (int i = 0; i < rows && in_list(); i++)
+    {
+        press(ImGuiKey_UpArrow);
+    }
+    check(!in_list() && g_window.knob_focused, "up out of the list: the knobs");
+    press(ImGuiKey_UpArrow);
+    check(g_window.scope_focused, "up: the scopes");
+    press(ImGuiKey_DownArrow);
+    check(g_window.knob_focused, "down: the knobs");
+    press(ImGuiKey_DownArrow);
+    for (int i = 0; i < rows * 2 && in_list(); i++)
+    {
+        press(ImGuiKey_DownArrow);
+    }
+    check(!in_list(), "down through the list: the buttons under it");
+    press(ImGuiKey_UpArrow);
+    check(in_list(), "and back up");
+}
+
+int main()
+{
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;   // nothing is drawn
+    ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest = no_callback;
+    ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear = no_callback;
+    pixel_font_init();
+    g_font = pixel_font_imgui_add();
+    check(settings_init(&g_settings, piccolo_settings_table(), piccolo_settings_count()), "the table is valid");
+    settings_set_context(&g_settings, "core", "game");
+    check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
+    open_window("console, the profile", 1920.0f, 1080.0f, 5, true, true);
+    test_value_row();
+    g_open = false;
+    frames(4);
+    open_window("console", 1920.0f, 1080.0f, 5, true, true);
+    walk_sideways(16, false);
+    g_open = false;
+    frames(4);
+    open_window("desktop", 1280.0f, 720.0f, 2, false, false);
+    walk_sideways(15, true);
+    g_open = false;
+    frames(4);
+    open_window("phone sideways", 2160.0f, 1080.0f, 5, true, false);
+    walk_sideways(15, true);
+    g_open = false;
+    frames(4);
+    open_window("phone upright", 1080.0f, 2340.0f, 5, true, false);
+    walk_upright(15);
+    if (g_failures == 0)
+    {
+        std::printf("image window arrows: all checks passed\n");
+    }
+    return g_failures;
+}

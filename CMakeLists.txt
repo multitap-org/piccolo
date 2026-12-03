@@ -597,6 +597,13 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS piccolo_logic retroui host_common SDL3::SDL3
                      PASS "image window: all checks passed")
 
+    # ... and walked whole with the arrows (headless ImGui).
+    piccolo_add_test(image_window_nav SOURCES tests/image_window_nav_test.cpp src/windows/image_window.cpp
+                     src/windows/image_window_state.cpp src/windows/settings_ui.cpp src/settings/settings_view.cpp
+                     src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic retroui host_common SDL3::SDL3 imgui
+                     PASS "image window arrows: all checks passed")
+
     # The screen effects (screen_effects.h): when SNAP and SHUTTER start and end, their curves, EFFECTS. No window.
     piccolo_add_test(screen_effects SOURCES tests/screen_effects_test.cpp LIBS piccolo_logic
                      PASS "screen effects: all checks passed")
