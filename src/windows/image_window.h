@@ -56,6 +56,8 @@ struct ImageWindow
     bool list_first = false;       // ... on the list's first, or last, item
     bool list_last = false;
     float block = 1.0f;            // window pixels per retro pixel
+    float value_room = 0.0f;       // a row's control's width beside its name, window pixels
+    bool stacked = false;          // every row's name is over its control
     bool list_drawn = false;       // the list's first item was drawn, this frame
     bool knob_focused = false;     // the keys' focus is on a knob
     bool value_taken = false;      // ... or a slider or a field

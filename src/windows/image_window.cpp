@@ -321,6 +321,30 @@ static bool name_too_long(const ImageWindowState* state, const char* key, float 
     return retro_ui_text_width(setting.label) > CONSOLE_NAME_MAX * block;
 }
 
+// A list of values whose longest doesn't fit beside the names, whichever is
+// picked: the row keeps its shape. `room`: from the names' end to RESET or the
+// row's end.
+static bool value_too_long(const ImageWindowState* state, const char* key, float room)
+{
+    SettingRowState setting = {};
+    if (!settings_view_row(state->settings, state->strings, state->scope, key, &setting) ||
+        setting.descriptor->type != SettingType::enumeration)
+    {
+        return false;
+    }
+    float widest = 0.0f;
+    for (uint32_t i = 0; i < setting.descriptor->value_count; i++)
+    {
+        const SettingEnumValue* value = &setting.descriptor->values[i];
+        const char* label = value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(state->strings, value->label);
+        float width = retro_ui_text_width(label);
+        widest = width > widest ? width : widest;
+    }
+    // The list's arrow, and what a button has around its text.
+    float around = retro_ui_line_height() + retro_ui_button_width("");
+    return widest + around > room;
+}
+
 // One of the list's rows; Y puts it back when it has the focus.
 static void draw_list_row(ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows, const char* key)
 {
@@ -329,7 +353,7 @@ static void draw_list_row(ImageWindow* window, const ImageWindowState* state, co
     {
         retro_ui_begin_disabled(true);
     }
-    bool over = name_too_long(state, key, window->block);
+    bool over = name_too_long(state, key, window->block) || value_too_long(state, key, window->value_room);
     if (over)
     {
         retro_ui_set_rows_stacked(true);
@@ -337,7 +361,7 @@ static void draw_list_row(ImageWindow* window, const ImageWindowState* state, co
     settings_ui_row(rows, key, nullptr);
     if (over)
     {
-        retro_ui_set_rows_stacked(false);
+        retro_ui_set_rows_stacked(window->stacked);
     }
     if (!on)
     {
@@ -628,6 +652,13 @@ static void draw_list_area(ImageWindow* window, const ImageWindowState* state, S
     bool console = retro_ui_console();
     rows->no_reset = console;
     bool stacked = retro_ui_page_upright() || (!console && beside > area->width * block);
+    window->stacked = stacked;
+    // (The scroll bar's room always: the row doesn't change when it shows.)
+    window->value_room = (area->width - SCROLL_BAR_ROOM) * block - retro_ui_text_width("C") - retro_ui_item_spacing() - rows->label_width;
+    if (!console)
+    {
+        window->value_room -= retro_ui_button_width(piccolo_text(state->strings, Str::reset)) + retro_ui_item_spacing();
+    }
     retro_ui_set_rows_stacked(stacked);
     cross_with_arrows(window, state, stacked ? 0.0f : rows->label_width, block, upright);
     retro_ui_set_cursor_x(area->x * block);

@@ -10,6 +10,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"   // what has the focus
 #include "piccolo_settings.h"
+#include "piccolo_text.h"
 #include "pixel_font.h"
 #include "pixel_font_imgui.h"
 #include "retro_ui.h"
@@ -138,6 +139,34 @@ static void walk_list(int rows)
     check(focused() == first, "up goes back to the first");
 }
 
+// COLOR PROFILE's row on a console: its values don't fit beside its name, so
+// the name goes over it, the same whatever is picked.
+static void test_value_row()
+{
+    for (int i = 0; i < 4; i++)
+    {
+        press(ImGuiKey_RightArrow);
+    }
+    for (int i = 0; i < 16 && !g_window.list_first; i++)
+    {
+        press(ImGuiKey_UpArrow);
+    }
+    press(ImGuiKey_DownArrow);
+    ImRect list = ImGui::GetCurrentContext()->NavWindow->Rect();
+    ImRect before = focus();
+    check(before.Min.x - list.Min.x < 10.0f * static_cast<float>(g_scale), "the profile's list starts at the left: its name is over it");
+    const SettingDescriptor* profile = settings_find(&g_settings, PICCOLO_IMAGE_COLOR_PROFILE);
+    for (uint32_t i = 0; i < profile->value_count; i++)
+    {
+        settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, i);
+        frames(3);
+        check(focus().GetWidth() == before.GetWidth() && focus().Min.x == before.Min.x, "... whatever is picked");
+    }
+    settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, 0);
+    press(ImGuiKey_DownArrow);
+    check(focus().Min.x - list.Min.x > 60.0f * static_cast<float>(g_scale), "the next row keeps one line");
+}
+
 // TV at the left, list at the right. `rows`: the list's; `under`: the two buttons are under it.
 static void walk_sideways(int rows, bool under)
 {
@@ -237,6 +266,11 @@ int main()
     g_font = pixel_font_imgui_add();
     check(settings_init(&g_settings, piccolo_settings_table(), piccolo_settings_count()), "the table is valid");
     settings_set_context(&g_settings, "core", "game");
+    check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
+    open_window("console, the profile", 1920.0f, 1080.0f, 5, true, true);
+    test_value_row();
+    g_open = false;
+    frames(4);
     open_window("console", 1920.0f, 1080.0f, 5, true, true);
     walk_sideways(16, false);
     g_open = false;
