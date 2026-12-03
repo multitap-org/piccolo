@@ -34,6 +34,10 @@ void settings_window_open(SettingsWindow* window, SettingsPage page)
 void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
                             const char* game_name)
 {
+    if (!window->image_open)
+    {
+        window->image = ImageWindow{};
+    }
     if (!window->open && !window->image_open)
     {
         return;   // IMAGE SETTINGS is its own window and uses the scope too
@@ -91,7 +95,8 @@ void settings_window_state(SettingsWindowState* state, const SettingsWindow* win
     state->frame_delay_auto = true_at_scope(settings, scope, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
     state->rate_control = true_at_scope(settings, scope, PICCOLO_AUDIO_RATE_CONTROL);
     state->themes = themes;
-    image_window_state(&state->image, settings, strings, scope, image);
+    bool has_core = core_name[0] != '\0';
+    image_window_state(&state->image, settings, strings, scope, has_core, has_core && game_name[0] != '\0', image);
     state->network = network;
 }
 
@@ -892,7 +897,12 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
 
     if (window->image_open)
     {
-        image_window_draw(&window->image_open, &state->image, pixel_font, scale, &action->image);
+        image_window_draw(&window->image_open, &window->image, &state->image, pixel_font, scale, &action->image);
+        // (The scope is SETTINGS' own.)
+        if (action->image.set_scope)
+        {
+            window->scope = action->image.scope;
+        }
     }
 }
 

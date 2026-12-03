@@ -109,7 +109,7 @@ static const QuickMenu* quick_menu_drawn(const UiView* view, const UiWindows* wi
 static void draw_button_guide(const UiView* view, const UiWindows* windows, RetroUiFont* pixel_font, int32_t scale)
 {
     float block = static_cast<float>(scale > 0 ? scale : 1);
-    float left = view->ports_tabs.menu_shown ? ports_view_tabs_right(&windows->ports->view) : 0.0f;
+    float left = view->ports_tabs.menu_shown && !view->guide.strip ? ports_view_tabs_right(&windows->ports->view) : 0.0f;
     float right = view->screen_width / block;
     const QuickMenu* quick = quick_menu_drawn(view, windows);
     bool touch = view->quick_shown ? view->quick.touch : view->preview.quick.touch;

@@ -586,6 +586,16 @@ static bool is_map(DebugPreview which)
     return which >= DebugPreview::map_waiting && which <= DebugPreview::map_question;
 }
 
+static bool is_image(DebugPreview which)
+{
+    return which == DebugPreview::image_settings || which == DebugPreview::image_settings_off;
+}
+
+bool debug_preview_shows_image(const DebugPreviews* previews)
+{
+    return is_image(previews->shown);
+}
+
 static bool is_load(DebugPreview which)
 {
     return which >= DebugPreview::load_game && which <= DebugPreview::load_game_standalone;
@@ -695,6 +705,8 @@ static void show_load(DebugPreviews* previews, DebugPreview which)
 
 void debug_preview_show(DebugPreviews* previews, DebugPreview which)
 {
+    previews->image_open = is_image(which);
+    previews->image = ImageWindow{};
     debug_preview_end(previews);
     previews->shown = which;
     if (is_pair(which))
@@ -1004,6 +1016,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
         window->page_started_ms = view->map.now_ms;   // its countdown stands still
         map_window_draw(window, &view->map, pixel_font, scale, &actions->map);
     }
+    else if (is_image(view->shown))
+    {
+        image_window_draw(&previews->image_open, &previews->image, &view->image, pixel_font, scale, &actions->image);
+    }
     else if (is_load(view->shown))
     {
         file_picker_draw(&previews->load, &view->load, pixel_font, scale, &actions->load);
@@ -1093,6 +1109,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (previews->shown == DebugPreview::safe_start && actions->safe_start.choice != SafeStartChoice::none);
     closed = closed || (previews->shown == DebugPreview::shader_check && actions->shader_check != ShaderCheckChoice::none);
     closed = closed || (is_map(previews->shown) && actions->map.press != MapWindowPress::none);
+    closed = closed || (is_image(previews->shown) && !previews->image_open);
     closed = closed || (is_load(previews->shown) && (actions->load.closed || actions->load.press == FilePickerPress::page_back));
     // FILE MANAGER: its X; DELETE's YES / NO and the name window's OK /
     // CANCEL end theirs. Nothing is deleted, renamed or made.

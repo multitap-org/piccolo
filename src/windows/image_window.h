@@ -1,22 +1,20 @@
 #pragma once
 
-// piccolo's IMAGE SETTINGS window, opened from the Picture tab of the video
-// settings. The game's current frame on the left, at a whole-number scale (as
-// big as fits next to the controls in piccolo's window); the image controls
-// on the right, in collapsible sections: overscan crop, with the cut-off
-// parts shaded on the picture, and pass 0's picture controls, shown on the
-// kept part of the picture.
+// IMAGE SETTINGS: a widget over the whole screen, on every platform (Andrés,
+// 2026-12-03; piccolo-agents docs/mockups/image-knobs). A TV with the game's
+// picture, four knobs under it (brightness, contrast, saturation, hue) and a
+// power light; the other image controls in a list beside it (under it on an
+// upright phone), with sliders.
 //
-//   +- IMAGE SETTINGS ------------------------------------------------+
-//   | EDITING: THIS GAME                                               |
-//   | +-------------------------------+  - OVERSCAN CROP               |
-//   | |#####  cut off (shaded)  ######|  C CROP TOP    [- 8 +] [RESET] |
-//   | |  the frame, x3, sharp pixels  |    CROP BOTTOM [- 8 +]         |
-//   | |#############################  |    CROP LEFT   [- 0 +]         |
-//   | +-------------------------------+    CROP RIGHT  [- 0 +]         |
-//   +------------------------------------------------------------------+
+//   IMAGE SETTINGS            SCOPE [GLOBAL][CORE][GAME] X
+//   +-----------------------+  - COLOR PROFILE
+//   |  the game's picture   |    PROFILE      [NONE        v]
+//   |                       |  - PICTURE CONTROLS
+//   |  (o)  (o)  (o)  (o)   |    GAMMA        [----|----]
+//   +--------------------[]-+  [HOLD: ORIGINAL] [RESET ALL]
 //
-// Edits go to the scope chosen in the settings window.
+// Edits go to the scope chosen here (SETTINGS' own). On the picture, what
+// the crop cuts off is shaded.
 
 #include <cstdint>
 
@@ -44,32 +42,55 @@ struct ImageWindowSource
     bool controls_available = false;   // pass 0 runs (librashader loaded): else its rows show a note
 };
 
+// What it keeps between frames, from opening to closing.
+struct ImageWindow
+{
+    bool was_open = false;         // it was drawn last frame: the first one takes the focus
+    int32_t turning = -1;          // the knob the keys took (-1: none): left and right turn it
+    bool knob_focused = false;     // the keys' focus is on a knob
+    bool value_taken = false;      // ... or a slider or a field
+    bool original = false;         // HOLD: ORIGINAL's button is down
+    bool asking_reset = false;     // RESET ALL's question
+    // From the gamepad (app_input.cpp), before the drawing:
+    bool pad_original = false;     // X held
+    bool pad_reset = false;        // Y pressed: what has the focus goes back to its start value (this frame)
+};
+
 // What the window shows from the rest of piccolo, read only.
 struct ImageWindowState
 {
     const Settings*     settings   = nullptr;   // the rows read it (settings_ui)
     const Localization* strings    = nullptr;   // UI text (piccolo_text.h)
-    SettingLayer        scope      = SettingLayer::global;   // the scope chosen in SETTINGS: edits go there
-    const char*         scope_name = "";        // "GLOBAL", "THIS CORE", ... for "EDITING:"
+    SettingLayer        scope      = SettingLayer::global;   // edits go there
+    bool                has_core   = false;     // the scopes to choose from
+    bool                has_game   = false;
     float               crop[4]    = {};        // top, bottom, left, right as they resolve at `scope`
+    bool                color      = true;      // false: the color controls do nothing now, they're grey
+    bool                geometry   = true;      // ... the crop
     ImageWindowSource   source;                 // no picture: texture_id 0
 };
 
-// What the user did this frame: a row's edit, applied by image_window_apply.
+// What the user did this frame, applied by image_window_apply.
 struct ImageWindowAction
 {
     SettingsUiEdit setting;
+    bool           reset_all = false;       // RESET ALL answered YES
+    bool           set_scope = false;       // a scope picked
+    SettingLayer   scope = SettingLayer::global;   // the one picked, or where reset_all goes
 };
 
 // Fills *state. `source` may be nullptr (no picture).
 void image_window_state(ImageWindowState* state, const Settings* settings, const Localization* strings,
-                        SettingLayer scope, const ImageWindowSource* source);
+                        SettingLayer scope, bool has_core, bool has_game, const ImageWindowSource* source);
 
-// Draws the window while *open; the close button clears it. With no picture
-// (texture_id 0) the controls still work. What the user changes goes to
-// *action.
-void image_window_draw(bool* open, const ImageWindowState* state, RetroUiFont* pixel_font, int32_t scale,
-                       ImageWindowAction* action);
+// Draws it while *open; its X clears it. With no picture (texture_id 0) the
+// controls still work. What the user changes goes to *action.
+void image_window_draw(bool* open, ImageWindow* window, const ImageWindowState* state, RetroUiFont* pixel_font,
+                       int32_t scale, ImageWindowAction* action);
 
-// Applies the row's edit. True when a setting changed.
+// Back inside it: the keys let go of what they took. False: nothing to let go of.
+bool image_window_takes_back(const ImageWindow* window);
+void image_window_back(ImageWindow* window);
+
+// Applies the edits. True when a setting changed. (The scope is the caller's.)
 bool image_window_apply(const ImageWindowAction* action, Settings* settings);

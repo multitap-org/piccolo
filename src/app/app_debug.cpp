@@ -65,6 +65,8 @@ void debug_guide_preview(const App* app, ButtonGuideBarState* state)
     std::snprintf(state->names.accept, sizeof(state->names.accept), "%s", names[0]);
     std::snprintf(state->names.back, sizeof(state->names.back), "%s", names[1]);
     std::snprintf(state->names.page_left, sizeof(state->names.page_left), "%s", names[2]);
+    std::snprintf(state->names.original, sizeof(state->names.original), "%s", preview == ButtonGuidePreview::nintendo ? "Y" : "X");
+    std::snprintf(state->names.reset, sizeof(state->names.reset), "%s", preview == ButtonGuidePreview::nintendo ? "X" : "Y");
     std::snprintf(state->names.page_right, sizeof(state->names.page_right), "%s", names[3]);
 }
 

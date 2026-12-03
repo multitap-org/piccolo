@@ -444,6 +444,14 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     debug_preview_state(&view->preview, &app->debug.debug_previews, &app->strings, PICCOLO_VERSION, app->menus.bar.data(),
                         1 + menus_count(), app->phone_ui,
                         app->phone_ui && view->screen_height > view->screen_width, &view->pad);
+    if (debug_preview_shows_image(&app->debug.debug_previews))
+    {
+        bool on = app->debug.debug_previews.shown == DebugPreview::image_settings;
+        image_window_state(&view->preview.image, &app->settings, &app->strings, SettingLayer::global, true, true, nullptr);
+        view->preview.image.color = on;
+        view->preview.image.geometry = on;
+        view->preview.image.source.controls_available = true;
+    }
     view->fps_shown = app->picture.fps_from_env || settings_get_bool(&app->settings, PICCOLO_SHOW_FPS);
     if (view->fps_shown)
     {

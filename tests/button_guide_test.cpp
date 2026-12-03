@@ -92,6 +92,18 @@ static void test_items()
     plain.page_up = false;
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &facts, items);
     check(count == 1, "the bar with no game: only OPEN");
+    ButtonGuideNames image = names("A", "B", "LB", "RB");
+    std::snprintf(image.original, sizeof(image.original), "X");
+    std::snprintf(image.reset, sizeof(image.reset), "Y");
+    ButtonGuideFacts knob_facts;
+    knob_facts.knob = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::image_settings, &knob_facts, items);
+    check(count == 4 && items[0].word == ButtonGuideWord::turn && items[1].word == ButtonGuideWord::original && items[1].hold &&
+              items[2].word == ButtonGuideWord::reset && items[3].word == ButtonGuideWord::close && items[3].hold,
+          "IMAGE SETTINGS, a knob: TURN, HOLD ORIGINAL, RESET, HOLD CLOSE");
+    knob_facts.page_up = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::image_settings, &knob_facts, items);
+    check(count == 5 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back, "... taken: OK or BACK let it go");
     ButtonGuideNames keys = names("ENTER", "ESC", "PG UP", "PG DN");
     count = button_guide_items(ButtonGuideDriver::keyboard, &keys, ButtonGuidePlace::window, &facts, items);
     check(count == 3 && !items[1].hold && items[1].word == ButtonGuideWord::back, "keyboard: one back, at once");

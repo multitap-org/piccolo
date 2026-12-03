@@ -50,6 +50,7 @@ struct AppInputState
     InputSdl    input_sdl = {};   // the keyboard and gamepads, from SDL
     bool        ui_keys_down[UI_KEY_COUNT] = {};   // gamepad interface actions given to the toolkit as keys (drive_ui_with_gamepads)
     bool        ui_back_down = false;
+    bool        image_reset_down = false;   // IMAGE SETTINGS' reset button
     uint64_t    ui_back_since_ms = 0;      // BACK / SELECT held since (0 = not held)
     bool        ui_back_done = false;      // this hold already closed a window
     InputWindow input_window = {};   // CONFIG > INPUT

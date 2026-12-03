@@ -301,6 +301,11 @@ static bool finish_row(const SettingsUiContext* context, const char* key, const 
     return true;
 }
 
+void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action)
+{
+    finish_row(context, key, action);
+}
+
 bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)
 {
     bool changed = false;

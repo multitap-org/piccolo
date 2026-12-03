@@ -352,7 +352,14 @@ status_no_core_for_file = NO CORE FOUND FOR THIS FILE TYPE
 
 # IMAGE SETTINGS window
 image_title = IMAGE SETTINGS
-image_editing = EDITING
+image_scope_core = CORE
+image_scope_game = GAME
+image_scope_global = GLOBAL
+image_original = ORIGINAL
+image_hold_original = HOLD: ORIGINAL
+image_hold_original_help = While it is held, the picture shows without these settings.
+image_reset_all_help = Every image setting back, in this scope.
+image_reset_all_question = EVERY IMAGE SETTING IN THIS SCOPE GOES BACK.
 image_no_picture = START A GAME TO\nSEE ITS PICTURE HERE
 image_section_crop = OVERSCAN CROP
 image_section_profile = COLOR PROFILE
@@ -1433,6 +1440,9 @@ guide_tabs = TABS
 guide_select = SELECT
 guide_scroll = SCROLL
 guide_hold = HOLD
+guide_turn = TURN
+guide_original = ORIGINAL
+guide_reset = RESET
 # Nothing pressed for a while: the keyboard's and the gamepad's START.
 guide_play_both = PRESS %s OR %s TO PLAY
 guide_play = PRESS %s TO PLAY
