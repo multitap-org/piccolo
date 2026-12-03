@@ -92,6 +92,13 @@ static void test_items()
     plain.page_up = false;
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &facts, items);
     check(count == 1, "the bar with no game: only OPEN");
+    ButtonGuideFacts home;
+    home.home = true;
+    button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &home, items);
+    check(items[0].word == ButtonGuideWord::ok, "the phone's HOME: OK");
+    home.row = true;
+    button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &home, items);
+    check(items[0].word == ButtonGuideWord::pick, "a game of its list: PICK");
     ButtonGuideNames image = names("A", "B", "LB", "RB");
     std::snprintf(image.original, sizeof(image.original), "X");
     std::snprintf(image.reset, sizeof(image.reset), "Y");

@@ -242,9 +242,11 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->menu_shown = nothing_open && (state->menu_in_game || (state->home_shown && app->input_state.mobile_home.menu_open));
     state->games = app->menus.recent_rows.data();
     state->game_count = static_cast<int32_t>(app->menus.recent_rows.size());
-    state->first_game_id = MENU_ID_RECENT;
     state->load_game_id = static_cast<int32_t>(MenuAction::load_game);
     state->clear_recents_id = static_cast<int32_t>(MenuAction::clear_recents);
+    state->front = state->home_shown && nothing_open && !state->menu_shown && !ui_toolkit_has_popup();
+    ButtonGuideDriver driver = app->input_state.button_guide.driver;
+    state->keys = driver == ButtonGuideDriver::gamepad || driver == ButtonGuideDriver::keyboard;
     state->menus = app->menus.bar.data();
     state->menu_count = 1 + menus_count();
 }
@@ -566,6 +568,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             app_close(app, UiLayer::main_menu);   // RESUME, ›, a tap outside: what was under it
         }
         apply_menu_pick(app, phone->picked);
+        if (phone->chosen >= 0)
+        {
+            continue_card_choose_position(app, static_cast<size_t>(phone->chosen));
+        }
         continue_card_press(app, phone->continue_pressed);
     }
 

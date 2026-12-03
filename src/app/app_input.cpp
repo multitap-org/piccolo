@@ -577,6 +577,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                        : game_running(app) ? ButtonGuidePlace::menu_bar_game
                                            : ButtonGuidePlace::menu_bar;
     }
+    state->facts.home = app->phone_ui;
+    state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;
     state->facts.page_up = ui_top_has_page(app);
     state->facts.tabs = ui_top_has_tabs(app);
     state->facts.over = app->ui.count > 1;

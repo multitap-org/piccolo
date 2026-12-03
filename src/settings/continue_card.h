@@ -125,6 +125,7 @@ enum class ContinueReason
     incomplete,       // its states are incomplete
     off,              // SAVE STATE ON EXIT is off
     state_missing,    // the auto state was deleted since
+    no_record,        // no record of this game (only in RECENT)
     newer_save,       // the save file is newer than the auto state
 };
 

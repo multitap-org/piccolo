@@ -114,13 +114,11 @@ ContinueChoice continue_panel_choice(const ContinuePanel* panel);
 // The record of the game in the card (an empty one when it has none, or
 // the fake one while previewing).
 const ContinueRecord* continue_panel_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records);
-// Whether the card's game has a record (the phone shows no card without one).
-bool continue_panel_card_has_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records);
 // The game in the card, nullptr while previewing or without games.
 const RecentGame* continue_panel_card_game(const ContinuePanel* panel);
 
 // The card's words, picture, buttons and the shelf page. `now` the local
-// date and time. `phone`: the phone's card (no shelf, one button).
+// date and time. `phone`: the phone's card (no shelf).
 void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel,
                           const std::vector<ContinueRecord>* records, const Localization* strings,
                           const ContinueDate* now, bool active, bool phone);
@@ -135,6 +133,11 @@ ContinueViewButton continue_panel_focused_button(const ContinuePanel* panel);
 // list instead (`as_list`): Right from the last button into it, Down / Up
 // along its rows and over the pages, Left back to the buttons.
 void continue_panel_key(ContinuePanel* panel, ContinueKey key);
+// The game at `position` of the order goes to the card (the phone's list: all of
+// them, no pages). The card's goes to the list's front.
+void continue_panel_choose_position(ContinuePanel* panel, size_t position);
+// Back to RECENT's order on the next update (the phone, when a game starts).
+void continue_panel_reset_order(ContinuePanel* panel);
 // A tile of the shelf page chosen (A / Enter on it, a click): its game goes
 // to the card, the card's to the shelf's front. Focus back on the first button.
 void continue_panel_choose(ContinuePanel* panel, uint32_t tile);

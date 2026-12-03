@@ -89,6 +89,7 @@ struct DebugPreviews
     CoreOptionsUi      quick_options;
     bool               quick_touch = false;   // the touch preview: a finger drives it
     MobileHome         phone;          // the phone's HOME and ☰
+    std::vector<uint32_t> phone_order;   // ... its fake games, as picked
     DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, two timelines
     PortsWidget        devices;        // DEVICES: its board open, fake controllers
     CoresWindow        cores;          // CORE MANAGER: CAN'T BE USED under a short list
@@ -115,6 +116,7 @@ struct DebugPreviewView
     QuickMenuState   quick = {};
     CoreConfigWindowState quick_config;   // CORE OPTIONS' fake options
     MobileHomeState  phone = {};
+    ContinueViewCard phone_card = {};
     const Localization* strings = nullptr;
     DvrViewText      dvr_text = {};
     char             dvr_words[4][64] = {};   // the words of it made here

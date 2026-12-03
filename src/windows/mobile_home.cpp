@@ -6,6 +6,8 @@
 
 #include <SDL3/SDL.h>   // SDL_GetTicks: the sidebar's slide
 
+#include "imgui.h"   // the focus, shown
+
 #include "piccolo_text.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_MENU, _ROTATE
 #include "touch_header.h"
@@ -16,7 +18,7 @@
 // Layout, in retro pixels (piccoletto's HOME and quick menu).
 constexpr float MARGIN       = 8.0f;
 constexpr float CARD_PADDING = 10.0f;
-constexpr float MAIN_BUTTON  = 36.0f;   // LOAD GAME
+constexpr float MAIN_BUTTON  = CONTINUE_VIEW_PHONE_BUTTON;   // LOAD GAME: as tall as the card's RESUME
 constexpr float SMALL_BUTTON = 18.0f;   // CLEAR ALL
 constexpr float GAME_ROW     = TOUCH_ROW_TWO_LINES;   // a recent game: two lines
 constexpr float MENU_ROW     = TOUCH_ROW_ONE_LINE;    // an item in the sidebar
@@ -46,29 +48,24 @@ static void page_label(const char* label, char* out, size_t out_size)
 // ---------------------------------------------------------------------------
 // HOME
 
-// A recent game's row: its name, the core under it. A tap only selects it
-// (Andrés: a game opening on a tap is bound for mistakes, a scroll or a
-// stray touch): the selected row is outlined and has RESUME at its right,
-// which starts the game (its automatic state, if it has one). Returns the
-// row tapped; *resume RESUME.
-static bool draw_game(const TouchUi* ui, const MobileGameRow* game, int32_t index, float x, float y, float width,
-                      bool selected, const char* resume_label, bool* resume)
+// The next button takes the focus, when HOME just came or a game was sent to
+// the card; `show` draws it (keys drive: a finger has none).
+static void focus_first(MobileHome* home, bool show)
 {
-    char id[32];
-    std::snprintf(id, sizeof(id), "##game%d", static_cast<int>(index));
-    TouchRow row;
-    row.name = game->name;
-    row.detail = game->core;
-    row.selected = selected;
-    row.action = resume_label;
-    TouchRowTap tap = touch_ui_row(ui, id, x, y, width, GAME_ROW, &row);
-    *resume = tap == TouchRowTap::action;
-    return tap == TouchRowTap::row;
+    if (home->focus_first)
+    {
+        home->focus_first = false;
+        touch_ui_focus_next_quiet();
+        if (show)
+        {
+            ImGui::SetNavCursorVisible(true);
+        }
+    }
 }
 
 // No recent games: one card that says so, LOAD GAME as its button
 // (piccoletto's NO DEVICES YET).
-static bool draw_empty(const TouchUi* ui, const Localization* strings, float x, float y, float width, float height)
+static bool draw_empty(MobileHome* home, const TouchUi* ui, bool keys, const Localization* strings, float x, float y, float width, float height)
 {
     const RetroUiPalette* palette = &ui->palette;
     touch_ui_rect(ui, x, y, width, height, palette->panel_face);
@@ -82,13 +79,15 @@ static bool draw_empty(const TouchUi* ui, const Localization* strings, float x, 
     touch_ui_text(ui, inner_x, line, piccolo_text(strings, Str::mobile_no_games_more), palette->text_disabled,
                   TouchText::normal);
     float button_y = y + height - CARD_PADDING - MAIN_BUTTON;
+    focus_first(home, keys);
     return touch_ui_button(ui, "##empty_load", inner_x, button_y, width - 2.0f * CARD_PADDING, MAIN_BUTTON,
                            piccolo_text(strings, Str::mobile_load_game), TouchButton::primary, TouchText::normal);
 }
 
-// The games' list: one column upright, two sideways; scrolls when it doesn't fit.
-// `first`: the first game listed (1 when the CONTINUE card shows games[0]);
-// `columns`: two sideways, one when the card takes half the room.
+// The games' list: one column upright, two sideways without a card; scrolls
+// when it doesn't fit. A row's tap sends its game to the card (Andrés: a game
+// opening on a tap is bound for mistakes, a scroll or a stray touch).
+// `first`: the first position listed (1 when the CONTINUE card shows order[0]).
 static void draw_games(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, float x, float y, float width,
                        float height, int32_t first, int32_t columns, MobileHomeAction* action)
 {
@@ -101,26 +100,29 @@ static void draw_games(MobileHome* home, const TouchUi* ui, const MobileHomeStat
     TouchFocus focus;
     TouchUi list_ui = *ui;
     list_ui.focus = &focus;
-    const char* resume_label = piccolo_text(state->strings, Str::continue_resume);
     touch_ui_push_clip(ui, x, y, width, height);
     for (int32_t i = first; i < state->game_count; i++)
     {
         int32_t column = (i - first) % columns;
-        int32_t row = (i - first) / columns;
+        int32_t line = (i - first) / columns;
         float row_x = x + static_cast<float>(column) * (column_width + ROW_GAP);
-        float row_y = y + static_cast<float>(row) * (GAME_ROW + ROW_GAP) - home->scroll;
-        bool resume = false;
-        if (draw_game(&list_ui, &state->games[i], i, row_x, row_y, column_width, home->selected == i, resume_label,
-                      &resume))
+        float row_y = y + static_cast<float>(line) * (GAME_ROW + ROW_GAP) - home->scroll;
+        const MobileGameRow* game = &state->games[state->order != nullptr ? state->order[i] : static_cast<uint32_t>(i)];
+        char id[32];
+        std::snprintf(id, sizeof(id), "##game%d", static_cast<int>(i));
+        TouchRow row;
+        row.name = game->name;
+        row.detail = game->core;
+        if (touch_ui_row(&list_ui, id, row_x, row_y, column_width, GAME_ROW, &row) == TouchRowTap::row)
         {
-            home->selected = i;
-        }
-        if (resume)
-        {
-            action->picked = state->first_game_id + i;
+            action->chosen = i;
         }
     }
-    touch_ui_keep_focus_in_view(&focus, y, height, &home->scroll);
+    home->row_focused = focus.has;
+    if (!home->focus_moving)
+    {
+        touch_ui_keep_focus_in_view(&focus, y, height, &home->scroll);
+    }
     touch_ui_drag_scroll(ui, &home->drag, x, y, width, height, content, &home->scroll);
     touch_ui_pop_clip();
 }
@@ -153,15 +155,20 @@ static void section_name(const TouchUi* ui, float x, float y, const char* name)
 }
 
 // Sideways (Andrés's layout C): CONTINUE, and under it the picture as tall
-// as the screen allows with the words on a band over it. Returns its width.
-static float draw_continue_cover(const TouchUi* ui, const MobileHomeState* state, float x, float y,
-                                 MobileHomeAction* action)
+// as the screen allows with the words on a band over it. Returns its width;
+// its bottom goes to `bottom`.
+static float draw_continue_cover(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, float x, float y,
+                                 float* bottom, MobileHomeAction* action)
 {
     section_name(ui, x, y, piccolo_text(state->strings, Str::mobile_continue));
     float box_width = 0.0f;
     float box_height = 0.0f;
     mobile_home_cover_box(touch_ui_width(ui), touch_ui_height(ui), &box_width, &box_height);
     float drawn = 0.0f;
+    float tall = 0.0f;
+    continue_view_cover_picture_size(state->card, box_width, box_height, &drawn, &tall);
+    *bottom = y + SMALL_BUTTON + 6.0f + tall;
+    focus_first(home, state->keys);
     ContinueViewButton pressed =
         continue_view_draw_cover(ui, state->card, x, y + SMALL_BUTTON + 6.0f, box_width, box_height, &drawn);
     if (pressed != ContinueViewButton::none)
@@ -174,7 +181,7 @@ static float draw_continue_cover(const TouchUi* ui, const MobileHomeState* state
 
 // CONTINUE and its card at (x, y), `width` wide, no taller than `room`
 // (its picture gets shorter first). Returns its bottom.
-static float draw_continue(const TouchUi* ui, const MobileHomeState* state, float x, float y, float width, float room,
+static float draw_continue(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, float x, float y, float width, float room,
                            MobileHomeAction* action)
 {
     // Upright (sideways is draw_continue_cover).
@@ -192,6 +199,7 @@ static float draw_continue(const TouchUi* ui, const MobileHomeState* state, floa
         card.picture_max_height = picture > 24.0f ? picture : 24.0f;
     }
     float drawn = 0.0f;
+    focus_first(home, state->keys);
     ContinueViewButton pressed = continue_view_draw_card(ui, &card, x, card_y, width, &drawn);
     if (pressed != ContinueViewButton::none)
     {
@@ -200,12 +208,76 @@ static float draw_continue(const TouchUi* ui, const MobileHomeState* state, floa
     return card_y + drawn;
 }
 
-static void draw_home(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, MobileHomeAction* action)
+// The keys' places from spot `from` on, at the right, moved down `by` (they
+// aren't scrolled, the list's are: as drawn, a row scrolled away could be
+// nearer to LOAD GAME or CLEAR ALL than to the row next to it).
+constexpr float KEYS_APART = 10000.0f;   // more than any list is tall
+static void shift_spots(TouchColumns* columns, uint32_t from, float by)
+{
+    for (uint32_t i = from; i < columns->count; i++)
+    {
+        if (!columns->spots[i].tab)
+        {
+            columns->spots[i].y += by;
+        }
+    }
+}
+
+// The arrows, by last frame's places (touch_columns_begin). The card's two
+// buttons beside each other at the left are neighbours first: RESUME's right
+// is RESTART, RESTART's the list.
+static void begin_keys(MobileHome* home)
+{
+    TouchColumns* columns = &home->columns;
+    const SidePanelSpot* buttons[2] = {nullptr, nullptr};
+    uint32_t found = 0;
+    for (uint32_t i = 0; i < columns->count && found < 2; i++)
+    {
+        if (columns->spots[i].tab)
+        {
+            buttons[found] = &columns->spots[i];
+            found++;
+        }
+    }
+    bool beside = found == 2 && buttons[0]->y == buttons[1]->y;
+    uint32_t focused = columns->focused;
+    uint32_t first = beside ? buttons[0]->id : 0;
+    uint32_t second = beside ? buttons[1]->id : 0;
+    touch_columns_begin(columns);
+    if (!beside || ImGui::IsAnyItemActive())
+    {
+        return;
+    }
+    if (focused == first && ImGui::IsKeyPressed(ImGuiKey_RightArrow))
+    {
+        columns->move_to = second;
+    }
+    else if (focused == second && ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
+    {
+        columns->move_to = first;
+    }
+}
+
+static void draw_home(MobileHome* home, const TouchUi* screen, const MobileHomeState* state, MobileHomeAction* action)
 {
     const Localization* strings = state->strings;
-    float width = touch_ui_width(ui);
-    float height = touch_ui_height(ui);
-    bool wide = landscape(ui);
+    float width = touch_ui_width(screen);
+    float height = touch_ui_height(screen);
+    bool wide = landscape(screen);
+
+    home->row_focused = false;
+    // With the card the keys go by columns: sideways its buttons at the left,
+    // the rest at the right (RESTART's right is the list, LOAD GAME's left the
+    // card); upright one column.
+    bool by_columns = state->front && state->card != nullptr && state->game_count > 0;
+    TouchUi home_ui = *screen;
+    const TouchUi* ui = &home_ui;
+    if (by_columns)
+    {
+        begin_keys(home);
+        home_ui.columns = &home->columns;
+        home->columns.part = TouchColumnsPart::header;
+    }
 
     // The header: the name (a logo later) at the left, the icons at the right.
     touch_header_title(ui, "piccolo");
@@ -222,7 +294,7 @@ static void draw_home(MobileHome* home, const TouchUi* ui, const MobileHomeState
     if (state->game_count == 0)
     {
         float empty_height = wide ? height - content_y - MARGIN : 120.0f;
-        if (draw_empty(ui, strings, MARGIN, content_y, width - 2.0f * MARGIN, empty_height))
+        if (draw_empty(home, ui, state->keys, strings, MARGIN, content_y, width - 2.0f * MARGIN, empty_height))
         {
             action->picked = state->load_game_id;
         }
@@ -248,18 +320,28 @@ static void draw_home(MobileHome* home, const TouchUi* ui, const MobileHomeState
         first = 1;   // the card's game
         if (wide)
         {
-            float card_width = draw_continue_cover(ui, state, list_x, content_y, action);
+            float card_bottom = 0.0f;
+            home->columns.part = TouchColumnsPart::side;
+            float card_width = draw_continue_cover(home, ui, state, list_x, content_y, &card_bottom, action);
+            home->columns.part = TouchColumnsPart::header;
             list_x += card_width + MARGIN;
             list_width = width - MARGIN - list_x;
-            list_bottom = height - 2.0f * MARGIN - MAIN_BUTTON;
+            // LOAD GAME ends where the card does; under a low one, after two games.
+            float two_games = content_y + SMALL_BUTTON + 6.0f + 2.0f * (GAME_ROW + ROW_GAP);
+            list_bottom = card_bottom - MAIN_BUTTON - MARGIN;
+            list_bottom = list_bottom > two_games ? list_bottom : two_games;
+            float lowest = height - 2.0f * MARGIN - MAIN_BUTTON;
+            list_bottom = list_bottom < lowest ? list_bottom : lowest;
             button_x = list_x;
             button_width = list_width;
             columns = 1;
         }
         else
         {
-            float room = list_bottom - content_y - SMALL_BUTTON - 6.0f - 2.0f * (GAME_ROW + ROW_GAP);
-            list_y = draw_continue(ui, state, list_x, content_y, list_width, room, action) + 8.0f;
+            float room = list_bottom - content_y - 8.0f - SMALL_BUTTON - 6.0f - 2.0f * (GAME_ROW + ROW_GAP);
+            home->columns.part = TouchColumnsPart::list;
+            list_y = draw_continue(home, ui, state, list_x, content_y, list_width, room, action) + 8.0f;
+            home->columns.part = TouchColumnsPart::header;
         }
     }
 
@@ -267,21 +349,43 @@ static void draw_home(MobileHome* home, const TouchUi* ui, const MobileHomeState
     const char* clear = piccolo_text(strings, Str::menu_clear_recents);
     float clear_width = touch_ui_text_width(ui, clear, TouchText::normal) + 12.0f;
     section_name(ui, list_x, list_y, piccolo_text(strings, Str::mobile_recent_games));
+    uint32_t clear_spot = home->columns.count;
     if (touch_ui_button(ui, "##clear_recents", list_x + list_width - clear_width, list_y, clear_width, SMALL_BUTTON,
                         clear, TouchButton::normal, TouchText::normal))
     {
         action->picked = state->clear_recents_id;
     }
     list_y += SMALL_BUTTON + 6.0f;
+    if (by_columns)
+    {
+        // Over every row, the ones scrolled up too: going up from a row is the row before it.
+        shift_spots(&home->columns, 0, -KEYS_APART);
+        if (!wide && clear_spot < home->columns.count)
+        {
+            // Upright CLEAR ALL is between the card and the list: going down from
+            // RESTART must not land on it. By keys it's at the right of the first game.
+            home->columns.spots[clear_spot].y = list_y - home->scroll;
+            home->columns.spots[clear_spot].height = GAME_ROW;
+            home->columns.spots[clear_spot].x = list_x + list_width;
+        }
+    }
+    home->columns.part = TouchColumnsPart::list;
     draw_games(home, ui, state, list_x, list_y, list_width, list_bottom - list_y, first, columns, action);
 
-    float button_y = height - MARGIN - MAIN_BUTTON;
-    // With the CONTINUE card RESUME is the main action, not LOAD GAME.
-    TouchButton load_style = state->card != nullptr ? TouchButton::normal : TouchButton::primary;
+    float button_y = wide && state->card != nullptr ? list_bottom + MARGIN : height - MARGIN - MAIN_BUTTON;
+    uint32_t load_spot = home->columns.count;
     if (touch_ui_button(ui, "##load_game", button_x, button_y, button_width, MAIN_BUTTON,
-                        piccolo_text(strings, Str::mobile_load_game), load_style, TouchText::normal))
+                        piccolo_text(strings, Str::mobile_load_game), TouchButton::primary, TouchText::normal))
     {
         action->picked = state->load_game_id;
+    }
+    if (by_columns)
+    {
+        shift_spots(&home->columns, load_spot, KEYS_APART);   // ... and under every row
+        if (home->columns.focused == home->columns.spots[load_spot].id)
+        {
+            home->columns.side_focused = 0;   // its left is the card's lowest button, not where the card was left
+        }
     }
 }
 
@@ -437,10 +541,13 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
                       MobileHomeAction* action)
 {
     *action = MobileHomeAction{};
-    if (!state->home_shown || home->selected >= state->game_count)
+    if (state->home_shown && !home->home_was_shown)
     {
-        home->selected = -1;   // a game runs (the list changes when it closes), or the list got shorter
+        home->focus_first = true;
+        home->scroll = 0.0f;
     }
+    home->home_was_shown = state->home_shown;
+    home->focus_moving = home->focus_first;   // this frame a row of the list may still have it
     // The sidebar slides in whenever it starts showing: from ☰, over a
     // paused game, or MENU > DEBUG's preview.
     uint64_t now_ms = SDL_GetTicks();
@@ -472,6 +579,13 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
 
 void mobile_home_apply(MobileHome* home, const MobileHomeAction* action)
 {
+    if (action->chosen >= 0)
+    {
+        // The card's buttons next; the game that was there is the list's first.
+        home->focus_first = true;
+        home->scroll = 0.0f;
+        home->drag = TouchDrag{};
+    }
     if (action->open_menu)
     {
         home->menu_open = true;

@@ -69,6 +69,7 @@ static ContinueChoice fake_choice(uint32_t game)
     if (!fake->recorded)
     {
         choice.kind = ContinueKind::start;
+        choice.reason = ContinueReason::no_record;
     }
     else if (fake->saved == ContinueSaved::no_states)
     {
@@ -272,11 +273,6 @@ const ContinueRecord* continue_panel_record(const ContinuePanel* panel, const st
     return record != nullptr ? record : &none;
 }
 
-bool continue_panel_card_has_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records)
-{
-    return record_at(panel, records, 0) != nullptr;
-}
-
 const RecentGame* continue_panel_card_game(const ContinuePanel* panel)
 {
     if (panel->preview != ContinuePreview::none || panel->order.empty())
@@ -383,11 +379,12 @@ static void panel_refresh(ContinuePanel* panel, const std::vector<ContinueRecord
     }
     else if (card == nullptr)
     {
-        // In RECENT, no record: RESTART alone, nothing else to say.
+        // In RECENT, no record: START alone (only the phone says why).
         panel->choice = ContinueChoice{};
         if (!panel->order.empty())
         {
             panel->choice.kind = ContinueKind::start;
+            panel->choice.reason = ContinueReason::no_record;
         }
         picture_follow_file(&panel->card_picture, nullptr);
     }
@@ -604,13 +601,27 @@ void continue_panel_key(ContinuePanel* panel, ContinueKey key)
     }
 }
 
+void continue_panel_reset_order(ContinuePanel* panel)
+{
+    panel->games.clear();   // not RECENT's any more: the next update takes them again
+    panel->order.clear();
+}
+
 void continue_panel_choose(ContinuePanel* panel, uint32_t tile)
 {
     if (tile >= page_tile_count(panel))
     {
         return;
     }
-    size_t position = 1 + static_cast<size_t>(panel->shelf_page) * CONTINUE_SHELF_TILES + tile;
+    continue_panel_choose_position(panel, 1 + static_cast<size_t>(panel->shelf_page) * CONTINUE_SHELF_TILES + tile);
+}
+
+void continue_panel_choose_position(ContinuePanel* panel, size_t position)
+{
+    if (position >= panel->order.size())
+    {
+        return;
+    }
     continue_order_select(&panel->order, position);
     panel->shelf_page = 0;   // the card's old game is the first tile of the first page
     panel->focus_tile = -1;
@@ -753,6 +764,8 @@ static const char* reason_text(ContinueReason reason, const Localization* string
         return piccolo_text(strings, Str::continue_why_off);
     case ContinueReason::state_missing:
         return piccolo_text(strings, Str::continue_why_missing);
+    case ContinueReason::no_record:
+        return piccolo_text(strings, Str::continue_why_no_record);
     case ContinueReason::newer_save:
         return piccolo_text(strings, Str::continue_why_newer_save);
     }
@@ -806,22 +819,21 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
     const char* resume = piccolo_text(strings, Str::continue_resume);
     const char* start = piccolo_text(strings, Str::continue_start);
     const char* restart = piccolo_text(strings, Str::continue_restart);
-    bool beside = !phone && !view->phone;   // RESTART beside RESUME is the desktop's
+    // A save newer than the state: the phone says START (RESUME second), the
+    // desktop RESTART. The order itself: continue_panel_buttons.
+    const char* newer_save_first = phone || view->phone ? start : restart;
     switch (choice.kind)
     {
     case ContinueKind::none:
     case ContinueKind::resume:
         card->first_label = resume;
-        if (beside)
-        {
-            card->second_label = restart;
-        }
+        card->second_label = restart;
         break;
     case ContinueKind::start:
         card->first_label = start;
         break;
     case ContinueKind::start_or_resume:
-        card->first_label = beside ? restart : start;
+        card->first_label = newer_save_first;
         card->second_label = resume;
         break;
     }
