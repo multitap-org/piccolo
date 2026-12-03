@@ -744,7 +744,7 @@ static bool app_startup(App* app, const AppOptions* options)
             if (SDL_strcasecmp(guides[i], debug_preview) == 0)
             {
                 app->debug.guide_preview = static_cast<ButtonGuidePreview>(i + 1);
-                settings_window_open(&app->settings_state.settings_window, SettingsTab::general);
+                settings_window_open(&app->settings_state.settings_window, SettingsPage::general);
                 found = true;
             }
         }

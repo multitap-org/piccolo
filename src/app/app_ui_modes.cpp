@@ -327,7 +327,7 @@ void ui_follow_changes(App* app)
     {
         remap_prompt_rescan(&app->input_state.remap_prompt);   // a remap may have been decided meanwhile
         app->input_state.mobile_home.menu_open = false;        // the phone's ☰ opens on its first page
-        app->input_state.mobile_home.submenu = 0;
+        mobile_home_first_page(&app->input_state.mobile_home);
     }
 }
 
@@ -351,7 +351,7 @@ void app_enter_main_menu(App* app)
 {
     if (!ui_is_open(&app->ui, UiLayer::main_menu))
     {
-        app->input_state.mobile_home.submenu = 0;   // the phone's ☰ opens on the menus' names
+        mobile_home_first_page(&app->input_state.mobile_home);   // the phone's ☰ opens on the menus' names
     }
     ui_open(&app->ui, UiLayer::main_menu);
     ui_follow_changes(app);

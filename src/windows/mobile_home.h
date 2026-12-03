@@ -36,10 +36,21 @@
 #include "touch_list.h"      // TouchDrag
 #include "touch_sidebar.h"   // TouchSidebar
 
+// A page of ☰ under the one shown: back goes there, onto `row`.
+struct MobileMenuPage
+{
+    int32_t menu = 0;
+    int32_t row  = 0;
+};
+
+constexpr uint32_t MOBILE_MENU_DEPTH = 8;
+
 struct MobileHome
 {
     bool    menu_open   = false;   // the ☰ sidebar over HOME
     int32_t submenu     = 0;       // 0: the menus' names; else the menu open (its index in the menus)
+    MobileMenuPage under[MOBILE_MENU_DEPTH];   // the pages it was reached through, the first one first
+    uint32_t under_count = 0;
     int32_t focus_menu = -1;   // the sidebar's list just came: 0 its first entry, or that menu's row (back from it)
     float   scroll      = 0.0f;    // HOME's list, retro pixels
     float   menu_scroll = 0.0f;    // the sidebar's
@@ -70,7 +81,8 @@ struct MobileHomeState
     int32_t load_game_id = 0;               // LOAD GAME's id
     int32_t clear_recents_id = 0;           // CLEAR ALL's id
 
-    const RetroUiMenu* menus = nullptr;     // the menu bar's; menus[0] is RECENT (left out)
+    const RetroUiMenu* menus = nullptr;     // the menu bar's; menus[0] is RECENT (left out); after
+                                            // menu_count, the ones items open
     int32_t menu_count = 0;
 
     // The CONTINUE card (continue_panel.h) above the recent games, which
@@ -85,7 +97,8 @@ struct MobileHomeAction
     bool    rotate = false;                // the header's ROTATE
     bool    open_menu = false;             // the header's ☰
     bool    close_menu = false;            // ›, a tap outside, RESUME
-    int32_t open_submenu = 0;              // a menu's name tapped: its index
+    int32_t open_submenu = 0;              // a menu's name tapped, or an item that opens one: its index
+    int32_t open_row     = 0;              // ... and the row tapped
     bool    submenu_back = false;          // ◀ in the sidebar's header: back to the names
     ContinueViewButton continue_pressed = ContinueViewButton::none;   // the CONTINUE card's button
 };
@@ -102,9 +115,11 @@ void mobile_home_cover_box(float width, float height, float* box_width, float* b
 void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFont* pixel_font, int32_t scale,
                       MobileHomeAction* action);
 
-// The sidebar opens with ☰ and closes with any pick or close; a menu's name
-// opens its items, ◀ goes back. `menu_shown`: the sidebar was drawn this
-// frame (it opens on the names again next time).
+// The sidebar opens with ☰ and closes with ›, X or a tap outside (a pick's
+// window goes over it); a menu's name opens its items, ◀ goes back.
 void mobile_home_apply(MobileHome* home, const MobileHomeAction* action);
-// ☰ up a page: a menu's items back to the menus' names. False: on its first page.
+// ☰ up a page: a menu's items back to the menu or the names that opened it.
+// False: on its first page.
 bool mobile_home_page_up(MobileHome* home);
+// ☰ back on its first page (the menus' names).
+void mobile_home_first_page(MobileHome* home);

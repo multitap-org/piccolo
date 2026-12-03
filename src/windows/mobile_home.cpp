@@ -312,9 +312,9 @@ static bool draw_menu_row(const TouchUi* ui, const char* id, const char* label, 
 }
 
 // One menu's items, a row each; a greyed item is drawn dim and takes no
-// taps; separators are a gap. Returns the y under them; *picked the tapped
-// item's id.
-static float draw_menu_items(MobileHome* home, const TouchUi* ui, const RetroUiMenu* menu, float x, float y, float width, int32_t* picked)
+// taps; separators are a gap; one that opens a menu has ▶. Returns the y under them.
+static float draw_menu_items(MobileHome* home, const TouchUi* ui, const RetroUiMenu* menu, float x, float y, float width,
+                             MobileHomeAction* action)
 {
     for (int32_t i = 0; i < menu->item_count; i++)
     {
@@ -331,13 +331,22 @@ static float draw_menu_items(MobileHome* home, const TouchUi* ui, const RetroUiM
         TouchRow row;
         row.name = label;
         row.enabled = item->enabled;
+        row.opens = item->submenu > 0;
         if (item->enabled)
         {
             focus_entry(home, i + 1);
         }
         if (touch_ui_row(ui, id, x, y, width, MENU_ROW, &row) == TouchRowTap::row)
         {
-            *picked = item->id;
+            if (item->submenu > 0)
+            {
+                action->open_submenu = item->submenu;
+                action->open_row = i + 1;
+            }
+            else
+            {
+                action->picked = item->id;
+            }
         }
         y += MENU_ROW + ROW_GAP;
     }
@@ -348,7 +357,7 @@ static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeSt
                          MobileHomeAction* action)
 {
     float height = touch_ui_height(ui);
-    int32_t open = home->submenu > 0 && home->submenu < state->menu_count ? home->submenu : 0;
+    int32_t open = state->menu_count > 0 ? home->submenu : 0;
 
     // It slides in over the screen, dimmed: a tap there closes it.
     float side_x = 0.0f;
@@ -406,18 +415,14 @@ static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeSt
             if (draw_menu_row(&list_ui, id, state->menus[m].label, x, y, row_width))
             {
                 action->open_submenu = m;
+                action->open_row = m;
             }
             y += MENU_ROW + ROW_GAP;
         }
     }
     else
     {
-        int32_t picked = RETRO_UI_MENU_NONE;
-        y = draw_menu_items(home, &list_ui, &state->menus[open], x, y, row_width, &picked);
-        if (picked != RETRO_UI_MENU_NONE)
-        {
-            action->picked = picked;
-        }
+        y = draw_menu_items(home, &list_ui, &state->menus[open], x, y, row_width, action);
     }
     float content = y + home->menu_scroll - top + MARGIN;
     touch_ui_keep_focus_in_view(&focus, top, list_height, &home->menu_scroll);
@@ -474,6 +479,11 @@ void mobile_home_apply(MobileHome* home, const MobileHomeAction* action)
     }
     if (action->open_submenu > 0)
     {
+        if (home->under_count < MOBILE_MENU_DEPTH)
+        {
+            home->under[home->under_count] = MobileMenuPage{home->submenu, action->open_row};
+            home->under_count++;
+        }
         home->submenu = action->open_submenu;
         home->focus_menu = 0;   // its first entry, not the row the focus was on
         home->menu_scroll = 0.0f;
@@ -486,19 +496,26 @@ void mobile_home_apply(MobileHome* home, const MobileHomeAction* action)
     if (action->close_menu)
     {
         home->menu_open = false;
-        home->submenu = 0;   // it opens on the menus' names every time
-        home->menu_scroll = 0.0f;
+        mobile_home_first_page(home);   // it opens on the menus' names every time
     }
 }
 
 bool mobile_home_page_up(MobileHome* home)
 {
-    if (home->submenu == 0)
+    if (home->under_count == 0)
     {
         return false;
     }
-    home->focus_menu = home->submenu;   // back on the menu it was in
-    home->submenu = 0;
+    home->under_count--;
+    home->focus_menu = home->under[home->under_count].row;   // back on the row that opened it
+    home->submenu = home->under[home->under_count].menu;
     home->menu_scroll = 0.0f;
     return true;
+}
+
+void mobile_home_first_page(MobileHome* home)
+{
+    home->submenu = 0;
+    home->under_count = 0;
+    home->menu_scroll = 0.0f;
 }

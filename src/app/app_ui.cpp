@@ -141,7 +141,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // SETTINGS > NETWORK's hosts list (our client side): SHARE's connection
     // knows it, started for it.
     frame->hosts_known = false;
-    if (app->settings_state.settings_window.open && app->settings_state.settings_window.tab == SettingsTab::network && start_share_link(app))
+    if (app->settings_state.settings_window.open && app->settings_state.settings_window.page == SettingsPage::network && start_share_link(app))
     {
         net_share_link_status(&app->share.link, &view->settings_hosts);
         net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
@@ -243,7 +243,7 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->load_game_id = static_cast<int32_t>(MenuAction::load_game);
     state->clear_recents_id = static_cast<int32_t>(MenuAction::clear_recents);
     state->menus = app->menus.bar.data();
-    state->menu_count = static_cast<int32_t>(app->menus.bar.size());
+    state->menu_count = 1 + menus_count();
 }
 
 // Everything the frame shows, as plain data (ui.h), after the updates: no
@@ -289,7 +289,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     continue_card_view(app, view);
     view->backdrop = menu_backdrop(app);
     view->menus = app->menus.bar.data();
-    view->menu_count = static_cast<int32_t>(app->menus.bar.size());
+    view->menu_count = 1 + menus_count();
     view->open_first_menu = app->menus.open_first_menu;
 
     settings_view(app, view, frame);
@@ -439,7 +439,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         debug_window_state(app, &view->debug);
     }
     debug_preview_state(&view->preview, &app->debug.debug_previews, &app->strings, PICCOLO_VERSION, app->menus.bar.data(),
-                        static_cast<int32_t>(app->menus.bar.size()), app->phone_ui,
+                        1 + menus_count(), app->phone_ui,
                         app->phone_ui && view->screen_height > view->screen_width, &view->pad);
     view->fps_shown = app->picture.fps_from_env || settings_get_bool(&app->settings, PICCOLO_SHOW_FPS);
     if (view->fps_shown)
