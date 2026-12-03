@@ -18,6 +18,7 @@
 
 #include "continue_card.h"
 #include "continue_view.h"
+#include "input_hold.h"
 #include "localization.h"
 #include "ui_picture.h"
 
@@ -30,7 +31,7 @@ enum class ContinuePreview
     none,
     resume,       // RESUME / RESTART (a 4:3 game)
     no_states,    // RESTART: the core can't save states
-    newer_save,   // RESTART / RESUME: the save file is newer (a 10:9 game)
+    newer_save,   // RESUME held / RESTART: the save file is newer (a 10:9 game)
     vertical,     // a vertical (3:4) game in the card
     phone,        // the phone's HOME card (resume), drawn over the screen
 };
@@ -63,6 +64,7 @@ struct ContinuePanel
     uint32_t                    shelf_page = 0;
     int32_t                     focus_tile = -1;       // the keys: on this tile of the page, -1 = on the buttons
     bool                        focus_second = false;  // ... on the second button
+    InputHold                   hold;                  // the desktop's keys hold RESUME
     bool                        as_list = false;   // the other games are a list at the right (Down / Up along it), not a shelf
     ContinueChoice              choice;    // for the card's game, read at `checked_ms`
     bool                        card_recorded = false;   // the card's game has a record
@@ -127,6 +129,9 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel,
 void continue_panel_buttons(ContinueKind kind, ContinueViewButton* first, ContinueViewButton* second);
 // The button the keys are on (A / Enter presses it): none while on a tile.
 ContinueViewButton continue_panel_focused_button(const ContinuePanel* panel);
+
+// The keys are on a button that must be held (RESUME, the save file is newer).
+bool continue_panel_focused_holds(const ContinuePanel* panel);
 
 // A direction key: Left / Right between the buttons, Down into the shelf,
 // along its tiles and over to the next page, Up back to the buttons. With a

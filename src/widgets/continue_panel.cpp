@@ -78,7 +78,6 @@ static ContinueChoice fake_choice(uint32_t game)
     }
     else if (fake->newer_save)
     {
-        choice.kind = ContinueKind::start_or_resume;
         choice.reason = ContinueReason::newer_save;
     }
     return choice;
@@ -498,10 +497,6 @@ void continue_panel_buttons(ContinueKind kind, ContinueViewButton* first, Contin
         *first = ContinueViewButton::start;
         *second = ContinueViewButton::none;
         break;
-    case ContinueKind::start_or_resume:
-        *first = ContinueViewButton::start;
-        *second = ContinueViewButton::resume;
-        break;
     }
 }
 
@@ -519,6 +514,12 @@ ContinueViewButton continue_panel_focused_button(const ContinuePanel* panel)
         return second;
     }
     return first;
+}
+
+bool continue_panel_focused_holds(const ContinuePanel* panel)
+{
+    return continue_panel_choice(panel).reason == ContinueReason::newer_save &&
+           continue_panel_focused_button(panel) == ContinueViewButton::resume;
 }
 
 // Along the page's tiles or rows: `forward` the next one, over the page's end
@@ -781,7 +782,7 @@ static void hint_text(ContinuePanelView* view, const ContinuePanel* panel, const
     bool list = panel->as_list;
     const char* games = piccolo_text(strings, list ? Str::continue_hint_games_list : Str::continue_hint_games);
     const char* back = piccolo_text(strings, list ? Str::continue_hint_back_list : Str::continue_hint_back);
-    const char* enter = piccolo_text(strings, Str::continue_hint_enter);
+    const char* enter = piccolo_text(strings, continue_panel_focused_holds(panel) ? Str::continue_hint_hold_enter : Str::continue_hint_enter);
     if (panel->focus_tile >= 0)
     {
         std::snprintf(view->hint, sizeof(view->hint), "%s %s %s %s · %s", enter,
@@ -819,9 +820,6 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
     const char* resume = piccolo_text(strings, Str::continue_resume);
     const char* start = piccolo_text(strings, Str::continue_start);
     const char* restart = piccolo_text(strings, Str::continue_restart);
-    // A save newer than the state: the phone says START (RESUME second), the
-    // desktop RESTART. The order itself: continue_panel_buttons.
-    const char* newer_save_first = phone || view->phone ? start : restart;
     switch (choice.kind)
     {
     case ContinueKind::none:
@@ -832,12 +830,14 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
     case ContinueKind::start:
         card->first_label = start;
         break;
-    case ContinueKind::start_or_resume:
-        card->first_label = newer_save_first;
-        card->second_label = resume;
-        break;
     }
     continue_panel_buttons(choice.kind, &card->first, &card->second);
+    if (choice.reason == ContinueReason::newer_save)
+    {
+        card->first_hold_seconds = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
+        bool held = panel->hold.since_ms != 0 && !input_hold_fired(&panel->hold);
+        card->first_hold = held ? static_cast<float>(SDL_GetTicks() - panel->hold.since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS) : 0.0f;
+    }
     if (card->second_label[0] == '\0')
     {
         card->second = ContinueViewButton::none;

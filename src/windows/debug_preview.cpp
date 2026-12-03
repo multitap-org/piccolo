@@ -941,13 +941,17 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
                                 : 0;
         if (phone->game_count > 0)
         {
-            // The last one has no state: START and why.
+            // The last one has no state: START and why. The second's save is newer: RESUME, held.
             uint32_t game = previews->phone_order[0];
             bool start = game + 1 == static_cast<uint32_t>(phone->game_count);
             ContinueViewCard* card = &view->phone_card;
             card->game = PREVIEW_GAMES[game].name;
             card->core = PREVIEW_GAMES[game].core;
-            card->reason = start ? piccolo_text(strings, Str::continue_why_off) : "";
+            bool newer = game == 1;
+            card->reason = start   ? piccolo_text(strings, Str::continue_why_off)
+                           : newer ? piccolo_text(strings, Str::continue_why_newer_save)
+                                   : "";
+            card->first_hold_seconds = newer ? static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f : 0.0f;
             card->first_label = piccolo_text(strings, start ? Str::continue_start : Str::continue_resume);
             card->second_label = start ? "" : piccolo_text(strings, Str::continue_restart);
             card->first = start ? ContinueViewButton::start : ContinueViewButton::resume;
