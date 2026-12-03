@@ -734,6 +734,22 @@ msgctxt "setting_shader_preset_help"
 msgid "A RetroArch shader preset (.slangp). Empty: none."
 msgstr "Un preset de shaders de RetroArch (.slangp). Vacío: ninguno."
 
+msgctxt "setting_image_color"
+msgid "COLOR"
+msgstr "COLOR"
+
+msgctxt "setting_image_color_help"
+msgid "Piccolo's color profile and color controls. Off if the shader does it all. The values are kept."
+msgstr "El perfil y los controles de color de piccolo. Apágalo si el shader lo hace todo. Los valores se guardan."
+
+msgctxt "setting_geometry"
+msgid "GEOMETRY"
+msgstr "GEOMETRÍA"
+
+msgctxt "setting_geometry_help"
+msgid "The overscan crop. Off: the whole picture shows. The values are kept."
+msgstr "El recorte de los bordes. Apagado: se ve la imagen completa. Los valores se guardan."
+
 msgctxt "setting_image_color_profile"
 msgid "COLOR PROFILE"
 msgstr "PERFIL DE COLOR"
