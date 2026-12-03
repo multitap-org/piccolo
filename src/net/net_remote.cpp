@@ -73,6 +73,7 @@ static void build_layout(std::vector<LayoutRow>* rows)
     add_row(rows, Str::tab_video, picture, none, PICCOLO_VIDEO_FILTER);
     add_row(rows, Str::tab_video, picture, none, PICCOLO_VIDEO_POSITION);
     uint32_t crop = text_id(Str::crop_summary);   // IMAGE SETTINGS' crop
+    add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_GEOMETRY);
     add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_TOP);
     add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_BOTTOM);
     add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_LEFT);

@@ -141,7 +141,7 @@ void update_shader_stages(App* app, ViewportFilter filter)
     }
     for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
     {
-        float value = static_cast<float>(settings_get_real(&app->settings, PICCOLO_PASS0_CONTROLS[i].key));
+        float value = piccolo_pass0_value(&app->settings, i);
         if (app->shaders.pass0_stale || value != app->shaders.pass0_applied[i])
         {
             video_output_set_param(&app->picture.video, &app->shaders.library, &app->shell, 0, PICCOLO_PASS0_CONTROLS[i].param, value);
