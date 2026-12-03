@@ -24,6 +24,7 @@ constexpr uint32_t CROP_OUTLINE = 0xFFF0C040u;   // amber
 constexpr float MARGIN = 6.0f;
 constexpr float GAP = 8.0f;             // between the TV and the list
 constexpr float SIDE_SHARE = 0.55f;     // sideways: the TV's part of the width
+constexpr float CONSOLE_SHARE = 0.53f;  // ... on a console, whose rows keep one line
 constexpr float UPRIGHT_SHARE = 0.42f;  // upright: its part of the height, at most
 constexpr float EDGE = 6.0f;            // from the TV's edge to its screen's
 constexpr float BEZEL = 2.0f;           // the screen's dark edge
@@ -64,38 +65,7 @@ static bool is_knob(const char* key)
 }
 
 // ---------------------------------------------------------------------------
-// State
-
-// The crop as it resolves at the scope being edited (what this window edits).
-static float crop_at_scope(const Settings* settings, SettingLayer scope, const char* key)
-{
-    const char* value = settings_get_at(settings, scope, key, nullptr);
-    return value != nullptr ? static_cast<float>(std::strtol(value, nullptr, 10)) : 0.0f;
-}
-
-// COLOR or GEOMETRY as it resolves there.
-static bool on_at_scope(const Settings* settings, SettingLayer scope, const char* key)
-{
-    const char* value = settings_get_at(settings, scope, key, nullptr);
-    return value != nullptr && std::strcmp(value, "true") == 0;
-}
-
-void image_window_state(ImageWindowState* state, const Settings* settings, const Localization* strings,
-                        SettingLayer scope, bool has_core, bool has_game, const ImageWindowSource* source)
-{
-    state->settings = settings;
-    state->strings = strings;
-    state->scope = scope;
-    state->has_core = has_core;
-    state->has_game = has_game;
-    state->color = on_at_scope(settings, scope, PICCOLO_IMAGE_COLOR);
-    state->geometry = on_at_scope(settings, scope, PICCOLO_VIDEO_GEOMETRY);
-    for (int32_t i = 0; i < CROP_KEY_COUNT; i++)
-    {
-        state->crop[i] = crop_at_scope(settings, scope, CROP_KEYS[i]);
-    }
-    state->source = source != nullptr ? *source : ImageWindowSource{};
-}
+// Back inside it
 
 bool image_window_takes_back(const ImageWindow* window)
 {
@@ -207,37 +177,42 @@ static void draw_box(const TouchUi* ui, float x, float y, float width, float hei
     touch_ui_rect(ui, x, y + 1.0f, width, height - 2.0f, argb);
 }
 
+// The knobs' names and how they go in a strip that wide.
+static TouchKnobRow knob_row(const TouchUi* ui, const ImageWindowState* state, float width, float radius)
+{
+    float names[KNOB_COUNT] = {};
+    for (int32_t i = 0; i < KNOB_COUNT; i++)
+    {
+        SettingRowState setting = {};
+        settings_view_row(state->settings, state->strings, state->scope, KNOBS[i].key, &setting);
+        names[i] = touch_knob_label_width(ui, setting.label);
+    }
+    return touch_knob_row(names, KNOB_COUNT, radius, width);
+}
+
 static void draw_knobs(const TouchUi* ui, ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows,
                        const Area* area, float radius)
 {
-    float widths[KNOB_COUNT] = {};
-    float all = 0.0f;
-    SettingRowState settings[KNOB_COUNT] = {};
-    for (int32_t i = 0; i < KNOB_COUNT; i++)
-    {
-        settings_view_row(state->settings, state->strings, state->scope, KNOBS[i].key, &settings[i]);
-        float label = touch_knob_label_width(ui, settings[i].label);
-        float round = 2.0f * (radius + TOUCH_KNOB_MARKS);
-        widths[i] = label > round ? label : round;
-        all += widths[i];
-    }
-    // The room left over is shared, between them and at the ends.
+    TouchKnobRow row = knob_row(ui, state, area->width, radius);
+    float x = std::floor(area->x + area->width * 0.5f - row.pitch * static_cast<float>(KNOB_COUNT - 1) * 0.5f);
     window->knob_focused = false;
-    float gap = (area->width - all) / static_cast<float>(KNOB_COUNT);
-    float x = area->x + gap * 0.5f;
     for (int32_t i = 0; i < KNOB_COUNT; i++)
     {
-        const SettingDescriptor* descriptor = settings[i].descriptor;
+        SettingRowState setting = {};
+        settings_view_row(state->settings, state->strings, state->scope, KNOBS[i].key, &setting);
+        const SettingDescriptor* descriptor = setting.descriptor;
         TouchKnob knob;
-        knob.label = settings[i].label;
+        knob.label = setting.label;
         knob.format = descriptor->real_format != nullptr ? descriptor->real_format : "%.2f";
         knob.min = static_cast<float>(descriptor->min_real);
         knob.max = static_cast<float>(descriptor->max_real);
         knob.start = static_cast<float>(std::strtod(descriptor->default_value, nullptr));
         knob.step = KNOBS[i].step;
         knob.radius = radius;
-        knob.enabled = state->color;
-        float value = settings[i].real;
+        knob.name_lines = row.name_lines;
+        knob.name_line = row.name_lines > 1.0f ? static_cast<float>(i % 2) : 0.0f;
+        knob.enabled = image_window_setting_on(state, KNOBS[i].key);
+        float value = setting.real;
         bool turning = window->turning == i;
         bool was = turning;
         TouchKnobResult result;
@@ -245,12 +220,12 @@ static void draw_knobs(const TouchUi* ui, ImageWindow* window, const ImageWindow
         {
             touch_ui_focus_next();
         }
-        touch_knob(ui, KNOBS[i].key, std::floor(x + widths[i] * 0.5f), area->y, widths[i] + (gap > 0.0f ? gap : 0.0f), &knob,
+        touch_knob(ui, KNOBS[i].key, x, area->y, row.pitch, &knob,
                    &value, &turning, &result);
         window->knob_focused = window->knob_focused || result.focused;
-        if (settings[i].help != nullptr)
+        if (setting.help != nullptr)
         {
-            retro_ui_item_help(settings[i].label, settings[i].help);
+            retro_ui_item_help(setting.label, setting.help);
         }
         if (turning != was)
         {
@@ -268,7 +243,7 @@ static void draw_knobs(const TouchUi* ui, ImageWindow* window, const ImageWindow
             action.edit = SettingRowEdit::reset;
             settings_ui_add_edit(rows, KNOBS[i].key, &action);
         }
-        x += widths[i] + gap;
+        x += row.pitch;
     }
 }
 
@@ -280,7 +255,7 @@ static void draw_tv(const TouchUi* ui, ImageWindow* window, const ImageWindowSta
     draw_box(ui, tv->x + 1.0f, tv->y + 1.0f, tv->width - 2.0f, tv->height - 2.0f, palette->panel_light);
     touch_ui_rect(ui, tv->x + 2.0f, tv->y + 2.0f, tv->width - 4.0f, tv->height - 4.0f, palette->background);
 
-    float knobs = touch_knob_height(ui, radius);
+    float knobs = touch_knob_height(ui, radius, knob_row(ui, state, tv->width - 4.0f, radius).name_lines);
     Area glass;   // the screen with its dark edge
     glass.x = tv->x + EDGE;
     glass.y = tv->y + EDGE;
@@ -332,10 +307,19 @@ static void draw_tv(const TouchUi* ui, ImageWindow* window, const ImageWindowSta
 }
 
 // One of the list's rows; Y puts it back when it has the focus.
-static void draw_list_row(ImageWindow* window, const SettingsUiContext* rows, const char* key)
+static void draw_list_row(ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows, const char* key)
 {
+    bool on = image_window_setting_on(state, key);
+    if (!on)
+    {
+        retro_ui_begin_disabled(true);
+    }
     settings_ui_row(rows, key, nullptr);
-    if (window->pad_reset && retro_ui_row_focused())
+    if (!on)
+    {
+        retro_ui_end_disabled();
+    }
+    if (window->pad_reset && on && retro_ui_row_focused())
     {
         SettingRowAction action = {};
         action.edit = SettingRowEdit::reset;
@@ -347,10 +331,6 @@ static void draw_list_row(ImageWindow* window, const SettingsUiContext* rows, co
 static void draw_list(ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows)
 {
     const Localization* strings = state->strings;
-    if (!state->color)
-    {
-        retro_ui_begin_disabled(true);
-    }
     if (retro_ui_section_header("profile", piccolo_text(strings, Str::image_section_profile), true))
     {
         if (!state->source.controls_available)
@@ -359,8 +339,8 @@ static void draw_list(ImageWindow* window, const ImageWindowState* state, const 
             // knobs' and PICTURE CONTROLS') are kept, not used.
             retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::image_controls_unavailable), retro_ui_right_edge());
         }
-        draw_list_row(window, rows, PICCOLO_IMAGE_COLOR_PROFILE);
-        draw_list_row(window, rows, PICCOLO_IMAGE_PROFILE_STRENGTH);
+        draw_list_row(window, state, rows, PICCOLO_IMAGE_COLOR_PROFILE);
+        draw_list_row(window, state, rows, PICCOLO_IMAGE_PROFILE_STRENGTH);
     }
     if (retro_ui_section_header("controls", piccolo_text(strings, Str::image_section_controls), true))
     {
@@ -368,28 +348,25 @@ static void draw_list(ImageWindow* window, const ImageWindowState* state, const 
         {
             if (!is_knob(PICCOLO_PASS0_CONTROLS[i].key))
             {
-                draw_list_row(window, rows, PICCOLO_PASS0_CONTROLS[i].key);
+                draw_list_row(window, state, rows, PICCOLO_PASS0_CONTROLS[i].key);
             }
         }
-    }
-    if (!state->color)
-    {
-        retro_ui_end_disabled();
-    }
-    if (!state->geometry)
-    {
-        retro_ui_begin_disabled(true);
     }
     if (retro_ui_section_header("crop", piccolo_text(strings, Str::image_section_crop), true))
     {
         for (int32_t i = 0; i < CROP_KEY_COUNT; i++)
         {
-            draw_list_row(window, rows, CROP_KEYS[i]);
+            draw_list_row(window, state, rows, CROP_KEYS[i]);
         }
     }
-    if (!state->geometry)
+    if (retro_ui_console())
     {
-        retro_ui_end_disabled();
+        // (The gamepad has no button for it; HOLD: ORIGINAL has.)
+        if (retro_ui_button_sized(piccolo_text(strings, Str::core_options_reset_all), retro_ui_width_left(), retro_ui_line_height()))
+        {
+            window->asking_reset = true;
+        }
+        retro_ui_item_help(piccolo_text(strings, Str::core_options_reset_all), piccolo_text(strings, Str::image_reset_all_help));
     }
 }
 
@@ -495,12 +472,22 @@ static void draw_list_area(ImageWindow* window, const ImageWindowState* state, S
     constexpr float SCROLL_BAR_ROOM = 9.0f;
     float beside = retro_ui_text_width("C") + 2.0f * retro_ui_item_spacing() + rows->label_width +
                    retro_ui_button_width(piccolo_text(state->strings, Str::reset)) + (CONTROL_MIN_WIDTH + SCROLL_BAR_ROOM) * block;
-    retro_ui_set_rows_stacked(beside > area->width * block);
+    bool console = retro_ui_console();
+    rows->no_reset = console;
+    retro_ui_set_rows_stacked(!console && beside > area->width * block);
     retro_ui_set_cursor_x(area->x * block);
     retro_ui_down_to(area->y * block);
     if (retro_ui_begin_finger_area("controls", area->width * block, area->height * block))
     {
+        if (console)
+        {
+            retro_ui_push_close_rows();
+        }
         draw_list(window, state, rows);
+        if (console)
+        {
+            retro_ui_pop_close_rows();
+        }
     }
     retro_ui_end_finger_area();
     retro_ui_set_rows_stacked(false);
@@ -519,7 +506,7 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
     rows.edit = &action->setting;
 
     float radius = height < LOW_SCREEN ? KNOB_RADIUS_LOW : KNOB_RADIUS;
-    float around = EDGE + 2.0f * STRIP + touch_knob_height(ui, radius) + 2.0f + 2.0f * BEZEL;   // the TV less its picture
+    bool console = retro_ui_console();
     float top = HEADER + 4.0f;
     Area tv;
     Area list;
@@ -537,16 +524,18 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
         retro_ui_begin_title_items();
         draw_scope(ui, state, 0.0f, width - HEADER - 4.0f, std::floor((HEADER - SCOPE_HEIGHT) * 0.5f), false, action);
         retro_ui_end_title_items();
-        tv.width = std::floor((width - 2.0f * MARGIN - GAP) * SIDE_SHARE);
+        tv.width = std::floor((width - 2.0f * MARGIN - GAP) * (console ? CONSOLE_SHARE : SIDE_SHARE));
     }
     tv.y = top;
+    float names = knob_row(ui, state, tv.width - 4.0f, radius).name_lines;
+    float around = EDGE + 2.0f * STRIP + touch_knob_height(ui, radius, names) + 2.0f + 2.0f * BEZEL;   // the TV less its picture
     float room = upright ? std::floor(height * UPRIGHT_SHARE) : bottom - top;
     float picture = std::floor((tv.width - 2.0f * EDGE - 2.0f * BEZEL) * 0.75f);   // a TV is 4:3
     tv.height = around + picture < room ? around + picture : room;
     list.x = upright ? MARGIN : tv.x + tv.width + GAP;
     list.y = upright ? tv.y + tv.height + 4.0f : top;
     list.width = width - MARGIN - list.x;
-    list.height = bottom - list.y - BUTTON - 4.0f;
+    list.height = bottom - list.y - (console ? 2.0f : BUTTON + 4.0f);
     buttons.x = list.x;
     buttons.y = bottom - BUTTON;
     buttons.width = list.width;
@@ -554,6 +543,11 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
     // (The list first: it goes at the window's own cursor, which only goes down.)
     draw_list_area(window, state, &rows, &list, block);
     draw_tv(ui, window, state, &rows, &tv, radius);
+    if (console)
+    {
+        window->original = false;
+        return;
+    }
     draw_buttons(ui, window, state, &buttons);
 }
 

@@ -115,7 +115,7 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
     }
     row.enabled = state->enabled;
     row.disabled_help = piccolo_text(context->strings, Str::global_only_help);
-    if (state->can_reset || reset_room)
+    if (!context->no_reset && (state->can_reset || reset_room))
     {
         row.end_button = piccolo_text(context->strings, Str::reset);
         row.end_button_hidden = !state->can_reset;

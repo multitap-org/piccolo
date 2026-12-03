@@ -54,6 +54,7 @@ struct SettingsUiContext
     const Localization* strings     = nullptr;   // UI text (piccolo_text.h)
     SettingLayer scope       = SettingLayer::global;
     float        label_width = 0.0f;   // width of the label column
+    bool         no_reset    = false;    // no RESET on the rows (a button of the gamepad does it)
     SettingsUiEdit* edit     = nullptr;   // where a change goes (the window applies it after drawing)
 };
 

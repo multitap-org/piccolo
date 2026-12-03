@@ -83,6 +83,9 @@ struct ImageWindowAction
 void image_window_state(ImageWindowState* state, const Settings* settings, const Localization* strings,
                         SettingLayer scope, bool has_core, bool has_game, const ImageWindowSource* source);
 
+// Not greyed: COLOR (the crop: GEOMETRY) is on.
+bool image_window_setting_on(const ImageWindowState* state, const char* key);
+
 // Draws it while *open; its X clears it. With no picture (texture_id 0) the
 // controls still work. What the user changes goes to *action.
 void image_window_draw(bool* open, ImageWindow* window, const ImageWindowState* state, RetroUiFont* pixel_font,
