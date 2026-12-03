@@ -7,6 +7,7 @@
 
 #include "net_caps_ui.h"
 #include "net_trust.h"
+#include "piccolo_settings.h"
 #include "piccolo_text.h"
 
 #include <cstdio>
@@ -365,7 +366,8 @@ static bool is_quick(DebugPreview which)
 {
     return which == DebugPreview::quick_menu || which == DebugPreview::quick_menu_states ||
            which == DebugPreview::quick_menu_unreadable || which == DebugPreview::quick_menu_remote ||
-           which == DebugPreview::quick_menu_touch || which == DebugPreview::quick_menu_tabs;
+           which == DebugPreview::quick_menu_touch || which == DebugPreview::quick_menu_tabs ||
+           which == DebugPreview::quick_menu_picture || which == DebugPreview::quick_menu_params;
 }
 
 // QUICK MENU with a fake game's slots: the quick slot and 1, 3, 5 used (3
@@ -408,6 +410,12 @@ static void show_quick(DebugPreviews* previews, DebugPreview which)
     else if (which == DebugPreview::quick_menu_remote)
     {
         menu->page = QuickMenuPage::remote;
+    }
+    else if (which == DebugPreview::quick_menu_picture || which == DebugPreview::quick_menu_params)
+    {
+        menu->page = QuickMenuPage::picture;
+        menu->shader_scope = SettingLayer::game;
+        menu->picker = which == DebugPreview::quick_menu_params ? QuickMenuPicker::params : QuickMenuPicker::none;
     }
 }
 
@@ -452,6 +460,33 @@ static void preview_quick_options(DebugPreviewView* view)
     view->quick_config.options.options = &all;
     view->quick_config.options.store = &store;
     view->quick_config.options.running_core = PREVIEW_CORE;
+    // PICTURE: its settings, a preset for this game.
+    static Settings settings;
+    if (settings.descriptors == nullptr)
+    {
+        settings_init(&settings, piccolo_settings_table(), piccolo_settings_count());
+        settings_set_context(&settings, PREVIEW_CORE, PREVIEW_GAME);
+        settings_set(&settings, SettingLayer::game, PICCOLO_VIDEO_SHADER_PRESET, "crt/crt-easymode.slangp");
+    }
+    view->quick_config.settings = &settings;
+    view->quick_config.core_name = PREVIEW_CORE;
+    view->quick_config.game_name = PREVIEW_GAME;
+    view->quick_config.shaders_available = true;
+    static std::vector<ShaderParam> params;
+    static const std::string shader = "crt/crt-easymode";
+    if (params.empty())
+    {
+        params = {
+            {"MASK_STRENGTH", "Mask Strength", 0.3f, 0.0f, 1.0f, 0.01f},
+            {"SCANLINE", "Scanline Strength", 1.0f, 0.0f, 1.0f, 0.05f},
+            {"GAMMA_INPUT", "Gamma Input", 2.0f, 0.1f, 5.0f, 0.1f},
+            {"GAMMA_OUTPUT", "Gamma Output", 1.8f, 0.1f, 5.0f, 0.1f},
+            {"BRIGHT_BOOST", "Brightness Boost", 1.2f, 1.0f, 2.0f, 0.01f},
+            {"MASK_DOT_WIDTH", "Mask Dot Width", 1.0f, 1.0f, 100.0f, 1.0f},
+        };
+    }
+    view->quick.params = &params;
+    view->quick.shader = &shader;
     view->quick.config = &view->quick_config;
 }
 
@@ -946,7 +981,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     }
     else if (is_quick(previews->shown))
     {
-        quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, previews->quick_touch, true);
+        quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, previews->quick_touch || phone_ui, true);
         preview_quick_options(view);
         if (previews->shown == DebugPreview::quick_menu_remote)
         {
@@ -1015,6 +1050,7 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     }
     else if (is_quick(view->shown))
     {
+        quick_menu_update_params(&previews->quick, &view->quick, view->quick.config->settings);
         quick_menu_draw(&previews->quick, &previews->quick_options, &view->quick, pixel_font, scale, &actions->quick);
         quick_menu_apply_page(&previews->quick, &actions->quick);   // ◀ and the pages work; the actions are ignored
     }

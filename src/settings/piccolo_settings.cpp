@@ -357,6 +357,8 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_shader_preset), .help = text_id(Str::setting_shader_preset_help)},
 
     // Image: pass 0's picture controls (overridable per core / game)
+    {.key = PICCOLO_IMAGE_COLOR, .type = SettingType::boolean, .default_value = "true", .overridable = true,
+     .label = text_id(Str::setting_image_color), .help = text_id(Str::setting_image_color_help)},
     {.key = PICCOLO_IMAGE_COLOR_PROFILE, .type = SettingType::enumeration, .default_value = "none", .overridable = true,
      .values = COLOR_PROFILE_VALUES, .value_count = COLOR_PROFILE_COUNT, .label = text_id(Str::setting_image_color_profile),
      .help = text_id(Str::setting_image_color_profile_help)},
@@ -397,6 +399,8 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_VIDEO_POSITION, .type = SettingType::enumeration, .default_value = "center", .overridable = true,
      .values = POSITION_VALUES, .value_count = POSITION_COUNT, .label = text_id(Str::setting_position),
      .help = text_id(Str::setting_position_help)},
+    {.key = PICCOLO_VIDEO_GEOMETRY, .type = SettingType::boolean, .default_value = "true", .overridable = true,
+     .label = text_id(Str::setting_geometry), .help = text_id(Str::setting_geometry_help)},
     {.key = PICCOLO_VIDEO_CROP_TOP, .type = SettingType::integer, .default_value = "0", .overridable = true,
      .min = 0, .max = CROP_MAX, .label = text_id(Str::setting_crop_top), .help = text_id(Str::setting_crop_top_help)},
     {.key = PICCOLO_VIDEO_CROP_BOTTOM, .type = SettingType::integer, .default_value = "0", .overridable = true,
@@ -700,6 +704,11 @@ void piccolo_settings_viewport(const Settings* settings, ViewportInput* input)
     input->max_offscreen_percent = settings_get_real(settings, PICCOLO_VIDEO_MAX_OFFSCREEN);
     input->filter = FILTERS[settings_get_enum(settings, PICCOLO_VIDEO_FILTER)];
     input->anchor = ANCHORS[settings_get_enum(settings, PICCOLO_VIDEO_POSITION)];
+    input->crop = {};
+    if (!settings_get_bool(settings, PICCOLO_VIDEO_GEOMETRY))
+    {
+        return;
+    }
     input->crop.top = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_TOP));
     input->crop.bottom = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_BOTTOM));
     input->crop.left = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_LEFT));
@@ -759,7 +768,8 @@ const char* const PICCOLO_PROFILE_PARAM_NAMES[PICCOLO_PROFILE_PARAM_COUNT] = {
 
 void piccolo_color_profile_params(const Settings* settings, float values[PICCOLO_PROFILE_PARAM_COUNT])
 {
-    const ColorProfile* profile = &COLOR_PROFILES[settings_get_enum(settings, PICCOLO_IMAGE_COLOR_PROFILE)];
+    bool color = settings_get_bool(settings, PICCOLO_IMAGE_COLOR);
+    const ColorProfile* profile = &COLOR_PROFILES[color ? settings_get_enum(settings, PICCOLO_IMAGE_COLOR_PROFILE) : 0];
     values[0] = profile->gamma_in;
     values[1] = profile->gamma_out;
     values[2] = profile->srgb_curve ? 1.0f : 0.0f;
@@ -785,6 +795,16 @@ const PiccoloPass0Control PICCOLO_PASS0_CONTROLS[PICCOLO_PASS0_CONTROL_COUNT] = 
     {PICCOLO_IMAGE_GAIN_GREEN, "GAIN_G"},
     {PICCOLO_IMAGE_GAIN_BLUE, "GAIN_B"},
 };
+
+float piccolo_pass0_value(const Settings* settings, uint32_t index)
+{
+    const char* key = PICCOLO_PASS0_CONTROLS[index].key;
+    if (!settings_get_bool(settings, PICCOLO_IMAGE_COLOR))
+    {
+        return static_cast<float>(SDL_atof(settings_find(settings, key)->default_value));
+    }
+    return static_cast<float>(settings_get_real(settings, key));
+}
 
 // --- Timing, latency and audio ----------------------------------------------
 

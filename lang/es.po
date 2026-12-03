@@ -734,6 +734,22 @@ msgctxt "setting_shader_preset_help"
 msgid "A RetroArch shader preset (.slangp). Empty: none."
 msgstr "Un preset de shaders de RetroArch (.slangp). Vacío: ninguno."
 
+msgctxt "setting_image_color"
+msgid "COLOR"
+msgstr "COLOR"
+
+msgctxt "setting_image_color_help"
+msgid "Piccolo's color profile and color controls. Off if the shader does it all. The values are kept."
+msgstr "El perfil y los controles de color de piccolo. Apágalo si el shader lo hace todo. Los valores se guardan."
+
+msgctxt "setting_geometry"
+msgid "GEOMETRY"
+msgstr "GEOMETRÍA"
+
+msgctxt "setting_geometry_help"
+msgid "The overscan crop. Off: the whole picture shows. The values are kept."
+msgstr "El recorte de los bordes. Apagado: se ve la imagen completa. Los valores se guardan."
+
 msgctxt "setting_image_color_profile"
 msgid "COLOR PROFILE"
 msgstr "PERFIL DE COLOR"
@@ -2685,6 +2701,10 @@ msgstr "CONTROLES"
 msgctxt "quick_menu_tab_shader"
 msgid "SHADER"
 msgstr "SHADER"
+
+msgctxt "quick_menu_tab_picture"
+msgid "PICTURE"
+msgstr "IMAGEN"
 
 msgctxt "quick_menu_no_ports"
 msgid "NOBODY HAS JOINED: PRESS START ON A CONTROLLER"
@@ -5401,9 +5421,9 @@ msgctxt "quick_menu_tab_controls_help"
 msgid "WHAT EACH PORT HAS PLUGGED IN."
 msgstr "QUÉ TIENE CONECTADO CADA PUERTO."
 
-msgctxt "quick_menu_tab_shader_help"
-msgid "THE SHADER AND THE FILTER."
-msgstr "EL SHADER Y EL FILTRO."
+msgctxt "quick_menu_tab_picture_help"
+msgid "THE SHADER, THE FILTER AND THE COLORS."
+msgstr "EL SHADER, EL FILTRO Y LOS COLORES."
 
 msgctxt "quick_menu_section_help"
 msgid "WHICH OPTIONS ARE LISTED."
@@ -5424,6 +5444,54 @@ msgstr "SÍ"
 msgctxt "quick_menu_off"
 msgid "OFF"
 msgstr "NO"
+
+msgctxt "quick_menu_params"
+msgid "PARAMETERS"
+msgstr "PARÁMETROS"
+
+msgctxt "quick_menu_params_help"
+msgid "THE SHADER'S OWN CONTROLS."
+msgstr "LOS CONTROLES DEL SHADER."
+
+msgctxt "quick_menu_params_none"
+msgid "THIS SHADER HAS NO CONTROLS OF ITS OWN."
+msgstr "ESTE SHADER NO TIENE CONTROLES PROPIOS."
+
+msgctxt "quick_menu_param_help"
+msgid "LEFT AND RIGHT CHANGE IT."
+msgstr "IZQUIERDA Y DERECHA LO CAMBIAN."
+
+msgctxt "quick_menu_param_help_reset"
+msgid "LEFT AND RIGHT CHANGE IT. %s RESETS IT."
+msgstr "IZQUIERDA Y DERECHA LO CAMBIAN. %s LO RESTABLECE."
+
+msgctxt "quick_menu_param_help_drag"
+msgid "DRAG THE BAR TO CHANGE IT."
+msgstr "ARRASTRA LA BARRA PARA CAMBIARLO."
+
+msgctxt "quick_menu_params_reset"
+msgid "RESET ALL"
+msgstr "RESTABLECER TODO"
+
+msgctxt "quick_menu_params_reset_help"
+msgid "THE SHADER'S OWN VALUES, OR THE WIDER SCOPE'S."
+msgstr "LOS VALORES DEL SHADER, O LOS DEL ALCANCE MAYOR."
+
+msgctxt "quick_menu_params_reset_none"
+msgid "NOTHING WAS CHANGED AT THIS SCOPE."
+msgstr "NADA CAMBIADO EN ESTE ALCANCE."
+
+msgctxt "quick_menu_scope_core"
+msgid "CORE"
+msgstr "CORE"
+
+msgctxt "quick_menu_scope_game"
+msgid "GAME"
+msgstr "JUEGO"
+
+msgctxt "quick_menu_image_settings_help"
+msgid "BRIGHTNESS, COLORS AND THE CROP, OVER THE GAME."
+msgstr "BRILLO, COLORES Y RECORTE, SOBRE EL JUEGO."
 
 msgctxt "quick_menu_shader_preset"
 msgid "PRESET"

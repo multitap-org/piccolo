@@ -67,6 +67,54 @@ static void test_timers()
     check(piccolo_settings_close_ms(&settings) == 300 && input.hold_ms == 2000, "timers: each its own");
 }
 
+// COLOR and GEOMETRY (Andrés, 2026-12-03): off, what they own is neutral and keeps its values.
+static void test_picture_switches()
+{
+    Settings settings;
+    fresh(&settings);
+    const SettingLayer global = SettingLayer::global;
+    check(settings_get_bool(&settings, PICCOLO_IMAGE_COLOR) && settings_get_bool(&settings, PICCOLO_VIDEO_GEOMETRY),
+          "picture switches: on by default");
+    for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
+    {
+        settings_set_real(&settings, global, PICCOLO_PASS0_CONTROLS[i].key, 0.5);
+        check(piccolo_pass0_value(&settings, i) == 0.5f, "color on: the control's value");
+    }
+    settings_set(&settings, global, PICCOLO_IMAGE_COLOR_PROFILE, "gba");
+    settings_set(&settings, global, PICCOLO_VIDEO_CROP_TOP, "8");
+    settings_set(&settings, global, PICCOLO_VIDEO_CROP_LEFT, "4");
+    float on[PICCOLO_PROFILE_PARAM_COUNT] = {};
+    piccolo_color_profile_params(&settings, on);
+    ViewportInput input = {};
+    piccolo_settings_viewport(&settings, &input);
+    check(input.crop.top == 8 && input.crop.left == 4, "geometry on: the crop");
+
+    // Off for this game only.
+    settings_set_context(&settings, "mgba", "A GAME");
+    settings_set(&settings, SettingLayer::game, PICCOLO_IMAGE_COLOR, "false");
+    float off[PICCOLO_PROFILE_PARAM_COUNT] = {};
+    piccolo_color_profile_params(&settings, off);
+    check(on[0] != off[0] && off[0] == 1.0f && off[4] == 1.0f && off[5] == 0.0f && off[8] == 1.0f && off[12] == 1.0f,
+          "color off: no profile");
+    Settings defaults;
+    fresh(&defaults);
+    for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
+    {
+        check(piccolo_pass0_value(&settings, i) == piccolo_pass0_value(&defaults, i), "color off: the control is neutral");
+        check(settings_get_real(&settings, PICCOLO_PASS0_CONTROLS[i].key) == 0.5, "color off: its value is kept");
+    }
+    piccolo_settings_viewport(&settings, &input);
+    check(input.crop.top == 8, "color off: the crop stays");
+    settings_set(&settings, SettingLayer::game, PICCOLO_VIDEO_GEOMETRY, "false");
+    piccolo_settings_viewport(&settings, &input);
+    check(input.crop.top == 0 && input.crop.left == 0, "geometry off: no crop");
+    check(settings_get_int(&settings, PICCOLO_VIDEO_CROP_TOP) == 8, "geometry off: its value is kept");
+    settings_set(&settings, SettingLayer::game, PICCOLO_IMAGE_COLOR, "true");
+    settings_set(&settings, SettingLayer::game, PICCOLO_VIDEO_GEOMETRY, "true");
+    piccolo_settings_viewport(&settings, &input);
+    check(piccolo_pass0_value(&settings, 0) == 0.5f && input.crop.top == 8, "on again: as before");
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 3)
@@ -75,6 +123,7 @@ int main(int argc, char** argv)
         return 2;
     }
     test_timers();
+    test_picture_switches();
     std::string scratch = argv[1];
     std::string themes_dir = scratch + "/themes";
     std::string saved_file = themes_dir + "/saved-theme-custom.cfg";

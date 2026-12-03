@@ -153,8 +153,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     quick_menu_update_shader(&app->modes.quick_menu, &app->settings, app->game.core_name, app->game.game_name);
     if (quick_menu_up(app))
     {
-        app->modes.quick_menu_presets = app->modes.quick_menu.page == QuickMenuPage::shader && app->modes.quick_menu_presets;
-        if (app->modes.quick_menu.page == QuickMenuPage::shader && !app->modes.quick_menu_presets)
+        app->modes.quick_menu_presets = app->modes.quick_menu.page == QuickMenuPage::picture && app->modes.quick_menu_presets;
+        if (app->modes.quick_menu.page == QuickMenuPage::picture && !app->modes.quick_menu_presets)
         {
             app->modes.quick_menu_presets = true;   // once each time the tab opens
             quick_menu_read_presets(&app->modes.quick_menu, &app->shaders.preset_folders, shader_extension(app));
@@ -299,6 +299,10 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     file_picker_state(&view->picker, &app->settings_state.picker, &app->game.catalog, &app->strings);
     quick_menu_state(&view->quick, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
                      app->savestates.undo_load_size > 0);
+    view->quick.params = shader_preset_params(app);
+    view->quick.shader = &app->shaders.params_shader;
+    button_guide_reset_name(app, view->quick.reset_button, sizeof(view->quick.reset_button));
+    quick_menu_update_params(&app->modes.quick_menu, &view->quick, &app->settings);
     // REMOTE PLAY TOGETHER's guests, under the network lock (as TOOLS > REMOTE PLAY's).
     view->quick.remote_live = app->guest.session.live;
     if (app->modes.quick_menu.open && app->modes.quick_menu.page == QuickMenuPage::remote)
@@ -574,6 +578,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             app->game.has_pending_start = true;   // see pending_start
         }
     }
+    quick_menu_apply_params(&app->modes.quick_menu, &actions->quick, shader_preset_params(app), &app->shaders.params_shader, &app->settings);
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
     // KICK / BAN on REMOTE PLAY TOGETHER: TOOLS > REMOTE PLAY's own, under the network lock.
     if (actions->quick.guest.kick || actions->quick.guest.ban)
@@ -675,6 +680,11 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::resume:
         // Straight back to the game, running: leaving lifts the player's own pause too (B3, ui_mode.cpp).
         app_enter_game(app);
+        break;
+    case QuickMenuPress::image_settings:
+        app->settings_state.settings_window.scope = app->modes.quick_menu.shader_scope;
+        app->settings_state.settings_window.choose_scope = false;
+        app->settings_state.settings_window.image_open = true;
         break;
     case QuickMenuPress::remote_open:
         open_guest_window(app);   // TOOLS > REMOTE PLAY, over QUICK MENU

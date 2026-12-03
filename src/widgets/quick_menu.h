@@ -20,15 +20,16 @@
 //   | |o|                              |   tabs: GAME, SAVE STATES, REMOTE PLAY
 //   | |=|                              |   TOGETHER, NETPLAY, CHEATS, ACHIEVEMENTS
 //   | GAME: RESUME, THE QUICK SLOT...  |   (the last three hidden for now),        
-//   +----------------------------------+   CONTROLS, SHADER, CORE OPTIONS
+//   +----------------------------------+   CONTROLS, PICTURE, CORE OPTIONS
 //
 // A glyph is explained by the title (the open tab) and by its own help: the
 // tooltip under the mouse, the help bar for the focused one. LB / RB (PAGE UP /
 // DOWN) change tabs from anywhere; the d-pad's left enters the strip.
 //
-// No window opens from CORE OPTIONS, CONTROLS or SHADER (Andrés, 2026-12-02):
-// CORE OPTIONS has every option, CONTROLS each port's core device, SHADER its
-// scope, ON / OFF, the preset and the filter. A row's values are a list in its
+// No window opens from CORE OPTIONS or CONTROLS (Andrés, 2026-12-02): CORE
+// OPTIONS has every option, CONTROLS each port's core device. PICTURE
+// (2026-12-03): its scope, the preset, the filter, SHADER / COLOR / GEOMETRY
+// on or off, and IMAGE SETTINGS (a window, over this). A row's values are a list in its
 // place. Remapping, the preset browser and the rest stay in CORE
 // CONFIGURATION (GAME menu) until they have their own screens.
 //
@@ -57,6 +58,7 @@
 #include "core_session.h"
 #include "guest_window.h"   // GuestWindowGuest, GuestWindowAction: REMOTE PLAY TOGETHER's guests
 #include "localization.h"
+#include "shader_param.h"
 #include "side_panel.h"
 #include "ui_picture.h"
 
@@ -94,6 +96,7 @@ enum class QuickMenuPress
     dvr,          // GAME DVR: the rewind DVR (a window widget: it replaces QUICK MENU)
     undo_save,    // UNDO SAVE: `slot` back as before its last save
     undo_load,    // UNDO LOAD: the game back as before the last state load
+    image_settings,   // PICTURE: the IMAGE SETTINGS window, at PICTURE's scope
     remote_open,  // LINK AND SETTINGS: TOOLS > REMOTE PLAY (a MAIN MENU window)
 };
 
@@ -107,7 +110,7 @@ enum class QuickMenuPage
     cheats,
     achievements,
     controls,       // the ports' core devices; the rest is CORE CONFIGURATION's
-    shader,
+    picture,        // the shader, the filter, COLOR and GEOMETRY
     options,
     count,
 };
@@ -126,6 +129,7 @@ enum class QuickMenuPicker
     scope,     // SHADER: SCOPE
     preset,
     filter,
+    params,    // PICTURE: the shader's own parameters
 };
 
 struct QuickMenuPreset
@@ -160,6 +164,13 @@ struct QuickMenu
     SettingLayer  shader_scope = SettingLayer::global;
     bool          shader_choose_scope = true;
     std::vector<QuickMenuPreset> presets;
+    // PARAMETERS: the values at SCOPE, read again after a change of them.
+    std::vector<float> param_values;
+    std::vector<bool>  param_here;        // set at SCOPE itself
+    uint32_t      param_revision = 0;     // the settings, the scope and the shader they were read from
+    SettingLayer  param_scope = SettingLayer::global;
+    std::string   param_shader;
+    bool          param_reset = false;    // Y on a gamepad: the one with the focus goes back
     std::string   shader_off;            // the preset OFF took off, for ON
     bool          config_used = false;   // something was changed: saved when it closes
     char          texts[QUICK_MENU_TEXTS][QUICK_MENU_TEXT_MAX] = {};
@@ -185,6 +196,10 @@ struct QuickMenuState
     const char*         game_name = "";
     bool                touch = false;         // a finger drives it (the phone UI)
     const CoreConfigWindowState* config = nullptr;   // CORE OPTIONS, CONTROLS, SHADER read it (nullptr: not there)
+    // PARAMETERS: the preset's own, nullptr: none. `shader`: whose (shader_params.h).
+    const std::vector<ShaderParam>* params = nullptr;
+    const std::string*  shader = nullptr;
+    char                reset_button[32] = {};   // the gamepad's that resets one ("": the keyboard or none)
     bool                undo_load = false;     // a state load can be undone (UNDO LOAD)
     uint32_t            latest = QUICK_MENU_SLOTS;   // the slot saved last (QUICK_MENU_SLOTS: none)
     char                labels[QUICK_MENU_SLOTS][QUICK_MENU_LABEL_MAX] = {};   // "3 · 00:30" (today), "1 · 11-24", "2"
@@ -204,6 +219,12 @@ struct QuickMenuAction
     bool              open_page = false;     // go to `page` (◀ back to the list too)
     QuickMenuPage     page = QuickMenuPage::list;
     GuestWindowAction guest;                 // KICK / BAN (guest_window_apply takes it, under the network lock)
+    // PARAMETERS: parameter `param` set to `param_value` at SCOPE, or reset there (all of them).
+    bool              param_set = false;
+    bool              param_reset = false;
+    bool              param_reset_all = false;
+    size_t            param = 0;
+    float             param_value = 0.0f;
     // CORE OPTIONS, CONTROLS, SHADER: CORE CONFIGURATION's own action, applied by its apply.
     CoreConfigWindowAction config;
 };
@@ -220,6 +241,10 @@ void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Locali
                       const char* game_name, bool touch, bool undo_load);
 // SHADER's scope (its tab up), before the state.
 void quick_menu_update_shader(QuickMenu* menu, const Settings* settings, const char* core_name, const char* game_name);
+// PARAMETERS' values at SCOPE (its list up), before drawing; and what was done there (true: a setting changed).
+void quick_menu_update_params(QuickMenu* menu, const QuickMenuState* state, const Settings* settings);
+bool quick_menu_apply_params(QuickMenu* menu, const QuickMenuAction* action, const std::vector<ShaderParam>* params,
+                             const std::string* shader, Settings* settings);
 // SHADER's presets: the user's and the shipped ones (shader_presets.h), ending in `extension`.
 void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension);
 // Draws the panel while open.
