@@ -891,7 +891,7 @@ static float draw_params(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
             action->param = i;
         }
         first = false;
-        y += SIDE_PANEL_SLIDER_ROW + SIDE_PANEL_GAP;
+        y += side_panel_slider_height(ui, width, entry.label, entry.value) + SIDE_PANEL_GAP;
     }
     menu->param_reset = false;
     SidePanelItem reset;
@@ -1532,6 +1532,7 @@ void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenu
         y = draw_controls(&ui, menu, state, &frame, x, width, y, action);
         break;
     case QuickMenuPage::picture:
+        frame.whole_rows = true;
         y = draw_picture_tab(&ui, menu, state, &frame, x, width, y, action);
         break;
     case QuickMenuPage::options:
