@@ -39,6 +39,15 @@ struct ButtonGuide
 
 void button_guide_follow(ButtonGuide* guide, const ButtonGuideUse* use);
 
+// The line is there with any control that isn't touch (Andrés): always on the
+// desktop; on the phone UI with a gamepad connected or a real keyboard.
+bool button_guide_there(bool phone_ui, bool gamepad, bool keyboard);
+
+// After this long without input, in the menus and with no game running: PRESS
+// ENTER OR START TO PLAY (a gamepad nobody joined gives no input until START).
+constexpr uint64_t BUTTON_GUIDE_PLAY_MS = 15000;
+bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool control_there);
+
 // The driver's controls, by name ("" : none bound).
 constexpr size_t BUTTON_GUIDE_NAME_MAX = 32;
 struct ButtonGuideNames
@@ -60,6 +69,7 @@ enum class ButtonGuidePlace
     menu_bar,     // the menu bar, nothing over it, no game running
     menu_bar_game,   // ...over a game: back goes to it
     quick_menu,
+    phone_menu,   // the ☰ sidebar over HOME or its submenus: back goes one up
 };
 
 enum class ButtonGuideGlyph

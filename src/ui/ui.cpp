@@ -95,20 +95,25 @@ static ContinueViewButton draw_continue_phone(const UiView* view, RetroUiFont* p
     return pressed;
 }
 
+// The QUICK MENU being drawn (or MENU > DEBUG's), nullptr: none.
+static const QuickMenu* quick_menu_drawn(const UiWindows* windows)
+{
+    if (windows->quick->open)
+    {
+        return windows->quick;
+    }
+    return debug_preview_shows_quick(windows->previews) ? &windows->previews->quick : nullptr;
+}
+
 // The button guide: the QUICK MENU panel's last row, else right of the ports' tabs.
 static void draw_button_guide(const UiView* view, const UiWindows* windows, RetroUiFont* pixel_font, int32_t scale)
 {
     float block = static_cast<float>(scale > 0 ? scale : 1);
     float left = view->ports_tabs.menu_shown ? ports_view_tabs_right(&windows->ports->view) : 0.0f;
     float right = view->screen_width / block;
-    const QuickMenu* quick = windows->quick->open ? windows->quick : nullptr;
-    bool touch = view->quick.touch;
-    if (quick == nullptr && debug_preview_shows_quick(windows->previews))
-    {
-        quick = &windows->previews->quick;
-        touch = view->preview.quick.touch;
-    }
-    if (quick != nullptr && touch)
+    const QuickMenu* quick = quick_menu_drawn(windows);
+    bool touch = windows->quick->open ? view->quick.touch : view->preview.quick.touch;
+    if (quick != nullptr && touch && !view->guide.strip)
     {
         return;   // a finger drives it: the panel keeps no row for the line
     }
@@ -124,6 +129,11 @@ static void draw_button_guide(const UiView* view, const UiWindows* windows, Retr
 
 void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, int32_t scale, UiActions* actions)
 {
+    // The phone UI's screens end above the button guide (the QUICK MENU has its own row for it).
+    windows->quick->panel.touch_guide = view->guide.strip;
+    windows->previews->quick.panel.touch_guide = view->guide.strip;
+    bool strip = view->guide.strip && quick_menu_drawn(windows) == nullptr;
+    retro_ui_set_bottom_reserved(strip ? SIDE_PANEL_GUIDE * static_cast<float>(scale) : 0.0f);
     draw_game(view);   // background, behind everything
     if (view->game_alone)
     {

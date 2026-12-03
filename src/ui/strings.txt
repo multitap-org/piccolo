@@ -1430,6 +1430,9 @@ guide_tabs = TABS
 guide_select = SELECT
 guide_scroll = SCROLL
 guide_hold = HOLD
+# Nothing pressed for a while: the keyboard's and the gamepad's START.
+guide_play_both = PRESS %s OR %s TO PLAY
+guide_play = PRESS %s TO PLAY
 
 # Full screen modals, MAP CONTROLLER and LOAD GAME on phones and consoles
 picker_browse_archive = BROWSE ARCHIVE

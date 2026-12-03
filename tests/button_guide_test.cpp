@@ -76,6 +76,8 @@ static void test_items()
     check(count == 3 && items[2].word == ButtonGuideWord::game && items[2].hold, "QUICK MENU: held, the game");
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, items);
     check(count == 1, "the bar with no game: only OPEN");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::phone_menu, items);
+    check(count == 2 && items[1].word == ButtonGuideWord::back && items[1].hold, "the sidebar: OK, and BACK held");
     ButtonGuideNames keys = names("ENTER", "ESC", "PG UP", "PG DN");
     count = button_guide_items(ButtonGuideDriver::keyboard, &keys, ButtonGuidePlace::window, items);
     check(count == 3 && !items[1].hold && items[1].word == ButtonGuideWord::close, "keyboard: closes at once");
@@ -88,8 +90,22 @@ static void test_items()
     check(std::strcmp(key, "PG DN") == 0, "short key names");
 }
 
+static void test_there()
+{
+    check(button_guide_there(false, false, false), "the desktop: always");
+    check(!button_guide_there(true, false, false), "a phone with only touch: no line");
+    check(button_guide_there(true, true, false), "a phone with a gamepad");
+    check(button_guide_there(true, false, true), "a phone with a keyboard");
+    check(!button_guide_play(14999, 0, false, true), "not yet");
+    check(button_guide_play(15000, 0, false, true), "15 seconds: PRESS START TO PLAY");
+    check(!button_guide_play(20000, 10000, false, true), "input brings the line back");
+    check(!button_guide_play(90000, 0, true, true), "not over a running game");
+    check(!button_guide_play(90000, 0, false, false), "nothing to press");
+}
+
 int main()
 {
+    test_there();
     test_driver();
     test_items();
     if (g_failures == 0)

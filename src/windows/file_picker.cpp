@@ -470,6 +470,8 @@ static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
     {
         picker->filter[0] = '\0';
         picker->page_scroll = 0.0f;
+        picker->columns = TouchColumns{};
+        picker->columns.focus_list = picker->core_after && !picker->page_opened;   // its first row (a list that comes up focuses its own)
         std::snprintf(picker->filter_folder, sizeof(picker->filter_folder), "%s", picker->directory);
     }
     picker->folders.clear();

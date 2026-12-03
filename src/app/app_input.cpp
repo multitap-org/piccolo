@@ -27,6 +27,7 @@
 #include "pair_window.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "piccolo_window.h"
 #include "settings.h"
 #include "text_input.h"
 #include "ui_mode.h"
@@ -384,6 +385,9 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
     }
 }
 
+constexpr int16_t  GUIDE_STICK = 8000;          // a stick past this is input
+constexpr uint64_t GUIDE_KEYBOARD_MS = 2000;    // a phone's keyboard is looked for this often
+
 // --- The button guide ---------------------------------------------------------
 
 // A gamepad that can drive the menus: connected and on port 1.
@@ -449,8 +453,70 @@ static void guide_name(const App* app, uint32_t controller, InputAction action, 
     }
 }
 
-// The line for this frame. Not on the phone UI (Andrés: to be decided), not
-// over DEVICES or the DVR (they have their own hints) nor while a control is
+// A gamepad connected here, whether it joined or not (not the on-screen pad,
+// nor the network's, nor what only looks like one): its controller, or -1.
+static int32_t physical_gamepad(const App* app)
+{
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+        if (device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad && !device->game_only &&
+            !device->retropad && !input_devices_ignored(device))
+        {
+            return static_cast<int32_t>(c);
+        }
+    }
+    return -1;
+}
+
+// PRESS ENTER OR START TO PLAY's names. (His words where a control has none.)
+static void guide_play_names(const App* app, bool keyboard, int32_t gamepad, ButtonGuideBarState* state)
+{
+    int32_t keys = keyboard ? keyboard_controller(app) : -1;
+    if (keyboard)
+    {
+        if (keys >= 0)
+        {
+            guide_name(app, static_cast<uint32_t>(keys), InputAction::pad_start, true, state->play_keyboard);
+        }
+        if (state->play_keyboard[0] == '\0')
+        {
+            std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "ENTER");
+        }
+    }
+    if (gamepad >= 0)
+    {
+        guide_name(app, static_cast<uint32_t>(gamepad), InputAction::pad_start, false, state->play_gamepad);
+        if (state->play_gamepad[0] == '\0')
+        {
+            std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "START");
+        }
+    }
+}
+
+// What counts as input for the line: anything but the sticks' noise.
+static bool is_input(const SDL_Event* event)
+{
+    switch (event->type)
+    {
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_MOUSE_MOTION:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_WHEEL:
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+        return true;
+    case SDL_EVENT_JOYSTICK_HAT_MOTION:
+        return event->jhat.value != SDL_HAT_CENTERED;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        return event->gaxis.value > GUIDE_STICK || event->gaxis.value < -GUIDE_STICK;
+    default:
+        return false;
+    }
+}
+
+// The line for this frame, with a control that isn't touch. Not over DEVICES or the DVR (they have their own hints) nor while a control is
 // being read for a binding.
 void button_guide_fill(const App* app, ButtonGuideBarState* state)
 {
@@ -459,8 +525,33 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                 (app->ui.mode == UiMode::widget && app->ui.widget != UiWidget::ports && app->ui.widget != UiWidget::dvr);
     state->strings = &app->strings;
     state->driver = guide->driver;
-    state->shown = menu && !app->phone_ui && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
+    bool preview = app->debug.guide_preview != ButtonGuidePreview::none;
+    int32_t pad = physical_gamepad(app);
+    bool keyboard_there = !app->phone_ui || app->input_state.keyboard_there;
+    bool there = preview || button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
+    state->shown = menu && there && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    grab_now(app) == UiGrab::none && !app->input_state.onscreen_pad.editor.active;
+    // (The phone UI keeps its place while a control is read: nothing moves.)
+    state->strip = menu && there && app->phone_ui && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
+                   !app->input_state.onscreen_pad.editor.active;
+    int32_t shown_pad = guide->gamepad;
+    if (app->phone_ui && (guide->driver == ButtonGuideDriver::mouse || guide->driver == ButtonGuideDriver::none))
+    {
+        // A finger has no line of its own: the pad that can drive, else the keyboard.
+        shown_pad = -1;
+        for (size_t c = 0; c < app->input.controllers.size() && shown_pad < 0; c++)
+        {
+            shown_pad = drives_ui(app, static_cast<int32_t>(c)) ? static_cast<int32_t>(c) : -1;
+        }
+        state->driver = shown_pad >= 0   ? ButtonGuideDriver::gamepad
+                        : keyboard_there ? ButtonGuideDriver::keyboard
+                                         : ButtonGuideDriver::none;
+    }
+    state->play = button_guide_play(SDL_GetTicks(), app->input_state.last_input_ms, game_running(app), keyboard_there || pad >= 0);
+    if (state->play)
+    {
+        guide_play_names(app, keyboard_there, pad, state);
+    }
     debug_guide_preview(app, state);
     if (!state->shown)
     {
@@ -477,7 +568,11 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     else if (app->ui.mode == UiMode::main_menu && app->ui.window_count == 0 && !app->share.pair_window.open &&
              !app->guest.guest_window.open && !debug_preview_shown(&app->debug.debug_previews))
     {
-        state->place = game_running(app) ? ButtonGuidePlace::menu_bar_game : ButtonGuidePlace::menu_bar;
+        bool in_menu = app->phone_ui && (app->input_state.mobile_home.submenu > 0 ||
+                                         (!game_running(app) && app->input_state.mobile_home.menu_open));
+        state->place = in_menu              ? ButtonGuidePlace::phone_menu
+                       : game_running(app) ? ButtonGuidePlace::menu_bar_game
+                                           : ButtonGuidePlace::menu_bar;
     }
     if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)
     {
@@ -485,9 +580,9 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         state->held = static_cast<float>(SDL_GetTicks() - app->input_state.ui_back_since_ms) / static_cast<float>(close_ms);
         state->held = state->held < 0.01f ? 0.01f : state->held > 1.0f ? 1.0f : state->held;
     }
-    bool keyboard = guide->driver == ButtonGuideDriver::keyboard;
-    int32_t controller = keyboard ? keyboard_controller(app) : guide->gamepad;
-    if (app->debug.guide_preview != ButtonGuidePreview::none || controller < 0 || guide->driver == ButtonGuideDriver::mouse ||
+    bool keyboard = state->driver == ButtonGuideDriver::keyboard;
+    int32_t controller = keyboard ? keyboard_controller(app) : shown_pad;
+    if (app->debug.guide_preview != ButtonGuidePreview::none || controller < 0 || state->driver == ButtonGuideDriver::mouse ||
         static_cast<size_t>(controller) >= app->input.controllers.size())
     {
         return;
@@ -776,8 +871,17 @@ void app_update_input(App* app)
 void app_handle_events(App* app)
 {
     SDL_Event event;
+    if (app->phone_ui && SDL_GetTicks() >= app->input_state.keyboard_asked_ms)
+    {
+        app->input_state.keyboard_asked_ms = SDL_GetTicks() + GUIDE_KEYBOARD_MS;
+        app->input_state.keyboard_there = piccolo_window_has_keyboard();
+    }
     while (SDL_PollEvent(&event))
     {
+        if (is_input(&event))
+        {
+            app->input_state.last_input_ms = SDL_GetTicks();
+        }
         // A link dropped on the window, or Android's (PiccoloActivity hands a
         // link to the running app as a dropped file).
         if ((event.type == SDL_EVENT_DROP_TEXT || event.type == SDL_EVENT_DROP_FILE) && event.drop.data != nullptr)

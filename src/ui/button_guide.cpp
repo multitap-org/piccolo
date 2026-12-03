@@ -40,6 +40,16 @@ void button_guide_follow(ButtonGuide* guide, const ButtonGuideUse* use)
     }
 }
 
+bool button_guide_there(bool phone_ui, bool gamepad, bool keyboard)
+{
+    return !phone_ui || gamepad || keyboard;
+}
+
+bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool control_there)
+{
+    return control_there && !game_running && now_ms >= last_input_ms + BUTTON_GUIDE_PLAY_MS;
+}
+
 void button_guide_short_key(char* name, size_t size)
 {
     static const char* const LONG_NAMES[4] = {"RETURN", "ESCAPE", "PAGEUP", "PAGEDOWN"};
@@ -130,6 +140,10 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
         add_pages(items, &count, names);
         add_key(items, &count, names->back, ButtonGuideWord::game, held);
+        break;
+    case ButtonGuidePlace::phone_menu:
+        add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
+        add_key(items, &count, names->back, ButtonGuideWord::back, held);
         break;
     case ButtonGuidePlace::menu_bar:
         add_key(items, &count, names->accept, ButtonGuideWord::open, false);

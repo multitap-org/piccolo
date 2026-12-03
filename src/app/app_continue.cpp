@@ -129,7 +129,7 @@ void continue_card_update(App* app, const UiView* view)
         // room: still sharp, a touch softer.
         float scale = static_cast<float>(app->ui_scale);
         float screen_width = std::floor(view->screen_width / scale);
-        float screen_height = std::floor(view->screen_height / scale);
+        float screen_height = std::floor((view->screen_height - retro_ui_bottom_reserved()) / scale);
         if (screen_width > screen_height)
         {
             float box_width = 0.0f;

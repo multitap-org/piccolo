@@ -3,6 +3,7 @@
 #include "button_guide_bar.h"
 
 #include <cmath>
+#include <cstdio>
 
 #include "piccolo_text.h"
 #include "pixel_font.h"
@@ -163,17 +164,67 @@ static void draw_chip(const char* key, bool lit, float x, float y, float width, 
     retro_ui_layer_text((x + CHIP_PADDING) * block, (y + 1.0f) * block, key, lit ? palette->text_highlight : palette->button_text);
 }
 
+static void draw_background(float x, float top, float width, float block)
+{
+    retro_ui_layer_rect(x * block, top * block, width * block, SIDE_PANEL_GUIDE * block,
+                        (retro_ui_palette()->panel_dark & 0x00FFFFFFu) | LINE_ALPHA);
+}
+
+// PRESS ENTER OR START TO PLAY; the gamepad's alone where both don't fit.
+static void draw_play(const ButtonGuideBarState* state, float left, float right, float screen_height, float block, bool background)
+{
+    char text[128] = {};
+    bool keyboard = state->play_keyboard[0] != '\0';
+    bool gamepad = state->play_gamepad[0] != '\0';
+    bool fits = false;
+    if (keyboard && gamepad)
+    {
+        std::snprintf(text, sizeof(text), piccolo_text(state->strings, Str::guide_play_both), state->play_keyboard, state->play_gamepad);
+        fits = text_width(text, block) + 2.0f * SIDE_GAP <= right - left;
+    }
+    if (!fits)
+    {
+        std::snprintf(text, sizeof(text), piccolo_text(state->strings, Str::guide_play), gamepad ? state->play_gamepad : state->play_keyboard);
+    }
+    float top = std::floor(screen_height) - SIDE_PANEL_GUIDE;
+    float width = text_width(text, block) + 2.0f * SIDE_GAP;
+    float x = std::floor(right - width);
+    if (!background)
+    {
+        draw_background(x, top, width, block);
+    }
+    float text_y = top + std::floor((SIDE_PANEL_GUIDE - CHIP_HEIGHT) * 0.5f) + 1.0f;
+    retro_ui_layer_text((x + SIDE_GAP) * block, text_y * block, text, retro_ui_palette()->text_highlight);
+}
+
 void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
                            float right, float screen_height, bool row)
 {
-    if (!state->shown)
+    bool strip = state->strip && !row;
+    if (!state->shown && !strip)
     {
         return;
     }
     float block = static_cast<float>(scale);
     retro_ui_begin_layer("##button_guide", pixel_font, scale, true);
+    if (strip)
+    {
+        // (Down to the last window pixel: the height isn't always a whole number of retro pixels.)
+        float from = screen_height * block - SIDE_PANEL_GUIDE * block;
+        retro_ui_layer_rect(0.0f, from, right * block, SIDE_PANEL_GUIDE * block, retro_ui_palette()->panel_dark | 0xFF000000u);
+    }
+    if (state->shown && state->play)
+    {
+        draw_play(state, left, right, screen_height, block, row || strip);
+        retro_ui_end_layer();
+        return;
+    }
     ButtonGuideItem items[BUTTON_GUIDE_ITEMS_MAX];
-    uint32_t count = button_guide_items(state->driver, &state->names, state->place, items);
+    uint32_t count = 0;
+    if (state->shown)
+    {
+        count = button_guide_items(state->driver, &state->names, state->place, items);
+    }
     fit(state, items, &count, right - left, block);
     if (count > 0)
     {
@@ -181,10 +232,9 @@ void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_
         float top = std::floor(screen_height) - SIDE_PANEL_GUIDE;
         float width = line_width(state, items, count, block);
         float x = std::floor(right - width);
-        if (!row)
+        if (!row && !strip)
         {
-            retro_ui_layer_rect(x * block, top * block, width * block, SIDE_PANEL_GUIDE * block,
-                                (palette->panel_dark & 0x00FFFFFFu) | LINE_ALPHA);
+            draw_background(x, top, width, block);
         }
         x += SIDE_GAP;
         float chip_y = top + std::floor((SIDE_PANEL_GUIDE - CHIP_HEIGHT) * 0.5f);

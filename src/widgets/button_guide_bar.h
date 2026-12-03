@@ -13,14 +13,19 @@
 struct ButtonGuideBarState
 {
     bool                shown = false;
+    bool                strip = false;   // the phone UI's screens end above the line, which has a background of its own
     const Localization* strings = nullptr;
     ButtonGuideDriver   driver = ButtonGuideDriver::none;
     ButtonGuideNames    names;
     ButtonGuidePlace    place = ButtonGuidePlace::window;
+    bool                play = false;    // nothing pressed for a while: PRESS ENTER OR START TO PLAY, in the items' place
+    char                play_keyboard[BUTTON_GUIDE_NAME_MAX] = {};   // the keyboard's and the gamepad's START ("": not there)
+    char                play_gamepad[BUTTON_GUIDE_NAME_MAX] = {};
     float               held = 0.0f;   // BACK held: how much of the hold is done (0..1), 0: not held
 };
 
 // From `left` to `right` (retro pixels), right aligned, over everything at
-// the screen's bottom. `row`: the QUICK MENU's row is already drawn under it.
+// the screen's bottom. `row`: the QUICK MENU's row is already drawn under it. Nothing shown on
+// the phone UI: the strip alone, so nothing moves.
 void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
                            float right, float screen_height, bool row);
