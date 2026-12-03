@@ -57,6 +57,7 @@
 #include "localization.h"
 
 #include "retro_ui_font.h"
+#include "touch_columns.h"
 #include "touch_list.h"   // TouchDrag
 
 constexpr size_t  FILE_PICKER_NAME_MAX    = 256;
@@ -125,6 +126,7 @@ struct FilePicker
     std::string          core_file;              // cores: the file, under `directory` ("a.zip#Game.gb")
     float                page_scroll = 0.0f;     // retro pixels
     TouchDrag            page_drag;
+    TouchColumns         columns;                // the files sideways, by keys
     uint64_t             tapped_ms = 0;          // the last tap on a file's name
     bool                 focus_load = false;     // LOAD takes the focus (its file was just picked)
 };
@@ -146,6 +148,7 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
 // After file_picker_open, on a page: the core is asked after the file.
 void file_picker_core_after(FilePicker* picker);
 // A gamepad's BACK there: out of a list, or up one folder. False: nothing to go back to.
+bool file_picker_has_back(const FilePicker* picker);   // ... would it do something?
 bool file_picker_back(FilePicker* picker);
 
 // Opens CHOOSE FOLDER in `directory` (if it's a folder that exists; else

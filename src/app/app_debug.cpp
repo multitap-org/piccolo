@@ -45,11 +45,18 @@ void debug_guide_preview(const App* app, ButtonGuideBarState* state)
         {"B", "A", "", ""},   // an NES pad: no shoulders
         {"ENTER", "ESC", "PG UP", "PG DN"},
         {"", "", "", ""},   // the mouse
+        {"A", "B", "LB", "RB"},   // PRESS ENTER OR START TO PLAY
     };
     ButtonGuidePreview preview = app->debug.guide_preview;
     if (preview == ButtonGuidePreview::none)
     {
         return;
+    }
+    state->play = preview == ButtonGuidePreview::play;
+    if (state->play)
+    {
+        std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "ENTER");
+        std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "START");
     }
     const char* const* names = NAMES[static_cast<uint32_t>(preview)];
     state->driver = preview == ButtonGuidePreview::mouse      ? ButtonGuideDriver::mouse

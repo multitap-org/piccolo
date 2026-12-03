@@ -40,6 +40,16 @@ void button_guide_follow(ButtonGuide* guide, const ButtonGuideUse* use)
     }
 }
 
+bool button_guide_there(bool phone_ui, bool gamepad, bool keyboard)
+{
+    return !phone_ui || gamepad || keyboard;
+}
+
+bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool control_there)
+{
+    return control_there && !game_running && now_ms >= last_input_ms + BUTTON_GUIDE_PLAY_MS;
+}
+
 void button_guide_short_key(char* name, size_t size)
 {
     static const char* const LONG_NAMES[4] = {"RETURN", "ESCAPE", "PAGEUP", "PAGEDOWN"};
@@ -96,7 +106,7 @@ static void add_pages(ButtonGuideItem* items, uint32_t* count, const ButtonGuide
 }
 
 uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* names, ButtonGuidePlace place,
-                            ButtonGuideItem* items)
+                            const ButtonGuideFacts* facts, ButtonGuideItem* items)
 {
     uint32_t count = 0;
     if (driver == ButtonGuideDriver::none)
@@ -109,7 +119,8 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         add_glyph(items, &count, ButtonGuideGlyph::mouse_wheel, ButtonGuideWord::scroll);
         return count;
     }
-    // The keyboard's back acts at once; a gamepad's closes a window only when held.
+    // The keyboard's back does one thing at once: up a page, or it closes. A
+    // gamepad's tap only goes up a page, held it closes (ui_mode.h).
     bool held = driver == ButtonGuideDriver::gamepad;
     switch (place)
     {
@@ -118,18 +129,21 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         add_key(items, &count, names->back, ButtonGuideWord::close_list, false);
         break;
     case ButtonGuidePlace::window:
+    case ButtonGuidePlace::quick_menu:
         add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
-        if (held)
+        if (facts->page_up)
         {
             add_key(items, &count, names->back, ButtonGuideWord::back, false);
         }
-        add_key(items, &count, names->back, ButtonGuideWord::close, held);
-        add_pages(items, &count, names);
-        break;
-    case ButtonGuidePlace::quick_menu:
-        add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
-        add_pages(items, &count, names);
-        add_key(items, &count, names->back, ButtonGuideWord::game, held);
+        if (held || !facts->page_up)
+        {
+            bool game = place == ButtonGuidePlace::quick_menu && !facts->over;
+            add_key(items, &count, names->back, game ? ButtonGuideWord::game : ButtonGuideWord::close, held);
+        }
+        if (facts->tabs)
+        {
+            add_pages(items, &count, names);
+        }
         break;
     case ButtonGuidePlace::menu_bar:
         add_key(items, &count, names->accept, ButtonGuideWord::open, false);

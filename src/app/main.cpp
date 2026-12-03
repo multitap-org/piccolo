@@ -738,7 +738,7 @@ static bool app_startup(App* app, const AppOptions* options)
             }
         }
         // "guide_xbox"...: SETTINGS with the button guide as that controller's.
-        const char* guides[] = {"guide_xbox", "guide_playstation", "guide_nintendo", "guide_nes", "guide_keyboard", "guide_mouse"};
+        const char* guides[] = {"guide_xbox", "guide_playstation", "guide_nintendo", "guide_nes", "guide_keyboard", "guide_mouse", "guide_play"};
         for (uint32_t i = 0; i < sizeof(guides) / sizeof(guides[0]); i++)
         {
             if (SDL_strcasecmp(guides[i], debug_preview) == 0)

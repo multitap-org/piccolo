@@ -219,22 +219,40 @@ static void layer_close(App* app, UiLayer layer)
     }
 }
 
-// Up a page inside it (false: it is on its first one, or has none).
-static bool layer_page_up(App* app, UiLayer layer)
+// Is there a page to go up inside it?
+static bool layer_has_page(const App* app, UiLayer layer)
 {
     switch (layer)
     {
         case UiLayer::main_menu:
-            return app->phone_ui && mobile_home_page_up(&app->input_state.mobile_home);
+            return app->phone_ui && app->input_state.mobile_home.under_count > 0;
+        case UiLayer::quick_menu:
+            return app->modes.quick_menu.picker != QuickMenuPicker::none;
+        case UiLayer::load_game:
+            return file_picker_has_back(&app->settings_state.picker);
+        case UiLayer::core_config:
+            return core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture);
+        default:
+            return false;
+    }
+}
+
+// Up that page (false: there was none).
+static bool layer_page_up(App* app, UiLayer layer)
+{
+    if (!layer_has_page(app, layer))
+    {
+        return false;
+    }
+    switch (layer)
+    {
+        case UiLayer::main_menu:
+            return mobile_home_page_up(&app->input_state.mobile_home);
         case UiLayer::quick_menu:
             return quick_menu_back(&app->modes.quick_menu);
         case UiLayer::load_game:
             return file_picker_back(&app->settings_state.picker);   // up a folder, or out of a list
         case UiLayer::core_config:
-            if (!core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture))
-            {
-                return false;
-            }
             core_config_window_close_sub_view(&app->modes.core_config);
             return true;
         default:
@@ -557,6 +575,19 @@ bool ui_is_up(const App* app)
 static bool list_open(const App* app)
 {
     return app->input_state.onscreen_pad.menu_open || ui_toolkit_has_popup();
+}
+
+// What the button guide says of the top (ButtonGuideFacts).
+bool ui_top_has_page(const App* app)
+{
+    return layer_has_page(app, ui_top(&app->ui));
+}
+
+bool ui_top_has_tabs(const App* app)
+{
+    UiLayer top = ui_top(&app->ui);
+    return top == UiLayer::input || top == UiLayer::core_config ||
+           (top == UiLayer::quick_menu && app->modes.quick_menu.picker == QuickMenuPicker::none);
 }
 
 bool ui_top_page_up(App* app)

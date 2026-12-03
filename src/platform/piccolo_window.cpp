@@ -304,3 +304,32 @@ bool piccolo_window_to_background()
     return false;
 #endif
 }
+
+bool piccolo_window_has_keyboard()
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr)
+    {
+        return false;
+    }
+    bool there = false;
+    jclass type = env->GetObjectClass(activity);
+    jmethodID method = env->GetMethodID(type, "hasKeyboard", "()Z");
+    if (method != nullptr)
+    {
+        there = env->CallBooleanMethod(activity, method) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        there = false;
+    }
+    env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    return there;
+#else
+    return SDL_HasKeyboard();
+#endif
+}

@@ -60,6 +60,10 @@ void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settin
 // the root does nothing there) or the call failed.
 bool piccolo_window_to_background();
 
+// A real keyboard is connected (Android: one with letters that isn't virtual
+// nor the device's power / volume keys; PiccoloActivity.hasKeyboard).
+bool piccolo_window_has_keyboard();
+
 // Android: while `menus`, BACK on a gamepad reaches the app as the system's back
 // (SDL_SCANCODE_AC_BACK), not as the gamepad's button (PiccoloActivity, which is
 // told only when it changes). Nothing elsewhere.

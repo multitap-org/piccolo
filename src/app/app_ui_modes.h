@@ -51,6 +51,8 @@ UiDerived app_derive(const App* app);
 // Who has the input, and BACK
 bool game_has_keyboard(const App* app);
 bool ui_is_up(const App* app);
+bool ui_top_has_page(const App* app);
+bool ui_top_has_tabs(const App* app);
 bool ui_top_page_up(App* app);
 void ui_do_back(App* app);
 void ui_hold_back(App* app);

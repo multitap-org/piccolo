@@ -59,6 +59,9 @@ struct AppInputState
     LibretroInputState cursor_input = {};
     bool               mouse_grabbed = false;
     bool               mouse_released = false;   // MOUSE GRAB let it go
+    uint64_t    last_input_ms = 0;     // the last key, button, stick, mouse or touch
+    bool        keyboard_there = false;   // the phone UI: a real keyboard (asked now and then)
+    uint64_t    keyboard_asked_ms = 0;    // when it is asked next
     ButtonGuide button_guide;          // who drives the menus, for the line at the bottom (button_guide.h)
     PortsWidget ports_widget;          // the ports' tabs over the game, and DEVICES (the ports hotkey)
     uint64_t    ports_ping_ms = 0;     // when the tabs' pings were last read

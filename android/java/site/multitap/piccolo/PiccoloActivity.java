@@ -94,6 +94,22 @@ public class PiccoloActivity extends SDLActivity {
         }
     }
 
+    // From piccolo (piccolo_window_has_keyboard): a real keyboard, with letters. Not
+    // Android's own virtual one, a gamepad that says it has keys, nor the power and volume keys.
+    public boolean hasKeyboard() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device == null || device.isVirtual() || device.supportsSource(InputDevice.SOURCE_GAMEPAD)) {
+                continue;
+            }
+            if (device.supportsSource(InputDevice.SOURCE_KEYBOARD)
+                && device.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // A gamepad that is part of the device (a handheld's). Android says so since
     // 10 (API 29); before that, no answer.
     private static boolean hasBuiltInGamepad() {

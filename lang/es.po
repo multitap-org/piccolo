@@ -5501,6 +5501,14 @@ msgctxt "guide_hold"
 msgid "HOLD"
 msgstr "MANTENER"
 
+msgctxt "guide_play_both"
+msgid "PRESS %s OR %s TO PLAY"
+msgstr "PULSA %s O %s PARA JUGAR"
+
+msgctxt "guide_play"
+msgid "PRESS %s TO PLAY"
+msgstr "PULSA %s PARA JUGAR"
+
 msgctxt "picker_browse_archive"
 msgid "BROWSE ARCHIVE"
 msgstr "EXPLORAR ARCHIVO"

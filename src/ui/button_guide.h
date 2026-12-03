@@ -39,6 +39,15 @@ struct ButtonGuide
 
 void button_guide_follow(ButtonGuide* guide, const ButtonGuideUse* use);
 
+// The line is there with any control that isn't touch (Andrés): always on the
+// desktop; on the phone UI with a gamepad connected or a real keyboard.
+bool button_guide_there(bool phone_ui, bool gamepad, bool keyboard);
+
+// After this long without input, in the menus and with no game running: PRESS
+// ENTER OR START TO PLAY (a gamepad nobody joined gives no input until START).
+constexpr uint64_t BUTTON_GUIDE_PLAY_MS = 15000;
+bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool control_there);
+
 // The driver's controls, by name ("" : none bound).
 constexpr size_t BUTTON_GUIDE_NAME_MAX = 32;
 struct ButtonGuideNames
@@ -60,6 +69,14 @@ enum class ButtonGuidePlace
     menu_bar,     // the menu bar, nothing over it, no game running
     menu_bar_game,   // ...over a game: back goes to it
     quick_menu,
+};
+
+// What back and the page buttons do there (window, quick_menu).
+struct ButtonGuideFacts
+{
+    bool page_up = false;   // a tap of back goes up a page inside it
+    bool tabs = false;      // the page buttons change tabs
+    bool over = false;      // QUICK MENU over something: it closes to that, not to the game
 };
 
 enum class ButtonGuideGlyph
@@ -98,4 +115,4 @@ constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 4;
 
 // The line's items, in order; how many.
 uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* names, ButtonGuidePlace place,
-                            ButtonGuideItem* items);
+                            const ButtonGuideFacts* facts, ButtonGuideItem* items);

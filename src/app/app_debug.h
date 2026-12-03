@@ -22,6 +22,7 @@ enum class ButtonGuidePreview
     nes,
     keyboard,
     mouse,
+    play,   // nothing pressed for a while
     count,
 };
 

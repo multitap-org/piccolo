@@ -225,9 +225,20 @@ void file_picker_core_after(FilePicker* picker)
     show_page(picker, FilePickerPage::files);
 }
 
+bool file_picker_has_back(const FilePicker* picker)
+{
+    if (!picker->core_after || picker->page != FilePickerPage::files)
+    {
+        return picker->core_after;
+    }
+    std::string parent = picker->directory;
+    go_to_parent(parent);
+    return parent != picker->directory;
+}
+
 bool file_picker_back(FilePicker* picker)
 {
-    if (!picker->core_after)
+    if (!file_picker_has_back(picker))
     {
         return false;
     }
@@ -236,10 +247,9 @@ bool file_picker_back(FilePicker* picker)
         show_page(picker, FilePickerPage::files);
         return true;
     }
-    std::string before = picker->directory;
     go_to_parent(picker->directory);
     picker->listing_stale = true;
-    return before != picker->directory;
+    return true;
 }
 
 void file_picker_open_folder(FilePicker* picker, const char* directory, const std::vector<std::string>* game_folders)
@@ -470,6 +480,8 @@ static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
     {
         picker->filter[0] = '\0';
         picker->page_scroll = 0.0f;
+        picker->columns = TouchColumns{};
+        picker->columns.focus_list = picker->core_after && !picker->page_opened;   // its first row (a list that comes up focuses its own)
         std::snprintf(picker->filter_folder, sizeof(picker->filter_folder), "%s", picker->directory);
     }
     picker->folders.clear();

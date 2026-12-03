@@ -10,6 +10,7 @@
 #include "piccolo_text.h"
 #include "pixel_font_imgui.h"
 #include "retro_ui_controls.h"   // RETRO_UI_MODAL_DARK_ALPHA
+#include "touch_columns.h"
 #include "touch_header.h"
 #include "touch_list.h"
 #include "touch_ui.h"
@@ -360,6 +361,13 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
         title = piccolo_text(state->strings, Str::picker_folder);
     }
     bool files = picker->page == FilePickerPage::files;
+    bool columns = files && !upright(&ui);
+    if (columns)
+    {
+        touch_columns_begin(&picker->columns);
+        ui.columns = &picker->columns;
+        picker->columns.part = TouchColumnsPart::header;
+    }
     float top = draw_header(&ui, title, !files, action) + GAP;
     float bottom = height;
     const char* bar = picker->page == FilePickerPage::cores ? picker->core_file.c_str() : files ? state->where : "";
@@ -374,7 +382,7 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
     float x = MARGIN;
     float list_width = width - 2.0f * MARGIN;
     float choices = 2.0f * (TOUCH_ROW_TWO_LINES + GAP);
-    if (files && upright(&ui))
+    if (files && !columns)
     {
         draw_choices(&ui, picker, state, x, top, list_width, bottom - ROW, action);
         top += choices;
@@ -383,7 +391,9 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
     else if (files)
     {
         float side = std::floor(list_width * SIDE_SHARE);
+        picker->columns.part = TouchColumnsPart::side;
         draw_choices(&ui, picker, state, x, top, side, top + choices, action);
+        picker->columns.part = TouchColumnsPart::list;
         x += side + MARGIN;
         list_width -= side + MARGIN;
     }
