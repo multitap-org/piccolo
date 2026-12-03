@@ -175,7 +175,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         if (app->modes.quick_menu.page == QuickMenuPage::shader && !app->modes.quick_menu_presets)
         {
             app->modes.quick_menu_presets = true;   // once each time the tab opens
-            quick_menu_read_presets(&app->modes.quick_menu, app->shaders.presets_folder.c_str(), shader_extension(app));
+            quick_menu_read_presets(&app->modes.quick_menu, &app->shaders.preset_folders, shader_extension(app));
         }
     }
     if (!game_running(app))
@@ -188,7 +188,10 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     file_picker_update(&app->shaders.picker, &app->game.catalog);
     frame->dvr_now = SDL_GetTicks();
     dvr_widget_name_keys(&app->game.dvr, &app->input, &app->input_state.input_sdl, &app->files.layouts);
-    dvr_widget_prepare(&app->game.dvr, &app->game.rewind, &app->strings, app->input_state.onscreen_pad.touch_screen, frame->dvr_now);
+    dvr_widget_prepare(&app->game.dvr, &app->game.rewind, &app->strings, app->input_state.onscreen_pad.touch_screen,
+                       app->input_state.button_guide.driver == ButtonGuideDriver::gamepad ||
+                           app->input_state.button_guide.driver == ButtonGuideDriver::keyboard,
+                       frame->dvr_now);
     // The core downloader: pick up what finished; the catalog sees
     // installed or removed cores right away.
     core_updater_poll(&app->settings_state.core_updater);

@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "button_guide.h"
 #include "button_names.h"
 #include "core_session.h"
 #include "hud_view.h"
@@ -915,6 +916,8 @@ void dvr_widget_name_keys(DvrWidget* widget, const InputSystem* input, const Inp
     widget->key_watch[0] = '\0';
     widget->key_back[0] = '\0';
     widget->key_pages[0] = '\0';
+    widget->key_left[0] = '\0';
+    widget->key_right[0] = '\0';
     if (!widget->open)
     {
         return;
@@ -943,9 +946,18 @@ void dvr_widget_name_keys(DvrWidget* widget, const InputSystem* input, const Inp
     char right[32] = {};
     bool has_left = input_window_action_label(input, sdl, layouts, controller, InputAction::ui_page_left, left, sizeof(left));
     bool has_right = input_window_action_label(input, sdl, layouts, controller, InputAction::ui_page_right, right, sizeof(right));
+    if (widget->keyboard)
+    {
+        button_guide_short_key(widget->key_accept, sizeof(widget->key_accept));   // ENTER, ESC, PG UP, PG DN
+        button_guide_short_key(widget->key_back, sizeof(widget->key_back));
+        button_guide_short_key(left, sizeof(left));
+        button_guide_short_key(right, sizeof(right));
+    }
     if (has_left && has_right)
     {
         button_names_pair(left, right, widget->key_pages, sizeof(widget->key_pages));
+        std::snprintf(widget->key_left, sizeof(widget->key_left), "%s", left);
+        std::snprintf(widget->key_right, sizeof(widget->key_right), "%s", right);
     }
 }
 
@@ -962,8 +974,10 @@ static void add_hint(DvrView* view, uint32_t row, DvrViewHint hint)
 
 // The view from where the cursor is now (the game stopping closes it
 // first: the history's DVR closed with it).
-void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Localization* strings, bool touch, uint64_t now_ms)
+void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Localization* strings, bool touch_screen, bool by_buttons,
+                        uint64_t now_ms)
 {
+    bool touch = touch_screen && !by_buttons;
     follow_history(widget, rewind);
     if (!widget->open)
     {
@@ -978,6 +992,7 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     visible_previews(widget, rewind, &position, &first, &count, &selected);
 
     view->touch = touch;
+    widget->by_buttons = by_buttons;
     view->covered = widget->asking;
     view->count = count;
     view->selected = selected;
@@ -1052,8 +1067,32 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     std::snprintf(widget->fork_key, sizeof(widget->fork_key), hold_key, named(widget->key_accept, "B"));
     // (The keyboard's back isn't held.)
     std::snprintf(widget->resume_key, sizeof(widget->resume_key), widget->keyboard ? "%s" : hold_key, named(widget->key_back, "A"));
-    std::snprintf(widget->hold_fork, sizeof(widget->hold_fork), hold_button, piccolo_text(strings, Str::dvr_fork_here));
-    std::snprintf(widget->hold_resume, sizeof(widget->hold_resume), hold_button, piccolo_text(strings, Str::dvr_resume_game));
+    // The phone's panel and the touch buttons: the words alone by touch; by
+    // buttons, what to press first (Andrés, 2026-12-03).
+    const char* fork_words = piccolo_text(strings, Str::dvr_fork_here);
+    const char* resume_words = piccolo_text(strings, Str::dvr_resume_game);
+    const char* watch_words = piccolo_text(strings, is_moving ? Str::dvr_pause : Str::dvr_watch);
+    const char* switch_words = piccolo_text(strings, position.on_kept ? Str::dvr_to_current : Str::dvr_to_previous);
+    if (by_buttons)
+    {
+        std::snprintf(widget->hold_fork, sizeof(widget->hold_fork), "%s: %s", widget->fork_key, fork_words);
+        std::snprintf(widget->hold_resume, sizeof(widget->hold_resume), "%s: %s", widget->resume_key, resume_words);
+        std::snprintf(widget->panel_watch, sizeof(widget->panel_watch), "%s: %s", named(widget->key_watch, "Y"), watch_words);
+        std::snprintf(widget->panel_switch, sizeof(widget->panel_switch), "\xE2\x96\xB2\xE2\x96\xBC: %s", switch_words);   // ▲▼
+        std::snprintf(widget->panel_back, sizeof(widget->panel_back), "%s %s", named(widget->key_left, "L"),
+                      piccolo_text(strings, Str::dvr_jump_back));
+        std::snprintf(widget->panel_forward, sizeof(widget->panel_forward), "%s %s", named(widget->key_right, "R"),
+                      piccolo_text(strings, Str::dvr_jump_forward));
+    }
+    else
+    {
+        std::snprintf(widget->hold_fork, sizeof(widget->hold_fork), hold_button, fork_words);
+        std::snprintf(widget->hold_resume, sizeof(widget->hold_resume), hold_button, resume_words);
+        std::snprintf(widget->panel_watch, sizeof(widget->panel_watch), "%s", watch_words);
+        std::snprintf(widget->panel_switch, sizeof(widget->panel_switch), "%s", switch_words);
+        std::snprintf(widget->panel_back, sizeof(widget->panel_back), "%s", piccolo_text(strings, Str::dvr_jump_back));
+        std::snprintf(widget->panel_forward, sizeof(widget->panel_forward), "%s", piccolo_text(strings, Str::dvr_jump_forward));
+    }
 
     // The hints: moving on top, acting below (touch: the same as buttons,
     // with arrows for the steps).
@@ -1124,13 +1163,12 @@ void dvr_widget_state(DvrWidgetState* state, const DvrWidget* widget, const Core
     state->text.resume_key = widget->view.touch ? "" : widget->resume_key;
     state->text.resume = widget->view.touch ? widget->hold_resume : piccolo_text(strings, Str::dvr_resume_game);
     // The phone's buttons. SNAPSHOTS: ◀◀ / ▶▶ go to the oldest / newest.
-    bool is_moving = moving(widget, rewind);
     state->text.hold_fork = widget->hold_fork;
     state->text.hold_resume = widget->hold_resume;
-    state->text.watch = piccolo_text(strings, is_moving ? Str::dvr_pause : Str::dvr_watch);
-    state->text.jump_back = scrubbing(rewind) ? piccolo_text(strings, Str::dvr_jump_back) : "\xE2\x97\x80\xE2\x97\x80";
-    state->text.jump_forward = scrubbing(rewind) ? piccolo_text(strings, Str::dvr_jump_forward) : "\xE2\x96\xB6\xE2\x96\xB6";
-    state->text.switch_timeline = piccolo_text(strings, rewind->on_kept ? Str::dvr_to_current : Str::dvr_to_previous);
+    state->text.watch = widget->panel_watch;
+    state->text.jump_back = scrubbing(rewind) ? widget->panel_back : "\xE2\x97\x80\xE2\x97\x80";
+    state->text.jump_forward = scrubbing(rewind) ? widget->panel_forward : "\xE2\x96\xB6\xE2\x96\xB6";
+    state->text.switch_timeline = widget->panel_switch;
 }
 
 bool dvr_widget_phone_game_area(const DvrWidget* widget, const CoreRewind* rewind, float screen_width, float screen_height, int32_t scale,

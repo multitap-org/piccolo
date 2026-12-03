@@ -256,6 +256,7 @@ set(PICCOLO_SOURCES
     src/settings/piccolo_settings.cpp
     src/settings/recent_games.cpp
     src/settings/rewind_setup.cpp
+    src/settings/shader_presets.cpp
     src/settings/state_undo.cpp
     # ui/: the UI's own core (the rest is in piccolo_logic, below)
     src/ui/button_guide.cpp
@@ -609,10 +610,15 @@ if(MULTITAP_BUILD_TESTS)
     # The DVR widget's input on host-libretro's test core, no window: REWIND held and let go, the two holds,
     # Escape at once, the question before a fork that would lose a timeline.
     if(TARGET test_core)
-        piccolo_add_test(dvr_widget SOURCES tests/dvr_widget_test.cpp src/widgets/dvr_widget.cpp src/ui/button_names.cpp
+        piccolo_add_test(dvr_widget SOURCES tests/dvr_widget_test.cpp src/widgets/dvr_widget.cpp src/ui/button_names.cpp src/ui/button_guide.cpp
                          LIBS piccolo_logic retroui frontend_libretro SDL3::SDL3 ARGS "$<TARGET_FILE:test_core>"
                          PASS "dvr widget: all checks passed")
     endif()
+
+    # The shader presets' folders and list (shader_presets.h): the user's and the shipped ones together.
+    piccolo_add_test(shader_presets SOURCES tests/shader_presets_test.cpp src/settings/shader_presets.cpp
+                     LIBS host_common SDL3::SDL3 ARGS "${CMAKE_CURRENT_BINARY_DIR}/shader_presets_test"
+                     PASS "shader presets: all checks passed")
 
     # How controls are named (the DVR's hints, INPUT): layouts, SDL's labels, the font's glyphs. No SDL.
     piccolo_add_test(button_names SOURCES tests/button_names_test.cpp src/ui/button_names.cpp

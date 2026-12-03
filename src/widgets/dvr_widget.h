@@ -142,6 +142,8 @@ struct DvrWidget
     char key_watch[32]  = {};
     char key_back[32]   = {};
     char key_pages[64]  = {};
+    char key_left[32]   = {};   // the jumps' own
+    char key_right[32]  = {};
 
     // A move hit an end of the history: the selected thumbnail bounces.
     int32_t  bump_direction = 0;   // -1 the oldest, 1 the newest
@@ -167,8 +169,13 @@ struct DvrWidget
     char mode[48]     = {};
     char resume_key[48] = {};    // "HOLD A"
     char fork_key[48]   = {};    // "HOLD B"
-    char hold_fork[64]   = {};   // "HOLD: FORK FROM HERE" (touch)
-    char hold_resume[64] = {};   // "HOLD: RESUME GAME"
+    char hold_fork[96]   = {};   // the phone's buttons: "HOLD: FORK FROM HERE", "HOLD A: FORK FROM HERE"
+    char hold_resume[96] = {};
+    char panel_watch[96] = {};   // "X: WATCH REPLAY"
+    char panel_switch[96] = {};
+    char panel_back[64] = {};    // "LB -5 S"
+    char panel_forward[64] = {};
+    bool by_buttons = false;     // a gamepad or the keyboard drives: the controls are named
 };
 
 // Opens the GUI. False (and the HUD says why) if there's nothing to go back to.
@@ -209,8 +216,12 @@ float dvr_widget_strip_height(const DvrWidget* widget, const CoreRewind* rewind,
 
 // Every frame before dvr_widget_state: the GUI follows the history (closed
 // when the game stopped) and, while open, the strip's view is built from the
-// cursor. `touch`: the hints are buttons, with arrows for the steps.
-void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Localization* strings, bool touch, uint64_t now_ms);
+// cursor. `touch_screen`: there is one; `by_buttons`: a
+// gamepad or the keyboard drives (the button guide's driver), not a finger.
+// By touch the hints are buttons, with arrows for the steps; by buttons they
+// name the controls, on the phone's panel too.
+void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Localization* strings, bool touch_screen, bool by_buttons,
+                        uint64_t now_ms);
 
 // What the strip shows besides its view (the widget's own, from prepare).
 struct DvrWidgetState

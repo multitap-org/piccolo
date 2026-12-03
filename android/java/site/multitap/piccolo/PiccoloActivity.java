@@ -156,19 +156,23 @@ public class PiccoloActivity extends SDLActivity {
         } catch (PackageManager.NameNotFoundException e) {
             Log.w(TAG, "can't read the package's update time: bundled files copied at every start");
         }
+        // Android/media/<package>: no permission needed, and unlike
+        // Android/data, file managers can still open it (Android 11+). The
+        // files this APK ships are copied there (app_assets), and everything
+        // goes there without storage access. Deleted on uninstall.
+        // getExternalMediaDirs is deprecated since API 30 but works.
+        File[] media = getExternalMediaDirs();
+        String mediaDir = media.length > 0 && media[0] != null ? media[0].getAbsolutePath() : null;
+        if (mediaDir != null) {
+            nativeSetenv("MULTITAP_MEDIA_DIR", mediaDir);
+        }
         if (StartActivity.hasSharedStorageAccess(this)) {
             nativeSetenv("MULTITAP_DATA_DIR", sdcard);
             Log.i(TAG, "data folder: " + sdcard + "/" + folder);
         } else {
-            // Android/media/<package>: no permission needed, and unlike
-            // Android/data, file managers can still open it (Android 11+).
-            // Deleted on uninstall, so the storage dialog stays the better
-            // choice. getExternalMediaDirs is deprecated since API 30 but works.
-            File[] media = getExternalMediaDirs();
-            if (media.length > 0 && media[0] != null) {
-                String path = media[0].getAbsolutePath();
-                nativeSetenv("MULTITAP_DATA_DIR", path);
-                Log.w(TAG, "no storage access: data folder " + path + "/" + folder + " (deleted on uninstall)");
+            if (mediaDir != null) {
+                nativeSetenv("MULTITAP_DATA_DIR", mediaDir);
+                Log.w(TAG, "no storage access: data folder " + mediaDir + "/" + folder + " (deleted on uninstall)");
             } else {
                 Log.w(TAG, "no storage access: using the app's private folder (deleted on uninstall)");
             }

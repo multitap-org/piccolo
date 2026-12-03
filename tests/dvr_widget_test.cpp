@@ -15,6 +15,7 @@
 // Exit code 0 = all checks passed. Each failure is printed.
 
 #include <cstdio>
+#include <cstring>
 
 #include "core_rewind.h"
 #include "dvr_widget.h"
@@ -23,6 +24,7 @@
 #include "input_window.h"
 #include "libretro_host.h"
 #include "localization.h"
+#include "piccolo_text.h"
 #include "ui_toolkit.h"
 
 // What the widget asks of the windows and the toolkit, not tested here.
@@ -203,13 +205,13 @@ static void test_holds(LibretroHost* host, const Localization* strings)
           "holds: a button down before the DVR opened starts nothing");
     step(widget, &rewind, InputAction::ui_back, true, false, 2000);
     step(widget, &rewind, InputAction::ui_back, false, false, 2500);
-    dvr_widget_prepare(widget, &rewind, strings, false, 2500);
+    dvr_widget_prepare(widget, &rewind, strings, false, true, 2500);
     check(widget->view.resume_fill > 0.49f && widget->view.resume_fill < 0.51f && widget->view.fork_fill == 0.0f,
           "holds: half of RESUME GAME's key filled");
     step(widget, &rewind, InputAction::ui_back, false, false, 2999);
     check(widget->open, "holds: not before 1 s");
     nothing(widget, &rewind, 3000);
-    dvr_widget_prepare(widget, &rewind, strings, false, 3000);
+    dvr_widget_prepare(widget, &rewind, strings, false, true, 3000);
     check(widget->open && widget->view.resume_fill == 0.0f, "holds: let go, nothing happens");
     step(widget, &rewind, InputAction::ui_back, true, false, 4000);
     step(widget, &rewind, InputAction::ui_back, false, false, 5000);
@@ -246,6 +248,37 @@ static void test_holds(LibretroHost* host, const Localization* strings)
     check(widget->open, "holds: a finger lifted starts over");
     dvr_widget_apply(widget, &rewind, &action, 11000);
     check(!widget->open, "holds: a finger's RESUME GAME after 1 s");
+    core_rewind_stop(&rewind);
+    delete widget;
+}
+
+// The words of the buttons: alone by touch, with the control's name by buttons.
+static void test_names(LibretroHost* host, const Localization* strings)
+{
+    DvrWidget* widget = new DvrWidget{};
+    CoreRewind rewind = {};
+    start(&rewind, host, RewindMode::scrub, 300);
+    dvr_widget_open(widget, &rewind, strings, 1000);
+    std::snprintf(widget->key_accept, sizeof(widget->key_accept), "A");
+    std::snprintf(widget->key_back, sizeof(widget->key_back), "B");
+    std::snprintf(widget->key_watch, sizeof(widget->key_watch), "X");
+    std::snprintf(widget->key_left, sizeof(widget->key_left), "LB");
+    DvrWidgetState state;
+    dvr_widget_prepare(widget, &rewind, strings, true, false, 1000);
+    dvr_widget_state(&state, widget, &rewind, strings, true, 1.0f);
+    check(widget->view.touch && std::strncmp(state.text.hold_fork, "HOLD: ", 6) == 0, "names: by touch, HOLD alone");
+    dvr_widget_prepare(widget, &rewind, strings, true, true, 1010);
+    dvr_widget_state(&state, widget, &rewind, strings, true, 1.0f);
+    check(!widget->view.touch, "names: a gamepad drives, the strip has key chips on a touch screen too");
+    check(std::strncmp(state.text.hold_fork, "HOLD A: ", 8) == 0 && std::strncmp(state.text.hold_resume, "HOLD B: ", 8) == 0 &&
+              std::strncmp(state.text.watch, "X: ", 3) == 0 && std::strncmp(state.text.jump_back, "LB ", 3) == 0,
+          "names: the panel names the gamepad's buttons");
+    widget->keyboard = true;
+    std::snprintf(widget->key_back, sizeof(widget->key_back), "ESCAPE");
+    dvr_widget_prepare(widget, &rewind, strings, true, true, 1020);
+    dvr_widget_state(&state, widget, &rewind, strings, true, 1.0f);
+    check(std::strncmp(state.text.hold_resume, "ESCAPE: ", 8) == 0, "names: Escape isn't held");
+    dvr_widget_close(widget, &rewind);
     core_rewind_stop(&rewind);
     delete widget;
 }
@@ -324,8 +357,10 @@ int main(int argc, char** argv)
     LibretroHostConfig config;
     check(libretro_host_load_core(host, argv[1], &config) && libretro_host_load_game(host, nullptr), "test core loaded");
     Localization strings;
+    check(localization_init(&strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
     test_rewind(host, &strings);
     test_holds(host, &strings);
+    test_names(host, &strings);
     test_question(host, &strings);
     libretro_host_unload_core(host);
     delete host;

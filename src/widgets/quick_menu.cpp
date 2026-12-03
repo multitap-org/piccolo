@@ -15,6 +15,7 @@
 #include "libretro_host.h"
 #include "piccolo_settings.h"
 #include "settings_view.h"
+#include "shader_presets.h"
 #include "state_undo.h"
 #include "ui_toolkit.h"
 
@@ -1169,42 +1170,17 @@ void quick_menu_update_shader(QuickMenu* menu, const Settings* settings, const c
     }
 }
 
-// The presets of one folder, up to the list's room.
-static void add_presets(QuickMenu* menu, const std::string& folder, const std::vector<HostFsEntry>* entries,
-                        const char* extension)
-{
-    size_t length = std::strlen(extension);
-    for (size_t i = 0; i < entries->size() && menu->presets.size() < QUICK_MENU_PRESETS_MAX; i++)
-    {
-        const std::string& name = (*entries)[i].name;
-        if (!(*entries)[i].is_directory && name.size() > length &&
-            SDL_strcasecmp(name.c_str() + name.size() - length, extension) == 0)
-        {
-            QuickMenuPreset preset;
-            preset.path = folder + "/" + name;
-            preset.label = preset_label(preset.path);
-            menu->presets.push_back(preset);
-        }
-    }
-}
-
-void quick_menu_read_presets(QuickMenu* menu, const char* folder, const char* extension)
+void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension)
 {
     menu->presets.clear();
-    std::vector<HostFsEntry> entries;
-    if (folder[0] == '\0' || !host_fs_exists(folder) || !host_fs_list_entries(folder, &entries))
+    std::vector<ShaderPresetFile> files;
+    shader_presets_list(folders, extension, QUICK_MENU_PRESETS_MAX, &files);
+    for (size_t i = 0; i < files.size(); i++)
     {
-        return;
-    }
-    add_presets(menu, folder, &entries, extension);
-    for (size_t i = 0; i < entries.size() && menu->presets.size() < QUICK_MENU_PRESETS_MAX; i++)
-    {
-        std::vector<HostFsEntry> inside;
-        std::string path = std::string(folder) + "/" + entries[i].name;
-        if (entries[i].is_directory && host_fs_list_entries(path.c_str(), &inside))
-        {
-            add_presets(menu, path, &inside, extension);
-        }
+        QuickMenuPreset preset;
+        preset.path = files[i].path;
+        preset.label = preset_label(preset.path);
+        menu->presets.push_back(preset);
     }
 }
 
