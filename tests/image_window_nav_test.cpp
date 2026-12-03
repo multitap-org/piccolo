@@ -279,26 +279,31 @@ static void walk_sideways(int rows, bool under)
     }
 }
 
-// TV over the list: the toolkit's own arrows.
-static void walk_upright(int rows)
+// A phone, either way: no knobs, the list from BRIGHTNESS to the buttons.
+static void walk_phone(int rows)
 {
-    press(ImGuiKey_DownArrow);
-    check(in_list(), "down from the knobs: the list");
-    for (int i = 0; i < rows && in_list(); i++)
-    {
-        press(ImGuiKey_UpArrow);
-    }
-    check(!in_list() && g_window.knob_focused, "up out of the list: the knobs");
+    check(in_list() && g_window.list_first && !g_window.knob_focused, "it opens on the list's first row");
+    walk_list(rows);
+    // The first row is BRIGHTNESS, a slider.
+    press(ImGuiKey_Space);   // (a gamepad's A; the keyboard's Enter types a number)
+    check(g_window.value_taken, "A takes the first row's slider");
+    press(ImGuiKey_RightArrow);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) > 0.0, "... BRIGHTNESS: right raises it");
+    press(ImGuiKey_Space);
+    settings_reset(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS);
+    frames(3);
+    ImGuiID first = focused();
+    press(ImGuiKey_LeftArrow);
+    check(focused() == first, "left: there is nothing there");
     press(ImGuiKey_UpArrow);
-    check(g_window.scope_focused, "up: the scopes");
+    check(g_window.scope_focused, "up from the first row: the scopes");
     press(ImGuiKey_DownArrow);
-    check(g_window.knob_focused, "down: the knobs");
-    press(ImGuiKey_DownArrow);
-    for (int i = 0; i < rows * 2 && in_list(); i++)
+    check(focused() == first, "down: back to it");
+    for (int i = 0; i < rows; i++)
     {
         press(ImGuiKey_DownArrow);
     }
-    check(!in_list(), "down through the list: the buttons under it");
+    check(!in_list() && g_window.buttons_focused, "down past the last row: the buttons under it");
     press(ImGuiKey_UpArrow);
     check(in_list(), "and back up");
 }
@@ -338,11 +343,11 @@ int main()
     g_open = false;
     frames(4);
     open_window("phone sideways", 2160.0f, 1080.0f, 5, true, false);
-    walk_sideways(15, true);
+    walk_phone(19);
     g_open = false;
     frames(4);
     open_window("phone upright", 1080.0f, 2340.0f, 5, true, false);
-    walk_upright(15);
+    walk_phone(19);
     if (g_failures == 0)
     {
         std::printf("image window arrows: all checks passed\n");

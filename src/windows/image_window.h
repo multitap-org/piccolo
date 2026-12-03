@@ -13,6 +13,9 @@
 //   |  (o)  (o)  (o)  (o)   |    GAMMA        [----|----]
 //   +--------------------[]-+  [HOLD: ORIGINAL] [RESET ALL]
 //
+// Phones have no TV: the picture in a thin edge (at the top at full width, or at
+// the left sideways) and the four knobs' settings first in the list.
+//
 // Edits go to the scope chosen here (SETTINGS' own). On the picture, what
 // the crop cuts off is shaded.
 

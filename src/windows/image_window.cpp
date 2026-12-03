@@ -27,6 +27,8 @@ constexpr float SIDE_SHARE = 0.55f;     // sideways: the TV's part of the width
 constexpr float CONSOLE_SHARE = 0.53f;  // ... on a console, whose rows keep one line
 constexpr float UPRIGHT_SHARE = 0.42f;  // upright: its part of the height, at most
 constexpr float EDGE = 6.0f;            // from the TV's edge to its screen's
+constexpr float THIN_EDGE = 1.0f;      // around a phone's picture
+constexpr float PHONE_SHARE = 0.385f;  // a phone sideways: the picture's part of the width (Sideways B)
 constexpr float BEZEL = 2.0f;           // the screen's dark edge
 constexpr float STRIP = 3.0f;           // over and under the knobs
 constexpr float KNOB_RADIUS = 11.0f;
@@ -53,6 +55,14 @@ struct KnobSetting
 static const KnobSetting KNOBS[] = {
     {PICCOLO_IMAGE_BRIGHTNESS, 0.02f}, {PICCOLO_IMAGE_CONTRAST, 0.02f}, {PICCOLO_IMAGE_SATURATION, 0.02f}, {PICCOLO_IMAGE_HUE, 2.0f}};
 constexpr int32_t KNOB_COUNT = 4;
+
+// The TV with its knobs: not on phones (Andrés, 2026-12-03), where the picture
+// has a thin edge and the knobs' settings are the list's first rows. The only
+// place that decides it.
+static bool tv_drawn()
+{
+    return !retro_ui_page_mode() || retro_ui_console();
+}
 
 static bool is_knob(const char* key)
 {
@@ -251,6 +261,58 @@ static void draw_knobs(const TouchUi* ui, ImageWindow* window, const ImageWindow
     }
 }
 
+// What a screen shows: the game's picture, the original's word, or the note.
+static void draw_screen(const TouchUi* ui, const ImageWindow* window, const ImageWindowState* state, const Area* screen)
+{
+    const RetroUiPalette* palette = &ui->palette;
+    touch_ui_rect(ui, screen->x, screen->y, screen->width, screen->height, 0xFF000000u);
+    const ImageWindowSource* source = &state->source;
+    touch_ui_push_clip(ui, screen->x, screen->y, screen->width, screen->height);
+    if (source->texture_id != 0 && source->frame_width > 0 && source->frame_height > 0)
+    {
+        bool original = window->original || window->pad_original;
+        draw_picture(ui, state, screen, original);
+        if (original)
+        {
+            const char* word = piccolo_text(state->strings, Str::image_original);
+            float width = touch_ui_text_width(ui, word, TouchText::normal) + 8.0f;
+            touch_ui_rect(ui, screen->x, screen->y + screen->height - 14.0f, width, 14.0f, palette->panel_dark);
+            touch_ui_text(ui, screen->x + 4.0f, touch_ui_centered_text_y(ui, screen->y + screen->height - 14.0f, 14.0f, TouchText::normal),
+                          word, palette->text_highlight, TouchText::normal);
+        }
+    }
+    else
+    {
+        const char* note = piccolo_text(state->strings, Str::image_no_picture);
+        float width = touch_ui_text_width(ui, note, TouchText::normal);
+        float height = 2.0f * touch_ui_text_height(ui, TouchText::normal);
+        touch_ui_text(ui, screen->x + std::floor((screen->width - width) * 0.5f), screen->y + std::floor((screen->height - height) * 0.5f),
+                      note, palette->text_disabled, TouchText::normal);
+    }
+    touch_ui_pop_clip();
+}
+
+// A phone's: the picture in a thin edge.
+static void draw_thin_screen(const TouchUi* ui, const ImageWindow* window, const ImageWindowState* state, const Area* area)
+{
+    Area screen;
+    screen.x = area->x + THIN_EDGE;
+    screen.y = area->y + THIN_EDGE;
+    screen.width = area->width - 2.0f * THIN_EDGE;
+    screen.height = area->height - 2.0f * THIN_EDGE;
+    touch_ui_rect(ui, area->x, area->y, area->width, area->height, ui->palette.panel_light);
+    draw_screen(ui, window, state, &screen);
+}
+
+// As tall as the picture is for that width (a TV's shape with no game).
+static float thin_height(const ImageWindowState* state, float width)
+{
+    const ImageWindowSource* source = &state->source;
+    bool picture = source->texture_id != 0 && source->frame_width > 0 && source->frame_height > 0;
+    float shape = picture ? static_cast<float>(source->frame_height) / static_cast<float>(source->frame_width) : 0.75f;
+    return std::floor((width - 2.0f * THIN_EDGE) * shape + 2.0f * THIN_EDGE);
+}
+
 static void draw_tv(const TouchUi* ui, ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows,
                     const Area* tv, float radius)
 {
@@ -271,31 +333,7 @@ static void draw_tv(const TouchUi* ui, ImageWindow* window, const ImageWindowSta
     screen.y = glass.y + BEZEL;
     screen.width = glass.width - 2.0f * BEZEL;
     screen.height = glass.height - 2.0f * BEZEL;
-    touch_ui_rect(ui, screen.x, screen.y, screen.width, screen.height, 0xFF000000u);
-    const ImageWindowSource* source = &state->source;
-    touch_ui_push_clip(ui, screen.x, screen.y, screen.width, screen.height);
-    if (source->texture_id != 0 && source->frame_width > 0 && source->frame_height > 0)
-    {
-        bool original = window->original || window->pad_original;
-        draw_picture(ui, state, &screen, original);
-        if (original)
-        {
-            const char* word = piccolo_text(state->strings, Str::image_original);
-            float width = touch_ui_text_width(ui, word, TouchText::normal) + 8.0f;
-            touch_ui_rect(ui, screen.x, screen.y + screen.height - 14.0f, width, 14.0f, palette->panel_dark);
-            touch_ui_text(ui, screen.x + 4.0f, touch_ui_centered_text_y(ui, screen.y + screen.height - 14.0f, 14.0f, TouchText::normal),
-                          word, palette->text_highlight, TouchText::normal);
-        }
-    }
-    else
-    {
-        const char* note = piccolo_text(state->strings, Str::image_no_picture);
-        float width = touch_ui_text_width(ui, note, TouchText::normal);
-        float height = 2.0f * touch_ui_text_height(ui, TouchText::normal);
-        touch_ui_text(ui, screen.x + std::floor((screen.width - width) * 0.5f), screen.y + std::floor((screen.height - height) * 0.5f),
-                      note, palette->text_disabled, TouchText::normal);
-    }
-    touch_ui_pop_clip();
+    draw_screen(ui, window, state, &screen);
 
     Area strip;
     strip.x = tv->x + 2.0f;
@@ -367,7 +405,12 @@ static void draw_list_row(ImageWindow* window, const ImageWindowState* state, co
     {
         retro_ui_end_disabled();
     }
-    window->list_last = on ? retro_ui_row_focused() : window->list_last;
+    if (on)
+    {
+        window->list_last = retro_ui_row_focused();
+        window->list_first = window->list_first || (!window->list_drawn && window->list_last);
+        window->list_drawn = true;
+    }
     if (window->pad_reset && on && retro_ui_row_focused())
     {
         SettingRowAction action = {};
@@ -392,6 +435,10 @@ static void draw_list(ImageWindow* window, const ImageWindowState* state, const 
     const Localization* strings = state->strings;
     window->list_first = false;
     window->list_drawn = false;
+    for (int32_t i = 0; i < KNOB_COUNT && !tv_drawn(); i++)
+    {
+        draw_list_row(window, state, rows, KNOBS[i].key);
+    }
     if (draw_section(window, "profile", piccolo_text(strings, Str::image_section_profile)))
     {
         if (!state->source.controls_available)
@@ -577,9 +624,10 @@ static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state
     if (retro_ui_finger_area_focused())
     {
         bool row_start = retro_ui_finger_area_row_start(start + ROW_START_SLACK * block);
-        bool to_knobs = upright ? window->list_first && retro_ui_take_arrow(RetroUiMove::up)
-                                : row_start && retro_ui_take_arrow(RetroUiMove::left);
-        if (!upright && window->list_first && retro_ui_take_arrow(RetroUiMove::up))
+        bool tv = tv_drawn();
+        bool to_knobs = tv && (upright ? window->list_first && retro_ui_take_arrow(RetroUiMove::up)
+                                       : row_start && retro_ui_take_arrow(RetroUiMove::left));
+        if ((!tv || !upright) && window->list_first && retro_ui_take_arrow(RetroUiMove::up))
         {
             window->focus_scope = true;
         }
@@ -626,7 +674,7 @@ static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state
     // The title's row: the scopes and X.
     if (retro_ui_take_arrow(RetroUiMove::down))
     {
-        if (upright && state->color)
+        if (tv_drawn() && upright && state->color)
         {
             window->focus_knob = window->last_knob;
         }
@@ -713,11 +761,25 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
         tv.width = std::floor((width - 2.0f * MARGIN - GAP) * (console ? CONSOLE_SHARE : SIDE_SHARE));
     }
     tv.y = top;
-    float names = knob_row(ui, state, tv.width - 4.0f, radius).name_lines;
-    float around = EDGE + 2.0f * STRIP + touch_knob_height(ui, radius, names) + 2.0f + 2.0f * BEZEL;   // the TV less its picture
     float room = upright ? std::floor(height * UPRIGHT_SHARE) : bottom - top;
-    float picture = std::floor((tv.width - 2.0f * EDGE - 2.0f * BEZEL) * 0.75f);   // a TV is 4:3
-    tv.height = around + picture < room ? around + picture : room;
+    if (tv_drawn())
+    {
+        float names = knob_row(ui, state, tv.width - 4.0f, radius).name_lines;
+        float around = EDGE + 2.0f * STRIP + touch_knob_height(ui, radius, names) + 2.0f + 2.0f * BEZEL;   // the TV less its picture
+        float picture = std::floor((tv.width - 2.0f * EDGE - 2.0f * BEZEL) * 0.75f);   // a TV is 4:3
+        tv.height = around + picture < room ? around + picture : room;
+    }
+    else
+    {
+        tv.x = upright ? 0.0f : MARGIN;
+        tv.width = upright ? width : std::floor(width * PHONE_SHARE);
+        float picture = thin_height(state, tv.width);
+        tv.height = picture < room ? picture : room;
+        if (!window->was_open)
+        {
+            retro_ui_focus_finger_area_first();   // (no knob to start on)
+        }
+    }
     list.x = upright ? MARGIN : tv.x + tv.width + GAP;
     list.y = upright ? tv.y + tv.height + 4.0f : top;
     list.width = width - MARGIN - list.x;
@@ -728,7 +790,15 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
     list.height = bottom - list.y - (console ? 2.0f : buttons.height + 4.0f);
     // (The list first: it goes at the window's own cursor, which only goes down.)
     draw_list_area(window, state, &rows, &list, block, upright);
-    draw_tv(ui, window, state, &rows, &tv, radius);
+    if (tv_drawn())
+    {
+        draw_tv(ui, window, state, &rows, &tv, radius);
+    }
+    else
+    {
+        window->knob_focused = false;
+        draw_thin_screen(ui, window, state, &tv);
+    }
     if (console)
     {
         window->original = false;
