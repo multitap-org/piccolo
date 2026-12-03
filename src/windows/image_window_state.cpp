@@ -2,6 +2,7 @@
 
 #include "image_window.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -42,15 +43,22 @@ void image_window_state(ImageWindowState* state, const Settings* settings, const
     state->source = source != nullptr ? *source : ImageWindowSource{};
 }
 
-constexpr float TABLET_DP = 600.0f;
+constexpr float PANEL_SHARE = 0.48f;     // sideways: the panel's part of the width
+constexpr float UPRIGHT_SHARE = 0.42f;   // upright: the game's part of the height, at most
 
-bool image_window_has_tv(bool phone_ui, bool console, float short_side, float scale)
+void image_window_game_area(float screen_width, float screen_height, float game_aspect, float* width, float* height)
 {
-    if (!phone_ui || console)
+    *width = screen_width;
+    *height = screen_height;
+    if (screen_height <= screen_width)
     {
-        return true;
+        *width = std::floor(screen_width * (1.0f - PANEL_SHARE));
+        return;
     }
-    return short_side / (scale > 0.0f ? scale : 1.0f) >= TABLET_DP;
+    float aspect = game_aspect > 0.1f ? game_aspect : 4.0f / 3.0f;
+    float whole = std::floor(screen_width / aspect);
+    float most = std::floor(screen_height * UPRIGHT_SHARE);
+    *height = whole < most ? whole : most;
 }
 
 bool image_window_setting_on(const ImageWindowState* state, const char* key)

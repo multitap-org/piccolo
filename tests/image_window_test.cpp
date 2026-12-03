@@ -44,22 +44,24 @@ static bool crop_on(const ImageWindowState* state)
     return on;
 }
 
-// Phones have no TV; consoles, the desktop and big tablets do.
-static void test_tv()
+// The mobile GUI: the game's room is at the left, or on an upright phone at the top.
+static void test_game_area()
 {
-    check(image_window_has_tv(false, false, 720.0f, 1.0f), "desktop: the TV");
-    check(!image_window_has_tv(true, false, 1080.0f, 2.625f), "a phone (1080 x 2340, 420 dpi: 411 dp): no TV");
-    check(!image_window_has_tv(true, false, 1440.0f, 3.5f), "a big phone (1440 x 3120, 560 dpi: 411 dp): no TV");
-    check(image_window_has_tv(true, false, 1752.0f, 2.125f), "a Tab S8+ (2800 x 1752, 340 dpi: 824 dp): the TV");
-    check(image_window_has_tv(true, true, 1080.0f, 2.0f), "the X1, a console: the TV, whatever its size");
-    check(image_window_has_tv(true, true, 720.0f, 2.0f), "... (and a smaller one)");
-    check(image_window_has_tv(true, false, 1200.0f, 2.0f) && !image_window_has_tv(true, false, 1198.0f, 2.0f), "600 dp is the first with it");
-    check(!image_window_has_tv(true, false, 420.0f, 0.0f), "no scale known: 1");
+    float width = 0.0f;
+    float height = 0.0f;
+    image_window_game_area(1920.0f, 1000.0f, 4.0f / 3.0f, &width, &height);
+    check(width < 1920.0f * 0.6f && width > 1920.0f * 0.4f && height == 1000.0f, "sideways: about half, all its height");
+    image_window_game_area(1080.0f, 2340.0f, 4.0f / 3.0f, &width, &height);
+    check(width == 1080.0f && height == 810.0f, "upright: all its width, as tall as the game");
+    image_window_game_area(1080.0f, 2340.0f, 0.5f, &width, &height);
+    check(width == 1080.0f && height < 2340.0f * 0.5f, "upright, a tall game: the list keeps its room");
+    image_window_game_area(1080.0f, 2340.0f, 0.0f, &width, &height);
+    check(height == 810.0f, "no shape known: 4:3");
 }
 
 int main()
 {
-    test_tv();
+    test_game_area();
     Settings settings;
     check(settings_init(&settings, piccolo_settings_table(), piccolo_settings_count()), "the table is valid");
     settings_set_context(&settings, "core", "game");

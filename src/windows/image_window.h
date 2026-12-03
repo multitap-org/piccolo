@@ -1,20 +1,23 @@
 #pragma once
 
-// IMAGE SETTINGS: a widget over the whole screen, on every platform (Andrés,
-// 2026-12-03; piccolo-agents docs/mockups/image-knobs). A TV with the game's
-// picture, four knobs under it (brightness, contrast, saturation, hue) and a
-// power light; the other image controls in a list beside it (under it on an
-// upright phone), with sliders.
+// IMAGE SETTINGS (Andrés, 2026-12-03; piccolo-agents docs/mockups/image-knobs and
+// image-mobile).
 //
-//   IMAGE SETTINGS            SCOPE [GLOBAL][CORE][GAME] X
+// The desktop GUI: a window with a TV: the game's picture, four knobs under it
+// (brightness, contrast, saturation, hue) and a power light; the other image
+// controls in a list beside it, with sliders.
+//
+//   IMAGE SETTINGS                                   X
+//   SCOPE [GLOBAL][CORE][GAME]
 //   +-----------------------+  - COLOR PROFILE
 //   |  the game's picture   |    PROFILE      [NONE        v]
 //   |                       |  - PICTURE CONTROLS
 //   |  (o)  (o)  (o)  (o)   |    GAMMA        [----|----]
 //   +--------------------[]-+  [HOLD: ORIGINAL] [RESET ALL]
 //
-// Phones have no TV: the picture in a thin edge (at the top at full width, or at
-// the left sideways) and the four knobs' settings first in the list.
+// The mobile GUI: full screen, no TV and no second picture: the game itself moves
+// aside (image_window_game_area) and the list, with the four knobs' settings
+// first, has the rest: the right side, or on an upright phone under the game.
 //
 // Edits go to the scope chosen here (SETTINGS' own). On the picture, what
 // the crop cuts off is shaded.
@@ -59,6 +62,7 @@ struct ImageWindow
     bool list_first = false;       // ... on the list's first, or last, item
     bool list_last = false;
     float block = 1.0f;            // window pixels per retro pixel
+    float panel_left = 0.0f;       // the mobile GUI's panel's left edge, window pixels (0: the screen's)
     float value_room = 0.0f;       // a row's control's width beside its name, window pixels
     bool stacked = false;          // every row's name is over its control
     bool list_drawn = false;       // the list's first item was drawn, this frame
@@ -83,7 +87,9 @@ struct ImageWindowState
     float               crop[4]    = {};        // top, bottom, left, right as they resolve at `scope`
     bool                color      = true;      // false: the color controls do nothing now, they're grey
     bool                geometry   = true;      // ... the crop
-    bool                tv         = true;      // the TV with its knobs (image_window_has_tv)
+    bool                tv         = true;      // the TV with its knobs; false: the mobile GUI
+    float               game_width = 0.0f;      // the mobile GUI: the game's room (image_window_game_area), window pixels;
+    float               game_height = 0.0f;     // 0: no game, the list has the whole screen
     ImageWindowSource   source;                 // no picture: texture_id 0
 };
 
@@ -96,11 +102,10 @@ struct ImageWindowAction
     SettingLayer   scope = SettingLayer::global;   // the one picked, or where reset_all goes
 };
 
-// The TV with its knobs, or a thin picture with their sliders first in the list
-// (Andrés, 2026-12-03): the TV on consoles, the desktop and big tablets, which
-// have at least 600 dp on their short side, as Android's own rule. `short_side`:
-// the screen's, pixels; `scale`: SDL's content scale (Android's density).
-bool image_window_has_tv(bool phone_ui, bool console, float short_side, float scale);
+// The mobile GUI: the game's room while it's open, from the top left of a screen
+// that size (less the button guide): its left side, on an upright phone its top.
+// The panel may cover a bit of it, so that no control is cut.
+void image_window_game_area(float screen_width, float screen_height, float game_aspect, float* width, float* height);
 
 // Fills *state. `source` may be nullptr (no picture).
 void image_window_state(ImageWindowState* state, const Settings* settings, const Localization* strings,

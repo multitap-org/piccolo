@@ -41,6 +41,12 @@ void ui_toolkit_nav_key(UiNavKey key, bool down)
     (void)down;
 }
 
+void ui_toolkit_screen_size(float* width, float* height)
+{
+    *width = ImGui::GetIO().DisplaySize.x;
+    *height = ImGui::GetIO().DisplaySize.y;
+}
+
 static Settings     g_settings;
 static Localization g_strings;
 static ImageWindow  g_window;
@@ -48,6 +54,8 @@ static ImFont*      g_font = nullptr;
 static int32_t      g_scale = 1;
 static bool         g_open = true;
 static bool         g_tv = true;
+static float        g_game_width = 0.0f;   // the mobile GUI: the game's room
+static float        g_game_height = 0.0f;
 static float        g_reset_x = 0.0f;   // RESET ALL's middle, on a phone
 static float        g_reset_y = 0.0f;
 static ImageWindowAction g_action;   // the last frame's, applied
@@ -61,6 +69,8 @@ static void frame()
     image_window_state(&state, &g_settings, &g_strings, SettingLayer::global, true, true, nullptr);
     state.source.controls_available = true;
     state.tv = g_tv;
+    state.game_width = g_game_width;
+    state.game_height = g_game_height;
     g_action = ImageWindowAction{};
     image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &g_action);
     image_window_apply(&g_action, &g_settings);
@@ -107,7 +117,13 @@ static void open_window(const char* screen, float width, float height, int32_t s
     g_scale = scale;
     g_window = ImageWindow{};
     g_open = true;
-    g_tv = image_window_has_tv(page, console, width < height ? width : height, 2.625f);
+    g_tv = !page;
+    g_game_width = 0.0f;
+    g_game_height = 0.0f;
+    if (page)
+    {
+        image_window_game_area(width, height - 16.0f * static_cast<float>(scale), 4.0f / 3.0f, &g_game_width, &g_game_height);
+    }
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(width, height);
     retro_ui_set_page_mode(page);
@@ -199,19 +215,20 @@ static void walk_list(int rows)
     check(focused() == first, "up goes back to the first");
 }
 
+// From the list's first row (BRIGHTNESS) to COLOR PROFILE's.
+static void to_profile()
+{
+    for (int i = 0; i < 5; i++)
+    {
+        press(ImGuiKey_DownArrow);
+    }
+}
+
 // COLOR PROFILE's row on a console: its values don't fit beside its name, so
 // the name goes over it, the same whatever is picked.
 static void test_value_row()
 {
-    for (int i = 0; i < 4; i++)
-    {
-        press(ImGuiKey_RightArrow);
-    }
-    for (int i = 0; i < 16 && !g_window.list_first; i++)
-    {
-        press(ImGuiKey_UpArrow);
-    }
-    press(ImGuiKey_DownArrow);
+    to_profile();
     ImRect list = ImGui::GetCurrentContext()->NavWindow->Rect();
     ImRect before = focus();
     check(before.Min.x - list.Min.x < 10.0f * static_cast<float>(g_scale), "the profile's list starts at the left: its name is over it");
@@ -235,15 +252,7 @@ static void test_list_over(ImGuiKey accept)
     const SettingDescriptor* profile = settings_find(&g_settings, PICCOLO_IMAGE_COLOR_PROFILE);
     const uint32_t checked = profile->value_count - 2;   // far down: the list must scroll to it
     settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, checked);
-    for (int i = 0; i < 4; i++)
-    {
-        press(ImGuiKey_RightArrow);
-    }
-    for (int i = 0; i < 16 && !g_window.list_first; i++)
-    {
-        press(ImGuiKey_UpArrow);
-    }
-    press(ImGuiKey_DownArrow);
+    to_profile();
     ImGuiID row = focused();
     const ImGuiWindow* behind = context->NavWindow;
     float behind_scroll = behind->Scroll.y;
@@ -275,8 +284,8 @@ static void test_list_over(ImGuiKey accept)
     settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, 0);
 }
 
-// TV at the left, list at the right. `rows`: the list's; `under`: the two buttons are under it.
-static void walk_sideways(int rows, bool under)
+// TV at the left, list at the right and the two buttons under it. `rows`: the list's.
+static void walk_desktop(int rows)
 {
     ImGuiID knobs[4] = {};
     check(g_window.knob_focused && g_window.last_knob == 0, "it opens on the first knob");
@@ -316,31 +325,90 @@ static void walk_sideways(int rows, bool under)
     // From the scopes.
     press(ImGuiKey_UpArrow);
     check(g_window.scope_focused, "up from the knobs: the scopes");
-    for (int i = 0; i < 4; i++)
-    {
-        press(ImGuiKey_RightArrow);
-    }
-    check(!g_window.scope_focused && !in_list(), "right there: X");
-    press(ImGuiKey_LeftArrow);
-    check(g_window.scope_focused, "left: the scopes again");
+    press(ImGuiKey_UpArrow);
+    check(!g_window.scope_focused && !in_list(), "up there: X");
+    press(ImGuiKey_DownArrow);
+    check(g_window.scope_focused, "down: the scopes again");
     press(ImGuiKey_DownArrow);
     check(focused() == row, "down from a scope: the list, where it was");
     for (int i = 0; i < rows; i++)
     {
         press(ImGuiKey_DownArrow);
     }
-    check(in_list() != under && g_window.buttons_focused == under, "down past the last row: the buttons under it, if any");
-    if (!under)
+    check(!in_list() && g_window.buttons_focused, "down past the last row: the buttons under it");
+}
+
+// What the game leaves: the window starts where the game's room ends, at most a bit over it.
+static void check_panel(bool upright)
+{
+    ImRect rect = ImGui::GetCurrentContext()->NavWindow->RootWindow->Rect();
+    float bottom = ImGui::GetIO().DisplaySize.y - retro_ui_bottom_reserved();
+    if (upright)
     {
-        check(g_window.reset_focused, "the last row is RESET ALL");
-        hold(ImGuiKey_Space);
-        hold(ImGuiKey_Enter);
+        check(rect.Min.x == 0.0f && rect.Min.y >= g_game_height && rect.Min.y < g_game_height + static_cast<float>(g_scale), "under the game");
     }
+    else
+    {
+        check(rect.Min.y == 0.0f && rect.Min.x > 0.0f && rect.Min.x <= g_game_width, "right of the game");
+    }
+    check(rect.Max.x == ImGui::GetIO().DisplaySize.x && rect.Max.y == bottom, "to the screen's edges");
+}
+
+// Dragged by its title: it moves, by whole retro pixels; with no room for its size it gets smaller.
+static void test_window()
+{
+    ImGuiIO& io = ImGui::GetIO();
+    const ImGuiWindow* window = ImGui::GetCurrentContext()->NavWindow->RootWindow;
+    ImVec2 size = window->Size;
+    check(size.x < io.DisplaySize.x && size.y < io.DisplaySize.y, "an ordinary window, not the whole screen");
+    float x = window->Pos.x;
+    float y = window->Pos.y;
+    io.AddMousePosEvent(x + 60.0f, y + 8.0f);
+    frames(3);
+    io.AddMouseButtonEvent(0, true);
+    frames(2);
+    io.AddMousePosEvent(x + 60.0f - 31.0f, y + 8.0f + 17.0f);
+    frames(3);
+    io.AddMouseButtonEvent(0, false);
+    frames(2);
+    check(window->Pos.x == x - 32.0f && window->Pos.y == y + 16.0f, "its title drags it");
+    // Its corner, dragged as far as it goes.
+    io.AddMousePosEvent(window->Pos.x + size.x - 3.0f, window->Pos.y + size.y - 3.0f);
+    frames(3);
+    io.AddMouseButtonEvent(0, true);
+    frames(2);
+    io.AddMousePosEvent(window->Pos.x + 20.0f, window->Pos.y + 20.0f);
+    frames(3);
+    io.AddMouseButtonEvent(0, false);
+    frames(2);
+    check(window->Size.x < size.x && window->Size.x >= 700.0f && window->Size.y >= 400.0f, "its smallest size");
+    io.AddMousePosEvent(-1.0f, -1.0f);
+    frames(3);
+}
+
+// A console: the sliders and RESET ALL in one list, nothing under it.
+static void walk_console(int rows)
+{
+    check(in_list() && g_window.list_first && !g_window.knob_focused, "it opens on the list's first row");
+    check_panel(false);
+    walk_list(rows);
+    press(ImGuiKey_UpArrow);
+    check(g_window.scope_focused, "up from the first row: the scopes");
+    press(ImGuiKey_DownArrow);
+    check(in_list(), "down: the list again");
+    for (int i = 0; i < rows; i++)
+    {
+        press(ImGuiKey_DownArrow);
+    }
+    check(in_list() && g_window.reset_focused, "the last row is RESET ALL");
+    hold(ImGuiKey_Space);
+    hold(ImGuiKey_Enter);
 }
 
 // A phone, either way: no knobs, the list from BRIGHTNESS to the buttons.
-static void walk_phone(int rows)
+static void walk_phone(int rows, bool upright)
 {
+    check_panel(upright);
     check(in_list() && g_window.list_first && !g_window.knob_focused, "it opens on the list's first row");
     walk_list(rows);
     // The first row is BRIGHTNESS, a slider.
@@ -386,6 +454,11 @@ int main()
     check(settings_init(&g_settings, piccolo_settings_table(), piccolo_settings_count()), "the table is valid");
     settings_set_context(&g_settings, "core", "game");
     check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
+    open_window("desktop", 1280.0f, 720.0f, 2, false, false);
+    test_window();
+    walk_desktop(15);
+    g_open = false;
+    frames(4);
     open_window("console, a list over it, keyboard", 1920.0f, 1080.0f, 5, true, true);
     test_list_over(ImGuiKey_Enter);
     g_open = false;
@@ -399,21 +472,25 @@ int main()
     g_open = false;
     frames(4);
     open_window("console", 1920.0f, 1080.0f, 5, true, true);
-    walk_sideways(16, false);
+    walk_console(20);
     g_open = false;
     frames(4);
-    open_window("desktop", 1280.0f, 720.0f, 2, false, false);
-    walk_sideways(15, true);
+    open_window("console, scale 4", 1440.0f, 810.0f, 4, true, true);
+    walk_console(20);
+    g_open = false;
+    frames(4);
+    open_window("console, 1280 x 720", 1280.0f, 720.0f, 3, true, true);
+    walk_console(20);
     g_open = false;
     frames(4);
     open_window("phone sideways", 2160.0f, 1080.0f, 5, true, false);
-    walk_phone(19);
+    walk_phone(19, false);
     hold_pointer(true, g_reset_x, g_reset_y);
     hold_pointer(false, g_reset_x, g_reset_y);
     g_open = false;
     frames(4);
     open_window("phone upright", 1080.0f, 2340.0f, 5, true, false);
-    walk_phone(19);
+    walk_phone(19, true);
     hold_pointer(true, g_reset_x, g_reset_y);
     hold_pointer(false, g_reset_x, g_reset_y);
     if (g_failures == 0)

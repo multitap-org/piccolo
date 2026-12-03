@@ -440,7 +440,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         text_input_window_update(&app->game.text_input_window, &view->text_input);
     }
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
-    view->debug_shown = app->debug.show_debug_window && !view->game_alone && !debug_preview_covers_screen(&app->debug.debug_previews);
+    view->debug_shown = app->debug.show_debug_window && !view->game_alone && !debug_preview_covers_screen(&app->debug.debug_previews) &&
+                        !(app->phone_ui && debug_preview_shows_image(&app->debug.debug_previews));
     if (view->debug_shown)
     {
         debug_window_state(app, &view->debug);
@@ -452,7 +453,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     {
         bool on = app->debug.debug_previews.shown == DebugPreview::image_settings;
         image_window_state(&view->preview.image, &app->settings, &app->strings, SettingLayer::global, true, true, nullptr);
-        view->preview.image.tv = image_settings_has_tv(app, view);
+        image_settings_place(app, &view->preview.image);
         view->preview.image.color = on;
         view->preview.image.geometry = on;
         view->preview.image.source.controls_available = true;

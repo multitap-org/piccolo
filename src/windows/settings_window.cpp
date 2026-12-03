@@ -857,7 +857,9 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
     float screen_width = 0.0f;
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
-    if (window->open)
+    // (The mobile GUI's IMAGE SETTINGS leaves the game seen: not SETTINGS under it.)
+    bool under_image = window->image_open && state->image.game_width > 0.0f;
+    if (window->open && !under_image)
     {
         retro_ui_push_theme(pixel_font, scale);
         // 360 x 240 retro pixels, never bigger than the window.

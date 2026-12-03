@@ -266,15 +266,15 @@ constexpr uint32_t PICCOLO_PASS0_CONTROL_COUNT = 10;
 extern const PiccoloPass0Control PICCOLO_PASS0_CONTROLS[PICCOLO_PASS0_CONTROL_COUNT];
 
 // What control `index` gives pass 0: its setting, or its neutral value (its
-// default) with COLOR off. The settings keep their values.
-float piccolo_pass0_value(const Settings* settings, uint32_t index);
+// default) with COLOR off or `original` (HOLD: ORIGINAL). The settings keep their values.
+float piccolo_pass0_value(const Settings* settings, uint32_t index, bool original);
 
 // The color profile's pass 0 parameters: the chosen profile's numbers (gamma
 // in, gamma out, curve, the 3x3 matrix with the luminance folded in) and the
-// strength. Names and values in the same order. NONE's with COLOR off.
+// strength. Names and values in the same order. NONE's with COLOR off or `original`.
 constexpr uint32_t PICCOLO_PROFILE_PARAM_COUNT = 13;
 extern const char* const PICCOLO_PROFILE_PARAM_NAMES[PICCOLO_PROFILE_PARAM_COUNT];
-void piccolo_color_profile_params(const Settings* settings, float values[PICCOLO_PROFILE_PARAM_COUNT]);
+void piccolo_color_profile_params(const Settings* settings, bool original, float values[PICCOLO_PROFILE_PARAM_COUNT]);
 
 // Bytes for a device name, the end included. It is the network's limit
 // (NET_DEVICE_NAME_MAX + 1, net_trust.h; main.cpp checks they agree): settings

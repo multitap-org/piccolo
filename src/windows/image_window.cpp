@@ -24,23 +24,25 @@ constexpr uint32_t CROP_OUTLINE = 0xFFF0C040u;   // amber
 // Retro pixels.
 constexpr float MARGIN = 6.0f;
 constexpr float GAP = 8.0f;             // between the TV and the list
-constexpr float SIDE_SHARE = 0.55f;     // sideways: the TV's part of the width
-constexpr float CONSOLE_SHARE = 0.53f;  // ... on a console, whose rows keep one line
-constexpr float UPRIGHT_SHARE = 0.42f;  // upright: its part of the height, at most
+constexpr float SIDE_SHARE = 0.5f;     // the TV's part of the width
+constexpr float WIDTH = 540.0f;         // the desktop's window, when it opens
+constexpr float HEIGHT = 290.0f;
+constexpr float MIN_HEIGHT = 225.0f;    // its smallest: the TV keeps a picture over its knobs
 constexpr float EDGE = 6.0f;            // from the TV's edge to its screen's
-constexpr float THIN_EDGE = 1.0f;      // around a phone's picture
-constexpr float PHONE_SHARE = 0.385f;  // a phone sideways: the picture's part of the width (Sideways B)
 constexpr float BEZEL = 2.0f;           // the screen's dark edge
 constexpr float STRIP = 3.0f;           // over and under the knobs
 constexpr float KNOB_RADIUS = 11.0f;
 constexpr float KNOB_RADIUS_LOW = 8.0f;   // on a low screen
-constexpr float LOW_SCREEN = 230.0f;
+constexpr float LOW_WINDOW = 230.0f;
 constexpr float ROW_START_SLACK = 12.0f;   // a row's first control starts at most this far from the column's start
 constexpr float CONSOLE_NAME_MAX = 104.0f;  // a row's name on a console, at most
 constexpr float BUTTON = 18.0f;         // the two under the list
 constexpr float SCOPE_HEIGHT = 16.0f;
 constexpr float SCOPE_PADDING = 4.0f;   // inside each, at its sides
-constexpr float HEADER = 24.0f;         // the title's row
+constexpr float HEADER = 24.0f;         // the mobile GUI's title's row
+constexpr float CONTROL_MIN_WIDTH = 80.0f;   // a row's slider or list
+constexpr float CONSOLE_CONTROL = 54.0f;     // ... on a console
+constexpr float SCROLL_BAR_ROOM = 9.0f;
 constexpr float SMOOTH_UNDER = 3.0f;    // a picture scaled by less than this is smoothed
 
 static const char* const CROP_KEYS[] = {PICCOLO_VIDEO_CROP_TOP, PICCOLO_VIDEO_CROP_BOTTOM, PICCOLO_VIDEO_CROP_LEFT,
@@ -285,27 +287,6 @@ static void draw_screen(const TouchUi* ui, const ImageWindow* window, const Imag
     touch_ui_pop_clip();
 }
 
-// A phone's: the picture in a thin edge.
-static void draw_thin_screen(const TouchUi* ui, const ImageWindow* window, const ImageWindowState* state, const Area* area)
-{
-    Area screen;
-    screen.x = area->x + THIN_EDGE;
-    screen.y = area->y + THIN_EDGE;
-    screen.width = area->width - 2.0f * THIN_EDGE;
-    screen.height = area->height - 2.0f * THIN_EDGE;
-    touch_ui_rect(ui, area->x, area->y, area->width, area->height, ui->palette.panel_light);
-    draw_screen(ui, window, state, &screen);
-}
-
-// As tall as the picture is for that width (a TV's shape with no game).
-static float thin_height(const ImageWindowState* state, float width)
-{
-    const ImageWindowSource* source = &state->source;
-    bool picture = source->texture_id != 0 && source->frame_width > 0 && source->frame_height > 0;
-    float shape = picture ? static_cast<float>(source->frame_height) / static_cast<float>(source->frame_width) : 0.75f;
-    return std::floor((width - 2.0f * THIN_EDGE) * shape + 2.0f * THIN_EDGE);
-}
-
 static void draw_tv(const TouchUi* ui, ImageWindow* window, const ImageWindowState* state, const SettingsUiContext* rows,
                     const Area* tv, float radius)
 {
@@ -352,16 +333,14 @@ static bool name_too_long(const ImageWindowState* state, const char* key, float 
     return retro_ui_text_width(setting.label) > CONSOLE_NAME_MAX * block;
 }
 
-// A list of values whose longest doesn't fit beside the names, whichever is
-// picked: the row keeps its shape. `room`: from the names' end to RESET or the
-// row's end.
-static bool value_too_long(const ImageWindowState* state, const char* key, float room)
+// A list of values' width with its longest one, window pixels (0: not a list).
+static float value_width(const ImageWindowState* state, const char* key)
 {
     SettingRowState setting = {};
     if (!settings_view_row(state->settings, state->strings, state->scope, key, &setting) ||
         setting.descriptor->type != SettingType::enumeration)
     {
-        return false;
+        return 0.0f;
     }
     float widest = 0.0f;
     for (uint32_t i = 0; i < setting.descriptor->value_count; i++)
@@ -373,7 +352,15 @@ static bool value_too_long(const ImageWindowState* state, const char* key, float
     }
     // The list's arrow, and what a button has around its text.
     float around = retro_ui_line_height() + retro_ui_button_width("");
-    return widest + around > room;
+    return widest + around;
+}
+
+// A list of values whose longest doesn't fit beside the names, whichever is
+// picked: the row keeps its shape. `room`: from the names' end to RESET or the
+// row's end.
+static bool value_too_long(const ImageWindowState* state, const char* key, float room)
+{
+    return value_width(state, key) > room;
 }
 
 // One of the list's rows; Y puts it back when it has the focus.
@@ -498,28 +485,36 @@ static void draw_list(ImageWindow* window, const ImageWindowState* state, const 
     }
 }
 
-// SCOPE: [GLOBAL][CORE][GAME], right aligned at `right`; only those there are.
-// Returns its width.
-static float draw_scope(const TouchUi* ui, ImageWindow* window, const ImageWindowState* state, float left, float right, float y, bool fill,
-                        ImageWindowAction* action)
+// SCOPE: [GLOBAL][CORE][GAME], only those there are: their widths; returns all of it.
+static float scope_widths(const TouchUi* ui, const ImageWindowState* state, float* title, float widths[3], uint32_t* count)
 {
-    const SettingLayer layers[3] = {SettingLayer::global, SettingLayer::core, SettingLayer::game};
     const Str names[3] = {Str::image_scope_global, Str::image_scope_core, Str::image_scope_game};
-    uint32_t count = state->has_game ? 3 : state->has_core ? 2 : 1;
-    window->scope_focused = false;
-    const char* title = piccolo_text(state->strings, Str::scope);
-    float title_width = touch_ui_text_width(ui, title, TouchText::normal) + SCOPE_PADDING;
-    float width = title_width;
-    float widths[3] = {};
-    for (uint32_t i = 0; i < count; i++)
+    *count = state->has_game ? 3 : state->has_core ? 2 : 1;
+    *title = touch_ui_text_width(ui, piccolo_text(state->strings, Str::scope), TouchText::normal) + SCOPE_PADDING;
+    float width = *title;
+    for (uint32_t i = 0; i < *count; i++)
     {
         widths[i] = touch_ui_text_width(ui, piccolo_text(state->strings, names[i]), TouchText::normal) + 2.0f * SCOPE_PADDING;
         width += widths[i] + 1.0f;
     }
-    float x = fill ? left : right - width;
+    return width;
+}
+
+// ... drawn from `x`, sharing out `room`.
+static void draw_scope(const TouchUi* ui, ImageWindow* window, const ImageWindowState* state, float x, float y, float room,
+                       ImageWindowAction* action)
+{
+    const SettingLayer layers[3] = {SettingLayer::global, SettingLayer::core, SettingLayer::game};
+    const Str names[3] = {Str::image_scope_global, Str::image_scope_core, Str::image_scope_game};
+    const char* title = piccolo_text(state->strings, Str::scope);
+    float title_width = 0.0f;
+    float widths[3] = {};
+    uint32_t count = 0;
+    float width = scope_widths(ui, state, &title_width, widths, &count);
+    float more = room > width ? std::floor((room - width) / static_cast<float>(count)) : 0.0f;
+    window->scope_focused = false;
     touch_ui_text(ui, x, touch_ui_centered_text_y(ui, y, SCOPE_HEIGHT, TouchText::normal), title, ui->palette.text_disabled, TouchText::normal);
     x += title_width;
-    float more = fill ? std::floor((right - left - width) / static_cast<float>(count)) : 0.0f;
     for (uint32_t i = 0; i < count; i++)
     {
         TouchButton style = layers[i] == state->scope ? TouchButton::primary : TouchButton::normal;
@@ -539,7 +534,6 @@ static float draw_scope(const TouchUi* ui, ImageWindow* window, const ImageWindo
         retro_ui_item_help(title, piccolo_text(state->strings, Str::scope_help));
         x += widths[i] + more + 1.0f;
     }
-    return width;
 }
 
 // HOLD: ORIGINAL and RESET ALL, side by side; one over the other where their
@@ -616,17 +610,15 @@ static float names_width(const ImageWindowState* state, float block)
 
 // The arrows between the parts (the title's scopes, the knobs, the list, the
 // buttons under it), from where last frame's focus was; within each the toolkit
-// moves the focus. Sideways the list is at the knobs' right, upright under them.
-static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state, float label_width, float block, bool upright)
+// moves the focus. The list is at the knobs' right.
+static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state, float label_width, float block)
 {
     float start = label_width > 0.0f ? retro_ui_text_width("C") + retro_ui_item_spacing() + label_width : 0.0f;
     if (retro_ui_finger_area_focused())
     {
         bool row_start = retro_ui_finger_area_row_start(start + ROW_START_SLACK * block);
-        bool tv = state->tv;
-        bool to_knobs = tv && (upright ? window->list_first && retro_ui_take_arrow(RetroUiMove::up)
-                                       : row_start && retro_ui_take_arrow(RetroUiMove::left));
-        if ((!tv || !upright) && window->list_first && retro_ui_take_arrow(RetroUiMove::up))
+        bool to_knobs = state->tv && row_start && retro_ui_take_arrow(RetroUiMove::left);
+        if (window->list_first && retro_ui_take_arrow(RetroUiMove::up))
         {
             window->focus_scope = true;
         }
@@ -655,8 +647,7 @@ static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state
     if (window->knob_focused)
     {
         bool last = window->last_knob == KNOB_COUNT - 1;
-        RetroUiMove to_list = upright ? RetroUiMove::down : RetroUiMove::right;
-        if ((upright || last) && retro_ui_take_arrow(to_list))
+        if (last && retro_ui_take_arrow(RetroUiMove::right))
         {
             retro_ui_focus_finger_area();
         }
@@ -670,30 +661,28 @@ static void cross_with_arrows(ImageWindow* window, const ImageWindowState* state
         }
         return;
     }
-    // The title's row: the scopes and X.
+    // The scopes, and X over them.
     if (retro_ui_take_arrow(RetroUiMove::down))
     {
-        if (state->tv && upright && state->color)
+        if (window->scope_focused)
         {
-            window->focus_knob = window->last_knob;
+            retro_ui_focus_finger_area();
         }
         else
         {
-            retro_ui_focus_finger_area();
+            window->focus_scope = true;
         }
     }
 }
 
-// The list, at the cursor.
+// The list, at `area`, from the window's top left.
 static void draw_list_area(ImageWindow* window, const ImageWindowState* state, SettingsUiContext* rows, const Area* area,
-                           float block, bool upright, ImageWindowAction* action)
+                           float block, ImageWindowAction* action)
 {
     window->block = block;
     rows->label_width = names_width(state, block);
     // The controls under their labels where a column of these would leave
     // them too little (Andrés, testing round 1: they were about 30 pixels, "1.").
-    constexpr float CONTROL_MIN_WIDTH = 80.0f;   // retro pixels
-    constexpr float SCROLL_BAR_ROOM = 9.0f;
     float beside = retro_ui_text_width("C") + 2.0f * retro_ui_item_spacing() + rows->label_width +
                    retro_ui_button_width(piccolo_text(state->strings, Str::reset)) + (CONTROL_MIN_WIDTH + SCROLL_BAR_ROOM) * block;
     bool console = retro_ui_console();
@@ -707,7 +696,7 @@ static void draw_list_area(ImageWindow* window, const ImageWindowState* state, S
         window->value_room -= retro_ui_button_width(piccolo_text(state->strings, Str::reset)) + retro_ui_item_spacing();
     }
     retro_ui_set_rows_stacked(stacked);
-    cross_with_arrows(window, state, stacked ? 0.0f : rows->label_width, block, upright);
+    cross_with_arrows(window, state, stacked ? 0.0f : rows->label_width, block);
     retro_ui_set_cursor_x(area->x * block);
     retro_ui_down_to(area->y * block);
     if (retro_ui_begin_finger_area("controls", area->width * block, area->height * block))
@@ -726,77 +715,113 @@ static void draw_list_area(ImageWindow* window, const ImageWindowState* state, S
     retro_ui_set_rows_stacked(false);
 }
 
-static void draw_contents(ImageWindow* window, const ImageWindowState* state, const TouchUi* ui, float bottom,
-                          ImageWindowAction* action)
+// The least width (retro pixels) that cuts none of the list's controls: their
+// names beside them on a console, over them elsewhere.
+static float list_min_width(const ImageWindowState* state, float block)
+{
+    float value = value_width(state, PICCOLO_IMAGE_COLOR_PROFILE);
+    float control = CONTROL_MIN_WIDTH * block;
+    float start = retro_ui_text_width("C") + retro_ui_item_spacing();
+    if (retro_ui_console())
+    {
+        control = CONSOLE_CONTROL * block + names_width(state, block);   // (a value that doesn't fit beside goes under)
+    }
+    else
+    {
+        float reset = retro_ui_button_width(piccolo_text(state->strings, Str::reset)) + retro_ui_item_spacing();
+        float name = names_width(state, block);
+        control = (control > value ? control : value) + reset;
+        control = control > name ? control : name;
+    }
+    control = control > value ? control : value;
+    return std::ceil((start + control) / block) + SCROLL_BAR_ROOM;
+}
+
+// ... the mobile GUI's panel.
+static float panel_min_width(const TouchUi* ui, const ImageWindowState* state)
+{
+    float title = 0.0f;
+    float widths[3] = {};
+    uint32_t count = 0;
+    float width = scope_widths(ui, state, &title, widths, &count);
+    float list = list_min_width(state, static_cast<float>(ui->scale));
+    float header = touch_ui_text_width(ui, piccolo_text(state->strings, Str::image_title), TouchText::normal) + HEADER;
+    width = width > list ? width : list;
+    width = width > header ? width : header;
+    return width + 2.0f * MARGIN;
+}
+
+// ... the TV, with its knobs' names on two lines.
+static float tv_min_width(const TouchUi* ui, const ImageWindowState* state)
+{
+    float width = 160.0f;
+    while (knob_row(ui, state, width - 4.0f, KNOB_RADIUS).pitch * static_cast<float>(KNOB_COUNT) > width - 4.0f)
+    {
+        width += 4.0f;
+    }
+    return width;
+}
+
+static void draw_contents(ImageWindow* window, const ImageWindowState* state, const TouchUi* ui, ImageWindowAction* action)
 {
     float block = static_cast<float>(ui->scale);
-    float width = touch_ui_width(ui);
-    float height = touch_ui_height(ui);
+    float left = 0.0f;
+    float above = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+    retro_ui_window_rect(&left, &above, &width, &height);
+    left /= block;
+    above /= block;
+    width = std::floor(width / block);
+    height = std::floor(height / block);
+    float top = std::ceil(retro_ui_cursor_y() / block);
+    float bottom = std::floor((retro_ui_cursor_y() + retro_ui_height_left()) / block);
     SettingsUiContext rows = {};
     rows.settings = state->settings;
     rows.strings = state->strings;
     rows.scope = state->scope;
     rows.edit = &action->setting;
 
-    float radius = height < LOW_SCREEN ? KNOB_RADIUS_LOW : KNOB_RADIUS;
     bool console = retro_ui_console();
-    float top = HEADER + 4.0f;
+    float scope_room = state->tv ? 0.0f : width - 2.0f * MARGIN;
+    draw_scope(ui, window, state, left + MARGIN, above + top, scope_room, action);
+    top += SCOPE_HEIGHT + 4.0f;
+    Area list;   // (from the window's top left: the others are the screen's)
+    list.x = MARGIN;
+    list.y = top;
     Area tv;
-    Area list;
-    Area buttons;
-    bool upright = height > width;
-    tv.x = MARGIN;
-    if (upright)
-    {
-        draw_scope(ui, window, state, MARGIN, width - MARGIN, top, true, action);
-        top += SCOPE_HEIGHT + 4.0f;
-        tv.width = width - 2.0f * MARGIN;
-    }
-    else
-    {
-        retro_ui_begin_title_items();
-        draw_scope(ui, window, state, 0.0f, width - HEADER - 4.0f, std::floor((HEADER - SCOPE_HEIGHT) * 0.5f), false, action);
-        retro_ui_end_title_items();
-        tv.width = std::floor((width - 2.0f * MARGIN - GAP) * (console ? CONSOLE_SHARE : SIDE_SHARE));
-    }
-    tv.y = top;
-    float room = upright ? std::floor(height * UPRIGHT_SHARE) : bottom - top;
+    float radius = height < LOW_WINDOW ? KNOB_RADIUS_LOW : KNOB_RADIUS;
     if (state->tv)
     {
+        float inside = width - 2.0f * MARGIN - GAP;
+        float most = inside - list_min_width(state, block);
+        tv.x = left + MARGIN;
+        tv.y = above + top;
+        tv.width = std::floor(inside * SIDE_SHARE);
+        tv.width = tv.width < most ? tv.width : most;
         float names = knob_row(ui, state, tv.width - 4.0f, radius).name_lines;
         float around = EDGE + 2.0f * STRIP + touch_knob_height(ui, radius, names) + 2.0f + 2.0f * BEZEL;   // the TV less its picture
         float picture = std::floor((tv.width - 2.0f * EDGE - 2.0f * BEZEL) * 0.75f);   // a TV is 4:3
-        tv.height = around + picture < room ? around + picture : room;
+        tv.height = around + picture < bottom - top ? around + picture : bottom - top;
+        list.x = MARGIN + tv.width + GAP;
     }
-    else
+    else if (!window->was_open)
     {
-        tv.x = upright ? 0.0f : MARGIN;
-        tv.width = upright ? width : std::floor(width * PHONE_SHARE);
-        float picture = thin_height(state, tv.width);
-        tv.height = picture < room ? picture : room;
-        if (!window->was_open)
-        {
-            retro_ui_focus_finger_area_first();   // (no knob to start on)
-        }
+        retro_ui_focus_finger_area_first();   // (no knob to start on)
     }
-    list.x = upright ? MARGIN : tv.x + tv.width + GAP;
-    list.y = upright ? tv.y + tv.height + 4.0f : top;
     list.width = width - MARGIN - list.x;
-    buttons.x = list.x;
+    Area buttons;
+    buttons.x = left + list.x;
     buttons.width = list.width;
     buttons.height = buttons_height(ui, state, list.width);
-    buttons.y = bottom - buttons.height;
+    buttons.y = above + bottom - buttons.height;
     list.height = bottom - list.y - (console ? 2.0f : buttons.height + 4.0f);
     // (The list first: it goes at the window's own cursor, which only goes down.)
-    draw_list_area(window, state, &rows, &list, block, upright, action);
+    draw_list_area(window, state, &rows, &list, block, action);
+    window->knob_focused = false;
     if (state->tv)
     {
         draw_tv(ui, window, state, &rows, &tv, radius);
-    }
-    else
-    {
-        window->knob_focused = false;
-        draw_thin_screen(ui, window, state, &tv);
     }
     if (console)
     {
@@ -804,6 +829,41 @@ static void draw_contents(ImageWindow* window, const ImageWindowState* state, co
         return;
     }
     draw_buttons(ui, window, state, &buttons, action);
+}
+
+// The mobile GUI: what the panel leaves of the screen to the game.
+static void place_panel(const TouchUi* ui, const ImageWindowState* state, float screen_width, RetroUiWindow* frame)
+{
+    float block = static_cast<float>(ui->scale);
+    frame->modal = true;
+    if (state->game_width <= 0.0f)
+    {
+        return;
+    }
+    if (state->game_width >= screen_width)
+    {
+        frame->page_top = std::ceil(state->game_height / block) * block;
+        return;
+    }
+    float most = std::floor(screen_width / block) - panel_min_width(ui, state);
+    float left = std::floor(state->game_width / block);
+    left = left < most ? left : most;
+    frame->page_left = left > 0.0f ? left * block : 0.0f;
+}
+
+// The desktop GUI's window.
+static void place_window(const TouchUi* ui, const ImageWindowState* state, float screen_width, float screen_height, RetroUiWindow* frame)
+{
+    float block = static_cast<float>(ui->scale);
+    float room_x = screen_width - 8.0f * block;
+    float room_y = screen_height - 24.0f * block;
+    frame->min_width = (tv_min_width(ui, state) + list_min_width(state, block) + GAP + 2.0f * MARGIN) * block;
+    frame->min_height = MIN_HEIGHT * block;
+    frame->width = WIDTH * block < room_x ? WIDTH * block : room_x;
+    frame->height = HEIGHT * block < room_y ? HEIGHT * block : room_y;
+    frame->resizable = true;
+    frame->centered_on_open = true;
+    frame->whole_blocks = true;
 }
 
 void image_window_draw(bool* open, ImageWindow* window, const ImageWindowState* state, RetroUiFont* pixel_font,
@@ -815,21 +875,31 @@ void image_window_draw(bool* open, ImageWindow* window, const ImageWindowState* 
         return;
     }
     retro_ui_push_theme(pixel_font, scale);
+    TouchUi ui;
+    ui.font = pixel_font;
+    ui.scale = scale;
+    ui.palette = *retro_ui_palette();
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiWindow frame = {};
     frame.id = "image_settings";
     frame.title = piccolo_text(state->strings, Str::image_title);
-    frame.full_screen = true;
     frame.scrolls = false;
     frame.focus_on_open = true;
+    if (state->tv)
+    {
+        place_window(&ui, state, screen_width, screen_height, &frame);
+    }
+    else
+    {
+        place_panel(&ui, state, screen_width, &frame);
+        window->panel_left = frame.page_left;
+    }
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
-        TouchUi ui;
-        ui.font = pixel_font;
-        ui.scale = scale;
-        ui.palette = *retro_ui_palette();
-        float bottom = std::floor((retro_ui_cursor_y() + retro_ui_height_left()) / static_cast<float>(scale));
-        draw_contents(window, state, &ui, bottom, action);
+        draw_contents(window, state, &ui, action);
         window->value_taken = retro_ui_value_taken();
         window->was_open = true;
     }

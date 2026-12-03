@@ -148,12 +148,15 @@ void refresh_audio_devices(App* app)
     }
 }
 
-// IMAGE SETTINGS' TV on this screen (image_window_has_tv).
-bool image_settings_has_tv(const App* app, const UiView* view)
+// IMAGE SETTINGS' look: the TV on the desktop GUI; on the mobile one the game's room.
+void image_settings_place(const App* app, ImageWindowState* state)
 {
-    float short_side = view->screen_width < view->screen_height ? view->screen_width : view->screen_height;
-    float scale = SDL_GetDisplayContentScale(SDL_GetDisplayForWindow(app->shell.window));
-    return image_window_has_tv(app->phone_ui, retro_ui_console(), short_side, scale);
+    state->tv = !app->phone_ui;
+    if (!image_settings_game_area(app, &state->game_width, &state->game_height))
+    {
+        state->game_width = 0.0f;
+        state->game_height = 0.0f;
+    }
 }
 
 // SETTINGS' state: its notes as text, IMAGE SETTINGS' picture, and the
@@ -361,7 +364,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     }
     settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
                           app->game.core_name, app->game.game_name, &notes, &app->files.themes, &image, &view->network);
-    view->settings.image.tv = image_settings_has_tv(app, view);
+    image_settings_place(app, &view->settings.image);
 }
 
 // What was done in SETTINGS (its NETWORK tab under the network lock: it

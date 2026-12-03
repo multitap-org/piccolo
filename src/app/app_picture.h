@@ -60,6 +60,7 @@ void frame_delay(App* app);
 
 // Behind the windows: background, HUD, snow
 uint32_t background_over_black(const RetroUiPalette* palette);
+bool image_settings_game_area(const App* app, float* width, float* height);
 uint32_t menu_backdrop(const App* app);
 void hud_fill(App* app, UiView* view);
 void snow_fill(App* app, UiView* view);
