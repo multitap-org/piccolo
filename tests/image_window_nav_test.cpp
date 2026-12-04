@@ -104,10 +104,33 @@ static ImGuiID focused()
 }
 
 // In the list: the only part of the window that scrolls.
+static const ImGuiWindow* g_list = nullptr;   // the list, as last seen with the focus in it
+static ImGuiID g_first_row = 0;               // its first row: where the window opens
+
 static bool in_list()
 {
     const ImGuiWindow* window = ImGui::GetCurrentContext()->NavWindow;
-    return window != nullptr && (window->Flags & ImGuiWindowFlags_ChildWindow) != 0;
+    bool inside = window != nullptr && (window->Flags & ImGuiWindowFlags_ChildWindow) != 0;
+    g_list = inside ? window : g_list;
+    return inside;
+}
+
+// Out of the list, over it (the scopes) or under it (the buttons).
+static bool on_scopes()
+{
+    return !in_list() && g_list != nullptr && focus().Max.y <= g_list->Pos.y + 1.0f;
+}
+
+static bool on_buttons()
+{
+    return !in_list() && g_list != nullptr && focus().Min.y >= g_list->Pos.y + g_list->Size.y - 1.0f;
+}
+
+// The window opens on the list's first row: kept to know it again.
+static bool opens_on_first_row()
+{
+    g_first_row = in_list() ? focused() : 0;
+    return g_first_row != 0;
 }
 
 static void open_window(const char* screen, float width, float height, int32_t scale, bool page, bool console)
@@ -183,11 +206,13 @@ static void hold_pointer(bool finger, float x, float y)
 // The whole list, from its first row: down to its last and back up, always seen.
 static void walk_list(int rows)
 {
-    for (int i = 0; i < rows && !g_window.list_first; i++)
+    for (int i = 0; i < rows + 2 && in_list(); i++)
     {
         press(ImGuiKey_UpArrow);   // (it was left elsewhere)
     }
-    check(g_window.list_first, "up to the first row");
+    check(on_scopes(), "up past the first row: the scopes over the list");
+    press(ImGuiKey_DownArrow);
+    check(in_list() && focused() == g_first_row, "down: the first row");
     ImGuiID first = focused();
     int moves = 0;
     for (int i = 0; i < rows - 1; i++)
@@ -296,11 +321,11 @@ static void check_panel(bool upright)
 // A console: the sliders and RESET ALL in one list, nothing under it.
 static void walk_console(int rows)
 {
-    check(in_list() && g_window.list_first, "it opens on the list's first row");
+    check(opens_on_first_row(), "it opens on the list's first row");
     check_panel(false);
     walk_list(rows);
     press(ImGuiKey_UpArrow);
-    check(g_window.scope_focused, "up from the first row: the scopes");
+    check(on_scopes(), "up from the first row: the scopes");
     press(ImGuiKey_DownArrow);
     check(in_list(), "down: the list again");
     for (int i = 0; i < rows; i++)
@@ -316,7 +341,7 @@ static void walk_console(int rows)
 static void walk_buttons(int rows, bool upright)
 {
     check_panel(upright);
-    check(in_list() && g_window.list_first, "it opens on the list's first row");
+    check(opens_on_first_row(), "it opens on the list's first row");
     walk_list(rows);
     // The first row is BRIGHTNESS, a slider.
     press(ImGuiKey_Space);   // (a gamepad's A; the keyboard's Enter types a number)
@@ -330,14 +355,14 @@ static void walk_buttons(int rows, bool upright)
     press(ImGuiKey_LeftArrow);
     check(focused() == first, "left: there is nothing there");
     press(ImGuiKey_UpArrow);
-    check(g_window.scope_focused, "up from the first row: the scopes");
+    check(on_scopes(), "up from the first row: the scopes");
     press(ImGuiKey_DownArrow);
     check(focused() == first, "down: back to it");
     for (int i = 0; i < rows; i++)
     {
         press(ImGuiKey_DownArrow);
     }
-    check(!in_list() && g_window.buttons_focused, "down past the last row: the buttons under it");
+    check(on_buttons(), "down past the last row: the buttons under it");
     press(ImGuiKey_UpArrow);
     check(in_list(), "and back up");
     press(ImGuiKey_DownArrow);
@@ -422,7 +447,7 @@ static void test_params(const char* screen, float width, float height, int32_t s
         params_frame(&params);
     }
     check(g_params.values.size() == 4 && g_params.values[1] == 0.5f, "the preset's own values");
-    check(in_list() && g_params.panel.list_first, "PARAMETERS opens on its first slider");
+    check(opens_on_first_row(), "PARAMETERS opens on its first slider");
     {
         // No band for help: the list (or the buttons under it) goes down to the window's end.
         const ImGuiWindow* list = ImGui::GetCurrentContext()->NavWindow;

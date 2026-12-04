@@ -72,7 +72,7 @@ static void draw_param(ParamsWindow* window, const ParamsWindowState* state, siz
         action->reset = true;
         action->param = i;
     }
-    adjust_panel_row_end(&window->panel, true);
+    adjust_panel_row_end(&window->panel);
 }
 
 void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, RetroUiFont* pixel_font, int32_t scale,
