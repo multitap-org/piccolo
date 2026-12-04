@@ -29,7 +29,8 @@
 // shows what is happening instead of folders (CONNECT grey with CHECK AGAIN
 // when its last word was no FILE TRANSFER).
 //
-// One pane has the focus (its name lit; a click in it, or Tab): COPY and MOVE
+// One pane has the focus (its name lit; a click in it, or ACCEPT on one of
+// its entries): COPY and MOVE
 // go from it to the other pane (their arrows point there), RENAME (F2),
 // DELETE (Delete) and NEW FOLDER act in it. Ctrl + click adds a file to the
 // pick, Shift + click picks a range; Ctrl + click on a folder picks it
@@ -178,7 +179,6 @@ struct FileManagerWindowAction
     bool                        rename = false;          // RENAME (or F2): its window opens
     bool                        remove = false;          // DELETE (or Delete): its question opens
     bool                        new_folder = false;      // NEW FOLDER: its window opens
-    bool                        switch_focus = false;    // Tab
     bool                        name_ok = false;         // the name window's OK (or Enter)
     bool                        name_cancel = false;     // ...CANCEL (or Escape)
     bool                        delete_yes = false;      // DELETE's YES

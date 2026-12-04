@@ -437,7 +437,7 @@ static void draw_connect(const FileManagerWindow* window, const NetShareLinkStat
 // --- Drawing: the buttons ---------------------------------------------------
 
 // COPY / MOVE (their arrows point at the other pane), RENAME, DELETE, NEW
-// FOLDER, for the pane in focus; the keys F2, Delete and Tab do the same.
+// FOLDER, for the pane in focus; the keys F2 and Delete do the same.
 static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* browser, bool right_shown,
                          bool modal_open, const Localization* strings, FileManagerWindowAction* action)
 {
@@ -508,10 +508,6 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
         if (retro_ui_key_pressed(RetroUiKey::delete_key, false) && can_delete)
         {
             action->remove = true;
-        }
-        if (retro_ui_key_pressed(RetroUiKey::tab, false) && right_shown)
-        {
-            action->switch_focus = true;
         }
     }
 }
@@ -1265,10 +1261,6 @@ FileManagerWindowRequest file_manager_window_apply(FileManagerWindow* window, Sh
 {
     apply_pane(browser, false, &action->local, local_folders);
     apply_pane(browser, true, &action->remote, local_folders);
-    if (action->switch_focus)
-    {
-        share_browser_set_focus(browser, !browser->focus_remote);
-    }
     bool remote = browser->focus_remote;
 
     // The changes and copies asked for: the buttons, the questions' answers.

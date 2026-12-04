@@ -669,8 +669,9 @@ static void draw_bindings(InputWindow* window, const BindCapture* capture, const
     InputBindingSet defaults = {};
     input_window_controller_defaults(input, controller, &defaults);
 
-    // HOTKEYS: how this controller's modifier works.
-    if (first == InputAction::hotkey_enable)
+    // HOTKEYS: how this controller's modifier works. Not the keyboard's: it
+    // has no HOTKEY MODE (B8; its hotkeys fire by themselves in the game).
+    if (first == InputAction::hotkey_enable && !is_keyboard(input, controller))
     {
         const InputController* mapped = &input->controllers[controller];
         retro_ui_label(piccolo_text(strings, Str::input_hotkey_mode));
