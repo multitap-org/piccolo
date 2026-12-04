@@ -297,10 +297,12 @@ static void quick_remote_view(App* app, UiView* view)
         net_service_lock(&app->net_service);
     }
     guest_window_state(&quick->guest, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app),
+                       app->net.port,
                        !app->net.beacon_applied.empty(), &app->strings);
     if (quick_menu_pairing_up(menu))
     {
-        net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, app->net.listen_failed,
+        net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
+                         net_discovery_failed_port(app),
                          app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
                          net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
         quick->net = &view->quick_net;
@@ -478,8 +480,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
             unreadable = unreadable || !pair_link->trust_readable;
         }
         // (A request shows it over anything, the game paused: ui_derive.)
-        pair_window_state(&view->pair, &app->strings, pair_link, app->net.running, net_enabled_now(app), net_internet_now(app),
-                          unreadable);
+        pair_window_state(&view->pair, &app->strings, pair_link, app->net.running, net_enabled_now(app), app->net.port,
+                          net_internet_now(app), unreadable);
     }
     // TOOLS > REMOTE PLAY: reads the NetAccess, so under the lock.
     view->guest_shown = app->guest.guest_window.open;
@@ -491,7 +493,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
             net_service_lock(&app->net_service);
         }
         guest_window_state(&view->guest, access, &app->net.input_net, &app->input, game_running(app),
-                           net_enabled_now(app), !app->net.beacon_applied.empty(), &app->strings);
+                           net_enabled_now(app), app->net.port, !app->net.beacon_applied.empty(), &app->strings);
         if (access != nullptr)
         {
             net_service_unlock(&app->net_service);

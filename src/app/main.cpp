@@ -58,6 +58,7 @@
 #include "headless.h"
 #include "host_fs.h"
 #include "host_libretro_version.h"
+#include "net_http.h"
 #include "input_config.h"
 #include "input_devices.h"
 #include "input_layouts.h"
@@ -508,7 +509,9 @@ static bool app_startup(App* app, const AppOptions* options)
     platform_read_device(&device);
     device.tv = SDL_IsTV();
     bool console = platform_is_console(&device);
-    SDL_Log("Device: %s %s, TV %s, built-in gamepad %s: %s", device.maker, device.model, device.tv ? "yes" : "no",
+    bool named = device.maker[0] != '\0' || device.model[0] != '\0';
+    SDL_Log("Device: %s%s%s, TV %s, built-in gamepad %s: %s", named ? device.maker : "unknown",
+            device.maker[0] != '\0' && device.model[0] != '\0' ? " " : "", device.model, device.tv ? "yes" : "no",
             device.built_in_gamepad ? "yes" : "no", console ? "a console" : "not a console");
     ui_toolkit_set_console(options->console || console);
     if (app->pixel_font == nullptr)
@@ -517,6 +520,13 @@ static bool app_startup(App* app, const AppOptions* options)
     }
 
     app_name_this_device();
+#if defined(PICCOLO_GUEST_CARD)
+    // HTTP's one setup, here on the main thread (curl's isn't thread safe)
+    // and before anything downloads: the network's start fetches this build's
+    // signed record (net_device_info), which used to come before the first
+    // net_http_init ("net_http_init wasn't called" in the log).
+    net_http_init("piccolo/" PICCOLO_VERSION);
+#endif
     if (!settings_init(&app->settings, piccolo_settings_table(), piccolo_settings_count()))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "piccolo's settings table is broken (see above)");

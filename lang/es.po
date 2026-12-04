@@ -3467,8 +3467,8 @@ msgid "PORT"
 msgstr "PUERTO"
 
 msgctxt "setting_net_port_help"
-msgid "The UDP port for everything network. Change it only if another program uses it."
-msgstr "El puerto UDP para todo lo de red. Cámbialo solo si otro programa lo usa."
+msgid "The UDP port devices connect to. Change it only if another program uses it. Finding devices on this network always uses port 25600."
+msgstr "El puerto UDP al que se conectan los dispositivos. Cámbialo solo si otro programa lo usa. Buscar dispositivos en esta red usa siempre el puerto 25600."
 
 msgctxt "setting_net_internet"
 msgid "ENABLE CONNECTIONS OVER INTERNET"
@@ -3575,8 +3575,12 @@ msgid "ENABLE INTERNET DISCOVERY"
 msgstr "ACTIVAR BÚSQUEDA POR INTERNET"
 
 msgctxt "net_listen_failed"
-msgid "THE PORT COULD NOT BE OPENED (IN USE?)"
-msgstr "NO SE PUDO ABRIR EL PUERTO (¿EN USO?)"
+msgid "LISTEN FAILED ON PORT"
+msgstr "NO SE PUDO ESCUCHAR EN EL PUERTO"
+
+msgctxt "net_discovery_failed"
+msgid "OTHER DEVICES CAN'T FIND THIS ONE: DISCOVERY FAILED ON PORT"
+msgstr "LOS OTROS DISPOSITIVOS NO ENCUENTRAN ESTE: LA BÚSQUEDA FALLÓ EN EL PUERTO"
 
 msgctxt "net_section_devices"
 msgid "PAIRED DEVICES"

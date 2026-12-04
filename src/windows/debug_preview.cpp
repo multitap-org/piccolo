@@ -1036,7 +1036,8 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         const NetShareLinkStatus* link = previews->shown == DebugPreview::pair_device_no_network ? nullptr : &previews->pair_link;
         bool network = previews->shown != DebugPreview::pair_code_network_off;
         bool internet = previews->shown != DebugPreview::pair_code_no_internet;
-        pair_window_state(&view->pair, strings, link, network, network, internet, previews->devices_unreadable);
+        pair_window_state(&view->pair, strings, link, network, network, NET_DEFAULT_PORT, internet,
+                          previews->devices_unreadable);
     }
     else if (is_guest(previews->shown))
     {

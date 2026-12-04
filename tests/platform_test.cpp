@@ -24,8 +24,8 @@ static bool console(bool tv, bool gamepad, const char* maker, const char* model)
     PlatformDevice device;
     device.tv = tv;
     device.built_in_gamepad = gamepad;
-    device.maker = maker;
-    device.model = model;
+    std::snprintf(device.maker, sizeof(device.maker), "%s", maker);
+    std::snprintf(device.model, sizeof(device.model), "%s", model);
     return platform_is_console(&device);
 }
 

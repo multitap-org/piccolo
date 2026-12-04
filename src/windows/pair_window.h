@@ -125,6 +125,7 @@ struct PairWindowState
     const NetShareLinkStatus* link = nullptr;   // nullptr: FILE TRANSFER's connection couldn't start
     bool                      network = false;  // the NetAccess runs (GENERATE PAIRING CODE works)
     bool                      network_enabled = false;   // ENABLE NETWORKING (or its switch): else ENABLE NETWORK is offered
+    uint16_t                  port = 0;         // the port networking listens on, or tried (LISTEN FAILED says it)
     bool                      internet = false; // the beacon is on: our code waits there too (else ENABLE INTERNET DISCOVERY)
     bool                      devices_unreadable = false;   // the paired devices' file couldn't be read: pairings won't be saved
     NetCaps                   offers = NET_CAPS_ALL;   // what this piccolo offers
@@ -161,6 +162,11 @@ struct PairWindowAction
     NetCaps         request_grants_value = 0;
     bool            shown_grants = false;      // the shown code's ticks (offer.shown_grants)
     NetCaps         shown_grants_value = 0;
+    // GRANT ANYWAY answered after the request's device already paired (it
+    // typed the code while the red question was up): what it may use here
+    // now, stored on its record (offer.done_key).
+    bool            done_grants = false;
+    NetCaps         done_grants_value = 0;
 };
 
 // Opens on PAIR A DEVICE; already open, it stays as it is. The Pairing
@@ -181,7 +187,7 @@ void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* conn
 // `network_enabled`: ENABLE NETWORKING is on (its setting or this run's
 // switch: when off, ENABLE NETWORK is offered); `internet`: the beacon is on.
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
-                       bool network, bool network_enabled, bool internet, bool devices_unreadable);
+                       bool network, bool network_enabled, uint16_t port, bool internet, bool devices_unreadable);
 // Draws from the Pairing without writing it: ticks changed in the window
 // come back in `action`.
 void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWindowState* state,

@@ -282,10 +282,10 @@ static const SettingDescriptor SETTINGS[] = {
      .help = text_id(Str::setting_rewind_memory_help)},
     {.key = PICCOLO_REWIND_KNOWN, .type = SettingType::enumeration, .default_value = "auto", .overridable = true,
      .values = REWIND_KNOWN_VALUES, .value_count = REWIND_KNOWN_COUNT, .label = text_id(Str::setting_rewind)},
-    // Network (CONFIG > NETWORK); 55420 = NET_DEFAULT_PORT.
+    // Network (CONFIG > NETWORK); 25601 = NET_DEFAULT_PORT (discovery: NET_DISCOVERY_PORT, not a setting).
     {.key = PICCOLO_NET_ENABLED, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_net_enabled), .help = text_id(Str::setting_net_enabled_help)},
-    {.key = PICCOLO_NET_PORT, .type = SettingType::integer, .default_value = "55420", .min = 1024, .max = 65535,
+    {.key = PICCOLO_NET_PORT, .type = SettingType::integer, .default_value = "25601", .min = 1024, .max = 65535,
      .label = text_id(Str::setting_net_port), .help = text_id(Str::setting_net_port_help)},
     {.key = PICCOLO_NET_NAME, .type = SettingType::text, .default_value = g_default_net_name,
      .label = text_id(Str::setting_net_name), .help = text_id(Str::setting_net_name_help)},

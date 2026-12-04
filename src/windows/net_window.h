@@ -8,7 +8,7 @@
 //   +- NETWORK (tab) ----------------------------------------------+
 //   |   [x] ENABLE NETWORKING                                       |
 //   |   DEVICE NAME        [LIVING ROOM                           ] |
-//   |   PORT               [- 55420 +]                              |
+//   |   PORT               [- 25601 +]                              |
 //   | v INTERNET                                                    |
 //   |   [x] ENABLE CONNECTIONS OVER INTERNET                        |
 //   |   BEACON SERVER      [beacon.get-piccolo.app                ] |
@@ -88,7 +88,8 @@ struct NetWindowState
     const Settings*     settings = nullptr;   // the rows (global settings)
     const Localization* strings = nullptr;
     bool                network = false;      // the NetAccess runs
-    bool                listen_failed = false;   // on, but the port couldn't be opened
+    uint16_t            listen_failed_port = 0;   // on, but this port couldn't be opened (0: no failure)
+    uint16_t            discovery_failed_port = 0;   // running, but LAN discovery's port couldn't be opened (0: it's open)
     const char*         this_device = "";     // our key's fingerprint
     bool                internet = false;     // INTERNET is on (the beacon status row shows)
     NetBeaconStatus     beacon = NetBeaconStatus::off;   // INTERNET STATUS
@@ -127,11 +128,17 @@ struct NetWindowAction
     bool           pair = false;              // PAIR under the devices: TOOLS > PAIR opens (app_settings.cpp)
 };
 
+// What a network screen says while the NetAccess doesn't run: NETWORKING IS
+// OFF, or, networking on (`enabled`), LISTEN FAILED ON PORT `port` (it is
+// taken: the port is what the player can change). Never just OFF when it's on.
+void net_window_off_text(const Localization* strings, bool enabled, uint16_t port, char* out, size_t capacity);
+
 // The tab's state. `access` nullptr while networking is off; `link`
 // FILE TRANSFER's connection's status, nullptr when it doesn't run; `speed`:
 // the speed test results, by device key. Under the network lock.
 void net_window_state(NetWindowState* state, const Settings* settings, const Localization* strings,
-                      const NetAccess* access, const NetShareLinkStatus* link, bool listen_failed,
+                      const NetAccess* access, const NetShareLinkStatus* link, uint16_t listen_failed_port,
+                      uint16_t discovery_failed_port,
                       const char* this_device, const std::vector<NetSpeedSummary>* speed, bool internet,
                       NetCaps offers, NetCaps uses);
 // The tab's contents, inside SETTINGS' tab. The rows always edit the global
