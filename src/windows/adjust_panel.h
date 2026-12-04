@@ -34,13 +34,6 @@
 struct AdjustPanel
 {
     bool was_open = false;         // it was drawn last frame: the first one takes the focus
-    bool focus_scope = false;      // the scope chosen takes the focus
-    bool focus_buttons = false;    // the first button does
-    bool scope_focused = false;    // the focus is on a scope
-    bool buttons_focused = false;  // ... on a button under the list
-    bool list_first = false;       // ... on the list's first, or last, item
-    bool list_last = false;
-    bool list_drawn = false;       // the list's first item was drawn, this frame
     float panel_left = 0.0f;       // the panel's left edge, window pixels (0: the screen's)
     float label_width = 0.0f;      // the rows' names' column, and a control's room beside it, window pixels
     float value_room = 0.0f;
@@ -103,7 +96,7 @@ void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state, AdjustP
 // Around a row; `value_width`: its longest value's (0: not a list). Begin is true
 // when the name goes over the control.
 bool adjust_panel_row_begin(AdjustPanel* panel, float name_width, float value_width);
-void adjust_panel_row_end(AdjustPanel* panel, bool enabled);
+void adjust_panel_row_end(AdjustPanel* panel);
 
 // A section's header; true while it's open.
 bool adjust_panel_section(AdjustPanel* panel, const char* id, const char* label);

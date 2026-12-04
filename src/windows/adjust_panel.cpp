@@ -93,7 +93,7 @@ static float scope_widths(const AdjustPanelState* state, float* title, float wid
 }
 
 // ... drawn from `x`, sharing out `room`.
-static void draw_scope(AdjustPanel* panel, const AdjustPanelState* state, float x, float y, float room, AdjustPanelAction* action)
+static void draw_scope(const AdjustPanelState* state, float x, float y, float room, AdjustPanelAction* action)
 {
     SettingLayer layers[SCOPES] = {};
     Str names[SCOPES] = {};
@@ -104,7 +104,6 @@ static void draw_scope(AdjustPanel* panel, const AdjustPanelState* state, float 
     uint32_t count = 0;
     float width = scope_widths(state, &title_width, widths, &count);
     float more = count > 0 && room > width ? std::floor((room - width) / static_cast<float>(count)) : 0.0f;
-    panel->scope_focused = false;
     touch_ui_text(&g_ui, x, touch_ui_centered_text_y(&g_ui, y, SCOPE_HEIGHT, TouchText::normal), title, g_ui.palette.text_disabled,
                   TouchText::normal);
     x += title_width;
@@ -113,18 +112,12 @@ static void draw_scope(AdjustPanel* panel, const AdjustPanelState* state, float 
         TouchButton style = layers[i] == state->scope ? TouchButton::primary : TouchButton::normal;
         char id[16];
         std::snprintf(id, sizeof(id), "##scope%u", static_cast<unsigned>(i));
-        if (panel->focus_scope && layers[i] == state->scope)
-        {
-            panel->focus_scope = false;
-            touch_ui_focus_next_quiet();
-        }
         if (touch_ui_button(&g_ui, id, x, y, widths[i] + more, SCOPE_HEIGHT, piccolo_text(state->strings, names[i]), style,
                             TouchText::normal))
         {
             action->set_scope = true;
             action->scope = layers[i];
         }
-        panel->scope_focused = panel->scope_focused || retro_ui_item_focused();
         retro_ui_item_help(title, piccolo_text(state->strings, state->game_scopes ? Str::quick_menu_scope_help : Str::scope_help));
         x += widths[i] + more + 1.0f;
     }
@@ -172,18 +165,11 @@ static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state, Adju
 {
     bool beside = state->has_original && buttons_side_by_side(state, g_buttons.width);
     float width = beside ? std::floor((g_buttons.width - GAP) * 0.5f) : g_buttons.width;
-    if (panel->focus_buttons)
-    {
-        panel->focus_buttons = false;
-        touch_ui_focus_next_quiet();
-    }
-    panel->buttons_focused = false;
     if (state->has_original)
     {
         touch_ui_button(&g_ui, "##original", g_buttons.x, g_buttons.y, width, BUTTON,
                         piccolo_text(state->strings, Str::image_hold_original), TouchButton::normal, TouchText::smaller);
         panel->original = retro_ui_item_held();
-        panel->buttons_focused = retro_ui_item_focused();
         retro_ui_item_help(piccolo_text(state->strings, Str::image_original), piccolo_text(state->strings, Str::image_hold_original_help));
     }
     char words[128] = {};
@@ -191,7 +177,6 @@ static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state, Adju
     touch_ui_button(&g_ui, "##reset_all", g_buttons.x + g_buttons.width - width, g_buttons.y + g_buttons.height - BUTTON, width, BUTTON,
                     words, TouchButton::normal, TouchText::smaller);
     hold_reset(panel, state, action);
-    panel->buttons_focused = panel->buttons_focused || panel->reset_focused;
 }
 
 // A console's last row.
@@ -204,8 +189,6 @@ static void draw_reset_row(AdjustPanel* panel, const AdjustPanelState* state, Ad
     std::snprintf(label, sizeof(label), "%s###reset_all", words);   // (the same button while its words change)
     retro_ui_button_sized(label, retro_ui_width_left(), retro_ui_line_height());
     hold_reset(panel, state, action);
-    panel->list_first = panel->list_first || (!panel->list_drawn && panel->reset_focused);
-    panel->list_last = panel->reset_focused;
 }
 
 // ---------------------------------------------------------------------------
@@ -218,65 +201,15 @@ bool adjust_panel_row_begin(AdjustPanel* panel, float name_width, float value_wi
     return over;
 }
 
-static void list_item(AdjustPanel* panel, bool focused)
-{
-    panel->list_last = focused;
-    panel->list_first = panel->list_first || (!panel->list_drawn && focused);
-    panel->list_drawn = true;
-}
-
-void adjust_panel_row_end(AdjustPanel* panel, bool enabled)
+void adjust_panel_row_end(AdjustPanel* panel)
 {
     retro_ui_set_rows_stacked(panel->stacked);
-    if (enabled)
-    {
-        list_item(panel, retro_ui_row_focused());
-    }
 }
 
 bool adjust_panel_section(AdjustPanel* panel, const char* id, const char* label)
 {
-    bool open = retro_ui_section_header(id, label, true);
-    list_item(panel, retro_ui_item_focused());
-    return open;
-}
-
-// The arrows between the parts (the scopes, the list, the buttons under it), from
-// where last frame's focus was; within each the toolkit moves the focus.
-static void cross_with_arrows(AdjustPanel* panel)
-{
-    if (retro_ui_finger_area_focused())
-    {
-        if (panel->list_first && retro_ui_take_arrow(RetroUiMove::up))
-        {
-            panel->focus_scope = true;
-        }
-        else if (panel->list_last && !retro_ui_console() && retro_ui_take_arrow(RetroUiMove::down))
-        {
-            panel->focus_buttons = true;
-        }
-        return;
-    }
-    if (panel->buttons_focused)
-    {
-        if (retro_ui_take_arrow(RetroUiMove::up))
-        {
-            retro_ui_focus_finger_area();
-        }
-        return;
-    }
-    // The scopes, and X over them.
-    if (retro_ui_take_arrow(RetroUiMove::down))
-    {
-        if (panel->scope_focused)
-        {
-            retro_ui_focus_finger_area();
-        }
-        else
-        {
-            panel->focus_scope = true;
-        }
-    }
+    (void)panel;
+    return retro_ui_section_header(id, label, true);
 }
 
 static float reset_width(const AdjustPanelState* state)
@@ -296,8 +229,6 @@ static void begin_list(AdjustPanel* panel, const AdjustPanelState* state, const 
     panel->stacked = retro_ui_page_upright() || (!console && narrow);
     panel->label_width = state->names_width;
     panel->value_room = area->width * block - scroll_bar - start - (console ? 0.0f : reset_width(state));
-    panel->list_first = false;
-    panel->list_drawn = false;
     retro_ui_set_rows_stacked(panel->stacked);
     retro_ui_set_cursor_x(area->x * block);
     retro_ui_down_to(area->y * block);
@@ -399,8 +330,7 @@ static void begin_contents(AdjustPanel* panel, const AdjustPanelState* state, Ad
     width = std::floor(width / block);
     float top = std::ceil(retro_ui_cursor_y() / block);
     float bottom = std::floor((retro_ui_cursor_y() + retro_ui_height_left()) / block);
-    cross_with_arrows(panel);
-    draw_scope(panel, state, left + MARGIN, above + top, width - 2.0f * MARGIN, action);
+    draw_scope(state, left + MARGIN, above + top, width - 2.0f * MARGIN, action);
     Area list;   // (from the window's top left: the others are the screen's)
     list.x = MARGIN;
     list.y = top + SCOPE_HEIGHT + 4.0f;

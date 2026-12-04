@@ -77,7 +77,7 @@ static void draw_row(AdjustPanel* panel, const ImageWindowState* state, const Se
     }
     adjust_panel_row_begin(panel, retro_ui_text_width(setting.label), value_width(state, key));
     settings_ui_row(rows, key, nullptr);
-    adjust_panel_row_end(panel, on);
+    adjust_panel_row_end(panel);
     if (!on)
     {
         retro_ui_end_disabled();

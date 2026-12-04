@@ -223,41 +223,6 @@ static void shift_spots(TouchColumns* columns, uint32_t from, float by)
     }
 }
 
-// The arrows, by last frame's places (touch_columns_begin). The card's two
-// buttons beside each other at the left are neighbours first: RESUME's right
-// is RESTART, RESTART's the list.
-static void begin_keys(MobileHome* home)
-{
-    TouchColumns* columns = &home->columns;
-    const SidePanelSpot* buttons[2] = {nullptr, nullptr};
-    uint32_t found = 0;
-    for (uint32_t i = 0; i < columns->count && found < 2; i++)
-    {
-        if (columns->spots[i].tab)
-        {
-            buttons[found] = &columns->spots[i];
-            found++;
-        }
-    }
-    bool beside = found == 2 && buttons[0]->y == buttons[1]->y;
-    uint32_t focused = columns->focused;
-    uint32_t first = beside ? buttons[0]->id : 0;
-    uint32_t second = beside ? buttons[1]->id : 0;
-    touch_columns_begin(columns);
-    if (!beside || ImGui::IsAnyItemActive())
-    {
-        return;
-    }
-    if (focused == first && ImGui::IsKeyPressed(ImGuiKey_RightArrow))
-    {
-        columns->move_to = second;
-    }
-    else if (focused == second && ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
-    {
-        columns->move_to = first;
-    }
-}
-
 static void draw_home(MobileHome* home, const TouchUi* screen, const MobileHomeState* state, MobileHomeAction* action)
 {
     const Localization* strings = state->strings;
@@ -274,7 +239,7 @@ static void draw_home(MobileHome* home, const TouchUi* screen, const MobileHomeS
     const TouchUi* ui = &home_ui;
     if (by_columns)
     {
-        begin_keys(home);
+        touch_columns_begin(&home->columns);   // (RESUME and RESTART side by side are neighbours there)
         home_ui.columns = &home->columns;
         home->columns.part = TouchColumnsPart::header;
     }

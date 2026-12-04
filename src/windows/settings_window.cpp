@@ -816,14 +816,12 @@ static Str page_title(SettingsPage page)
     return Str::settings_title;
 }
 
-// The page scrolls on its own, under the scope, which stays put (the window
-// itself doesn't scroll: a scrolling window with this layout jumped back to
-// the top, as the core options list in the quick menu did).
+// The page goes straight in the window, under the scope, and the window
+// scrolls with both (Andrés, 2026-12-04: the scroll area was there to keep the
+// scope put under the GLOBAL tabs, which are gone).
 static void draw_page(SettingsWindow* window, NetWindow* network_window, const SettingsUiContext* ui,
                       const SettingsWindowState* state, SettingsWindowAction* action)
 {
-    const char* const ids[] = {"general", "interface", "picture", "display", "sync", "sound", "network"};
-    retro_ui_begin_scroll_area(ids[static_cast<size_t>(window->page)], 0.0f, 0.0f);   // each keeps its own scroll
     switch (window->page)
     {
         case SettingsPage::general:
@@ -851,7 +849,6 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
             }
             break;
     }
-    retro_ui_end_scroll_area();
 }
 
 void settings_window_draw(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
@@ -876,14 +873,17 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         float height = 240.0f * block;
         width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
         height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
-        // The window itself never scrolls: the page does.
+        // One window per page (the same place and size): each keeps its own
+        // scroll, and a page that comes up takes the focus as a window opening.
+        const char* const ids[] = {"settings_general", "settings_interface", "settings_picture", "settings_display",
+                                   "settings_sync", "settings_sound", "settings_network"};
         RetroUiWindow frame = {};
-        frame.id = "settings";
+        frame.id = ids[static_cast<size_t>(window->page)];
         frame.title = piccolo_text(state->strings, page_title(window->page));
         frame.width = width;
         frame.height = height;
         frame.centered_on_open = true;
-        frame.scrolls = false;
+        frame.scrolls = true;
         bool closed = false;
         if (retro_ui_window_begin(&frame, scale, &closed))
         {
