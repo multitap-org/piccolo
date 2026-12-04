@@ -59,7 +59,7 @@ static void dvr_names(const InputBindingSet* set, const InputLayout* layout, con
                       const ButtonNamesPad* pad, DvrNames* names)
 {
     action_name(set, layout, profile, pad, InputAction::ui_accept, names->accept, sizeof(names->accept));
-    action_name(set, layout, profile, pad, InputAction::ui_open_menu, names->watch, sizeof(names->watch));
+    action_name(set, layout, profile, pad, InputAction::ui_alternate, names->watch, sizeof(names->watch));
     action_name(set, layout, profile, pad, InputAction::ui_back, names->back, sizeof(names->back));
     char left[32] = {};
     char right[32] = {};

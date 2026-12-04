@@ -117,11 +117,11 @@ bool adjust_panel_room(const App* app, float* width, float* height)
     return true;
 }
 
-// HOLD: ORIGINAL: the game as the core gave it (color and crop).
+// HOLD: ORIGINAL (or ALTERNATE held): the game as the core gave it (color and crop).
 static bool original_held(const App* app)
 {
     const AdjustPanel* panel = adjust_panel_shown(app);
-    return panel != nullptr && adjust_panel_is_image(app) && (panel->original || panel->pad_original);
+    return panel != nullptr && adjust_panel_is_image(app) && (panel->original || panel->pad_compare);
 }
 
 // The panels that leave the game seen: where it goes, over piccolo_settings_viewport's.
@@ -209,7 +209,10 @@ void prepare_game_picture(App* app, UiView* view)
         input.anchor = ViewportAnchor::top;
     }
 
-    update_shader_stages(app, input.filter, original);
+    // PARAMETERS with ALTERNATE held: the shader at its default values.
+    const AdjustPanel* panel = adjust_panel_shown(app);
+    bool defaults = panel != nullptr && !adjust_panel_is_image(app) && panel->pad_compare;
+    update_shader_stages(app, input.filter, original, defaults);
 
     // This frame's screen effect (the DVR's PLAY FROM HERE starts SNAP).
     ScreenEffectParams effect = {};

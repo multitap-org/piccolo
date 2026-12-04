@@ -171,7 +171,7 @@ void draw_combo_modal(CoreConfigWindow* config, const CoreConfigWindowState* sta
     {
         if (retro_ui_key_pressed(RetroUiKey::escape, true))
         {
-            config->combo_editing = false;   // (B on a gamepad sends Escape while a popup is up)
+            config->combo_editing = false;   // (a pad's CANCEL sends Escape while a popup is up)
         }
         else
         {

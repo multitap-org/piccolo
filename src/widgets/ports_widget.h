@@ -51,6 +51,7 @@ struct PortsWidget
     bool      staged_dirty = false;
     uint64_t  board_summary[INPUT_PORT_COUNT] = {};   // the router as the board last drew it
     uint64_t  board_out_summary = 0;
+    uint64_t  back_since_ms = 0;   // port 1's pad holds CANCEL since (0: not held): held, DEVICES closes
 };
 
 // Every frame, after input_update. `port_count` 0 = none shown (piccolo gives
@@ -104,7 +105,9 @@ void ports_widget_close(PortsWidget* widget, InputSystem* input);
 
 // Every frame while open, after input_update: the pads' moves (and port 1's
 // BACK, which closes it).
-void ports_widget_board_update(PortsWidget* widget, InputSystem* input);
+// A tap of a pad's CANCEL does nothing there; held `close_ms` it closes
+// (Andrés, 2026-12-04). The keyboard's Escape closes it at once.
+void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms);
 
 // DEVICES, above everything (what a mouse did on it goes to `action`).
 void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state, RetroUiFont* pixel_font, int32_t scale,

@@ -637,7 +637,7 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
     {
         if (retro_ui_key_pressed(RetroUiKey::escape, true))
         {
-            window->save_theme_open = false;   // (B on a gamepad sends Escape while a popup is up)
+            window->save_theme_open = false;   // (a pad's CANCEL sends Escape while a popup is up)
         }
         // A target that is gone (deleted from the folder) is NEW again.
         bool target_found = window->save_theme_target.empty();

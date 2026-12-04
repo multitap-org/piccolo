@@ -866,7 +866,7 @@ void draw_remap(CoreConfigWindow* config, const BindCapture* capture, const Macr
     {
         // Kept as it is, and seen: not asked again (core_config_window_apply).
         action->press = CoreConfigPress::remap_back;
-        config->remap = false;   // back to the ports (B on a gamepad does the same)
+        config->remap = false;   // back to the ports (a pad's CANCEL does the same)
         config->combo_editing = false;
         config->macro_editing = false;
         return;

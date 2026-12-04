@@ -34,7 +34,7 @@
 // DELETE (Delete) and NEW FOLDER act in it. Ctrl + click adds a file to the
 // pick, Shift + click picks a range; Ctrl + click on a folder picks it
 // (RENAME, DELETE) instead of opening it. On a gamepad, Y marks or unmarks
-// the file or folder with the focus (A still opens a folder). A button that can't act is grey.
+// the file or folder with the focus (ACCEPT still opens a folder). A button that can't act is grey.
 // DELETE asks first in its own window (every file that goes, on which
 // device; NO is the default); RENAME and NEW FOLDER ask for the name in a
 // window of their own, with what's wrong with it on a line under the field.
@@ -124,7 +124,7 @@ struct FileManagerWindowState
     const NetShareLinkStatus* link = nullptr;   // our connection to another piccolo (nullptr: none)
     const ShareTransferLine*  line = nullptr;
     bool                      connected = false;   // ready, FILE TRANSFER granted: the other piccolo can show
-    bool                      mark = false;        // Y on a gamepad: the entry with the focus is marked or unmarked
+    bool                      mark = false;        // ALTERNATE: the entry with the focus is marked or unmarked
 };
 
 enum class FileManagerWindowPress

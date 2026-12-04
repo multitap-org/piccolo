@@ -1,8 +1,8 @@
 #pragma once
 
 // The button guide (B6): one line with what the buttons do now, named as on
-// the controller that drives the menus ("A OK  B BACK  HOLD B CLOSE  LB RB
-// TABS"). No SDL and no GUI here (tests/button_guide_test.cpp): the app says
+// the controller that drives the menus (on an Xbox pad "A OK  B BACK  B CLOSE
+// (HOLD)  LB RB TABS": the pad's own labels, never the code's words for them). No SDL and no GUI here (tests/button_guide_test.cpp): the app says
 // who pressed what and what is up, widgets/button_guide_bar draws the items.
 //
 // It shows who can drive the menus, not who pressed last: a pad that isn't on
@@ -57,8 +57,8 @@ struct ButtonGuideNames
     char back[BUTTON_GUIDE_NAME_MAX] = {};
     char page_left[BUTTON_GUIDE_NAME_MAX] = {};
     char page_right[BUTTON_GUIDE_NAME_MAX] = {};
-    char original[BUTTON_GUIDE_NAME_MAX] = {};   // IMAGE SETTINGS' and PARAMETERS'
-    char reset[BUTTON_GUIDE_NAME_MAX] = {};
+    char original[BUTTON_GUIDE_NAME_MAX] = {};   // ALTERNATE's (IMAGE SETTINGS' and PARAMETERS' compare, a screen's secondary action)
+    char reset[BUTTON_GUIDE_NAME_MAX] = {};      // RESET's
 };
 
 // The keyboard's names as they're written on its keys, short: ENTER, ESC, PG UP, PG DN.
@@ -75,28 +75,7 @@ enum class ButtonGuidePlace
     adjust_panel,   // IMAGE SETTINGS, PARAMETERS
 };
 
-// What back and the page buttons do there (window, quick_menu).
-struct ButtonGuideFacts
-{
-    bool page_up = false;   // a tap of back goes up a page inside it
-    bool opens = false;     // accept opens the row with the focus (CHOOSE FOLDER's folders)
-    bool tabs = false;      // the page buttons change tabs
-    bool original = false;  // IMAGE SETTINGS: HOLD ORIGINAL is there
-    bool reset_all = false; // ... on RESET ALL, which is held
-    bool row = false;       // menu_bar: the phone's HOME, the focus on a game of its list
-    bool home = false;      // ...: the phone's HOME, no menu bar
-    bool no_shader = false; // QUICK MENU, on PRESET: held, the original button takes the shader off
-    bool over = false;      // QUICK MENU over something: it closes to that, not to the game
-};
-
-enum class ButtonGuideGlyph
-{
-    none,
-    mouse_left,    // a mouse with its left button lit
-    mouse_wheel,   // ...its wheel
-    mouse_right,   // ...its right button (nothing uses it yet)
-};
-
+// The word after a key.
 enum class ButtonGuideWord
 {
     ok,
@@ -112,7 +91,38 @@ enum class ButtonGuideWord
     original,
     no_shader,
     reset,
+    defaults,   // PARAMETERS compared
+    share,      // INVITE's link (Android)
+    copy,       // ...elsewhere
+    mark,       // SHARE: the entry with the focus
+    menu,       // the desktop's menu bar; the phone's ☰
 };
+
+// What back and the page buttons do there (window, quick_menu).
+struct ButtonGuideFacts
+{
+    bool page_up = false;   // a tap of back goes up a page inside it
+    bool opens = false;     // accept opens the row with the focus (CHOOSE FOLDER's folders)
+    bool tabs = false;      // the page buttons change tabs
+    bool original = false;  // IMAGE SETTINGS, PARAMETERS: ALTERNATE held compares
+    bool defaults = false;  // ...PARAMETERS': against the shader's default values
+    bool reset_all = false; // ... on RESET ALL, which is held
+    bool row = false;       // menu_bar: the phone's HOME, the focus on a game of its list
+    bool home = false;      // ...: the phone's HOME, no menu bar
+    bool no_shader = false; // QUICK MENU, on PRESET: RESET takes the shader off
+    bool alternate = false; // the screen's ALTERNATE, a tap: `alternate_word` (the help always names it)
+    ButtonGuideWord alternate_word = ButtonGuideWord::ok;
+    bool over = false;      // QUICK MENU over something: it closes to that, not to the game
+};
+
+enum class ButtonGuideGlyph
+{
+    none,
+    mouse_left,    // a mouse with its left button lit
+    mouse_wheel,   // ...its wheel
+    mouse_right,   // ...its right button (nothing uses it yet)
+};
+
 
 struct ButtonGuideItem
 {

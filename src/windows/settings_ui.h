@@ -31,6 +31,9 @@ constexpr uint32_t SETTINGS_UI_KEY_MAX = 128;
 // (an integer's +, a slider) that changes its own value at once.
 constexpr uint32_t SETTINGS_UI_EDITS_MAX = 2;
 
+// RESET held is RESET ALL (Andrés, 2026-12-04): every row of what's shown, in one frame.
+constexpr uint32_t SETTINGS_UI_RESETS_MAX = 64;
+
 struct SettingsUiEditEntry
 {
     SettingLayer     scope  = SettingLayer::global;
@@ -45,6 +48,10 @@ struct SettingsUiEdit
 {
     uint32_t            count = 0;
     SettingsUiEditEntry entries[SETTINGS_UI_EDITS_MAX] = {};
+    // RESET ALL: these keys go back to the layer below, at `reset_scope`.
+    uint32_t            reset_count = 0;
+    SettingLayer        reset_scope = SettingLayer::global;
+    char                reset_keys[SETTINGS_UI_RESETS_MAX][SETTINGS_UI_KEY_MAX] = {};
 };
 
 // Which layer edits go to: SettingLayer::global, ::core or ::game.
@@ -64,6 +71,14 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit);
 
 // Adds an edit made by something other than a row (a button).
 void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action);
+
+// RESET ALL's: `key` back to the layer below at `scope` (a full list ignores more).
+void settings_ui_add_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key);
+
+// The UI actions RESET (a tap: the focused row) and RESET held (RESET ALL: every
+// row with a value here) for this frame's rows, in the window that has the keys'
+// focus (app_input.cpp sets it each frame).
+void settings_ui_set_reset(bool row, bool all);
 
 // One setting's row. `hint` is shown in an empty path field (e.g. the
 // default folder); may be nullptr. Returns true if the user changed the

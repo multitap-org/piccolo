@@ -144,9 +144,13 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         {
             add_pages(items, &count, names);
         }
-        if (facts->no_shader && held)
+        if (facts->no_shader)
         {
-            add_key(items, &count, names->original, ButtonGuideWord::no_shader, true);
+            add_key(items, &count, names->reset, ButtonGuideWord::no_shader, false);
+        }
+        if (facts->alternate)
+        {
+            add_key(items, &count, names->original, facts->alternate_word, false);
         }
         break;
     case ButtonGuidePlace::adjust_panel:
@@ -164,7 +168,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         if (facts->original)
         {
-            add_key(items, &count, names->original, ButtonGuideWord::original, true);
+            add_key(items, &count, names->original, facts->defaults ? ButtonGuideWord::defaults : ButtonGuideWord::original, true);
         }
         if (!facts->reset_all)
         {
@@ -172,7 +176,8 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         for (uint32_t i = 1; i < count; i++)
         {
-            items[i].extra = items[i].word == ButtonGuideWord::original || items[i].word == ButtonGuideWord::reset;
+            items[i].extra = items[i].word == ButtonGuideWord::original || items[i].word == ButtonGuideWord::defaults ||
+                             items[i].word == ButtonGuideWord::reset;
         }
         if (held || !facts->page_up)
         {
@@ -185,6 +190,10 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
                 : facts->home ? ButtonGuideWord::ok
                               : ButtonGuideWord::open,
                 false);
+        if (facts->alternate)
+        {
+            add_key(items, &count, names->original, facts->alternate_word, false);   // the menu bar, the phone's ☰
+        }
         break;
     case ButtonGuidePlace::menu_bar_game:
         add_key(items, &count, names->accept, ButtonGuideWord::open, false);

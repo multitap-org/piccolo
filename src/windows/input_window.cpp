@@ -37,7 +37,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
     Str::input_action_gun_select,
     Str::input_action_ui_up, Str::input_action_ui_down, Str::input_action_ui_left, Str::input_action_ui_right,
     Str::input_action_ui_accept, Str::input_action_ui_back, Str::input_action_ui_page_left,
-    Str::input_action_ui_page_right, Str::input_action_ui_open_menu,
+    Str::input_action_ui_page_right, Str::input_action_ui_alternate, Str::input_action_ui_reset,
     Str::input_action_hotkey_enable, Str::input_action_hotkey_menu, Str::input_action_hotkey_quick_menu,
     Str::input_action_hotkey_save_state, Str::input_action_hotkey_load_state, Str::input_action_hotkey_fast_forward,
     Str::input_action_hotkey_grab_mouse, Str::input_action_hotkey_ports, Str::input_action_hotkey_pause,
@@ -1238,7 +1238,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             if (retro_ui_begin_tab("interface", piccolo_text(strings, Str::input_section_interface), target == 1))
             {
                 window->tab = 1;
-                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_open_menu, Str::input_column_action,
+                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_alternate, Str::input_column_action,
                               label_width, action);
                 retro_ui_end_tab();
             }

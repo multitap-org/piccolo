@@ -76,6 +76,7 @@ struct CoreOptionsUiAction
 {
     bool        set = false;      // `key` = `value` at the edited layer
     bool        reset = false;    // RESET: `key` leaves the edited layer
+    bool        reset_all = false;   // RESET held (RESET ALL): every option leaves the edited layer
     const char* key = nullptr;    // the running core's (LibretroOption)
     const char* value = nullptr;
 };

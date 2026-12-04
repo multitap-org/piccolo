@@ -490,6 +490,28 @@ static void watch_from_start(DvrWidget* widget, CoreRewind* rewind, uint64_t now
     core_rewind_dvr_set_playing(rewind, true);
 }
 
+// ALTERNATE on a pad: plays from where it is, in both modes (Andrés, 2026-12-04).
+static void play_here(DvrWidget* widget, CoreRewind* rewind, uint64_t now_ms)
+{
+    SDL_Log("DVR: PLAY, frame %llu", static_cast<unsigned long long>(cursor_of(rewind)));
+    if (scrubbing(rewind))
+    {
+        set_play_direction(widget, rewind, 1, now_ms);
+        return;
+    }
+    core_rewind_dvr_set_playing(rewind, true);
+}
+
+// L held: to the start of what's recorded (of the one looked at); playing or not stays.
+static void to_start(CoreRewind* rewind)
+{
+    CoreRewindPosition position = {};
+    core_rewind_dvr_position(rewind, &position);
+    core_rewind_dvr_seek(rewind, position.oldest);
+    SDL_Log("DVR: TO THE START, frame %llu -> %llu", static_cast<unsigned long long>(position.cursor),
+            static_cast<unsigned long long>(cursor_of(rewind)));
+}
+
 // `action` (WATCH REPLAY or a way out) is held by `by`, or nothing is (none):
 // it happens once held long enough, letting go before does nothing. Returns
 // when FORK FROM HERE happened (0: it did not).
@@ -687,7 +709,7 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
         return 0;
     }
     // Which the hints name: the keyboard if a key did something, else the pads.
-    for (uint32_t a = static_cast<uint32_t>(InputAction::ui_up); a <= static_cast<uint32_t>(InputAction::ui_open_menu); a++)
+    for (uint32_t a = static_cast<uint32_t>(InputAction::ui_up); a <= static_cast<uint32_t>(InputAction::ui_alternate); a++)
     {
         if (frame->keyboard_pressed[a])
         {
@@ -709,10 +731,10 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
         return 0;
     }
     // The holds. Only a press in here starts one (the button that opened the
-    // DVR may still be down). The keyboard's open-menu key (F10) isn't WATCH
-    // REPLAY: Space is (dvr_widget_apply).
-    bool watch_press = pressed(frame, InputAction::ui_open_menu) &&
-                       !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)];
+    // DVR may still be down). A pad's ALTERNATE plays or pauses from here (a
+    // tap); the keyboard's (F10) does nothing: Space is WATCH REPLAY (dvr_widget_apply).
+    bool alternate_press = pressed(frame, InputAction::ui_alternate) &&
+                           !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_alternate)];
     bool by_buttons = widget->hold_by == DvrHoldBy::buttons;
     DvrViewAction out = DvrViewAction::none;
     if (pressed(frame, InputAction::ui_accept) ||
@@ -725,13 +747,13 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
     {
         out = DvrViewAction::resume_game;
     }
-    else if (watch_press && moving(widget, rewind))
+    else if (alternate_press && moving(widget, rewind))
     {
-        pause_replay(widget, rewind, now_ms);   // (a press: the same one doesn't hold)
+        pause_replay(widget, rewind, now_ms);
     }
-    else if (watch_press || (held(frame, InputAction::ui_open_menu) && widget->hold == DvrViewAction::watch && by_buttons))
+    else if (alternate_press)
     {
-        out = DvrViewAction::watch;
+        play_here(widget, rewind, now_ms);
     }
     uint64_t forked_ms = hold(widget, rewind, out, DvrHoldBy::buttons, now_ms);
     if (!widget->open)
@@ -749,6 +771,17 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
     if (pressed(frame, InputAction::ui_page_left))
     {
         jump(widget, rewind, -1, now_ms);
+        widget->start_since_ms = now_ms == 0 ? 1 : now_ms;
+    }
+    // L held: to the start (Andrés, 2026-12-04); a tap is the jump above.
+    if (!held(frame, InputAction::ui_page_left))
+    {
+        widget->start_since_ms = 0;
+    }
+    else if (widget->start_since_ms != 0 && now_ms - widget->start_since_ms >= DVR_HOLD_MS)
+    {
+        widget->start_since_ms = 0;
+        to_start(rewind);
     }
     if (pressed(frame, InputAction::ui_page_right))
     {
@@ -961,12 +994,12 @@ void dvr_widget_name_keys(DvrWidget* widget, const InputSystem* input, const Inp
                               sizeof(widget->key_back));
     if (widget->keyboard)
     {
-        // WATCH REPLAY on the keyboard is Space, not the open-menu key (dvr_widget_draw).
+        // WATCH REPLAY on the keyboard is Space, not ALTERNATE's key (dvr_widget_draw).
         std::snprintf(widget->key_watch, sizeof(widget->key_watch), "SPACE");
     }
     else
     {
-        input_window_action_label(input, sdl, layouts, controller, InputAction::ui_open_menu, widget->key_watch,
+        input_window_action_label(input, sdl, layouts, controller, InputAction::ui_alternate, widget->key_watch,
                                   sizeof(widget->key_watch));
     }
     char left[32] = {};
@@ -1101,7 +1134,10 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     std::snprintf(widget->fork_key, sizeof(widget->fork_key), hold_key, named(widget->key_accept, "B"));
     // (The keyboard's back isn't held.)
     std::snprintf(widget->resume_key, sizeof(widget->resume_key), widget->keyboard ? "%s" : hold_key, named(widget->key_back, "A"));
-    std::snprintf(widget->watch_key, sizeof(widget->watch_key), is_moving ? "%s" : hold_key, named(widget->key_watch, "Y"));
+    // A pad's ALTERNATE is a tap (PLAY / PAUSE); the keyboard's Space holds for WATCH REPLAY.
+    bool pad_plays = by_buttons && !widget->keyboard;
+    std::snprintf(widget->watch_key, sizeof(widget->watch_key), is_moving || pad_plays ? "%s" : hold_key,
+                  named(widget->key_watch, "Y"));
     std::snprintf(widget->speed_key, sizeof(widget->speed_key), hold_key, "\xE2\x97\x80 \xE2\x96\xB6");   // ◀ ▶
     std::snprintf(widget->hold_fork, sizeof(widget->hold_fork), hold_button, piccolo_text(strings, Str::dvr_fork_here));
     std::snprintf(widget->hold_resume, sizeof(widget->hold_resume), hold_button, piccolo_text(strings, Str::dvr_resume_game));
@@ -1144,11 +1180,11 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     add_hint(view, 1, {.key = widget->fork_key,
                        .label = touch ? widget->hold_fork : piccolo_text(strings, Str::dvr_fork_here), .hold = true,
                        .fill = view->fork_fill, .action = DvrViewAction::fork_here});
-    const char* watch_words = piccolo_text(strings, is_moving ? Str::dvr_pause : Str::dvr_watch);
+    const char* watch_words = piccolo_text(strings, is_moving ? Str::dvr_pause : pad_plays ? Str::dvr_play : Str::dvr_watch);
     float watch_fill = hold_fill(widget, DvrViewAction::watch, now_ms);
     DvrViewAction watch_action = is_moving ? DvrViewAction::pause : DvrViewAction::watch;
     add_hint(view, 1, {.key = widget->watch_key, .label = touch && !is_moving ? widget->hold_watch : watch_words, .lit = is_moving,
-                       .hold = !is_moving, .fill = watch_fill, .action = watch_action});
+                       .hold = !is_moving && !pad_plays, .fill = watch_fill, .action = watch_action});
 
     // The phone's LEGEND: what moves, then the three holds.
     view->legend_touch = !by_buttons;
@@ -1183,7 +1219,7 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     }
     const char* hold_word = piccolo_text(strings, Str::dvr_legend_hold);
     const char* watch_touch = is_moving ? "" : hold_word;   // PAUSE is pressed
-    view->legend_holds[0] = {.key = by_buttons ? widget->watch_key : watch_touch, .label = watch_words, .hold = !is_moving,
+    view->legend_holds[0] = {.key = by_buttons ? widget->watch_key : watch_touch, .label = watch_words, .hold = !is_moving && !pad_plays,
                              .fill = watch_fill, .action = watch_action};
     view->legend_holds[1] = {.key = by_buttons ? widget->fork_key : hold_word, .label = piccolo_text(strings, Str::dvr_fork_here),
                              .hold = true, .fill = view->fork_fill, .action = DvrViewAction::fork_here};

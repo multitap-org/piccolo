@@ -28,6 +28,7 @@
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_window.h"
+#include "settings_ui.h"
 #include "settings.h"
 #include "text_input.h"
 #include "ui_mode.h"
@@ -148,9 +149,9 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
             app->input_state.ui_keys_down[i] = down;
         }
     }
-    // BACK (RetroPad B), the one rule (ui_mode.h): a tap closes an open list,
-    // else goes up a page in what is on top; held (or SELECT by itself), HOLD
-    // TO CLOSE WINDOW, it closes what is on top.
+    // CANCEL (ui_back; the east face button, RetroPad A), the one rule
+    // (ui_mode.h): a tap closes an open list, else goes up a page in what is on
+    // top; held (or SELECT by itself), HOLD TO CLOSE WINDOW, it closes what is on top.
     uint32_t back = static_cast<uint32_t>(InputAction::ui_back);
     bool back_down = ui_up && frame->gamepad_held[back];
     bool hold_down = ui_up && (back_down || frame->gamepad_enable_alone);
@@ -185,58 +186,79 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     }
     app->input_state.ui_back_down = back_down;
 
-    // FILE MANAGER on top: Y on a gamepad (OPEN MENU's button, which does
-    // nothing over a window) marks the entry with the focus (Andrés,
-    // 2026-12-01: pad-mark). The keyboard's F10 stays the menu bar's.
-    if (ui_up && ui_top(&app->ui) == UiLayer::share &&
-        frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)] &&
-        !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
+    // RESET and ALTERNATE (input_bindings.h; Andrés, 2026-12-04), from any
+    // controller in the interface; the keyboard's not while text is typed (its
+    // keys are the text's then). RESET: a tap resets the focused row, held it's
+    // RESET ALL. ALTERNATE: the screen's secondary action.
+    bool typing = ui_toolkit_wants_text();
+    uint32_t reset_index = static_cast<uint32_t>(InputAction::ui_reset);
+    uint32_t alternate_index = static_cast<uint32_t>(InputAction::ui_alternate);
+    bool reset_down = ui_up && (frame->gamepad_held[reset_index] || (!typing && frame->held[reset_index]));
+    InputTapHoldEvent reset_event =
+        input_tap_hold_update(&app->input_state.ui_reset_button, reset_down, now, INPUT_LONG_PRESS_MS);
+    bool reset_tap = reset_event == InputTapHoldEvent::tap;
+    bool reset_all = reset_event == InputTapHoldEvent::hold;
+    bool alternate_pressed = ui_up && frame->pressed[alternate_index] && (!typing || !frame->keyboard_pressed[alternate_index]);
+    bool alternate_held = ui_up && (frame->gamepad_held[alternate_index] || (!typing && frame->held[alternate_index]));
+    app->input_state.ui_reset_tap = reset_tap;
+    app->input_state.ui_reset_all = reset_all;
+    app->input_state.ui_alternate_pressed = alternate_pressed;
+    app->input_state.ui_alternate_held = alternate_held;
+
+    // SHARE on top: ALTERNATE marks the entry with the focus (Andrés, 2026-12-01: pad-mark).
+    if (ui_top(&app->ui) == UiLayer::share && alternate_pressed)
     {
         app->share.pad_mark = true;
     }
-    // IMAGE SETTINGS on top: OPEN MENU's button held shows the original
-    // picture; there and in PARAMETERS the RetroPad's X puts what has the focus back.
+    // IMAGE SETTINGS and PARAMETERS on top: ALTERNATE held shows the picture
+    // before the changes; RESET puts the focused row back, held all of them.
     bool panel_up = ui_up && !ui_toolkit_has_popup();
     bool image_up = panel_up && ui_top(&app->ui) == UiLayer::image_settings;
     bool params_up = panel_up && ui_top(&app->ui) == UiLayer::shader_params;
-    // QUICK MENU: the same button held on PRESET (PICTURE > SHADERS) takes the shader off.
-    bool west_before = app->modes.quick_menu.pad_clear;
-    app->modes.quick_menu.pad_clear = ui_up && quick_menu_up(app) &&
-                                      frame->gamepad_held[static_cast<uint32_t>(InputAction::ui_open_menu)];
-    app->modes.quick_menu.pad_alternate = app->modes.quick_menu.pad_clear && !west_before;
-    // ...named in PRESET's help as the pad that drives names it (none: the help names no button).
-    const ButtonGuide* guide = &app->input_state.button_guide;
-    char* clear_button = app->modes.quick_menu.clear_button;
-    clear_button[0] = '\0';
-    if (quick_menu_up(app) && guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
-        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
-    {
-        guide_name(app, static_cast<uint32_t>(guide->gamepad), InputAction::ui_open_menu, false, clear_button);
-    }
     AdjustPanel* image = &app->settings_state.settings_window.image;
     AdjustPanel* params = &app->modes.params.panel;
-    image->pad_original = image_up && frame->gamepad_held[static_cast<uint32_t>(InputAction::ui_open_menu)];
-    bool reset = false;
-    for (size_t c = 0; (image_up || params_up) && c < app->input.controllers.size(); c++)
+    image->pad_compare = image_up && alternate_held;
+    params->pad_compare = params_up && alternate_held;
+    image->pad_reset = image_up && reset_tap;
+    params->pad_reset = params_up && reset_tap;
+    image->pad_reset_all = image_up && reset_all;
+    params->pad_reset_all = params_up && reset_all;
+    // QUICK MENU: RESET on its rows (PRESET: NONE), ALTERNATE on INVITE's link.
+    QuickMenu* quick = &app->modes.quick_menu;
+    bool quick_up = ui_up && quick_menu_up(app);
+    quick->reset_row = quick_up && reset_tap;
+    quick->reset_all = quick_up && reset_all;
+    quick->pad_alternate = quick_up && alternate_pressed;
+    // ...RESET named in PRESET's help as the pad that drives names it (none: the help names no button).
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    quick->reset_button[0] = '\0';
+    if (quick_up && guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
     {
-        uint32_t pad_x = static_cast<uint32_t>(InputAction::pad_x);
-        reset = reset || (drives_ui(app, static_cast<int32_t>(c)) && app->input.controllers[c].held_last[pad_x]);
+        guide_name(app, static_cast<uint32_t>(guide->gamepad), InputAction::ui_reset, false, quick->reset_button);
     }
-    bool reset_now = reset && !app->input_state.panel_reset_down;
-    image->pad_reset = image_up && reset_now;
-    params->pad_reset = params_up && reset_now;
-    app->input_state.panel_reset_down = reset;
+    // The windows' settings rows (SETTINGS, INPUT...): the same, in the window that has the focus.
+    bool rows_up = ui_up && !quick_up && !image_up && !params_up;
+    settings_ui_set_reset(rows_up && reset_tap, rows_up && reset_all);
 
-    // OPEN MENU (Y on a gamepad, START too on a RetroPad device): the menu
-    // bar's first menu, when the bar is up and nothing else is open on top of it.
-    // Not for the START that just joined a port.
+    // ALTERNATE on the desktop's menu bar: its first menu, when the bar is up
+    // and nothing else is open on top of it. Not for the START that just joined a port.
     bool bar_alone = ui_top(&app->ui) == UiLayer::main_menu && !ui_toolkit_has_popup();
-    if (bar_alone && frame->joined_port == INPUT_NO_PORT && frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
+    if (bar_alone && frame->joined_port == INPUT_NO_PORT && alternate_pressed && !app->phone_ui)
     {
         app->menus.open_first_menu = true;
     }
+    // ...on the phone's HOME it opens ☰ (as its button does).
+    MobileHome* home = &app->input_state.mobile_home;
+    if (bar_alone && app->phone_ui && !game_running(app) && !home->menu_open && frame->joined_port == INPUT_NO_PORT &&
+        alternate_pressed)
+    {
+        MobileHomeAction open = {};
+        open.open_menu = true;
+        mobile_home_apply(home, &open);
+    }
     // The CONTINUE card, while nothing covers it: the directions move its
-    // focus (buttons, the shelf's tiles or the list's rows), A / Enter presses
+    // focus (buttons, the shelf's tiles or the list's rows), ACCEPT / Enter presses
     // the button (RESUME over a newer save: held) or chooses the tile that has it.
     if (bar_alone && !app->phone_ui && frame->joined_port == INPUT_NO_PORT && !ui_toolkit_wants_text() &&
         continue_card_active(app) && app->continue_panel.preview != ContinuePreview::phone)
@@ -593,7 +615,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         const AdjustPanel* panel = adjust_panel_shown(app);
         state->place = ButtonGuidePlace::adjust_panel;
-        state->facts.original = adjust_panel_is_image(app);
+        state->facts.original = true;   // ALTERNATE held compares
+        state->facts.defaults = !adjust_panel_is_image(app);
         state->facts.reset_all = panel->reset_focused;
     }
     else if (top == UiLayer::main_menu)
@@ -603,6 +626,19 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         state->place = sidebar              ? ButtonGuidePlace::window
                        : game_running(app) ? ButtonGuidePlace::menu_bar_game
                                            : ButtonGuidePlace::menu_bar;
+    }
+    // ALTERNATE, named where it does something (Andrés, 2026-12-04): the desktop's
+    // menu bar, the phone's ☰ from HOME, SHARE's mark.
+    bool bar = state->place == ButtonGuidePlace::menu_bar || state->place == ButtonGuidePlace::menu_bar_game;
+    if (bar && top == UiLayer::main_menu)
+    {
+        state->facts.alternate = true;
+        state->facts.alternate_word = ButtonGuideWord::menu;
+    }
+    else if (top == UiLayer::share && state->place == ButtonGuidePlace::window)
+    {
+        state->facts.alternate = true;
+        state->facts.alternate_word = ButtonGuideWord::mark;
     }
     state->facts.home = app->phone_ui;
     state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;
@@ -631,11 +667,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     guide_name(app, index, InputAction::ui_back, keyboard, state->names.back);
     guide_name(app, index, InputAction::ui_page_left, keyboard, state->names.page_left);
     guide_name(app, index, InputAction::ui_page_right, keyboard, state->names.page_right);
-    if (!keyboard)
-    {
-        guide_name(app, index, InputAction::ui_open_menu, false, state->names.original);
-        guide_name(app, index, InputAction::pad_x, false, state->names.reset);
-    }
+    guide_name(app, index, InputAction::ui_alternate, keyboard, state->names.original);
+    guide_name(app, index, InputAction::ui_reset, keyboard, state->names.reset);
 }
 
 // --- The controllers, once per loop -----------------------------------------
@@ -839,7 +872,7 @@ void app_update_input(App* app)
     bool board_was_open = ui_top(&app->ui) == UiLayer::ports;
     if (board_was_open)
     {
-        ports_widget_board_update(&app->input_state.ports_widget, &app->input);
+        ports_widget_board_update(&app->input_state.ports_widget, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
     }
     // Without a game, the PORTS setting's: a pad joining at the menu (START)
     // makes the tabs rise too, as in a game (Andrés: that's what shows a join).

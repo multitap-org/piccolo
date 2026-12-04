@@ -83,11 +83,30 @@ static void test_items()
     ButtonGuideFacts on_preset;
     on_preset.no_shader = true;
     ButtonGuideNames with_y = xbox;
-    std::snprintf(with_y.original, sizeof(with_y.original), "Y");
+    std::snprintf(with_y.original, sizeof(with_y.original), "X");
+    std::snprintf(with_y.reset, sizeof(with_y.reset), "Y");
     count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::quick_menu, &on_preset, items);
-    check(count > 0 && items[count - 1].word == ButtonGuideWord::no_shader && items[count - 1].hold, "PRESET: hold for no shader");
+    check(count > 0 && items[count - 1].word == ButtonGuideWord::no_shader && !items[count - 1].hold &&
+              std::strcmp(items[count - 1].keys[0], "Y") == 0,
+          "PRESET: RESET's button, a tap, for no shader");
     count = button_guide_items(ButtonGuideDriver::keyboard, &with_y, ButtonGuidePlace::quick_menu, &on_preset, items);
-    check(items[count - 1].word != ButtonGuideWord::no_shader, "... a gamepad's only");
+    check(items[count - 1].word == ButtonGuideWord::no_shader, "... the keyboard's RESET too");
+    ButtonGuideFacts on_bar;
+    on_bar.alternate = true;
+    on_bar.alternate_word = ButtonGuideWord::menu;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::menu_bar, &on_bar, items);
+    check(count == 2 && items[1].word == ButtonGuideWord::menu && std::strcmp(items[1].keys[0], "X") == 0,
+          "the menu bar: ALTERNATE named, MENU");
+    ButtonGuideFacts params;
+    params.original = true;
+    params.defaults = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::adjust_panel, &params, items);
+    bool defaults = false;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        defaults = defaults || (items[i].word == ButtonGuideWord::defaults && items[i].hold);
+    }
+    check(defaults, "PARAMETERS: ALTERNATE held, DEFAULTS");
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
     check(count == 2 && items[1].word == ButtonGuideWord::game && items[1].hold, "QUICK MENU: held, the game");
     plain.opens = true;

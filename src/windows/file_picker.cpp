@@ -227,11 +227,13 @@ void file_picker_on_page(FilePicker* picker)
     show_page(picker, FilePickerPage::files);
 }
 
+// On a page and on the desktop's window alike, a tap of the pad's CANCEL goes up a
+// folder (Andrés, 2026-12-04); a page's other pages go back to its files.
 bool file_picker_has_back(const FilePicker* picker)
 {
-    if (!picker->on_page || picker->page != FilePickerPage::files)
+    if (picker->on_page && picker->page != FilePickerPage::files)
     {
-        return picker->on_page;
+        return true;
     }
     char parent[LIBRETRO_PATH_MAX];
     std::snprintf(parent, sizeof(parent), "%s", picker->directory);
@@ -245,7 +247,7 @@ bool file_picker_back(FilePicker* picker)
     {
         return false;
     }
-    if (picker->page != FilePickerPage::files)
+    if (picker->on_page && picker->page != FilePickerPage::files)
     {
         show_page(picker, FilePickerPage::files);
         return true;

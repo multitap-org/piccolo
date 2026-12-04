@@ -129,7 +129,7 @@ static void draw_root_combo(const SharePane* pane, const std::vector<NetShareEnt
 
 // The folders and files of a pane (its name and combos are drawn before).
 // What was pressed goes into `action` (the browser moves in apply).
-// Y on a gamepad over the entry just drawn: it's marked or unmarked (inside
+// ALTERNATE over the entry just drawn: it's marked or unmarked (inside
 // a shared folder: the shared folders themselves can't be picked).
 static void pad_mark(const SharePane* pane, size_t index, bool mark, FileManagerWindowPaneAction* action)
 {
@@ -666,7 +666,7 @@ static void draw_conflict(const ShareBrowser* browser, const Localization* strin
     retro_ui_text_wrapped(piccolo_text(strings, Str::share_replace_text));
     retro_ui_dim_text_wrapped_at(first->to.c_str(), 0.0f);
     retro_ui_spacing();
-    // Escape (B on a gamepad) skips them all: nothing is replaced unasked.
+    // Escape (a pad's CANCEL) skips them all: nothing is replaced unasked.
     bool skip_all = retro_ui_key_pressed(RetroUiKey::escape, true);
     char all[64] = {};
     std::snprintf(all, sizeof(all), piccolo_text(strings, Str::share_replace_all), static_cast<unsigned>(browser->conflicts.size()));
@@ -760,30 +760,31 @@ void file_manager_window_draw_delete(const ShareBrowser* browser, const char* de
     std::snprintf(where, sizeof(where), "%s. %s", device, piccolo_text(strings, Str::fm_delete_gone));
     retro_ui_text_wrapped(where);
     retro_ui_spacing();
-    // NO is the default: Enter and Escape (A and B on a pad) say NO; YES
-    // only by its button.
-    bool no = retro_ui_key_pressed(RetroUiKey::escape, false) || retro_ui_key_pressed(RetroUiKey::enter, false);
+    // NO comes first, so it has the focus when the question opens: Enter (a
+    // pad's ACCEPT) answers the button that has the focus, never NO by itself
+    // (Andrés, 2026-12-04); Escape is NO.
+    bool no = retro_ui_key_pressed(RetroUiKey::escape, false);
     if (retro_ui_page_mode())
     {
         RetroUiModalButton buttons[2] = {};
-        buttons[0].id = "yes";
-        buttons[0].label = piccolo_text(strings, Str::fm_yes);
-        buttons[1].id = "no";
-        buttons[1].label = piccolo_text(strings, Str::fm_no);
+        buttons[0].id = "no";
+        buttons[0].label = piccolo_text(strings, Str::fm_no);
+        buttons[1].id = "yes";
+        buttons[1].label = piccolo_text(strings, Str::fm_yes);
         int32_t pressed = retro_ui_modal_buttons(buttons, 2);
-        action->delete_yes = action->delete_yes || pressed == 0;
-        no = no || pressed == 1;
+        action->delete_yes = action->delete_yes || pressed == 1;
+        no = no || pressed == 0;
     }
     else
     {
-        if (retro_ui_button(piccolo_text(strings, Str::fm_yes)))
-        {
-            action->delete_yes = true;
-        }
-        retro_ui_same_line();
         if (retro_ui_button(piccolo_text(strings, Str::fm_no)))
         {
             no = true;
+        }
+        retro_ui_same_line();
+        if (retro_ui_button(piccolo_text(strings, Str::fm_yes)))
+        {
+            action->delete_yes = true;
         }
     }
     if (no && !action->delete_yes)

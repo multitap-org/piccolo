@@ -31,14 +31,14 @@
 // (2026-12-03): SCOPE (CORE, FOLDER or GAME; shared by all that opens from the
 // tab), and two sublists (2026-12-04), SETTINGS (FILTER, SCALING, ADVANCED:
 // IMAGE SETTINGS) and SHADERS (PRESET, PARAMETERS, GEOMETRY SETTINGS and COLOR
-// SETTINGS, each ENABLED or DISABLED). On a gamepad, Y held on
-// PRESET leaves the scope without shaders. A row's values are a list in its
+// SETTINGS, each ENABLED or DISABLED). RESET on PRESET leaves the scope
+// without shaders. A row's values are a list in its
 // place. Remapping, the preset browser and the rest stay in CORE
 // CONFIGURATION (GAME menu) until they have their own screens.
 //
 // Leaving it always resumes the game, however it closes (Andrés, 2026-12-02:
-// "salir del menú es un resume forzoso"): RESUME, BACK (Esc, B), X, a tap
-// beside it. The player's own pause (PAUSE) is lifted too; ui_mode.cpp does it.
+// "salir del menú es un resume forzoso"): RESUME, Escape, CANCEL held, its ✕,
+// a tap beside it. The player's own pause (PAUSE) is lifted too; ui_mode.cpp does it.
 //
 // SAVE STATES opens on the slot saved last. A press (A, Enter, a tap) on a
 // number only picks it, so a state is never overwritten by accident; A or
@@ -211,12 +211,14 @@ struct QuickMenu
     SettingLayer  shader_scope = SettingLayer::core;
     bool          shader_choose_scope = true;
     std::vector<QuickMenuPreset> presets;
-    bool          pad_clear = false;     // Y held on a gamepad (app_input.cpp, before the drawing)
-    bool          pad_alternate = false;   // ...and pressed this frame: the row's alternate action (INVITE's link: share)
+    // The UI actions this frame (app_input.cpp, before the drawing; Andrés, 2026-12-04):
+    bool          reset_row = false;     // RESET tapped: the focused row resets (PRESET: NONE)
+    bool          reset_all = false;     // RESET held: every row of the tab's list resets
+    bool          pad_alternate = false; // ALTERNATE pressed: the row's secondary action (INVITE's link: share)
     QrView        link_qr;               // INVITE's link as a QR
-    char          clear_button[32] = {};   // that button's name on the pad that drives ("": none drives; its help says no button)
+    InputHold     save_key_hold;         // S held over a used slot (SAVE STATES)
+    char          reset_button[32] = {};   // RESET's name on the pad that drives ("": none drives; PRESET's help names no button)
     bool          preset_focused = false;   // the focus was on PRESET at the last draw
-    InputHold     preset_hold;
     bool          config_used = false;   // something was changed: saved when it closes
     char          texts[QUICK_MENU_TEXTS][QUICK_MENU_TEXT_MAX] = {};
     uint32_t      text_count = 0;
