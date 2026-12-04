@@ -19,7 +19,9 @@
 #include "piccolo_window.h"
 #include "piccolo_settings.h"
 #include "ports_widget.h"
+#include "core_config_remap.h"
 #include "remap_prompt.h"
+#include "remap_wizard.h"
 #include "settings.h"
 #include "shader_check_view.h"
 #include "ui_toolkit.h"
@@ -66,6 +68,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return shader_check_asking(app) && game_may_ask(app, layer);
         case UiLayer::dvr:
             return app->game.dvr.open;
+        case UiLayer::remap_wizard:
+            return remap_wizard_open_now(&app->input_state.remap_wizard);
         case UiLayer::choose_shader:
             return app->shaders.picker.open;
         case UiLayer::settings_error:
@@ -145,6 +149,9 @@ static void layer_close(App* app, UiLayer layer)
             {
                 dvr_widget_close(&app->game.dvr, &app->game.rewind);   // BACK TO NOW
             }
+            break;
+        case UiLayer::remap_wizard:
+            remap_wizard_close(&app->input_state.remap_wizard, &app->input);   // nothing kept
             break;
         case UiLayer::choose_shader:
             app->shaders.picker.open = false;
@@ -313,6 +320,12 @@ void cancel_grabs(App* app)
         map_window_close(&app->input_state.map_window, &app->input);
     }
     macro_recorder_cancel(&app->modes.macro_recorder, &app->input);
+    // The remapper's wizard listening (Escape, BACK): it closes, nothing kept
+    // (it would listen again on its own otherwise).
+    if (remap_wizard_listening(&app->input_state.remap_wizard))
+    {
+        remap_wizard_close(&app->input_state.remap_wizard, &app->input);
+    }
     bind_capture_end(&app->input_state.bind_capture, &app->input);
     bind_capture_end(&app->modes.remap_capture, &app->input);
     input_capture_cancel(&app->input);
@@ -486,6 +499,34 @@ void app_open_core_config(App* app, uint32_t port, uint32_t controller)
     }
     app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the most specific layer in use
     ui_open(&app->ui, UiLayer::core_config);
+    ui_follow_changes(app);
+}
+
+// The remapper's wizard for a controller on a port (HOLD START TO REMAP's
+// REMAP, PORT MANAGER's START held, CONTROLS' BIND ALL, MENU > DEBUG): the
+// controls BIND ALL goes through, by the game's names. Over what is up.
+void app_open_remap_wizard(App* app, uint32_t port, uint32_t controller)
+{
+    if (!game_running(app) || app->session.host == nullptr || port >= INPUT_PORT_COUNT)
+    {
+        return;
+    }
+    std::vector<RemapControl> controls;
+    remap_port_controls(app->session.host, &app->strings, port, &controls);
+    std::vector<InputAction> actions;
+    remap_bind_all_actions(controls, &actions);
+    std::vector<std::string> labels;
+    for (size_t i = 0; i < actions.size(); i++)
+    {
+        labels.push_back(controls[i].label);   // (the actions are the controls' first ones, in order)
+    }
+    if (!remap_wizard_open(&app->input_state.remap_wizard, &app->input, controller, port, actions, labels, SDL_GetTicks()))
+    {
+        return;
+    }
+    SDL_Log("Remap wizard: %s on port %u, %u steps", input_controller_label(&app->input, controller).c_str(), port + 1,
+            static_cast<unsigned>(actions.size()));
+    ui_open(&app->ui, UiLayer::remap_wizard);
     ui_follow_changes(app);
 }
 

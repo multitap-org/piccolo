@@ -201,6 +201,23 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::open_dvr:
         app_open_widget(app, UiLayer::dvr);
         break;
+    case DebugWindowPress::open_remap_wizard:
+    {
+        // Port 1's first controller, else the first controller on any port.
+        bool opened = false;
+        for (uint32_t p = 0; p < INPUT_PORT_COUNT && !opened; p++)
+        {
+            for (size_t c = 0; c < app->input.controllers.size() && !opened; c++)
+            {
+                if (input_port_has(&app->input, p, static_cast<uint32_t>(c)))
+                {
+                    app_open_remap_wizard(app, p, static_cast<uint32_t>(c));
+                    opened = true;
+                }
+            }
+        }
+        break;
+    }
     case DebugWindowPress::measure_again:
         rewind_measure_start(app);
         break;

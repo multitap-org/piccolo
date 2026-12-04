@@ -4720,6 +4720,82 @@ msgctxt "remap_card_to_remap"
 msgid "TO REMAP"
 msgstr "PARA REMAPEAR"
 
+msgctxt "remap_wizard_title"
+msgid "REMAP CONTROLLER"
+msgstr "REMAPEAR CONTROL"
+
+msgctxt "remap_wizard_step"
+msgid "BUTTON %u OF %u: %s"
+msgstr "BOTÓN %u DE %u: %s"
+
+msgctxt "remap_wizard_press"
+msgid "PRESS THE BUTTON YOU WANT FOR %s"
+msgstr "PULSA EL BOTÓN QUE QUIERES PARA %s"
+
+msgctxt "remap_wizard_timed_out"
+msgid "NOTHING WAS PRESSED."
+msgstr "NO SE PULSÓ NADA."
+
+msgctxt "remap_wizard_now"
+msgid "NOW: %s"
+msgstr "AHORA: %s"
+
+msgctxt "remap_wizard_nothing"
+msgid "NOTHING"
+msgstr "NADA"
+
+msgctxt "remap_wizard_listening_help"
+msgid "Every button on this controller is taken as the answer. Escape or BACK closes; wait and the buttons below come back."
+msgstr "Cualquier botón de este control se toma como respuesta. Escape o ATRÁS cierra; espera y vuelven los botones de abajo."
+
+msgctxt "remap_wizard_listen"
+msgid "PRESS AGAIN"
+msgstr "PULSAR OTRA VEZ"
+
+msgctxt "remap_wizard_skip"
+msgid "SKIP"
+msgstr "SALTAR"
+
+msgctxt "remap_wizard_default"
+msgid "DEFAULT"
+msgstr "POR DEFECTO"
+
+msgctxt "remap_wizard_back"
+msgid "BACK"
+msgstr "ATRÁS"
+
+msgctxt "remap_wizard_close"
+msgid "CLOSE"
+msgstr "CERRAR"
+
+msgctxt "remap_wizard_close_hold"
+msgid "CLOSE (HOLD)"
+msgstr "CERRAR (MANTENER)"
+
+msgctxt "remap_wizard_done_title"
+msgid "ALL BUTTONS DONE"
+msgstr "TODOS LOS BOTONES LISTOS"
+
+msgctxt "remap_wizard_summary"
+msgid "%u CHANGED, %u SKIPPED, %u BACK TO DEFAULT."
+msgstr "%u CAMBIADOS, %u SALTADOS, %u POR DEFECTO."
+
+msgctxt "remap_wizard_scope_core"
+msgid "For every game of this core (CORE CONFIGURATION > CONTROLS > SCOPE)."
+msgstr "Para todos los juegos de este core (CONFIGURACIÓN DEL CORE > CONTROLES > ALCANCE)."
+
+msgctxt "remap_wizard_scope_game"
+msgid "For this game only (CORE CONFIGURATION > CONTROLS > SCOPE)."
+msgstr "Solo para este juego (CONFIGURACIÓN DEL CORE > CONTROLES > ALCANCE)."
+
+msgctxt "remap_wizard_keep"
+msgid "DONE"
+msgstr "LISTO"
+
+msgctxt "remap_wizard_kept"
+msgid "%s: REMAPPED"
+msgstr "%s: REMAPEADO"
+
 msgctxt "input_conflict_also"
 msgid "ALSO %s: both fire together. Bind one of them elsewhere."
 msgstr "TAMBIÉN %s: se activan juntos. Asigna uno de los dos a otro control."

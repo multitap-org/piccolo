@@ -6,6 +6,7 @@
 #include "core_config_remap.h"
 
 #include "core_config_editors.h"
+#include "remap_edit.h"
 
 // --- The controls the remap lists -------------------------------------------
 
@@ -136,14 +137,21 @@ static void device_controls(const LibretroHost* host, const Localization* string
 void remap_view_controls(const CoreConfigWindow* config, const LibretroHost* host, const Localization* strings,
                          std::vector<RemapControl>* controls)
 {
-    unsigned base = host->port_devices[config->remap_port] & RETRO_DEVICE_MASK;
+    remap_port_controls(host, strings, config->remap_port, controls);
+}
+
+// The same for any port (the remapper's wizard).
+void remap_port_controls(const LibretroHost* host, const Localization* strings, uint32_t port,
+                         std::vector<RemapControl>* controls)
+{
+    unsigned base = host->port_devices[port] & RETRO_DEVICE_MASK;
     if (base == RETRO_DEVICE_MOUSE || base == RETRO_DEVICE_LIGHTGUN)
     {
-        device_controls(host, strings, config->remap_port, base == RETRO_DEVICE_LIGHTGUN, controls);
+        device_controls(host, strings, port, base == RETRO_DEVICE_LIGHTGUN, controls);
     }
     else
     {
-        remap_controls(host, strings, config->remap_port, controls);
+        remap_controls(host, strings, port, controls);
     }
 }
 
@@ -172,11 +180,7 @@ static const InputComboBinding* combo_binding_of(const InputCoreProfile* profile
 // The remap being edited: the game's when it has its own, else the core's.
 InputCoreProfile* remap_profile(CoreConfigWindow* config, InputSystem* input)
 {
-    std::string id = input_controller_profile_id(input, config->remap_controller);
-    uint32_t device = input->port_devices[config->remap_port];
-    bool game_has = !input->game_name.empty() &&
-                    input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(), device, id) != nullptr;
-    return input_core_profile_for(input, input->core_name.c_str(), game_has ? input->game_name.c_str() : "", device, id);
+    return remap_edit_profile(input, config->remap_controller, config->remap_port);
 }
 
 // A combo's binding in the remap being edited (made if it has none).
@@ -202,27 +206,8 @@ static InputComboBinding* remap_combo_binding(CoreConfigWindow* config, InputSys
 // when it has none (switching to custom keeps the rest as it was).
 InputBindingOverride* remap_override(CoreConfigWindow* config, InputSystem* input, InputAction action)
 {
-    InputBindingSet effective = {};
-    input_effective_bindings(input, config->remap_controller, config->remap_port, &effective);
-    InputCoreProfile* profile = remap_profile(config, input);
-    profile->decided = true;
-    profile->custom = true;
     config->input_dirty = true;
-    for (size_t o = 0; o < profile->overrides.size(); o++)
-    {
-        if (profile->overrides[o].action == action)
-        {
-            return &profile->overrides[o];
-        }
-    }
-    InputBindingOverride change = {};
-    change.action = action;
-    for (uint32_t s = 0; s < INPUT_SOURCES_PER_ACTION; s++)
-    {
-        change.sources[s] = effective.sources[static_cast<uint32_t>(action)][s];
-    }
-    profile->overrides.push_back(change);
-    return &profile->overrides.back();
+    return remap_edit_override(input, config->remap_controller, config->remap_port, action);
 }
 
 // SCOPE: THIS CORE drops the game's own remap; THIS GAME starts as a copy of
@@ -320,23 +305,6 @@ void remap_start_capture(CoreConfigWindow* config, BindCapture* capture, InputSy
     }
     config->capture_combo.clear();
     bind_capture_start(capture, input, input->controllers[config->remap_controller].device_id, action, row, now_ms);
-}
-
-// BIND ALL over `actions`.
-void remap_start_bind_all(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
-                          const std::vector<InputAction>& actions)
-{
-    if (actions.empty())
-    {
-        return;
-    }
-    if (!capture->active)
-    {
-        config->capture_backup = *remap_profile(config, input);
-    }
-    config->capture_combo.clear();
-    bind_capture_start_all(capture, input, input->controllers[config->remap_controller].device_id, actions.data(),
-                           static_cast<uint32_t>(actions.size()), now_ms);
 }
 
 // SET / + on a combo's row.

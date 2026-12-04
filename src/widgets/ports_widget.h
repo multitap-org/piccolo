@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "input_bindings.h"
+#include "input_hold.h"
 #include "input_net.h"
 #include "localization.h"
 #include "ports_view.h"
@@ -52,6 +53,11 @@ struct PortsWidget
     uint64_t  board_summary[INPUT_PORT_COUNT] = {};   // the router as the board last drew it
     uint64_t  board_out_summary = 0;
     uint64_t  back_since_ms = 0;   // port 1's pad holds CANCEL since (0: not held): held, DEVICES closes
+    // START held (REMAP's button, INPUT_LONG_PRESS_MS) by a controller opens
+    // the remapper's wizard for it (Andrés, 2026-12-02): the app opens it
+    // and puts this back to -1.
+    std::vector<InputHold> remap_holds;   // per controller
+    int32_t   wizard_controller = -1;
 };
 
 // Every frame, after input_update. `port_count` 0 = none shown (piccolo gives
@@ -108,6 +114,10 @@ void ports_widget_close(PortsWidget* widget, InputSystem* input);
 // A tap of a pad's CANCEL does nothing there; held `close_ms` it closes
 // (Andrés, 2026-12-04). The keyboard's Escape closes it at once.
 void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms);
+
+// The port a controller is on as the board shows it (a move staged there
+// counts); -1: OUT.
+int32_t ports_widget_port_of(const PortsWidget* widget, const InputSystem* input, uint32_t controller);
 
 // DEVICES, above everything (what a mouse did on it goes to `action`).
 void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state, RetroUiFont* pixel_font, int32_t scale,

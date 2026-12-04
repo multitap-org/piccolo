@@ -521,11 +521,7 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
             }
             break;
         case CoreConfigPress::bind_all:
-            if (remap_ok)
-            {
-                remap_start_bind_all(config, capture, input, now_ms, action->bind_all_actions);
-            }
-            break;
+            break;   // the remapper's wizard (core_config_window_apply's request)
         case CoreConfigPress::use_retropad:
             if (remap_ok)
             {
@@ -628,6 +624,13 @@ CoreConfigRequest core_config_window_apply(CoreConfigWindow* config, BindCapture
         {
             macro_recorder_cancel(recorder, input);   // the macro editor closed while recording
         }
+    }
+    // BIND ALL: the remapper's wizard for this remap (Andrés, 2026-12-02),
+    // instead of a run of its own; a SET still waiting stops.
+    if (input != nullptr && action->press == CoreConfigPress::bind_all && remap_valid(config, input, host))
+    {
+        bind_capture_end(capture, input);
+        return CoreConfigRequest::remap_wizard;
     }
     return action->choose_shader ? CoreConfigRequest::choose_shader : CoreConfigRequest::none;
 }

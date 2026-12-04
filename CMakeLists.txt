@@ -237,6 +237,7 @@ set(PICCOLO_SOURCES
     src/widgets/quick_menu_pages.cpp
     src/widgets/quick_menu_remote.cpp
     src/widgets/remap_widget.cpp
+    src/widgets/remap_wizard_widget.cpp
     src/widgets/state_widget.cpp
     # net/: the network's piccolo side (processes without GUI)
     src/net/core_update_all.cpp
@@ -256,7 +257,9 @@ set(PICCOLO_SOURCES
     src/input/bind_capture.cpp
     src/input/macro_recorder.cpp
     src/input/map_result.cpp
+    src/input/remap_edit.cpp
     src/input/remap_prompt.cpp
+    src/input/remap_wizard.cpp
     src/input/touch_device.cpp
     # settings/: piccolo's settings and the other small files it keeps
     src/settings/continue_card.cpp
@@ -733,6 +736,12 @@ if(MULTITAP_BUILD_TESTS)
     # HOLD START TO REMAP's decision (its countdown, hold, answers, what keeping the RetroPad writes), no GUI and no SDL.
     piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap prompt: all checks passed")
+
+    # The remapper's wizard (its steps, listening, time-out, the UI actions, what it writes and in which scope), no GUI and no SDL.
+    piccolo_add_test(remap_wizard
+                     SOURCES tests/remap_wizard_test.cpp src/input/remap_wizard.cpp src/input/remap_edit.cpp
+                             src/input/bind_capture.cpp src/ui/button_names.cpp
+                     LIBS frontend_common retroui_font PASS "remap wizard: all checks passed")
 
     # The touch pad as a router device (plugging, AUTO hiding, the RetroPad handed over), no GUI and no SDL window.
     piccolo_add_test(touch_device SOURCES tests/touch_device_test.cpp src/input/touch_device.cpp

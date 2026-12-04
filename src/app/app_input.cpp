@@ -1014,7 +1014,7 @@ void app_update_input(App* app)
                                              : piccolo_settings_ports(&app->settings, 0);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, SDL_GetTicks());
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
-    // opens QUICK MENU on that controller's remap.
+    // opens the remapper's wizard for that controller (Andrés, 2026-12-02).
     RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),
                                                   ui_top(&app->ui) == UiLayer::none, app->remote.headless.on, SDL_GetTicks());
     if (remap.save && !app->files.input_config_path.empty())
@@ -1023,7 +1023,37 @@ void app_update_input(App* app)
     }
     if (remap.open_remap)
     {
-        app_open_core_config(app, remap.port, remap.controller);   // CONTROLS, that controller's remap
+        app_open_remap_wizard(app, remap.port, remap.controller);
+    }
+    // PORT MANAGER: a controller holding START opens the wizard for itself.
+    if (app->input_state.ports_widget.wizard_controller >= 0)
+    {
+        uint32_t controller = static_cast<uint32_t>(app->input_state.ports_widget.wizard_controller);
+        app->input_state.ports_widget.wizard_controller = -1;
+        int32_t port = ports_widget_port_of(&app->input_state.ports_widget, &app->input, controller);
+        if (port >= 0)
+        {
+            app_open_remap_wizard(app, static_cast<uint32_t>(port), controller);
+        }
+    }
+    // The remapper's wizard reads its controller itself (its own UI buttons,
+    // the listening); DONE writes input.cfg.
+    bool wizard_was_open = ui_top(&app->ui) == UiLayer::remap_wizard;
+    if (wizard_was_open)
+    {
+        remap_wizard_update(&app->input_state.remap_wizard, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
+    }
+    if (app->input_state.remap_wizard.kept)
+    {
+        app->input_state.remap_wizard.kept = false;
+        if (!app->files.input_config_path.empty())
+        {
+            save_input_config(app);
+        }
+        char kept[160] = {};
+        std::snprintf(kept, sizeof(kept), piccolo_text(&app->strings, Str::remap_wizard_kept),
+                      input_controller_label(&app->input, app->input_state.remap_wizard.controller).c_str());
+        set_status(app, kept);
     }
     // A pairing request's card (in GAME): START held opens its window (the
     // game pauses then, as for a request that opens it by itself).
@@ -1052,7 +1082,8 @@ void app_update_input(App* app)
     // DEVICES reads the pads itself: they don't drive the menus meanwhile, and
     // its BACK (Escape too) only closes it. The DVR the same.
     UiLayer top = ui_top(&app->ui);
-    bool board = board_was_open || dvr_was_open || top == UiLayer::ports || top == UiLayer::dvr;
+    bool board = board_was_open || dvr_was_open || wizard_was_open || top == UiLayer::ports || top == UiLayer::dvr ||
+                 top == UiLayer::remap_wizard;
     drive_ui_with_gamepads(app, &frame, ui_up && (!board || asking));   // the DVR's question is the toolkit's
     // Escape in the UI: back, at once (an open list or popup is the toolkit's:
     // it closes on the same key).
