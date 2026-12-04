@@ -1,0 +1,80 @@
+# Builds piccolo on macOS (Apple Silicon) the way linux.yml builds it on
+# Linux, and runs the tests: to see how far piccolo is from a Mac version
+# (Andrés, 2026-12-04; no Apple hardware yet). Nothing is uploaded, signed or
+# bundled. Findings: piccolo-agents docs/macos.md.
+#
+# The build keeps going past errors (ninja -k 0) so one run lists every file
+# that fails, and the tests run on whatever got built.
+name: macOS
+
+on:
+  push:
+    branches: [macos-ci]
+  workflow_dispatch:
+
+jobs:
+  macos:
+    name: macOS (Debug)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # linux.yml's list.
+      - name: Submodules
+        run: |
+          git submodule update --init --recursive --depth 1 \
+            deps/SDL deps/imgui deps/libretro-common deps/libsamplerate \
+            deps/gamemode deps/miniz deps/7zip deps/enet deps/monocypher deps/qrcodegen deps/beacon \
+            deps/piccolo-shaders deps/piccolo-shaders-legacy \
+            deps/common/hosts-common deps/common/multitap-net deps/common/frontends-common deps/common/retroui \
+            deps/libretro/host-libretro deps/libretro/frontend-libretro \
+            deps/libdatachannel
+          git submodule update --init --depth 1 deps/librashader
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --recursive --checkout --depth 1 deps/test-libretro
+
+      # Vulkan through MoltenVK (the loader finds its ICD in Homebrew's
+      # prefix); OpenSSL 3 for WebRTC; curl and the GL framework come with
+      # macOS.
+      - name: Packages
+        run: |
+          brew install ninja pkgconf vulkan-headers vulkan-loader molten-vk openssl@3
+          echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+          echo "VK_ICD_FILENAMES=$(brew --prefix molten-vk)/etc/vulkan/icd.d/MoltenVK_icd.json" >> "$GITHUB_ENV"
+
+      - name: Tools
+        run: |
+          sw_vers
+          clang --version
+          cmake --version
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DMULTITAP_WARNINGS_AS_ERRORS=OFF \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix)" \
+            -DMULTITAP_PICCOLO_DIR=
+
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cmake --build build -- -k 0 2>&1 | tee build.log
+
+      # Every failing file and the first errors, for docs/macos.md.
+      - name: Build summary
+        if: always()
+        run: |
+          echo "## Failed targets" >> "$GITHUB_STEP_SUMMARY"
+          grep '^FAILED' build.log | sort -u >> "$GITHUB_STEP_SUMMARY" || true
+          echo "## Errors" >> "$GITHUB_STEP_SUMMARY"
+          grep -E 'error:' build.log | sort | uniq -c | sort -rn | head -80 >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Test
+        if: always()
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Build result
+        if: steps.build.outcome != 'success'
+        run: exit 1
