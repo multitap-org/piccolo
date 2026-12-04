@@ -227,6 +227,7 @@ set(PICCOLO_SOURCES
     src/widgets/dvr_widget.cpp
     src/widgets/rotate_widget.cpp
     src/widgets/fps_meter.cpp
+    src/widgets/level_widget.cpp
     src/widgets/message_widget.cpp
     src/widgets/onscreen_pad.cpp
     src/widgets/ports_widget.cpp

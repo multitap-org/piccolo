@@ -4748,6 +4748,26 @@ msgctxt "input_action_hotkey_undo_load_state"
 msgid "UNDO LOAD STATE"
 msgstr "DESHACER CARGAR ESTADO"
 
+msgctxt "input_action_hotkey_volume_up"
+msgid "VOLUME UP"
+msgstr "SUBIR VOLUMEN"
+
+msgctxt "input_action_hotkey_volume_down"
+msgid "VOLUME DOWN"
+msgstr "BAJAR VOLUMEN"
+
+msgctxt "level_volume"
+msgid "VOLUME"
+msgstr "VOLUMEN"
+
+msgctxt "level_mute"
+msgid "MUTE"
+msgstr "SILENCIO"
+
+msgctxt "level_zoom"
+msgid "ZOOM"
+msgstr "ZOOM"
+
 msgctxt "quick_menu_config"
 msgid "CORE CONFIG"
 msgstr "CONFIG. CORE"
@@ -5544,10 +5564,6 @@ msgstr "Qué tan grandes se ven los menús y las ventanas. AUTO se ajusta a la v
 msgctxt "value_ui_size_auto"
 msgid "AUTO"
 msgstr "AUTO"
-
-msgctxt "status_ui_size"
-msgid "UI SIZE: %s"
-msgstr "TAMAÑO DE LA INTERFAZ: %s"
 
 msgctxt "guide_ok"
 msgid "OK"

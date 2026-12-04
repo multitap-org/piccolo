@@ -188,6 +188,8 @@ enum class DebugWindowPress
     sleigh_now,           // the December 25 sleigh crosses now (the snow must be falling)
     guide_next,           // the button guide as the next controller's (then the real one)
     snow_restart,         // the snow starts again from the sky
+    level_volume,         // the VOLUME widget, as after VOLUME UP / DOWN (nothing changed)
+    level_zoom,           // the ZOOM widget, as after Ctrl+= (nothing changed)
     continue_resume,      // the CONTINUE card, fake: RESUME
     continue_no_states,   // ... START, the core can't save states (a card and a fake shelf of games)
     continue_newer_save,  // ... RESTART / RESUME, the save file is newer

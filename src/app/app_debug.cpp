@@ -256,6 +256,12 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::card_undo_nothing:
         report_undo_load(app, false);
         break;
+    case DebugWindowPress::level_volume:
+        level_widget_show(&app->picture.levels, LevelKind::volume, SDL_GetTicks());
+        break;
+    case DebugWindowPress::level_zoom:
+        level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());
+        break;
     case DebugWindowPress::card_resumed:
         set_status(app, piccolo_text(&app->strings, Str::status_resumed));
         break;

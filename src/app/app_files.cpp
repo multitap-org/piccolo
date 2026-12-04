@@ -226,6 +226,7 @@ void update_settings_context(App* app)
     // The folder as the core options name it (core_options_store.h).
     const char* folder = app->game.game_name[0] != '\0' ? content_folder_name(app) : "";
     settings_set_context(&app->settings, app->game.core_name, app->game.game_name, folder);
+    level_widget_rebase(&app->picture.levels);   // its VOLUME isn't a change the player made
 }
 
 void save_core_options(App* app)

@@ -73,6 +73,32 @@ static void handle_rewind(App* app, const InputFrame* frame)
     }
 }
 
+// VOLUME UP / DOWN (hotkeys, nothing bound by default): piccolo's own volume
+// a step (10) up or down, where it's set (this game's, this core's or the
+// global one); up from MUTE lets the sound back. The VOLUME widget shows it
+// (at either end too).
+static void step_volume(App* app, int32_t direction)
+{
+    SettingLayer layer = SettingLayer::global;
+    settings_get(&app->settings, PICCOLO_AUDIO_VOLUME, &layer);
+    if (layer == SettingLayer::defaults)
+    {
+        layer = SettingLayer::global;
+    }
+    int32_t volume = settings_get_int(&app->settings, PICCOLO_AUDIO_VOLUME) + 10 * direction;
+    volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
+    bool changed = settings_set_int(&app->settings, layer, PICCOLO_AUDIO_VOLUME, volume);
+    if (direction > 0 && settings_get_bool(&app->settings, PICCOLO_AUDIO_MUTE))
+    {
+        changed = settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_AUDIO_MUTE, false) || changed;
+    }
+    if (changed)
+    {
+        save_settings(app);
+    }
+    level_widget_show(&app->picture.levels, LevelKind::volume, SDL_GetTicks());
+}
+
 // The hotkeys of this frame (input_bindings: the keyboard's F1 / F2 / F3 /
 // F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
 // without Shift in MAIN MENU).
@@ -114,6 +140,14 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_load_state)])
     {
         undo_load_from(app);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_volume_up)])
+    {
+        step_volume(app, 1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_volume_down)])
+    {
+        step_volume(app, -1);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_screenshot)])
     {
@@ -952,8 +986,8 @@ void app_update_input(App* app)
 // --- Events -----------------------------------------------------------------
 
 // UI SIZE from the keyboard, as a browser's zoom: Ctrl+= (or Ctrl++) a step
-// bigger, Ctrl+- a step smaller, Ctrl+0 back to AUTO; a short message says
-// where it is. Not while the game has the keyboard (its keys), nor on a phone
+// bigger, Ctrl+- a step smaller, Ctrl+0 back to AUTO; the ZOOM widget says
+// where it is (level_widget.h). Not while the game has the keyboard (its keys), nor on a phone
 // (its own scale). True when the key was this.
 static bool ui_size_key(App* app, const SDL_KeyboardEvent* key)
 {
@@ -989,19 +1023,7 @@ static bool ui_size_key(App* app, const SDL_KeyboardEvent* key)
     {
         save_settings(app);
     }
-    offset = piccolo_settings_ui_size_offset(&app->settings);
-    char value[16];
-    if (offset == 0)
-    {
-        std::snprintf(value, sizeof(value), "%s", piccolo_text(&app->strings, Str::value_ui_size_auto));
-    }
-    else
-    {
-        std::snprintf(value, sizeof(value), "%+d", static_cast<int>(offset));
-    }
-    char status[128];
-    std::snprintf(status, sizeof(status), piccolo_text(&app->strings, Str::status_ui_size), value);
-    set_status(app, status);
+    level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());   // at either end too
     return true;
 }
 
