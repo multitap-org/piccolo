@@ -26,6 +26,7 @@
 #include "snow_view.h"
 #include "state_widget.h"
 #include "ui_mode.h"
+#include "ui_toolkit.h"
 
 #include "app_game.h"
 #include "app_shaders.h"
@@ -126,6 +127,8 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->file_manager_open = app->share.file_manager_window.open;
     state->guest_open = app->guest.guest_window.open;
     state->cores_open = app->settings_state.cores_window.open;
+    state->desktop = !app->phone_ui && !ui_toolkit_console();
+    state->quick_menu_panel = app->debug.quick_menu_panel;
     state->snow = app->picture.snow_debug;
     state->snow_in_season = app->picture.snow_in_season;
     state->snow_falling = app->picture.snow_was_shown;
@@ -144,6 +147,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         app->picture.state_icons.debug_show[i] = action->icons_forced[i];
     }
     app->picture.snow_debug = action->snow;
+    app->debug.quick_menu_panel = action->quick_menu_panel;
     snow_view_set_params(&app->picture.snow, &action->snow_params);
 
     uint64_t now_ms = SDL_GetTicks();

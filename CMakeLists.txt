@@ -236,6 +236,7 @@ set(PICCOLO_SOURCES
     src/widgets/quick_menu.cpp
     src/widgets/quick_menu_pages.cpp
     src/widgets/quick_menu_remote.cpp
+    src/widgets/quick_menu_window.cpp
     src/widgets/remap_widget.cpp
     src/widgets/state_widget.cpp
     # net/: the network's piccolo side (processes without GUI)

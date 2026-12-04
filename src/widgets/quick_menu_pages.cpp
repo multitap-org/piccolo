@@ -156,3 +156,8 @@ void quick_menu_type_delete(PairWindow* window)
         window->typed[length - 1] = '\0';
     }
 }
+
+bool quick_menu_window_style(bool phone_ui, bool console, bool debug_panel)
+{
+    return !phone_ui && !console && !debug_panel;
+}

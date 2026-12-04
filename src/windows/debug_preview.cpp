@@ -1173,7 +1173,14 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     }
     else if (is_quick(view->shown))
     {
-        quick_menu_draw(&previews->quick, &previews->quick_options, &view->quick, pixel_font, scale, &actions->quick);
+        if (previews->quick.window)
+        {
+            quick_menu_window_draw(&previews->quick, &previews->quick_options, &view->quick, pixel_font, scale, &actions->quick);
+        }
+        else
+        {
+            quick_menu_draw(&previews->quick, &previews->quick_options, &view->quick, pixel_font, scale, &actions->quick);
+        }
         quick_menu_apply_page(&previews->quick, &actions->quick);   // ◀ and the pages work; the actions are ignored
     }
     else if (view->shown == DebugPreview::cores_unusable)

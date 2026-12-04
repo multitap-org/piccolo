@@ -8,6 +8,7 @@
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "settings_ui.h"   // RESET (the UI action) on a row
 #include "ui_toolkit.h"
 
 // Marker colors (0xAARRGGBB): core and game as in settings_ui, folder its own.
@@ -288,7 +289,8 @@ static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state
         }
         retro_ui_end_choice();
     }
-    if (retro_ui_row_end(&row))
+    // Its RESET, or RESET (the UI action) on it, while it has a value at SAVE TO's layer.
+    if (retro_ui_row_end(&row) || (stored_here && settings_ui_reset_on_row()))
     {
         action->reset = true;
         action->key = option->key;

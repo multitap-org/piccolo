@@ -79,6 +79,8 @@ void settings_ui_add_reset(SettingsUiEdit* edit, SettingLayer scope, const char*
 // row with a value here) for this frame's rows, in the window that has the keys'
 // focus (app_input.cpp sets it each frame).
 void settings_ui_set_reset(bool row, bool all);
+// RESET was tapped this frame and the row just ended has the focus (a row drawn elsewhere: CORE OPTIONS').
+bool settings_ui_reset_on_row();
 
 // One setting's row. `hint` is shown in an empty path field (e.g. the
 // default folder); may be nullptr. Returns true if the user changed the

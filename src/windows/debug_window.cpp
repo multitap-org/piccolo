@@ -205,6 +205,29 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->about_open);
     preview_button(action, "ABOUT", DebugPreview::about, false);
     retro_ui_end_disabled();
+    // QUICK MENU STYLE: the desktop's window or the panel (quick_menu.h),
+    // for the real one and these previews. Memory only.
+    static const char* const STYLES[2] = {"WINDOW", "PANEL"};
+    uint32_t style = action->quick_menu_panel ? 1u : 0u;
+    retro_ui_label("QUICK MENU STYLE");
+    retro_ui_same_line();
+    retro_ui_begin_disabled(!state->desktop);
+    if (retro_ui_begin_choice("quick_menu_style", state->desktop ? STYLES[style] : STYLES[1]))
+    {
+        for (uint32_t i = 0; i < 2; i++)
+        {
+            if (retro_ui_choice_item(i, STYLES[i], i == style))
+            {
+                action->quick_menu_panel = i == 1;
+            }
+        }
+        retro_ui_end_choice();
+    }
+    retro_ui_end_disabled();
+    if (!state->desktop)
+    {
+        retro_ui_dim_text("The phone UI and consoles always have the panel.", nullptr);
+    }
     // The real QUICK MENU needs a game; this one is a fake game's, its
     // slots without pictures.
     preview_button(action, "QUICK MENU", DebugPreview::quick_menu, false);
@@ -347,6 +370,7 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
     action->identity_unreadable = state->identity_unreadable;
     action->device_beacon = state->device_beacon;
     action->snow = state->snow;
+    action->quick_menu_panel = state->quick_menu_panel;
     action->snow_params = state->snow_params;
 
     retro_ui_push_theme(pixel_font, scale);

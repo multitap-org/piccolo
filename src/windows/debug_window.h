@@ -149,6 +149,8 @@ struct DebugWindowState
     bool file_manager_open = false;   // the real FILE MANAGER (no preview of it meanwhile)
     bool guest_open = false;          // the real REMOTE PLAY
     bool cores_open = false;          // the real CORE MANAGER
+    bool desktop = false;             // neither the phone UI nor a console: QUICK MENU STYLE counts
+    bool quick_menu_panel = false;    // QUICK MENU STYLE: PANEL (else WINDOW, the desktop's default)
 
     // EASTER EGGS
     DebugSnow snow = DebugSnow::automatic;
@@ -210,9 +212,10 @@ struct DebugWindowAction
     bool device_beacon = false;                        // its checkbox after this frame
     DebugPreview preview = DebugPreview::none;         // a preview to show
     DebugSnow snow = DebugSnow::automatic;             // SNOW after this frame
+    bool quick_menu_panel = false;                     // QUICK MENU STYLE after this frame (true: PANEL)
     SnowParams snow_params = {};                       // the knobs after this frame
 };
 
 // Draws the window (inside the retro theme's push / pop, done here).
-// action->icons_forced, pair_request_card, snow and snow_params start as the state's.
+// action->icons_forced, pair_request_card, snow, quick_menu_panel and snow_params start as the state's.
 void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, int32_t scale, DebugWindowAction* action);

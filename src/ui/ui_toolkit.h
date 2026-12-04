@@ -69,6 +69,7 @@ bool ui_toolkit_wants_text();
 bool ui_toolkit_mouse_used();
 // The device is a console, not a phone (once, at the start).
 void ui_toolkit_set_console(bool on);
+bool ui_toolkit_console();   // ...as it was set
 // A gamepad or the keyboard drives the UI: help bars in place of tooltips. Every frame.
 void ui_toolkit_set_help_bar(bool on);
 

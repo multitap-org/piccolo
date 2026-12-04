@@ -8,6 +8,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "ui_toolkit.h"
+
 #include "about_window.h"
 #include "app_window.h"
 #include "continue_panel.h"
@@ -149,6 +151,10 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     settings_window_update(&app->settings_state.settings_window, &app->settings, app->game.core_name, app->game.game_name);
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
+    // The desktop's window or the panel (quick_menu.h), for the real one and MENU > DEBUG's.
+    bool quick_window = quick_menu_window_style(app->phone_ui, ui_toolkit_console(), app->debug.quick_menu_panel);
+    app->modes.quick_menu.window = quick_window;
+    app->debug.debug_previews.quick.window = quick_window;
     quick_menu_update(&app->modes.quick_menu, &app->session);
     quick_menu_update_shader(&app->modes.quick_menu, &app->settings);
     if (quick_menu_up(app))
@@ -299,7 +305,7 @@ static void quick_remote_view(App* app, UiView* view)
     guest_window_state(&quick->guest, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app),
                        app->net.port,
                        !app->net.beacon_applied.empty(), &app->strings);
-    if (quick_menu_pairing_up(menu))
+    if (quick_menu_pairing_up(menu) || menu->window)   // (the window lists the paired devices on the tab)
     {
         net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
                          net_discovery_failed_port(app),
@@ -813,13 +819,30 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app->modes.params.open = true;
         break;
     case QuickMenuPress::pair_code:
-        pair_window_open_panel(&app->share.pair_window, &app->share.pairing, PairMode::code);
-        break;
     case QuickMenuPress::pair_device:
-        pair_window_open_panel(&app->share.pair_window, &app->share.pairing, PairMode::device);
+    {
+        PairMode mode = actions->quick.press == QuickMenuPress::pair_code ? PairMode::code : PairMode::device;
+        if (app->modes.quick_menu.window)
+        {
+            // The desktop: TOOLS > PAIR in that mode, over QUICK MENU.
+            pair_window_open(&app->share.pair_window, &app->share.pairing);
+            app->share.pair_window.mode = mode;
+        }
+        else
+        {
+            pair_window_open_panel(&app->share.pair_window, &app->share.pairing, mode);
+        }
         break;
+    }
     case QuickMenuPress::invite:
-        guest_prepare(app);
+        if (app->modes.quick_menu.window)
+        {
+            open_guest_window(app);   // the desktop: TOOLS > REMOTE PLAY, over QUICK MENU
+        }
+        else
+        {
+            guest_prepare(app);
+        }
         break;
     case QuickMenuPress::dvr:
         open_game_dvr(app);
