@@ -130,7 +130,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         break;
     case ButtonGuidePlace::window:
     case ButtonGuidePlace::quick_menu:
-        add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
+        add_key(items, &count, names->accept, facts->opens ? ButtonGuideWord::open : ButtonGuideWord::ok, false);
         if (facts->page_up)
         {
             add_key(items, &count, names->back, ButtonGuideWord::back, false);

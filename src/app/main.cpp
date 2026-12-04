@@ -725,7 +725,7 @@ static bool app_startup(App* app, const AppOptions* options)
         const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
                                "quick_menu_touch", "quick_menu_tabs", "quick_menu_picture", "pair_code", "settings_error", "safe_start",
                                "shader_check", "map_waiting", "map_role", "map_taken", "map_question", "load_game",
-                               "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "dvr_replace",
+                               "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "choose_folder", "choose_folder_places", "dvr_replace",
                                "image_settings", "image_settings_off", "shader_params"};
         const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
                                          DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
@@ -734,7 +734,8 @@ static bool app_startup(App* app, const AppOptions* options)
                                          DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_role, DebugPreview::map_taken,
                                          DebugPreview::map_question, DebugPreview::load_game,
                                          DebugPreview::load_game_long, DebugPreview::load_game_cores, DebugPreview::load_game_archive,
-                                         DebugPreview::load_game_standalone, DebugPreview::dvr_replace,
+                                         DebugPreview::load_game_standalone, DebugPreview::choose_folder,
+                                         DebugPreview::choose_folder_places, DebugPreview::dvr_replace,
                                          DebugPreview::image_settings, DebugPreview::image_settings_off, DebugPreview::shader_params};
         bool found = false;
         for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)

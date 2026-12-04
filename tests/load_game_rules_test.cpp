@@ -35,6 +35,11 @@ static ArchiveEntry entry(const char* name)
     return made;
 }
 
+static float letters(const void*, const char* text)
+{
+    return static_cast<float>(std::strlen(text));
+}
+
 int main()
 {
     static CoreCatalog catalog;
@@ -70,6 +75,10 @@ int main()
     add(&catalog, "FinalBurn Neo", "zip|7z", true, false);
     load_game_archive_cores(&catalog, "compo.zip", &cores);
     check(cores.size() == 1 && cores[0] == 5, "the cores that take archives");
+
+    check(load_game_path_end("/roms/snes", 10.0f, letters, nullptr) == "/roms/snes", "a path that fits: whole");
+    check(load_game_path_end("/storage/piccolo/games", 12.0f, letters, nullptr) == "...olo/games", "a long one loses its start");
+    check(load_game_path_end("/a\xC3\xB1" "bcd", 6.0f, letters, nullptr) == "...bcd", "never half a letter");
     if (g_failures == 0)
     {
         std::printf("load game rules: all checks passed\n");

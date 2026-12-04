@@ -203,7 +203,7 @@ void handle_menu_action(App* app, MenuAction action)
             file_picker_open(&app->settings_state.picker, &app->game.catalog, app->files.last_folder, app->files.last_core, &game_folders);
             if (app->phone_ui)
             {
-                file_picker_core_after(&app->settings_state.picker);
+                file_picker_on_page(&app->settings_state.picker);
             }
             break;
         }

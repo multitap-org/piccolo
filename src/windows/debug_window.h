@@ -80,6 +80,8 @@ enum class DebugPreview
     load_game_cores,           // ... its cores
     load_game_archive,         // ... an archive with several games: BROWSE ARCHIVE and the cores that take archives
     load_game_standalone,      // ... STANDALONE CORES
+    choose_folder,             // CHOOSE FOLDER on a page
+    choose_folder_places,      // ... FOLDER's list
     image_settings,            // IMAGE SETTINGS, no game
     image_settings_off,        // ... with COLOR and GEOMETRY off
     shader_params,             // PARAMETERS, crt-easymode's

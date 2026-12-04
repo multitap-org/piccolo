@@ -644,7 +644,7 @@ bool debug_preview_shows_panel(const DebugPreviews* previews)
 
 static bool is_load(DebugPreview which)
 {
-    return which >= DebugPreview::load_game && which <= DebugPreview::load_game_standalone;
+    return which >= DebugPreview::load_game && which <= DebugPreview::choose_folder_places;
 }
 
 // STEP 2 asking for the left button; the bottom and right ones taken (b0, b1).
@@ -704,7 +704,7 @@ static void show_load(DebugPreviews* previews, DebugPreview which)
     add_core(catalog, "piccobots", "0.3", "bots", true);
     FilePicker* picker = &previews->load;
     *picker = FilePicker{};
-    file_picker_core_after(picker);
+    file_picker_on_page(picker);
     picker->open = true;
     picker->listing_stale = false;
     std::snprintf(picker->directory, sizeof(picker->directory), "/roms");
@@ -725,6 +725,17 @@ static void show_load(DebugPreviews* previews, DebugPreview which)
     picker->archive_readable = true;
     picker->peek_loadable = 1;
     picker->peek_single = "libbet.gb";
+    if (which == DebugPreview::choose_folder || which == DebugPreview::choose_folder_places)
+    {
+        picker->mode = FilePickerMode::folder;
+        picker->files.clear();
+        picker->shown_files.clear();
+        picker->selected_file = -1;
+        std::snprintf(picker->directory, sizeof(picker->directory), "/storage/emulated/0/piccolo/games");
+        picker->game_folders[0] = picker->directory;
+        picker->volumes = {"/storage/emulated/0", "/storage/3E1A-0F42"};
+        picker->page = which == DebugPreview::choose_folder ? FilePickerPage::files : FilePickerPage::places;
+    }
     if (which == DebugPreview::load_game_long)
     {
         picker->selected_file = 4;
@@ -1198,7 +1209,8 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (is_map(previews->shown) && actions->map.press != MapWindowPress::none);
     closed = closed || (is_image(previews->shown) && !previews->image_open);
     closed = closed || (previews->shown == DebugPreview::shader_params && !previews->params.open);
-    closed = closed || (is_load(previews->shown) && (actions->load.closed || actions->load.press == FilePickerPress::page_back));
+    closed = closed || (is_load(previews->shown) && (actions->load.closed || actions->load.press == FilePickerPress::page_back ||
+                                               actions->load.press == FilePickerPress::use_folder));
     // FILE MANAGER: its X; DELETE's YES / NO and the name window's OK /
     // CANCEL end theirs. Nothing is deleted, renamed or made.
     const FileManagerWindowAction* file_action = &actions->file_manager;

@@ -82,6 +82,10 @@ static void test_items()
     check(count == 3 && items[1].word == ButtonGuideWord::back, "keyboard, a page to go up: BACK, not CLOSE");
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
     check(count == 2 && items[1].word == ButtonGuideWord::game && items[1].hold, "QUICK MENU: held, the game");
+    plain.opens = true;
+    button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::window, &plain, items);
+    check(items[0].word == ButtonGuideWord::open, "on a folder of CHOOSE FOLDER: OPEN");
+    plain.opens = false;
     plain.over = true;
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
     check(count == 2 && items[1].word == ButtonGuideWord::close, "QUICK MENU over something: CLOSE");

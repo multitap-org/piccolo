@@ -226,6 +226,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "... its cores", DebugPreview::load_game_cores, true);
     preview_button(action, "... an archive's", DebugPreview::load_game_archive, true);
     preview_button(action, "... STANDALONE CORES", DebugPreview::load_game_standalone, true);
+    preview_button(action, "CHOOSE FOLDER", DebugPreview::choose_folder, false);
+    preview_button(action, "... its places", DebugPreview::choose_folder_places, true);
     preview_button(action, "IMAGE SETTINGS", DebugPreview::image_settings, false);
     preview_button(action, "... COLOR and GEOMETRY off", DebugPreview::image_settings_off, true);
     preview_button(action, "PARAMETERS", DebugPreview::shader_params, true);

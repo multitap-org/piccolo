@@ -580,6 +580,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->facts.home = app->phone_ui;
     state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;
     state->facts.page_up = ui_top_has_page(app);
+    state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
     state->facts.tabs = ui_top_has_tabs(app);
     state->facts.over = app->ui.count > 1;
     if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)

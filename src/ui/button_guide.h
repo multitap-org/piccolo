@@ -78,6 +78,7 @@ enum class ButtonGuidePlace
 struct ButtonGuideFacts
 {
     bool page_up = false;   // a tap of back goes up a page inside it
+    bool opens = false;     // accept opens the row with the focus (CHOOSE FOLDER's folders)
     bool tabs = false;      // the page buttons change tabs
     bool original = false;  // IMAGE SETTINGS: HOLD ORIGINAL is there
     bool reset_all = false; // ... on RESET ALL, which is held

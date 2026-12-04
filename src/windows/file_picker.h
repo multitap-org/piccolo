@@ -34,7 +34,8 @@
 //
 // The same window chooses a folder (file_picker_open_folder: SETTINGS' game
 // folders): CHOOSE FOLDER, no core, only folders (archives aren't folders
-// here), and USE THIS FOLDER picks the folder shown.
+// here), and USE THIS FOLDER picks the folder shown. On a phone or a console
+// it's a page too, with LOAD GAME's rows.
 //
 // It also picks a shader preset (FilePickerMode::shader_preset, from
 // SETTINGS > SHADER > CHOOSE): no core row, only presets (.slangp, or .glpreset on OpenGL ES), no archives
@@ -69,7 +70,7 @@ enum class FilePickerMode
     shader_preset,   // a preset for the SHADER setting (shader_extension)
 };
 
-// LOAD GAME on a page: what it shows (load_game_page.h).
+// On a page: what it shows (load_game_page.h). CHOOSE FOLDER has only the first two.
 enum class FilePickerPage
 {
     files,
@@ -117,8 +118,8 @@ struct FilePicker
     int32_t     peek_loadable = 0;   // files inside the chosen core can load
     std::string peek_single;         // the one file, when peek_loadable == 1
 
-    // On a page the core is asked after the file (load_game_rules.h).
-    bool                 core_after = false;
+    // On a page (phones, consoles) the core is asked after the file (load_game_rules.h).
+    bool                 on_page = false;
     FilePickerPage       page = FilePickerPage::files;
     bool                 page_opened = false;    // a list just came up: its first row takes the focus
     std::vector<int32_t> cores;                  // cores / standalone: what's listed (indices into the catalog)
@@ -129,6 +130,8 @@ struct FilePicker
     TouchColumns         columns;                // the files sideways, by keys
     uint64_t             tapped_ms = 0;          // the last tap on a file's name
     bool                 focus_load = false;     // LOAD takes the focus (its file was just picked)
+    bool                 folder_focused = false; // CHOOSE FOLDER: the gamepad's focus is on a folder (its A opens it)
+    std::string          place_focused;          // ... in FOLDER's list: the path of the place with the focus
 };
 
 // What the user chose. CHOOSE FOLDER: the folder in content_path, no core.
@@ -145,8 +148,9 @@ struct FilePickerChoice
 void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,
                       const std::vector<std::string>* game_folders);
 
-// After file_picker_open, on a page: the core is asked after the file.
-void file_picker_core_after(FilePicker* picker);
+// After file_picker_open or file_picker_open_folder, on a phone or a console:
+// a page with big rows (load_game_page.h). LOAD GAME asks for the core after the file.
+void file_picker_on_page(FilePicker* picker);
 // A gamepad's BACK there: out of a list, or up one folder. False: nothing to go back to.
 bool file_picker_has_back(const FilePicker* picker);   // ... would it do something?
 bool file_picker_back(FilePicker* picker);
@@ -173,7 +177,7 @@ struct FilePickerState
     char        core_preview[LIBRETRO_INFO_TEXT_MAX * 2 + 8] = {};   // the chosen core, its version
     const char* folder_preview = "";         // FOLDER's text (a game folder, HOME or where we are)
     bool        no_game = false;             // the core starts without a game: START WITHOUT GAME shows
-    bool        standalone = false;          // some core starts alone: STANDALONE CORES shows (core_after)
+    bool        standalone = false;          // some core starts alone: STANDALONE CORES shows (on_page)
     bool        selected_archive = false;    // the selected file is an archive (BROWSE)
     char        where[LIBRETRO_PATH_MAX + 300] = {};   // the line under the lists
 };
@@ -191,9 +195,9 @@ enum class FilePickerPress
     load,          // LOAD, or a double click on a file
     browse,        // BROWSE: the selected archive as a folder
     start_alone,   // START WITHOUT GAME
-    places,        // FOLDER's list (core_after)
-    standalone,    // STANDALONE CORES' list (core_after)
-    page_back,     // out of a list (core_after)
+    places,        // FOLDER's list (on_page)
+    standalone,    // STANDALONE CORES' list (on_page)
+    page_back,     // out of a list (on_page)
     use_folder,    // USE THIS FOLDER (CHOOSE FOLDER)
     shader_none,   // NONE (shader preset)
     shader_use,    // USE (shader preset)
