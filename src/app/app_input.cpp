@@ -205,10 +205,23 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     app->input_state.ui_alternate_pressed = alternate_pressed;
     app->input_state.ui_alternate_held = alternate_held;
 
-    // SHARE on top: ALTERNATE marks the entry with the focus (Andrés, 2026-12-01: pad-mark).
-    if (ui_top(&app->ui) == UiLayer::share && alternate_pressed)
+    // FILE MANAGER on top (Andrés, 2026-12-04): ALTERNATE opens ACTIONS; RESET
+    // unmarks the side shown, held both sides.
+    bool share_up = ui_up && ui_top(&app->ui) == UiLayer::share && !ui_toolkit_has_popup();
+    if (share_up && alternate_pressed)
     {
-        app->share.pad_mark = true;
+        app->share.pad_alternate = true;
+    }
+    if (share_up && (reset_tap || reset_all))
+    {
+        ShareBrowser* browser = &app->share.browser;
+        bool remote = browser->focus_remote;
+        share_browser_select(browser, remote, -1, &app->share.folders);
+        if (reset_all)
+        {
+            share_browser_select(browser, !remote, -1, &app->share.folders);
+            share_browser_set_focus(browser, remote);
+        }
     }
     // IMAGE SETTINGS and PARAMETERS on top: ALTERNATE held shows the picture
     // before the changes; RESET puts the focused row back, held all of them.
@@ -638,7 +651,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     else if (top == UiLayer::share && state->place == ButtonGuidePlace::window)
     {
         state->facts.alternate = true;
-        state->facts.alternate_word = ButtonGuideWord::mark;
+        state->facts.alternate_word = ButtonGuideWord::actions;
     }
     state->facts.home = app->phone_ui;
     state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;
@@ -646,7 +659,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                              app->modes.quick_menu.preset_focused;
     state->facts.page_up = ui_top_has_page(app);
     state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
-    state->facts.tabs = ui_top_has_tabs(app);
+    state->facts.tabs = ui_top_has_tabs(app) || (top == UiLayer::share && app->share.file_manager_window.one_list);
     state->facts.over = app->ui.count > 1;
     if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)
     {

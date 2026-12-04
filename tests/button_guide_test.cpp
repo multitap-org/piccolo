@@ -107,6 +107,17 @@ static void test_items()
         defaults = defaults || (items[i].word == ButtonGuideWord::defaults && items[i].hold);
     }
     check(defaults, "PARAMETERS: ALTERNATE held, DEFAULTS");
+    // FILE MANAGER as one list (a phone, the X1), inside a folder: the whole line fits five items.
+    ButtonGuideFacts files;
+    files.page_up = true;
+    files.tabs = true;
+    files.alternate = true;
+    files.alternate_word = ButtonGuideWord::actions;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::window, &files, items);
+    check(count == 5 && items[1].word == ButtonGuideWord::back && items[2].word == ButtonGuideWord::close &&
+              items[2].hold && items[3].key_count == 2 && items[4].word == ButtonGuideWord::actions &&
+              std::strcmp(items[4].keys[0], "X") == 0,
+          "FILE MANAGER: OK, BACK, CLOSE (HOLD), LB RB TABS, X ACTIONS");
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
     check(count == 2 && items[1].word == ButtonGuideWord::game && items[1].hold, "QUICK MENU: held, the game");
     plain.opens = true;

@@ -201,6 +201,7 @@ set(PICCOLO_SOURCES
     src/windows/cores_window.cpp
     src/windows/debug_preview.cpp
     src/windows/debug_window.cpp
+    src/windows/file_manager_layout.cpp
     src/windows/file_manager_window.cpp
     src/windows/file_picker.cpp
     src/windows/load_game_page.cpp
@@ -660,6 +661,10 @@ if(MULTITAP_BUILD_TESTS)
 
     # FILE TRANSFER's target paths (MIRROR FOLDER STRUCTURE), no GUI.
     piccolo_add_test(share_paths SOURCES tests/share_paths_test.cpp src/net/share_paths.cpp LIBS frontend_net)
+
+    # FILE MANAGER's layout: two panes on the desktop, one list on a phone, the X1 and small screens.
+    piccolo_add_test(file_manager_layout SOURCES tests/file_manager_layout_test.cpp src/windows/file_manager_layout.cpp
+                     PASS "file manager layout: all checks passed")
 
     # FILE MANAGER's browser (panes, a game's saves and states, grey marks, conflicts, copies), no GUI.
     # This side is read from folders made under the scratch folder.

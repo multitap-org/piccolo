@@ -1,5 +1,6 @@
 #include "file_manager_window.h"
 
+#include "file_manager_layout.h"
 #include "net_window.h"
 #include "pairing.h"
 #include "share_paths.h"
@@ -18,9 +19,11 @@
 // --- State: what the window shows -------------------------------------------
 
 void file_manager_window_state(FileManagerWindowState* state, const Localization* strings,
-                               const NetShareLinkStatus* link, const ShareTransferLine* line, bool mark)
+                               const NetShareLinkStatus* link, const ShareTransferLine* line, bool alternate,
+                               bool by_keys)
 {
-    state->mark = mark;
+    state->alternate = alternate;
+    state->by_keys = by_keys;
     state->strings = strings;
     state->link = link;
     state->line = line;
@@ -129,11 +132,12 @@ static void draw_root_combo(const SharePane* pane, const std::vector<NetShareEnt
 
 // The folders and files of a pane (its name and combos are drawn before).
 // What was pressed goes into `action` (the browser moves in apply).
-// ALTERNATE over the entry just drawn: it's marked or unmarked (inside
-// a shared folder: the shared folders themselves can't be picked).
-static void pad_mark(const SharePane* pane, size_t index, bool mark, FileManagerWindowPaneAction* action)
+// ALTERNATE with nothing marked (`mark_first`) over the entry just drawn: it's
+// marked, so ACTIONS acts on it (inside a shared folder: the shared folders
+// themselves can't be picked).
+static void pad_mark(const SharePane* pane, size_t index, bool mark_first, FileManagerWindowPaneAction* action)
 {
-    if (mark && !pane->path.empty() && retro_ui_item_pointed() && retro_ui_window_focused())
+    if (mark_first && !pane->path.empty() && retro_ui_item_pointed() && retro_ui_window_focused())
     {
         action->focus = true;
         action->picked = static_cast<int32_t>(index);
@@ -141,8 +145,10 @@ static void pad_mark(const SharePane* pane, size_t index, bool mark, FileManager
     }
 }
 
+// `mark_first`: ALTERNATE, nothing marked (pad_mark); `toggle`: a click on a
+// file marks or unmarks it (a gamepad or the keyboard drives: ACCEPT marks).
 static void draw_pane_lists(const SharePane* pane, const std::vector<NetShareEntry>* roots, const PaneLayout* layout,
-                            bool mark, const Localization* strings, FileManagerWindowPaneAction* action)
+                            bool mark_first, bool toggle, const Localization* strings, FileManagerWindowPaneAction* action)
 {
     retro_ui_dim_text(pane->path.empty() ? " " : pane->path.c_str(), nullptr);
     bool listed = !pane->waiting && pane->status == NetShareStatus::ok;
@@ -184,7 +190,7 @@ static void draw_pane_lists(const SharePane* pane, const std::vector<NetShareEnt
                     open_folder = pane->entries[i].name;
                 }
             }
-            pad_mark(pane, i, mark, action);
+            pad_mark(pane, i, mark_first, action);
         }
         if (pane->status != NetShareStatus::ok)
         {
@@ -220,9 +226,9 @@ static void draw_pane_lists(const SharePane* pane, const std::vector<NetShareEnt
         {
             action->focus = true;
             action->picked = static_cast<int32_t>(i);
-            action->pick_mode = click_mode();
+            action->pick_mode = toggle ? SharePickMode::toggle : click_mode();
         }
-        pad_mark(pane, i, mark, action);
+        pad_mark(pane, i, mark_first, action);
     }
     if (listed && !any_file && !pane->path.empty())
     {
@@ -436,6 +442,49 @@ static void draw_connect(const FileManagerWindow* window, const NetShareLinkStat
 
 // --- Drawing: the buttons ---------------------------------------------------
 
+// What the pane in focus can do now (the buttons and ACTIONS grey the rest).
+struct FileManagerCan
+{
+    bool copy = false;     // COPY, MOVE: to the other pane
+    bool rename = false;
+    bool remove = false;
+    bool folder = false;   // NEW FOLDER
+};
+
+static FileManagerCan can_do(const FileManagerWindow* window, const ShareBrowser* browser, bool right_shown)
+{
+    bool remote = browser->focus_remote;
+    // A pane that isn't shown (the right one, not connected) can't be acted in.
+    bool focus_shown = !remote || right_shown;
+    FileManagerCan can;
+    can.copy = right_shown && share_browser_can_copy(browser, !remote, window->with_companions, window->mirror_folders);
+    can.rename = focus_shown && share_browser_can_rename(browser, remote);
+    can.remove = focus_shown && share_browser_can_delete(browser, remote);
+    can.folder = focus_shown && share_browser_can_make_folder(browser, remote);
+    return can;
+}
+
+// The keys F2, Delete and Tab, while this window has them and nothing is asked over it.
+static void take_keys(const FileManagerCan* can, bool right_shown, bool modal_open, FileManagerWindowAction* action)
+{
+    if (modal_open || !retro_ui_window_focused())
+    {
+        return;
+    }
+    if (retro_ui_key_pressed(RetroUiKey::f2, false) && can->rename)
+    {
+        action->rename = true;
+    }
+    if (retro_ui_key_pressed(RetroUiKey::delete_key, false) && can->remove)
+    {
+        action->remove = true;
+    }
+    if (retro_ui_key_pressed(RetroUiKey::tab, false) && right_shown)
+    {
+        action->switch_focus = true;
+    }
+}
+
 // COPY / MOVE (their arrows point at the other pane), RENAME, DELETE, NEW
 // FOLDER, for the pane in focus; the keys F2, Delete and Tab do the same.
 static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* browser, bool right_shown,
@@ -443,15 +492,9 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
 {
     bool remote = browser->focus_remote;
     bool to_remote = !remote;
-    // A pane that isn't shown (the right one, not connected) can't be acted in.
-    bool focus_shown = !remote || right_shown;
-    bool can_copy = right_shown &&
-                    share_browser_can_copy(browser, to_remote, window->with_companions, window->mirror_folders);
-    bool can_rename = focus_shown && share_browser_can_rename(browser, remote);
-    bool can_delete = focus_shown && share_browser_can_delete(browser, remote);
-    bool can_folder = focus_shown && share_browser_can_make_folder(browser, remote);
+    FileManagerCan can = can_do(window, browser, right_shown);
 
-    retro_ui_begin_disabled(!can_copy);
+    retro_ui_begin_disabled(!can.copy);
     if (retro_ui_button(piccolo_text(strings, to_remote ? Str::fm_copy_right : Str::fm_copy_left)))
     {
         action->copy = true;
@@ -465,7 +508,7 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
     retro_ui_item_tooltip(piccolo_text(strings, Str::fm_move_help));
     retro_ui_end_disabled();
     retro_ui_same_line();
-    retro_ui_begin_disabled(!can_rename);
+    retro_ui_begin_disabled(!can.rename);
     if (retro_ui_button(piccolo_text(strings, Str::fm_rename)))
     {
         action->rename = true;
@@ -473,7 +516,7 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
     retro_ui_item_tooltip(piccolo_text(strings, Str::fm_rename_help));
     retro_ui_end_disabled();
     retro_ui_same_line();
-    retro_ui_begin_disabled(!can_delete);
+    retro_ui_begin_disabled(!can.remove);
     if (retro_ui_button(piccolo_text(strings, Str::fm_delete)))
     {
         action->remove = true;
@@ -481,7 +524,7 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
     retro_ui_item_tooltip(piccolo_text(strings, Str::fm_delete_help));
     retro_ui_end_disabled();
     retro_ui_same_line();
-    retro_ui_begin_disabled(!can_folder);
+    retro_ui_begin_disabled(!can.folder);
     if (retro_ui_button(piccolo_text(strings, Str::fm_new_folder)))
     {
         action->new_folder = true;
@@ -497,23 +540,7 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
         std::snprintf(text, sizeof(text), piccolo_text(strings, Str::fm_picked), picked);
         retro_ui_dim_label(text, nullptr);
     }
-
-    // The keys, while this window has them and nothing is asked over it.
-    if (!modal_open && retro_ui_window_focused())
-    {
-        if (retro_ui_key_pressed(RetroUiKey::f2, false) && can_rename)
-        {
-            action->rename = true;
-        }
-        if (retro_ui_key_pressed(RetroUiKey::delete_key, false) && can_delete)
-        {
-            action->remove = true;
-        }
-        if (retro_ui_key_pressed(RetroUiKey::tab, false) && right_shown)
-        {
-            action->switch_focus = true;
-        }
-    }
+    take_keys(&can, right_shown, modal_open, action);
 }
 
 // --- Drawing: the bottom line -----------------------------------------------
@@ -891,6 +918,258 @@ void file_manager_window_draw_name(FileManagerWindow* window, const ShareBrowser
     retro_ui_end_modal();
 }
 
+// --- Drawing: ACTIONS -------------------------------------------------------
+
+void file_manager_window_draw_actions(FileManagerWindow* window, const ShareBrowser* browser, const char* other,
+                                      bool right_shown, bool connected, const Localization* strings,
+                                      FileManagerWindowAction* action)
+{
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    bool remote = browser->focus_remote;
+    uint32_t picked = share_browser_picked_count(browser, remote);
+    char title[48] = {};
+    if (picked > 0)
+    {
+        std::snprintf(title, sizeof(title), piccolo_text(strings, Str::fm_picked), picked);
+    }
+    else
+    {
+        std::snprintf(title, sizeof(title), "%s", piccolo_text(strings, Str::fm_actions_title));
+    }
+    RetroUiModal modal = {};
+    modal.id = "file_manager_actions";
+    modal.title = title;
+    modal.width = static_cast<float>(static_cast<int>(screen_width * (retro_ui_page_mode() ? 0.9f : 0.4f)));
+    if (!retro_ui_begin_modal(&modal, window->actions_open))
+    {
+        return;
+    }
+    if (!window->actions_open)
+    {
+        retro_ui_close_modal();
+        retro_ui_end_modal();
+        return;
+    }
+    FileManagerCan can = can_do(window, browser, right_shown);
+    float width = retro_ui_width_left();
+    char copy_to[192] = {};
+    char move_to[192] = {};
+    std::snprintf(copy_to, sizeof(copy_to), piccolo_text(strings, Str::fm_copy_to), other);
+    std::snprintf(move_to, sizeof(move_to), piccolo_text(strings, Str::fm_move_to), other);
+    bool done = false;
+    retro_ui_begin_disabled(!can.copy);
+    if (retro_ui_button_sized(copy_to, width, 0.0f))
+    {
+        action->copy = true;
+        done = true;
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_copy_help));
+    if (retro_ui_button_sized(move_to, width, 0.0f))
+    {
+        action->move = true;
+        done = true;
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_move_help));
+    retro_ui_end_disabled();
+    retro_ui_begin_disabled(!can.rename);
+    if (retro_ui_button_sized(piccolo_text(strings, Str::fm_rename), width, 0.0f))
+    {
+        action->rename = true;
+        done = true;
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_rename_help));
+    retro_ui_end_disabled();
+    retro_ui_begin_disabled(!can.remove);
+    if (retro_ui_button_sized(piccolo_text(strings, Str::fm_delete), width, 0.0f))
+    {
+        action->remove = true;
+        done = true;
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_delete_help));
+    retro_ui_end_disabled();
+    retro_ui_begin_disabled(!can.folder);
+    if (retro_ui_button_sized(piccolo_text(strings, Str::fm_new_folder), width, 0.0f))
+    {
+        action->new_folder = true;
+        done = true;
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_new_folder_help));
+    retro_ui_end_disabled();
+    retro_ui_separator();
+    // The two checkboxes of the panes' window: they stay open (a tick isn't an action).
+    draw_companions(window, browser, remote, strings);
+    bool mirror = window->mirror_folders;
+    if (retro_ui_check("mirror_actions", piccolo_text(strings, Str::setting_share_mirror_folders), &mirror))
+    {
+        action->mirror_folders_set = true;
+        action->mirror_folders = mirror;
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::setting_share_mirror_folders_help));
+    if (connected)
+    {
+        if (retro_ui_button_sized(piccolo_text(strings, Str::share_disconnect), width, 0.0f))
+        {
+            action->press = FileManagerWindowPress::disconnect;
+            done = true;
+        }
+    }
+    retro_ui_spacing();
+    // BACK, Escape (a pad's CANCEL tap) and Android BACK close it, nothing done.
+    bool back = retro_ui_button_sized(piccolo_text(strings, Str::fm_back), width, 0.0f) ||
+                retro_ui_key_pressed(RetroUiKey::escape, false);
+    if (done || back)
+    {
+        action->actions_close = true;
+        retro_ui_close_modal();
+    }
+    retro_ui_end_modal();
+}
+
+// --- Drawing: one list (a phone, the X1, a small screen) --------------------
+
+// THIS PICCOLO / the other side: a switch of two buttons, and L / R.
+static void draw_side_switch(const ShareBrowser* browser, const std::string* other, const Localization* strings,
+                             FileManagerWindowAction* action)
+{
+    uint32_t current = browser->focus_remote ? 1u : 0u;
+    char shown[160] = {};
+    retro_ui_shown_text(other->c_str(), shown, sizeof(shown));   // a name from the network: no "##" cut
+    const char* labels[2] = {piccolo_text(strings, Str::share_this_piccolo), shown};
+    uint32_t picked = current;
+    bool clicked = retro_ui_choice_buttons_equal("sides", labels, 2, &picked, 0.0f);
+    int asked = retro_ui_tab_switch(static_cast<int>(current), 2);   // PAGE LEFT / RIGHT
+    if ((clicked && picked != current) || (asked >= 0 && asked != static_cast<int>(current)))
+    {
+        action->switch_focus = true;
+    }
+}
+
+// The side shown: where it is, then its folders and files in one list of
+// tall rows, ".." first inside a shared folder. A tap or ACCEPT on a file
+// marks it or unmarks it (Shift + click a range), on a folder it opens it
+// (Ctrl + click marks a folder, as on the desktop).
+static void draw_one_list(const SharePane* pane, const std::vector<NetShareEntry>* roots, float height,
+                          bool mark_first, float block, const Localization* strings, FileManagerWindowPaneAction* action)
+{
+    retro_ui_dim_text(pane->path.empty() ? piccolo_text(strings, Str::share_shared_folders) : pane->path.c_str(),
+                      nullptr);
+    bool listed = !pane->waiting && pane->status == NetShareStatus::ok;
+    bool by_date = share_browser_root_kind(roots, &pane->path) != NetShareKind::games;
+    float row = FILE_MANAGER_ROW * block;
+    std::string open_folder;
+    bool up = false;
+    retro_ui_begin_list("one_list", 0.0f, height);
+    if (pane->waiting)
+    {
+        retro_ui_dim_text("...", nullptr);
+    }
+    else
+    {
+        if (!pane->path.empty())
+        {
+            retro_ui_push_id("up");
+            up = retro_ui_list_item_tall(0, "..", false, nullptr, false, row);
+            retro_ui_pop_id();
+        }
+        bool any_file = false;
+        // The folders first, then the files.
+        for (int32_t pass = 0; pass < 2 && listed; pass++)
+        {
+            for (size_t i = 0; i < pane->entries.size(); i++)
+            {
+                const NetShareEntry* entry = &pane->entries[i];
+                bool folder = share_browser_is_folder(entry->kind);
+                if (folder != (pass == 0) || (!folder && entry->kind != NetShareKind::file))
+                {
+                    continue;
+                }
+                char detail[48] = {};
+                if (!folder)
+                {
+                    any_file = true;
+                    if (by_date)
+                    {
+                        format_date(entry->mtime, detail, sizeof(detail));
+                    }
+                    else
+                    {
+                        format_size(entry->size, detail, sizeof(detail));
+                    }
+                }
+                bool grey = !folder && i < pane->same.size() && pane->same[i] != 0;
+                if (retro_ui_list_item_tall(static_cast<uint32_t>(i), entry->name.c_str(), entry_picked(pane, i),
+                                            folder ? ">" : detail, grey, row))
+                {
+                    action->focus = true;
+                    if (folder && !(retro_ui_ctrl_held() && !pane->path.empty()))
+                    {
+                        open_folder = entry->name;
+                    }
+                    else
+                    {
+                        action->picked = static_cast<int32_t>(i);
+                        action->pick_mode = retro_ui_shift_held() && !folder ? SharePickMode::range : SharePickMode::toggle;
+                    }
+                }
+                pad_mark(pane, i, mark_first, action);
+            }
+        }
+        if (pane->status != NetShareStatus::ok)
+        {
+            retro_ui_dim_text(piccolo_text(strings, Str::share_list_failed), nullptr);
+        }
+        else if (!any_file && !pane->path.empty())
+        {
+            retro_ui_dim_text(piccolo_text(strings, Str::share_no_files), nullptr);
+        }
+    }
+    retro_ui_end_list();
+    if (up)
+    {
+        action->go = FileManagerWindowGo::up;
+        action->focus = true;
+    }
+    else if (!open_folder.empty())
+    {
+        action->go = FileManagerWindowGo::to;
+        action->path = share_browser_child(&pane->path, &open_folder);
+    }
+}
+
+// Under the list: how many are marked, then COPY, MOVE and ACTIONS.
+static void draw_one_list_buttons(const FileManagerWindow* window, const ShareBrowser* browser, bool right_shown,
+                                  bool modal_open, const Localization* strings, FileManagerWindowAction* action)
+{
+    bool remote = browser->focus_remote;
+    FileManagerCan can = can_do(window, browser, right_shown);
+    uint32_t picked = share_browser_picked_count(browser, remote);
+    char count[48] = {};
+    if (picked > 0)
+    {
+        std::snprintf(count, sizeof(count), piccolo_text(strings, Str::fm_picked), picked);
+    }
+    retro_ui_dim_label(picked > 0 ? count : " ", nullptr);
+    RetroUiRowButton buttons[3] = {};
+    buttons[0].id = "copy";
+    buttons[0].label = piccolo_text(strings, remote ? Str::fm_copy_left : Str::fm_copy_right);
+    buttons[0].enabled = can.copy;
+    buttons[0].help = piccolo_text(strings, Str::fm_copy_help);
+    buttons[1].id = "move";
+    buttons[1].label = piccolo_text(strings, remote ? Str::fm_move_left : Str::fm_move_right);
+    buttons[1].enabled = can.copy;
+    buttons[1].help = piccolo_text(strings, Str::fm_move_help);
+    buttons[2].id = "actions";
+    buttons[2].label = piccolo_text(strings, Str::fm_actions);
+    buttons[2].help = piccolo_text(strings, Str::fm_actions_help);
+    int32_t pressed = retro_ui_equal_buttons(buttons, 3, 0.0f);
+    action->copy = action->copy || pressed == 0;
+    action->move = action->move || pressed == 1;
+    action->actions_open = action->actions_open || pressed == 2;
+    take_keys(&can, right_shown, modal_open, action);
+}
+
 // --- Drawing: the window ----------------------------------------------------
 
 void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* browser,
@@ -906,17 +1185,21 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
     bool connected = state->connected;
     // The right pane shows folders: THIS PICCOLO, or a piccolo connected with FILE TRANSFER.
     bool right_shown = browser->right_here || connected;
-
     float block = static_cast<float>(scale);
     float screen_width = 0.0f;
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
+    bool one_list = file_manager_layout_for(retro_ui_page_mode(), screen_width, screen_height, scale) ==
+                    FileManagerLayout::one_list;
+    window->one_list = one_list;
     retro_ui_push_theme(pixel_font, scale);
     // 560 x 300 retro pixels, never bigger than the window.
-    float width = 560.0f * block;
-    float height = 300.0f * block;
-    width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-    height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
+    float width = FILE_MANAGER_WIDTH * block;
+    float height = FILE_MANAGER_HEIGHT * block;
+    float max_width = screen_width - FILE_MANAGER_MARGIN_X * block;
+    float max_height = screen_height - FILE_MANAGER_MARGIN_Y * block;
+    width = width < max_width ? width : max_width;
+    height = height < max_height ? height : max_height;
     RetroUiWindow frame = {};
     frame.id = "share";
     frame.title = piccolo_text(strings, Str::share_title);
@@ -925,111 +1208,152 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
     frame.centered_on_open = true;
     bool keep_open = true;
     bool closed = false;
+    bool modal_open = !browser->conflicts.empty() || !browser->delete_asked.empty() ||
+                      window->name_mode != FileManagerNameMode::none || window->actions_open;
+    // ALTERNATE opens ACTIONS; with nothing marked, on the entry with the focus.
+    bool alternate = state->alternate && !modal_open;
+    action->actions_open = alternate;
+    bool mark_local = alternate && share_browser_picked_count(browser, false) == 0;
+    bool mark_remote = alternate && share_browser_picked_count(browser, true) == 0;
+    std::string name = right_name(window, browser, link, connected, strings);
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
         if (closed)
         {
             keep_open = false;
         }
-        float spacing = retro_ui_item_spacing();
-        float gap = 10.0f * block;
-        PaneLayout layout;
-        layout.width = static_cast<float>(static_cast<int32_t>((retro_ui_width_left() - gap - spacing) * 0.5f));
-        // (header: name, combos, path; below: WITH ITS SAVE..., the buttons,
-        // MIRROR FOLDER STRUCTURE, the copy line)
-        float lists = retro_ui_height_left() - retro_ui_line_step() * 2.0f - retro_ui_text_line_step() * 2.0f -
-                      retro_ui_line_step() * 4.0f;
-        layout.folders_height = static_cast<float>(static_cast<int32_t>(lists * 0.38f));
-        layout.files_height = static_cast<float>(static_cast<int32_t>(lists - layout.folders_height));
-
-        // The left pane: this piccolo.
-        float left_x = retro_ui_cursor_x();
-        retro_ui_begin_group();
-        retro_ui_push_id("local");
-        draw_pane_name(piccolo_text(strings, Str::share_this_piccolo), !browser->focus_remote);
-        draw_root_combo(&browser->local, &browser->local_roots, layout.width, strings, &action->local);
-        draw_pane_lists(&browser->local, &browser->local_roots, &layout, state->mark, strings, &action->local);
-        retro_ui_pop_id();
-        retro_ui_end_group();
-
-        // The right pane: its device, then its folders or how it connects.
-        retro_ui_same_line();
-        retro_ui_space(gap, 1.0f);
-        retro_ui_same_line();
-        float right_x = retro_ui_cursor_x();
-        retro_ui_begin_group();
-        retro_ui_push_id("remote");
-        std::string name = right_name(window, browser, link, connected, strings);
-        draw_pane_name(name.c_str(), browser->focus_remote && right_shown);
-        float half = static_cast<float>(static_cast<int32_t>((layout.width - spacing) * 0.5f));
-        draw_device_combo(window, browser, link, &name, right_shown ? half : layout.width, strings, action);
-        if (right_shown)
+        if (one_list)
         {
-            retro_ui_same_line();
-            draw_root_combo(&browser->remote, &browser->remote_roots, layout.width - half - spacing, strings,
-                            &action->remote);
-            draw_pane_lists(&browser->remote, &browser->remote_roots, &layout, state->mark, strings, &action->remote);
+            // The switch, then the side shown: its device (the other side), its list or how it connects.
+            draw_side_switch(browser, &name, strings, action);
+            bool remote = browser->focus_remote;
+            if (remote)
+            {
+                draw_device_combo(window, browser, link, &name, retro_ui_width_left(), strings, action);
+            }
+            // (under the list: the path above it, the marks' line, the buttons, the copy line)
+            float list = retro_ui_height_left() - retro_ui_text_line_step() * 3.0f - retro_ui_line_step() * 2.0f;
+            list = static_cast<float>(static_cast<int32_t>(list > block * FILE_MANAGER_ROW ? list : block * FILE_MANAGER_ROW));
+            if (!remote)
+            {
+                retro_ui_push_id("local");
+                draw_one_list(&browser->local, &browser->local_roots, list, mark_local, block, strings, &action->local);
+                retro_ui_pop_id();
+            }
+            else if (right_shown)
+            {
+                retro_ui_push_id("remote");
+                draw_one_list(&browser->remote, &browser->remote_roots, list, mark_remote, block, strings,
+                              &action->remote);
+                retro_ui_pop_id();
+            }
+            else
+            {
+                PaneLayout layout;
+                layout.width = retro_ui_width_left();
+                layout.folders_height = list;
+                layout.files_height = 0.0f;
+                retro_ui_push_id("remote");
+                draw_connect(window, link, &layout, strings, action);
+                retro_ui_pop_id();
+            }
+            draw_one_list_buttons(window, browser, right_shown, modal_open, strings, action);
         }
         else
         {
-            draw_connect(window, link, &layout, strings, action);
-        }
-        retro_ui_pop_id();
-        retro_ui_end_group();
-
-        // Under the panes: a game's saves and states, and what grey means.
-        // The legend takes the side without a checkbox (the right one first).
-        bool legend = right_shown && browser->any_same;
-        bool right_box = right_shown && companions_shown(browser, true);
-        retro_ui_set_cursor_x(left_x);
-        if (!draw_companions(window, browser, false, strings))
-        {
-            if (legend && right_box)
+            float spacing = retro_ui_item_spacing();
+            float gap = 10.0f * block;
+            PaneLayout layout;
+            layout.width = static_cast<float>(static_cast<int32_t>((retro_ui_width_left() - gap - spacing) * 0.5f));
+            // (header: name, combos, path; below: WITH ITS SAVE..., the buttons,
+            // MIRROR FOLDER STRUCTURE, the copy line)
+            float lists = retro_ui_height_left() - retro_ui_line_step() * 2.0f - retro_ui_text_line_step() * 2.0f -
+                          retro_ui_line_step() * 4.0f;
+            layout.folders_height = static_cast<float>(static_cast<int32_t>(lists * 0.38f));
+            layout.files_height = static_cast<float>(static_cast<int32_t>(lists - layout.folders_height));
+            // The left pane: this piccolo.
+            float left_x = retro_ui_cursor_x();
+            retro_ui_begin_group();
+            retro_ui_push_id("local");
+            draw_pane_name(piccolo_text(strings, Str::share_this_piccolo), !browser->focus_remote);
+            draw_root_combo(&browser->local, &browser->local_roots, layout.width, strings, &action->local);
+            draw_pane_lists(&browser->local, &browser->local_roots, &layout, mark_local, state->by_keys, strings,
+                            &action->local);
+            retro_ui_pop_id();
+            retro_ui_end_group();
+            // The right pane: its device, then its folders or how it connects.
+            retro_ui_same_line();
+            retro_ui_space(gap, 1.0f);
+            retro_ui_same_line();
+            float right_x = retro_ui_cursor_x();
+            retro_ui_begin_group();
+            retro_ui_push_id("remote");
+            draw_pane_name(name.c_str(), browser->focus_remote && right_shown);
+            float half = static_cast<float>(static_cast<int32_t>((layout.width - spacing) * 0.5f));
+            draw_device_combo(window, browser, link, &name, right_shown ? half : layout.width, strings, action);
+            if (right_shown)
             {
-                draw_same_legend(strings);
-                legend = false;
+                retro_ui_same_line();
+                draw_root_combo(&browser->remote, &browser->remote_roots, layout.width - half - spacing, strings,
+                                &action->remote);
+                draw_pane_lists(&browser->remote, &browser->remote_roots, &layout, mark_remote, state->by_keys,
+                                strings, &action->remote);
             }
             else
             {
-                retro_ui_space(1.0f, retro_ui_line_height());
+                draw_connect(window, link, &layout, strings, action);
             }
-        }
-        retro_ui_same_line_at(right_x);
-        if (!(right_shown && draw_companions(window, browser, true, strings)))
-        {
-            if (legend)
+            retro_ui_pop_id();
+            retro_ui_end_group();
+            // Under the panes: a game's saves and states, and what grey means.
+            // The legend takes the side without a checkbox (the right one first).
+            bool legend = right_shown && browser->any_same;
+            bool right_box = right_shown && companions_shown(browser, true);
+            retro_ui_set_cursor_x(left_x);
+            if (!draw_companions(window, browser, false, strings))
             {
-                draw_same_legend(strings);
+                if (legend && right_box)
+                {
+                    draw_same_legend(strings);
+                    legend = false;
+                }
+                else
+                {
+                    retro_ui_space(1.0f, retro_ui_line_height());
+                }
             }
-            else
+            retro_ui_same_line_at(right_x);
+            if (!(right_shown && draw_companions(window, browser, true, strings)))
             {
-                retro_ui_space(1.0f, retro_ui_line_height());
+                if (legend)
+                {
+                    draw_same_legend(strings);
+                }
+                else
+                {
+                    retro_ui_space(1.0f, retro_ui_line_height());
+                }
             }
-        }
-
-        bool modal_open = !browser->conflicts.empty() || !browser->delete_asked.empty() ||
-                          window->name_mode != FileManagerNameMode::none;
-        draw_buttons(window, browser, right_shown, modal_open, strings, action);
-
-        // A setting (global), shown where it acts (Andrés, testing round 2).
-        bool mirror = window->mirror_folders;
-        if (retro_ui_check("mirror", piccolo_text(strings, Str::setting_share_mirror_folders), &mirror))
-        {
-            action->mirror_folders_set = true;
-            action->mirror_folders = mirror;
-        }
-        retro_ui_item_tooltip(piccolo_text(strings, Str::setting_share_mirror_folders_help));
-        if (connected)
-        {
-            RetroUiEndButton disconnect = {};
-            disconnect.id = "disconnect";
-            disconnect.label = piccolo_text(strings, Str::share_disconnect);
-            if (retro_ui_end_buttons(&disconnect, 1, true) == 0)
+            draw_buttons(window, browser, right_shown, modal_open, strings, action);
+            // A setting (global), shown where it acts (Andrés, testing round 2).
+            bool mirror = window->mirror_folders;
+            if (retro_ui_check("mirror", piccolo_text(strings, Str::setting_share_mirror_folders), &mirror))
             {
-                action->press = FileManagerWindowPress::disconnect;
+                action->mirror_folders_set = true;
+                action->mirror_folders = mirror;
+            }
+            retro_ui_item_tooltip(piccolo_text(strings, Str::setting_share_mirror_folders_help));
+            if (connected)
+            {
+                RetroUiEndButton disconnect = {};
+                disconnect.id = "disconnect";
+                disconnect.label = piccolo_text(strings, Str::share_disconnect);
+                if (retro_ui_end_buttons(&disconnect, 1, true) == 0)
+                {
+                    action->press = FileManagerWindowPress::disconnect;
+                }
             }
         }
-
         draw_line(browser, state->line, connected, strings, block, action);
         draw_conflict(browser, strings, action);
         const char* device = browser->focus_remote && !browser->right_here && link != nullptr
@@ -1037,6 +1361,9 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
                                  : piccolo_text(strings, Str::fm_device_this);
         file_manager_window_draw_delete(browser, device, strings, action);
         file_manager_window_draw_name(window, browser, strings, action);
+        // ACTIONS: COPY TO and MOVE TO name the other side.
+        const char* other = browser->focus_remote ? piccolo_text(strings, Str::share_this_piccolo) : name.c_str();
+        file_manager_window_draw_actions(window, browser, other, right_shown, connected, strings, action);
     }
     retro_ui_window_end();
     retro_ui_pop_theme();
@@ -1045,8 +1372,6 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
         window->open = false;
     }
 }
-
-// --- Apply ------------------------------------------------------------------
 
 void file_manager_window_open(FileManagerWindow* window, ShareBrowser* browser, bool connected)
 {
@@ -1263,6 +1588,14 @@ FileManagerWindowRequest file_manager_window_apply(FileManagerWindow* window, Sh
                                                    NetShareLink* link, const NetShareLinkStatus* status,
                                                    const char* beacon)
 {
+    if (action->actions_open)
+    {
+        window->actions_open = true;
+    }
+    if (action->actions_close)
+    {
+        window->actions_open = false;
+    }
     apply_pane(browser, false, &action->local, local_folders);
     apply_pane(browser, true, &action->remote, local_folders);
     if (action->switch_focus)

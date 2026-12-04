@@ -33,7 +33,7 @@ struct AppShare
     std::vector<LocalOpDone>          local_done;
     std::vector<NetShareClientOpDone> ops_done;   // the other piccolo's answers to our changes there
     std::vector<std::string>          busy;       // our files a copy uses now (theirs or ours)
-    bool               pad_mark = false;       // ALTERNATE over FILE MANAGER: mark the entry with the focus (next draw)
+    bool               pad_alternate = false;  // ALTERNATE over FILE MANAGER: ACTIONS opens (next draw)
     uint32_t           folders_revision = 0;   // the settings' revision the folders were read at
     std::string        folders_key;            // ...and what they were (a change sends the panes to the top)
     NetShareFolders    folders;    // this piccolo's shared folders: game folders, saves, states

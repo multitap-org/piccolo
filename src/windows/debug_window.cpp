@@ -242,6 +242,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "DELETE", DebugPreview::file_manager_delete, true);
     preview_button(action, "RENAME", DebugPreview::file_manager_rename, true);
     preview_button(action, "NEW FOLDER", DebugPreview::file_manager_new_folder, true);
+    preview_button(action, "ACTIONS", DebugPreview::file_manager_actions, true);
     retro_ui_end_disabled();
     if (state->file_manager_open)
     {

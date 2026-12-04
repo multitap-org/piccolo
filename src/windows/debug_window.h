@@ -94,6 +94,7 @@ enum class DebugPreview
     file_manager_delete,       // DELETE's question: a game, its save and states
     file_manager_rename,       // RENAME's window, a game picked
     file_manager_new_folder,   // NEW FOLDER's window
+    file_manager_actions,      // ACTIONS (ALTERNATE, the ACTIONS button)
 };
 
 // MENU > DEBUG > SNOW: the menu snow (an easter egg with no setting) forced

@@ -4100,6 +4100,30 @@ msgctxt "fm_picked"
 msgid "%u PICKED"
 msgstr "%u MARCADOS"
 
+msgctxt "fm_actions"
+msgid "ACTIONS"
+msgstr "ACCIONES"
+
+msgctxt "fm_actions_help"
+msgid "Every action for the marked files, and the two checkboxes (ALTERNATE on a gamepad)."
+msgstr "Todas las acciones para los archivos marcados, y las dos casillas (ALTERNATIVA en un mando)."
+
+msgctxt "fm_actions_title"
+msgid "ACTIONS"
+msgstr "ACCIONES"
+
+msgctxt "fm_copy_to"
+msgid "COPY TO %s"
+msgstr "COPIAR A %s"
+
+msgctxt "fm_move_to"
+msgid "MOVE TO %s"
+msgstr "MOVER A %s"
+
+msgctxt "fm_back"
+msgid "BACK"
+msgstr "VOLVER"
+
 msgctxt "fm_device_this"
 msgid "THIS PICCOLO"
 msgstr "ESTE PICCOLO"
@@ -5608,6 +5632,10 @@ msgstr "COPIAR"
 msgctxt "guide_mark"
 msgid "MARK"
 msgstr "MARCAR"
+
+msgctxt "guide_actions"
+msgid "ACTIONS"
+msgstr "ACCIONES"
 
 msgctxt "guide_menu"
 msgid "MENU"
