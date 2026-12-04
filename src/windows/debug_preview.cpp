@@ -948,9 +948,14 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
             card->game = PREVIEW_GAMES[game].name;
             card->core = PREVIEW_GAMES[game].core;
             bool newer = game == 1;
-            card->reason = start   ? piccolo_text(strings, Str::continue_why_off)
-                           : newer ? piccolo_text(strings, Str::continue_why_newer_save)
-                                   : "";
+            card->reason = start ? piccolo_text(strings, Str::continue_why_off) : "";
+            if (newer)
+            {
+                std::snprintf(view->phone_reason, sizeof(view->phone_reason), "%s %s",
+                              piccolo_text(strings, Str::continue_why_newer_save),
+                              piccolo_text(strings, Str::continue_hold_to_resume));
+                card->reason = view->phone_reason;
+            }
             card->first_hold_seconds = newer ? static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f : 0.0f;
             card->first_label = piccolo_text(strings, start ? Str::continue_start : Str::continue_resume);
             card->second_label = start ? "" : piccolo_text(strings, Str::continue_restart);

@@ -117,6 +117,7 @@ struct DebugPreviewView
     CoreConfigWindowState quick_config;   // CORE OPTIONS' fake options
     MobileHomeState  phone = {};
     ContinueViewCard phone_card = {};
+    char             phone_reason[300] = {};   // its line, with HOLD TO RESUME
     const Localization* strings = nullptr;
     DvrViewText      dvr_text = {};
     char             dvr_words[4][64] = {};   // the words of it made here

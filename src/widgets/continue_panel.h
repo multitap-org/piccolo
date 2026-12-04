@@ -88,6 +88,7 @@ struct ContinuePanelView
     char             when[CONTINUE_TEXT_MAX] = {};
     char             game[CONTINUE_TEXT_MAX] = {};
     char             hint[CONTINUE_TEXT_MAX] = {};
+    char             reason[CONTINUE_TEXT_MAX] = {};
     char             tile_game[CONTINUE_VIEW_TILES_MAX][CONTINUE_TEXT_MAX] = {};
     char             tile_line[CONTINUE_VIEW_TILES_MAX][CONTINUE_TEXT_MAX] = {};
     char             tile_core[CONTINUE_VIEW_TILES_MAX][CONTINUE_TEXT_MAX] = {};

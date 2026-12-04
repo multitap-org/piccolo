@@ -834,6 +834,11 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
     continue_panel_buttons(choice.kind, &card->first, &card->second);
     if (choice.reason == ContinueReason::newer_save)
     {
+        if (phone || view->phone)   // (the desktop's hint says it)
+        {
+            std::snprintf(view->reason, sizeof(view->reason), "%s %s", card->reason, piccolo_text(strings, Str::continue_hold_to_resume));
+            card->reason = view->reason;
+        }
         card->first_hold_seconds = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
         bool held = panel->hold.since_ms != 0 && !input_hold_fired(&panel->hold);
         card->first_hold = held ? static_cast<float>(SDL_GetTicks() - panel->hold.since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS) : 0.0f;
