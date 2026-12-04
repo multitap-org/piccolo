@@ -33,6 +33,7 @@
 #include "hud_view.h"
 #include "input_bindings.h"
 #include "input_layouts.h"
+#include "loading_screen.h"
 #include "localization.h"
 #include "map_window.h"
 #include "mobile_home.h"
@@ -138,6 +139,7 @@ struct DebugPreviewView
     HudChip          rotate = {};     // ROTATE during play: the chip, shown until tapped (no game behind it)
     uint64_t         rotate_now_ms = 0;
     CoresWindowState cores = {};
+    LoadingViewState loading = {};    // PREPARING FILES, its bar filling and then sliding
 };
 
 // What was pressed in it (UiActions): only closing it counts.
@@ -162,6 +164,7 @@ struct DebugPreviewActions
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
     bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)
     CoresWindowAction cores = {};
+    bool              loading_tapped = false;   // a tap or click on PREPARING FILES: it ends
 };
 
 // Shows `which` (another one shown ends), from its first step's fake state.

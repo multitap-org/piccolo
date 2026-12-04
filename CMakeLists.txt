@@ -175,6 +175,7 @@ set(PICCOLO_SOURCES
     # app/: main and the glue (struct App and one file per topic)
     src/app/main.cpp
     src/app/app_continue.cpp
+    src/app/app_prepare.cpp
     src/app/app_debug.cpp
     src/app/app_files.cpp
     src/app/app_game.cpp
@@ -227,6 +228,7 @@ set(PICCOLO_SOURCES
     src/widgets/button_guide_bar.cpp
     src/widgets/dvr_widget.cpp
     src/widgets/rotate_widget.cpp
+    src/widgets/loading_screen.cpp
     src/widgets/fps_meter.cpp
     src/widgets/level_widget.cpp
     src/widgets/message_widget.cpp

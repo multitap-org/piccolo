@@ -101,14 +101,10 @@ static void step_volume(App* app, int32_t direction)
 
 // ZOOM IN / OUT / AUTO (hotkeys, nothing bound by default): INTERFACE > UI
 // SIZE a step bigger, a step smaller (-1..+2), back to AUTO (0, direction
-// 0). The ZOOM widget shows it (at either end too). Not on a phone: it keeps
-// its own scale.
+// 0). The ZOOM widget shows it (at either end too). The phone / TV pages
+// too (a step that wouldn't fit there stops at the last that does).
 static void step_zoom(App* app, int32_t direction)
 {
-    if (app->phone_ui)
-    {
-        return;
-    }
     int32_t offset = direction == 0 ? 0 : piccolo_settings_ui_size_offset(&app->settings) + direction;
     if (piccolo_settings_set_ui_size_offset(&app->settings, offset))
     {

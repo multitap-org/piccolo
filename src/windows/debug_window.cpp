@@ -265,6 +265,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_text("TOUCH GAMEPAD");
     preview_button(action, "BURGER MENU", DebugPreview::pad_menu, false);
     preview_button(action, "ROTATE (phone turned)", DebugPreview::rotate, true);
+    retro_ui_text("START");
+    preview_button(action, "PREPARING FILES", DebugPreview::loading, false);
 }
 
 // The knobs' sliders line up in a column after the widest label.

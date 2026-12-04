@@ -20,7 +20,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "app_assets.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_guest.h"
@@ -34,6 +33,7 @@
 #include "app_net_remote.h"
 #include "app_paths.h"
 #include "app_picture.h"
+#include "app_prepare.h"
 #include "app_screenshots.h"
 #include "app_settings.h"
 #include "app_shaders.h"
@@ -298,10 +298,12 @@ static bool app_frame(App* app)
         float screen_width = 0.0f;
         float screen_height = 0.0f;
         ui_toolkit_screen_size(&screen_width, &screen_height);
-        // UI SIZE moves the desktop's and the TV's by whole steps (a phone keeps its own).
-        app->ui_scale = app->phone_ui ? ui_toolkit_scale_for_phone(screen_width, screen_height)
+        // UI SIZE moves the scale by whole steps, on the desktop and on the
+        // phone / TV pages alike (the pages stop where they'd stop fitting).
+        int32_t ui_size = piccolo_settings_ui_size_offset(&app->settings);
+        app->ui_scale = app->phone_ui ? ui_toolkit_scale_for_phone(screen_width, screen_height, ui_size)
                                       : ui_toolkit_scale_with_offset(ui_toolkit_scale_for_screen(screen_width, screen_height),
-                                                                     piccolo_settings_ui_size_offset(&app->settings));
+                                                                     ui_size);
         ui_toolkit_set_scale(app->ui_scale);
         // A phone turned (or the window resized): the open windows back to
         // the middle, or they'd keep the old one, half off the screen. Not on
@@ -350,6 +352,11 @@ static bool app_frame(App* app)
         {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Fatal rendering error, exiting");
             return false;
+        }
+        if (!app->first_frame_logged)
+        {
+            app->first_frame_logged = true;
+            app_start_log("first frame (from the start of startup)", app->startup_began_ns);
         }
         if (app_loop_can_wait())
         {
@@ -402,6 +409,8 @@ struct AppOptions
     const char* continue_preview = nullptr;   // --continue-preview CASE
     bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
     const char* debug_preview = nullptr;      // --debug-preview NAME: a MENU > DEBUG preview at start (screenshots)
+    int32_t     phone_width = 0;              // --phone-size WxH: the phone window in pixels (0: a phone's
+    int32_t     phone_height = 0;             // shape at 2 per retro pixel), to try UI SIZE at a TV's or a phone's
 };
 
 // Reads the arguments (pointers into argv: they last as long as the program).
@@ -441,6 +450,17 @@ static void parse_options(int argc, char** argv, AppOptions* options)
             options->debug_preview = argv[i + 1];
             i++;
         }
+        else if (std::strcmp(argv[i], "--phone-size") == 0 && i + 1 < argc)
+        {
+            int width = 0;
+            int height = 0;
+            if (std::sscanf(argv[i + 1], "%dx%d", &width, &height) == 2 && width > 0 && height > 0)
+            {
+                options->phone_width = width;
+                options->phone_height = height;
+            }
+            i++;
+        }
     }
 }
 
@@ -450,6 +470,7 @@ static void parse_options(int argc, char** argv, AppOptions* options)
 // link_handed_over); app_shutdown() then undoes what was made.
 static bool app_startup(App* app, const AppOptions* options)
 {
+    app->startup_began_ns = SDL_GetTicksNS();
     // A launch with a piccolo:// link hands it to the copy already running
     // and quits before any window; otherwise this copy takes the links.
     if (!app_links_start(&app->links, "piccolo", options->link))
@@ -483,6 +504,11 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         // A phone's shape, the same window as piccoletto's (retroui).
         touch_ui_phone_window_size(landscape, &config.window_width, &config.window_height);
+        if (options->phone_width > 0)
+        {
+            config.window_width = options->phone_width;
+            config.window_height = options->phone_height;
+        }
         SDL_Log("Phone UI: %s window", landscape ? "landscape" : "portrait");
     }
 
@@ -541,9 +567,21 @@ static bool app_startup(App* app, const AppOptions* options)
 
     // Everything in piccolo's folder.
     // Without it nothing is saved, but games still run.
-    if (app_paths_init(&app->paths, bundled_files_folder_name()))
+    bool have_paths = app_paths_init(&app->paths, bundled_files_folder_name());
+
+    // The files that come with piccolo (layouts, themes, shaders): next to the
+    // program; on Android a copy out of the APK (frontends-common's app_assets),
+    // which an update replaces. The user's own are in piccolo's folder: made
+    // empty here, never written to. Lists show both; the same name there wins.
+    // The copy and the bundled cores (before the catalog first looks) run
+    // with PREPARING FILES up when they're slow (app_prepare.h).
+    const char* const shipped_folders[3] = {"layouts", "themes", "shaders"};   // shaders: piccolo's own presets + the curated ones
+    std::string program_folder =
+        app_prepare_files(app, have_paths ? app->paths.cores.c_str() : nullptr, shipped_folders, 3);
+    host_fs_forward_slashes(program_folder.data());
+
+    if (have_paths)
     {
-        bundled_files_install_cores(app->paths.cores.c_str());   // before the catalog first looks
         ui_toolkit_set_layout_file((app->paths.settings + "/imgui.ini").c_str());
         app->files.settings_path = app->paths.settings + "/piccolo.cfg";
         if (settings_load(&app->settings, app->files.settings_path.c_str()))
@@ -583,13 +621,6 @@ static bool app_startup(App* app, const AppOptions* options)
         ui_toolkit_set_layout_file(nullptr);   // nowhere to keep it
     }
 
-    // The files that come with piccolo (layouts, themes, shaders): next to the
-    // program; on Android a copy out of the APK (frontends-common's app_assets),
-    // which an update replaces. The user's own are in piccolo's folder: made
-    // empty here, never written to. Lists show both; the same name there wins.
-    const char* const shipped_folders[3] = {"layouts", "themes", "shaders"};   // shaders: piccolo's own presets + the curated ones
-    std::string program_folder = app_assets_shipped_folder(shipped_folders, 3);
-    host_fs_forward_slashes(program_folder.data());
     for (uint32_t i = 0; i < 3 && !app->paths.root.empty(); i++)
     {
         host_fs_make_directories((app->paths.root + "/" + shipped_folders[i]).c_str());   // (a failure is logged)
@@ -738,7 +769,7 @@ static bool app_startup(App* app, const AppOptions* options)
                                "quick_menu_touch", "quick_menu_tabs", "quick_menu_picture", "pair_code", "settings_error", "safe_start",
                                "shader_check", "map_waiting", "map_role", "map_taken", "map_question", "load_game",
                                "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "choose_folder", "choose_folder_places", "dvr_replace",
-                               "image_settings", "image_settings_off", "shader_params"};
+                               "image_settings", "image_settings_off", "shader_params", "loading"};
         const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
                                          DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
                                          DebugPreview::quick_menu_touch, DebugPreview::quick_menu_tabs, DebugPreview::quick_menu_picture,
@@ -748,7 +779,8 @@ static bool app_startup(App* app, const AppOptions* options)
                                          DebugPreview::load_game_long, DebugPreview::load_game_cores, DebugPreview::load_game_archive,
                                          DebugPreview::load_game_standalone, DebugPreview::choose_folder,
                                          DebugPreview::choose_folder_places, DebugPreview::dvr_replace,
-                                         DebugPreview::image_settings, DebugPreview::image_settings_off, DebugPreview::shader_params};
+                                         DebugPreview::image_settings, DebugPreview::image_settings_off, DebugPreview::shader_params,
+                                         DebugPreview::loading};
         bool found = false;
         for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
         {
@@ -858,6 +890,7 @@ int main(int argc, char** argv)
     bool started = app_startup(app, &options);
     if (started)
     {
+        app_start_log("startup (window, files, settings, sound)", app->startup_began_ns);
         app->running = true;
         app_loop_on_leave(app_save_on_leave, app);
         app_loop_on_open(app_open_file, app);

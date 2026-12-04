@@ -877,7 +877,7 @@ bool debug_preview_shown(const DebugPreviews* previews)
 
 bool debug_preview_covers_screen(const DebugPreviews* previews)
 {
-    return is_phone(previews->shown) || is_phone_dvr(previews->shown);
+    return is_phone(previews->shown) || is_phone_dvr(previews->shown) || previews->shown == DebugPreview::loading;
 }
 
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
@@ -952,6 +952,15 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     if (previews->shown == DebugPreview::pad_menu)
     {
         view->pad_menu = *pad;
+    }
+    if (previews->shown == DebugPreview::loading)
+    {
+        // 120 files over 3 s, then 2 s of not knowing (the cores), again and again.
+        uint64_t now_ms = SDL_GetTicks();
+        uint64_t at = now_ms % 5000;
+        int32_t total = at < 3000 ? 120 : 0;
+        int32_t done = at < 3000 ? static_cast<int32_t>(at * 120 / 3000) : 0;
+        loading_screen_state(strings, done, total, now_ms, &view->loading);
     }
     if (previews->shown == DebugPreview::rotate)
     {
@@ -1183,7 +1192,14 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     else if (view->shown == DebugPreview::rotate)
     {
         HudChip rotate = view->rotate;
-        actions->rotate = rotate_widget_draw(&rotate, pixel_font, "##rotate_preview", view->rotate_now_ms);
+        ImGuiIO& io = ImGui::GetIO();
+        int32_t phone_scale = touch_ui_scale_for(io.DisplaySize.x, io.DisplaySize.y);
+        actions->rotate = rotate_widget_draw(&rotate, pixel_font, phone_scale, "##rotate_preview", view->rotate_now_ms);
+    }
+    else if (view->shown == DebugPreview::loading)
+    {
+        loading_screen_draw(&view->loading, pixel_font);
+        actions->loading_tapped = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     }
     else if (view->shown == DebugPreview::pad_menu)
     {
@@ -1282,6 +1298,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // The burger menu: a tap outside ends it; a pick is ignored.
     closed = closed || (previews->shown == DebugPreview::pad_menu && actions->pad_menu == OnscreenPadMenuPress::close);
     closed = closed || (previews->shown == DebugPreview::rotate && actions->rotate);
+    closed = closed || (previews->shown == DebugPreview::loading && actions->loading_tapped);
     // DEVICES: DONE ends it; a move is ignored (the pick still shows).
     closed = closed || (previews->shown == DebugPreview::devices && actions->devices.done);
     // The DVR's: RESUME GAME or FORK FROM HERE touched ends it; the rest is ignored.
