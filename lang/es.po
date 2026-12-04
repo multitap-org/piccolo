@@ -5533,6 +5533,22 @@ msgctxt "setting_button_guide_help"
 msgid "A line at the bottom with what the buttons do, in menus and windows."
 msgstr "Una línea abajo con lo que hacen los botones, en menús y ventanas."
 
+msgctxt "setting_ui_size"
+msgid "UI SIZE"
+msgstr "TAMAÑO DE LA INTERFAZ"
+
+msgctxt "setting_ui_size_help"
+msgid "How big the menus and windows are. AUTO fits the window; -1, +1 and +2 are a step smaller or bigger. On a keyboard, Ctrl+= and Ctrl+- change it and Ctrl+0 goes back to AUTO."
+msgstr "Qué tan grandes se ven los menús y las ventanas. AUTO se ajusta a la ventana; -1, +1 y +2 son un paso más chico o más grande. Con teclado, Ctrl+= y Ctrl+- lo cambian y Ctrl+0 vuelve a AUTO."
+
+msgctxt "value_ui_size_auto"
+msgid "AUTO"
+msgstr "AUTO"
+
+msgctxt "status_ui_size"
+msgid "UI SIZE: %s"
+msgstr "TAMAÑO DE LA INTERFAZ: %s"
+
 msgctxt "guide_ok"
 msgid "OK"
 msgstr "ACEPTAR"

@@ -173,6 +173,11 @@ constexpr const char* PICCOLO_SCREEN_EFFECTS = "screen_effects";
 // round 3): REWIND (SNAP) and SCREENSHOT (SHUTTER). On by default.
 constexpr const char* PICCOLO_SCREEN_EFFECT_REWIND = "screen_effect_rewind";
 constexpr const char* PICCOLO_SCREEN_EFFECT_SCREENSHOT = "screen_effect_screenshot";
+// INTERFACE > UI SIZE: AUTO (the scale that fits the window,
+// retro_ui_scale_for_window), or a step smaller or bigger (-1, +1, +2; never
+// below 1). Global only; Ctrl+= / Ctrl+- / Ctrl+0 change it too. Not part of
+// a theme (not ui_*). The desktop and the TV: a phone keeps its own scale.
+constexpr const char* PICCOLO_INTERFACE_SIZE = "interface_size";
 constexpr const char* PICCOLO_UI_MENU_BOXES = "ui_menu_boxes";
 constexpr const char* PICCOLO_UI_SHADOWS = "ui_shadows";
 constexpr const char* PICCOLO_BUTTON_GUIDE = "button_guide";
@@ -311,6 +316,12 @@ void piccolo_settings_compact_game_folders(Settings* settings);
 // "auto" picks the first of the system's preferred languages piccolo has,
 // else English.
 uint32_t piccolo_settings_language(const Settings* settings);
+
+// UI SIZE as steps from AUTO: -1, 0 (AUTO), +1 or +2.
+int32_t piccolo_settings_ui_size_offset(const Settings* settings);
+// Sets UI SIZE to `offset` steps from AUTO, kept to -1 .. +2 (global).
+// False when it was already there.
+bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset);
 
 // Low latency: frames in flight (1 or 2).
 uint32_t piccolo_settings_frames_in_flight(const Settings* settings);

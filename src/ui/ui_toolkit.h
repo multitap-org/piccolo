@@ -25,6 +25,8 @@ void ui_toolkit_set_scale(int32_t scale);
 // The retro UI's scale (window pixels per retro pixel) for a screen this
 // size, in the toolkit's units.
 int32_t ui_toolkit_scale_for_screen(float width, float height);
+// That scale moved by UI SIZE's steps, never below 1.
+int32_t ui_toolkit_scale_with_offset(int32_t automatic, int32_t offset);
 // The phone UI's scale (touch sized, as piccoletto's): the short side holds
 // about 195 retro pixels.
 int32_t ui_toolkit_scale_for_phone(float width, float height);

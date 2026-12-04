@@ -241,7 +241,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     debug_preview_draw(windows->previews, &view->preview, pixel_font, scale, &actions->preview);
     if (view->debug_shown)
     {
-        debug_window_draw(&view->debug, pixel_font, scale, &actions->debug);
+        // At 1x on the desktop and the TV whatever UI SIZE says (Andrés: too
+        // big); the previews it opens keep the normal scale. A phone's page
+        // keeps the phone's.
+        debug_window_draw(&view->debug, pixel_font, view->phone ? scale : 1, &actions->debug);
     }
     ContinueViewButton phone = draw_continue_phone(view, pixel_font);
     if (phone != ContinueViewButton::none)

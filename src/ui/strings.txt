@@ -569,6 +569,9 @@ setting_ui_menu_boxes_help = A raised box behind each menu title on the bar.
 setting_ui_shadows = DROP SHADOWS
 setting_ui_shadows_help = Shadows under windows, open menus and menu text.
 setting_button_guide = BUTTON GUIDE
+setting_ui_size = UI SIZE
+setting_ui_size_help = How big the menus and windows are. AUTO fits the window; -1, +1 and +2 are a step smaller or bigger. On a keyboard, Ctrl+= and Ctrl+- change it and Ctrl+0 goes back to AUTO.
+value_ui_size_auto = AUTO
 setting_button_guide_help = A line at the bottom with what the buttons do, in menus and windows.
 section_effects = EFFECTS
 setting_screen_effects = SCREEN EFFECTS
@@ -1150,6 +1153,7 @@ action_reset = RESET
 status_paused_remotely = PAUSED FROM
 status_link_unknown = NOTHING OPENS THIS LINK YET:
 status_screenshot_saved = SCREENSHOT SAVED
+status_ui_size = UI SIZE: %s
 status_screenshot_failed = THE SCREENSHOT COULD NOT BE SAVED (SEE THE LOG)
 status_screenshot_busy = STILL SAVING THE LAST SCREENSHOT
 quick_menu_pause = PAUSE

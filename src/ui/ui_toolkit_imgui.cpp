@@ -39,6 +39,11 @@ int32_t ui_toolkit_scale_for_screen(float width, float height)
     return retro_ui_scale_for_window(width, height);
 }
 
+int32_t ui_toolkit_scale_with_offset(int32_t automatic, int32_t offset)
+{
+    return retro_ui_scale_with_offset(automatic, offset);
+}
+
 int32_t ui_toolkit_scale_for_phone(float width, float height)
 {
     return touch_ui_scale_for(width, height);

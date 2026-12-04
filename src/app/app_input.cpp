@@ -951,6 +951,60 @@ void app_update_input(App* app)
 
 // --- Events -----------------------------------------------------------------
 
+// UI SIZE from the keyboard, as a browser's zoom: Ctrl+= (or Ctrl++) a step
+// bigger, Ctrl+- a step smaller, Ctrl+0 back to AUTO; a short message says
+// where it is. Not while the game has the keyboard (its keys), nor on a phone
+// (its own scale). True when the key was this.
+static bool ui_size_key(App* app, const SDL_KeyboardEvent* key)
+{
+    if ((key->mod & SDL_KMOD_CTRL) == 0 || (key->mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)) != 0 || app->phone_ui ||
+        game_has_keyboard(app))
+    {
+        return false;
+    }
+    int32_t offset = piccolo_settings_ui_size_offset(&app->settings);
+    switch (key->key)
+    {
+        case SDLK_EQUALS:
+        case SDLK_PLUS:
+        case SDLK_KP_PLUS:
+            offset++;
+            break;
+        case SDLK_MINUS:
+        case SDLK_KP_MINUS:
+            offset--;
+            break;
+        case SDLK_0:
+        case SDLK_KP_0:
+            offset = 0;
+            break;
+        default:
+            return false;
+    }
+    if (key->repeat)
+    {
+        return true;
+    }
+    if (piccolo_settings_set_ui_size_offset(&app->settings, offset))
+    {
+        save_settings(app);
+    }
+    offset = piccolo_settings_ui_size_offset(&app->settings);
+    char value[16];
+    if (offset == 0)
+    {
+        std::snprintf(value, sizeof(value), "%s", piccolo_text(&app->strings, Str::value_ui_size_auto));
+    }
+    else
+    {
+        std::snprintf(value, sizeof(value), "%+d", static_cast<int>(offset));
+    }
+    char status[128];
+    std::snprintf(status, sizeof(status), piccolo_text(&app->strings, Str::status_ui_size), value);
+    set_status(app, status);
+    return true;
+}
+
 void app_handle_events(App* app)
 {
     SDL_Event event;
@@ -978,6 +1032,10 @@ void app_handle_events(App* app)
         {
             SDL_Log("Escape: input grab cancelled");
             cancel_grabs(app);
+            continue;
+        }
+        if (event.type == SDL_EVENT_KEY_DOWN && ui_size_key(app, &event.key))
+        {
             continue;
         }
         // Android's back button is the app's, before a core that has the keyboard.
