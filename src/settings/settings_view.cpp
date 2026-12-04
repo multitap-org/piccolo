@@ -19,7 +19,9 @@ static double round_to_step(const SettingDescriptor* descriptor, double number)
     {
         return number;
     }
-    return std::round(number / descriptor->step_real) * descriptor->step_real;
+    // Counted from the minimum, as the slider counts (retro_ui_slider_steps).
+    double min = descriptor->min_real;
+    return min + std::round((number - min) / descriptor->step_real) * descriptor->step_real;
 }
 
 // The row's text value read for its type, so the drawing doesn't parse text.

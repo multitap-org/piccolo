@@ -5,6 +5,7 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -31,6 +32,8 @@ static const SettingDescriptor DESCRIPTORS[] = {
     {"vsync", SettingType::boolean, "true", true},
     {"aspect", SettingType::enumeration, "16:9", true, 0, 0, 1, 0.0, 0.0, 0.0, ASPECTS, 3},
     {"tint", SettingType::color, "#FF8000", true},
+    {"strength", SettingType::real, "1.0", true, 0, 0, 1, 0.0, 1.0, 0.05},
+    {"hold", SettingType::real, "1", true, 0, 0, 1, 0.1, 5.0, 0.1},
 };
 constexpr uint32_t DESCRIPTOR_COUNT = sizeof(DESCRIPTORS) / sizeof(DESCRIPTORS[0]);
 
@@ -136,6 +139,24 @@ static void test_apply()
           "a global-only setting can't be set for a core");
 }
 
+// Fractional steps: one step from the value moves it (PROFILE STRENGTH stayed at 1.00).
+static void test_real_steps()
+{
+    Settings settings;
+    make_settings(&settings);
+    SettingRowAction action = {};
+    action.edit = SettingRowEdit::set_real;
+    action.real = 0.95;
+    settings_view_apply(&settings, SettingLayer::global, "strength", &action);
+    check(std::fabs(settings_get_real(&settings, "strength") - 0.95) < 1e-6, "one 0.05 step down from 1.00");
+    action.real = 0.97;
+    settings_view_apply(&settings, SettingLayer::global, "strength", &action);
+    check(std::fabs(settings_get_real(&settings, "strength") - 0.95) < 1e-6, "a drag lands on the nearest step");
+    action.real = 1.2;
+    settings_view_apply(&settings, SettingLayer::global, "hold", &action);
+    check(std::fabs(settings_get_real(&settings, "hold") - 1.2) < 1e-6, "0.1 steps counted from the minimum 0.1");
+}
+
 static void test_scope()
 {
     Settings settings;
@@ -220,6 +241,7 @@ int main()
     test_rows();
     test_typed_values();
     test_apply();
+    test_real_steps();
     test_scope();
     test_game_scope();
     test_set_empty();

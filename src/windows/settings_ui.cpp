@@ -194,8 +194,11 @@ static void draw_real(const SettingRowState* state, SettingRowAction* action)
 {
     float number = state->real;
     const char* format = state->descriptor->real_format != nullptr ? state->descriptor->real_format : "%.1f%%";
-    if (retro_ui_slider("value", &number, static_cast<float>(state->descriptor->min_real),
-                        static_cast<float>(state->descriptor->max_real), format))
+    // The setting's own step: ImGui's keys move by a part of the range, which
+    // settings_view_apply would round back to where it was (0.01 of a 0.05 step).
+    if (retro_ui_slider_steps("value", &number, static_cast<float>(state->descriptor->min_real),
+                              static_cast<float>(state->descriptor->max_real),
+                              static_cast<float>(state->descriptor->step_real), format))
     {
         action->edit = SettingRowEdit::set_real;
         action->real = static_cast<double>(number);
