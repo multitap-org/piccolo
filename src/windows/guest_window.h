@@ -125,6 +125,8 @@ void guest_window_open(GuestWindow* window);
 void guest_window_state(GuestWindowState* state, const NetAccess* access, const InputNet* input_net,
                         const InputSystem* input, bool game, bool network_enabled, bool internet,
                         const Localization* strings);
+// Why CREATE LINK is greyed out, or nullptr when it isn't.
+const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state);
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
 // Under the network lock (`access` nullptr: the network is off): guests,

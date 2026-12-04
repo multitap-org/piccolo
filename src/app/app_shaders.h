@@ -21,6 +21,8 @@
 
 struct App;
 
+constexpr uint32_t SHADER_LAYER_COUNT = 4;   // global, core, folder, game (SHADER_LAYERS)
+
 // Shader presets: what app_shaders.cpp keeps between frames (app->shaders).
 struct AppShaders
 {
@@ -40,10 +42,10 @@ struct AppShaders
     ShaderCheck   check = {};
     uint64_t      check_asked_ms = 0;
     uint32_t      layers_start = UINT32_MAX;   // game_starts the layers below are from
-    bool          layer_set[3] = {};           // the preset setting in each layer now
-    std::string   layer_value[3];
-    bool          revert_set[3] = {};          // ... and before the change being checked
-    std::string   revert_value[3];
+    bool          layer_set[SHADER_LAYER_COUNT] = {};           // the preset setting in each layer now
+    std::string   layer_value[SHADER_LAYER_COUNT];
+    bool          revert_set[SHADER_LAYER_COUNT] = {};          // ... and before the change being checked
+    std::string   revert_value[SHADER_LAYER_COUNT];
     bool          reverted = false;            // the next change is REVERT's: not checked
     float         pass0_applied[PICCOLO_PASS0_CONTROL_COUNT] = {};   // what pass 0's parameters hold
     float         profile_applied[PICCOLO_PROFILE_PARAM_COUNT] = {};  // the same for the color profile's

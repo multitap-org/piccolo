@@ -232,7 +232,7 @@ static bool layer_has_page(const App* app, UiLayer layer)
         case UiLayer::main_menu:
             return app->phone_ui && app->input_state.mobile_home.under_count > 0;
         case UiLayer::quick_menu:
-            return app->modes.quick_menu.picker != QuickMenuPicker::none;
+            return quick_menu_has_back(&app->modes.quick_menu);
         case UiLayer::load_game:
             return file_picker_has_back(&app->settings_state.picker);
         case UiLayer::image_settings:
@@ -600,7 +600,7 @@ bool ui_top_has_tabs(const App* app)
 {
     UiLayer top = ui_top(&app->ui);
     return top == UiLayer::input || top == UiLayer::core_config ||
-           (top == UiLayer::quick_menu && app->modes.quick_menu.picker == QuickMenuPicker::none);
+           (top == UiLayer::quick_menu && !quick_menu_has_back(&app->modes.quick_menu));
 }
 
 bool ui_top_page_up(App* app)

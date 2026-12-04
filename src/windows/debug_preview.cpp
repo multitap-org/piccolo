@@ -466,7 +466,7 @@ static void preview_quick_options(DebugPreviewView* view)
     if (settings.descriptors == nullptr)
     {
         settings_init(&settings, piccolo_settings_table(), piccolo_settings_count());
-        settings_set_context(&settings, PREVIEW_CORE, PREVIEW_GAME);
+        settings_set_context(&settings, PREVIEW_CORE, PREVIEW_GAME, "Super Nintendo");
         settings_set(&settings, SettingLayer::game, PICCOLO_VIDEO_SHADER_PRESET, "crt/crt-easymode.slangp");
     }
     view->quick_config.settings = &settings;
@@ -492,20 +492,51 @@ static void preview_quick_options(DebugPreviewView* view)
     view->params.shader = &shader;
     view->params.scope = SettingLayer::game;
     view->params.has_core = true;
+    view->params.has_folder = true;
     view->params.has_game = true;
     view->quick.config = &view->quick_config;
 }
 
-// REMOTE PLAY TOGETHER's preview: a live link, a player on port 2 and a spectator.
-static void preview_quick_guests(QuickMenuState* state)
+// REMOTE PLAY's preview: PAIRING with two devices, INVITE with a live link, a player on port 2 and a spectator.
+static void preview_quick_remote(DebugPreviewView* view, const DebugPreviews* previews)
 {
-    state->remote_live = true;
-    state->guests[0].present = true;
-    std::snprintf(state->guests[0].name, sizeof(state->guests[0].name), "%s", "KITCHEN PC");
-    state->guests[0].port = 1;
-    state->guests[1].present = true;
-    std::snprintf(state->guests[1].name, sizeof(state->guests[1].name), "%s", "PHONE");
-    state->guests[1].port = INPUT_NO_PORT;
+    QuickMenuState* state = &view->quick;
+    static GuestSession session;
+    session.live = true;
+    std::snprintf(session.link_text, sizeof(session.link_text), "%s", "https://beacon.get-piccolo.app/join/K3X9Q2");
+    state->session = &session;
+    state->guest.strings = state->strings;
+    state->guest.network = true;
+    state->guest.network_enabled = true;
+    state->guest.game = true;
+    state->guest.internet = true;
+    state->guest.guests[0].present = true;
+    std::snprintf(state->guest.guests[0].name, sizeof(state->guest.guests[0].name), "%s", "KITCHEN PC");
+    state->guest.guests[0].port = 1;
+    state->guest.guests[1].present = true;
+    std::snprintf(state->guest.guests[1].name, sizeof(state->guest.guests[1].name), "%s", "PHONE");
+    state->guest.guests[1].port = INPUT_NO_PORT;
+    static NetWindowState net;
+    if (net.devices.empty())
+    {
+        NetWindowDevice device;
+        device.record.name = "PIXEL 8";
+        device.record.kind = NetAppKind::piccoletto;
+        device.record.signed_build = true;
+        device.record.grants = NET_CAP_GAMEPAD | NET_CAP_STREAM;
+        device.connected = true;
+        net.devices.push_back(device);
+        device.record.name = "STEAM DECK";
+        device.record.key[0] = 1;
+        device.connected = false;
+        device.online = 0;
+        net.devices.push_back(device);
+    }
+    net.offers = NET_CAPS_ALL;
+    state->net = &net;
+    state->pair = &view->pair;
+    state->pair_window = &previews->pair;
+    state->pairing = &previews->pairing;
 }
 
 // --- FILE MANAGER's previews --------------------------------------------------
@@ -1043,7 +1074,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         preview_quick_options(view);
         if (previews->shown == DebugPreview::quick_menu_remote)
         {
-            preview_quick_guests(&view->quick);
+            preview_quick_remote(view, previews);
         }
     }
 }

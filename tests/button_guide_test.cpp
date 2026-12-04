@@ -80,6 +80,14 @@ static void test_items()
     check(count == 2 && items[1].word == ButtonGuideWord::close && items[1].hold, "no pages, no tabs: OK and HOLD CLOSE only");
     count = button_guide_items(ButtonGuideDriver::keyboard, &xbox, ButtonGuidePlace::window, &facts, items);
     check(count == 3 && items[1].word == ButtonGuideWord::back, "keyboard, a page to go up: BACK, not CLOSE");
+    ButtonGuideFacts on_preset;
+    on_preset.no_shader = true;
+    ButtonGuideNames with_y = xbox;
+    std::snprintf(with_y.original, sizeof(with_y.original), "Y");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::quick_menu, &on_preset, items);
+    check(count > 0 && items[count - 1].word == ButtonGuideWord::no_shader && items[count - 1].hold, "PRESET: hold for no shader");
+    count = button_guide_items(ButtonGuideDriver::keyboard, &with_y, ButtonGuidePlace::quick_menu, &on_preset, items);
+    check(items[count - 1].word != ButtonGuideWord::no_shader, "... a gamepad's only");
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
     check(count == 2 && items[1].word == ButtonGuideWord::game && items[1].hold, "QUICK MENU: held, the game");
     plain.over = true;
@@ -136,11 +144,14 @@ static void test_there()
     check(!button_guide_there(true, false, false), "a phone with only touch: no line");
     check(button_guide_there(true, true, false), "a phone with a gamepad");
     check(button_guide_there(true, false, true), "a phone with a keyboard");
-    check(!button_guide_play(14999, 0, false, true), "not yet");
-    check(button_guide_play(15000, 0, false, true), "15 seconds: PRESS START TO PLAY");
-    check(!button_guide_play(20000, 10000, false, true), "input brings the line back");
-    check(!button_guide_play(90000, 0, true, true), "not over a running game");
-    check(!button_guide_play(90000, 0, false, false), "nothing to press");
+    check(!button_guide_play(14999, 0, false, true, false), "not yet");
+    check(button_guide_play(15000, 0, false, true, false), "15 seconds: PRESS START TO PLAY");
+    check(!button_guide_play(20000, 10000, false, true, false), "input brings the line back");
+    check(!button_guide_play(90000, 0, true, true, false), "not over a running game");
+    check(!button_guide_play(90000, 0, false, false, false), "nothing to press");
+    check(button_guide_play(0, 0, false, true, true), "at the start, nobody joined: PRESS START TO PLAY");
+    check(button_guide_play(20000, 10000, true, true, true), "until someone joins, input or not");
+    check(!button_guide_play(0, 0, false, false, true), "nobody joined, nothing to press");
 }
 
 int main()

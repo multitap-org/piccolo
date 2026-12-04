@@ -457,11 +457,8 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
 // What the core options UI (CORE CONFIGURATION's options, the manager) shows this frame.
 void core_options_state(App* app, CoreOptionsUiState* state)
 {
-    const std::string& folder_section = app->files.option_store.directory_section;
-    size_t folder_at = folder_section.find("/dir:");
-    const char* folder = folder_at != std::string::npos ? folder_section.c_str() + folder_at + 5 : "";
     core_options_ui_state(state, &app->strings, &app->session, &app->files.option_store, &app->files.option_cache,
-                          game_running(app) ? app->game.core_name : "", folder, app->game.game_name);
+                          game_running(app) ? app->game.core_name : "", content_folder_name(app), app->game.game_name);
 }
 
 // TOOLS > CORES: the downloader is set up again on every open (unless it's

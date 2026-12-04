@@ -37,6 +37,7 @@ void settings_window_update(SettingsWindow* window, const Settings* settings, co
     if (!window->image_open)
     {
         window->image = AdjustPanel{};
+        window->image_quick = false;
     }
     if (!window->open && !window->image_open)
     {
@@ -96,7 +97,10 @@ void settings_window_state(SettingsWindowState* state, const SettingsWindow* win
     state->rate_control = true_at_scope(settings, scope, PICCOLO_AUDIO_RATE_CONTROL);
     state->themes = themes;
     bool has_core = core_name[0] != '\0';
-    image_window_state(&state->image, settings, strings, scope, has_core, has_core && game_name[0] != '\0');
+    SettingLayer image_scope = window->image_quick ? window->image_quick_scope : scope;
+    image_window_state(&state->image, settings, strings, image_scope, has_core, has_core && game_name[0] != '\0');
+    state->image.has_folder = !settings->folder_section.empty();
+    state->image.game_scopes = window->image_quick;
     state->network = network;
 }
 
@@ -269,6 +273,7 @@ static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, co
     if (retro_ui_id_button("image", piccolo_text(ui->strings, Str::image_settings_button)))
     {
         window->image_open = true;
+        window->image_quick = false;
     }
     if (state->core_name[0] == '\0')
     {
@@ -899,12 +904,12 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
 
     if (window->image_open)
     {
-        action->image_scope = window->scope;
+        action->image_scope = window->image_quick ? window->image_quick_scope : window->scope;
         image_window_draw(&window->image_open, &window->image, &state->image, pixel_font, scale, &action->image);
-        // (The scope is SETTINGS' own.)
+        // (The scope is SETTINGS' own, or the QUICK MENU's, which takes it back: app_ui.cpp.)
         if (action->image.panel.set_scope)
         {
-            window->scope = action->image.panel.scope;
+            *(window->image_quick ? &window->image_quick_scope : &window->scope) = action->image.panel.scope;
         }
     }
 }

@@ -101,6 +101,7 @@ enum class PairMode : uint8_t
 struct PairWindow
 {
     bool            open = false;
+    bool            panel = false;         // QUICK MENU > REMOTE PLAY shows the process instead (never both)
     PairMode        mode = PairMode::device;
     bool            select_mode = false;   // the drawing switches the tabs to `mode` (a request came)
     bool            raise = false;         // the drawing brings the window over every other one
@@ -165,6 +166,8 @@ struct PairWindowAction
 // Opens on PAIR A DEVICE; already open, it stays as it is. The Pairing
 // starts clean too, but for the request and the notice.
 void pair_window_open(PairWindow* window, Pairing* pairing);
+// The QUICK MENU's panel shows the process, in `mode`. False: the window is open, it stays.
+bool pair_window_open_panel(PairWindow* window, Pairing* pairing, PairMode mode);
 // Before drawing, every frame, the window open or not: follows FILE
 // TRANSFER's connection (`connection`'s events; `link`, its last status, nullptr
 // when it doesn't run) through the Pairing, does what the network's events

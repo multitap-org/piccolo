@@ -5,6 +5,7 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -31,6 +32,8 @@ static const SettingDescriptor DESCRIPTORS[] = {
     {"vsync", SettingType::boolean, "true", true},
     {"aspect", SettingType::enumeration, "16:9", true, 0, 0, 1, 0.0, 0.0, 0.0, ASPECTS, 3},
     {"tint", SettingType::color, "#FF8000", true},
+    {"strength", SettingType::real, "1.0", true, 0, 0, 1, 0.0, 1.0, 0.05},
+    {"hold", SettingType::real, "1", true, 0, 0, 1, 0.1, 5.0, 0.1},
 };
 constexpr uint32_t DESCRIPTOR_COUNT = sizeof(DESCRIPTORS) / sizeof(DESCRIPTORS[0]);
 
@@ -136,6 +139,24 @@ static void test_apply()
           "a global-only setting can't be set for a core");
 }
 
+// Fractional steps: one step from the value moves it (PROFILE STRENGTH stayed at 1.00).
+static void test_real_steps()
+{
+    Settings settings;
+    make_settings(&settings);
+    SettingRowAction action = {};
+    action.edit = SettingRowEdit::set_real;
+    action.real = 0.95;
+    settings_view_apply(&settings, SettingLayer::global, "strength", &action);
+    check(std::fabs(settings_get_real(&settings, "strength") - 0.95) < 1e-6, "one 0.05 step down from 1.00");
+    action.real = 0.97;
+    settings_view_apply(&settings, SettingLayer::global, "strength", &action);
+    check(std::fabs(settings_get_real(&settings, "strength") - 0.95) < 1e-6, "a drag lands on the nearest step");
+    action.real = 1.2;
+    settings_view_apply(&settings, SettingLayer::global, "hold", &action);
+    check(std::fabs(settings_get_real(&settings, "hold") - 1.2) < 1e-6, "0.1 steps counted from the minimum 0.1");
+}
+
 static void test_scope()
 {
     Settings settings;
@@ -163,12 +184,67 @@ static void test_scope()
     check(scope == SettingLayer::global, "a game needs a core");
 }
 
+// The QUICK MENU's SCOPE: CORE, FOLDER or GAME, never GLOBAL.
+static void test_game_scope()
+{
+    Settings settings;
+    make_settings(&settings);
+    settings_set_context(&settings, "core", "game", "folder");
+    SettingLayer scope = SettingLayer::global;
+    bool choose = false;
+    settings_view_game_scope(&settings, &scope, &choose);
+    check(scope == SettingLayer::core, "never GLOBAL");
+    choose = true;
+    settings_set_int(&settings, SettingLayer::global, "volume", 10);
+    settings_view_game_scope(&settings, &scope, &choose);
+    check(scope == SettingLayer::core && !choose, "opened, only global values: CORE");
+    settings_set_int(&settings, SettingLayer::folder, "volume", 20);
+    choose = true;
+    settings_view_game_scope(&settings, &scope, &choose);
+    check(scope == SettingLayer::folder, "opened, the folder has values: FOLDER");
+    SettingRowState row = {};
+    settings_view_row(&settings, nullptr, SettingLayer::global, "volume", &row);
+    check(row.override_layer == SettingLayer::folder, "set for the folder: its marker");
+    settings_set_int(&settings, SettingLayer::game, "volume", 30);
+    choose = true;
+    settings_view_game_scope(&settings, &scope, &choose);
+    check(scope == SettingLayer::game, "opened, the game has values: GAME");
+    scope = SettingLayer::core;
+    settings_view_game_scope(&settings, &scope, &choose);
+    check(scope == SettingLayer::core, "open, the one picked stays");
+    settings_set_context(&settings, "core", "");
+    scope = SettingLayer::folder;
+    settings_view_game_scope(&settings, &scope, &choose);
+    check(scope == SettingLayer::core, "no folder now: CORE");
+    check(!settings_view_scope_exists(SettingLayer::folder, true, false, true) &&
+              settings_view_scope_exists(SettingLayer::folder, true, true, true),
+          "FOLDER only with one");
+}
+
+// PRESET's NONE: a text left empty at a layer wins over the one below.
+static void test_set_empty()
+{
+    Settings settings;
+    make_settings(&settings);
+    settings_set(&settings, SettingLayer::core, "folder", "/a.slangp");
+    SettingRowAction action = {};
+    action.edit = SettingRowEdit::set_empty;
+    check(settings_view_apply(&settings, SettingLayer::game, "folder", &action), "empty is a value");
+    check(settings_get_text(&settings, "folder")[0] == '\0', "it wins over the core's");
+    action.edit = SettingRowEdit::reset;
+    settings_view_apply(&settings, SettingLayer::game, "folder", &action);
+    check(std::strcmp(settings_get_text(&settings, "folder"), "/a.slangp") == 0, "RESET: the core's again");
+}
+
 int main()
 {
     test_rows();
     test_typed_values();
     test_apply();
+    test_real_steps();
     test_scope();
+    test_game_scope();
+    test_set_empty();
     if (g_failures == 0)
     {
         std::printf("settings view: all checks passed\n");

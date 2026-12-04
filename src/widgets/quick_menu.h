@@ -17,8 +17,8 @@
 //   | |*| [SCREENSHOT                ] |   SCREENSHOT, the resets, CLOSE GAME
 //   | |T| [SOFT RESET ][HARD RESET   ] |
 //   | |+| [CLOSE GAME                ] |
-//   | |o|                              |   tabs: GAME, SAVE STATES, REMOTE PLAY
-//   | |=|                              |   TOGETHER, NETPLAY, CHEATS, ACHIEVEMENTS
+//   | |o|                              |   tabs: GAME, SAVE STATES, REMOTE PLAY,
+//   | |=|                              |   NETPLAY, CHEATS, ACHIEVEMENTS
 //   | GAME: RESUME, THE QUICK SLOT...  |   (the last three hidden for now),        
 //   +----------------------------------+   CONTROLS, PICTURE, CORE OPTIONS
 //
@@ -28,8 +28,10 @@
 //
 // No window opens from CORE OPTIONS or CONTROLS (Andrés, 2026-12-02): CORE
 // OPTIONS has every option, CONTROLS each port's core device. PICTURE
-// (2026-12-03): its scope, the preset, the filter, SHADER / COLOR / GEOMETRY
-// on or off, and IMAGE SETTINGS (a window, over this). A row's values are a list in its
+// (2026-12-03): SCOPE (CORE, FOLDER or GAME; shared by all that opens from the
+// tab), and two sublists, BASIC CONTROLS (IMAGE SETTINGS, GEOMETRY, COLOR,
+// SCALING, FILTER) and SHADERS (PRESET, PARAMETERS). On a gamepad, Y held on
+// PRESET leaves the scope without shaders. A row's values are a list in its
 // place. Remapping, the preset browser and the rest stay in CORE
 // CONFIGURATION (GAME menu) until they have their own screens.
 //
@@ -56,7 +58,10 @@
 
 #include "core_config_window.h"   // its state and action: CORE OPTIONS, CONTROLS, SHADER
 #include "core_session.h"
-#include "guest_window.h"   // GuestWindowGuest, GuestWindowAction: REMOTE PLAY TOGETHER's guests
+#include "input_hold.h"
+#include "guest_window.h"   // REMOTE PLAY > INVITE
+#include "net_window.h"     // REMOTE PLAY > PAIRING: the devices
+#include "pair_window.h"    // ... the process
 #include "localization.h"
 #include "shader_param.h"
 #include "side_panel.h"
@@ -98,7 +103,9 @@ enum class QuickMenuPress
     undo_load,    // UNDO LOAD: the game back as before the last state load
     image_settings,   // PICTURE: the IMAGE SETTINGS window, at PICTURE's scope
     shader_params,    // PICTURE: the PARAMETERS window, at PICTURE's scope
-    remote_open,  // LINK AND SETTINGS: TOOLS > REMOTE PLAY (a MAIN MENU window)
+    pair_code,    // REMOTE PLAY > PAIRING: GENERATE PAIRING CODE
+    pair_device,  // ... PAIR A DEVICE
+    invite,       // REMOTE PLAY > INVITE opened
 };
 
 // The tabs (option B): each a glyph down the panel's left edge.
@@ -106,7 +113,7 @@ enum class QuickMenuPage
 {
     list,           // GAME
     states,         // SAVE STATES
-    remote,         // REMOTE PLAY TOGETHER
+    remote,         // REMOTE PLAY
     netplay,        // placeholders (QUICK_MENU_SHOW_*): greyed, IN DEVELOPMENT
     cheats,
     achievements,
@@ -127,9 +134,30 @@ enum class QuickMenuPicker
     section,   // SECTION
     option,    // an option (`picker_index`)
     device,    // CONTROLS: a port's core device (`picker_index`)
-    scope,     // SHADER: SCOPE
+    scope,     // PICTURE: SCOPE
     preset,
+    scaling,
     filter,
+    seats,     // INVITE: GUESTS
+    role,
+};
+
+// A tab's sublist (BACK goes up).
+enum class QuickMenuSub
+{
+    none,
+    basic,     // PICTURE: BASIC CONTROLS
+    shaders,   // PICTURE: SHADERS
+    pairing,   // REMOTE PLAY: PAIRING
+    code,      // ... GENERATE PAIRING CODE
+    discover,  // ... PAIR A DEVICE
+    typing,    // ... the code shown on it
+    paired,    // ... PAIRED WITH
+    device,    // ... a paired device
+    unsigned_build,   // ... the question before granting (net_caps_ui.h)
+    invite,    // REMOTE PLAY: INVITE
+    guest,     // ... a guest
+    count,
 };
 
 struct QuickMenuPreset
@@ -160,12 +188,29 @@ struct QuickMenu
     QuickMenuPicker picker = QuickMenuPicker::none;   // its list is up
     uint32_t        picker_index = 0;
     QuickMenuPicker back_to = QuickMenuPicker::none;  // the list closed: the focus goes back to its row
+    uint32_t        sub_index = 0;        // which of several rows opened `sub`
+    uint32_t        sub_from_index = 0;
+    // REMOTE PLAY: whose page it is, and the UNSIGNED BUILD question.
+    char            title[QUICK_MENU_TEXT_MAX] = {};
+    uint8_t         device_key[NET_KEY_SIZE] = {};
+    uint32_t        guest_peer = 0;
+    uint8_t         guest_key[NET_KEY_SIZE] = {};
+    NetCaps         ask_cap = 0;
+    QuickMenuSub    ask_from = QuickMenuSub::none;
+    char            ask_name[QUICK_MENU_TEXT_MAX] = {};
+    uint8_t         ask_key[NET_KEY_SIZE] = {};
+    bool            pair_cancel = false;   // BACK left a step of PAIR A DEVICE (app_ui.cpp gives it up)
     uint32_t        back_to_index = 0;
-    // SHADER: where changes go, and the presets to choose from (read when the tab opens).
-    SettingLayer  shader_scope = SettingLayer::global;
+    QuickMenuSub    sub = QuickMenuSub::none;
+    QuickMenuSub    sub_from = QuickMenuSub::none;   // the one left: the focus goes back to its row
+    // PICTURE: where changes go, and the presets to choose from (read when the tab opens).
+    SettingLayer  shader_scope = SettingLayer::core;
     bool          shader_choose_scope = true;
     std::vector<QuickMenuPreset> presets;
-    std::string   shader_off;            // the preset OFF took off, for ON
+    bool          pad_clear = false;     // Y held on a gamepad (app_input.cpp, before the drawing)
+    char          clear_button[32] = {};   // that button's name on the pad that drives ("": none drives; its help says no button)
+    bool          preset_focused = false;   // the focus was on PRESET at the last draw
+    InputHold     preset_hold;
     bool          config_used = false;   // something was changed: saved when it closes
     char          texts[QUICK_MENU_TEXTS][QUICK_MENU_TEXT_MAX] = {};
     uint32_t      text_count = 0;
@@ -197,9 +242,13 @@ struct QuickMenuState
     char                numbers[QUICK_MENU_SLOTS][4] = {};   // "3": SAVE STATES' row
     char                slot_names[QUICK_MENU_SLOTS][QUICK_MENU_LABEL_MAX] = {};   // "SLOT 3": its help's name
     char                when[QUICK_MENU_LABEL_MAX] = {};   // the selected slot's date and time, "2026-11-25 14:32" ("": empty)
-    // REMOTE PLAY TOGETHER (filled by app_ui.cpp under the network lock).
-    bool                remote_live = false;   // a link is up
-    GuestWindowGuest    guests[NET_MAX_PEERS];
+    // REMOTE PLAY (filled by app_ui.cpp under the network lock); nullptr: not now.
+    const NetWindowState*  net = nullptr;          // PAIRING: the paired devices
+    const PairWindowState* pair = nullptr;         // ... and the process
+    const PairWindow*      pair_window = nullptr;
+    const Pairing*         pairing = nullptr;
+    GuestWindowState       guest;                  // INVITE
+    const GuestSession*    session = nullptr;
 };
 
 struct QuickMenuAction
@@ -209,7 +258,12 @@ struct QuickMenuAction
     bool              slot_picked = false;   // `slot` changed this frame (a slot, 0-9)
     bool              open_page = false;     // go to `page` (◀ back to the list too)
     QuickMenuPage     page = QuickMenuPage::list;
-    GuestWindowAction guest;                 // KICK / BAN (guest_window_apply takes it, under the network lock)
+    GuestWindowAction guest;                 // INVITE (guest_apply)
+    PairWindowAction  pair;                  // PAIRING's process (pair_apply)
+    bool              pair_with_code = false;   // ... ENTER A CODE, not a device
+    int32_t           type_digit = -1;          // ... typed in the code
+    bool              type_delete = false;
+    NetWindowAction   net;                   // PAIRING's devices (net_window_apply)
     // CORE OPTIONS, CONTROLS, SHADER: CORE CONFIGURATION's own action, applied by its apply.
     CoreConfigWindowAction config;
 };
@@ -224,18 +278,30 @@ void quick_menu_refresh(QuickMenu* menu);
 void quick_menu_update(QuickMenu* menu, const CoreSession* session);
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
                       const char* game_name, bool touch, bool undo_load);
-// SHADER's scope (its tab up), before the state.
-void quick_menu_update_shader(QuickMenu* menu, const Settings* settings, const char* core_name, const char* game_name);
-// PARAMETERS' values at SCOPE (its list up), before drawing; and what was done there (true: a setting changed).
+// PICTURE's scope (its tab up), before the state.
+void quick_menu_update_shader(QuickMenu* menu, const Settings* settings);
 // SHADER's presets: the user's and the shipped ones (shader_presets.h), ending in `extension`.
 void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension);
 // Draws the panel while open.
 // `options_ui`: CORE OPTIONS' SAVE TO and SECTION (the window's own).
 void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
                      int32_t scale, QuickMenuAction* action);
-// BACK with a row's list of values up: the list closes, true. Else false (BACK
-// closes the panel).
+// BACK with a row's list of values up: the list closes, true; in a sublist: up,
+// true. Else false (BACK closes the panel).
 bool quick_menu_back(QuickMenu* menu);
+bool quick_menu_has_back(const QuickMenu* menu);
+// Its sublists and lists (quick_menu_pages.cpp). The sublist BACK goes up to:
+QuickMenuSub quick_menu_sub_parent(const QuickMenu* menu);
+void quick_menu_open_sub(QuickMenu* menu, QuickMenuSub sub);
+void quick_menu_open_picker(QuickMenu* menu, QuickMenuPicker picker, uint32_t index);
+void quick_menu_close_picker(QuickMenu* menu);
+// PAIRING is up; ... on the pages of the process (PairWindow::panel).
+bool quick_menu_pairing_up(const QuickMenu* menu);
+bool quick_menu_pair_process_up(const QuickMenu* menu);
+// Every frame: the process's step decides its page (its end: PAIRING).
+void quick_menu_follow_pairing(QuickMenu* menu, const PairWindow* window, const Pairing* pairing);
+void quick_menu_type_digit(PairWindow* window, uint32_t digit);
+void quick_menu_type_delete(PairWindow* window);
 // Closes it (X or beside it), makes the picked slot the session's (F2 / F4
 // follow it), changes page and loads the slots' thumbnails and the big
 // picture. What `press` asks is app_ui.cpp's.

@@ -5361,22 +5361,6 @@ msgctxt "quick_menu_close_game_help"
 msgid "STOPS THE GAME AND GOES BACK TO THE MENU."
 msgstr "DETIENE EL JUEGO Y VUELVE AL MENÚ."
 
-msgctxt "quick_menu_remote"
-msgid "REMOTE PLAY TOGETHER"
-msgstr "JUGAR JUNTOS A DISTANCIA"
-
-msgctxt "quick_menu_remote_help"
-msgid "WHO PLAYS OR WATCHES OVER A LINK: KICK OR BAN THEM."
-msgstr "QUIÉN JUEGA O MIRA POR UN ENLACE: EXPULSAR O BLOQUEAR."
-
-msgctxt "quick_menu_remote_open"
-msgid "LINK AND SETTINGS"
-msgstr "ENLACE Y AJUSTES"
-
-msgctxt "quick_menu_remote_open_help"
-msgid "TOOLS > REMOTE PLAY: THE LINK, HOW MANY GUESTS, PLAYER OR SPECTATOR."
-msgstr "HERRAMIENTAS > JUEGO REMOTO: EL ENLACE, CUÁNTOS INVITADOS, JUGADOR O ESPECTADOR."
-
 msgctxt "quick_menu_netplay"
 msgid "NETPLAY"
 msgstr "NETPLAY"
@@ -5457,10 +5441,6 @@ msgctxt "quick_menu_tab_controls_help"
 msgid "WHAT EACH PORT HAS PLUGGED IN."
 msgstr "QUÉ TIENE CONECTADO CADA PUERTO."
 
-msgctxt "quick_menu_tab_picture_help"
-msgid "THE SHADER, THE FILTER AND THE COLORS."
-msgstr "EL SHADER, EL FILTRO Y LOS COLORES."
-
 msgctxt "quick_menu_section_help"
 msgid "WHICH OPTIONS ARE LISTED."
 msgstr "QUÉ OPCIONES SE LISTAN."
@@ -5512,22 +5492,6 @@ msgstr "BRILLO, COLORES Y RECORTE, SOBRE EL JUEGO."
 msgctxt "quick_menu_shader_preset"
 msgid "PRESET"
 msgstr "PRESET"
-
-msgctxt "quick_menu_shader_preset_help"
-msgid "THE SHADER IN USE. MORE: GAME > CORE CONFIGURATION > SHADER."
-msgstr "EL SHADER EN USO. MÁS: JUEGO > CONFIGURACIÓN DEL CORE > SHADER."
-
-msgctxt "quick_menu_shader_toggle_help"
-msgid "TURNS THE SHADER OFF AND BACK ON."
-msgstr "APAGA EL SHADER Y LO VUELVE A ENCENDER."
-
-msgctxt "quick_menu_shader_inherited"
-msgid "THIS SHADER COMES FROM A WIDER SCOPE: CHANGE SCOPE TO TURN IT OFF."
-msgstr "ESTE SHADER VIENE DE UN ALCANCE MAYOR: CAMBIA EL ALCANCE PARA APAGARLO."
-
-msgctxt "quick_menu_shader_none"
-msgid "NO SHADER CHOSEN: PICK A PRESET."
-msgstr "NINGÚN SHADER ELEGIDO: ELIGE UN PRESET."
 
 msgctxt "quick_menu_tab_game_help"
 msgid "RESUME, THE QUICK SLOT, GAME DVR, SCREENSHOT, THE RESETS, CLOSE GAME."
@@ -5660,3 +5624,151 @@ msgstr "EMPIEZA ESTE PASO DE NUEVO."
 msgctxt "map_back_help"
 msgid "GOES BACK TO THE PREVIOUS BUTTON OR AXIS."
 msgstr "VUELVE AL BOTÓN O EJE ANTERIOR."
+
+msgctxt "scope_folder"
+msgid "This folder"
+msgstr "Esta carpeta"
+
+msgctxt "marker_folder_help"
+msgid "Set for this folder"
+msgstr "Definido para esta carpeta"
+
+msgctxt "image_scope_folder"
+msgid "Folder"
+msgstr "Carpeta"
+
+msgctxt "guide_no_shader"
+msgid "No shader"
+msgstr "Sin shader"
+
+msgctxt "quick_menu_scope_folder"
+msgid "Folder"
+msgstr "Carpeta"
+
+msgctxt "quick_menu_scope_help"
+msgid "Where changes go. A folder's wins over the core's, a game's over both."
+msgstr "A dónde van los cambios. Los de la carpeta ganan a los del core, y los del juego a ambos."
+
+msgctxt "quick_menu_basic"
+msgid "Basic controls"
+msgstr "Controles básicos"
+
+msgctxt "quick_menu_basic_help"
+msgid "Image settings, geometry, color, scaling and filter."
+msgstr "Ajustes de imagen, geometría, color, escalado y filtro."
+
+msgctxt "quick_menu_shaders"
+msgid "Shaders"
+msgstr "Shaders"
+
+msgctxt "quick_menu_shaders_help"
+msgid "The shader preset and its parameters."
+msgstr "El preset de shader y sus parámetros."
+
+msgctxt "quick_menu_shader_preset_help"
+msgid "The shader in use. It replaces the filter."
+msgstr "El shader en uso. Reemplaza al filtro."
+
+msgctxt "quick_menu_shader_preset_help_hold"
+msgid "The shader in use. It replaces the filter. Hold %s for none."
+msgstr "El shader en uso. Reemplaza al filtro. Mantén %s para ninguno."
+
+msgctxt "quick_menu_filter_help"
+msgid "How the picture is scaled. With a shader preset, the shader replaces it."
+msgstr "Cómo se escala la imagen. Con un preset de shader, el shader lo reemplaza."
+
+msgctxt "quick_menu_geometry_help"
+msgid "piccolo's geometry controls. Some shaders have their own: turn it off then."
+msgstr "Los controles de geometría de piccolo. Algunos shaders tienen los suyos: apágalos en ese caso."
+
+msgctxt "quick_menu_color_help"
+msgid "piccolo's color controls. Some shaders have their own: turn it off then."
+msgstr "Los controles de color de piccolo. Algunos shaders tienen los suyos: apágalos en ese caso."
+
+msgctxt "quick_menu_tab_picture_help"
+msgid "Image, scaling, filter and shaders."
+msgstr "Imagen, escalado, filtro y shaders."
+
+msgctxt "quick_menu_remote"
+msgid "Remote play"
+msgstr "Juego remoto"
+
+msgctxt "quick_menu_remote_help"
+msgid "Your own devices, and links for guests."
+msgstr "Tus propios dispositivos, y enlaces para invitados."
+
+msgctxt "quick_menu_pairing"
+msgid "Pairing"
+msgstr "Emparejar"
+
+msgctxt "quick_menu_pairing_help"
+msgid "Your own devices. They stay linked."
+msgstr "Tus propios dispositivos. Quedan enlazados."
+
+msgctxt "quick_menu_invite"
+msgid "Invite"
+msgstr "Invitar"
+
+msgctxt "quick_menu_invite_help"
+msgid "A link to this game for your guests."
+msgstr "Un enlace a este juego para tus invitados."
+
+msgctxt "quick_menu_pair_busy"
+msgid "Pairing is open in its own window."
+msgstr "El emparejamiento está abierto en su propia ventana."
+
+msgctxt "quick_menu_code_help"
+msgid "Shows a code to type on the other device."
+msgstr "Muestra un código para escribir en el otro dispositivo."
+
+msgctxt "quick_menu_pair_help"
+msgid "Looks for devices to pair with, or takes a code."
+msgstr "Busca dispositivos con los que emparejarse, o recibe un código."
+
+msgctxt "quick_menu_pair_with_help"
+msgid "Pairs with this device."
+msgstr "Se empareja con este dispositivo."
+
+msgctxt "quick_menu_enter_code_help"
+msgid "For a device that is not on this network."
+msgstr "Para un dispositivo que no está en esta red."
+
+msgctxt "quick_menu_device_row_help"
+msgid "What it may use here."
+msgstr "Lo que puede usar aquí."
+
+msgctxt "quick_menu_digit_help"
+msgid "Types this number."
+msgstr "Escribe este número."
+
+msgctxt "quick_menu_delete_digit"
+msgid "Delete"
+msgstr "Borrar"
+
+msgctxt "quick_menu_delete_digit_help"
+msgid "Removes the last number."
+msgstr "Quita el último número."
+
+msgctxt "quick_menu_seats_help"
+msgid "How many guests can join."
+msgstr "Cuántos invitados pueden entrar."
+
+msgctxt "quick_menu_role_help"
+msgid "If guests play or only watch."
+msgstr "Si los invitados juegan o solo miran."
+
+msgctxt "quick_menu_link_help"
+msgid "Press to copy it."
+msgstr "Pulsa para copiarlo."
+
+msgctxt "quick_menu_create_link_help"
+msgid "Makes a link to this game. Send it to your guests."
+msgstr "Crea un enlace a este juego. Envíalo a tus invitados."
+
+msgctxt "quick_menu_guest_help"
+msgid "Kick or ban this guest."
+msgstr "Expulsa o bloquea a este invitado."
+
+msgctxt "quick_menu_stop_help"
+msgid "Ends it for every guest."
+msgstr "Termina para todos los invitados."

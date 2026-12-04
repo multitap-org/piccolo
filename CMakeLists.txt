@@ -232,6 +232,8 @@ set(PICCOLO_SOURCES
     src/widgets/ports_widget.cpp
     src/widgets/qr_view.cpp
     src/widgets/quick_menu.cpp
+    src/widgets/quick_menu_pages.cpp
+    src/widgets/quick_menu_remote.cpp
     src/widgets/remap_widget.cpp
     src/widgets/state_widget.cpp
     # net/: the network's piccolo side (processes without GUI)
@@ -702,6 +704,11 @@ if(MULTITAP_BUILD_TESTS)
     # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.
     piccolo_add_test(pairing SOURCES tests/pairing_test.cpp src/net/pairing.cpp
                      LIBS piccolo_logic frontend_net)   # piccolo_logic: Str
+
+    # The QUICK MENU's sublists, no GUI.
+    piccolo_add_test(quick_menu_pages SOURCES tests/quick_menu_pages_test.cpp src/widgets/quick_menu_pages.cpp
+                     LIBS piccolo_logic retroui frontend_net frontend_libretro
+                     PASS "quick menu pages: all checks passed")
 
     # ENABLE NETWORK / ENABLE INTERNET DISCOVERY: on for this run only, the setting never written.
     piccolo_add_test(session_switch SOURCES tests/session_switch_test.cpp src/net/session_switch.cpp

@@ -132,8 +132,7 @@ static GuestGrid grid_columns(const Localization* strings)
     return grid;
 }
 
-// Why CREATE LINK is greyed out (its tooltip), or nullptr when it isn't.
-static const char* create_blocked(const GuestSession* session, const GuestWindowState* state)
+const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state)
 {
     const Localization* strings = state->strings;
     if (!state->network)
@@ -187,7 +186,7 @@ static void draw_link_row(const GuestSession* session, const GuestWindowState* s
         retro_ui_edit_field("guest_no_link", empty, sizeof(empty), &link_field);
     }
     retro_ui_same_line_at(grid->left + grid->width - grid->button);
-    const char* blocked = create_blocked(session, state);
+    const char* blocked = guest_window_create_blocked(session, state);
     retro_ui_begin_disabled(blocked != nullptr || session->preparing);
     char label[160];
     std::snprintf(label, sizeof(label), "%s###guest_link_button",

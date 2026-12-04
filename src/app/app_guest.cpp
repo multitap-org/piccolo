@@ -28,6 +28,8 @@
 #include "settings.h"
 
 #include "app_game.h"
+#include "app_net.h"
+#include "input_net.h"
 
 // --- The link and its card --------------------------------------------------
 
@@ -70,9 +72,9 @@ static void guest_capture(App* app)
     }
 }
 
-// The window opens with the game's name cleaned for the card and the frame
+// The window (or the QUICK MENU's INVITE) opens with the game's name cleaned for the card and the frame
 // shown now as its picture (a link already open keeps its own).
-void open_guest_window(App* app)
+void guest_prepare(App* app)
 {
     GuestSession* session = &app->guest.session;
     if (!session->live)
@@ -80,6 +82,11 @@ void open_guest_window(App* app)
         guest_session_title(app->game.game_name, app->game.core_name, session->title);
         guest_capture(app);
     }
+}
+
+void open_guest_window(App* app)
+{
+    guest_prepare(app);
     guest_window_open(&app->guest.guest_window);
 }
 
@@ -144,6 +151,52 @@ void guest_update_locked(App* app)
         }
     }
     guest_session_tell_ports(session, access, &app->net.input_net, &app->input);
+}
+
+// TOOLS > REMOTE PLAY and QUICK MENU > REMOTE PLAY > INVITE: what was done there.
+void guest_apply(App* app, const GuestWindowAction* action)
+{
+    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY in REMOTE PLAY: for this
+    // run, nothing saved (net_update starts what they turn on).
+    if (action->press == GuestWindowPress::enable_network)
+    {
+        net_enable_for_session(app);
+    }
+    if (action->press == GuestWindowPress::enable_internet)
+    {
+        net_internet_for_session(app);
+    }
+    // Acts on the NetAccess, so under the lock.
+    NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
+    if (access != nullptr)
+    {
+        net_service_lock(&app->net_service);
+    }
+    GuestWindowPress press = guest_window_apply(&app->guest.session, action, access, SDL_GetTicks());
+    if (press == GuestWindowPress::make_link || press == GuestWindowPress::new_link)
+    {
+        guest_make_link(app);
+    }
+    else if (press == GuestWindowPress::end)
+    {
+        guest_end(app, access);
+    }
+    if (access != nullptr && action->level_changed && access->guest_level == NetGuestLevel::watch)
+    {
+        // Now WATCH: net_access drops the guests' input, so no release would
+        // ever come; their pads are unplugged here.
+        for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
+        {
+            if (access->peers[i].state == NetAccessPeerState::guest)
+            {
+                input_net_peer_gone(&app->net.input_net, &app->input, i);
+            }
+        }
+    }
+    if (access != nullptr)
+    {
+        net_service_unlock(&app->net_service);
+    }
 }
 
 // --- piccolo:// links ------------------------------------------------------

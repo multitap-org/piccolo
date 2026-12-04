@@ -82,6 +82,18 @@ static void test_values(const std::string& folder)
     shader_params_reset(&settings, global, a, &param);
     check(near(shader_params_value(&settings, game, a, &param), 2.0f), "reset: the shader's own");
 
+    // The folder's, between the core's and the game's.
+    const SettingLayer dir = SettingLayer::folder;
+    settings_set_context(&settings, "mgba", "A GAME", "GBA");
+    shader_params_set(&settings, core, a, &param, 1.0f);
+    shader_params_set(&settings, dir, a, &param, 3.0f);
+    check(near(shader_params_value(&settings, game, a, &param), 3.0f) && near(shader_params_value(&settings, core, a, &param), 1.0f),
+          "the folder's wins over the core's");
+    shader_params_set(&settings, game, a, &param, 4.0f);
+    check(near(shader_params_value(&settings, game, a, &param), 4.0f) && near(shader_params_value(&settings, dir, a, &param), 3.0f),
+          "the game's over both");
+    shader_params_reset(&settings, core, a, &param);
+
     settings_set_context(&settings, "", "");
     shader_params_set(&settings, game, a, &param, 1.0f);
     check(near(shader_params_value(&settings, game, a, &param), 2.0f), "no game: nothing set");

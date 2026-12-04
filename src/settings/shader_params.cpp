@@ -37,6 +37,8 @@ static const char* section_of(const Settings* settings, SettingLayer layer)
         return "";
     case SettingLayer::core:
         return settings->core_section.empty() ? nullptr : settings->core_section.c_str();
+    case SettingLayer::folder:
+        return settings->folder_section.empty() ? nullptr : settings->folder_section.c_str();
     case SettingLayer::game:
         return settings->game_section.empty() ? nullptr : settings->game_section.c_str();
     case SettingLayer::defaults:
@@ -60,10 +62,10 @@ static bool read_layer(const Settings* settings, SettingLayer layer, const std::
 
 float shader_params_value(const Settings* settings, SettingLayer scope, const std::string& shader, const ShaderParam* param)
 {
-    const SettingLayer layers[3] = {SettingLayer::game, SettingLayer::core, SettingLayer::global};
-    uint32_t first = scope == SettingLayer::game ? 0 : scope == SettingLayer::core ? 1 : 2;
+    const SettingLayer layers[4] = {SettingLayer::game, SettingLayer::folder, SettingLayer::core, SettingLayer::global};
+    uint32_t first = scope == SettingLayer::game ? 0 : scope == SettingLayer::folder ? 1 : scope == SettingLayer::core ? 2 : 3;
     std::string key = key_of(shader, param);
-    for (uint32_t i = first; i < 3; i++)
+    for (uint32_t i = first; i < 4; i++)
     {
         float value = 0.0f;
         if (read_layer(settings, layers[i], key, &value))

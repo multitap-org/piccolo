@@ -26,7 +26,8 @@
 // itself while open (pair_window.h).
 void pair_update(App* app)
 {
-    if (net_share_link_started(&app->share.link) && app->share.pair_window.open && !app->share.file_manager_window.open)
+    if (net_share_link_started(&app->share.link) && (app->share.pair_window.open || app->share.pair_window.panel || quick_menu_pairing_up(&app->modes.quick_menu)) &&
+        !app->share.file_manager_window.open)
     {
         net_share_link_status(&app->share.link, &app->share.status);
     }
