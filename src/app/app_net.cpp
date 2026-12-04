@@ -232,7 +232,7 @@ bool net_internet_now(const App* app)
 // window will show it.
 static bool pair_window_shown_for_net(const App* app)
 {
-    return app->share.pair_window.open || (app->share.pairing.news & PAIRING_NEWS_PAIRED) != 0;
+    return app->share.pair_window.open || app->share.pair_window.panel || (app->share.pairing.news & PAIRING_NEWS_PAIRED) != 0;
 }
 
 static void net_update_locked(App* app)

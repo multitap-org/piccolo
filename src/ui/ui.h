@@ -111,6 +111,7 @@ struct UiView
     SettingsWindowState     settings = {};
     FilePickerState         picker = {};
     QuickMenuState          quick = {};
+    NetWindowState          quick_net;   // its PAIRING's devices
     ParamsWindowState       params = {};
     CoreOptionsUiState      config_options = {};
     CoreConfigWindowState   config = {};

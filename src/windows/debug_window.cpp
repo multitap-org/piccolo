@@ -207,7 +207,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "QUICK MENU", DebugPreview::quick_menu, false);
     preview_button(action, "...SAVE STATES", DebugPreview::quick_menu_states, true);
     preview_button(action, "...UNREADABLE SLOT", DebugPreview::quick_menu_unreadable, true);
-    preview_button(action, "...REMOTE PLAY TOGETHER", DebugPreview::quick_menu_remote, false);
+    preview_button(action, "...REMOTE PLAY", DebugPreview::quick_menu_remote, false);
     preview_button(action, "...PICTURE", DebugPreview::quick_menu_picture, true);
     preview_button(action, "...FOCUS ON THE TABS", DebugPreview::quick_menu_tabs, true);
     preview_button(action, "...TOUCH, FIRST TAP", DebugPreview::quick_menu_touch, true);

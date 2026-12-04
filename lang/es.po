@@ -5361,22 +5361,6 @@ msgctxt "quick_menu_close_game_help"
 msgid "STOPS THE GAME AND GOES BACK TO THE MENU."
 msgstr "DETIENE EL JUEGO Y VUELVE AL MENÚ."
 
-msgctxt "quick_menu_remote"
-msgid "REMOTE PLAY TOGETHER"
-msgstr "JUGAR JUNTOS A DISTANCIA"
-
-msgctxt "quick_menu_remote_help"
-msgid "WHO PLAYS OR WATCHES OVER A LINK: KICK OR BAN THEM."
-msgstr "QUIÉN JUEGA O MIRA POR UN ENLACE: EXPULSAR O BLOQUEAR."
-
-msgctxt "quick_menu_remote_open"
-msgid "LINK AND SETTINGS"
-msgstr "ENLACE Y AJUSTES"
-
-msgctxt "quick_menu_remote_open_help"
-msgid "TOOLS > REMOTE PLAY: THE LINK, HOW MANY GUESTS, PLAYER OR SPECTATOR."
-msgstr "HERRAMIENTAS > JUEGO REMOTO: EL ENLACE, CUÁNTOS INVITADOS, JUGADOR O ESPECTADOR."
-
 msgctxt "quick_menu_netplay"
 msgid "NETPLAY"
 msgstr "NETPLAY"
@@ -5700,3 +5684,87 @@ msgstr "Los controles de color de piccolo. Algunos shaders tienen los suyos: ap�
 msgctxt "quick_menu_tab_picture_help"
 msgid "Image, scaling, filter and shaders."
 msgstr "Imagen, escalado, filtro y shaders."
+
+msgctxt "quick_menu_remote"
+msgid "Remote play"
+msgstr "Juego remoto"
+
+msgctxt "quick_menu_remote_help"
+msgid "Your own devices, and links for guests."
+msgstr "Tus propios dispositivos, y enlaces para invitados."
+
+msgctxt "quick_menu_pairing"
+msgid "Pairing"
+msgstr "Emparejar"
+
+msgctxt "quick_menu_pairing_help"
+msgid "Your own devices. They stay linked."
+msgstr "Tus propios dispositivos. Quedan enlazados."
+
+msgctxt "quick_menu_invite"
+msgid "Invite"
+msgstr "Invitar"
+
+msgctxt "quick_menu_invite_help"
+msgid "A link to this game for your guests."
+msgstr "Un enlace a este juego para tus invitados."
+
+msgctxt "quick_menu_pair_busy"
+msgid "Pairing is open in its own window."
+msgstr "El emparejamiento está abierto en su propia ventana."
+
+msgctxt "quick_menu_code_help"
+msgid "Shows a code to type on the other device."
+msgstr "Muestra un código para escribir en el otro dispositivo."
+
+msgctxt "quick_menu_pair_help"
+msgid "Looks for devices to pair with, or takes a code."
+msgstr "Busca dispositivos con los que emparejarse, o recibe un código."
+
+msgctxt "quick_menu_pair_with_help"
+msgid "Pairs with this device."
+msgstr "Se empareja con este dispositivo."
+
+msgctxt "quick_menu_enter_code_help"
+msgid "For a device that is not on this network."
+msgstr "Para un dispositivo que no está en esta red."
+
+msgctxt "quick_menu_device_row_help"
+msgid "What it may use here."
+msgstr "Lo que puede usar aquí."
+
+msgctxt "quick_menu_digit_help"
+msgid "Types this number."
+msgstr "Escribe este número."
+
+msgctxt "quick_menu_delete_digit"
+msgid "Delete"
+msgstr "Borrar"
+
+msgctxt "quick_menu_delete_digit_help"
+msgid "Removes the last number."
+msgstr "Quita el último número."
+
+msgctxt "quick_menu_seats_help"
+msgid "How many guests can join."
+msgstr "Cuántos invitados pueden entrar."
+
+msgctxt "quick_menu_role_help"
+msgid "If guests play or only watch."
+msgstr "Si los invitados juegan o solo miran."
+
+msgctxt "quick_menu_link_help"
+msgid "Press to copy it."
+msgstr "Pulsa para copiarlo."
+
+msgctxt "quick_menu_create_link_help"
+msgid "Makes a link to this game. Send it to your guests."
+msgstr "Crea un enlace a este juego. Envíalo a tus invitados."
+
+msgctxt "quick_menu_guest_help"
+msgid "Kick or ban this guest."
+msgstr "Expulsa o bloquea a este invitado."
+
+msgctxt "quick_menu_stop_help"
+msgid "Ends it for every guest."
+msgstr "Termina para todos los invitados."

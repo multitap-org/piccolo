@@ -53,7 +53,7 @@ enum class UiLayer
     choose_shader,     // its shader picker
     about,             // MISC > ABOUT
     settings_error,    // SETTINGS COULD NOT BE READ
-    guest,             // REMOTE PLAY TOGETHER
+    guest,             // REMOTE PLAY
     pair,              // TOOLS > PAIR, also a device asking to pair
     preview,           // MENU > DEBUG's preview of a window
     count,

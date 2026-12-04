@@ -46,6 +46,7 @@ static void open_on_request(PairWindow* window, Pairing* pairing)
         reset_window_device(window);
     }
     window->open = true;
+    window->panel = false;   // the window takes it from the panel
     window->mode = PairMode::code;
     window->select_mode = true;
     window->raise = true;
@@ -65,6 +66,19 @@ void pair_window_open(PairWindow* window, Pairing* pairing)
     window->select_mode = true;
 }
 
+bool pair_window_open_panel(PairWindow* window, Pairing* pairing, PairMode mode)
+{
+    if (window->open)
+    {
+        return false;
+    }
+    pairing_reset_for_window(pairing);
+    *window = {};
+    window->panel = true;
+    window->mode = mode;
+    return true;
+}
+
 // --- State: following the connection and the requests -----------------------
 
 // What the network's events asked of the window (Pairing::news), once each.
@@ -75,7 +89,7 @@ static void apply_news(PairWindow* window, Pairing* pairing)
     if ((news & PAIRING_NEWS_PAIRED) != 0)
     {
         // PAIRED WITH, on GENERATE PAIRING CODE.
-        if (!window->open)
+        if (!window->open && !window->panel)
         {
             pairing_reset_device(pairing);
             reset_window_device(window);
@@ -110,7 +124,7 @@ void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* conn
     // ends), or the player is in the game with the window closed (a card
     // asks: pair_window_hold_accept opens it). A new request also replaces
     // PAIRED WITH, and raises the window even when it waits behind a step.
-    bool device_busy = window->open && device_in_progress(pairing);
+    bool device_busy = (window->open || window->panel) && device_in_progress(pairing);
     bool as_card = in_game && !window->open;
     bool fresh = pairing->offer.request && pairing->offer.request_fresh;
     pairing->offer.request_fresh = false;
@@ -676,6 +690,7 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
         pairing_leave_device(pairing, link, share_open);
         reset_window_device(window);
         window->open = false;
+        window->panel = false;
         return;
     }
     if (action->mode != PairMode::device)
@@ -708,6 +723,7 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
         pairing_leave_device(pairing, link, share_open);
         reset_window_device(window);
         window->open = false;
+        window->panel = false;
         break;
     default:
         break;
@@ -729,7 +745,7 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
     // Leaving GENERATE PAIRING CODE (the other tab, or closed): its code goes
     // (or why the last one went).
     if ((pairing->offer.shown || pairing->shown_gone != NetPairNotice::none) &&
-        (action->mode != PairMode::code || action->press == PairWindowPress::close || !window->open))
+        (action->mode != PairMode::code || action->press == PairWindowPress::close || (!window->open && !window->panel)))
     {
         pairing_end_shown(pairing, access);
     }
@@ -762,6 +778,7 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
         {
             pairing_end_shown(pairing, access);
             window->open = false;
+        window->panel = false;
         }
         break;
     case PairWindowPress::close:
@@ -772,6 +789,7 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
         pairing_end_shown(pairing, access);
         pairing_end_done(pairing);
         window->open = false;
+        window->panel = false;
         break;
     default:
         break;

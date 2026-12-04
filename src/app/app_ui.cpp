@@ -205,7 +205,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // closed: a request opens it. However it opened (the menu, SHARE's PAIR,
     // a request, a pairing), FILE TRANSFER's connection starts here, the one
     // place, so PAIR WITH A HOST never finds it missing.
-    if (app->share.pair_window.open)
+    if (app->share.pair_window.open || app->share.pair_window.panel || quick_menu_pairing_up(&app->modes.quick_menu))
     {
         start_share_link(app);
     }
@@ -218,6 +218,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         }
         pair_window_update(&app->share.pair_window, &app->share.pairing, &app->share.link, pair_link,
                            pair_request_in_game(app), SDL_GetTicks());
+        quick_menu_follow_pairing(&app->modes.quick_menu, &app->share.pair_window, &app->share.pairing);
     }
     // The debug window's preview of a window ends when the real one opens.
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
@@ -276,6 +277,100 @@ static void params_window_changes(App* app, const ParamsWindowState* state, cons
     }
 }
 
+// QUICK MENU > REMOTE PLAY: PAIRING's devices and process, INVITE's guests.
+static void quick_remote_view(App* app, UiView* view)
+{
+    const QuickMenu* menu = &app->modes.quick_menu;
+    if (!menu->open || menu->page != QuickMenuPage::remote)
+    {
+        return;
+    }
+    QuickMenuState* quick = &view->quick;
+    quick->pair = &view->pair;   // (filled with PAIR's own, below)
+    quick->pair_window = &app->share.pair_window;
+    quick->pairing = &app->share.pairing;
+    quick->session = &app->guest.session;
+    const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
+    NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
+    if (access != nullptr)
+    {
+        net_service_lock(&app->net_service);
+    }
+    guest_window_state(&quick->guest, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app),
+                       !app->net.beacon_applied.empty(), &app->strings);
+    if (quick_menu_pairing_up(menu))
+    {
+        net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, app->net.listen_failed,
+                         app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
+                         net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
+        quick->net = &view->quick_net;
+    }
+    if (access != nullptr)
+    {
+        net_service_unlock(&app->net_service);
+    }
+}
+
+// What was done there.
+static void quick_remote_apply(App* app, const UiView* view, QuickMenuAction* action)
+{
+    QuickMenu* menu = &app->modes.quick_menu;
+    PairWindow* window = &app->share.pair_window;
+    guest_apply(app, &action->guest);
+    if (view->quick.net != nullptr)
+    {
+        bool running = app->net.running;
+        if (running)
+        {
+            net_service_lock(&app->net_service);
+        }
+        NetShareLink* link = net_share_link_started(&app->share.link) ? &app->share.link : nullptr;
+        net_window_apply(&action->net, &app->settings, running ? &app->net_service.access : nullptr, link, &app->share.status);
+        if (running)
+        {
+            net_service_unlock(&app->net_service);
+        }
+    }
+    if (!window->panel)
+    {
+        menu->pair_cancel = false;
+        return;
+    }
+    if (action->type_digit >= 0)
+    {
+        quick_menu_type_digit(window, static_cast<uint32_t>(action->type_digit));
+    }
+    if (action->type_delete)
+    {
+        quick_menu_type_delete(window);
+    }
+    if (action->pair.press == PairWindowPress::pair)
+    {
+        window->enter_selected = action->pair_with_code;
+    }
+    if (menu->pair_cancel)
+    {
+        action->pair = PairWindowAction{};
+        action->pair.press = PairWindowPress::cancel;
+        menu->pair_cancel = false;
+    }
+    action->pair.mode = window->mode;
+    pair_apply(app, &action->pair);
+}
+
+// Its pages follow the process; left any other way (the tab, the menu closed), it is closed as PAIR's window is.
+static void quick_pairing_follow(App* app)
+{
+    QuickMenu* menu = &app->modes.quick_menu;
+    PairWindow* window = &app->share.pair_window;
+    if (window->panel && !quick_menu_pair_process_up(menu))
+    {
+        PairWindowAction action;
+        pair_window_back_action(window, &app->share.pairing, &action);
+        pair_apply(app, &action);
+    }
+}
+
 // Everything the frame shows, as plain data (ui.h), after the updates: no
 // GUI calls, nothing changes but what the states themselves fill in.
 void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
@@ -331,27 +426,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->quick.params = shader_preset_params(app);
     params_window_state(app, &view->params);
     params_window_update(&app->modes.params, &view->params, &app->settings);
-    // REMOTE PLAY TOGETHER's guests, under the network lock (as TOOLS > REMOTE PLAY's).
-    view->quick.remote_live = app->guest.session.live;
-    if (app->modes.quick_menu.open && app->modes.quick_menu.page == QuickMenuPage::remote)
-    {
-        NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
-        if (access != nullptr)
-        {
-            net_service_lock(&app->net_service);
-        }
-        GuestWindowState guests;
-        guest_window_state(&guests, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app),
-                           !app->net.beacon_applied.empty(), &app->strings);
-        if (access != nullptr)
-        {
-            net_service_unlock(&app->net_service);
-        }
-        for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
-        {
-            view->quick.guests[i] = guests.guests[i];
-        }
-    }
+    quick_remote_view(app, view);
     core_options_state(app, &view->config_options);
     core_config_window_state(&view->config, &app->modes.core_config, &app->strings, &view->config_options, &app->input,
                              app->session.host, &app->settings, &app->input_state.input_sdl, &app->files.layouts, app->game.core_name,
@@ -380,7 +455,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         app->share.pad_mark = false;
     }
     view->pair_shown = app->share.pair_window.open;
-    if (view->pair_shown)
+    if (view->pair_shown || app->share.pair_window.panel)
     {
         const NetShareLinkStatus* pair_link = nullptr;   // nullptr: networking couldn't start
         if (net_share_link_started(&app->share.link))
@@ -629,17 +704,11 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     params_window_changes(app, &view->params, &actions->params);
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
-    // KICK / BAN on REMOTE PLAY TOGETHER: TOOLS > REMOTE PLAY's own, under the network lock.
-    if (actions->quick.guest.kick || actions->quick.guest.ban)
+    if (view->quick_shown && app->modes.quick_menu.page == QuickMenuPage::remote)
     {
-        NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
-        if (access != nullptr)
-        {
-            net_service_lock(&app->net_service);
-            guest_window_apply(&app->guest.session, &actions->quick.guest, access, SDL_GetTicks());
-            net_service_unlock(&app->net_service);
-        }
+        quick_remote_apply(app, view, &actions->quick);
     }
+    quick_pairing_follow(app);
     if (quick_menu_up(app))
     {
         actions->config = actions->quick.config;   // CORE OPTIONS, CONTROLS and SHADER in the QUICK MENU: the same apply
@@ -738,8 +807,14 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::shader_params:
         app->modes.params.open = true;
         break;
-    case QuickMenuPress::remote_open:
-        open_guest_window(app);   // TOOLS > REMOTE PLAY, over QUICK MENU
+    case QuickMenuPress::pair_code:
+        pair_window_open_panel(&app->share.pair_window, &app->share.pairing, PairMode::code);
+        break;
+    case QuickMenuPress::pair_device:
+        pair_window_open_panel(&app->share.pair_window, &app->share.pairing, PairMode::device);
+        break;
+    case QuickMenuPress::invite:
+        guest_prepare(app);
         break;
     case QuickMenuPress::dvr:
         open_game_dvr(app);
@@ -782,49 +857,9 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         pair_apply(app, &actions->pair);
     }
     pair_expire(app);
-    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY in REMOTE PLAY: for this
-    // run, nothing saved (net_update starts what they turn on).
-    if (view->guest_shown && actions->guest.press == GuestWindowPress::enable_network)
-    {
-        net_enable_for_session(app);
-    }
-    if (view->guest_shown && actions->guest.press == GuestWindowPress::enable_internet)
-    {
-        net_internet_for_session(app);
-    }
-    // TOOLS > REMOTE PLAY: acts on the NetAccess, so under the lock.
     if (view->guest_shown)
     {
-        NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
-        if (access != nullptr)
-        {
-            net_service_lock(&app->net_service);
-        }
-        GuestWindowPress press = guest_window_apply(&app->guest.session, &actions->guest, access, SDL_GetTicks());
-        if (press == GuestWindowPress::make_link || press == GuestWindowPress::new_link)
-        {
-            guest_make_link(app);
-        }
-        else if (press == GuestWindowPress::end)
-        {
-            guest_end(app, access);
-        }
-        if (access != nullptr && actions->guest.level_changed && access->guest_level == NetGuestLevel::watch)
-        {
-            // Now WATCH: net_access drops the guests' input, so no release would
-            // ever come; their pads are unplugged here.
-            for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
-            {
-                if (access->peers[i].state == NetAccessPeerState::guest)
-                {
-                    input_net_peer_gone(&app->net.input_net, &app->input, i);
-                }
-            }
-        }
-        if (access != nullptr)
-        {
-            net_service_unlock(&app->net_service);
-        }
+        guest_apply(app, &actions->guest);
     }
     InputWindowRequest input_request =
         input_window_apply(&app->input_state.input_window, &app->input_state.bind_capture, &actions->input, &app->input,
