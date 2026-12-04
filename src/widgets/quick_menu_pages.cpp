@@ -36,7 +36,7 @@ QuickMenuSub quick_menu_sub_parent(const QuickMenu* menu)
     case QuickMenuSub::unsigned_build:
         return menu->ask_from;
     case QuickMenuSub::none:
-    case QuickMenuSub::basic:
+    case QuickMenuSub::settings:
     case QuickMenuSub::shaders:
     case QuickMenuSub::pairing:
     case QuickMenuSub::invite:

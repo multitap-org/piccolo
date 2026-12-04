@@ -120,7 +120,7 @@ struct ButtonGuideItem
     const char* keys[2] = {nullptr, nullptr};          // into the ButtonGuideNames
     uint32_t    key_count = 0;
     ButtonGuideWord word = ButtonGuideWord::ok;
-    bool        hold = false;       // HOLD before it: it acts when held
+    bool        hold = false;       // (HOLD) after it: it acts when held
     bool        extra = false;      // goes first when the line doesn't fit
 };
 

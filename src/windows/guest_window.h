@@ -109,6 +109,7 @@ struct GuestWindowAction
     bool     level_changed = false;              // ROLE changed: `level` is the session's now (a live link takes it)
     uint32_t level = 0;                          // NetGuestLevel
     bool     copy_link = false;                  // the link field was clicked: it goes to the clipboard
+    bool     share_link = false;                 // QUICK MENU's QR: Android's share sheet, else the clipboard
     bool     kick = false;                       // KICK on `kick_peer`, if it's still `kick_key`
     bool     ban = false;                        // BAN on `kick_peer`, if it's still `kick_key`
     uint32_t kick_peer = 0;

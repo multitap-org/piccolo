@@ -340,9 +340,9 @@ static void test_names(LibretroHost* host, const Localization* strings)
     }
     dvr_widget_prepare(widget, &rewind, strings, true, true, 1010);
     check(!view->touch && !view->legend_touch, "names: a gamepad drives, keys on a touch screen too");
-    check(std::strcmp(view->legend_holds[0].key, "HOLD X") == 0 && view->legend_holds[0].action == DvrViewAction::watch &&
-              std::strcmp(view->legend_holds[1].key, "HOLD A") == 0 && view->legend_holds[1].action == DvrViewAction::fork_here &&
-              std::strcmp(view->legend_holds[2].key, "HOLD B") == 0 && view->legend_holds[2].action == DvrViewAction::resume_game,
+    check(std::strcmp(view->legend_holds[0].key, "X (HOLD)") == 0 && view->legend_holds[0].action == DvrViewAction::watch &&
+              std::strcmp(view->legend_holds[1].key, "A (HOLD)") == 0 && view->legend_holds[1].action == DvrViewAction::fork_here &&
+              std::strcmp(view->legend_holds[2].key, "B (HOLD)") == 0 && view->legend_holds[2].action == DvrViewAction::resume_game,
           "names: the three holds, in the mockup's order");
     check(view->legend_move_count == 3 && std::strcmp(view->legend_moves[2].key, "LB RB") == 0, "names: the moves' keys");
     widget->keyboard = true;

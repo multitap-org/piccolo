@@ -87,10 +87,6 @@ static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem*
     {
         width += GLYPH_WIDTH + KEY_GAP;
     }
-    if (item->hold)
-    {
-        width += text_width(piccolo_text(state->strings, Str::guide_hold), block) + KEY_GAP;
-    }
     for (uint32_t k = 0; k < item->key_count; k++)
     {
         width += chip_width(item->keys[k], block) + KEY_GAP;
@@ -100,12 +96,21 @@ static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem*
     {
         width += text_width("\xEE\x80\x80", block) + KEY_GAP;   // the ring
     }
-    return width + text_width(word_text(state->strings, item->word), block);
+    width += text_width(word_text(state->strings, item->word), block);
+    if (item->hold)
+    {
+        width += KEY_GAP + text_width(piccolo_text(state->strings, Str::guide_hold), block);   // "CLOSE (HOLD)"
+    }
+    return width;
 }
 
 static float line_width(const ButtonGuideBarState* state, const ButtonGuideItem* items, uint32_t count, float block)
 {
     float width = 2.0f * SIDE_GAP;
+    if (state->retropad && count > 0)
+    {
+        width += ITEM_GAP + text_width(piccolo_text(state->strings, Str::guide_retropad), block);
+    }
     for (uint32_t i = 0; i < count; i++)
     {
         width += item_width(state, &items[i], block) + (i > 0 ? ITEM_GAP : 0.0f);
@@ -254,12 +259,6 @@ void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_
                 draw_mouse(item->glyph, x, chip_y, block);
                 x += GLYPH_WIDTH + KEY_GAP;
             }
-            if (item->hold)
-            {
-                const char* hold = piccolo_text(state->strings, Str::guide_hold);
-                retro_ui_layer_text(x * block, text_y, hold, palette->text_disabled);
-                x += text_width(hold, block) + KEY_GAP;
-            }
             for (uint32_t k = 0; k < item->key_count; k++)
             {
                 float chip = chip_width(item->keys[k], block);
@@ -276,6 +275,20 @@ void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_
             const char* word = word_text(state->strings, item->word);
             retro_ui_layer_text(x * block, text_y, word, palette->text);
             x += text_width(word, block);
+            if (item->hold)
+            {
+                // After the action: "CLOSE (HOLD)", never "HOLD: CLOSE" (Andrés, 2026-12-04).
+                const char* hold = piccolo_text(state->strings, Str::guide_hold);
+                x += KEY_GAP;
+                retro_ui_layer_text(x * block, text_y, hold, palette->text_disabled);
+                x += text_width(hold, block);
+            }
+        }
+        if (state->retropad)
+        {
+            // Whose letters these are: a pad with no layout yet (Andrés, 2026-12-04).
+            retro_ui_layer_text((x + ITEM_GAP) * block, text_y, piccolo_text(state->strings, Str::guide_retropad),
+                                palette->text_disabled);
         }
     }
     retro_ui_end_layer();

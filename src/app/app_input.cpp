@@ -200,8 +200,10 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     bool image_up = panel_up && ui_top(&app->ui) == UiLayer::image_settings;
     bool params_up = panel_up && ui_top(&app->ui) == UiLayer::shader_params;
     // QUICK MENU: the same button held on PRESET (PICTURE > SHADERS) takes the shader off.
+    bool west_before = app->modes.quick_menu.pad_clear;
     app->modes.quick_menu.pad_clear = ui_up && quick_menu_up(app) &&
                                       frame->gamepad_held[static_cast<uint32_t>(InputAction::ui_open_menu)];
+    app->modes.quick_menu.pad_alternate = app->modes.quick_menu.pad_clear && !west_before;
     // ...named in PRESET's help as the pad that drives names it (none: the help names no button).
     const ButtonGuide* guide = &app->input_state.button_guide;
     char* clear_button = app->modes.quick_menu.clear_button;
@@ -414,6 +416,11 @@ static void follow_ui_driver(App* app, const InputFrame* frame)
     ButtonGuide* guide = &app->input_state.button_guide;
     ButtonGuideUse use;
     use.gamepad = frame->ui_gamepad;
+    // A gamepad that just joined drives from now: the line names its buttons at once.
+    if (use.gamepad < 0 && frame->joined_controller >= 0 && drives_ui(app, frame->joined_controller))
+    {
+        use.gamepad = frame->joined_controller;
+    }
     for (uint32_t a = 0; a < INPUT_ACTION_COUNT; a++)
     {
         use.keyboard = use.keyboard || frame->keyboard_pressed[a];
@@ -536,6 +543,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     bool menu = top != UiLayer::none && top != UiLayer::ports && top != UiLayer::dvr;
     state->strings = &app->strings;
     state->driver = guide->driver;
+    state->retropad = false;
     bool preview = app->debug.guide_preview != ButtonGuidePreview::none;
     int32_t pad = physical_gamepad(app);
     bool keyboard_there = !app->phone_ui || app->input_state.keyboard_there;
@@ -557,6 +565,10 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         state->driver = shown_pad >= 0   ? ButtonGuideDriver::gamepad
                         : keyboard_there ? ButtonGuideDriver::keyboard
                                          : ButtonGuideDriver::none;
+    }
+    if (pad < 0 && state->driver == ButtonGuideDriver::gamepad && shown_pad >= 0)
+    {
+        pad = shown_pad;   // a pad that drives the menus counts too, whatever it looks like
     }
     state->play = button_guide_play(SDL_GetTicks(), app->input_state.last_input_ms, game_running(app), keyboard_there || pad >= 0,
                                     !app->input_state.someone_joined);
@@ -614,6 +626,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         return;
     }
     uint32_t index = static_cast<uint32_t>(controller);
+    state->retropad = !keyboard && input_window_retropad_names(&app->input, &app->input_state.input_sdl, &app->files.layouts, index);
     guide_name(app, index, InputAction::ui_accept, keyboard, state->names.accept);
     guide_name(app, index, InputAction::ui_back, keyboard, state->names.back);
     guide_name(app, index, InputAction::ui_page_left, keyboard, state->names.page_left);
@@ -783,10 +796,8 @@ void app_update_input(App* app)
         frame = InputFrame{};   // MEASURE AGAIN: no input is taken
     }
     follow_ui_driver(app, &frame);
-    for (uint32_t c = 0; c < app->input.controllers.size() && !app->input_state.someone_joined; c++)
-    {
-        app->input_state.someone_joined = input_controller_port(&app->input, c) != INPUT_NO_PORT;
-    }
+    // A join by START: the keyboard, the mouse and the touch pad sit on port 1 from the start without one.
+    app->input_state.someone_joined = app->input_state.someone_joined || frame.joined_port != INPUT_NO_PORT;
     offer_mapping(app, &frame);
     update_cursors(app, &frame, ui_up);
     if (frame.profiles_changed && !app->files.input_config_path.empty())

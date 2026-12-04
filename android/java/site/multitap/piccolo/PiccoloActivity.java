@@ -94,6 +94,26 @@ public class PiccoloActivity extends SDLActivity {
         }
     }
 
+    // From piccolo (piccolo_window_share_text): Android's share sheet with a
+    // text (REMOTE PLAY > INVITE's link). SDL has no way to it. Called from
+    // SDL's thread: the sheet opens on the UI thread.
+    public boolean shareText(final String text) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_TEXT, text);
+                    startActivity(Intent.createChooser(send, null));
+                } catch (Exception e) {
+                    Log.w(TAG, "share sheet: " + e);
+                }
+            }
+        });
+        return true;
+    }
+
     // From piccolo (piccolo_window_has_keyboard): a real keyboard, with letters. Not
     // Android's own virtual one, a gamepad that says it has keys, nor the power and volume keys.
     public boolean hasKeyboard() {

@@ -17,6 +17,11 @@
 #include "ui_toolkit.h"
 
 constexpr float STEP = SIDE_PANEL_ROW + SIDE_PANEL_GAP;
+#if defined(__ANDROID__)
+constexpr bool QUICK_MENU_SHARES = true;    // INVITE's link: the share sheet (piccolo_window_share_text)
+#else
+constexpr bool QUICK_MENU_SHARES = false;   // ...the clipboard
+#endif
 constexpr float CHECK_BOX = 11.0f;          // a permission's box
 constexpr float CODE_HEIGHT = 22.0f;        // a code's boxes
 constexpr uint32_t CODE_GROUPS = 3;         // ... three digits each
@@ -685,6 +690,64 @@ static float draw_invite_list(const TouchUi* ui, QuickMenu* menu, const QuickMen
     return y;
 }
 
+// The link as a QR, its end under it (the beginning is always the same).
+// Pressed, or the west button tapped on it: Android's share sheet, elsewhere
+// the clipboard (Andrés, 2026-12-04).
+static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* strings, SidePanelFrame* frame,
+                       const char* link_text, bool fresh, float x, float width, float y, QuickMenuAction* action)
+{
+    qr_view_set_text(&menu->link_qr, link_text);
+    int32_t modules = qr_view_size(&menu->link_qr);
+    const int32_t quiet = 4;   // the quiet zone scanners want
+    float inner = width - 2.0f * SIDE_PANEL_MARGIN;
+    float module = modules > 0 ? std::floor(inner / static_cast<float>(modules + 2 * quiet)) : 0.0f;
+    module = module > 4.0f ? 4.0f : module;   // a phone reads it from across a table
+    float side = module * static_cast<float>(modules + 2 * quiet);
+    const float name_height = 13.0f;
+    const float text_height = 13.0f;
+    float row = name_height + side + text_height + 6.0f;
+
+    SidePanelItem link;
+    link.name = piccolo_text(strings, Str::guests_link);
+    link.help = piccolo_text(strings, QUICK_MENU_SHARES ? Str::quick_menu_link_help_share : Str::quick_menu_link_help);
+    link.focus_now = fresh;
+    bool pressed = side_panel_item(ui, &menu->panel, frame, "##link", x, y, width, row, &link);
+    if (pressed || (frame->item_focused && menu->pad_alternate))
+    {
+        action->guest.share_link = true;
+    }
+    touch_ui_text(ui, x + SIDE_PANEL_MARGIN, y + 4.0f, link.name, ui->palette.text, TouchText::normal);
+    if (module > 0.0f)
+    {
+        float left = std::floor(x + (width - side) * 0.5f);
+        float top = y + name_height + 2.0f;
+        touch_ui_rect(ui, left, top, side, side, 0xFFFFFFFFu);
+        for (int32_t my = 0; my < modules; my++)
+        {
+            for (int32_t mx = 0; mx < modules; mx++)
+            {
+                int32_t start = mx;
+                while (mx < modules && qr_view_dark(&menu->link_qr, mx, my))
+                {
+                    mx++;
+                }
+                if (mx > start)   // a run of dark modules as one rectangle
+                {
+                    touch_ui_rect(ui, left + static_cast<float>(start + quiet) * module, top + static_cast<float>(my + quiet) * module,
+                                  static_cast<float>(mx - start) * module, module, 0xFF000000u);
+                }
+            }
+        }
+    }
+    size_t length = std::strlen(link_text);
+    const size_t end = 18;
+    char* shown = quick_frame_text(menu);
+    std::snprintf(shown, QUICK_MENU_TEXT_MAX, "%s%s", length > end ? "..." : "", length > end ? link_text + length - end : link_text);
+    touch_ui_text_fit(ui, x + SIDE_PANEL_MARGIN, y + row - text_height - 2.0f, width - 2.0f * SIDE_PANEL_MARGIN, shown,
+                      ui->palette.text_highlight, TouchText::normal);
+    return y + row + SIDE_PANEL_GAP;
+}
+
 // The link, GUESTS, ROLE, who is in.
 static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                          float width, float y, QuickMenuAction* action)
@@ -700,25 +763,7 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     bool fresh = menu->back_to == QuickMenuPicker::none && menu->sub_from == QuickMenuSub::none;
     if (ready)
     {
-        SidePanelItem link;
-        link.name = piccolo_text(strings, Str::guests_link);
-        link.help = piccolo_text(strings, Str::quick_menu_link_help);
-        link.focus_now = fresh;
-        float row = SIDE_PANEL_VALUE_ROW;
-        // Its end tells it apart: the beginning is always the same.
-        size_t length = std::strlen(session->link_text);
-        const size_t end = 18;
-        char* shown = quick_frame_text(menu);
-        std::snprintf(shown, QUICK_MENU_TEXT_MAX, "%s%s", length > end ? "..." : "",
-                      length > end ? session->link_text + length - end : session->link_text);
-        if (side_panel_item(ui, &menu->panel, frame, "##link", x, y, width, row, &link))
-        {
-            action->guest.copy_link = true;
-        }
-        touch_ui_text(ui, x + SIDE_PANEL_MARGIN, y + 4.0f, link.name, ui->palette.text, TouchText::normal);
-        touch_ui_text_fit(ui, x + SIDE_PANEL_MARGIN, y + 15.0f, width - 2.0f * SIDE_PANEL_MARGIN, shown,
-                          ui->palette.text_highlight, TouchText::normal);
-        y += row + SIDE_PANEL_GAP;
+        y = draw_link(ui, menu, strings, frame, session->link_text, fresh, x, width, y, action);
     }
     else
     {
@@ -853,7 +898,7 @@ float quick_menu_draw_remote(const TouchUi* ui, QuickMenu* menu, const QuickMenu
     case QuickMenuSub::guest:
         return draw_guest(ui, menu, state, frame, x, width, y, action);
     case QuickMenuSub::none:
-    case QuickMenuSub::basic:
+    case QuickMenuSub::settings:
     case QuickMenuSub::shaders:
     case QuickMenuSub::count:
         break;

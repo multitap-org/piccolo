@@ -29,8 +29,9 @@
 // No window opens from CORE OPTIONS or CONTROLS (Andrés, 2026-12-02): CORE
 // OPTIONS has every option, CONTROLS each port's core device. PICTURE
 // (2026-12-03): SCOPE (CORE, FOLDER or GAME; shared by all that opens from the
-// tab), and two sublists, BASIC CONTROLS (IMAGE SETTINGS, GEOMETRY, COLOR,
-// SCALING, FILTER) and SHADERS (PRESET, PARAMETERS). On a gamepad, Y held on
+// tab), and two sublists (2026-12-04), SETTINGS (FILTER, SCALING, ADVANCED:
+// IMAGE SETTINGS) and SHADERS (PRESET, PARAMETERS, GEOMETRY SETTINGS and COLOR
+// SETTINGS, each ENABLED or DISABLED). On a gamepad, Y held on
 // PRESET leaves the scope without shaders. A row's values are a list in its
 // place. Remapping, the preset browser and the rest stay in CORE
 // CONFIGURATION (GAME menu) until they have their own screens.
@@ -62,6 +63,7 @@
 #include "guest_window.h"   // REMOTE PLAY > INVITE
 #include "net_window.h"     // REMOTE PLAY > PAIRING: the devices
 #include "pair_window.h"    // ... the process
+#include "qr_view.h"        // ... INVITE's link
 #include "localization.h"
 #include "shader_param.h"
 #include "side_panel.h"
@@ -138,6 +140,8 @@ enum class QuickMenuPicker
     preset,
     scaling,
     filter,
+    geometry,  // PICTURE > SHADERS: GEOMETRY SETTINGS, ENABLED or DISABLED
+    color,     // ... COLOR SETTINGS
     seats,     // INVITE: GUESTS
     role,
 };
@@ -146,7 +150,7 @@ enum class QuickMenuPicker
 enum class QuickMenuSub
 {
     none,
-    basic,     // PICTURE: BASIC CONTROLS
+    settings,  // PICTURE: SETTINGS
     shaders,   // PICTURE: SHADERS
     pairing,   // REMOTE PLAY: PAIRING
     code,      // ... GENERATE PAIRING CODE
@@ -208,6 +212,8 @@ struct QuickMenu
     bool          shader_choose_scope = true;
     std::vector<QuickMenuPreset> presets;
     bool          pad_clear = false;     // Y held on a gamepad (app_input.cpp, before the drawing)
+    bool          pad_alternate = false;   // ...and pressed this frame: the row's alternate action (INVITE's link: share)
+    QrView        link_qr;               // INVITE's link as a QR
     char          clear_button[32] = {};   // that button's name on the pad that drives ("": none drives; its help says no button)
     bool          preset_focused = false;   // the focus was on PRESET at the last draw
     InputHold     preset_hold;

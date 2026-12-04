@@ -8,6 +8,7 @@
 
 #include "app_shell.h"
 #include "piccolo_text.h"
+#include "piccolo_window.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 
@@ -411,7 +412,7 @@ void guest_window_open(GuestWindow* window)
 GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowAction* action, NetAccess* access,
                                     uint64_t now_ms)
 {
-    if (action->copy_link)
+    if (action->copy_link || (action->share_link && !piccolo_window_share_text(session->link_text)))
     {
         guest_session_copy_link(session, now_ms);   // the link field clicked (it shows only once the link is ready)
     }
