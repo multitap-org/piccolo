@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "continue_panel.h"
 #include "debug_preview.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
@@ -644,6 +645,13 @@ static bool do_back(App* app, UiBack back, bool close_only)
     switch (back)
     {
         case UiBack::none:
+            // Nothing else open: the desktop's CONTINUE card, if SHOW RECENTS
+            // opened it, closes (the empty screen again).
+            if (app->continue_panel.opened && !ui_toolkit_has_popup())
+            {
+                app->continue_panel.opened = false;
+                return true;
+            }
             return false;
         case UiBack::cancel_grab:
             cancel_grabs(app);

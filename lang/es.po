@@ -122,6 +122,10 @@ msgctxt "menu_recent_empty"
 msgid "NO RECENT GAMES"
 msgstr "NO HAY JUEGOS RECIENTES"
 
+msgctxt "menu_show_recents"
+msgid "SHOW RECENTS"
+msgstr "MOSTRAR RECIENTES"
+
 msgctxt "menu_clear_recents"
 msgid "CLEAR ALL"
 msgstr "BORRAR TODO"

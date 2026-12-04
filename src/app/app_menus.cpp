@@ -11,6 +11,7 @@
 
 #include "about_window.h"
 #include "bundled_files.h"
+#include "continue_panel.h"
 #include "core_catalog.h"
 #include "core_options_ui.h"
 #include "file_picker.h"
@@ -47,7 +48,8 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running)
 }
 
 // piccolo's menus (menus.h) as retroui's menu bar takes them: RECENT first
-// (the hamburger glyph: the games, then CLEAR ALL), then the menus in the
+// (the hamburger glyph: on the desktop with no game SHOW RECENTS, the
+// CONTINUE card; the games; then CLEAR ALL), then the menus in the
 // current language, with the items that show while a game runs (or not).
 // Built when the labels change, the pause and whether a game runs, never
 // per frame.
@@ -81,6 +83,14 @@ void build_menus(App* app)
         }
     }
     // The items, every menu's back to back (the menus point into them).
+    // SHOW RECENTS first (Andrés, 2026-11-30: the desktop's CONTINUE card
+    // opens from the menu, never by itself); the phone's HOME has the card.
+    if (!app->menus.recent_label_pointers.empty() && !running && !app->phone_ui)
+    {
+        app->menus.items.push_back(RetroUiMenuItem{piccolo_text(&app->strings, Str::menu_show_recents),
+                                                  static_cast<int32_t>(MenuAction::show_recents)});
+        app->menus.items.push_back(RetroUiMenuItem{"", RETRO_UI_MENU_SEPARATOR});
+    }
     for (size_t i = 0; i < app->menus.recent_label_pointers.size(); i++)
     {
         app->menus.items.push_back(RetroUiMenuItem{app->menus.recent_label_pointers[i], MENU_ID_RECENT + static_cast<int32_t>(i)});
@@ -240,6 +250,12 @@ void handle_menu_action(App* app, MenuAction action)
             break;
         case MenuAction::game_dvr:
             open_game_dvr(app);
+            break;
+        case MenuAction::show_recents:
+            if (!game_running(app))
+            {
+                app->continue_panel.opened = true;
+            }
             break;
         case MenuAction::clear_recents:
             app->menus.recent.games.clear();

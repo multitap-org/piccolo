@@ -24,15 +24,17 @@
 #include "app_menus.h"
 
 // ---------------------------------------------------------------------------
-// The CONTINUE card (continue_panel.h): the last game closed, on the empty
-// screen. Part of it, not a window: no game running, MAIN MENU's bar alone
-// or with things over it; it's never in Esc's chain. ACCEPT (Enter) or a click
-// press its first button only while nothing is open over it.
+// The CONTINUE card (continue_panel.h): the last game closed. On the phone,
+// part of HOME. On the desktop (Andrés, 2026-11-30) a panel on the empty
+// screen only once RECENT > SHOW RECENTS opened it: behind every window,
+// it takes the keys while nothing is open over it; Esc / back closes it
+// (the last in Esc's chain), and so does a game starting.
 // ---------------------------------------------------------------------------
 
 static bool continue_card_wanted(const App* app)
 {
-    return !game_running(app) && ui_menu_shown(&app->ui) && !app->input_state.onscreen_pad.editor.active;
+    return (app->phone_ui || app->continue_panel.opened) && !game_running(app) && ui_menu_shown(&app->ui) &&
+           !app->input_state.onscreen_pad.editor.active;
 }
 
 // Shown at all this frame (the real one has a card to show; a fake one
@@ -108,6 +110,10 @@ void continue_card_update(App* app, const UiView* view)
     if (app->phone_ui && game_running(app) && panel->preview == ContinuePreview::none)
     {
         continue_panel_reset_order(panel);   // HOME comes back with the game just played in the card
+    }
+    if (game_running(app) || app->game.has_pending_start)
+    {
+        panel->opened = false;   // back to the menu when the game closes, not to the card
     }
     const ContinueRecord* record = continue_panel_record(panel, &app->files.continue_records);
     ContinueViewCard card = {};

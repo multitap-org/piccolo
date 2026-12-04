@@ -146,6 +146,7 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::debug_window: return "DEBUG";
         case MenuAction::recent_game:  return "RECENT GAME";
         case MenuAction::clear_recents: return "CLEAR ALL";
+        case MenuAction::show_recents: return "SHOW RECENTS";
         case MenuAction::game_dvr:     return "GAME DVR";
         case MenuAction::options_manager: return "CORE OPTIONS MANAGER";
         case MenuAction::core_config: return "CORE CONFIGURATION";

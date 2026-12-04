@@ -49,6 +49,7 @@ about_title = ABOUT
 about_version = VERSION
 about_line = A SMALL LIBRETRO FRONTEND FOR PLAYING GAMES, PART OF THE MULTITAP PROJECT.
 menu_recent_empty = NO RECENT GAMES
+menu_show_recents = SHOW RECENTS
 menu_clear_recents = CLEAR ALL
 recent_no_game = NO GAME
 
