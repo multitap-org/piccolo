@@ -51,7 +51,6 @@ struct AppShaders
     float         profile_applied[PICCOLO_PROFILE_PARAM_COUNT] = {};  // the same for the color profile's
     std::vector<float> params_applied;        // what the preset's own parameters hold
     uint32_t      params_revision = 0;        // the settings they were read from
-    bool          params_defaults = false;    // ...or the preset's own values (PARAMETERS compared)
     bool          params_stale = true;        // set them all (the preset was just loaded)
     std::string   params_shader;              // whose they are ("" : no preset, or none)
     bool          pass0_stale = true;         // set them all (pass 0 was just loaded)
@@ -60,7 +59,7 @@ struct AppShaders
 };
 
 // The stages
-void update_shader_stages(App* app, ViewportFilter filter, bool original, bool defaults);
+void update_shader_stages(App* app, ViewportFilter filter, bool original);
 
 // The slow preset question
 bool shader_check_asking(const App* app);

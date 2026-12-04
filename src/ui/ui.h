@@ -73,6 +73,8 @@ struct UiView
     // The game's picture, behind everything (none while no game shows).
     bool       game_shown = false;
     ShownImage game_image = {};
+    bool       compare_shown = false;   // IMAGE SETTINGS / PARAMETERS compared: the left half before the changes
+    ShownImage compare_image = {};
 
     // The menu snow over it (behind every window and the menu bar), when it falls.
     const SnowView* snow = nullptr;

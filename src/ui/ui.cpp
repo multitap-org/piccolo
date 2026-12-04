@@ -19,6 +19,12 @@ static void draw_game(const UiView* view)
     {
         game_view_draw(&view->game_image);
     }
+    if (view->game_shown && view->compare_shown)
+    {
+        game_view_draw(&view->compare_image);   // over its left half, a line where they meet
+        game_view_draw_divider(view->compare_image.x + view->compare_image.width, view->compare_image.y,
+                               view->compare_image.height);
+    }
 }
 
 // The HUD widgets' state icons and notification cards (retroui's hud_view),

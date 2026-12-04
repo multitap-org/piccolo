@@ -96,8 +96,7 @@ const std::vector<ShaderParam>* shader_preset_params(const App* app)
 
 // Gives the preset the values set for it (shader_params.h), only the ones that
 // changed, and only after a change in the settings.
-// `defaults`: PARAMETERS compared (ALTERNATE held): the preset's own values, not the settings'.
-static void update_shader_params(App* app, bool defaults)
+static void update_shader_params(App* app)
 {
     const std::vector<ShaderParam>* params = shader_preset_params(app);
     if (params == nullptr)
@@ -114,17 +113,16 @@ static void update_shader_params(App* app, bool defaults)
             app->shaders.params_applied.push_back((*params)[i].initial);   // as loaded
         }
     }
-    else if (app->shaders.params_revision == app->settings.revision && app->shaders.params_defaults == defaults)
+    else if (app->shaders.params_revision == app->settings.revision)
     {
         return;
     }
-    app->shaders.params_defaults = defaults;
     app->shaders.params_stale = false;
     app->shaders.params_revision = app->settings.revision;
     for (size_t i = 0; i < params->size() && i < app->shaders.params_applied.size(); i++)
     {
         const ShaderParam* param = &(*params)[i];
-        float value = defaults ? param->initial : shader_params_value(&app->settings, SettingLayer::game, app->shaders.params_shader, param);
+        float value = shader_params_value(&app->settings, SettingLayer::game, app->shaders.params_shader, param);
         if (value != app->shaders.params_applied[i])
         {
             video_output_set_param(&app->picture.video, &app->shaders.library, &app->shell, 1, param->name.c_str(), value);
@@ -136,9 +134,8 @@ static void update_shader_params(App* app, bool defaults)
 // Loads what each shader stage should hold when it changes: stage 0 = pass 0,
 // stage 1 = the preset setting, or piccolo's final scale for `filter` when
 // there's none (or it failed). Then pass 0's parameters from the settings,
-// only the ones that changed (`original`: as with COLOR off; `defaults`: the
-// preset's parameters at their own values). A preset that fails isn't retried every frame.
-void update_shader_stages(App* app, ViewportFilter filter, bool original, bool defaults)
+// only the ones that changed (`original`: as with COLOR off). A preset that fails isn't retried every frame.
+void update_shader_stages(App* app, ViewportFilter filter, bool original)
 {
     // Vulkan's presets need librashader; OpenGL ES's are ours.
     if (app->shell.api == GpuApi::vulkan && !app->shaders.library.loaded)
@@ -191,7 +188,7 @@ void update_shader_stages(App* app, ViewportFilter filter, bool original, bool d
     {
         load_shader_stage(app, 1, *scale);
     }
-    update_shader_params(app, defaults);
+    update_shader_params(app);
 
     if (!video_output_stage_loaded(&app->picture.video, 0))
     {

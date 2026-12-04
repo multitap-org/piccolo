@@ -117,13 +117,6 @@ bool adjust_panel_room(const App* app, float* width, float* height)
     return true;
 }
 
-// HOLD: ORIGINAL (or ALTERNATE held): the game as the core gave it (color and crop).
-static bool original_held(const App* app)
-{
-    const AdjustPanel* panel = adjust_panel_shown(app);
-    return panel != nullptr && adjust_panel_is_image(app) && (panel->original || panel->pad_compare);
-}
-
 // The panels that leave the game seen: where it goes, over piccolo_settings_viewport's.
 // The phone's DVR: upright the top, full width; sideways the left, at its top.
 // IMAGE SETTINGS and PARAMETERS: the same sides, sideways centered up and down;
@@ -196,11 +189,6 @@ void prepare_game_picture(App* app, UiView* view)
     {
         input.anchor = anchor;
     }
-    bool original = original_held(app);
-    if (original)
-    {
-        input.crop = ViewportCrop{};
-    }
     // A phone held upright: the picture always at the top, centered, menu up
     // or not (Andrés, 2026-11-25: opening the menu hid the pad and the picture
     // moved to the middle; the top left corner looked lost).
@@ -209,10 +197,19 @@ void prepare_game_picture(App* app, UiView* view)
         input.anchor = ViewportAnchor::top;
     }
 
-    // PARAMETERS with ALTERNATE held: the shader at its default values.
+    update_shader_stages(app, input.filter, false);
+    // ALTERNATE held (or ORIGINAL's button) in IMAGE SETTINGS or PARAMETERS:
+    // the left half before the changes (Andrés, 2026-12-04): IMAGE SETTINGS'
+    // the plain game, PARAMETERS' the preset at its own values. PARAMETERS
+    // keeps its second chain while it's open (the next hold starts at once).
     const AdjustPanel* panel = adjust_panel_shown(app);
-    bool defaults = panel != nullptr && !adjust_panel_is_image(app) && panel->pad_compare;
-    update_shader_stages(app, input.filter, original, defaults);
+    bool image = panel != nullptr && adjust_panel_is_image(app);
+    VideoCompare compare = VideoCompare::none;
+    if (panel != nullptr && (panel->original || panel->pad_compare))
+    {
+        compare = image ? VideoCompare::plain : VideoCompare::defaults;
+    }
+    video_output_set_compare(&app->picture.video, &app->shaders.library, &app->shell, compare, panel != nullptr && !image);
 
     // This frame's screen effect (the DVR's PLAY FROM HERE starts SNAP).
     ScreenEffectParams effect = {};
@@ -247,6 +244,8 @@ void prepare_game_picture(App* app, UiView* view)
         }
         // The game view widget: behind every window, menu bar included.
         view->game_shown = video_output_shown_image(&app->picture.video, &session->texture, 0.0f, 0.0f, &view->game_image);
+        view->compare_shown =
+            video_output_compare_image(&app->picture.video, &session->texture, 0.0f, 0.0f, &view->compare_image);
     }
 }
 
