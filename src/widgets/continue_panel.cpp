@@ -782,20 +782,26 @@ static void hint_text(ContinuePanelView* view, const ContinuePanel* panel, const
     bool list = panel->as_list;
     const char* games = piccolo_text(strings, list ? Str::continue_hint_games_list : Str::continue_hint_games);
     const char* back = piccolo_text(strings, list ? Str::continue_hint_back_list : Str::continue_hint_back);
-    const char* enter = piccolo_text(strings, continue_panel_focused_holds(panel) ? Str::continue_hint_hold_enter : Str::continue_hint_enter);
+    const char* enter = piccolo_text(strings, Str::continue_hint_enter);
+    // A held action says so after it: "RESUME (HOLD)" (Andrés, 2026-12-04).
+    char held[160] = {};
+    if (continue_panel_focused_holds(panel))
+    {
+        std::snprintf(held, sizeof(held), " %s", piccolo_text(strings, Str::continue_hint_hold));
+    }
     if (panel->focus_tile >= 0)
     {
-        std::snprintf(view->hint, sizeof(view->hint), "%s %s %s %s · %s", enter,
+        std::snprintf(view->hint, sizeof(view->hint), "%s %s %s %s%s · %s", enter,
                       piccolo_text(strings, Str::continue_hint_show), focused_name,
-                      piccolo_text(strings, Str::continue_hint_here), back);
+                      piccolo_text(strings, Str::continue_hint_here), held, back);
     }
     else if (view->card.shelf.tile_count > 0)
     {
-        std::snprintf(view->hint, sizeof(view->hint), "%s %s · %s", enter, focused_label, games);
+        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s · %s", enter, focused_label, held, games);
     }
     else
     {
-        std::snprintf(view->hint, sizeof(view->hint), "%s %s", enter, focused_label);
+        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s", enter, focused_label, held);
     }
     view->card.hint = view->hint;
 }

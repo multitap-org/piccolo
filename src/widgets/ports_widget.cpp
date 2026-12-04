@@ -526,7 +526,7 @@ void ports_widget_close(PortsWidget* widget, InputSystem* input)
     widget->leader.clear();
 }
 
-void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
+void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms)
 {
     if (!widget->open)
     {
@@ -550,6 +550,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
         view->has_pick = false;
     }
     staged_fit(widget, input);
+    bool leader_back = false;   // port 1's pad holds CANCEL
     for (size_t c = 0; c < count && widget->open; c++)
     {
         uint32_t controller = static_cast<uint32_t>(c);
@@ -557,6 +558,8 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
         uint8_t pressed = static_cast<uint8_t>(bits & ~widget->held[c]);
         widget->held[c] = bits;
         const InputDevice* device = shown_device(input, controller);
+        leader_back = leader_back || (c < widget->leader.size() && widget->leader[c] != 0 && (bits & HELD_BACK) != 0 &&
+                                      device != nullptr && device->kind != InputDeviceKind::keyboard);
         // A remote pad moves from its own device's DEVICES (never the interface here).
         if (pressed == 0 || device == nullptr || device->game_only)
         {
@@ -571,12 +574,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
         int32_t direction = (pressed & HELD_LEFT) != 0 ? -1 : ((pressed & HELD_RIGHT) != 0 ? 1 : 0);
         if (widget->leader[c] != 0)
         {
-            // Port 1 (as DEVICES opened): picks anyone, moves the pick, closes.
-            if ((pressed & HELD_BACK) != 0)
-            {
-                ports_widget_close(widget, input);
-                break;
-            }
+            // Port 1 (as DEVICES opened): picks anyone, moves the pick; CANCEL held closes (below).
             if ((pressed & HELD_UP) != 0)
             {
                 ports_view_pick_next(view, -1);
@@ -608,6 +606,19 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
         {
             stage_by(widget, input, controller, direction);
         }
+    }
+    if (!widget->open || !leader_back)
+    {
+        widget->back_since_ms = 0;
+    }
+    else if (widget->back_since_ms == 0)
+    {
+        widget->back_since_ms = now_ms == 0 ? 1 : now_ms;
+    }
+    else if (now_ms - widget->back_since_ms >= close_ms)
+    {
+        widget->back_since_ms = 0;
+        ports_widget_close(widget, input);
     }
 }
 

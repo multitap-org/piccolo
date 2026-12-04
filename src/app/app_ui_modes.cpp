@@ -601,8 +601,8 @@ bool ui_top_has_page(const App* app)
 bool ui_top_has_tabs(const App* app)
 {
     UiLayer top = ui_top(&app->ui);
-    return top == UiLayer::input || top == UiLayer::core_config ||
-           (top == UiLayer::quick_menu && !quick_menu_has_back(&app->modes.quick_menu));
+    // (The QUICK MENU's L / R change tabs inside its sub-lists too: the help says so there.)
+    return top == UiLayer::input || top == UiLayer::core_config || top == UiLayer::quick_menu;
 }
 
 bool ui_top_page_up(App* app)
@@ -629,15 +629,6 @@ static bool close_top(App* app)
     return true;
 }
 
-// LOAD GAME and CHOOSE FOLDER: Escape and Android's back button close them at
-// once, whatever the folder (Andrés, 2026-12-04); a tap of the pad's B still
-// goes up a folder.
-static bool keys_close_at_once(const App* app)
-{
-    UiLayer top = ui_top(&app->ui);
-    return top == UiLayer::load_game || top == UiLayer::choose_folder;
-}
-
 // Returns false when nothing was there for it.
 static bool do_back(App* app, UiBack back, bool close_only)
 {
@@ -660,7 +651,7 @@ static bool do_back(App* app, UiBack back, bool close_only)
             }
             return true;
         case UiBack::top:
-            return (!close_only && !keys_close_at_once(app) && ui_top_page_up(app)) || close_top(app);
+            return (!close_only && ui_top_page_up(app)) || close_top(app);
         case UiBack::open_quick_menu:
             app_open_quick_menu(app);
             return true;
@@ -668,10 +659,12 @@ static bool do_back(App* app, UiBack back, bool close_only)
     return false;
 }
 
-// Escape: up a page (not in LOAD GAME or CHOOSE FOLDER), else the top closes, at once.
+// Escape: the top closes at once, whatever its page, everywhere (Andrés,
+// 2026-12-04: the DVR, LOAD GAME and CHOOSE FOLDER too). A tap of the pad's
+// CANCEL is what goes up a page.
 void ui_do_back(App* app)
 {
-    do_back(app, ui_back(&app->ui, false, false), false);   // (a list gets Escape itself)
+    do_back(app, ui_back(&app->ui, false, false), true);   // (a list gets Escape itself)
 }
 
 // B or SELECT held: the top closes, whatever its page.
@@ -680,7 +673,7 @@ void ui_hold_back(App* app)
     do_back(app, ui_back(&app->ui, list_open(app), false), true);
 }
 
-// Android's back button (SDL_SCANCODE_AC_BACK): as Escape; in a game the QUICK
+// Android's back button (SDL_SCANCODE_AC_BACK): as Escape, it closes at once; in a game the QUICK
 // MENU; with nothing to go back to the app goes to the background (Andrés,
 // 2026-11-27 and 2026-12-01).
 void app_back_button(App* app)
@@ -689,7 +682,7 @@ void app_back_button(App* app)
     {
         return;   // no input is taken
     }
-    if (!do_back(app, ui_back(&app->ui, list_open(app), true), false))
+    if (!do_back(app, ui_back(&app->ui, list_open(app), true), true))
     {
         piccolo_window_to_background();   // the desktop has none: nothing happens there
     }

@@ -64,6 +64,10 @@ bool piccolo_window_to_background();
 // nor the device's power / volume keys; PiccoloActivity.hasKeyboard).
 bool piccolo_window_has_keyboard();
 
+// Android: the share sheet with `text` (PiccoloActivity.shareText). False
+// elsewhere, or if it couldn't be asked for: copy it instead.
+bool piccolo_window_share_text(const char* text);
+
 // Android: while `menus`, BACK on a gamepad reaches the app as the system's back
 // (SDL_SCANCODE_AC_BACK), not as the gamepad's button (PiccoloActivity, which is
 // told only when it changes). Nothing elsewhere.

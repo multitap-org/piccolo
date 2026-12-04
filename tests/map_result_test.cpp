@@ -110,7 +110,7 @@ static void test_roles_table()
     for (uint32_t r = 0; r < MAP_RESULT_ROLE_COUNT; r++)
     {
         const MapRole* role = map_result_role(r);
-        menu_also = menu_also || (role->action == InputAction::ui_open_menu && role->also == InputAction::hotkey_menu);
+        menu_also = menu_also || (role->action == InputAction::ui_alternate && role->also == InputAction::hotkey_menu);
     }
     check(menu_also, "roles: the main menu also binds the hotkey menu");
 }
@@ -197,10 +197,10 @@ static void test_roles()
               first_source(&rig, rig.pad, InputAction::hotkey_quick_menu).code == default_quick.code &&
               first_source(&rig, rig.pad, InputAction::hotkey_quick_menu).type == default_quick.type,
           "roles: a skipped required role keeps its default");
-    InputSource menu = first_source(&rig, rig.pad, InputAction::ui_open_menu);
+    InputSource menu = first_source(&rig, rig.pad, InputAction::ui_alternate);
     InputSource hotkey_menu = first_source(&rig, rig.pad, InputAction::hotkey_menu);
     check(is_button(&menu, InputButton::start) && is_button(&hotkey_menu, InputButton::start) &&
-              find_override(profile, InputAction::ui_open_menu) != nullptr &&
+              find_override(profile, InputAction::ui_alternate) != nullptr &&
               find_override(profile, InputAction::hotkey_menu) != nullptr,
           "roles: the main menu's button goes to both its actions");
     InputSource modifier = first_source(&rig, rig.pad, InputAction::hotkey_enable);

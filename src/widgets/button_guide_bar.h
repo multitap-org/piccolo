@@ -23,6 +23,7 @@ struct ButtonGuideBarState
     char                play_keyboard[BUTTON_GUIDE_NAME_MAX] = {};   // the keyboard's and the gamepad's START ("": not there)
     char                play_gamepad[BUTTON_GUIDE_NAME_MAX] = {};
     float               held = 0.0f;   // BACK held: how much of the hold is done (0..1), 0: not held
+    bool                retropad = false;   // the pad has no layout: RetroPad letters, and "(RetroPad layout)" at the end
 };
 
 // From `left` to `right` (retro pixels), right aligned, over everything at

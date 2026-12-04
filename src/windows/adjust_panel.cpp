@@ -465,6 +465,8 @@ void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state, AdjustP
         panel->value_taken = retro_ui_value_taken();
         panel->was_open = true;
     }
+    action->reset_all = action->reset_all || panel->pad_reset_all;   // RESET held
     retro_ui_window_end();
     panel->pad_reset = false;
+    panel->pad_reset_all = false;
 }

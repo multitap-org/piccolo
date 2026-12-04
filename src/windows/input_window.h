@@ -165,8 +165,13 @@ const InputLayout* input_window_layout(const InputSystem* input, const InputLayo
 void input_window_source_label(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
                                const InputProfile* profile, InputSource source, char* out, size_t out_size);
 
+// A gamepad with no layout whose faces SDL doesn't name: its hints use the
+// RetroPad's letters, and the button guide says "(RetroPad layout)".
+bool input_window_retropad_names(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
+                                 uint32_t controller);
+
 // The first control bound to `action` on that controller, named as above
-// ("" and false when nothing is bound).
+// ("" and false when nothing is bound; a pad with no layout: RetroPad letters).
 bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
                                uint32_t controller, InputAction action, char* out, size_t out_size);
 

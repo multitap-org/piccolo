@@ -26,12 +26,12 @@ static void test_back()
     menu.open = true;
     menu.page = QuickMenuPage::picture;
     check(!quick_menu_has_back(&menu) && !quick_menu_back(&menu), "a tab: BACK closes the panel");
-    quick_menu_open_sub(&menu, QuickMenuSub::basic);
+    quick_menu_open_sub(&menu, QuickMenuSub::settings);
     quick_menu_open_picker(&menu, QuickMenuPicker::filter, 0);
-    check(quick_menu_back(&menu) && menu.picker == QuickMenuPicker::none && menu.sub == QuickMenuSub::basic,
+    check(quick_menu_back(&menu) && menu.picker == QuickMenuPicker::none && menu.sub == QuickMenuSub::settings,
           "the list first");
     check(menu.back_to == QuickMenuPicker::filter, "the focus goes back to its row");
-    check(quick_menu_back(&menu) && menu.sub == QuickMenuSub::none && menu.sub_from == QuickMenuSub::basic, "then the sublist");
+    check(quick_menu_back(&menu) && menu.sub == QuickMenuSub::none && menu.sub_from == QuickMenuSub::settings, "then the sublist");
 
     menu.page = QuickMenuPage::remote;
     menu.ask_from = QuickMenuSub::device;

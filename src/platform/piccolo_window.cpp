@@ -333,3 +333,38 @@ bool piccolo_window_has_keyboard()
     return SDL_HasKeyboard();
 #endif
 }
+
+bool piccolo_window_share_text(const char* text)
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr)
+    {
+        return false;
+    }
+    bool asked = false;
+    jclass type = env->GetObjectClass(activity);
+    jmethodID method = env->GetMethodID(type, "shareText", "(Ljava/lang/String;)Z");
+    jstring value = env->NewStringUTF(text);
+    if (method != nullptr && value != nullptr)
+    {
+        asked = env->CallBooleanMethod(activity, method, value) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        asked = false;
+    }
+    if (value != nullptr)
+    {
+        env->DeleteLocalRef(value);
+    }
+    env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    return asked;
+#else
+    (void)text;
+    return false;
+#endif
+}

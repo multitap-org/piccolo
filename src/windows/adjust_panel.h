@@ -12,7 +12,7 @@
 //   +------------------+  [HOLD: ORIGINAL] [RESET ALL]
 //
 // The game moves to the left, or on an upright screen to the top. On a console
-// the buttons aren't there: RESET ALL is the last row, ORIGINAL the gamepad's.
+// the buttons aren't there: RESET ALL is the last row, ORIGINAL is ALTERNATE held.
 //
 //   retro_ui_push_theme(...);
 //   adjust_panel_begin(...);
@@ -49,9 +49,10 @@ struct AdjustPanel
     bool original = false;         // HOLD: ORIGINAL's button is down
     float reset_hold = 0.0f;       // how much of RESET ALL's hold is done
     bool reset_focused = false;    // the keys' focus is on it
-    // From the gamepad (app_input.cpp), before the drawing:
-    bool pad_original = false;     // X held
-    bool pad_reset = false;        // Y pressed: what has the focus goes back to its start value (this frame)
+    // The UI actions (app_input.cpp, before the drawing; Andrés, 2026-12-04):
+    bool pad_compare = false;      // ALTERNATE held: the picture before the changes (IMAGE: the original; PARAMETERS: the defaults)
+    bool pad_reset = false;        // RESET tapped: what has the focus goes back to its start value (this frame)
+    bool pad_reset_all = false;    // RESET held: RESET ALL, with no question
 };
 
 // What it shows, read only.

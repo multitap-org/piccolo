@@ -26,7 +26,7 @@
 // ---------------------------------------------------------------------------
 // The CONTINUE card (continue_panel.h): the last game closed, on the empty
 // screen. Part of it, not a window: no game running, MAIN MENU's bar alone
-// or with things over it; it's never in Esc's chain. A, Enter or a click
+// or with things over it; it's never in Esc's chain. ACCEPT (Enter) or a click
 // press its first button only while nothing is open over it.
 // ---------------------------------------------------------------------------
 
@@ -46,7 +46,7 @@ static bool continue_card_shown(const App* app)
     return continue_card_wanted(app) && continue_panel_choice(&app->continue_panel).kind != ContinueKind::none;
 }
 
-// Nothing open over it: its first button is highlighted and takes A / Enter.
+// Nothing open over it: its first button is highlighted and takes ACCEPT (Enter).
 bool continue_card_active(const App* app)
 {
     if (app->continue_panel.preview == ContinuePreview::phone)
@@ -85,7 +85,7 @@ void continue_card_press(App* app, ContinueViewButton button)
     app->savestates.resume_skip = button == ContinueViewButton::start;
 }
 
-// A tile / row of the shelf chosen (a click, or A / Enter on it): its game
+// A tile / row of the shelf chosen (a click, or ACCEPT / Enter on it): its game
 // goes into the card. Nothing starts: that is RESUME or RESTART.
 void continue_card_choose(App* app, uint32_t tile)
 {

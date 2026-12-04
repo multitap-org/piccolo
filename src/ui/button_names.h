@@ -58,6 +58,9 @@ struct ButtonNamesPad
     ButtonFaceLabel west  = ButtonFaceLabel::unknown;
     ButtonFaceLabel north = ButtonFaceLabel::unknown;
     ButtonFamily    family = ButtonFamily::other;
+    // Unknown faces by the RetroPad's letters (B, A, Y, X), not by position:
+    // the hints of a pad that has no layout yet (Andrés, 2026-12-04).
+    bool            retropad = false;
 };
 
 // The name of `source` on its device. `layout`, `profile` and `pad` may each

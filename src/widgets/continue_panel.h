@@ -128,7 +128,7 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel,
 
 // The two buttons of the card, by what it offers.
 void continue_panel_buttons(ContinueKind kind, ContinueViewButton* first, ContinueViewButton* second);
-// The button the keys are on (A / Enter presses it): none while on a tile.
+// The button the keys are on (ACCEPT / Enter presses it): none while on a tile.
 ContinueViewButton continue_panel_focused_button(const ContinuePanel* panel);
 
 // The keys are on a button that must be held (RESUME, the save file is newer).
@@ -144,7 +144,7 @@ void continue_panel_key(ContinuePanel* panel, ContinueKey key);
 void continue_panel_choose_position(ContinuePanel* panel, size_t position);
 // Back to RECENT's order on the next update (the phone, when a game starts).
 void continue_panel_reset_order(ContinuePanel* panel);
-// A tile of the shelf page chosen (A / Enter on it, a click): its game goes
+// A tile of the shelf page chosen (ACCEPT / Enter on it, a click): its game goes
 // to the card, the card's to the shelf's front. Focus back on the first button.
 void continue_panel_choose(ContinuePanel* panel, uint32_t tile);
 // The page indicator's arrows (-1 / +1).

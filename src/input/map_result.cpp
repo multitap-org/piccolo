@@ -9,8 +9,8 @@ static const MapRole ROLES[] = {
     {InputAction::ui_page_right, InputAction::count, true},
     {InputAction::ui_accept, InputAction::count, false},
     {InputAction::ui_back, InputAction::count, false},
-    // The main menu: opens it in the interface, and with HOTKEY ENABLE in a game.
-    {InputAction::ui_open_menu, InputAction::hotkey_menu, false},
+    // ALTERNATE in the interface (the menu bar on the desktop), and with HOTKEY ENABLE in a game the menu.
+    {InputAction::ui_alternate, InputAction::hotkey_menu, false},
     {InputAction::hotkey_enable, InputAction::count, false},
     {InputAction::hotkey_quick_menu, InputAction::count, false},
 };

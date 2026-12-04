@@ -3,9 +3,7 @@
 // A text as a QR code, drawn on a retroui canvas: dark modules on white with the
 // quiet zone scanners want (4 modules), each module a whole number of pixels.
 //
-// Nothing shows one since pairing went the other way (the client shows a
-// code, 2026-11-22). Kept for links to come (Andrés: a QR or a click to join
-// a game from the lobby), as piccoletto keeps its link intent.
+// REMOTE PLAY > INVITE shows its link as one (Andrés, 2026-12-04).
 
 #include <cstdint>
 #include <string>
@@ -26,3 +24,8 @@ bool qr_view_set_text(QrView* view, const char* text);
 // At the cursor, the module about a third of the font size (2 px at least).
 // Nothing if it isn't encoded.
 void qr_view_draw(const QrView* view);
+
+// For drawing it elsewhere (the QUICK MENU's touch_ui): its modules across
+// (0: not encoded), and whether one is dark. The quiet zone is the caller's.
+int32_t qr_view_size(const QrView* view);
+bool    qr_view_dark(const QrView* view, int32_t x, int32_t y);

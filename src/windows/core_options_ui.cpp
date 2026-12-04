@@ -675,6 +675,10 @@ void core_options_ui_apply(const CoreOptionsUi* ui, const CoreOptionsUiAction* a
     {
         core_session_reset_option(session, ui->layer, action->key);
     }
+    for (uint32_t i = 0; action->reset_all && session->host != nullptr && i < session->host->options.count; i++)
+    {
+        core_session_reset_option(session, ui->layer, session->host->options.options[i].key);
+    }
 }
 
 void core_options_manager_open(bool* open, CoreOptionsUi* ui)

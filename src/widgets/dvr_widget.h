@@ -117,6 +117,7 @@ struct DvrWidget
     int32_t  held_direction = 0;
     uint64_t held_since_ms  = 0;
     uint64_t next_step_ms   = 0;
+    uint64_t start_since_ms = 0;   // L held since (0: not): held, to the start
 
     // CONTINUOUS: which way it plays (-1 back, 0 still, 1 forward). Forward at 1x
     // is the history's own playback (heard); back and 2x step through the

@@ -10,6 +10,7 @@
 
 #include "button_guide.h"
 #include "input_bindings.h"
+#include "input_hold.h"
 #include "input_layouts.h"
 #include "input_sdl.h"
 #include "input_window.h"
@@ -50,7 +51,13 @@ struct AppInputState
     InputSdl    input_sdl = {};   // the keyboard and gamepads, from SDL
     bool        ui_keys_down[UI_KEY_COUNT] = {};   // gamepad interface actions given to the toolkit as keys (drive_ui_with_gamepads)
     bool        ui_back_down = false;
-    bool        panel_reset_down = false;   // IMAGE SETTINGS' reset button
+    // RESET and ALTERNATE, the UI actions of their own (Andrés, 2026-12-04):
+    // from any controller in the interface, the keyboard's too (not while text is typed).
+    InputTapHold ui_reset_button;          // a tap resets the focused row, held it's RESET ALL
+    bool        ui_reset_tap = false;      // ...this frame
+    bool        ui_reset_all = false;
+    bool        ui_alternate_pressed = false;   // ALTERNATE went down this frame
+    bool        ui_alternate_held = false;      // ...is down (IMAGE SETTINGS, PARAMETERS: the picture before)
     uint64_t    ui_back_since_ms = 0;      // BACK / SELECT held since (0 = not held)
     bool        ui_back_done = false;      // this hold already closed a window
     InputWindow input_window = {};   // CONFIG > INPUT
@@ -61,7 +68,7 @@ struct AppInputState
     bool               mouse_grabbed = false;
     bool               mouse_released = false;   // MOUSE GRAB let it go
     uint64_t    last_input_ms = 0;     // the last key, button, stick, mouse or touch
-    bool        someone_joined = false;   // a controller has been on a port since the start (button_guide_play)
+    bool        someone_joined = false;   // a controller joined a port with START since the start (button_guide_play)
     bool        keyboard_there = false;   // the phone UI: a real keyboard (asked now and then)
     uint64_t    keyboard_asked_ms = 0;    // when it is asked next
     ButtonGuide button_guide;          // who drives the menus, for the line at the bottom (button_guide.h)

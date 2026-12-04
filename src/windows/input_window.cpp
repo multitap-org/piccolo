@@ -37,7 +37,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
     Str::input_action_gun_select,
     Str::input_action_ui_up, Str::input_action_ui_down, Str::input_action_ui_left, Str::input_action_ui_right,
     Str::input_action_ui_accept, Str::input_action_ui_back, Str::input_action_ui_page_left,
-    Str::input_action_ui_page_right, Str::input_action_ui_open_menu,
+    Str::input_action_ui_page_right, Str::input_action_ui_alternate, Str::input_action_ui_reset,
     Str::input_action_hotkey_enable, Str::input_action_hotkey_menu, Str::input_action_hotkey_quick_menu,
     Str::input_action_hotkey_save_state, Str::input_action_hotkey_load_state, Str::input_action_hotkey_fast_forward,
     Str::input_action_hotkey_grab_mouse, Str::input_action_hotkey_ports, Str::input_action_hotkey_pause,
@@ -95,8 +95,7 @@ const InputLayout* input_window_layout(const InputSystem* input, const InputLayo
     return profile != nullptr ? input_layouts_find(layouts, profile->appearance.c_str()) : nullptr;
 }
 
-void input_window_source_label(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
-                               const InputProfile* profile, InputSource source, char* out, size_t out_size)
+static ButtonNamesPad names_pad(const InputSdl* sdl, const InputDevice* device)
 {
     ButtonNamesPad pad = {};
     SDL_Gamepad* gamepad = device != nullptr ? input_sdl_gamepad(sdl, device->id) : nullptr;
@@ -108,7 +107,29 @@ void input_window_source_label(const InputSdl* sdl, const InputDevice* device, c
         pad.north = face_label(gamepad, InputButton::north);
         pad.family = family_of(gamepad);
     }
+    return pad;
+}
+
+void input_window_source_label(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
+                               const InputProfile* profile, InputSource source, char* out, size_t out_size)
+{
+    ButtonNamesPad pad = names_pad(sdl, device);
     button_names_source(layout, profile, &pad, source, out, out_size);
+}
+
+bool input_window_retropad_names(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
+                                 uint32_t controller)
+{
+    if (controller >= input->controllers.size())
+    {
+        return false;
+    }
+    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
+    if (device == nullptr || device->kind != InputDeviceKind::gamepad || input_window_layout(input, layouts, device) != nullptr)
+    {
+        return false;
+    }
+    return names_pad(sdl, device).south == ButtonFaceLabel::unknown;
 }
 
 bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
@@ -127,7 +148,9 @@ bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, co
     }
     const InputDevice* device = input_devices_find_const(&input->devices, mapped->device_id);
     const InputProfile* profile = device != nullptr ? input_profile(input, device->guid) : nullptr;
-    input_window_source_label(sdl, device, input_window_layout(input, layouts, device), profile, source, out, out_size);
+    ButtonNamesPad pad = names_pad(sdl, device);
+    pad.retropad = input_window_retropad_names(input, sdl, layouts, controller);   // hints: B, A, Y, X
+    button_names_source(input_window_layout(input, layouts, device), profile, &pad, source, out, out_size);
     return true;
 }
 
@@ -1215,7 +1238,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             if (retro_ui_begin_tab("interface", piccolo_text(strings, Str::input_section_interface), target == 1))
             {
                 window->tab = 1;
-                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_open_menu, Str::input_column_action,
+                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_alternate, Str::input_column_action,
                               label_width, action);
                 retro_ui_end_tab();
             }
