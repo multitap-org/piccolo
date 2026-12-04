@@ -4620,6 +4620,22 @@ msgctxt "dvr_hold_button"
 msgid "HOLD: %s"
 msgstr "MANTÉN: %s"
 
+msgctxt "dvr_legend"
+msgid "Legend"
+msgstr "Leyenda"
+
+msgctxt "dvr_legend_hold"
+msgid "Hold"
+msgstr "Mantén"
+
+msgctxt "dvr_legend_direction"
+msgid "Direction"
+msgstr "Dirección"
+
+msgctxt "dvr_legend_speed"
+msgid "2x speed"
+msgstr "Velocidad 2x"
+
 msgctxt "dvr_jump_back"
 msgid "-5 S"
 msgstr "-5 S"

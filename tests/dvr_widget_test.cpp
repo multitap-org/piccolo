@@ -252,6 +252,73 @@ static void test_holds(LibretroHost* host, const Localization* strings)
     delete widget;
 }
 
+// WATCH REPLAY: held, from the start, playing; PAUSE: a press.
+static void test_watch(LibretroHost* host, const Localization* strings, RewindMode mode)
+{
+    DvrWidget* widget = new DvrWidget{};
+    CoreRewind rewind = {};
+    start(&rewind, host, mode, 600);
+    dvr_widget_open(widget, &rewind, strings, 1000);
+    CoreRewindPosition position = {};
+    step(widget, &rewind, InputAction::ui_open_menu, true, false, 1000);
+    step(widget, &rewind, InputAction::ui_open_menu, false, false, 1500);
+    dvr_widget_prepare(widget, &rewind, strings, false, true, 1500);
+    check(widget->view.legend_holds[0].fill > 0.49f && widget->view.legend_holds[0].fill < 0.51f, "watch: the line fills");
+    nothing(widget, &rewind, 1600);
+    core_rewind_dvr_position(&rewind, &position);
+    check(!rewind.playing && position.cursor > 500, "watch: let go before 1 s, nothing");
+
+    step(widget, &rewind, InputAction::ui_open_menu, true, false, 2000);
+    step(widget, &rewind, InputAction::ui_open_menu, false, false, 3000);
+    core_rewind_dvr_position(&rewind, &position);
+    check(rewind.playing && position.cursor == position.oldest, "watch: held 1 s, plays from the start");
+    step(widget, &rewind, InputAction::ui_open_menu, false, false, 4500);
+    check(rewind.playing && widget->hold == DvrViewAction::none, "watch: still down, nothing more");
+    dvr_widget_prepare(widget, &rewind, strings, false, true, 4500);
+    check(!widget->view.legend_holds[0].hold && widget->view.legend_holds[0].action == DvrViewAction::pause,
+          "watch: the line is PAUSE, pressed");
+    nothing(widget, &rewind, 4600);
+    step(widget, &rewind, InputAction::ui_open_menu, true, false, 5000);
+    check(!rewind.playing && widget->hold == DvrViewAction::none, "watch: a press pauses");
+    step(widget, &rewind, InputAction::ui_open_menu, false, false, 6500);
+    check(!rewind.playing, "watch: the same press doesn't hold too");
+
+    // Space.
+    DvrWidgetAction space = {};
+    space.space_pressed = true;
+    space.space_down = true;
+    dvr_widget_apply(widget, &rewind, &space, 7000);
+    space.space_pressed = false;
+    dvr_widget_apply(widget, &rewind, &space, 7999);
+    check(!rewind.playing, "watch: Space not before 1 s");
+    nothing(widget, &rewind, 7999);
+    dvr_widget_apply(widget, &rewind, &space, 8000);
+    check(rewind.playing, "watch: Space held plays");
+    space.space_pressed = true;
+    dvr_widget_apply(widget, &rewind, &space, 9000);
+    check(!rewind.playing, "watch: Space pauses");
+
+    // The mouse / a finger: pausing isn't the start of a hold.
+    DvrWidgetAction finger = {};
+    dvr_widget_apply(widget, &rewind, &finger, 9500);
+    finger.held = DvrViewAction::watch;
+    dvr_widget_apply(widget, &rewind, &finger, 10000);
+    dvr_widget_apply(widget, &rewind, &finger, 11000);
+    check(rewind.playing, "watch: a finger held plays");
+    finger.held = DvrViewAction::none;
+    finger.press = DvrViewAction::pause;
+    dvr_widget_apply(widget, &rewind, &finger, 12000);
+    check(!rewind.playing, "watch: a tap on PAUSE pauses");
+    finger.press = DvrViewAction::none;
+    finger.held = DvrViewAction::watch;
+    dvr_widget_apply(widget, &rewind, &finger, 12010);
+    dvr_widget_apply(widget, &rewind, &finger, 13500);
+    check(!rewind.playing, "watch: that mouse press doesn't hold too");
+    dvr_widget_close(widget, &rewind);
+    core_rewind_stop(&rewind);
+    delete widget;
+}
+
 // The words of the buttons: alone by touch, with the control's name by buttons.
 static void test_names(LibretroHost* host, const Localization* strings)
 {
@@ -262,22 +329,26 @@ static void test_names(LibretroHost* host, const Localization* strings)
     std::snprintf(widget->key_accept, sizeof(widget->key_accept), "A");
     std::snprintf(widget->key_back, sizeof(widget->key_back), "B");
     std::snprintf(widget->key_watch, sizeof(widget->key_watch), "X");
-    std::snprintf(widget->key_left, sizeof(widget->key_left), "LB");
-    DvrWidgetState state;
+    std::snprintf(widget->key_pages, sizeof(widget->key_pages), "LB RB");
     dvr_widget_prepare(widget, &rewind, strings, true, false, 1000);
-    dvr_widget_state(&state, widget, &rewind, strings, true, 1.0f);
-    check(widget->view.touch && std::strncmp(state.text.hold_fork, "HOLD: ", 6) == 0, "names: by touch, HOLD alone");
+    const DvrView* view = &widget->view;
+    check(view->touch && view->legend_touch && view->legend_move_count == 4 && view->legend_moves[0].key[0] == '\0',
+          "names: by touch, arrows and steps without keys");
+    for (uint32_t i = 0; i < DVR_VIEW_HOLDS; i++)
+    {
+        check(std::strcmp(view->legend_holds[i].key, "Hold") == 0 && view->legend_holds[i].hold, "names: by touch, Hold alone");
+    }
     dvr_widget_prepare(widget, &rewind, strings, true, true, 1010);
-    dvr_widget_state(&state, widget, &rewind, strings, true, 1.0f);
-    check(!widget->view.touch, "names: a gamepad drives, the strip has key chips on a touch screen too");
-    check(std::strncmp(state.text.hold_fork, "HOLD A: ", 8) == 0 && std::strncmp(state.text.hold_resume, "HOLD B: ", 8) == 0 &&
-              std::strncmp(state.text.watch, "X: ", 3) == 0 && std::strncmp(state.text.jump_back, "LB ", 3) == 0,
-          "names: the panel names the gamepad's buttons");
+    check(!view->touch && !view->legend_touch, "names: a gamepad drives, keys on a touch screen too");
+    check(std::strcmp(view->legend_holds[0].key, "HOLD X") == 0 && view->legend_holds[0].action == DvrViewAction::watch &&
+              std::strcmp(view->legend_holds[1].key, "HOLD A") == 0 && view->legend_holds[1].action == DvrViewAction::fork_here &&
+              std::strcmp(view->legend_holds[2].key, "HOLD B") == 0 && view->legend_holds[2].action == DvrViewAction::resume_game,
+          "names: the three holds, in the mockup's order");
+    check(view->legend_move_count == 3 && std::strcmp(view->legend_moves[2].key, "LB RB") == 0, "names: the moves' keys");
     widget->keyboard = true;
-    std::snprintf(widget->key_back, sizeof(widget->key_back), "ESCAPE");
+    std::snprintf(widget->key_back, sizeof(widget->key_back), "ESC");
     dvr_widget_prepare(widget, &rewind, strings, true, true, 1020);
-    dvr_widget_state(&state, widget, &rewind, strings, true, 1.0f);
-    check(std::strncmp(state.text.hold_resume, "ESCAPE: ", 8) == 0, "names: Escape isn't held");
+    check(std::strcmp(view->legend_holds[2].key, "ESC") == 0, "names: Escape isn't held");
     dvr_widget_close(widget, &rewind);
     core_rewind_stop(&rewind);
     delete widget;
@@ -361,6 +432,8 @@ int main(int argc, char** argv)
     test_rewind(host, &strings);
     test_holds(host, &strings);
     test_names(host, &strings);
+    test_watch(host, &strings, RewindMode::scrub);
+    test_watch(host, &strings, RewindMode::snapshots);
     test_question(host, &strings);
     libretro_host_unload_core(host);
     delete host;

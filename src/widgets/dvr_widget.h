@@ -29,14 +29,15 @@
 //                      (Andrés, 2026-11-22)
 //       L / R          5 s (CONTINUOUS) or a snapshot (INTERFACE's PAGE LEFT / RIGHT)
 //       B (accept)     held 1 s, FORK FROM HERE: play on from the cursor
-//       Y (menu)       WATCH REPLAY = RIGHT; while it plays either way,
-//                      pauses (keyboard: Space)
+//       Y (menu)       held 1 s, WATCH REPLAY: from the start of what's
+//                      recorded, playing; while it plays, either way, a
+//                      press pauses (keyboard: Space; Andrés, 2026-12-03)
 //       A (back)       held 1 s, RESUME GAME: the game as it was. The
 //                      keyboard's back (Escape) at once, without a hold
 //                      (Andrés, 2026-12-03)
 //     (The RetroPad's names for INTERFACE's default buttons: the bottom,
 //     left and right face buttons and the shoulders.)
-//     The two ways out are held, by the mouse or a finger too, and their key
+//     The holds (WATCH REPLAY and the two ways out) are held by the mouse or a finger too, and their key
 //     fills meanwhile (Andrés, 2026-12-02: "asi es menos probable que se haga
 //     fork o resume por error"). The time isn't a setting.
 //     Times are counted from NOW, the game's moment when the DVR opened, on
@@ -85,6 +86,15 @@ struct InputSystem;
 struct Localization;
 struct Settings;
 
+// What holds: a gamepad's or the keyboard's INTERFACE action, the mouse or a
+// finger, or the keyboard's Space (not an action of the router).
+enum class DvrHoldBy : uint8_t
+{
+    buttons,
+    pointer,
+    space,
+};
+
 struct DvrWidget
 {
     bool       open = false;
@@ -121,11 +131,12 @@ struct DvrWidget
     // The gamepad used last in the interface (a controller index, -1 none
     // yet: port 1's first gamepad), whose buttons the hints name.
     int32_t gamepad = -1;
-    // The way out being held (none: nothing), since when, and whether a
-    // pointer (the mouse, a finger) holds it instead of a button.
+    // What is being held (WATCH REPLAY or a way out; none: nothing), since
+    // when and by what.
     DvrViewAction hold = DvrViewAction::none;
     uint64_t      hold_since_ms = 0;
-    bool          hold_pointer = false;
+    DvrHoldBy     hold_by = DvrHoldBy::buttons;
+    bool          pointer_spent = false;   // the mouse's press already paused: not a hold of WATCH REPLAY too
 
     // FORK FROM HERE would lose PREVIOUS: the question is up. The DVR takes no
     // buttons meanwhile.
@@ -142,8 +153,6 @@ struct DvrWidget
     char key_watch[32]  = {};
     char key_back[32]   = {};
     char key_pages[64]  = {};
-    char key_left[32]   = {};   // the jumps' own
-    char key_right[32]  = {};
 
     // A move hit an end of the history: the selected thumbnail bounces.
     int32_t  bump_direction = 0;   // -1 the oldest, 1 the newest
@@ -169,13 +178,11 @@ struct DvrWidget
     char mode[48]     = {};
     char resume_key[48] = {};    // "HOLD A"
     char fork_key[48]   = {};    // "HOLD B"
-    char hold_fork[96]   = {};   // the phone's buttons: "HOLD: FORK FROM HERE", "HOLD A: FORK FROM HERE"
+    char hold_fork[96]   = {};   // the strip's touch buttons: "HOLD: FORK FROM HERE"
     char hold_resume[96] = {};
-    char panel_watch[96] = {};   // "X: WATCH REPLAY"
-    char panel_switch[96] = {};
-    char panel_back[64] = {};    // "LB -5 S"
-    char panel_forward[64] = {};
-    bool by_buttons = false;     // a gamepad or the keyboard drives: the controls are named
+    char hold_watch[96]  = {};
+    char watch_key[48]   = {};   // "HOLD X"
+    char speed_key[48]   = {};   // "HOLD ◀ ▶" (the LEGEND)
 };
 
 // Opens the GUI. False (and the HUD says why) if there's nothing to go back to.
@@ -218,8 +225,8 @@ float dvr_widget_strip_height(const DvrWidget* widget, const CoreRewind* rewind,
 // when the game stopped) and, while open, the strip's view is built from the
 // cursor. `touch_screen`: there is one; `by_buttons`: a
 // gamepad or the keyboard drives (the button guide's driver), not a finger.
-// By touch the hints are buttons, with arrows for the steps; by buttons they
-// name the controls, on the phone's panel too.
+// By touch the strip's hints are buttons and the phone's LEGEND has no keys;
+// by buttons both name the controls.
 void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Localization* strings, bool touch_screen, bool by_buttons,
                         uint64_t now_ms);
 
@@ -240,7 +247,9 @@ struct DvrWidgetAction
     RetroUiAnswer answer = RetroUiAnswer::none;   // the question's
     DvrViewAction held  = DvrViewAction::none;   // a way out held by the mouse or a finger
     int32_t       clicked = -1;      // a thumbnail clicked (-1 none): the cursor goes there
-    bool          keyboard = false;  // Space was WATCH REPLAY: the hints name the keyboard's keys
+    bool          space_pressed = false;   // Space: WATCH REPLAY, PAUSE
+    bool          space_down = false;
+    bool          keyboard = false;  // Space was used: the hints name the keyboard's keys
     bool          dragging = false;  // the phone's strip held (dvr_view_draw_phone's)
     float         drag_from = 0.0f;
     float         drag_moved = 0.0f;

@@ -952,10 +952,6 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         DvrViewText* text = &view->dvr_text;
         std::snprintf(view->dvr_words[0], sizeof(view->dvr_words[0]), piccolo_text(strings, Str::dvr_recorded), "4:12");
-        std::snprintf(view->dvr_words[2], sizeof(view->dvr_words[2]), piccolo_text(strings, Str::dvr_hold_button),
-                      piccolo_text(strings, Str::dvr_fork_here));
-        std::snprintf(view->dvr_words[3], sizeof(view->dvr_words[3]), piccolo_text(strings, Str::dvr_hold_button),
-                      piccolo_text(strings, Str::dvr_resume_game));
         text->title = piccolo_text(strings, Str::dvr_title);
         text->state = piccolo_text(strings, Str::dvr_state_paused);
         text->mode = piccolo_text(strings, Str::dvr_mode_scrub);
@@ -963,12 +959,23 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         text->recorded = view->dvr_words[0];
         text->timeline = piccolo_text(strings, Str::dvr_current);
         text->fork_tag = piccolo_text(strings, Str::dvr_tag_previous);
-        text->hold_fork = view->dvr_words[2];
-        text->hold_resume = view->dvr_words[3];
-        text->watch = piccolo_text(strings, Str::dvr_watch);
-        text->jump_back = piccolo_text(strings, Str::dvr_jump_back);
-        text->jump_forward = piccolo_text(strings, Str::dvr_jump_forward);
-        text->switch_timeline = piccolo_text(strings, Str::dvr_to_previous);
+        text->legend = piccolo_text(strings, Str::dvr_legend);
+        DvrView* dvr = &view->dvr_view;
+        *dvr = previews->phone_dvr;
+        dvr->legend_touch = true;
+        dvr->legend_moves[0].label = "\xE2\x97\x80";   // ◀
+        dvr->legend_moves[1].label = piccolo_text(strings, Str::dvr_jump_back);
+        dvr->legend_moves[2].label = piccolo_text(strings, Str::dvr_jump_forward);
+        dvr->legend_moves[3].label = "\xE2\x96\xB6";   // ▶
+        dvr->legend_moves[4].label = piccolo_text(strings, Str::dvr_to_previous);
+        dvr->legend_moves[4].action = DvrViewAction::switch_timeline;
+        dvr->legend_move_count = 5;
+        const char* hold_word = piccolo_text(strings, Str::dvr_legend_hold);
+        dvr->legend_holds[0] = {.key = hold_word, .label = piccolo_text(strings, Str::dvr_watch), .hold = true, .action = DvrViewAction::watch};
+        dvr->legend_holds[1] = {.key = hold_word, .label = piccolo_text(strings, Str::dvr_fork_here), .hold = true,
+                                .fill = dvr->fork_fill, .action = DvrViewAction::fork_here};
+        dvr->legend_holds[2] = {.key = hold_word, .label = piccolo_text(strings, Str::dvr_resume_game), .hold = true,
+                                .action = DvrViewAction::resume_game};
     }
     if (is_phone(previews->shown))
     {
@@ -1176,8 +1183,8 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
         int32_t phone_scale = touch_ui_scale_for(io.DisplaySize.x, io.DisplaySize.y);
         float block = static_cast<float>(phone_scale);
         DvrPhoneAreas areas;
-        dvr_view_phone_areas(&previews->phone_dvr, io.DisplaySize.x / block, io.DisplaySize.y / block, 4.0f / 3.0f, &areas);
-        dvr_view_draw_phone(&previews->phone_dvr, pixel_font, phone_scale, &view->dvr_text, &areas, &actions->dvr);
+        dvr_view_phone_areas(&view->dvr_view, io.DisplaySize.x / block, io.DisplaySize.y / block, 4.0f / 3.0f, &areas);
+        dvr_view_draw_phone(&view->dvr_view, pixel_font, phone_scale, &view->dvr_text, &areas, &actions->dvr);
     }
     else if (is_phone(view->shown))
     {

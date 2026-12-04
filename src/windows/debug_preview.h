@@ -121,6 +121,7 @@ struct DebugPreviewView
     ContinueViewCard phone_card = {};
     char             phone_reason[300] = {};   // its line, with HOLD TO RESUME
     const Localization* strings = nullptr;
+    DvrView          dvr_view = {};   // the DVR's panel, its words in the language
     DvrViewText      dvr_text = {};
     char             dvr_words[4][64] = {};   // the words of it made here
     PortsWidgetState devices = {};
