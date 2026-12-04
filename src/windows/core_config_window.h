@@ -186,6 +186,7 @@ enum class CoreConfigRequest
 {
     none,
     choose_shader,   // open the shader picker for shader_scope
+    remap_wizard,    // BIND ALL: open the remapper's wizard on remap_port / remap_controller
 };
 
 // Opens on the tab it was last closed on (the remap view closed; a SET still waiting is cancelled

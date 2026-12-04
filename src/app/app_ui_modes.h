@@ -44,6 +44,8 @@ void app_toggle_main_menu(App* app);
 void app_toggle_widget(App* app, UiLayer layer);
 void app_open_quick_menu(App* app);
 void app_open_core_config(App* app, uint32_t port, uint32_t controller);
+// The remapper's wizard for that controller on that port, over what is up.
+void app_open_remap_wizard(App* app, uint32_t port, uint32_t controller);
 
 // Once per loop: following what opened and closed
 void ui_sync_windows(App* app);

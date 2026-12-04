@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 #include <SDL3/SDL.h>
@@ -25,7 +26,10 @@
 #include "file_picker.h"
 #include "frame_timing.h"
 #include "guest_window.h"
+#include "button_guide.h"
+#include "input_devices.h"
 #include "input_layouts.h"
+#include "input_sdl_mapping.h"
 #include "input_net.h"
 #include "input_window.h"
 #include "libretro.h"
@@ -45,6 +49,8 @@
 #include "piccolo_version.h"
 #include "ports_widget.h"
 #include "quick_menu.h"
+#include "remap_wizard.h"
+#include "remap_wizard_widget.h"
 #include "safe_start_window.h"
 #include "settings.h"
 #include "settings_error_window.h"
@@ -240,6 +246,53 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
 // The phone's HOME and ☰ (mobile_home.h). HOME while no game runs; ☰ over
 // it when opened, or over a paused game whenever MAIN MENU has nothing open
 // (the pad's burger menu's MAIN MENU: Andrés, 2026-11-25, the way back to the game must show).
+// The remapper's wizard: the controller's name and drawing, what the step's
+// button has now, and the controller's own UI buttons by their labels.
+static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
+{
+    *state = RemapWizardWidgetState{};
+    state->strings = &app->strings;
+    const RemapWizard* wizard = &app->input_state.remap_wizard;
+    const InputSystem* input = &app->input;
+    if (!remap_wizard_open_now(wizard) || wizard->controller >= input->controllers.size())
+    {
+        return;
+    }
+    uint32_t controller = wizard->controller;
+    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
+    std::string id = input_controller_profile_id(input, controller);
+    state->layout = input_window_layout(input, &app->files.layouts, device);
+    state->gamepad = device != nullptr && device->kind == InputDeviceKind::gamepad;
+    std::snprintf(state->controller, sizeof(state->controller), "%s", input_controller_label(input, controller).c_str());
+    InputSource now = remap_wizard_current_source(wizard, input);
+    if (now.type != InputSourceType::none)
+    {
+        input_window_source_label(&app->input_state.input_sdl, device, state->layout, input_profile(input, id), now,
+                                  state->now, sizeof(state->now));
+        state->lit = input_map_control_for_source(now);
+        state->minus = now.type == InputSourceType::axis_minus;
+    }
+    const InputSdl* sdl = &app->input_state.input_sdl;
+    const InputLayouts* layouts = &app->files.layouts;
+    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_accept, state->accept, sizeof(state->accept));
+    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_back, state->back, sizeof(state->back));
+    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_alternate, state->alternate, sizeof(state->alternate));
+    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_reset, state->reset, sizeof(state->reset));
+    if (device != nullptr && device->kind == InputDeviceKind::keyboard)
+    {
+        button_guide_short_key(state->accept, sizeof(state->accept));   // ENTER, ESC...
+        button_guide_short_key(state->back, sizeof(state->back));
+        button_guide_short_key(state->alternate, sizeof(state->alternate));
+        button_guide_short_key(state->reset, sizeof(state->reset));
+    }
+    state->game_scope = !input->game_name.empty() &&
+                        input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(),
+                                           input->port_devices[wizard->port], id) != nullptr;
+    uint64_t now_ms = SDL_GetTicks();
+    state->seconds_left = remap_wizard_seconds_left(wizard, input, now_ms);
+    state->close_progress = remap_wizard_close_progress(wizard, now_ms, piccolo_settings_close_ms(&app->settings));
+}
+
 static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
 {
     bool running = game_running(app);
@@ -412,6 +465,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->quick_shown = ui_top(&app->ui) == UiLayer::quick_menu;
     view->ports_shown = ui_top(&app->ui) == UiLayer::ports;
     view->dvr_shown = ui_top(&app->ui) == UiLayer::dvr;
+    view->remap_wizard_shown = ui_top(&app->ui) == UiLayer::remap_wizard;
     view->phone = app->phone_ui;
     if (app->phone_ui)
     {
@@ -448,6 +502,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     float game_aspect = game_running(app) ? static_cast<float>(app->session.host->av_info.geometry.aspect_ratio) : 0.0f;
     app->game.dvr.core_aspect = game_aspect;
     dvr_widget_state(&view->dvr, &app->game.dvr, &app->game.rewind, &app->strings, app->phone_ui, game_aspect);
+    remap_wizard_view(app, &view->remap_wizard);
     core_options_state(app, &view->manager);
     cores_window_state(&view->cores, &app->settings_state.core_updater, &app->game.catalog, &app->settings, &app->strings,
                        app->game.running_core_file);
@@ -600,6 +655,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->options_ui = &app->settings_state.core_options_ui;
     windows->shader_picker = &app->shaders.picker;
     windows->dvr = &app->game.dvr;
+    windows->remap_wizard = &app->input_state.remap_wizard;
     windows->manager_open = &app->settings_state.core_options_manager;
     windows->cores = &app->settings_state.cores_window;
     windows->share = &app->share.file_manager_window;
@@ -731,6 +787,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
                                                                 app->session.host, &app->settings, frame->config_now);
     core_options_ui_apply(&app->settings_state.core_options_ui, &actions->config.options, &app->session);
     bool shader_picker_same = shader_picker_drawn;
+    if (config_request == CoreConfigRequest::remap_wizard)
+    {
+        app_open_remap_wizard(app, app->modes.core_config.remap_port, app->modes.core_config.remap_controller);
+    }
     if (config_request == CoreConfigRequest::choose_shader)
     {
         shader_picker_same = false;   // opened again: this frame's clicks were in the old one
@@ -741,6 +801,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         shader_picker_apply(app, &actions->shader_picker);
     }
     ports_widget_apply(&app->input_state.ports_widget, &actions->ports, &app->input);
+    remap_wizard_press(&app->input_state.remap_wizard, &app->input, actions->remap_wizard.press, SDL_GetTicks());
     uint64_t played_from_ms = dvr_widget_apply(&app->game.dvr, &app->game.rewind, &actions->dvr, frame->dvr_now);
     if (played_from_ms != 0)
     {

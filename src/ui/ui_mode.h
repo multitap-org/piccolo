@@ -35,6 +35,7 @@ enum class UiLayer
     text_input,        // a core's TEXT request (libretro extension); the core waits for it
     shader_check,      // KEEP / REVERT a preset that's too slow; it measures the frame time
     dvr,               // the DVR's GUI (piccolo-rewind): leaving it goes to the game
+    remap_wizard,      // the remapper's wizard: one controller's remap, a button at a time
     // Windows:
     load_game,
     choose_folder,     // CHOOSE FOLDER (the file picker, from SETTINGS)

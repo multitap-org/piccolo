@@ -21,6 +21,7 @@
 #include "onscreen_pad.h"
 #include "ports_widget.h"
 #include "remap_prompt.h"
+#include "remap_wizard.h"
 #include "rotate_widget.h"
 #include "button_guide_bar.h"
 #include "ui_toolkit.h"
@@ -85,6 +86,7 @@ struct AppInputState
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
     RotateWidget rotate_widget;        // ROTATE during play on the phone UI, a few seconds after a turn (rotate_widget.h)
     RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
+    RemapWizard remap_wizard;          // the remapper's wizard (remap_wizard.h)
 };
 
 // The controllers, once per loop

@@ -211,6 +211,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         dvr_widget_draw(windows->dvr, &view->dvr, pixel_font, scale, &actions->dvr);
     }
+    if (view->remap_wizard_shown)
+    {
+        remap_wizard_widget_draw(windows->remap_wizard, &view->remap_wizard, pixel_font, scale, &actions->remap_wizard);
+    }
     core_options_manager_draw(windows->manager_open, windows->options_ui, &view->manager, pixel_font, scale,
                               &actions->manager);
     cores_window_draw(windows->cores, &view->cores, pixel_font, scale, &actions->cores);

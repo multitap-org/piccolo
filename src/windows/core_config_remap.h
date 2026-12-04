@@ -11,6 +11,8 @@
 // The controls the remap lists
 void remap_view_controls(const CoreConfigWindow* config, const LibretroHost* host, const Localization* strings,
                          std::vector<RemapControl>* controls);
+void remap_port_controls(const LibretroHost* host, const Localization* strings, uint32_t port,
+                         std::vector<RemapControl>* controls);
 
 // The remap being edited
 bool remap_valid(const CoreConfigWindow* config, const InputSystem* input, const LibretroHost* host);
@@ -23,8 +25,6 @@ void clear_combo_row(CoreConfigWindow* config, InputSystem* input, const std::st
 void remap_bind_all_actions(const std::vector<RemapControl>& controls, std::vector<InputAction>* actions);
 void remap_start_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
                          InputAction action, uint32_t row);
-void remap_start_bind_all(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
-                          const std::vector<InputAction>& actions);
 void remap_start_combo_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
                                const std::string& combo, uint32_t row);
 void remap_run_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms);

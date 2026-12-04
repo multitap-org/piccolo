@@ -423,6 +423,19 @@ static void stage_by(PortsWidget* widget, const InputSystem* input, uint32_t con
     }
 }
 
+int32_t ports_widget_port_of(const PortsWidget* widget, const InputSystem* input, uint32_t controller)
+{
+    if (controller >= input->controllers.size())
+    {
+        return INPUT_NO_PORT;
+    }
+    if (controller < widget->moved.size())
+    {
+        return staged_port(widget, input, controller);
+    }
+    return input_controller_port(input, controller);
+}
+
 // The board's columns as they'll be: moved controllers where they're going,
 // the rest where the router has them (on several ports, N:N, too).
 static void rebuild_staged(PortsWidget* widget, const InputSystem* input, const InputNet* net)
@@ -481,6 +494,13 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input)
         widget->leader[c] = input_port_has(input, 0, static_cast<uint32_t>(c)) ? 1 : 0;
     }
     widget->staged_dirty = true;   // (the board's columns are drawn from the staged state at once)
+    // A START held as it opens counts once let go.
+    widget->remap_holds.assign(input->controllers.size(), InputHold{});
+    for (size_t c = 0; c < input->controllers.size(); c++)
+    {
+        widget->remap_holds[c].fired = input_controller_action_held(input, static_cast<uint32_t>(c), InputAction::hotkey_remap);
+    }
+    widget->wizard_controller = -1;
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
         widget->board_summary[p] = port_summary(input, p);
@@ -550,6 +570,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         view->has_pick = false;
     }
     staged_fit(widget, input);
+    widget->remap_holds.resize(count);
     bool leader_back = false;   // port 1's pad holds CANCEL
     for (size_t c = 0; c < count && widget->open; c++)
     {
@@ -558,6 +579,15 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         uint8_t pressed = static_cast<uint8_t>(bits & ~widget->held[c]);
         widget->held[c] = bits;
         const InputDevice* device = shown_device(input, controller);
+        // START held: the remapper's wizard for this controller (where the
+        // board has it; not OUT).
+        bool remap_held = device != nullptr && !device->game_only &&
+                          input_controller_action_held(input, controller, InputAction::hotkey_remap);
+        if (input_hold_update(&widget->remap_holds[c], remap_held, now_ms, INPUT_LONG_PRESS_MS) &&
+            staged_port(widget, input, controller) != INPUT_NO_PORT)
+        {
+            widget->wizard_controller = static_cast<int32_t>(controller);
+        }
         leader_back = leader_back || (c < widget->leader.size() && widget->leader[c] != 0 && (bits & HELD_BACK) != 0 &&
                                       device != nullptr && device->kind != InputDeviceKind::keyboard);
         // A remote pad moves from its own device's DEVICES (never the interface here).
