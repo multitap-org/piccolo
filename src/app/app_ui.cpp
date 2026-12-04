@@ -274,7 +274,9 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     // (EDIT LAYOUT has the whole screen: no menu bar meanwhile.)
     bool main_menu = ui_menu_shown(&app->ui) && !app->input_state.onscreen_pad.editor.active;
     // The phone has HOME and ☰ instead of the bar.
-    view->menu_shown = main_menu && !app->phone_ui;
+    float game_width = 0.0f;   // (IMAGE SETTINGS beside the game: no bar over it)
+    float game_height = 0.0f;
+    view->menu_shown = main_menu && !app->phone_ui && !image_settings_game_area(app, &game_width, &game_height);
     // These take the controllers themselves: out of sight under anything else.
     view->quick_shown = ui_top(&app->ui) == UiLayer::quick_menu;
     view->ports_shown = ui_top(&app->ui) == UiLayer::ports;
@@ -441,7 +443,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     }
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
     view->debug_shown = app->debug.show_debug_window && !view->game_alone && !debug_preview_covers_screen(&app->debug.debug_previews) &&
-                        !(app->phone_ui && debug_preview_shows_image(&app->debug.debug_previews));
+                        !debug_preview_shows_image(&app->debug.debug_previews);
     if (view->debug_shown)
     {
         debug_window_state(app, &view->debug);
@@ -452,11 +454,11 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     if (debug_preview_shows_image(&app->debug.debug_previews))
     {
         bool on = app->debug.debug_previews.shown == DebugPreview::image_settings;
-        image_window_state(&view->preview.image, &app->settings, &app->strings, SettingLayer::global, true, true, nullptr);
+        image_window_state(&view->preview.image, &app->settings, &app->strings, SettingLayer::global, true, true);
         image_settings_place(app, &view->preview.image);
         view->preview.image.color = on;
         view->preview.image.geometry = on;
-        view->preview.image.source.controls_available = true;
+        view->preview.image.controls_available = true;
     }
     view->fps_shown = app->picture.fps_from_env || settings_get_bool(&app->settings, PICCOLO_SHOW_FPS);
     if (view->fps_shown)

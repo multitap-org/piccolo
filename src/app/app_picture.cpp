@@ -83,12 +83,12 @@ void update_window(App* app)
     }
 }
 
-// IMAGE SETTINGS on the mobile GUI over a running game (or its preview): the
-// game's room, window pixels.
+// IMAGE SETTINGS over a running game (or its preview): the game's room, window
+// pixels.
 bool image_settings_game_area(const App* app, float* width, float* height)
 {
     bool open = app->settings_state.settings_window.image_open || debug_preview_shows_image(&app->debug.debug_previews);
-    if (!app->phone_ui || !open || !game_running(app))
+    if (!open || !game_running(app))
     {
         return false;
     }
@@ -116,10 +116,10 @@ static bool image_settings_original(const App* app)
     return (image->original || image->pad_original) && image_settings_game_area(app, &width, &height);
 }
 
-// The phone's panels that leave the game seen: its room and where it goes in
-// it. The DVR: upright the top, full width; sideways the left, at its top.
+// The panels that leave the game seen: its room and where it goes in
+// it. The phone's DVR: upright the top, full width; sideways the left, at its top.
 // IMAGE SETTINGS: the same sides, sideways centered up and down.
-static bool phone_game_area(const App* app, float screen_width, float screen_height, float* width, float* height, ViewportAnchor* anchor)
+static bool panel_game_area(const App* app, float screen_width, float screen_height, float* width, float* height, ViewportAnchor* anchor)
 {
     float aspect = static_cast<float>(app->session.host->av_info.geometry.aspect_ratio);
     if (app->phone_ui &&
@@ -168,7 +168,7 @@ void prepare_game_picture(App* app, UiView* view)
     float room_width = 0.0f;
     float room_height = 0.0f;
     ViewportAnchor room_anchor = ViewportAnchor::top;
-    bool beside = phone_game_area(app, screen_width, screen_height, &room_width, &room_height, &room_anchor);
+    bool beside = panel_game_area(app, screen_width, screen_height, &room_width, &room_height, &room_anchor);
     if (beside)
     {
         input.window_width = static_cast<uint32_t>(room_width);
@@ -414,7 +414,7 @@ uint32_t menu_backdrop(const App* app)
     }
     // The DVR is about the game's picture: never dimmed under it (Andrés,
     // 2026-11-25: "the game darkens a lot on DVR"), on every platform; nor
-    // beside the mobile GUI's IMAGE SETTINGS.
+    // beside IMAGE SETTINGS.
     float width = 0.0f;
     float height = 0.0f;
     if (ui_top(&app->ui) == UiLayer::dvr || image_settings_game_area(app, &width, &height))
@@ -467,7 +467,7 @@ void hud_fill(App* app, UiView* view)
         area.right = beside ? room : area.right;
         view->hud_front = !beside;
     }
-    // Beside the mobile GUI's IMAGE SETTINGS: over the game.
+    // Beside IMAGE SETTINGS: over the game.
     float game_width = 0.0f;
     float game_height = 0.0f;
     if (image_settings_game_area(app, &game_width, &game_height))

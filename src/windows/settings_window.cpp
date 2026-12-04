@@ -57,7 +57,7 @@ static bool true_at_scope(const Settings* settings, SettingLayer scope, const ch
 void settings_window_state(SettingsWindowState* state, const SettingsWindow* window, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
-                           const std::vector<PiccoloThemeFile>* themes, const ImageWindowSource* image,
+                           const std::vector<PiccoloThemeFile>* themes,
                            const NetWindowState* network)
 {
     SettingLayer scope = window->scope;
@@ -96,7 +96,7 @@ void settings_window_state(SettingsWindowState* state, const SettingsWindow* win
     state->rate_control = true_at_scope(settings, scope, PICCOLO_AUDIO_RATE_CONTROL);
     state->themes = themes;
     bool has_core = core_name[0] != '\0';
-    image_window_state(&state->image, settings, strings, scope, has_core, has_core && game_name[0] != '\0', image);
+    image_window_state(&state->image, settings, strings, scope, has_core, has_core && game_name[0] != '\0');
     state->network = network;
 }
 
@@ -270,7 +270,7 @@ static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, co
     {
         window->image_open = true;
     }
-    if (state->image.source.texture_id == 0)
+    if (state->core_name[0] == '\0')
     {
         retro_ui_item_tooltip(piccolo_text(ui->strings, Str::image_settings_button_help));
     }

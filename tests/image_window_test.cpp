@@ -1,4 +1,4 @@
-// IMAGE SETTINGS: COLOR off greys the knobs and the color rows, GEOMETRY off
+// IMAGE SETTINGS: COLOR off greys the color rows, GEOMETRY off
 // the crop, each as it resolves at the scope being edited; the values stay.
 
 #include <cstdio>
@@ -21,7 +21,7 @@ static void check(bool ok, const char* what)
 static void read(ImageWindowState* state, const Settings* settings, SettingLayer scope)
 {
     *state = ImageWindowState{};
-    image_window_state(state, settings, nullptr, scope, true, true, nullptr);
+    image_window_state(state, settings, nullptr, scope, true, true);
 }
 
 static bool colors_on(const ImageWindowState* state)
@@ -30,7 +30,7 @@ static bool colors_on(const ImageWindowState* state)
     check(image_window_setting_on(state, PICCOLO_IMAGE_PROFILE_STRENGTH) == on, "the profile's two together");
     for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
     {
-        check(image_window_setting_on(state, PICCOLO_PASS0_CONTROLS[i].key) == on, "every knob and color row together");
+        check(image_window_setting_on(state, PICCOLO_PASS0_CONTROLS[i].key) == on, "every color row together");
     }
     return on;
 }
@@ -44,7 +44,7 @@ static bool crop_on(const ImageWindowState* state)
     return on;
 }
 
-// The mobile GUI: the game's room is at the left, or on an upright phone at the top.
+// The game's room is at the left, or on an upright screen at the top.
 static void test_game_area()
 {
     float width = 0.0f;

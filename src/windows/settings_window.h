@@ -148,12 +148,12 @@ void settings_window_open(SettingsWindow* window, SettingsPage page);
 void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
                             const char* game_name);
 
-// Fills *state. `image` may be nullptr (no picture); `network` nullptr: no
+// Fills *state. `network` nullptr: no
 // NETWORK tab.
 void settings_window_state(SettingsWindowState* state, const SettingsWindow* window, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
-                           const std::vector<PiccoloThemeFile>* themes, const ImageWindowSource* image,
+                           const std::vector<PiccoloThemeFile>* themes,
                            const NetWindowState* network);
 
 // Draws the window (and IMAGE SETTINGS) while open; `network_window` is the

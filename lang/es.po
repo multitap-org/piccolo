@@ -558,10 +558,6 @@ msgctxt "image_hold_reset_all"
 msgid "HOLD: RESET ALL"
 msgstr "MANTENER: RESTABLECER TODO"
 
-msgctxt "image_no_picture"
-msgid "START A GAME TO\nSEE ITS PICTURE HERE"
-msgstr "INICIA UN JUEGO PARA\nVER SU IMAGEN AQUÍ"
-
 msgctxt "image_section_crop"
 msgid "OVERSCAN CROP"
 msgstr "RECORTE DE OVERSCAN"
@@ -5596,10 +5592,6 @@ msgstr "DESPLAZAR"
 msgctxt "guide_hold"
 msgid "HOLD"
 msgstr "MANTENER"
-
-msgctxt "guide_turn"
-msgid "TURN"
-msgstr "GIRAR"
 
 msgctxt "guide_original"
 msgid "ORIGINAL"

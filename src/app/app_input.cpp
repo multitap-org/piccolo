@@ -530,8 +530,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     bool there = preview || button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
     state->shown = menu && there && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    grab_now(app) == UiGrab::none && !app->input_state.onscreen_pad.editor.active;
-    // (The phone UI keeps its place while a control is read: nothing moves.)
-    state->strip = menu && there && app->phone_ui && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
+    // (The phone UI, and IMAGE SETTINGS on any, keep its place while a control is read: nothing moves.)
+    state->strip = menu && there && (app->phone_ui || image_settings_up(app)) && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    !app->input_state.onscreen_pad.editor.active;
     int32_t shown_pad = guide->gamepad;
     if (app->phone_ui && (guide->driver == ButtonGuideDriver::mouse || guide->driver == ButtonGuideDriver::none))
@@ -567,7 +567,6 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     else if (image_settings_up(app))
     {
         state->place = ButtonGuidePlace::image_settings;
-        state->facts.knob = app->settings_state.settings_window.image.knob_focused;
         state->facts.reset_all = app->settings_state.settings_window.image.reset_focused;
     }
     else if (top == UiLayer::main_menu)

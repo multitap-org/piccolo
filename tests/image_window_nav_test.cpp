@@ -1,5 +1,5 @@
 // IMAGE SETTINGS walked with the arrows, as a gamepad or the keyboard does it:
-// every knob, the scopes and every row of the list down to RESET ALL, and
+// the scopes and every row of the list down to RESET ALL, and
 // back (ImGui, no window or GPU). Console (1920 x 1080), desktop, and a phone
 // both ways.
 
@@ -53,8 +53,7 @@ static ImageWindow  g_window;
 static ImFont*      g_font = nullptr;
 static int32_t      g_scale = 1;
 static bool         g_open = true;
-static bool         g_tv = true;
-static float        g_game_width = 0.0f;   // the mobile GUI: the game's room
+static float        g_game_width = 0.0f;   // the game's room
 static float        g_game_height = 0.0f;
 static float        g_reset_x = 0.0f;   // RESET ALL's middle, on a phone
 static float        g_reset_y = 0.0f;
@@ -66,9 +65,8 @@ static void frame()
     ImGui::NewFrame();
     retro_ui_set_help_bar(true);
     ImageWindowState state;
-    image_window_state(&state, &g_settings, &g_strings, SettingLayer::global, true, true, nullptr);
-    state.source.controls_available = true;
-    state.tv = g_tv;
+    image_window_state(&state, &g_settings, &g_strings, SettingLayer::global, true, true);
+    state.controls_available = true;
     state.game_width = g_game_width;
     state.game_height = g_game_height;
     g_action = ImageWindowAction{};
@@ -117,13 +115,7 @@ static void open_window(const char* screen, float width, float height, int32_t s
     g_scale = scale;
     g_window = ImageWindow{};
     g_open = true;
-    g_tv = !page;
-    g_game_width = 0.0f;
-    g_game_height = 0.0f;
-    if (page)
-    {
-        image_window_game_area(width, height - 16.0f * static_cast<float>(scale), 4.0f / 3.0f, &g_game_width, &g_game_height);
-    }
+    image_window_game_area(width, height - 16.0f * static_cast<float>(scale), 4.0f / 3.0f, &g_game_width, &g_game_height);
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(width, height);
     retro_ui_set_page_mode(page);
@@ -284,60 +276,6 @@ static void test_list_over(ImGuiKey accept)
     settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, 0);
 }
 
-// TV at the left, list at the right and the two buttons under it. `rows`: the list's.
-static void walk_desktop(int rows)
-{
-    ImGuiID knobs[4] = {};
-    check(g_window.knob_focused && g_window.last_knob == 0, "it opens on the first knob");
-    for (int i = 0; i < 4; i++)
-    {
-        knobs[i] = focused();
-        check(g_window.knob_focused && g_window.last_knob == i, "right: the next knob");
-        if (i < 3)
-        {
-            press(ImGuiKey_RightArrow);
-        }
-    }
-    press(ImGuiKey_DownArrow);
-    check(focused() == knobs[3], "down from a knob: nothing is under it");
-    press(ImGuiKey_RightArrow);
-    check(in_list(), "right past the last knob: the list");
-    walk_list(rows);
-    // Back to the knob, and to the row.
-    for (int i = 0; i < 4; i++)
-    {
-        press(ImGuiKey_DownArrow);   // GAMMA
-    }
-    ImGuiID row = focused();
-    press(ImGuiKey_LeftArrow);
-    check(focused() == knobs[3], "left from a row: the knob it was on");
-    press(ImGuiKey_RightArrow);
-    check(focused() == row, "right: the row it was on");
-    // A slider taken keeps left and right.
-    press(ImGuiKey_Enter);
-    check(g_window.value_taken, "enter takes the slider");
-    press(ImGuiKey_LeftArrow);
-    check(focused() == row && in_list(), "taken: left is its own");
-    press(ImGuiKey_Enter);
-    check(!g_window.value_taken, "and lets it go");
-    press(ImGuiKey_LeftArrow);
-    check(focused() == knobs[3], "left leaves it again");
-    // From the scopes.
-    press(ImGuiKey_UpArrow);
-    check(g_window.scope_focused, "up from the knobs: the scopes");
-    press(ImGuiKey_UpArrow);
-    check(!g_window.scope_focused && !in_list(), "up there: X");
-    press(ImGuiKey_DownArrow);
-    check(g_window.scope_focused, "down: the scopes again");
-    press(ImGuiKey_DownArrow);
-    check(focused() == row, "down from a scope: the list, where it was");
-    for (int i = 0; i < rows; i++)
-    {
-        press(ImGuiKey_DownArrow);
-    }
-    check(!in_list() && g_window.buttons_focused, "down past the last row: the buttons under it");
-}
-
 // What the game leaves: the window starts where the game's room ends, at most a bit over it.
 static void check_panel(bool upright)
 {
@@ -354,42 +292,10 @@ static void check_panel(bool upright)
     check(rect.Max.x == ImGui::GetIO().DisplaySize.x && rect.Max.y == bottom, "to the screen's edges");
 }
 
-// Dragged by its title: it moves, by whole retro pixels; with no room for its size it gets smaller.
-static void test_window()
-{
-    ImGuiIO& io = ImGui::GetIO();
-    const ImGuiWindow* window = ImGui::GetCurrentContext()->NavWindow->RootWindow;
-    ImVec2 size = window->Size;
-    check(size.x < io.DisplaySize.x && size.y < io.DisplaySize.y, "an ordinary window, not the whole screen");
-    float x = window->Pos.x;
-    float y = window->Pos.y;
-    io.AddMousePosEvent(x + 60.0f, y + 8.0f);
-    frames(3);
-    io.AddMouseButtonEvent(0, true);
-    frames(2);
-    io.AddMousePosEvent(x + 60.0f - 31.0f, y + 8.0f + 17.0f);
-    frames(3);
-    io.AddMouseButtonEvent(0, false);
-    frames(2);
-    check(window->Pos.x == x - 32.0f && window->Pos.y == y + 16.0f, "its title drags it");
-    // Its corner, dragged as far as it goes.
-    io.AddMousePosEvent(window->Pos.x + size.x - 3.0f, window->Pos.y + size.y - 3.0f);
-    frames(3);
-    io.AddMouseButtonEvent(0, true);
-    frames(2);
-    io.AddMousePosEvent(window->Pos.x + 20.0f, window->Pos.y + 20.0f);
-    frames(3);
-    io.AddMouseButtonEvent(0, false);
-    frames(2);
-    check(window->Size.x < size.x && window->Size.x >= 700.0f && window->Size.y >= 400.0f, "its smallest size");
-    io.AddMousePosEvent(-1.0f, -1.0f);
-    frames(3);
-}
-
 // A console: the sliders and RESET ALL in one list, nothing under it.
 static void walk_console(int rows)
 {
-    check(in_list() && g_window.list_first && !g_window.knob_focused, "it opens on the list's first row");
+    check(in_list() && g_window.list_first, "it opens on the list's first row");
     check_panel(false);
     walk_list(rows);
     press(ImGuiKey_UpArrow);
@@ -405,11 +311,11 @@ static void walk_console(int rows)
     hold(ImGuiKey_Enter);
 }
 
-// A phone, either way: no knobs, the list from BRIGHTNESS to the buttons.
-static void walk_phone(int rows, bool upright)
+// A phone either way, or the desktop: the list from BRIGHTNESS to the buttons.
+static void walk_buttons(int rows, bool upright)
 {
     check_panel(upright);
-    check(in_list() && g_window.list_first && !g_window.knob_focused, "it opens on the list's first row");
+    check(in_list() && g_window.list_first, "it opens on the list's first row");
     walk_list(rows);
     // The first row is BRIGHTNESS, a slider.
     press(ImGuiKey_Space);   // (a gamepad's A; the keyboard's Enter types a number)
@@ -455,8 +361,8 @@ int main()
     settings_set_context(&g_settings, "core", "game");
     check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
     open_window("desktop", 1280.0f, 720.0f, 2, false, false);
-    test_window();
-    walk_desktop(15);
+    walk_buttons(19, false);
+    hold_pointer(false, g_reset_x, g_reset_y);
     g_open = false;
     frames(4);
     open_window("console, a list over it, keyboard", 1920.0f, 1080.0f, 5, true, true);
@@ -484,13 +390,13 @@ int main()
     g_open = false;
     frames(4);
     open_window("phone sideways", 2160.0f, 1080.0f, 5, true, false);
-    walk_phone(19, false);
+    walk_buttons(19, false);
     hold_pointer(true, g_reset_x, g_reset_y);
     hold_pointer(false, g_reset_x, g_reset_y);
     g_open = false;
     frames(4);
     open_window("phone upright", 1080.0f, 2340.0f, 5, true, false);
-    walk_phone(19, true);
+    walk_buttons(19, true);
     hold_pointer(true, g_reset_x, g_reset_y);
     hold_pointer(false, g_reset_x, g_reset_y);
     if (g_failures == 0)

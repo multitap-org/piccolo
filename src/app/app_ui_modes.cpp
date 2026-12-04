@@ -255,7 +255,7 @@ static bool layer_page_up(App* app, UiLayer layer)
         case UiLayer::load_game:
             return file_picker_back(&app->settings_state.picker);   // up a folder, or out of a list
         case UiLayer::image_settings:
-            image_window_back(&app->settings_state.settings_window.image);   // the knob taken is let go
+            image_window_back();   // the slider taken is let go
             return true;
         case UiLayer::core_config:
             core_config_window_close_sub_view(&app->modes.core_config);

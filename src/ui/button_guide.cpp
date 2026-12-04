@@ -146,14 +146,13 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         break;
     case ButtonGuidePlace::image_settings:
-        // (Taken, a knob follows left and right: accept and back let it go.)
         if (facts->reset_all)
         {
             add_key(items, &count, names->accept, ButtonGuideWord::reset, true);
         }
         else
         {
-            add_key(items, &count, names->accept, facts->knob && !facts->page_up ? ButtonGuideWord::turn : ButtonGuideWord::ok, false);
+            add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
         }
         if (facts->page_up)
         {

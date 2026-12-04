@@ -80,7 +80,6 @@ struct ButtonGuideFacts
     bool page_up = false;   // a tap of back goes up a page inside it
     bool tabs = false;      // the page buttons change tabs
     bool reset_all = false; // ... on RESET ALL, which is held
-    bool knob = false;      // IMAGE SETTINGS: the focus is on a knob
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
 };
 
@@ -104,7 +103,6 @@ enum class ButtonGuideWord
     tabs,
     select,
     scroll,
-    turn,
     original,
     reset,
 };
