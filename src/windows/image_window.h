@@ -22,6 +22,8 @@ struct ImageWindowState
     SettingLayer        scope      = SettingLayer::global;   // edits go there
     bool                has_core   = false;     // the scopes to choose from
     bool                has_game   = false;
+    bool                has_folder = false;
+    bool                game_scopes = false;    // opened from the QUICK MENU (AdjustPanelState)
     float               crop[4]    = {};        // top, bottom, left, right as they resolve at `scope` (SETTINGS shows it)
     bool                color      = true;      // false: the color controls do nothing now, they're grey
     bool                geometry   = true;      // ... the crop
@@ -37,7 +39,7 @@ struct ImageWindowAction
     AdjustPanelAction panel;   // (its scope is the caller's)
 };
 
-// Fills *state (not what the caller places: game_width, game_height, controls_available).
+// Fills *state (not what the caller places: has_folder, game_scopes, game_width, game_height, controls_available).
 void image_window_state(ImageWindowState* state, const Settings* settings, const Localization* strings,
                         SettingLayer scope, bool has_core, bool has_game);
 

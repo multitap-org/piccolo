@@ -175,7 +175,9 @@ void image_window_draw(bool* open, AdjustPanel* panel, const ImageWindowState* s
     frame.title = piccolo_text(state->strings, Str::image_title);
     frame.scope = state->scope;
     frame.has_core = state->has_core;
+    frame.has_folder = state->has_folder;
     frame.has_game = state->has_game;
+    frame.game_scopes = state->game_scopes;
     frame.has_original = true;
     frame.reset_all_help = piccolo_text(state->strings, Str::image_reset_all_help);
     frame.game_width = state->game_width;

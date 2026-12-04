@@ -57,6 +57,8 @@ struct SettingsWindow
     bool         open        = false;
     bool         image_open  = false;   // IMAGE SETTINGS
     AdjustPanel  image;                 // ... what it keeps
+    bool         image_quick = false;   // ... opened from the QUICK MENU, at its scope
+    SettingLayer image_quick_scope = SettingLayer::core;
     SettingsPage page        = SettingsPage::general;
     SettingLayer scope       = SettingLayer::global;
     bool         choose_scope = false;  // pick the scope on the next update (just opened)

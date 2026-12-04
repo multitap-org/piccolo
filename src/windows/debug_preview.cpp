@@ -466,7 +466,7 @@ static void preview_quick_options(DebugPreviewView* view)
     if (settings.descriptors == nullptr)
     {
         settings_init(&settings, piccolo_settings_table(), piccolo_settings_count());
-        settings_set_context(&settings, PREVIEW_CORE, PREVIEW_GAME);
+        settings_set_context(&settings, PREVIEW_CORE, PREVIEW_GAME, "Super Nintendo");
         settings_set(&settings, SettingLayer::game, PICCOLO_VIDEO_SHADER_PRESET, "crt/crt-easymode.slangp");
     }
     view->quick_config.settings = &settings;
@@ -492,6 +492,7 @@ static void preview_quick_options(DebugPreviewView* view)
     view->params.shader = &shader;
     view->params.scope = SettingLayer::game;
     view->params.has_core = true;
+    view->params.has_folder = true;
     view->params.has_game = true;
     view->quick.config = &view->quick_config;
 }

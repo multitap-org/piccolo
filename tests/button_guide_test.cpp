@@ -80,6 +80,14 @@ static void test_items()
     check(count == 2 && items[1].word == ButtonGuideWord::close && items[1].hold, "no pages, no tabs: OK and HOLD CLOSE only");
     count = button_guide_items(ButtonGuideDriver::keyboard, &xbox, ButtonGuidePlace::window, &facts, items);
     check(count == 3 && items[1].word == ButtonGuideWord::back, "keyboard, a page to go up: BACK, not CLOSE");
+    ButtonGuideFacts on_preset;
+    on_preset.no_shader = true;
+    ButtonGuideNames with_y = xbox;
+    std::snprintf(with_y.original, sizeof(with_y.original), "Y");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::quick_menu, &on_preset, items);
+    check(count > 0 && items[count - 1].word == ButtonGuideWord::no_shader && items[count - 1].hold, "PRESET: hold for no shader");
+    count = button_guide_items(ButtonGuideDriver::keyboard, &with_y, ButtonGuidePlace::quick_menu, &on_preset, items);
+    check(items[count - 1].word != ButtonGuideWord::no_shader, "... a gamepad's only");
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
     check(count == 2 && items[1].word == ButtonGuideWord::game && items[1].hold, "QUICK MENU: held, the game");
     plain.over = true;

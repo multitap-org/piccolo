@@ -5,7 +5,7 @@
 // docs/mockups/image-mobile): everything but the rows.
 //
 //   +------------------+  TITLE                       X
-//   |                  |  SCOPE [GLOBAL][CORE][GAME]
+//   |                  |  SCOPE [GLOBAL][CORE][GAME] (from the QUICK MENU: [CORE][FOLDER][GAME])
 //   |     the game     |    the rows, which scroll
 //   |                  |
 //   |                  |
@@ -62,7 +62,9 @@ struct AdjustPanelState
     const char*  title = "";
     SettingLayer scope = SettingLayer::global;
     bool         has_core = false;      // the scopes to choose from
+    bool         has_folder = false;
     bool         has_game = false;
+    bool         game_scopes = false;   // opened from the QUICK MENU: CORE, FOLDER and GAME, never GLOBAL
     bool         has_help = true;       // the rows have help: false, no bar for it
     bool         has_original = false;  // HOLD: ORIGINAL is there
     const char*  reset_all_help = "";

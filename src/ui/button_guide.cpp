@@ -144,6 +144,10 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         {
             add_pages(items, &count, names);
         }
+        if (facts->no_shader && held)
+        {
+            add_key(items, &count, names->original, ButtonGuideWord::no_shader, true);
+        }
         break;
     case ButtonGuidePlace::adjust_panel:
         if (facts->reset_all)

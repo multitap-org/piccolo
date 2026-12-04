@@ -34,6 +34,7 @@ struct ParamsWindowState
     const std::string*              shader = nullptr;   // whose
     SettingLayer                    scope = SettingLayer::global;
     bool                            has_core = false;   // the scopes to choose from
+    bool                            has_folder = false;
     bool                            has_game = false;
     float                           game_width = 0.0f;   // the game's room (AdjustPanelState)
     float                           game_height = 0.0f;

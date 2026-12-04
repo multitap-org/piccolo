@@ -83,6 +83,7 @@ struct ButtonGuideFacts
     bool reset_all = false; // ... on RESET ALL, which is held
     bool row = false;       // menu_bar: the phone's HOME, the focus on a game of its list
     bool home = false;      // ...: the phone's HOME, no menu bar
+    bool no_shader = false; // QUICK MENU, on PRESET: held, the original button takes the shader off
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
 };
 
@@ -107,6 +108,7 @@ enum class ButtonGuideWord
     select,
     scroll,
     original,
+    no_shader,
     reset,
 };
 

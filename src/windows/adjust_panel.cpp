@@ -10,6 +10,7 @@
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "settings_view.h"
 #include "touch_ui.h"
 #include "ui_toolkit.h"
 
@@ -54,11 +55,33 @@ void adjust_panel_back()
 // ---------------------------------------------------------------------------
 // SCOPE
 
-// [GLOBAL][CORE][GAME], only those there are: their widths; returns all of it.
-static float scope_widths(const AdjustPanelState* state, float* title, float widths[3], uint32_t* count)
+constexpr uint32_t SCOPES = 4;
+
+// Those there are, in order.
+static uint32_t list_scopes(const AdjustPanelState* state, SettingLayer layers[SCOPES], Str names[SCOPES])
 {
-    const Str names[3] = {Str::image_scope_global, Str::image_scope_core, Str::image_scope_game};
-    *count = state->has_game ? 3 : state->has_core ? 2 : 1;
+    const SettingLayer all[SCOPES] = {SettingLayer::global, SettingLayer::core, SettingLayer::folder, SettingLayer::game};
+    const Str all_names[SCOPES] = {Str::image_scope_global, Str::image_scope_core, Str::image_scope_folder, Str::image_scope_game};
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < SCOPES; i++)
+    {
+        bool other = state->game_scopes ? all[i] == SettingLayer::global : all[i] == SettingLayer::folder;
+        if (!other && settings_view_scope_exists(all[i], state->has_core, state->has_folder, state->has_game))
+        {
+            layers[count] = all[i];
+            names[count] = all_names[i];
+            count++;
+        }
+    }
+    return count;
+}
+
+// Their widths; returns all of it.
+static float scope_widths(const AdjustPanelState* state, float* title, float widths[SCOPES], uint32_t* count)
+{
+    SettingLayer layers[SCOPES] = {};
+    Str names[SCOPES] = {};
+    *count = list_scopes(state, layers, names);
     *title = touch_ui_text_width(&g_ui, piccolo_text(state->strings, Str::scope), TouchText::normal) + SCOPE_PADDING;
     float width = *title;
     for (uint32_t i = 0; i < *count; i++)
@@ -72,14 +95,15 @@ static float scope_widths(const AdjustPanelState* state, float* title, float wid
 // ... drawn from `x`, sharing out `room`.
 static void draw_scope(AdjustPanel* panel, const AdjustPanelState* state, float x, float y, float room, AdjustPanelAction* action)
 {
-    const SettingLayer layers[3] = {SettingLayer::global, SettingLayer::core, SettingLayer::game};
-    const Str names[3] = {Str::image_scope_global, Str::image_scope_core, Str::image_scope_game};
+    SettingLayer layers[SCOPES] = {};
+    Str names[SCOPES] = {};
+    list_scopes(state, layers, names);
     const char* title = piccolo_text(state->strings, Str::scope);
     float title_width = 0.0f;
-    float widths[3] = {};
+    float widths[SCOPES] = {};
     uint32_t count = 0;
     float width = scope_widths(state, &title_width, widths, &count);
-    float more = room > width ? std::floor((room - width) / static_cast<float>(count)) : 0.0f;
+    float more = count > 0 && room > width ? std::floor((room - width) / static_cast<float>(count)) : 0.0f;
     panel->scope_focused = false;
     touch_ui_text(&g_ui, x, touch_ui_centered_text_y(&g_ui, y, SCOPE_HEIGHT, TouchText::normal), title, g_ui.palette.text_disabled,
                   TouchText::normal);
@@ -101,7 +125,7 @@ static void draw_scope(AdjustPanel* panel, const AdjustPanelState* state, float 
             action->scope = layers[i];
         }
         panel->scope_focused = panel->scope_focused || retro_ui_item_focused();
-        retro_ui_item_help(title, piccolo_text(state->strings, Str::scope_help));
+        retro_ui_item_help(title, piccolo_text(state->strings, state->game_scopes ? Str::quick_menu_scope_help : Str::scope_help));
         x += widths[i] + more + 1.0f;
     }
 }
@@ -327,7 +351,7 @@ static float list_min_width(const AdjustPanelState* state)
 static float panel_min_width(const AdjustPanelState* state)
 {
     float title = 0.0f;
-    float widths[3] = {};
+    float widths[SCOPES] = {};
     uint32_t count = 0;
     float width = scope_widths(state, &title, widths, &count);
     float list = list_min_width(state);

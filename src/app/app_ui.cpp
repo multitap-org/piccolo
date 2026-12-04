@@ -150,7 +150,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     settings_window_update(&app->settings_state.settings_window, &app->settings, app->game.core_name, app->game.game_name);
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
     quick_menu_update(&app->modes.quick_menu, &app->session);
-    quick_menu_update_shader(&app->modes.quick_menu, &app->settings, app->game.core_name, app->game.game_name);
+    quick_menu_update_shader(&app->modes.quick_menu, &app->settings);
     if (quick_menu_up(app))
     {
         app->modes.quick_menu_presets = app->modes.quick_menu.page == QuickMenuPage::picture && app->modes.quick_menu_presets;
@@ -259,6 +259,7 @@ static void params_window_state(const App* app, ParamsWindowState* state)
     state->shader = &app->shaders.params_shader;
     state->scope = app->modes.quick_menu.shader_scope;
     state->has_core = app->game.core_name[0] != '\0';
+    state->has_folder = !app->settings.folder_section.empty();
     state->has_game = state->has_core && app->game.game_name[0] != '\0';
     adjust_panel_room(app, &state->game_width, &state->game_height);
 }
@@ -621,6 +622,11 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             app->game.has_pending_start = true;   // see pending_start
         }
     }
+    if (app->settings_state.settings_window.image_quick)
+    {
+        // One SCOPE for the PICTURE tab and what it opens, at any depth.
+        app->modes.quick_menu.shader_scope = app->settings_state.settings_window.image_quick_scope;
+    }
     params_window_changes(app, &view->params, &actions->params);
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
     // KICK / BAN on REMOTE PLAY TOGETHER: TOOLS > REMOTE PLAY's own, under the network lock.
@@ -725,8 +731,8 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_enter_game(app);
         break;
     case QuickMenuPress::image_settings:
-        app->settings_state.settings_window.scope = app->modes.quick_menu.shader_scope;
-        app->settings_state.settings_window.choose_scope = false;
+        app->settings_state.settings_window.image_quick = true;
+        app->settings_state.settings_window.image_quick_scope = app->modes.quick_menu.shader_scope;
         app->settings_state.settings_window.image_open = true;
         break;
     case QuickMenuPress::shader_params:

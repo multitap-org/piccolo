@@ -28,8 +28,10 @@
 //
 // No window opens from CORE OPTIONS or CONTROLS (Andrés, 2026-12-02): CORE
 // OPTIONS has every option, CONTROLS each port's core device. PICTURE
-// (2026-12-03): its scope, the preset, the filter, SHADER / COLOR / GEOMETRY
-// on or off, and IMAGE SETTINGS (a window, over this). A row's values are a list in its
+// (2026-12-03): SCOPE (CORE, FOLDER or GAME; shared by all that opens from the
+// tab), and two sublists, BASIC CONTROLS (IMAGE SETTINGS, GEOMETRY, COLOR,
+// SCALING, FILTER) and SHADERS (PRESET, PARAMETERS). On a gamepad, Y held on
+// PRESET leaves the scope without shaders. A row's values are a list in its
 // place. Remapping, the preset browser and the rest stay in CORE
 // CONFIGURATION (GAME menu) until they have their own screens.
 //
@@ -56,6 +58,7 @@
 
 #include "core_config_window.h"   // its state and action: CORE OPTIONS, CONTROLS, SHADER
 #include "core_session.h"
+#include "input_hold.h"
 #include "guest_window.h"   // GuestWindowGuest, GuestWindowAction: REMOTE PLAY TOGETHER's guests
 #include "localization.h"
 #include "shader_param.h"
@@ -127,9 +130,19 @@ enum class QuickMenuPicker
     section,   // SECTION
     option,    // an option (`picker_index`)
     device,    // CONTROLS: a port's core device (`picker_index`)
-    scope,     // SHADER: SCOPE
+    scope,     // PICTURE: SCOPE
     preset,
+    scaling,
     filter,
+};
+
+// A tab's sublist (BACK goes up).
+enum class QuickMenuSub
+{
+    none,
+    basic,     // PICTURE: BASIC CONTROLS
+    shaders,   // PICTURE: SHADERS
+    count,
 };
 
 struct QuickMenuPreset
@@ -161,11 +174,15 @@ struct QuickMenu
     uint32_t        picker_index = 0;
     QuickMenuPicker back_to = QuickMenuPicker::none;  // the list closed: the focus goes back to its row
     uint32_t        back_to_index = 0;
-    // SHADER: where changes go, and the presets to choose from (read when the tab opens).
-    SettingLayer  shader_scope = SettingLayer::global;
+    QuickMenuSub    sub = QuickMenuSub::none;
+    QuickMenuSub    sub_from = QuickMenuSub::none;   // the one left: the focus goes back to its row
+    // PICTURE: where changes go, and the presets to choose from (read when the tab opens).
+    SettingLayer  shader_scope = SettingLayer::core;
     bool          shader_choose_scope = true;
     std::vector<QuickMenuPreset> presets;
-    std::string   shader_off;            // the preset OFF took off, for ON
+    bool          pad_clear = false;     // Y held on a gamepad (app_input.cpp, before the drawing)
+    bool          preset_focused = false;   // the focus was on PRESET at the last draw
+    InputHold     preset_hold;
     bool          config_used = false;   // something was changed: saved when it closes
     char          texts[QUICK_MENU_TEXTS][QUICK_MENU_TEXT_MAX] = {};
     uint32_t      text_count = 0;
@@ -224,18 +241,21 @@ void quick_menu_refresh(QuickMenu* menu);
 void quick_menu_update(QuickMenu* menu, const CoreSession* session);
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
                       const char* game_name, bool touch, bool undo_load);
-// SHADER's scope (its tab up), before the state.
-void quick_menu_update_shader(QuickMenu* menu, const Settings* settings, const char* core_name, const char* game_name);
-// PARAMETERS' values at SCOPE (its list up), before drawing; and what was done there (true: a setting changed).
+// PICTURE's scope (its tab up), before the state.
+void quick_menu_update_shader(QuickMenu* menu, const Settings* settings);
 // SHADER's presets: the user's and the shipped ones (shader_presets.h), ending in `extension`.
 void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension);
 // Draws the panel while open.
 // `options_ui`: CORE OPTIONS' SAVE TO and SECTION (the window's own).
 void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
                      int32_t scale, QuickMenuAction* action);
-// BACK with a row's list of values up: the list closes, true. Else false (BACK
-// closes the panel).
+// BACK with a row's list of values up: the list closes, true; in a sublist: up,
+// true. Else false (BACK closes the panel).
 bool quick_menu_back(QuickMenu* menu);
+bool quick_menu_has_back(const QuickMenu* menu);
+// The sublist BACK goes up to.
+QuickMenuSub quick_menu_sub_parent(QuickMenuSub sub);
+void quick_menu_open_sub(QuickMenu* menu, QuickMenuSub sub);
 // Closes it (X or beside it), makes the picked slot the session's (F2 / F4
 // follow it), changes page and loads the slots' thumbnails and the big
 // picture. What `press` asks is app_ui.cpp's.

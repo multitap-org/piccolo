@@ -197,6 +197,9 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     bool panel_up = ui_up && !ui_toolkit_has_popup();
     bool image_up = panel_up && ui_top(&app->ui) == UiLayer::image_settings;
     bool params_up = panel_up && ui_top(&app->ui) == UiLayer::shader_params;
+    // QUICK MENU: the same button held on PRESET (PICTURE > SHADERS) takes the shader off.
+    app->modes.quick_menu.pad_clear = ui_up && quick_menu_up(app) &&
+                                      frame->gamepad_held[static_cast<uint32_t>(InputAction::ui_open_menu)];
     AdjustPanel* image = &app->settings_state.settings_window.image;
     AdjustPanel* params = &app->modes.params.panel;
     image->pad_original = image_up && frame->gamepad_held[static_cast<uint32_t>(InputAction::ui_open_menu)];
@@ -579,6 +582,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     }
     state->facts.home = app->phone_ui;
     state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;
+    state->facts.no_shader = state->place == ButtonGuidePlace::quick_menu && quick_menu_up(app) &&
+                             app->modes.quick_menu.preset_focused;
     state->facts.page_up = ui_top_has_page(app);
     state->facts.tabs = ui_top_has_tabs(app);
     state->facts.over = app->ui.count > 1;
