@@ -77,7 +77,9 @@ bool settings_view_row(const Settings* settings, const Localization* strings, Se
     // The marker shows where the effective value comes from, whatever scope is edited.
     SettingLayer source = SettingLayer::defaults;
     settings_get(settings, key, &source);
-    row->override_layer = source == SettingLayer::core || source == SettingLayer::game ? source : SettingLayer::defaults;
+    row->override_layer = source == SettingLayer::core || source == SettingLayer::folder || source == SettingLayer::game
+                              ? source
+                              : SettingLayer::defaults;
     row->can_reset = row->enabled && settings_get_layer(settings, scope, key) != nullptr;
     return true;
 }
@@ -109,6 +111,8 @@ bool settings_view_apply(Settings* settings, SettingLayer scope, const char* key
             return settings_reset(settings, scope, key);   // empty = default
         }
         return settings_set(settings, scope, key, action->text);
+    case SettingRowEdit::set_empty:
+        return settings_set(settings, scope, key, "");
     case SettingRowEdit::reset:
         return settings_reset(settings, scope, key);
     }
@@ -136,4 +140,43 @@ void settings_view_scope(const Settings* settings, bool has_core, bool has_game,
     {
         *scope = SettingLayer::global;   // the game stopped
     }
+}
+
+bool settings_view_scope_exists(SettingLayer layer, bool has_core, bool has_folder, bool has_game)
+{
+    switch (layer)
+    {
+    case SettingLayer::global:
+        return true;
+    case SettingLayer::core:
+        return has_core;
+    case SettingLayer::folder:
+        return has_core && has_folder;
+    case SettingLayer::game:
+        return has_core && has_game;
+    case SettingLayer::defaults:
+        break;
+    }
+    return false;
+}
+
+void settings_view_game_scope(const Settings* settings, SettingLayer* scope, bool* choose_scope)
+{
+    bool has_folder = !settings->folder_section.empty();
+    bool has_game = !settings->game_section.empty();
+    if (*choose_scope)
+    {
+        *choose_scope = false;
+        *scope = SettingLayer::core;
+        if (has_game && settings_layer_has_values(settings, SettingLayer::game))
+        {
+            *scope = SettingLayer::game;
+        }
+        else if (has_folder && settings_layer_has_values(settings, SettingLayer::folder))
+        {
+            *scope = SettingLayer::folder;
+        }
+    }
+    bool there = *scope != SettingLayer::global && settings_view_scope_exists(*scope, true, has_folder, has_game);
+    *scope = there ? *scope : SettingLayer::core;
 }

@@ -16,6 +16,7 @@
 
 // Marker colors: our own, distinct from the theme's blues (0xAARRGGBB).
 constexpr uint32_t MARKER_CORE = 0xFFF0C040u;   // amber
+constexpr uint32_t MARKER_FOLDER = 0xFF60B0F0u; // light blue, as CORE OPTIONS'
 constexpr uint32_t MARKER_GAME = 0xFF60E080u;   // green
 
 const char* settings_ui_scope_name(const Localization* strings, SettingLayer scope)
@@ -27,6 +28,8 @@ const char* settings_ui_scope_name(const Localization* strings, SettingLayer sco
         return piccolo_text(strings, Str::scope_global);
     case SettingLayer::core:
         return piccolo_text(strings, Str::scope_core);
+    case SettingLayer::folder:
+        return piccolo_text(strings, Str::scope_folder);
     case SettingLayer::game:
         return piccolo_text(strings, Str::scope_game);
     }
@@ -100,12 +103,23 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
 {
     RetroUiRow row = {};
     row.id = state->key;
-    if (state->override_layer == SettingLayer::core || state->override_layer == SettingLayer::game)
+    if (state->override_layer == SettingLayer::core)
     {
-        bool core = state->override_layer == SettingLayer::core;
-        row.marker = core ? "C" : "G";
-        row.marker_color = core ? MARKER_CORE : MARKER_GAME;
-        row.marker_help = piccolo_text(context->strings, core ? Str::marker_core_help : Str::marker_game_help);
+        row.marker = "C";
+        row.marker_color = MARKER_CORE;
+        row.marker_help = piccolo_text(context->strings, Str::marker_core_help);
+    }
+    else if (state->override_layer == SettingLayer::folder)
+    {
+        row.marker = "D";
+        row.marker_color = MARKER_FOLDER;
+        row.marker_help = piccolo_text(context->strings, Str::marker_folder_help);
+    }
+    else if (state->override_layer == SettingLayer::game)
+    {
+        row.marker = "G";
+        row.marker_color = MARKER_GAME;
+        row.marker_help = piccolo_text(context->strings, Str::marker_game_help);
     }
     if (label)
     {

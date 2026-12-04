@@ -5457,10 +5457,6 @@ msgctxt "quick_menu_tab_controls_help"
 msgid "WHAT EACH PORT HAS PLUGGED IN."
 msgstr "QUÉ TIENE CONECTADO CADA PUERTO."
 
-msgctxt "quick_menu_tab_picture_help"
-msgid "THE SHADER, THE FILTER AND THE COLORS."
-msgstr "EL SHADER, EL FILTRO Y LOS COLORES."
-
 msgctxt "quick_menu_section_help"
 msgid "WHICH OPTIONS ARE LISTED."
 msgstr "QUÉ OPCIONES SE LISTAN."
@@ -5512,22 +5508,6 @@ msgstr "BRILLO, COLORES Y RECORTE, SOBRE EL JUEGO."
 msgctxt "quick_menu_shader_preset"
 msgid "PRESET"
 msgstr "PRESET"
-
-msgctxt "quick_menu_shader_preset_help"
-msgid "THE SHADER IN USE. MORE: GAME > CORE CONFIGURATION > SHADER."
-msgstr "EL SHADER EN USO. MÁS: JUEGO > CONFIGURACIÓN DEL CORE > SHADER."
-
-msgctxt "quick_menu_shader_toggle_help"
-msgid "TURNS THE SHADER OFF AND BACK ON."
-msgstr "APAGA EL SHADER Y LO VUELVE A ENCENDER."
-
-msgctxt "quick_menu_shader_inherited"
-msgid "THIS SHADER COMES FROM A WIDER SCOPE: CHANGE SCOPE TO TURN IT OFF."
-msgstr "ESTE SHADER VIENE DE UN ALCANCE MAYOR: CAMBIA EL ALCANCE PARA APAGARLO."
-
-msgctxt "quick_menu_shader_none"
-msgid "NO SHADER CHOSEN: PICK A PRESET."
-msgstr "NINGÚN SHADER ELEGIDO: ELIGE UN PRESET."
 
 msgctxt "quick_menu_tab_game_help"
 msgid "RESUME, THE QUICK SLOT, GAME DVR, SCREENSHOT, THE RESETS, CLOSE GAME."
@@ -5660,3 +5640,63 @@ msgstr "EMPIEZA ESTE PASO DE NUEVO."
 msgctxt "map_back_help"
 msgid "GOES BACK TO THE PREVIOUS BUTTON OR AXIS."
 msgstr "VUELVE AL BOTÓN O EJE ANTERIOR."
+
+msgctxt "scope_folder"
+msgid "This folder"
+msgstr "Esta carpeta"
+
+msgctxt "marker_folder_help"
+msgid "Set for this folder"
+msgstr "Definido para esta carpeta"
+
+msgctxt "image_scope_folder"
+msgid "Folder"
+msgstr "Carpeta"
+
+msgctxt "guide_no_shader"
+msgid "No shader"
+msgstr "Sin shader"
+
+msgctxt "quick_menu_scope_folder"
+msgid "Folder"
+msgstr "Carpeta"
+
+msgctxt "quick_menu_scope_help"
+msgid "Where changes go. A folder's wins over the core's, a game's over both."
+msgstr "A dónde van los cambios. Los de la carpeta ganan a los del core, y los del juego a ambos."
+
+msgctxt "quick_menu_basic"
+msgid "Basic controls"
+msgstr "Controles básicos"
+
+msgctxt "quick_menu_basic_help"
+msgid "Image settings, geometry, color, scaling and filter."
+msgstr "Ajustes de imagen, geometría, color, escalado y filtro."
+
+msgctxt "quick_menu_shaders"
+msgid "Shaders"
+msgstr "Shaders"
+
+msgctxt "quick_menu_shaders_help"
+msgid "The shader preset and its parameters."
+msgstr "El preset de shader y sus parámetros."
+
+msgctxt "quick_menu_shader_preset_help"
+msgid "The shader in use. It replaces the filter. Gamepad: hold Y for none."
+msgstr "El shader en uso. Reemplaza al filtro. Con mando: mantén Y para ninguno."
+
+msgctxt "quick_menu_filter_help"
+msgid "How the picture is scaled. With a shader preset, the shader replaces it."
+msgstr "Cómo se escala la imagen. Con un preset de shader, el shader lo reemplaza."
+
+msgctxt "quick_menu_geometry_help"
+msgid "piccolo's geometry controls. Some shaders have their own: turn it off then."
+msgstr "Los controles de geometría de piccolo. Algunos shaders tienen los suyos: apágalos en ese caso."
+
+msgctxt "quick_menu_color_help"
+msgid "piccolo's color controls. Some shaders have their own: turn it off then."
+msgstr "Los controles de color de piccolo. Algunos shaders tienen los suyos: apágalos en ese caso."
+
+msgctxt "quick_menu_tab_picture_help"
+msgid "Image, scaling, filter and shaders."
+msgstr "Imagen, escalado, filtro y shaders."

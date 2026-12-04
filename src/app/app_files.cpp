@@ -203,6 +203,13 @@ void save_settings(App* app)
 
 // The core/game layers follow what runs: core = the core's short name,
 // game = the content file's name (the same names the save files use).
+const char* content_folder_name(const App* app)
+{
+    const std::string& section = app->files.option_store.directory_section;
+    size_t at = section.find("/dir:");
+    return at != std::string::npos ? section.c_str() + at + 5 : "";
+}
+
 void update_settings_context(App* app)
 {
     app->game.core_name[0] = '\0';
@@ -216,7 +223,9 @@ void update_settings_context(App* app)
             host_fs_stem(host->content_path, app->game.game_name, sizeof(app->game.game_name));
         }
     }
-    settings_set_context(&app->settings, app->game.core_name, app->game.game_name);
+    // The folder as the core options name it (core_options_store.h).
+    const char* folder = app->game.game_name[0] != '\0' ? content_folder_name(app) : "";
+    settings_set_context(&app->settings, app->game.core_name, app->game.game_name, folder);
 }
 
 void save_core_options(App* app)

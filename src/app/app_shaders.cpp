@@ -22,12 +22,13 @@
 
 // --- The stages -------------------------------------------------------------
 
-constexpr SettingLayer SHADER_LAYERS[3] = {SettingLayer::global, SettingLayer::core, SettingLayer::game};
+constexpr SettingLayer SHADER_LAYERS[SHADER_LAYER_COUNT] = {SettingLayer::global, SettingLayer::core, SettingLayer::folder,
+                                                           SettingLayer::game};
 
 // The preset setting as each layer holds it now (absent or a value).
-static void shader_layers_read(const App* app, bool set[3], std::string value[3])
+static void shader_layers_read(const App* app, bool set[SHADER_LAYER_COUNT], std::string value[SHADER_LAYER_COUNT])
 {
-    for (uint32_t i = 0; i < 3; i++)
+    for (uint32_t i = 0; i < SHADER_LAYER_COUNT; i++)
     {
         const char* text = settings_get_layer(&app->settings, SHADER_LAYERS[i], PICCOLO_VIDEO_SHADER_PRESET);
         set[i] = text != nullptr;
@@ -154,7 +155,7 @@ void update_shader_stages(App* app, ViewportFilter filter, bool original)
             // before the first change (the last preset that was fine).
             if (app->shaders.check.state == ShaderCheckState::idle)
             {
-                for (uint32_t i = 0; i < 3; i++)
+                for (uint32_t i = 0; i < SHADER_LAYER_COUNT; i++)
                 {
                     app->shaders.revert_set[i] = app->shaders.layer_set[i];
                     app->shaders.revert_value[i] = app->shaders.layer_value[i];
@@ -232,7 +233,7 @@ void shader_check_answer(App* app, ShaderCheckChoice choice)
     {
         return;
     }
-    for (uint32_t i = 0; i < 3; i++)
+    for (uint32_t i = 0; i < SHADER_LAYER_COUNT; i++)
     {
         if (app->shaders.revert_set[i])
         {

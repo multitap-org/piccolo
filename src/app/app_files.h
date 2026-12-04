@@ -96,6 +96,8 @@ void save_input_config(App* app);
 void build_settings_error_files(App* app);
 void save_settings(App* app);
 void update_settings_context(App* app);
+// The running content's folder, its name only ("": none).
+const char* content_folder_name(const App* app);
 void save_core_options(App* app);
 void save_after_options_windows(App* app);
 
