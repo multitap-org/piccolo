@@ -1,7 +1,8 @@
 #pragma once
 
-// LOAD GAME on a page (phones and consoles): big rows over the dark screen, the
-// core asked after the file (load_game_rules.h). file_picker_draw calls it.
+// LOAD GAME and CHOOSE FOLDER on a page (phones and consoles): big rows over the
+// dark screen. LOAD GAME asks for the core after the file (load_game_rules.h);
+// CHOOSE FOLDER has only folders and USE THIS FOLDER low on the screen. file_picker_draw calls it.
 
 #include <cstdint>
 

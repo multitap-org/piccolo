@@ -24,6 +24,10 @@ void load_game_cores_for(const CoreCatalog* catalog, const char* name, std::vect
 void load_game_archive_cores(const CoreCatalog* catalog, const char* name, std::vector<int32_t>* cores);
 // The usable cores that start without a game.
 void load_game_standalone(const CoreCatalog* catalog, std::vector<int32_t>* cores);
+// `path` with its start cut ("...OS/GAMES") so that it fits in `room`, whole when
+// it does: the folder's own name is always read. `measure(user, text)` is its width.
+typedef float (*LoadGameMeasure)(const void* user, const char* text);
+std::string load_game_path_end(const char* path, float room, LoadGameMeasure measure, const void* user);
 // How many files in an archive some core opens, and the one in `single` when
 // there's exactly one (else it's emptied).
 int32_t load_game_archive_files(const CoreCatalog* catalog, const std::vector<ArchiveEntry>* entries, std::string* single);

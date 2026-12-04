@@ -1,12 +1,15 @@
-// LOAD GAME on a page (load_game_page.h), in retroui's touch look. Retro pixels.
+// LOAD GAME and CHOOSE FOLDER on a page (load_game_page.h), in retroui's touch look. Retro pixels.
 
 #include "load_game_page.h"
+#include "load_game_rules.h"
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 #include <SDL3/SDL.h>   // SDL_GetTicks: the double tap
 
+#include "app_paths.h"
 #include "piccolo_text.h"
 #include "pixel_font_imgui.h"
 #include "retro_ui_controls.h"   // RETRO_UI_MODAL_DARK_ALPHA
@@ -19,12 +22,35 @@ constexpr float    MARGIN = 8.0f;
 constexpr float    GAP = 4.0f;
 constexpr float    ROW = TOUCH_ROW_ONE_LINE;
 constexpr float    SIDE_SHARE = 0.4f;        // sideways: the choices' column
+constexpr float    USE_UPRIGHT = 30.0f;      // USE THIS FOLDER on an upright screen
+constexpr float    CHOICE_SIDEWAYS = 30.0f;  // CHOOSE FOLDER: FOLDER and FILTER on a phone held sideways
 constexpr float    BAR_PAD = 4.0f;           // inside the bar at the bottom
 constexpr uint64_t DOUBLE_TAP_MS = 400;
 
 static bool upright(const TouchUi* ui)
 {
     return touch_ui_height(ui) > touch_ui_width(ui);
+}
+
+static bool choosing_folder(const FilePicker* picker)
+{
+    return picker->mode == FilePickerMode::folder;
+}
+
+static float text_width(const void* user, const char* text)
+{
+    return touch_ui_text_width(static_cast<const TouchUi*>(user), text, TouchText::normal);
+}
+
+// The end of `path` that fits in a row `width` wide (touch_ui_row's own room).
+static std::string path_in_row(const TouchUi* ui, const char* path, float width, bool opens)
+{
+    float room = width - TOUCH_ROW_PADDING * 1.5f;
+    if (opens)
+    {
+        room -= TOUCH_ROW_PADDING + touch_ui_text_width(ui, PIXEL_FONT_UTF8_ARROW_RIGHT, TouchText::normal);
+    }
+    return load_game_path_end(path, room, text_width, ui);
 }
 
 // The title's row, the only one with a background of its own (a phone's): its name, ◀ on a
@@ -226,12 +252,31 @@ static void draw_files(FilePicker* picker, const FilePickerState* state, LoadLis
             }
         }
     }
-    if (picker->shown_files.empty() && picker->shown_folders.empty())
+    if (choosing_folder(picker))
+    {
+        picker->folder_focused = list->focus.has;
+    }
+    else if (picker->shown_files.empty() && picker->shown_folders.empty())
     {
         touch_ui_text(&list->ui, list->x, list->y + GAP, piccolo_text(strings, Str::picker_nothing_here),
                       list->ui.palette.text_disabled, TouchText::normal);
         list_next(list, ROW);
     }
+}
+
+// A place of FOLDER's list; CHOOSE FOLDER's bar shows the path of the one with the focus.
+static bool place_row(FilePicker* picker, LoadList* list, const char* id, const char* name, const char* path)
+{
+    std::string shown = choosing_folder(picker) ? path_in_row(&list->ui, name, list->width - 4.0f, false) : std::string(name);
+    TouchRow row;
+    row.name = shown.c_str();
+    float y = list->y;
+    bool tapped = list_row(list, id, &row, ROW) == TouchRowTap::row;
+    if (list->focus.has && list->focus.y == y)
+    {
+        picker->place_focused = path;
+    }
+    return tapped;
 }
 
 // FOLDER's list: the game folders, HOME, the volumes.
@@ -241,28 +286,25 @@ static void draw_places(FilePicker* picker, const FilePickerState* state, LoadLi
     for (size_t i = 0; i < picker->game_folders.size(); i++)
     {
         std::snprintf(id, sizeof(id), "##place%u", static_cast<unsigned>(i));
-        TouchRow row;
-        row.name = picker->game_folders[i].c_str();
         focus_first(picker);
-        if (list_row(list, id, &row, ROW) == TouchRowTap::row)
+        const char* folder = picker->game_folders[i].c_str();
+        if (place_row(picker, list, id, folder, folder))
         {
             action->press = FilePickerPress::game_folder;
             action->index = static_cast<int32_t>(i);
         }
     }
-    TouchRow home;
-    home.name = piccolo_text(state->strings, Str::picker_home);
     focus_first(picker);
-    if (list_row(list, "##home", &home, ROW) == TouchRowTap::row)
+    const char* home = app_paths_home_folder();
+    if (place_row(picker, list, "##home", piccolo_text(state->strings, Str::picker_home), home != nullptr ? home : "/"))
     {
         action->press = FilePickerPress::home;
     }
     for (size_t i = 0; i < picker->volumes.size(); i++)
     {
         std::snprintf(id, sizeof(id), "##volume%u", static_cast<unsigned>(i));
-        TouchRow row;
-        row.name = picker->volumes[i].c_str();
-        if (list_row(list, id, &row, ROW) == TouchRowTap::row)
+        const char* volume = picker->volumes[i].c_str();
+        if (place_row(picker, list, id, volume, volume))
         {
             action->press = FilePickerPress::volume;
             action->index = static_cast<int32_t>(i);
@@ -306,33 +348,68 @@ static void draw_cores(FilePicker* picker, const FilePickerState* state, LoadLis
     }
 }
 
-// FOLDER, FILTER and SHOW ALL FILES, from `y`; `show_all_y`: where the last goes.
+// FOLDER and FILTER, from `y`, each `height` tall.
 static void draw_choices(const TouchUi* ui, FilePicker* picker, const FilePickerState* state, float x, float y, float width,
-                         float show_all_y, FilePickerAction* action)
+                         float height, FilePickerAction* action)
 {
     const Localization* strings = state->strings;
+    // LOAD GAME says the place we started in; CHOOSE FOLDER the folder that would be used.
+    std::string where = choosing_folder(picker) ? path_in_row(ui, picker->directory, width, true) : std::string(state->folder_preview);
     TouchRow folder;
     folder.name = piccolo_text(strings, Str::picker_folder);
-    folder.detail = state->folder_preview;
+    folder.detail = where.c_str();
     folder.opens = true;
     focus_first(picker);
-    if (touch_ui_row(ui, "##folder", x, y, width, TOUCH_ROW_TWO_LINES, &folder) == TouchRowTap::row)
+    if (touch_ui_row(ui, "##folder", x, y, width, height, &folder) == TouchRowTap::row)
     {
         action->press = FilePickerPress::places;
         action->volumes_opened = true;
     }
-    touch_ui_field(ui, "##filter", x, y + TOUCH_ROW_TWO_LINES + GAP, width, TOUCH_ROW_TWO_LINES,
-                   piccolo_text(strings, Str::picker_filter), piccolo_text(strings, Str::picker_filter_hint), picker->filter,
-                   sizeof(picker->filter));
+    touch_ui_field(ui, "##filter", x, y + height + GAP, width, height, piccolo_text(strings, Str::picker_filter),
+                   piccolo_text(strings, Str::picker_filter_hint), picker->filter, sizeof(picker->filter));
+}
+
+// LOAD GAME's last choice: SHOW ALL FILES. CHOOSE FOLDER's: USE THIS FOLDER.
+static void draw_last_choice(const TouchUi* ui, FilePicker* picker, const FilePickerState* state, float x, float y, float width,
+                             float height, FilePickerAction* action)
+{
+    if (choosing_folder(picker))
+    {
+        if (touch_ui_button(ui, "##use_folder", x, y, width, height, piccolo_text(state->strings, Str::picker_use_folder),
+                            TouchButton::primary, TouchText::normal))
+        {
+            action->press = FilePickerPress::use_folder;
+        }
+        return;
+    }
     TouchRow all;
-    all.name = piccolo_text(strings, Str::picker_show_all);
+    all.name = piccolo_text(state->strings, Str::picker_show_all);
     all.checkbox = true;
     all.checked = picker->show_all;
-    if (touch_ui_row(ui, "##show_all", x, show_all_y, width, ROW, &all) == TouchRowTap::row)
+    if (touch_ui_row(ui, "##show_all", x, y, width, height, &all) == TouchRowTap::row)
     {
         picker->show_all = !picker->show_all;
         action->press = FilePickerPress::show_all;
     }
+}
+
+// The bar's text ("" : no bar). CHOOSE FOLDER has it only on a console (a
+// phone says the path in FOLDER), where a place's whole path is read too.
+static const char* bar_text(const FilePicker* picker, const FilePickerState* state)
+{
+    if (choosing_folder(picker))
+    {
+        if (!retro_ui_console())
+        {
+            return "";
+        }
+        return picker->page == FilePickerPage::places ? picker->place_focused.c_str() : picker->directory;
+    }
+    if (picker->page == FilePickerPage::cores)
+    {
+        return picker->core_file.c_str();
+    }
+    return picker->page == FilePickerPage::files ? state->where : "";
 }
 
 void load_game_page_draw(FilePicker* picker, const FilePickerState* state, RetroUiFont* pixel_font, int32_t scale,
@@ -347,7 +424,8 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
     float height = touch_ui_height(&ui);
     touch_ui_rect(&ui, 0.0f, 0.0f, width + 1.0f, height + 1.0f, (ui.palette.panel_dark & 0x00FFFFFFu) | RETRO_UI_MODAL_DARK_ALPHA);
 
-    const char* title = piccolo_text(state->strings, Str::picker_title);
+    bool choosing = choosing_folder(picker);
+    const char* title = piccolo_text(state->strings, choosing ? Str::picker_folder_title : Str::picker_title);
     if (picker->page == FilePickerPage::cores)
     {
         title = piccolo_text(state->strings, Str::picker_core);
@@ -370,7 +448,7 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
     }
     float top = draw_header(&ui, title, !files, action) + GAP;
     float bottom = height;
-    const char* bar = picker->page == FilePickerPage::cores ? picker->core_file.c_str() : files ? state->where : "";
+    const char* bar = bar_text(picker, state);
     if (bar[0] != '\0')
     {
         float bar_tall = bar_height(&ui, bar);
@@ -381,18 +459,30 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
 
     float x = MARGIN;
     float list_width = width - 2.0f * MARGIN;
-    float choices = 2.0f * (TOUCH_ROW_TWO_LINES + GAP);
+    float choice = choosing && columns && !retro_ui_console() ? CHOICE_SIDEWAYS : TOUCH_ROW_TWO_LINES;
+    float choices = 2.0f * (choice + GAP);
     if (files && !columns)
     {
-        draw_choices(&ui, picker, state, x, top, list_width, bottom - ROW, action);
+        float last = choosing ? USE_UPRIGHT : ROW;
+        draw_choices(&ui, picker, state, x, top, list_width, choice, action);
+        if (!choosing)
+        {
+            draw_last_choice(&ui, picker, state, x, bottom - last, list_width, last, action);
+        }
         top += choices;
-        bottom -= ROW + GAP;
+        bottom -= last + GAP;
     }
     else if (files)
     {
         float side = std::floor(list_width * SIDE_SHARE);
         picker->columns.part = TouchColumnsPart::side;
-        draw_choices(&ui, picker, state, x, top, side, top + choices, action);
+        draw_choices(&ui, picker, state, x, top, side, choice, action);
+        draw_last_choice(&ui, picker, state, x, choosing ? bottom - ROW : top + choices, side, ROW, action);
+        if (choosing && picker->columns.count > 0)
+        {
+            // Left from any folder goes to USE THIS FOLDER, the one just drawn.
+            picker->columns.side_focused = picker->columns.spots[picker->columns.count - 1].id;
+        }
         picker->columns.part = TouchColumnsPart::list;
         x += side + MARGIN;
         list_width -= side + MARGIN;
@@ -413,5 +503,9 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
         break;
     }
     list_end(&list, &ui, picker);
+    if (files && choosing && !columns)
+    {
+        draw_last_choice(&ui, picker, state, x, bottom + GAP, list_width, USE_UPRIGHT, action);   // under the folders
+    }
     touch_ui_end_screen();
 }

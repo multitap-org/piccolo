@@ -84,3 +84,18 @@ int32_t load_game_archive_files(const CoreCatalog* catalog, const std::vector<Ar
     }
     return count;
 }
+
+std::string load_game_path_end(const char* path, float room, LoadGameMeasure measure, const void* user)
+{
+    std::string shown = path;
+    while (*path != '\0' && measure(user, shown.c_str()) > room)
+    {
+        path++;
+        while ((static_cast<unsigned char>(*path) & 0xC0u) == 0x80u)   // a whole UTF-8 letter
+        {
+            path++;
+        }
+        shown = std::string("...") + path;
+    }
+    return shown;
+}

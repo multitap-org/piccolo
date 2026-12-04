@@ -597,6 +597,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->facts.no_shader = state->place == ButtonGuidePlace::quick_menu && quick_menu_up(app) &&
                              app->modes.quick_menu.preset_focused;
     state->facts.page_up = ui_top_has_page(app);
+    state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
     state->facts.tabs = ui_top_has_tabs(app);
     state->facts.over = app->ui.count > 1;
     if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)

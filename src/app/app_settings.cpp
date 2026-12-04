@@ -82,6 +82,10 @@ static void choose_folder_start(App* app, const char* key)
     }
     app->settings_state.choose_folder_key = key;
     file_picker_open_folder(&app->settings_state.picker, start, &game_folders);
+    if (app->phone_ui)
+    {
+        file_picker_on_page(&app->settings_state.picker);
+    }
 }
 
 static bool is_game_folder_key(const char* key, uint32_t* slot)

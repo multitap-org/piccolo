@@ -234,6 +234,7 @@ static bool layer_has_page(const App* app, UiLayer layer)
         case UiLayer::quick_menu:
             return quick_menu_has_back(&app->modes.quick_menu);
         case UiLayer::load_game:
+        case UiLayer::choose_folder:
             return file_picker_has_back(&app->settings_state.picker);
         case UiLayer::image_settings:
             return adjust_panel_takes_back(&app->settings_state.settings_window.image);
@@ -260,6 +261,7 @@ static bool layer_page_up(App* app, UiLayer layer)
         case UiLayer::quick_menu:
             return quick_menu_back(&app->modes.quick_menu);
         case UiLayer::load_game:
+        case UiLayer::choose_folder:
             return file_picker_back(&app->settings_state.picker);   // up a folder, or out of a list
         case UiLayer::image_settings:
         case UiLayer::shader_params:
@@ -627,6 +629,15 @@ static bool close_top(App* app)
     return true;
 }
 
+// LOAD GAME and CHOOSE FOLDER: Escape and Android's back button close them at
+// once, whatever the folder (Andrés, 2026-12-04); a tap of the pad's B still
+// goes up a folder.
+static bool keys_close_at_once(const App* app)
+{
+    UiLayer top = ui_top(&app->ui);
+    return top == UiLayer::load_game || top == UiLayer::choose_folder;
+}
+
 // Returns false when nothing was there for it.
 static bool do_back(App* app, UiBack back, bool close_only)
 {
@@ -649,7 +660,7 @@ static bool do_back(App* app, UiBack back, bool close_only)
             }
             return true;
         case UiBack::top:
-            return (!close_only && ui_top_page_up(app)) || close_top(app);
+            return (!close_only && !keys_close_at_once(app) && ui_top_page_up(app)) || close_top(app);
         case UiBack::open_quick_menu:
             app_open_quick_menu(app);
             return true;
@@ -657,7 +668,7 @@ static bool do_back(App* app, UiBack back, bool close_only)
     return false;
 }
 
-// Escape: up a page, else the top closes, at once.
+// Escape: up a page (not in LOAD GAME or CHOOSE FOLDER), else the top closes, at once.
 void ui_do_back(App* app)
 {
     do_back(app, ui_back(&app->ui, false, false), false);   // (a list gets Escape itself)
