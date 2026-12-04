@@ -7,6 +7,7 @@
 #include "port_indicators.h"
 
 #include "app_shell.h"
+#include "net_window.h"
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
@@ -15,12 +16,13 @@
 // State
 
 void guest_window_state(GuestWindowState* state, const NetAccess* access, const InputNet* input_net,
-                        const InputSystem* input, bool game, bool network_enabled, bool internet,
+                        const InputSystem* input, bool game, bool network_enabled, uint16_t port, bool internet,
                         const Localization* strings)
 {
     state->strings = strings;
     state->network = access != nullptr;
     state->network_enabled = network_enabled;
+    net_window_off_text(strings, true, port, state->listen_failed, sizeof(state->listen_failed));
     state->game = game;
     state->internet = internet;
     if (access == nullptr)
@@ -137,7 +139,8 @@ const char* guest_window_create_blocked(const GuestSession* session, const Guest
     const Localization* strings = state->strings;
     if (!state->network)
     {
-        return piccolo_text(strings, Str::net_off);
+        // On but not running: the port couldn't be opened, which OFF hid.
+        return state->network_enabled ? state->listen_failed : piccolo_text(strings, Str::net_off);
     }
     if (!state->game || session->title[0] == '\0')
     {

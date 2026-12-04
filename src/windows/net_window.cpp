@@ -45,15 +45,27 @@ static NetWindowDevice* device_of(NetWindowState* state, const uint8_t* key)
     return nullptr;
 }
 
+void net_window_off_text(const Localization* strings, bool enabled, uint16_t port, char* out, size_t capacity)
+{
+    if (!enabled)
+    {
+        std::snprintf(out, capacity, "%s", piccolo_text(strings, Str::net_off));
+        return;
+    }
+    std::snprintf(out, capacity, "%s %u", piccolo_text(strings, Str::net_listen_failed), static_cast<unsigned>(port));
+}
+
 void net_window_state(NetWindowState* state, const Settings* settings, const Localization* strings,
-                      const NetAccess* access, const NetShareLinkStatus* link, bool listen_failed,
+                      const NetAccess* access, const NetShareLinkStatus* link, uint16_t listen_failed_port,
+                      uint16_t discovery_failed_port,
                       const char* this_device, const std::vector<NetSpeedSummary>* speed, bool internet,
                       NetCaps offers, NetCaps uses)
 {
     state->settings = settings;
     state->strings = strings;
     state->network = access != nullptr;
-    state->listen_failed = listen_failed;
+    state->listen_failed_port = listen_failed_port;
+    state->discovery_failed_port = discovery_failed_port;
     state->this_device = this_device;
     state->internet = internet;
     state->beacon = NetBeaconStatus::off;
@@ -664,10 +676,20 @@ static void draw_devices(NetWindow* window, const NetWindowState* state, NetWind
     {
         if (!state->identity_unreadable)
         {
-            retro_ui_dim_text(piccolo_text(strings, state->listen_failed ? Str::net_listen_failed : Str::net_off),
-                              nullptr);
+            char off[128];
+            net_window_off_text(strings, state->listen_failed_port != 0, state->listen_failed_port, off, sizeof(off));
+            retro_ui_dim_text(off, nullptr);
         }
         return;
+    }
+    if (state->discovery_failed_port != 0)
+    {
+        // The rest works (connections, the beacon, devices that know the
+        // address): only asking on this network doesn't find this one.
+        char line[160];
+        std::snprintf(line, sizeof(line), "%s %u", piccolo_text(strings, Str::net_discovery_failed),
+                      static_cast<unsigned>(state->discovery_failed_port));
+        retro_ui_text_wrapped(line);
     }
     if (state->devices_unreadable)
     {

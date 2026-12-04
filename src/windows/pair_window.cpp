@@ -6,6 +6,7 @@
 
 #include "hud_view.h"
 #include "net_access.h"
+#include "net_window.h"
 #include "pairing.h"
 #include "piccolo_text.h"
 #include "remap_prompt.h"
@@ -140,12 +141,13 @@ void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* conn
 }
 
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
-                       bool network, bool network_enabled, bool internet, bool devices_unreadable)
+                       bool network, bool network_enabled, uint16_t port, bool internet, bool devices_unreadable)
 {
     state->strings = strings;
     state->link = link;
     state->network = network;
     state->network_enabled = network_enabled;
+    state->port = port;
     state->internet = internet;
     state->devices_unreadable = devices_unreadable;
 }
@@ -386,7 +388,9 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
         action->request_peer = offer->request_peer;
         // Off: ENABLE NETWORK, for this run only (the setting stays as saved).
         // On but not running: the port couldn't be opened.
-        retro_ui_dim_text(piccolo_text(strings, state->network_enabled ? Str::net_listen_failed : Str::net_off), nullptr);
+        char off[128];
+        net_window_off_text(strings, state->network_enabled, state->port, off, sizeof(off));
+        retro_ui_dim_text(off, nullptr);
         if (!state->network_enabled)
         {
             add_button(buttons, "enable_network", piccolo_text(strings, Str::net_enable_network),

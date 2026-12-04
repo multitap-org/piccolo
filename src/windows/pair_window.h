@@ -125,6 +125,7 @@ struct PairWindowState
     const NetShareLinkStatus* link = nullptr;   // nullptr: FILE TRANSFER's connection couldn't start
     bool                      network = false;  // the NetAccess runs (GENERATE PAIRING CODE works)
     bool                      network_enabled = false;   // ENABLE NETWORKING (or its switch): else ENABLE NETWORK is offered
+    uint16_t                  port = 0;         // the port networking listens on, or tried (LISTEN FAILED says it)
     bool                      internet = false; // the beacon is on: our code waits there too (else ENABLE INTERNET DISCOVERY)
     bool                      devices_unreadable = false;   // the paired devices' file couldn't be read: pairings won't be saved
     NetCaps                   offers = NET_CAPS_ALL;   // what this piccolo offers
@@ -181,7 +182,7 @@ void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* conn
 // `network_enabled`: ENABLE NETWORKING is on (its setting or this run's
 // switch: when off, ENABLE NETWORK is offered); `internet`: the beacon is on.
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
-                       bool network, bool network_enabled, bool internet, bool devices_unreadable);
+                       bool network, bool network_enabled, uint16_t port, bool internet, bool devices_unreadable);
 // Draws from the Pairing without writing it: ticks changed in the window
 // come back in `action`.
 void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWindowState* state,

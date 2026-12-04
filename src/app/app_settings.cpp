@@ -329,7 +329,8 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         net_service_lock(&app->net_service);
     }
     NetAccess* network_access = app->net.running ? &app->net_service.access : nullptr;
-    net_window_state(&view->network, &app->settings, &app->strings, network_access, link, app->net.listen_failed,
+    net_window_state(&view->network, &app->settings, &app->strings, network_access, link, net_listen_failed_port(app),
+                     net_discovery_failed_port(app),
                      app->net.fingerprint, &app->remote.speed_results,
                      net_internet_now(app),   // (ENABLE INTERNET DISCOVERY's switch counts)
                      net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));

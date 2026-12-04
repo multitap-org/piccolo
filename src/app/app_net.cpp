@@ -90,12 +90,14 @@ static void net_start(App* app)
         app->net.net_remote_ready = net_remote_init(&app->net.net_remote, &app->settings);
     }
     std::string devices_path = app->paths.settings + "/" + NET_DEVICES_FILE;
+    app->net_service.discovery_port = NET_DISCOVERY_PORT;   // the same on every device, shared (net_host.h)
     if (!net_service_start(&app->net_service, app->net.port, net_device_info(app), &app->net.identity,
                            devices_path.c_str()))
     {
         return;
     }
     app->net.listen_failed = false;
+    app->net.discovery_failed = app->net_service.discovery_failed;
     app->net.running = true;
     app->net.beacon_applied.clear();   // a new service: net_update hands it the beacon again
     app->net.share_set = false;        // and its shared folders
@@ -222,6 +224,19 @@ bool net_internet_now(const App* app)
 {
     return PICCOLO_BROWSER ||
            session_switch_effective(&app->net.internet_switch, settings_get_bool(&app->settings, PICCOLO_NET_INTERNET));
+}
+
+// The port networking couldn't listen on (LISTEN FAILED ON PORT n in SETTINGS
+// and QUICK MENU), 0 when it didn't fail.
+uint16_t net_listen_failed_port(const App* app)
+{
+    return app->net.listen_failed && !app->net.running ? app->net.port : 0;
+}
+
+// LAN discovery's port when it couldn't be opened (the rest runs), else 0.
+uint16_t net_discovery_failed_port(const App* app)
+{
+    return app->net.running && app->net.discovery_failed ? NET_DISCOVERY_PORT : 0;
 }
 
 // --- Once per loop ----------------------------------------------------------

@@ -9,6 +9,7 @@
 
 #include "guest_session.h"
 #include "net_caps_ui.h"
+#include "net_window.h"
 #include "piccolo_text.h"
 #include "pixel_font.h"
 #include "quick_menu_parts.h"
@@ -344,7 +345,9 @@ static float draw_generate(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     PairWindowAction* press = &action->pair;
     if (!pair->network)
     {
-        y = dim(ui, piccolo_text(strings, pair->network_enabled ? Str::net_listen_failed : Str::net_off), x, width, y);
+        char off[128];
+        net_window_off_text(strings, pair->network_enabled, pair->port, off, sizeof(off));   // LISTEN FAILED ON PORT n
+        y = dim(ui, off, x, width, y);
         if (!pair->network_enabled && button(ui, menu, frame, "##enable", piccolo_text(strings, Str::net_enable_network), nullptr,
                                              true, true, TouchButton::normal, x, width, &y))
         {
