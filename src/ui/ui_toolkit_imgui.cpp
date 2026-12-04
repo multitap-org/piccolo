@@ -9,7 +9,7 @@
 
 #include "pixel_font_imgui.h"
 #include "retro_ui.h"
-#include "touch_ui.h"   // touch_ui_scale_for
+#include "touch_ui.h"   // touch_ui_scale_with_offset
 
 static std::string g_layout_file;   // ImGui keeps a pointer to it
 
@@ -48,9 +48,9 @@ int32_t ui_toolkit_scale_with_offset(int32_t automatic, int32_t offset)
     return retro_ui_scale_with_offset(automatic, offset);
 }
 
-int32_t ui_toolkit_scale_for_phone(float width, float height)
+int32_t ui_toolkit_scale_for_phone(float width, float height, int32_t offset)
 {
-    return touch_ui_scale_for(width, height);
+    return touch_ui_scale_with_offset(width, height, offset);
 }
 
 void ui_toolkit_set_phone(bool on)

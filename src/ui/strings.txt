@@ -1564,3 +1564,6 @@ map_cancel_help = CANCELS THE WHOLE MAPPING. NO CHANGES ARE KEPT.
 map_skip_help = SKIPS THIS BUTTON OR AXIS.
 map_reset_help = STARTS THIS STEP OVER.
 map_back_help = GOES BACK TO THE PREVIOUS BUTTON OR AXIS.
+
+# The loading screen (first start after an install or update: loading_screen.h)
+loading_preparing_files = PREPARING FILES…

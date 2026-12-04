@@ -29,7 +29,7 @@ int32_t ui_toolkit_scale_for_screen(float width, float height);
 int32_t ui_toolkit_scale_with_offset(int32_t automatic, int32_t offset);
 // The phone UI's scale (touch sized, as piccoletto's): the short side holds
 // about 195 retro pixels.
-int32_t ui_toolkit_scale_for_phone(float width, float height);
+int32_t ui_toolkit_scale_for_phone(float width, float height, int32_t offset);
 
 // The phone UI on or off (PICCOLO_MOBILE, --mobile): every window becomes a
 // full-screen page (retroui's page mode). Before the frame's first window.

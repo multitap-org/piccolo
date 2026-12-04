@@ -6012,3 +6012,7 @@ msgstr "Expulsa o bloquea a este invitado."
 msgctxt "quick_menu_stop_help"
 msgid "Ends it for every guest."
 msgstr "Termina para todos los invitados."
+
+msgctxt "loading_preparing_files"
+msgid "PREPARING FILES…"
+msgstr "PREPARANDO ARCHIVOS…"

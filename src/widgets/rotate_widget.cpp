@@ -4,7 +4,6 @@
 #include "retro_ui.h"
 #include "touch_header.h"
 #include "touch_ui.h"
-#include "ui_toolkit.h"
 
 // --- State ------------------------------------------------------------------
 
@@ -40,18 +39,15 @@ void rotate_widget_hide(RotateWidget* widget)
 
 // --- Drawing ----------------------------------------------------------------
 
-bool rotate_widget_draw(HudChip* chip, RetroUiFont* pixel_font, const char* id, uint64_t now_ms)
+bool rotate_widget_draw(HudChip* chip, RetroUiFont* pixel_font, int32_t scale, const char* id, uint64_t now_ms)
 {
     if (!hud_chip_update(chip, now_ms))
     {
         return false;   // no overlay at all while it's hidden
     }
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     TouchUi ui;
     ui.font = pixel_font;
-    ui.scale = touch_ui_scale_for(screen_width, screen_height);
+    ui.scale = scale;
     ui.palette = *retro_ui_palette();
     touch_ui_begin_overlay(&ui, id);
     // Where HOME's ROTATE is (the header's right icon).
