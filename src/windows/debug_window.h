@@ -197,6 +197,7 @@ enum class DebugWindowPress
     continue_vertical,    // ... a vertical (3:4) game in the card
     continue_phone,       // ... the phone's HOME card
     continue_real,        // the real card again (or none)
+    continue_window,      // RECENT GAMES, the desktop's window (the fake cards above show in it while it's open)
 };
 
 struct DebugWindowAction

@@ -218,6 +218,14 @@ msgctxt "continue_recent"
 msgid "RECENT"
 msgstr "RECIENTES"
 
+msgctxt "continue_window_title"
+msgid "RECENT GAMES"
+msgstr "JUEGOS RECIENTES"
+
+msgctxt "continue_window_cancel"
+msgid "CANCEL"
+msgstr "CANCELAR"
+
 msgctxt "continue_short_today"
 msgid "TODAY"
 msgstr "HOY"

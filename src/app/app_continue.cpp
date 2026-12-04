@@ -11,6 +11,7 @@
 
 #include "continue_card.h"
 #include "continue_panel.h"
+#include "continue_window.h"
 #include "debug_preview.h"
 #include "file_picker.h"
 #include "mobile_home.h"
@@ -25,16 +26,26 @@
 
 // ---------------------------------------------------------------------------
 // The CONTINUE card (continue_panel.h): the last game closed. On the phone,
-// part of HOME. On the desktop (Andrés, 2026-11-30) a panel on the empty
-// screen only once RECENT > SHOW RECENTS opened it: behind every window,
-// it takes the keys while nothing is open over it; Esc / back closes it
-// (the last in Esc's chain), and so does a game starting.
+// part of HOME. On a console / TV (Andrés, 2026-11-30) a panel on the empty
+// screen once RECENT > SHOW RECENTS opened it: behind every window, it takes
+// the keys while nothing is open over it; Esc / back closes it (the last in
+// Esc's chain), and so does a game starting. On the desktop (2026-12-04,
+// "Desktop keeps windows") SHOW RECENTS opens the RECENT GAMES window
+// instead (continue_window.h), with the same card; a game starting closes it.
 // ---------------------------------------------------------------------------
 
-static bool continue_card_wanted(const App* app)
+// The panel (or the phone's card) may show: the phone's HOME, or SHOW
+// RECENTS opened it on a console / TV.
+static bool continue_panel_wanted(const App* app)
 {
     return (app->phone_ui || app->continue_panel.opened) && !game_running(app) && ui_menu_shown(&app->ui) &&
            !app->input_state.onscreen_pad.editor.active;
+}
+
+// The card's files and pictures are needed: the panel, or the desktop's window.
+static bool continue_card_wanted(const App* app)
+{
+    return continue_panel_wanted(app) || (app->continue_window.open && !game_running(app));
 }
 
 // Shown at all this frame (the real one has a card to show; a fake one
@@ -45,7 +56,7 @@ static bool continue_card_shown(const App* app)
     {
         return true;
     }
-    return continue_card_wanted(app) && continue_panel_choice(&app->continue_panel).kind != ContinueKind::none;
+    return continue_panel_wanted(app) && continue_panel_choice(&app->continue_panel).kind != ContinueKind::none;
 }
 
 // Nothing open over it: its first button is highlighted and takes ACCEPT (Enter).
@@ -114,6 +125,7 @@ void continue_card_update(App* app, const UiView* view)
     if (game_running(app) || app->game.has_pending_start)
     {
         panel->opened = false;   // back to the menu when the game closes, not to the card
+        continue_window_close(&app->continue_window);
     }
     const ContinueRecord* record = continue_panel_record(panel, &app->files.continue_records);
     ContinueViewCard card = {};
@@ -161,6 +173,15 @@ void continue_card_update(App* app, const UiView* view)
         width *= scale;
         height *= scale;
     }
+    else if (app->continue_window.open)
+    {
+        // The desktop's window (continue_window.h): its picture box and tiles.
+        float scale = static_cast<float>(app->ui_scale);
+        continue_view_picture_size(card.aspect_width, card.aspect_height, CONTINUE_WINDOW_PICTURE_WIDTH * scale,
+                                   CONTINUE_WINDOW_PICTURE_HEIGHT * scale, &width, &height);
+        tile_width = CONTINUE_WINDOW_TILE_WIDTH * scale;
+        tile_height = CONTINUE_WINDOW_TILE_HEIGHT * scale;
+    }
     else
     {
         // The sizes the panel will be drawn at (ui.cpp, the same call). It
@@ -179,13 +200,17 @@ void continue_card_update(App* app, const UiView* view)
                           SDL_GetTicks());
 }
 
-// The desktop's panel, or the card on the phone's HOME (or a fake one).
+// The console's / TV's panel, the card on the phone's HOME, the desktop's
+// window (or a fake one: in the window while it's open, else as the panel).
 void continue_card_view(const App* app, UiView* view)
 {
     bool fake = app->continue_panel.preview != ContinuePreview::none;
+    bool window = app->continue_window.open;
     bool real = !fake && continue_card_shown(app);
-    view->continue_card.shown = fake || (real && !app->phone_ui);
-    if (!fake && !real)
+    view->continue_card.shown = (fake && !window) || (real && !app->phone_ui);
+    view->continue_window.strings = &app->strings;
+    view->continue_window.card = window ? &view->continue_card.card : nullptr;
+    if (!fake && !real && !window)
     {
         return;
     }

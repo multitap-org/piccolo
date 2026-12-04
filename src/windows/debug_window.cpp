@@ -141,6 +141,7 @@ static void draw_continue_card(DebugWindowAction* action)
     press(action, retro_ui_button("PHONE (HOME card)"), DebugWindowPress::continue_phone);
     retro_ui_same_line();
     press(action, retro_ui_button("REAL CARD"), DebugWindowPress::continue_real);
+    press(action, retro_ui_button("RECENT GAMES WINDOW"), DebugWindowPress::continue_window);
     retro_ui_dim_text("Drawn behind the windows: close this one to see it active; its shelf has fake games (tiles swap into the card).", nullptr);
 }
 

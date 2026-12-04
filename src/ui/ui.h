@@ -16,6 +16,7 @@
 #include <string>
 
 #include "about_window.h"
+#include "continue_window.h"
 #include "button_guide_bar.h"
 #include "core_config_window.h"
 #include "continue_panel.h"
@@ -148,6 +149,7 @@ struct UiView
     DebugWindowState        debug = {};
     DebugPreviewView        preview = {};   // the debug window's preview of a window, if any
     AboutWindowState        about = {};
+    ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
     bool                    fps_shown = false;
     const FpsMeter*         fps_meter = nullptr;
     double                  fps_target = 0.0;
@@ -185,6 +187,7 @@ struct UiWindows
     MapWindow*         map = nullptr;
     TextInputWindow*   text_input = nullptr;
     AboutWindow*       about = nullptr;
+    ContinueWindow*    continue_window = nullptr;
     DebugPreviews*     previews = nullptr;   // the debug window's fake windows
 };
 
@@ -221,6 +224,7 @@ struct UiActions
     DebugWindowAction        debug = {};
     DebugPreviewActions      preview = {};
     AboutWindowAction        about = {};
+    ContinueWindowAction     continue_window = {};
 };
 
 // All the frame's drawing, back to front: the game, the menu snow, the touch
