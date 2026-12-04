@@ -176,7 +176,11 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         break;
     case ButtonGuidePlace::menu_bar:
-        add_key(items, &count, names->accept, ButtonGuideWord::open, false);
+        add_key(items, &count, names->accept,
+                facts->row    ? ButtonGuideWord::pick
+                : facts->home ? ButtonGuideWord::ok
+                              : ButtonGuideWord::open,
+                false);
         break;
     case ButtonGuidePlace::menu_bar_game:
         add_key(items, &count, names->accept, ButtonGuideWord::open, false);

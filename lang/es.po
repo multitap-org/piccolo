@@ -218,6 +218,10 @@ msgctxt "continue_hint_enter"
 msgid "A / ENTER:"
 msgstr "A / ENTER:"
 
+msgctxt "continue_hint_hold_enter"
+msgid "HOLD A / ENTER:"
+msgstr "MANTÉN A / ENTER:"
+
 msgctxt "continue_hint_games"
 msgid "▼: OTHER GAMES"
 msgstr "▼: OTROS JUEGOS"
@@ -302,9 +306,17 @@ msgctxt "continue_why_missing"
 msgid "ITS AUTOMATIC STATE IS GONE: THE GAME STARTS FROM THE BEGINNING."
 msgstr "SU ESTADO AUTOMÁTICO YA NO ESTÁ: EL JUEGO EMPIEZA DESDE EL PRINCIPIO."
 
+msgctxt "continue_why_no_record"
+msgid "NO SAVED STATE: THE GAME STARTS FROM THE BEGINNING."
+msgstr "SIN ESTADO GUARDADO: EL JUEGO EMPIEZA DESDE EL PRINCIPIO."
+
 msgctxt "continue_why_newer_save"
-msgid "ITS SAVE FILE IS NEWER THAN THIS POINT (COPIED, OR PLAYED ELSEWHERE). RESUMING GOES BACK TO BEFORE THAT SAVE."
-msgstr "SU PARTIDA GUARDADA ES MÁS NUEVA QUE ESTE PUNTO (COPIADA, O JUGADA EN OTRO LADO). CONTINUAR VUELVE A ANTES DE ESA PARTIDA."
+msgid "IN-GAME SAVE DATA IS NEWER THAN THIS RESUME POINT. RESUMING WILL USUALLY OVERWRITE THE IN-GAME SAVE."
+msgstr "LA PARTIDA DEL JUEGO ES MÁS NUEVA QUE ESTE PUNTO. CONTINUAR SUELE SOBRESCRIBIRLA."
+
+msgctxt "continue_hold_to_resume"
+msgid "HOLD TO RESUME."
+msgstr "MANTÉN PARA CONTINUAR."
 
 msgctxt "picker_title"
 msgid "LOAD GAME"

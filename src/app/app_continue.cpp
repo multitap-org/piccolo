@@ -92,10 +92,23 @@ void continue_card_choose(App* app, uint32_t tile)
     continue_panel_choose(&app->continue_panel, tile);
 }
 
+// The same for a game of the phone's HOME list, by its position in the order.
+void continue_card_choose_position(App* app, size_t position)
+{
+    if (app->continue_panel.preview == ContinuePreview::none)
+    {
+        continue_panel_choose_position(&app->continue_panel, position);
+    }
+}
+
 // Before the view: the files and the picture, scaled for its size on screen.
 void continue_card_update(App* app, const UiView* view)
 {
     ContinuePanel* panel = &app->continue_panel;
+    if (app->phone_ui && game_running(app) && panel->preview == ContinuePreview::none)
+    {
+        continue_panel_reset_order(panel);   // HOME comes back with the game just played in the card
+    }
     const ContinueRecord* record = continue_panel_record(panel, &app->files.continue_records);
     ContinueViewCard card = {};
     card.aspect_width = record->aspect_width;
@@ -183,11 +196,11 @@ void continue_card_view(const App* app, UiView* view)
     now.minute = date.minute;
     continue_panel_state(&view->continue_card, &app->continue_panel, &app->files.continue_records, &app->strings, &now, continue_card_active(app),
                          app->phone_ui);
-    // The phone's HOME shows a card only for a game with a record (a game
-    // without one is just in its list).
-    if (real && app->phone_ui && view->mobile_home.home_shown && continue_panel_card_has_record(&app->continue_panel, &app->files.continue_records))
+    if (real && app->phone_ui && view->mobile_home.home_shown &&
+        app->continue_panel.order.size() == static_cast<size_t>(view->mobile_home.game_count))
     {
         view->continue_card.card.hint = "";   // the phone shows no keys
+        view->mobile_home.order = app->continue_panel.order.data();
         view->mobile_home.card = &view->continue_card.card;
     }
 }

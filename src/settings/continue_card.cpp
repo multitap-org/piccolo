@@ -307,13 +307,11 @@ ContinueChoice continue_card_pick(const ContinueRecord* record, bool matches, co
         choice.reason = ContinueReason::state_missing;
         return choice;
     }
-    // A state carries the game's save RAM: resuming would bring the older
-    // save back, so START (keeping the newer save) comes first.
+    // A state carries the game's save RAM: resuming brings the older save
+    // back, so RESUME must be held and the card says why.
     if (files->save_modified > files->state_modified + CONTINUE_SAVE_GRACE_SECONDS)
     {
-        choice.kind = ContinueKind::start_or_resume;
         choice.reason = ContinueReason::newer_save;
-        return choice;
     }
     choice.kind = ContinueKind::resume;
     return choice;

@@ -3,6 +3,8 @@
 
 #include "debug_preview.h"
 
+#include "continue_card.h"   // continue_order_*
+
 #include <cstring>
 
 #include "net_caps_ui.h"
@@ -749,6 +751,7 @@ static void show_load(DebugPreviews* previews, DebugPreview which)
 
 void debug_preview_show(DebugPreviews* previews, DebugPreview which)
 {
+    continue_order_reset(&previews->phone_order, sizeof(PREVIEW_GAMES) / sizeof(PREVIEW_GAMES[0]));
     previews->image_open = is_image(which);
     previews->image = AdjustPanel{};
     previews->params = ParamsWindow{};
@@ -947,6 +950,33 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         phone->game_count = previews->shown == DebugPreview::phone_home
                                 ? static_cast<int32_t>(sizeof(PREVIEW_GAMES) / sizeof(PREVIEW_GAMES[0]))
                                 : 0;
+        if (phone->game_count > 0)
+        {
+            // The last one has no state: START and why. The second's save is newer: RESUME, held.
+            uint32_t game = previews->phone_order[0];
+            bool start = game + 1 == static_cast<uint32_t>(phone->game_count);
+            ContinueViewCard* card = &view->phone_card;
+            card->game = PREVIEW_GAMES[game].name;
+            card->core = PREVIEW_GAMES[game].core;
+            bool newer = game == 1;
+            card->reason = start ? piccolo_text(strings, Str::continue_why_off) : "";
+            if (newer)
+            {
+                std::snprintf(view->phone_reason, sizeof(view->phone_reason), "%s %s",
+                              piccolo_text(strings, Str::continue_why_newer_save),
+                              piccolo_text(strings, Str::continue_hold_to_resume));
+                card->reason = view->phone_reason;
+            }
+            card->first_hold_seconds = newer ? static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f : 0.0f;
+            card->first_label = piccolo_text(strings, start ? Str::continue_start : Str::continue_resume);
+            card->second_label = start ? "" : piccolo_text(strings, Str::continue_restart);
+            card->first = start ? ContinueViewButton::start : ContinueViewButton::resume;
+            card->second = start ? ContinueViewButton::none : ContinueViewButton::start;
+            phone->order = previews->phone_order.data();
+            phone->card = card;
+            phone->keys = true;
+            phone->front = true;
+        }
         phone->menus = menus;
         phone->menu_count = menu_count;
     }
@@ -1183,6 +1213,10 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     if (is_phone(previews->shown))
     {
         mobile_home_apply(&previews->phone, &actions->phone);
+        if (actions->phone.chosen >= 0)
+        {
+            continue_order_select(&previews->phone_order, static_cast<size_t>(actions->phone.chosen));
+        }
     }
     if (is_phone(previews->shown) && actions->phone.open_menu)
     {
@@ -1196,7 +1230,8 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // The DVR's: RESUME GAME or FORK FROM HERE touched ends it; the rest is ignored.
     closed = closed || (is_phone_dvr(previews->shown) && actions->dvr.held != DvrViewAction::none);
     closed = closed || (is_phone(previews->shown) &&
-                        (actions->phone.close_menu || actions->phone.picked != RETRO_UI_MENU_NONE || actions->phone.rotate));
+                        (actions->phone.close_menu || actions->phone.picked != RETRO_UI_MENU_NONE || actions->phone.rotate ||
+                         actions->phone.continue_pressed != ContinueViewButton::none));
     if (closed)
     {
         debug_preview_end(previews);

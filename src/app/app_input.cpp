@@ -221,7 +221,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     }
     // The CONTINUE card, while nothing covers it: the directions move its
     // focus (buttons, the shelf's tiles or the list's rows), A / Enter presses
-    // the button or chooses the tile that has it.
+    // the button (RESUME over a newer save: held) or chooses the tile that has it.
     if (bar_alone && !app->phone_ui && frame->joined_port == INPUT_NO_PORT && !ui_toolkit_wants_text() &&
         continue_card_active(app) && app->continue_panel.preview != ContinuePreview::phone)
     {
@@ -242,7 +242,15 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         {
             continue_panel_key(panel, ContinueKey::right);
         }
-        if (frame->pressed[static_cast<uint32_t>(InputAction::ui_accept)])
+        uint32_t accept = static_cast<uint32_t>(InputAction::ui_accept);
+        bool holds = continue_panel_focused_holds(panel);
+        // (It starts with a press on it, not with a key held since before.)
+        bool held = holds && frame->held[accept] && (frame->pressed[accept] || panel->hold.since_ms != 0);
+        if (input_hold_update(&panel->hold, held, SDL_GetTicks(), INPUT_LONG_PRESS_MS))
+        {
+            continue_card_press(app, ContinueViewButton::resume);
+        }
+        if (frame->pressed[accept] && !holds)
         {
             if (panel->focus_tile >= 0)
             {
@@ -253,6 +261,10 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
                 continue_card_press(app, continue_panel_focused_button(panel));
             }
         }
+    }
+    else
+    {
+        input_hold_reset(&app->continue_panel.hold);
     }
 }
 
@@ -565,6 +577,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                        : game_running(app) ? ButtonGuidePlace::menu_bar_game
                                            : ButtonGuidePlace::menu_bar;
     }
+    state->facts.home = app->phone_ui;
+    state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;
     state->facts.page_up = ui_top_has_page(app);
     state->facts.tabs = ui_top_has_tabs(app);
     state->facts.over = app->ui.count > 1;

@@ -81,6 +81,8 @@ struct ButtonGuideFacts
     bool tabs = false;      // the page buttons change tabs
     bool original = false;  // IMAGE SETTINGS: HOLD ORIGINAL is there
     bool reset_all = false; // ... on RESET ALL, which is held
+    bool row = false;       // menu_bar: the phone's HOME, the focus on a game of its list
+    bool home = false;      // ...: the phone's HOME, no menu bar
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
 };
 
