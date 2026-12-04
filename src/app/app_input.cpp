@@ -315,7 +315,8 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         guide_name(app, static_cast<uint32_t>(guide->gamepad), InputAction::ui_reset, false, quick->reset_button);
     }
     // The windows' settings rows (SETTINGS, INPUT...): the same, in the window that has the focus.
-    bool rows_up = ui_up && !quick_up && !image_up && !params_up;
+    // (The desktop's QUICK MENU window has such rows too: PICTURE's, CORE OPTIONS'.)
+    bool rows_up = ui_up && (!quick_up || quick->window) && !image_up && !params_up;
     settings_ui_set_reset(rows_up && reset_tap, rows_up && reset_all);
 
     // ALTERNATE on the desktop's menu bar: its first menu, when the bar is up

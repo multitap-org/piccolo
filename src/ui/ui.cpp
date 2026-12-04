@@ -101,14 +101,20 @@ static ContinueViewButton draw_continue_phone(const UiView* view, RetroUiFont* p
     return pressed;
 }
 
-// The QUICK MENU being drawn (or MENU > DEBUG's), nullptr: none.
+// The QUICK MENU panel being drawn (or MENU > DEBUG's), nullptr: none (or
+// the desktop's window, which leaves the screen's edges alone).
 static const QuickMenu* quick_menu_drawn(const UiView* view, const UiWindows* windows)
 {
+    const QuickMenu* quick = nullptr;
     if (view->quick_shown)
     {
-        return windows->quick;
+        quick = windows->quick;
     }
-    return debug_preview_shows_quick(windows->previews) ? &windows->previews->quick : nullptr;
+    else if (debug_preview_shows_quick(windows->previews))
+    {
+        quick = &windows->previews->quick;
+    }
+    return quick != nullptr && !quick->window ? quick : nullptr;
 }
 
 // The button guide: the QUICK MENU panel's last row, else right of the ports' tabs.
@@ -180,7 +186,14 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     file_picker_draw(windows->picker, &view->picker, pixel_font, scale, &actions->picker);
     if (view->quick_shown)
     {
-        quick_menu_draw(windows->quick, windows->options_ui, &view->quick, pixel_font, scale, &actions->quick);
+        if (windows->quick->window)
+        {
+            quick_menu_window_draw(windows->quick, windows->options_ui, &view->quick, pixel_font, scale, &actions->quick);
+        }
+        else
+        {
+            quick_menu_draw(windows->quick, windows->options_ui, &view->quick, pixel_font, scale, &actions->quick);
+        }
     }
     else
     {

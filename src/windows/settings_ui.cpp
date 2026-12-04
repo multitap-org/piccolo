@@ -313,6 +313,11 @@ void settings_ui_set_reset(bool row, bool all)
     g_reset_all = all;
 }
 
+bool settings_ui_reset_on_row()
+{
+    return g_reset_row && retro_ui_row_focused();
+}
+
 void settings_ui_add_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key)
 {
     if (edit->reset_count < SETTINGS_UI_RESETS_MAX)

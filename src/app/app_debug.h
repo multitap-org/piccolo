@@ -29,6 +29,7 @@ enum class ButtonGuidePreview
 struct AppDebug
 {
     bool     show_debug_window = false;
+    bool     quick_menu_panel = false;   // QUICK MENU STYLE: PANEL on the desktop too (memory only, never saved)
     DebugPreviews    debug_previews;          // the debug window's fake cards and windows (debug_preview.h)
     AboutWindow      about_window = {};       // MISC > ABOUT
     ButtonGuidePreview guide_preview = ButtonGuidePreview::none;

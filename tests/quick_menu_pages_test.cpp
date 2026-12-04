@@ -1,5 +1,5 @@
 // Checks the QUICK MENU's sublists (quick_menu_pages.cpp), no GUI: where BACK
-// goes, and PAIRING's pages following the process.
+// goes, PAIRING's pages following the process, and which style draws it.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -117,11 +117,23 @@ static void test_typing()
     check(window.typed[0] == '\0', "nothing to delete, and not a digit");
 }
 
+// The desktop's window; the panel on a phone, a console or a TV, and on the
+// desktop when MENU > DEBUG asks for it.
+static void test_style()
+{
+    check(quick_menu_window_style(false, false, false), "style: the desktop has the window");
+    check(!quick_menu_window_style(false, false, true), "style: MENU > DEBUG's PANEL on the desktop");
+    check(!quick_menu_window_style(true, false, false), "style: the phone UI has the panel");
+    check(!quick_menu_window_style(false, true, false), "style: a console or TV has the panel");
+    check(!quick_menu_window_style(true, true, false), "style: a phone UI on a console, the panel");
+}
+
 int main()
 {
     test_back();
     test_pairing();
     test_typing();
+    test_style();
     if (g_failures == 0)
     {
         std::printf("quick menu pages: all checks passed\n");

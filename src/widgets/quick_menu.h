@@ -48,6 +48,14 @@
 // The arrows and the d-pad: side_panel.h (LEFT: the neighbour, then the open
 // tab; RIGHT: the list; UP / DOWN stay in their column).
 //
+// The desktop (neither the phone UI nor a console or TV: Andrés, 2026-12-02,
+// "Desktop keeps windows") draws the same QUICK MENU as a traditional
+// retroui window instead (quick_menu_window.cpp): the same tabs, items,
+// names and options, its tabs across the top, and every row's values in a
+// combo in its place. What an item does is shared (quick_menu_parts.h, the
+// action, quick_menu_apply); only the drawing differs. MENU > DEBUG >
+// QUICK MENU STYLE brings the panel back on the desktop.
+//
 // Split like every window: quick_menu_update reads the slots and
 // quick_menu_state fills what the panel shows (no GUI), quick_menu_draw
 // draws it and records what was pressed, and quick_menu_apply acts on it (no
@@ -174,9 +182,19 @@ constexpr uint32_t QUICK_MENU_PRESETS_MAX = 64;    // SHADER's list
 constexpr uint32_t QUICK_MENU_TEXTS = 48;          // texts made while drawing a frame
 constexpr size_t   QUICK_MENU_TEXT_MAX = 320;
 
+// The desktop window's buttons held to act (a 1 s hold): their rings.
+enum class QuickMenuHold
+{
+    hard_reset,
+    close_game,
+    save,
+    count,
+};
+
 struct QuickMenu
 {
     bool          open = false;
+    bool          window = false;    // drawn as the desktop window (quick_menu_window_style), not the panel
     bool          covered = false;   // something was over it: back, the focus is where it was
     bool          opening = false;   // opened since the last draw: the panel slides in, the focus on RESUME
     QuickMenuPage page = QuickMenuPage::list;
@@ -220,6 +238,7 @@ struct QuickMenu
     char          reset_button[32] = {};   // RESET's name on the pad that drives ("": none drives; PRESET's help names no button)
     bool          preset_focused = false;   // the focus was on PRESET at the last draw
     bool          config_used = false;   // something was changed: saved when it closes
+    float         holds[static_cast<uint32_t>(QuickMenuHold::count)] = {};   // the window's holds, 0..1 at the last draw
     char          texts[QUICK_MENU_TEXTS][QUICK_MENU_TEXT_MAX] = {};
     uint32_t      text_count = 0;
 
@@ -276,6 +295,11 @@ struct QuickMenuAction
     CoreConfigWindowAction config;
 };
 
+// How it is drawn: the window on the desktop (`phone_ui` and `console` both
+// false) unless MENU > DEBUG asks for the panel (`debug_panel`); the panel
+// everywhere else.
+bool quick_menu_window_style(bool phone_ui, bool console, bool debug_panel);
+
 // Opens on `slot` (the session's current slot), on its main list.
 void quick_menu_open(QuickMenu* menu, uint32_t slot);
 
@@ -294,6 +318,9 @@ void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* fo
 // `options_ui`: CORE OPTIONS' SAVE TO and SECTION (the window's own).
 void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
                      int32_t scale, QuickMenuAction* action);
+// The same as the desktop window (quick_menu_window.cpp; menu->window).
+void quick_menu_window_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
+                            int32_t scale, QuickMenuAction* action);
 // BACK with a row's list of values up: the list closes, true; in a sublist: up,
 // true. Else false (BACK closes the panel).
 bool quick_menu_back(QuickMenu* menu);
