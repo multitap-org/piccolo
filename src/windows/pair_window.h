@@ -162,6 +162,11 @@ struct PairWindowAction
     NetCaps         request_grants_value = 0;
     bool            shown_grants = false;      // the shown code's ticks (offer.shown_grants)
     NetCaps         shown_grants_value = 0;
+    // GRANT ANYWAY answered after the request's device already paired (it
+    // typed the code while the red question was up): what it may use here
+    // now, stored on its record (offer.done_key).
+    bool            done_grants = false;
+    NetCaps         done_grants_value = 0;
 };
 
 // Opens on PAIR A DEVICE; already open, it stays as it is. The Pairing

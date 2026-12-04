@@ -637,9 +637,16 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
     // It belongs to the request it was asked about: if that one is gone (or
     // another device sits on its peer now) it is dropped, never ticked on
     // someone else.
-    if (window->ask.cap != 0 && window->ask.target == ASK_REQUEST &&
-        (!pairing->offer.request || pairing->offer.request_peer != window->ask_peer ||
-         window->ask.name != pairing->offer.request_info.name))
+    // Except when that request just paired (its device typed the code while
+    // the question was up): the answer goes to the device's record then.
+    // Dropped, the second right ticked was lost and the device stored with the
+    // first only (Andrés, 2026-12-04: FILE TRANSFER ticked, SETTINGS only).
+    const NetPairOffer* asked_offer = &pairing->offer;
+    bool request_paired = !asked_offer->request && asked_offer->done && asked_offer->done_peer == window->ask_peer &&
+                          window->ask.name == asked_offer->done_info.name;
+    if (window->ask.cap != 0 && window->ask.target == ASK_REQUEST && !request_paired &&
+        (!asked_offer->request || asked_offer->request_peer != window->ask_peer ||
+         window->ask.name != asked_offer->request_info.name))
     {
         window->ask.cap = 0;
     }
@@ -661,6 +668,11 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
         action->request_grants_value = grants | granted;
         action->on_request = true;
         action->request_peer = pairing->offer.request_peer;
+    }
+    else if (granted != 0 && target == ASK_REQUEST && request_paired)
+    {
+        action->done_grants = true;
+        action->done_grants_value = pairing->offer.done_here | granted;
     }
     else if (granted != 0 && target == ASK_DEVICE && pairing->try_.step == NetPairStep::done)
     {
@@ -760,6 +772,15 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
     if (action->shown_grants)
     {
         pairing_set_shown_grants(pairing, access, action->shown_grants_value);
+    }
+    if (action->done_grants && pairing->offer.done && access != nullptr)
+    {
+        int32_t device = net_trust_find(&access->trust, pairing->offer.done_key);
+        if (device >= 0)
+        {
+            net_access_set_grants(access, static_cast<uint32_t>(device), action->done_grants_value);   // told at once
+            pairing->offer.done_here = action->done_grants_value;   // PAIRED WITH shows it
+        }
     }
     if (action->mode != PairMode::code && action->press != PairWindowPress::close)
     {
