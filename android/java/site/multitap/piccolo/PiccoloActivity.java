@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -110,6 +111,22 @@ public class PiccoloActivity extends SDLActivity {
         return false;
     }
 
+    // The device's name as Settings > About shows it (Settings.Global
+    // DEVICE_NAME, API 25; read by its key, "device_name", which builds
+    // before 25 may have too), else the model ("SHIELD Portable").
+    private String deviceName() {
+        String name = null;
+        try {
+            name = Settings.Global.getString(getContentResolver(), "device_name");
+        } catch (Exception e) {
+            Log.w(TAG, "can't read the device name: the model is used");
+        }
+        if (name == null || name.trim().isEmpty()) {
+            name = Build.MODEL;
+        }
+        return name != null ? name.trim() : "";
+    }
+
     // A gamepad that is part of the device (a handheld's). Android says so since
     // 10 (API 29); before that, no answer.
     private static boolean hasBuiltInGamepad() {
@@ -164,6 +181,9 @@ public class PiccoloActivity extends SDLActivity {
         nativeSetenv("PICCOLO_DEVICE_MAKER", Build.MANUFACTURER);
         nativeSetenv("PICCOLO_DEVICE_MODEL", Build.MODEL);
         nativeSetenv("PICCOLO_DEVICE_GAMEPAD", hasBuiltInGamepad() ? "1" : "0");
+        // NAME's default (hosts-common's platform_host_name): the name the
+        // user gave the device, as the desktop uses the host name.
+        nativeSetenv("MULTITAP_DEVICE_NAME", deviceName());
         // When this APK was installed: the files it ships are copied out of
         // it again only when this changes (frontends-common's app_assets).
         try {
