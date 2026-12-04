@@ -411,6 +411,7 @@ void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, Retro
     frame.full_screen = true;
     frame.scrolls = false;
     frame.focus_on_open = true;
+    frame.no_help_bar = !state->has_help;
     place(state, &frame);
     panel->panel_left = frame.page_left;
     g_open = retro_ui_window_begin(&frame, scale, &action->closed);

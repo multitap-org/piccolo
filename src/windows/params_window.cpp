@@ -90,6 +90,7 @@ void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, Re
     frame.scope = state->scope;
     frame.has_core = state->has_core;
     frame.has_game = state->has_game;
+    frame.has_help = false;   // (a shader gives none)
     frame.reset_all_help = piccolo_text(state->strings, Str::quick_menu_params_reset_help);
     frame.game_width = state->game_width;
     frame.game_height = state->game_height;

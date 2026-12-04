@@ -63,6 +63,7 @@ struct AdjustPanelState
     SettingLayer scope = SettingLayer::global;
     bool         has_core = false;      // the scopes to choose from
     bool         has_game = false;
+    bool         has_help = true;       // the rows have help: false, no bar for it
     bool         has_original = false;  // HOLD: ORIGINAL is there
     const char*  reset_all_help = "";
     float        game_width = 0.0f;     // the game's room (adjust_panel_game_area), window pixels; 0: no game,

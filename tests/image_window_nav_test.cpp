@@ -423,6 +423,13 @@ static void test_params(const char* screen, float width, float height, int32_t s
     }
     check(g_params.values.size() == 4 && g_params.values[1] == 0.5f, "the preset's own values");
     check(in_list() && g_params.panel.list_first, "PARAMETERS opens on its first slider");
+    {
+        // No band for help: the list (or the buttons under it) goes down to the window's end.
+        const ImGuiWindow* list = ImGui::GetCurrentContext()->NavWindow;
+        float bottom = list->Pos.y + list->Size.y + (console ? 0.0f : 22.0f * static_cast<float>(scale));
+        float end = list->RootWindow->Pos.y + list->RootWindow->Size.y;
+        check(end - bottom < 14.0f * static_cast<float>(scale), "no empty band under it");
+    }
     params_press(&params, ImGuiKey_Space, 2);
     check(g_params.panel.value_taken, "A takes it");
     params_press(&params, ImGuiKey_RightArrow, 1);
