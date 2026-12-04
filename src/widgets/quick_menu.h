@@ -97,6 +97,7 @@ enum class QuickMenuPress
     undo_save,    // UNDO SAVE: `slot` back as before its last save
     undo_load,    // UNDO LOAD: the game back as before the last state load
     image_settings,   // PICTURE: the IMAGE SETTINGS window, at PICTURE's scope
+    shader_params,    // PICTURE: the PARAMETERS window, at PICTURE's scope
     remote_open,  // LINK AND SETTINGS: TOOLS > REMOTE PLAY (a MAIN MENU window)
 };
 
@@ -129,7 +130,6 @@ enum class QuickMenuPicker
     scope,     // SHADER: SCOPE
     preset,
     filter,
-    params,    // PICTURE: the shader's own parameters
 };
 
 struct QuickMenuPreset
@@ -165,13 +165,6 @@ struct QuickMenu
     SettingLayer  shader_scope = SettingLayer::global;
     bool          shader_choose_scope = true;
     std::vector<QuickMenuPreset> presets;
-    // PARAMETERS: the values at SCOPE, read again after a change of them.
-    std::vector<float> param_values;
-    std::vector<bool>  param_here;        // set at SCOPE itself
-    uint32_t      param_revision = 0;     // the settings, the scope and the shader they were read from
-    SettingLayer  param_scope = SettingLayer::global;
-    std::string   param_shader;
-    bool          param_reset = false;    // Y on a gamepad: the one with the focus goes back
     std::string   shader_off;            // the preset OFF took off, for ON
     bool          config_used = false;   // something was changed: saved when it closes
     char          texts[QUICK_MENU_TEXTS][QUICK_MENU_TEXT_MAX] = {};
@@ -197,10 +190,7 @@ struct QuickMenuState
     const char*         game_name = "";
     bool                touch = false;         // a finger drives it (the phone UI)
     const CoreConfigWindowState* config = nullptr;   // CORE OPTIONS, CONTROLS, SHADER read it (nullptr: not there)
-    // PARAMETERS: the preset's own, nullptr: none. `shader`: whose (shader_params.h).
-    const std::vector<ShaderParam>* params = nullptr;
-    const std::string*  shader = nullptr;
-    char                reset_button[32] = {};   // the gamepad's that resets one ("": the keyboard or none)
+    const std::vector<ShaderParam>* params = nullptr;   // the preset's own (nullptr: none): PARAMETERS is there
     bool                undo_load = false;     // a state load can be undone (UNDO LOAD)
     uint32_t            latest = QUICK_MENU_SLOTS;   // the slot saved last (QUICK_MENU_SLOTS: none)
     char                labels[QUICK_MENU_SLOTS][QUICK_MENU_LABEL_MAX] = {};   // "3 · 00:30" (today), "1 · 11-24", "2"
@@ -220,12 +210,6 @@ struct QuickMenuAction
     bool              open_page = false;     // go to `page` (◀ back to the list too)
     QuickMenuPage     page = QuickMenuPage::list;
     GuestWindowAction guest;                 // KICK / BAN (guest_window_apply takes it, under the network lock)
-    // PARAMETERS: parameter `param` set to `param_value` at SCOPE, or reset there (all of them).
-    bool              param_set = false;
-    bool              param_reset = false;
-    bool              param_reset_all = false;
-    size_t            param = 0;
-    float             param_value = 0.0f;
     // CORE OPTIONS, CONTROLS, SHADER: CORE CONFIGURATION's own action, applied by its apply.
     CoreConfigWindowAction config;
 };
@@ -243,9 +227,6 @@ void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Locali
 // SHADER's scope (its tab up), before the state.
 void quick_menu_update_shader(QuickMenu* menu, const Settings* settings, const char* core_name, const char* game_name);
 // PARAMETERS' values at SCOPE (its list up), before drawing; and what was done there (true: a setting changed).
-void quick_menu_update_params(QuickMenu* menu, const QuickMenuState* state, const Settings* settings);
-bool quick_menu_apply_params(QuickMenu* menu, const QuickMenuAction* action, const std::vector<ShaderParam>* params,
-                             const std::string* shader, Settings* settings);
 // SHADER's presets: the user's and the shipped ones (shader_presets.h), ending in `extension`.
 void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension);
 // Draws the panel while open.

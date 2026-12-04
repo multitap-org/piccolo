@@ -29,6 +29,7 @@
 #include "file_manager_window.h"
 #include "guest_window.h"
 #include "image_window.h"
+#include "params_window.h"
 #include "hud_view.h"
 #include "input_bindings.h"
 #include "input_layouts.h"
@@ -102,7 +103,8 @@ struct DebugPreviews
     FilePicker         load;           // LOAD GAME: a fake folder
     CoreCatalog        load_catalog;   // ...and fake cores
     bool               image_open = false;   // IMAGE SETTINGS
-    ImageWindow        image;
+    AdjustPanel        image;
+    ParamsWindow       params;         // PARAMETERS
 };
 
 // What the preview shows this frame (UiView).
@@ -126,6 +128,7 @@ struct DebugPreviewView
     MapWindowState   map = {};
     FilePickerState  load = {};
     ImageWindowState image = {};      // (app_ui.cpp: the real settings, read)
+    ParamsWindowState params = {};    // (its game's room: app_ui.cpp)
     FileManagerWindowState file_manager = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
     HudChip          rotate = {};     // ROTATE during play: the chip, shown until tapped (no game behind it)
@@ -150,6 +153,7 @@ struct DebugPreviewActions
     MapWindowAction   map = {};
     FilePickerAction  load = {};
     ImageWindowAction image = {};     // ignored
+    ParamsWindowAction params = {};   // ignored
     FileManagerWindowAction file_manager = {};
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
     bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)
@@ -162,6 +166,7 @@ void debug_preview_end(DebugPreviews* previews);
 bool debug_preview_shown(const DebugPreviews* previews);
 bool debug_preview_shows_quick(const DebugPreviews* previews);   // the QUICK MENU's
 bool debug_preview_shows_image(const DebugPreviews* previews);   // IMAGE SETTINGS'
+bool debug_preview_shows_panel(const DebugPreviews* previews);   // ... or PARAMETERS'
 // A phone screen is shown: it covers the whole screen, so the debug window
 // (and the phone's own HOME) step aside until it ends.
 bool debug_preview_covers_screen(const DebugPreviews* previews);

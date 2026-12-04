@@ -38,6 +38,7 @@
 #include "pair_window.h"
 #include "pairing.h"
 #include "ports_widget.h"
+#include "params_window.h"
 #include "quick_menu.h"
 #include "retro_ui.h"
 #include "retro_ui_font.h"
@@ -110,6 +111,7 @@ struct UiView
     SettingsWindowState     settings = {};
     FilePickerState         picker = {};
     QuickMenuState          quick = {};
+    ParamsWindowState       params = {};
     CoreOptionsUiState      config_options = {};
     CoreConfigWindowState   config = {};
     FilePickerState         shader_picker = {};
@@ -160,6 +162,7 @@ struct UiWindows
     NetWindow*         network = nullptr;   // SETTINGS > NETWORK
     FilePicker*        picker = nullptr;
     QuickMenu*         quick = nullptr;
+    ParamsWindow*      params = nullptr;
     CoreConfigWindow*  config = nullptr;
     const BindCapture* remap_capture = nullptr;      // ...its SET / BIND ALL in progress
     const MacroRecorder* macro_recorder = nullptr;   // ...and its macro recording
@@ -196,6 +199,7 @@ struct UiActions
     SettingsWindowAction     settings = {};
     FilePickerAction         picker = {};
     QuickMenuAction          quick = {};
+    ParamsWindowAction       params = {};
     CoreConfigWindowAction   config = {};
     FilePickerAction         shader_picker = {};
     PortsWidgetAction        ports = {};

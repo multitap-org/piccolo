@@ -12,6 +12,7 @@
 #include <SDL3/SDL.h>
 
 #include "app_loop.h"
+#include "adjust_panel.h"
 #include "core_session.h"
 #include "debug_preview.h"
 #include "dvr_widget.h"
@@ -24,6 +25,7 @@
 #include "piccolo_settings.h"
 #include "piccolo_window.h"
 #include "remap_widget.h"
+#include "retro_ui.h"   // retro_ui_bottom_reserved
 #include "screen_effect_params.h"
 #include "screen_effects.h"
 #include "settings.h"
@@ -81,6 +83,79 @@ void update_window(App* app)
     }
 }
 
+// IMAGE SETTINGS or PARAMETERS (adjust_panel.h): the one drawn, its own or the
+// preview's (nullptr: none).
+const AdjustPanel* adjust_panel_shown(const App* app)
+{
+    const DebugPreviews* previews = &app->debug.debug_previews;
+    if (debug_preview_shows_panel(previews))
+    {
+        return debug_preview_shows_image(previews) ? &previews->image : &previews->params.panel;
+    }
+    const SettingsWindow* settings = &app->settings_state.settings_window;
+    return settings->image_open ? &settings->image : app->modes.params.open ? &app->modes.params.panel : nullptr;
+}
+
+bool adjust_panel_is_image(const App* app)
+{
+    const AdjustPanel* panel = adjust_panel_shown(app);
+    return panel == &app->settings_state.settings_window.image || panel == &app->debug.debug_previews.image;
+}
+
+// The game's room beside it, window pixels. False: no game, or no panel.
+bool adjust_panel_room(const App* app, float* width, float* height)
+{
+    if (adjust_panel_shown(app) == nullptr || !game_running(app))
+    {
+        return false;
+    }
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    adjust_panel_game_area(screen_width, screen_height - retro_ui_bottom_reserved(),
+                           static_cast<float>(app->session.host->av_info.geometry.aspect_ratio), width, height);
+    return true;
+}
+
+// HOLD: ORIGINAL: the game as the core gave it (color and crop).
+static bool original_held(const App* app)
+{
+    const AdjustPanel* panel = adjust_panel_shown(app);
+    return panel != nullptr && adjust_panel_is_image(app) && (panel->original || panel->pad_original);
+}
+
+// The panels that leave the game seen: where it goes, over piccolo_settings_viewport's.
+// The phone's DVR: upright the top, full width; sideways the left, at its top.
+// IMAGE SETTINGS and PARAMETERS: the same sides, sideways centered up and down;
+// PARAMETERS keeps its size (a CRT shader depends on it), the panel over it.
+static bool beside_panel(const App* app, float screen_width, float screen_height, ViewportInput* input, ViewportAnchor* anchor)
+{
+    float aspect = static_cast<float>(input->core_aspect);
+    float width = 0.0f;
+    float height = 0.0f;
+    bool same_size = false;
+    *anchor = ViewportAnchor::top;
+    if (!app->phone_ui || !dvr_widget_phone_game_area(&app->game.dvr, &app->game.rewind, screen_width, screen_height, app->ui_scale,
+                                                      aspect, &width, &height))
+    {
+        if (!adjust_panel_room(app, &width, &height))
+        {
+            return false;
+        }
+        same_size = !adjust_panel_is_image(app);
+        if (screen_width >= screen_height)
+        {
+            *anchor = same_size ? ViewportAnchor::left : ViewportAnchor::center;
+        }
+    }
+    if (!same_size)
+    {
+        input->window_width = static_cast<uint32_t>(width);
+        input->window_height = static_cast<uint32_t>(height);
+    }
+    return true;
+}
+
 // The game's picture for this frame: placed, its shaders and screen effect
 // set, and what the game view widget shows (view->game_image), behind every
 // window. The cursors learn where it is.
@@ -114,22 +189,17 @@ void prepare_game_picture(App* app, UiView* view)
         // The DVR's strip at the bottom: the game shrinks into the space above.
         input.window_height -= static_cast<uint32_t>(strip);
     }
-    // The phone's DVR: the game in the room its panel leaves (upright the
-    // top, full width; sideways the left), centered at the top of it.
-    float dvr_width = 0.0f;
-    float dvr_height = 0.0f;
-    bool phone_dvr = app->phone_ui && dvr_widget_phone_game_area(&app->game.dvr, &app->game.rewind, screen_width, screen_height, app->ui_scale,
-                                                                 static_cast<float>(input.core_aspect), &dvr_width,
-                                                                 &dvr_height);
-    if (phone_dvr)
-    {
-        input.window_width = static_cast<uint32_t>(dvr_width);
-        input.window_height = static_cast<uint32_t>(dvr_height);
-    }
+    ViewportAnchor anchor = ViewportAnchor::center;
+    bool beside = beside_panel(app, screen_width, screen_height, &input, &anchor);
     piccolo_settings_viewport(&app->settings, &input);
-    if (phone_dvr)
+    if (beside)
     {
-        input.anchor = ViewportAnchor::top;
+        input.anchor = anchor;
+    }
+    bool original = original_held(app);
+    if (original)
+    {
+        input.crop = ViewportCrop{};
     }
     // A phone held upright: the picture always at the top, centered, menu up
     // or not (Andrés, 2026-11-25: opening the menu hid the pad and the picture
@@ -139,7 +209,7 @@ void prepare_game_picture(App* app, UiView* view)
         input.anchor = ViewportAnchor::top;
     }
 
-    update_shader_stages(app, input.filter);
+    update_shader_stages(app, input.filter, original);
 
     // This frame's screen effect (the DVR's PLAY FROM HERE starts SNAP).
     ScreenEffectParams effect = {};
@@ -360,8 +430,11 @@ uint32_t menu_backdrop(const App* app)
         return 0;
     }
     // The DVR is about the game's picture: never dimmed under it (Andrés,
-    // 2026-11-25: "the game darkens a lot on DVR"), on every platform.
-    if (ui_top(&app->ui) == UiLayer::dvr)
+    // 2026-11-25: "the game darkens a lot on DVR"), on every platform; nor
+    // beside IMAGE SETTINGS and PARAMETERS.
+    float width = 0.0f;
+    float height = 0.0f;
+    if (ui_top(&app->ui) == UiLayer::dvr || adjust_panel_room(app, &width, &height))
     {
         return 0;
     }
@@ -410,6 +483,15 @@ void hud_fill(App* app, UiView* view)
         bool beside = room >= HUD_VIEW_CARD_WIDTH + 2.0f * HUD_VIEW_MARGIN;
         area.right = beside ? room : area.right;
         view->hud_front = !beside;
+    }
+    // Beside IMAGE SETTINGS or PARAMETERS: over the game.
+    float game_width = 0.0f;
+    float game_height = 0.0f;
+    if (adjust_panel_room(app, &game_width, &game_height))
+    {
+        float panel_left = adjust_panel_shown(app)->panel_left;
+        area.right = (panel_left > 0.0f && panel_left < game_width ? panel_left : game_width) / block;
+        area.bottom = game_height / block - HUD_VIEW_MARGIN;
     }
     if (view->guide.shown)
     {

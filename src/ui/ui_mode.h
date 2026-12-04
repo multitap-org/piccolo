@@ -40,6 +40,7 @@ enum class UiLayer
     choose_folder,     // CHOOSE FOLDER (the file picker, from SETTINGS)
     settings,
     image_settings,
+    shader_params,     // QUICK MENU > PICTURE > PARAMETERS
     core_options,      // CORE OPTIONS MANAGER
     cores,             // TOOLS > CORES
     share,             // TOOLS > SHARE

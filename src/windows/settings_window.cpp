@@ -36,7 +36,7 @@ void settings_window_update(SettingsWindow* window, const Settings* settings, co
 {
     if (!window->image_open)
     {
-        window->image = ImageWindow{};
+        window->image = AdjustPanel{};
     }
     if (!window->open && !window->image_open)
     {
@@ -57,7 +57,7 @@ static bool true_at_scope(const Settings* settings, SettingLayer scope, const ch
 void settings_window_state(SettingsWindowState* state, const SettingsWindow* window, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
-                           const std::vector<PiccoloThemeFile>* themes, const ImageWindowSource* image,
+                           const std::vector<PiccoloThemeFile>* themes,
                            const NetWindowState* network)
 {
     SettingLayer scope = window->scope;
@@ -96,7 +96,7 @@ void settings_window_state(SettingsWindowState* state, const SettingsWindow* win
     state->rate_control = true_at_scope(settings, scope, PICCOLO_AUDIO_RATE_CONTROL);
     state->themes = themes;
     bool has_core = core_name[0] != '\0';
-    image_window_state(&state->image, settings, strings, scope, has_core, has_core && game_name[0] != '\0', image);
+    image_window_state(&state->image, settings, strings, scope, has_core, has_core && game_name[0] != '\0');
     state->network = network;
 }
 
@@ -270,7 +270,7 @@ static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, co
     {
         window->image_open = true;
     }
-    if (state->image.source.texture_id == 0)
+    if (state->core_name[0] == '\0')
     {
         retro_ui_item_tooltip(piccolo_text(ui->strings, Str::image_settings_button_help));
     }
@@ -857,7 +857,9 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
     float screen_width = 0.0f;
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
-    if (window->open)
+    // (IMAGE SETTINGS leaves the game seen: not SETTINGS under it.)
+    bool under_image = window->image_open && state->image.game_width > 0.0f;
+    if (window->open && !under_image)
     {
         retro_ui_push_theme(pixel_font, scale);
         // 360 x 240 retro pixels, never bigger than the window.
@@ -897,11 +899,12 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
 
     if (window->image_open)
     {
+        action->image_scope = window->scope;
         image_window_draw(&window->image_open, &window->image, &state->image, pixel_font, scale, &action->image);
         // (The scope is SETTINGS' own.)
-        if (action->image.set_scope)
+        if (action->image.panel.set_scope)
         {
-            window->scope = action->image.scope;
+            window->scope = action->image.panel.scope;
         }
     }
 }
@@ -912,7 +915,7 @@ bool settings_window_apply(const SettingsWindowAction* action, Settings* setting
 {
     SettingsUiEdit edit = action->setting;
     bool changed = settings_ui_apply_edit(settings, &edit);
-    changed = image_window_apply(&action->image, settings) || changed;
+    changed = image_window_apply(&action->image, action->image_scope, settings) || changed;
     if (action->remove_game_folder)
     {
         changed = piccolo_settings_remove_game_folder(settings, action->game_folder) || changed;

@@ -57,7 +57,6 @@ enum class DebugPreview
     quick_menu_unreadable,     // ...SAVE STATES on a slot that can't be read
     quick_menu_remote,         // ...REMOTE PLAY TOGETHER with two guests
     quick_menu_picture,        // ...PICTURE
-    quick_menu_params,         // ...PICTURE > PARAMETERS
     quick_menu_tabs,           // ...with the focus on the tabs, the last one open
     quick_menu_touch,          // ...as a finger drives it: a first tap picked HARD RESET
     // The phone UI (mobile_home.h), at the phone's touch scale.
@@ -83,6 +82,7 @@ enum class DebugPreview
     load_game_standalone,      // ... STANDALONE CORES
     image_settings,            // IMAGE SETTINGS, no game
     image_settings_off,        // ... with COLOR and GEOMETRY off
+    shader_params,             // PARAMETERS, crt-easymode's
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
     rotate,                    // ROTATE during play (rotate_widget.h): the chip after the phone was turned
     cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED

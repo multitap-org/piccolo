@@ -249,6 +249,30 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->menu_count = 1 + menus_count();
 }
 
+// PARAMETERS: the shader's own, at PICTURE's scope.
+static void params_window_state(const App* app, ParamsWindowState* state)
+{
+    state->strings = &app->strings;
+    state->params = shader_preset_params(app);
+    state->shader = &app->shaders.params_shader;
+    state->scope = app->modes.quick_menu.shader_scope;
+    state->has_core = app->game.core_name[0] != '\0';
+    state->has_game = state->has_core && app->game.game_name[0] != '\0';
+    adjust_panel_room(app, &state->game_width, &state->game_height);
+}
+
+static void params_window_changes(App* app, const ParamsWindowState* state, const ParamsWindowAction* action)
+{
+    if (params_window_apply(action, state, &app->settings))
+    {
+        app->modes.quick_menu.config_used = true;   // saved when it closes
+    }
+    if (action->panel.set_scope)
+    {
+        app->modes.quick_menu.shader_scope = action->panel.scope;
+    }
+}
+
 // Everything the frame shows, as plain data (ui.h), after the updates: no
 // GUI calls, nothing changes but what the states themselves fill in.
 void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
@@ -274,7 +298,9 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     // (EDIT LAYOUT has the whole screen: no menu bar meanwhile.)
     bool main_menu = ui_menu_shown(&app->ui) && !app->input_state.onscreen_pad.editor.active;
     // The phone has HOME and ☰ instead of the bar.
-    view->menu_shown = main_menu && !app->phone_ui;
+    float game_width = 0.0f;   // (a panel beside the game: no bar over it)
+    float game_height = 0.0f;
+    view->menu_shown = main_menu && !app->phone_ui && !adjust_panel_room(app, &game_width, &game_height);
     // These take the controllers themselves: out of sight under anything else.
     view->quick_shown = ui_top(&app->ui) == UiLayer::quick_menu;
     view->ports_shown = ui_top(&app->ui) == UiLayer::ports;
@@ -300,9 +326,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     quick_menu_state(&view->quick, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
                      app->savestates.undo_load_size > 0);
     view->quick.params = shader_preset_params(app);
-    view->quick.shader = &app->shaders.params_shader;
-    button_guide_reset_name(app, view->quick.reset_button, sizeof(view->quick.reset_button));
-    quick_menu_update_params(&app->modes.quick_menu, &view->quick, &app->settings);
+    params_window_state(app, &view->params);
+    params_window_update(&app->modes.params, &view->params, &app->settings);
     // REMOTE PLAY TOGETHER's guests, under the network lock (as TOOLS > REMOTE PLAY's).
     view->quick.remote_live = app->guest.session.live;
     if (app->modes.quick_menu.open && app->modes.quick_menu.page == QuickMenuPage::remote)
@@ -440,7 +465,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         text_input_window_update(&app->game.text_input_window, &view->text_input);
     }
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
-    view->debug_shown = app->debug.show_debug_window && !view->game_alone && !debug_preview_covers_screen(&app->debug.debug_previews);
+    view->debug_shown = app->debug.show_debug_window && !view->game_alone && !debug_preview_covers_screen(&app->debug.debug_previews) &&
+                        !debug_preview_shows_panel(&app->debug.debug_previews);
     if (view->debug_shown)
     {
         debug_window_state(app, &view->debug);
@@ -448,13 +474,15 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     debug_preview_state(&view->preview, &app->debug.debug_previews, &app->strings, PICCOLO_VERSION, app->menus.bar.data(),
                         1 + menus_count(), app->phone_ui,
                         app->phone_ui && view->screen_height > view->screen_width, &view->pad);
+    adjust_panel_room(app, &view->preview.params.game_width, &view->preview.params.game_height);
     if (debug_preview_shows_image(&app->debug.debug_previews))
     {
         bool on = app->debug.debug_previews.shown == DebugPreview::image_settings;
-        image_window_state(&view->preview.image, &app->settings, &app->strings, SettingLayer::global, true, true, nullptr);
+        image_window_state(&view->preview.image, &app->settings, &app->strings, SettingLayer::global, true, true);
+        image_settings_place(app, &view->preview.image);
         view->preview.image.color = on;
         view->preview.image.geometry = on;
-        view->preview.image.source.controls_available = true;
+        view->preview.image.controls_available = true;
     }
     view->fps_shown = app->picture.fps_from_env || settings_get_bool(&app->settings, PICCOLO_SHOW_FPS);
     if (view->fps_shown)
@@ -475,6 +503,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->network = &app->settings_state.net_window;
     windows->picker = &app->settings_state.picker;
     windows->quick = &app->modes.quick_menu;
+    windows->params = &app->modes.params;
     windows->config = &app->modes.core_config;
     windows->remap_capture = &app->modes.remap_capture;
     windows->macro_recorder = &app->modes.macro_recorder;
@@ -586,7 +615,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             app->game.has_pending_start = true;   // see pending_start
         }
     }
-    quick_menu_apply_params(&app->modes.quick_menu, &actions->quick, shader_preset_params(app), &app->shaders.params_shader, &app->settings);
+    params_window_changes(app, &view->params, &actions->params);
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
     // KICK / BAN on REMOTE PLAY TOGETHER: TOOLS > REMOTE PLAY's own, under the network lock.
     if (actions->quick.guest.kick || actions->quick.guest.ban)
@@ -693,6 +722,9 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app->settings_state.settings_window.scope = app->modes.quick_menu.shader_scope;
         app->settings_state.settings_window.choose_scope = false;
         app->settings_state.settings_window.image_open = true;
+        break;
+    case QuickMenuPress::shader_params:
+        app->modes.params.open = true;
         break;
     case QuickMenuPress::remote_open:
         open_guest_window(app);   // TOOLS > REMOTE PLAY, over QUICK MENU

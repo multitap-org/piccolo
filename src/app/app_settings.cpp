@@ -33,6 +33,7 @@
 #include "piccolo_text.h"
 #include "rewind_setup.h"
 #include "piccolo_version.h"
+#include "retro_ui.h"   // retro_ui_console
 #include "settings.h"
 #include "video_output.h"
 #include "video_texture.h"
@@ -147,6 +148,17 @@ void refresh_audio_devices(App* app)
     }
 }
 
+// What IMAGE SETTINGS gets from the rest: the game's room, pass 0.
+void image_settings_place(const App* app, ImageWindowState* state)
+{
+    state->controls_available = app->shaders.library.loaded || app->shell.api == GpuApi::gl;
+    if (!adjust_panel_room(app, &state->game_width, &state->game_height))
+    {
+        state->game_width = 0.0f;
+        state->game_height = 0.0f;
+    }
+}
+
 // SETTINGS' state: its notes as text, IMAGE SETTINGS' picture, and the
 // NETWORK tab (read under the network lock).
 void settings_view(App* app, UiView* view, const AppUiFrame* frame)
@@ -158,20 +170,6 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     {
         return;
     }
-    const CoreSession* session = &app->session;
-    ImageWindowSource image = {};
-    if (game_running(app) && session->texture.has_content && session->texture.ui_texture != 0)
-    {
-        image.texture_id = session->texture.ui_texture;
-        video_texture_uv_max(&session->texture, &image.uv_max_x, &image.uv_max_y);
-        image.frame_width = session->texture.content_width;
-        image.frame_height = session->texture.content_height;
-        // Pass 0's result (the shown part, after the crop): drawn over the
-        // preview so the picture controls show.
-        video_output_stage0_result(&app->picture.video, &image.processed_texture_id, &image.processed_width,
-                                   &image.processed_height);
-    }
-    image.controls_available = app->shaders.library.loaded || app->shell.api == GpuApi::gl;
     SettingsWindowNotes notes = {};
     // The NETWORK tab: its state is filled under the network lock, below.
     // FILE TRANSFER's connection (our side): read in app_ui_update.
@@ -351,7 +349,8 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         view->network.devices_known = true;
     }
     settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
-                          app->game.core_name, app->game.game_name, &notes, &app->files.themes, &image, &view->network);
+                          app->game.core_name, app->game.game_name, &notes, &app->files.themes, &view->network);
+    image_settings_place(app, &view->settings.image);
 }
 
 // What was done in SETTINGS (its NETWORK tab under the network lock: it

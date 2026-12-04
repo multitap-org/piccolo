@@ -18,6 +18,7 @@
 #include "video_output.h"
 
 struct App;
+struct AdjustPanel;
 
 // The picture and its timing: what app_picture.cpp keeps between frames (app->picture).
 struct AppPicture
@@ -60,6 +61,9 @@ void frame_delay(App* app);
 
 // Behind the windows: background, HUD, snow
 uint32_t background_over_black(const RetroUiPalette* palette);
+const AdjustPanel* adjust_panel_shown(const App* app);
+bool adjust_panel_is_image(const App* app);
+bool adjust_panel_room(const App* app, float* width, float* height);
 uint32_t menu_backdrop(const App* app);
 void hud_fill(App* app, UiView* view);
 void snow_fill(App* app, UiView* view);

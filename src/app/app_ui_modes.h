@@ -8,6 +8,7 @@
 #include "core_config_window.h"
 #include "libretro.h"
 #include "macro_recorder.h"
+#include "params_window.h"
 #include "quick_menu.h"
 #include "ui_mode.h"
 
@@ -20,6 +21,7 @@ struct AppModes
     uint32_t    ui_changes_seen = 0;               // ui.changes already followed (ui_follow_changes)
     bool        layers_applied[UI_LAYER_MAX] = {};  // what was open then
     QuickMenu quick_menu;              // F1 while a game runs: the actions (a window widget)
+    ParamsWindow params;               // PICTURE > PARAMETERS
     CoreConfigWindow core_config;      // CORE CONFIGURATION: the core's options, controls, shader (a MAIN MENU window)
     BindCapture remap_capture;         // ...its remap view's SET / BIND ALL in progress
     MacroRecorder macro_recorder;      // ...its macro editor's recording

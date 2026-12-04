@@ -766,9 +766,9 @@ const char* const PICCOLO_PROFILE_PARAM_NAMES[PICCOLO_PROFILE_PARAM_COUNT] = {
     "M00", "M01", "M02", "M10", "M11", "M12", "M20", "M21", "M22",
 };
 
-void piccolo_color_profile_params(const Settings* settings, float values[PICCOLO_PROFILE_PARAM_COUNT])
+void piccolo_color_profile_params(const Settings* settings, bool original, float values[PICCOLO_PROFILE_PARAM_COUNT])
 {
-    bool color = settings_get_bool(settings, PICCOLO_IMAGE_COLOR);
+    bool color = !original && settings_get_bool(settings, PICCOLO_IMAGE_COLOR);
     const ColorProfile* profile = &COLOR_PROFILES[color ? settings_get_enum(settings, PICCOLO_IMAGE_COLOR_PROFILE) : 0];
     values[0] = profile->gamma_in;
     values[1] = profile->gamma_out;
@@ -796,10 +796,10 @@ const PiccoloPass0Control PICCOLO_PASS0_CONTROLS[PICCOLO_PASS0_CONTROL_COUNT] = 
     {PICCOLO_IMAGE_GAIN_BLUE, "GAIN_B"},
 };
 
-float piccolo_pass0_value(const Settings* settings, uint32_t index)
+float piccolo_pass0_value(const Settings* settings, uint32_t index, bool original)
 {
     const char* key = PICCOLO_PASS0_CONTROLS[index].key;
-    if (!settings_get_bool(settings, PICCOLO_IMAGE_COLOR))
+    if (original || !settings_get_bool(settings, PICCOLO_IMAGE_COLOR))
     {
         return static_cast<float>(SDL_atof(settings_find(settings, key)->default_value));
     }

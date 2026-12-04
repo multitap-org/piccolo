@@ -62,7 +62,7 @@ struct SettingsUiContext
 // when a value changed (as settings_view_apply).
 bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit);
 
-// Adds an edit made by something other than a row (a knob, a button).
+// Adds an edit made by something other than a row (a button).
 void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action);
 
 // One setting's row. `hint` is shown in an empty path field (e.g. the

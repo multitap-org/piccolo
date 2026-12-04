@@ -26,7 +26,7 @@ static bool on_at_scope(const Settings* settings, SettingLayer scope, const char
 }
 
 void image_window_state(ImageWindowState* state, const Settings* settings, const Localization* strings,
-                        SettingLayer scope, bool has_core, bool has_game, const ImageWindowSource* source)
+                        SettingLayer scope, bool has_core, bool has_game)
 {
     state->settings = settings;
     state->strings = strings;
@@ -39,7 +39,6 @@ void image_window_state(ImageWindowState* state, const Settings* settings, const
     {
         state->crop[i] = crop_at_scope(settings, scope, CROP_KEYS[i]);
     }
-    state->source = source != nullptr ? *source : ImageWindowSource{};
 }
 
 bool image_window_setting_on(const ImageWindowState* state, const char* key)

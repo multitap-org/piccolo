@@ -56,7 +56,7 @@ struct ButtonGuideNames
     char back[BUTTON_GUIDE_NAME_MAX] = {};
     char page_left[BUTTON_GUIDE_NAME_MAX] = {};
     char page_right[BUTTON_GUIDE_NAME_MAX] = {};
-    char original[BUTTON_GUIDE_NAME_MAX] = {};   // IMAGE SETTINGS' two
+    char original[BUTTON_GUIDE_NAME_MAX] = {};   // IMAGE SETTINGS' and PARAMETERS'
     char reset[BUTTON_GUIDE_NAME_MAX] = {};
 };
 
@@ -71,7 +71,7 @@ enum class ButtonGuidePlace
     menu_bar,     // the menu bar, nothing over it, no game running
     menu_bar_game,   // ...over a game: back goes to it
     quick_menu,
-    image_settings,
+    adjust_panel,   // IMAGE SETTINGS, PARAMETERS
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -79,7 +79,8 @@ struct ButtonGuideFacts
 {
     bool page_up = false;   // a tap of back goes up a page inside it
     bool tabs = false;      // the page buttons change tabs
-    bool knob = false;      // IMAGE SETTINGS: the focus is on a knob
+    bool original = false;  // IMAGE SETTINGS: HOLD ORIGINAL is there
+    bool reset_all = false; // ... on RESET ALL, which is held
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
 };
 
@@ -103,7 +104,6 @@ enum class ButtonGuideWord
     tabs,
     select,
     scroll,
-    turn,
     original,
     reset,
 };

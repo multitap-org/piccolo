@@ -1,12 +1,13 @@
 // IMAGE SETTINGS walked with the arrows, as a gamepad or the keyboard does it:
-// every knob, the scopes and every row of the list down to RESET ALL, and
+// the scopes and every row of the list down to RESET ALL, and
 // back (ImGui, no window or GPU). Console (1920 x 1080), desktop, and a phone
-// both ways.
+// both ways. And PARAMETERS, in the same frame.
 
 #include <cstdio>
 #include <cstring>
 
 #include "image_window.h"
+#include "params_window.h"
 #include "imgui.h"
 #include "imgui_internal.h"   // what has the focus
 #include "piccolo_settings.h"
@@ -41,12 +42,23 @@ void ui_toolkit_nav_key(UiNavKey key, bool down)
     (void)down;
 }
 
+void ui_toolkit_screen_size(float* width, float* height)
+{
+    *width = ImGui::GetIO().DisplaySize.x;
+    *height = ImGui::GetIO().DisplaySize.y;
+}
+
 static Settings     g_settings;
 static Localization g_strings;
-static ImageWindow  g_window;
+static AdjustPanel  g_window;
 static ImFont*      g_font = nullptr;
 static int32_t      g_scale = 1;
 static bool         g_open = true;
+static float        g_game_width = 0.0f;   // the game's room
+static float        g_game_height = 0.0f;
+static float        g_reset_x = 0.0f;   // RESET ALL's middle, on a phone
+static float        g_reset_y = 0.0f;
+static ImageWindowAction g_action;   // the last frame's, applied
 
 static void frame()
 {
@@ -54,10 +66,13 @@ static void frame()
     ImGui::NewFrame();
     retro_ui_set_help_bar(true);
     ImageWindowState state;
-    image_window_state(&state, &g_settings, &g_strings, SettingLayer::global, true, true, nullptr);
-    state.source.controls_available = true;
-    ImageWindowAction action;
-    image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &action);
+    image_window_state(&state, &g_settings, &g_strings, SettingLayer::global, true, true);
+    state.controls_available = true;
+    state.game_width = g_game_width;
+    state.game_height = g_game_height;
+    g_action = ImageWindowAction{};
+    image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &g_action);
+    image_window_apply(&g_action, SettingLayer::global, &g_settings);
     ImGui::Render();
 }
 
@@ -99,8 +114,9 @@ static void open_window(const char* screen, float width, float height, int32_t s
 {
     g_screen = screen;
     g_scale = scale;
-    g_window = ImageWindow{};
+    g_window = AdjustPanel{};
     g_open = true;
+    adjust_panel_game_area(width, height - 16.0f * static_cast<float>(scale), 4.0f / 3.0f, &g_game_width, &g_game_height);
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(width, height);
     retro_ui_set_page_mode(page);
@@ -109,6 +125,59 @@ static void open_window(const char* screen, float width, float height, int32_t s
     ImGui::ClosePopupsOverWindow(nullptr, false);
     ImGui::SetNavCursorVisible(true);
     frames(8);
+}
+
+// RESET ALL with the focus: a tap does nothing, held a second it resets, once.
+static void hold(ImGuiKey key)
+{
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, "8");
+    press(key);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "a tap does nothing");
+    ImGui::GetIO().AddKeyEvent(key, true);
+    frames(55);   // 0.88 s
+    check(g_window.reset_hold > 0.8f && settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "held, not yet a second: nothing");
+    frames(10);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.0 && settings_get_int(&g_settings, PICCOLO_VIDEO_CROP_TOP) == 0,
+          "a second: every setting back");
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
+    frames(80);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "once a hold");
+    ImGui::GetIO().AddKeyEvent(key, false);
+    frames(4);
+    settings_reset(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS);
+    check(ImGui::GetCurrentContext()->OpenPopupStack.Size == 0, "no question");
+}
+
+// ... with the mouse or a finger, on its button under the list.
+static void hold_pointer(bool finger, float x, float y)
+{
+    ImGuiIO& io = ImGui::GetIO();
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
+    io.AddMouseSourceEvent(finger ? ImGuiMouseSource_TouchScreen : ImGuiMouseSource_Mouse);
+    io.AddMousePosEvent(x, y);
+    frames(3);
+    io.AddMouseButtonEvent(0, true);
+    frames(4);
+    io.AddMouseButtonEvent(0, false);
+    frames(4);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "a tap on it does nothing");
+    io.AddMouseButtonEvent(0, true);
+    frames(40);
+    io.AddMousePosEvent(x, y - 400.0f);
+    frames(40);
+    io.AddMouseButtonEvent(0, false);
+    frames(4);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "moved off it: nothing");
+    io.AddMousePosEvent(x, y);
+    frames(3);
+    io.AddMouseButtonEvent(0, true);
+    frames(70);
+    io.AddMouseButtonEvent(0, false);
+    frames(4);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.0, "held a second on it: back");
+    io.AddMousePosEvent(-1.0f, -1.0f);
+    frames(3);
 }
 
 // The whole list, from its first row: down to its last and back up, always seen.
@@ -139,19 +208,20 @@ static void walk_list(int rows)
     check(focused() == first, "up goes back to the first");
 }
 
+// From the list's first row (BRIGHTNESS) to COLOR PROFILE's.
+static void to_profile()
+{
+    for (int i = 0; i < 5; i++)
+    {
+        press(ImGuiKey_DownArrow);
+    }
+}
+
 // COLOR PROFILE's row on a console: its values don't fit beside its name, so
 // the name goes over it, the same whatever is picked.
 static void test_value_row()
 {
-    for (int i = 0; i < 4; i++)
-    {
-        press(ImGuiKey_RightArrow);
-    }
-    for (int i = 0; i < 16 && !g_window.list_first; i++)
-    {
-        press(ImGuiKey_UpArrow);
-    }
-    press(ImGuiKey_DownArrow);
+    to_profile();
     ImRect list = ImGui::GetCurrentContext()->NavWindow->Rect();
     ImRect before = focus();
     check(before.Min.x - list.Min.x < 10.0f * static_cast<float>(g_scale), "the profile's list starts at the left: its name is over it");
@@ -167,90 +237,226 @@ static void test_value_row()
     check(focus().Min.x - list.Min.x > 60.0f * static_cast<float>(g_scale), "the next row keeps one line");
 }
 
-// TV at the left, list at the right. `rows`: the list's; `under`: the two buttons are under it.
-static void walk_sideways(int rows, bool under)
+// COLOR PROFILE's full screen list over it: every key is the list's. `accept`:
+// the keyboard's Enter, or the key a gamepad's A sends.
+static void test_list_over(ImGuiKey accept)
 {
-    ImGuiID knobs[4] = {};
-    check(g_window.knob_focused && g_window.last_knob == 0, "it opens on the first knob");
-    for (int i = 0; i < 4; i++)
-    {
-        knobs[i] = focused();
-        check(g_window.knob_focused && g_window.last_knob == i, "right: the next knob");
-        if (i < 3)
-        {
-            press(ImGuiKey_RightArrow);
-        }
-    }
-    press(ImGuiKey_DownArrow);
-    check(focused() == knobs[3], "down from a knob: nothing is under it");
-    press(ImGuiKey_RightArrow);
-    check(in_list(), "right past the last knob: the list");
-    walk_list(rows);
-    // Back to the knob, and to the row.
-    for (int i = 0; i < 4; i++)
-    {
-        press(ImGuiKey_DownArrow);   // GAMMA
-    }
+    const ImGuiContext* context = ImGui::GetCurrentContext();
+    const SettingDescriptor* profile = settings_find(&g_settings, PICCOLO_IMAGE_COLOR_PROFILE);
+    const uint32_t checked = profile->value_count - 2;   // far down: the list must scroll to it
+    settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, checked);
+    to_profile();
     ImGuiID row = focused();
-    press(ImGuiKey_LeftArrow);
-    check(focused() == knobs[3], "left from a row: the knob it was on");
-    press(ImGuiKey_RightArrow);
-    check(focused() == row, "right: the row it was on");
-    // A slider taken keeps left and right.
-    press(ImGuiKey_Enter);
-    check(g_window.value_taken, "enter takes the slider");
-    press(ImGuiKey_LeftArrow);
-    check(focused() == row && in_list(), "taken: left is its own");
-    press(ImGuiKey_Enter);
-    check(!g_window.value_taken, "and lets it go");
-    press(ImGuiKey_LeftArrow);
-    check(focused() == knobs[3], "left leaves it again");
-    // From the scopes.
-    press(ImGuiKey_UpArrow);
-    check(g_window.scope_focused, "up from the knobs: the scopes");
-    for (int i = 0; i < 4; i++)
+    const ImGuiWindow* behind = context->NavWindow;
+    float behind_scroll = behind->Scroll.y;
+    press(accept);
+    const ImGuiWindow* list = context->NavWindow;
+    check(context->OpenPopupStack.Size == 1 && list != nullptr && (list->Flags & ImGuiWindowFlags_Popup) != 0, "the list opens, with the keys");
+    check(list->Scroll.y > 0.0f, "... on the checked row: it scrolled to it");
+    ImGuiKey keys[] = {ImGuiKey_DownArrow, ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_UpArrow};
+    for (ImGuiKey key : keys)
     {
-        press(ImGuiKey_RightArrow);
+        press(key);
+        check(context->NavWindow == list, "every arrow stays in the list");
+        ImRect item = focus();
+        check(item.Min.y >= list->Pos.y && item.Max.y <= list->Pos.y + list->Size.y, "its row is seen");
     }
-    check(!g_window.scope_focused && !in_list(), "right there: X");
-    press(ImGuiKey_LeftArrow);
-    check(g_window.scope_focused, "left: the scopes again");
+    check(behind->Scroll.y == behind_scroll, "what is behind doesn't scroll");
+    press(ImGuiKey_Escape);
+    check(context->OpenPopupStack.Size == 0 && focused() == row, "back closes it, on the row that opened it");
+    check(settings_get_enum(&g_settings, PICCOLO_IMAGE_COLOR_PROFILE) == checked, "and changes nothing");
+    press(accept);
+    press(ImGuiKey_UpArrow);
+    press(accept);
+    check(context->OpenPopupStack.Size == 0 && focused() == row, "a pick closes it, on the same row");
+    check(settings_get_enum(&g_settings, PICCOLO_IMAGE_COLOR_PROFILE) == checked - 1, "the row over the checked one was picked");
+    // Nothing behind moved or was pressed: down goes on from that row.
     press(ImGuiKey_DownArrow);
-    check(focused() == row, "down from a scope: the list, where it was");
+    press(ImGuiKey_UpArrow);
+    check(focused() == row, "the rows behind are as they were");
+    settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, 0);
+}
+
+// What the game leaves: the window starts where the game's room ends, at most a bit over it.
+static void check_panel(bool upright)
+{
+    ImRect rect = ImGui::GetCurrentContext()->NavWindow->RootWindow->Rect();
+    float bottom = ImGui::GetIO().DisplaySize.y - retro_ui_bottom_reserved();
+    if (upright)
+    {
+        check(rect.Min.x == 0.0f && rect.Min.y >= g_game_height && rect.Min.y < g_game_height + static_cast<float>(g_scale), "under the game");
+    }
+    else
+    {
+        check(rect.Min.y == 0.0f && rect.Min.x > 0.0f && rect.Min.x <= g_game_width, "right of the game");
+    }
+    check(rect.Max.x == ImGui::GetIO().DisplaySize.x && rect.Max.y == bottom, "to the screen's edges");
+}
+
+// A console: the sliders and RESET ALL in one list, nothing under it.
+static void walk_console(int rows)
+{
+    check(in_list() && g_window.list_first, "it opens on the list's first row");
+    check_panel(false);
+    walk_list(rows);
+    press(ImGuiKey_UpArrow);
+    check(g_window.scope_focused, "up from the first row: the scopes");
+    press(ImGuiKey_DownArrow);
+    check(in_list(), "down: the list again");
     for (int i = 0; i < rows; i++)
     {
         press(ImGuiKey_DownArrow);
     }
-    check(in_list() != under && g_window.buttons_focused == under, "down past the last row: the buttons under it, if any");
-    if (!under)
-    {
-        press(ImGuiKey_Enter);
-        check(g_window.asking_reset, "the last row is RESET ALL");
-    }
+    check(in_list() && g_window.reset_focused, "the last row is RESET ALL");
+    hold(ImGuiKey_Space);
+    hold(ImGuiKey_Enter);
 }
 
-// TV over the list: the toolkit's own arrows.
-static void walk_upright(int rows)
+// A phone either way, or the desktop: the list from BRIGHTNESS to the buttons.
+static void walk_buttons(int rows, bool upright)
 {
-    press(ImGuiKey_DownArrow);
-    check(in_list(), "down from the knobs: the list");
-    for (int i = 0; i < rows && in_list(); i++)
-    {
-        press(ImGuiKey_UpArrow);
-    }
-    check(!in_list() && g_window.knob_focused, "up out of the list: the knobs");
+    check_panel(upright);
+    check(in_list() && g_window.list_first, "it opens on the list's first row");
+    walk_list(rows);
+    // The first row is BRIGHTNESS, a slider.
+    press(ImGuiKey_Space);   // (a gamepad's A; the keyboard's Enter types a number)
+    check(g_window.value_taken, "A takes the first row's slider");
+    press(ImGuiKey_RightArrow);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) > 0.0, "... BRIGHTNESS: right raises it");
+    press(ImGuiKey_Space);
+    settings_reset(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS);
+    frames(3);
+    ImGuiID first = focused();
+    press(ImGuiKey_LeftArrow);
+    check(focused() == first, "left: there is nothing there");
     press(ImGuiKey_UpArrow);
-    check(g_window.scope_focused, "up: the scopes");
+    check(g_window.scope_focused, "up from the first row: the scopes");
     press(ImGuiKey_DownArrow);
-    check(g_window.knob_focused, "down: the knobs");
-    press(ImGuiKey_DownArrow);
-    for (int i = 0; i < rows * 2 && in_list(); i++)
+    check(focused() == first, "down: back to it");
+    for (int i = 0; i < rows; i++)
     {
         press(ImGuiKey_DownArrow);
     }
-    check(!in_list(), "down through the list: the buttons under it");
+    check(!in_list() && g_window.buttons_focused, "down past the last row: the buttons under it");
     press(ImGuiKey_UpArrow);
     check(in_list(), "and back up");
+    press(ImGuiKey_DownArrow);
+    press(ImGuiKey_RightArrow);
+    check(g_window.reset_focused, "right of the first: RESET ALL");
+    g_reset_x = focus().GetCenter().x;
+    g_reset_y = focus().GetCenter().y;
+}
+
+// The game's room is at the left, or on an upright screen at the top.
+static void test_game_area()
+{
+    float width = 0.0f;
+    float height = 0.0f;
+    adjust_panel_game_area(1920.0f, 1000.0f, 4.0f / 3.0f, &width, &height);
+    check(width < 1920.0f * 0.6f && width > 1920.0f * 0.4f && height == 1000.0f, "sideways: about half, all its height");
+    adjust_panel_game_area(1080.0f, 2340.0f, 4.0f / 3.0f, &width, &height);
+    check(width == 1080.0f && height == 810.0f, "upright: all its width, as tall as the game");
+    adjust_panel_game_area(1080.0f, 2340.0f, 0.5f, &width, &height);
+    check(width == 1080.0f && height < 2340.0f * 0.5f, "upright, a tall game: the list keeps its room");
+    adjust_panel_game_area(1080.0f, 2340.0f, 0.0f, &width, &height);
+    check(height == 810.0f, "no shape known: 4:3");
+}
+
+// PARAMETERS in the same frame: a title, a long name, and two sliders.
+static ParamsWindow g_params;
+
+static void params_frame(const std::vector<ShaderParam>* params)
+{
+    static const std::string shader = "crt/test";
+    ParamsWindowState state;
+    state.strings = &g_strings;
+    state.params = params;
+    state.shader = &shader;
+    state.has_core = true;
+    state.game_width = g_game_width;
+    state.game_height = g_game_height;
+    params_window_update(&g_params, &state, &g_settings);
+    ParamsWindowAction action;
+    ImGui::GetIO().DeltaTime = 0.016f;
+    ImGui::NewFrame();
+    retro_ui_set_help_bar(true);
+    params_window_draw(&g_params, &state, g_font, g_scale, &action);
+    params_window_apply(&action, &state, &g_settings);
+    ImGui::Render();
+}
+
+static void params_press(const std::vector<ShaderParam>* params, ImGuiKey key, int held)
+{
+    ImGui::GetIO().AddKeyEvent(key, true);
+    for (int i = 0; i < held; i++)
+    {
+        params_frame(params);
+    }
+    ImGui::GetIO().AddKeyEvent(key, false);
+    for (int i = 0; i < 4; i++)
+    {
+        params_frame(params);
+    }
+}
+
+static bool near(float a, float b)
+{
+    return a - b < 0.001f && b - a < 0.001f;
+}
+
+static void test_params(const char* screen, float width, float height, int32_t scale, bool page, bool console)
+{
+    const std::vector<ShaderParam> params = {
+        {"TITLE", "A title", 0.0f, 0.0f, 0.0f, 0.0f},
+        {"SMALL", "Small step", 0.5f, 0.0f, 1.0f, 0.01f},
+        {"LONG", "A name that is much too long for a line of its own anywhere", 2.0f, 0.1f, 5.0f, 0.5f},
+        {"WHOLE", "Whole", 3.0f, 1.0f, 100.0f, 1.0f},
+    };
+    open_window(screen, width, height, scale, page, console);
+    g_open = false;
+    frames(4);
+    g_params = ParamsWindow{};
+    g_params.open = true;
+    for (int i = 0; i < 8; i++)
+    {
+        params_frame(&params);
+    }
+    check(g_params.values.size() == 4 && g_params.values[1] == 0.5f, "the preset's own values");
+    check(in_list() && g_params.panel.list_first, "PARAMETERS opens on its first slider");
+    {
+        // No band for help: the list (or the buttons under it) goes down to the window's end.
+        const ImGuiWindow* list = ImGui::GetCurrentContext()->NavWindow;
+        float bottom = list->Pos.y + list->Size.y + (console ? 0.0f : 22.0f * static_cast<float>(scale));
+        float end = list->RootWindow->Pos.y + list->RootWindow->Size.y;
+        check(end - bottom < 14.0f * static_cast<float>(scale), "no empty band under it");
+    }
+    params_press(&params, ImGuiKey_Space, 2);
+    check(g_params.panel.value_taken, "A takes it");
+    params_press(&params, ImGuiKey_RightArrow, 1);
+    check(near(g_params.values[1], 0.51f) && g_params.here[1], "right: one step of its own");
+    params_press(&params, ImGuiKey_LeftArrow, 1);
+    params_press(&params, ImGuiKey_LeftArrow, 1);
+    check(near(g_params.values[1], 0.49f), "left: one step back each");
+    params_press(&params, ImGuiKey_Space, 2);
+    params_press(&params, ImGuiKey_DownArrow, 1);
+    params_press(&params, ImGuiKey_Space, 2);
+    params_press(&params, ImGuiKey_RightArrow, 1);
+    check(near(g_params.values[2], 2.6f) || near(g_params.values[2], 2.5f), "a step bigger than the toolkit's");
+    params_press(&params, ImGuiKey_Space, 2);
+    g_params.panel.pad_reset = true;
+    params_frame(&params);
+    params_frame(&params);
+    check(!g_params.here[2] && near(g_params.values[2], 2.0f), "the gamepad's reset: the one with the focus");
+    check(g_params.here[1], "... only that one");
+    params_press(&params, ImGuiKey_DownArrow, 1);
+    params_press(&params, ImGuiKey_DownArrow, 1);
+    check(g_params.panel.reset_focused, "under the last: RESET ALL");
+    params_press(&params, ImGuiKey_Space, 2);
+    check(g_params.here[1], "a tap on it does nothing");
+    params_press(&params, ImGuiKey_Space, 70);
+    check(!g_params.here[1] && near(g_params.values[1], 0.5f), "held: every one back");
+    params_frame(nullptr);
+    check(!g_params.open, "a shader with none closes it");
 }
 
 int main()
@@ -267,24 +473,49 @@ int main()
     check(settings_init(&g_settings, piccolo_settings_table(), piccolo_settings_count()), "the table is valid");
     settings_set_context(&g_settings, "core", "game");
     check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
+    open_window("desktop", 1280.0f, 720.0f, 2, false, false);
+    walk_buttons(19, false);
+    hold_pointer(false, g_reset_x, g_reset_y);
+    g_open = false;
+    frames(4);
+    open_window("console, a list over it, keyboard", 1920.0f, 1080.0f, 5, true, true);
+    test_list_over(ImGuiKey_Enter);
+    g_open = false;
+    frames(4);
+    open_window("console, a list over it, gamepad", 1920.0f, 1080.0f, 5, true, true);
+    test_list_over(ImGuiKey_Space);
+    g_open = false;
+    frames(4);
     open_window("console, the profile", 1920.0f, 1080.0f, 5, true, true);
     test_value_row();
     g_open = false;
     frames(4);
     open_window("console", 1920.0f, 1080.0f, 5, true, true);
-    walk_sideways(16, false);
+    walk_console(20);
     g_open = false;
     frames(4);
-    open_window("desktop", 1280.0f, 720.0f, 2, false, false);
-    walk_sideways(15, true);
+    open_window("console, scale 4", 1440.0f, 810.0f, 4, true, true);
+    walk_console(20);
+    g_open = false;
+    frames(4);
+    open_window("console, 1280 x 720", 1280.0f, 720.0f, 3, true, true);
+    walk_console(20);
     g_open = false;
     frames(4);
     open_window("phone sideways", 2160.0f, 1080.0f, 5, true, false);
-    walk_sideways(15, true);
+    walk_buttons(19, false);
+    hold_pointer(true, g_reset_x, g_reset_y);
+    hold_pointer(false, g_reset_x, g_reset_y);
     g_open = false;
     frames(4);
     open_window("phone upright", 1080.0f, 2340.0f, 5, true, false);
-    walk_upright(15);
+    walk_buttons(19, true);
+    hold_pointer(true, g_reset_x, g_reset_y);
+    hold_pointer(false, g_reset_x, g_reset_y);
+    test_game_area();
+    test_params("PARAMETERS, console", 1920.0f, 1080.0f, 5, true, true);
+    test_params("PARAMETERS, desktop", 1280.0f, 720.0f, 2, false, false);
+    test_params("PARAMETERS, phone upright", 1080.0f, 2340.0f, 5, true, false);
     if (g_failures == 0)
     {
         std::printf("image window arrows: all checks passed\n");

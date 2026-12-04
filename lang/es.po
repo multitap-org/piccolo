@@ -554,13 +554,9 @@ msgctxt "image_reset_all_help"
 msgid "Every image setting back, in this scope."
 msgstr "Todos los ajustes de imagen vuelven, en este alcance."
 
-msgctxt "image_reset_all_question"
-msgid "EVERY IMAGE SETTING IN THIS SCOPE GOES BACK."
-msgstr "TODOS LOS AJUSTES DE IMAGEN DE ESTE ALCANCE VUELVEN."
-
-msgctxt "image_no_picture"
-msgid "START A GAME TO\nSEE ITS PICTURE HERE"
-msgstr "INICIA UN JUEGO PARA\nVER SU IMAGEN AQUÍ"
+msgctxt "image_hold_reset_all"
+msgid "HOLD: RESET ALL"
+msgstr "MANTENER: RESTABLECER TODO"
 
 msgctxt "image_section_crop"
 msgid "OVERSCAN CROP"
@@ -5485,29 +5481,9 @@ msgctxt "quick_menu_params_none"
 msgid "THIS SHADER HAS NO CONTROLS OF ITS OWN."
 msgstr "ESTE SHADER NO TIENE CONTROLES PROPIOS."
 
-msgctxt "quick_menu_param_help"
-msgid "LEFT AND RIGHT CHANGE IT."
-msgstr "IZQUIERDA Y DERECHA LO CAMBIAN."
-
-msgctxt "quick_menu_param_help_reset"
-msgid "LEFT AND RIGHT CHANGE IT. %s RESETS IT."
-msgstr "IZQUIERDA Y DERECHA LO CAMBIAN. %s LO RESTABLECE."
-
-msgctxt "quick_menu_param_help_drag"
-msgid "DRAG THE BAR TO CHANGE IT."
-msgstr "ARRASTRA LA BARRA PARA CAMBIARLO."
-
-msgctxt "quick_menu_params_reset"
-msgid "RESET ALL"
-msgstr "RESTABLECER TODO"
-
 msgctxt "quick_menu_params_reset_help"
 msgid "THE SHADER'S OWN VALUES, OR THE WIDER SCOPE'S."
 msgstr "LOS VALORES DEL SHADER, O LOS DEL ALCANCE MAYOR."
-
-msgctxt "quick_menu_params_reset_none"
-msgid "NOTHING WAS CHANGED AT THIS SCOPE."
-msgstr "NADA CAMBIADO EN ESTE ALCANCE."
 
 msgctxt "quick_menu_scope_core"
 msgid "CORE"
@@ -5596,10 +5572,6 @@ msgstr "DESPLAZAR"
 msgctxt "guide_hold"
 msgid "HOLD"
 msgstr "MANTENER"
-
-msgctxt "guide_turn"
-msgid "TURN"
-msgstr "GIRAR"
 
 msgctxt "guide_original"
 msgid "ORIGINAL"

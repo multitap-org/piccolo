@@ -57,7 +57,7 @@ struct AppShaders
 };
 
 // The stages
-void update_shader_stages(App* app, ViewportFilter filter);
+void update_shader_stages(App* app, ViewportFilter filter, bool original);
 
 // The slow preset question
 bool shader_check_asking(const App* app);
