@@ -186,13 +186,6 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // FILE MANAGER on top: Y on a gamepad (OPEN MENU's button, which does
     // nothing over a window) marks the entry with the focus (Andrés,
     // 2026-12-01: pad-mark). The keyboard's F10 stays the menu bar's.
-    // PARAMETERS: the same button puts the one with the focus back.
-    if (ui_up && quick_menu_up(app) && app->modes.quick_menu.picker == QuickMenuPicker::params &&
-        frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)] &&
-        !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
-    {
-        app->modes.quick_menu.param_reset = true;
-    }
     if (ui_up && ui_top(&app->ui) == UiLayer::share &&
         frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)] &&
         !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
@@ -200,18 +193,23 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         app->share.pad_mark = true;
     }
     // IMAGE SETTINGS on top: OPEN MENU's button held shows the original
-    // picture; the RetroPad's X puts what has the focus back.
-    ImageWindow* image = &app->settings_state.settings_window.image;
-    bool image_up = ui_up && ui_top(&app->ui) == UiLayer::image_settings && !ui_toolkit_has_popup();
+    // picture; there and in PARAMETERS the RetroPad's X puts what has the focus back.
+    bool panel_up = ui_up && !ui_toolkit_has_popup();
+    bool image_up = panel_up && ui_top(&app->ui) == UiLayer::image_settings;
+    bool params_up = panel_up && ui_top(&app->ui) == UiLayer::shader_params;
+    AdjustPanel* image = &app->settings_state.settings_window.image;
+    AdjustPanel* params = &app->modes.params.panel;
     image->pad_original = image_up && frame->gamepad_held[static_cast<uint32_t>(InputAction::ui_open_menu)];
     bool reset = false;
-    for (size_t c = 0; image_up && c < app->input.controllers.size(); c++)
+    for (size_t c = 0; (image_up || params_up) && c < app->input.controllers.size(); c++)
     {
         uint32_t pad_x = static_cast<uint32_t>(InputAction::pad_x);
         reset = reset || (drives_ui(app, static_cast<int32_t>(c)) && app->input.controllers[c].held_last[pad_x]);
     }
-    image->pad_reset = reset && !app->input_state.image_reset_down;
-    app->input_state.image_reset_down = reset;
+    bool reset_now = reset && !app->input_state.panel_reset_down;
+    image->pad_reset = image_up && reset_now;
+    params->pad_reset = params_up && reset_now;
+    app->input_state.panel_reset_down = reset;
 
     // OPEN MENU (Y on a gamepad, START too on a RetroPad device): the menu
     // bar's first menu, when the bar is up and nothing else is open on top of it.
@@ -497,24 +495,12 @@ static bool is_input(const SDL_Event* event)
     }
 }
 
-// PARAMETERS' reset button, on the gamepad that drives the menus ("": another drives).
-void button_guide_reset_name(const App* app, char* out, size_t size)
-{
-    const ButtonGuide* guide = &app->input_state.button_guide;
-    out[0] = '\0';
-    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
-        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
-    {
-        input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts,
-                                  static_cast<uint32_t>(guide->gamepad), InputAction::ui_open_menu, out, size);
-    }
-}
-
 // The line for this frame, with a control that isn't touch. Not over DEVICES or the DVR (they have their own hints) nor while a control is
 // being read for a binding.
-static bool image_settings_up(const App* app)
+static bool adjust_panel_up(const App* app)
 {
-    return ui_top(&app->ui) == UiLayer::image_settings || debug_preview_shows_image(&app->debug.debug_previews);
+    return ui_top(&app->ui) == UiLayer::image_settings || ui_top(&app->ui) == UiLayer::shader_params ||
+           debug_preview_shows_panel(&app->debug.debug_previews);
 }
 
 void button_guide_fill(const App* app, ButtonGuideBarState* state)
@@ -530,8 +516,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     bool there = preview || button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
     state->shown = menu && there && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    grab_now(app) == UiGrab::none && !app->input_state.onscreen_pad.editor.active;
-    // (The phone UI, and IMAGE SETTINGS on any, keep its place while a control is read: nothing moves.)
-    state->strip = menu && there && (app->phone_ui || image_settings_up(app)) && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
+    // (The phone UI, and IMAGE SETTINGS or PARAMETERS on any, keep its place while a control is read: nothing moves.)
+    state->strip = menu && there && (app->phone_ui || adjust_panel_up(app)) && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    !app->input_state.onscreen_pad.editor.active;
     int32_t shown_pad = guide->gamepad;
     if (app->phone_ui && (guide->driver == ButtonGuideDriver::mouse || guide->driver == ButtonGuideDriver::none))
@@ -564,10 +550,12 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::quick_menu;
     }
-    else if (image_settings_up(app))
+    else if (adjust_panel_up(app))
     {
-        state->place = ButtonGuidePlace::image_settings;
-        state->facts.reset_all = app->settings_state.settings_window.image.reset_focused;
+        const AdjustPanel* panel = adjust_panel_shown(app);
+        state->place = ButtonGuidePlace::adjust_panel;
+        state->facts.original = adjust_panel_is_image(app);
+        state->facts.reset_all = panel->reset_focused;
     }
     else if (top == UiLayer::main_menu)
     {

@@ -2,7 +2,6 @@
 
 #include "image_window.h"
 
-#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -40,24 +39,6 @@ void image_window_state(ImageWindowState* state, const Settings* settings, const
     {
         state->crop[i] = crop_at_scope(settings, scope, CROP_KEYS[i]);
     }
-}
-
-constexpr float PANEL_SHARE = 0.48f;     // sideways: the panel's part of the width
-constexpr float UPRIGHT_SHARE = 0.42f;   // upright: the game's part of the height, at most
-
-void image_window_game_area(float screen_width, float screen_height, float game_aspect, float* width, float* height)
-{
-    *width = screen_width;
-    *height = screen_height;
-    if (screen_height <= screen_width)
-    {
-        *width = std::floor(screen_width * (1.0f - PANEL_SHARE));
-        return;
-    }
-    float aspect = game_aspect > 0.1f ? game_aspect : 4.0f / 3.0f;
-    float whole = std::floor(screen_width / aspect);
-    float most = std::floor(screen_height * UPRIGHT_SHARE);
-    *height = whole < most ? whole : most;
 }
 
 bool image_window_setting_on(const ImageWindowState* state, const char* key)

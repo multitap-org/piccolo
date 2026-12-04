@@ -83,6 +83,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->settings_state.settings_window.open;
         case UiLayer::image_settings:
             return app->settings_state.settings_window.image_open;
+        case UiLayer::shader_params:
+            return app->modes.params.open;
         case UiLayer::core_options:
             return app->settings_state.core_options_manager;
         case UiLayer::core_config:
@@ -177,6 +179,9 @@ static void layer_close(App* app, UiLayer layer)
         case UiLayer::image_settings:
             app->settings_state.settings_window.image_open = false;
             break;
+        case UiLayer::shader_params:
+            app->modes.params.open = false;
+            break;
         case UiLayer::core_options:
             app->settings_state.core_options_manager = false;
             break;
@@ -231,7 +236,9 @@ static bool layer_has_page(const App* app, UiLayer layer)
         case UiLayer::load_game:
             return file_picker_has_back(&app->settings_state.picker);
         case UiLayer::image_settings:
-            return image_window_takes_back(&app->settings_state.settings_window.image);
+            return adjust_panel_takes_back(&app->settings_state.settings_window.image);
+        case UiLayer::shader_params:
+            return adjust_panel_takes_back(&app->modes.params.panel);
         case UiLayer::core_config:
             return core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture);
         default:
@@ -255,7 +262,8 @@ static bool layer_page_up(App* app, UiLayer layer)
         case UiLayer::load_game:
             return file_picker_back(&app->settings_state.picker);   // up a folder, or out of a list
         case UiLayer::image_settings:
-            image_window_back();   // the slider taken is let go
+        case UiLayer::shader_params:
+            adjust_panel_back();   // the slider taken is let go
             return true;
         case UiLayer::core_config:
             core_config_window_close_sub_view(&app->modes.core_config);

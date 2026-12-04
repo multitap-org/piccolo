@@ -152,7 +152,7 @@ void refresh_audio_devices(App* app)
 void image_settings_place(const App* app, ImageWindowState* state)
 {
     state->controls_available = app->shaders.library.loaded || app->shell.api == GpuApi::gl;
-    if (!image_settings_game_area(app, &state->game_width, &state->game_height))
+    if (!adjust_panel_room(app, &state->game_width, &state->game_height))
     {
         state->game_width = 0.0f;
         state->game_height = 0.0f;

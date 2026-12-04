@@ -367,7 +367,7 @@ static bool is_quick(DebugPreview which)
     return which == DebugPreview::quick_menu || which == DebugPreview::quick_menu_states ||
            which == DebugPreview::quick_menu_unreadable || which == DebugPreview::quick_menu_remote ||
            which == DebugPreview::quick_menu_touch || which == DebugPreview::quick_menu_tabs ||
-           which == DebugPreview::quick_menu_picture || which == DebugPreview::quick_menu_params;
+           which == DebugPreview::quick_menu_picture;
 }
 
 // QUICK MENU with a fake game's slots: the quick slot and 1, 3, 5 used (3
@@ -411,11 +411,10 @@ static void show_quick(DebugPreviews* previews, DebugPreview which)
     {
         menu->page = QuickMenuPage::remote;
     }
-    else if (which == DebugPreview::quick_menu_picture || which == DebugPreview::quick_menu_params)
+    else if (which == DebugPreview::quick_menu_picture)
     {
         menu->page = QuickMenuPage::picture;
         menu->shader_scope = SettingLayer::game;
-        menu->picker = which == DebugPreview::quick_menu_params ? QuickMenuPicker::params : QuickMenuPicker::none;
     }
 }
 
@@ -486,7 +485,12 @@ static void preview_quick_options(DebugPreviewView* view)
         };
     }
     view->quick.params = &params;
-    view->quick.shader = &shader;
+    view->params.strings = view->quick.strings;
+    view->params.params = &params;
+    view->params.shader = &shader;
+    view->params.scope = SettingLayer::game;
+    view->params.has_core = true;
+    view->params.has_game = true;
     view->quick.config = &view->quick_config;
 }
 
@@ -631,6 +635,11 @@ bool debug_preview_shows_image(const DebugPreviews* previews)
     return is_image(previews->shown);
 }
 
+bool debug_preview_shows_panel(const DebugPreviews* previews)
+{
+    return is_image(previews->shown) || previews->shown == DebugPreview::shader_params;
+}
+
 static bool is_load(DebugPreview which)
 {
     return which >= DebugPreview::load_game && which <= DebugPreview::load_game_standalone;
@@ -741,7 +750,9 @@ static void show_load(DebugPreviews* previews, DebugPreview which)
 void debug_preview_show(DebugPreviews* previews, DebugPreview which)
 {
     previews->image_open = is_image(which);
-    previews->image = ImageWindow{};
+    previews->image = AdjustPanel{};
+    previews->params = ParamsWindow{};
+    previews->params.open = which == DebugPreview::shader_params;
     debug_preview_end(previews);
     previews->shown = which;
     if (is_pair(which))
@@ -991,6 +1002,11 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
             previews->shown == DebugPreview::file_manager_denied ? &previews->file_link : nullptr;
         file_manager_window_state(&view->file_manager, strings, link, &previews->file_line, false);
     }
+    else if (previews->shown == DebugPreview::shader_params)
+    {
+        view->quick.strings = strings;
+        preview_quick_options(view);
+    }
     else if (is_quick(previews->shown))
     {
         quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, previews->quick_touch || phone_ui, true);
@@ -1055,6 +1071,12 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         image_window_draw(&previews->image_open, &previews->image, &view->image, pixel_font, scale, &actions->image);
     }
+    else if (view->shown == DebugPreview::shader_params)
+    {
+        // (What is moved isn't kept.)
+        params_window_update(&previews->params, &view->params, view->quick_config.settings);
+        params_window_draw(&previews->params, &view->params, pixel_font, scale, &actions->params);
+    }
     else if (is_load(view->shown))
     {
         file_picker_draw(&previews->load, &view->load, pixel_font, scale, &actions->load);
@@ -1066,7 +1088,6 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     }
     else if (is_quick(view->shown))
     {
-        quick_menu_update_params(&previews->quick, &view->quick, view->quick.config->settings);
         quick_menu_draw(&previews->quick, &previews->quick_options, &view->quick, pixel_font, scale, &actions->quick);
         quick_menu_apply_page(&previews->quick, &actions->quick);   // ◀ and the pages work; the actions are ignored
     }
@@ -1146,6 +1167,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (previews->shown == DebugPreview::shader_check && actions->shader_check != ShaderCheckChoice::none);
     closed = closed || (is_map(previews->shown) && actions->map.press != MapWindowPress::none);
     closed = closed || (is_image(previews->shown) && !previews->image_open);
+    closed = closed || (previews->shown == DebugPreview::shader_params && !previews->params.open);
     closed = closed || (is_load(previews->shown) && (actions->load.closed || actions->load.press == FilePickerPress::page_back));
     // FILE MANAGER: its X; DELETE's YES / NO and the name window's OK /
     // CANCEL end theirs. Nothing is deleted, renamed or made.

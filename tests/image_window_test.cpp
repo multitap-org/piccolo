@@ -44,24 +44,9 @@ static bool crop_on(const ImageWindowState* state)
     return on;
 }
 
-// The game's room is at the left, or on an upright screen at the top.
-static void test_game_area()
-{
-    float width = 0.0f;
-    float height = 0.0f;
-    image_window_game_area(1920.0f, 1000.0f, 4.0f / 3.0f, &width, &height);
-    check(width < 1920.0f * 0.6f && width > 1920.0f * 0.4f && height == 1000.0f, "sideways: about half, all its height");
-    image_window_game_area(1080.0f, 2340.0f, 4.0f / 3.0f, &width, &height);
-    check(width == 1080.0f && height == 810.0f, "upright: all its width, as tall as the game");
-    image_window_game_area(1080.0f, 2340.0f, 0.5f, &width, &height);
-    check(width == 1080.0f && height < 2340.0f * 0.5f, "upright, a tall game: the list keeps its room");
-    image_window_game_area(1080.0f, 2340.0f, 0.0f, &width, &height);
-    check(height == 810.0f, "no shape known: 4:3");
-}
 
 int main()
 {
-    test_game_area();
     Settings settings;
     check(settings_init(&settings, piccolo_settings_table(), piccolo_settings_count()), "the table is valid");
     settings_set_context(&settings, "core", "game");

@@ -15,7 +15,6 @@
 #include "libretro_host.h"
 #include "piccolo_settings.h"
 #include "settings_view.h"
-#include "shader_params.h"
 #include "shader_presets.h"
 #include "state_undo.h"
 #include "ui_toolkit.h"
@@ -827,85 +826,6 @@ static void picture_switch(const TouchUi* ui, QuickMenu* menu, const Settings* s
     }
 }
 
-// PARAMETERS: the shader's own, a slider each (one with no range is a title).
-static float draw_params(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* quick, SidePanelFrame* frame, float x,
-                         float width, float y, QuickMenuAction* action)
-{
-    const Localization* strings = quick->strings;
-    y = picker_title(ui, piccolo_text(strings, Str::quick_menu_params), x, width, y);
-    const std::vector<ShaderParam>* params = quick->params;
-    if (params == nullptr || menu->param_values.size() != params->size())
-    {
-        return note(ui, piccolo_text(strings, Str::quick_menu_params_none), x, width, y);
-    }
-    char* help = frame_text(menu);
-    if (frame->input == SidePanelInput::nav && quick->reset_button[0] != '\0')
-    {
-        std::snprintf(help, QUICK_MENU_TEXT_MAX, piccolo_text(strings, Str::quick_menu_param_help_reset), quick->reset_button);
-    }
-    else
-    {
-        std::snprintf(help, QUICK_MENU_TEXT_MAX, "%s",
-                      piccolo_text(strings, frame->input == SidePanelInput::nav ? Str::quick_menu_param_help
-                                                                              : Str::quick_menu_param_help_drag));
-    }
-    bool first = true;
-    bool any_here = false;
-    for (size_t i = 0; i < params->size(); i++)
-    {
-        const ShaderParam* param = &(*params)[i];
-        if (!shader_params_usable(param))
-        {
-            y = note(ui, param->description.c_str(), x, width, y);
-            continue;
-        }
-        any_here = any_here || menu->param_here[i];
-        float value = menu->param_values[i];
-        char text[48];
-        shader_params_text(param, value, text, sizeof(text));
-        char id[32];
-        std::snprintf(id, sizeof(id), "##param%u", static_cast<unsigned>(i));
-        SidePanelItem entry;
-        entry.label = param->description.c_str();
-        entry.value = text;
-        entry.help = help;
-        entry.focus_now = first;
-        entry.fraction = (value - param->minimum) / (param->maximum - param->minimum);
-        float fraction = 0.0f;
-        int32_t steps = 0;
-        if (side_panel_slider(ui, &menu->panel, frame, id, x, y, width, &entry, &fraction, &steps))
-        {
-            float wanted = steps != 0 ? value + static_cast<float>(steps) * param->step
-                                      : param->minimum + fraction * (param->maximum - param->minimum);
-            wanted = shader_params_round(param, wanted);
-            if (wanted != value)
-            {
-                action->param_set = true;
-                action->param = i;
-                action->param_value = wanted;
-            }
-        }
-        if (frame->item_focused && menu->param_reset)
-        {
-            action->param_reset = true;
-            action->param = i;
-        }
-        first = false;
-        y += side_panel_slider_height(ui, width, entry.label, entry.value) + SIDE_PANEL_GAP;
-    }
-    menu->param_reset = false;
-    SidePanelItem reset;
-    reset.label = piccolo_text(strings, Str::quick_menu_params_reset);
-    reset.help = piccolo_text(strings, any_here ? Str::quick_menu_params_reset_help : Str::quick_menu_params_reset_none);
-    reset.style = TouchButton::ghost;
-    reset.enabled = any_here;
-    if (item(ui, menu, frame, "##params_reset", x, y, width, &reset))
-    {
-        action->param_reset_all = true;
-    }
-    return y + SIDE_PANEL_ROW + SIDE_PANEL_GAP;
-}
-
 // PICTURE: SCOPE, the preset (from a list), the filter, the switches and IMAGE SETTINGS.
 static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* quick, SidePanelFrame* frame, float x,
                          float width, float y, QuickMenuAction* action)
@@ -990,10 +910,6 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
         }
         return y;
     }
-    if (menu->picker == QuickMenuPicker::params)
-    {
-        return draw_params(ui, menu, quick, frame, x, width, y, action);
-    }
     if (menu->picker == QuickMenuPicker::filter)
     {
         y = picker_title(ui, filter.label, x, width, y);
@@ -1057,12 +973,10 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
     params.label = piccolo_text(strings, Str::quick_menu_params);
     params.centered = true;
     params.enabled = quick->params != nullptr;
-    params.focus_now = menu->back_to == QuickMenuPicker::params;
     params.help = piccolo_text(strings, params.enabled ? Str::quick_menu_params_help : Str::quick_menu_params_none);
     if (picture_button(ui, menu, frame, &buttons, "##params", &params))
     {
-        menu->param_reset = false;
-        open_picker(menu, QuickMenuPicker::params, 0);
+        action->press = QuickMenuPress::shader_params;
     }
     picture_switch(ui, menu, settings, strings, frame, &buttons, "##color", PICCOLO_IMAGE_COLOR, action);
     picture_switch(ui, menu, settings, strings, frame, &buttons, "##geometry", PICCOLO_VIDEO_GEOMETRY, action);
@@ -1350,56 +1264,6 @@ void quick_menu_update_shader(QuickMenu* menu, const Settings* settings, const c
         settings_view_scope(settings, has_core, has_core && game_name[0] != '\0', &menu->shader_scope,
                             &menu->shader_choose_scope);
     }
-}
-
-void quick_menu_update_params(QuickMenu* menu, const QuickMenuState* state, const Settings* settings)
-{
-    if (menu->picker != QuickMenuPicker::params || state->params == nullptr || state->shader == nullptr || settings == nullptr)
-    {
-        menu->param_values.clear();
-        menu->param_here.clear();
-        return;
-    }
-    const std::vector<ShaderParam>* params = state->params;
-    if (menu->param_values.size() == params->size() && menu->param_revision == settings->revision &&
-        menu->param_scope == menu->shader_scope && menu->param_shader == *state->shader)
-    {
-        return;
-    }
-    menu->param_values.clear();
-    menu->param_here.clear();
-    for (size_t i = 0; i < params->size(); i++)
-    {
-        menu->param_values.push_back(shader_params_value(settings, menu->shader_scope, *state->shader, &(*params)[i]));
-        menu->param_here.push_back(shader_params_set_here(settings, menu->shader_scope, *state->shader, &(*params)[i]));
-    }
-    menu->param_revision = settings->revision;
-    menu->param_scope = menu->shader_scope;
-    menu->param_shader = *state->shader;
-}
-
-bool quick_menu_apply_params(QuickMenu* menu, const QuickMenuAction* action, const std::vector<ShaderParam>* params,
-                             const std::string* shader, Settings* settings)
-{
-    bool changed = action->param_set || action->param_reset || action->param_reset_all;
-    if (!changed || params == nullptr)
-    {
-        return false;
-    }
-    for (size_t i = 0; i < params->size(); i++)
-    {
-        const ShaderParam* param = &(*params)[i];
-        if (action->param_reset_all || (action->param_reset && action->param == i))
-        {
-            shader_params_reset(settings, menu->shader_scope, *shader, param);
-        }
-        else if (action->param_set && action->param == i)
-        {
-            shader_params_set(settings, menu->shader_scope, *shader, param, action->param_value);
-        }
-    }
-    menu->config_used = true;   // saved when it closes
-    return true;
 }
 
 void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension)

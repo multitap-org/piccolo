@@ -145,7 +145,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
             add_pages(items, &count, names);
         }
         break;
-    case ButtonGuidePlace::image_settings:
+    case ButtonGuidePlace::adjust_panel:
         if (facts->reset_all)
         {
             add_key(items, &count, names->accept, ButtonGuideWord::reset, true);
@@ -158,7 +158,10 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         {
             add_key(items, &count, names->back, ButtonGuideWord::back, false);
         }
-        add_key(items, &count, names->original, ButtonGuideWord::original, true);
+        if (facts->original)
+        {
+            add_key(items, &count, names->original, ButtonGuideWord::original, true);
+        }
         if (!facts->reset_all)
         {
             add_key(items, &count, names->reset, ButtonGuideWord::reset, false);

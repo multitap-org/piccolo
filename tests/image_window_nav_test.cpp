@@ -1,12 +1,13 @@
 // IMAGE SETTINGS walked with the arrows, as a gamepad or the keyboard does it:
 // the scopes and every row of the list down to RESET ALL, and
 // back (ImGui, no window or GPU). Console (1920 x 1080), desktop, and a phone
-// both ways.
+// both ways. And PARAMETERS, in the same frame.
 
 #include <cstdio>
 #include <cstring>
 
 #include "image_window.h"
+#include "params_window.h"
 #include "imgui.h"
 #include "imgui_internal.h"   // what has the focus
 #include "piccolo_settings.h"
@@ -49,7 +50,7 @@ void ui_toolkit_screen_size(float* width, float* height)
 
 static Settings     g_settings;
 static Localization g_strings;
-static ImageWindow  g_window;
+static AdjustPanel  g_window;
 static ImFont*      g_font = nullptr;
 static int32_t      g_scale = 1;
 static bool         g_open = true;
@@ -71,7 +72,7 @@ static void frame()
     state.game_height = g_game_height;
     g_action = ImageWindowAction{};
     image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &g_action);
-    image_window_apply(&g_action, &g_settings);
+    image_window_apply(&g_action, SettingLayer::global, &g_settings);
     ImGui::Render();
 }
 
@@ -113,9 +114,9 @@ static void open_window(const char* screen, float width, float height, int32_t s
 {
     g_screen = screen;
     g_scale = scale;
-    g_window = ImageWindow{};
+    g_window = AdjustPanel{};
     g_open = true;
-    image_window_game_area(width, height - 16.0f * static_cast<float>(scale), 4.0f / 3.0f, &g_game_width, &g_game_height);
+    adjust_panel_game_area(width, height - 16.0f * static_cast<float>(scale), 4.0f / 3.0f, &g_game_width, &g_game_height);
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(width, height);
     retro_ui_set_page_mode(page);
@@ -346,6 +347,111 @@ static void walk_buttons(int rows, bool upright)
     g_reset_y = focus().GetCenter().y;
 }
 
+// The game's room is at the left, or on an upright screen at the top.
+static void test_game_area()
+{
+    float width = 0.0f;
+    float height = 0.0f;
+    adjust_panel_game_area(1920.0f, 1000.0f, 4.0f / 3.0f, &width, &height);
+    check(width < 1920.0f * 0.6f && width > 1920.0f * 0.4f && height == 1000.0f, "sideways: about half, all its height");
+    adjust_panel_game_area(1080.0f, 2340.0f, 4.0f / 3.0f, &width, &height);
+    check(width == 1080.0f && height == 810.0f, "upright: all its width, as tall as the game");
+    adjust_panel_game_area(1080.0f, 2340.0f, 0.5f, &width, &height);
+    check(width == 1080.0f && height < 2340.0f * 0.5f, "upright, a tall game: the list keeps its room");
+    adjust_panel_game_area(1080.0f, 2340.0f, 0.0f, &width, &height);
+    check(height == 810.0f, "no shape known: 4:3");
+}
+
+// PARAMETERS in the same frame: a title, a long name, and two sliders.
+static ParamsWindow g_params;
+
+static void params_frame(const std::vector<ShaderParam>* params)
+{
+    static const std::string shader = "crt/test";
+    ParamsWindowState state;
+    state.strings = &g_strings;
+    state.params = params;
+    state.shader = &shader;
+    state.has_core = true;
+    state.game_width = g_game_width;
+    state.game_height = g_game_height;
+    params_window_update(&g_params, &state, &g_settings);
+    ParamsWindowAction action;
+    ImGui::GetIO().DeltaTime = 0.016f;
+    ImGui::NewFrame();
+    retro_ui_set_help_bar(true);
+    params_window_draw(&g_params, &state, g_font, g_scale, &action);
+    params_window_apply(&action, &state, &g_settings);
+    ImGui::Render();
+}
+
+static void params_press(const std::vector<ShaderParam>* params, ImGuiKey key, int held)
+{
+    ImGui::GetIO().AddKeyEvent(key, true);
+    for (int i = 0; i < held; i++)
+    {
+        params_frame(params);
+    }
+    ImGui::GetIO().AddKeyEvent(key, false);
+    for (int i = 0; i < 4; i++)
+    {
+        params_frame(params);
+    }
+}
+
+static bool near(float a, float b)
+{
+    return a - b < 0.001f && b - a < 0.001f;
+}
+
+static void test_params(const char* screen, float width, float height, int32_t scale, bool page, bool console)
+{
+    const std::vector<ShaderParam> params = {
+        {"TITLE", "A title", 0.0f, 0.0f, 0.0f, 0.0f},
+        {"SMALL", "Small step", 0.5f, 0.0f, 1.0f, 0.01f},
+        {"LONG", "A name that is much too long for a line of its own anywhere", 2.0f, 0.1f, 5.0f, 0.5f},
+        {"WHOLE", "Whole", 3.0f, 1.0f, 100.0f, 1.0f},
+    };
+    open_window(screen, width, height, scale, page, console);
+    g_open = false;
+    frames(4);
+    g_params = ParamsWindow{};
+    g_params.open = true;
+    for (int i = 0; i < 8; i++)
+    {
+        params_frame(&params);
+    }
+    check(g_params.values.size() == 4 && g_params.values[1] == 0.5f, "the preset's own values");
+    check(in_list() && g_params.panel.list_first, "PARAMETERS opens on its first slider");
+    params_press(&params, ImGuiKey_Space, 2);
+    check(g_params.panel.value_taken, "A takes it");
+    params_press(&params, ImGuiKey_RightArrow, 1);
+    check(near(g_params.values[1], 0.51f) && g_params.here[1], "right: one step of its own");
+    params_press(&params, ImGuiKey_LeftArrow, 1);
+    params_press(&params, ImGuiKey_LeftArrow, 1);
+    check(near(g_params.values[1], 0.49f), "left: one step back each");
+    params_press(&params, ImGuiKey_Space, 2);
+    params_press(&params, ImGuiKey_DownArrow, 1);
+    params_press(&params, ImGuiKey_Space, 2);
+    params_press(&params, ImGuiKey_RightArrow, 1);
+    check(near(g_params.values[2], 2.6f) || near(g_params.values[2], 2.5f), "a step bigger than the toolkit's");
+    params_press(&params, ImGuiKey_Space, 2);
+    g_params.panel.pad_reset = true;
+    params_frame(&params);
+    params_frame(&params);
+    check(!g_params.here[2] && near(g_params.values[2], 2.0f), "the gamepad's reset: the one with the focus");
+    check(g_params.here[1], "... only that one");
+    params_press(&params, ImGuiKey_DownArrow, 1);
+    params_press(&params, ImGuiKey_DownArrow, 1);
+    check(g_params.panel.reset_focused, "under the last: RESET ALL");
+    params_press(&params, ImGuiKey_Space, 2);
+    check(g_params.here[1], "a tap on it does nothing");
+    params_press(&params, ImGuiKey_Space, 70);
+    check(!g_params.here[1] && near(g_params.values[1], 0.5f), "held: every one back");
+    params_frame(nullptr);
+    check(!g_params.open, "a shader with none closes it");
+}
+
 int main()
 {
     ImGui::CreateContext();
@@ -399,6 +505,10 @@ int main()
     walk_buttons(19, true);
     hold_pointer(true, g_reset_x, g_reset_y);
     hold_pointer(false, g_reset_x, g_reset_y);
+    test_game_area();
+    test_params("PARAMETERS, console", 1920.0f, 1080.0f, 5, true, true);
+    test_params("PARAMETERS, desktop", 1280.0f, 720.0f, 2, false, false);
+    test_params("PARAMETERS, phone upright", 1080.0f, 2340.0f, 5, true, false);
     if (g_failures == 0)
     {
         std::printf("image window arrows: all checks passed\n");

@@ -56,7 +56,7 @@ struct SettingsWindow
 {
     bool         open        = false;
     bool         image_open  = false;   // IMAGE SETTINGS
-    ImageWindow  image;                 // ... what it keeps
+    AdjustPanel  image;                 // ... what it keeps
     SettingsPage page        = SettingsPage::general;
     SettingLayer scope       = SettingLayer::global;
     bool         choose_scope = false;  // pick the scope on the next update (just opened)
@@ -138,6 +138,7 @@ struct SettingsWindowAction
     bool           save_theme = false;         // SAVE (SAVE THEME) with `save_theme_name`
     std::string    save_theme_name;
     ImageWindowAction image;                   // IMAGE SETTINGS
+    SettingLayer      image_scope = SettingLayer::global;   // ... where it was drawn
     NetWindowAction   network;                 // the NETWORK tab
 };
 

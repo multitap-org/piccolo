@@ -36,7 +36,7 @@ void settings_window_update(SettingsWindow* window, const Settings* settings, co
 {
     if (!window->image_open)
     {
-        window->image = ImageWindow{};
+        window->image = AdjustPanel{};
     }
     if (!window->open && !window->image_open)
     {
@@ -857,7 +857,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
     float screen_width = 0.0f;
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
-    // (The mobile GUI's IMAGE SETTINGS leaves the game seen: not SETTINGS under it.)
+    // (IMAGE SETTINGS leaves the game seen: not SETTINGS under it.)
     bool under_image = window->image_open && state->image.game_width > 0.0f;
     if (window->open && !under_image)
     {
@@ -899,11 +899,12 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
 
     if (window->image_open)
     {
+        action->image_scope = window->scope;
         image_window_draw(&window->image_open, &window->image, &state->image, pixel_font, scale, &action->image);
         // (The scope is SETTINGS' own.)
-        if (action->image.set_scope)
+        if (action->image.panel.set_scope)
         {
-            window->scope = action->image.scope;
+            window->scope = action->image.panel.scope;
         }
     }
 }
@@ -914,7 +915,7 @@ bool settings_window_apply(const SettingsWindowAction* action, Settings* setting
 {
     SettingsUiEdit edit = action->setting;
     bool changed = settings_ui_apply_edit(settings, &edit);
-    changed = image_window_apply(&action->image, settings) || changed;
+    changed = image_window_apply(&action->image, action->image_scope, settings) || changed;
     if (action->remove_game_folder)
     {
         changed = piccolo_settings_remove_game_folder(settings, action->game_folder) || changed;

@@ -209,7 +209,6 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "...UNREADABLE SLOT", DebugPreview::quick_menu_unreadable, true);
     preview_button(action, "...REMOTE PLAY TOGETHER", DebugPreview::quick_menu_remote, false);
     preview_button(action, "...PICTURE", DebugPreview::quick_menu_picture, true);
-    preview_button(action, "...PARAMETERS", DebugPreview::quick_menu_params, true);
     preview_button(action, "...FOCUS ON THE TABS", DebugPreview::quick_menu_tabs, true);
     preview_button(action, "...TOUCH, FIRST TAP", DebugPreview::quick_menu_touch, true);
     retro_ui_begin_disabled(state->settings_error_open);
@@ -229,6 +228,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "... STANDALONE CORES", DebugPreview::load_game_standalone, true);
     preview_button(action, "IMAGE SETTINGS", DebugPreview::image_settings, false);
     preview_button(action, "... COLOR and GEOMETRY off", DebugPreview::image_settings_off, true);
+    preview_button(action, "PARAMETERS", DebugPreview::shader_params, true);
     // Fake files in the cores folder that can't be used, one per reason.
     retro_ui_begin_disabled(state->cores_open);
     preview_button(action, "CORE MANAGER, unusable cores", DebugPreview::cores_unusable, true);

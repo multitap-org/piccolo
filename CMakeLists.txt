@@ -206,8 +206,10 @@ set(PICCOLO_SOURCES
     src/windows/load_game_page.cpp
     src/windows/load_game_rules.cpp
     src/windows/guest_window.cpp
+    src/windows/adjust_panel.cpp
     src/windows/image_window.cpp
     src/windows/image_window_state.cpp
+    src/windows/params_window.cpp
     src/windows/input_window.cpp
     src/windows/map_window.cpp
     src/windows/mobile_home.cpp
@@ -599,6 +601,7 @@ if(MULTITAP_BUILD_TESTS)
 
     # ... and walked whole with the arrows (headless ImGui).
     piccolo_add_test(image_window_nav SOURCES tests/image_window_nav_test.cpp src/windows/image_window.cpp
+                     src/windows/adjust_panel.cpp src/windows/params_window.cpp src/settings/shader_params.cpp
                      src/windows/image_window_state.cpp src/windows/settings_ui.cpp src/settings/settings_view.cpp
                      src/settings/piccolo_settings.cpp src/platform/platform.cpp
                      LIBS piccolo_logic retroui host_common SDL3::SDL3 imgui
