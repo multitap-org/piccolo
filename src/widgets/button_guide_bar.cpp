@@ -59,6 +59,7 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::copy:       return piccolo_text(strings, Str::guide_copy);
     case ButtonGuideWord::mark:       return piccolo_text(strings, Str::guide_mark);
     case ButtonGuideWord::menu:       return piccolo_text(strings, Str::guide_menu);
+    case ButtonGuideWord::actions:    return piccolo_text(strings, Str::guide_actions);
     }
     return "";
 }

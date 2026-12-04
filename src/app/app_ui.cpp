@@ -453,8 +453,11 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         {
             share_link = &app->share.status;
         }
-        file_manager_window_state(&view->share, &app->strings, share_link, &view->share_line, app->share.pad_mark);
-        app->share.pad_mark = false;
+        ButtonGuideDriver driver = app->input_state.button_guide.driver;
+        bool by_keys = driver == ButtonGuideDriver::gamepad || driver == ButtonGuideDriver::keyboard;
+        file_manager_window_state(&view->share, &app->strings, share_link, &view->share_line, app->share.pad_alternate,
+                                  by_keys);
+        app->share.pad_alternate = false;
     }
     view->pair_shown = app->share.pair_window.open;
     if (view->pair_shown || app->share.pair_window.panel)

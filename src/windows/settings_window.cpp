@@ -756,6 +756,10 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     SettingsUiContext global = *context;
     global.scope = SettingLayer::global;
     const SettingsUiContext* ui = &global;
+    if (!retro_ui_page_mode())
+    {
+        settings_ui_row(ui, PICCOLO_INTERFACE_SIZE, nullptr);   // (a phone's pages keep their own scale)
+    }
     draw_theme_preset(window, ui, state->themes, action);
     draw_save_theme(window, ui, state->themes, action);
     settings_ui_row(ui, PICCOLO_UI_MENU_BOXES, nullptr);

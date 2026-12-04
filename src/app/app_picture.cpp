@@ -469,6 +469,19 @@ void hud_fill(App* app, UiView* view)
     guest_window_add_hud(&app->guest.session, &app->strings, &app->picture.hud, now_ms);
     pair_window_add_hud(&app->share.pair_window, &app->share.pairing, &app->strings, pair_request_in_game(app), &app->picture.hud, now_ms);
     debug_preview_add_hud(&app->debug.debug_previews, &app->strings, &app->picture.hud, now_ms);
+    // VOLUME and ZOOM show when they change, whoever changed them; a game
+    // starting or ending brings its own settings in, which isn't a change.
+    LevelValues levels = {};
+    levels.volume = settings_get_int(&app->settings, PICCOLO_AUDIO_VOLUME);
+    levels.muted = settings_get_bool(&app->settings, PICCOLO_AUDIO_MUTE);
+    levels.zoom = piccolo_settings_ui_size_offset(&app->settings);
+    if (app->picture.levels_game != game_running(app))
+    {
+        level_widget_rebase(&app->picture.levels);
+        app->picture.levels_game = game_running(app);
+    }
+    level_widget_watch(&app->picture.levels, &levels, now_ms);
+    level_widget_add_hud(&app->picture.levels, &levels, &app->strings, &app->picture.hud, now_ms);
     message_widget_add_hud(&app->game.messages, &app->picture.hud, now_ms);
 
     float block = static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);

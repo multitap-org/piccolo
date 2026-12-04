@@ -242,6 +242,12 @@ static bool layer_has_page(const App* app, UiLayer layer)
             return adjust_panel_takes_back(&app->modes.params.panel);
         case UiLayer::core_config:
             return core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture);
+        case UiLayer::share:
+        {
+            // FILE MANAGER: inside a shared folder, on the side in focus.
+            const ShareBrowser* browser = &app->share.browser;
+            return !(browser->focus_remote ? browser->remote.path : browser->local.path).empty();
+        }
         default:
             return false;
     }
@@ -269,6 +275,9 @@ static bool layer_page_up(App* app, UiLayer layer)
             return true;
         case UiLayer::core_config:
             core_config_window_close_sub_view(&app->modes.core_config);
+            return true;
+        case UiLayer::share:
+            share_browser_go_up(&app->share.browser, app->share.browser.focus_remote);   // up a folder
             return true;
         default:
             return false;

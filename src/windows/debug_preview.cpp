@@ -545,7 +545,7 @@ static bool is_file_manager(DebugPreview which)
 {
     return which == DebugPreview::file_manager || which == DebugPreview::file_manager_denied ||
            which == DebugPreview::file_manager_delete || which == DebugPreview::file_manager_rename ||
-           which == DebugPreview::file_manager_new_folder;
+           which == DebugPreview::file_manager_new_folder || which == DebugPreview::file_manager_actions;
 }
 
 static NetShareEntry preview_entry(NetShareKind kind, const char* name, uint64_t size)
@@ -611,7 +611,8 @@ static void show_file_manager(DebugPreviews* previews, DebugPreview which)
     }
     companions->saves = 1;
     companions->states = 2;
-    preview_picks(&browser->local, 3, which == DebugPreview::file_manager ? 2 : -1);
+    preview_picks(&browser->local, 3,
+                  which == DebugPreview::file_manager || which == DebugPreview::file_manager_actions ? 2 : -1);
 
     if (which == DebugPreview::file_manager_denied)
     {
@@ -650,6 +651,10 @@ static void show_file_manager(DebugPreviews* previews, DebugPreview which)
     {
         previews->file_manager.name_mode = FileManagerNameMode::new_folder;
         previews->file_manager.name_focus = true;
+    }
+    else if (which == DebugPreview::file_manager_actions)
+    {
+        previews->file_manager.actions_open = true;   // two games marked (preview_picks)
     }
 }
 
@@ -1080,7 +1085,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         const NetShareLinkStatus* link =
             previews->shown == DebugPreview::file_manager_denied ? &previews->file_link : nullptr;
-        file_manager_window_state(&view->file_manager, strings, link, &previews->file_line, false);
+        file_manager_window_state(&view->file_manager, strings, link, &previews->file_line, false, false);
     }
     else if (previews->shown == DebugPreview::shader_params)
     {
@@ -1259,6 +1264,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || ((previews->shown == DebugPreview::file_manager_rename ||
                          previews->shown == DebugPreview::file_manager_new_folder) &&
                         (file_action->name_ok || file_action->name_cancel));
+    closed = closed || (previews->shown == DebugPreview::file_manager_actions && file_action->actions_close);
     // The phone's: ☰ on HOME moves on to the sidebar, a menu's name opens
     // its items, ◀ goes back; any other tap ends it.
     if (is_phone(previews->shown))

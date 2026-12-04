@@ -73,6 +73,50 @@ static void handle_rewind(App* app, const InputFrame* frame)
     }
 }
 
+// VOLUME UP / DOWN (hotkeys: = and - on a keyboard, no gamepad button): piccolo's own volume
+// a step (10) up or down, where it's set (this game's, this core's or the
+// global one); up from MUTE lets the sound back. The VOLUME widget shows it
+// (at either end too).
+static void step_volume(App* app, int32_t direction)
+{
+    SettingLayer layer = SettingLayer::global;
+    settings_get(&app->settings, PICCOLO_AUDIO_VOLUME, &layer);
+    if (layer == SettingLayer::defaults)
+    {
+        layer = SettingLayer::global;
+    }
+    int32_t volume = settings_get_int(&app->settings, PICCOLO_AUDIO_VOLUME) + 10 * direction;
+    volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
+    bool changed = settings_set_int(&app->settings, layer, PICCOLO_AUDIO_VOLUME, volume);
+    if (direction > 0 && settings_get_bool(&app->settings, PICCOLO_AUDIO_MUTE))
+    {
+        changed = settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_AUDIO_MUTE, false) || changed;
+    }
+    if (changed)
+    {
+        save_settings(app);
+    }
+    level_widget_show(&app->picture.levels, LevelKind::volume, SDL_GetTicks());
+}
+
+// ZOOM IN / OUT / AUTO (hotkeys, nothing bound by default): INTERFACE > UI
+// SIZE a step bigger, a step smaller (-1..+2), back to AUTO (0, direction
+// 0). The ZOOM widget shows it (at either end too). Not on a phone: it keeps
+// its own scale.
+static void step_zoom(App* app, int32_t direction)
+{
+    if (app->phone_ui)
+    {
+        return;
+    }
+    int32_t offset = direction == 0 ? 0 : piccolo_settings_ui_size_offset(&app->settings) + direction;
+    if (piccolo_settings_set_ui_size_offset(&app->settings, offset))
+    {
+        save_settings(app);
+    }
+    level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());
+}
+
 // The hotkeys of this frame (input_bindings: the keyboard's F1 / F2 / F3 /
 // F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
 // without Shift in MAIN MENU).
@@ -114,6 +158,26 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_load_state)])
     {
         undo_load_from(app);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_volume_up)])
+    {
+        step_volume(app, 1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_volume_down)])
+    {
+        step_volume(app, -1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_in)])
+    {
+        step_zoom(app, 1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_out)])
+    {
+        step_zoom(app, -1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_auto)])
+    {
+        step_zoom(app, 0);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_screenshot)])
     {
@@ -205,10 +269,23 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     app->input_state.ui_alternate_pressed = alternate_pressed;
     app->input_state.ui_alternate_held = alternate_held;
 
-    // SHARE on top: ALTERNATE marks the entry with the focus (Andrés, 2026-12-01: pad-mark).
-    if (ui_top(&app->ui) == UiLayer::share && alternate_pressed)
+    // FILE MANAGER on top (Andrés, 2026-12-04): ALTERNATE opens ACTIONS; RESET
+    // unmarks the side shown, held both sides.
+    bool share_up = ui_up && ui_top(&app->ui) == UiLayer::share && !ui_toolkit_has_popup();
+    if (share_up && alternate_pressed)
     {
-        app->share.pad_mark = true;
+        app->share.pad_alternate = true;
+    }
+    if (share_up && (reset_tap || reset_all))
+    {
+        ShareBrowser* browser = &app->share.browser;
+        bool remote = browser->focus_remote;
+        share_browser_select(browser, remote, -1, &app->share.folders);
+        if (reset_all)
+        {
+            share_browser_select(browser, !remote, -1, &app->share.folders);
+            share_browser_set_focus(browser, remote);
+        }
     }
     // IMAGE SETTINGS and PARAMETERS on top: ALTERNATE held shows the picture
     // before the changes; RESET puts the focused row back, held all of them.
@@ -638,7 +715,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     else if (top == UiLayer::share && state->place == ButtonGuidePlace::window)
     {
         state->facts.alternate = true;
-        state->facts.alternate_word = ButtonGuideWord::mark;
+        state->facts.alternate_word = ButtonGuideWord::actions;
     }
     state->facts.home = app->phone_ui;
     state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;
@@ -646,7 +723,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                              app->modes.quick_menu.preset_focused;
     state->facts.page_up = ui_top_has_page(app);
     state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
-    state->facts.tabs = ui_top_has_tabs(app);
+    state->facts.tabs = ui_top_has_tabs(app) || (top == UiLayer::share && app->share.file_manager_window.one_list);
     state->facts.over = app->ui.count > 1;
     if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)
     {

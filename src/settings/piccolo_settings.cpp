@@ -115,6 +115,18 @@ static const SettingEnumValue OSK_VALUES[] = {
 };
 constexpr uint32_t OSK_COUNT = sizeof(OSK_VALUES) / sizeof(OSK_VALUES[0]);
 
+// UI SIZE: AUTO, then steps from it (the index order is the offset order
+// after AUTO: piccolo_settings_ui_size_offset).
+static const SettingEnumValue UI_SIZE_VALUES[] = {
+    {"auto", text_id(Str::value_ui_size_auto)},
+    {"-1"},
+    {"+1"},
+    {"+2"},
+};
+constexpr uint32_t UI_SIZE_COUNT = sizeof(UI_SIZE_VALUES) / sizeof(UI_SIZE_VALUES[0]);
+static const int32_t UI_SIZE_OFFSETS[] = {0, -1, 1, 2};
+static_assert(sizeof(UI_SIZE_OFFSETS) / sizeof(UI_SIZE_OFFSETS[0]) == UI_SIZE_COUNT, "one offset per UI SIZE value");
+
 static const SettingEnumValue TOUCH_PAD_VALUES[] = {
     {"auto", text_id(Str::value_touch_pad_auto)},
     {"on", text_id(Str::value_touch_pad_on)},
@@ -463,6 +475,9 @@ static const SettingDescriptor SETTINGS[] = {
     // Interface (global-only): MENU TITLE BOXES and the palette; defaults =
     // the BLUE theme (retro_ui_palette.cpp). The THEME presets set them all.
     {.key = PICCOLO_UI_THEME, .type = SettingType::text, .default_value = "blue"},
+    {.key = PICCOLO_INTERFACE_SIZE, .type = SettingType::enumeration, .default_value = "auto",
+     .values = UI_SIZE_VALUES, .value_count = UI_SIZE_COUNT, .label = text_id(Str::setting_ui_size),
+     .help = text_id(Str::setting_ui_size_help)},
     {.key = PICCOLO_UI_MENU_BOXES, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_ui_menu_boxes), .help = text_id(Str::setting_ui_menu_boxes_help)},
     {.key = PICCOLO_UI_BACKGROUND_TRANSPARENCY, .type = SettingType::integer, .default_value = "40", .min = 0, .max = 100,
@@ -811,6 +826,29 @@ float piccolo_pass0_value(const Settings* settings, uint32_t index, bool origina
 TimingMode piccolo_settings_timing(const Settings* settings)
 {
     return settings_get_enum(settings, PICCOLO_VIDEO_TIMING) == 0 ? TimingMode::vsync : TimingMode::exact;
+}
+
+int32_t piccolo_settings_ui_size_offset(const Settings* settings)
+{
+    uint32_t index = settings_get_enum(settings, PICCOLO_INTERFACE_SIZE);
+    return index < UI_SIZE_COUNT ? UI_SIZE_OFFSETS[index] : 0;
+}
+
+bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset)
+{
+    offset = offset < -1 ? -1 : (offset > 2 ? 2 : offset);
+    if (offset == piccolo_settings_ui_size_offset(settings))
+    {
+        return false;
+    }
+    for (uint32_t i = 0; i < UI_SIZE_COUNT; i++)
+    {
+        if (UI_SIZE_OFFSETS[i] == offset)
+        {
+            return settings_set_enum(settings, SettingLayer::global, PICCOLO_INTERFACE_SIZE, i);
+        }
+    }
+    return false;
 }
 
 uint32_t piccolo_settings_frames_in_flight(const Settings* settings)

@@ -61,6 +61,9 @@ static void draw_hud_widgets(DebugWindowAction* action)
     retro_ui_same_line();
     press(action, retro_ui_button("DVR card: NOTHING YET"), DebugWindowPress::dvr_card_nothing);
     press(action, retro_ui_button("Ports' tabs rise"), DebugWindowPress::ports_rise);
+    press(action, retro_ui_button("VOLUME widget"), DebugWindowPress::level_volume);
+    retro_ui_same_line();
+    press(action, retro_ui_button("ZOOM widget"), DebugWindowPress::level_zoom);
     press(action, retro_ui_button("BUTTON GUIDE: the next controller's"), DebugWindowPress::guide_next);
     // The cards REMOTE PLAY and PAIR leave (debug_preview.h: fake ones, the
     // real windows don't know).
@@ -242,6 +245,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "DELETE", DebugPreview::file_manager_delete, true);
     preview_button(action, "RENAME", DebugPreview::file_manager_rename, true);
     preview_button(action, "NEW FOLDER", DebugPreview::file_manager_new_folder, true);
+    preview_button(action, "ACTIONS", DebugPreview::file_manager_actions, true);
     retro_ui_end_disabled();
     if (state->file_manager_open)
     {

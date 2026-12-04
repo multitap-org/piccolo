@@ -298,8 +298,10 @@ static bool app_frame(App* app)
         float screen_width = 0.0f;
         float screen_height = 0.0f;
         ui_toolkit_screen_size(&screen_width, &screen_height);
+        // UI SIZE moves the desktop's and the TV's by whole steps (a phone keeps its own).
         app->ui_scale = app->phone_ui ? ui_toolkit_scale_for_phone(screen_width, screen_height)
-                                      : ui_toolkit_scale_for_screen(screen_width, screen_height);
+                                      : ui_toolkit_scale_with_offset(ui_toolkit_scale_for_screen(screen_width, screen_height),
+                                                                     piccolo_settings_ui_size_offset(&app->settings));
         ui_toolkit_set_scale(app->ui_scale);
         // A phone turned (or the window resized): the open windows back to
         // the middle, or they'd keep the old one, half off the screen. Not on
