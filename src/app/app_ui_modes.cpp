@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include "continue_panel.h"
+#include "continue_window.h"
 #include "debug_preview.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
@@ -104,6 +105,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->debug.show_debug_window;
         case UiLayer::about:
             return app->debug.about_window.open;
+        case UiLayer::continue_window:
+            return app->continue_window.open;
         case UiLayer::pad_editor:
             return app->input_state.onscreen_pad.editor.active;
         case UiLayer::none:
@@ -213,6 +216,9 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::about:
             app->debug.about_window.open = false;
+            break;
+        case UiLayer::continue_window:
+            continue_window_close(&app->continue_window);
             break;
         case UiLayer::pad_editor:
             onscreen_pad_edit_end(&app->input_state.onscreen_pad);   // EDIT LAYOUT: DONE
@@ -637,6 +643,15 @@ static bool close_top(App* app)
     }
     app_close(app, top);
     return true;
+}
+
+// The desktop's UI: neither the phone's (HOME, pages) nor a console's / TV's
+// (the device, read once at the start: ui_toolkit_console). Windows that are
+// panels elsewhere are windows here (Andrés, 2026-12-02, "Desktop keeps
+// windows"): CONTINUE is RECENT GAMES.
+bool app_desktop_ui(const App* app)
+{
+    return !app->phone_ui && !ui_toolkit_console();   // the QUICK MENU window's test too
 }
 
 // Returns false when nothing was there for it.

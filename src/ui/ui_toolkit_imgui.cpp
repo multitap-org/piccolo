@@ -108,6 +108,11 @@ void ui_toolkit_set_console(bool on)
     retro_ui_set_console(on);
 }
 
+bool ui_toolkit_console()
+{
+    return retro_ui_console();
+}
+
 bool ui_toolkit_mouse_used()
 {
     const ImGuiIO& io = ImGui::GetIO();

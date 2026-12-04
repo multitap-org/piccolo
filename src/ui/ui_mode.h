@@ -52,6 +52,7 @@ enum class UiLayer
     core_config,       // CORE CONFIGURATION: core options, controls, shader
     choose_shader,     // its shader picker
     about,             // MISC > ABOUT
+    continue_window,   // RECENT GAMES: the desktop's CONTINUE (RECENT > SHOW RECENTS)
     settings_error,    // SETTINGS COULD NOT BE READ
     guest,             // REMOTE PLAY
     pair,              // TOOLS > PAIR, also a device asking to pair

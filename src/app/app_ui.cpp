@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include "about_window.h"
+#include "continue_window.h"
 #include "app_window.h"
 #include "continue_panel.h"
 #include "core_catalog.h"
@@ -606,6 +607,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->map = &app->input_state.map_window;
     windows->text_input = &app->game.text_input_window;
     windows->about = &app->debug.about_window;
+    windows->continue_window = &app->continue_window;
     windows->previews = &app->debug.debug_previews;
 }
 
@@ -933,6 +935,16 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         debug_window_apply(app, &actions->debug);
     }
     about_window_apply(&app->debug.about_window, &actions->about);
+    // RECENT GAMES: its buttons start the card's game (which closes it), a
+    // tile goes into the card, the arrows change the page.
+    const ContinueWindowAction* recent = &actions->continue_window;
+    continue_card_press(app, recent->pressed);
+    if (recent->tile_chosen >= 0)
+    {
+        continue_card_choose(app, static_cast<uint32_t>(recent->tile_chosen));
+    }
+    continue_panel_page(&app->continue_panel, recent->page_delta);
+    continue_window_apply(&app->continue_window, recent);
     save_after_options_windows(app);
     onscreen_pad_end_frame(&app->input_state.onscreen_pad);   // (the fingers seen by this frame are done)
 }

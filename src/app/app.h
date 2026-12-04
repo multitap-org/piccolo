@@ -12,6 +12,7 @@
 #include "app_paths.h"
 #include "app_shell.h"
 #include "continue_panel.h"
+#include "continue_window.h"
 #include "core_session.h"
 #include "input_bindings.h"
 #include "libretro.h"
@@ -78,6 +79,7 @@ struct App
     bool        phone_ui = PICCOLO_MOBILE;
 
     ContinuePanel continue_panel;     // the CONTINUE card: the last game closed (continue_panel.h)
+    ContinueWindow continue_window;   // ...the desktop shows it in this window (continue_window.h)
 
     // Each file's own state, defined in its header.
     AppFiles         files;

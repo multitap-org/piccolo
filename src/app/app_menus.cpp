@@ -12,6 +12,7 @@
 #include "about_window.h"
 #include "bundled_files.h"
 #include "continue_panel.h"
+#include "continue_window.h"
 #include "core_catalog.h"
 #include "core_options_ui.h"
 #include "file_picker.h"
@@ -252,7 +253,13 @@ void handle_menu_action(App* app, MenuAction action)
             open_game_dvr(app);
             break;
         case MenuAction::show_recents:
-            if (!game_running(app))
+            // The desktop: the RECENT GAMES window; a console / TV: the
+            // panel on the empty screen (the phone has no SHOW RECENTS).
+            if (!game_running(app) && app_desktop_ui(app))
+            {
+                continue_window_open(&app->continue_window);
+            }
+            else if (!game_running(app))
             {
                 app->continue_panel.opened = true;
             }

@@ -13,6 +13,7 @@
 #include "audio_output.h"
 #include "button_names.h"
 #include "continue_panel.h"
+#include "continue_window.h"
 #include "core_session.h"
 #include "frame_timing.h"
 #include "host_libretro_version.h"
@@ -303,6 +304,9 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         break;
     case DebugWindowPress::continue_real:
         continue_panel_preview(&app->continue_panel, ContinuePreview::none);
+        break;
+    case DebugWindowPress::continue_window:
+        continue_window_open(&app->continue_window);   // the fake cards show in it while it's open
         break;
     }
     if (dvr_card < 3)
