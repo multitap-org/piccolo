@@ -12,7 +12,7 @@
 // VOLUME is piccolo's own volume (SOUND > VOLUME, MUTE): ten steps lit up to
 // the level; MUTE in the corner when muted or at 0. ZOOM is INTERFACE > UI
 // SIZE: its four values, the current one lit. A card shows when its value
-// changes (a hotkey, Ctrl+= / Ctrl+-, SETTINGS, a remote device), changes in
+// changes (a hotkey, SETTINGS, a remote device), changes in
 // place while it is up, and fades after LEVEL_WIDGET_SHOW_MS. Like every HUD
 // widget it takes no focus and no input.
 

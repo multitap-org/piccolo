@@ -73,7 +73,7 @@ static void handle_rewind(App* app, const InputFrame* frame)
     }
 }
 
-// VOLUME UP / DOWN (hotkeys, nothing bound by default): piccolo's own volume
+// VOLUME UP / DOWN (hotkeys: = and - on a keyboard, no gamepad button): piccolo's own volume
 // a step (10) up or down, where it's set (this game's, this core's or the
 // global one); up from MUTE lets the sound back. The VOLUME widget shows it
 // (at either end too).
@@ -97,6 +97,24 @@ static void step_volume(App* app, int32_t direction)
         save_settings(app);
     }
     level_widget_show(&app->picture.levels, LevelKind::volume, SDL_GetTicks());
+}
+
+// ZOOM IN / OUT / AUTO (hotkeys, nothing bound by default): INTERFACE > UI
+// SIZE a step bigger, a step smaller (-1..+2), back to AUTO (0, direction
+// 0). The ZOOM widget shows it (at either end too). Not on a phone: it keeps
+// its own scale.
+static void step_zoom(App* app, int32_t direction)
+{
+    if (app->phone_ui)
+    {
+        return;
+    }
+    int32_t offset = direction == 0 ? 0 : piccolo_settings_ui_size_offset(&app->settings) + direction;
+    if (piccolo_settings_set_ui_size_offset(&app->settings, offset))
+    {
+        save_settings(app);
+    }
+    level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());
 }
 
 // The hotkeys of this frame (input_bindings: the keyboard's F1 / F2 / F3 /
@@ -148,6 +166,18 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_volume_down)])
     {
         step_volume(app, -1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_in)])
+    {
+        step_zoom(app, 1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_out)])
+    {
+        step_zoom(app, -1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_auto)])
+    {
+        step_zoom(app, 0);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_screenshot)])
     {
@@ -985,48 +1015,6 @@ void app_update_input(App* app)
 
 // --- Events -----------------------------------------------------------------
 
-// UI SIZE from the keyboard, as a browser's zoom: Ctrl+= (or Ctrl++) a step
-// bigger, Ctrl+- a step smaller, Ctrl+0 back to AUTO; the ZOOM widget says
-// where it is (level_widget.h). Not while the game has the keyboard (its keys), nor on a phone
-// (its own scale). True when the key was this.
-static bool ui_size_key(App* app, const SDL_KeyboardEvent* key)
-{
-    if ((key->mod & SDL_KMOD_CTRL) == 0 || (key->mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)) != 0 || app->phone_ui ||
-        game_has_keyboard(app))
-    {
-        return false;
-    }
-    int32_t offset = piccolo_settings_ui_size_offset(&app->settings);
-    switch (key->key)
-    {
-        case SDLK_EQUALS:
-        case SDLK_PLUS:
-        case SDLK_KP_PLUS:
-            offset++;
-            break;
-        case SDLK_MINUS:
-        case SDLK_KP_MINUS:
-            offset--;
-            break;
-        case SDLK_0:
-        case SDLK_KP_0:
-            offset = 0;
-            break;
-        default:
-            return false;
-    }
-    if (key->repeat)
-    {
-        return true;
-    }
-    if (piccolo_settings_set_ui_size_offset(&app->settings, offset))
-    {
-        save_settings(app);
-    }
-    level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());   // at either end too
-    return true;
-}
-
 void app_handle_events(App* app)
 {
     SDL_Event event;
@@ -1054,10 +1042,6 @@ void app_handle_events(App* app)
         {
             SDL_Log("Escape: input grab cancelled");
             cancel_grabs(app);
-            continue;
-        }
-        if (event.type == SDL_EVENT_KEY_DOWN && ui_size_key(app, &event.key))
-        {
             continue;
         }
         // Android's back button is the app's, before a core that has the keyboard.

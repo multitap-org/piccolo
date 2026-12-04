@@ -4756,6 +4756,18 @@ msgctxt "input_action_hotkey_volume_down"
 msgid "VOLUME DOWN"
 msgstr "BAJAR VOLUMEN"
 
+msgctxt "input_action_hotkey_zoom_in"
+msgid "ZOOM IN"
+msgstr "ACERCAR"
+
+msgctxt "input_action_hotkey_zoom_out"
+msgid "ZOOM OUT"
+msgstr "ALEJAR"
+
+msgctxt "input_action_hotkey_zoom_auto"
+msgid "ZOOM AUTO"
+msgstr "ZOOM AUTO"
+
 msgctxt "level_volume"
 msgid "VOLUME"
 msgstr "VOLUMEN"
@@ -5558,8 +5570,8 @@ msgid "UI SIZE"
 msgstr "TAMAÑO DE LA INTERFAZ"
 
 msgctxt "setting_ui_size_help"
-msgid "How big the menus and windows are. AUTO fits the window; -1, +1 and +2 are a step smaller or bigger. On a keyboard, Ctrl+= and Ctrl+- change it and Ctrl+0 goes back to AUTO."
-msgstr "Qué tan grandes se ven los menús y las ventanas. AUTO se ajusta a la ventana; -1, +1 y +2 son un paso más chico o más grande. Con teclado, Ctrl+= y Ctrl+- lo cambian y Ctrl+0 vuelve a AUTO."
+msgid "How big the menus and windows are. AUTO fits the window; -1, +1 and +2 are a step smaller or bigger. The ZOOM IN, ZOOM OUT and ZOOM AUTO hotkeys change it too (INPUT > HOTKEYS; none bound at first)."
+msgstr "Qué tan grandes se ven los menús y las ventanas. AUTO se ajusta a la ventana; -1, +1 y +2 son un paso más chico o más grande. Los hotkeys ACERCAR, ALEJAR y ZOOM AUTO también lo cambian (CONTROLES > HOTKEYS; ninguno asignado al principio)."
 
 msgctxt "value_ui_size_auto"
 msgid "AUTO"
