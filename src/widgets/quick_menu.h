@@ -208,6 +208,7 @@ struct QuickMenu
     bool          shader_choose_scope = true;
     std::vector<QuickMenuPreset> presets;
     bool          pad_clear = false;     // Y held on a gamepad (app_input.cpp, before the drawing)
+    char          clear_button[32] = {};   // that button's name on the pad that drives ("": none drives; its help says no button)
     bool          preset_focused = false;   // the focus was on PRESET at the last draw
     InputHold     preset_hold;
     bool          config_used = false;   // something was changed: saved when it closes

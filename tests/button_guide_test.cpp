@@ -144,11 +144,14 @@ static void test_there()
     check(!button_guide_there(true, false, false), "a phone with only touch: no line");
     check(button_guide_there(true, true, false), "a phone with a gamepad");
     check(button_guide_there(true, false, true), "a phone with a keyboard");
-    check(!button_guide_play(14999, 0, false, true), "not yet");
-    check(button_guide_play(15000, 0, false, true), "15 seconds: PRESS START TO PLAY");
-    check(!button_guide_play(20000, 10000, false, true), "input brings the line back");
-    check(!button_guide_play(90000, 0, true, true), "not over a running game");
-    check(!button_guide_play(90000, 0, false, false), "nothing to press");
+    check(!button_guide_play(14999, 0, false, true, false), "not yet");
+    check(button_guide_play(15000, 0, false, true, false), "15 seconds: PRESS START TO PLAY");
+    check(!button_guide_play(20000, 10000, false, true, false), "input brings the line back");
+    check(!button_guide_play(90000, 0, true, true, false), "not over a running game");
+    check(!button_guide_play(90000, 0, false, false, false), "nothing to press");
+    check(button_guide_play(0, 0, false, true, true), "at the start, nobody joined: PRESS START TO PLAY");
+    check(button_guide_play(20000, 10000, true, true, true), "until someone joins, input or not");
+    check(!button_guide_play(0, 0, false, false, true), "nobody joined, nothing to press");
 }
 
 int main()

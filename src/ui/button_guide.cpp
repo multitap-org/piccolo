@@ -45,9 +45,9 @@ bool button_guide_there(bool phone_ui, bool gamepad, bool keyboard)
     return !phone_ui || gamepad || keyboard;
 }
 
-bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool control_there)
+bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool control_there, bool nobody_joined)
 {
-    return control_there && !game_running && now_ms >= last_input_ms + BUTTON_GUIDE_PLAY_MS;
+    return control_there && (nobody_joined || (!game_running && now_ms >= last_input_ms + BUTTON_GUIDE_PLAY_MS));
 }
 
 void button_guide_short_key(char* name, size_t size)

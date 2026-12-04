@@ -75,6 +75,8 @@ static void handle_rewind(App* app, const InputFrame* frame)
 // The hotkeys of this frame (input_bindings: the keyboard's F1 / F2 / F3 /
 // F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
 // without Shift in MAIN MENU).
+static void guide_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out);
+
 static void app_handle_hotkeys(App* app, const InputFrame* frame)
 {
     handle_rewind(app, frame);
@@ -200,6 +202,15 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // QUICK MENU: the same button held on PRESET (PICTURE > SHADERS) takes the shader off.
     app->modes.quick_menu.pad_clear = ui_up && quick_menu_up(app) &&
                                       frame->gamepad_held[static_cast<uint32_t>(InputAction::ui_open_menu)];
+    // ...named in PRESET's help as the pad that drives names it (none: the help names no button).
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    char* clear_button = app->modes.quick_menu.clear_button;
+    clear_button[0] = '\0';
+    if (quick_menu_up(app) && guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
+    {
+        guide_name(app, static_cast<uint32_t>(guide->gamepad), InputAction::ui_open_menu, false, clear_button);
+    }
     AdjustPanel* image = &app->settings_state.settings_window.image;
     AdjustPanel* params = &app->modes.params.panel;
     image->pad_original = image_up && frame->gamepad_held[static_cast<uint32_t>(InputAction::ui_open_menu)];
@@ -547,7 +558,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                         : keyboard_there ? ButtonGuideDriver::keyboard
                                          : ButtonGuideDriver::none;
     }
-    state->play = button_guide_play(SDL_GetTicks(), app->input_state.last_input_ms, game_running(app), keyboard_there || pad >= 0);
+    state->play = button_guide_play(SDL_GetTicks(), app->input_state.last_input_ms, game_running(app), keyboard_there || pad >= 0,
+                                    !app->input_state.someone_joined);
     if (state->play)
     {
         guide_play_names(app, keyboard_there, pad, state);
@@ -770,6 +782,10 @@ void app_update_input(App* app)
         frame = InputFrame{};   // MEASURE AGAIN: no input is taken
     }
     follow_ui_driver(app, &frame);
+    for (uint32_t c = 0; c < app->input.controllers.size() && !app->input_state.someone_joined; c++)
+    {
+        app->input_state.someone_joined = input_controller_port(&app->input, c) != INPUT_NO_PORT;
+    }
     offer_mapping(app, &frame);
     update_cursors(app, &frame, ui_up);
     if (frame.profiles_changed && !app->files.input_config_path.empty())

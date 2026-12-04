@@ -204,7 +204,7 @@ bool quick_pair_fits(const TouchUi* ui, const char* first, const char* second, f
     float widest = touch_ui_text_width(ui, first, TouchText::normal);
     float other = touch_ui_text_width(ui, second, TouchText::normal);
     widest = other > widest ? other : widest;
-    return widest + 8.0f <= half;
+    return widest + 16.0f <= half;   // the label's inset at the left (side_panel's 8) and as much at the right
 }
 
 // One item of the list (a whole row, or half of a pair).
@@ -252,7 +252,6 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         quick_save.help = piccolo_text(strings, Str::quick_menu_quick_save_help);
         bool side_by_side = quick_pair_fits(ui, quick_save.label, piccolo_text(strings, Str::quick_menu_quick_load), half);
         float pair_width = side_by_side ? half : width;
-        quick_save.centered = side_by_side;
         if (quick_item(ui, menu, frame, "##quick_save", x, y, pair_width, &quick_save))
         {
             action->press = QuickMenuPress::quick_save;
@@ -264,7 +263,6 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         SidePanelItem quick_load;
         quick_load.label = piccolo_text(strings, Str::quick_menu_quick_load);
         quick_load.enabled = menu->slots[QUICK_SLOT].used;
-        quick_load.centered = side_by_side;   // as LOAD: nothing to load from an empty slot
         quick_load.help = piccolo_text(strings, quick_load.enabled                  ? Str::quick_menu_quick_load_help
                                              : menu->slots[QUICK_SLOT].unreadable ? Str::quick_menu_load_unreadable
                                                                                   : Str::quick_menu_quick_load_empty);
@@ -299,10 +297,9 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     SidePanelItem hard;
     hard.label = piccolo_text(strings, Str::quick_menu_hard_reset);
     hard.help = piccolo_text(strings, Str::quick_menu_hard_reset_help);
+    // Every GAME button has its label at the left, pairs too (Andrés, 2026-12-04).
     bool resets_side_by_side = quick_pair_fits(ui, soft.label, hard.label, half);
     float resets_width = resets_side_by_side ? half : width;
-    soft.centered = resets_side_by_side;
-    hard.centered = resets_side_by_side;
     if (quick_item(ui, menu, frame, "##soft_reset", x, y, resets_width, &soft))
     {
         action->press = QuickMenuPress::soft_reset;
@@ -859,12 +856,24 @@ static float draw_scope_list(const TouchUi* ui, QuickMenu* menu, const Settings*
     return y;
 }
 
+// PRESET's help: with the button that takes the shader off, named as the pad that drives names it.
+static const char* preset_help(QuickMenu* menu, const Localization* strings)
+{
+    if (menu->clear_button[0] == '\0')
+    {
+        return piccolo_text(strings, Str::quick_menu_shader_preset_help);
+    }
+    char* help = quick_frame_text(menu);
+    std::snprintf(help, QUICK_MENU_TEXT_MAX, piccolo_text(strings, Str::quick_menu_shader_preset_help_hold), menu->clear_button);
+    return help;
+}
+
 // PRESET's list: NONE, the presets, RESET (the wider scope's applies again).
 static float draw_preset_list(const TouchUi* ui, QuickMenu* menu, const Localization* strings, SidePanelFrame* frame,
                               const SettingRowState* preset, float x, float width, float y, QuickMenuAction* action)
 {
     std::string current = preset->value;
-    const char* help = piccolo_text(strings, Str::quick_menu_shader_preset_help);
+    const char* help = preset_help(menu, strings);
     y = quick_picker_title(ui, piccolo_text(strings, Str::quick_menu_shader_preset), x, width, y);
     bool listed = current.empty();
     for (size_t i = 0; i < menu->presets.size(); i++)
@@ -995,7 +1004,7 @@ static float draw_shaders(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
     std::snprintf(name, QUICK_MENU_TEXT_MAX, "%s",
                   on ? preset_label(preset.value).c_str() : piccolo_text(strings, Str::shader_preset_none));
     y = picture_row(ui, menu, frame, QuickMenuPicker::preset, piccolo_text(strings, Str::quick_menu_shader_preset), name,
-                    piccolo_text(strings, Str::quick_menu_shader_preset_help), true, x, width, y);
+                    preset_help(menu, strings), true, x, width, y);
     menu->preset_focused = frame->item_focused;
     bool held = menu->pad_clear && frame->item_focused && on && menu->picker == QuickMenuPicker::none;
     uint64_t hold_ms = static_cast<uint64_t>(INPUT_LONG_PRESS_MS);
@@ -1192,7 +1201,6 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     const StateSlotInfo* info = &menu->slots[menu->slot];
     SidePanelItem save;
     save.label = piccolo_text(strings, Str::quick_menu_save);
-    save.centered = true;
     save.help = piccolo_text(strings, Str::quick_menu_save_help);
     if (quick_item(ui, menu, frame, "##save", x, y, half, &save))
     {
@@ -1200,7 +1208,6 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     }
     SidePanelItem load;
     load.label = piccolo_text(strings, Str::quick_menu_load);
-    load.centered = true;
     load.enabled = info->used;
     load.help = piccolo_text(strings, info->used         ? Str::quick_menu_load_help
                                       : info->unreadable ? Str::quick_menu_load_unreadable
@@ -1214,7 +1221,6 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     // The undos (Andrés, 2026-11-26): the picked slot's last save, the last state load.
     SidePanelItem undo_save;
     undo_save.label = piccolo_text(strings, Str::quick_menu_undo_save);
-    undo_save.centered = true;
     undo_save.enabled = menu->undo[menu->slot];
     undo_save.help = piccolo_text(strings, undo_save.enabled ? Str::quick_menu_undo_save_help : Str::quick_menu_undo_save_none);
     if (quick_item(ui, menu, frame, "##undo_save", x, y, half, &undo_save))
@@ -1223,7 +1229,6 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     }
     SidePanelItem undo_load;
     undo_load.label = piccolo_text(strings, Str::quick_menu_undo_load);
-    undo_load.centered = true;
     undo_load.enabled = state->undo_load;
     undo_load.help = piccolo_text(strings, undo_load.enabled ? Str::quick_menu_undo_load_help : Str::quick_menu_undo_load_none);
     if (quick_item(ui, menu, frame, "##undo_load", x + width - half, y, half, &undo_load))

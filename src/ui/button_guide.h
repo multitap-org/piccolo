@@ -45,8 +45,9 @@ bool button_guide_there(bool phone_ui, bool gamepad, bool keyboard);
 
 // After this long without input, in the menus and with no game running: PRESS
 // ENTER OR START TO PLAY (a gamepad nobody joined gives no input until START).
+// From the start, too, until the first controller joins a port (Andrés, 2026-12-04).
 constexpr uint64_t BUTTON_GUIDE_PLAY_MS = 15000;
-bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool control_there);
+bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool control_there, bool nobody_joined);
 
 // The driver's controls, by name ("" : none bound).
 constexpr size_t BUTTON_GUIDE_NAME_MAX = 32;

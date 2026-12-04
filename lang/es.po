@@ -5666,8 +5666,12 @@ msgid "The shader preset and its parameters."
 msgstr "El preset de shader y sus parámetros."
 
 msgctxt "quick_menu_shader_preset_help"
-msgid "The shader in use. It replaces the filter. Gamepad: hold Y for none."
-msgstr "El shader en uso. Reemplaza al filtro. Con mando: mantén Y para ninguno."
+msgid "The shader in use. It replaces the filter."
+msgstr "El shader en uso. Reemplaza al filtro."
+
+msgctxt "quick_menu_shader_preset_help_hold"
+msgid "The shader in use. It replaces the filter. Hold %s for none."
+msgstr "El shader en uso. Reemplaza al filtro. Mantén %s para ninguno."
 
 msgctxt "quick_menu_filter_help"
 msgid "How the picture is scaled. With a shader preset, the shader replaces it."
