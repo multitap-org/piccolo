@@ -5,6 +5,7 @@
 #include <string>
 
 #include "imgui.h"
+#include "imgui_internal.h"   // ConfigNavEnableTabbing
 
 #include "pixel_font_imgui.h"
 #include "retro_ui.h"
@@ -14,6 +15,9 @@ static std::string g_layout_file;   // ImGui keeps a pointer to it
 
 RetroUiFont* ui_toolkit_start()
 {
+    // Tab is the keyboard's RESET (Andrés, 2026-12-04): ImGui's own Tab
+    // (focus to the next field) is off.
+    ImGui::GetCurrentContext()->ConfigNavEnableTabbing = false;
     retro_ui_start_text_shadows();   // the theme's text shadows, added to what ImGui is about to draw
     return pixel_font_imgui_add();
 }

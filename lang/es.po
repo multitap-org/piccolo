@@ -174,6 +174,14 @@ msgctxt "status_undo_nothing"
 msgid "NOTHING TO UNDO"
 msgstr "NADA QUE DESHACER"
 
+msgctxt "status_game_focus_on"
+msgid "GAME FOCUS ON: ALL KEYS TO THE GAME (SCROLL LOCK)"
+msgstr "FOCO EN EL JUEGO: TODAS LAS TECLAS AL JUEGO (BLOQ DESPL)"
+
+msgctxt "status_game_focus_off"
+msgid "GAME FOCUS OFF: HOTKEYS BACK"
+msgstr "SIN FOCO EN EL JUEGO: VUELVEN LOS ATAJOS"
+
 msgctxt "status_resumed"
 msgid "RESUMED WHERE YOU LEFT OFF"
 msgstr "SIGUES DONDE LO DEJASTE"

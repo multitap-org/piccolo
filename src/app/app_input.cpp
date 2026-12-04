@@ -856,6 +856,61 @@ const InputLayout* auto_layout(const App* app)
     return input_layouts_for_extension(&app->files.layouts, extension.c_str());
 }
 
+// --- GAME FOCUS (the keyboard's) ---------------------------------------------
+
+// The core asks for a keyboard: its keyboard callback, or a keyboard on a port.
+static bool core_wants_keyboard(const App* app)
+{
+    const LibretroHost* host = app->session.host;
+    if (host->keyboard_callback != nullptr)
+    {
+        return true;
+    }
+    for (unsigned port = 0; port < LIBRETRO_MAX_PORTS; port++)
+    {
+        if ((host->port_devices[port] & RETRO_DEVICE_MASK) == RETRO_DEVICE_KEYBOARD)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void set_game_focus(App* app, bool on)
+{
+    if (app->input_state.game_focus == on)
+    {
+        return;
+    }
+    app->input_state.game_focus = on;
+    set_status(app, piccolo_text(&app->strings, on ? Str::status_game_focus_on : Str::status_game_focus_off));
+}
+
+// On by itself as the core starts asking for a keyboard, off as it stops;
+// off without a word when the game closes.
+static void follow_game_focus(App* app)
+{
+    AppInputState* state = &app->input_state;
+    if (!game_running(app))
+    {
+        state->game_focus = false;
+        state->game_focus_wanted = false;
+        return;
+    }
+    bool wanted = core_wants_keyboard(app);
+    if (wanted != state->game_focus_wanted)
+    {
+        state->game_focus_wanted = wanted;
+        set_game_focus(app, wanted);
+    }
+}
+
+// GAME FOCUS is on and the game has the keyboard: every key is the game's.
+static bool game_focus_now(const App* app)
+{
+    return app->input_state.game_focus && game_has_keyboard(app);
+}
+
 // Once per loop, after the events: what the controllers say (ports,
 // hotkeys), handed to the core session before it runs frames.
 void app_update_input(App* app)
@@ -873,6 +928,8 @@ void app_update_input(App* app)
     piccolo_settings_input(&app->settings, &app->input.settings);   // SETTINGS > INPUT, per core / game too
     app->input.settings.ui_active = ui_up;   // the INTERFACE layer: the core gets no input
     app->input.settings.keyboard_hotkeys_free = app->ui_derived.keyboard_hotkeys_free;   // MAIN MENU: no Shift
+    follow_game_focus(app);
+    app->input.settings.keyboard_game_focus = game_focus_now(app);
     text_input_set_osk(&app->shell.text_input, piccolo_settings_osk(&app->settings) ? TextInputOsk::on : TextInputOsk::off);
     // The core and the device on each port: a controller's bindings for them.
     app->input.core_name = game_running(app) ? app->game.core_name : "";
@@ -1071,6 +1128,19 @@ void app_handle_events(App* app)
         {
             continue;
         }
+        // GAME FOCUS's key, Scroll Lock: never the game's (nor the router's,
+        // unless a binding waits for a key); turns it on and off while the game
+        // has the keyboard.
+        bool scroll_lock = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
+                           event.key.scancode == SDL_SCANCODE_SCROLLLOCK;
+        if (scroll_lock && grab_now(app) == UiGrab::none)
+        {
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && game_has_keyboard(app))
+            {
+                set_game_focus(app, !app->input_state.game_focus);
+            }
+            continue;
+        }
         if (core_session_handle_event(&app->session, &app->shell, &event, game_has_keyboard(app)))
         {
             continue;
@@ -1139,7 +1209,7 @@ void app_handle_events(App* app)
         {
             app->running = false;
         }
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !game_focus_now(app))   // GAME FOCUS: the game's keys
         {
             switch (rewind_measuring(app) ? SDLK_UNKNOWN : event.key.key)
             {

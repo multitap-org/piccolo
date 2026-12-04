@@ -464,8 +464,8 @@ static FileManagerCan can_do(const FileManagerWindow* window, const ShareBrowser
     return can;
 }
 
-// The keys F2, Delete and Tab, while this window has them and nothing is asked over it.
-static void take_keys(const FileManagerCan* can, bool right_shown, bool modal_open, FileManagerWindowAction* action)
+// The keys F2 and Delete (Tab is RESET), while this window has them and nothing is asked over it.
+static void take_keys(const FileManagerCan* can, bool modal_open, FileManagerWindowAction* action)
 {
     if (modal_open || !retro_ui_window_focused())
     {
@@ -479,14 +479,10 @@ static void take_keys(const FileManagerCan* can, bool right_shown, bool modal_op
     {
         action->remove = true;
     }
-    if (retro_ui_key_pressed(RetroUiKey::tab, false) && right_shown)
-    {
-        action->switch_focus = true;
-    }
 }
 
 // COPY / MOVE (their arrows point at the other pane), RENAME, DELETE, NEW
-// FOLDER, for the pane in focus; the keys F2, Delete and Tab do the same.
+// FOLDER, for the pane in focus; the keys F2 and Delete do the same.
 static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* browser, bool right_shown,
                          bool modal_open, const Localization* strings, FileManagerWindowAction* action)
 {
@@ -540,7 +536,7 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
         std::snprintf(text, sizeof(text), piccolo_text(strings, Str::fm_picked), picked);
         retro_ui_dim_label(text, nullptr);
     }
-    take_keys(&can, right_shown, modal_open, action);
+    take_keys(&can, modal_open, action);
 }
 
 // --- Drawing: the bottom line -----------------------------------------------
@@ -1167,7 +1163,7 @@ static void draw_one_list_buttons(const FileManagerWindow* window, const ShareBr
     action->copy = action->copy || pressed == 0;
     action->move = action->move || pressed == 1;
     action->actions_open = action->actions_open || pressed == 2;
-    take_keys(&can, right_shown, modal_open, action);
+    take_keys(&can, modal_open, action);
 }
 
 // --- Drawing: the window ----------------------------------------------------

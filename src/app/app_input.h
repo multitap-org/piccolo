@@ -60,6 +60,12 @@ struct AppInputState
     bool        ui_alternate_held = false;      // ...is down (IMAGE SETTINGS, PARAMETERS: the picture before)
     uint64_t    ui_back_since_ms = 0;      // BACK / SELECT held since (0 = not held)
     bool        ui_back_done = false;      // this hold already closed a window
+    // GAME FOCUS (B8; Andrés, 2026-12-04), the keyboard's only: while it is on
+    // (and the game has the keyboard) every key is the game's, no hotkey fires.
+    // On by itself when the core asks for a keyboard (its keyboard callback, a
+    // keyboard device on a port); Scroll Lock turns it on and off.
+    bool        game_focus = false;
+    bool        game_focus_wanted = false;   // the core asked for a keyboard (last frame): a change turns it on / off
     InputWindow input_window = {};   // CONFIG > INPUT
     BindCapture bind_capture;        // ...its SET / BIND ALL in progress
     MapWindow   map_window = {};     // MAP CONTROLLER
