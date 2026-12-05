@@ -274,6 +274,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
         fps_meter_draw(view->fps_meter, view->fps_target, pixel_font, scale, view->screen_width);
     }
     draw_button_guide(view, windows, pixel_font, scale);
+    retro_ui_raise_popups();   // the temporary popups over the guide; full widgets stay under it
     retro_ui_scrollbars(scale);
     retro_ui_cursor(scale, view->cursor_shown);   // the theme's cursor, on top of everything
 }
