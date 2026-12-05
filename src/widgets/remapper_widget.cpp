@@ -381,7 +381,11 @@ static int32_t selector_row(const Screen* s, const char* id, const char* label, 
     {
         step = 1;
     }
+    // The middle is narrower than the face: ImGui's own focus frame around it
+    // would peek out above and below our outline (a second widget behind it).
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     Pressed middle = area(s, "##value", bx + arrow, y, bw - 2.0f * arrow, SELECTOR, true);
+    ImGui::PopStyleColor();
     retro_ui_pop_id();
     if (middle.tapped && can_step)
     {
