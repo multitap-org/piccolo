@@ -4734,21 +4734,15 @@ msgid "REMAP CONTROLLER"
 msgstr "REMAPEAR CONTROL"
 
 msgctxt "remap_wizard_step"
-msgid "BUTTON %u OF %u: %s"
-msgstr "BOTÓN %u DE %u: %s"
+msgid "STEP %u / %u"
+msgstr "PASO %u / %u"
 
 msgctxt "remap_wizard_press"
 msgid "HOLD THE BUTTON YOU WANT FOR %s"
 msgstr "MANTÉN EL BOTÓN QUE QUIERES PARA %s"
 
 
-msgctxt "remap_wizard_now"
-msgid "NOW: %s"
-msgstr "AHORA: %s"
 
-msgctxt "remap_wizard_nothing"
-msgid "NOTHING"
-msgstr "NADA"
 
 msgctxt "remap_wizard_listening_help"
 msgid "Every button on this controller is taken as the answer (held until the ring closes). Nothing held: it moves on by itself. Escape or BACK closes."

@@ -260,10 +260,48 @@ static void test_device_and_scope()
     rig_destroy(&rig);
 }
 
+// Another controller (here a second pad; the keyboard the same) drives the
+// UI actions on a step: the remapped pad's buttons are answers there.
+static void test_other_controller()
+{
+    Rig rig;
+    rig_create(&rig);
+    uint32_t other_device = input_devices_add(&rig.input->devices, InputDeviceKind::gamepad, "pad-guid-2", "Pad 2");
+    InputBindingSet set = {};
+    input_default_bindings_for(input_devices_find_const(&rig.input->devices, other_device), &set);
+    uint32_t other = input_add_controller(rig.input, other_device, "Pad 2", &set);
+    input_port_add(rig.input, 1, other);
+    open(&rig);
+    to_listening(&rig);
+    input_devices_set_code(&rig.input->devices, other_device, rig.alternate, true);
+    run(&rig, FRAME_MS);
+    input_devices_set_code(&rig.input->devices, other_device, rig.alternate, false);
+    run(&rig, FRAME_MS);
+    check(rig.wizard.at == 1 && rig.wizard.answers[0] == RemapWizardAnswer::skipped, "other: another pad's ALTERNATE skips");
+    to_listening(&rig);
+    input_devices_set_code(&rig.input->devices, other_device, rig.reset, true);
+    run(&rig, FRAME_MS);
+    input_devices_set_code(&rig.input->devices, other_device, rig.reset, false);
+    run(&rig, FRAME_MS);
+    check(rig.wizard.at == 2 && rig.wizard.answers[1] == RemapWizardAnswer::reset, "other: another pad's RESET: the default");
+    input_devices_set_code(&rig.input->devices, other_device, rig.back, true);
+    run(&rig, FRAME_MS);
+    input_devices_set_code(&rig.input->devices, other_device, rig.back, false);
+    run(&rig, FRAME_MS);
+    check(rig.wizard.at == 1, "other: another pad's CANCEL tapped: back a step");
+    run(&rig, FRAME_MS);   // (the new step's first frame: what is held then counts once let go)
+    input_devices_set_code(&rig.input->devices, other_device, rig.back, true);
+    run(&rig, CLOSE_MS + 2 * FRAME_MS);
+    input_devices_set_code(&rig.input->devices, other_device, rig.back, false);
+    check(!remap_wizard_open_now(&rig.wizard), "other: another pad's CANCEL held closes during a step");
+    rig_destroy(&rig);
+}
+
 int main()
 {
     test_steps_and_keep();
     test_back_and_close();
+    test_other_controller();
     test_device_and_scope();
     if (g_failures != 0)
     {

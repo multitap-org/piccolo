@@ -34,6 +34,20 @@ static void add_hint(char* line, size_t size, const char* key, const char* word)
     std::snprintf(line + used, size - used, "%s[%s] %s", used > 0 ? "  " : "", key, word);
 }
 
+// A hint line, with the close hold's ring when CANCEL is held.
+static void close_line(const RemapWizardWidgetState* state, const char* text)
+{
+    if (state->close_progress > 0.0f)
+    {
+        retro_ui_text_wrapped_before_ring(retro_ui_palette()->highlight, text);
+        retro_ui_hold_ring(state->close_progress, YELLOW);
+    }
+    else
+    {
+        retro_ui_dim_text_wrapped_at(text, 0.0f);
+    }
+}
+
 static void draw_pad(const RemapWizardWidgetState* state, float block)
 {
     if (!state->gamepad)
@@ -43,14 +57,16 @@ static void draw_pad(const RemapWizardWidgetState* state, float block)
     if (!retro_ui_page_mode())
     {
         retro_ui_down_to(PAD_TOP * block);
-        pad_picture_draw_view(state->layout, PadView::front, state->lit, state->minus, PAD_UNIT * block);
+        // At the left, on the text's edge (Andrés, 2026-12-04).
+        pad_picture_draw_view_left(state->layout, PadView::front, state->lit, state->minus, PAD_UNIT * block);
         return;
     }
     retro_ui_spacing();
     float width = retro_ui_width_left();
     float unit = std::floor(width / block / 100.0f * 4.0f) * 0.25f;   // quarters of a block
     unit = unit < PAGE_PAD_UNIT ? unit : PAGE_PAD_UNIT;
-    pad_picture_draw_on_dark(state->layout, PadView::front, state->lit, state->minus, unit * block, width);
+    // At the left, on the text's edge: centred in its own width.
+    pad_picture_draw_on_dark(state->layout, PadView::front, state->lit, state->minus, unit * block, 100.0f * unit * block);
     retro_ui_spacing();
 }
 
@@ -114,8 +130,10 @@ static void draw_step(const RemapWizard* wizard, const RemapWizardWidgetState* s
     const char* label = wizard->labels[wizard->at].c_str();
     bool listening = remap_wizard_listening(wizard);
     char text[256] = {};
+    // STEP 3 / 12 alone: the instruction under the drawing names the button
+    // (Andrés: the same information three times was too much).
     std::snprintf(text, sizeof(text), piccolo_text(strings, Str::remap_wizard_step), static_cast<unsigned>(wizard->at + 1),
-                  static_cast<unsigned>(wizard->actions.size()), label);
+                  static_cast<unsigned>(wizard->actions.size()));
     retro_ui_text_wrapped_colored(title_color(), text);
     draw_pad(state, block);
     // The control held for it fills a ring (HOLD TO BIND, as SET's); the
@@ -132,19 +150,24 @@ static void draw_step(const RemapWizard* wizard, const RemapWizardWidgetState* s
     }
     retro_ui_text_wrapped_before_ring(title_color(), text);
     retro_ui_hold_ring(state->bind_progress, YELLOW);
-    std::snprintf(text, sizeof(text), piccolo_text(strings, Str::remap_wizard_now),
-                  state->now[0] != '\0' ? state->now : piccolo_text(strings, Str::remap_wizard_nothing));
-    retro_ui_text_wrapped(text);
-    char help[256] = {};
-    std::snprintf(help, sizeof(help), "%s", piccolo_text(strings, Str::remap_wizard_listening_help));
-    if (state->close_progress > 0.0f)
+    // Who drives (Andrés, 2026-12-04): the remapped pad can't skip, go back
+    // or close (its every press is an answer), so only the rules show; the
+    // keyboard or another pad get their keys for those; the mouse and touch
+    // the buttons.
+    if (state->driver == RemapWizardDriver::remapped)
     {
-        retro_ui_text_wrapped_before_ring(retro_ui_palette()->highlight, help);
-        retro_ui_hold_ring(state->close_progress, YELLOW);
+        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::remap_wizard_listening_help), 0.0f);
+        return;
     }
-    else
+    if (state->driver == RemapWizardDriver::keys)
     {
-        retro_ui_dim_text_wrapped_at(help, 0.0f);
+        char help[256] = {};
+        add_hint(help, sizeof(help), state->alternate, piccolo_text(strings, Str::remap_wizard_skip));
+        add_hint(help, sizeof(help), state->reset, piccolo_text(strings, Str::remap_wizard_default));
+        add_hint(help, sizeof(help), state->back, piccolo_text(strings, Str::remap_wizard_back));
+        add_hint(help, sizeof(help), state->back, piccolo_text(strings, Str::remap_wizard_close_hold));
+        close_line(state, help);
+        return;
     }
     // BACK, SKIP, DEFAULT, CLOSE (the mouse, touch).
     WizardButton buttons[BUTTONS_MAX] = {};
@@ -174,18 +197,15 @@ static void draw_done(const RemapWizard* wizard, const RemapWizardWidgetState* s
                   static_cast<unsigned>(skipped), static_cast<unsigned>(reset));
     retro_ui_text_wrapped(text);
     retro_ui_text_wrapped(piccolo_text(strings, state->game_scope ? Str::remap_wizard_scope_game : Str::remap_wizard_scope_core));
-    char help[256] = {};
-    add_hint(help, sizeof(help), state->accept, piccolo_text(strings, Str::remap_wizard_keep));
-    add_hint(help, sizeof(help), state->back, piccolo_text(strings, Str::remap_wizard_back));
-    add_hint(help, sizeof(help), state->back, piccolo_text(strings, Str::remap_wizard_close_hold));
-    if (state->close_progress > 0.0f)
+    if (state->driver != RemapWizardDriver::pointer)
     {
-        retro_ui_text_wrapped_before_ring(retro_ui_palette()->highlight, help);
-        retro_ui_hold_ring(state->close_progress, YELLOW);
-    }
-    else
-    {
-        retro_ui_dim_text_wrapped_at(help, 0.0f);
+        // A pad (the remapped one too: DONE doesn't listen) or the keyboard: its keys.
+        char help[256] = {};
+        add_hint(help, sizeof(help), state->accept, piccolo_text(strings, Str::remap_wizard_keep));
+        add_hint(help, sizeof(help), state->back, piccolo_text(strings, Str::remap_wizard_back));
+        add_hint(help, sizeof(help), state->back, piccolo_text(strings, Str::remap_wizard_close_hold));
+        close_line(state, help);
+        return;
     }
     WizardButton buttons[3] = {
         button("back", piccolo_text(strings, Str::remap_wizard_back), RemapWizardPress::back, true),
@@ -227,7 +247,7 @@ void remap_wizard_widget_draw(const RemapWizard* wizard, const RemapWizardWidget
         char port[32] = {};
         std::snprintf(port, sizeof(port), piccolo_text(state->strings, Str::remap_card_port), static_cast<unsigned>(wizard->port + 1));
         std::snprintf(heading, sizeof(heading), "%s  -  %s", state->controller, port);
-        retro_ui_separator_text(heading);
+        retro_ui_text_wrapped(heading);   // a plain line, on the same edge as the lines under it
         if (wizard->stage == RemapWizardStage::done)
         {
             draw_done(wizard, state, action);

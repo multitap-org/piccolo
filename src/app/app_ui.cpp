@@ -28,6 +28,7 @@
 #include "guest_window.h"
 #include "button_guide.h"
 #include "input_devices.h"
+#include "libretro_input.h"
 #include "input_layouts.h"
 #include "input_sdl_mapping.h"
 #include "input_net.h"
@@ -48,6 +49,7 @@
 #include "piccolo_text.h"
 #include "piccolo_version.h"
 #include "ports_widget.h"
+#include "pad_pictures.h"
 #include "quick_menu.h"
 #include "remap_wizard.h"
 #include "remap_wizard_widget.h"
@@ -259,26 +261,63 @@ static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
         return;
     }
     uint32_t controller = wizard->controller;
-    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
     std::string id = input_controller_profile_id(input, controller);
-    state->layout = input_window_layout(input, &app->files.layouts, device);
-    state->gamepad = device != nullptr && device->kind == InputDeviceKind::gamepad;
     std::snprintf(state->controller, sizeof(state->controller), "%s", input_controller_label(input, controller).c_str());
-    InputSource now = remap_wizard_current_source(wizard, input);
-    if (now.type != InputSourceType::none)
+    // The drawing is the emulated controller's (Andrés, 2026-12-04: the SNES
+    // Joypad is our SNES pad, no sticks or triggers): pad_pictures.h's table
+    // from the core and its device on the port, else the RetroPad. The step's
+    // RetroPad button is lit on it.
+    const char* device_name = nullptr;
+    bool joypad = false;
+    if (app->session.host != nullptr && wizard->port < app->session.host->input_info.port_count)
     {
-        input_window_source_label(&app->input_state.input_sdl, device, state->layout, input_profile(input, id), now,
-                                  state->now, sizeof(state->now));
-        state->lit = input_map_control_for_source(now);
-        state->minus = now.type == InputSourceType::axis_minus;
+        unsigned core_device = app->session.host->port_devices[wizard->port];
+        device_name = libretro_input_controller_name(&app->session.host->input_info, wizard->port, core_device);
+        joypad = (core_device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
     }
+    const char* picture = pad_picture_layout(input->core_name.c_str(), device_name, joypad);
+    state->layout = picture != nullptr ? input_layouts_find(&app->files.layouts, picture) : nullptr;
+    state->gamepad = true;
+    if (wizard->stage == RemapWizardStage::step && wizard->at < wizard->actions.size())
+    {
+        state->lit = pad_picture_control(wizard->actions[wizard->at], &state->minus);
+    }
+    // Who drives the menus (the button guide's driver, the last device used):
+    // the remapped pad, the keyboard or another pad (their keys), the mouse or
+    // a finger (the buttons).
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    int32_t driving = -1;
+    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+        static_cast<size_t>(guide->gamepad) < input->controllers.size())
+    {
+        driving = guide->gamepad;
+    }
+    else if (guide->driver == ButtonGuideDriver::keyboard)
+    {
+        for (size_t c = 0; c < input->controllers.size() && driving < 0; c++)
+        {
+            const InputDevice* candidate = input_devices_find_const(&input->devices, input->controllers[c].device_id);
+            driving = candidate != nullptr && candidate->kind == InputDeviceKind::keyboard ? static_cast<int32_t>(c) : -1;
+        }
+    }
+    if (driving < 0)
+    {
+        state->driver = RemapWizardDriver::pointer;
+        driving = static_cast<int32_t>(controller);   // (names for nothing shown)
+    }
+    else
+    {
+        state->driver = static_cast<uint32_t>(driving) == controller ? RemapWizardDriver::remapped : RemapWizardDriver::keys;
+    }
+    uint32_t namer = static_cast<uint32_t>(driving);
+    const InputDevice* namer_device = input_devices_find_const(&input->devices, input->controllers[namer].device_id);
     const InputSdl* sdl = &app->input_state.input_sdl;
     const InputLayouts* layouts = &app->files.layouts;
-    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_accept, state->accept, sizeof(state->accept));
-    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_back, state->back, sizeof(state->back));
-    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_alternate, state->alternate, sizeof(state->alternate));
-    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_reset, state->reset, sizeof(state->reset));
-    if (device != nullptr && device->kind == InputDeviceKind::keyboard)
+    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_accept, state->accept, sizeof(state->accept));
+    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_back, state->back, sizeof(state->back));
+    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_alternate, state->alternate, sizeof(state->alternate));
+    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_reset, state->reset, sizeof(state->reset));
+    if (namer_device != nullptr && namer_device->kind == InputDeviceKind::keyboard)
     {
         button_guide_short_key(state->accept, sizeof(state->accept));   // ENTER, ESC...
         button_guide_short_key(state->back, sizeof(state->back));

@@ -261,6 +261,7 @@ set(PICCOLO_SOURCES
     src/input/bind_capture.cpp
     src/input/macro_recorder.cpp
     src/input/map_result.cpp
+    src/input/pad_pictures.cpp
     src/input/remap_edit.cpp
     src/input/remap_prompt.cpp
     src/input/remap_wizard.cpp
@@ -755,6 +756,10 @@ if(MULTITAP_BUILD_TESTS)
     # HOLD START TO REMAP's decision (its countdown, hold, answers, what keeping the RetroPad writes), no GUI and no SDL.
     piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap prompt: all checks passed")
+
+    # Which drawing shows a core's emulated controller (the table, the fallback, the lit part).
+    piccolo_add_test(pad_pictures SOURCES tests/pad_pictures_test.cpp src/input/pad_pictures.cpp LIBS frontend_common
+                     ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts" PASS "pad pictures: all checks passed")
 
     # The remapper's wizard (its steps, listening, time-out, the UI actions, what it writes and in which scope), no GUI and no SDL.
     piccolo_add_test(remap_wizard

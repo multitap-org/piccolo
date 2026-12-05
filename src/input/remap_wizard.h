@@ -16,8 +16,10 @@
 //     2026-12-04: it must never stay at NOTHING WAS PRESSED), so when the
 //     remapped pad is also the one driving the menus, every button is
 //     walked through.
-//   - The widget's buttons (mouse, touch) skip, put the default back, go
-//     back a step or close at any time.
+//   - The other controllers (the keyboard, another pad) give the four UI
+//     actions on a step too: ALTERNATE skips, RESET puts the default back,
+//     CANCEL tapped goes back, held it closes; the widget's buttons (mouse,
+//     touch) the same. On DONE any controller's: ACCEPT keeps.
 //   - After the last step, DONE: ACCEPT keeps the remap, CANCEL tapped goes
 //     back to the last step, held closes.
 //   - It writes the remap CORE CONFIGURATION > CONTROLS edits, in the scope
@@ -109,8 +111,6 @@ float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* i
 // The step's countdown to moving on by itself: whole seconds left (0: not listening).
 uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
 
-// What the step's button has now (its first source; type none: nothing).
-InputSource remap_wizard_current_source(const RemapWizard* wizard, const InputSystem* input);
 
 // How far CANCEL's hold is (0..1; 0: not held).
 float remap_wizard_close_progress(const RemapWizard* wizard, uint64_t now_ms, uint64_t close_ms);
