@@ -6040,3 +6040,11 @@ msgstr "Termina para todos los invitados."
 msgctxt "loading_preparing_files"
 msgid "PREPARING FILES…"
 msgstr "PREPARANDO ARCHIVOS…"
+
+msgctxt "setting_native_panel"
+msgid "NATIVE PANEL RESOLUTION"
+msgstr "RESOLUCIÓN NATIVA DE LA PANTALLA"
+
+msgctxt "setting_native_panel_help"
+msgid "Draws at the screen's own resolution while Android's is set to another one (a display size override). Shaders look as they should. Shown only when the two differ."
+msgstr "Dibuja a la resolución propia de la pantalla cuando la de Android está cambiada a otra (un tamaño de pantalla forzado). Los shaders se ven como deben. Solo aparece cuando las dos son distintas."

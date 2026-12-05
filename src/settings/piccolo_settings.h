@@ -148,6 +148,7 @@ constexpr const char* PICCOLO_LATENCY_RUN_AHEAD = "latency_run_ahead";
 constexpr const char* PICCOLO_VIDEO_CATCH_UP = "video_catch_up";
 constexpr const char* PICCOLO_DISPLAY_FULLSCREEN = "display_fullscreen";
 constexpr const char* PICCOLO_DISPLAY_FULLSCREEN_TYPE = "display_fullscreen_type";
+constexpr const char* PICCOLO_DISPLAY_NATIVE_PANEL = "display_native_panel";   // Android: the surface at the panel's size
 constexpr const char* PICCOLO_WINDOW_MODE = "window_mode";
 constexpr const char* PICCOLO_WINDOW_ASPECT = "window_aspect";
 constexpr const char* PICCOLO_WINDOW_HEIGHT = "window_height";
