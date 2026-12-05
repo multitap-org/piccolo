@@ -457,6 +457,8 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_DISPLAY_FULLSCREEN_TYPE, .type = SettingType::enumeration, .default_value = "borderless",
      .values = FULLSCREEN_TYPE_VALUES, .value_count = FULLSCREEN_TYPE_COUNT, .label = text_id(Str::setting_fullscreen_type),
      .help = text_id(Str::setting_fullscreen_type_help)},
+    {.key = PICCOLO_DISPLAY_NATIVE_PANEL, .type = SettingType::boolean, .default_value = "false",
+     .label = text_id(Str::setting_native_panel), .help = text_id(Str::setting_native_panel_help)},
     {.key = PICCOLO_WINDOW_MODE, .type = SettingType::enumeration, .default_value = "fixed",
      .values = WINDOW_MODE_VALUES, .value_count = WINDOW_MODE_COUNT, .label = text_id(Str::setting_window_mode),
      .help = text_id(Str::setting_window_mode_help)},

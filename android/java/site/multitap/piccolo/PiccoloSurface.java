@@ -1,0 +1,44 @@
+package site.multitap.piccolo;
+
+import android.content.Context;
+import android.view.SurfaceHolder;
+
+import org.libsdl.app.SDLSurface;
+
+// SDL's surface, for NATIVE PANEL RESOLUTION (PiccoloActivity): with a fixed
+// buffer size (SurfaceHolder.setFixedSize) the surface's size is the buffer's,
+// but touches still come in the view's pixels. SDL turns a touch into 0..1 by
+// the surface size it was told (mWidth / mHeight), so those go back to the
+// view's size: a touch lands where the finger is whatever the buffer. SDL's
+// window size stays the buffer's (piccolo draws and scales its UI at it).
+// Mouse pointers are not corrected: with a fixed size they sit off by its
+// factor (a mouse on the SHIELD Portable is rare; Andrés, 2026-12-04).
+public class PiccoloSurface extends SDLSurface {
+    public PiccoloSurface(Context context) {
+        super(context);
+    }
+
+    @Override
+    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        super.surfaceChanged(holder, format, width, height);
+        if (getWidth() > 0 && getHeight() > 0) {
+            mWidth = getWidth();
+            mHeight = getHeight();
+        }
+    }
+
+    // The view turned or was resized: a fixed size follows it.
+    @Override
+    protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight);
+        final Context context = getContext();
+        if (context instanceof PiccoloActivity) {
+            post(new Runnable() {
+                @Override
+                public void run() {
+                    ((PiccoloActivity) context).applyNativePanel();
+                }
+            });
+        }
+    }
+}

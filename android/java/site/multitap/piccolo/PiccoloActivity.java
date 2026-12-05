@@ -1,5 +1,6 @@
 package site.multitap.piccolo;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -7,13 +8,16 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
+import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 
 import java.io.File;
 
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLSurface;
 
 // piccolo's activity: SDL's activity with SDL3 linked statically into
 // libmain.so, so only "main" is loaded. The display mode selection for
@@ -31,6 +35,9 @@ public class PiccoloActivity extends SDLActivity {
     private static final int COMMAND_GAMEPAD_BACK = 0x8001;
     private boolean menus_up = false;
     private boolean back_taken = false;   // the BACK held now went to the app as the system's
+    // From piccolo (piccolo_window_apply): SETTINGS > VIDEO > NATIVE PANEL RESOLUTION on (1) or off (0).
+    private static final int COMMAND_NATIVE_PANEL = 0x8002;
+    private boolean native_panel = false;
 
     @Override
     protected boolean onUnhandledMessage(int command, Object param) {
@@ -38,7 +45,84 @@ public class PiccoloActivity extends SDLActivity {
             menus_up = (Integer) param != 0;
             return true;
         }
+        if (command == COMMAND_NATIVE_PANEL && param instanceof Integer) {
+            native_panel = (Integer) param != 0;
+            applyNativePanel();
+            return true;
+        }
         return super.onUnhandledMessage(command, param);
+    }
+
+    // Our surface: touches stay right with a fixed buffer size (PiccoloSurface).
+    @Override
+    protected SDLSurface createSDLSurface(Context context) {
+        return new PiccoloSurface(context);
+    }
+
+    // NATIVE PANEL RESOLUTION (Andrés, 2026-12-04): with Android's size
+    // overridden (`wm size 1920x1080` on the SHIELD Portable, whose panel is
+    // 1440x810), Android lays everything out at that size and the compositor
+    // scales it to the panel: piccolo would draw at 1080p and be scaled down,
+    // which spoils scanline shaders. With the setting on, the surface's buffer
+    // is the panel's size (SurfaceHolder.setFixedSize, the view's shape kept)
+    // while Android stays at its override; SDL reports the buffer's size, so
+    // piccolo's swapchain and UI scale follow. Off by default.
+    //
+    // The panel's size in the display's current orientation and the size
+    // Android lays out at: {panel w, panel h, display w, display h}; null when
+    // it can't be known (before Android 6, Display.Mode).
+    private int[] panelAndDisplaySize() {
+        if (Build.VERSION.SDK_INT < 23) {
+            return null;
+        }
+        try {
+            Display display = getWindowManager().getDefaultDisplay();
+            Display.Mode mode = display.getMode();
+            DisplayMetrics real = new DisplayMetrics();
+            display.getRealMetrics(real);
+            int longSide = Math.max(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+            int shortSide = Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+            boolean wide = real.widthPixels >= real.heightPixels;
+            return new int[] { wide ? longSide : shortSide, wide ? shortSide : longSide, real.widthPixels, real.heightPixels };
+        } catch (Exception e) {
+            Log.w(TAG, "native panel: can't read the display's mode: " + e);
+            return null;
+        }
+    }
+
+    // From piccolo (piccolo_window_panel_differs, SDL's thread): Android lays
+    // out at another size than the panel's, so NATIVE PANEL RESOLUTION can do
+    // something (its row shows only then).
+    public boolean panelDiffers() {
+        int[] size = panelAndDisplaySize();
+        return size != null && (size[0] != size[2] || size[1] != size[3]);
+    }
+
+    // The surface's buffer at the panel's size (the setting on and the sizes
+    // differ) or the view's (otherwise). On the UI thread: when piccolo says
+    // the setting changed, and when the view turns or is resized.
+    void applyNativePanel() {
+        if (mSurface == null || mSurface.getWidth() <= 0 || mSurface.getHeight() <= 0) {
+            return;   // not laid out yet: onSizeChanged comes later
+        }
+        int viewWidth = mSurface.getWidth();
+        int viewHeight = mSurface.getHeight();
+        int[] size = panelAndDisplaySize();
+        boolean differs = size != null && (size[0] != size[2] || size[1] != size[3]);
+        String sizes = size == null ? "panel unknown" : ("panel " + size[0] + "x" + size[1] + ", Android at " + size[2] + "x" + size[3]);
+        if (!native_panel || !differs) {
+            mSurface.getHolder().setSizeFromLayout();
+            Log.i(TAG, "native panel resolution: " + sizes + ", surface " + viewWidth + "x" + viewHeight + ": not applied ("
+                       + (native_panel ? "the sizes match" : "the setting is off") + ")");
+            return;
+        }
+        // The panel's pixels per Android's, on the short side (the view keeps its shape).
+        float factor = (float) Math.min(size[0], size[1]) / (float) Math.min(size[2], size[3]);
+        int width = Math.max(1, Math.round(viewWidth * factor));
+        int height = Math.max(1, Math.round(viewHeight * factor));
+        mSurface.getHolder().setFixedSize(width, height);
+        Log.i(TAG, "native panel resolution: " + sizes + ", surface " + viewWidth + "x" + viewHeight + " drawn at " + width + "x"
+                   + height + ": applied");
     }
 
     // BACK on a gamepad (the SHIELD's) is Android's back: with a menu or a window

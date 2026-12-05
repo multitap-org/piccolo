@@ -109,6 +109,7 @@ struct SettingsWindowState
     uint32_t            game_folder_count = 0;
     uint32_t            game_folder_free = 0;
     bool                game_mode_supported = false;   // Linux only: GAME MODE shows
+    bool                native_panel_offered = false;  // Android, its size overridden: NATIVE PANEL RESOLUTION shows
     // At the scope being edited:
     bool                window_fixed = false;      // WINDOW MODE is FIXED (ASPECT and HEIGHT, else SCALE)
     uint32_t            latency_preset = 0;        // the PRESET the latency values match (or CUSTOM)
