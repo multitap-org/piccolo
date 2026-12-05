@@ -179,6 +179,9 @@ static void ring(const Screen* s, float x, float y, float progress, uint32_t arg
 {
     progress = progress < 0.0f ? 0.0f : (progress > 1.0f ? 1.0f : progress);
     uint32_t frame = static_cast<uint32_t>(progress * static_cast<float>(PIXEL_FONT_SPINNER_FRAMES - 1) + 0.5f);
+    // The whole ring dim, the part done over it (frame 0 alone is one pixel).
+    char full[4] = {static_cast<char>(0xEE), static_cast<char>(0x80), static_cast<char>(0x80 + PIXEL_FONT_SPINNER_FRAMES - 1), 0};
+    text(s, x, y, full, alpha(argb, 0x55));
     char glyph[4] = {static_cast<char>(0xEE), static_cast<char>(0x80), static_cast<char>(0x80 + frame), 0};
     text(s, x, y, glyph, argb);
 }
@@ -202,11 +205,13 @@ static void begin_screen(Screen* s, const char* title, RetroUiFont* font, int32_
     s->width = touch_ui_width(&s->ui);
     s->height = touch_ui_height(&s->ui);
     // Under the button guide: its room at the bottom (a phone's strip is reserved already).
+    const RetroUiPalette* p = &s->ui.palette;
     if (retro_ui_bottom_reserved() <= 0.0f)
     {
         s->height -= SIDE_PANEL_GUIDE;
+        // Its band across the whole width, one color (the guide's own goes only behind its items).
+        rect(s, 0.0f, s->height, s->width + 1.0f, SIDE_PANEL_GUIDE + 1.0f, alpha(p->panel_dark, 0xFF));
     }
-    const RetroUiPalette* p = &s->ui.palette;
     // (No backdrop of its own: the app dims the game once behind every widget, BACKGROUND TRANSPARENCY.)
     rect(s, 0.0f, 0.0f, s->width + 1.0f, TITLE, alpha(p->panel_dark, 0xEB));
     rect(s, 0.0f, TITLE - 1.0f, s->width + 1.0f, 1.0f, p->panel_light);
@@ -1002,14 +1007,17 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
         std::string name = macros ? macro->name : combo->name;
         name = name.empty() ? id : name;
         std::string does = combo != nullptr ? buttons_named(combo->buttons, controls, strings) : macro_label(macro, strings);
+        // Bound as MAPPING binds a button: + (one more input), SET, CLEAR; > opens the creator.
         RowButtons buttons;
-        buttons.labels[0] = piccolo_text(strings, Str::input_set);
-        buttons.enabled[0] = !capture->active;
-        buttons.labels[1] = piccolo_text(strings, Str::input_clear);
-        buttons.enabled[1] = !capture->active && count > 0;
-        buttons.labels[2] = ">";
-        buttons.enabled[2] = !capture->active;
-        buttons.count = 3;
+        buttons.labels[0] = "+";
+        buttons.enabled[0] = !capture->active && count > 0 && count < INPUT_SOURCES_PER_ACTION;
+        buttons.labels[1] = piccolo_text(strings, Str::input_set);
+        buttons.enabled[1] = !capture->active;
+        buttons.labels[2] = piccolo_text(strings, Str::input_clear);
+        buttons.enabled[2] = !capture->active && count > 0;
+        buttons.labels[3] = ">";
+        buttons.enabled[3] = !capture->active;
+        buttons.count = 4;
         bool focused = false;
         float chips_w = 0.0f;
         int32_t tapped = row_frame(s, list, id.c_str(), list->y, name.c_str(), waits, &buttons, &focused, &chips_w);
@@ -1031,17 +1039,23 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
         }
         if (tapped == 0)
         {
-            action->config.press = CoreConfigPress::combo_set;
+            action->config.press = CoreConfigPress::combo_set;   // one more
             action->config.combo = id;
-            action->config.row = 0;
+            action->config.row = count;
         }
         else if (tapped == 1)
         {
-            action->config.press = CoreConfigPress::combo_clear;
+            action->config.press = CoreConfigPress::combo_set;   // replaces the first
+            action->config.combo = id;
+            action->config.row = 0;
+        }
+        else if (tapped == 2 && count > 0)
+        {
+            action->config.press = CoreConfigPress::combo_clear;   // the last one
             action->config.combo = id;
             action->config.row = count - 1;
         }
-        else if (tapped == 2)
+        else if (tapped == 3)
         {
             if (combo != nullptr)
             {
@@ -1247,15 +1261,18 @@ static float name_row(const Screen* s, char* buffer, size_t size, const Localiza
     float label = text_width(s, name) + 8.0f;
     label = label > 40.0f ? label : 40.0f;
     text_in(s, x, y, label, FIELD, name, s->ui.palette.text_disabled);
-    rect(s, x + label, y, w - label, FIELD, s->ui.palette.panel_dark);   // (the field's face can be the backdrop's color)
     cursor_at(s, x + label, y);
     retro_ui_next_width((w - label) * block);
     float pad_y = std::floor((FIELD * block - ImGui::GetFontSize()) * 0.5f);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ImGui::GetStyle().FramePadding.x, pad_y > 0.0f ? pad_y : 0.0f));
     RetroUiEditField field = {};
     field.hint = piccolo_text(strings, Str::remap_combo_name_hint);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImGui::ColorConvertU32ToFloat4(retro_ui_color_imgui(s->ui.palette.panel_dark)));
     retro_ui_edit_field("##name", buffer, size, &field);
+    ImGui::PopStyleColor();
     ImGui::PopStyleVar();
+    // Its edge, over it (the field's face alone can be the backdrop's color).
+    outline(s, x + label, y, w - label, FIELD, s->ui.palette.panel_light);
     return y + FIELD + 6.0f;
 }
 

@@ -216,7 +216,10 @@ static void draw_text(const char* text, float ring, float right, float screen_he
     float text_y = top + std::floor((SIDE_PANEL_GUIDE - CHIP_HEIGHT) * 0.5f) + 1.0f;
     if (glyph[0] != '\0')
     {
-        retro_ui_layer_text((x + SIDE_GAP) * block, text_y * block, glyph, 0xFFFFDC50u);   // the pad's held yellow
+        // The whole ring dim, the part done over it in the pad's held yellow (frame 0 alone is one pixel).
+        char full[4] = {static_cast<char>(0xEE), static_cast<char>(0x80), static_cast<char>(0x80 + PIXEL_FONT_SPINNER_FRAMES - 1), 0};
+        retro_ui_layer_text((x + SIDE_GAP) * block, text_y * block, full, 0x55FFDC50u);
+        retro_ui_layer_text((x + SIDE_GAP) * block, text_y * block, glyph, 0xFFFFDC50u);
     }
     retro_ui_layer_text((x + SIDE_GAP + ring_width) * block, text_y * block, text, retro_ui_palette()->text_highlight);
 }
