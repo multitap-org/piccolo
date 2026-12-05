@@ -50,6 +50,7 @@ struct App
     bool     link_handed_over = false;   // the copy already running took this launch's link: nothing else was made
     bool     shell_tried = false;        // app_shell_create was called (it may have failed half way)
     bool     started = false;            // the whole startup ran
+    bool     testing = false;            // --testing: the testing aids are on (F12: the next theme)
     uint64_t startup_began_ns = 0;       // app_startup's start, for the log's "Start: first frame"
     bool     first_frame_logged = false;
     PiccoloWindow window = {};   // Display settings applied to the window

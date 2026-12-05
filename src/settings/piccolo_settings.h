@@ -406,8 +406,8 @@ bool piccolo_settings_check_ui_keys(const Settings* settings);
 // interface setting is saved. True if it set anything.
 bool piccolo_settings_complete_ui_theme(Settings* settings);
 
-// TESTING AID (Andrés, 2026-12-05: every theme captured quickly; F12 and MENU
-// > DEBUG > NEXT THEME): the built-in theme after the current one (after the
+// TESTING AID (Andrés, 2026-12-05: every theme captured quickly; F12 with
+// --testing): the built-in theme after the current one (after the
 // last, or a theme file, the first), applied as THEME's preset does (its
 // colors and ui_theme). Returns it.
 RetroUiTheme piccolo_settings_next_ui_theme(Settings* settings);

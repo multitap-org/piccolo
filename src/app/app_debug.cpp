@@ -1,7 +1,6 @@
 // The debug window's glue (MENU > DEBUG): what it shows and what it forces.
 
 #include "app_debug.h"
-#include "app_settings.h"
 
 #include "app.h"
 
@@ -239,9 +238,6 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         break;
     case DebugWindowPress::open_remapper:
         debug_open_remapper(app);
-        break;
-    case DebugWindowPress::next_theme:
-        app_next_theme(app);   // TESTING AID
         break;
     case DebugWindowPress::measure_again:
         rewind_measure_start(app);

@@ -489,9 +489,9 @@ void open_cores_window(App* app)
     cores_window_open(&app->settings_state.cores_window, &app->settings_state.core_updater, &app->settings_state.update_all);
 }
 
-// TESTING AID (Andrés, 2026-12-05: every theme captured quickly on the X1 and
-// the desktop): F12 and MENU > DEBUG > NEXT THEME apply the next built-in
-// theme as THEME's preset does, save it, and say which.
+// TESTING AID (Andrés, 2026-12-05: every theme captured quickly on the
+// desktop): F12, when piccolo started with --testing, applies the next
+// built-in theme as THEME's preset does, saves it, and says which.
 void app_next_theme(App* app)
 {
     RetroUiTheme theme = piccolo_settings_next_ui_theme(&app->settings);

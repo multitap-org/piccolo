@@ -172,7 +172,6 @@ enum class DebugWindowPress
     open_devices,
     open_dvr,
     open_remapper,       // the remapper widget for port 1's first gamepad
-    next_theme,          // TESTING AID: the next built-in theme (as F12)
     measure_again,    // SETTINGS > GENERAL > REWIND > MEASURE AGAIN
     text_box,         // a fake TEXT request from the game
     keep_revert,      // the KEEP / REVERT question

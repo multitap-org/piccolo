@@ -425,6 +425,7 @@ struct AppOptions
     bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
     const char* debug_preview = nullptr;      // --debug-preview NAME: a MENU > DEBUG preview at start (screenshots)
     const char* game_core = nullptr;          // --game CORE CONTENT: that game started first (screenshots)
+    bool        testing = false;              // --testing: the testing aids (F12 cycles the themes)
     const char* game_content = nullptr;
     int32_t     phone_width = 0;              // --phone-size WxH: the phone window in pixels (0: a phone's
     int32_t     phone_height = 0;             // shape at 2 per retro pixel), to try UI SIZE at a TV's or a phone's
@@ -461,6 +462,10 @@ static void parse_options(int argc, char** argv, AppOptions* options)
         else if (std::strcmp(argv[i], "--console") == 0)
         {
             options->console = true;
+        }
+        else if (std::strcmp(argv[i], "--testing") == 0)
+        {
+            options->testing = true;   // the switch for every testing aid
         }
         else if (std::strcmp(argv[i], "--game") == 0 && i + 2 < argc)
         {
@@ -540,6 +545,7 @@ static void debug_remapper_samples(App* app, const Remapper* remapper)
 static bool app_startup(App* app, const AppOptions* options)
 {
     app->startup_began_ns = SDL_GetTicksNS();
+    app->testing = options->testing;
     // A launch with a piccolo:// link hands it to the copy already running
     // and quits before any window; otherwise this copy takes the links.
     if (!app_links_start(&app->links, "piccolo", options->link))

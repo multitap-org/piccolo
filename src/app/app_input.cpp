@@ -1342,7 +1342,10 @@ void app_handle_events(App* app)
                     toggle_fullscreen(app);
                     break;
                 case SDLK_F12:
-                    app_next_theme(app);   // TESTING AID (Andrés, 2026-12-05): the next built-in theme
+                    if (app->testing)
+                    {
+                        app_next_theme(app);   // TESTING AID (--testing; Andrés, 2026-12-05): the next built-in theme
+                    }
                     break;
                 case SDLK_RETURN:
                     if (event.key.mod & SDL_KMOD_ALT)

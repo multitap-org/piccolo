@@ -47,7 +47,7 @@ void refresh_audio_devices(App* app);
 void settings_view(App* app, UiView* view, const AppUiFrame* frame);
 void image_settings_place(const App* app, ImageWindowState* state);
 void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* action);
-void app_next_theme(App* app);   // TESTING AID: F12, MENU > DEBUG > NEXT THEME
+void app_next_theme(App* app);   // TESTING AID: F12 with --testing
 
 // CORE OPTIONS and CORES
 void core_options_state(App* app, CoreOptionsUiState* state);
