@@ -123,13 +123,13 @@ const char* core_options_ui_layer_name(const CoreOptionsUiState* state, CoreOpti
     switch (layer)
     {
     case CoreOptionLayer::core:
-        std::snprintf(buffer, size, "%s (%s)", piccolo_text(strings, Str::core_options_layer_core), state->running_core);
+        std::snprintf(buffer, size, "%s", piccolo_text(strings, Str::core_options_layer_core));
         break;
     case CoreOptionLayer::directory:
-        std::snprintf(buffer, size, "%s (%s)", piccolo_text(strings, Str::core_options_layer_folder), state->folder);
+        std::snprintf(buffer, size, "%s", piccolo_text(strings, Str::core_options_layer_folder));
         break;
     case CoreOptionLayer::game:
-        std::snprintf(buffer, size, "%s (%s)", piccolo_text(strings, Str::core_options_layer_game), state->game);
+        std::snprintf(buffer, size, "%s", piccolo_text(strings, Str::core_options_layer_game));
         break;
     }
     return buffer;

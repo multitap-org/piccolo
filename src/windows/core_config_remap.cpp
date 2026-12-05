@@ -387,8 +387,8 @@ static void draw_remap_scope(const CoreConfigWindowState* state, float label_wid
     const InputCoreProfile* game = state->remap_game;
     char core_label[300] = {};
     char game_label[600] = {};
-    std::snprintf(core_label, sizeof(core_label), "%s (%s)", piccolo_text(strings, Str::scope_core), input->core_name.c_str());
-    std::snprintf(game_label, sizeof(game_label), "%s (%s)", piccolo_text(strings, Str::scope_game), input->game_name.c_str());
+    std::snprintf(core_label, sizeof(core_label), "%s", piccolo_text(strings, Str::scope_core));
+    std::snprintf(game_label, sizeof(game_label), "%s", piccolo_text(strings, Str::scope_game));
     retro_ui_label(piccolo_text(strings, Str::scope));
     retro_ui_item_tooltip(piccolo_text(strings, Str::remap_scope_help));
     retro_ui_same_line_at(label_width);

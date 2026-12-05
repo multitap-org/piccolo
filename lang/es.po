@@ -455,12 +455,12 @@ msgid "GLOBAL"
 msgstr "GLOBAL"
 
 msgctxt "scope_core"
-msgid "THIS CORE"
-msgstr "ESTE CORE"
+msgid "CORE"
+msgstr "CORE"
 
 msgctxt "scope_game"
-msgid "THIS GAME"
-msgstr "ESTE JUEGO"
+msgid "GAME"
+msgstr "JUEGO"
 
 msgctxt "marker_core_help"
 msgid "SET FOR THIS CORE"
@@ -1407,16 +1407,16 @@ msgid "WHERE CHANGES GO. A FOLDER VALUE WINS OVER THE CORE'S, A GAME VALUE OVER 
 msgstr "DÓNDE VAN LOS CAMBIOS. UN VALOR DE CARPETA GANA AL DEL CORE, UNO DE JUEGO A AMBOS."
 
 msgctxt "core_options_layer_core"
-msgid "THIS CORE"
-msgstr "ESTE CORE"
+msgid "CORE"
+msgstr "CORE"
 
 msgctxt "core_options_layer_folder"
-msgid "THIS FOLDER"
-msgstr "ESTA CARPETA"
+msgid "FOLDER"
+msgstr "CARPETA"
 
 msgctxt "core_options_layer_game"
-msgid "THIS GAME"
-msgstr "ESTE JUEGO"
+msgid "GAME"
+msgstr "JUEGO"
 
 msgctxt "core_options_marker_core_help"
 msgid "SET FOR THIS CORE"
@@ -5874,8 +5874,8 @@ msgid "GOES BACK TO THE PREVIOUS BUTTON OR AXIS."
 msgstr "VUELVE AL BOTÓN O EJE ANTERIOR."
 
 msgctxt "scope_folder"
-msgid "This folder"
-msgstr "Esta carpeta"
+msgid "FOLDER"
+msgstr "CARPETA"
 
 msgctxt "marker_folder_help"
 msgid "Set for this folder"

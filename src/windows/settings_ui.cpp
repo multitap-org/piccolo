@@ -531,8 +531,8 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, co
 
     char labels[3][600] = {};
     std::snprintf(labels[0], sizeof(labels[0]), "%s", piccolo_text(strings, Str::scope_global));
-    std::snprintf(labels[1], sizeof(labels[1]), "%s (%s)", piccolo_text(strings, Str::scope_core), core_name);
-    std::snprintf(labels[2], sizeof(labels[2]), "%s (%s)", piccolo_text(strings, Str::scope_game), game_name);
+    std::snprintf(labels[1], sizeof(labels[1]), "%s", piccolo_text(strings, Str::scope_core));
+    std::snprintf(labels[2], sizeof(labels[2]), "%s", piccolo_text(strings, Str::scope_game));
     const SettingLayer layers[3] = {SettingLayer::global, SettingLayer::core, SettingLayer::game};
     uint32_t count = has_game ? 3 : 2;
     uint32_t current = 0;
