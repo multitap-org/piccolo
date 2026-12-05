@@ -46,6 +46,16 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
+    <!-- PiccoloActivity.canShareText asks whether anything takes a shared text
+         (INVITE's SHARE; Android TV usually has nothing). Apps that target 30+
+         see other apps only through these. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+    </queries>
+
     <!-- Icon and TV banner: assets/branding (android/res holds their exports).
          Debug builds get another name and banner (android/res-debug) and
          another package (build-apk.sh renames it). -->

@@ -394,6 +394,41 @@ bool piccolo_window_has_keyboard()
 #endif
 }
 
+bool piccolo_window_can_share()
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    static int known = -1;   // -1: not asked yet (the installed apps rarely change while piccolo runs)
+    if (known >= 0)
+    {
+        return known == 1;
+    }
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr)
+    {
+        return false;
+    }
+    bool can = false;
+    jclass type = env->GetObjectClass(activity);
+    jmethodID method = env->GetMethodID(type, "canShareText", "()Z");
+    if (method != nullptr)
+    {
+        can = env->CallBooleanMethod(activity, method) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        can = false;
+    }
+    env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    known = can ? 1 : 0;
+    return can;
+#else
+    return false;
+#endif
+}
+
 bool piccolo_window_share_text(const char* text)
 {
 #if defined(SDL_PLATFORM_ANDROID)

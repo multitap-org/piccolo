@@ -11,6 +11,7 @@
 #include "net_caps_ui.h"
 #include "net_window.h"
 #include "piccolo_text.h"
+#include "piccolo_window.h"
 #include "pixel_font.h"
 #include "quick_menu_parts.h"
 #include "retro_ui.h"
@@ -18,11 +19,6 @@
 #include "ui_toolkit.h"
 
 constexpr float STEP = SIDE_PANEL_ROW + SIDE_PANEL_GAP;
-#if defined(__ANDROID__)
-constexpr bool QUICK_MENU_SHARES = true;    // INVITE's link: the share sheet (piccolo_window_share_text)
-#else
-constexpr bool QUICK_MENU_SHARES = false;   // ...the clipboard
-#endif
 constexpr float CHECK_BOX = 11.0f;          // a permission's box
 constexpr float CODE_HEIGHT = 22.0f;        // a code's boxes
 constexpr uint32_t CODE_GROUPS = 3;         // ... three digits each
@@ -695,7 +691,8 @@ static float draw_invite_list(const TouchUi* ui, QuickMenu* menu, const QuickMen
 
 // The link as a QR, its end under it (the beginning is always the same).
 // Pressed, or the west button tapped on it: Android's share sheet, elsewhere
-// the clipboard (Andrés, 2026-12-04).
+// the clipboard (Andrés, 2026-12-04). Android TV usually has nothing that takes
+// a shared text: the clipboard there too, and the help doesn't offer SHARE.
 static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* strings, SidePanelFrame* frame,
                        const char* link_text, bool fresh, float x, float width, float y, QuickMenuAction* action)
 {
@@ -712,7 +709,7 @@ static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* s
 
     SidePanelItem link;
     link.name = piccolo_text(strings, Str::guests_link);
-    link.help = piccolo_text(strings, QUICK_MENU_SHARES ? Str::quick_menu_link_help_share : Str::quick_menu_link_help);
+    link.help = piccolo_text(strings, piccolo_window_can_share() ? Str::quick_menu_link_help_share : Str::quick_menu_link_help);
     link.focus_now = fresh;
     bool pressed = side_panel_item(ui, &menu->panel, frame, "##link", x, y, width, row, &link);
     if (pressed || (frame->item_focused && menu->pad_alternate))

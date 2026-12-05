@@ -76,8 +76,12 @@ bool piccolo_window_to_background();
 // nor the device's power / volume keys; PiccoloActivity.hasKeyboard).
 bool piccolo_window_has_keyboard();
 
+// Android: some app takes a shared text (PiccoloActivity.canShareText; Android
+// TV usually has none). Asked once, then remembered. False elsewhere.
+bool piccolo_window_can_share();
+
 // Android: the share sheet with `text` (PiccoloActivity.shareText). False
-// elsewhere, or if it couldn't be asked for: copy it instead.
+// elsewhere, if nothing takes it, or if it couldn't be asked for: copy it instead.
 bool piccolo_window_share_text(const char* text);
 
 // Android: while `menus`, BACK on a gamepad reaches the app as the system's back
