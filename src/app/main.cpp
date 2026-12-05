@@ -313,8 +313,7 @@ static bool app_frame(App* app)
                                       : ui_toolkit_scale_with_offset(automatic, offset);
         }
         ui_size_labels_make(scales, piccolo_text(&app->strings, Str::value_ui_size_auto_scale),
-                            piccolo_text(&app->strings, Str::value_ui_size_scale),
-                            piccolo_text(&app->strings, Str::value_ui_size_auto), &app->ui_size_labels);
+                            piccolo_text(&app->strings, Str::value_ui_size_scale), &app->ui_size_labels);
         app->ui_scale = scales[ui_size_index(ui_size)];
         ui_toolkit_set_scale(app->ui_scale);
         ui_toolkit_set_help_text_smaller(piccolo_settings_help_text_smaller(&app->settings));

@@ -7,7 +7,7 @@
 #include "ui_size_labels.h"
 
 // ZOOM's steps, left to right, as UI SIZE's offsets.
-static const int32_t ZOOM_STEPS[] = {-1, 0, 1, 2};
+static const int32_t ZOOM_STEPS[] = {-3, -2, -1, 0, 1, 2};
 constexpr uint32_t ZOOM_STEP_COUNT = sizeof(ZOOM_STEPS) / sizeof(ZOOM_STEPS[0]);
 
 void level_widget_show(LevelWidget* widget, LevelKind kind, uint64_t now_ms)

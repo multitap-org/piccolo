@@ -100,7 +100,7 @@ static void step_volume(App* app, int32_t direction)
 }
 
 // ZOOM IN / OUT / AUTO (hotkeys, nothing bound by default): INTERFACE > UI
-// SIZE a step bigger, a step smaller (-1..+2), back to AUTO (0, direction
+// SIZE a step bigger, a step smaller (-3..+2), back to AUTO (0, direction
 // 0). The ZOOM widget shows it (at either end too). The phone / TV pages
 // too (a step that wouldn't fit there stops at the last that does).
 static void step_zoom(App* app, int32_t direction)
