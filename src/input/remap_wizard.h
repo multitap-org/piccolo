@@ -7,15 +7,17 @@
 //
 //   - It goes through the controls BIND ALL goes through (the port's buttons
 //     and stick directions, by the game's names), one step each. A step
-//     listens to the controller at once (after BIND ALL's cool-off): the
-//     control pressed, alone, becomes the button's, and the next step
-//     starts. The SET rule: while it listens every pad button is the
-//     binding's, so only Escape, Android's BACK (both close the wizard) or
-//     the time-out (TIME TO PRESS) end the listening.
-//   - After the time-out the step waits for the controller's four UI
-//     actions: ACCEPT listens again, CANCEL tapped goes back one step and
-//     held (the close hold) closes, ALTERNATE skips (the button stays as it
-//     is), RESET puts the button back to its default and goes on.
+//     listens to the controller at once (after BIND ALL's cool-off): a pad's
+//     control held HOLD TO BIND (a ring fills) or a key, alone, becomes the
+//     button's, and the next step starts. The SET rule: while it listens
+//     every pad button is the binding's, so only Escape and Android's BACK
+//     (both close the wizard) stop it. Nothing taken in INPUT TIMEOUT: the
+//     step moves on by itself (the button stays as it was; Andrés,
+//     2026-12-04: it must never stay at NOTHING WAS PRESSED), so when the
+//     remapped pad is also the one driving the menus, every button is
+//     walked through.
+//   - The widget's buttons (mouse, touch) skip, put the default back, go
+//     back a step or close at any time.
 //   - After the last step, DONE: ACCEPT keeps the remap, CANCEL tapped goes
 //     back to the last step, held closes.
 //   - It writes the remap CORE CONFIGURATION > CONTROLS edits, in the scope
@@ -37,7 +39,7 @@
 enum class RemapWizardStage
 {
     closed,
-    step,   // a button: listening, or waiting for the UI actions after the time-out
+    step,   // a button: listening (after the cool-off); moves on by itself after INPUT TIMEOUT
     done,   // after the last one: keep it?
 };
 
@@ -59,8 +61,7 @@ struct RemapWizard
     std::vector<std::string>       labels;    // the game's name for each
     std::vector<RemapWizardAnswer> answers;
     uint32_t at = 0;                          // the step shown
-    uint64_t step_ms = 0;                     // when the step (or ACCEPT's listen again) started
-    bool     waiting = false;                 // the time-out passed: the UI actions answer
+    uint64_t step_ms = 0;                     // when the step started
     bool     wait_release = true;             // the controller's UI buttons count once all are let go
     BindCapture capture;
     InputTapHold cancel;                      // CANCEL: a tap goes back, held it closes
@@ -74,7 +75,6 @@ struct RemapWizard
 enum class RemapWizardPress
 {
     none,
-    listen,   // ACCEPT on a waiting step: listen again
     back,     // CANCEL tapped: one step back
     skip,     // ALTERNATE
     reset,    // RESET: its default
@@ -103,7 +103,10 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
 // A press (the widget's buttons, or the controller's through update).
 void remap_wizard_press(RemapWizard* wizard, InputSystem* input, RemapWizardPress press, uint64_t now_ms);
 
-// The step's listening countdown: whole seconds left (0: not listening).
+// How far the control held for the step is from being taken (0..1; 0: none held): its ring.
+float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
+
+// The step's countdown to moving on by itself: whole seconds left (0: not listening).
 uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
 
 // What the step's button has now (its first source; type none: nothing).

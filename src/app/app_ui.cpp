@@ -290,6 +290,7 @@ static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
                                            input->port_devices[wizard->port], id) != nullptr;
     uint64_t now_ms = SDL_GetTicks();
     state->seconds_left = remap_wizard_seconds_left(wizard, input, now_ms);
+    state->bind_progress = remap_wizard_bind_progress(wizard, input, now_ms);
     state->close_progress = remap_wizard_close_progress(wizard, now_ms, piccolo_settings_close_ms(&app->settings));
 }
 

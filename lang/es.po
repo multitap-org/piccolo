@@ -4737,12 +4737,9 @@ msgid "BUTTON %u OF %u: %s"
 msgstr "BOTÓN %u DE %u: %s"
 
 msgctxt "remap_wizard_press"
-msgid "PRESS THE BUTTON YOU WANT FOR %s"
-msgstr "PULSA EL BOTÓN QUE QUIERES PARA %s"
+msgid "HOLD THE BUTTON YOU WANT FOR %s"
+msgstr "MANTÉN EL BOTÓN QUE QUIERES PARA %s"
 
-msgctxt "remap_wizard_timed_out"
-msgid "NOTHING WAS PRESSED."
-msgstr "NO SE PULSÓ NADA."
 
 msgctxt "remap_wizard_now"
 msgid "NOW: %s"
@@ -4753,12 +4750,9 @@ msgid "NOTHING"
 msgstr "NADA"
 
 msgctxt "remap_wizard_listening_help"
-msgid "Every button on this controller is taken as the answer. Escape or BACK closes; wait and the buttons below come back."
-msgstr "Cualquier botón de este control se toma como respuesta. Escape o ATRÁS cierra; espera y vuelven los botones de abajo."
+msgid "Every button on this controller is taken as the answer (held until the ring closes). Nothing held: it moves on by itself. Escape or BACK closes."
+msgstr "Cualquier botón de este control se toma como respuesta (mantenido hasta que se cierre el anillo). Sin nada mantenido, sigue solo. Escape o ATRÁS cierra."
 
-msgctxt "remap_wizard_listen"
-msgid "PRESS AGAIN"
-msgstr "PULSAR OTRA VEZ"
 
 msgctxt "remap_wizard_skip"
 msgid "SKIP"
