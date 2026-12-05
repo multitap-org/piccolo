@@ -21,6 +21,7 @@
 #include "piccolo_settings.h"
 #include "ports_widget.h"
 #include "core_config_remap.h"
+#include "remap_controls.h"
 #include "remap_prompt.h"
 #include "remapper.h"
 #include "settings.h"
@@ -538,14 +539,17 @@ void app_remapper_controls(App* app)
     {
         return;
     }
+    // What REMAP ALL walks: the parts the core describes, else the essentials
+    // (a mouse's movement and two buttons, a lightgun's aim and trigger).
     std::vector<RemapControl> controls;
-    remap_port_controls(app->session.host, &app->strings, remapper->port, &controls);
+    remap_controls_walk(&app->session.host->input_info, app->session.host->port_devices[remapper->port], remapper->port,
+                        &app->strings, &controls);
     std::vector<InputAction> actions;
-    remap_bind_all_actions(controls, &actions);
     std::vector<std::string> labels;
-    for (size_t i = 0; i < actions.size(); i++)
+    for (size_t i = 0; i < controls.size(); i++)
     {
-        labels.push_back(controls[i].label);   // (the actions are the controls' first ones, in order)
+        actions.push_back(controls[i].action);
+        labels.push_back(controls[i].label);
     }
     remapper_set_controls(remapper, actions, labels);
 }

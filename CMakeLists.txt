@@ -262,6 +262,7 @@ set(PICCOLO_SOURCES
     src/input/macro_recorder.cpp
     src/input/map_result.cpp
     src/input/pad_pictures.cpp
+    src/input/remap_controls.cpp
     src/input/remap_edit.cpp
     src/input/remap_prompt.cpp
     src/input/remap_wizard.cpp
@@ -758,6 +759,10 @@ if(MULTITAP_BUILD_TESTS)
     # HOLD START TO REMAP's decision (its countdown, hold, answers, what keeping the RetroPad writes), no GUI and no SDL.
     piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap prompt: all checks passed")
+
+    # What a remap lists and REMAP ALL walks per device (descriptors for any device, the fallbacks), no GUI.
+    piccolo_add_test(remap_controls SOURCES tests/remap_controls_test.cpp src/input/remap_controls.cpp
+                     LIBS piccolo_logic frontend_common host_libretro PASS "remap controls: all checks passed")
 
     # MACRO CREATOR's step actions (+ STEP, + PAUSE, DELETE, MOVE, FRAMES), no GUI.
     piccolo_add_test(macro_steps SOURCES tests/macro_steps_test.cpp src/input/macro_steps.cpp LIBS frontend_common

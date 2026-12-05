@@ -16,6 +16,7 @@
 #include "pad_picture.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "remap_controls.h"
 #include "remap_edit.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
@@ -31,11 +32,6 @@ static const Str PAD_LABELS[INPUT_PAD_BUTTON_COUNT] = {
     Str::input_action_pad_l2, Str::input_action_pad_r2, Str::input_action_pad_l3, Str::input_action_pad_r3,
 };
 
-struct RemapControl
-{
-    InputAction action;
-    std::string label;   // the game's name for it (a stick's with the direction), or the RetroPad's
-};
 
 // Where a row's buttons at the right start (core_config_window.cpp; each
 // function's comment is at its definition).

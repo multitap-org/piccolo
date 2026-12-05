@@ -347,9 +347,9 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
     right_column(pads);
     float label_width = 90.0f * block;
     unsigned base = config_state->host->port_devices[config->remap_port] & RETRO_DEVICE_MASK;
-    if (base == RETRO_DEVICE_MOUSE || base == RETRO_DEVICE_LIGHTGUN)
+    if (base == RETRO_DEVICE_MOUSE || base == RETRO_DEVICE_LIGHTGUN || base == RETRO_DEVICE_POINTER)
     {
-        // A mouse or lightgun: only its own controls.
+        // A mouse, lightgun or pointer: only its own controls.
         retro_ui_begin_scroll_area("remapper_rows", 0.0f, 0.0f);
         draw_remap_section(config, parts->capture, config_state, controls, RemapSection::mapping, label_width, &action->config);
         retro_ui_end_scroll_area();

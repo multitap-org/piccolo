@@ -9,128 +9,6 @@
 
 // --- The controls the remap lists -------------------------------------------
 
-// The RetroPad's stick directions, from pad_left_x_plus on.
-static const Str STICK_LABELS[8] = {
-    Str::input_action_left_x_plus,  Str::input_action_left_x_minus,  Str::input_action_left_y_plus,
-    Str::input_action_left_y_minus, Str::input_action_right_x_plus, Str::input_action_right_x_minus,
-    Str::input_action_right_y_plus, Str::input_action_right_y_minus,
-};
-
-// The controls of the port's device, by the game's names: its joypad
-// descriptors (each button once) and analog ones (each stick axis as its two
-// directions: libretro's +Y is down), or the whole RetroPad if it sends none.
-static void remap_controls(const LibretroHost* host, const Localization* strings, uint32_t port,
-                           std::vector<RemapControl>* controls)
-{
-    controls->clear();
-    bool seen[INPUT_PAD_BUTTON_COUNT] = {};
-    bool seen_axis[2][2] = {};   // [left / right stick][x / y]
-    uint32_t first_stick = static_cast<uint32_t>(InputAction::pad_left_x_plus);
-    for (uint32_t d = 0; host != nullptr && d < host->input_info.descriptor_count; d++)
-    {
-        const LibretroInputDescriptor* descriptor = &host->input_info.descriptors[d];
-        if (descriptor->port != port)
-        {
-            continue;
-        }
-        unsigned device = descriptor->device & RETRO_DEVICE_MASK;
-        if (device == RETRO_DEVICE_JOYPAD && descriptor->id < INPUT_PAD_BUTTON_COUNT && !seen[descriptor->id])
-        {
-            seen[descriptor->id] = true;
-            RemapControl control = {static_cast<InputAction>(descriptor->id), descriptor->description};
-            controls->push_back(control);
-        }
-        else if (device == RETRO_DEVICE_ANALOG && descriptor->index <= RETRO_DEVICE_INDEX_ANALOG_RIGHT &&
-                 descriptor->id <= RETRO_DEVICE_ID_ANALOG_Y && !seen_axis[descriptor->index][descriptor->id])
-        {
-            seen_axis[descriptor->index][descriptor->id] = true;
-            bool x = descriptor->id == RETRO_DEVICE_ID_ANALOG_X;
-            uint32_t plus = first_stick + descriptor->index * 4 + descriptor->id * 2;
-            RemapControl positive = {static_cast<InputAction>(plus),
-                                     std::string(descriptor->description) + " " +
-                                         piccolo_text(strings, x ? Str::input_action_pad_right : Str::input_action_pad_down)};
-            RemapControl negative = {static_cast<InputAction>(plus + 1),
-                                     std::string(descriptor->description) + " " +
-                                         piccolo_text(strings, x ? Str::input_action_pad_left : Str::input_action_pad_up)};
-            controls->push_back(positive);
-            controls->push_back(negative);
-        }
-    }
-    if (controls->empty())
-    {
-        for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
-        {
-            RemapControl control = {static_cast<InputAction>(b), piccolo_text(strings, PAD_LABELS[b])};
-            controls->push_back(control);
-        }
-        for (uint32_t s = 0; s < 8; s++)
-        {
-            RemapControl control = {static_cast<InputAction>(first_stick + s), piccolo_text(strings, STICK_LABELS[s])};
-            controls->push_back(control);
-        }
-    }
-}
-
-// The core's name for a lightgun button on the port (its descriptor), or `fallback`.
-static std::string lightgun_label(const LibretroHost* host, uint32_t port, unsigned id, const char* fallback)
-{
-    for (uint32_t d = 0; host != nullptr && d < host->input_info.descriptor_count; d++)
-    {
-        const LibretroInputDescriptor* descriptor = &host->input_info.descriptors[d];
-        if (descriptor->port == port && (descriptor->device & RETRO_DEVICE_MASK) == RETRO_DEVICE_LIGHTGUN &&
-            descriptor->id == id && descriptor->description[0] != '\0')
-        {
-            return descriptor->description;
-        }
-    }
-    return fallback;
-}
-
-// A mouse or lightgun port's controls (its own buttons, not the RetroPad's).
-static void device_controls(const LibretroHost* host, const Localization* strings, uint32_t port, bool lightgun,
-                            std::vector<RemapControl>* controls)
-{
-    controls->clear();
-    static const InputAction AIM[4] = {InputAction::cursor_up, InputAction::cursor_down, InputAction::cursor_left,
-                                       InputAction::cursor_right};
-    static const Str AIM_LABELS[4] = {Str::input_action_cursor_up, Str::input_action_cursor_down, Str::input_action_cursor_left,
-                                      Str::input_action_cursor_right};
-    for (uint32_t a = 0; a < 4; a++)
-    {
-        RemapControl control = {AIM[a], piccolo_text(strings, AIM_LABELS[a])};
-        controls->push_back(control);
-    }
-    if (lightgun)
-    {
-        struct Gun { InputAction action; unsigned id; Str label; };
-        static const Gun GUN[7] = {
-            {InputAction::mouse_left, RETRO_DEVICE_ID_LIGHTGUN_TRIGGER, Str::input_action_mouse_left},
-            {InputAction::gun_reload, RETRO_DEVICE_ID_LIGHTGUN_RELOAD, Str::input_action_gun_reload},
-            {InputAction::gun_aux_a, RETRO_DEVICE_ID_LIGHTGUN_AUX_A, Str::input_action_gun_aux_a},
-            {InputAction::gun_aux_b, RETRO_DEVICE_ID_LIGHTGUN_AUX_B, Str::input_action_gun_aux_b},
-            {InputAction::gun_aux_c, RETRO_DEVICE_ID_LIGHTGUN_AUX_C, Str::input_action_gun_aux_c},
-            {InputAction::gun_start, RETRO_DEVICE_ID_LIGHTGUN_START, Str::input_action_gun_start},
-            {InputAction::gun_select, RETRO_DEVICE_ID_LIGHTGUN_SELECT, Str::input_action_gun_select},
-        };
-        for (uint32_t g = 0; g < 7; g++)
-        {
-            RemapControl control = {GUN[g].action, lightgun_label(host, port, GUN[g].id, piccolo_text(strings, GUN[g].label))};
-            controls->push_back(control);
-        }
-        return;
-    }
-    static const InputAction MOUSE[5] = {InputAction::mouse_left, InputAction::mouse_right, InputAction::mouse_middle,
-                                         InputAction::mouse_wheel_up, InputAction::mouse_wheel_down};
-    static const Str MOUSE_LABELS[5] = {Str::input_action_mouse_left, Str::input_action_mouse_right,
-                                        Str::input_action_mouse_middle, Str::input_action_mouse_wheel_up,
-                                        Str::input_action_mouse_wheel_down};
-    for (uint32_t m = 0; m < 5; m++)
-    {
-        RemapControl control = {MOUSE[m], piccolo_text(strings, MOUSE_LABELS[m])};
-        controls->push_back(control);
-    }
-}
-
 // What the remap view lists: MAPPING's controls (BIND ALL goes through
 // these), or a mouse or lightgun port's own.
 void remap_view_controls(const CoreConfigWindow* config, const LibretroHost* host, const Localization* strings,
@@ -139,19 +17,12 @@ void remap_view_controls(const CoreConfigWindow* config, const LibretroHost* hos
     remap_port_controls(host, strings, config->remap_port, controls);
 }
 
-// The same for any port (the remapper's wizard).
+// The same for any port: what the core describes for its device there, by
+// its names (remap_controls.h; any device: a mouse's, a lightgun's...).
 void remap_port_controls(const LibretroHost* host, const Localization* strings, uint32_t port,
                          std::vector<RemapControl>* controls)
 {
-    unsigned base = host->port_devices[port] & RETRO_DEVICE_MASK;
-    if (base == RETRO_DEVICE_MOUSE || base == RETRO_DEVICE_LIGHTGUN)
-    {
-        device_controls(host, strings, port, base == RETRO_DEVICE_LIGHTGUN, controls);
-    }
-    else
-    {
-        remap_controls(host, strings, port, controls);
-    }
+    remap_controls_list(&host->input_info, host->port_devices[port], port, strings, controls);
 }
 
 // --- The remap being edited -------------------------------------------------
@@ -981,7 +852,7 @@ void draw_remap(CoreConfigWindow* config, const BindCapture* capture, const Macr
         return;
     }
     unsigned base = host->port_devices[config->remap_port] & RETRO_DEVICE_MASK;
-    bool mouse_port = base == RETRO_DEVICE_MOUSE;
+    bool mouse_port = base == RETRO_DEVICE_MOUSE || base == RETRO_DEVICE_POINTER;   // (a pointer as a mouse: aim and touch)
     bool lightgun_port = base == RETRO_DEVICE_LIGHTGUN;
     std::vector<RemapControl> controls;   // MAPPING's (BIND ALL goes through these), or the device's
     remap_view_controls(config, host, strings, &controls);
