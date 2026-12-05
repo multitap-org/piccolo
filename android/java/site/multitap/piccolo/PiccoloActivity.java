@@ -212,10 +212,27 @@ public class PiccoloActivity extends SDLActivity {
         }
     }
 
+    // From piccolo (piccolo_window_can_share): some app takes a shared text.
+    // Android TV usually has none, and its share sheet then opens empty or not at all.
+    public boolean canShareText() {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            return !getPackageManager().queryIntentActivities(send, 0).isEmpty();
+        } catch (Exception e) {
+            Log.w(TAG, "share check: " + e);
+            return false;
+        }
+    }
+
     // From piccolo (piccolo_window_share_text): Android's share sheet with a
     // text (REMOTE PLAY > INVITE's link). SDL has no way to it. Called from
-    // SDL's thread: the sheet opens on the UI thread.
+    // SDL's thread: the sheet opens on the UI thread. False when nothing takes
+    // the text (canShareText): piccolo copies it instead.
     public boolean shareText(final String text) {
+        if (!canShareText()) {
+            return false;
+        }
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
