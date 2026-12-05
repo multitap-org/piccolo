@@ -793,6 +793,7 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
         }
         global.labels_key = PICCOLO_INTERFACE_SIZE;
         global.labels = sizes;
+        global.labels_as = state->ui_size->as;   // (the clamp's repeats listed once)
     }
     const SettingsUiContext* ui = &global;
     settings_ui_row(ui, PICCOLO_INTERFACE_SIZE, nullptr);

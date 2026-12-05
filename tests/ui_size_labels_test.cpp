@@ -1,5 +1,5 @@
 // Checks UI SIZE's choices (ui_size_labels.h, piccolo_settings.h) with no
-// window: the order -3, -2, -1, AUTO, +1, +2; the labels from the scales each
+// window: the order -5 .. -1, AUTO, +1, +2; the labels from the scales each
 // gives ("8X", "AUTO (11X)"; never under 1x), the ZOOM card's short ones, a
 // step the touch UI's clamp stops at the size before it; UI HELP SIZE's
 // default; and that the values saved before ("auto", "-1", "+1", "+2") read
@@ -39,31 +39,54 @@ static void make(int32_t automatic, const int32_t* clamped, UiSizeLabels* labels
 
 static void test_labels()
 {
-    check(ui_size_index(-3) == 0 && ui_size_index(-1) == 2 && ui_size_index(0) == 3 && ui_size_index(2) == 5,
-          "index: -3, -2, -1, AUTO, +1, +2 in order");
-    check(ui_size_index(-9) == 0 && ui_size_index(9) == 5, "index: clamped");
+    check(ui_size_index(-5) == 0 && ui_size_index(-1) == 4 && ui_size_index(0) == 5 && ui_size_index(2) == 7,
+          "index: -5 .. -1, AUTO, +1, +2 in order");
+    check(ui_size_index(-9) == 0 && ui_size_index(9) == 7, "index: clamped");
     UiSizeLabels labels;
     // A 4K screen at AUTO 11X (Andrés, 2026-12-05).
     make(11, nullptr, &labels);
-    check(std::strcmp(labels.text[0], "8X") == 0 && std::strcmp(labels.text[1], "9X") == 0 && std::strcmp(labels.text[2], "10X") == 0 &&
-              std::strcmp(labels.text[3], "AUTO (11X)") == 0 && std::strcmp(labels.text[4], "12X") == 0 &&
-              std::strcmp(labels.text[5], "13X") == 0,
-          "labels: 8X, 9X, 10X, AUTO (11X), 12X, 13X at 11x");
-    check(std::strcmp(labels.box[0], "8") == 0 && std::strcmp(labels.box[3], "11") == 0, "labels: the ZOOM card's six boxes, the number alone");
+    check(std::strcmp(labels.text[0], "6X") == 0 && std::strcmp(labels.text[1], "7X") == 0 && std::strcmp(labels.text[4], "10X") == 0 &&
+              std::strcmp(labels.text[5], "AUTO (11X)") == 0 && std::strcmp(labels.text[6], "12X") == 0 &&
+              std::strcmp(labels.text[7], "13X") == 0,
+          "labels: 6X .. 10X, AUTO (11X), 12X, 13X at 11x");
+    check(std::strcmp(labels.box[0], "6") == 0 && std::strcmp(labels.box[5], "11") == 0, "labels: the ZOOM card's eight boxes, the number alone");
     make(3, nullptr, &labels);
-    check(std::strcmp(labels.text[0], "1X") == 0 && std::strcmp(labels.text[1], "1X") == 0 && std::strcmp(labels.text[2], "2X") == 0 &&
-              std::strcmp(labels.text[3], "AUTO (3X)") == 0,
-          "labels: never below 1x (-3 and -2 at 3x are both 1x)");
-    make(1, nullptr, &labels);
-    check(std::strcmp(labels.text[0], "1X") == 0 && std::strcmp(labels.text[3], "AUTO (1X)") == 0, "labels: at 1x every smaller step is 1x");
+    check(std::strcmp(labels.text[0], "1X") == 0 && std::strcmp(labels.text[3], "1X") == 0 && std::strcmp(labels.text[4], "2X") == 0 &&
+              std::strcmp(labels.text[5], "AUTO (3X)") == 0,
+          "labels: never below 1x (-5 .. -2 at 3x are all 1x)");
     // The touch UI's clamp: the bigger steps stop at the size before them.
-    const int32_t clamped[UI_SIZE_STEPS] = {1, 1, 2, 3, 4, 4};
+    const int32_t clamped[UI_SIZE_STEPS] = {1, 1, 1, 1, 2, 3, 4, 4};
     make(3, clamped, &labels);
-    check(std::strcmp(labels.text[4], "4X") == 0 && std::strcmp(labels.text[5], "4X") == 0,
+    check(std::strcmp(labels.text[6], "4X") == 0 && std::strcmp(labels.text[7], "4X") == 0,
           "labels: a clamped step shows the same size");
-    const int32_t zero[UI_SIZE_STEPS] = {-1, 0, 1, 2, 3, 4};
-    make(2, zero, &labels);
-    check(labels.scales[0] == 1 && labels.scales[1] == 1 && std::strcmp(labels.text[0], "1X") == 0, "labels: a scale under 1 is 1x");
+    const int32_t below[UI_SIZE_STEPS] = {-3, -2, -1, 0, 1, 2, 3, 4};
+    make(2, below, &labels);
+    check(labels.scales[0] == 1 && labels.scales[3] == 1 && std::strcmp(labels.text[0], "1X") == 0, "labels: a scale under 1 is 1x");
+}
+
+// The clamp's repeats are listed once, and ZOOM skips them (Andrés, 2026-12-05).
+static void test_repeats()
+{
+    UiSizeLabels labels;
+    make(3, nullptr, &labels);   // -5 .. -2 all 1X, -1 2X, AUTO 3X, +1 4X, +2 5X
+    check(!ui_size_listed(&labels, 0) && !ui_size_listed(&labels, 1) && !ui_size_listed(&labels, 2) && ui_size_listed(&labels, 3) &&
+              ui_size_listed(&labels, 4) && ui_size_listed(&labels, 5),
+          "repeats: 1X listed once, as -2 (the one nearest AUTO)");
+    check(labels.as[0] == 3 && labels.as[2] == 3, "repeats: a saved -5 shows as the 1X entry");
+    check(ui_size_step(&labels, 0, -1) == -1 && ui_size_step(&labels, -1, -1) == -2, "zoom out: AUTO, -1, then 1X");
+    check(ui_size_step(&labels, -2, -1) == -2, "zoom out: 1X is the end (the repeats skipped)");
+    check(ui_size_step(&labels, -5, 1) == -1, "zoom in from a saved -5: as 1X, so the next is 2X (-1)");
+    const int32_t clamped[UI_SIZE_STEPS] = {1, 1, 1, 1, 2, 3, 4, 4};
+    make(3, clamped, &labels);   // the touch clamp: +2 repeats +1
+    check(ui_size_listed(&labels, 6) && !ui_size_listed(&labels, 7) && labels.as[7] == 6, "repeats: the top end too (+2 as +1)");
+    check(ui_size_step(&labels, 1, 1) == 1, "zoom in: +1 is the end");
+    make(11, nullptr, &labels);
+    bool all = true;
+    for (uint32_t i = 0; i < UI_SIZE_STEPS; i++)
+    {
+        all = all && ui_size_listed(&labels, i);
+    }
+    check(all && ui_size_step(&labels, -5, -1) == -5 && ui_size_step(&labels, 2, 1) == 2, "repeats: none at 11x; the ends stay");
 }
 
 static void test_saved_values()
@@ -71,10 +94,10 @@ static void test_saved_values()
     Settings settings;
     check(settings_init(&settings, piccolo_settings_table(), piccolo_settings_count()), "settings: the table is valid");
     check(piccolo_settings_ui_size_offset(&settings) == 0, "saved: AUTO by default");
-    check(settings_get_enum(&settings, PICCOLO_INTERFACE_SIZE) == 3, "saved: AUTO is the fourth choice");
-    const char* keys[6] = {"-3", "-2", "-1", "auto", "+1", "+2"};
-    const int32_t offsets[6] = {-3, -2, -1, 0, 1, 2};
-    for (uint32_t i = 0; i < 6; i++)
+    check(settings_get_enum(&settings, PICCOLO_INTERFACE_SIZE) == 5, "saved: AUTO is the sixth choice");
+    const char* keys[8] = {"-5", "-4", "-3", "-2", "-1", "auto", "+1", "+2"};
+    const int32_t offsets[8] = {-5, -4, -3, -2, -1, 0, 1, 2};
+    for (uint32_t i = 0; i < 8; i++)
     {
         settings_set(&settings, SettingLayer::global, PICCOLO_INTERFACE_SIZE, keys[i]);   // as a file from before has it
         check(piccolo_settings_ui_size_offset(&settings) == offsets[i], "saved: each value reads its offset (the old ones the same)");
@@ -82,8 +105,8 @@ static void test_saved_values()
     piccolo_settings_set_ui_size_offset(&settings, 2);
     check(std::strcmp(settings_get(&settings, PICCOLO_INTERFACE_SIZE, nullptr), "+2") == 0, "saved: +2 is written as +2");
     piccolo_settings_set_ui_size_offset(&settings, -9);
-    check(piccolo_settings_ui_size_offset(&settings) == -3 && std::strcmp(settings_get(&settings, PICCOLO_INTERFACE_SIZE, nullptr), "-3") == 0,
-          "saved: kept to -3 at the least, written as -3");
+    check(piccolo_settings_ui_size_offset(&settings) == -5 && std::strcmp(settings_get(&settings, PICCOLO_INTERFACE_SIZE, nullptr), "-5") == 0,
+          "saved: kept to -5 at the least, written as -5");
     piccolo_settings_set_ui_size_offset(&settings, 0);
     check(std::strcmp(settings_get(&settings, PICCOLO_INTERFACE_SIZE, nullptr), "auto") == 0, "saved: AUTO as auto");
     check(piccolo_settings_help_text_smaller(&settings), "help size: SMALL by default (as before)");
@@ -94,6 +117,7 @@ static void test_saved_values()
 int main()
 {
     test_labels();
+    test_repeats();
     test_saved_values();
     if (g_failures != 0)
     {

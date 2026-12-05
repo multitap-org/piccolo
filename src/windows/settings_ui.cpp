@@ -171,13 +171,22 @@ static void draw_checkbox(const SettingRowState* state, SettingRowAction* action
 static void draw_enum(const SettingsUiContext* context, const SettingRowState* state, SettingRowAction* action)
 {
     const SettingDescriptor* descriptor = state->descriptor;
-    if (!retro_ui_begin_choice("value", value_label(context, descriptor, state->enum_index)))
+    const uint32_t* as = context->labels != nullptr && context->labels_key != nullptr &&
+                                 std::strcmp(descriptor->key, context->labels_key) == 0
+                             ? context->labels_as
+                             : nullptr;
+    uint32_t shown = as != nullptr ? as[state->enum_index] : state->enum_index;   // the value set, as listed
+    if (!retro_ui_begin_choice("value", value_label(context, descriptor, shown)))
     {
         return;
     }
     for (uint32_t i = 0; i < descriptor->value_count; i++)
     {
-        if (retro_ui_choice_item(i, value_label(context, descriptor, i), i == state->enum_index))
+        if (as != nullptr && as[i] != i)
+        {
+            continue;   // the same as another listed
+        }
+        if (retro_ui_choice_item(i, value_label(context, descriptor, i), i == shown))
         {
             action->edit = SettingRowEdit::set_enum;
             action->enum_index = i;

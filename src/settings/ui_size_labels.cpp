@@ -19,9 +19,41 @@ void ui_size_labels_make(const int32_t* scales, const char* auto_format, const c
         scale = scale > 999 ? 999 : scale;   // (no screen is that big: the boxes stay short)
         out->scales[i] = scale;
         std::snprintf(out->text[i], sizeof(out->text[i]), i == automatic ? auto_format : scale_format, static_cast<int>(scale));
-        // The ZOOM card's six boxes: the number alone (the corner says AUTO).
+        // The ZOOM card's eight boxes: the number alone (the corner says AUTO).
         char number[16] = {};
         std::snprintf(number, sizeof(number), "%d", static_cast<int>(scale));
         std::snprintf(out->box[i], sizeof(out->box[i]), "%.7s", number);
     }
+    // The repeats: each step toward AUTO's side takes the size of its neighbour nearer AUTO.
+    for (uint32_t i = 0; i < UI_SIZE_STEPS; i++)
+    {
+        out->as[i] = i;
+    }
+    for (uint32_t i = automatic; i > 0; i--)
+    {
+        uint32_t step = i - 1;
+        out->as[step] = out->scales[step] == out->scales[i] ? out->as[i] : step;
+    }
+    for (uint32_t i = automatic + 1; i < UI_SIZE_STEPS; i++)
+    {
+        out->as[i] = out->scales[i] == out->scales[i - 1] ? out->as[i - 1] : i;
+    }
+}
+
+bool ui_size_listed(const UiSizeLabels* labels, uint32_t index)
+{
+    return index < UI_SIZE_STEPS && labels->as[index] == index;
+}
+
+int32_t ui_size_step(const UiSizeLabels* labels, int32_t offset, int32_t direction)
+{
+    int32_t at = static_cast<int32_t>(labels->as[ui_size_index(offset)]);   // where it shows
+    for (int32_t i = at + direction; i >= 0 && i < static_cast<int32_t>(UI_SIZE_STEPS); i += direction)
+    {
+        if (ui_size_listed(labels, static_cast<uint32_t>(i)))
+        {
+            return UI_SIZE_FIRST_OFFSET + i;
+        }
+    }
+    return UI_SIZE_FIRST_OFFSET + at;
 }

@@ -115,12 +115,14 @@ static const SettingEnumValue OSK_VALUES[] = {
 };
 constexpr uint32_t OSK_COUNT = sizeof(OSK_VALUES) / sizeof(OSK_VALUES[0]);
 
-// UI SIZE: three steps smaller (-2 and -3 for a 4K screen, Andrés
+// UI SIZE: five steps smaller (down to -5 for a 4K screen, Andrés
 // 2026-12-05), AUTO, a step and two bigger (Andrés, 2026-12-04: AUTO where
 // the 0 goes). Saved by key, so files from
 // before the reordering read the same. The labels shown are the scale each
 // gives on this screen now (ui_size_labels.h); these are the fallback.
 static const SettingEnumValue UI_SIZE_VALUES[] = {
+    {"-5"},
+    {"-4"},
     {"-3"},
     {"-2"},
     {"-1"},
@@ -129,7 +131,7 @@ static const SettingEnumValue UI_SIZE_VALUES[] = {
     {"+2"},
 };
 constexpr uint32_t UI_SIZE_COUNT = sizeof(UI_SIZE_VALUES) / sizeof(UI_SIZE_VALUES[0]);
-static const int32_t UI_SIZE_OFFSETS[] = {-3, -2, -1, 0, 1, 2};
+static const int32_t UI_SIZE_OFFSETS[] = {-5, -4, -3, -2, -1, 0, 1, 2};
 static_assert(sizeof(UI_SIZE_OFFSETS) / sizeof(UI_SIZE_OFFSETS[0]) == UI_SIZE_COUNT, "one offset per UI SIZE value");
 
 // UI HELP SIZE: the help bars at the text's size, or one size smaller (as always).
@@ -866,7 +868,7 @@ int32_t piccolo_settings_ui_size_offset(const Settings* settings)
 
 bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset)
 {
-    offset = offset < -3 ? -3 : (offset > 2 ? 2 : offset);
+    offset = offset < -5 ? -5 : (offset > 2 ? 2 : offset);
     if (offset == piccolo_settings_ui_size_offset(settings))
     {
         return false;

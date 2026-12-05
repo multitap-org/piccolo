@@ -7,7 +7,7 @@
 #include "ui_size_labels.h"
 
 // ZOOM's steps, left to right, as UI SIZE's offsets.
-static const int32_t ZOOM_STEPS[] = {-3, -2, -1, 0, 1, 2};
+static const int32_t ZOOM_STEPS[] = {-5, -4, -3, -2, -1, 0, 1, 2};
 constexpr uint32_t ZOOM_STEP_COUNT = sizeof(ZOOM_STEPS) / sizeof(ZOOM_STEPS[0]);
 
 void level_widget_show(LevelWidget* widget, LevelKind kind, uint64_t now_ms)
@@ -84,22 +84,32 @@ static void volume_card(const LevelValues* values, const Localization* strings, 
 static void zoom_card(const LevelValues* values, const Localization* strings, HudCard* card)
 {
     std::snprintf(card->title, sizeof(card->title), "%s", piccolo_text(strings, Str::level_zoom));
+    const UiSizeLabels* labels = values->zoom_labels;
+    if (labels != nullptr)
+    {
+        // A box per size listed (the clamp's repeats once), each its number;
+        // the corner says it all ("AUTO (11X)").
+        uint32_t current = labels->as[ui_size_index(values->zoom)];
+        card->steps = 0;
+        for (uint32_t i = 0; i < UI_SIZE_STEPS && card->steps < HUD_VIEW_MAX_STEP_LABELS; i++)
+        {
+            if (!ui_size_listed(labels, i))
+            {
+                continue;
+            }
+            std::snprintf(card->step_labels[card->steps], sizeof(card->step_labels[card->steps]), "%s", labels->box[i]);
+            if (i == current)
+            {
+                card->step_marked = static_cast<int32_t>(card->steps);
+                std::snprintf(card->corner, sizeof(card->corner), "%s", labels->text[i]);
+            }
+            card->steps++;
+        }
+        return;
+    }
     card->steps = ZOOM_STEP_COUNT;
     for (uint32_t i = 0; i < ZOOM_STEP_COUNT && i < HUD_VIEW_MAX_STEP_LABELS; i++)
     {
-        const UiSizeLabels* labels = values->zoom_labels;
-        if (labels != nullptr)
-        {
-            // The boxes are narrow: "2X", "AUTO", "4X"; the corner says it all ("AUTO (3X)").
-            uint32_t index = ui_size_index(ZOOM_STEPS[i]);
-            std::snprintf(card->step_labels[i], sizeof(card->step_labels[i]), "%s", labels->box[index]);
-            if (ZOOM_STEPS[i] == values->zoom)
-            {
-                card->step_marked = static_cast<int32_t>(i);
-                std::snprintf(card->corner, sizeof(card->corner), "%s", labels->text[index]);
-            }
-            continue;
-        }
         if (ZOOM_STEPS[i] == 0)
         {
             std::snprintf(card->step_labels[i], sizeof(card->step_labels[i]), "%s",

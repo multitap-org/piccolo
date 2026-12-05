@@ -329,9 +329,9 @@ void piccolo_settings_upgrade(Settings* settings);
 // else English.
 uint32_t piccolo_settings_language(const Settings* settings);
 
-// UI SIZE as steps from AUTO: -3, -2, -1, 0 (AUTO), +1 or +2.
+// UI SIZE as steps from AUTO: -5 .. -1, 0 (AUTO), +1 or +2.
 int32_t piccolo_settings_ui_size_offset(const Settings* settings);
-// Sets UI SIZE to `offset` steps from AUTO, kept to -3 .. +2 (global).
+// Sets UI SIZE to `offset` steps from AUTO, kept to -5 .. +2 (global).
 // False when it was already there.
 bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset);
 // UI HELP SIZE is SMALL.

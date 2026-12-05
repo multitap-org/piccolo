@@ -6,7 +6,7 @@
 //
 //   +-------------------------+   +-------------------------+
 //   | VOLUME               80 |   | ZOOM         AUTO (11X) |
-//   | ## ## ## ## ## ## ## .. |   |  8   9  10 [11] 12  13  |
+//   | ## ## ## ## ## ## ## .. |   | 6 7 8 9 10 [11] 12 13   |
 //   +-------------------------+   +-------------------------+
 //
 // VOLUME is piccolo's own volume (SOUND > VOLUME, MUTE): ten steps lit up to
@@ -40,8 +40,8 @@ struct LevelValues
 {
     int32_t volume = 100;    // 0..100
     bool    muted = false;
-    int32_t zoom = 0;        // UI SIZE's steps from AUTO: -3 .. +2 (0: AUTO)
-    const UiSizeLabels* zoom_labels = nullptr;   // the scales they give now ("AUTO (3X)"); nullptr: -3 .. +2, AUTO
+    int32_t zoom = 0;        // UI SIZE's steps from AUTO: -5 .. +2 (0: AUTO)
+    const UiSizeLabels* zoom_labels = nullptr;   // the scales they give now ("AUTO (3X)"); nullptr: -5 .. +2, AUTO
 };
 
 struct LevelWidget

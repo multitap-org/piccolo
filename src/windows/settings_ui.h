@@ -67,6 +67,10 @@ struct SettingsUiContext
     // each gives, "AUTO (3X)"), one label per value; else their own labels.
     const char*        labels_key = nullptr;
     const char* const* labels     = nullptr;
+    // ...and which value each shows as (nullptr: itself); a value shown as
+    // another isn't listed, and when it's the one set, that other is marked
+    // (UI SIZE: steps the clamp makes the same size are listed once).
+    const uint32_t*    labels_as  = nullptr;
 };
 
 // Applies the pending edits to the settings, in order, and clears them. True
