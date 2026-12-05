@@ -199,6 +199,16 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         add_key(items, &count, names->accept, ButtonGuideWord::open, false);
         add_key(items, &count, names->back, ButtonGuideWord::game, held);
         break;
+    case ButtonGuidePlace::ports:
+        // PORT MANAGER: a pad's CANCEL held closes it (Escape at once), and
+        // REMAP's button held opens the remapper's wizard for that controller
+        // (Andrés, 2026-12-04: the same line on every platform).
+        add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        if (facts->remap)
+        {
+            add_key(items, &count, names->remap, ButtonGuideWord::remap, true);
+        }
+        break;
     }
     return count;
 }

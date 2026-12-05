@@ -4292,9 +4292,6 @@ msgctxt "ports_move_here"
 msgid "MOVE HERE"
 msgstr "MOVER AQUÍ"
 
-msgctxt "ports_remap_hold"
-msgid "%s: REMAP (HOLD)"
-msgstr "%s: REMAPEAR (MANTENER)"
 
 msgctxt "ports_help"
 msgid "LEFT / RIGHT: MOVE YOUR CONTROLLER. PORT 1: UP / DOWN PICKS ANY OR DONE, B: DONE (THE MOVES HAPPEN THEN)"
@@ -5798,6 +5795,10 @@ msgstr "MARCAR"
 msgctxt "guide_actions"
 msgid "ACTIONS"
 msgstr "ACCIONES"
+
+msgctxt "guide_remap"
+msgid "REMAP"
+msgstr "REMAPEAR"
 
 msgctxt "guide_menu"
 msgid "MENU"

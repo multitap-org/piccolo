@@ -97,6 +97,22 @@ static void test_items()
     count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::menu_bar, &on_bar, items);
     check(count == 2 && items[1].word == ButtonGuideWord::menu && std::strcmp(items[1].keys[0], "X") == 0,
           "the menu bar: ALTERNATE named, MENU");
+    // PORT MANAGER (Andrés, 2026-12-04): CLOSE held, and REMAP held while a game runs.
+    ButtonGuideNames ports_names = xbox;
+    std::snprintf(ports_names.remap, sizeof(ports_names.remap), "START");
+    ButtonGuideFacts ports_game;
+    ports_game.remap = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_game, items);
+    check(count == 2 && items[0].word == ButtonGuideWord::close && items[0].hold && std::strcmp(items[0].keys[0], "B") == 0,
+          "ports: CANCEL held closes");
+    check(items[1].word == ButtonGuideWord::remap && items[1].hold && std::strcmp(items[1].keys[0], "START") == 0,
+          "ports: REMAP's button held: REMAP (HOLD)");
+    ButtonGuideFacts ports_menu;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_menu, items);
+    check(count == 1, "ports: no game, no REMAP");
+    ButtonGuideNames esc = names("ENTER", "ESC", "PG UP", "PG DN");
+    count = button_guide_items(ButtonGuideDriver::keyboard, &esc, ButtonGuidePlace::ports, &ports_game, items);
+    check(count == 1 && !items[0].hold, "ports: the keyboard: ESC closes at once, no REMAP key");
     ButtonGuideFacts params;
     params.original = true;
     params.defaults = true;

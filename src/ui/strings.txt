@@ -1294,7 +1294,6 @@ ports_out = DISABLED
 ports_title = DEVICES
 ports_done = DONE
 ports_move_here = MOVE HERE
-ports_remap_hold = %s: REMAP (HOLD)
 ports_help = LEFT / RIGHT: MOVE YOUR CONTROLLER. PORT 1: UP / DOWN PICKS ANY OR DONE, B: DONE (THE MOVES HAPPEN THEN)
 ports_tap_device = TAP A DEVICE TO MOVE IT
 ports_tap_new_port = TAP ITS NEW PORT
@@ -1552,6 +1551,7 @@ guide_copy = COPY
 guide_mark = MARK
 guide_menu = MENU
 guide_actions = ACTIONS
+guide_remap = REMAP
 # Nothing pressed for a while: the keyboard's and the gamepad's START.
 guide_play_both = PRESS %s OR %s TO PLAY
 guide_play = PRESS %s TO PLAY

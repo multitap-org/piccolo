@@ -294,40 +294,6 @@ static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
     state->close_progress = remap_wizard_close_progress(wizard, now_ms, piccolo_settings_close_ms(&app->settings));
 }
 
-// PORT MANAGER's "START: REMAP (HOLD)": REMAP's button on the pad that drives
-// the menus (else port 1's first pad, else any pad); only with a game (the
-// remapper's wizard needs one) and a button bound to REMAP.
-static void ports_remap_hint(const App* app, PortsWidgetState* state)
-{
-    state->remap_hint[0] = '\0';
-    if (!game_running(app))
-    {
-        return;
-    }
-    const InputSystem* input = &app->input;
-    int32_t pad = app->input_state.button_guide.gamepad;
-    for (uint32_t pass = 0; pass < 2 && pad < 0; pass++)
-    {
-        for (size_t c = 0; c < input->controllers.size() && pad < 0; c++)
-        {
-            const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[c].device_id);
-            bool gamepad = device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad;
-            if (gamepad && (pass == 1 || input_port_has(input, 0, static_cast<uint32_t>(c))))
-            {
-                pad = static_cast<int32_t>(c);
-            }
-        }
-    }
-    char button[48] = {};
-    if (pad < 0 || static_cast<size_t>(pad) >= input->controllers.size() ||
-        !input_window_action_label(input, &app->input_state.input_sdl, &app->files.layouts, static_cast<uint32_t>(pad),
-                                   InputAction::hotkey_remap, button, sizeof(button)))
-    {
-        return;
-    }
-    std::snprintf(state->remap_hint, sizeof(state->remap_hint), piccolo_text(&app->strings, Str::ports_remap_hold), button);
-}
-
 static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
 {
     bool running = game_running(app);
@@ -534,7 +500,6 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     // A phone held upright: DEVICES has a row per port (five columns don't fit).
     bool upright_phone = app->phone_ui && view->screen_height > view->screen_width;
     ports_widget_state(&view->ports_board, &app->strings, view->menu_shown, upright_phone, app->phone_ui, SDL_GetTicks());
-    ports_remap_hint(app, &view->ports_board);
     float game_aspect = game_running(app) ? static_cast<float>(app->session.host->av_info.geometry.aspect_ratio) : 0.0f;
     app->game.dvr.core_aspect = game_aspect;
     dvr_widget_state(&view->dvr, &app->game.dvr, &app->game.rewind, &app->strings, app->phone_ui, game_aspect);

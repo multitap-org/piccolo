@@ -624,8 +624,8 @@ static bool is_input(const SDL_Event* event)
     }
 }
 
-// The line for this frame, with a control that isn't touch. Not over DEVICES or the DVR (they have their own hints) nor while a control is
-// being read for a binding.
+// The line for this frame, with a control that isn't touch. Over PORT MANAGER too (its close and REMAP held: the same
+// line on every platform), not over the DVR (its own hints) nor while a control is being read for a binding.
 static bool adjust_panel_up(const App* app)
 {
     return ui_top(&app->ui) == UiLayer::image_settings || ui_top(&app->ui) == UiLayer::shader_params ||
@@ -636,7 +636,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
 {
     const ButtonGuide* guide = &app->input_state.button_guide;
     UiLayer top = ui_top(&app->ui);
-    bool menu = top != UiLayer::none && top != UiLayer::ports && top != UiLayer::dvr;
+    bool menu = top != UiLayer::none && top != UiLayer::dvr;
     state->strings = &app->strings;
     state->driver = guide->driver;
     state->retropad = false;
@@ -685,6 +685,11 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::quick_menu;
     }
+    else if (top == UiLayer::ports)
+    {
+        state->place = ButtonGuidePlace::ports;
+        state->facts.remap = game_running(app);   // the remapper's wizard needs a game
+    }
     else if (adjust_panel_up(app))
     {
         const AdjustPanel* panel = adjust_panel_shown(app);
@@ -722,7 +727,15 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
     state->facts.tabs = ui_top_has_tabs(app) || (top == UiLayer::share && app->share.file_manager_window.one_list);
     state->facts.over = app->ui.count > 1;
-    if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)
+    // PORT MANAGER reads its own CANCEL hold (ports_widget_board_update).
+    uint64_t back_since_ms = top == UiLayer::ports ? app->input_state.ports_widget.back_since_ms : app->input_state.ui_back_since_ms;
+    if (top == UiLayer::ports && back_since_ms != 0)
+    {
+        uint64_t close_ms = piccolo_settings_close_ms(&app->settings);
+        state->held = static_cast<float>(SDL_GetTicks() - back_since_ms) / static_cast<float>(close_ms);
+        state->held = state->held < 0.01f ? 0.01f : state->held > 1.0f ? 1.0f : state->held;
+    }
+    else if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)
     {
         uint64_t close_ms = piccolo_settings_close_ms(&app->settings);   // HOLD TO CLOSE WINDOW, as drive_ui_with_gamepads
         state->held = static_cast<float>(SDL_GetTicks() - app->input_state.ui_back_since_ms) / static_cast<float>(close_ms);
@@ -743,6 +756,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     guide_name(app, index, InputAction::ui_page_right, keyboard, state->names.page_right);
     guide_name(app, index, InputAction::ui_alternate, keyboard, state->names.original);
     guide_name(app, index, InputAction::ui_reset, keyboard, state->names.reset);
+    guide_name(app, index, InputAction::hotkey_remap, keyboard, state->names.remap);
 }
 
 // --- The controllers, once per loop -----------------------------------------

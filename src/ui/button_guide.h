@@ -59,6 +59,7 @@ struct ButtonGuideNames
     char page_right[BUTTON_GUIDE_NAME_MAX] = {};
     char original[BUTTON_GUIDE_NAME_MAX] = {};   // ALTERNATE's (IMAGE SETTINGS' and PARAMETERS' compare, a screen's secondary action)
     char reset[BUTTON_GUIDE_NAME_MAX] = {};      // RESET's
+    char remap[BUTTON_GUIDE_NAME_MAX] = {};      // REMAP's (hotkey_remap: START on a pad; none on the keyboard)
 };
 
 // The keyboard's names as they're written on its keys, short: ENTER, ESC, PG UP, PG DN.
@@ -73,6 +74,7 @@ enum class ButtonGuidePlace
     menu_bar_game,   // ...over a game: back goes to it
     quick_menu,
     adjust_panel,   // IMAGE SETTINGS, PARAMETERS
+    ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
 };
 
 // The word after a key.
@@ -97,6 +99,7 @@ enum class ButtonGuideWord
     mark,       // SHARE: the entry with the focus
     actions,    // FILE MANAGER's ACTIONS
     menu,       // the desktop's menu bar; the phone's ☰
+    remap,      // PORT MANAGER: REMAP's button held opens the remapper's wizard
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -114,6 +117,7 @@ struct ButtonGuideFacts
     bool alternate = false; // the screen's ALTERNATE, a tap: `alternate_word` (the help always names it)
     ButtonGuideWord alternate_word = ButtonGuideWord::ok;
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
+    bool remap = false;     // ports: holding REMAP opens the remapper's wizard (a game runs)
 };
 
 enum class ButtonGuideGlyph
