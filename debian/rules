@@ -59,7 +59,7 @@ override_dh_auto_test:
 
 override_dh_auto_install:
 	install -Dm755 $(BUILD_DIR)/piccolo $(APP_DIR)/piccolo
-	cp -r $(BUILD_DIR)/lang $(BUILD_DIR)/layouts $(BUILD_DIR)/themes $(BUILD_DIR)/shaders $(APP_DIR)/
+	cp -r $(BUILD_DIR)/lang $(BUILD_DIR)/layouts $(BUILD_DIR)/themes $(BUILD_DIR)/fonts $(BUILD_DIR)/shaders $(APP_DIR)/
 	install -Dm644 $(BUILD_DIR)/deps/test-libretro/test_libretro.so $(APP_DIR)/cores/test_libretro.so
 	install -Dm644 $(RUST_TARGET_DIR)/release/liblibrashader_capi.so $(APP_DIR)/librashader.so
 	install -Dm644 deps/librashader/LICENSE.md $(PKG_DIR)/usr/share/doc/piccolo/librashader-LICENSE.md

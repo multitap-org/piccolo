@@ -391,6 +391,19 @@ if(_piccolo_install)
         VERBATIM)
 endif()
 
+# The HD font (fonts/: M PLUS 1 Code and its license) next to the program and
+# in piccolo's folder, like the themes.
+add_custom_command(TARGET piccolo POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/fonts" "$<TARGET_FILE_DIR:piccolo>/fonts"
+    VERBATIM)
+if(_piccolo_install)
+    add_custom_target(copy_piccolo_fonts ALL
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/fonts" "${_piccolo_install}/fonts"
+        DEPENDS piccolo
+        COMMENT "Copying piccolo's HD font to ${_piccolo_install}/fonts"
+        VERBATIM)
+endif()
+
 # piccolo's own shader presets (shaders/: pass 0 and the final scale) next to
 # the program and in piccolo's folder, like the themes.
 add_custom_command(TARGET piccolo POST_BUILD
@@ -512,6 +525,7 @@ if(EMSCRIPTEN)
         "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/lang@/lang"
         "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/layouts@/layouts"
         "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/themes@/themes"
+        "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/fonts@/fonts"
         # Debug builds: Emscripten's run-time checks and function names in stacks.
         $<$<CONFIG:Debug>:-sASSERTIONS=2>)
     return()   # nothing else (tools, tests) is built for the browser

@@ -53,6 +53,8 @@ static void build_layout(std::vector<LayoutRow>* rows)
     add_row(rows, Str::tab_interface, none, none, PICCOLO_HELP_TEXT_SIZE);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_MENU_BOXES);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_SHADOWS);
+    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_HD_FONT);
+    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_CORNER_RADIUS);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_BUTTON_GUIDE);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_THEME_CURSOR);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_BACKGROUND_TRANSPARENCY);

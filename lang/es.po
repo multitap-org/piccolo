@@ -1918,6 +1918,22 @@ msgctxt "setting_ui_shadows_help"
 msgid "Shadows under windows, open menus and menu text."
 msgstr "Sombras bajo las ventanas, los menús abiertos y el texto de los menús."
 
+msgctxt "setting_ui_hd_font"
+msgid "HD FONT"
+msgstr "FUENTE HD"
+
+msgctxt "setting_ui_hd_font_help"
+msgid "A smooth, anti-aliased font instead of the pixel font. The letters keep the same grid, so nothing moves."
+msgstr "Una fuente suave y con suavizado en lugar de la fuente de píxeles. Las letras siguen la misma cuadrícula, así que nada se mueve."
+
+msgctxt "setting_ui_corner_radius"
+msgid "CORNER RADIUS"
+msgstr "RADIO DE ESQUINAS"
+
+msgctxt "setting_ui_corner_radius_help"
+msgid "How round the corners of buttons, cards and chips are, in pixels of the interface (0: square)."
+msgstr "Lo redondeadas que son las esquinas de botones, tarjetas y chips, en píxeles de la interfaz (0: cuadradas)."
+
 msgctxt "section_effects"
 msgid "EFFECTS"
 msgstr "EFECTOS"

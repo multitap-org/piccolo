@@ -154,6 +154,10 @@ struct DvrWidget
     char key_watch[32]  = {};
     char key_back[32]   = {};
     char key_pages[64]  = {};
+    // Which face button each of those is (a gamepad's; none on the keyboard).
+    DvrViewFace face_accept = DvrViewFace::none;
+    DvrViewFace face_watch  = DvrViewFace::none;
+    DvrViewFace face_back   = DvrViewFace::none;
 
     // A move hit an end of the history: the selected thumbnail bounces.
     int32_t  bump_direction = 0;   // -1 the oldest, 1 the newest
@@ -184,6 +188,9 @@ struct DvrWidget
     char hold_watch[96]  = {};
     char watch_key[48]   = {};   // "HOLD X"
     char speed_key[48]   = {};   // "HOLD ◀ ▶" (the LEGEND)
+    // The LEGEND's keys with "(HOLD)" split off: the chip's text, then the
+    // note after it (dvr_widget_fill, split_note). Speed, watch, fork, resume.
+    char legend_keys[4][48] = {};
 };
 
 // Opens the GUI. False (and the HUD says why) if there's nothing to go back to.

@@ -85,7 +85,26 @@ static void rect(const Screen* s, float x, float y, float w, float h, uint32_t a
     touch_ui_rect(&s->ui, x, y, w, h, argb);
 }
 
+// A button's, card's or row's face: the theme's rounded corners (square at
+// radius 0). The backdrop, title bar and guide band stay on rect().
+static void face(const Screen* s, float x, float y, float w, float h, uint32_t argb)
+{
+    touch_ui_face(&s->ui, x, y, w, h, argb);
+}
+
+static void lipped(const Screen* s, float x, float y, float w, float h, float lip, uint32_t argb, uint32_t lip_argb)
+{
+    touch_ui_lipped_face(&s->ui, x, y, w, h, lip, argb, lip_argb);
+}
+
+// The focus outline of a face: rounded like it.
 static void outline(const Screen* s, float x, float y, float w, float h, uint32_t argb)
+{
+    touch_ui_outline(&s->ui, x, y, w, h, 1.0f, argb);
+}
+
+// An edge that stays square (a dialog's panel, a text field).
+static void outline_square(const Screen* s, float x, float y, float w, float h, uint32_t argb)
 {
     rect(s, x, y, w, 1.0f, argb);
     rect(s, x, y + h - 1.0f, w, 1.0f, argb);
@@ -301,10 +320,9 @@ static Pressed big_button(const Screen* s, const char* id, float x, float y, flo
 {
     const RetroUiPalette* p = &s->ui.palette;
     Pressed b = area(s, id, x, y, w, h, enabled);
-    rect(s, x, y + 3.0f, w, h, 0x59000000u);   // its shadow
+    face(s, x, y + 3.0f, w, h, 0x59000000u);   // its shadow
     bool lit = b.focused || (primary && enabled);
-    rect(s, x, y, w, h, lit ? p->highlight : p->button_idle);   // (at rest: the theme's second button color, r2a071)
-    rect(s, x, y + h - 2.0f, w, 2.0f, p->button_dark);
+    lipped(s, x, y, w, h, 2.0f, lit ? p->highlight : p->button_idle, p->button_dark);   // (at rest: the theme's second button color, r2a071)
     if (b.focused)
     {
         outline(s, x - 1.0f, y - 1.0f, w + 2.0f, h + 2.0f, p->edge);
@@ -324,8 +342,7 @@ static Pressed small_button(const Screen* s, const char* id, float x, float y, c
     float width = text_width(s, label) + 7.0f;
     *w = width;
     Pressed b = area(s, id, x, y, width, SMALL, enabled);
-    rect(s, x, y, width, SMALL, b.focused ? p->highlight : p->button_idle);
-    rect(s, x, y + SMALL - 1.0f, width, 1.0f, p->button_dark);
+    lipped(s, x, y, width, SMALL, 1.0f, b.focused ? p->highlight : p->button_idle, p->button_dark);
     if (b.focused)
     {
         outline(s, x, y, width, SMALL, p->edge);
@@ -381,8 +398,7 @@ static int32_t selector_row(const Screen* s, const char* id, const char* label, 
             step = 1;
         }
     }
-    rect(s, bx, y, bw, SELECTOR, middle.focused ? p->highlight : p->button_idle);
-    rect(s, bx, y + SELECTOR - 2.0f, bw, 2.0f, p->button_dark);
+    lipped(s, bx, y, bw, SELECTOR, 2.0f, middle.focused ? p->highlight : p->button_idle, p->button_dark);
     if (middle.focused)
     {
         outline(s, bx - 1.0f, y - 1.0f, bw + 2.0f, SELECTOR + 2.0f, p->edge);
@@ -401,11 +417,35 @@ static int32_t selector_row(const Screen* s, const char* id, const char* label, 
 
 // --- The pads ------------------------------------------------------------------
 
-// A pad `width` retro pixels wide with its top left at (x, y) (100 x 46 units).
-static void pad_set_at(const Screen* s, const InputLayout* layout, const PadPictureLit* set, float x, float y, float width)
+// A mouse's parts from a set built for pads: its actions rode on controls a mouse never has (pad_pictures.h).
+static PadPictureMouseLit mouse_lit_of(const PadPictureLit* set)
+{
+    uint32_t left = static_cast<uint32_t>(pad_picture_mouse_control(PadPictureMousePart::left));
+    uint32_t right = static_cast<uint32_t>(pad_picture_mouse_control(PadPictureMousePart::right));
+    uint32_t move = static_cast<uint32_t>(pad_picture_mouse_control(PadPictureMousePart::movement));
+    PadPictureMouseLit mouse;
+    mouse.left_lit = set->lit[left];
+    mouse.right_lit = set->lit[right];
+    mouse.move_lit = set->lit[move];
+    mouse.left_done = set->done[left];
+    mouse.right_done = set->done[right];
+    mouse.move_done = set->done[move];
+    return mouse;
+}
+
+// A pad `width` retro pixels wide with its top left at (x, y) (100 x 46 units);
+// the core's mouse (`kind`) is drawn in the same box.
+static void pad_set_at(const Screen* s, PadPictureKind kind, const InputLayout* layout, const PadPictureLit* set, float x, float y,
+                       float width)
 {
     float block = static_cast<float>(s->ui.scale);
     cursor_at(s, x, y);
+    if (kind == PadPictureKind::mouse)
+    {
+        PadPictureMouseLit mouse = mouse_lit_of(set);
+        pad_picture_draw_mouse_on_dark(&mouse, width / 100.0f * block, width * block);
+        return;
+    }
     pad_picture_draw_on_dark_set(layout, PadView::front, set, width / 100.0f * block, width * block);
 }
 
@@ -431,7 +471,7 @@ static float core_pad(const Screen* s, const RemapperWidgetState* state, const P
         return s->top;
     }
     PadPictureLit none;
-    pad_set_at(s, state->emulated, set != nullptr ? set : &none, pad_x(), s->top, PAD);
+    pad_set_at(s, state->picture_kind, state->emulated, set != nullptr ? set : &none, pad_x(), s->top, PAD);
     return s->top + pad_height(PAD) + 5.0f;
 }
 
@@ -446,7 +486,8 @@ static float captions(const Screen* s, const RemapperWidgetState* state, float y
     const RetroUiPalette* p = &s->ui.palette;
     const char* lines[2] = {piccolo_text(state->strings, Str::remapper_mapping_caption),
                             piccolo_text(state->strings, Str::remapper_to_caption)};
-    const char* names[2] = {state->controller, state->device};
+    // The table's name for the drawing, else the core's own name for the device.
+    const char* names[2] = {state->controller, state->picture_name[0] != '\0' ? state->picture_name : state->device};
     float x = pad_x() + PAD_EDGE;
     for (uint32_t i = 0; i < 2; i++)
     {
@@ -614,7 +655,7 @@ static void draw_answers(const Screen* s, const RemapWizard* wizard, const Remap
         uint32_t color = current ? p->lit : (reached ? p->text : p->text_disabled);
         if (current)
         {
-            rect(s, x, ry, w - 5.0f, ANSWER_ROW, p->button_face);
+            face(s, x, ry, w - 5.0f, ANSWER_ROW, p->button_face);
             outline(s, x, ry, w - 5.0f, ANSWER_ROW, p->lit);
         }
         text_in(s, x + 3.0f, ry, label, ANSWER_ROW, short_label(s, state->row_label[r], label),
@@ -770,7 +811,7 @@ static int32_t row_frame(const Screen* s, const List* list, const char* id, floa
 {
     const RetroUiPalette* p = &s->ui.palette;
     float sy = list->top + y;
-    rect(s, list->x, sy, list->w, ROW, p->panel_face);
+    face(s, list->x, sy, list->w, ROW, p->panel_face);
     text_in(s, list->x + 6.0f, sy, ROW_NAME, ROW, short_label(s, name, ROW_NAME), lit ? p->lit : p->text_highlight);
     float bx = list->x + list->w - 4.0f;
     for (uint32_t b = 0; b < buttons->count; b++)
@@ -1162,7 +1203,7 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
     {
         g_help = piccolo_text(strings, macros ? Str::remapper_macro_creator_help : Str::remapper_combo_creator_help);
     }
-    rect(s, list->x, list->top + list->y, list->w, ROW, focused ? p->button_face : alpha(p->panel_face, 0x80));
+    face(s, list->x, list->top + list->y, list->w, ROW, focused ? p->button_face : alpha(p->panel_face, 0x80));
     if (focused)
     {
         outline(s, list->x, list->top + list->y, list->w, ROW, p->edge);
@@ -1243,12 +1284,12 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         float two = 2.0f * pad_height(PAD) + 8.0f;
         if (state->physical_pad)
         {
-            pad_set_at(s, state->physical, &physical, px, y, PAD);
+            pad_set_at(s, PadPictureKind::pad, state->physical, &physical, px, y, PAD);
             y += pad_height(PAD) + 8.0f;
         }
         if (!state->physical_pad || s->bottom - s->top >= two)
         {
-            pad_set_at(s, state->emulated, &emulated, px, y, PAD);
+            pad_set_at(s, state->picture_kind, state->emulated, &emulated, px, y, PAD);
             y += pad_height(PAD) + 8.0f;
         }
         help_y = y;
@@ -1261,7 +1302,7 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
     float y = s->top;
     float h = s->bottom - s->top;
     rect(s, x, y, w, h, alpha(p->panel_dark, 0xF0));
-    outline(s, x, y, w, h, p->panel_light);
+    outline_square(s, x, y, w, h, p->panel_light);
     unsigned base = c->host->port_devices[config->remap_port] & RETRO_DEVICE_MASK;
     bool pointer_device = base == RETRO_DEVICE_MOUSE || base == RETRO_DEVICE_LIGHTGUN || base == RETRO_DEVICE_POINTER;
     float ix = x + 8.0f;
@@ -1301,10 +1342,13 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
             {
                 remapper->edit_tab = t;
             }
-            rect(s, bx, iy, tw, FIELD, on ? p->highlight : p->panel_dark);
             if (on)
             {
-                rect(s, bx, iy + FIELD - 2.0f, tw, 2.0f, p->button_dark);
+                lipped(s, bx, iy, tw, FIELD, 2.0f, p->highlight, p->button_dark);
+            }
+            else
+            {
+                face(s, bx, iy, tw, FIELD, p->panel_dark);
             }
             const char* name = piccolo_text(strings, TAB_LABELS[t]);
             float nw = text_width(s, name);
@@ -1363,7 +1407,7 @@ static float name_row(const Screen* s, char* buffer, size_t size, const Localiza
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
     // Its edge, over it (the field's face alone can be the backdrop's color).
-    outline(s, x + label, y, w - label, FIELD, s->ui.palette.panel_light);
+    outline_square(s, x + label, y, w - label, FIELD, s->ui.palette.panel_light);
     return y + FIELD + 6.0f;
 }
 
@@ -1396,10 +1440,13 @@ static InputAction button_grid(const Screen* s, const char* id, const std::vecto
             *buttons = static_cast<uint16_t>(on ? (*buttons & ~(1u << b)) : (*buttons | (1u << b)));
             on = !on;
         }
-        rect(s, cx, cy, cell, CELL, on ? p->lit : p->panel_face);
         if (on)
         {
-            rect(s, cx, cy + CELL - 2.0f, cell, 2.0f, alpha(p->panel_dark, 0x80));
+            lipped(s, cx, cy, cell, CELL, 2.0f, p->lit, alpha(p->panel_dark, 0x80));
+        }
+        else
+        {
+            face(s, cx, cy, cell, CELL, p->panel_face);
         }
         if (pressed.focused)
         {
@@ -1450,7 +1497,7 @@ static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vec
     // + NEW first.
     const char* label = piccolo_text(strings, macros ? Str::remap_macro_new : Str::remap_combo_new);
     Pressed add = area(s, "##new", list.x, list.top + list.y, list.w, ROW, true);
-    rect(s, list.x, list.top + list.y, list.w, ROW, add.focused ? p->button_face : alpha(p->panel_face, 0x80));
+    face(s, list.x, list.top + list.y, list.w, ROW, add.focused ? p->button_face : alpha(p->panel_face, 0x80));
     if (add.focused)
     {
         outline(s, list.x, list.top + list.y, list.w, ROW, p->edge);
@@ -1483,7 +1530,7 @@ static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vec
         name = name.empty() ? id : name;
         std::string does = combo != nullptr ? buttons_named(combo->buttons, controls, strings) : macro_label(macro, strings);
         Pressed row = area(s, id.c_str(), list.x, list.top + list.y, list.w, ROW, true);
-        rect(s, list.x, list.top + list.y, list.w, ROW, row.focused ? p->button_face : p->panel_face);
+        face(s, list.x, list.top + list.y, list.w, ROW, row.focused ? p->button_face : p->panel_face);
         if (row.focused)
         {
             outline(s, list.x, list.top + list.y, list.w, ROW, p->edge);
@@ -1595,7 +1642,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
     }
     text_in(s, x, y, rw, 12.0f, repeat, toggle.focused ? p->text_highlight : p->text);
     float sx = x + rw + 8.0f;
-    rect(s, sx, y + 1.0f, 20.0f, 10.0f, config->macro_edit_repeat ? p->highlight : p->panel_dark);
+    face(s, sx, y + 1.0f, 20.0f, 10.0f, config->macro_edit_repeat ? p->highlight : p->panel_dark);
     outline(s, sx, y + 1.0f, 20.0f, 10.0f, toggle.focused ? p->edge : p->panel_light);
     rect(s, sx + (config->macro_edit_repeat ? 12.0f : 2.0f), y + 3.0f, 6.0f, 6.0f, config->macro_edit_repeat ? 0xFFFFFFFFu : p->panel_light);
     y += 16.0f;
@@ -1635,7 +1682,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
         {
             g_help = piccolo_text(strings, Str::remapper_step_help);
         }
-        rect(s, list.x, ry, list.w, STEP, pause ? p->panel_dark : p->panel_face);
+        face(s, list.x, ry, list.w, STEP, pause ? p->panel_dark : p->panel_face);
         char number[8] = {};
         std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(i + 1));
         text_in(s, list.x + 5.0f, ry, 12.0f, STEP, number, p->text);

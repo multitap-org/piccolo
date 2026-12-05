@@ -972,12 +972,23 @@ static int32_t hint_controller(const DvrWidget* widget, const InputSystem* input
     return -1;
 }
 
+// A face button's enum from input_window_action_face (0 none, 1 A, 2 B, 3 X, 4 Y).
+static DvrViewFace face_of(const InputSystem* input, uint32_t controller, InputAction action)
+{
+    const DvrViewFace faces[5] = {DvrViewFace::none, DvrViewFace::a, DvrViewFace::b, DvrViewFace::x, DvrViewFace::y};
+    uint32_t face = input_window_action_face(input, controller, action);
+    return faces[face < 5 ? face : 0];
+}
+
 void dvr_widget_name_keys(DvrWidget* widget, const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts)
 {
     widget->key_accept[0] = '\0';
     widget->key_watch[0] = '\0';
     widget->key_back[0] = '\0';
     widget->key_pages[0] = '\0';
+    widget->face_accept = DvrViewFace::none;
+    widget->face_watch = DvrViewFace::none;
+    widget->face_back = DvrViewFace::none;
     if (!widget->open)
     {
         return;
@@ -988,6 +999,12 @@ void dvr_widget_name_keys(DvrWidget* widget, const InputSystem* input, const Inp
         return;
     }
     uint32_t controller = static_cast<uint32_t>(found);
+    if (!widget->keyboard)
+    {
+        widget->face_accept = face_of(input, controller, InputAction::ui_accept);
+        widget->face_back = face_of(input, controller, InputAction::ui_back);
+        widget->face_watch = face_of(input, controller, InputAction::ui_alternate);
+    }
     input_window_action_label(input, sdl, layouts, controller, InputAction::ui_accept, widget->key_accept,
                               sizeof(widget->key_accept));
     input_window_action_label(input, sdl, layouts, controller, InputAction::ui_back, widget->key_back,
@@ -1017,6 +1034,20 @@ void dvr_widget_name_keys(DvrWidget* widget, const InputSystem* input, const Inp
     {
         button_names_pair(left, right, widget->key_pages, sizeof(widget->key_pages));
     }
+}
+
+// Copies a key that ends in a note ("A (HOLD)") into `key`, cut before the
+// note; the note is what follows ("(HOLD)"), or "" when there is none.
+static const char* split_note(char* key, size_t size, const char* full)
+{
+    std::snprintf(key, size, "%s", full);
+    char* gap = std::strstr(key, " (");
+    if (gap == nullptr)
+    {
+        return "";
+    }
+    *gap = '\0';
+    return gap + 1;
 }
 
 // One hint more in a row; it holds DVR_VIEW_MAX_HINTS and no more.
@@ -1177,13 +1208,13 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
                                .action = DvrViewAction::switch_timeline});
         }
     }
-    add_hint(view, 1, {.key = widget->fork_key,
+    add_hint(view, 1, {.key = widget->fork_key, .face = widget->face_accept,
                        .label = touch ? widget->hold_fork : piccolo_text(strings, Str::dvr_fork_here), .hold = true,
                        .fill = view->fork_fill, .action = DvrViewAction::fork_here});
     const char* watch_words = piccolo_text(strings, is_moving ? Str::dvr_pause : pad_plays ? Str::dvr_play : Str::dvr_watch);
     float watch_fill = hold_fill(widget, DvrViewAction::watch, now_ms);
     DvrViewAction watch_action = is_moving ? DvrViewAction::pause : DvrViewAction::watch;
-    add_hint(view, 1, {.key = widget->watch_key, .label = touch && !is_moving ? widget->hold_watch : watch_words, .lit = is_moving,
+    add_hint(view, 1, {.key = widget->watch_key, .face = widget->face_watch, .label = touch && !is_moving ? widget->hold_watch : watch_words, .lit = is_moving,
                        .hold = !is_moving && !pad_plays, .fill = watch_fill, .action = watch_action});
 
     // The phone's LEGEND: what moves, then the three holds.
@@ -1195,7 +1226,8 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
                         .label = piccolo_text(strings, scrub ? Str::dvr_legend_direction : Str::dvr_hint_snapshot)});
         if (scrub)
         {
-            add_move(view, {.key = widget->speed_key, .label = piccolo_text(strings, Str::dvr_legend_speed)});
+            const char* speed_note = split_note(widget->legend_keys[0], sizeof(widget->legend_keys[0]), widget->speed_key);
+            add_move(view, {.key = widget->legend_keys[0], .note = speed_note, .label = piccolo_text(strings, Str::dvr_legend_speed)});
             add_move(view, {.key = named(widget->key_pages, "L R"), .label = jump_label});
         }
         if (position.lanes)
@@ -1219,11 +1251,21 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     }
     const char* hold_word = piccolo_text(strings, Str::dvr_legend_hold);
     const char* watch_touch = is_moving ? "" : hold_word;   // PAUSE is pressed
-    view->legend_holds[0] = {.key = by_buttons ? widget->watch_key : watch_touch, .label = watch_words, .hold = !is_moving && !pad_plays,
+    // By buttons, the keys' chips without "(HOLD)", which follows them dim.
+    const char* watch_note = split_note(widget->legend_keys[1], sizeof(widget->legend_keys[1]), widget->watch_key);
+    const char* fork_note = split_note(widget->legend_keys[2], sizeof(widget->legend_keys[2]), widget->fork_key);
+    const char* resume_note = split_note(widget->legend_keys[3], sizeof(widget->legend_keys[3]), widget->resume_key);
+    view->legend_holds[0] = {.key = by_buttons ? widget->legend_keys[1] : watch_touch,
+                             .face = by_buttons ? widget->face_watch : DvrViewFace::none,
+                             .note = by_buttons ? watch_note : "", .label = watch_words, .hold = !is_moving && !pad_plays,
                              .fill = watch_fill, .action = watch_action};
-    view->legend_holds[1] = {.key = by_buttons ? widget->fork_key : hold_word, .label = piccolo_text(strings, Str::dvr_fork_here),
+    view->legend_holds[1] = {.key = by_buttons ? widget->legend_keys[2] : hold_word,
+                             .face = by_buttons ? widget->face_accept : DvrViewFace::none,
+                             .note = by_buttons ? fork_note : "", .label = piccolo_text(strings, Str::dvr_fork_here),
                              .hold = true, .fill = view->fork_fill, .action = DvrViewAction::fork_here};
-    view->legend_holds[2] = {.key = by_buttons ? widget->resume_key : hold_word,
+    view->legend_holds[2] = {.key = by_buttons ? widget->legend_keys[3] : hold_word,
+                             .face = by_buttons ? widget->face_back : DvrViewFace::none,
+                             .note = by_buttons ? resume_note : "",
                              .label = piccolo_text(strings, Str::dvr_resume_game), .hold = true, .fill = view->resume_fill,
                              .action = DvrViewAction::resume_game};
 }
@@ -1254,6 +1296,7 @@ void dvr_widget_state(DvrWidgetState* state, const DvrWidget* widget, const Core
     state->text.readout = widget->readout;
     state->text.fork_tag = piccolo_text(strings, rewind->on_kept ? Str::dvr_tag_current : Str::dvr_tag_previous);
     state->text.resume_key = widget->view.touch ? "" : widget->resume_key;
+    state->text.resume_face = widget->face_back;
     state->text.resume = widget->view.touch ? widget->hold_resume : piccolo_text(strings, Str::dvr_resume_game);
     state->text.legend = piccolo_text(strings, Str::dvr_legend);
 }

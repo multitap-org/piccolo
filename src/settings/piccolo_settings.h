@@ -184,6 +184,11 @@ constexpr const char* PICCOLO_INTERFACE_SIZE = "interface_size";
 constexpr const char* PICCOLO_HELP_TEXT_SIZE = "help_text_size";
 constexpr const char* PICCOLO_UI_MENU_BOXES = "ui_menu_boxes";
 constexpr const char* PICCOLO_UI_SHADOWS = "ui_shadows";
+// The HD look (Andrés, 2026-12-05; DOLPHIN WHITE / BLACK): the anti-aliased
+// M PLUS 1 Code font on the pixel font's grid, and rounded corners (retro
+// pixels; 0 = square) on buttons, cards and chips. Part of the theme.
+constexpr const char* PICCOLO_UI_HD_FONT = "ui_hd_font";
+constexpr const char* PICCOLO_UI_CORNER_RADIUS = "ui_corner_radius";
 constexpr const char* PICCOLO_BUTTON_GUIDE = "button_guide";
 constexpr const char* PICCOLO_UI_COLOR_BACKGROUND = "ui_color_background";
 constexpr const char* PICCOLO_UI_COLOR_TITLE = "ui_color_title";

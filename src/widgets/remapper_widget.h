@@ -41,6 +41,7 @@
 #include "input_layouts.h"
 #include "libretro_input.h"
 #include "localization.h"
+#include "pad_pictures.h"
 #include "remapper.h"
 
 #include "retro_ui_font.h"
@@ -61,9 +62,11 @@ struct RemapperWidgetState
     const Localization* strings = nullptr;
     RemapperDriver      driver = RemapperDriver::pointer;
     char                controller[REMAPPER_NAME_MAX] = {};   // the controller in the hands
+    char                picture_name[REMAPPER_NAME_MAX] = {}; // the pad table's name for the drawing (layouts/pad_pictures.cfg; "" none)
     char                device[REMAPPER_NAME_MAX] = {};       // the core's device on the port (SNES JOYPAD)
     const InputLayout*  physical = nullptr;                   // the controller's drawing (nullptr: every part)
     bool                physical_pad = false;                 // a gamepad: its drawing shows
+    PadPictureKind      picture_kind = PadPictureKind::pad;   // what the core's device is drawn as (a mouse has no layout)
     const InputLayout*  emulated = nullptr;                   // the core's pad (pad_pictures.h; nullptr: the RetroPad)
     // MENU
     bool                has_game = false;                     // GAME scope possible

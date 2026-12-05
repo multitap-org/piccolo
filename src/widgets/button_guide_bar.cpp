@@ -201,8 +201,8 @@ static void draw_chip(const char* key, ButtonGuideFace face, bool lit, float x, 
                                                   : palette->button_face;
     color = lit ? palette->highlight : color;
     uint32_t label = lit ? palette->text_highlight : (face == ButtonGuideFace::none ? palette->button_text : retro_ui_color_on(color));
-    retro_ui_layer_rect(x * block, y * block, width * block, CHIP_HEIGHT * block, color);
-    retro_ui_layer_rect(x * block, (y + CHIP_HEIGHT - CHIP_LIP) * block, width * block, CHIP_LIP * block, retro_ui_color_darker(color));
+    retro_ui_layer_lipped_face(x * block, y * block, width * block, CHIP_HEIGHT * block, CHIP_LIP * block, color,
+                               retro_ui_color_darker(color));
     retro_ui_layer_text((x + CHIP_PADDING) * block, (y + 1.0f) * block, key, label);
 }
 
@@ -302,14 +302,16 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
             x += text_width(ring, block) + KEY_GAP;
         }
         const char* word = word_text(state->strings, item->word);
-        retro_ui_layer_text(x * block, text_y, word, palette->text);
+        // White on a dark band, dark on a light one (r2a069): the band is panel_dark in every theme.
+        uint32_t on_band = retro_ui_color_on(palette->panel_dark);
+        retro_ui_layer_text(x * block, text_y, word, on_band);
         x += text_width(word, block);
         if (item->hold)
         {
             // After the action: "CLOSE (HOLD)", never "HOLD: CLOSE" (Andrés, 2026-12-04).
             const char* hold = piccolo_text(state->strings, Str::guide_hold);
             x += KEY_GAP;
-            retro_ui_layer_text(x * block, text_y, hold, palette->text_disabled);
+            retro_ui_layer_text(x * block, text_y, hold, retro_ui_color_with_alpha(on_band, 0.6f));   // dimmer, still readable
             x += text_width(hold, block);
         }
     }

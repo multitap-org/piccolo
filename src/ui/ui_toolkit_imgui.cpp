@@ -7,6 +7,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"   // ConfigNavEnableTabbing
 
+#include "hd_font_imgui.h"
 #include "pixel_font_imgui.h"
 #include "retro_ui.h"
 #include "touch_ui.h"   // touch_ui_scale_with_offset
@@ -20,6 +21,11 @@ RetroUiFont* ui_toolkit_start()
     ImGui::GetCurrentContext()->ConfigNavEnableTabbing = false;
     retro_ui_start_text_shadows();   // the theme's text shadows, added to what ImGui is about to draw
     return pixel_font_imgui_add();
+}
+
+void ui_toolkit_add_hd_font(const char* ttf_path)
+{
+    retro_ui_set_hd_font(hd_font_imgui_add(ttf_path));
 }
 
 void ui_toolkit_set_layout_file(const char* path)

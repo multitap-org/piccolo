@@ -293,8 +293,15 @@ static void remapper_view(const App* app, UiView* view)
     }
     std::snprintf(state->device, sizeof(state->device), "%s", device_name != nullptr ? device_name : "RETROPAD");
     // Its drawing (pad_pictures.h's table, else the RetroPad's).
-    const char* picture = pad_picture_layout(input->core_name.c_str(), device_name, joypad);
-    state->emulated = picture != nullptr ? input_layouts_find(&app->files.layouts, picture) : nullptr;
+    const PadPictureRow* picture = pad_picture_find(&app->files.pad_pictures, input->core_name.c_str(), device_name, joypad);
+    state->emulated = picture != nullptr ? input_layouts_find(&app->files.layouts, picture->layout.c_str()) : nullptr;
+    state->picture_kind = picture != nullptr ? picture->kind : PadPictureKind::pad;
+    if (picture != nullptr)
+    {
+        // The row's name for the TO: caption, in piccolo's language.
+        const char* language = piccolo_language_code(piccolo_settings_language(&app->settings));
+        std::snprintf(state->picture_name, sizeof(state->picture_name), "%s", pad_picture_name(picture, language));
+    }
     state->has_game = !input->game_name.empty();
     state->game_scope = remapper_game_scope(remapper, input);
     uint32_t namer = controller;

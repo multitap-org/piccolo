@@ -34,6 +34,11 @@ bool input_window_action_label(const InputSystem*, const InputSdl*, const InputL
     return false;
 }
 
+uint32_t input_window_action_face(const InputSystem*, uint32_t, InputAction)
+{
+    return 0;
+}
+
 bool ui_toolkit_wants_text()
 {
     return false;
@@ -343,8 +348,10 @@ static void test_names(LibretroHost* host, const Localization* strings)
     check(!view->touch && !view->legend_touch, "names: a gamepad drives, keys on a touch screen too");
     check(std::strcmp(view->legend_holds[0].key, "X") == 0 && !view->legend_holds[0].hold &&
               view->legend_holds[0].action == DvrViewAction::watch &&
-              std::strcmp(view->legend_holds[1].key, "A (HOLD)") == 0 && view->legend_holds[1].action == DvrViewAction::fork_here &&
-              std::strcmp(view->legend_holds[2].key, "B (HOLD)") == 0 && view->legend_holds[2].action == DvrViewAction::resume_game,
+              std::strcmp(view->legend_holds[1].key, "A") == 0 && std::strcmp(view->legend_holds[1].note, "(HOLD)") == 0 &&
+              view->legend_holds[1].action == DvrViewAction::fork_here &&
+              std::strcmp(view->legend_holds[2].key, "B") == 0 && std::strcmp(view->legend_holds[2].note, "(HOLD)") == 0 &&
+              view->legend_holds[2].action == DvrViewAction::resume_game,
           "names: the three holds, in the mockup's order");
     check(view->legend_move_count == 3 && std::strcmp(view->legend_moves[2].key, "LB RB") == 0, "names: the moves' keys");
     widget->keyboard = true;

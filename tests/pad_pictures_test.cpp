@@ -8,8 +8,10 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "input_layouts.h"
+#include "host_fs.h"
 #include "pad_pictures.h"
 
 static int g_failures = 0;
@@ -23,22 +25,68 @@ static void check(bool condition, const char* what)
     }
 }
 
-static bool is(const char* layout, const char* id)
+static bool is(const PadPictureRow* row, const char* id)
 {
-    return layout != nullptr && std::strcmp(layout, id) == 0;
+    return row != nullptr && row->layout == id;
+}
+
+static bool says(const char* text, const char* expected)
+{
+    return text != nullptr && std::strcmp(text, expected) == 0;
 }
 
 int main(int argc, char** argv)
 {
-    check(is(pad_picture_layout("snes9x", "SNES Joypad", true), "Nintendo/snes"), "snes9x's SNES Joypad: the SNES pad");
-    check(is(pad_picture_layout("snes9x", "snes joypad", true), "Nintendo/snes"), "the device's case doesn't matter");
-    check(pad_picture_layout("snes9x", "SNES Mouse", false) == nullptr, "snes9x's mouse: the RetroPad (not listed)");
-    check(pad_picture_layout("snes9x", "Multitap", true) == nullptr, "snes9x's Multitap: not listed yet");
-    check(is(pad_picture_layout("fceumm", "RetroPad", true), "Nintendo/nes"), "a NES core's joypad: the NES pad");
-    check(pad_picture_layout("fceumm", "Zapper", false) == nullptr, "a NES core's Zapper: not a joypad, no pad drawing");
-    check(is(pad_picture_layout("gambatte", nullptr, true), "Nintendo/nes"), "Game Boy: the two-button pad");
-    check(pad_picture_layout("genesis_plus_gx", "6 Button Pad", true) == nullptr, "not listed: the RetroPad");
-    check(pad_picture_layout(nullptr, nullptr, true) == nullptr, "no core: the RetroPad");
+    // A small table from text: order, wildcards, case, names.
+    const char* text =
+        "# a comment\n"
+        "[a]\ncore = snes9x\ndevice = SNES Joypad\nlayout = Nintendo/snes\nname = SNES CONTROLLER\nname.es = MANDO DE SNES\n"
+        "[b]\ncore = snes9x\nlayout = Nintendo/nes\n"
+        "[c]\ncore = FCEUMM\nlayout = Nintendo/nes\nname = NES PAD\n"
+        "[d]\nlayout = Generic/generic\nname.ES = ANY PAD\n"
+        "[nolayout]\ncore = x\nname = lost\n"
+        "[mouse]\ncore = snes9x\ndevice = SNES Mouse\npicture = Mouse\nname = SNES MOUSE\n";
+    PadPictureTable small;
+    check(pad_picture_table_parse(&small, text, std::strlen(text), "test") == 5, "parse: five rows, the pad row without a layout skipped, the mouse row kept");
+    check(is(pad_picture_find(&small, "snes9x", "snes joypad", true), "Nintendo/snes"), "the device's case doesn't matter");
+    check(is(pad_picture_find(&small, "SNES9X", "SNES Joypad", true), "Nintendo/snes"), "the core's case doesn't matter");
+    check(is(pad_picture_find(&small, "snes9x", "Multitap", true), "Nintendo/nes"), "first match wins: the any-joypad row of the same core");
+    const PadPictureRow* parsed_mouse = pad_picture_find(&small, "snes9x", "SNES Mouse", false);
+    check(parsed_mouse != nullptr && parsed_mouse->kind == PadPictureKind::mouse && parsed_mouse->layout.empty(),
+          "picture = mouse: a mouse row with no layout");
+    check(pad_picture_find(&small, "snes9x", "SNES Joypad", true)->kind == PadPictureKind::pad, "no picture key: a pad");
+    check(pad_picture_find(&small, "snes9x", "Other Mouse", false) == nullptr, "a device-less row takes joypads only");
+    check(is(pad_picture_find(&small, "fceumm", nullptr, true), "Nintendo/nes"), "a core row with no device: any joypad");
+    check(is(pad_picture_find(&small, "other", "RetroPad", true), "Generic/generic"), "a row without core takes any core's joypad");
+    check(pad_picture_find(&small, "other", "Mouse", false) == nullptr, "no row for a non-joypad: nothing");
+    check(pad_picture_find(&small, nullptr, nullptr, false) == nullptr, "no core, no joypad: nothing");
+    const PadPictureRow* snes_row = pad_picture_find(&small, "snes9x", "SNES Joypad", true);
+    check(snes_row != nullptr && says(pad_picture_name(snes_row, "es"), "MANDO DE SNES"), "name.es for es");
+    check(snes_row != nullptr && says(pad_picture_name(snes_row, "ES"), "MANDO DE SNES"), "the language code's case doesn't matter");
+    check(snes_row != nullptr && says(pad_picture_name(snes_row, "en"), "SNES CONTROLLER"), "name for another language");
+    check(snes_row != nullptr && says(pad_picture_name(snes_row, nullptr), "SNES CONTROLLER"), "name for no language");
+    const PadPictureRow* nameless = pad_picture_find(&small, "snes9x", "Multitap", true);
+    check(nameless != nullptr && says(pad_picture_name(nameless, "es"), ""), "no name: empty");
+    const PadPictureRow* any = pad_picture_find(&small, "other", "RetroPad", true);
+    check(any != nullptr && says(pad_picture_name(any, "es"), "ANY PAD") && says(pad_picture_name(any, "en"), ""),
+          "a translation without a plain name");
+
+    // Nothing loads: the built-in rows stand in.
+    PadPictureTable fallback;
+    check(!pad_picture_table_load(&fallback, "/nonexistent/pad_pictures.cfg") && fallback.rows.empty(), "a missing file loads nothing");
+    pad_picture_table_builtin(&fallback);
+    check(is(pad_picture_find(&fallback, "snes9x", "SNES Joypad", true), "Nintendo/snes"), "built in: snes9x's SNES Joypad");
+    const PadPictureRow* mouse_row = pad_picture_find(&fallback, "snes9x", "SNES Mouse", false);
+    check(mouse_row != nullptr && mouse_row->kind == PadPictureKind::mouse && mouse_row->layout.empty(), "built in: snes9x's mouse: the mouse drawing");
+    check(is(pad_picture_find(&fallback, "snes9x", "SNES Joypad", true), "Nintendo/snes") &&
+              pad_picture_find(&fallback, "snes9x", "SNES Joypad", true)->kind == PadPictureKind::pad, "built in: a pad row is a pad");
+    check(pad_picture_find(&fallback, "snes9x", "Multitap", true) == nullptr, "built in: snes9x's Multitap: not listed yet");
+    check(is(pad_picture_find(&fallback, "fceumm", "RetroPad", true), "Nintendo/nes"), "built in: a NES core's joypad");
+    check(pad_picture_find(&fallback, "fceumm", "Zapper", false) == nullptr, "built in: a Zapper: no pad drawing");
+    check(is(pad_picture_find(&fallback, "gambatte", nullptr, true), "Nintendo/nes"), "built in: Game Boy");
+    check(is(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 6 Button", true), "Sega/genesis6"), "built in: six-button pad");
+    check(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 3 Button", true) == nullptr, "built in: its 3-button pad: the RetroPad");
+    check(pad_picture_find(&fallback, nullptr, nullptr, true) == nullptr, "built in: no core: the RetroPad");
 
     bool minus = true;
     check(pad_picture_control(InputAction::pad_b, &minus) == InputMapControl::south && !minus, "B: the bottom face button");
@@ -48,6 +96,20 @@ int main(int argc, char** argv)
     check(pad_picture_control(InputAction::pad_left_y_minus, &minus) == InputMapControl::left_y && minus,
           "the left stick up: pushed up");
     check(pad_picture_control(InputAction::pad_turbo, &minus) == InputMapControl::count, "TURBO: nothing lit");
+
+    // The mouse's actions: its buttons and the cursor's directions, nothing else.
+    check(pad_picture_mouse_part(InputAction::mouse_left) == PadPictureMousePart::left, "mouse: left button");
+    check(pad_picture_mouse_part(InputAction::mouse_right) == PadPictureMousePart::right, "mouse: right button");
+    check(pad_picture_mouse_part(InputAction::cursor_up) == PadPictureMousePart::movement &&
+              pad_picture_mouse_part(InputAction::cursor_down) == PadPictureMousePart::movement &&
+              pad_picture_mouse_part(InputAction::cursor_left) == PadPictureMousePart::movement &&
+              pad_picture_mouse_part(InputAction::cursor_right) == PadPictureMousePart::movement,
+          "mouse: the four directions are the movement");
+    check(pad_picture_mouse_part(InputAction::mouse_wheel_up) == PadPictureMousePart::none &&
+              pad_picture_mouse_part(InputAction::pad_b) == PadPictureMousePart::none, "mouse: wheel and pad buttons: no part");
+    check(pad_picture_control(InputAction::mouse_left, &minus) == pad_picture_mouse_control(PadPictureMousePart::left) &&
+              pad_picture_control(InputAction::cursor_left, &minus) == pad_picture_mouse_control(PadPictureMousePart::movement),
+          "mouse actions ride on the mouse controls");
 
     if (argc > 1)
     {
@@ -59,14 +121,33 @@ int main(int argc, char** argv)
                   input_layout_has(snes, InputMapControl::left_shoulder) && input_layout_has(snes, InputMapControl::north),
               "layouts: the SNES pad has L / R and four faces, no sticks or triggers");
     }
+    if (argc > 1)
+    {
+        // The shipped table: parses, every row's layout is a file in layouts/, and it says what the built-in rows do.
+        std::string path = std::string(argv[1]) + "/pad_pictures.cfg";
+        PadPictureTable shipped;
+        check(pad_picture_table_load(&shipped, path.c_str()), "shipped: layouts/pad_pictures.cfg loads");
+        PadPictureTable builtin;
+        pad_picture_table_builtin(&builtin);
+        check(shipped.rows.size() == builtin.rows.size(), "shipped: every built-in row is in the file");
+        for (size_t i = 0; i < shipped.rows.size(); i++)
+        {
+            std::string layout_file = std::string(argv[1]) + "/" + shipped.rows[i].layout + ".cfg";
+            check(shipped.rows[i].kind != PadPictureKind::pad || host_fs_exists(layout_file.c_str()), "shipped: the pad row's layout file exists");
+            check(!shipped.rows[i].name.empty() && !shipped.rows[i].names.empty(), "shipped: the row has a name and a Spanish one");
+            if (i < builtin.rows.size())
+            {
+                check(shipped.rows[i].core == builtin.rows[i].core && shipped.rows[i].device == builtin.rows[i].device &&
+                          shipped.rows[i].layout == builtin.rows[i].layout,
+                      "shipped: same row as the built-in one");
+            }
+        }
+    }
     if (g_failures != 0)
     {
         std::printf("pad pictures: %d check(s) failed\n", g_failures);
         return 1;
     }
     std::printf("pad pictures: all checks passed\n");
-    check(std::strcmp(pad_picture_layout("Genesis Plus GX", "MD Joypad 6 Button", true), "Sega/genesis6") == 0,
-          "Genesis Plus GX's six-button pad: the Genesis six-button drawing");
-    check(pad_picture_layout("Genesis Plus GX", "MD Joypad 3 Button", true) == nullptr, "its 3-button pad: the RetroPad");
     return 0;
 }

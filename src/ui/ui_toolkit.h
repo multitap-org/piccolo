@@ -15,6 +15,11 @@
 // pixel font as the toolkit holds it (for retroui), or nullptr if it failed.
 RetroUiFont* ui_toolkit_start();
 
+// Adds the HD font (fonts/MPLUS1Code.ttf) for the themes that ask for it
+// (the palette's hd_font): the file's path, once the files that ship with
+// piccolo are in place. A missing file is logged and those themes keep the pixel font.
+void ui_toolkit_add_hd_font(const char* ttf_path);
+
 // Where the toolkit keeps its window layout between runs (imgui.ini);
 // nullptr: nowhere.
 void ui_toolkit_set_layout_file(const char* path);

@@ -60,6 +60,7 @@
 #include "guest_window.h"
 #include "headless.h"
 #include "host_fs.h"
+#include "host_log.h"
 #include "host_libretro_version.h"
 #include "net_http.h"
 #include "input_config.h"
@@ -81,6 +82,7 @@
 #include "piccolo_text.h"
 #include "piccolo_version.h"
 #include "piccolo_window.h"
+#include "hd_font_imgui.h"
 #include "pixel_font.h"
 #include "quick_menu.h"
 #include "recent_games.h"
@@ -650,10 +652,15 @@ static bool app_startup(App* app, const AppOptions* options)
     // empty here, never written to. Lists show both; the same name there wins.
     // The copy and the bundled cores (before the catalog first looks) run
     // with PREPARING FILES up when they're slow (app_prepare.h).
-    const char* const shipped_folders[3] = {"layouts", "themes", "shaders"};   // shaders: piccolo's own presets + the curated ones
+    // shaders: piccolo's own presets + the curated ones. fonts: the HD font, last: the user has no
+    // folder of it (the loop below makes one for the first USER_FOLDER_COUNT only).
+    constexpr uint32_t USER_FOLDER_COUNT = 3;
+    const char* const shipped_folders[USER_FOLDER_COUNT + 1] = {"layouts", "themes", "shaders", HD_FONT_FOLDER};
     std::string program_folder =
-        app_prepare_files(app, have_paths ? app->paths.cores.c_str() : nullptr, shipped_folders, 3);
+        app_prepare_files(app, have_paths ? app->paths.cores.c_str() : nullptr, shipped_folders, USER_FOLDER_COUNT + 1);
     host_fs_forward_slashes(program_folder.data());
+    // The theme's HD font, from the copy that ships with piccolo.
+    ui_toolkit_add_hd_font((program_folder + HD_FONT_FOLDER + "/" + HD_FONT_FILE_NAME).c_str());
 
     if (have_paths)
     {
@@ -697,7 +704,7 @@ static bool app_startup(App* app, const AppOptions* options)
         ui_toolkit_set_layout_file(nullptr);   // nowhere to keep it
     }
 
-    for (uint32_t i = 0; i < 3 && !app->paths.root.empty(); i++)
+    for (uint32_t i = 0; i < USER_FOLDER_COUNT && !app->paths.root.empty(); i++)
     {
         host_fs_make_directories((app->paths.root + "/" + shipped_folders[i]).c_str());   // (a failure is logged)
     }
@@ -749,6 +756,18 @@ static bool app_startup(App* app, const AppOptions* options)
         input_layouts_load_directory(&app->files.layouts, (app->paths.root + "/layouts").c_str());
     }
     input_layouts_ensure_generic(&app->files.layouts);
+    // Which drawing shows a core's device: the user's own file in piccolo's
+    // folder if there is one, else the one next to the program, else the rows
+    // built in (logged once: the remapper then still works).
+    {
+        std::string user_table = app->paths.root.empty() ? "" : app->paths.root + "/layouts/pad_pictures.cfg";
+        if ((user_table.empty() || !pad_picture_table_load(&app->files.pad_pictures, user_table.c_str())) &&
+            !pad_picture_table_load(&app->files.pad_pictures, (bundled_layouts + "/pad_pictures.cfg").c_str()))
+        {
+            host_log(LogLevel::warning, "layouts/pad_pictures.cfg is missing or unreadable: using the built-in pad pictures");
+            pad_picture_table_builtin(&app->files.pad_pictures);
+        }
+    }
     // Interface themes from files: the ones next to the program, then piccolo's
     // folder's (the same name there wins). The built-in ones are in retro_ui_palette.cpp.
     std::string bundled_themes = program_folder + "themes";

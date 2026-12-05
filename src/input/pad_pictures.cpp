@@ -3,33 +3,43 @@
 #include <cctype>
 #include <cstring>
 
-struct PadPictureRow
+#include "host_fs.h"
+#include "host_log.h"
+#include "settings_file.h"
+
+// The rows built in (the file's contents, docs/pad-pictures.md): first match
+// wins. Confirmed rows first, then the safe defaults still "to try". Used only
+// when layouts/pad_pictures.cfg can't be read.
+struct BuiltinRow
 {
-    const char* core;     // the core's short name ("" any)
-    const char* device;   // the device on the port as the core names it ("" any joypad); case doesn't matter
-    const char* layout;   // layouts/<id>.cfg
+    const char* core;
+    const char* device;
+    const char* layout;
+    PadPictureKind kind;
 };
 
-// The table (docs/pad-pictures.md): first match wins. Confirmed rows first,
-// then the safe defaults still "to try".
-static const PadPictureRow PAD_PICTURES[] = {
-    {"snes9x", "SNES Joypad", "Nintendo/snes"},   // Andrés, 2026-12-04 (X1)
-    // To try: two-button pads (d-pad, B, A, SELECT, START).
-    {"fceumm", "", "Nintendo/nes"},
-    {"nestopia", "", "Nintendo/nes"},
-    {"mesen", "", "Nintendo/nes"},
-    {"gambatte", "", "Nintendo/nes"},
-    {"sameboy", "", "Nintendo/nes"},
-    // To try: the six-button pad (Genesis Plus GX names it so; its 3-button pad keeps the RetroPad: no layout yet).
-    {"genesis plus gx", "MD Joypad 6 Button", "Sega/genesis6"},
-    {"genesis plus gx wide", "MD Joypad 6 Button", "Sega/genesis6"},
+static const BuiltinRow BUILTIN_ROWS[] = {
+    {"snes9x", "SNES Joypad", "Nintendo/snes", PadPictureKind::pad},
+    {"snes9x", "SNES Mouse", "", PadPictureKind::mouse},
+    {"fceumm", "", "Nintendo/nes", PadPictureKind::pad},
+    {"nestopia", "", "Nintendo/nes", PadPictureKind::pad},
+    {"mesen", "", "Nintendo/nes", PadPictureKind::pad},
+    {"gambatte", "", "Nintendo/nes", PadPictureKind::pad},
+    {"sameboy", "", "Nintendo/nes", PadPictureKind::pad},
+    {"genesis plus gx", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
+    {"genesis plus gx wide", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
 };
+
+static char lower_char(char c)
+{
+    return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+}
 
 static bool same_text(const char* a, const char* b)
 {
     for (; *a != '\0' && *b != '\0'; a++, b++)
     {
-        if (std::tolower(static_cast<unsigned char>(*a)) != std::tolower(static_cast<unsigned char>(*b)))
+        if (lower_char(*a) != lower_char(*b))
         {
             return false;
         }
@@ -37,21 +47,124 @@ static bool same_text(const char* a, const char* b)
     return *a == *b;
 }
 
-const char* pad_picture_layout(const char* core, const char* device_name, bool joypad)
+size_t pad_picture_table_parse(PadPictureTable* table, const char* text, size_t size, const char* source_name)
+{
+    SettingsFile file = {};
+    settings_file_parse(&file, text, size, source_name);
+    PadPictureTable parsed;
+    for (size_t s = 0; s < file.sections.size(); s++)
+    {
+        const SettingsFileSection& section = file.sections[s];
+        if (section.name.empty())
+        {
+            continue;
+        }
+        PadPictureRow row;
+        for (size_t e = 0; e < section.entries.size(); e++)
+        {
+            const SettingsFileEntry& entry = section.entries[e];
+            if (entry.key == "core")
+            {
+                row.core = entry.value;
+            }
+            else if (entry.key == "device")
+            {
+                row.device = entry.value;
+            }
+            else if (entry.key == "picture")
+            {
+                row.kind = same_text(entry.value.c_str(), "mouse") ? PadPictureKind::mouse : PadPictureKind::pad;
+            }
+            else if (entry.key == "layout")
+            {
+                row.layout = entry.value;
+            }
+            else if (entry.key == "name")
+            {
+                row.name = entry.value;
+            }
+            else if (entry.key.compare(0, 5, "name.") == 0 && entry.key.size() > 5)
+            {
+                PadPictureName translated;
+                for (size_t i = 5; i < entry.key.size(); i++)
+                {
+                    translated.language += lower_char(entry.key[i]);
+                }
+                translated.text = entry.value;
+                row.names.push_back(translated);
+            }
+        }
+        if (row.layout.empty() && row.kind == PadPictureKind::pad)
+        {
+            host_log(LogLevel::warning, "%s: [%s] has no layout, skipped", source_name, section.name.c_str());
+            continue;
+        }
+        parsed.rows.push_back(row);
+    }
+    table->rows = parsed.rows;
+    return table->rows.size();
+}
+
+bool pad_picture_table_load(PadPictureTable* table, const char* path)
+{
+    uint8_t* data = nullptr;
+    size_t size = 0;
+    if (!host_fs_read_file(path, &data, &size))
+    {
+        return false;
+    }
+    PadPictureTable parsed;
+    size_t rows = pad_picture_table_parse(&parsed, reinterpret_cast<const char*>(data), size, path);
+    delete[] data;
+    if (rows == 0)
+    {
+        return false;
+    }
+    *table = parsed;
+    return true;
+}
+
+void pad_picture_table_builtin(PadPictureTable* table)
+{
+    table->rows.clear();
+    for (size_t i = 0; i < sizeof(BUILTIN_ROWS) / sizeof(BUILTIN_ROWS[0]); i++)
+    {
+        PadPictureRow row;
+        row.core = BUILTIN_ROWS[i].core;
+        row.device = BUILTIN_ROWS[i].device;
+        row.layout = BUILTIN_ROWS[i].layout;
+        row.kind = BUILTIN_ROWS[i].kind;
+        table->rows.push_back(row);
+    }
+}
+
+const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* core, const char* device_name, bool joypad)
 {
     core = core != nullptr ? core : "";
     device_name = device_name != nullptr ? device_name : "";
-    for (size_t i = 0; i < sizeof(PAD_PICTURES) / sizeof(PAD_PICTURES[0]); i++)
+    for (size_t i = 0; i < table->rows.size(); i++)
     {
-        const PadPictureRow& row = PAD_PICTURES[i];
-        bool core_ok = row.core[0] == '\0' || same_text(row.core, core);
-        bool device_ok = row.device[0] == '\0' ? joypad : same_text(row.device, device_name);
+        const PadPictureRow& row = table->rows[i];
+        bool core_ok = row.core.empty() || same_text(row.core.c_str(), core);
+        bool device_ok = row.device.empty() ? joypad : same_text(row.device.c_str(), device_name);
         if (core_ok && device_ok)
         {
-            return row.layout;
+            return &row;
         }
     }
     return nullptr;
+}
+
+const char* pad_picture_name(const PadPictureRow* row, const char* language)
+{
+    for (size_t i = 0; language != nullptr && language[0] != '\0' && i < row->names.size(); i++)
+    {
+        if (same_text(row->names[i].language.c_str(), language))
+        {
+            return row->names[i].text.c_str();
+        }
+    }
+    return row->name.c_str();
 }
 
 InputMapControl pad_picture_control(InputAction action, bool* minus)
@@ -92,6 +205,31 @@ InputMapControl pad_picture_control(InputAction action, bool* minus)
             *minus = true;
             return InputMapControl::right_y;
         default:
-            return InputMapControl::count;
+            return pad_picture_mouse_control(pad_picture_mouse_part(action));
+    }
+}
+
+PadPictureMousePart pad_picture_mouse_part(InputAction action)
+{
+    switch (action)
+    {
+        case InputAction::mouse_left:   return PadPictureMousePart::left;
+        case InputAction::mouse_right:  return PadPictureMousePart::right;
+        case InputAction::cursor_up:
+        case InputAction::cursor_down:
+        case InputAction::cursor_left:
+        case InputAction::cursor_right: return PadPictureMousePart::movement;
+        default:                        return PadPictureMousePart::none;
+    }
+}
+
+InputMapControl pad_picture_mouse_control(PadPictureMousePart part)
+{
+    switch (part)
+    {
+        case PadPictureMousePart::left:     return InputMapControl::south;
+        case PadPictureMousePart::right:    return InputMapControl::east;
+        case PadPictureMousePart::movement: return InputMapControl::dpad_up;
+        default:                            return InputMapControl::count;
     }
 }
