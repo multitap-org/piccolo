@@ -186,6 +186,20 @@ static void draw_background(float x, float top, float width, float block)
 }
 
 // PRESS ENTER OR START TO PLAY; the gamepad's alone where both don't fit.
+// A line of text at the right, in the items' place.
+static void draw_text(const char* text, float right, float screen_height, float block, bool background)
+{
+    float top = std::floor(screen_height) - SIDE_PANEL_GUIDE;
+    float width = text_width(text, block) + 2.0f * SIDE_GAP;
+    float x = std::floor(right - width);
+    if (!background)
+    {
+        draw_background(x, top, width, block);
+    }
+    float text_y = top + std::floor((SIDE_PANEL_GUIDE - CHIP_HEIGHT) * 0.5f) + 1.0f;
+    retro_ui_layer_text((x + SIDE_GAP) * block, text_y * block, text, retro_ui_palette()->text_highlight);
+}
+
 static void draw_play(const ButtonGuideBarState* state, float left, float right, float screen_height, float block, bool background)
 {
     char text[128] = {};
@@ -201,15 +215,7 @@ static void draw_play(const ButtonGuideBarState* state, float left, float right,
     {
         std::snprintf(text, sizeof(text), piccolo_text(state->strings, Str::guide_play), gamepad ? state->play_gamepad : state->play_keyboard);
     }
-    float top = std::floor(screen_height) - SIDE_PANEL_GUIDE;
-    float width = text_width(text, block) + 2.0f * SIDE_GAP;
-    float x = std::floor(right - width);
-    if (!background)
-    {
-        draw_background(x, top, width, block);
-    }
-    float text_y = top + std::floor((SIDE_PANEL_GUIDE - CHIP_HEIGHT) * 0.5f) + 1.0f;
-    retro_ui_layer_text((x + SIDE_GAP) * block, text_y * block, text, retro_ui_palette()->text_highlight);
+    draw_text(text, right, screen_height, block, background);
 }
 
 void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
@@ -239,6 +245,12 @@ void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_
     if (state->shown)
     {
         count = button_guide_items(state->driver, &state->names, state->place, &state->facts, items);
+    }
+    if (count == 0 && state->shown && state->note != nullptr && state->note[0] != '\0')
+    {
+        draw_text(state->note, right, screen_height, block, row || strip);
+        retro_ui_end_layer();
+        return;
     }
     fit(state, items, &count, right - left, block);
     if (count > 0)

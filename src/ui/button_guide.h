@@ -73,6 +73,7 @@ enum class ButtonGuidePlace
     menu_bar_game,   // ...over a game: back goes to it
     quick_menu,
     adjust_panel,   // IMAGE SETTINGS, PARAMETERS
+    mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
 };
 
 // The word after a key.

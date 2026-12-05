@@ -24,6 +24,7 @@ struct ButtonGuideBarState
     char                play_gamepad[BUTTON_GUIDE_NAME_MAX] = {};
     float               held = 0.0f;   // BACK held: how much of the hold is done (0..1), 0: not held
     bool                retropad = false;   // the pad has no layout: RetroPad letters, and "(RetroPad layout)" at the end
+    const char*         note = nullptr;     // in the items' place when there are none (MAP CONTROLLER's pad: what to do)
 };
 
 // From `left` to `right` (retro pixels), right aligned, over everything at
