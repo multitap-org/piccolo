@@ -179,12 +179,20 @@ static void draw_mouse(ButtonGuideGlyph glyph, float x, float y, float block)
     }
 }
 
-static void draw_chip(const char* key, bool lit, float x, float y, float width, float block)
+// A key's chip; a face button in the theme's color for it (r2a074).
+static void draw_chip(const char* key, ButtonGuideFace face, bool lit, float x, float y, float width, float block)
 {
     const RetroUiPalette* palette = retro_ui_palette();
-    retro_ui_layer_rect(x * block, y * block, width * block, CHIP_HEIGHT * block, lit ? palette->highlight : palette->button_face);
-    retro_ui_layer_rect(x * block, (y + CHIP_HEIGHT - CHIP_LIP) * block, width * block, CHIP_LIP * block, palette->button_dark);
-    retro_ui_layer_text((x + CHIP_PADDING) * block, (y + 1.0f) * block, key, lit ? palette->text_highlight : palette->button_text);
+    uint32_t color = face == ButtonGuideFace::a   ? palette->face_a
+                     : face == ButtonGuideFace::b ? palette->face_b
+                     : face == ButtonGuideFace::x ? palette->face_x
+                     : face == ButtonGuideFace::y ? palette->face_y
+                                                  : palette->button_face;
+    color = lit ? palette->highlight : color;
+    uint32_t label = lit ? palette->text_highlight : (face == ButtonGuideFace::none ? palette->button_text : retro_ui_color_on(color));
+    retro_ui_layer_rect(x * block, y * block, width * block, CHIP_HEIGHT * block, color);
+    retro_ui_layer_rect(x * block, (y + CHIP_HEIGHT - CHIP_LIP) * block, width * block, CHIP_LIP * block, retro_ui_color_darker(color));
+    retro_ui_layer_text((x + CHIP_PADDING) * block, (y + 1.0f) * block, key, label);
 }
 
 static void draw_background(float x, float top, float width, float block)
@@ -272,7 +280,7 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
         for (uint32_t k = 0; k < item->key_count; k++)
         {
             float chip = chip_width(item->keys[k], block);
-            draw_chip(item->keys[k], lit, x, chip_y, chip, block);
+            draw_chip(item->keys[k], item->faces[k], lit, x, chip_y, chip, block);
             x += chip + KEY_GAP;
         }
         if (lit)

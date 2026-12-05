@@ -189,6 +189,10 @@ const char* input_window_hotkey_mode_label(const Localization* strings, InputHot
 void input_window_draw_sources(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
                                const InputProfile* profile, const InputSource* sources, float width, const Localization* strings);
 
+// The RetroPad face button (0 none, 1 A east, 2 B south, 3 X north, 4 Y
+// west) a controller's first input for `action` is: the button guide's colors.
+uint32_t input_window_action_face(const InputSystem* input, uint32_t controller, InputAction action);
+
 // Waiting for a binding: PRESS A BUTTON (4) / PRESS A KEY (4).
 void input_window_draw_waiting(bool keyboard, uint64_t seconds_left, float hold_progress, const Localization* strings);
 

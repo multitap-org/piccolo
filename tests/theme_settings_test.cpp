@@ -154,7 +154,7 @@ int main(int argc, char** argv)
     {
         piccolo_settings_next_ui_theme(&settings);
     }
-    check(theme_of(&settings) == "gray16b", "next theme: the last one");
+    check(theme_of(&settings) == "monolith_black", "next theme: the last one");
     check(piccolo_settings_next_ui_theme(&settings) == RetroUiTheme::blue && piccolo_settings_ui_theme(&settings) == RetroUiTheme::blue,
           "next theme: after the last, BLUE again");
 

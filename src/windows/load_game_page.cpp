@@ -12,7 +12,7 @@
 #include "app_paths.h"
 #include "piccolo_text.h"
 #include "pixel_font_imgui.h"
-#include "retro_ui_controls.h"   // RETRO_UI_MODAL_DARK_ALPHA
+#include "retro_ui_controls.h"
 #include "touch_columns.h"
 #include "touch_header.h"
 #include "touch_list.h"
@@ -422,7 +422,7 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
     touch_ui_begin_overlay(&ui, "##load_game");
     float width = touch_ui_width(&ui);
     float height = touch_ui_height(&ui);
-    touch_ui_rect(&ui, 0.0f, 0.0f, width + 1.0f, height + 1.0f, (ui.palette.panel_dark & 0x00FFFFFFu) | RETRO_UI_MODAL_DARK_ALPHA);
+    touch_ui_rect(&ui, 0.0f, 0.0f, width + 1.0f, height + 1.0f, retro_ui_widget_backdrop());   // every widget's (r2a073)
 
     bool choosing = choosing_folder(picker);
     const char* title = piccolo_text(state->strings, choosing ? Str::picker_folder_title : Str::picker_title);

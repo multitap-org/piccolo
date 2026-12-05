@@ -655,6 +655,20 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_ui_color_lit), .help = text_id(Str::setting_ui_color_lit_help)},
     {.key = PICCOLO_UI_COLOR_LIT_DONE, .type = SettingType::color, .default_value = "#8CB4F0",
      .label = text_id(Str::setting_ui_color_lit_done), .help = text_id(Str::setting_ui_color_lit_done_help)},
+    {.key = PICCOLO_UI_COLOR_EDGE, .type = SettingType::color, .default_value = "#FFFFFF",
+     .label = text_id(Str::setting_ui_color_edge), .help = text_id(Str::setting_ui_color_edge_help)},
+    {.key = PICCOLO_UI_COLOR_BUTTON_IDLE, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_button_idle), .help = text_id(Str::setting_ui_color_button_idle_help)},
+    {.key = PICCOLO_UI_COLOR_BUTTON_IDLE_TEXT, .type = SettingType::color, .default_value = "#E0E6F0",
+     .label = text_id(Str::setting_ui_color_button_idle_text), .help = text_id(Str::setting_ui_color_button_idle_text_help)},
+    {.key = PICCOLO_UI_COLOR_FACE_A, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_face_a), .help = text_id(Str::setting_ui_color_face_a_help)},
+    {.key = PICCOLO_UI_COLOR_FACE_B, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_face_b), .help = text_id(Str::setting_ui_color_face_b_help)},
+    {.key = PICCOLO_UI_COLOR_FACE_X, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_face_x), .help = text_id(Str::setting_ui_color_face_x_help)},
+    {.key = PICCOLO_UI_COLOR_FACE_Y, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_face_y), .help = text_id(Str::setting_ui_color_face_y_help)},
 
     // Sound. Volume and latency overridable per core / game (plan-milestones,
     // milestone 2); the device and the advanced ones are global.
@@ -1194,6 +1208,18 @@ Str piccolo_settings_ui_theme_name(RetroUiTheme theme)
         return Str::theme_gray16a;
     case RetroUiTheme::gray16b:
         return Str::theme_gray16b;
+    case RetroUiTheme::xenon_white:
+        return Str::theme_xenon_white;
+    case RetroUiTheme::acid_black:
+        return Str::theme_acid_black;
+    case RetroUiTheme::dolphin_white:
+        return Str::theme_dolphin_white;
+    case RetroUiTheme::dolphin_black:
+        return Str::theme_dolphin_black;
+    case RetroUiTheme::gray32:
+        return Str::theme_gray32;
+    case RetroUiTheme::monolith_black:
+        return Str::theme_monolith_black;
     case RetroUiTheme::count:
         break;
     }
@@ -1524,6 +1550,18 @@ std::string piccolo_ui_theme_id(RetroUiTheme theme)
         return "gray16a";
     case RetroUiTheme::gray16b:
         return "gray16b";
+    case RetroUiTheme::xenon_white:
+        return "xenon_white";
+    case RetroUiTheme::acid_black:
+        return "acid_black";
+    case RetroUiTheme::dolphin_white:
+        return "dolphin_white";
+    case RetroUiTheme::dolphin_black:
+        return "dolphin_black";
+    case RetroUiTheme::gray32:
+        return "gray32";
+    case RetroUiTheme::monolith_black:
+        return "monolith_black";
     case RetroUiTheme::count:
         break;
     }

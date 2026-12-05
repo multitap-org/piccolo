@@ -1734,6 +1734,30 @@ msgctxt "theme_gray16b"
 msgid "16-BIT GRAY B"
 msgstr "16-BIT GRIS B"
 
+msgctxt "theme_xenon_white"
+msgid "XENON WHITE"
+msgstr "XENON BLANCO"
+
+msgctxt "theme_acid_black"
+msgid "ACID BLACK"
+msgstr "ÁCIDO NEGRO"
+
+msgctxt "theme_dolphin_white"
+msgid "DOLPHIN WHITE"
+msgstr "DELFÍN BLANCO"
+
+msgctxt "theme_dolphin_black"
+msgid "DOLPHIN BLACK"
+msgstr "DELFÍN NEGRO"
+
+msgctxt "theme_gray32"
+msgid "32-BIT GRAY"
+msgstr "32-BIT GRIS"
+
+msgctxt "theme_monolith_black"
+msgid "MONOLITH BLACK"
+msgstr "MONOLITO NEGRO"
+
 msgctxt "section_colors"
 msgid "COLORS"
 msgstr "COLORES"
@@ -2261,6 +2285,62 @@ msgstr "BOTÓN MAPEADO"
 msgctxt "setting_ui_color_lit_done_help"
 msgid "In the full-screen widgets (the remapper): the buttons already mapped on a pad drawing, less intense than LIT BUTTON."
 msgstr "En los widgets de pantalla completa (el remapeador): los botones ya mapeados en el dibujo de un control, menos intensos que BOTÓN ILUMINADO."
+
+msgctxt "setting_ui_color_edge"
+msgid "EDGE"
+msgstr "BORDE"
+
+msgctxt "setting_ui_color_edge_help"
+msgid "The focus outline and PORT MANAGER's targets: the general border, near-white on a dark theme."
+msgstr "El contorno del foco y los destinos del GESTOR DE PUERTOS: el borde general, casi blanco en un tema oscuro."
+
+msgctxt "setting_ui_color_button_idle"
+msgid "BUTTON AT REST"
+msgstr "BOTÓN EN REPOSO"
+
+msgctxt "setting_ui_color_button_idle_help"
+msgid "A button's face while it isn't selected (the selected one keeps HIGHLIGHT)."
+msgstr "La cara de un botón mientras no está elegido (el elegido mantiene el RESALTADO)."
+
+msgctxt "setting_ui_color_button_idle_text"
+msgid "BUTTON AT REST TEXT"
+msgstr "TEXTO DEL BOTÓN EN REPOSO"
+
+msgctxt "setting_ui_color_button_idle_text_help"
+msgid "The label on a button at rest."
+msgstr "La etiqueta de un botón en reposo."
+
+msgctxt "setting_ui_color_face_a"
+msgid "FACE BUTTON A"
+msgstr "BOTÓN A"
+
+msgctxt "setting_ui_color_face_a_help"
+msgid "The A button (east) wherever a button is drawn, the button guide too."
+msgstr "El botón A (derecha) donde se dibuja un botón, también en la guía de botones."
+
+msgctxt "setting_ui_color_face_b"
+msgid "FACE BUTTON B"
+msgstr "BOTÓN B"
+
+msgctxt "setting_ui_color_face_b_help"
+msgid "The B button (south) wherever a button is drawn, the button guide too."
+msgstr "El botón B (abajo) donde se dibuja un botón, también en la guía de botones."
+
+msgctxt "setting_ui_color_face_x"
+msgid "FACE BUTTON X"
+msgstr "BOTÓN X"
+
+msgctxt "setting_ui_color_face_x_help"
+msgid "The X button (north) wherever a button is drawn, the button guide too."
+msgstr "El botón X (arriba) donde se dibuja un botón, también en la guía de botones."
+
+msgctxt "setting_ui_color_face_y"
+msgid "FACE BUTTON Y"
+msgstr "BOTÓN Y"
+
+msgctxt "setting_ui_color_face_y_help"
+msgid "The Y button (west) wherever a button is drawn, the button guide too."
+msgstr "El botón Y (izquierda) donde se dibuja un botón, también en la guía de botones."
 
 msgctxt "input_title"
 msgid "INPUT"

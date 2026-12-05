@@ -51,6 +51,17 @@ bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_runnin
 
 // The driver's controls, by name ("" : none bound).
 constexpr size_t BUTTON_GUIDE_NAME_MAX = 32;
+// Which RetroPad face button a key is (its color on the line, r2a074): A
+// east, B south, X north, Y west; none: a key, a shoulder, START...
+enum class ButtonGuideFace
+{
+    none,
+    a,
+    b,
+    x,
+    y,
+};
+
 struct ButtonGuideNames
 {
     char accept[BUTTON_GUIDE_NAME_MAX] = {};
@@ -60,6 +71,11 @@ struct ButtonGuideNames
     char original[BUTTON_GUIDE_NAME_MAX] = {};   // ALTERNATE's (IMAGE SETTINGS' and PARAMETERS' compare, a screen's secondary action)
     char reset[BUTTON_GUIDE_NAME_MAX] = {};      // RESET's
     char remap[BUTTON_GUIDE_NAME_MAX] = {};      // REMAP's (hotkey_remap: START on a pad; none on the keyboard)
+    // The face buttons among them (a gamepad's; none on the keyboard).
+    ButtonGuideFace accept_face = ButtonGuideFace::none;
+    ButtonGuideFace back_face = ButtonGuideFace::none;
+    ButtonGuideFace original_face = ButtonGuideFace::none;
+    ButtonGuideFace reset_face = ButtonGuideFace::none;
 };
 
 // The keyboard's names as they're written on its keys, short: ENTER, ESC, PG UP, PG DN.
@@ -144,6 +160,7 @@ struct ButtonGuideItem
 {
     ButtonGuideGlyph glyph = ButtonGuideGlyph::none;   // else the names
     const char* keys[2] = {nullptr, nullptr};          // into the ButtonGuideNames
+    ButtonGuideFace faces[2] = {ButtonGuideFace::none, ButtonGuideFace::none};   // each key's face button
     uint32_t    key_count = 0;
     ButtonGuideWord word = ButtonGuideWord::ok;
     bool        hold = false;       // (HOLD) after it: it acts when held

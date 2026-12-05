@@ -258,5 +258,18 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         break;
     }
+    // Each key's face button, by which name it is.
+    for (uint32_t i = 0; i < count; i++)
+    {
+        for (uint32_t k = 0; k < items[i].key_count; k++)
+        {
+            const char* key = items[i].keys[k];
+            items[i].faces[k] = key == names->accept     ? names->accept_face
+                                : key == names->back     ? names->back_face
+                                : key == names->original ? names->original_face
+                                : key == names->reset    ? names->reset_face
+                                                         : ButtonGuideFace::none;
+        }
+    }
     return count;
 }

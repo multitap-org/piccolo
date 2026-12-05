@@ -834,6 +834,16 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     guide_name(app, index, InputAction::ui_alternate, keyboard, state->names.original);
     guide_name(app, index, InputAction::ui_reset, keyboard, state->names.reset);
     guide_name(app, index, InputAction::hotkey_remap, keyboard, state->names.remap);
+    // The face buttons' colors (r2a074): a gamepad's A / B / X / Y.
+    if (!keyboard)
+    {
+        const ButtonGuideFace faces[5] = {ButtonGuideFace::none, ButtonGuideFace::a, ButtonGuideFace::b, ButtonGuideFace::x,
+                                          ButtonGuideFace::y};
+        state->names.accept_face = faces[input_window_action_face(&app->input, index, InputAction::ui_accept)];
+        state->names.back_face = faces[input_window_action_face(&app->input, index, InputAction::ui_back)];
+        state->names.original_face = faces[input_window_action_face(&app->input, index, InputAction::ui_alternate)];
+        state->names.reset_face = faces[input_window_action_face(&app->input, index, InputAction::ui_reset)];
+    }
 }
 
 // --- The controllers, once per loop -----------------------------------------

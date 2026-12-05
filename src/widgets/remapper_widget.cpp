@@ -58,7 +58,6 @@ constexpr uint32_t GRID_COLUMNS = 6;
 constexpr float STEP = 17.0f;           // MACRO CREATOR's steps
 constexpr float ACTION = 20.0f;         // the creators' buttons under their list
 constexpr float NARROW = 400.0f;        // narrower than this: no pad column (a phone upright)
-constexpr uint32_t COVER = 0xE6u;       // the backdrop over the game: 90 % (r2a058)
 
 // --- The screen ----------------------------------------------------------------
 
@@ -216,9 +215,10 @@ static void begin_screen(Screen* s, const char* title, RetroUiFont* font, int32_
     s->width = touch_ui_width(&s->ui);
     s->height = touch_ui_height(&s->ui);
     const RetroUiPalette* p = &s->ui.palette;
-    // The game covered at 90 %, whatever BACKGROUND TRANSPARENCY says (that
-    // one is for menus and windows; the app draws none under a full-screen widget).
-    rect(s, 0.0f, 0.0f, s->width + 1.0f, touch_ui_height(&s->ui) + 1.0f, alpha(p->background, COVER));
+    // The game covered by every widget's own backdrop, whatever BACKGROUND
+    // TRANSPARENCY says (that one is for menus and windows; the app draws none
+    // under a full-screen widget): the title bar's color at 80 % (r2a073).
+    rect(s, 0.0f, 0.0f, s->width + 1.0f, touch_ui_height(&s->ui) + 1.0f, retro_ui_widget_backdrop());
     if (retro_ui_bottom_reserved() <= 0.0f)
     {
         // Under the button guide: its room at the bottom (a phone's strip is reserved already), one
@@ -302,14 +302,15 @@ static Pressed big_button(const Screen* s, const char* id, float x, float y, flo
     const RetroUiPalette* p = &s->ui.palette;
     Pressed b = area(s, id, x, y, w, h, enabled);
     rect(s, x, y + 3.0f, w, h, 0x59000000u);   // its shadow
-    rect(s, x, y, w, h, b.focused || (primary && enabled) ? p->highlight : p->button_face);
+    bool lit = b.focused || (primary && enabled);
+    rect(s, x, y, w, h, lit ? p->highlight : p->button_idle);   // (at rest: the theme's second button color, r2a071)
     rect(s, x, y + h - 2.0f, w, 2.0f, p->button_dark);
     if (b.focused)
     {
-        outline(s, x - 1.0f, y - 1.0f, w + 2.0f, h + 2.0f, 0xFFFFFFFFu);
+        outline(s, x - 1.0f, y - 1.0f, w + 2.0f, h + 2.0f, p->edge);
         g_help = help != nullptr ? help : g_help;
     }
-    uint32_t color = enabled ? p->text_highlight : p->text_disabled;
+    uint32_t color = !enabled ? p->text_disabled : (lit ? p->text_highlight : p->button_idle_text);
     text_in(s, x + 9.0f, y, w - 26.0f, h - 2.0f, label, color);
     text_in(s, x + w - 14.0f, y, 6.0f, h - 2.0f, ">", color);
     return b;
@@ -323,14 +324,15 @@ static Pressed small_button(const Screen* s, const char* id, float x, float y, c
     float width = text_width(s, label) + 7.0f;
     *w = width;
     Pressed b = area(s, id, x, y, width, SMALL, enabled);
-    rect(s, x, y, width, SMALL, b.focused ? p->highlight : p->button_face);
+    rect(s, x, y, width, SMALL, b.focused ? p->highlight : p->button_idle);
     rect(s, x, y + SMALL - 1.0f, width, 1.0f, p->button_dark);
     if (b.focused)
     {
-        outline(s, x, y, width, SMALL, 0xFFFFFFFFu);
+        outline(s, x, y, width, SMALL, p->edge);
         g_help = help != nullptr ? help : g_help;
     }
-    text_in(s, x + 4.0f, y, width - 4.0f, SMALL - 1.0f, label, enabled ? p->text_highlight : p->text_disabled);
+    text_in(s, x + 4.0f, y, width - 4.0f, SMALL - 1.0f, label,
+            !enabled ? p->text_disabled : (b.focused ? p->text_highlight : p->button_idle_text));
     return b;
 }
 
@@ -379,20 +381,21 @@ static int32_t selector_row(const Screen* s, const char* id, const char* label, 
             step = 1;
         }
     }
-    rect(s, bx, y, bw, SELECTOR, middle.focused ? p->highlight : p->button_face);
+    rect(s, bx, y, bw, SELECTOR, middle.focused ? p->highlight : p->button_idle);
     rect(s, bx, y + SELECTOR - 2.0f, bw, 2.0f, p->button_dark);
     if (middle.focused)
     {
-        outline(s, bx - 1.0f, y - 1.0f, bw + 2.0f, SELECTOR + 2.0f, 0xFFFFFFFFu);
+        outline(s, bx - 1.0f, y - 1.0f, bw + 2.0f, SELECTOR + 2.0f, p->edge);
         g_help = help;
     }
-    uint32_t arrows = can_step ? p->text_highlight : p->text_disabled;
+    uint32_t on_face = middle.focused ? p->text_highlight : p->button_idle_text;
+    uint32_t arrows = can_step ? on_face : p->text_disabled;
     text_in(s, bx + 5.0f, y, arrow, SELECTOR - 2.0f, PIXEL_FONT_UTF8_ARROW_LEFT, arrows);
     text_in(s, bx + bw - arrow + 4.0f, y, arrow, SELECTOR - 2.0f, PIXEL_FONT_UTF8_ARROW_RIGHT, arrows);
     float vw = text_width(s, value);
     float room = bw - 2.0f * arrow - 4.0f;
     vw = vw < room ? vw : room;
-    text_in(s, bx + arrow + 2.0f + std::floor((room - vw) * 0.5f), y, room, SELECTOR - 2.0f, value, p->text_highlight);
+    text_in(s, bx + arrow + 2.0f + std::floor((room - vw) * 0.5f), y, room, SELECTOR - 2.0f, value, on_face);
     return step;
 }
 
@@ -793,7 +796,7 @@ static int32_t row_frame(const Screen* s, const List* list, const char* id, floa
     retro_ui_pop_id();
     if (*focused)
     {
-        outline(s, list->x, sy, list->w, ROW, 0xFFFFFFFFu);
+        outline(s, list->x, sy, list->w, ROW, p->edge);
     }
     return tapped;
 }
@@ -1162,7 +1165,7 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
     rect(s, list->x, list->top + list->y, list->w, ROW, focused ? p->button_face : alpha(p->panel_face, 0x80));
     if (focused)
     {
-        outline(s, list->x, list->top + list->y, list->w, ROW, 0xFFFFFFFFu);
+        outline(s, list->x, list->top + list->y, list->w, ROW, p->edge);
     }
     text_in(s, list->x + 6.0f, list->top + list->y, list->w - 12.0f, ROW, label, p->section);
     list->y += ROW + 3.0f;
@@ -1400,13 +1403,13 @@ static InputAction button_grid(const Screen* s, const char* id, const std::vecto
         }
         if (pressed.focused)
         {
-            outline(s, cx, cy, cell, CELL, 0xFFFFFFFFu);
+            outline(s, cx, cy, cell, CELL, p->edge);
             focused = controls[i].action;
         }
         const char* name = short_label(s, controls[i].label.c_str(), cell - 4.0f);
         float tw = text_width(s, name);
         tw = tw < cell - 4.0f ? tw : cell - 4.0f;
-        text_in(s, cx + (cell - tw) * 0.5f, cy, cell - 4.0f, CELL - 1.0f, name, on ? p->panel_dark : p->text_disabled);
+        text_in(s, cx + (cell - tw) * 0.5f, cy, cell - 4.0f, CELL - 1.0f, name, on ? retro_ui_color_on(p->lit) : p->text_disabled);
         n++;
     }
     retro_ui_pop_id();
@@ -1450,7 +1453,7 @@ static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vec
     rect(s, list.x, list.top + list.y, list.w, ROW, add.focused ? p->button_face : alpha(p->panel_face, 0x80));
     if (add.focused)
     {
-        outline(s, list.x, list.top + list.y, list.w, ROW, 0xFFFFFFFFu);
+        outline(s, list.x, list.top + list.y, list.w, ROW, p->edge);
         g_help = piccolo_text(strings, macros ? Str::remapper_macro_creator_help : Str::remapper_combo_creator_help);
     }
     text_in(s, list.x + 6.0f, list.top + list.y, list.w - 12.0f, ROW, label, p->section);
@@ -1483,7 +1486,7 @@ static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vec
         rect(s, list.x, list.top + list.y, list.w, ROW, row.focused ? p->button_face : p->panel_face);
         if (row.focused)
         {
-            outline(s, list.x, list.top + list.y, list.w, ROW, 0xFFFFFFFFu);
+            outline(s, list.x, list.top + list.y, list.w, ROW, p->edge);
             g_help = piccolo_text(strings, Str::remapper_edit_saved_help);
         }
         text_in(s, list.x + 6.0f, list.top + list.y, ROW_NAME, ROW, name.c_str(), p->text_highlight);
@@ -1593,7 +1596,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
     text_in(s, x, y, rw, 12.0f, repeat, toggle.focused ? p->text_highlight : p->text_disabled);
     float sx = x + rw + 8.0f;
     rect(s, sx, y + 1.0f, 20.0f, 10.0f, config->macro_edit_repeat ? p->highlight : p->panel_dark);
-    outline(s, sx, y + 1.0f, 20.0f, 10.0f, toggle.focused ? 0xFFFFFFFFu : p->panel_light);
+    outline(s, sx, y + 1.0f, 20.0f, 10.0f, toggle.focused ? p->edge : p->panel_light);
     rect(s, sx + (config->macro_edit_repeat ? 12.0f : 2.0f), y + 3.0f, 6.0f, 6.0f, config->macro_edit_repeat ? 0xFFFFFFFFu : p->panel_light);
     y += 16.0f;
     // The steps, over the actions' two rows.
@@ -1678,7 +1681,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
         }
         if (row.focused || selected)
         {
-            outline(s, list.x, ry, list.w, STEP, row.focused ? 0xFFFFFFFFu : p->highlight);
+            outline(s, list.x, ry, list.w, STEP, row.focused ? p->edge : p->highlight);
         }
         list.y += STEP + 2.0f;
         if (selected)

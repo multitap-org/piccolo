@@ -155,6 +155,29 @@ bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, co
     return true;
 }
 
+uint32_t input_window_action_face(const InputSystem* input, uint32_t controller, InputAction action)
+{
+    InputSource source = {};
+    if (controller >= input->controllers.size() ||
+        !button_names_first_source(&input->controllers[controller].bindings, action, &source) || source.type != InputSourceType::button)
+    {
+        return 0;
+    }
+    switch (static_cast<InputButton>(source.code))
+    {
+    case InputButton::east:
+        return 1;
+    case InputButton::south:
+        return 2;
+    case InputButton::north:
+        return 3;
+    case InputButton::west:
+        return 4;
+    default:
+        return 0;
+    }
+}
+
 void input_window_controller_defaults(const InputSystem* input, uint32_t controller, InputBindingSet* set)
 {
     *set = InputBindingSet{};
