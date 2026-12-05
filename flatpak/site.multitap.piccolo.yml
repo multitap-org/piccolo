@@ -75,10 +75,10 @@ modules:
       # out): in /app/lib/piccolo/cores, copied at start into piccolo's own
       # cores folder (src/platform/bundled_files.cpp).
       - cmake --build build --target piccolo test_libretro
-      # piccolo reads lang/, layouts/, fonts/ and shaders/ next to its program (SDL_GetBasePath,
+      # piccolo reads lang/, layouts/ and shaders/ next to its program (SDL_GetBasePath,
       # which follows the symlink in /app/bin).
       - install -Dm755 build/piccolo /app/lib/piccolo/piccolo
-      - cp -r lang layouts fonts build/shaders /app/lib/piccolo/
+      - cp -r lang layouts build/shaders /app/lib/piccolo/
       - install -Dm755 build/deps/test-libretro/test_libretro.so /app/lib/piccolo/cores/test_libretro.so
       - mkdir -p /app/bin && ln -s ../lib/piccolo/piccolo /app/bin/piccolo
       - install -Dm644 assets/linux/site.multitap.piccolo.desktop /app/share/applications/site.multitap.piccolo.desktop

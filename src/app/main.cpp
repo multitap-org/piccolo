@@ -652,15 +652,14 @@ static bool app_startup(App* app, const AppOptions* options)
     // empty here, never written to. Lists show both; the same name there wins.
     // The copy and the bundled cores (before the catalog first looks) run
     // with PREPARING FILES up when they're slow (app_prepare.h).
-    // shaders: piccolo's own presets + the curated ones. fonts: the HD font, last: the user has no
-    // folder of it (the loop below makes one for the first USER_FOLDER_COUNT only).
+    // shaders: piccolo's own presets + the curated ones.
     constexpr uint32_t USER_FOLDER_COUNT = 3;
-    const char* const shipped_folders[USER_FOLDER_COUNT + 1] = {"layouts", "themes", "shaders", HD_FONT_FOLDER};
+    const char* const shipped_folders[USER_FOLDER_COUNT] = {"layouts", "themes", "shaders"};
     std::string program_folder =
-        app_prepare_files(app, have_paths ? app->paths.cores.c_str() : nullptr, shipped_folders, USER_FOLDER_COUNT + 1);
+        app_prepare_files(app, have_paths ? app->paths.cores.c_str() : nullptr, shipped_folders, USER_FOLDER_COUNT);
     host_fs_forward_slashes(program_folder.data());
-    // The theme's HD font, from the copy that ships with piccolo.
-    ui_toolkit_add_hd_font((program_folder + HD_FONT_FOLDER + "/" + HD_FONT_FILE_NAME).c_str());
+    // The rounded version of the pixel font, for the themes that ask for it.
+    ui_toolkit_add_hd_font();
 
     if (have_paths)
     {
@@ -761,7 +760,9 @@ static bool app_startup(App* app, const AppOptions* options)
     // built in (logged once: the remapper then still works).
     {
         std::string user_table = app->paths.root.empty() ? "" : app->paths.root + "/layouts/pad_pictures.cfg";
-        if ((user_table.empty() || !pad_picture_table_load(&app->files.pad_pictures, user_table.c_str())) &&
+        // (The copy in piccolo's folder is optional: only read when it's there, so its absence logs nothing.)
+        if ((user_table.empty() || !host_fs_exists(user_table.c_str()) ||
+             !pad_picture_table_load(&app->files.pad_pictures, user_table.c_str())) &&
             !pad_picture_table_load(&app->files.pad_pictures, (bundled_layouts + "/pad_pictures.cfg").c_str()))
         {
             host_log(LogLevel::warning, "layouts/pad_pictures.cfg is missing or unreadable: using the built-in pad pictures");

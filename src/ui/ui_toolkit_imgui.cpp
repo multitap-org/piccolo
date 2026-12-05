@@ -23,9 +23,9 @@ RetroUiFont* ui_toolkit_start()
     return pixel_font_imgui_add();
 }
 
-void ui_toolkit_add_hd_font(const char* ttf_path)
+void ui_toolkit_add_hd_font()
 {
-    retro_ui_set_hd_font(hd_font_imgui_add(ttf_path));
+    retro_ui_set_hd_font(hd_font_imgui_add());
 }
 
 void ui_toolkit_set_layout_file(const char* path)
