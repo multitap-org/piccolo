@@ -12,7 +12,6 @@ constexpr uint8_t HELD_RESET = 4;
 static void enter_step(RemapWizard* wizard, uint64_t now_ms)
 {
     wizard->step_ms = now_ms;
-    wizard->waiting = false;
     wizard->wait_release = true;
     wizard->cancel = InputTapHold{};   // (a CANCEL held over counts again once let go)
 }
@@ -94,12 +93,6 @@ void remap_wizard_press(RemapWizard* wizard, InputSystem* input, RemapWizardPres
     {
         case RemapWizardPress::none:
             break;
-        case RemapWizardPress::listen:
-            if (step && wizard->waiting)
-            {
-                enter_step(wizard, now_ms);
-            }
-            break;
         case RemapWizardPress::back:
             if (wizard->stage == RemapWizardStage::done)
             {
@@ -146,8 +139,8 @@ void remap_wizard_press(RemapWizard* wizard, InputSystem* input, RemapWizardPres
     }
 }
 
-// The listening: a control taken, or the time-out (waits for the UI
-// actions), or Escape / the device gone (closes).
+// The listening: a control taken, or the time-out (the step moves on by
+// itself), or Escape / the device gone (closes).
 static void listen(RemapWizard* wizard, InputSystem* input, uint64_t now_ms)
 {
     InputSource source = {};
@@ -162,8 +155,8 @@ static void listen(RemapWizard* wizard, InputSystem* input, uint64_t now_ms)
     {
         if (now_ms - wizard->capture.started_ms > input->settings.press_ms)
         {
-            wizard->waiting = true;   // the time-out
-            wizard->wait_release = true;
+            wizard->answers[wizard->at] = RemapWizardAnswer::skipped;   // nothing came in time: as it was, on
+            next_step(wizard, input, now_ms);
         }
         else
         {
@@ -189,7 +182,7 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
         listen(wizard, input, now_ms);
         return;
     }
-    if (wizard->stage == RemapWizardStage::step && !wizard->waiting)
+    if (wizard->stage == RemapWizardStage::step)
     {
         // The cool-off (the press that got here is still let go), then it listens.
         if (now_ms - wizard->step_ms >= BIND_CAPTURE_COOL_OFF_MS)
@@ -199,7 +192,7 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
         }
         return;
     }
-    // Waiting, or DONE: the controller's own UI actions.
+    // DONE: the controller's own UI actions.
     uint32_t c = wizard->controller;
     bool back = input_controller_action_held(input, c, InputAction::ui_back);
     uint32_t bits = 0;
@@ -227,7 +220,7 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
     }
     else if ((pressed & HELD_ACCEPT) != 0)
     {
-        press = wizard->stage == RemapWizardStage::done ? RemapWizardPress::keep : RemapWizardPress::listen;
+        press = RemapWizardPress::keep;
     }
     else if ((pressed & HELD_ALTERNATE) != 0)
     {
@@ -238,6 +231,11 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
         press = RemapWizardPress::reset;
     }
     remap_wizard_press(wizard, input, press, now_ms);
+}
+
+float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)
+{
+    return remap_wizard_listening(wizard) ? input_capture_hold_progress(input, now_ms) : 0.0f;
 }
 
 uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)

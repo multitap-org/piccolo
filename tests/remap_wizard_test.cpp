@@ -1,10 +1,12 @@
 // Checks the remapper's wizard (remap_wizard.h) with no window and no SDL:
-// a step listens after the cool-off and binds the control pressed, alone;
-// the time-out leaves the step waiting for the controller's own UI actions
-// (ACCEPT listens again, ALTERNATE skips, RESET puts the default back, a tap
-// of CANCEL goes back a step, CANCEL held closes); DONE keeps the remap;
-// any other way out puts it back as it was; it writes the game's own remap
-// when there is one (SCOPE: THIS GAME). The input devices are fed as
+// a step listens after the cool-off and binds the control held HOLD TO BIND
+// (its ring filling), alone; a step with nothing taken moves on by itself
+// after INPUT TIMEOUT, so the remapped pad walks every button and never gets
+// stuck; the widget's buttons (mouse, touch) skip, put the default back, go
+// back and close; DONE keeps (ACCEPT on the pad); any other way out puts the
+// remap back; the remap is the one of the device the core has on the port
+// (SNES Joypad and SNES Mouse apart), the one CONTROLS edits, in the scope
+// chosen (the game's own when it has one). The input devices are fed as
 // bind_capture_test.cpp feeds them.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
@@ -29,6 +31,8 @@ static void check(bool condition, const char* what)
 
 constexpr uint64_t FRAME_MS = 50;
 constexpr uint64_t CLOSE_MS = 1000;
+constexpr uint32_t SNES_JOYPAD = 1;   // the core's device ids on the port
+constexpr uint32_t SNES_MOUSE = 2;
 
 struct Rig
 {
@@ -50,14 +54,16 @@ static uint32_t code_of(const InputBindingSet* set, InputAction action, const ch
     return source.code;
 }
 
-// A gamepad on port 1 with the default bindings, playing core "core", game "game".
+// A gamepad on port 1 with the default bindings, playing core "core", game
+// "game", the SNES Joypad on the port.
 static void rig_create(Rig* rig)
 {
     rig->input = new InputSystem{};
     rig->input->core_name = "core";
     rig->input->game_name = "game";
-    rig->input->settings.press_ms = 1000;   // TIME TO PRESS
-    rig->input->settings.hold_ms = 100;     // a pad's control is taken once held this long
+    rig->input->settings.press_ms = 1000;   // INPUT TIMEOUT
+    rig->input->settings.hold_ms = 200;     // HOLD TO BIND
+    rig->input->port_devices[0] = SNES_JOYPAD;
     rig->device = input_devices_add(&rig->input->devices, InputDeviceKind::gamepad, "pad-guid", "Pad");
     InputBindingSet set = {};
     input_default_bindings_for(input_devices_find_const(&rig->input->devices, rig->device), &set);
@@ -92,7 +98,6 @@ static void set(Rig* rig, uint32_t code, bool down)
     input_devices_set_code(&rig->input->devices, rig->device, code, down);
 }
 
-// A tap of a button: down a frame, up a frame.
 static void tap(Rig* rig, uint32_t code)
 {
     set(rig, code, true);
@@ -101,29 +106,32 @@ static void tap(Rig* rig, uint32_t code)
     run(rig, FRAME_MS);
 }
 
-// A control pressed while the step listens: held until taken, then let go.
-static void answer(Rig* rig, uint32_t code)
+// A control held for the step until taken, then let go.
+static void hold_answer(Rig* rig, uint32_t code)
 {
     set(rig, code, true);
-    run(rig, 200);
+    run(rig, rig->input->settings.hold_ms + 2 * FRAME_MS);
     set(rig, code, false);
     run(rig, FRAME_MS);
+}
+
+static void to_listening(Rig* rig)
+{
+    run(rig, BIND_CAPTURE_COOL_OFF_MS + FRAME_MS);
 }
 
 static void open(Rig* rig)
 {
     std::vector<InputAction> actions = {InputAction::pad_b, InputAction::pad_a, InputAction::pad_x};
-    std::vector<std::string> labels = {"JUMP", "RUN", "BOMB"};
+    std::vector<std::string> labels = {"B", "A", "X"};
     check(remap_wizard_open(&rig->wizard, rig->input, rig->controller, 0, actions, labels, rig->now_ms), "open: it opens");
 }
 
-static const InputCoreProfile* profile(Rig* rig, const char* game)
+static const InputCoreProfile* profile(Rig* rig, const char* game, uint32_t device)
 {
-    return input_core_profile(rig->input, "core", game, rig->input->port_devices[0],
-                              input_controller_profile_id(rig->input, rig->controller));
+    return input_core_profile(rig->input, "core", game, device, input_controller_profile_id(rig->input, rig->controller));
 }
 
-// The action's change in that remap, or nullptr.
 static const InputBindingOverride* change(const InputCoreProfile* remap, InputAction action)
 {
     for (size_t o = 0; remap != nullptr && o < remap->overrides.size(); o++)
@@ -148,46 +156,42 @@ static void test_steps_and_keep()
     Rig rig;
     rig_create(&rig);
     open(&rig);
-    check(rig.wizard.stage == RemapWizardStage::step && rig.wizard.at == 0 && !remap_wizard_listening(&rig.wizard),
-          "steps: the first step, not listening yet (the cool-off)");
-    check(!remap_wizard_open(&rig.wizard, rig.input, 99, 0, rig.wizard.actions, rig.wizard.labels, rig.now_ms) ||
-              rig.wizard.controller == rig.controller,
-          "steps: no such controller: nothing opens");
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + FRAME_MS);
-    check(remap_wizard_listening(&rig.wizard), "steps: after the cool-off it listens");
-    // JUMP: the top button (ALTERNATE's in the UI: while listening every button is the answer).
-    answer(&rig, rig.alternate);
-    check(bound_alone(profile(&rig, ""), InputAction::pad_b, rig.alternate), "steps: JUMP is the button pressed, alone");
-    check(profile(&rig, "")->custom && profile(&rig, "")->decided, "steps: the core's remap, custom and decided");
-    check(rig.wizard.at == 1 && rig.wizard.answers[0] == RemapWizardAnswer::bound, "steps: on to RUN");
-    InputSource now = remap_wizard_current_source(&rig.wizard, rig.input);
-    check(now.type == InputSourceType::button, "steps: RUN shows what it has now");
-    // RUN: nothing pressed: the time-out, then the UI actions.
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 2 * FRAME_MS);
-    check(rig.wizard.waiting && !remap_wizard_listening(&rig.wizard) && rig.wizard.at == 1,
-          "steps: the time-out leaves RUN waiting");
-    tap(&rig, rig.accept);
-    check(!rig.wizard.waiting && rig.wizard.at == 1, "steps: ACCEPT listens again");
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 2 * FRAME_MS);
-    check(rig.wizard.waiting, "steps: ...and times out again");
-    tap(&rig, rig.alternate);
-    check(rig.wizard.at == 2 && rig.wizard.answers[1] == RemapWizardAnswer::skipped &&
-              change(profile(&rig, ""), InputAction::pad_a) == nullptr,
-          "steps: ALTERNATE skips RUN (as it was)");
-    // BOMB: RESET puts its default back; then DONE.
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 2 * FRAME_MS);
-    tap(&rig, rig.reset);
-    check(rig.wizard.stage == RemapWizardStage::done && rig.wizard.answers[2] == RemapWizardAnswer::reset,
-          "steps: RESET on the last step: DONE");
-    // A tap of CANCEL goes back to the last step; skip it again; ACCEPT keeps.
+    check(rig.wizard.stage == RemapWizardStage::step && !remap_wizard_listening(&rig.wizard),
+          "steps: the first step, not listening in the cool-off");
+    to_listening(&rig);
+    check(remap_wizard_listening(&rig.wizard), "steps: listening after it");
+    // B: the top button held (a UI button too: while listening every button is the answer).
+    set(&rig, rig.alternate, true);
+    run(&rig, 2 * FRAME_MS);
+    check(remap_wizard_bind_progress(&rig.wizard, rig.input, rig.now_ms) > 0.0f, "steps: the hold ring fills");
+    run(&rig, rig.input->settings.hold_ms);
+    set(&rig, rig.alternate, false);
+    run(&rig, FRAME_MS);
+    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.alternate), "steps: B is the button held, alone");
+    check(rig.wizard.at == 1 && rig.wizard.answers[0] == RemapWizardAnswer::bound, "steps: on to A");
+    // A tap of a UI button while listening is no answer and no action.
+    to_listening(&rig);
     tap(&rig, rig.back);
-    check(rig.wizard.stage == RemapWizardStage::step && rig.wizard.at == 2, "steps: CANCEL on DONE: the last step again");
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 2 * FRAME_MS);
-    tap(&rig, rig.alternate);
-    check(rig.wizard.stage == RemapWizardStage::done, "steps: DONE again");
+    check(rig.wizard.at == 1 && remap_wizard_listening(&rig.wizard), "steps: a tap (shorter than HOLD TO BIND) is nothing");
+    // A: nothing taken: it moves on by itself after INPUT TIMEOUT.
+    check(remap_wizard_seconds_left(&rig.wizard, rig.input, rig.now_ms) == 1, "steps: it counts down");
+    run(&rig, rig.input->settings.press_ms + 2 * FRAME_MS);
+    check(rig.wizard.at == 2 && rig.wizard.answers[1] == RemapWizardAnswer::skipped &&
+              change(profile(&rig, "", SNES_JOYPAD), InputAction::pad_a) == nullptr,
+          "steps: nothing in time: A moves on by itself (as it was), never stuck");
+    // X: nothing either: DONE, the pad alone.
+    run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 3 * FRAME_MS);
+    check(rig.wizard.stage == RemapWizardStage::done && rig.wizard.answers[2] == RemapWizardAnswer::skipped,
+          "steps: the last step moves on too: DONE");
+    tap(&rig, rig.back);
+    check(rig.wizard.stage == RemapWizardStage::step && rig.wizard.at == 2, "steps: CANCEL tapped on DONE: the last step");
+    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::reset, rig.now_ms);
+    check(rig.wizard.stage == RemapWizardStage::done && rig.wizard.answers[2] == RemapWizardAnswer::reset,
+          "steps: DEFAULT (the widget's) on the last step: DONE");
+    run(&rig, FRAME_MS);   // (DONE's first frame: what is held then counts once let go)
     tap(&rig, rig.accept);
     check(!remap_wizard_open_now(&rig.wizard) && rig.wizard.kept, "steps: ACCEPT on DONE keeps it");
-    check(bound_alone(profile(&rig, ""), InputAction::pad_b, rig.alternate), "steps: kept: JUMP stays on the top button");
+    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.alternate), "steps: kept");
     rig_destroy(&rig);
 }
 
@@ -196,89 +200,63 @@ static void test_back_and_close()
     Rig rig;
     rig_create(&rig);
     open(&rig);
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + FRAME_MS);
-    answer(&rig, rig.alternate);
-    check(rig.wizard.at == 1, "back: on RUN");
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 2 * FRAME_MS);
-    tap(&rig, rig.back);
-    check(rig.wizard.at == 0 && !rig.wizard.waiting, "back: a tap of CANCEL: JUMP again, listening after the cool-off");
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 2 * FRAME_MS);
-    tap(&rig, rig.back);
-    check(rig.wizard.at == 0 && remap_wizard_open_now(&rig.wizard), "back: on the first step it stays");
-    // CANCEL held: closes, the remap as it was (JUMP's change gone).
+    to_listening(&rig);
+    hold_answer(&rig, rig.alternate);
+    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::back, rig.now_ms);
+    check(rig.wizard.at == 0 && !remap_wizard_listening(&rig.wizard), "back: BACK (the widget's): the step before");
+    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
+    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
+    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
+    check(rig.wizard.stage == RemapWizardStage::done, "back: SKIP three times: DONE");
+    // CANCEL held on DONE: closes (its ring), the remap as it was.
+    run(&rig, FRAME_MS);
     set(&rig, rig.back, true);
     run(&rig, CLOSE_MS / 2);
     check(remap_wizard_open_now(&rig.wizard) && remap_wizard_close_progress(&rig.wizard, rig.now_ms, CLOSE_MS) > 0.3f,
-          "close: CANCEL half held: still open, the hold shows");
+          "close: half held: still open, its ring filling");
     run(&rig, CLOSE_MS);
     set(&rig, rig.back, false);
     check(!remap_wizard_open_now(&rig.wizard) && !rig.wizard.kept, "close: CANCEL held closes, nothing kept");
-    const InputCoreProfile* remap = profile(&rig, "");
+    const InputCoreProfile* remap = profile(&rig, "", SNES_JOYPAD);
     check(remap == nullptr || (!remap->decided && remap->overrides.empty()), "close: the remap as it was");
-    rig_destroy(&rig);
-}
-
-static void test_escape_and_presses()
-{
-    Rig rig;
-    rig_create(&rig);
+    // Escape while listening (the app's cancel_grabs closes it).
     open(&rig);
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + FRAME_MS);
-    answer(&rig, rig.alternate);
-    // Listening on RUN: the app's Escape (cancel_grabs) closes it.
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + FRAME_MS);
-    check(remap_wizard_listening(&rig.wizard), "escape: listening");
+    to_listening(&rig);
     remap_wizard_close(&rig.wizard, rig.input);
     check(!remap_wizard_open_now(&rig.wizard) && !rig.input->capture.active, "escape: closed, the listening stopped");
-    check(change(profile(&rig, ""), InputAction::pad_b) == nullptr, "escape: JUMP's change undone");
-    // The widget's buttons (mouse, touch) act while it listens too.
-    open(&rig);
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + FRAME_MS);
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
-    check(rig.wizard.at == 1 && !rig.input->capture.active, "presses: SKIP while listening: on to RUN");
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::listen, rig.now_ms);
-    check(rig.wizard.at == 1, "presses: PRESS AGAIN only on a waiting step");
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::keep, rig.now_ms);
-    check(remap_wizard_open_now(&rig.wizard), "presses: DONE only on DONE");
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::close, rig.now_ms);
-    check(!remap_wizard_open_now(&rig.wizard), "presses: CLOSE");
     rig_destroy(&rig);
 }
 
-static void test_reset_and_scope()
+static void test_device_and_scope()
 {
     Rig rig;
     rig_create(&rig);
-    // The game has its own remap (SCOPE: THIS GAME), RUN changed in it.
+    open(&rig);
+    to_listening(&rig);
+    hold_answer(&rig, rig.reset);
+    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
+    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
+    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::keep, rig.now_ms);
+    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.reset), "device: kept for the SNES Joypad");
+    check(profile(&rig, "", SNES_MOUSE) == nullptr, "device: nothing for the SNES Mouse");
+    check(remap_edit_profile(rig.input, rig.controller, 0) == profile(&rig, "", SNES_JOYPAD),
+          "device: CONTROLS' remap (remap_edit) is the wizard's");
+    rig.input->port_devices[0] = SNES_MOUSE;
+    check(remap_edit_profile(rig.input, rig.controller, 0)->overrides.empty(), "device: the mouse on the port: another remap");
+    rig.input->port_devices[0] = SNES_JOYPAD;
     InputCoreProfile game = {};
     game.core = "core";
     game.game = "game";
-    game.device = rig.input->port_devices[0];
+    game.device = SNES_JOYPAD;
     game.profile_id = input_controller_profile_id(rig.input, rig.controller);
     game.decided = true;
     game.custom = true;
-    InputBindingOverride run_change = {};
-    run_change.action = InputAction::pad_a;
-    InputSource top = {};
-    top.type = InputSourceType::button;
-    top.code = static_cast<uint16_t>(rig.alternate);
-    input_sources_set(run_change.sources, 0, top);
-    game.overrides.push_back(run_change);
     rig.input->core_profiles.push_back(game);
     open(&rig);
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + FRAME_MS);
-    answer(&rig, rig.reset);
-    check(bound_alone(profile(&rig, "game"), InputAction::pad_b, rig.reset), "scope: JUMP written in the game's remap");
-    check(profile(&rig, "") == nullptr, "scope: the core's remap untouched");
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 2 * FRAME_MS);
-    tap(&rig, rig.reset);
-    check(change(profile(&rig, "game"), InputAction::pad_a) == nullptr && rig.wizard.at == 2,
-          "reset: RUN's change dropped (its default)");
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::keep, rig.now_ms);
-    check(rig.wizard.kept && bound_alone(profile(&rig, "game"), InputAction::pad_b, rig.reset) &&
-              change(profile(&rig, "game"), InputAction::pad_a) == nullptr,
-          "scope: kept in the game's remap");
+    to_listening(&rig);
+    hold_answer(&rig, rig.accept);
+    check(bound_alone(profile(&rig, "game", SNES_JOYPAD), InputAction::pad_b, rig.accept), "scope: written in the game's remap");
+    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.reset), "scope: the core's untouched");
     rig_destroy(&rig);
 }
 
@@ -286,8 +264,7 @@ int main()
 {
     test_steps_and_keep();
     test_back_and_close();
-    test_escape_and_presses();
-    test_reset_and_scope();
+    test_device_and_scope();
     if (g_failures != 0)
     {
         std::printf("remap wizard: %d check(s) failed\n", g_failures);

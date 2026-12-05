@@ -44,7 +44,8 @@ struct RemapWizardWidgetState
     char                alternate[REMAP_WIZARD_NAME_MAX] = {};
     char                reset[REMAP_WIZARD_NAME_MAX] = {};
     bool                game_scope = false;     // the remap is the game's own (SCOPE: THIS GAME)
-    uint64_t            seconds_left = 0;
+    uint64_t            seconds_left = 0;       // to the step moving on by itself
+    float               bind_progress = 0.0f;   // the control held for the step: how far to taken (its ring)
     float               close_progress = 0.0f;  // CANCEL held: how far
 };
 
