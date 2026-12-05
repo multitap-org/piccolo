@@ -3,7 +3,37 @@
 #include "input_devices.h"
 #include "remap_edit.h"
 
-bool remapper_open(Remapper* remapper, const InputSystem* input, uint32_t controller, uint32_t port)
+static RemapperPlace* place_of(Remapper* remapper, uint32_t controller, uint32_t port)
+{
+    for (size_t i = 0; i < remapper->places.size(); i++)
+    {
+        if (remapper->places[i].controller == controller && remapper->places[i].port == port)
+        {
+            return &remapper->places[i];
+        }
+    }
+    return nullptr;
+}
+
+// Where it is now, kept for its controller and port (REMAP ALL: the menu).
+static void keep_place(Remapper* remapper)
+{
+    RemapperPlace* place = place_of(remapper, remapper->controller, remapper->port);
+    if (place == nullptr)
+    {
+        remapper->places.push_back(RemapperPlace{});
+        place = &remapper->places.back();
+    }
+    place->controller = remapper->controller;
+    place->port = remapper->port;
+    place->device = remapper->device;
+    place->page = remapper->page == RemapperPage::wizard ? RemapperPage::menu : remapper->page;
+    place->edit_tab = remapper->edit_tab;
+    place->focused = remapper->focused;
+    place->draft = remapper->draft;
+}
+
+bool remapper_open(Remapper* remapper, const InputSystem* input, uint32_t controller, uint32_t port, unsigned device)
 {
     if (controller >= input->controllers.size() || port >= INPUT_PORT_COUNT)
     {
@@ -12,8 +42,47 @@ bool remapper_open(Remapper* remapper, const InputSystem* input, uint32_t contro
     remapper->page = RemapperPage::menu;
     remapper->controller = controller;
     remapper->port = port;
+    remapper->device = device;
     remapper->wizard = RemapWizard{};
+    remapper->edit_tab = 0;
+    remapper->select_tab = false;
+    remapper->focused = RemapperItem::remap_all;
+    remapper->draft = RemapperDraft{};
+    remapper->restored = false;
+    const RemapperPlace* place = place_of(remapper, controller, port);
+    if (place != nullptr && place->device == device)
+    {
+        remapper->page = place->page;
+        remapper->edit_tab = place->edit_tab;
+        remapper->select_tab = true;
+        remapper->focused = place->focused;
+        remapper->draft = place->draft;
+        remapper->restored = true;
+    }
     return true;
+}
+
+void remapper_forget_places(Remapper* remapper)
+{
+    remapper->places.clear();
+}
+
+void remapper_device_changed(Remapper* remapper, unsigned device)
+{
+    if (device == remapper->device)
+    {
+        return;
+    }
+    for (size_t i = 0; i < remapper->places.size(); i++)
+    {
+        if (remapper->places[i].controller == remapper->controller && remapper->places[i].port == remapper->port)
+        {
+            remapper->places.erase(remapper->places.begin() + static_cast<long>(i));
+            break;
+        }
+    }
+    remapper->device = device;
+    remapper->draft = RemapperDraft{};
 }
 
 bool remapper_open_now(const Remapper* remapper)
@@ -23,6 +92,10 @@ bool remapper_open_now(const Remapper* remapper)
 
 void remapper_close(Remapper* remapper, InputSystem* input)
 {
+    if (remapper->page != RemapperPage::closed)
+    {
+        keep_place(remapper);   // reopening goes back here
+    }
     remap_wizard_close(&remapper->wizard, input);
     remapper->dirty = remapper->dirty || remapper->wizard.changed;
     remapper->wizard.changed = false;
@@ -161,4 +234,17 @@ void remapper_update(Remapper* remapper, InputSystem* input, uint64_t now_ms, ui
     {
         remapper->page = RemapperPage::menu;   // no summary: EDIT MAPPING shows it
     }
+}
+
+RemapperEventRule remapper_controller_event(const Remapper* remapper, bool game_running, uint32_t controller)
+{
+    RemapperEventRule rule;
+    if (remapper_open_now(remapper) && controller != remapper->controller)
+    {
+        rule.card = false;   // another controller is being mapped
+        rule.may_open = false;
+        return rule;
+    }
+    rule.may_open = !game_running && !remapper_open_now(remapper);
+    return rule;
 }

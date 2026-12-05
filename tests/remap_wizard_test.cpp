@@ -76,7 +76,7 @@ static void rig_create(Rig* rig)
     rig->back = code_of(&set, InputAction::ui_back, "rig: CANCEL is a button");
     rig->alternate = code_of(&set, InputAction::ui_alternate, "rig: ALTERNATE is a button");
     rig->reset = code_of(&set, InputAction::ui_reset, "rig: RESET is a button");
-    check(remapper_open(&rig->remapper, rig->input, rig->controller, 0), "rig: the remapper opens");
+    check(remapper_open(&rig->remapper, rig->input, rig->controller, 0, SNES_JOYPAD), "rig: the remapper opens");
     std::vector<InputAction> actions = {InputAction::pad_b, InputAction::pad_a, InputAction::pad_x};
     std::vector<std::string> labels = {"B", "A", "X"};
     remapper_set_controls(&rig->remapper, actions, labels);
@@ -297,6 +297,79 @@ static void test_turbo()
     rig_destroy(&rig);
 }
 
+static void test_place()
+{
+    Rig rig;
+    rig_create(&rig);
+    check(!rig.remapper.restored, "place: the first time, the menu");
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::edit_mapping, rig.now_ms);
+    rig.remapper.edit_tab = 2;   // COMBOS
+    rig.remapper.focused = RemapperItem::edit_mapping;
+    remapper_close(&rig.remapper, rig.input);
+    check(remapper_open(&rig.remapper, rig.input, rig.controller, 0, SNES_JOYPAD) && rig.remapper.restored &&
+              rig.remapper.page == RemapperPage::edit && rig.remapper.edit_tab == 2 && rig.remapper.select_tab &&
+              rig.remapper.focused == RemapperItem::edit_mapping,
+          "place: reopened where it was (EDIT MAPPING, COMBOS)");
+    // A creator with work not saved: its draft comes back.
+    remapper_back(&rig.remapper, rig.input);
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::macro_creator, rig.now_ms);
+    rig.remapper.draft.macro_editing = true;
+    rig.remapper.draft.macro_name = "HADOUKEN";
+    InputMacroStep down = {};
+    down.buttons = 1u << 5;
+    rig.remapper.draft.macro_steps.push_back(down);
+    remapper_close(&rig.remapper, rig.input);
+    remapper_open(&rig.remapper, rig.input, rig.controller, 0, SNES_JOYPAD);
+    check(rig.remapper.page == RemapperPage::macro && rig.remapper.draft.macro_editing && rig.remapper.draft.macro_name == "HADOUKEN" &&
+              rig.remapper.draft.macro_steps.size() == 1,
+          "place: MACRO CREATOR again, its draft kept");
+    // REMAP ALL isn't resumed: its place is the menu.
+    remapper_back(&rig.remapper, rig.input);
+    rig.remapper.draft = RemapperDraft{};
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::remap_all, rig.now_ms);
+    remapper_close(&rig.remapper, rig.input);
+    remapper_open(&rig.remapper, rig.input, rig.controller, 0, SNES_JOYPAD);
+    check(rig.remapper.page == RemapperPage::menu && rig.remapper.wizard.stage == RemapWizardStage::closed,
+          "place: REMAP ALL closed ends it (the menu again)");
+    // Another port or another CORE DEVICE: nothing kept for it.
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::edit_mapping, rig.now_ms);
+    remapper_close(&rig.remapper, rig.input);
+    remapper_open(&rig.remapper, rig.input, rig.controller, 1, SNES_JOYPAD);
+    check(!rig.remapper.restored && rig.remapper.page == RemapperPage::menu, "place: per controller and port");
+    remapper_close(&rig.remapper, rig.input);
+    remapper_open(&rig.remapper, rig.input, rig.controller, 0, SNES_MOUSE);
+    check(!rig.remapper.restored, "place: not for another CORE DEVICE");
+    remapper_close(&rig.remapper, rig.input);
+    remapper_open(&rig.remapper, rig.input, rig.controller, 0, SNES_JOYPAD);
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::edit_mapping, rig.now_ms);
+    remapper_device_changed(&rig.remapper, SNES_MOUSE);
+    remapper_close(&rig.remapper, rig.input);
+    remapper_open(&rig.remapper, rig.input, rig.controller, 0, SNES_MOUSE);
+    check(rig.remapper.restored && rig.remapper.page == RemapperPage::edit, "place: CORE DEVICE changed while open: kept for the new one");
+    remapper_close(&rig.remapper, rig.input);
+    remapper_forget_places(&rig.remapper);
+    remapper_open(&rig.remapper, rig.input, rig.controller, 0, SNES_MOUSE);
+    check(!rig.remapper.restored, "place: the game closed: forgotten");
+    rig_destroy(&rig);
+}
+
+static void test_controller_events()
+{
+    Rig rig;
+    rig_create(&rig);
+    // The remapper open on port 1's pad: another controller's events are ignored, no card.
+    RemapperEventRule other = remapper_controller_event(&rig.remapper, true, rig.controller + 1);
+    check(!other.card && !other.may_open, "events: remapper open: another controller: no card, nothing opens");
+    RemapperEventRule own = remapper_controller_event(&rig.remapper, true, rig.controller);
+    check(own.card && !own.may_open, "events: the remapped controller: its card, nothing opens");
+    remapper_close(&rig.remapper, rig.input);
+    RemapperEventRule playing = remapper_controller_event(&rig.remapper, true, rig.controller + 1);
+    check(playing.card && !playing.may_open, "events: during a game only the card (a saved place opens nothing)");
+    RemapperEventRule menus = remapper_controller_event(&rig.remapper, false, rig.controller + 1);
+    check(menus.card && menus.may_open, "events: no game: as before");
+    rig_destroy(&rig);
+}
+
 int main()
 {
     test_menu_flow();
@@ -304,6 +377,8 @@ int main()
     test_other_controller();
     test_scope_device_reset();
     test_turbo();
+    test_place();
+    test_controller_events();
     if (g_failures != 0)
     {
         std::printf("remap wizard: %d check(s) failed\n", g_failures);

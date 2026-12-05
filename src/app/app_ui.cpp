@@ -397,7 +397,7 @@ static void remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_
     if (action->set_device)
     {
         app_remapper_controls(app);   // the new device's buttons
-        config->remap_port = remapper->port;
+        remapper_device_changed(remapper, app->session.host->port_devices[remapper->port]);   // (its place goes)
     }
     if (request == CoreConfigRequest::remap_wizard && remapper->page == RemapperPage::edit)
     {
@@ -409,6 +409,7 @@ static void remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_
     {
         remapper->page = RemapperPage::menu;
     }
+    app_remapper_keep_draft(app);   // (however it closes, the creators' work is kept)
     if (action->close)
     {
         app_close(app, UiLayer::remapper);

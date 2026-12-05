@@ -558,11 +558,41 @@ void app_remapper_controls(App* app)
 // HOLD START TO REMAP's REMAP, CONTROLS' BIND ALL with `remap_all`, MENU >
 // DEBUG), over what is up. Its EDIT MAPPING and creators run on its own
 // CONTROLS instance, open on that controller's remap.
+// The creators' draft, from the remapper's CONTROLS instance (every frame:
+// it's kept however the widget closes) and back into it (reopened).
+void app_remapper_keep_draft(App* app)
+{
+    const CoreConfigWindow* config = &app->input_state.remapper_config;
+    RemapperDraft* draft = &app->input_state.remapper.draft;
+    draft->combo_editing = config->combo_editing;
+    draft->combo_id = config->combo_edit_id;
+    draft->combo_name = config->combo_edit_name;
+    draft->combo_buttons = config->combo_edit_buttons;
+    draft->macro_editing = config->macro_editing;
+    draft->macro_id = config->macro_edit_id;
+    draft->macro_name = config->macro_edit_name;
+    draft->macro_steps = config->macro_edit_steps;
+    draft->macro_repeat = config->macro_edit_repeat;
+}
+
+static void put_back_draft(CoreConfigWindow* config, const RemapperDraft* draft)
+{
+    config->combo_editing = draft->combo_editing;
+    config->combo_edit_id = draft->combo_id;
+    std::snprintf(config->combo_edit_name, sizeof(config->combo_edit_name), "%s", draft->combo_name.c_str());
+    config->combo_edit_buttons = draft->combo_buttons;
+    config->macro_editing = draft->macro_editing;
+    config->macro_edit_id = draft->macro_id;
+    std::snprintf(config->macro_edit_name, sizeof(config->macro_edit_name), "%s", draft->macro_name.c_str());
+    config->macro_edit_steps = draft->macro_steps;
+    config->macro_edit_repeat = draft->macro_repeat;
+}
+
 void app_open_remapper(App* app, uint32_t port, uint32_t controller, bool remap_all)
 {
     Remapper* remapper = &app->input_state.remapper;
     if (!game_running(app) || app->session.host == nullptr || port >= INPUT_PORT_COUNT ||
-        !remapper_open(remapper, &app->input, controller, port))
+        !remapper_open(remapper, &app->input, controller, port, app->session.host->port_devices[port]))
     {
         return;
     }
@@ -574,8 +604,16 @@ void app_open_remapper(App* app, uint32_t port, uint32_t controller, bool remap_
     config->remap = true;
     config->remap_port = port;
     config->remap_controller = controller;
+    // Where it was (Andrés, 2026-12-04): its page, tab, and a creator's draft.
+    put_back_draft(config, &remapper->draft);
+    if ((remapper->page == RemapperPage::combo && !config->combo_editing) ||
+        (remapper->page == RemapperPage::macro && !config->macro_editing))
+    {
+        remapper->page = RemapperPage::menu;   // (its editor closed meanwhile: nothing to go back to)
+    }
     if (remap_all)
     {
+        remapper->page = RemapperPage::menu;
         remapper_choose(remapper, &app->input, RemapperItem::remap_all, SDL_GetTicks());
     }
     SDL_Log("Remapper: %s on port %u", input_controller_label(&app->input, controller).c_str(), port + 1);

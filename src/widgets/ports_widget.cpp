@@ -161,7 +161,7 @@ static void rebuild(PortsViewColumn* column, const InputSystem* input, const Inp
 static void rebuild_staged(PortsWidget* widget, const InputSystem* input, const InputNet* net);
 
 void ports_widget_update(PortsWidget* widget, const InputSystem* input, const InputNet* net, const InputFrame* frame,
-                         uint32_t port_count, uint64_t now_ms)
+                         uint32_t port_count, bool quiet, uint64_t now_ms)
 {
     PortsView* view = &widget->view;
     if (port_count == 0)
@@ -252,7 +252,7 @@ void ports_widget_update(PortsWidget* widget, const InputSystem* input, const In
         changed[frame->left_port] = true;
         any = true;
     }
-    if (any && !widget->open)
+    if (any && !widget->open && !quiet)
     {
         ports_view_pop(view, changed, now_ms);
     }

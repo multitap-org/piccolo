@@ -400,7 +400,11 @@ static void offer_mapping(App* app, const InputFrame* frame)
 {
     MapWindow* map = &app->input_state.map_window;
     uint64_t now = SDL_GetTicks();
-    if (!map_window_open_now(map))
+    // During a game, or with the remapper open, a controller's arrival opens
+    // nothing (Andrés, 2026-12-04: only the card); an unknown one is offered
+    // once the game is over.
+    bool may_offer = remapper_controller_event(&app->input_state.remapper, game_running(app), UINT32_MAX).may_open;
+    if (may_offer && !map_window_open_now(map))
     {
         for (size_t u = 0; u < app->input_state.input_sdl.unmapped.size(); u++)
         {
@@ -418,7 +422,7 @@ static void offer_mapping(App* app, const InputFrame* frame)
             }
         }
     }
-    if (!map_window_open_now(map) && frame->joined_controller >= 0)
+    if (may_offer && !map_window_open_now(map) && frame->joined_controller >= 0)
     {
         uint32_t device_id = app->input.controllers[static_cast<size_t>(frame->joined_controller)].device_id;
         const InputDevice* device = input_devices_find_const(&app->input.devices, device_id);
@@ -1071,11 +1075,15 @@ void app_update_input(App* app)
         // does it pause (the setting) and CONTROLS (the ports' board) open,
         // where a controller joins again (Andrés, testing round 3; no message).
         // (ui_derive's CONTROLLERS cause; it lifts by itself when one is back.)
+        // During a game only the card (Andrés, 2026-12-04): PORT MANAGER no
+        // longer opens by itself; the pause (the setting) stays.
+        RemapperEventRule rule = remapper_controller_event(&app->input_state.remapper, game_running(app),
+                                                           static_cast<uint32_t>(frame.left_controller));
         if (game_running(app) && settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT) &&
             app->game.played_with_gamepad && !gamepad_on_a_port(app))
         {
             SDL_Log("Paused: the last gamepad playing went away");
-            if (ui_top(&app->ui) == UiLayer::none && app->input_state.ports_widget.port_count > 0)
+            if (rule.may_open && ui_top(&app->ui) == UiLayer::none && app->input_state.ports_widget.port_count > 0)
             {
                 app_open_widget(app, UiLayer::ports);
             }
@@ -1093,7 +1101,9 @@ void app_update_input(App* app)
     // makes the tabs rise too, as in a game (Andrés: that's what shows a join).
     uint32_t shown_ports = game_running(app) ? piccolo_settings_ports(&app->settings, app->session.host->input_info.port_count)
                                              : piccolo_settings_ports(&app->settings, 0);
-    ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, SDL_GetTicks());
+    // (While the remapper is open, other controllers' joins and leaves show no card.)
+    bool quiet = remapper_open_now(&app->input_state.remapper);
+    ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
     // opens the remapper widget for that controller (Andrés, 2026-12-02).
     RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),

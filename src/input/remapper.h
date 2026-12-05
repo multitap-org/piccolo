@@ -52,6 +52,36 @@ enum class RemapperItem
     count,
 };
 
+// A creator's work not saved yet (Andrés, 2026-12-04: it reopens as a draft).
+struct RemapperDraft
+{
+    bool                        combo_editing = false;
+    std::string                 combo_id;      // "" = a new one
+    std::string                 combo_name;
+    uint16_t                    combo_buttons = 0;
+    bool                        macro_editing = false;
+    std::string                 macro_id;
+    std::string                 macro_name;
+    std::vector<InputMacroStep> macro_steps;
+    bool                        macro_repeat = false;
+};
+
+// Where the widget was for a controller on a port (Andrés, 2026-12-04:
+// "entrar por todo el menú para llegar a un combo o macro es una pesadilla si
+// sólo salí a probar"): reopening goes back there. For the session; gone
+// when the game closes, and not used for another CORE DEVICE. REMAP ALL
+// isn't resumed: its place is the menu.
+struct RemapperPlace
+{
+    uint32_t      controller = 0;
+    uint32_t      port = 0;
+    unsigned      device = 0;   // the core's device on the port then
+    RemapperPage  page = RemapperPage::menu;
+    uint32_t      edit_tab = 0;
+    RemapperItem  focused = RemapperItem::remap_all;
+    RemapperDraft draft;
+};
+
 struct Remapper
 {
     RemapperPage page = RemapperPage::closed;
@@ -67,10 +97,22 @@ struct Remapper
     uint32_t     edit_tab = 0;
     bool         select_tab = false;
     RemapperItem focused = RemapperItem::remap_all;
+    // The places kept (one per controller and port), the core's device on the
+    // port now, and the creators' draft (the app keeps it in step with its
+    // CONTROLS instance).
+    std::vector<RemapperPlace> places;
+    unsigned      device = 0;
+    RemapperDraft draft;
+    bool          restored = false;   // opened where it was (the app puts the draft back in its editors)
 };
 
-// Opens on the menu. False: no such controller or port.
-bool remapper_open(Remapper* remapper, const InputSystem* input, uint32_t controller, uint32_t port);
+// Opens where it was for that controller, port and core device (`device`),
+// else on the menu (`restored` says which). False: no such controller or port.
+bool remapper_open(Remapper* remapper, const InputSystem* input, uint32_t controller, uint32_t port, unsigned device);
+// The game closed: every place is forgotten.
+void remapper_forget_places(Remapper* remapper);
+// CORE DEVICE changed while open: the place kept for the old one goes.
+void remapper_device_changed(Remapper* remapper, unsigned device);
 bool remapper_open_now(const Remapper* remapper);
 // Closes from any page (Escape, BACK, CANCEL held, the controller gone).
 void remapper_close(Remapper* remapper, InputSystem* input);
@@ -94,6 +136,18 @@ void remapper_set_scope(Remapper* remapper, InputSystem* input, bool game);
 // CORE DEVICE's row among the core's devices for the port (`ids`, `count`):
 // the one the core has now (`current`), else `count`.
 uint32_t remapper_device_index(const uint32_t* ids, uint32_t count, uint32_t current);
+
+// A controller connecting, disconnecting or changing (Andrés, 2026-12-04):
+// during a game only the small card (the ports' tabs rise), nothing opens
+// (not PORT MANAGER, not MAP CONTROLLER's offer, not the remapper); while the
+// remapper is open another controller's events are ignored, no card either
+// (one controller is being mapped). Without a game, as before.
+struct RemapperEventRule
+{
+    bool card = true;        // the ports' tabs may rise
+    bool may_open = true;    // something may open for it (PORT MANAGER, MAP CONTROLLER's offer)
+};
+RemapperEventRule remapper_controller_event(const Remapper* remapper, bool game_running, uint32_t controller);
 
 // Every frame after input_update: the wizard (its end and INTRO's BACK: the
 // menu; CANCEL held: closed), and the controller gone (closed).

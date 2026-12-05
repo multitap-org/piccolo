@@ -143,6 +143,7 @@ void app_game_ended(App* app)
     drop_undos(app);
     remove_running_marker(app);   // a proper end
     update_settings_context(app);
+    remapper_forget_places(&app->input_state.remapper);   // (where the remapper was: for this game only)
     ui_game_stopped(&app->ui);
     ui_follow_changes(app);
 }

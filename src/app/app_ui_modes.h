@@ -49,6 +49,8 @@ void app_open_core_config(App* app, uint32_t port, uint32_t controller);
 void app_open_remapper(App* app, uint32_t port, uint32_t controller, bool remap_all);
 // The controls of the core's device on the remapper's port (again when CORE DEVICE changes).
 void app_remapper_controls(App* app);
+// The creators' draft kept in step with the remapper's CONTROLS instance (every frame).
+void app_remapper_keep_draft(App* app);
 
 // Once per loop: following what opened and closed
 void ui_sync_windows(App* app);

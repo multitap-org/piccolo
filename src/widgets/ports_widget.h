@@ -63,8 +63,10 @@ struct PortsWidget
 // Every frame, after input_update. `port_count` 0 = none shown (piccolo gives
 // its PORTS setting without a game, so a join at the menu shows). `net` may be
 // nullptr: its pads are the ones with ping bars.
+// `quiet`: who is where is followed but the tabs don't rise (the remapper is
+// open: another controller's events show no card).
 void ports_widget_update(PortsWidget* widget, const InputSystem* input, const InputNet* net, const InputFrame* frame,
-                         uint32_t port_count, uint64_t now_ms);
+                         uint32_t port_count, bool quiet, uint64_t now_ms);
 
 // The tabs or DEVICES show: the frontend keeps the pings fresh then.
 bool ports_widget_showing(const PortsWidget* widget);
