@@ -114,8 +114,10 @@ static void draw_step(const RemapWizard* wizard, const RemapWizardWidgetState* s
     const char* label = wizard->labels[wizard->at].c_str();
     bool listening = remap_wizard_listening(wizard);
     char text[256] = {};
+    // STEP 3 / 12 alone: the instruction under the drawing names the button
+    // (Andrés: the same information three times was too much).
     std::snprintf(text, sizeof(text), piccolo_text(strings, Str::remap_wizard_step), static_cast<unsigned>(wizard->at + 1),
-                  static_cast<unsigned>(wizard->actions.size()), label);
+                  static_cast<unsigned>(wizard->actions.size()));
     retro_ui_text_wrapped_colored(title_color(), text);
     draw_pad(state, block);
     // The control held for it fills a ring (HOLD TO BIND, as SET's); the
@@ -132,9 +134,6 @@ static void draw_step(const RemapWizard* wizard, const RemapWizardWidgetState* s
     }
     retro_ui_text_wrapped_before_ring(title_color(), text);
     retro_ui_hold_ring(state->bind_progress, YELLOW);
-    std::snprintf(text, sizeof(text), piccolo_text(strings, Str::remap_wizard_now),
-                  state->now[0] != '\0' ? state->now : piccolo_text(strings, Str::remap_wizard_nothing));
-    retro_ui_text_wrapped(text);
     char help[256] = {};
     std::snprintf(help, sizeof(help), "%s", piccolo_text(strings, Str::remap_wizard_listening_help));
     if (state->close_progress > 0.0f)
@@ -227,7 +226,7 @@ void remap_wizard_widget_draw(const RemapWizard* wizard, const RemapWizardWidget
         char port[32] = {};
         std::snprintf(port, sizeof(port), piccolo_text(state->strings, Str::remap_card_port), static_cast<unsigned>(wizard->port + 1));
         std::snprintf(heading, sizeof(heading), "%s  -  %s", state->controller, port);
-        retro_ui_separator_text(heading);
+        retro_ui_text_wrapped(heading);   // a plain line, on the same edge as the lines under it
         if (wizard->stage == RemapWizardStage::done)
         {
             draw_done(wizard, state, action);

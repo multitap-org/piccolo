@@ -263,14 +263,7 @@ static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
     uint32_t controller = wizard->controller;
     const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
     std::string id = input_controller_profile_id(input, controller);
-    const InputLayout* physical = input_window_layout(input, &app->files.layouts, device);
     std::snprintf(state->controller, sizeof(state->controller), "%s", input_controller_label(input, controller).c_str());
-    InputSource now = remap_wizard_current_source(wizard, input);
-    if (now.type != InputSourceType::none)
-    {
-        input_window_source_label(&app->input_state.input_sdl, device, physical, input_profile(input, id), now,
-                                  state->now, sizeof(state->now));   // (the button on the controller in the hands)
-    }
     // The drawing is the emulated controller's (Andrés, 2026-12-04: the SNES
     // Joypad is our SNES pad, no sticks or triggers): pad_pictures.h's table
     // from the core and its device on the port, else the RetroPad. The step's

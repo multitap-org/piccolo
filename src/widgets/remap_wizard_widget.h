@@ -4,18 +4,16 @@
 // the middle of the screen, on every platform, over the paused game:
 //
 //   +- REMAP CONTROLLER -----------------------------+
-//   | SN30 PRO  ·  PORT 1                            |
-//   | BUTTON 3 OF 12: JUMP                           |
-//   |            [ the controller, its button lit ]  |
-//   | PRESS THE BUTTON YOU WANT FOR JUMP  (4)        |
-//   | NOW: B                                         |
-//   | [B] BACK  [Y] SKIP  [X] DEFAULT  [B] CLOSE (HOLD)
+//   | SN30 PRO  -  PORT 1                            |
+//   | STEP 3 / 12                                    |
+//   |        [ the emulated pad, the step's button lit ]
+//   | HOLD THE BUTTON YOU WANT FOR JUMP  (4) (ring)  |
 //   | BACK   SKIP   DEFAULT   CLOSE                  |
 //   +------------------------------------------------+
 //
-// The drawing lights what the button has now. The help line names the
-// controller's own UI buttons (its labels, or the RetroPad's letters); the
-// buttons at the bottom are for the mouse and touch (the controller being
+// The drawing is the emulated controller's (pad_pictures.h), the step's
+// RetroPad button lit. The buttons at the bottom are for the mouse and touch
+// (the controller being
 // remapped is listened to). Split like every widget: the app fills the state
 // (names need SDL), remap_wizard_widget_draw draws it and records the press.
 
@@ -35,7 +33,6 @@ struct RemapWizardWidgetState
     const InputLayout*  layout = nullptr;       // the emulated controller's drawing (pad_pictures.h; nullptr: the RetroPad, every part)
     bool                gamepad = false;        // the drawing shows
     char                controller[REMAP_WIZARD_NAME_MAX] = {};
-    char                now[REMAP_WIZARD_NAME_MAX] = {};   // what the step's button has now ("": nothing)
     InputMapControl     lit = InputMapControl::count;   // the step's RetroPad button on the drawing
     bool                minus = false;
     // The controller's own UI buttons, named.

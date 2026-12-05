@@ -243,25 +243,6 @@ uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem*
     return remap_wizard_listening(wizard) ? bind_capture_seconds_left(&wizard->capture, input, now_ms) : 0;
 }
 
-InputSource remap_wizard_current_source(const RemapWizard* wizard, const InputSystem* input)
-{
-    if (wizard->stage == RemapWizardStage::closed || wizard->at >= wizard->actions.size())
-    {
-        return InputSource{};
-    }
-    InputBindingSet effective = {};
-    input_effective_bindings(input, wizard->controller, wizard->port, &effective);
-    const InputSource* sources = effective.sources[static_cast<uint32_t>(wizard->actions[wizard->at])];
-    for (uint32_t s = 0; s < INPUT_SOURCES_PER_ACTION; s++)
-    {
-        if (sources[s].type != InputSourceType::none)
-        {
-            return sources[s];
-        }
-    }
-    return InputSource{};
-}
-
 float remap_wizard_close_progress(const RemapWizard* wizard, uint64_t now_ms, uint64_t close_ms)
 {
     uint64_t since = wizard->cancel.hold.since_ms;

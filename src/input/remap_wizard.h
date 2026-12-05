@@ -109,8 +109,6 @@ float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* i
 // The step's countdown to moving on by itself: whole seconds left (0: not listening).
 uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
 
-// What the step's button has now (its first source; type none: nothing).
-InputSource remap_wizard_current_source(const RemapWizard* wizard, const InputSystem* input);
 
 // How far CANCEL's hold is (0..1; 0: not held).
 float remap_wizard_close_progress(const RemapWizard* wizard, uint64_t now_ms, uint64_t close_ms);
