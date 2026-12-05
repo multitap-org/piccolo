@@ -84,6 +84,8 @@ struct RemapperWidgetState
     // The driving controller's names (the menu's description of a hold, INTRO's).
     char                accept[REMAPPER_NAME_MAX] = {};
     char                back[REMAPPER_NAME_MAX] = {};
+    char                tab_left[REMAPPER_NAME_MAX] = {};    // PAGE LEFT / RIGHT's (EDIT MAPPING's tabs: LB / RB, a key)
+    char                tab_right[REMAPPER_NAME_MAX] = {};
 };
 
 struct RemapperWidgetAction

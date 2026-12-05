@@ -187,6 +187,10 @@ static void test_wizard()
     run(&rig, rig.input->settings.press_ms + FRAME_MS);
     check(wizard(&rig)->stage == RemapWizardStage::step, "intro: it starts by itself");
     to_listening(&rig);
+    float skip_before = remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms);
+    check(skip_before >= 0.0f && skip_before < 1.0f &&
+              remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms + 200) > skip_before,
+          "step: the skip ring fills while it waits");
     set(&rig, rig.device, rig.alternate, true);
     run(&rig, 2 * FRAME_MS);
     check(remap_wizard_bind_progress(wizard(&rig), rig.input, rig.now_ms) > 0.0f, "step: the hold ring fills");

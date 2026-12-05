@@ -300,6 +300,31 @@ uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem*
     return (total - elapsed + 999) / 1000;
 }
 
+float remap_wizard_skip_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)
+{
+    if (wizard->stage != RemapWizardStage::step)
+    {
+        return 0.0f;
+    }
+    uint64_t elapsed = 0;
+    uint64_t total = 0;
+    if (remap_wizard_listening(wizard))
+    {
+        bind_capture_progress(&wizard->capture, input, now_ms, &elapsed, &total);
+    }
+    else
+    {
+        total = input->settings.press_ms + BIND_CAPTURE_COOL_OFF_MS;
+        elapsed = now_ms - wizard->page_ms;
+    }
+    if (total == 0)
+    {
+        return 0.0f;
+    }
+    float progress = static_cast<float>(elapsed) / static_cast<float>(total);
+    return progress > 1.0f ? 1.0f : progress;
+}
+
 float remap_wizard_intro_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)
 {
     if (wizard->stage != RemapWizardStage::intro || input->settings.press_ms == 0)

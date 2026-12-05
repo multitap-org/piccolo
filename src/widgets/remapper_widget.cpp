@@ -45,7 +45,7 @@ constexpr float DOT = 6.0f;
 constexpr float EDIT_LEFT = 166.0f;     // EDIT MAPPING's two pads
 constexpr float EDIT_PAD = 150.0f;
 constexpr float ROW = 19.0f;            // EDIT MAPPING's rows
-constexpr float ROW_NAME = 64.0f;
+constexpr float ROW_NAME = 76.0f;
 constexpr float SMALL = 13.0f;          // a row's small buttons, a chip
 constexpr float CELL = 20.0f;           // COMBO CREATOR's grid
 constexpr uint32_t GRID_COLUMNS = 6;
@@ -118,37 +118,53 @@ static const char* short_label(const Screen* s, const char* label, float w)
 
 // Text broken at spaces into lines no wider than `w`, each centered in `w` at
 // x. Returns the last line's right end through *end_x, and the height.
-static float text_centered(const Screen* s, float x, float y, float w, const char* t, uint32_t argb, float* end_x)
+static float text_centered(const Screen* s, float x, float y, float w, const char* t, uint32_t argb, size_t yellow_from,
+                           float* end_x)
 {
-    std::string line;
+    // Words, each with where it starts (from `yellow_from` on: the pad's held yellow).
+    std::vector<std::string> words;
+    std::vector<size_t> starts;
     std::string word;
-    float ly = y;
+    size_t start = 0;
     std::string all = std::string(t) + " ";
     for (size_t i = 0; i < all.size(); i++)
     {
         if (all[i] != ' ')
         {
+            start = word.empty() ? i : start;
             word += all[i];
             continue;
         }
-        std::string longer = line.empty() ? word : line + " " + word;
-        if (!line.empty() && text_width(s, longer.c_str()) > w)
+        if (!word.empty())
         {
-            float lw = text_width(s, line.c_str());
-            text(s, x + std::floor((w - lw) * 0.5f), ly, line.c_str(), argb);
-            ly += 10.0f;
-            line = word;
-        }
-        else
-        {
-            line = longer;
+            words.push_back(word);
+            starts.push_back(start);
         }
         word.clear();
     }
-    float lw = text_width(s, line.c_str());
-    float lx = x + std::floor((w - lw) * 0.5f);
-    text(s, lx, ly, line.c_str(), argb);
-    *end_x = lx + lw;
+    float space = text_width(s, " ");
+    float ly = y;
+    size_t first = 0;
+    *end_x = x;
+    while (first < words.size())
+    {
+        // As many words as fit the line.
+        size_t last = first + 1;
+        float lw = text_width(s, words[first].c_str());
+        while (last < words.size() && lw + space + text_width(s, words[last].c_str()) <= w)
+        {
+            lw += space + text_width(s, words[last].c_str());
+            last++;
+        }
+        float wx = x + std::floor((w - lw) * 0.5f);
+        for (size_t k = first; k < last; k++)
+        {
+            wx += text(s, wx, ly, words[k].c_str(), starts[k] >= yellow_from ? YELLOW : argb) + space;
+        }
+        *end_x = wx - space;
+        first = last;
+        ly += words.size() > last ? 10.0f : 0.0f;
+    }
     return ly - y + 10.0f;
 }
 
@@ -191,7 +207,7 @@ static void begin_screen(Screen* s, const char* title, RetroUiFont* font, int32_
         s->height -= SIDE_PANEL_GUIDE;
     }
     const RetroUiPalette* p = &s->ui.palette;
-    rect(s, 0.0f, 0.0f, s->width + 1.0f, touch_ui_height(&s->ui) + 1.0f, alpha(p->panel_dark, 0xE6));   // 90 %
+    // (No backdrop of its own: the app dims the game once behind every widget, BACKGROUND TRANSPARENCY.)
     rect(s, 0.0f, 0.0f, s->width + 1.0f, TITLE, alpha(p->panel_dark, 0xEB));
     rect(s, 0.0f, TITLE - 1.0f, s->width + 1.0f, 1.0f, p->panel_light);
     text_in(s, SIDE, 0.0f, s->width - 2.0f * SIDE, TITLE, title, p->text_highlight);
@@ -592,11 +608,18 @@ static void draw_step(const Remapper* remapper, const Screen* s, const RemapperW
         }
     }
     float y = s->split ? core_pad(s, state, &set) : s->top + PAD_TOP;
+    // HOLD THE BUTTON YOU WANT FOR <the button, yellow>; the hold ring once something is held.
+    const char* format = piccolo_text(strings, Str::remap_wizard_press);
+    const char* mark = std::strstr(format, "%s");
+    size_t yellow_from = mark != nullptr ? static_cast<size_t>(mark - format) : std::strlen(format);
     char line[256] = {};
-    std::snprintf(line, sizeof(line), piccolo_text(strings, Str::remap_wizard_press), wizard->labels[wizard->at].c_str());
+    std::snprintf(line, sizeof(line), format, wizard->labels[wizard->at].c_str());
     float end_x = 0.0f;
-    float h = text_centered(s, SIDE + 6.0f, y, column - 24.0f, line, p->text_highlight, &end_x);
-    ring(s, end_x + 4.0f, y + h - 10.0f, state->bind_progress, YELLOW);
+    float h = text_centered(s, SIDE + 6.0f, y, column - 24.0f, line, p->text_highlight, yellow_from, &end_x);
+    if (state->bind_progress > 0.0f)
+    {
+        ring(s, end_x + 4.0f, y + h - 10.0f, state->bind_progress, YELLOW);
+    }
     y += h + 5.0f;
     uint32_t total = static_cast<uint32_t>(wizard->actions.size());
     float dots_w = static_cast<float>(total) * (DOT + 3.0f) - 3.0f;
@@ -838,7 +861,7 @@ static void turbo_rows(const Screen* s, List* list, CoreConfigWindow* config, co
     std::vector<RemapControl> turbo_button;
     RemapControl button = {InputAction::pad_turbo, piccolo_text(strings, Str::input_action_pad_turbo)};
     turbo_button.push_back(button);
-    mapping_rows(s, list, config, capture, state, turbo_button, false, action);
+    mapping_rows(s, list, config, capture, state, turbo_button, true, action);
     section(s, list, piccolo_text(strings, Str::remap_turbo_dedicated));
     for (size_t i = 0; i < controls.size(); i++)
     {
@@ -857,8 +880,15 @@ static void turbo_rows(const Screen* s, List* list, CoreConfigWindow* config, co
         bool has = turbo.type != InputSourceType::none;
         bool waits = capture->active && config->capture_turbo && bind_capture_action(capture) == input_action;
         char frequency[24] = {};
-        std::snprintf(frequency, sizeof(frequency), "%s%u%s", PIXEL_FONT_UTF8_ARROW_LEFT, static_cast<unsigned>(has ? turbo.turbo : 1),
-                      PIXEL_FONT_UTF8_ARROW_RIGHT);
+        if (has)
+        {
+            std::snprintf(frequency, sizeof(frequency), "%s%u%s", PIXEL_FONT_UTF8_ARROW_LEFT, static_cast<unsigned>(turbo.turbo),
+                          PIXEL_FONT_UTF8_ARROW_RIGHT);
+        }
+        else
+        {
+            std::snprintf(frequency, sizeof(frequency), " - ");   // until an input is SET
+        }
         RowButtons buttons;
         buttons.labels[0] = frequency;
         buttons.enabled[0] = !capture->active && has;
@@ -1144,11 +1174,20 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         {
             remapper->edit_tab = static_cast<uint32_t>(target);
         }
-        float key = text_width(s, PIXEL_FONT_UTF8_ARROW_LEFT) + 6.0f;
+        // The keys that change tabs, as the guide names them (LB / RB, a key); arrows when there are none.
+        // (A long key name, PAGEUP, would squeeze the tabs: arrows then.)
+        bool named = state->tab_left[0] != '\0' && state->tab_right[0] != '\0' && text_width(s, state->tab_left) <= 24.0f &&
+                     text_width(s, state->tab_right) <= 24.0f;
+        const char* left = named ? state->tab_left : PIXEL_FONT_UTF8_ARROW_LEFT;
+        const char* right = named ? state->tab_right : PIXEL_FONT_UTF8_ARROW_RIGHT;
+        float lkey = text_width(s, left) + 6.0f;
+        float rkey = text_width(s, right) + 6.0f;
+        float key = lkey > rkey ? lkey : rkey;
+        key = key < 40.0f ? key : 40.0f;
         rect(s, ix, iy + 2.0f, key, 11.0f, p->button_dark);
-        text_in(s, ix + 3.0f, iy + 2.0f, key, 11.0f, PIXEL_FONT_UTF8_ARROW_LEFT, p->text_highlight);
+        text_in(s, ix + 3.0f, iy + 2.0f, key - 4.0f, 11.0f, left, p->text_highlight);
         rect(s, ix + iw - key, iy + 2.0f, key, 11.0f, p->button_dark);
-        text_in(s, ix + iw - key + 3.0f, iy + 2.0f, key, 11.0f, PIXEL_FONT_UTF8_ARROW_RIGHT, p->text_highlight);
+        text_in(s, ix + iw - key + 3.0f, iy + 2.0f, key - 4.0f, 11.0f, right, p->text_highlight);
         float tx = ix + key + 3.0f;
         float tw = std::floor((iw - 2.0f * key - 6.0f - 9.0f) / 4.0f);
         for (uint32_t t = 0; t < 4; t++)
@@ -1208,6 +1247,7 @@ static float name_row(const Screen* s, char* buffer, size_t size, const Localiza
     float label = text_width(s, name) + 8.0f;
     label = label > 40.0f ? label : 40.0f;
     text_in(s, x, y, label, FIELD, name, s->ui.palette.text_disabled);
+    rect(s, x + label, y, w - label, FIELD, s->ui.palette.panel_dark);   // (the field's face can be the backdrop's color)
     cursor_at(s, x + label, y);
     retro_ui_next_width((w - label) * block);
     float pad_y = std::floor((FIELD * block - ImGui::GetFontSize()) * 0.5f);
@@ -1297,13 +1337,23 @@ static void draw_combo_creator(const Screen* s, CoreConfigWindow* config, const 
     {
         creator_pad(s, state, config->combo_edit_buttons, lit);   // the combo's buttons lit
     }
-    float bw = 0.0f;
-    if (small_button(s, "##save", SIDE, y + 4.0f, piccolo_text(strings, Str::remap_combo_save), config->combo_edit_buttons != 0, &bw).tapped)
+    // SAVE (and DELETE, editing one) in the right column under the drawing, as the menu's buttons.
+    float bx = s->split ? s->width - SIDE - EDIT_PAD : SIDE;
+    float bw = s->split ? EDIT_PAD : 120.0f;
+    float by = s->split ? s->top + PAD_TOP + pad_height(EDIT_PAD) + 10.0f : y + 4.0f;
+    if (big_button(s, "##save", bx, by, bw, 22.0f, piccolo_text(strings, Str::remap_combo_save), config->combo_edit_buttons != 0).tapped)
     {
         action->config.press = CoreConfigPress::combo_save;
         config->combo_editing = false;
     }
-    help_line(s, piccolo_text(strings, Str::remapper_combo_creator), "", s->ui.palette.text, false);
+    if (!config->combo_edit_id.empty() &&
+        big_button(s, "##delete", bx, by + 28.0f, bw, 22.0f, piccolo_text(strings, Str::remap_combo_delete), true).tapped)
+    {
+        action->config.press = CoreConfigPress::combo_delete;
+        config->combo_editing = false;
+    }
+    help_line(s, piccolo_text(strings, Str::remapper_combo_creator), piccolo_text(strings, Str::remap_combos_help),
+              s->ui.palette.text, false);
 }
 
 // MACRO CREATOR: NAME, REPEAT WHILE HELD, the steps (number, buttons as text,
@@ -1315,7 +1365,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
 {
     const Localization* strings = state->strings;
     const RetroUiPalette* p = &s->ui.palette;
-    help_line(s, piccolo_text(strings, Str::remapper_macro_creator), "", p->text, false);
+    help_line(s, piccolo_text(strings, Str::remapper_macro_creator), piccolo_text(strings, Str::remap_macros_help), p->text, false);
     float w = (s->split ? s->width - SIDE - EDIT_PAD - 8.0f : s->width - SIDE) - SIDE;
     float y = s->top;
     InputAction lit = InputAction::count;
@@ -1363,7 +1413,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
     const char* add_pause = piccolo_text(strings, Str::remap_macro_add_pause);
     const char* remove = piccolo_text(strings, Str::remap_macro_delete_step);
     List list;
-    float save_room = SMALL + 6.0f;
+    float save_room = s->split ? 0.0f : 28.0f;
     list_begin(s, &list, "##steps", SIDE, y, w + 6.0f, s->bottom - y - save_room);
     if (appeared)
     {
@@ -1477,25 +1527,32 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
     {
         playable = playable || (*steps)[i].buttons != 0;
     }
-    float bw = 0.0f;
-    if (small_button(s, "##save", SIDE, s->bottom - SMALL, piccolo_text(strings, Str::remap_combo_save), playable, &bw).tapped)
+    // RECORD, SAVE (and DELETE, editing one) in the right column under the drawing.
+    float px = s->split ? creator_pad(s, state, shown_buttons, lit) : SIDE;   // the open step's buttons lit
+    float bw = s->split ? EDIT_PAD : 120.0f;
+    float by = s->split ? s->top + PAD_TOP + pad_height(EDIT_PAD) + 10.0f : s->bottom - 22.0f;
+    if (big_button(s, "##record", px, by, bw, 22.0f, piccolo_text(strings, Str::remap_macro_record), true).tapped)
+    {
+        action->config.press = CoreConfigPress::macro_record;
+    }
+    if (s->split)
+    {
+        by += 28.0f;   // under RECORD
+    }
+    else
+    {
+        px += bw + 6.0f;   // beside it
+    }
+    if (big_button(s, "##save", px, by, bw, 22.0f, piccolo_text(strings, Str::remap_combo_save), playable).tapped)
     {
         action->config.press = CoreConfigPress::macro_save;
         config->macro_editing = false;
     }
-    if (s->split)
+    if (s->split && !config->macro_edit_id.empty() &&
+        big_button(s, "##delete", px, by + 28.0f, bw, 22.0f, piccolo_text(strings, Str::remap_combo_delete), true).tapped)
     {
-        float px = creator_pad(s, state, shown_buttons, lit);   // the open step's buttons lit
-        // RECORD at the right, under the pad.
-        if (big_button(s, "##record", px, s->top + PAD_TOP + pad_height(EDIT_PAD) + 10.0f, EDIT_PAD, 22.0f,
-                       piccolo_text(strings, Str::remap_macro_record), true).tapped)
-        {
-            action->config.press = CoreConfigPress::macro_record;
-        }
-    }
-    else if (small_button(s, "##record", SIDE + bw + 4.0f, s->bottom - SMALL, piccolo_text(strings, Str::remap_macro_record), true, &bw).tapped)
-    {
-        action->config.press = CoreConfigPress::macro_record;
+        action->config.press = CoreConfigPress::macro_delete;
+        config->macro_editing = false;
     }
 }
 

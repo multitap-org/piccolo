@@ -681,6 +681,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->driver = guide->driver;
     state->retropad = false;
     state->note[0] = '\0';
+    state->note_ring = -1.0f;
     bool preview = app->debug.guide_preview != ButtonGuidePreview::none;
     int32_t pad = physical_gamepad(app);
     bool keyboard_there = !app->phone_ui || app->input_state.keyboard_there;
@@ -746,6 +747,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
             state->facts.remapped = driver != RemapperDriver::keys;
             std::snprintf(state->note, sizeof(state->note), piccolo_text(&app->strings, Str::remapper_skipping_in),
                           static_cast<unsigned>(remap_wizard_seconds_left(&remapper->wizard, &app->input, SDL_GetTicks())));
+            state->note_ring = remap_wizard_skip_progress(&remapper->wizard, &app->input, SDL_GetTicks());
         }
     }
     else if (top == UiLayer::remapper && remapper->page == RemapperPage::menu && !ui_toolkit_has_popup())

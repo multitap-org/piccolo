@@ -109,6 +109,9 @@ float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* i
 // INTRO's start or the step's moving on: whole seconds left (0: none now).
 uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
 
+// How far the step's moving on is (0..1): the button guide's ring before SKIPPING IN.
+float remap_wizard_skip_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
+
 // How far INTRO's countdown is (0..1): its ring.
 float remap_wizard_intro_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
 

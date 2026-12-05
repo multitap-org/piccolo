@@ -25,6 +25,7 @@ struct ButtonGuideBarState
     float               held = 0.0f;   // BACK held: how much of the hold is done (0..1), 0: not held
     bool                retropad = false;   // the pad has no layout: RetroPad letters, and "(RetroPad layout)" at the end
     char                note[96] = {};      // in the items' place when there are none (MAP CONTROLLER's pad: what to do; REMAP ALL: SKIPPING IN 3)
+    float               note_ring = -1.0f;  // a countdown ring before the note (0..1; below 0: none)
 };
 
 // From `left` to `right` (retro pixels), right aligned, over everything at

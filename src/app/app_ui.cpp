@@ -302,6 +302,8 @@ static void remapper_view(const App* app, UiView* view)
     const InputSdl* sdl = &app->input_state.input_sdl;
     input_window_action_label(input, sdl, &app->files.layouts, namer, InputAction::ui_accept, state->accept, sizeof(state->accept));
     input_window_action_label(input, sdl, &app->files.layouts, namer, InputAction::ui_back, state->back, sizeof(state->back));
+    input_window_action_label(input, sdl, &app->files.layouts, namer, InputAction::ui_page_left, state->tab_left, sizeof(state->tab_left));
+    input_window_action_label(input, sdl, &app->files.layouts, namer, InputAction::ui_page_right, state->tab_right, sizeof(state->tab_right));
     // REMAP ALL: the step's button on the core's pad, the answers so far
     // (the button taken as the pad in the hands names it, UNCHANGED, DEFAULT).
     uint64_t now_ms = SDL_GetTicks();

@@ -46,6 +46,7 @@
 #include "bundled_files.h"
 #include "continue_card.h"
 #include "core_config_editors.h"
+#include "remap_edit.h"
 #include "continue_panel.h"
 #include "core_options_cache.h"
 #include "core_options_store.h"
@@ -486,6 +487,45 @@ static void parse_options(int argc, char** argv, AppOptions* options)
     }
 }
 
+// --debug-preview remapper_combos / _macros: a combo (Y + B) and a macro of
+// the running core, each bound to a key in the remap on the remapper's port
+// (screenshots of their rows). Only the preview's run: kept nowhere.
+static void debug_remapper_samples(App* app, const Remapper* remapper)
+{
+    InputSystem* input = &app->input;
+    input->core_name = app->game.core_name;   // (as the first frame sets it: the samples are this core's)
+    InputCombo combo;
+    combo.core = input->core_name;
+    combo.id = "c_preview";
+    combo.name = "GRAB";
+    combo.buttons = static_cast<uint16_t>((1u << RETRO_DEVICE_ID_JOYPAD_Y) | (1u << RETRO_DEVICE_ID_JOYPAD_B));
+    input->combos.push_back(combo);
+    InputMacro macro;
+    macro.core = input->core_name;
+    macro.id = "m_preview";
+    macro.name = "SPIN";
+    InputMacroStep step;
+    step.buttons = static_cast<uint16_t>(1u << RETRO_DEVICE_ID_JOYPAD_DOWN);
+    step.frames = 6;
+    macro.steps.push_back(step);
+    step.buttons = static_cast<uint16_t>(1u << RETRO_DEVICE_ID_JOYPAD_A);
+    macro.steps.push_back(step);
+    input->macros.push_back(macro);
+    InputCoreProfile* profile = remap_edit_profile(input, remapper->controller, remapper->port);
+    if (profile == nullptr)
+    {
+        return;
+    }
+    InputComboBinding bound;
+    bound.combo = combo.id;
+    bound.sources[0].type = InputSourceType::key;
+    bound.sources[0].code = 0x14;   // Q (HID usage)
+    profile->combos.push_back(bound);
+    bound.combo = macro.id;
+    bound.sources[0].code = 0x1A;   // W
+    profile->combos.push_back(bound);
+}
+
 // Everything piccolo needs before its loop: the link hand-over, the window,
 // the settings and the other files, shaders, controllers, sound. False when
 // piccolo can't go on (or handed its link to the copy already running:
@@ -854,7 +894,7 @@ static bool app_startup(App* app, const AppOptions* options)
         }
         // The remapper's pages (a game given with --game for EDIT MAPPING and the creators).
         const char* remapper_names[] = {"remapper", "remapper_intro", "remapper_edit", "remapper_turbo", "remapper_combos",
-                                        "remapper_combo", "remapper_macro"};
+                                        "remapper_combo", "remapper_macro", "remapper_macros"};
         for (uint32_t i = 0; i < sizeof(remapper_names) / sizeof(remapper_names[0]); i++)
         {
             if (SDL_strcasecmp(remapper_names[i], debug_preview) != 0)
@@ -875,20 +915,39 @@ static bool app_startup(App* app, const AppOptions* options)
             Remapper* remapper = &app->input_state.remapper;
             const RemapperItem items[] = {RemapperItem::count, RemapperItem::remap_all, RemapperItem::edit_mapping,
                                           RemapperItem::edit_mapping, RemapperItem::edit_mapping, RemapperItem::combo_creator,
-                                          RemapperItem::macro_creator};
+                                          RemapperItem::macro_creator, RemapperItem::edit_mapping};
+            if (i == 4 || i == 7)
+            {
+                debug_remapper_samples(app, remapper);   // a combo and a macro, each bound to a key
+            }
             remapper->page = RemapperPage::menu;
             if (items[i] != RemapperItem::count)
             {
                 remapper_choose(remapper, &app->input, items[i], SDL_GetTicks());
             }
-            remapper->edit_tab = i == 3 ? 1 : (i == 4 ? 2 : 0);
+            remapper->edit_tab = i == 3 ? 1 : (i == 4 ? 2 : (i == 7 ? 3 : 0));
+            CoreConfigWindow* remap_config = &app->input_state.remapper_config;
             if (remapper->page == RemapperPage::combo)
             {
-                open_combo_editor(&app->input_state.remapper_config, nullptr);
+                open_combo_editor(remap_config, nullptr);
+                remap_config->combo_edit_buttons = (1u << RETRO_DEVICE_ID_JOYPAD_Y) | (1u << RETRO_DEVICE_ID_JOYPAD_B);   // something lit
             }
             else if (remapper->page == RemapperPage::macro)
             {
-                open_macro_editor(&app->input_state.remapper_config, nullptr);
+                open_macro_editor(remap_config, nullptr);
+                // A move: down, down-right, right + Y, then a pause.
+                const uint16_t buttons[4] = {1u << RETRO_DEVICE_ID_JOYPAD_DOWN,
+                                             (1u << RETRO_DEVICE_ID_JOYPAD_DOWN) | (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT),
+                                             (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT) | (1u << RETRO_DEVICE_ID_JOYPAD_Y), 0};
+                const uint16_t frames[4] = {6, 6, 4, 10};
+                remap_config->macro_edit_steps.clear();
+                for (uint32_t k = 0; k < 4; k++)
+                {
+                    InputMacroStep step;
+                    step.buttons = static_cast<uint16_t>(buttons[k]);
+                    step.frames = frames[k];
+                    remap_config->macro_edit_steps.push_back(step);
+                }
             }
         }
         if (!found)

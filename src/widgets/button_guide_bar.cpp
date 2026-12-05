@@ -193,17 +193,32 @@ static void draw_background(float x, float top, float width, float block)
 
 // PRESS ENTER OR START TO PLAY; the gamepad's alone where both don't fit.
 // A line of text at the right, in the items' place.
-static void draw_text(const char* text, float right, float screen_height, float block, bool background)
+static void draw_text(const char* text, float ring, float right, float screen_height, float block, bool background)
 {
+    // The ring: the pixel font's spinner frame for `ring` (REMAP ALL's step: SKIPPING IN 3).
+    char glyph[4] = {};
+    if (ring >= 0.0f)
+    {
+        float done = ring > 1.0f ? 1.0f : ring;
+        uint32_t frame = static_cast<uint32_t>(done * static_cast<float>(PIXEL_FONT_SPINNER_FRAMES - 1) + 0.5f);
+        glyph[0] = static_cast<char>(0xEE);
+        glyph[1] = static_cast<char>(0x80);
+        glyph[2] = static_cast<char>(0x80 + frame);
+    }
+    float ring_width = glyph[0] != '\0' ? text_width(glyph, block) + 4.0f : 0.0f;
     float top = std::floor(screen_height) - SIDE_PANEL_GUIDE;
-    float width = text_width(text, block) + 2.0f * SIDE_GAP;
+    float width = ring_width + text_width(text, block) + 2.0f * SIDE_GAP;
     float x = std::floor(right - width);
     if (!background)
     {
         draw_background(x, top, width, block);
     }
     float text_y = top + std::floor((SIDE_PANEL_GUIDE - CHIP_HEIGHT) * 0.5f) + 1.0f;
-    retro_ui_layer_text((x + SIDE_GAP) * block, text_y * block, text, retro_ui_palette()->text_highlight);
+    if (glyph[0] != '\0')
+    {
+        retro_ui_layer_text((x + SIDE_GAP) * block, text_y * block, glyph, 0xFFFFDC50u);   // the pad's held yellow
+    }
+    retro_ui_layer_text((x + SIDE_GAP + ring_width) * block, text_y * block, text, retro_ui_palette()->text_highlight);
 }
 
 static void draw_play(const ButtonGuideBarState* state, float left, float right, float screen_height, float block, bool background)
@@ -221,7 +236,7 @@ static void draw_play(const ButtonGuideBarState* state, float left, float right,
     {
         std::snprintf(text, sizeof(text), piccolo_text(state->strings, Str::guide_play), gamepad ? state->play_gamepad : state->play_keyboard);
     }
-    draw_text(text, right, screen_height, block, background);
+    draw_text(text, -1.0f, right, screen_height, block, background);
 }
 
 void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
@@ -254,7 +269,7 @@ void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_
     }
     if (count == 0 && state->shown && state->note[0] != '\0')
     {
-        draw_text(state->note, right, screen_height, block, row || strip);
+        draw_text(state->note, state->note_ring, right, screen_height, block, row || strip);
         retro_ui_end_layer();
         return;
     }
