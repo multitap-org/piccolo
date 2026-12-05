@@ -33,6 +33,7 @@
 #include "app_shaders.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
+#include "input_devices.h"
 
 // --- The debug window -------------------------------------------------------
 
@@ -208,15 +209,25 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         break;
     case DebugWindowPress::open_remap_wizard:
     {
-        // Port 1's first controller, else the first controller on any port.
+        // Port 1's first gamepad, else any gamepad on a port, else any
+        // controller on one (the keyboard comes first on port 1 often: Andrés
+        // held the pad and the wizard listened to the keyboard).
         bool opened = false;
-        for (uint32_t p = 0; p < INPUT_PORT_COUNT && !opened; p++)
+        for (uint32_t pass = 0; pass < 3 && !opened; pass++)
         {
-            for (size_t c = 0; c < app->input.controllers.size() && !opened; c++)
+            for (uint32_t p = 0; p < INPUT_PORT_COUNT && !opened; p++)
             {
-                if (input_port_has(&app->input, p, static_cast<uint32_t>(c)))
+                for (size_t c = 0; c < app->input.controllers.size() && !opened; c++)
                 {
-                    app_open_remap_wizard(app, p, static_cast<uint32_t>(c));
+                    uint32_t controller = static_cast<uint32_t>(c);
+                    const InputDevice* device =
+                        input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+                    bool gamepad = device != nullptr && device->kind == InputDeviceKind::gamepad;
+                    if ((pass == 0 && p > 0) || (pass < 2 && !gamepad) || !input_port_has(&app->input, p, controller))
+                    {
+                        continue;
+                    }
+                    app_open_remap_wizard(app, p, controller);
                     opened = true;
                 }
             }

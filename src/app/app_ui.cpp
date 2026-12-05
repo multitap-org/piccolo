@@ -28,6 +28,7 @@
 #include "guest_window.h"
 #include "button_guide.h"
 #include "input_devices.h"
+#include "libretro_input.h"
 #include "input_layouts.h"
 #include "input_sdl_mapping.h"
 #include "input_net.h"
@@ -288,7 +289,17 @@ static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
     state->game_scope = !input->game_name.empty() &&
                         input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(),
                                            input->port_devices[wizard->port], id) != nullptr;
+    // The core's device on the port, as CONTROLS' CORE DEVICE names it.
+    const char* device_name = nullptr;
+    if (app->session.host != nullptr && wizard->port < app->session.host->input_info.port_count)
+    {
+        device_name = libretro_input_controller_name(&app->session.host->input_info, wizard->port,
+                                                     app->session.host->port_devices[wizard->port]);
+    }
+    std::snprintf(state->device, sizeof(state->device), "%s", device_name != nullptr ? device_name : "RETROPAD");
     uint64_t now_ms = SDL_GetTicks();
+    state->timeout_s = (input->settings.press_ms + 999) / 1000;
+    state->bind_progress = remap_wizard_bind_progress(wizard, input, now_ms);
     state->seconds_left = remap_wizard_seconds_left(wizard, input, now_ms);
     state->close_progress = remap_wizard_close_progress(wizard, now_ms, piccolo_settings_close_ms(&app->settings));
 }

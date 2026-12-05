@@ -4732,17 +4732,38 @@ msgctxt "remap_wizard_title"
 msgid "REMAP CONTROLLER"
 msgstr "REMAPEAR CONTROL"
 
+msgctxt "remap_wizard_intro_title"
+msgid "BUTTON BY BUTTON"
+msgstr "BOTÓN POR BOTÓN"
+
+msgctxt "remap_wizard_intro"
+msgid "The %u buttons of the %s, one by one: hold the button you want for each. A step with nothing held skips itself after %u s, and that button stays as it was."
+msgstr "Los %u botones del %s, uno por uno: mantén el botón que quieres para cada uno. Un paso sin nada mantenido se salta solo a los %u s, y ese botón queda como estaba."
+
+msgctxt "remap_wizard_intro_keys"
+msgid "A tap of %s goes back, of %s skips, of %s puts a button back to its default."
+msgstr "Un toque de %s vuelve atrás, de %s salta, de %s devuelve un botón a su valor por defecto."
+
+msgctxt "remap_wizard_starts_in"
+msgid "STARTS IN %u..."
+msgstr "EMPIEZA EN %u..."
+
+msgctxt "remap_wizard_start"
+msgid "START"
+msgstr "EMPEZAR"
+
+msgctxt "remap_wizard_skips_in"
+msgid "SKIPPING IN %u (THE BUTTON STAYS AS IT IS)"
+msgstr "SE SALTA EN %u (EL BOTÓN QUEDA COMO ESTÁ)"
+
 msgctxt "remap_wizard_step"
 msgid "BUTTON %u OF %u: %s"
 msgstr "BOTÓN %u DE %u: %s"
 
 msgctxt "remap_wizard_press"
-msgid "PRESS THE BUTTON YOU WANT FOR %s"
-msgstr "PULSA EL BOTÓN QUE QUIERES PARA %s"
+msgid "HOLD THE BUTTON YOU WANT FOR %s"
+msgstr "MANTÉN EL BOTÓN QUE QUIERES PARA %s"
 
-msgctxt "remap_wizard_timed_out"
-msgid "NOTHING WAS PRESSED."
-msgstr "NO SE PULSÓ NADA."
 
 msgctxt "remap_wizard_now"
 msgid "NOW: %s"
@@ -4753,12 +4774,9 @@ msgid "NOTHING"
 msgstr "NADA"
 
 msgctxt "remap_wizard_listening_help"
-msgid "Every button on this controller is taken as the answer. Escape or BACK closes; wait and the buttons below come back."
-msgstr "Cualquier botón de este control se toma como respuesta. Escape o ATRÁS cierra; espera y vuelven los botones de abajo."
+msgid "A tap of the buttons below does them; held, a button is the answer. Escape or BACK closes."
+msgstr "Un toque de los botones de abajo los usa; mantenido, un botón es la respuesta. Escape o ATRÁS cierra."
 
-msgctxt "remap_wizard_listen"
-msgid "PRESS AGAIN"
-msgstr "PULSAR OTRA VEZ"
 
 msgctxt "remap_wizard_skip"
 msgid "SKIP"
@@ -4789,12 +4807,12 @@ msgid "%u CHANGED, %u SKIPPED, %u BACK TO DEFAULT."
 msgstr "%u CAMBIADOS, %u SALTADOS, %u POR DEFECTO."
 
 msgctxt "remap_wizard_scope_core"
-msgid "For every game of this core (CORE CONFIGURATION > CONTROLS > SCOPE)."
-msgstr "Para todos los juegos de este core (CONFIGURACIÓN DEL CORE > CONTROLES > ALCANCE)."
+msgid "For the %s in every game of this core (CORE CONFIGURATION > CONTROLS > SCOPE)."
+msgstr "Para el %s en todos los juegos de este core (CONFIGURACIÓN DEL CORE > CONTROLES > ALCANCE)."
 
 msgctxt "remap_wizard_scope_game"
-msgid "For this game only (CORE CONFIGURATION > CONTROLS > SCOPE)."
-msgstr "Solo para este juego (CONFIGURACIÓN DEL CORE > CONTROLES > ALCANCE)."
+msgid "For the %s in this game only (CORE CONFIGURATION > CONTROLS > SCOPE)."
+msgstr "Para el %s solo en este juego (CONFIGURACIÓN DEL CORE > CONTROLES > ALCANCE)."
 
 msgctxt "remap_wizard_keep"
 msgid "DONE"
