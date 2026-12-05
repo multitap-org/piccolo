@@ -23,7 +23,7 @@ constexpr uint64_t QUESTION_MS = 15000;   // a STEP 4 question: NO by itself aft
 // The window's size and where the controller drawing sits, in UI blocks:
 // always the same place, whatever the text above it.
 constexpr float WINDOW_WIDTH = 320.0f;
-constexpr float WINDOW_HEIGHT = 252.0f;
+constexpr float WINDOW_HEIGHT = 262.0f;   // (a line for SKIPPING IN, 2026-12-04)
 constexpr float PAD_TOP = 112.0f;
 constexpr float PAD_UNIT = 1.25f;
 
@@ -226,7 +226,7 @@ static void start_mapper(MapWindow* window, InputSystem* input, const InputLayou
         return;
     }
     window->mapper.hold_ms = input->settings.hold_ms;   // SETTINGS > INPUT
-    window->mapper.optional_wait_ms = input->settings.press_ms;
+    window->mapper.wait_ms = input->settings.press_ms;
     if (!positions)
     {
         char* mapping = SDL_GetGamepadMappingForID(static_cast<SDL_JoystickID>(window->joystick_id));
@@ -332,7 +332,7 @@ static void start_extras(MapWindow* window, InputSystem* input, uint64_t now_ms,
         return;
     }
     window->mapper.hold_ms = input->settings.hold_ms;
-    window->mapper.optional_wait_ms = input->settings.press_ms;
+    window->mapper.wait_ms = input->settings.press_ms;
     window->mapper.end_on_skip_from = first;
     input_sdl_mapper_load(&window->mapper, mapping);
     SDL_free(mapping);
@@ -729,6 +729,15 @@ static void prompt(const MapWindow* window, const MapWindowState* state, const c
     retro_ui_text_wrapped_before_ring(section_color(), text);   // (a role's or a button's name can be long)
     retro_ui_hold_ring(input_sdl_mapper_hold_progress(&window->mapper, state->now_ms), YELLOW);
     wrapped(piccolo_text(state->strings, hint));
+    // Every step skips itself after INPUT TIMEOUT: a pad without the button
+    // just waits (the SKIP button counts down too).
+    int left = static_cast<int>(input_sdl_mapper_seconds_left(&window->mapper, state->now_ms));
+    if (left > 0)
+    {
+        char skipping[160] = {};
+        std::snprintf(skipping, sizeof(skipping), piccolo_text(state->strings, Str::map_skip_in), left);
+        retro_ui_text_wrapped_colored(YELLOW, skipping);
+    }
     retro_ui_text_wrapped_colored(retro_ui_palette()->highlight, piccolo_text(state->strings, Str::map_other_device));
     refused(window, state);
 }

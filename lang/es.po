@@ -3003,8 +3003,8 @@ msgid "BACK"
 msgstr "ATRÁS"
 
 msgctxt "map_skip_in"
-msgid "SKIPPED IN %d S IF IT DOESN'T HAVE IT"
-msgstr "SE SALTA EN %d S SI NO LO TIENE"
+msgid "SKIPPING IN %d... (NO SUCH BUTTON? JUST WAIT)"
+msgstr "SE SALTA EN %d... (¿NO TIENE ESE BOTÓN? SOLO ESPERA)"
 
 msgctxt "map_done"
 msgid "%s: MAPPED"
@@ -5854,8 +5854,8 @@ msgid "STANDALONE CORES"
 msgstr "CORES INDEPENDIENTES"
 
 msgctxt "map_other_device"
-msgid "TO CANCEL, RESET OR SKIP, USE ANOTHER DEVICE."
-msgstr "PARA CANCELAR, REINICIAR U OMITIR, USA OTRO DISPOSITIVO."
+msgid "TO CANCEL OR RESET, USE ANOTHER DEVICE."
+msgstr "PARA CANCELAR O REINICIAR, USA OTRO DISPOSITIVO."
 
 msgctxt "map_cancel_help"
 msgid "CANCELS THE WHOLE MAPPING. NO CHANGES ARE KEPT."
