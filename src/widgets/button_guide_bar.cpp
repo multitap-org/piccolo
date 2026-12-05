@@ -89,9 +89,11 @@ static float text_width(const char* text, float block)
     return retro_ui_layer_text_width(text) / block;
 }
 
+// The key's ink (its measured width less the last letter's 1-pixel gap) plus
+// the padding on each side: centred exactly (a letter is 5 wide, the chip odd).
 static float chip_width(const char* key, float block)
 {
-    return text_width(key, block) + 2.0f * CHIP_PADDING;
+    return text_width(key, block) - 1.0f + 2.0f * CHIP_PADDING;
 }
 
 // How far this item's own button is held (0: not): REMAP's its own hold,
