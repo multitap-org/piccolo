@@ -16,10 +16,11 @@
 
 constexpr float WINDOW_WIDTH = 480.0f;    // retro pixels, at most (the screen's less a margin)
 constexpr float WINDOW_HEIGHT = 270.0f;
-constexpr float PADS_ROOM = 360.0f;       // a window at least this wide has the pads' column
-constexpr float PAD_UNIT = 1.25f;         // the pads (100 x 46 units)
-constexpr float PADS_WIDTH = 132.0f;      // their column
-constexpr float TWO_PADS_ROOM = 230.0f;   // ...this tall: both pads (else only the controller in the hands)
+constexpr float PAD_UNIT = 1.25f;         // the pad on the desktop (100 x 46 units)
+constexpr float PAGE_PAD_UNIT = 1.75f;    // on a page (console, phone): at most
+constexpr float PAGE_PAD_SHARE = 0.40f;   // ...its column's share of the width
+constexpr float PADS_WIDTH = 132.0f;      // the pad's column on the desktop
+constexpr float RIGHT_ROOM = 160.0f;      // the right column needs this much, else no pad column (a phone upright)
 constexpr uint32_t YELLOW = 0xFFFFDC50u;  // like the lit pad
 constexpr uint32_t ANSWER_ROWS = 12;      // the answers' list shows at most this many (a SNES pad's twelve)
 
@@ -28,56 +29,108 @@ static uint32_t title_color()
     return retro_ui_page_mode() ? YELLOW : retro_ui_section_color();
 }
 
-static bool pads_room(float block)
+// Every page's two columns (mockup v4): the pad's at the left, in the same
+// place on every page (console and phone pages too), the page's own at its
+// right. Too narrow for both: no pad column.
+struct Columns
 {
-    float width = 0.0f;
-    float height = 0.0f;
-    retro_ui_window_size(&width, &height);
-    return !retro_ui_page_mode() && width >= PADS_ROOM * block;
+    bool  split = false;
+    float x = 0.0f;       // where the left one starts (from the window's left)
+    float left = 0.0f;    // its width
+    float right_x = 0.0f;
+    float right = 0.0f;   // the right one's width
+    float unit = 0.0f;    // the pad's (window pixels per unit)
+};
+
+static Columns columns(float block)
+{
+    Columns c;
+    c.x = retro_ui_cursor_x();
+    float width = retro_ui_width_left();
+    float spacing = retro_ui_item_spacing() * 2.0f;
+    float unit = PAD_UNIT;
+    c.left = PADS_WIDTH * block;
+    if (retro_ui_page_mode())
+    {
+        c.left = std::floor(width * PAGE_PAD_SHARE);
+        unit = std::floor(c.left / block / 100.0f * 4.0f) * 0.25f;   // quarters of a block
+        unit = unit < PAGE_PAD_UNIT ? unit : PAGE_PAD_UNIT;
+    }
+    c.unit = unit * block;
+    c.split = unit >= 0.75f && width - c.left - spacing >= RIGHT_ROOM * block;
+    c.right_x = c.split ? c.x + c.left + spacing : c.x;
+    c.right = c.split ? width - c.left - spacing : width;
+    return c;
 }
 
-// A pad with its caption under it ("MAPPING: SHIELD CONTROLLER").
-static void draw_pad(const InputLayout* layout, InputMapControl lit, bool minus, const char* caption, float block)
+// A pad at the cursor, its left edge there.
+static void draw_pad(const InputLayout* layout, InputMapControl lit, bool minus, const Columns* c)
 {
-    pad_picture_draw_view_left(layout, PadView::front, lit, minus, PAD_UNIT * block);
-    if (caption != nullptr)
+    if (retro_ui_page_mode())
     {
-        retro_ui_label_fit(caption, PADS_WIDTH * block - retro_ui_item_spacing());
+        pad_picture_draw_on_dark(layout, PadView::front, lit, minus, c->unit, 100.0f * c->unit);   // (centred in its own width)
+    }
+    else
+    {
+        pad_picture_draw_view_left(layout, PadView::front, lit, minus, c->unit);
     }
 }
 
-// The pads' column: the controller in the hands on top (when it's a pad),
-// the core's pad under it (when there's room for both, or it's not a pad).
-static void draw_pads(const RemapperWidgetState* state, InputMapControl physical_lit, bool physical_minus,
-                      InputMapControl emulated_lit, bool emulated_minus, float block)
+static void caption(const char* text, const Columns* c)
+{
+    retro_ui_label_fit(text, c->left - retro_ui_item_spacing());
+}
+
+// The left column (mockup v4's card, no box): the core's pad lit at
+// `emulated_lit`, "MAPPING: <controller>" / "TO: <core device>" under it.
+// `physical`: EDIT MAPPING's two pads, the controller in the hands on top
+// (only a pad mapped onto a pad, and where there's height for both; else
+// only the controller).
+static void left_column(const RemapperWidgetState* state, const Columns* c, bool physical, InputMapControl physical_lit,
+                        bool physical_minus, InputMapControl emulated_lit, bool emulated_minus)
 {
     const Localization* strings = state->strings;
+    if (!c->split)
+    {
+        return;
+    }
+    char text[160] = {};
+    retro_ui_begin_group();
     float width = 0.0f;
     float height = 0.0f;
     retro_ui_window_size(&width, &height);
-    bool both = height >= TWO_PADS_ROOM * block;
-    char caption[160] = {};
-    retro_ui_begin_group();
-    if (state->physical_pad)
+    float pad_height = 46.0f * c->unit + retro_ui_line_step();
+    bool both = physical && state->physical_pad && height >= 3.0f * pad_height;
+    if (physical && state->physical_pad)
     {
-        std::snprintf(caption, sizeof(caption), piccolo_text(strings, Str::remapper_mapping_caption), state->controller);
-        draw_pad(state->physical, physical_lit, physical_minus, caption, block);
+        draw_pad(state->physical, physical_lit, physical_minus, c);
+        std::snprintf(text, sizeof(text), piccolo_text(strings, Str::remapper_mapping_caption), state->controller);
+        caption(text, c);
     }
-    if (both || !state->physical_pad)
+    if (both || !physical || !state->physical_pad)
     {
-        retro_ui_spacing();
-        std::snprintf(caption, sizeof(caption), piccolo_text(strings, Str::remapper_to_caption), state->device);
-        draw_pad(state->emulated, emulated_lit, emulated_minus, caption, block);
+        if (both)
+        {
+            retro_ui_spacing();
+        }
+        draw_pad(state->emulated, emulated_lit, emulated_minus, c);
+        if (!both)
+        {
+            std::snprintf(text, sizeof(text), piccolo_text(strings, Str::remapper_mapping_caption), state->controller);
+            caption(text, c);
+        }
+        std::snprintf(text, sizeof(text), piccolo_text(strings, Str::remapper_to_caption), state->device);
+        caption(text, c);
     }
     retro_ui_end_group();
 }
 
-// The right column starts here (beside the pads, or the whole width).
-static void right_column(bool pads)
+// The right column starts (beside the left one, at the same height).
+static void begin_right(const Columns* c)
 {
-    if (pads)
+    if (c->split)
     {
-        retro_ui_same_line();
+        retro_ui_same_line_at(c->right_x);
     }
     retro_ui_begin_group();
 }
@@ -89,22 +142,25 @@ static const Str ITEM_LABELS[static_cast<uint32_t>(RemapperItem::count)] = {
 static const Str ITEM_HELP[static_cast<uint32_t>(RemapperItem::count)] = {
     Str::remapper_remap_all_help, Str::remapper_edit_mapping_help, Str::remapper_combo_creator_help,
     Str::remapper_macro_creator_help};
-
 static void draw_menu(Remapper* remapper, const RemapperWidgetState* state, float block, RemapperWidgetAction* action)
 {
     const Localization* strings = state->strings;
-    bool pads = pads_room(block);
-    if (pads)
-    {
-        draw_pads(state, InputMapControl::count, false, InputMapControl::count, false, block);
-    }
-    right_column(pads);
-    float label_width = 80.0f * block;
-    // SCOPE: CORE or GAME (never GLOBAL); CORE at first.
+    Columns c = columns(block);
+    left_column(state, &c, false, InputMapControl::count, false, InputMapControl::count, false);
+    begin_right(&c);
+    // SCOPE (CORE or GAME, never GLOBAL; CORE at first), CORE DEVICE under
+    // it (QUICK MENU > CONTROLLERS' value), each combo the column's width.
+    float label_width = 0.0f;
+    float scope_label = retro_ui_text_width(piccolo_text(strings, Str::remapper_scope));
+    float device_label = retro_ui_text_width(piccolo_text(strings, Str::quick_menu_device));
+    label_width = (scope_label > device_label ? scope_label : device_label) + retro_ui_item_spacing() * 2.0f;
+    float combo_x = c.right_x + label_width;
+    float combo_width = c.right_x + c.right - combo_x;
     retro_ui_label(piccolo_text(strings, Str::remapper_scope));
-    retro_ui_same_line_at(retro_ui_cursor_x() + label_width);
+    retro_ui_same_line_at(combo_x);
     const char* core = piccolo_text(strings, Str::remapper_scope_core);
     const char* game = piccolo_text(strings, Str::remapper_scope_game);
+    retro_ui_next_width(combo_width);
     if (retro_ui_begin_choice("scope", state->game_scope ? game : core))
     {
         if (retro_ui_choice_item_repick(0, core, !state->game_scope))
@@ -122,46 +178,46 @@ static void draw_menu(Remapper* remapper, const RemapperWidgetState* state, floa
         retro_ui_end_choice();
     }
     retro_ui_item_tooltip(piccolo_text(strings, Str::remap_scope_help));
-    // CORE DEVICE: the core's devices for the port (QUICK MENU > CONTROLLERS' value).
     retro_ui_label(piccolo_text(strings, Str::quick_menu_device));
-    retro_ui_same_line_at(retro_ui_cursor_x() + label_width);
+    retro_ui_same_line_at(combo_x);
     const LibretroPortControllers* devices = state->devices;
     if (devices == nullptr || devices->count < 2)
     {
-        retro_ui_text(state->device);   // nothing to choose
+        retro_ui_label_fit(state->device, combo_width);   // nothing to choose
     }
-    else if (retro_ui_begin_choice("device", state->device))
+    else
     {
-        for (uint32_t t = 0; t < devices->count; t++)
+        retro_ui_next_width(combo_width);
+        if (retro_ui_begin_choice("device", state->device))
         {
-            if (retro_ui_choice_item_repick(t, devices->types[t].description, devices->types[t].id == state->device_id))
+            for (uint32_t t = 0; t < devices->count; t++)
             {
-                action->set_device = true;
-                action->device = devices->types[t].id;
+                if (retro_ui_choice_item_repick(t, devices->types[t].description, devices->types[t].id == state->device_id))
+                {
+                    action->set_device = true;
+                    action->device = devices->types[t].id;
+                }
             }
+            retro_ui_end_choice();
         }
-        retro_ui_end_choice();
     }
     retro_ui_spacing();
-    // The four, then what the focused one does.
-    float button_width = retro_ui_width_left();
+    // The four, stacked, the column's width (no texts: the help bar says what each is).
     for (uint32_t i = 0; i < static_cast<uint32_t>(RemapperItem::count); i++)
     {
         retro_ui_push_index(i);
-        retro_ui_next_width(button_width);
+        retro_ui_next_width(c.right);
         if (retro_ui_button(piccolo_text(strings, ITEM_LABELS[i])))
         {
             action->chosen = static_cast<RemapperItem>(i);
         }
+        retro_ui_item_tooltip(piccolo_text(strings, ITEM_HELP[i]));
         if (retro_ui_item_focused() || retro_ui_item_pointed())
         {
             remapper->focused = static_cast<RemapperItem>(i);
         }
         retro_ui_pop_id();
     }
-    char help[300] = {};
-    std::snprintf(help, sizeof(help), piccolo_text(strings, ITEM_HELP[static_cast<uint32_t>(remapper->focused)]), state->device);
-    retro_ui_dim_text_wrapped_at(help, 0.0f);
     retro_ui_end_group();
     if (state->driver == RemapperDriver::pointer)
     {
@@ -261,12 +317,9 @@ static void draw_answers(const RemapWizard* wizard, const RemapperWidgetState* s
 static void draw_intro(const RemapperWidgetState* state, float block, RemapperWidgetAction* action)
 {
     const Localization* strings = state->strings;
-    bool pads = pads_room(block);
-    if (pads)
-    {
-        draw_pads(state, InputMapControl::count, false, InputMapControl::count, false, block);
-    }
-    right_column(pads);
+    Columns c = columns(block);
+    left_column(state, &c, false, InputMapControl::count, false, InputMapControl::count, false);
+    begin_right(&c);
     retro_ui_text_wrapped_colored(title_color(), piccolo_text(strings, Str::remapper_remap_all));
     retro_ui_text_wrapped(piccolo_text(strings, Str::remapper_intro));
     char text[96] = {};
@@ -297,9 +350,9 @@ static void draw_step(const Remapper* remapper, const RemapperWidgetState* state
 {
     const Localization* strings = state->strings;
     const RemapWizard* wizard = &remapper->wizard;
-    pad_picture_draw_view_left(state->emulated, PadView::front, state->lit, state->minus, PAD_UNIT * block);
-    retro_ui_same_line();
-    retro_ui_begin_group();
+    Columns c = columns(block);
+    left_column(state, &c, false, InputMapControl::count, false, state->lit, state->minus);
+    begin_right(&c);
     draw_answers(wizard, state);
     retro_ui_end_group();
     draw_dots(wizard);
@@ -332,19 +385,17 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
     }
     std::vector<RemapControl> controls;
     remap_view_controls(config, config_state->host, strings, &controls);
-    bool pads = pads_room(block);
-    if (pads)
-    {
-        // The controller in the hands (the focused row's inputs) and the core's
-        // pad (its button); while a SET waits only the core's, until a button is held.
-        RemapPadLit shown = remap_pad_lit(config, parts->capture, config_state);
-        bool minus = false;
-        InputMapControl emulated = pad_picture_control(shown.action, &minus);
-        draw_pads(state, shown.physical, shown.minus, emulated, minus, block);
-    }
+    // The controller in the hands on top (the focused row's inputs) and the
+    // core's pad under it (its button); while a SET waits only the core's,
+    // until a button is held.
+    Columns c = columns(block);
+    RemapPadLit shown = remap_pad_lit(config, parts->capture, config_state);
+    bool minus = false;
+    InputMapControl emulated = pad_picture_control(shown.action, &minus);
+    left_column(state, &c, true, shown.physical, shown.minus, emulated, minus);
     config->pad_action = InputAction::count;
     config->pad_combo.clear();
-    right_column(pads);
+    begin_right(&c);
     float label_width = 90.0f * block;
     unsigned base = config_state->host->port_devices[config->remap_port] & RETRO_DEVICE_MASK;
     if (base == RETRO_DEVICE_MOUSE || base == RETRO_DEVICE_LIGHTGUN || base == RETRO_DEVICE_POINTER)
@@ -393,6 +444,10 @@ static void draw_creator(const Remapper* remapper, const RemapperWidgetParts* pa
     }
     std::vector<RemapControl> controls;
     remap_view_controls(config, config_state->host, state->strings, &controls);
+    // The core's pad in its place (the same as every page), the creator at its right.
+    Columns c = columns(block);
+    left_column(state, &c, false, InputMapControl::count, false, InputMapControl::count, false);
+    begin_right(&c);
     retro_ui_begin_scroll_area("remapper_creator", 0.0f, 0.0f);
     if (remapper->page == RemapperPage::combo)
     {
@@ -403,6 +458,7 @@ static void draw_creator(const Remapper* remapper, const RemapperWidgetParts* pa
         draw_macro_editor(config, parts->recorder, config_state, controls, 60.0f * block, &action->config);
     }
     retro_ui_end_scroll_area();
+    retro_ui_end_group();
 }
 
 // --- The window ----------------------------------------------------------------
