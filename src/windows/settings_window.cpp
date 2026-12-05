@@ -471,6 +471,14 @@ static RetroUiRow theme_row(const SettingsUiContext* ui, const char* id, Str lab
     return row;
 }
 
+// The next theme listed shows its key colors before its name (every list of themes).
+static void theme_swatches(const RetroUiPalette* palette)
+{
+    uint32_t colors[RETRO_UI_SWATCHES] = {};
+    retro_ui_palette_swatches(palette, colors);
+    retro_ui_next_choice_swatches(colors, RETRO_UI_SWATCHES);
+}
+
 // THEME and CUSTOM THEME: they set every interface color. Not settings
 // themselves: they show the theme the colors match.
 //   THEME          the built-in themes and the ones that ship in themes/,
@@ -529,6 +537,7 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
     {
         for (size_t i = 0; i < shipped.size(); i++)
         {
+            theme_swatches(shipped[i].palette);
             if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), shipped[i].label.c_str(),
                                             !on_custom && static_cast<int32_t>(i) == shipped_current))
             {
@@ -561,6 +570,7 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
     {
         for (size_t i = 0; i < custom.size(); i++)
         {
+            theme_swatches(custom[i].palette);
             if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), custom[i].label.c_str(),
                                             static_cast<int32_t>(i) == custom_current))
             {
@@ -594,8 +604,9 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
     const Localization* strings = ui->strings;
     bool global = ui->scope == SettingLayer::global;
 
-    // The user's own themes, sorted by name.
+    // The user's own themes, sorted by name, and each one's colors.
     std::vector<std::string> custom;
+    std::vector<const RetroUiPalette*> custom_palettes;
     for (size_t i = 0; files != nullptr && i < files->size(); i++)
     {
         if ((*files)[i].custom)
@@ -604,6 +615,15 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
         }
     }
     std::sort(custom.begin(), custom.end());
+    for (size_t c = 0; c < custom.size(); c++)
+    {
+        const RetroUiPalette* palette = nullptr;
+        for (size_t i = 0; palette == nullptr && i < files->size(); i++)
+        {
+            palette = (*files)[i].custom && (*files)[i].name == custom[c] ? &(*files)[i].palette : nullptr;
+        }
+        custom_palettes.push_back(palette);
+    }
 
     retro_ui_push_id("ui_theme_save");
     retro_ui_space(retro_ui_text_width("C"), retro_ui_font_size());   // the marker column
@@ -675,6 +695,7 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
             }
             for (size_t i = 0; i < custom.size(); i++)
             {
+                theme_swatches(custom_palettes[i]);
                 if (retro_ui_choice_item(static_cast<uint32_t>(i + 1), custom[i].c_str(),
                                          custom[i] == window->save_theme_target))
                 {
