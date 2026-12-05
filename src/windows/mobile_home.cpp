@@ -71,7 +71,7 @@ static bool draw_empty(MobileHome* home, const TouchUi* ui, bool keys, const Loc
     touch_ui_rect(ui, x, y, width, height, palette->panel_face);
     float inner_x = x + CARD_PADDING;
     float line = y + CARD_PADDING;
-    touch_ui_text(ui, inner_x, line, piccolo_text(strings, Str::mobile_no_games), palette->text_highlight, TouchText::normal);
+    touch_ui_text(ui, inner_x, line, piccolo_text(strings, Str::mobile_no_games), retro_ui_text_on(palette->panel_face), TouchText::normal);
     line += touch_ui_text_height(ui, TouchText::normal) + 8.0f;
     touch_ui_text(ui, inner_x, line, piccolo_text(strings, Str::mobile_no_games_hint), palette->text_disabled,
                   TouchText::normal);

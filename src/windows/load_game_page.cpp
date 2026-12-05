@@ -78,7 +78,7 @@ static float draw_header(const TouchUi* ui, const char* title, bool back, FilePi
     }
     float close_x = width - TOUCH_HEADER_MARGIN - TOUCH_HEADER_ICON;
     touch_ui_push_clip(ui, x, y, close_x - x, TOUCH_HEADER_ICON);
-    touch_ui_text(ui, x, touch_ui_centered_text_y(ui, y, TOUCH_HEADER_ICON, TouchText::normal), title, palette->text_highlight,
+    touch_ui_text(ui, x, touch_ui_centered_text_y(ui, y, TOUCH_HEADER_ICON, TouchText::normal), title, retro_ui_text_on(palette->bar_face),
                   TouchText::normal);
     touch_ui_pop_clip();
     if (touch_ui_button(ui, "##load_close", close_x, y, TOUCH_HEADER_ICON, TOUCH_HEADER_ICON, PIXEL_FONT_CLOSE, TouchButton::plain,
