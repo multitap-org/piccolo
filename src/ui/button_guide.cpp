@@ -209,6 +209,17 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
             add_key(items, &count, names->remap, ButtonGuideWord::remap, true);
         }
         break;
+    case ButtonGuidePlace::mapping:
+        // MAP CONTROLLER taking inputs: a pad's presses are its answers (the
+        // router is suspended), so a pad gets no items, only the line's note
+        // (ButtonGuideBarState::note). The keyboard presses the focused
+        // button and Escape closes at once.
+        if (!held)
+        {
+            add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
+            add_key(items, &count, names->back, ButtonGuideWord::close, false);
+        }
+        break;
     }
     return count;
 }

@@ -75,6 +75,7 @@ enum class ButtonGuidePlace
     quick_menu,
     adjust_panel,   // IMAGE SETTINGS, PARAMETERS
     ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
+    mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
 };
 
 // The word after a key.

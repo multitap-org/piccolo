@@ -5800,6 +5800,10 @@ msgctxt "guide_remap"
 msgid "REMAP"
 msgstr "REMAPEAR"
 
+msgctxt "guide_map_note"
+msgid "HOLD EACH BUTTON UNTIL THE RING CLOSES"
+msgstr "MANTÉN CADA BOTÓN HASTA QUE SE CIERRE EL ANILLO"
+
 msgctxt "guide_menu"
 msgid "MENU"
 msgstr "MENÚ"

@@ -640,12 +640,16 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->strings = &app->strings;
     state->driver = guide->driver;
     state->retropad = false;
+    state->note = nullptr;
     bool preview = app->debug.guide_preview != ButtonGuidePreview::none;
     int32_t pad = physical_gamepad(app);
     bool keyboard_there = !app->phone_ui || app->input_state.keyboard_there;
+    // MAP CONTROLLER taking inputs (its grab): the line still shows (Andrés,
+    // 2026-12-04: it was empty), its own way (ButtonGuidePlace::mapping).
+    bool mapping = top == UiLayer::map_controller && grab_now(app) == UiGrab::mapping;
     bool there = preview || button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
     state->shown = menu && there && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
-                   grab_now(app) == UiGrab::none && !app->input_state.onscreen_pad.editor.active;
+                   (grab_now(app) == UiGrab::none || mapping) && !app->input_state.onscreen_pad.editor.active;
     // (The phone UI, and IMAGE SETTINGS or PARAMETERS on any, keep its place while a control is read: nothing moves.)
     state->strip = menu && there && (app->phone_ui || adjust_panel_up(app)) && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    !app->input_state.onscreen_pad.editor.active;
@@ -677,7 +681,13 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         return;
     }
-    if (ui_toolkit_has_popup())
+    if (mapping)
+    {
+        // A pad's presses are the mapping's answers: only what to do.
+        state->place = ButtonGuidePlace::mapping;
+        state->note = piccolo_text(&app->strings, Str::guide_map_note);
+    }
+    else if (ui_toolkit_has_popup())
     {
         state->place = ButtonGuidePlace::list_open;
     }

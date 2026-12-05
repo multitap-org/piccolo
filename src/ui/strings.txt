@@ -1552,6 +1552,7 @@ guide_mark = MARK
 guide_menu = MENU
 guide_actions = ACTIONS
 guide_remap = REMAP
+guide_map_note = HOLD EACH BUTTON UNTIL THE RING CLOSES
 # Nothing pressed for a while: the keyboard's and the gamepad's START.
 guide_play_both = PRESS %s OR %s TO PLAY
 guide_play = PRESS %s TO PLAY

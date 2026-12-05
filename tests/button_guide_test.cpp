@@ -113,6 +113,15 @@ static void test_items()
     ButtonGuideNames esc = names("ENTER", "ESC", "PG UP", "PG DN");
     count = button_guide_items(ButtonGuideDriver::keyboard, &esc, ButtonGuidePlace::ports, &ports_game, items);
     check(count == 1 && !items[0].hold, "ports: the keyboard: ESC closes at once, no REMAP key");
+    // MAP CONTROLLER taking inputs: a pad gets no items (the line's note
+    // explains), the keyboard OK and CLOSE at once.
+    ButtonGuideFacts map_facts;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::mapping, &map_facts, items);
+    check(count == 0, "mapping, the pad: no items (its presses are answers)");
+    ButtonGuideNames map_keys = names("ENTER", "ESC", "PG UP", "PG DN");
+    count = button_guide_items(ButtonGuideDriver::keyboard, &map_keys, ButtonGuidePlace::mapping, &map_facts, items);
+    check(count == 2 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::close && !items[1].hold,
+          "mapping, the keyboard: OK, ESC closes at once");
     ButtonGuideFacts params;
     params.original = true;
     params.defaults = true;
