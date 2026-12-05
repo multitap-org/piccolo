@@ -143,6 +143,21 @@ int main(int argc, char** argv)
     check(theme_of(&settings) == "blue", "nothing saved: blue");
     check(piccolo_settings_ui_theme(&settings) == RetroUiTheme::blue, "... with BLUE's colors");
 
+    // NEXT THEME (the testing aid): each built-in theme in turn, colors and
+    // ui_theme, round to the first after the last.
+    fresh(&settings);
+    piccolo_settings_start_ui_theme(&settings, &themes, themes_dir.c_str());
+    check(piccolo_settings_next_ui_theme(&settings) == RetroUiTheme::purple && theme_of(&settings) == "purple" &&
+              piccolo_settings_ui_theme(&settings) == RetroUiTheme::purple,
+          "next theme: BLUE, then PURPLE with its colors");
+    for (uint32_t t = 2; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
+    {
+        piccolo_settings_next_ui_theme(&settings);
+    }
+    check(theme_of(&settings) == "gray16b", "next theme: the last one");
+    check(piccolo_settings_next_ui_theme(&settings) == RetroUiTheme::blue && piccolo_settings_ui_theme(&settings) == RetroUiTheme::blue,
+          "next theme: after the last, BLUE again");
+
     // A built-in theme by name.
     fresh(&settings);
     settings_set(&settings, SettingLayer::global, PICCOLO_UI_THEME, "zsnes");

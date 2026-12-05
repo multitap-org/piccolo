@@ -1489,6 +1489,21 @@ bool piccolo_themes_save(const Settings* settings, const char* name, const char*
 // ---------------------------------------------------------------------------
 // The theme piccolo.cfg names (ui_theme), not its colors
 
+RetroUiTheme piccolo_settings_next_ui_theme(Settings* settings)
+{
+    std::string current = settings_get_text(settings, PICCOLO_UI_THEME);
+    uint32_t count = static_cast<uint32_t>(RetroUiTheme::count);
+    uint32_t next = 0;
+    for (uint32_t t = 0; t < count; t++)
+    {
+        next = piccolo_ui_theme_id(static_cast<RetroUiTheme>(t)) == current ? (t + 1) % count : next;
+    }
+    RetroUiTheme theme = static_cast<RetroUiTheme>(next);
+    piccolo_settings_apply_ui_palette(settings, retro_ui_theme_palette(theme));
+    settings_set(settings, SettingLayer::global, PICCOLO_UI_THEME, piccolo_ui_theme_id(theme).c_str());
+    return theme;
+}
+
 std::string piccolo_ui_theme_id(RetroUiTheme theme)
 {
     switch (theme)

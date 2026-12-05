@@ -1460,6 +1460,7 @@ guide_reset_all = RESET ALL
 guide_start_now = START NOW
 guide_skip = SKIP
 guide_move_port = MOVE TO ANOTHER PORT
+theme_next_status = THEME: %s
 guide_restore = DEFAULT
 remap_reset_row = RESET
 remap_reset_row_help = THIS BUTTON BACK TO THE CONTROLLER'S OWN BINDING (THE REMAP'S CHANGE FOR IT GOES).

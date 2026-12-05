@@ -4906,6 +4906,10 @@ msgctxt "guide_move_port"
 msgid "MOVE TO ANOTHER PORT"
 msgstr "MOVER A OTRO PUERTO"
 
+msgctxt "theme_next_status"
+msgid "THEME: %s"
+msgstr "TEMA: %s"
+
 msgctxt "guide_restore"
 msgid "DEFAULT"
 msgstr "POR DEFECTO"
