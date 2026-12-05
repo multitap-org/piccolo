@@ -1,13 +1,12 @@
-// Checks the remapper's wizard (remap_wizard.h) with no window and no SDL:
-// a step listens after the cool-off and binds the control held HOLD TO BIND
-// (its ring filling), alone; a step with nothing taken moves on by itself
-// after INPUT TIMEOUT, so the remapped pad walks every button and never gets
-// stuck; the widget's buttons (mouse, touch) skip, put the default back, go
-// back and close; DONE keeps (ACCEPT on the pad); any other way out puts the
-// remap back; the remap is the one of the device the core has on the port
-// (SNES Joypad and SNES Mouse apart), the one CONTROLS edits, in the scope
-// chosen (the game's own when it has one). The input devices are fed as
-// bind_capture_test.cpp feeds them.
+// Checks the remapper widget's flow with no window and no SDL: the menu
+// (remapper.h: REMAP ALL, EDIT MAPPING, the creators, BACK, RESTART, RESET
+// ALL, SCOPE, CORE DEVICE following the core), REMAP ALL (remap_wizard.h:
+// INTRO, a step binding the control held HOLD TO BIND with its ring, a step
+// moving on by itself UNCHANGED after INPUT TIMEOUT so the remapped pad runs
+// every step, another controller's UI actions, the end back to the menu),
+// and the remap edits behind them (remap_edit.h: the device's remap, the
+// SCOPE, RESET ALL, TURBO's dedicated input and its frequency). The input
+// devices are fed as bind_capture_test.cpp feeds them.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -16,7 +15,7 @@
 #include "button_names.h"
 #include "input_devices.h"
 #include "remap_edit.h"
-#include "remap_wizard.h"
+#include "remapper.h"
 
 static int g_failures = 0;
 
@@ -37,11 +36,12 @@ constexpr uint32_t SNES_MOUSE = 2;
 struct Rig
 {
     InputSystem* input = nullptr;
-    RemapWizard  wizard;
-    uint32_t     device = 0;
+    Remapper     remapper;
+    uint32_t     device = 0;          // the pad being remapped (port 1)
     uint32_t     controller = 0;
+    uint32_t     other_device = 0;    // another pad (port 2)
     uint64_t     now_ms = 1000;
-    uint32_t     accept = 0;      // the pad's UI buttons (their codes)
+    uint32_t     accept = 0;          // the pads' UI buttons (their codes)
     uint32_t     back = 0;
     uint32_t     alternate = 0;
     uint32_t     reset = 0;
@@ -54,8 +54,8 @@ static uint32_t code_of(const InputBindingSet* set, InputAction action, const ch
     return source.code;
 }
 
-// A gamepad on port 1 with the default bindings, playing core "core", game
-// "game", the SNES Joypad on the port.
+// Two gamepads with the default bindings, playing core "core", game "game",
+// the SNES Joypad on port 1; the remapper open on port 1's pad with three steps.
 static void rig_create(Rig* rig)
 {
     rig->input = new InputSystem{};
@@ -65,19 +65,26 @@ static void rig_create(Rig* rig)
     rig->input->settings.hold_ms = 200;     // HOLD TO BIND
     rig->input->port_devices[0] = SNES_JOYPAD;
     rig->device = input_devices_add(&rig->input->devices, InputDeviceKind::gamepad, "pad-guid", "Pad");
+    rig->other_device = input_devices_add(&rig->input->devices, InputDeviceKind::gamepad, "pad-guid-2", "Pad 2");
     InputBindingSet set = {};
     input_default_bindings_for(input_devices_find_const(&rig->input->devices, rig->device), &set);
     rig->controller = input_add_controller(rig->input, rig->device, "Pad", &set);
+    uint32_t other = input_add_controller(rig->input, rig->other_device, "Pad 2", &set);
     input_port_add(rig->input, 0, rig->controller);
+    input_port_add(rig->input, 1, other);
     rig->accept = code_of(&set, InputAction::ui_accept, "rig: ACCEPT is a button");
     rig->back = code_of(&set, InputAction::ui_back, "rig: CANCEL is a button");
     rig->alternate = code_of(&set, InputAction::ui_alternate, "rig: ALTERNATE is a button");
     rig->reset = code_of(&set, InputAction::ui_reset, "rig: RESET is a button");
+    check(remapper_open(&rig->remapper, rig->input, rig->controller, 0), "rig: the remapper opens");
+    std::vector<InputAction> actions = {InputAction::pad_b, InputAction::pad_a, InputAction::pad_x};
+    std::vector<std::string> labels = {"B", "A", "X"};
+    remapper_set_controls(&rig->remapper, actions, labels);
 }
 
 static void rig_destroy(Rig* rig)
 {
-    remap_wizard_close(&rig->wizard, rig->input);
+    remapper_close(&rig->remapper, rig->input);
     delete rig->input;
     rig->input = nullptr;
 }
@@ -88,30 +95,21 @@ static void run(Rig* rig, uint64_t ms)
     for (uint64_t t = 0; t < ms; t += FRAME_MS)
     {
         rig->now_ms += FRAME_MS;
-        remap_wizard_update(&rig->wizard, rig->input, rig->now_ms, CLOSE_MS);
+        remapper_update(&rig->remapper, rig->input, rig->now_ms, CLOSE_MS);
         input_devices_end_frame(&rig->input->devices);
     }
 }
 
-static void set(Rig* rig, uint32_t code, bool down)
+static void set(Rig* rig, uint32_t device, uint32_t code, bool down)
 {
-    input_devices_set_code(&rig->input->devices, rig->device, code, down);
+    input_devices_set_code(&rig->input->devices, device, code, down);
 }
 
-static void tap(Rig* rig, uint32_t code)
+static void tap(Rig* rig, uint32_t device, uint32_t code)
 {
-    set(rig, code, true);
+    set(rig, device, code, true);
     run(rig, FRAME_MS);
-    set(rig, code, false);
-    run(rig, FRAME_MS);
-}
-
-// A control held for the step until taken, then let go.
-static void hold_answer(Rig* rig, uint32_t code)
-{
-    set(rig, code, true);
-    run(rig, rig->input->settings.hold_ms + 2 * FRAME_MS);
-    set(rig, code, false);
+    set(rig, device, code, false);
     run(rig, FRAME_MS);
 }
 
@@ -120,11 +118,9 @@ static void to_listening(Rig* rig)
     run(rig, BIND_CAPTURE_COOL_OFF_MS + FRAME_MS);
 }
 
-static void open(Rig* rig)
+static const RemapWizard* wizard(const Rig* rig)
 {
-    std::vector<InputAction> actions = {InputAction::pad_b, InputAction::pad_a, InputAction::pad_x};
-    std::vector<std::string> labels = {"B", "A", "X"};
-    check(remap_wizard_open(&rig->wizard, rig->input, rig->controller, 0, actions, labels, rig->now_ms), "open: it opens");
+    return &rig->remapper.wizard;
 }
 
 static const InputCoreProfile* profile(Rig* rig, const char* game, uint32_t device)
@@ -151,161 +147,163 @@ static bool bound_alone(const InputCoreProfile* remap, InputAction action, uint3
            input_sources_count(found->sources) == 1;
 }
 
-static void test_steps_and_keep()
+static void test_menu_flow()
 {
     Rig rig;
     rig_create(&rig);
-    open(&rig);
-    check(rig.wizard.stage == RemapWizardStage::step && !remap_wizard_listening(&rig.wizard),
-          "steps: the first step, not listening in the cool-off");
+    check(rig.remapper.page == RemapperPage::menu, "menu: it opens on the menu");
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::edit_mapping, rig.now_ms);
+    check(rig.remapper.page == RemapperPage::edit, "menu: EDIT MAPPING");
+    remapper_back(&rig.remapper, rig.input);
+    check(rig.remapper.page == RemapperPage::menu, "menu: BACK from EDIT MAPPING: the menu");
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::combo_creator, rig.now_ms);
+    check(rig.remapper.page == RemapperPage::combo, "menu: COMBO CREATOR");
+    remapper_back(&rig.remapper, rig.input);
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::macro_creator, rig.now_ms);
+    check(rig.remapper.page == RemapperPage::macro, "menu: MACRO CREATOR");
+    remapper_back(&rig.remapper, rig.input);
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::remap_all, rig.now_ms);
+    check(rig.remapper.page == RemapperPage::wizard && wizard(&rig)->stage == RemapWizardStage::intro,
+          "menu: REMAP ALL starts at INTRO");
+    run(&rig, FRAME_MS);   // (INTRO's first frame: what is held then counts once let go)
+    tap(&rig, rig.device, rig.back);
+    check(rig.remapper.page == RemapperPage::menu, "intro: CANCEL tapped: the menu again");
+    remapper_restart(&rig.remapper, rig.input, rig.now_ms);
+    check(rig.remapper.page == RemapperPage::wizard && wizard(&rig)->stage == RemapWizardStage::step && wizard(&rig)->at == 0,
+          "menu: RESTART: REMAP ALL from its first step, no INTRO");
+    remapper_back(&rig.remapper, rig.input);
+    check(rig.remapper.page == RemapperPage::menu, "menu: BACK from REMAP ALL: the menu");
+    remapper_back(&rig.remapper, rig.input);
+    check(!remapper_open_now(&rig.remapper), "menu: BACK on the menu closes (PORT MANAGER again)");
+    rig_destroy(&rig);
+}
+
+static void test_wizard()
+{
+    Rig rig;
+    rig_create(&rig);
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::remap_all, rig.now_ms);
+    check(remap_wizard_seconds_left(wizard(&rig), rig.input, rig.now_ms) == 1, "intro: it counts down");
+    run(&rig, rig.input->settings.press_ms + FRAME_MS);
+    check(wizard(&rig)->stage == RemapWizardStage::step, "intro: it starts by itself");
     to_listening(&rig);
-    check(remap_wizard_listening(&rig.wizard), "steps: listening after it");
-    // B: the top button held (a UI button too: while listening every button is the answer).
-    set(&rig, rig.alternate, true);
+    set(&rig, rig.device, rig.alternate, true);
     run(&rig, 2 * FRAME_MS);
-    check(remap_wizard_bind_progress(&rig.wizard, rig.input, rig.now_ms) > 0.0f, "steps: the hold ring fills");
+    check(remap_wizard_bind_progress(wizard(&rig), rig.input, rig.now_ms) > 0.0f, "step: the hold ring fills");
     run(&rig, rig.input->settings.hold_ms);
-    set(&rig, rig.alternate, false);
+    set(&rig, rig.device, rig.alternate, false);
     run(&rig, FRAME_MS);
-    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.alternate), "steps: B is the button held, alone");
-    check(rig.wizard.at == 1 && rig.wizard.answers[0] == RemapWizardAnswer::bound, "steps: on to A");
-    check(remap_wizard_dot(&rig.wizard, 0) == RemapWizardDot::done && remap_wizard_dot(&rig.wizard, 1) == RemapWizardDot::current &&
-              remap_wizard_dot(&rig.wizard, 2) == RemapWizardDot::to_do,
-          "steps: the dots: done, current, to do");
-    // A tap of a UI button while listening is no answer and no action.
+    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.alternate), "step: B is the button held, alone");
+    check(wizard(&rig)->at == 1 && remap_wizard_dot(wizard(&rig), 0) == RemapWizardDot::done &&
+              remap_wizard_dot(wizard(&rig), 1) == RemapWizardDot::current && remap_wizard_dot(wizard(&rig), 2) == RemapWizardDot::to_do,
+          "step: on to A; the dots");
     to_listening(&rig);
-    tap(&rig, rig.back);
-    check(rig.wizard.at == 1 && remap_wizard_listening(&rig.wizard), "steps: a tap (shorter than HOLD TO BIND) is nothing");
-    // A: nothing taken: it moves on by itself after INPUT TIMEOUT.
-    check(remap_wizard_seconds_left(&rig.wizard, rig.input, rig.now_ms) == 1, "steps: it counts down");
+    tap(&rig, rig.device, rig.back);
+    check(wizard(&rig)->at == 1, "step: the remapped pad's tap is nothing (its buttons are answers)");
     run(&rig, rig.input->settings.press_ms + 2 * FRAME_MS);
-    check(rig.wizard.at == 2 && rig.wizard.answers[1] == RemapWizardAnswer::skipped &&
+    check(wizard(&rig)->at == 2 && wizard(&rig)->answers[1] == RemapWizardAnswer::skipped &&
               change(profile(&rig, "", SNES_JOYPAD), InputAction::pad_a) == nullptr,
-          "steps: nothing in time: A moves on by itself (as it was), never stuck");
-    // X: nothing either: DONE, the pad alone.
+          "step: nothing in time: UNCHANGED, on (never stuck)");
     run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 3 * FRAME_MS);
-    check(rig.wizard.stage == RemapWizardStage::done && rig.wizard.answers[2] == RemapWizardAnswer::skipped,
-          "steps: the last step moves on too: DONE");
-    tap(&rig, rig.back);
-    check(rig.wizard.stage == RemapWizardStage::step && rig.wizard.at == 2, "steps: CANCEL tapped on DONE: the last step");
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::reset, rig.now_ms);
-    check(rig.wizard.stage == RemapWizardStage::done && rig.wizard.answers[2] == RemapWizardAnswer::reset,
-          "steps: DEFAULT (the widget's) on the last step: DONE");
-    run(&rig, FRAME_MS);   // (DONE's first frame: what is held then counts once let go)
-    tap(&rig, rig.accept);
-    check(!remap_wizard_open_now(&rig.wizard) && rig.wizard.kept, "steps: ACCEPT on DONE keeps it");
-    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.alternate), "steps: kept");
+    check(rig.remapper.page == RemapperPage::menu && wizard(&rig)->finished, "end: the last step moves on: the menu, no summary");
+    check(rig.remapper.dirty && profile(&rig, "", SNES_JOYPAD)->decided, "end: input.cfg to save, the remap decided");
     rig_destroy(&rig);
 }
 
-static void test_back_and_close()
-{
-    Rig rig;
-    rig_create(&rig);
-    open(&rig);
-    to_listening(&rig);
-    hold_answer(&rig, rig.alternate);
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::back, rig.now_ms);
-    check(rig.wizard.at == 0 && !remap_wizard_listening(&rig.wizard), "back: BACK (the widget's): the step before");
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
-    check(rig.wizard.stage == RemapWizardStage::done, "back: SKIP three times: DONE");
-    // CANCEL held on DONE: closes (its ring), the remap as it was.
-    run(&rig, FRAME_MS);
-    set(&rig, rig.back, true);
-    run(&rig, CLOSE_MS / 2);
-    check(remap_wizard_open_now(&rig.wizard) && remap_wizard_close_progress(&rig.wizard, rig.now_ms, CLOSE_MS) > 0.3f,
-          "close: half held: still open, its ring filling");
-    run(&rig, CLOSE_MS);
-    set(&rig, rig.back, false);
-    check(!remap_wizard_open_now(&rig.wizard) && !rig.wizard.kept, "close: CANCEL held closes, nothing kept");
-    const InputCoreProfile* remap = profile(&rig, "", SNES_JOYPAD);
-    check(remap == nullptr || (!remap->decided && remap->overrides.empty()), "close: the remap as it was");
-    // Escape while listening (the app's cancel_grabs closes it).
-    open(&rig);
-    to_listening(&rig);
-    remap_wizard_close(&rig.wizard, rig.input);
-    check(!remap_wizard_open_now(&rig.wizard) && !rig.input->capture.active, "escape: closed, the listening stopped");
-    rig_destroy(&rig);
-}
-
-static void test_device_and_scope()
-{
-    Rig rig;
-    rig_create(&rig);
-    open(&rig);
-    to_listening(&rig);
-    hold_answer(&rig, rig.reset);
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::skip, rig.now_ms);
-    remap_wizard_press(&rig.wizard, rig.input, RemapWizardPress::keep, rig.now_ms);
-    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.reset), "device: kept for the SNES Joypad");
-    check(profile(&rig, "", SNES_MOUSE) == nullptr, "device: nothing for the SNES Mouse");
-    check(remap_edit_profile(rig.input, rig.controller, 0) == profile(&rig, "", SNES_JOYPAD),
-          "device: CONTROLS' remap (remap_edit) is the wizard's");
-    rig.input->port_devices[0] = SNES_MOUSE;
-    check(remap_edit_profile(rig.input, rig.controller, 0)->overrides.empty(), "device: the mouse on the port: another remap");
-    rig.input->port_devices[0] = SNES_JOYPAD;
-    InputCoreProfile game = {};
-    game.core = "core";
-    game.game = "game";
-    game.device = SNES_JOYPAD;
-    game.profile_id = input_controller_profile_id(rig.input, rig.controller);
-    game.decided = true;
-    game.custom = true;
-    rig.input->core_profiles.push_back(game);
-    open(&rig);
-    to_listening(&rig);
-    hold_answer(&rig, rig.accept);
-    check(bound_alone(profile(&rig, "game", SNES_JOYPAD), InputAction::pad_b, rig.accept), "scope: written in the game's remap");
-    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.reset), "scope: the core's untouched");
-    rig_destroy(&rig);
-}
-
-// Another controller (here a second pad; the keyboard the same) drives the
-// UI actions on a step: the remapped pad's buttons are answers there.
 static void test_other_controller()
 {
     Rig rig;
     rig_create(&rig);
-    uint32_t other_device = input_devices_add(&rig.input->devices, InputDeviceKind::gamepad, "pad-guid-2", "Pad 2");
-    InputBindingSet set = {};
-    input_default_bindings_for(input_devices_find_const(&rig.input->devices, other_device), &set);
-    uint32_t other = input_add_controller(rig.input, other_device, "Pad 2", &set);
-    input_port_add(rig.input, 1, other);
-    open(&rig);
+    remapper_choose(&rig.remapper, rig.input, RemapperItem::remap_all, rig.now_ms);
+    run(&rig, FRAME_MS);
+    tap(&rig, rig.other_device, rig.accept);
+    check(wizard(&rig)->stage == RemapWizardStage::step, "other: another pad's ACCEPT starts INTRO");
     to_listening(&rig);
-    input_devices_set_code(&rig.input->devices, other_device, rig.alternate, true);
-    run(&rig, FRAME_MS);
-    input_devices_set_code(&rig.input->devices, other_device, rig.alternate, false);
-    run(&rig, FRAME_MS);
-    check(rig.wizard.at == 1 && rig.wizard.answers[0] == RemapWizardAnswer::skipped, "other: another pad's ALTERNATE skips");
+    tap(&rig, rig.other_device, rig.alternate);
+    check(wizard(&rig)->at == 1 && wizard(&rig)->answers[0] == RemapWizardAnswer::skipped, "other: ALTERNATE skips");
     to_listening(&rig);
-    input_devices_set_code(&rig.input->devices, other_device, rig.reset, true);
+    tap(&rig, rig.other_device, rig.reset);
+    check(wizard(&rig)->at == 2 && wizard(&rig)->answers[1] == RemapWizardAnswer::reset, "other: RESET: the default");
+    tap(&rig, rig.other_device, rig.back);
+    check(wizard(&rig)->at == 1, "other: CANCEL tapped: back a step");
     run(&rig, FRAME_MS);
-    input_devices_set_code(&rig.input->devices, other_device, rig.reset, false);
-    run(&rig, FRAME_MS);
-    check(rig.wizard.at == 2 && rig.wizard.answers[1] == RemapWizardAnswer::reset, "other: another pad's RESET: the default");
-    input_devices_set_code(&rig.input->devices, other_device, rig.back, true);
-    run(&rig, FRAME_MS);
-    input_devices_set_code(&rig.input->devices, other_device, rig.back, false);
-    run(&rig, FRAME_MS);
-    check(rig.wizard.at == 1, "other: another pad's CANCEL tapped: back a step");
-    run(&rig, FRAME_MS);   // (the new step's first frame: what is held then counts once let go)
-    input_devices_set_code(&rig.input->devices, other_device, rig.back, true);
-    run(&rig, CLOSE_MS + 2 * FRAME_MS);
-    input_devices_set_code(&rig.input->devices, other_device, rig.back, false);
-    check(!remap_wizard_open_now(&rig.wizard), "other: another pad's CANCEL held closes during a step");
+    set(&rig, rig.other_device, rig.back, true);
+    run(&rig, CLOSE_MS / 2);
+    check(remap_wizard_close_progress(wizard(&rig), rig.now_ms, CLOSE_MS) > 0.3f, "other: the close hold's ring");
+    run(&rig, CLOSE_MS);
+    set(&rig, rig.other_device, rig.back, false);
+    check(!remapper_open_now(&rig.remapper), "other: CANCEL held closes the widget, across a step that moved on");
+    rig_destroy(&rig);
+}
+
+static void test_scope_device_reset()
+{
+    Rig rig;
+    rig_create(&rig);
+    check(!remapper_game_scope(&rig.remapper, rig.input), "scope: CORE at first");
+    remap_edit_bind_only(rig.input, rig.controller, 0, InputAction::pad_b, InputSource{InputSourceType::button,
+                         static_cast<uint16_t>(rig.reset), 100, 0});
+    remapper_set_scope(&rig.remapper, rig.input, true);
+    check(remapper_game_scope(&rig.remapper, rig.input) && bound_alone(profile(&rig, "game", SNES_JOYPAD), InputAction::pad_b, rig.reset),
+          "scope: GAME starts as a copy of the core's");
+    // CORE DEVICE changed from QUICK MENU > CONTROLLERS (the core's device on the port): the widget follows.
+    rig.input->port_devices[0] = SNES_MOUSE;
+    check(!remapper_game_scope(&rig.remapper, rig.input), "device: another device: its own remaps (CORE here)");
+    const uint32_t ids[3] = {SNES_JOYPAD, SNES_MOUSE, 0x101};
+    check(remapper_device_index(ids, 3, rig.input->port_devices[0]) == 1, "device: CORE DEVICE's row follows the core");
+    check(remapper_device_index(ids, 3, 77) == 3, "device: one not listed: none");
+    rig.input->port_devices[0] = SNES_JOYPAD;
+    check(remapper_game_scope(&rig.remapper, rig.input), "device: back to the joypad: its GAME remap again");
+    remapper_reset_all(&rig.remapper, rig.input);
+    const InputCoreProfile* game = profile(&rig, "game", SNES_JOYPAD);
+    check(game != nullptr && !game->custom && game->overrides.empty() && game->decided, "reset all: the RetroPad, at this SCOPE");
+    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.reset), "reset all: the core's untouched");
+    remapper_set_scope(&rig.remapper, rig.input, false);
+    check(!remapper_game_scope(&rig.remapper, rig.input) && profile(&rig, "game", SNES_JOYPAD) == nullptr, "scope: CORE drops the game's");
+    rig_destroy(&rig);
+}
+
+static void test_turbo()
+{
+    Rig rig;
+    rig_create(&rig);
+    InputSource top = {InputSourceType::button, static_cast<uint16_t>(rig.alternate), 100, 0};
+    remap_edit_bind_only(rig.input, rig.controller, 0, InputAction::pad_r, InputSource{InputSourceType::button,
+                         static_cast<uint16_t>(rig.reset), 100, 0});
+    check(remap_edit_turbo_source(rig.input, rig.controller, 0, InputAction::pad_r).type == InputSourceType::none,
+          "turbo: none at first");
+    remap_edit_set_turbo(rig.input, rig.controller, 0, InputAction::pad_r, top, 0);
+    InputSource turbo = remap_edit_turbo_source(rig.input, rig.controller, 0, InputAction::pad_r);
+    check(turbo.type == InputSourceType::button && turbo.code == rig.alternate && turbo.turbo == INPUT_TURBO_DEFAULT,
+          "turbo: the dedicated input, at the default frequency");
+    const InputBindingOverride* r = change(profile(&rig, "", SNES_JOYPAD), InputAction::pad_r);
+    check(r != nullptr && input_sources_count(r->sources) == 2 && r->sources[0].code == rig.reset && r->sources[0].turbo == 0,
+          "turbo: MAPPING's input stays as it was");
+    remap_edit_turbo_frequency(rig.input, rig.controller, 0, InputAction::pad_r, 3);
+    check(remap_edit_turbo_source(rig.input, rig.controller, 0, InputAction::pad_r).turbo == 3, "turbo: frequency 3");
+    remap_edit_turbo_frequency(rig.input, rig.controller, 0, InputAction::pad_r, 9);
+    check(remap_edit_turbo_source(rig.input, rig.controller, 0, InputAction::pad_r).turbo == REMAP_TURBO_FREQUENCIES,
+          "turbo: never past 3");
+    InputSource accept = {InputSourceType::button, static_cast<uint16_t>(rig.accept), 100, 0};
+    remap_edit_set_turbo(rig.input, rig.controller, 0, InputAction::pad_r, accept, 1);
+    r = change(profile(&rig, "", SNES_JOYPAD), InputAction::pad_r);
+    check(input_sources_count(r->sources) == 2 && remap_edit_turbo_source(rig.input, rig.controller, 0, InputAction::pad_r).code == rig.accept,
+          "turbo: SET again replaces the dedicated one");
+    remap_edit_clear_turbo(rig.input, rig.controller, 0, InputAction::pad_r);
+    r = change(profile(&rig, "", SNES_JOYPAD), InputAction::pad_r);
+    check(input_sources_count(r->sources) == 1 && r->sources[0].code == rig.reset &&
+              remap_edit_turbo_source(rig.input, rig.controller, 0, InputAction::pad_r).type == InputSourceType::none,
+          "turbo: CLEAR leaves MAPPING's input");
     rig_destroy(&rig);
 }
 
 int main()
 {
-    test_steps_and_keep();
-    test_back_and_close();
+    test_menu_flow();
+    test_wizard();
     test_other_controller();
-    test_device_and_scope();
+    test_scope_device_reset();
+    test_turbo();
     if (g_failures != 0)
     {
         std::printf("remap wizard: %d check(s) failed\n", g_failures);

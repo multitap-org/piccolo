@@ -7,22 +7,20 @@ constexpr uint8_t HELD_ACCEPT = 1;
 constexpr uint8_t HELD_ALTERNATE = 2;
 constexpr uint8_t HELD_RESET = 4;
 
-// Another controller's CANCEL is being held to close (it goes on across a
-// step that moves on by itself meanwhile).
+// A close hold under way (it goes on across a step that moves on meanwhile).
 static bool closing(const RemapWizard* wizard)
 {
     return wizard->cancel.hold.since_ms != 0 && !wizard->cancel.hold.fired;
 }
 
-// A step starts: after the cool-off it listens; the button that got here
-// counts again only once let go.
-static void enter_step(RemapWizard* wizard, uint64_t now_ms)
+// INTRO or a step starts: what's held counts again once let go.
+static void enter_page(RemapWizard* wizard, uint64_t now_ms)
 {
-    wizard->step_ms = now_ms;
+    wizard->page_ms = now_ms;
     wizard->wait_release = true;
     if (!closing(wizard))
     {
-        wizard->cancel = InputTapHold{};   // (a CANCEL held over counts again once let go)
+        wizard->cancel = InputTapHold{};
     }
 }
 
@@ -34,26 +32,32 @@ static void stop_listening(RemapWizard* wizard, InputSystem* input)
     }
 }
 
-static void next_step(RemapWizard* wizard, InputSystem* input, uint64_t now_ms)
+static void go_step(RemapWizard* wizard, InputSystem* input, uint32_t at, uint64_t now_ms)
 {
     stop_listening(wizard, input);
-    wizard->at++;
-    if (wizard->at >= wizard->actions.size())
+    wizard->stage = RemapWizardStage::step;
+    wizard->at = at;
+    enter_page(wizard, now_ms);
+}
+
+// The next step, or the end (the widget's menu again).
+static void next_step(RemapWizard* wizard, InputSystem* input, uint64_t now_ms)
+{
+    if (wizard->at + 1 >= wizard->actions.size())
     {
-        wizard->at = static_cast<uint32_t>(wizard->actions.size()) - 1;
-        wizard->stage = RemapWizardStage::done;
-        wizard->wait_release = true;
-        if (!closing(wizard))
-        {
-            wizard->cancel = InputTapHold{};
-        }
+        stop_listening(wizard, input);
+        remap_edit_profile(input, wizard->controller, wizard->port)->decided = true;   // (HOLD START TO REMAP won't ask)
+        wizard->changed = true;
+        wizard->stage = RemapWizardStage::closed;
+        wizard->finished = true;
         return;
     }
-    enter_step(wizard, now_ms);
+    go_step(wizard, input, wizard->at + 1, now_ms);
 }
 
 bool remap_wizard_open(RemapWizard* wizard, InputSystem* input, uint32_t controller, uint32_t port,
-                       const std::vector<InputAction>& actions, const std::vector<std::string>& labels, uint64_t now_ms)
+                       const std::vector<InputAction>& actions, const std::vector<std::string>& labels, bool intro,
+                       uint64_t now_ms)
 {
     if (actions.empty() || controller >= input->controllers.size() || port >= INPUT_PORT_COUNT)
     {
@@ -68,10 +72,19 @@ bool remap_wizard_open(RemapWizard* wizard, InputSystem* input, uint32_t control
     wizard->answers.assign(actions.size(), RemapWizardAnswer::none);
     wizard->at = 0;
     wizard->held = 0;
-    wizard->kept = false;
-    wizard->backup = *remap_edit_profile(input, controller, port);
-    wizard->stage = RemapWizardStage::step;
-    enter_step(wizard, now_ms);
+    wizard->finished = false;
+    wizard->left = false;
+    wizard->close_all = false;
+    wizard->cancel = InputTapHold{};
+    if (intro)
+    {
+        wizard->stage = RemapWizardStage::intro;
+        enter_page(wizard, now_ms);
+    }
+    else
+    {
+        go_step(wizard, input, 0, now_ms);
+    }
     return true;
 }
 
@@ -87,15 +100,7 @@ bool remap_wizard_listening(const RemapWizard* wizard)
 
 void remap_wizard_close(RemapWizard* wizard, InputSystem* input)
 {
-    if (wizard->stage == RemapWizardStage::closed)
-    {
-        return;
-    }
     stop_listening(wizard, input);
-    if (wizard->controller < input->controllers.size())
-    {
-        *remap_edit_profile(input, wizard->controller, wizard->port) = wizard->backup;
-    }
     wizard->stage = RemapWizardStage::closed;
 }
 
@@ -106,17 +111,27 @@ void remap_wizard_press(RemapWizard* wizard, InputSystem* input, RemapWizardPres
     {
         case RemapWizardPress::none:
             break;
-        case RemapWizardPress::back:
-            if (wizard->stage == RemapWizardStage::done)
+        case RemapWizardPress::start:
+            if (wizard->stage == RemapWizardStage::intro)
             {
-                wizard->stage = RemapWizardStage::step;
-                enter_step(wizard, now_ms);   // (at is the last step)
+                go_step(wizard, input, 0, now_ms);
+            }
+            break;
+        case RemapWizardPress::back:
+            if (wizard->stage == RemapWizardStage::intro)
+            {
+                remap_wizard_close(wizard, input);
+                wizard->left = true;
             }
             else if (step && wizard->at > 0)
             {
+                go_step(wizard, input, wizard->at - 1, now_ms);
+            }
+            else if (step)
+            {
                 stop_listening(wizard, input);
-                wizard->at--;
-                enter_step(wizard, now_ms);
+                wizard->stage = RemapWizardStage::intro;
+                enter_page(wizard, now_ms);
             }
             break;
         case RemapWizardPress::skip:
@@ -132,28 +147,19 @@ void remap_wizard_press(RemapWizard* wizard, InputSystem* input, RemapWizardPres
                 stop_listening(wizard, input);
                 remap_edit_default(input, wizard->controller, wizard->port, wizard->actions[wizard->at]);
                 wizard->answers[wizard->at] = RemapWizardAnswer::reset;
+                wizard->changed = true;
                 next_step(wizard, input, now_ms);
-            }
-            break;
-        case RemapWizardPress::keep:
-            if (wizard->stage == RemapWizardStage::done)
-            {
-                stop_listening(wizard, input);
-                // Kept as it is now; written down even if nothing changed (the
-                // player decided: HOLD START TO REMAP doesn't ask again).
-                remap_edit_profile(input, wizard->controller, wizard->port)->decided = true;
-                wizard->stage = RemapWizardStage::closed;
-                wizard->kept = true;
             }
             break;
         case RemapWizardPress::close:
             remap_wizard_close(wizard, input);
+            wizard->close_all = true;
             break;
     }
 }
 
-// The listening: a control taken, or the time-out (the step moves on by
-// itself), or Escape / the device gone (closes).
+// The listening: a control taken, or the time-out (UNCHANGED, on), or
+// Escape / the device gone (closes).
 static void listen(RemapWizard* wizard, InputSystem* input, uint64_t now_ms)
 {
     InputSource source = {};
@@ -162,18 +168,20 @@ static void listen(RemapWizard* wizard, InputSystem* input, uint64_t now_ms)
     {
         remap_edit_bind_only(input, wizard->controller, wizard->port, wizard->actions[wizard->at], source);
         wizard->answers[wizard->at] = RemapWizardAnswer::bound;
+        wizard->changed = true;
         next_step(wizard, input, now_ms);
     }
     else if (captured == BindCaptured::ended)
     {
         if (now_ms - wizard->capture.started_ms > input->settings.press_ms)
         {
-            wizard->answers[wizard->at] = RemapWizardAnswer::skipped;   // nothing came in time: as it was, on
+            wizard->answers[wizard->at] = RemapWizardAnswer::skipped;   // nothing came in time: UNCHANGED, on
             next_step(wizard, input, now_ms);
         }
         else
         {
             remap_wizard_close(wizard, input);   // Escape (the SET rule), or the controller went away
+            wizard->close_all = true;
         }
     }
 }
@@ -188,6 +196,12 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
         input_devices_find_const(&input->devices, input->controllers[wizard->controller].device_id) == nullptr)
     {
         remap_wizard_close(wizard, input);   // the controller went away
+        wizard->close_all = true;
+        return;
+    }
+    if (wizard->stage == RemapWizardStage::intro && now_ms - wizard->page_ms >= input->settings.press_ms && !closing(wizard))
+    {
+        go_step(wizard, input, 0, now_ms);   // INTRO starts by itself
         return;
     }
     if (wizard->stage == RemapWizardStage::step)
@@ -197,7 +211,7 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
         {
             listen(wizard, input, now_ms);
         }
-        else if (now_ms - wizard->step_ms >= BIND_CAPTURE_COOL_OFF_MS)
+        else if (now_ms - wizard->page_ms >= BIND_CAPTURE_COOL_OFF_MS)
         {
             // The cool-off (the press that got here is let go), then it listens.
             bind_capture_start(&wizard->capture, input, input->controllers[wizard->controller].device_id,
@@ -208,13 +222,8 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
             return;   // a new page: its buttons from the next frame
         }
     }
-    if (wizard->stage == RemapWizardStage::closed)
-    {
-        return;
-    }
-    // The UI actions: on a step only the other controllers' (the keyboard,
-    // another pad: the remapped one's every button is an answer there); on
-    // DONE any controller's.
+    // The UI actions: on INTRO any controller's; on a step only the other
+    // controllers' (the remapped one's every button is an answer there).
     bool step = wizard->stage == RemapWizardStage::step;
     bool back = false;
     uint32_t bits = 0;
@@ -237,7 +246,7 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
         bool was_closing = closing(wizard);
         if (was_closing && input_tap_hold_update(&wizard->cancel, back, now_ms, close_ms) == InputTapHoldEvent::hold)
         {
-            remap_wizard_close(wizard, input);
+            remap_wizard_press(wizard, input, RemapWizardPress::close, now_ms);
             return;
         }
         wizard->wait_release = held != 0 || (back && !was_closing);
@@ -258,13 +267,13 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
     }
     else if ((pressed & HELD_ACCEPT) != 0 && !step)
     {
-        press = RemapWizardPress::keep;
+        press = RemapWizardPress::start;
     }
-    else if ((pressed & HELD_ALTERNATE) != 0)
+    else if ((pressed & HELD_ALTERNATE) != 0 && step)
     {
         press = RemapWizardPress::skip;
     }
-    else if ((pressed & HELD_RESET) != 0)
+    else if ((pressed & HELD_RESET) != 0 && step)
     {
         press = RemapWizardPress::reset;
     }
@@ -278,7 +287,36 @@ float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* i
 
 uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)
 {
-    return remap_wizard_listening(wizard) ? bind_capture_seconds_left(&wizard->capture, input, now_ms) : 0;
+    if (remap_wizard_listening(wizard))
+    {
+        return bind_capture_seconds_left(&wizard->capture, input, now_ms);
+    }
+    uint64_t total = input->settings.press_ms + (wizard->stage == RemapWizardStage::step ? BIND_CAPTURE_COOL_OFF_MS : 0);
+    uint64_t elapsed = now_ms - wizard->page_ms;
+    if (wizard->stage == RemapWizardStage::closed || elapsed >= total)
+    {
+        return 0;
+    }
+    return (total - elapsed + 999) / 1000;
+}
+
+float remap_wizard_intro_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)
+{
+    if (wizard->stage != RemapWizardStage::intro || input->settings.press_ms == 0)
+    {
+        return 0.0f;
+    }
+    float progress = static_cast<float>(now_ms - wizard->page_ms) / static_cast<float>(input->settings.press_ms);
+    return progress > 1.0f ? 1.0f : progress;
+}
+
+RemapWizardDot remap_wizard_dot(const RemapWizard* wizard, uint32_t step)
+{
+    if (step < wizard->at)
+    {
+        return RemapWizardDot::done;
+    }
+    return step == wizard->at && wizard->stage == RemapWizardStage::step ? RemapWizardDot::current : RemapWizardDot::to_do;
 }
 
 float remap_wizard_close_progress(const RemapWizard* wizard, uint64_t now_ms, uint64_t close_ms)
@@ -290,13 +328,4 @@ float remap_wizard_close_progress(const RemapWizard* wizard, uint64_t now_ms, ui
     }
     float progress = static_cast<float>(now_ms - since) / static_cast<float>(close_ms);
     return progress > 1.0f ? 1.0f : progress;
-}
-
-RemapWizardDot remap_wizard_dot(const RemapWizard* wizard, uint32_t step)
-{
-    if (wizard->stage == RemapWizardStage::done || step < wizard->at)
-    {
-        return RemapWizardDot::done;
-    }
-    return step == wizard->at ? RemapWizardDot::current : RemapWizardDot::to_do;
 }

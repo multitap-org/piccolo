@@ -265,6 +265,8 @@ set(PICCOLO_SOURCES
     src/input/remap_edit.cpp
     src/input/remap_prompt.cpp
     src/input/remap_wizard.cpp
+    src/input/remapper.cpp
+    src/input/macro_steps.cpp
     src/input/touch_device.cpp
     # settings/: piccolo's settings and the other small files it keeps
     src/settings/continue_card.cpp
@@ -757,13 +759,17 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap prompt: all checks passed")
 
+    # MACRO CREATOR's step actions (+ STEP, + PAUSE, DELETE, MOVE, FRAMES), no GUI.
+    piccolo_add_test(macro_steps SOURCES tests/macro_steps_test.cpp src/input/macro_steps.cpp LIBS frontend_common
+                     PASS "macro steps: all checks passed")
+
     # Which drawing shows a core's emulated controller (the table, the fallback, the lit part).
     piccolo_add_test(pad_pictures SOURCES tests/pad_pictures_test.cpp src/input/pad_pictures.cpp LIBS frontend_common
                      ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts" PASS "pad pictures: all checks passed")
 
     # The remapper's wizard (its steps, listening, time-out, the UI actions, what it writes and in which scope), no GUI and no SDL.
     piccolo_add_test(remap_wizard
-                     SOURCES tests/remap_wizard_test.cpp src/input/remap_wizard.cpp src/input/remap_edit.cpp
+                     SOURCES tests/remap_wizard_test.cpp src/input/remap_wizard.cpp src/input/remapper.cpp src/input/remap_edit.cpp
                              src/input/bind_capture.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap wizard: all checks passed")
 
