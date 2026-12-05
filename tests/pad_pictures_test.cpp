@@ -65,5 +65,8 @@ int main(int argc, char** argv)
         return 1;
     }
     std::printf("pad pictures: all checks passed\n");
+    check(std::strcmp(pad_picture_layout("Genesis Plus GX", "MD Joypad 6 Button", true), "Sega/genesis6") == 0,
+          "Genesis Plus GX's six-button pad: the Genesis six-button drawing");
+    check(pad_picture_layout("Genesis Plus GX", "MD Joypad 3 Button", true) == nullptr, "its 3-button pad: the RetroPad");
     return 0;
 }

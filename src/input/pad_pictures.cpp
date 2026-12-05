@@ -20,6 +20,9 @@ static const PadPictureRow PAD_PICTURES[] = {
     {"mesen", "", "Nintendo/nes"},
     {"gambatte", "", "Nintendo/nes"},
     {"sameboy", "", "Nintendo/nes"},
+    // To try: the six-button pad (Genesis Plus GX names it so; its 3-button pad keeps the RetroPad: no layout yet).
+    {"genesis plus gx", "MD Joypad 6 Button", "Sega/genesis6"},
+    {"genesis plus gx wide", "MD Joypad 6 Button", "Sega/genesis6"},
 };
 
 static bool same_text(const char* a, const char* b)
