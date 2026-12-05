@@ -149,10 +149,25 @@ static const SettingEnumValue FRAMES_IN_FLIGHT_VALUES[] = {
 };
 constexpr uint32_t FRAMES_IN_FLIGHT_COUNT = sizeof(FRAMES_IN_FLIGHT_VALUES) / sizeof(FRAMES_IN_FLIGHT_VALUES[0]);
 
+// FULLSCREEN TYPE: on Android (always full screen) the size piccolo draws
+// at, Android's or the panel's (PiccoloActivity.applyNativePanel; Andrés,
+// 2026-12-04: "al final sí es un modo de fullscreen"); the desktop's kinds
+// of full screen elsewhere. Indices: PICCOLO_FULLSCREEN_*.
+#if defined(SDL_PLATFORM_ANDROID)
+static const SettingEnumValue FULLSCREEN_TYPE_VALUES[] = {
+    {"standard", text_id(Str::value_fullscreen_standard)},
+    {"native_panel", text_id(Str::value_fullscreen_native_panel)},
+};
+constexpr const char* FULLSCREEN_TYPE_DEFAULT = "standard";
+constexpr Str FULLSCREEN_TYPE_HELP = Str::setting_fullscreen_type_help_android;
+#else
 static const SettingEnumValue FULLSCREEN_TYPE_VALUES[] = {
     {"borderless", text_id(Str::value_fullscreen_borderless)},
     {"exclusive", text_id(Str::value_fullscreen_exclusive)},
 };
+constexpr const char* FULLSCREEN_TYPE_DEFAULT = "borderless";
+constexpr Str FULLSCREEN_TYPE_HELP = Str::setting_fullscreen_type_help;
+#endif
 
 static const SettingEnumValue WINDOW_MODE_VALUES[] = {
     {"fixed", text_id(Str::value_window_fixed)},
@@ -463,11 +478,9 @@ static const SettingDescriptor SETTINGS[] = {
     // Video: Display (global-only)
     {.key = PICCOLO_DISPLAY_FULLSCREEN, .type = SettingType::boolean, .default_value = "false", .label = text_id(Str::setting_fullscreen),
      .help = text_id(Str::setting_fullscreen_help)},
-    {.key = PICCOLO_DISPLAY_FULLSCREEN_TYPE, .type = SettingType::enumeration, .default_value = "borderless",
+    {.key = PICCOLO_DISPLAY_FULLSCREEN_TYPE, .type = SettingType::enumeration, .default_value = FULLSCREEN_TYPE_DEFAULT,
      .values = FULLSCREEN_TYPE_VALUES, .value_count = FULLSCREEN_TYPE_COUNT, .label = text_id(Str::setting_fullscreen_type),
-     .help = text_id(Str::setting_fullscreen_type_help)},
-    {.key = PICCOLO_DISPLAY_NATIVE_PANEL, .type = SettingType::boolean, .default_value = "false",
-     .label = text_id(Str::setting_native_panel), .help = text_id(Str::setting_native_panel_help)},
+     .help = text_id(FULLSCREEN_TYPE_HELP)},
     {.key = PICCOLO_WINDOW_MODE, .type = SettingType::enumeration, .default_value = "fixed",
      .values = WINDOW_MODE_VALUES, .value_count = WINDOW_MODE_COUNT, .label = text_id(Str::setting_window_mode),
      .help = text_id(Str::setting_window_mode_help)},
@@ -984,6 +997,23 @@ bool piccolo_settings_remove_game_folder(Settings* settings, uint32_t index)
     }
     settings_reset(settings, SettingLayer::global, PICCOLO_PATH_GAMES[PICCOLO_GAME_FOLDER_MAX - 1]);
     return true;
+}
+
+void piccolo_settings_upgrade(Settings* settings)
+{
+    constexpr const char* OLD_NATIVE_PANEL = "display_native_panel";
+    const char* native_panel = settings_get_layer(settings, SettingLayer::global, OLD_NATIVE_PANEL);
+    if (native_panel == nullptr)
+    {
+        return;
+    }
+    bool on = std::strcmp(native_panel, "true") == 0;
+    if (on && PICCOLO_MOBILE)
+    {
+        settings_set_enum(settings, SettingLayer::global, PICCOLO_DISPLAY_FULLSCREEN_TYPE, PICCOLO_FULLSCREEN_NATIVE_PANEL);
+    }
+    settings_reset(settings, SettingLayer::global, OLD_NATIVE_PANEL);
+    SDL_Log("Settings: %s = %s moved to FULLSCREEN TYPE", OLD_NATIVE_PANEL, on ? "true" : "false");
 }
 
 void piccolo_settings_compact_game_folders(Settings* settings)

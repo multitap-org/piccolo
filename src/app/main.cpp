@@ -175,7 +175,8 @@ static bool app_frame(App* app)
     }
     if (app->menus.built_paused != app->ui.user_paused || app->menus.built_running != game_running(app) ||
         app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
-        app->menus.built_undo_load != (app->savestates.undo_load_size > 0))
+        app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
+        app->menus.built_panel_differs != app->window.panel_differs)
     {
         build_menus(app);   // GAME > PAUSE / RESUME, what shows with a game
     }
@@ -600,6 +601,7 @@ static bool app_startup(App* app, const AppOptions* options)
         {
             // Before anything reads the game folders (apply_folders, the share paths).
             piccolo_settings_compact_game_folders(&app->settings);
+            piccolo_settings_upgrade(&app->settings);
         }
         else
         {

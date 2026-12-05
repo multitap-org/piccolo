@@ -605,6 +605,13 @@ if(MULTITAP_BUILD_TESTS)
                      ARGS "${CMAKE_CURRENT_BINARY_DIR}/theme_settings_scratch" "${CMAKE_CURRENT_SOURCE_DIR}/themes"
                      PASS "theme settings: all checks passed")
 
+    # Settings kept under an older key moved to their place (display_native_panel into FULLSCREEN TYPE).
+    piccolo_add_test(settings_upgrade
+                     SOURCES tests/settings_upgrade_test.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic retroui host_common SDL3::SDL3
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/settings_upgrade_scratch"
+                     PASS "settings upgrade: all checks passed")
+
     # UI SIZE's choices named by the scale each gives, their order and the saved values; HELP TEXT SIZE.
     piccolo_add_test(ui_size_labels
                      SOURCES tests/ui_size_labels_test.cpp src/settings/ui_size_labels.cpp src/settings/piccolo_settings.cpp

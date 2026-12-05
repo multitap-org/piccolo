@@ -5,7 +5,7 @@ import android.view.SurfaceHolder;
 
 import org.libsdl.app.SDLSurface;
 
-// SDL's surface, for NATIVE PANEL RESOLUTION (PiccoloActivity): with a fixed
+// SDL's surface, for FULLSCREEN TYPE > NATIVE PANEL (PiccoloActivity): with a fixed
 // buffer size (SurfaceHolder.setFixedSize) the surface's size is the buffer's,
 // but touches still come in the view's pixels. SDL turns a touch into 0..1 by
 // the surface size it was told (mWidth / mHeight), so those go back to the

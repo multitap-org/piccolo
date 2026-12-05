@@ -255,11 +255,6 @@ static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, co
 
 static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, const SettingsWindowState* state)
 {
-    // Android with another layout size than the panel's (DISPLAY isn't on a phone's menu).
-    if (state->native_panel_offered)
-    {
-        settings_ui_row(ui, PICCOLO_DISPLAY_NATIVE_PANEL, nullptr);
-    }
     settings_ui_row(ui, PICCOLO_VIDEO_ASPECT, nullptr);
     settings_ui_row(ui, PICCOLO_VIDEO_SCALING, nullptr);
     settings_ui_row(ui, PICCOLO_VIDEO_MAX_OFFSCREEN, nullptr);
@@ -289,6 +284,14 @@ static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, co
 
 static void draw_display(const SettingsUiContext* ui, const SettingsWindowState* state)
 {
+    if (PICCOLO_MOBILE)
+    {
+        // Always full screen, no window: only the size it's drawn at
+        // (STANDARD or NATIVE PANEL; the page is on the menu only when the
+        // panel's size and Android's differ: app_menus.cpp).
+        settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN_TYPE, nullptr);
+        return;
+    }
     settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN, nullptr);
     settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN_TYPE, nullptr);
     // WINDOW: closed at first, like most sections (Andrés, testing round 2).

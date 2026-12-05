@@ -41,6 +41,7 @@ struct AppMenus
     std::vector<RetroUiMenu>     bar;     // the bar's (1 + menus_count()), then the menus their items open
     bool       built_paused = false;    // GAME > PAUSE read RESUME when the menus were built
     bool       built_running = false;   // a game ran when the menus were built (GAME's items, GAME DVR)
+    bool       built_panel_differs = false;   // Android: the panel's size and Android's differed (DISPLAY shown)
     bool       built_quick_used = false;   // the quick slot held a state then (QUICK LOAD greyed out if not)
     bool       built_undo_save = false;    // UNDO SAVE STATE was enabled when the menus were built
     bool       built_undo_load = false;    // UNDO LOAD STATE too

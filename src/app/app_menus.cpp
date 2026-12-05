@@ -34,7 +34,9 @@
 
 // --- The menu bar's data and RECENT -----------------------------------------
 
-static bool menu_item_listed(int32_t menu, int32_t item, bool running)
+// `panel_differs`: Android lays out at another size than the panel's
+// (PiccoloWindow), so DISPLAY's FULLSCREEN TYPE has a choice there.
+static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool panel_differs)
 {
     MenuShown shown = menus_item_shown(menu, item);
     if (shown == MenuShown::with_core_manager)
@@ -43,7 +45,10 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running)
     }
     if (shown == MenuShown::with_display)
     {
-        return !PICCOLO_BROWSER && !PICCOLO_MOBILE;   // the browser's page owns the window, a phone is always full screen
+        // The browser's page owns the window. A phone is always full screen:
+        // DISPLAY has only FULLSCREEN TYPE there, a choice only when the
+        // panel's size and Android's differ (NATIVE PANEL), else it's hidden.
+        return !PICCOLO_BROWSER && (!PICCOLO_MOBILE || panel_differs);
     }
     return running || shown != MenuShown::with_game;
 }
@@ -62,6 +67,7 @@ void build_menus(App* app)
     app->menus.built_paused = app->ui.user_paused;
     bool running = game_running(app);
     app->menus.built_running = running;
+    app->menus.built_panel_differs = app->window.panel_differs;
     app->menus.built_quick_used = app->savestates.quick_slot_used;
     app->menus.built_undo_save = app->savestates.undo_save_ready;
     app->menus.built_undo_load = app->savestates.undo_load_size > 0;
@@ -71,7 +77,7 @@ void build_menus(App* app)
         app->menus.texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running))
+            if (!menu_item_listed(menu, item, running, app->window.panel_differs))
             {
                 continue;
             }
@@ -111,7 +117,7 @@ void build_menus(App* app)
         int32_t count = 0;
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running))
+            if (!menu_item_listed(menu, item, running, app->window.panel_differs))
             {
                 continue;
             }

@@ -148,7 +148,6 @@ constexpr const char* PICCOLO_LATENCY_RUN_AHEAD = "latency_run_ahead";
 constexpr const char* PICCOLO_VIDEO_CATCH_UP = "video_catch_up";
 constexpr const char* PICCOLO_DISPLAY_FULLSCREEN = "display_fullscreen";
 constexpr const char* PICCOLO_DISPLAY_FULLSCREEN_TYPE = "display_fullscreen_type";
-constexpr const char* PICCOLO_DISPLAY_NATIVE_PANEL = "display_native_panel";   // Android: the surface at the panel's size
 constexpr const char* PICCOLO_WINDOW_MODE = "window_mode";
 constexpr const char* PICCOLO_WINDOW_ASPECT = "window_aspect";
 constexpr const char* PICCOLO_WINDOW_HEIGHT = "window_height";
@@ -261,8 +260,10 @@ constexpr const char* PICCOLO_AUDIO_MAX_DEVIATION = "audio_max_deviation";
 constexpr const char* PICCOLO_AUDIO_QUALITY = "audio_resampler_quality";
 
 // Values of the enumerations above, by index.
-constexpr uint32_t PICCOLO_FULLSCREEN_BORDERLESS = 0;
+constexpr uint32_t PICCOLO_FULLSCREEN_BORDERLESS = 0;     // desktop
 constexpr uint32_t PICCOLO_FULLSCREEN_EXCLUSIVE = 1;
+constexpr uint32_t PICCOLO_FULLSCREEN_STANDARD = 0;       // Android: at Android's size
+constexpr uint32_t PICCOLO_FULLSCREEN_NATIVE_PANEL = 1;   // Android: at the panel's own size
 constexpr uint32_t PICCOLO_WINDOW_FIXED = 0;
 constexpr uint32_t PICCOLO_WINDOW_DYNAMIC = 1;
 
@@ -316,6 +317,12 @@ bool piccolo_settings_remove_game_folder(Settings* settings, uint32_t index);
 // their order (a file edited by hand may have gaps). Writes only when
 // something moves: a file that is already compact is not marked dirty.
 void piccolo_settings_compact_game_folders(Settings* settings);
+
+// After loading: settings kept under an older key moved to their place.
+// display_native_panel (Android, December 2026) became FULLSCREEN TYPE's
+// NATIVE PANEL: "true" sets it on Android; the old key goes everywhere.
+// Writes only when there was something to move.
+void piccolo_settings_upgrade(Settings* settings);
 
 // The language to show: an index for piccolo_language_code() (piccolo_text.h).
 // "auto" picks the first of the system's preferred languages piccolo has,

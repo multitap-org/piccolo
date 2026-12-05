@@ -167,20 +167,20 @@ static bool panel_differs()
 }
 #endif
 
-// Android: NATIVE PANEL RESOLUTION to PiccoloActivity when it changes (it
+// Android: FULLSCREEN TYPE's NATIVE PANEL to PiccoloActivity when it changes (it
 // sizes the surface and logs both sizes), and whether the row is worth
 // showing, asked again when the window's size changes. Nothing elsewhere.
 static void native_panel(PiccoloWindow* state, SDL_Window* window, const Settings* settings)
 {
 #if defined(SDL_PLATFORM_ANDROID)
     constexpr Uint32 COMMAND_NATIVE_PANEL = 0x8002;   // PiccoloActivity.COMMAND_NATIVE_PANEL
-    bool wanted = settings_get_bool(settings, PICCOLO_DISPLAY_NATIVE_PANEL);
+    bool wanted = settings_get_enum(settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE) == PICCOLO_FULLSCREEN_NATIVE_PANEL;
     if ((!state->native_panel_told || state->native_panel != wanted) &&
         SDL_SendAndroidMessage(COMMAND_NATIVE_PANEL, wanted ? 1 : 0))
     {
         state->native_panel_told = true;
         state->native_panel = wanted;
-        SDL_Log("Native panel resolution: %s (PiccoloActivity logs the sizes)", wanted ? "on" : "off");
+        SDL_Log("Fullscreen type: %s (PiccoloActivity logs the sizes)", wanted ? "native panel" : "standard");
     }
     int32_t width = 0;
     int32_t height = 0;
@@ -209,7 +209,7 @@ void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settin
     // A phone is always full screen, borderless (PICCOLO_MOBILE).
     bool fullscreen = PICCOLO_MOBILE || settings_get_bool(settings, PICCOLO_DISPLAY_FULLSCREEN);
     uint32_t fullscreen_type =
-        PICCOLO_MOBILE ? PICCOLO_FULLSCREEN_BORDERLESS : settings_get_enum(settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE);
+        PICCOLO_MOBILE ? PICCOLO_FULLSCREEN_BORDERLESS : settings_get_enum(settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE);   // (Android's values: native_panel above)
     bool was_fullscreen = state->fullscreen;
     if (fullscreen != state->fullscreen || (fullscreen && fullscreen_type != state->fullscreen_type))
     {

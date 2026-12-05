@@ -44,9 +44,9 @@ struct PiccoloWindow
     int32_t saved_width = 0;
     int32_t saved_height = 0;
 
-    // Android's NATIVE PANEL RESOLUTION (PiccoloActivity.applyNativePanel):
+    // Android's FULLSCREEN TYPE NATIVE PANEL (PiccoloActivity.applyNativePanel):
     // what PiccoloActivity was last told, and whether Android lays out at
-    // another size than the panel's (the row shows only then), asked again
+    // another size than the panel's (DISPLAY shows only then), asked again
     // when the window's size changes.
     bool    native_panel_told = false;
     bool    native_panel = false;
@@ -61,7 +61,7 @@ void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Sett
 
 // Every frame. `picture` = the running game's frame and Picture settings
 // (window fields unused), or nullptr when no game runs. On Android it tells
-// PiccoloActivity NATIVE PANEL RESOLUTION when it changes, and keeps
+// PiccoloActivity FULLSCREEN TYPE's NATIVE PANEL when it changes, and keeps
 // `panel_differs` up to date.
 void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settings* settings,
                           const ViewportInput* picture);
