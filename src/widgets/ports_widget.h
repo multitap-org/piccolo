@@ -84,6 +84,10 @@ struct PortsWidgetState
     bool          touch = false;
     const char*   touch_pick_help = "";   // nothing picked
     const char*   touch_port_help = "";   // a device picked
+    // START held opens the remapper's wizard (Andrés, 2026-12-04: it needs a
+    // hint): "START: REMAP (HOLD)" with REMAP's real button, in the title
+    // bar; "" while it can't (no game) or nothing is bound to REMAP.
+    char          remap_hint[64] = {};
     uint64_t      now_ms = 0;
 };
 

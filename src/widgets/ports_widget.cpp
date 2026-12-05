@@ -342,6 +342,7 @@ void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state,
     {
         text.help = widget->view.has_pick ? state->touch_port_help : state->touch_pick_help;
     }
+    text.header_hint = state->remap_hint;
     ports_view_draw_board(&widget->view, pixel_font, scale, &text, state->now_ms, &clicks);
     action->move = clicks.move;
     action->key = clicks.key;
