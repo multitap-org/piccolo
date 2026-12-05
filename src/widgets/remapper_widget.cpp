@@ -5,13 +5,17 @@
 #include <cstring>
 #include <vector>
 
+#include "continue_view.h"
 #include "core_config_editors.h"
+#include "imgui.h"
+#include "macro_steps.h"
 #include "core_config_remap.h"
 #include "pad_picture.h"
 #include "pad_pictures.h"
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "touch_ui.h"
 #include "ui_toolkit.h"
 
 constexpr float WINDOW_WIDTH = 480.0f;    // retro pixels, at most (the screen's less a margin)
@@ -135,6 +139,65 @@ static void begin_right(const Columns* c)
     retro_ui_begin_group();
 }
 
+// LOAD GAME's button (the console and phone HOME's, Andrés 2026-12-05:
+// "como el LOAD GAME"): `width` window pixels wide at the cursor, its tall
+// height; `lit`: the highlight (a combo button on, a step's button). Then the
+// cursor under it. True when pressed.
+static bool load_game_button(const char* id, const char* label, float width, bool lit, RetroUiFont* font, int32_t scale)
+{
+    TouchUi ui;
+    ui.font = font;
+    ui.scale = scale;
+    ui.palette = *retro_ui_palette();
+    float block = static_cast<float>(scale);
+    ImVec2 at = ImGui::GetCursorScreenPos();
+    bool hit = touch_ui_button(&ui, id, at.x / block, at.y / block, width / block, CONTINUE_VIEW_PHONE_BUTTON, label,
+                               lit ? TouchButton::primary : TouchButton::normal, TouchText::normal);
+    ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + (CONTINUE_VIEW_PHONE_BUTTON + 4.0f) * block));
+    return hit;
+}
+
+// A grid of the core's buttons (only the ones it takes, by its names), each
+// lit while on; `buttons` (bit = RetroPad button) changes with a press.
+static void button_grid(const char* id, const std::vector<RemapControl>& controls, uint16_t* buttons, float width,
+                        RetroUiFont* font, int32_t scale)
+{
+    std::vector<uint32_t> offered;
+    for (size_t i = 0; i < controls.size(); i++)
+    {
+        uint32_t b = static_cast<uint32_t>(controls[i].action);
+        if (b < INPUT_PAD_BUTTON_COUNT)
+        {
+            offered.push_back(static_cast<uint32_t>(i));
+        }
+    }
+    const uint32_t columns = 3;
+    float gap = 4.0f * static_cast<float>(scale);
+    float cell = std::floor((width - gap * static_cast<float>(columns - 1)) / static_cast<float>(columns));
+    ImVec2 start = ImGui::GetCursorScreenPos();
+    retro_ui_push_id(id);
+    for (size_t n = 0; n < offered.size(); n++)
+    {
+        const RemapControl* control = &controls[offered[n]];
+        uint32_t b = static_cast<uint32_t>(control->action);
+        uint32_t row = static_cast<uint32_t>(n) / columns;
+        uint32_t column = static_cast<uint32_t>(n) % columns;
+        ImGui::SetCursorScreenPos(ImVec2(start.x + static_cast<float>(column) * (cell + gap),
+                                         start.y + static_cast<float>(row) * (CONTINUE_VIEW_PHONE_BUTTON + 4.0f) * static_cast<float>(scale)));
+        char button_id[32] = {};
+        std::snprintf(button_id, sizeof(button_id), "##b%u", static_cast<unsigned>(b));
+        bool on = (*buttons & (1u << b)) != 0;
+        if (load_game_button(button_id, control->label.c_str(), cell, on, font, scale))
+        {
+            *buttons = static_cast<uint16_t>(on ? (*buttons & ~(1u << b)) : (*buttons | (1u << b)));
+        }
+    }
+    retro_ui_pop_id();
+    uint32_t rows = (static_cast<uint32_t>(offered.size()) + columns - 1) / columns;
+    ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + static_cast<float>(rows) * (CONTINUE_VIEW_PHONE_BUTTON + 4.0f) * static_cast<float>(scale)));
+    ImGui::Dummy(ImVec2(0.0f, 0.0f));
+}
+
 // --- MENU --------------------------------------------------------------------
 
 static const Str ITEM_LABELS[static_cast<uint32_t>(RemapperItem::count)] = {
@@ -142,8 +205,10 @@ static const Str ITEM_LABELS[static_cast<uint32_t>(RemapperItem::count)] = {
 static const Str ITEM_HELP[static_cast<uint32_t>(RemapperItem::count)] = {
     Str::remapper_remap_all_help, Str::remapper_edit_mapping_help, Str::remapper_combo_creator_help,
     Str::remapper_macro_creator_help};
-static void draw_menu(Remapper* remapper, const RemapperWidgetState* state, float block, RemapperWidgetAction* action)
+static void draw_menu(Remapper* remapper, const RemapperWidgetState* state, RetroUiFont* font, int32_t scale,
+                      RemapperWidgetAction* action)
 {
+    float block = static_cast<float>(scale);
     const Localization* strings = state->strings;
     Columns c = columns(block);
     left_column(state, &c, false, InputMapControl::count, false, InputMapControl::count, false);
@@ -202,12 +267,12 @@ static void draw_menu(Remapper* remapper, const RemapperWidgetState* state, floa
         }
     }
     retro_ui_spacing();
-    // The four, stacked, the column's width (no texts: the help bar says what each is).
+    // The four, stacked, the column's width, LOAD GAME's buttons (no texts:
+    // the help bar says what each is).
     for (uint32_t i = 0; i < static_cast<uint32_t>(RemapperItem::count); i++)
     {
         retro_ui_push_index(i);
-        retro_ui_next_width(c.right);
-        if (retro_ui_button(piccolo_text(strings, ITEM_LABELS[i])))
+        if (load_game_button("##item", piccolo_text(strings, ITEM_LABELS[i]), c.right, true, font, scale))
         {
             action->chosen = static_cast<RemapperItem>(i);
         }
@@ -417,7 +482,10 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         {
             if (retro_ui_begin_tab(TAB_IDS[t], piccolo_text(strings, TAB_LABELS[t]), remapper->select_tab && remapper->edit_tab == t))
             {
-                remapper->edit_tab = t;
+                if (!remapper->select_tab)
+                {
+                    remapper->edit_tab = t;   // (a click; while L / R select one, the old one still shows this frame)
+                }
                 retro_ui_begin_scroll_area("remapper_rows", 0.0f, 0.0f);
                 draw_remap_section(config, parts->capture, config_state, controls, TAB_SECTIONS[t], label_width, &action->config);
                 retro_ui_end_scroll_area();
@@ -433,9 +501,212 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
     draw_macro_modal(config, parts->recorder, config_state, controls, 60.0f * block, &action->config);
 }
 
-static void draw_creator(const Remapper* remapper, const RemapperWidgetParts* parts, const RemapperWidgetState* state, float block,
-                         RemapperWidgetAction* action)
+// Buttons as the game names them ("Y (RUN) + A"; a pause: PAUSE).
+static std::string buttons_named(uint16_t buttons, const std::vector<RemapControl>& controls, const Localization* strings)
 {
+    std::string text;
+    for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
+    {
+        if ((buttons & (1u << b)) == 0)
+        {
+            continue;
+        }
+        std::string name = piccolo_text(strings, Str::remap_macro_pause);
+        for (size_t i = 0; i < controls.size(); i++)
+        {
+            name = static_cast<uint32_t>(controls[i].action) == b ? controls[i].label : name;
+        }
+        text += text.empty() ? "" : " + ";
+        text += name;
+    }
+    return text.empty() ? std::string(piccolo_text(strings, Str::remap_macro_pause)) : text;
+}
+
+// The NAME row (both creators).
+static void name_row(char* buffer, size_t size, const Columns* c, const Localization* strings)
+{
+    float label = retro_ui_text_width(piccolo_text(strings, Str::remap_combo_name)) + retro_ui_item_spacing() * 2.0f;
+    retro_ui_label(piccolo_text(strings, Str::remap_combo_name));
+    retro_ui_same_line_at(c->right_x + label);
+    retro_ui_next_width(c->right - label);
+    RetroUiEditField field = {};
+    field.hint = piccolo_text(strings, Str::remap_combo_name_hint);
+    retro_ui_edit_field("name", buffer, size, &field);
+}
+
+// COMBO CREATOR (mockup v4): its NAME and the core's buttons pressed
+// together, a grid of LOAD GAME's buttons; SAVE (the editor's own logic:
+// CONTROLS' combo_save).
+static void draw_combo_creator(CoreConfigWindow* config, const std::vector<RemapControl>& controls, const Columns* c,
+                               const Localization* strings, RetroUiFont* font, int32_t scale, RemapperWidgetAction* action)
+{
+    name_row(config->combo_edit_name, sizeof(config->combo_edit_name), c, strings);
+    retro_ui_spacing();
+    button_grid("together", controls, &config->combo_edit_buttons, c->right, font, scale);
+    retro_ui_begin_disabled(config->combo_edit_buttons == 0);
+    if (retro_ui_button(piccolo_text(strings, Str::remap_combo_save)))
+    {
+        action->config.press = CoreConfigPress::combo_save;
+        config->combo_editing = false;
+    }
+    retro_ui_end_disabled();
+}
+
+// MACRO CREATOR (mockup v4): NAME, REPEAT WHILE HELD, the steps (each its
+// buttons and frames, with EDIT, + STEP, + PAUSE, DELETE and move as real
+// buttons; EDIT shows its buttons as a grid), RECORD and SAVE. While it
+// records: what it does and STOP. The editor's own logic (CONTROLS').
+static void draw_macro_creator(CoreConfigWindow* config, const MacroRecorder* recorder, const std::vector<RemapControl>& controls,
+                               const Columns* c, const RemapperWidgetState* state, RetroUiFont* font, int32_t scale,
+                               RemapperWidgetAction* action)
+{
+    const Localization* strings = state->strings;
+    if (recorder->state != MacroRecording::off)
+    {
+        char text[96] = {};
+        if (recorder->state == MacroRecording::getting_ready)
+        {
+            std::snprintf(text, sizeof(text), "%s %u", piccolo_text(strings, Str::remap_macro_get_ready),
+                          static_cast<unsigned>(macro_recorder_seconds_left(recorder, state->config_state->now_ms)));
+        }
+        else
+        {
+            std::snprintf(text, sizeof(text), "%s", piccolo_text(strings, Str::remap_macro_recording));
+        }
+        retro_ui_text_wrapped_colored(title_color(), text);
+        if (retro_ui_button(piccolo_text(strings, Str::remap_macro_stop)))
+        {
+            action->config.press = CoreConfigPress::macro_stop;
+        }
+        return;
+    }
+    name_row(config->macro_edit_name, sizeof(config->macro_edit_name), c, strings);
+    retro_ui_checkbox(piccolo_text(strings, Str::remap_macro_repeat), &config->macro_edit_repeat);
+    retro_ui_text_colored(title_color(), piccolo_text(strings, Str::remap_macro_steps));
+    std::vector<InputMacroStep>* steps = &config->macro_edit_steps;
+    const char* edit = piccolo_text(strings, Str::remap_combo_edit);
+    const char* add_step = piccolo_text(strings, Str::remap_macro_add_step);
+    const char* add_pause = piccolo_text(strings, Str::remap_macro_add_pause);
+    const char* remove = piccolo_text(strings, Str::remap_macro_delete_step);
+    float spacing = retro_ui_item_spacing();
+    float frames_width = retro_ui_number_field_width("9999");
+    float buttons = retro_ui_button_width(edit) + frames_width + retro_ui_button_width(add_step) + retro_ui_button_width(add_pause) +
+                    retro_ui_button_width(remove) + retro_ui_line_height() * 2.0f + spacing * 6.0f;
+    int32_t act_on = -1;
+    int32_t act = 0;   // 1 + STEP, 2 + PAUSE, 3 DELETE, 4 up, 5 down
+    for (size_t i = 0; i < steps->size(); i++)
+    {
+        InputMacroStep* step = &(*steps)[i];
+        retro_ui_push_index(static_cast<uint32_t>(i));
+        bool selected = config->macro_edit_selected == static_cast<int32_t>(i);
+        char line[200] = {};
+        std::snprintf(line, sizeof(line), "%u  %s", static_cast<unsigned>(i + 1), buttons_named(step->buttons, controls, strings).c_str());
+        if (selected)
+        {
+            retro_ui_push_section_text();
+        }
+        retro_ui_label_fit(line, c->right - buttons - spacing);
+        if (selected)
+        {
+            retro_ui_pop_section_text();
+        }
+        retro_ui_same_line_at(c->right_x + c->right - buttons);
+        if (retro_ui_button(edit))
+        {
+            config->macro_edit_selected = selected ? -1 : static_cast<int32_t>(i);
+        }
+        retro_ui_same_line();
+        int32_t frames = step->frames;
+        retro_ui_next_width(frames_width);
+        retro_ui_number_field_steps("frames", &frames, 1, 10);
+        macro_steps_set_frames(steps, static_cast<uint32_t>(i), frames, MACRO_FRAMES_MAX);
+        retro_ui_same_line();
+        if (retro_ui_button(add_step))
+        {
+            act_on = static_cast<int32_t>(i);
+            act = 1;
+        }
+        retro_ui_same_line();
+        if (retro_ui_button(add_pause))
+        {
+            act_on = static_cast<int32_t>(i);
+            act = 2;
+        }
+        retro_ui_same_line();
+        if (retro_ui_button(remove))
+        {
+            act_on = static_cast<int32_t>(i);
+            act = 3;
+        }
+        retro_ui_same_line();
+        retro_ui_begin_disabled(i == 0);
+        if (retro_ui_move_button("up", true))
+        {
+            act_on = static_cast<int32_t>(i);
+            act = 4;
+        }
+        retro_ui_end_disabled();
+        retro_ui_same_line();
+        retro_ui_begin_disabled(i + 1 >= steps->size());
+        if (retro_ui_move_button("down", false))
+        {
+            act_on = static_cast<int32_t>(i);
+            act = 5;
+        }
+        retro_ui_end_disabled();
+        if (selected)
+        {
+            button_grid("step", controls, &step->buttons, c->right, font, scale);   // its buttons, the core's
+        }
+        retro_ui_pop_id();
+    }
+    if (act_on >= 0)
+    {
+        uint32_t at = static_cast<uint32_t>(act_on);
+        if (act == 1 || act == 2)
+        {
+            uint32_t added = macro_steps_add(steps, act_on, static_cast<uint16_t>(act == 1 ? config->macro_change_steps : config->macro_change_pauses));
+            config->macro_edit_selected = act == 1 ? static_cast<int32_t>(added) : config->macro_edit_selected;
+        }
+        else if (act == 3)
+        {
+            macro_steps_delete(steps, at);
+            config->macro_edit_selected = macro_steps_after_delete(config->macro_edit_selected, at);
+        }
+        else
+        {
+            uint32_t to = macro_steps_move(steps, at, act == 4);
+            config->macro_edit_selected = config->macro_edit_selected == act_on ? static_cast<int32_t>(to) : config->macro_edit_selected;
+        }
+    }
+    if (steps->empty() && retro_ui_button(add_step))
+    {
+        config->macro_edit_selected = static_cast<int32_t>(macro_steps_add(steps, -1, static_cast<uint16_t>(config->macro_change_steps)));
+    }
+    retro_ui_spacing();
+    if (retro_ui_button(piccolo_text(strings, Str::remap_macro_record)))
+    {
+        action->config.press = CoreConfigPress::macro_record;
+    }
+    retro_ui_same_line();
+    bool playable = false;
+    for (size_t i = 0; i < steps->size(); i++)
+    {
+        playable = playable || (*steps)[i].buttons != 0;
+    }
+    retro_ui_begin_disabled(!playable);
+    if (retro_ui_button(piccolo_text(strings, Str::remap_combo_save)))
+    {
+        action->config.press = CoreConfigPress::macro_save;
+        config->macro_editing = false;
+    }
+    retro_ui_end_disabled();
+}
+
+static void draw_creator(const Remapper* remapper, const RemapperWidgetParts* parts, const RemapperWidgetState* state,
+                         RetroUiFont* font, int32_t scale, RemapperWidgetAction* action)
+{
+    float block = static_cast<float>(scale);
     const CoreConfigWindowState* config_state = state->config_state;
     CoreConfigWindow* config = parts->config;
     if (config == nullptr || config_state == nullptr || !config_state->remap_valid)
@@ -448,14 +719,18 @@ static void draw_creator(const Remapper* remapper, const RemapperWidgetParts* pa
     Columns c = columns(block);
     left_column(state, &c, false, InputMapControl::count, false, InputMapControl::count, false);
     begin_right(&c);
-    retro_ui_begin_scroll_area("remapper_creator", 0.0f, 0.0f);
+    retro_ui_begin_scroll_area("remapper_creator", c.right, 0.0f);
+    // (Inside the scroll area its own left edge and width.)
+    Columns inside = c;
+    inside.right_x = retro_ui_cursor_x();
+    inside.right = retro_ui_width_left();
     if (remapper->page == RemapperPage::combo)
     {
-        draw_combo_editor(config, config_state, controls, 60.0f * block, &action->config);
+        draw_combo_creator(config, controls, &inside, state->strings, font, scale, action);
     }
     else
     {
-        draw_macro_editor(config, parts->recorder, config_state, controls, 60.0f * block, &action->config);
+        draw_macro_creator(config, parts->recorder, controls, &inside, state, font, scale, action);
     }
     retro_ui_end_scroll_area();
     retro_ui_end_group();
@@ -512,12 +787,13 @@ void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, 
     frame.scrolls = false;
     frame.modal = true;
     frame.no_help_bar = remapper->page == RemapperPage::wizard;
+    frame.focus_on_open = true;   // (the keys reach it: L / R change EDIT MAPPING's tabs)
     if (retro_ui_window_begin(&frame, scale, nullptr))
     {
         switch (remapper->page)
         {
             case RemapperPage::menu:
-                draw_menu(remapper, state, block, action);
+                draw_menu(remapper, state, pixel_font, scale, action);
                 break;
             case RemapperPage::wizard:
                 if (remapper->wizard.stage == RemapWizardStage::intro)
@@ -534,7 +810,7 @@ void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, 
                 break;
             case RemapperPage::combo:
             case RemapperPage::macro:
-                draw_creator(remapper, parts, state, block, action);
+                draw_creator(remapper, parts, state, pixel_font, scale, action);
                 break;
             case RemapperPage::closed:
                 break;
