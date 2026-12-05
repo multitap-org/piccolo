@@ -818,6 +818,22 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         state->held = static_cast<float>(SDL_GetTicks() - app->input_state.ui_back_since_ms) / static_cast<float>(close_ms);
         state->held = state->held < 0.01f ? 0.01f : state->held > 1.0f ? 1.0f : state->held;
     }
+    // PORT MANAGER: REMAP's button (START) held, its own ring (not BACK's).
+    state->remap_held = 0.0f;
+    if (top == UiLayer::ports)
+    {
+        const std::vector<InputHold>* holds = &app->input_state.ports_widget.remap_holds;
+        for (size_t c = 0; c < holds->size(); c++)
+        {
+            const InputHold* hold = &(*holds)[c];
+            if (hold->since_ms != 0 && !hold->fired)
+            {
+                float done = static_cast<float>(SDL_GetTicks() - hold->since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
+                done = done < 0.01f ? 0.01f : (done > 1.0f ? 1.0f : done);
+                state->remap_held = done > state->remap_held ? done : state->remap_held;
+            }
+        }
+    }
     bool keyboard = state->driver == ButtonGuideDriver::keyboard;
     int32_t controller = keyboard ? keyboard_controller(app) : shown_pad;
     if (app->debug.guide_preview != ButtonGuidePreview::none || controller < 0 || state->driver == ButtonGuideDriver::mouse ||

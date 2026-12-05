@@ -94,6 +94,18 @@ static float chip_width(const char* key, float block)
     return text_width(key, block) + 2.0f * CHIP_PADDING;
 }
 
+// How far this item's own button is held (0: not): REMAP's its own hold,
+// the others BACK's (never a compare: it acts while held).
+static float item_held(const ButtonGuideBarState* state, const ButtonGuideItem* item)
+{
+    if (!item->hold || item->word == ButtonGuideWord::original || item->word == ButtonGuideWord::defaults ||
+        item->word == ButtonGuideWord::reset)
+    {
+        return 0.0f;
+    }
+    return item->word == ButtonGuideWord::remap ? state->remap_held : state->held;
+}
+
 static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem* item, float block)
 {
     float width = 0.0f;
@@ -105,8 +117,7 @@ static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem*
     {
         width += chip_width(item->keys[k], block) + KEY_GAP;
     }
-    if (item->hold && item->word != ButtonGuideWord::original && item->word != ButtonGuideWord::defaults &&
-        item->word != ButtonGuideWord::reset && state->held > 0.0f)
+    if (item_held(state, item) > 0.0f)
     {
         width += text_width("\xEE\x80\x80", block) + KEY_GAP;   // the ring
     }
@@ -269,8 +280,8 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
     for (uint32_t i = 0; i < count; i++)
     {
         const ButtonGuideItem* item = &items[i];
-        bool lit = item->hold && item->word != ButtonGuideWord::original && item->word != ButtonGuideWord::defaults &&
-                   item->word != ButtonGuideWord::reset && state->held > 0.0f;
+        float held = item_held(state, item);
+        bool lit = held > 0.0f;
         x += i > 0 ? ITEM_GAP : 0.0f;
         if (item->glyph != ButtonGuideGlyph::none)
         {
@@ -286,7 +297,7 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
         if (lit)
         {
             char ring[4] = {};
-            spinner_text(state->held, ring);
+            spinner_text(held, ring);
             retro_ui_layer_text(x * block, text_y, ring, palette->check);
             x += text_width(ring, block) + KEY_GAP;
         }
