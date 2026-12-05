@@ -39,3 +39,4 @@ struct AppDebug
 void debug_window_state(App* app, DebugWindowState* state);
 void debug_guide_preview(const App* app, ButtonGuideBarState* state);
 void debug_window_apply(App* app, const DebugWindowAction* action);
+bool debug_open_remapper(App* app);

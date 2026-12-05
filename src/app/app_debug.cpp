@@ -137,6 +137,35 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->snow_params = app->picture.snow.params;
 }
 
+// MENU > DEBUG > REMAPPER (and --debug-preview remapper...): the remapper on
+// port 1's first gamepad, else any gamepad on a port, else any controller on
+// one (the keyboard is often first on port 1: Andrés held the pad and the
+// wizard listened to the keyboard). False: no controller on a port.
+bool debug_open_remapper(App* app)
+{
+    bool opened = false;
+    for (uint32_t pass = 0; pass < 3 && !opened; pass++)
+    {
+        for (uint32_t p = 0; p < INPUT_PORT_COUNT && !opened; p++)
+        {
+            for (size_t c = 0; c < app->input.controllers.size() && !opened; c++)
+            {
+                uint32_t controller = static_cast<uint32_t>(c);
+                const InputDevice* device =
+                    input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+                bool gamepad = device != nullptr && device->kind == InputDeviceKind::gamepad;
+                if ((pass == 0 && p > 0) || (pass < 2 && !gamepad) || !input_port_has(&app->input, p, controller))
+                {
+                    continue;
+                }
+                app_open_remapper(app, p, controller, false);
+                opened = true;
+            }
+        }
+    }
+    return opened;
+}
+
 // What was pressed in the debug window.
 void debug_window_apply(App* app, const DebugWindowAction* action)
 {
@@ -208,32 +237,8 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         app_open_widget(app, UiLayer::dvr);
         break;
     case DebugWindowPress::open_remapper:
-    {
-        // Port 1's first gamepad, else any gamepad on a port, else any
-        // controller on one (the keyboard is often first on port 1: Andrés
-        // held the pad and the wizard listened to the keyboard).
-        bool opened = false;
-        for (uint32_t pass = 0; pass < 3 && !opened; pass++)
-        {
-            for (uint32_t p = 0; p < INPUT_PORT_COUNT && !opened; p++)
-            {
-                for (size_t c = 0; c < app->input.controllers.size() && !opened; c++)
-                {
-                    uint32_t controller = static_cast<uint32_t>(c);
-                    const InputDevice* device =
-                        input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
-                    bool gamepad = device != nullptr && device->kind == InputDeviceKind::gamepad;
-                    if ((pass == 0 && p > 0) || (pass < 2 && !gamepad) || !input_port_has(&app->input, p, controller))
-                    {
-                        continue;
-                    }
-                    app_open_remapper(app, p, controller, false);
-                    opened = true;
-                }
-            }
-        }
+        debug_open_remapper(app);
         break;
-    }
     case DebugWindowPress::measure_again:
         rewind_measure_start(app);
         break;

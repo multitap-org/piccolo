@@ -20,6 +20,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "app_debug.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_guest.h"
@@ -44,6 +45,7 @@
 #include "app_ui_modes.h"
 #include "bundled_files.h"
 #include "continue_card.h"
+#include "core_config_editors.h"
 #include "continue_panel.h"
 #include "core_options_cache.h"
 #include "core_options_store.h"
@@ -421,6 +423,8 @@ struct AppOptions
     const char* continue_preview = nullptr;   // --continue-preview CASE
     bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
     const char* debug_preview = nullptr;      // --debug-preview NAME: a MENU > DEBUG preview at start (screenshots)
+    const char* game_core = nullptr;          // --game CORE CONTENT: that game started first (screenshots)
+    const char* game_content = nullptr;
     int32_t     phone_width = 0;              // --phone-size WxH: the phone window in pixels (0: a phone's
     int32_t     phone_height = 0;             // shape at 2 per retro pixel), to try UI SIZE at a TV's or a phone's
 };
@@ -456,6 +460,12 @@ static void parse_options(int argc, char** argv, AppOptions* options)
         else if (std::strcmp(argv[i], "--console") == 0)
         {
             options->console = true;
+        }
+        else if (std::strcmp(argv[i], "--game") == 0 && i + 2 < argc)
+        {
+            options->game_core = argv[i + 1];
+            options->game_content = argv[i + 2];
+            i += 2;
         }
         else if (std::strcmp(argv[i], "--debug-preview") == 0 && i + 1 < argc)
         {
@@ -775,6 +785,16 @@ static bool app_startup(App* app, const AppOptions* options)
         }
     }
 
+    if (options->game_core != nullptr)
+    {
+        FilePickerChoice choice;
+        std::snprintf(choice.core_path, sizeof(choice.core_path), "%s", options->game_core);
+        std::snprintf(choice.content_path, sizeof(choice.content_path), "%s", options->game_content);
+        if (!start_game(app, &choice))
+        {
+            SDL_Log("--game %s %s: didn't start", options->game_core, options->game_content);
+        }
+    }
     if (debug_preview != nullptr)
     {
         // The QUICK MENU's previews by name (more can be added the same way).
@@ -831,6 +851,45 @@ static bool app_startup(App* app, const AppOptions* options)
             app->debug.guide_preview = ButtonGuidePreview::xbox;
             debug_preview_show(&app->debug.debug_previews, DebugPreview::quick_menu);
             found = true;
+        }
+        // The remapper's pages (a game given with --game for EDIT MAPPING and the creators).
+        const char* remapper_names[] = {"remapper", "remapper_intro", "remapper_edit", "remapper_turbo", "remapper_combos",
+                                        "remapper_combo", "remapper_macro"};
+        for (uint32_t i = 0; i < sizeof(remapper_names) / sizeof(remapper_names[0]); i++)
+        {
+            if (SDL_strcasecmp(remapper_names[i], debug_preview) != 0)
+            {
+                continue;
+            }
+            found = true;
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            if (!debug_open_remapper(app) && !app->input.controllers.empty())
+            {
+                input_join(&app->input, 0);   // (nothing pressed yet: the first controller joins, as START would)
+            }
+            if (!remapper_open_now(&app->input_state.remapper) && !debug_open_remapper(app))
+            {
+                SDL_Log("--debug-preview %s: no controller on a port", debug_preview);
+                break;
+            }
+            Remapper* remapper = &app->input_state.remapper;
+            const RemapperItem items[] = {RemapperItem::count, RemapperItem::remap_all, RemapperItem::edit_mapping,
+                                          RemapperItem::edit_mapping, RemapperItem::edit_mapping, RemapperItem::combo_creator,
+                                          RemapperItem::macro_creator};
+            remapper->page = RemapperPage::menu;
+            if (items[i] != RemapperItem::count)
+            {
+                remapper_choose(remapper, &app->input, items[i], SDL_GetTicks());
+            }
+            remapper->edit_tab = i == 3 ? 1 : (i == 4 ? 2 : 0);
+            if (remapper->page == RemapperPage::combo)
+            {
+                open_combo_editor(&app->input_state.remapper_config, nullptr);
+            }
+            else if (remapper->page == RemapperPage::macro)
+            {
+                open_macro_editor(&app->input_state.remapper_config, nullptr);
+            }
         }
         if (!found)
         {
