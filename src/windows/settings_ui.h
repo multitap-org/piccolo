@@ -63,6 +63,10 @@ struct SettingsUiContext
     float        label_width = 0.0f;   // width of the label column
     bool         no_reset    = false;    // no RESET on the rows (a button of the gamepad does it)
     SettingsUiEdit* edit     = nullptr;   // where a change goes (the window applies it after drawing)
+    // An enumeration whose values the program names now (UI SIZE: the scale
+    // each gives, "AUTO (3X)"), one label per value; else their own labels.
+    const char*        labels_key = nullptr;
+    const char* const* labels     = nullptr;
 };
 
 // Applies the pending edits to the settings, in order, and clears them. True

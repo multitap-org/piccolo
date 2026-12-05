@@ -4,6 +4,7 @@
 
 #include "hud_view.h"
 #include "piccolo_text.h"
+#include "ui_size_labels.h"
 
 // ZOOM's steps, left to right, as UI SIZE's offsets.
 static const int32_t ZOOM_STEPS[] = {-1, 0, 1, 2};
@@ -86,6 +87,19 @@ static void zoom_card(const LevelValues* values, const Localization* strings, Hu
     card->steps = ZOOM_STEP_COUNT;
     for (uint32_t i = 0; i < ZOOM_STEP_COUNT && i < HUD_VIEW_MAX_STEP_LABELS; i++)
     {
+        const UiSizeLabels* labels = values->zoom_labels;
+        if (labels != nullptr)
+        {
+            // The boxes are narrow: "2X", "AUTO", "4X"; the corner says it all ("AUTO (3X)").
+            uint32_t index = ui_size_index(ZOOM_STEPS[i]);
+            std::snprintf(card->step_labels[i], sizeof(card->step_labels[i]), "%s", labels->box[index]);
+            if (ZOOM_STEPS[i] == values->zoom)
+            {
+                card->step_marked = static_cast<int32_t>(i);
+                std::snprintf(card->corner, sizeof(card->corner), "%s", labels->text[index]);
+            }
+            continue;
+        }
         if (ZOOM_STEPS[i] == 0)
         {
             std::snprintf(card->step_labels[i], sizeof(card->step_labels[i]), "%s",

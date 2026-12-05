@@ -268,6 +268,7 @@ set(PICCOLO_SOURCES
     # settings/: piccolo's settings and the other small files it keeps
     src/settings/continue_card.cpp
     src/settings/piccolo_settings.cpp
+    src/settings/ui_size_labels.cpp
     src/settings/recent_games.cpp
     src/settings/rewind_setup.cpp
     src/settings/shader_params.cpp
@@ -603,6 +604,13 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS piccolo_logic retroui host_common SDL3::SDL3
                      ARGS "${CMAKE_CURRENT_BINARY_DIR}/theme_settings_scratch" "${CMAKE_CURRENT_SOURCE_DIR}/themes"
                      PASS "theme settings: all checks passed")
+
+    # UI SIZE's choices named by the scale each gives, their order and the saved values; HELP TEXT SIZE.
+    piccolo_add_test(ui_size_labels
+                     SOURCES tests/ui_size_labels_test.cpp src/settings/ui_size_labels.cpp src/settings/piccolo_settings.cpp
+                             src/platform/platform.cpp
+                     LIBS piccolo_logic retroui host_common SDL3::SDL3
+                     PASS "ui size labels: all checks passed")
 
     # IMAGE SETTINGS: what COLOR and GEOMETRY grey, at the scope being edited.
     piccolo_add_test(image_window SOURCES tests/image_window_test.cpp src/windows/image_window_state.cpp

@@ -475,6 +475,7 @@ void hud_fill(App* app, UiView* view)
     levels.volume = settings_get_int(&app->settings, PICCOLO_AUDIO_VOLUME);
     levels.muted = settings_get_bool(&app->settings, PICCOLO_AUDIO_MUTE);
     levels.zoom = piccolo_settings_ui_size_offset(&app->settings);
+    levels.zoom_labels = &app->ui_size_labels;
     if (app->picture.levels_game != game_running(app))
     {
         level_widget_rebase(&app->picture.levels);

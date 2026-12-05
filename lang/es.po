@@ -5690,12 +5690,36 @@ msgid "UI SIZE"
 msgstr "TAMAÑO DE LA INTERFAZ"
 
 msgctxt "setting_ui_size_help"
-msgid "How big the menus and windows are. AUTO fits the window; -1, +1 and +2 are a step smaller or bigger. The ZOOM IN, ZOOM OUT and ZOOM AUTO hotkeys change it too (INPUT > HOTKEYS; none bound at first)."
-msgstr "Qué tan grandes se ven los menús y las ventanas. AUTO se ajusta a la ventana; -1, +1 y +2 son un paso más chico o más grande. Los hotkeys ACERCAR, ALEJAR y ZOOM AUTO también lo cambian (CONTROLES > HOTKEYS; ninguno asignado al principio)."
+msgid "How big the menus and windows are: each choice says the size it gives on this screen. AUTO fits the window; the others are a step smaller or bigger. The ZOOM IN, ZOOM OUT and ZOOM AUTO hotkeys change it too (INPUT > HOTKEYS; none bound at first)."
+msgstr "Qué tan grandes se ven los menús y las ventanas: cada opción dice el tamaño que da en esta pantalla. AUTO se ajusta a la ventana; las demás son un paso más chico o más grande. Los hotkeys ACERCAR, ALEJAR y ZOOM AUTO también lo cambian (CONTROLES > HOTKEYS; ninguno asignado al principio)."
 
 msgctxt "value_ui_size_auto"
 msgid "AUTO"
 msgstr "AUTO"
+
+msgctxt "value_ui_size_auto_scale"
+msgid "AUTO (%dX)"
+msgstr "AUTO (%dX)"
+
+msgctxt "value_ui_size_scale"
+msgid "%dX"
+msgstr "%dX"
+
+msgctxt "setting_help_size"
+msgid "UI HELP SIZE"
+msgstr "TAMAÑO DE LA AYUDA"
+
+msgctxt "setting_help_size_help"
+msgid "The help at the bottom of windows and panels: NORMAL is the size of the rest of the text, SMALL one size smaller."
+msgstr "La ayuda al pie de las ventanas y los paneles: NORMAL es del tamaño del resto del texto, PEQUEÑO un tamaño más chico."
+
+msgctxt "value_help_size_normal"
+msgid "NORMAL"
+msgstr "NORMAL"
+
+msgctxt "value_help_size_small"
+msgid "SMALL"
+msgstr "PEQUEÑO"
 
 msgctxt "guide_ok"
 msgid "OK"
