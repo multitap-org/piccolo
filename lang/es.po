@@ -4754,6 +4754,10 @@ msgctxt "remap_wizard_default"
 msgid "DEFAULT"
 msgstr "POR DEFECTO"
 
+msgctxt "remap_wizard_unchanged"
+msgid "UNCHANGED"
+msgstr "SIN CAMBIO"
+
 msgctxt "remap_wizard_back"
 msgid "BACK"
 msgstr "ATRÁS"
@@ -4771,8 +4775,8 @@ msgid "ALL BUTTONS DONE"
 msgstr "TODOS LOS BOTONES LISTOS"
 
 msgctxt "remap_wizard_summary"
-msgid "%u CHANGED, %u SKIPPED, %u BACK TO DEFAULT."
-msgstr "%u CAMBIADOS, %u SALTADOS, %u POR DEFECTO."
+msgid "%u CHANGED, %u UNCHANGED, %u BACK TO DEFAULT."
+msgstr "%u CAMBIADOS, %u SIN CAMBIO, %u POR DEFECTO."
 
 msgctxt "remap_wizard_scope_core"
 msgid "For every game of this core (CORE CONFIGURATION > CONTROLS > SCOPE)."

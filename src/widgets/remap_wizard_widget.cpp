@@ -11,12 +11,14 @@
 #include "ui_toolkit.h"
 
 constexpr float WINDOW_WIDTH = 320.0f;    // as MAP CONTROLLER's
-constexpr float WINDOW_HEIGHT = 236.0f;
-constexpr float PAD_TOP = 64.0f;          // the drawing, always in the same place
+constexpr float WINDOW_HEIGHT = 252.0f;   // (the answers' list beside the drawing)
+constexpr float PAD_TOP = 24.0f;          // the drawing, always in the same place (under the heading's one line)
 constexpr float PAD_UNIT = 1.25f;
 constexpr float PAGE_PAD_UNIT = 1.75f;    // on a page (phones, consoles): at most
+constexpr float PAGE_PAD_SHARE = 0.45f;   // on a page: the drawing's share of the width (the answers take the rest)
 constexpr uint32_t YELLOW = 0xFFFFDC50u;  // like the lit pad
 constexpr uint32_t BUTTONS_MAX = 5;
+constexpr uint32_t ANSWER_ROWS = 12;      // the answers' list shows at most this many (a SNES pad's twelve)
 
 static uint32_t title_color()
 {
@@ -73,26 +75,63 @@ static void draw_dots(const RemapWizard* wizard)
     }
 }
 
-static void draw_pad(const RemapWizardWidgetState* state, float block)
+// The answers so far at the drawing's right, a row per button of the core's
+// pad: its name and what it has (the button taken, UNCHANGED, DEFAULT; empty
+// while not reached), the current one marked and lit.
+static void draw_answers(const RemapWizard* wizard, const RemapWizardWidgetState* state)
 {
-    if (!state->gamepad)
+    float start = retro_ui_cursor_x();
+    float label_width = 0.0f;
+    for (uint32_t r = 0; r < state->row_count; r++)
     {
-        return;
+        float width = retro_ui_text_width(state->row_label[r]);
+        label_width = width > label_width ? width : label_width;
     }
+    float column = start + retro_ui_text_width("> ") + label_width + retro_ui_text_width("  ");
+    bool steps = wizard->stage == RemapWizardStage::step;
+    // At most ANSWER_ROWS (the window doesn't scroll): those around the current one.
+    uint32_t first = 0;
+    if (state->row_count > ANSWER_ROWS)
+    {
+        uint32_t at = steps ? wizard->at : state->row_count - 1;
+        first = at > ANSWER_ROWS / 2 ? at - ANSWER_ROWS / 2 : 0;
+        first = first + ANSWER_ROWS > state->row_count ? state->row_count - ANSWER_ROWS : first;
+    }
+    uint32_t last = first + ANSWER_ROWS < state->row_count ? first + ANSWER_ROWS : state->row_count;
+    for (uint32_t r = first; r < last; r++)
+    {
+        bool current = steps && r == wizard->at;
+        uint32_t color = current ? YELLOW : (state->row_value[r][0] != '\0' ? retro_ui_palette()->text : retro_ui_palette()->text_disabled);
+        char label[64] = {};
+        std::snprintf(label, sizeof(label), "%s%s", current ? "> " : "  ", state->row_label[r]);
+        retro_ui_text_colored(color, label);
+        retro_ui_same_line_at(column);
+        retro_ui_text_colored(color, state->row_value[r][0] != '\0' ? state->row_value[r] : "-");
+    }
+}
+
+// The drawing, always in the same place and size on every page (Andrés,
+// 2026-12-04: it stays where it was), on the left; the answers at its right.
+static void draw_pad(const RemapWizard* wizard, const RemapWizardWidgetState* state, float block)
+{
     if (!retro_ui_page_mode())
     {
         retro_ui_down_to(PAD_TOP * block);
-        // At the left, on the text's edge (Andrés, 2026-12-04).
+        // At the left, on the text's edge.
         pad_picture_draw_view_left(state->layout, PadView::front, state->lit, state->minus, PAD_UNIT * block);
-        return;
     }
-    retro_ui_spacing();
-    float width = retro_ui_width_left();
-    float unit = std::floor(width / block / 100.0f * 4.0f) * 0.25f;   // quarters of a block
-    unit = unit < PAGE_PAD_UNIT ? unit : PAGE_PAD_UNIT;
-    // At the left, on the text's edge: centred in its own width.
-    pad_picture_draw_on_dark(state->layout, PadView::front, state->lit, state->minus, unit * block, 100.0f * unit * block);
-    retro_ui_spacing();
+    else
+    {
+        retro_ui_spacing();
+        float width = std::floor(retro_ui_width_left() * PAGE_PAD_SHARE);   // (the window's: the same on every page)
+        float unit = std::floor(width / block / 100.0f * 4.0f) * 0.25f;     // quarters of a block
+        unit = unit < PAGE_PAD_UNIT ? unit : PAGE_PAD_UNIT;
+        pad_picture_draw_on_dark(state->layout, PadView::front, state->lit, state->minus, unit * block, 100.0f * unit * block);
+    }
+    retro_ui_same_line();
+    retro_ui_begin_group();
+    draw_answers(wizard, state);
+    retro_ui_end_group();
 }
 
 // The buttons for the mouse and touch, at the bottom.
@@ -157,7 +196,7 @@ static void draw_step(const RemapWizard* wizard, const RemapWizardWidgetState* s
     char text[256] = {};
     // No step counter (Andrés, 2026-12-04: the dots under the drawing say it):
     // the drawing, its dots, then the one prompt naming the core's button.
-    draw_pad(state, block);
+    draw_pad(wizard, state, block);
     draw_dots(wizard);
     // The control held for it fills a ring (HOLD TO BIND, as SET's); the
     // count is to the step moving on by itself.
@@ -202,7 +241,7 @@ static void draw_step(const RemapWizard* wizard, const RemapWizardWidgetState* s
     draw_buttons(buttons, count, action);
 }
 
-static void draw_done(const RemapWizard* wizard, const RemapWizardWidgetState* state, RemapWizardWidgetAction* action)
+static void draw_done(const RemapWizard* wizard, const RemapWizardWidgetState* state, float block, RemapWizardWidgetAction* action)
 {
     const Localization* strings = state->strings;
     uint32_t bound = 0;
@@ -214,6 +253,8 @@ static void draw_done(const RemapWizard* wizard, const RemapWizardWidgetState* s
         skipped += wizard->answers[i] == RemapWizardAnswer::skipped ? 1u : 0u;
         reset += wizard->answers[i] == RemapWizardAnswer::reset ? 1u : 0u;
     }
+    draw_pad(wizard, state, block);   // (the drawing stays in its place on DONE too, nothing lit)
+    draw_dots(wizard);
     retro_ui_text_wrapped_colored(title_color(), piccolo_text(strings, Str::remap_wizard_done_title));
     char text[256] = {};
     std::snprintf(text, sizeof(text), piccolo_text(strings, Str::remap_wizard_summary), static_cast<unsigned>(bound),
@@ -270,10 +311,10 @@ void remap_wizard_widget_draw(const RemapWizard* wizard, const RemapWizardWidget
         char port[32] = {};
         std::snprintf(port, sizeof(port), piccolo_text(state->strings, Str::remap_card_port), static_cast<unsigned>(wizard->port + 1));
         std::snprintf(heading, sizeof(heading), "%s  -  %s", state->controller, port);
-        retro_ui_text_wrapped(heading);   // a plain line, on the same edge as the lines under it
+        retro_ui_text(heading);   // one plain line (never wrapped: the drawing under it keeps its place)
         if (wizard->stage == RemapWizardStage::done)
         {
-            draw_done(wizard, state, action);
+            draw_done(wizard, state, block, action);
         }
         else
         {

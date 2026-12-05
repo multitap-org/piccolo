@@ -50,7 +50,7 @@ enum class RemapWizardAnswer : uint8_t
 {
     none,      // not reached yet
     bound,     // a control was pressed for it
-    skipped,   // ALTERNATE: as it was
+    skipped,   // UNCHANGED: ALTERNATE, or nothing taken in time (as it was)
     reset,     // RESET: its default
 };
 

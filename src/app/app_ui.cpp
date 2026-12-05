@@ -263,6 +263,39 @@ static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
     uint32_t controller = wizard->controller;
     std::string id = input_controller_profile_id(input, controller);
     std::snprintf(state->controller, sizeof(state->controller), "%s", input_controller_label(input, controller).c_str());
+    // The answers so far: the button taken (named on the pad in the hands),
+    // UNCHANGED (nothing pressed, or skipped), DEFAULT; "" while not reached.
+    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
+    const InputLayout* physical = input_window_layout(input, &app->files.layouts, device);
+    InputBindingSet effective = {};
+    input_effective_bindings(input, controller, wizard->port, &effective);
+    state->row_count = 0;
+    for (size_t i = 0; i < wizard->actions.size() && state->row_count < REMAP_WIZARD_ROWS_MAX; i++)
+    {
+        uint32_t r = state->row_count;
+        state->row_count++;
+        std::snprintf(state->row_label[r], sizeof(state->row_label[r]), "%s", wizard->labels[i].c_str());
+        switch (wizard->answers[i])
+        {
+            case RemapWizardAnswer::bound:
+            {
+                const InputSource* taken = effective.sources[static_cast<uint32_t>(wizard->actions[i])];
+                input_window_source_label(&app->input_state.input_sdl, device, physical, input_profile(input, id), taken[0],
+                                          state->row_value[r], sizeof(state->row_value[r]));
+                break;
+            }
+            case RemapWizardAnswer::skipped:
+                std::snprintf(state->row_value[r], sizeof(state->row_value[r]), "%s",
+                              piccolo_text(&app->strings, Str::remap_wizard_unchanged));
+                break;
+            case RemapWizardAnswer::reset:
+                std::snprintf(state->row_value[r], sizeof(state->row_value[r]), "%s",
+                              piccolo_text(&app->strings, Str::remap_wizard_default));
+                break;
+            case RemapWizardAnswer::none:
+                break;
+        }
+    }
     // The drawing is the emulated controller's (Andrés, 2026-12-04: the SNES
     // Joypad is our SNES pad, no sticks or triggers): pad_pictures.h's table
     // from the core and its device on the port, else the RetroPad. The step's

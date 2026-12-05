@@ -5,7 +5,9 @@
 //
 //   +- REMAP CONTROLLER -----------------------------+
 //   | SN30 PRO  -  PORT 1                            |
-//   | [ the emulated pad, the step's button lit ]    |
+//   | [ the emulated pad,  ]  > B      START         |
+//   | [ the button lit     ]    Y      UNCHANGED     |
+//   |                           SELECT -             |
 //   | # # o . . . . . . . . .   (done, now, to do)    |
 //   | HOLD THE BUTTON YOU WANT FOR JUMP  (4) (ring)  |
 //   | BACK   SKIP   DEFAULT   CLOSE                  |
@@ -26,6 +28,7 @@
 #include "retro_ui_font.h"
 
 constexpr uint32_t REMAP_WIZARD_NAME_MAX = 48;
+constexpr uint32_t REMAP_WIZARD_ROWS_MAX = 32;   // the answers' list (BIND ALL's controls: at most 24)
 
 // Who drives the menus now (the button guide's driver), for what the page offers.
 enum class RemapWizardDriver
@@ -49,6 +52,11 @@ struct RemapWizardWidgetState
     char                back[REMAP_WIZARD_NAME_MAX] = {};
     char                alternate[REMAP_WIZARD_NAME_MAX] = {};
     char                reset[REMAP_WIZARD_NAME_MAX] = {};
+    // The answers so far, a row per step: the core's name for the button, and
+    // what it has ("": not reached; the button taken; UNCHANGED; DEFAULT).
+    uint32_t            row_count = 0;
+    char                row_label[REMAP_WIZARD_ROWS_MAX][REMAP_WIZARD_NAME_MAX] = {};
+    char                row_value[REMAP_WIZARD_ROWS_MAX][REMAP_WIZARD_NAME_MAX] = {};
     bool                game_scope = false;     // the remap is the game's own (SCOPE: THIS GAME)
     uint64_t            seconds_left = 0;       // to the step moving on by itself
     float               bind_progress = 0.0f;   // the control held for the step: how far to taken (its ring)
