@@ -349,7 +349,7 @@ static int32_t selector_row(const Screen* s, const char* id, const char* label, 
                             const char* value, bool can_step, const char* help)
 {
     const RetroUiPalette* p = &s->ui.palette;
-    text_in(s, x, y, label_w, SELECTOR, label, p->text_disabled);
+    text_in(s, x, y, label_w, SELECTOR, label, p->text);
     float bx = x + label_w;
     float bw = w - label_w;
     float arrow = 16.0f;
@@ -961,7 +961,7 @@ static void turbo_rows(const Screen* s, List* list, CoreConfigWindow* config, co
         }
         else if (!has)
         {
-            text_in(s, cx, list->top + list->y, chips_w, ROW, piccolo_text(strings, Str::remap_turbo_none), p->text_disabled);
+            text_in(s, cx, list->top + list->y, chips_w, ROW, piccolo_text(strings, Str::remap_turbo_none), p->text);
         }
         else
         {
@@ -1091,7 +1091,7 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
         int32_t tapped = row_frame(s, list, id.c_str(), list->y, name.c_str(), waits, &buttons, &focused, &chips_w);
         float cx = list->x + 6.0f + ROW_NAME + 5.0f;
         float does_w = std::floor(chips_w * 0.5f);
-        text_in(s, cx, list->top + list->y, does_w - 4.0f, ROW, does.c_str(), p->text_disabled);
+        text_in(s, cx, list->top + list->y, does_w - 4.0f, ROW, does.c_str(), p->text);
         if (waits)
         {
             waiting(s, state, capture, cx + does_w, list->top + list->y);
@@ -1309,7 +1309,7 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
             const char* name = piccolo_text(strings, TAB_LABELS[t]);
             float nw = text_width(s, name);
             nw = nw < tw - 4.0f ? nw : tw - 4.0f;
-            text_in(s, bx + (tw - nw) * 0.5f, iy, tw - 4.0f, FIELD - 1.0f, name, on ? p->text_highlight : p->text_disabled);
+            text_in(s, bx + (tw - nw) * 0.5f, iy, tw - 4.0f, FIELD - 1.0f, name, on ? p->text_highlight : p->text);
         }
         iy += FIELD + 4.0f;
     }
@@ -1351,7 +1351,7 @@ static float name_row(const Screen* s, char* buffer, size_t size, const Localiza
     const char* name = piccolo_text(strings, Str::remap_combo_name);
     float label = text_width(s, name) + 8.0f;
     label = label > 40.0f ? label : 40.0f;
-    text_in(s, x, y, label, FIELD, name, s->ui.palette.text_disabled);
+    text_in(s, x, y, label, FIELD, name, s->ui.palette.text);
     cursor_at(s, x + label, y);
     retro_ui_next_width((w - label) * block);
     float pad_y = std::floor((FIELD * block - ImGui::GetFontSize()) * 0.5f);
@@ -1409,7 +1409,7 @@ static InputAction button_grid(const Screen* s, const char* id, const std::vecto
         const char* name = short_label(s, controls[i].label.c_str(), cell - 4.0f);
         float tw = text_width(s, name);
         tw = tw < cell - 4.0f ? tw : cell - 4.0f;
-        text_in(s, cx + (cell - tw) * 0.5f, cy, cell - 4.0f, CELL - 1.0f, name, on ? retro_ui_color_on(p->lit) : p->text_disabled);
+        text_in(s, cx + (cell - tw) * 0.5f, cy, cell - 4.0f, CELL - 1.0f, name, on ? retro_ui_color_on(p->lit) : p->text);
         n++;
     }
     retro_ui_pop_id();
@@ -1490,7 +1490,7 @@ static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vec
             g_help = piccolo_text(strings, Str::remapper_edit_saved_help);
         }
         text_in(s, list.x + 6.0f, list.top + list.y, ROW_NAME, ROW, name.c_str(), p->text_highlight);
-        text_in(s, list.x + 6.0f + ROW_NAME + 5.0f, list.top + list.y, list.w - ROW_NAME - 30.0f, ROW, does.c_str(), p->text_disabled);
+        text_in(s, list.x + 6.0f + ROW_NAME + 5.0f, list.top + list.y, list.w - ROW_NAME - 30.0f, ROW, does.c_str(), p->text);
         text_in(s, list.x + list.w - 12.0f, list.top + list.y, 6.0f, ROW, ">", p->text_highlight);
         if (row.tapped)
         {
@@ -1593,7 +1593,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
     {
         g_help = piccolo_text(strings, Str::remap_macro_repeat_help);
     }
-    text_in(s, x, y, rw, 12.0f, repeat, toggle.focused ? p->text_highlight : p->text_disabled);
+    text_in(s, x, y, rw, 12.0f, repeat, toggle.focused ? p->text_highlight : p->text);
     float sx = x + rw + 8.0f;
     rect(s, sx, y + 1.0f, 20.0f, 10.0f, config->macro_edit_repeat ? p->highlight : p->panel_dark);
     outline(s, sx, y + 1.0f, 20.0f, 10.0f, toggle.focused ? p->edge : p->panel_light);
@@ -1638,9 +1638,9 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
         rect(s, list.x, ry, list.w, STEP, pause ? p->panel_dark : p->panel_face);
         char number[8] = {};
         std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(i + 1));
-        text_in(s, list.x + 5.0f, ry, 12.0f, STEP, number, p->text_disabled);
+        text_in(s, list.x + 5.0f, ry, 12.0f, STEP, number, p->text);
         std::string named = buttons_named_in(s, step->buttons, controls, strings, name_w - 21.0f);   // (a pause: PAUSE)
-        text_in(s, list.x + 19.0f, ry, name_w - 21.0f, STEP, named.c_str(), pause ? p->text_disabled : p->text_highlight);
+        text_in(s, list.x + 19.0f, ry, name_w - 21.0f, STEP, named.c_str(), pause ? p->text : p->text_highlight);
         // < frames >: the arrows' small buttons.
         float fx = list.x + name_w + 3.0f;
         float aw = 0.0f;
