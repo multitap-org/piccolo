@@ -669,6 +669,8 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_ui_color_face_x), .help = text_id(Str::setting_ui_color_face_x_help)},
     {.key = PICCOLO_UI_COLOR_FACE_Y, .type = SettingType::color, .default_value = "#4A6898",
      .label = text_id(Str::setting_ui_color_face_y), .help = text_id(Str::setting_ui_color_face_y_help)},
+    {.key = PICCOLO_UI_COLOR_CONTROL, .type = SettingType::color, .default_value = "#8CB4F0",
+     .label = text_id(Str::setting_ui_color_control), .help = text_id(Str::setting_ui_color_control_help)},
 
     // Sound. Volume and latency overridable per core / game (plan-milestones,
     // milestone 2); the device and the advanced ones are global.

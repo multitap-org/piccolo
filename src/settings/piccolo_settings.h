@@ -242,6 +242,7 @@ constexpr const char* PICCOLO_UI_COLOR_FACE_A = "ui_color_face_a";
 constexpr const char* PICCOLO_UI_COLOR_FACE_B = "ui_color_face_b";
 constexpr const char* PICCOLO_UI_COLOR_FACE_X = "ui_color_face_x";
 constexpr const char* PICCOLO_UI_COLOR_FACE_Y = "ui_color_face_y";
+constexpr const char* PICCOLO_UI_COLOR_CONTROL = "ui_color_control";
 constexpr const char* PICCOLO_UI_COLOR_BAR = "ui_color_bar";
 constexpr const char* PICCOLO_UI_COLOR_BAR_CENTER = "ui_color_bar_center";
 constexpr const char* PICCOLO_UI_COLOR_BAR_LIGHT = "ui_color_bar_light";

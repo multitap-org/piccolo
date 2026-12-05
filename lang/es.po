@@ -2342,6 +2342,14 @@ msgctxt "setting_ui_color_face_y_help"
 msgid "The Y button (west) wherever a button is drawn, the button guide too."
 msgstr "El botón Y (izquierda) donde se dibuja un botón, también en la guía de botones."
 
+msgctxt "setting_ui_color_control"
+msgid "CONTROLS"
+msgstr "CONTROLES"
+
+msgctxt "setting_ui_color_control_help"
+msgid "Scroll bars' grips, check marks and sliders: a lighter color than the buttons."
+msgstr "Las asas de las barras de desplazamiento, las marcas y los deslizadores: un color más claro que los botones."
+
 msgctxt "input_title"
 msgid "INPUT"
 msgstr "CONTROLES"
