@@ -1240,7 +1240,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             if (retro_ui_begin_tab("interface", piccolo_text(strings, Str::input_section_interface), target == 1))
             {
                 window->tab = 1;
-                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_alternate, Str::input_column_action,
+                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_reset, Str::input_column_action,
                               label_width, action);
                 retro_ui_end_tab();
             }
