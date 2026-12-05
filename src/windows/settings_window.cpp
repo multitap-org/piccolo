@@ -255,6 +255,11 @@ static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, co
 
 static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, const SettingsWindowState* state)
 {
+    // Android with another layout size than the panel's (DISPLAY isn't on a phone's menu).
+    if (state->native_panel_offered)
+    {
+        settings_ui_row(ui, PICCOLO_DISPLAY_NATIVE_PANEL, nullptr);
+    }
     settings_ui_row(ui, PICCOLO_VIDEO_ASPECT, nullptr);
     settings_ui_row(ui, PICCOLO_VIDEO_SCALING, nullptr);
     settings_ui_row(ui, PICCOLO_VIDEO_MAX_OFFSCREEN, nullptr);
@@ -286,10 +291,6 @@ static void draw_display(const SettingsUiContext* ui, const SettingsWindowState*
 {
     settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN, nullptr);
     settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN_TYPE, nullptr);
-    if (state->native_panel_offered)   // Android with another layout size than the panel's
-    {
-        settings_ui_row(ui, PICCOLO_DISPLAY_NATIVE_PANEL, nullptr);
-    }
     // WINDOW: closed at first, like most sections (Andrés, testing round 2).
     if (!settings_ui_section("window", piccolo_text(ui->strings, Str::section_window), nullptr, false))
     {
