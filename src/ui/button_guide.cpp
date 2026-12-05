@@ -209,6 +209,39 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
             add_key(items, &count, names->remap, ButtonGuideWord::remap, true);
         }
         break;
+    case ButtonGuidePlace::remapper_menu:
+        // The remapper's menu (mockup v4, Andrés 2026-12-04).
+        add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
+        if (held)
+        {
+            add_key(items, &count, names->back, ButtonGuideWord::back, false);
+        }
+        add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        add_key(items, &count, names->reset, ButtonGuideWord::reset_all, true);
+        add_key(items, &count, names->original, ButtonGuideWord::restart, false);
+        break;
+    case ButtonGuidePlace::remapper_intro:
+        add_key(items, &count, names->accept, ButtonGuideWord::start_now, false);
+        if (held)
+        {
+            add_key(items, &count, names->back, ButtonGuideWord::back, false);
+        }
+        add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        break;
+    case ButtonGuidePlace::remapper_step:
+        // The pad being remapped: every button is an answer, nothing to list
+        // (the note counts down). Another pad or the keyboard: its keys.
+        if (!facts->remapped)
+        {
+            add_key(items, &count, names->original, ButtonGuideWord::skip, false);
+            add_key(items, &count, names->reset, ButtonGuideWord::restore, false);
+            if (held)
+            {
+                add_key(items, &count, names->back, ButtonGuideWord::back, false);
+            }
+            add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        }
+        break;
     case ButtonGuidePlace::mapping:
         // MAP CONTROLLER taking inputs: a pad's presses are its answers (the
         // router is suspended), so a pad gets no items, only the line's note

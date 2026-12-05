@@ -296,6 +296,18 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     params->pad_reset = params_up && reset_tap;
     image->pad_reset_all = image_up && reset_all;
     params->pad_reset_all = params_up && reset_all;
+    // The remapper's menu (mockup v4): RESET held is RESET ALL, ALTERNATE is RESTART.
+    Remapper* remapper = &app->input_state.remapper;
+    bool remapper_menu = ui_up && ui_top(&app->ui) == UiLayer::remapper && remapper->page == RemapperPage::menu &&
+                         !ui_toolkit_has_popup();
+    if (remapper_menu && reset_all)
+    {
+        remapper_reset_all(remapper, &app->input);
+    }
+    if (remapper_menu && alternate_pressed)
+    {
+        remapper_restart(remapper, &app->input, now);
+    }
     // QUICK MENU: RESET on its rows (PRESET: NONE), ALTERNATE on INVITE's link.
     QuickMenu* quick = &app->modes.quick_menu;
     bool quick_up = ui_up && quick_menu_up(app);
@@ -632,6 +644,29 @@ static bool adjust_panel_up(const App* app)
            debug_preview_shows_panel(&app->debug.debug_previews);
 }
 
+RemapperDriver app_remapper_driver(const App* app, uint32_t* controller)
+{
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    const Remapper* remapper = &app->input_state.remapper;
+    *controller = remapper->controller;
+    int32_t driving = -1;
+    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
+    {
+        driving = guide->gamepad;
+    }
+    else if (guide->driver == ButtonGuideDriver::keyboard)
+    {
+        driving = keyboard_controller(app);
+    }
+    if (driving < 0)
+    {
+        return RemapperDriver::pointer;
+    }
+    *controller = static_cast<uint32_t>(driving);
+    return *controller == remapper->controller ? RemapperDriver::remapped : RemapperDriver::keys;
+}
+
 void button_guide_fill(const App* app, ButtonGuideBarState* state)
 {
     const ButtonGuide* guide = &app->input_state.button_guide;
@@ -640,16 +675,19 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->strings = &app->strings;
     state->driver = guide->driver;
     state->retropad = false;
-    state->note = nullptr;
+    state->note[0] = '\0';
     bool preview = app->debug.guide_preview != ButtonGuidePreview::none;
     int32_t pad = physical_gamepad(app);
     bool keyboard_there = !app->phone_ui || app->input_state.keyboard_there;
     // MAP CONTROLLER taking inputs (its grab): the line still shows (Andrés,
     // 2026-12-04: it was empty), its own way (ButtonGuidePlace::mapping).
     bool mapping = top == UiLayer::map_controller && grab_now(app) == UiGrab::mapping;
+    // The remapper's REMAP ALL listening (its grab): the line shows too.
+    const Remapper* remapper = &app->input_state.remapper;
+    bool remapping = top == UiLayer::remapper && remap_wizard_listening(&remapper->wizard);
     bool there = preview || button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
     state->shown = menu && there && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
-                   (grab_now(app) == UiGrab::none || mapping) && !app->input_state.onscreen_pad.editor.active;
+                   (grab_now(app) == UiGrab::none || mapping || remapping) && !app->input_state.onscreen_pad.editor.active;
     // (The phone UI, and IMAGE SETTINGS or PARAMETERS on any, keep its place while a control is read: nothing moves.)
     state->strip = menu && there && (app->phone_ui || adjust_panel_up(app)) && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    !app->input_state.onscreen_pad.editor.active;
@@ -685,7 +723,29 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         // A pad's presses are the mapping's answers: only what to do.
         state->place = ButtonGuidePlace::mapping;
-        state->note = piccolo_text(&app->strings, Str::guide_map_note);
+        std::snprintf(state->note, sizeof(state->note), "%s", piccolo_text(&app->strings, Str::guide_map_note));
+    }
+    else if (top == UiLayer::remapper && remapper->page == RemapperPage::wizard)
+    {
+        // REMAP ALL: INTRO's keys; a step's, or only SKIPPING IN 3 when the
+        // pad being remapped drives (or a finger / the mouse: no buttons there).
+        if (remapper->wizard.stage == RemapWizardStage::intro)
+        {
+            state->place = ButtonGuidePlace::remapper_intro;
+        }
+        else
+        {
+            uint32_t namer = 0;
+            RemapperDriver driver = app_remapper_driver(app, &namer);
+            state->place = ButtonGuidePlace::remapper_step;
+            state->facts.remapped = driver != RemapperDriver::keys;
+            std::snprintf(state->note, sizeof(state->note), piccolo_text(&app->strings, Str::remapper_skipping_in),
+                          static_cast<unsigned>(remap_wizard_seconds_left(&remapper->wizard, &app->input, SDL_GetTicks())));
+        }
+    }
+    else if (top == UiLayer::remapper && remapper->page == RemapperPage::menu && !ui_toolkit_has_popup())
+    {
+        state->place = ButtonGuidePlace::remapper_menu;
     }
     else if (ui_toolkit_has_popup())
     {
@@ -1035,7 +1095,7 @@ void app_update_input(App* app)
                                              : piccolo_settings_ports(&app->settings, 0);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, SDL_GetTicks());
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
-    // opens the remapper's wizard for that controller (Andrés, 2026-12-02).
+    // opens the remapper widget for that controller (Andrés, 2026-12-02).
     RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),
                                                   ui_top(&app->ui) == UiLayer::none, app->remote.headless.on, SDL_GetTicks());
     if (remap.save && !app->files.input_config_path.empty())
@@ -1044,9 +1104,9 @@ void app_update_input(App* app)
     }
     if (remap.open_remap)
     {
-        app_open_remap_wizard(app, remap.port, remap.controller);
+        app_open_remapper(app, remap.port, remap.controller, false);
     }
-    // PORT MANAGER: a controller holding START opens the wizard for itself.
+    // PORT MANAGER: a controller holding START opens the remapper for itself.
     if (app->input_state.ports_widget.wizard_controller >= 0)
     {
         uint32_t controller = static_cast<uint32_t>(app->input_state.ports_widget.wizard_controller);
@@ -1054,27 +1114,27 @@ void app_update_input(App* app)
         int32_t port = ports_widget_port_of(&app->input_state.ports_widget, &app->input, controller);
         if (port >= 0)
         {
-            app_open_remap_wizard(app, static_cast<uint32_t>(port), controller);
+            app_open_remapper(app, static_cast<uint32_t>(port), controller, false);
         }
     }
-    // The remapper's wizard reads its controller itself (its own UI buttons,
-    // the listening); DONE writes input.cfg.
-    bool wizard_was_open = ui_top(&app->ui) == UiLayer::remap_wizard;
-    if (wizard_was_open)
+    // The remapper widget: REMAP ALL reads its controllers itself (the
+    // listening, the UI actions), so the pads don't drive the menus then; its
+    // other pages are standard navigation. What it writes goes to input.cfg.
+    Remapper* remapper = &app->input_state.remapper;
+    bool remapper_top = ui_top(&app->ui) == UiLayer::remapper;
+    bool wizard_was_open = remapper_top && remapper->page == RemapperPage::wizard;
+    if (remapper_top)
     {
-        remap_wizard_update(&app->input_state.remap_wizard, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
+        remapper_update(remapper, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
     }
-    if (app->input_state.remap_wizard.kept)
+    if (remapper->dirty || app->input_state.remapper_config.input_dirty)
     {
-        app->input_state.remap_wizard.kept = false;
+        remapper->dirty = false;
+        app->input_state.remapper_config.input_dirty = false;
         if (!app->files.input_config_path.empty())
         {
             save_input_config(app);
         }
-        char kept[160] = {};
-        std::snprintf(kept, sizeof(kept), piccolo_text(&app->strings, Str::remap_wizard_kept),
-                      input_controller_label(&app->input, app->input_state.remap_wizard.controller).c_str());
-        set_status(app, kept);
     }
     // A pairing request's card (in GAME): START held opens its window (the
     // game pauses then, as for a request that opens it by itself).
@@ -1104,7 +1164,7 @@ void app_update_input(App* app)
     // its BACK (Escape too) only closes it. The DVR the same.
     UiLayer top = ui_top(&app->ui);
     bool board = board_was_open || dvr_was_open || wizard_was_open || top == UiLayer::ports || top == UiLayer::dvr ||
-                 top == UiLayer::remap_wizard;
+                 (top == UiLayer::remapper && remapper->page == RemapperPage::wizard);
     drive_ui_with_gamepads(app, &frame, ui_up && (!board || asking));   // the DVR's question is the toolkit's
     // Escape in the UI: back, at once (an open list or popup is the toolkit's:
     // it closes on the same key).

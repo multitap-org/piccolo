@@ -22,7 +22,7 @@
 #include "ports_widget.h"
 #include "core_config_remap.h"
 #include "remap_prompt.h"
-#include "remap_wizard.h"
+#include "remapper.h"
 #include "settings.h"
 #include "shader_check_view.h"
 #include "ui_toolkit.h"
@@ -52,6 +52,8 @@ static bool game_may_ask(const App* app, UiLayer layer)
     return ui_is_open(&app->ui, layer) || ui_top(&app->ui) == UiLayer::none || ui_top(&app->ui) == UiLayer::quick_menu;
 }
 
+static void close_remapper(App* app);
+
 // Its own open flag, in its module.
 static bool layer_flag(const App* app, UiLayer layer)
 {
@@ -69,8 +71,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return shader_check_asking(app) && game_may_ask(app, layer);
         case UiLayer::dvr:
             return app->game.dvr.open;
-        case UiLayer::remap_wizard:
-            return remap_wizard_open_now(&app->input_state.remap_wizard);
+        case UiLayer::remapper:
+            return remapper_open_now(&app->input_state.remapper);
         case UiLayer::choose_shader:
             return app->shaders.picker.open;
         case UiLayer::settings_error:
@@ -153,8 +155,8 @@ static void layer_close(App* app, UiLayer layer)
                 dvr_widget_close(&app->game.dvr, &app->game.rewind);   // BACK TO NOW
             }
             break;
-        case UiLayer::remap_wizard:
-            remap_wizard_close(&app->input_state.remap_wizard, &app->input);   // nothing kept
+        case UiLayer::remapper:
+            close_remapper(app);   // (what was done stays)
             break;
         case UiLayer::choose_shader:
             app->shaders.picker.open = false;
@@ -256,6 +258,10 @@ static bool layer_has_page(const App* app, UiLayer layer)
             return adjust_panel_takes_back(&app->modes.params.panel);
         case UiLayer::core_config:
             return core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture);
+        case UiLayer::remapper:
+            // A tap of CANCEL: a page up (a creator or EDIT MAPPING: the menu;
+            // the menu: PORT MANAGER again). Not while a SET waits (that's cancelled first).
+            return remapper_open_now(&app->input_state.remapper) && !app->input_state.remapper_capture.active;
         case UiLayer::share:
         {
             // FILE MANAGER: inside a shared folder, on the side in focus.
@@ -290,6 +296,19 @@ static bool layer_page_up(App* app, UiLayer layer)
         case UiLayer::core_config:
             core_config_window_close_sub_view(&app->modes.core_config);
             return true;
+        case UiLayer::remapper:
+        {
+            // (The creators' editors close with their page: nothing is saved.)
+            app->input_state.remapper_config.combo_editing = false;
+            app->input_state.remapper_config.macro_editing = false;
+            bool menu = app->input_state.remapper.page == RemapperPage::menu;
+            remapper_back(&app->input_state.remapper, &app->input);
+            if (menu)
+            {
+                close_remapper(app);   // the menu's BACK: PORT MANAGER (or the game) again
+            }
+            return true;
+        }
         case UiLayer::share:
             share_browser_go_up(&app->share.browser, app->share.browser.focus_remote);   // up a folder
             return true;
@@ -301,7 +320,7 @@ static bool layer_page_up(App* app, UiLayer layer)
 // What grabs the input now, from the modules' own state.
 UiGrab grab_now(const App* app)
 {
-    if (app->modes.macro_recorder.state != MacroRecording::off)
+    if (app->modes.macro_recorder.state != MacroRecording::off || app->input_state.remapper_recorder.state != MacroRecording::off)
     {
         return UiGrab::macro;
     }
@@ -328,10 +347,12 @@ void cancel_grabs(App* app)
     macro_recorder_cancel(&app->modes.macro_recorder, &app->input);
     // The remapper's wizard listening (Escape, BACK): it closes, nothing kept
     // (it would listen again on its own otherwise).
-    if (remap_wizard_listening(&app->input_state.remap_wizard))
+    if (remap_wizard_listening(&app->input_state.remapper.wizard))
     {
-        remap_wizard_close(&app->input_state.remap_wizard, &app->input);
+        close_remapper(app);
     }
+    bind_capture_end(&app->input_state.remapper_capture, &app->input);
+    macro_recorder_cancel(&app->input_state.remapper_recorder, &app->input);
     bind_capture_end(&app->input_state.bind_capture, &app->input);
     bind_capture_end(&app->modes.remap_capture, &app->input);
     input_capture_cancel(&app->input);
@@ -508,17 +529,17 @@ void app_open_core_config(App* app, uint32_t port, uint32_t controller)
     ui_follow_changes(app);
 }
 
-// The remapper's wizard for a controller on a port (HOLD START TO REMAP's
-// REMAP, PORT MANAGER's START held, CONTROLS' BIND ALL, MENU > DEBUG): the
-// controls BIND ALL goes through, by the game's names. Over what is up.
-void app_open_remap_wizard(App* app, uint32_t port, uint32_t controller)
+// The controls of the core's device on the remapper's port, by the game's
+// names (BIND ALL's list): REMAP ALL's steps. Again when CORE DEVICE changes.
+void app_remapper_controls(App* app)
 {
-    if (!game_running(app) || app->session.host == nullptr || port >= INPUT_PORT_COUNT)
+    Remapper* remapper = &app->input_state.remapper;
+    if (app->session.host == nullptr)
     {
         return;
     }
     std::vector<RemapControl> controls;
-    remap_port_controls(app->session.host, &app->strings, port, &controls);
+    remap_port_controls(app->session.host, &app->strings, remapper->port, &controls);
     std::vector<InputAction> actions;
     remap_bind_all_actions(controls, &actions);
     std::vector<std::string> labels;
@@ -526,14 +547,46 @@ void app_open_remap_wizard(App* app, uint32_t port, uint32_t controller)
     {
         labels.push_back(controls[i].label);   // (the actions are the controls' first ones, in order)
     }
-    if (!remap_wizard_open(&app->input_state.remap_wizard, &app->input, controller, port, actions, labels, SDL_GetTicks()))
+    remapper_set_controls(remapper, actions, labels);
+}
+
+// The remapper widget for a controller on a port (PORT MANAGER's START held,
+// HOLD START TO REMAP's REMAP, CONTROLS' BIND ALL with `remap_all`, MENU >
+// DEBUG), over what is up. Its EDIT MAPPING and creators run on its own
+// CONTROLS instance, open on that controller's remap.
+void app_open_remapper(App* app, uint32_t port, uint32_t controller, bool remap_all)
+{
+    Remapper* remapper = &app->input_state.remapper;
+    if (!game_running(app) || app->session.host == nullptr || port >= INPUT_PORT_COUNT ||
+        !remapper_open(remapper, &app->input, controller, port))
     {
         return;
     }
-    SDL_Log("Remap wizard: %s on port %u, %u steps", input_controller_label(&app->input, controller).c_str(), port + 1,
-            static_cast<unsigned>(actions.size()));
-    ui_open(&app->ui, UiLayer::remap_wizard);
+    app_remapper_controls(app);
+    CoreConfigWindow* config = &app->input_state.remapper_config;
+    *config = CoreConfigWindow{};
+    config->open = true;   // (drawn by the widget, never as a window)
+    config->tab = CoreConfigTab::controls;
+    config->remap = true;
+    config->remap_port = port;
+    config->remap_controller = controller;
+    if (remap_all)
+    {
+        remapper_choose(remapper, &app->input, RemapperItem::remap_all, SDL_GetTicks());
+    }
+    SDL_Log("Remapper: %s on port %u", input_controller_label(&app->input, controller).c_str(), port + 1);
+    ui_open(&app->ui, UiLayer::remapper);
     ui_follow_changes(app);
+}
+
+// The remapper closes (any way): its SET and recording stop.
+static void close_remapper(App* app)
+{
+    remapper_close(&app->input_state.remapper, &app->input);
+    bind_capture_end(&app->input_state.remapper_capture, &app->input);
+    macro_recorder_cancel(&app->input_state.remapper_recorder, &app->input);
+    app->input_state.remapper_config.combo_editing = false;
+    app->input_state.remapper_config.macro_editing = false;
 }
 
 // --- Once per loop: following what opened and closed ------------------------
@@ -584,6 +637,17 @@ static void end_grabs_without_view(App* app)
         !core_config_window_shows_macro_editor(&app->modes.core_config))
     {
         macro_recorder_cancel(&app->modes.macro_recorder, &app->input);
+    }
+    // The remapper's: EDIT MAPPING's SET off that page; the macro creator's
+    // (or MACROS' editor) recording with no macro editor up.
+    RemapperPage page = app->input_state.remapper.page;
+    if (app->input_state.remapper_capture.active && page != RemapperPage::edit)
+    {
+        bind_capture_end(&app->input_state.remapper_capture, &app->input);
+    }
+    if (app->input_state.remapper_recorder.state != MacroRecording::off && !app->input_state.remapper_config.macro_editing)
+    {
+        macro_recorder_cancel(&app->input_state.remapper_recorder, &app->input);
     }
 }
 

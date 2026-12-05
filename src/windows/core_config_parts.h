@@ -16,6 +16,7 @@
 #include "pad_picture.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "remap_edit.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_ui.h"

@@ -2551,12 +2551,12 @@ msgid "TURBO"
 msgstr "TURBO"
 
 msgctxt "remap_turbo_help"
-msgid "While held, this row's key or button presses its RetroPad button and lets go over and over. Double tap it: faster; triple tap: slower."
-msgstr "Mientras se sostiene, la tecla o botón de esta fila presiona y suelta su botón del RetroPad una y otra vez. Doble tap: más rápido; triple tap: más lento."
+msgid "SET: THE NEXT KEY OR BUTTON PRESSED IS THIS BUTTON WITH TURBO (ITS OWN INPUTS STAY IN MAPPING). DOUBLE TAP IT: FASTER; TRIPLE TAP: SLOWER."
+msgstr "SET: LA PRÓXIMA TECLA O BOTÓN PULSADO ES ESTE BOTÓN CON TURBO (SUS ENTRADAS PROPIAS SIGUEN EN MAPEO). DOBLE TOQUE: MÁS RÁPIDO; TRIPLE: MÁS LENTO."
 
 msgctxt "remap_turbo_button_help"
-msgid "Hold it and press a button: that button's turbo goes on or off until the game closes (not kept). Best on a button the game doesn't use."
-msgstr "Sostenlo y presiona un botón: el turbo de ese botón se prende o se apaga hasta cerrar el juego (no se guarda). Mejor en un botón que el juego no usa."
+msgid "HOLD IT AND PRESS A BUTTON: THAT BUTTON'S TURBO GOES ON OR OFF UNTIL THE GAME CLOSES. DOUBLE TAP: FASTER; TRIPLE TAP: SLOWER."
+msgstr "MANTENLO Y PULSA UN BOTÓN: EL TURBO DE ESE BOTÓN SE ENCIENDE O SE APAGA HASTA QUE SE CIERRE EL JUEGO. DOBLE TOQUE: MÁS RÁPIDO; TRIPLE: MÁS LENTO."
 
 msgctxt "input_action_ui_up"
 msgid "UP"
@@ -4729,9 +4729,130 @@ msgctxt "remap_card_to_remap"
 msgid "TO REMAP"
 msgstr "PARA REMAPEAR"
 
-msgctxt "remap_wizard_title"
-msgid "REMAP CONTROLLER"
-msgstr "REMAPEAR CONTROL"
+
+msgctxt "remapper_title"
+msgid "REMAP"
+msgstr "REMAPEAR"
+
+msgctxt "remapper_heading"
+msgid "%s - PORT %u - %s -> %s"
+msgstr "%s - PUERTO %u - %s -> %s"
+
+msgctxt "remapper_mapping_caption"
+msgid "MAPPING: %s"
+msgstr "MAPEO: %s"
+
+msgctxt "remapper_to_caption"
+msgid "TO: %s"
+msgstr "A: %s"
+
+msgctxt "remapper_scope"
+msgid "SCOPE"
+msgstr "ALCANCE"
+
+msgctxt "remapper_scope_core"
+msgid "CORE"
+msgstr "CORE"
+
+msgctxt "remapper_scope_game"
+msgid "GAME"
+msgstr "JUEGO"
+
+msgctxt "remapper_remap_all"
+msgid "REMAP ALL"
+msgstr "REMAPEAR TODO"
+
+msgctxt "remapper_remap_all_help"
+msgid "EVERY BUTTON OF THE %s, ONE AT A TIME."
+msgstr "CADA BOTÓN DEL %s, UNO POR UNO."
+
+msgctxt "remapper_edit_mapping"
+msgid "EDIT MAPPING"
+msgstr "EDITAR MAPEO"
+
+msgctxt "remapper_edit_mapping_help"
+msgid "EACH BUTTON OF THE %s: ITS INPUTS, TURBO, COMBOS AND MACROS."
+msgstr "CADA BOTÓN DEL %s: SUS ENTRADAS, TURBO, COMBOS Y MACROS."
+
+msgctxt "remapper_combo_creator"
+msgid "COMBO CREATOR"
+msgstr "CREAR COMBO"
+
+msgctxt "remapper_combo_creator_help"
+msgid "SEVERAL BUTTONS OF THE %s PRESSED BY ONE INPUT. KEPT PER CORE: BIND IT IN EDIT MAPPING > COMBOS."
+msgstr "VARIOS BOTONES DEL %s PULSADOS CON UNA ENTRADA. SE GUARDA POR CORE: SE ASIGNA EN EDITAR MAPEO > COMBOS."
+
+msgctxt "remapper_macro_creator"
+msgid "MACRO CREATOR"
+msgstr "CREAR MACRO"
+
+msgctxt "remapper_macro_creator_help"
+msgid "A SEQUENCE OF THE %s'S BUTTONS AND PAUSES PLAYED BY ONE INPUT. BIND IT IN EDIT MAPPING > MACROS."
+msgstr "UNA SECUENCIA DE BOTONES Y PAUSAS DEL %s QUE TOCA UNA ENTRADA. SE ASIGNA EN EDITAR MAPEO > MACROS."
+
+msgctxt "remapper_intro"
+msgid "PRESS THE BUTTON YOU WANT TO USE FOR EACH ACTION OF THE CORE DEVICE"
+msgstr "PULSA EL BOTÓN QUE QUIERES USAR PARA CADA ACCIÓN DEL DISPOSITIVO DEL CORE"
+
+msgctxt "remapper_starting_in"
+msgid "STARTING IN %u"
+msgstr "EMPIEZA EN %u"
+
+msgctxt "remapper_start_now"
+msgid "START NOW"
+msgstr "EMPEZAR YA"
+
+msgctxt "remapper_same_pad"
+msgid "YOU ARE REMAPPING THE SAME CONTROLLER BEING USED FOR THE GUI, YOU CAN'T CANCEL OR SKIP MANUALLY UNTIL ALL STEPS HAVE BEEN COMPLETED"
+msgstr "ESTÁS REMAPEANDO EL MISMO CONTROL QUE USAS PARA LA INTERFAZ: NO PUEDES CANCELAR NI SALTAR A MANO HASTA COMPLETAR TODOS LOS PASOS"
+
+msgctxt "remapper_skipping_in"
+msgid "SKIPPING IN %u"
+msgstr "SE SALTA EN %u"
+
+msgctxt "guide_restart"
+msgid "RESTART"
+msgstr "REINICIAR"
+
+msgctxt "guide_reset_all"
+msgid "RESET ALL"
+msgstr "RESTABLECER TODO"
+
+msgctxt "guide_start_now"
+msgid "START NOW"
+msgstr "EMPEZAR YA"
+
+msgctxt "guide_skip"
+msgid "SKIP"
+msgstr "SALTAR"
+
+msgctxt "guide_restore"
+msgid "DEFAULT"
+msgstr "POR DEFECTO"
+
+msgctxt "remap_reset_row"
+msgid "RESET"
+msgstr "RESTABLECER"
+
+msgctxt "remap_reset_row_help"
+msgid "THIS BUTTON BACK TO THE CONTROLLER'S OWN BINDING (THE REMAP'S CHANGE FOR IT GOES)."
+msgstr "ESTE BOTÓN VUELVE A LA ASIGNACIÓN PROPIA DEL CONTROL (SE QUITA EL CAMBIO DEL REMAPEO)."
+
+msgctxt "remap_turbo_dedicated"
+msgid "DEDICATED"
+msgstr "DEDICADOS"
+
+msgctxt "remap_turbo_none"
+msgid "NONE"
+msgstr "NINGUNO"
+
+msgctxt "remap_turbo_frequency_help"
+msgid "HOW FAST ITS TURBO GOES: 1 THE FASTEST, 3 THE SLOWEST."
+msgstr "QUÉ TAN RÁPIDO VA SU TURBO: 1 EL MÁS RÁPIDO, 3 EL MÁS LENTO."
+
+msgctxt "remap_macro_delete_step"
+msgid "DELETE"
+msgstr "BORRAR"
 
 
 msgctxt "remap_wizard_press"
@@ -4741,14 +4862,8 @@ msgstr "MANTÉN EL BOTÓN QUE QUIERES PARA %s"
 
 
 
-msgctxt "remap_wizard_listening_help"
-msgid "Every button on this controller is taken as the answer (held until the ring closes). Nothing held: it moves on by itself. Escape or BACK closes."
-msgstr "Cualquier botón de este control se toma como respuesta (mantenido hasta que se cierre el anillo). Sin nada mantenido, sigue solo. Escape o ATRÁS cierra."
 
 
-msgctxt "remap_wizard_skip"
-msgid "SKIP"
-msgstr "SALTAR"
 
 msgctxt "remap_wizard_default"
 msgid "DEFAULT"
@@ -4766,33 +4881,12 @@ msgctxt "remap_wizard_close"
 msgid "CLOSE"
 msgstr "CERRAR"
 
-msgctxt "remap_wizard_close_hold"
-msgid "CLOSE (HOLD)"
-msgstr "CERRAR (MANTENER)"
 
-msgctxt "remap_wizard_done_title"
-msgid "ALL BUTTONS DONE"
-msgstr "TODOS LOS BOTONES LISTOS"
 
-msgctxt "remap_wizard_summary"
-msgid "%u CHANGED, %u UNCHANGED, %u BACK TO DEFAULT."
-msgstr "%u CAMBIADOS, %u SIN CAMBIO, %u POR DEFECTO."
 
-msgctxt "remap_wizard_scope_core"
-msgid "For every game of this core (CORE CONFIGURATION > CONTROLS > SCOPE)."
-msgstr "Para todos los juegos de este core (CONFIGURACIÓN DEL CORE > CONTROLES > ALCANCE)."
 
-msgctxt "remap_wizard_scope_game"
-msgid "For this game only (CORE CONFIGURATION > CONTROLS > SCOPE)."
-msgstr "Solo para este juego (CONFIGURACIÓN DEL CORE > CONTROLES > ALCANCE)."
 
-msgctxt "remap_wizard_keep"
-msgid "DONE"
-msgstr "LISTO"
 
-msgctxt "remap_wizard_kept"
-msgid "%s: REMAPPED"
-msgstr "%s: REMAPEADO"
 
 msgctxt "input_conflict_also"
 msgid "ALSO %s: both fire together. Bind one of them elsewhere."

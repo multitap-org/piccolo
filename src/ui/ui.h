@@ -39,7 +39,7 @@
 #include "pair_window.h"
 #include "pairing.h"
 #include "ports_widget.h"
-#include "remap_wizard_widget.h"
+#include "remapper_widget.h"
 #include "params_window.h"
 #include "quick_menu.h"
 #include "retro_ui.h"
@@ -97,7 +97,7 @@ struct UiView
     bool               quick_shown = false;  // QUICK MENU, DEVICES, the DVR: on top of everything
     bool               ports_shown = false;
     bool               dvr_shown = false;
-    bool               remap_wizard_shown = false;
+    bool               remapper_shown = false;
     bool               menu_shown = false;   // the MAIN MENU's bar (not during EDIT LAYOUT)
     const RetroUiMenu* menus = nullptr;
     int32_t            menu_count = 0;
@@ -120,10 +120,11 @@ struct UiView
     ParamsWindowState       params = {};
     CoreOptionsUiState      config_options = {};
     CoreConfigWindowState   config = {};
+    CoreConfigWindowState   remapper_config = {};   // the remapper's CONTROLS instance (EDIT MAPPING, the creators)
     FilePickerState         shader_picker = {};
     PortsWidgetState        ports_board = {};
     DvrWidgetState          dvr = {};
-    RemapWizardWidgetState  remap_wizard = {};
+    RemapperWidgetState     remapper = {};
     CoreOptionsUiState      manager = {};
     CoresWindowState        cores = {};
     bool                    share_shown = false;
@@ -177,7 +178,8 @@ struct UiWindows
     CoreOptionsUi*     options_ui = nullptr;   // shared by CORE CONFIGURATION and the manager
     FilePicker*        shader_picker = nullptr;
     DvrWidget*         dvr = nullptr;
-    const RemapWizard* remap_wizard = nullptr;
+    Remapper*          remapper = nullptr;
+    RemapperWidgetParts remapper_parts;
     bool*              manager_open = nullptr;   // the CORE OPTIONS MANAGER
     CoresWindow*       cores = nullptr;
     FileManagerWindow*       share = nullptr;
@@ -214,7 +216,7 @@ struct UiActions
     FilePickerAction         shader_picker = {};
     PortsWidgetAction        ports = {};
     DvrWidgetAction          dvr = {};
-    RemapWizardWidgetAction  remap_wizard = {};
+    RemapperWidgetAction     remapper = {};
     CoreOptionsManagerAction manager = {};
     CoresWindowAction        cores = {};
     FileManagerWindowAction        share = {};

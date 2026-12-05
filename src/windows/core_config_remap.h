@@ -25,9 +25,31 @@ void clear_combo_row(CoreConfigWindow* config, InputSystem* input, const std::st
 void remap_bind_all_actions(const std::vector<RemapControl>& controls, std::vector<InputAction>* actions);
 void remap_start_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
                          InputAction action, uint32_t row);
+void remap_start_turbo_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
+                               InputAction action);
 void remap_start_combo_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms,
                                const std::string& combo, uint32_t row);
 void remap_run_capture(CoreConfigWindow* config, BindCapture* capture, InputSystem* input, uint64_t now_ms);
+
+// Shared with the remapper widget's EDIT MAPPING
+struct RemapPadLit
+{
+    InputMapControl physical = InputMapControl::count;   // on the controller in the hands
+    bool            minus = false;
+    InputAction     action = InputAction::count;         // the RetroPad action (the emulated pad's)
+    bool            waiting = false;                     // a SET waits: only the emulated one lit
+};
+RemapPadLit remap_pad_lit(const CoreConfigWindow* config, const BindCapture* capture, const CoreConfigWindowState* state);
+enum class RemapSection
+{
+    mapping,
+    turbo,
+    combos,
+    macros,
+};
+void draw_remap_section(CoreConfigWindow* config, const BindCapture* capture, const CoreConfigWindowState* state,
+                        const std::vector<RemapControl>& controls, RemapSection section, float label_width,
+                        CoreConfigWindowAction* action);
 
 // Drawing: SCOPE and CORE DEVICE
 void draw_device_combo(const CoreConfigWindowState* state, uint32_t p, float label_width, CoreConfigWindowAction* action);

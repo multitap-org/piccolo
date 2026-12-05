@@ -103,7 +103,7 @@ static void draw_window_widgets(const DebugWindowState* state, DebugWindowAction
     retro_ui_same_line();
     press(action, retro_ui_button("DVR"), DebugWindowPress::open_dvr);
     retro_ui_same_line();
-    press(action, retro_ui_button("REMAP WIZARD"), DebugWindowPress::open_remap_wizard);
+    press(action, retro_ui_button("REMAPPER"), DebugWindowPress::open_remapper);
     retro_ui_same_line();
     retro_ui_begin_disabled(!state->measure_possible);
     press(action, retro_ui_button("MEASURE AGAIN (10 s)"), DebugWindowPress::measure_again);

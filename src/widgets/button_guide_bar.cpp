@@ -61,6 +61,11 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::menu:       return piccolo_text(strings, Str::guide_menu);
     case ButtonGuideWord::actions:    return piccolo_text(strings, Str::guide_actions);
     case ButtonGuideWord::remap:      return piccolo_text(strings, Str::guide_remap);
+    case ButtonGuideWord::restart:    return piccolo_text(strings, Str::guide_restart);
+    case ButtonGuideWord::reset_all:  return piccolo_text(strings, Str::guide_reset_all);
+    case ButtonGuideWord::start_now:  return piccolo_text(strings, Str::guide_start_now);
+    case ButtonGuideWord::skip:       return piccolo_text(strings, Str::guide_skip);
+    case ButtonGuideWord::restore:    return piccolo_text(strings, Str::guide_restore);
     }
     return "";
 }
@@ -247,7 +252,7 @@ void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_
     {
         count = button_guide_items(state->driver, &state->names, state->place, &state->facts, items);
     }
-    if (count == 0 && state->shown && state->note != nullptr && state->note[0] != '\0')
+    if (count == 0 && state->shown && state->note[0] != '\0')
     {
         draw_text(state->note, right, screen_height, block, row || strip);
         retro_ui_end_layer();

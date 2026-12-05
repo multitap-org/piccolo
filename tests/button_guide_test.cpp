@@ -122,6 +122,26 @@ static void test_items()
     count = button_guide_items(ButtonGuideDriver::keyboard, &map_keys, ButtonGuidePlace::mapping, &map_facts, items);
     check(count == 2 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::close && !items[1].hold,
           "mapping, the keyboard: OK, ESC closes at once");
+    // The remapper widget (mockup v4): the menu, INTRO, a step.
+    ButtonGuideNames rp = names("A", "B", "LB", "RB");
+    std::snprintf(rp.original, sizeof(rp.original), "X");
+    std::snprintf(rp.reset, sizeof(rp.reset), "Y");
+    ButtonGuideFacts rfacts;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_menu, &rfacts, items);
+    check(count == 5 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back && !items[1].hold &&
+              items[2].word == ButtonGuideWord::close && items[2].hold && items[3].word == ButtonGuideWord::reset_all &&
+              items[3].hold && items[4].word == ButtonGuideWord::restart && !items[4].hold,
+          "remapper menu: OK, BACK, CLOSE (HOLD), RESET ALL (HOLD), RESTART");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_intro, &rfacts, items);
+    check(count == 3 && items[0].word == ButtonGuideWord::start_now, "remapper intro: START NOW, BACK, CLOSE (HOLD)");
+    rfacts.remapped = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_step, &rfacts, items);
+    check(count == 0, "remapper step, the remapped pad: no items (the note counts down)");
+    rfacts.remapped = false;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_step, &rfacts, items);
+    check(count == 4 && items[0].word == ButtonGuideWord::skip && std::strcmp(items[0].keys[0], "X") == 0 &&
+              items[1].word == ButtonGuideWord::restore && items[3].hold,
+          "remapper step, another pad: SKIP, DEFAULT, BACK, CLOSE (HOLD)");
     ButtonGuideFacts params;
     params.original = true;
     params.defaults = true;

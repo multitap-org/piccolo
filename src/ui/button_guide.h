@@ -76,6 +76,9 @@ enum class ButtonGuidePlace
     adjust_panel,   // IMAGE SETTINGS, PARAMETERS
     ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
     mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
+    remapper_menu,  // the remapper widget's menu: OK, BACK, CLOSE (HOLD), RESET ALL (HOLD), RESTART
+    remapper_intro, // REMAP ALL's INTRO: START NOW, BACK, CLOSE (HOLD)
+    remapper_step,  // a step: with the remapped pad (or a pointer) only the note (SKIPPING IN 3); else SKIP, DEFAULT, BACK, CLOSE (HOLD)
 };
 
 // The word after a key.
@@ -101,6 +104,11 @@ enum class ButtonGuideWord
     actions,    // FILE MANAGER's ACTIONS
     menu,       // the desktop's menu bar; the phone's ☰
     remap,      // PORT MANAGER: REMAP's button held opens the remapper's wizard
+    restart,    // the remapper's menu: REMAP ALL again from its first step
+    reset_all,  // ...the remap back to the RetroPad at this SCOPE (held)
+    start_now,  // REMAP ALL's INTRO
+    skip,       // a step: UNCHANGED, on
+    restore,    // a step: the button's default (DEFAULT)
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -119,6 +127,7 @@ struct ButtonGuideFacts
     ButtonGuideWord alternate_word = ButtonGuideWord::ok;
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
     bool remap = false;     // ports: holding REMAP opens the remapper's wizard (a game runs)
+    bool remapped = false;  // remapper_step: the pad being remapped drives (its buttons are answers)
 };
 
 enum class ButtonGuideGlyph

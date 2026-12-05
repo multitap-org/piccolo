@@ -51,8 +51,9 @@
 #include "ports_widget.h"
 #include "pad_pictures.h"
 #include "quick_menu.h"
-#include "remap_wizard.h"
-#include "remap_wizard_widget.h"
+#include "remapper.h"
+#include "remapper_widget.h"
+#include "core_config_editors.h"
 #include "safe_start_window.h"
 #include "settings.h"
 #include "settings_error_window.h"
@@ -182,6 +183,14 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     frame->config_now = SDL_GetTicks();
     core_config_window_update(&app->modes.core_config, &app->modes.remap_capture, &app->modes.macro_recorder, &app->input,
                               app->session.host, &app->settings, app->game.core_name, app->game.game_name, frame->config_now);
+    // The remapper's CONTROLS instance (EDIT MAPPING's SET, a creator's RECORD).
+    RemapperPage remapper_page = app->input_state.remapper.page;
+    if (remapper_page == RemapperPage::edit || remapper_page == RemapperPage::combo || remapper_page == RemapperPage::macro)
+    {
+        core_config_window_update(&app->input_state.remapper_config, &app->input_state.remapper_capture,
+                                  &app->input_state.remapper_recorder, &app->input, app->session.host, &app->settings,
+                                  app->game.core_name, app->game.game_name, frame->config_now);
+    }
     file_picker_update(&app->shaders.picker, &app->game.catalog);
     frame->dvr_now = SDL_GetTicks();
     dvr_widget_name_keys(&app->game.dvr, &app->input, &app->input_state.input_sdl, &app->files.layouts);
@@ -248,122 +257,162 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
 // The phone's HOME and ☰ (mobile_home.h). HOME while no game runs; ☰ over
 // it when opened, or over a paused game whenever MAIN MENU has nothing open
 // (the pad's burger menu's MAIN MENU: Andrés, 2026-11-25, the way back to the game must show).
-// The remapper's wizard: the controller's name and drawing, what the step's
-// button has now, and the controller's own UI buttons by their labels.
-static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
+// The remapper widget: the controller and the core's device on the port
+// (their names and drawings), who drives the menus, SCOPE and CORE DEVICE,
+// REMAP ALL's answers, and CONTROLS' state for EDIT MAPPING and the creators.
+static void remapper_view(const App* app, UiView* view)
 {
-    *state = RemapWizardWidgetState{};
+    RemapperWidgetState* state = &view->remapper;
+    *state = RemapperWidgetState{};
     state->strings = &app->strings;
-    const RemapWizard* wizard = &app->input_state.remap_wizard;
+    const Remapper* remapper = &app->input_state.remapper;
+    const RemapWizard* wizard = &remapper->wizard;
     const InputSystem* input = &app->input;
-    if (!remap_wizard_open_now(wizard) || wizard->controller >= input->controllers.size())
+    const LibretroHost* host = app->session.host;
+    if (!remapper_open_now(remapper) || remapper->controller >= input->controllers.size() || host == nullptr)
     {
         return;
     }
-    uint32_t controller = wizard->controller;
+    uint32_t controller = remapper->controller;
+    uint32_t port = remapper->port;
     std::string id = input_controller_profile_id(input, controller);
     std::snprintf(state->controller, sizeof(state->controller), "%s", input_controller_label(input, controller).c_str());
-    // The answers so far: the button taken (named on the pad in the hands),
-    // UNCHANGED (nothing pressed, or skipped), DEFAULT; "" while not reached.
     const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
-    const InputLayout* physical = input_window_layout(input, &app->files.layouts, device);
-    InputBindingSet effective = {};
-    input_effective_bindings(input, controller, wizard->port, &effective);
-    state->row_count = 0;
-    for (size_t i = 0; i < wizard->actions.size() && state->row_count < REMAP_WIZARD_ROWS_MAX; i++)
-    {
-        uint32_t r = state->row_count;
-        state->row_count++;
-        std::snprintf(state->row_label[r], sizeof(state->row_label[r]), "%s", wizard->labels[i].c_str());
-        switch (wizard->answers[i])
-        {
-            case RemapWizardAnswer::bound:
-            {
-                const InputSource* taken = effective.sources[static_cast<uint32_t>(wizard->actions[i])];
-                input_window_source_label(&app->input_state.input_sdl, device, physical, input_profile(input, id), taken[0],
-                                          state->row_value[r], sizeof(state->row_value[r]));
-                break;
-            }
-            case RemapWizardAnswer::skipped:
-                std::snprintf(state->row_value[r], sizeof(state->row_value[r]), "%s",
-                              piccolo_text(&app->strings, Str::remap_wizard_unchanged));
-                break;
-            case RemapWizardAnswer::reset:
-                std::snprintf(state->row_value[r], sizeof(state->row_value[r]), "%s",
-                              piccolo_text(&app->strings, Str::remap_wizard_default));
-                break;
-            case RemapWizardAnswer::none:
-                break;
-        }
-    }
-    // The drawing is the emulated controller's (Andrés, 2026-12-04: the SNES
-    // Joypad is our SNES pad, no sticks or triggers): pad_pictures.h's table
-    // from the core and its device on the port, else the RetroPad. The step's
-    // RetroPad button is lit on it.
+    state->physical = input_window_layout(input, &app->files.layouts, device);
+    state->physical_pad = device != nullptr && device->kind == InputDeviceKind::gamepad;
+    // The core's device on the port (QUICK MENU > CONTROLLERS' value, read every frame).
     const char* device_name = nullptr;
     bool joypad = false;
-    if (app->session.host != nullptr && wizard->port < app->session.host->input_info.port_count)
+    if (port < host->input_info.port_count)
     {
-        unsigned core_device = app->session.host->port_devices[wizard->port];
-        device_name = libretro_input_controller_name(&app->session.host->input_info, wizard->port, core_device);
+        unsigned core_device = host->port_devices[port];
+        device_name = libretro_input_controller_name(&host->input_info, port, core_device);
         joypad = (core_device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
+        state->devices = &host->input_info.ports[port];
+        state->device_id = core_device;
     }
+    std::snprintf(state->device, sizeof(state->device), "%s", device_name != nullptr ? device_name : "RETROPAD");
+    // Its drawing (pad_pictures.h's table, else the RetroPad's).
     const char* picture = pad_picture_layout(input->core_name.c_str(), device_name, joypad);
-    state->layout = picture != nullptr ? input_layouts_find(&app->files.layouts, picture) : nullptr;
-    state->gamepad = true;
-    if (wizard->stage == RemapWizardStage::step && wizard->at < wizard->actions.size())
+    state->emulated = picture != nullptr ? input_layouts_find(&app->files.layouts, picture) : nullptr;
+    state->has_game = !input->game_name.empty();
+    state->game_scope = remapper_game_scope(remapper, input);
+    uint32_t namer = controller;
+    state->driver = app_remapper_driver(app, &namer);
+    const InputSdl* sdl = &app->input_state.input_sdl;
+    input_window_action_label(input, sdl, &app->files.layouts, namer, InputAction::ui_accept, state->accept, sizeof(state->accept));
+    input_window_action_label(input, sdl, &app->files.layouts, namer, InputAction::ui_back, state->back, sizeof(state->back));
+    // REMAP ALL: the step's button on the core's pad, the answers so far
+    // (the button taken as the pad in the hands names it, UNCHANGED, DEFAULT).
+    uint64_t now_ms = SDL_GetTicks();
+    if (remapper->page == RemapperPage::wizard)
     {
-        state->lit = pad_picture_control(wizard->actions[wizard->at], &state->minus);
-    }
-    // Who drives the menus (the button guide's driver, the last device used):
-    // the remapped pad, the keyboard or another pad (their keys), the mouse or
-    // a finger (the buttons).
-    const ButtonGuide* guide = &app->input_state.button_guide;
-    int32_t driving = -1;
-    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
-        static_cast<size_t>(guide->gamepad) < input->controllers.size())
-    {
-        driving = guide->gamepad;
-    }
-    else if (guide->driver == ButtonGuideDriver::keyboard)
-    {
-        for (size_t c = 0; c < input->controllers.size() && driving < 0; c++)
+        if (wizard->stage == RemapWizardStage::step && wizard->at < wizard->actions.size())
         {
-            const InputDevice* candidate = input_devices_find_const(&input->devices, input->controllers[c].device_id);
-            driving = candidate != nullptr && candidate->kind == InputDeviceKind::keyboard ? static_cast<int32_t>(c) : -1;
+            state->lit = pad_picture_control(wizard->actions[wizard->at], &state->minus);
+        }
+        InputBindingSet effective = {};
+        input_effective_bindings(input, controller, port, &effective);
+        for (size_t i = 0; i < wizard->actions.size() && state->row_count < REMAPPER_ROWS_MAX; i++)
+        {
+            uint32_t r = state->row_count;
+            state->row_count++;
+            std::snprintf(state->row_label[r], sizeof(state->row_label[r]), "%s", wizard->labels[i].c_str());
+            switch (wizard->answers[i])
+            {
+                case RemapWizardAnswer::bound:
+                    input_window_source_label(sdl, device, state->physical, input_profile(input, id),
+                                              effective.sources[static_cast<uint32_t>(wizard->actions[i])][0],
+                                              state->row_value[r], sizeof(state->row_value[r]));
+                    break;
+                case RemapWizardAnswer::skipped:
+                    std::snprintf(state->row_value[r], sizeof(state->row_value[r]), "%s",
+                                  piccolo_text(&app->strings, Str::remap_wizard_unchanged));
+                    break;
+                case RemapWizardAnswer::reset:
+                    std::snprintf(state->row_value[r], sizeof(state->row_value[r]), "%s",
+                                  piccolo_text(&app->strings, Str::remap_wizard_default));
+                    break;
+                case RemapWizardAnswer::none:
+                    break;
+            }
+        }
+        state->seconds_left = remap_wizard_seconds_left(wizard, input, now_ms);
+        state->intro_progress = remap_wizard_intro_progress(wizard, input, now_ms);
+        state->bind_progress = remap_wizard_bind_progress(wizard, input, now_ms);
+    }
+    // EDIT MAPPING and the creators: CONTROLS' state of the remapper's instance.
+    if (remapper->page == RemapperPage::edit || remapper->page == RemapperPage::combo || remapper->page == RemapperPage::macro)
+    {
+        CoreOptionsUiState none = {};
+        core_config_window_state(&view->remapper_config, &app->input_state.remapper_config, &app->strings, &none, input, host,
+                                 &app->settings, sdl, &app->files.layouts, app->game.core_name, app->game.game_name,
+                                 app->shaders.library.loaded, now_ms);
+        state->config_state = &view->remapper_config;
+    }
+}
+
+// What the remapper widget recorded: a menu button (a creator opens its
+// editor on a new one), SCOPE, CORE DEVICE (the same press as QUICK MENU >
+// CONTROLLERS'), INTRO's START NOW / BACK, CLOSE, and EDIT MAPPING's and the
+// creators' presses (CONTROLS' apply on the remapper's instance; BIND ALL
+// there is REMAP ALL). A creator whose editor closed (SAVE, CANCEL): the menu.
+static void remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_ms)
+{
+    Remapper* remapper = &app->input_state.remapper;
+    CoreConfigWindow* config = &app->input_state.remapper_config;
+    if (!remapper_open_now(remapper))
+    {
+        return;
+    }
+    if (action->chosen != RemapperItem::count)
+    {
+        remapper_choose(remapper, &app->input, action->chosen, now_ms);
+        if (remapper->page == RemapperPage::combo)
+        {
+            open_combo_editor(config, nullptr);   // the creators only create
+        }
+        else if (remapper->page == RemapperPage::macro)
+        {
+            open_macro_editor(config, nullptr);
         }
     }
-    if (driving < 0)
+    if (action->set_scope)
     {
-        state->driver = RemapWizardDriver::pointer;
-        driving = static_cast<int32_t>(controller);   // (names for nothing shown)
+        remapper_set_scope(remapper, &app->input, action->scope_game);
     }
-    else
+    if (action->set_device)
     {
-        state->driver = static_cast<uint32_t>(driving) == controller ? RemapWizardDriver::remapped : RemapWizardDriver::keys;
+        action->config.press = CoreConfigPress::port_device;
+        action->config.port = remapper->port;
+        action->config.device = action->device;
     }
-    uint32_t namer = static_cast<uint32_t>(driving);
-    const InputDevice* namer_device = input_devices_find_const(&input->devices, input->controllers[namer].device_id);
-    const InputSdl* sdl = &app->input_state.input_sdl;
-    const InputLayouts* layouts = &app->files.layouts;
-    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_accept, state->accept, sizeof(state->accept));
-    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_back, state->back, sizeof(state->back));
-    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_alternate, state->alternate, sizeof(state->alternate));
-    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_reset, state->reset, sizeof(state->reset));
-    if (namer_device != nullptr && namer_device->kind == InputDeviceKind::keyboard)
+    if (action->wizard != RemapWizardPress::none)
     {
-        button_guide_short_key(state->accept, sizeof(state->accept));   // ENTER, ESC...
-        button_guide_short_key(state->back, sizeof(state->back));
-        button_guide_short_key(state->alternate, sizeof(state->alternate));
-        button_guide_short_key(state->reset, sizeof(state->reset));
+        remap_wizard_press(&remapper->wizard, &app->input, action->wizard, now_ms);
     }
-    state->game_scope = !input->game_name.empty() &&
-                        input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(),
-                                           input->port_devices[wizard->port], id) != nullptr;
-    uint64_t now_ms = SDL_GetTicks();
-    state->seconds_left = remap_wizard_seconds_left(wizard, input, now_ms);
-    state->bind_progress = remap_wizard_bind_progress(wizard, input, now_ms);
-    state->close_progress = remap_wizard_close_progress(wizard, now_ms, piccolo_settings_close_ms(&app->settings));
+    CoreConfigRequest request = core_config_window_apply(config, &app->input_state.remapper_capture,
+                                                         &app->input_state.remapper_recorder, &action->config, &app->input,
+                                                         app->session.host, &app->settings, now_ms);
+    if (action->set_device)
+    {
+        app_remapper_controls(app);   // the new device's buttons
+        config->remap_port = remapper->port;
+    }
+    if (request == CoreConfigRequest::remap_wizard && remapper->page == RemapperPage::edit)
+    {
+        remapper->page = RemapperPage::menu;   // BIND ALL: REMAP ALL
+        remapper_choose(remapper, &app->input, RemapperItem::remap_all, now_ms);
+    }
+    if ((remapper->page == RemapperPage::combo && !config->combo_editing) ||
+        (remapper->page == RemapperPage::macro && !config->macro_editing))
+    {
+        remapper->page = RemapperPage::menu;
+    }
+    if (action->close)
+    {
+        app_close(app, UiLayer::remapper);
+    }
 }
 
 static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
@@ -538,7 +587,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->quick_shown = ui_top(&app->ui) == UiLayer::quick_menu;
     view->ports_shown = ui_top(&app->ui) == UiLayer::ports;
     view->dvr_shown = ui_top(&app->ui) == UiLayer::dvr;
-    view->remap_wizard_shown = ui_top(&app->ui) == UiLayer::remap_wizard;
+    view->remapper_shown = ui_top(&app->ui) == UiLayer::remapper;
     view->phone = app->phone_ui;
     if (app->phone_ui)
     {
@@ -575,7 +624,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     float game_aspect = game_running(app) ? static_cast<float>(app->session.host->av_info.geometry.aspect_ratio) : 0.0f;
     app->game.dvr.core_aspect = game_aspect;
     dvr_widget_state(&view->dvr, &app->game.dvr, &app->game.rewind, &app->strings, app->phone_ui, game_aspect);
-    remap_wizard_view(app, &view->remap_wizard);
+    remapper_view(app, view);
     core_options_state(app, &view->manager);
     cores_window_state(&view->cores, &app->settings_state.core_updater, &app->game.catalog, &app->settings, &app->strings,
                        app->game.running_core_file);
@@ -728,7 +777,10 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->options_ui = &app->settings_state.core_options_ui;
     windows->shader_picker = &app->shaders.picker;
     windows->dvr = &app->game.dvr;
-    windows->remap_wizard = &app->input_state.remap_wizard;
+    windows->remapper = &app->input_state.remapper;
+    windows->remapper_parts.config = &app->input_state.remapper_config;
+    windows->remapper_parts.capture = &app->input_state.remapper_capture;
+    windows->remapper_parts.recorder = &app->input_state.remapper_recorder;
     windows->manager_open = &app->settings_state.core_options_manager;
     windows->cores = &app->settings_state.cores_window;
     windows->share = &app->share.file_manager_window;
@@ -862,7 +914,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     bool shader_picker_same = shader_picker_drawn;
     if (config_request == CoreConfigRequest::remap_wizard)
     {
-        app_open_remap_wizard(app, app->modes.core_config.remap_port, app->modes.core_config.remap_controller);
+        app_open_remapper(app, app->modes.core_config.remap_port, app->modes.core_config.remap_controller, true);
     }
     if (config_request == CoreConfigRequest::choose_shader)
     {
@@ -874,7 +926,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         shader_picker_apply(app, &actions->shader_picker);
     }
     ports_widget_apply(&app->input_state.ports_widget, &actions->ports, &app->input);
-    remap_wizard_press(&app->input_state.remap_wizard, &app->input, actions->remap_wizard.press, SDL_GetTicks());
+    remapper_apply(app, &actions->remapper, frame->config_now);
     uint64_t played_from_ms = dvr_widget_apply(&app->game.dvr, &app->game.rewind, &actions->dvr, frame->dvr_now);
     if (played_from_ms != 0)
     {

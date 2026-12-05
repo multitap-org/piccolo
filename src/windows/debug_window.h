@@ -171,7 +171,7 @@ enum class DebugWindowPress
     ports_rise,       // the ports' tabs rise
     open_devices,
     open_dvr,
-    open_remap_wizard,   // the remapper's wizard for port 1's first controller
+    open_remapper,       // the remapper widget for port 1's first gamepad
     measure_again,    // SETTINGS > GENERAL > REWIND > MEASURE AGAIN
     text_box,         // a fake TEXT request from the game
     keep_revert,      // the KEEP / REVERT question

@@ -565,6 +565,34 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
                     action->turbo ? INPUT_TURBO_DEFAULT : 0;
             }
             break;
+        case CoreConfigPress::reset_row:
+            if (remap_ok)
+            {
+                remap_edit_default(input, config->remap_controller, config->remap_port, action->input_action);
+                config->input_dirty = true;
+            }
+            break;
+        case CoreConfigPress::turbo_set:
+            if (remap_ok)
+            {
+                remap_start_turbo_capture(config, capture, input, now_ms, action->input_action);
+            }
+            break;
+        case CoreConfigPress::turbo_clear:
+            if (remap_ok)
+            {
+                remap_edit_clear_turbo(input, config->remap_controller, config->remap_port, action->input_action);
+                config->input_dirty = true;
+            }
+            break;
+        case CoreConfigPress::turbo_frequency:
+            if (remap_ok)
+            {
+                remap_edit_turbo_frequency(input, config->remap_controller, config->remap_port, action->input_action,
+                                           action->percent);
+                config->input_dirty = true;
+            }
+            break;
         case CoreConfigPress::combo_set:
             if (remap_ok)
             {

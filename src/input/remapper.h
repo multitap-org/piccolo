@@ -63,6 +63,10 @@ struct Remapper
     std::vector<std::string> labels;
     RemapWizard  wizard;
     bool         dirty = false;   // the remap changed: save input.cfg (the app clears it)
+    // The drawing's own (remapper_widget.h): EDIT MAPPING's tab, the menu button with the focus.
+    uint32_t     edit_tab = 0;
+    bool         select_tab = false;
+    RemapperItem focused = RemapperItem::remap_all;
 };
 
 // Opens on the menu. False: no such controller or port.

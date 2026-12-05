@@ -1,0 +1,110 @@
+#pragma once
+
+// The remapper widget, drawn (its flow: input/remapper.h; mockup v4, approved
+// by Andrés 2026-12-04). A modal over the game, on every platform; its
+// heading names the page, the port, the controller and the core's device:
+//
+//   +- REMAP - PORT 1 - SHIELD CONTROLLER -> SNES JOYPAD --------------+
+//   | [ the controller ]     SCOPE        [ CORE v ]                    |
+//   |  MAPPING: SHIELD       CORE DEVICE  [ SNES JOYPAD v ]             |
+//   | [ the core's pad ]     [ REMAP ALL                ]               |
+//   |  TO: SNES JOYPAD       [ EDIT MAPPING             ]               |
+//   |                        [ COMBO CREATOR            ]               |
+//   |                        [ MACRO CREATOR            ]               |
+//   |                        EVERY BUTTON OF THE SNES JOYPAD, ONE AT ... |
+//   +--------------------------------------------------------------------+
+//
+//   MENU     the two pads at the left (where there's room), SCOPE and CORE
+//            DEVICE, the four buttons and what the focused one does. The
+//            hints (A OK, B BACK, B CLOSE (HOLD), Y RESET ALL (HOLD), X
+//            RESTART) are the button guide's; with the mouse or touch a
+//            CLOSE button.
+//   WIZARD   INTRO (STARTING IN 3, its ring) and the steps: the core's pad
+//            lit, the answers so far at its right (they follow the step),
+//            the dots, HOLD THE BUTTON YOU WANT FOR <button> with the hold
+//            ring; a notice when the pad being remapped drives the menus. No
+//            buttons on a step (touch too); INTRO's START NOW and BACK for
+//            the mouse and touch.
+//   EDIT     EDIT MAPPING: the controller (top) and the core's pad under it
+//            at the left where there's room, tabs MAPPING / TURBO / COMBOS /
+//            MACROS (PAGE LEFT / RIGHT) with CONTROLS' rows: standard
+//            navigation, real buttons.
+//   COMBO, MACRO  the creators: CONTROLS' combo and macro editors as a page.
+//
+// Split like every widget: the app fills the state (names need SDL, the
+// rows need CONTROLS' state), remapper_widget_draw draws it and records what
+// was pressed, the app applies it (remapper.h, core_config_window_apply).
+
+#include <cstdint>
+
+#include "core_config_window.h"
+#include "input_layouts.h"
+#include "libretro_input.h"
+#include "localization.h"
+#include "remapper.h"
+
+#include "retro_ui_font.h"
+
+constexpr uint32_t REMAPPER_NAME_MAX = 48;
+constexpr uint32_t REMAPPER_ROWS_MAX = 32;   // the wizard's answers (BIND ALL's controls: at most 24)
+
+// Who drives the menus now (the button guide's driver), for what a page offers.
+enum class RemapperDriver
+{
+    pointer,    // the mouse or a finger (or nothing yet): buttons
+    remapped,   // the pad being remapped: a step shows the notice, the guide only the count
+    keys,       // the keyboard or another pad: its keys in the guide
+};
+
+struct RemapperWidgetState
+{
+    const Localization* strings = nullptr;
+    RemapperDriver      driver = RemapperDriver::pointer;
+    char                controller[REMAPPER_NAME_MAX] = {};   // the controller in the hands
+    char                device[REMAPPER_NAME_MAX] = {};       // the core's device on the port (SNES JOYPAD)
+    const InputLayout*  physical = nullptr;                   // the controller's drawing (nullptr: every part)
+    bool                physical_pad = false;                 // a gamepad: its drawing shows
+    const InputLayout*  emulated = nullptr;                   // the core's pad (pad_pictures.h; nullptr: the RetroPad)
+    // MENU
+    bool                has_game = false;                     // GAME scope possible
+    bool                game_scope = false;
+    const LibretroPortControllers* devices = nullptr;         // CORE DEVICE's list (nullptr / none: its name only)
+    unsigned            device_id = 0;
+    // WIZARD
+    InputMapControl     lit = InputMapControl::count;         // the step's RetroPad button on the core's pad
+    bool                minus = false;
+    uint32_t            row_count = 0;
+    char                row_label[REMAPPER_ROWS_MAX][REMAPPER_NAME_MAX] = {};
+    char                row_value[REMAPPER_ROWS_MAX][REMAPPER_NAME_MAX] = {};   // "": not reached; the button; UNCHANGED; DEFAULT
+    uint64_t            seconds_left = 0;
+    float               intro_progress = 0.0f;
+    float               bind_progress = 0.0f;
+    // EDIT, COMBO, MACRO: CONTROLS' state of the remapper's instance (nullptr: not on those pages)
+    const CoreConfigWindowState* config_state = nullptr;
+    // The driving controller's names (the menu's description of a hold, INTRO's).
+    char                accept[REMAPPER_NAME_MAX] = {};
+    char                back[REMAPPER_NAME_MAX] = {};
+};
+
+struct RemapperWidgetAction
+{
+    RemapperItem     chosen = RemapperItem::count;   // a menu button
+    bool             set_scope = false;
+    bool             scope_game = false;
+    bool             set_device = false;
+    unsigned         device = 0;
+    RemapWizardPress wizard = RemapWizardPress::none;   // INTRO's START NOW / BACK (mouse, touch)
+    bool             close = false;                     // CLOSE (mouse, touch)
+    CoreConfigWindowAction config;                      // EDIT MAPPING's and the creators' (core_config_window_apply)
+};
+
+// The remapper's own CONTROLS instance, its SET and its recorder (EDIT MAPPING, the creators draw on them).
+struct RemapperWidgetParts
+{
+    CoreConfigWindow*    config = nullptr;
+    const BindCapture*   capture = nullptr;
+    const MacroRecorder* recorder = nullptr;
+};
+
+void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, const RemapperWidgetState* state,
+                          RetroUiFont* pixel_font, int32_t scale, RemapperWidgetAction* action);

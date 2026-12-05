@@ -207,7 +207,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::open_dvr:
         app_open_widget(app, UiLayer::dvr);
         break;
-    case DebugWindowPress::open_remap_wizard:
+    case DebugWindowPress::open_remapper:
     {
         // Port 1's first gamepad, else any gamepad on a port, else any
         // controller on one (the keyboard is often first on port 1: Andrés
@@ -227,7 +227,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
                     {
                         continue;
                     }
-                    app_open_remap_wizard(app, p, controller);
+                    app_open_remapper(app, p, controller, false);
                     opened = true;
                 }
             }

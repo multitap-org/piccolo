@@ -3,6 +3,8 @@
 
 #include "core_config_editors.h"
 
+#include "macro_steps.h"
+
 // --- Names as shown ---------------------------------------------------------
 
 // The name of a RetroPad button in this game (its descriptor), else the RetroPad's.
@@ -64,6 +66,29 @@ std::string macro_label(const InputMacro* macro, const Localization* strings)
     return text;
 }
 
+// The buttons the core takes on the port (its descriptors, each once), else
+// the whole RetroPad: what the creators offer (Andrés, 2026-12-04).
+static bool offered(uint32_t button, const std::vector<RemapControl>& controls)
+{
+    bool any = false;
+    for (size_t i = 0; i < controls.size(); i++)
+    {
+        any = any || static_cast<uint32_t>(controls[i].action) < INPUT_PAD_BUTTON_COUNT;
+    }
+    if (!any)
+    {
+        return true;
+    }
+    for (size_t i = 0; i < controls.size(); i++)
+    {
+        if (static_cast<uint32_t>(controls[i].action) == button)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // --- What both editors have ---------------------------------------------------
 
 // The NAME line: its label, and the field (in `buffer`, `size` bytes) at `label_width`.
@@ -121,25 +146,15 @@ void open_combo_editor(CoreConfigWindow* config, const InputCombo* combo)
 // Making or changing a combo (in its modal): its NAME (optional) and its
 // buttons. SAVE and DELETE close it here and are done by
 // core_config_window_apply (what it edits stays in the window).
-static void draw_combo_editor(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
-                              float label_width, CoreConfigWindowAction* action)
+void draw_combo_editor(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
+                       float label_width, CoreConfigWindowAction* action)
 {
     const Localization* strings = state->strings;
     draw_name_field("combo_name", config->combo_edit_name, sizeof(config->combo_edit_name), label_width, strings);
     // The buttons this game has (each once), else the whole RetroPad.
-    bool any = false;
-    for (size_t i = 0; i < controls.size(); i++)
-    {
-        any = any || static_cast<uint32_t>(controls[i].action) < INPUT_PAD_BUTTON_COUNT;
-    }
     for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
     {
-        bool listed = !any;
-        for (size_t i = 0; !listed && i < controls.size(); i++)
-        {
-            listed = static_cast<uint32_t>(controls[i].action) == b;
-        }
-        if (!listed)
+        if (!offered(b, controls))
         {
             continue;
         }
@@ -212,8 +227,8 @@ static bool frames_field(const char* id, int32_t* value, float width)
 // steps (frames, EDIT for its buttons, move, remove), + STEP, + PAUSE,
 // RECORD, CHANGE STEPS / PAUSES TO. The steps being edited are the window's
 // own; RECORD, STOP, SAVE and DELETE are done by core_config_window_apply.
-static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* recorder, const CoreConfigWindowState* state,
-                              const std::vector<RemapControl>& controls, float label_width, CoreConfigWindowAction* action)
+void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* recorder, const CoreConfigWindowState* state,
+                       const std::vector<RemapControl>& controls, float label_width, CoreConfigWindowAction* action)
 {
     const InputSystem* input = state->input;
     const Localization* strings = state->strings;
@@ -247,19 +262,26 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
     retro_ui_item_tooltip(piccolo_text(strings, Str::remap_macro_repeat_help));
 
     retro_ui_separator_text(piccolo_text(strings, Str::remap_macro_steps));
+    // Each step (Andrés, 2026-12-04): EDIT (its buttons, the core's), its
+    // FRAMES, + STEP and + PAUSE right after it, DELETE, MOVE up / down.
     const char* edit = piccolo_text(strings, Str::remap_combo_edit);
+    const char* add_step = piccolo_text(strings, Str::remap_macro_add_step);
+    const char* add_pause = piccolo_text(strings, Str::remap_macro_add_pause);
+    const char* remove_text = piccolo_text(strings, Str::remap_macro_delete_step);
     float spacing = retro_ui_item_spacing();
-    // The frames, EDIT, the two arrows (a control's height square each) and X.
-    float row_buttons = frames_width + retro_ui_button_width(edit) + retro_ui_button_width("X") +
-                        retro_ui_line_height() * 2.0f + spacing * 4.0f;
+    float row_buttons = frames_width + retro_ui_button_width(edit) + retro_ui_button_width(add_step) +
+                        retro_ui_button_width(add_pause) + retro_ui_button_width(remove_text) + retro_ui_line_height() * 2.0f +
+                        spacing * 6.0f;
     int32_t remove = -1;
     int32_t move_from = -1;
-    int32_t move_to = -1;
+    bool move_up = false;
+    int32_t add_after = -1;
+    bool add_is_pause = false;
     for (size_t i = 0; i < steps->size(); i++)
     {
         InputMacroStep* step = &(*steps)[i];
         retro_ui_push_index(static_cast<uint32_t>(i));
-        std::string text = buttons_text(step->buttons, nullptr, strings);
+        std::string text = buttons_text(step->buttons, &controls, strings);
         bool selected = config->macro_edit_selected == static_cast<int32_t>(i);
         if (selected)
         {
@@ -274,21 +296,38 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
             retro_ui_pop_section_text();
         }
         core_config_right_align(row_buttons);
-        int32_t frames = step->frames;
-        frames_field("frames", &frames, frames_width);
-        retro_ui_item_tooltip(piccolo_text(strings, Str::remap_macro_frames_help));
-        step->frames = static_cast<uint16_t>(frames);
-        retro_ui_same_line();
         if (retro_ui_button(edit))
         {
             config->macro_edit_selected = selected ? -1 : static_cast<int32_t>(i);
+        }
+        retro_ui_same_line();
+        int32_t frames = step->frames;
+        frames_field("frames", &frames, frames_width);
+        retro_ui_item_tooltip(piccolo_text(strings, Str::remap_macro_frames_help));
+        macro_steps_set_frames(steps, static_cast<uint32_t>(i), frames, MACRO_FRAMES_MAX);
+        retro_ui_same_line();
+        if (retro_ui_button(add_step))
+        {
+            add_after = static_cast<int32_t>(i);
+            add_is_pause = false;
+        }
+        retro_ui_same_line();
+        if (retro_ui_button(add_pause))
+        {
+            add_after = static_cast<int32_t>(i);
+            add_is_pause = true;
+        }
+        retro_ui_same_line();
+        if (retro_ui_button(remove_text))
+        {
+            remove = static_cast<int32_t>(i);
         }
         retro_ui_same_line();
         retro_ui_begin_disabled(i == 0);
         if (retro_ui_move_button("up", true))
         {
             move_from = static_cast<int32_t>(i);
-            move_to = static_cast<int32_t>(i) - 1;
+            move_up = true;
         }
         retro_ui_end_disabled();
         retro_ui_same_line();
@@ -296,20 +335,19 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
         if (retro_ui_move_button("down", false))
         {
             move_from = static_cast<int32_t>(i);
-            move_to = static_cast<int32_t>(i) + 1;
+            move_up = false;
         }
         retro_ui_end_disabled();
-        retro_ui_same_line();
-        if (retro_ui_button("X"))
-        {
-            remove = static_cast<int32_t>(i);
-        }
         if (selected)
         {
-            // Its buttons (the game's names), indented under it.
+            // Its buttons (only the core's, by the game's names), indented under it.
             retro_ui_indent_by(label_width * 0.5f);
             for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
             {
+                if (!offered(b, controls))
+                {
+                    continue;
+                }
                 retro_ui_push_index(100 + b);
                 bool on = (step->buttons & (1u << b)) != 0;
                 if (retro_ui_checkbox(button_label(b, controls, strings).c_str(), &on))
@@ -324,24 +362,33 @@ static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* rec
     }
     if (move_from >= 0)
     {
-        InputMacroStep moved = (*steps)[static_cast<size_t>(move_from)];
-        (*steps)[static_cast<size_t>(move_from)] = (*steps)[static_cast<size_t>(move_to)];
-        (*steps)[static_cast<size_t>(move_to)] = moved;
+        uint32_t to = macro_steps_move(steps, static_cast<uint32_t>(move_from), move_up);
         if (config->macro_edit_selected == move_from)
         {
-            config->macro_edit_selected = move_to;
+            config->macro_edit_selected = static_cast<int32_t>(to);
         }
-        else if (config->macro_edit_selected == move_to)
+        else if (config->macro_edit_selected == static_cast<int32_t>(to))
         {
             config->macro_edit_selected = move_from;
         }
     }
     if (remove >= 0)
     {
-        steps->erase(steps->begin() + remove);
-        config->macro_edit_selected = config->macro_edit_selected == remove ? -1
-                                    : config->macro_edit_selected > remove ? config->macro_edit_selected - 1
-                                                                          : config->macro_edit_selected;
+        macro_steps_delete(steps, static_cast<uint32_t>(remove));
+        config->macro_edit_selected = macro_steps_after_delete(config->macro_edit_selected, static_cast<uint32_t>(remove));
+    }
+    if (add_after >= 0)
+    {
+        uint16_t frames = static_cast<uint16_t>(add_is_pause ? config->macro_change_pauses : config->macro_change_steps);
+        uint32_t added = macro_steps_add(steps, add_after, frames);
+        if (!add_is_pause)
+        {
+            config->macro_edit_selected = static_cast<int32_t>(added);   // its buttons next
+        }
+        else if (config->macro_edit_selected > add_after)
+        {
+            config->macro_edit_selected++;
+        }
     }
     if (retro_ui_button(piccolo_text(strings, Str::remap_macro_add_step)))
     {

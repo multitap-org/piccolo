@@ -21,7 +21,11 @@
 #include "onscreen_pad.h"
 #include "ports_widget.h"
 #include "remap_prompt.h"
-#include "remap_wizard.h"
+#include "bind_capture.h"
+#include "core_config_window.h"
+#include "macro_recorder.h"
+#include "remapper.h"
+#include "remapper_widget.h"
 #include "rotate_widget.h"
 #include "button_guide_bar.h"
 #include "ui_toolkit.h"
@@ -86,7 +90,13 @@ struct AppInputState
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
     RotateWidget rotate_widget;        // ROTATE during play on the phone UI, a few seconds after a turn (rotate_widget.h)
     RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
-    RemapWizard remap_wizard;          // the remapper's wizard (remap_wizard.h)
+    // The remapper widget (remapper.h): its flow, and the CONTROLS instance its
+    // EDIT MAPPING and creators run on (open on that controller's remap), with
+    // its own SET and macro recorder.
+    Remapper         remapper;
+    CoreConfigWindow remapper_config;
+    BindCapture      remapper_capture;
+    MacroRecorder    remapper_recorder;
 };
 
 // The controllers, once per loop
@@ -95,6 +105,11 @@ const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* 
 const InputLayout* auto_layout(const App* app);
 void app_update_input(App* app);
 void button_guide_fill(const App* app, ButtonGuideBarState* state);
+// Who drives the menus over the remapper widget (the button guide's driver,
+// the last device used): the pad being remapped, the keyboard or another pad,
+// or the mouse / a finger (pointer). `*controller`: the one driving (its
+// names), the remapped one when none does.
+RemapperDriver app_remapper_driver(const App* app, uint32_t* controller);
 
 // Events
 void app_handle_events(App* app);

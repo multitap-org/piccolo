@@ -44,8 +44,11 @@ void app_toggle_main_menu(App* app);
 void app_toggle_widget(App* app, UiLayer layer);
 void app_open_quick_menu(App* app);
 void app_open_core_config(App* app, uint32_t port, uint32_t controller);
-// The remapper's wizard for that controller on that port, over what is up.
-void app_open_remap_wizard(App* app, uint32_t port, uint32_t controller);
+// The remapper widget (its menu) for that controller on that port, over what
+// is up; `remap_all`: straight into REMAP ALL (CONTROLS' BIND ALL).
+void app_open_remapper(App* app, uint32_t port, uint32_t controller, bool remap_all);
+// The controls of the core's device on the remapper's port (again when CORE DEVICE changes).
+void app_remapper_controls(App* app);
 
 // Once per loop: following what opened and closed
 void ui_sync_windows(App* app);
