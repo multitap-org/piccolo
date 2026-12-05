@@ -2,6 +2,7 @@ package site.multitap.piccolo;
 
 import android.content.Context;
 import android.view.SurfaceHolder;
+import android.widget.RelativeLayout;
 
 import org.libsdl.app.SDLSurface;
 
@@ -16,6 +17,11 @@ import org.libsdl.app.SDLSurface;
 public class PiccoloSurface extends SDLSurface {
     public PiccoloSurface(Context context) {
         super(context);
+        // Fill the parent whatever the buffer's size: a SurfaceView with
+        // SDL's default (wrap content) measures itself to setFixedSize's
+        // size, which shrank it on the X1.
+        setLayoutParams(new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT,
+                                                        RelativeLayout.LayoutParams.MATCH_PARENT));
     }
 
     @Override
@@ -27,7 +33,9 @@ public class PiccoloSurface extends SDLSurface {
         }
     }
 
-    // The view turned or was resized: a fixed size follows it.
+    // The view turned or was resized: a fixed size follows the layout
+    // (applyNativePanel bases it on the parent's size and does nothing when
+    // nothing changed, so this can't loop).
     @Override
     protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);

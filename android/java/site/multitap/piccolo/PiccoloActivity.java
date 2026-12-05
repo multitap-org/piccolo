@@ -13,6 +13,7 @@ import android.util.Log;
 import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.View;
 
 import java.io.File;
 
@@ -38,6 +39,12 @@ public class PiccoloActivity extends SDLActivity {
     // From piccolo (piccolo_window_apply): SETTINGS > VIDEO > DISPLAY > FULLSCREEN TYPE is NATIVE PANEL (1) or STANDARD (0).
     private static final int COMMAND_NATIVE_PANEL = 0x8002;
     private boolean native_panel = false;
+    // What applyNativePanel did last (it runs again only when this would change).
+    private boolean native_applied = false;
+    private int native_width = 0;          // the fixed buffer size; 0: the layout's
+    private int native_height = 0;
+    private int native_layout_width = 0;   // the layout's size it was based on
+    private int native_layout_height = 0;
 
     @Override
     protected boolean onUnhandledMessage(int command, Object param) {
@@ -102,27 +109,53 @@ public class PiccoloActivity extends SDLActivity {
     // differ) or the view's (otherwise). On the UI thread: when piccolo says
     // FULLSCREEN TYPE changed, and when the view turns or is resized.
     void applyNativePanel() {
-        if (mSurface == null || mSurface.getWidth() <= 0 || mSurface.getHeight() <= 0) {
+        // The base is the layout's size (the surface's parent), never the
+        // surface's: a SurfaceView measures itself to a fixed size, so
+        // basing on it shrank it again each time (X1, 2026-12-04: 109x62 ...
+        // 2x2, black). PiccoloSurface also asks to fill its parent.
+        View parent = mSurface != null && mSurface.getParent() instanceof View ? (View) mSurface.getParent() : null;
+        int layoutWidth = parent != null ? parent.getWidth() : 0;
+        int layoutHeight = parent != null ? parent.getHeight() : 0;
+        if (layoutWidth <= 0 || layoutHeight <= 0) {
             return;   // not laid out yet: onSizeChanged comes later
         }
-        int viewWidth = mSurface.getWidth();
-        int viewHeight = mSurface.getHeight();
         int[] size = panelAndDisplaySize();
         boolean differs = size != null && (size[0] != size[2] || size[1] != size[3]);
-        String sizes = size == null ? "panel unknown" : ("panel " + size[0] + "x" + size[1] + ", Android at " + size[2] + "x" + size[3]);
-        if (!native_panel || !differs) {
-            mSurface.getHolder().setSizeFromLayout();
-            Log.i(TAG, "native panel resolution: " + sizes + ", surface " + viewWidth + "x" + viewHeight + ": not applied ("
-                       + (native_panel ? "the sizes match" : "FULLSCREEN TYPE is STANDARD") + ")");
+        int width = 0;    // 0: the layout's size (setSizeFromLayout)
+        int height = 0;
+        String why = native_panel ? "the sizes match" : "FULLSCREEN TYPE is STANDARD";
+        if (native_panel && differs) {
+            // The panel's pixels per Android's, on the short side (the layout keeps its shape).
+            float factor = (float) Math.min(size[0], size[1]) / (float) Math.min(size[2], size[3]);
+            width = Math.max(1, Math.round(layoutWidth * factor));
+            height = Math.max(1, Math.round(layoutHeight * factor));
+            // Never below half the layout's size: a wrong size would leave a
+            // blank screen, and no real override goes that far.
+            if (width * 2 < layoutWidth || height * 2 < layoutHeight) {
+                why = "refused: " + width + "x" + height + " is under half the layout's size";
+                width = 0;
+                height = 0;
+            }
+        }
+        // Only when something changes (every layout pass may come here).
+        if (native_applied && width == native_width && height == native_height && layoutWidth == native_layout_width
+            && layoutHeight == native_layout_height) {
             return;
         }
-        // The panel's pixels per Android's, on the short side (the view keeps its shape).
-        float factor = (float) Math.min(size[0], size[1]) / (float) Math.min(size[2], size[3]);
-        int width = Math.max(1, Math.round(viewWidth * factor));
-        int height = Math.max(1, Math.round(viewHeight * factor));
+        native_applied = true;
+        native_width = width;
+        native_height = height;
+        native_layout_width = layoutWidth;
+        native_layout_height = layoutHeight;
+        String sizes = size == null ? "panel unknown" : ("panel " + size[0] + "x" + size[1] + ", Android at " + size[2] + "x" + size[3]);
+        if (width == 0) {
+            mSurface.getHolder().setSizeFromLayout();
+            Log.i(TAG, "native panel: " + sizes + ", layout " + layoutWidth + "x" + layoutHeight + ": not applied (" + why + ")");
+            return;
+        }
         mSurface.getHolder().setFixedSize(width, height);
-        Log.i(TAG, "native panel resolution: " + sizes + ", surface " + viewWidth + "x" + viewHeight + " drawn at " + width + "x"
-                   + height + ": applied");
+        Log.i(TAG, "native panel: " + sizes + ", layout " + layoutWidth + "x" + layoutHeight + " drawn at " + width + "x" + height
+                   + ": applied");
     }
 
     // BACK on a gamepad (the SHIELD's) is Android's back: with a menu or a window
