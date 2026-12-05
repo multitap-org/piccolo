@@ -94,7 +94,7 @@ struct CoreConfigWindow
     int32_t       macro_change_pauses = 3;    // CHANGE PAUSES TO
     bool          input_dirty = false;
     // SHADER: the settings scope it edits (GLOBAL / THIS CORE / THIS GAME,
-    // the most specific one in use when the window opens). Its CHOOSE is
+    // GLOBAL when the window opens). Its CHOOSE is
     // answered by piccolo (CoreConfigRequest::choose_shader), which opens the
     // shader picker for that scope.
     SettingLayer  shader_scope = SettingLayer::global;

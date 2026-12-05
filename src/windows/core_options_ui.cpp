@@ -141,17 +141,9 @@ void core_options_ui_fix_layer(CoreOptionsUi* ui, const CoreOptionsUiState* stat
     bool has_game = state->has_game;
     if (ui->choose_layer)
     {
-        // The most specific layer already in use, so changes keep going there.
+        // Always the core's, the base: a folder or game override only on purpose (Andrés, 2026-12-05).
         ui->choose_layer = false;
         ui->layer = CoreOptionLayer::core;
-        if (has_game && state->game_has_values)
-        {
-            ui->layer = CoreOptionLayer::game;
-        }
-        else if (has_folder && state->folder_has_values)
-        {
-            ui->layer = CoreOptionLayer::directory;
-        }
     }
     if ((ui->layer == CoreOptionLayer::game && !has_game) || (ui->layer == CoreOptionLayer::directory && !has_folder))
     {

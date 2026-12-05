@@ -48,7 +48,7 @@ struct CoreOptionsUi
 {
     std::string     selected_core;          // "" = the running one (or the first cached)
     CoreOptionLayer layer = CoreOptionLayer::core;
-    bool            choose_layer = true;    // pick the most specific layer in use on the next draw
+    bool            choose_layer = true;    // back to the core's layer on the next draw (just opened)
     std::string     section;                // category key shown; "" = the options without a category
     bool            choose_sections = true; // the manager's STORED VALUES: open the sections that
                                             // matter on the next draw (just opened, another core)
@@ -67,8 +67,8 @@ struct CoreOptionsUiState
     const char*             game = "";           // the running content's name ("" = none)
     bool                    has_folder = false;  // SAVE TO offers the folder (a content runs)
     bool                    has_game = false;    // SAVE TO offers the game
-    bool                    folder_has_values = false;   // what SAVE TO picks first: the most specific
-    bool                    game_has_values = false;     // layer in use
+    bool                    folder_has_values = false;   // the folder / the game has values of its own
+    bool                    game_has_values = false;
 };
 
 // The running core's options: one change a frame.
@@ -109,7 +109,7 @@ void core_options_ui_draw_running(CoreOptionsUi* ui, const CoreOptionsUiState* s
                                   CoreOptionsUiAction* action);
 // What both show of the running core's options, with no GUI (QUICK MENU's CORE
 // OPTIONS draws its own rows with these).
-// SAVE TO: picks the most specific layer in use when asked (choose_layer), and
+// SAVE TO: the core's when asked (choose_layer: just opened), and
 // falls back to the core's when the layer is gone.
 void core_options_ui_fix_layer(CoreOptionsUi* ui, const CoreOptionsUiState* state);
 const char* core_options_ui_layer_name(const CoreOptionsUiState* state, CoreOptionLayer layer, char* buffer, size_t size);

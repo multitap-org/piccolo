@@ -15,9 +15,8 @@
 //
 // The scope says which layer changes go to: GLOBAL, THIS CORE or THIS GAME
 // (plan-settings: avoids "which layer did my change go to"). When the window
-// opens it starts at the most specific layer already in use (Andrés,
-// 2026-11-13): a game with its own settings opens on THIS GAME, else a core
-// with its own on THIS CORE, else GLOBAL. Changes keep going to the override.
+// opens it starts at GLOBAL, so an override is only made on purpose (Andrés,
+// 2026-12-05; it used to open on the most specific layer in use).
 
 #include <cstdint>
 #include <string>
@@ -148,8 +147,7 @@ struct SettingsWindowAction
 
 void settings_window_open(SettingsWindow* window, SettingsPage page);
 
-// Before the state: picks the scope when just opened (the most specific one
-// in use), or back to GLOBAL when the core or game it edited has gone.
+// Before the state: GLOBAL when just opened, or back to GLOBAL when the core or game it edited has gone.
 void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
                             const char* game_name);
 

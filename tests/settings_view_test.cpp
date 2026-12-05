@@ -170,12 +170,15 @@ static void test_scope()
     settings_set_int(&settings, SettingLayer::core, "volume", 70);
     choose = true;
     settings_view_scope(&settings, true, true, &scope, &choose);
-    check(scope == SettingLayer::core, "opened, the core has values: THIS CORE");
+    check(scope == SettingLayer::global, "opened, the core has values: still GLOBAL");
 
     settings_set_int(&settings, SettingLayer::game, "volume", 90);
     choose = true;
     settings_view_scope(&settings, true, true, &scope, &choose);
-    check(scope == SettingLayer::game, "opened, the game has values: THIS GAME");
+    check(scope == SettingLayer::global, "opened, the game has values: still GLOBAL");
+    scope = SettingLayer::game;
+    settings_view_scope(&settings, true, true, &scope, &choose);
+    check(scope == SettingLayer::game, "open, the one picked stays");
 
     settings_view_scope(&settings, true, false, &scope, &choose);
     check(scope == SettingLayer::global, "the game stopped: back to GLOBAL");

@@ -476,7 +476,7 @@ void app_open_widget(App* app, UiLayer layer)
     {
         quick_menu_open(&app->modes.quick_menu, app->session.state_slot);
         app->modes.quick_menu_presets = false;
-        app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the most specific layer in use
+        app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the core's
     }
     ui_open(&app->ui, layer);
     ui_follow_changes(app);
@@ -534,7 +534,7 @@ void app_open_core_config(App* app, uint32_t port, uint32_t controller)
     {
         core_config_window_open(&app->modes.core_config);
     }
-    app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the most specific layer in use
+    app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the core's
     ui_open(&app->ui, UiLayer::core_config);
     ui_follow_changes(app);
 }

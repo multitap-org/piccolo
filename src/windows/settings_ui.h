@@ -137,7 +137,7 @@ float settings_ui_label_width_of(const Settings* settings, const Localization* s
 bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first);
 
 // The SCOPE selector: GLOBAL / THIS CORE (name) / THIS GAME (name), only the
-// ones that exist now. With *choose_scope set (just opened) it picks the most
-// specific layer already in use, so changes keep going there, and clears it.
+// ones that exist now. With *choose_scope set (just opened) it picks GLOBAL
+// and clears it.
 void settings_ui_scope(const Settings* settings, const Localization* strings, const char* core_name, const char* game_name,
                        SettingLayer* scope, bool* choose_scope);

@@ -72,9 +72,9 @@ bool settings_view_row(const Settings* settings, const Localization* strings, Se
 // that removed something counts).
 bool settings_view_apply(Settings* settings, SettingLayer scope, const char* key, const SettingRowAction* action);
 
-// The SCOPE a settings screen edits: with *choose_scope set (just opened) the
-// most specific layer already in use, so changes keep going there, and
-// *choose_scope is cleared. A scope that no longer exists (the game stopped)
+// The SCOPE a settings screen edits: with *choose_scope set (just opened)
+// always GLOBAL, so an override is only made on purpose (Andrés, 2026-12-05;
+// the QUICK MENU opens on CORE), and *choose_scope is cleared. A scope that no longer exists (the game stopped)
 // falls back to global.
 void settings_view_scope(const Settings* settings, bool has_core, bool has_game, SettingLayer* scope,
                          bool* choose_scope);

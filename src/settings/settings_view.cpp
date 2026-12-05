@@ -124,19 +124,12 @@ bool settings_view_apply(Settings* settings, SettingLayer scope, const char* key
 void settings_view_scope(const Settings* settings, bool has_core, bool has_game, SettingLayer* scope,
                          bool* choose_scope)
 {
+    (void)settings;   // (the layers in use no longer pick the scope)
     has_game = has_game && has_core;
     if (*choose_scope)
     {
         *choose_scope = false;
         *scope = SettingLayer::global;
-        if (has_game && settings_layer_has_values(settings, SettingLayer::game))
-        {
-            *scope = SettingLayer::game;
-        }
-        else if (has_core && settings_layer_has_values(settings, SettingLayer::core))
-        {
-            *scope = SettingLayer::core;
-        }
     }
     if ((*scope == SettingLayer::core && !has_core) || (*scope == SettingLayer::game && !has_game))
     {
