@@ -318,11 +318,25 @@ static bool combo_row(const Screen* s, const char* id, const char* label, float 
 // --- The pads ------------------------------------------------------------------
 
 // A pad `width` retro pixels wide with its top left at (x, y) (100 x 46 units).
-static void pad_at(const Screen* s, const InputLayout* layout, InputMapControl lit, bool minus, float x, float y, float width)
+static void pad_set_at(const Screen* s, const InputLayout* layout, const PadPictureLit* set, float x, float y, float width)
 {
     float block = static_cast<float>(s->ui.scale);
     cursor_at(s, x, y);
-    pad_picture_draw_on_dark(layout, PadView::front, lit, minus, width / 100.0f * block, width * block);
+    pad_picture_draw_on_dark_set(layout, PadView::front, set, width / 100.0f * block, width * block);
+}
+
+// The core's pad lighting RetroPad buttons (bit = button): a combo's.
+static void buttons_lit(uint16_t buttons, PadPictureLit* set)
+{
+    for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
+    {
+        if ((buttons & (1u << b)) != 0)
+        {
+            bool minus = false;
+            InputMapControl control = pad_picture_control(static_cast<InputAction>(b), &minus);
+            pad_picture_lit_add(set, control, minus);
+        }
+    }
 }
 
 static float pad_height(float width)
@@ -332,11 +346,12 @@ static float pad_height(float width)
 
 // The left column (no box): the core's pad in the same place on the menu, the
 // intro and every step. Returns where the lines under it go.
-static float core_pad(const Screen* s, const RemapperWidgetState* state, InputMapControl lit, bool minus)
+static float core_pad(const Screen* s, const RemapperWidgetState* state, const PadPictureLit* set)
 {
     float x = SIDE + (LEFT - PAD) * 0.5f;
     float y = s->top + PAD_TOP;
-    pad_at(s, state->emulated, lit, minus, x, y, PAD);
+    PadPictureLit none;
+    pad_set_at(s, state->emulated, set != nullptr ? set : &none, x, y, PAD);
     return y + pad_height(PAD) + 5.0f;
 }
 
@@ -377,7 +392,7 @@ static void draw_menu(Remapper* remapper, const Screen* s, const RemapperWidgetS
     const Localization* strings = state->strings;
     if (s->split)
     {
-        captions(s, state, core_pad(s, state, InputMapControl::count, false));
+        captions(s, state, core_pad(s, state, nullptr));
     }
     float w = s->split ? RIGHT : s->width - 2.0f * SIDE;
     float x = s->width - SIDE - w;
@@ -481,7 +496,7 @@ static void draw_intro(const Screen* s, const RemapperWidgetState* state, Remapp
     float x = SIDE;
     if (s->split)
     {
-        captions(s, state, core_pad(s, state, InputMapControl::count, false));
+        captions(s, state, core_pad(s, state, nullptr));
         x = SIDE + LEFT + 8.0f;
     }
     float w = s->width - SIDE - x;
@@ -565,7 +580,18 @@ static void draw_step(const Remapper* remapper, const Screen* s, const RemapperW
     const RetroUiPalette* p = &s->ui.palette;
     const RemapWizard* wizard = &remapper->wizard;
     float column = s->split ? LEFT : s->width - 2.0f * SIDE - ANSWERS - 8.0f;
-    float y = s->split ? core_pad(s, state, state->lit, state->minus) : s->top + PAD_TOP;
+    // The asked button yellow, the ones answered (bound or reset) in the highlight.
+    PadPictureLit set;
+    pad_picture_lit_add(&set, state->lit, state->minus);
+    for (uint32_t i = 0; i < wizard->actions.size() && i < wizard->answers.size(); i++)
+    {
+        if (wizard->answers[i] == RemapWizardAnswer::bound || wizard->answers[i] == RemapWizardAnswer::reset)
+        {
+            bool minus = false;
+            pad_picture_done_add(&set, pad_picture_control(wizard->actions[i], &minus));
+        }
+    }
+    float y = s->split ? core_pad(s, state, &set) : s->top + PAD_TOP;
     char line[256] = {};
     std::snprintf(line, sizeof(line), piccolo_text(strings, Str::remap_wizard_press), wizard->labels[wizard->at].c_str());
     float end_x = 0.0f;
@@ -578,7 +604,10 @@ static void draw_step(const Remapper* remapper, const Screen* s, const RemapperW
     for (uint32_t i = 0; i < total; i++)
     {
         RemapWizardDot dot = remap_wizard_dot(wizard, i);
-        uint32_t color = dot == RemapWizardDot::current ? YELLOW : (dot == RemapWizardDot::done ? p->highlight : p->button_dark);
+        bool skipped = i < wizard->answers.size() && wizard->answers[i] == RemapWizardAnswer::skipped;
+        uint32_t color = dot == RemapWizardDot::current ? YELLOW
+                         : dot == RemapWizardDot::done ? (skipped ? p->text_disabled : p->highlight)
+                                                       : p->button_dark;
         rect(s, dx + static_cast<float>(i) * (DOT + 3.0f), y, DOT, DOT, color);
     }
     float answers_h = static_cast<float>(ANSWER_ROWS) * (ANSWER_ROW + 1.0f);
@@ -1014,6 +1043,51 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
     list->y += ROW + 3.0f;
 }
 
+// What EDIT MAPPING's pads light: while a SET waits, the core's button and
+// the control being held; else the focused row's (last frame's) every input on
+// the controller (TURBO's dedicated rows: their turbo one, MAPPING: the
+// others) and its button on the core's pad, a combo's buttons for its row.
+static void edit_pads_lit(const CoreConfigWindow* config, const BindCapture* capture, const CoreConfigWindowState* c,
+                          uint32_t tab, PadPictureLit* physical, PadPictureLit* emulated)
+{
+    if (capture->active)
+    {
+        RemapPadLit shown = remap_pad_lit(config, capture, c);
+        bool minus = false;
+        pad_picture_lit_add(emulated, pad_picture_control(shown.action, &minus), minus);
+        pad_picture_lit_add(physical, shown.physical, shown.minus);
+        return;
+    }
+    const InputSource* sources = nullptr;
+    if (!config->pad_combo.empty())
+    {
+        const InputComboBinding* binding = binding_of(c->remap_active, config->pad_combo);
+        sources = binding != nullptr ? binding->sources : nullptr;
+        for (size_t k = 0; k < c->input->combos.size(); k++)
+        {
+            if (c->input->combos[k].id == config->pad_combo)
+            {
+                buttons_lit(c->input->combos[k].buttons, emulated);
+            }
+        }
+    }
+    else if (static_cast<uint32_t>(config->pad_action) < INPUT_ACTION_COUNT)
+    {
+        sources = c->remap_effective.sources[static_cast<uint32_t>(config->pad_action)];
+        bool minus = false;
+        pad_picture_lit_add(emulated, pad_picture_control(config->pad_action, &minus), minus);
+    }
+    bool turbo_rows = tab == 1 && config->pad_action != InputAction::pad_turbo && config->pad_combo.empty();
+    for (uint32_t k = 0; sources != nullptr && k < INPUT_SOURCES_PER_ACTION; k++)
+    {
+        if (sources[k].type == InputSourceType::none || (sources[k].turbo > 0) != turbo_rows)
+        {
+            continue;
+        }
+        pad_picture_lit_add(physical, input_map_control_for_source(sources[k]), sources[k].type == InputSourceType::axis_minus);
+    }
+}
+
 static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, const Screen* s, const RemapperWidgetState* state,
                       bool appeared, RemapperWidgetAction* action)
 {
@@ -1033,20 +1107,20 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
     float x = SIDE;
     if (s->split)
     {
-        RemapPadLit shown = remap_pad_lit(config, parts->capture, c);
-        bool minus = false;
-        InputMapControl emulated = pad_picture_control(shown.action, &minus);
+        PadPictureLit physical;
+        PadPictureLit emulated;
+        edit_pads_lit(config, parts->capture, c, remapper->edit_tab, &physical, &emulated);
         float px = SIDE + (EDIT_LEFT - EDIT_PAD) * 0.5f;
         float y = s->top;
         float two = 2.0f * pad_height(EDIT_PAD) + 8.0f;
         if (state->physical_pad)
         {
-            pad_at(s, state->physical, shown.physical, shown.minus, px, y, EDIT_PAD);
+            pad_set_at(s, state->physical, &physical, px, y, EDIT_PAD);
             y += pad_height(EDIT_PAD) + 8.0f;
         }
         if (!state->physical_pad || s->bottom - s->top >= two)
         {
-            pad_at(s, state->emulated, emulated, minus, px, y, EDIT_PAD);
+            pad_set_at(s, state->emulated, &emulated, px, y, EDIT_PAD);
         }
         x = SIDE + EDIT_LEFT + 8.0f;
     }
@@ -1195,12 +1269,14 @@ static InputAction button_grid(const Screen* s, const char* id, const std::vecto
 }
 
 // The creators' right side: the core's pad (the focused button lit), and its buttons under it.
-static float creator_pad(const Screen* s, const RemapperWidgetState* state, InputAction lit)
+static float creator_pad(const Screen* s, const RemapperWidgetState* state, uint16_t buttons, InputAction focused)
 {
+    PadPictureLit set;
+    buttons_lit(buttons, &set);
     bool minus = false;
-    InputMapControl control = pad_picture_control(lit, &minus);
+    pad_picture_done_add(&set, pad_picture_control(focused, &minus));   // the focused cell, when off
     float px = s->width - SIDE - EDIT_PAD;
-    pad_at(s, state->emulated, control, minus, px, s->top + PAD_TOP, EDIT_PAD);
+    pad_set_at(s, state->emulated, &set, px, s->top + PAD_TOP, EDIT_PAD);
     return px;
 }
 
@@ -1219,7 +1295,7 @@ static void draw_combo_creator(const Screen* s, CoreConfigWindow* config, const 
     InputAction lit = button_grid(s, "together", controls, &config->combo_edit_buttons, SIDE, &y, w);
     if (s->split)
     {
-        creator_pad(s, state, lit);
+        creator_pad(s, state, config->combo_edit_buttons, lit);   // the combo's buttons lit
     }
     float bw = 0.0f;
     if (small_button(s, "##save", SIDE, y + 4.0f, piccolo_text(strings, Str::remap_combo_save), config->combo_edit_buttons != 0, &bw).tapped)
@@ -1230,19 +1306,7 @@ static void draw_combo_creator(const Screen* s, CoreConfigWindow* config, const 
     help_line(s, piccolo_text(strings, Str::remapper_combo_creator), "", s->ui.palette.text, false);
 }
 
-// A step's mini d-pad: its directions lit in the pad's yellow.
-static void mini_dpad(const Screen* s, float x, float y, uint16_t buttons)
-{
-    const RetroUiPalette* p = &s->ui.palette;
-    uint32_t off = p->button_dark;
-    rect(s, x + 2.0f, y + 2.0f, 2.0f, 2.0f, off);
-    rect(s, x + 2.0f, y, 2.0f, 2.0f, (buttons & (1u << RETRO_DEVICE_ID_JOYPAD_UP)) != 0 ? YELLOW : off);
-    rect(s, x + 2.0f, y + 4.0f, 2.0f, 2.0f, (buttons & (1u << RETRO_DEVICE_ID_JOYPAD_DOWN)) != 0 ? YELLOW : off);
-    rect(s, x, y + 2.0f, 2.0f, 2.0f, (buttons & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT)) != 0 ? YELLOW : off);
-    rect(s, x + 4.0f, y + 2.0f, 2.0f, 2.0f, (buttons & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) != 0 ? YELLOW : off);
-}
-
-// MACRO CREATOR: NAME, REPEAT WHILE HELD, the steps (number, d-pad, buttons,
+// MACRO CREATOR: NAME, REPEAT WHILE HELD, the steps (number, buttons as text,
 // < frames >, + STEP, + PAUSE, DELETE; a step's row opens its buttons as a
 // grid), RECORD at the right, SAVE. While it records: what it does, STOP.
 static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const MacroRecorder* recorder,
@@ -1274,7 +1338,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
         }
         if (s->split)
         {
-            creator_pad(s, state, lit);
+            creator_pad(s, state, 0, lit);
         }
         return;
     }
@@ -1307,6 +1371,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
     }
     int32_t act_on = -1;
     int32_t act = 0;   // 1 + STEP, 2 + PAUSE, 3 DELETE
+    uint16_t shown_buttons = 0;
     for (size_t i = 0; i < steps->size(); i++)
     {
         InputMacroStep* step = &(*steps)[i];
@@ -1327,12 +1392,8 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
         char number[8] = {};
         std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(i + 1));
         text_in(s, list.x + 5.0f, ry, 12.0f, STEP, number, p->text_disabled);
-        mini_dpad(s, list.x + 18.0f, ry + 5.0f, step->buttons);
-        uint16_t others = static_cast<uint16_t>(step->buttons & ~((1u << RETRO_DEVICE_ID_JOYPAD_UP) | (1u << RETRO_DEVICE_ID_JOYPAD_DOWN) |
-                                                                  (1u << RETRO_DEVICE_ID_JOYPAD_LEFT) | (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)));
-        std::string named = pause ? std::string(piccolo_text(strings, Str::remap_macro_pause))
-                                  : (others != 0 ? buttons_named(others, controls, strings) : std::string());
-        text_in(s, list.x + 28.0f, ry, name_w - 30.0f, STEP, named.c_str(), pause ? p->text_disabled : p->text_highlight);
+        std::string named = buttons_named(step->buttons, controls, strings);   // (a pause: PAUSE)
+        text_in(s, list.x + 19.0f, ry, name_w - 21.0f, STEP, named.c_str(), pause ? p->text_disabled : p->text_highlight);
         // < frames >: the arrows' small buttons.
         float fx = list.x + name_w + 3.0f;
         float aw = 0.0f;
@@ -1377,6 +1438,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
         list.y += STEP + 2.0f;
         if (selected)
         {
+            shown_buttons = step->buttons;
             // Its buttons, the core's.
             float gy = list.y + 1.0f;
             InputAction focused = button_grid(s, "step", controls, &step->buttons, list.x, &gy, list.w);
@@ -1423,7 +1485,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
     }
     if (s->split)
     {
-        float px = creator_pad(s, state, lit);
+        float px = creator_pad(s, state, shown_buttons, lit);   // the open step's buttons lit
         // RECORD at the right, under the pad.
         if (big_button(s, "##record", px, s->top + PAD_TOP + pad_height(EDIT_PAD) + 10.0f, EDIT_PAD, 22.0f,
                        piccolo_text(strings, Str::remap_macro_record), true).tapped)
