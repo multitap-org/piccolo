@@ -46,3 +46,14 @@ int32_t macro_steps_after_delete(int32_t selected, uint32_t deleted)
     int32_t gone = static_cast<int32_t>(deleted);
     return selected == gone ? -1 : (selected > gone ? selected - 1 : selected);
 }
+
+void macro_steps_set_lengths(std::vector<InputMacroStep>* steps, bool pauses, uint16_t frames)
+{
+    for (size_t i = 0; i < steps->size(); i++)
+    {
+        if (((*steps)[i].buttons == 0) == pauses)
+        {
+            (*steps)[i].frames = frames;
+        }
+    }
+}

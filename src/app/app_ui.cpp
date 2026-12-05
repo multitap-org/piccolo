@@ -358,7 +358,8 @@ static void remapper_view(const App* app, UiView* view)
 // editor on a new one), SCOPE, CORE DEVICE (the same press as QUICK MENU >
 // CONTROLLERS'), INTRO's START NOW / BACK, CLOSE, and EDIT MAPPING's and the
 // creators' presses (CONTROLS' apply on the remapper's instance; BIND ALL
-// there is REMAP ALL). A creator whose editor closed (SAVE, CANCEL): the menu.
+// there is REMAP ALL). A creator whose editor closed (SAVE, CANCEL): its
+// list when it opened on one, else the menu.
 static void remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_ms)
 {
     Remapper* remapper = &app->input_state.remapper;
@@ -370,13 +371,19 @@ static void remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_
     if (action->chosen != RemapperItem::count)
     {
         remapper_choose(remapper, &app->input, action->chosen, now_ms);
-        if (remapper->page == RemapperPage::combo)
+        // A creator: the core's saved ones' list when there are some (r2a064), else a new one.
+        bool macros = remapper->page == RemapperPage::macro;
+        if (remapper->page == RemapperPage::combo || macros)
         {
-            open_combo_editor(config, nullptr);   // the creators only create
-        }
-        else if (remapper->page == RemapperPage::macro)
-        {
-            open_macro_editor(config, nullptr);
+            remapper->creator_list = remapper_core_has(&app->input, macros);
+            if (!remapper->creator_list && macros)
+            {
+                open_macro_editor(config, nullptr);
+            }
+            else if (!remapper->creator_list)
+            {
+                open_combo_editor(config, nullptr);
+            }
         }
     }
     if (action->set_scope)
@@ -406,10 +413,11 @@ static void remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_
         remapper->page = RemapperPage::menu;   // BIND ALL: REMAP ALL
         remapper_choose(remapper, &app->input, RemapperItem::remap_all, now_ms);
     }
-    if ((remapper->page == RemapperPage::combo && !config->combo_editing) ||
-        (remapper->page == RemapperPage::macro && !config->macro_editing))
+    if (((remapper->page == RemapperPage::combo && !config->combo_editing) ||
+         (remapper->page == RemapperPage::macro && !config->macro_editing)) &&
+        !remapper->creator_list)
     {
-        remapper->page = RemapperPage::menu;
+        remapper->page = RemapperPage::menu;   // (with a list, the editor closes to it)
     }
     app_remapper_keep_draft(app);   // (however it closes, the creators' work is kept)
     if (action->close)

@@ -159,6 +159,18 @@ static void test_menu_flow()
     remapper_choose(&rig.remapper, rig.input, RemapperItem::combo_creator, rig.now_ms);
     check(rig.remapper.page == RemapperPage::combo, "menu: COMBO CREATOR");
     remapper_back(&rig.remapper, rig.input);
+    // A creator opens on the core's saved ones when there are some (r2a064): only this core's count.
+    check(!remapper_core_has(rig.input, false) && !remapper_core_has(rig.input, true), "creators: nothing saved: the editor");
+    InputCombo other;
+    other.core = "another";
+    other.id = "c1";
+    rig.input->combos.push_back(other);
+    check(!remapper_core_has(rig.input, false), "creators: another core's combo doesn't count");
+    InputCombo mine = other;
+    mine.core = rig.input->core_name;
+    rig.input->combos.push_back(mine);
+    check(remapper_core_has(rig.input, false) && !remapper_core_has(rig.input, true), "creators: this core's combo: COMBO CREATOR's list");
+    rig.input->combos.clear();
     remapper_choose(&rig.remapper, rig.input, RemapperItem::macro_creator, rig.now_ms);
     check(rig.remapper.page == RemapperPage::macro, "menu: MACRO CREATOR");
     remapper_back(&rig.remapper, rig.input);

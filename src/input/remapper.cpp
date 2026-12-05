@@ -49,6 +49,7 @@ bool remapper_open(Remapper* remapper, const InputSystem* input, uint32_t contro
     remapper->focused = RemapperItem::remap_all;
     remapper->draft = RemapperDraft{};
     remapper->restored = false;
+    remapper->creator_list = false;
     const RemapperPlace* place = place_of(remapper, controller, port);
     if (place != nullptr && place->device == device)
     {
@@ -123,6 +124,7 @@ void remapper_choose(Remapper* remapper, InputSystem* input, RemapperItem item, 
     {
         return;
     }
+    remapper->creator_list = false;
     switch (item)
     {
         case RemapperItem::remap_all:
@@ -247,4 +249,17 @@ RemapperEventRule remapper_controller_event(const Remapper* remapper, bool game_
     }
     rule.may_open = !game_running && !remapper_open_now(remapper);
     return rule;
+}
+
+bool remapper_core_has(const InputSystem* input, bool macros)
+{
+    size_t total = macros ? input->macros.size() : input->combos.size();
+    for (size_t k = 0; k < total; k++)
+    {
+        if ((macros ? input->macros[k].core : input->combos[k].core) == input->core_name)
+        {
+            return true;
+        }
+    }
+    return false;
 }

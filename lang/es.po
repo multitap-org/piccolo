@@ -2246,6 +2246,22 @@ msgctxt "setting_ui_color_pad_border_help"
 msgid "The outlines around the touch gamepad's buttons (PAD BORDER OPACITY: how solid)."
 msgstr "Los bordes de los botones del control táctil (OPACIDAD DEL BORDE DEL CONTROL: qué tan sólidos)."
 
+msgctxt "setting_ui_color_lit"
+msgid "LIT BUTTON"
+msgstr "BOTÓN ILUMINADO"
+
+msgctxt "setting_ui_color_lit_help"
+msgid "In the full-screen widgets (the remapper): the button asked or just pressed on a pad drawing, and the buttons picked in a grid."
+msgstr "En los widgets de pantalla completa (el remapeador): el botón que se pide o que se acaba de pulsar en el dibujo de un control, y los botones elegidos en una cuadrícula."
+
+msgctxt "setting_ui_color_lit_done"
+msgid "MAPPED BUTTON"
+msgstr "BOTÓN MAPEADO"
+
+msgctxt "setting_ui_color_lit_done_help"
+msgid "In the full-screen widgets (the remapper): the buttons already mapped on a pad drawing, less intense than LIT BUTTON."
+msgstr "En los widgets de pantalla completa (el remapeador): los botones ya mapeados en el dibujo de un control, menos intensos que BOTÓN ILUMINADO."
+
 msgctxt "input_title"
 msgid "INPUT"
 msgstr "CONTROLES"
@@ -2837,6 +2853,10 @@ msgstr "Todos los controles vuelven a las asignaciones de RetroPad de este contr
 msgctxt "remap_scope_help"
 msgid "WHOSE REMAP THIS IS: THE CORE'S (EVERY GAME OF IT) OR THIS GAME'S OWN. THIS GAME STARTS AS A COPY OF THE CORE'S; BACK TO THIS CORE DROPS IT."
 msgstr "DE QUIÉN ES ESTE REMAPEO: DEL CORE (TODOS SUS JUEGOS) O PROPIO DE ESTE JUEGO. ESTE JUEGO EMPIEZA COMO COPIA DEL DEL CORE; VOLVER A ESTE CORE LO DESCARTA."
+
+msgctxt "remap_device_help"
+msgid "THE DEVICE THE CORE SEES ON THIS PORT (QUICK MENU > CONTROLLERS): ITS BUTTONS ARE THE ONES MAPPED."
+msgstr "EL DISPOSITIVO QUE EL CORE VE EN ESTE PUERTO (MENÚ RÁPIDO > CONTROLES): SUS BOTONES SON LOS QUE SE MAPEAN."
 
 msgctxt "remap_combos"
 msgid "COMBOS"
@@ -4735,8 +4755,60 @@ msgid "REMAP"
 msgstr "REMAPEAR"
 
 msgctxt "remapper_heading"
-msgid "%s - PORT %u - %s -> %s"
-msgstr "%s - PUERTO %u - %s -> %s"
+msgid "INPUT REMAPPING - %s"
+msgstr "REMAPEO DE CONTROLES - %s"
+
+msgctxt "remapper_heading_creator"
+msgid "%s - %s"
+msgstr "%s - %s"
+
+msgctxt "remapper_add_help"
+msgid "ADD ONE MORE INPUT: ANY OF THEM DOES IT"
+msgstr "AÑADIR UNA ENTRADA MÁS: CUALQUIERA DE ELLAS LO HACE"
+
+msgctxt "remapper_set_help"
+msgid "WAIT FOR A BUTTON AND PUT IT IN PLACE OF THE FIRST INPUT"
+msgstr "ESPERAR UN BOTÓN Y PONERLO EN LUGAR DE LA PRIMERA ENTRADA"
+
+msgctxt "remapper_clear_help"
+msgid "REMOVE THE LAST INPUT OF THIS ROW"
+msgstr "QUITAR LA ÚLTIMA ENTRADA DE ESTA FILA"
+
+msgctxt "remapper_open_help"
+msgid "OPEN IT IN ITS CREATOR TO CHANGE IT"
+msgstr "ABRIRLO EN SU CREADOR PARA CAMBIARLO"
+
+msgctxt "remapper_steps_to_one"
+msgid "STEPS: 1 FRAME"
+msgstr "PASOS: 1 FRAME"
+
+msgctxt "remapper_steps_to_one_help"
+msgid "EVERY STEP WITH BUTTONS LASTS 1 FRAME"
+msgstr "CADA PASO CON BOTONES DURA 1 FRAME"
+
+msgctxt "remapper_pauses_to_one"
+msgid "PAUSES: 1 FRAME"
+msgstr "PAUSAS: 1 FRAME"
+
+msgctxt "remapper_pauses_to_one_help"
+msgid "EVERY PAUSE LASTS 1 FRAME"
+msgstr "CADA PAUSA DURA 1 FRAME"
+
+msgctxt "remapper_saved_combos"
+msgid "SAVED COMBOS"
+msgstr "COMBOS GUARDADOS"
+
+msgctxt "remapper_saved_macros"
+msgid "SAVED MACROS"
+msgstr "MACROS GUARDADAS"
+
+msgctxt "remapper_edit_saved_help"
+msgid "OPEN IT TO CHANGE OR DELETE IT"
+msgstr "ABRIRLO PARA CAMBIARLO O BORRARLO"
+
+msgctxt "remapper_step_help"
+msgid "OPEN ITS BUTTONS TO CHANGE THEM"
+msgstr "ABRIR SUS BOTONES PARA CAMBIARLOS"
 
 msgctxt "remapper_mapping_caption"
 msgid "MAPPING: %s"
@@ -4763,32 +4835,32 @@ msgid "REMAP ALL"
 msgstr "REMAPEAR TODO"
 
 msgctxt "remapper_remap_all_help"
-msgid "EVERY BUTTON OF THE %s, ONE AT A TIME."
-msgstr "CADA BOTÓN DEL %s, UNO POR UNO."
+msgid "REMAP EVERY BUTTON OF THE CORE DEVICE"
+msgstr "REMAPEAR CADA BOTÓN DEL DISPOSITIVO DEL CORE"
 
 msgctxt "remapper_edit_mapping"
 msgid "EDIT MAPPING"
 msgstr "EDITAR MAPEO"
 
 msgctxt "remapper_edit_mapping_help"
-msgid "EACH BUTTON OF THE %s: ITS INPUTS, TURBO, COMBOS AND MACROS."
-msgstr "CADA BOTÓN DEL %s: SUS ENTRADAS, TURBO, COMBOS Y MACROS."
+msgid "EDIT MAPPING FOR THE CORE DEVICE"
+msgstr "EDITAR EL MAPEO DEL DISPOSITIVO DEL CORE"
 
 msgctxt "remapper_combo_creator"
 msgid "COMBO CREATOR"
 msgstr "CREAR COMBO"
 
 msgctxt "remapper_combo_creator_help"
-msgid "SEVERAL BUTTONS OF THE %s PRESSED BY ONE INPUT. KEPT PER CORE: BIND IT IN EDIT MAPPING > COMBOS."
-msgstr "VARIOS BOTONES DEL %s PULSADOS CON UNA ENTRADA. SE GUARDA POR CORE: SE ASIGNA EN EDITAR MAPEO > COMBOS."
+msgid "CREATE A BUTTON COMBINATION THAT CAN BE ASSIGNED IN THE MAPPING EDITOR"
+msgstr "CREAR UNA COMBINACIÓN DE BOTONES QUE SE PUEDE ASIGNAR EN EL EDITOR DE MAPEO"
 
 msgctxt "remapper_macro_creator"
 msgid "MACRO CREATOR"
 msgstr "CREAR MACRO"
 
 msgctxt "remapper_macro_creator_help"
-msgid "A SEQUENCE OF THE %s'S BUTTONS AND PAUSES PLAYED BY ONE INPUT. BIND IT IN EDIT MAPPING > MACROS."
-msgstr "UNA SECUENCIA DE BOTONES Y PAUSAS DEL %s QUE TOCA UNA ENTRADA. SE ASIGNA EN EDITAR MAPEO > MACROS."
+msgid "CREATE A MACRO THAT CAN BE ASSIGNED IN THE MAPPING EDITOR"
+msgstr "CREAR UNA MACRO QUE SE PUEDE ASIGNAR EN EL EDITOR DE MAPEO"
 
 msgctxt "remapper_intro"
 msgid "PRESS THE BUTTON YOU WANT TO USE FOR EACH ACTION OF THE CORE DEVICE"
@@ -4803,8 +4875,8 @@ msgid "START NOW"
 msgstr "EMPEZAR YA"
 
 msgctxt "remapper_same_pad"
-msgid "YOU ARE REMAPPING THE SAME CONTROLLER BEING USED FOR THE GUI, YOU CAN'T CANCEL OR SKIP MANUALLY UNTIL ALL STEPS HAVE BEEN COMPLETED"
-msgstr "ESTÁS REMAPEANDO EL MISMO CONTROL QUE USAS PARA LA INTERFAZ: NO PUEDES CANCELAR NI SALTAR A MANO HASTA COMPLETAR TODOS LOS PASOS"
+msgid "REMAPPING THE SAME DEVICE BEING USED FOR THE GUI, YOU CAN'T CANCEL OR SKIP UNTIL ALL STEPS HAVE BEEN COMPLETED"
+msgstr "SE ESTÁ REMAPEANDO EL MISMO DISPOSITIVO QUE SE USA PARA LA INTERFAZ: NO SE PUEDE CANCELAR NI SALTAR HASTA COMPLETAR TODOS LOS PASOS"
 
 msgctxt "remapper_skipping_in"
 msgid "SKIPPING IN %u"

@@ -494,6 +494,13 @@ static void debug_remapper_samples(App* app, const Remapper* remapper)
 {
     InputSystem* input = &app->input;
     input->core_name = app->game.core_name;   // (as the first frame sets it: the samples are this core's)
+    for (size_t k = 0; k < input->combos.size(); k++)
+    {
+        if (input->combos[k].id == "c_preview")
+        {
+            return;   // (kept in input.cfg by an earlier preview)
+        }
+    }
     InputCombo combo;
     combo.core = input->core_name;
     combo.id = "c_preview";
@@ -894,7 +901,8 @@ static bool app_startup(App* app, const AppOptions* options)
         }
         // The remapper's pages (a game given with --game for EDIT MAPPING and the creators).
         const char* remapper_names[] = {"remapper", "remapper_intro", "remapper_edit", "remapper_turbo", "remapper_combos",
-                                        "remapper_combo", "remapper_macro", "remapper_macros"};
+                                        "remapper_combo", "remapper_macro", "remapper_macros",
+                                        "remapper_combo_list", "remapper_macro_list"};
         for (uint32_t i = 0; i < sizeof(remapper_names) / sizeof(remapper_names[0]); i++)
         {
             if (SDL_strcasecmp(remapper_names[i], debug_preview) != 0)
@@ -915,8 +923,9 @@ static bool app_startup(App* app, const AppOptions* options)
             Remapper* remapper = &app->input_state.remapper;
             const RemapperItem items[] = {RemapperItem::count, RemapperItem::remap_all, RemapperItem::edit_mapping,
                                           RemapperItem::edit_mapping, RemapperItem::edit_mapping, RemapperItem::combo_creator,
-                                          RemapperItem::macro_creator, RemapperItem::edit_mapping};
-            if (i == 4 || i == 7)
+                                          RemapperItem::macro_creator, RemapperItem::edit_mapping, RemapperItem::combo_creator,
+                                          RemapperItem::macro_creator};
+            if (i == 4 || i == 7 || i == 8 || i == 9)
             {
                 debug_remapper_samples(app, remapper);   // a combo and a macro, each bound to a key
             }
@@ -927,7 +936,11 @@ static bool app_startup(App* app, const AppOptions* options)
             }
             remapper->edit_tab = i == 3 ? 1 : (i == 4 ? 2 : (i == 7 ? 3 : 0));
             CoreConfigWindow* remap_config = &app->input_state.remapper_config;
-            if (remapper->page == RemapperPage::combo)
+            if (i == 8 || i == 9)
+            {
+                remapper->creator_list = true;   // the saved ones' list (r2a064)
+            }
+            else if (remapper->page == RemapperPage::combo)
             {
                 open_combo_editor(remap_config, nullptr);
                 remap_config->combo_edit_buttons = (1u << RETRO_DEVICE_ID_JOYPAD_Y) | (1u << RETRO_DEVICE_ID_JOYPAD_B);   // something lit

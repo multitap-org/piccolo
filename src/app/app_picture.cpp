@@ -436,7 +436,8 @@ uint32_t menu_backdrop(const App* app)
     // beside IMAGE SETTINGS and PARAMETERS.
     float width = 0.0f;
     float height = 0.0f;
-    if (ui_top(&app->ui) == UiLayer::dvr || adjust_panel_room(app, &width, &height))
+    // A full-screen widget covers the game itself, always at 90 % (Andrés, r2a058): no second dimming.
+    if (ui_top(&app->ui) == UiLayer::dvr || ui_top(&app->ui) == UiLayer::remapper || adjust_panel_room(app, &width, &height))
     {
         return 0;
     }

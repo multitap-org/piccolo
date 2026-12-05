@@ -38,6 +38,12 @@ int main()
     check(macro_steps_add(&steps, 0, 6) == 1 && steps[2].frames == 10 && steps[1].frames == 6, "add: + STEP right after the first");
     check(macro_steps_add(&steps, 99, 2) == 3 && steps.size() == 4, "add: past the end: at the end");
     check(macro_steps_add(&steps, -1, 3) == 0 && steps[1].buttons == 1, "add: -1: at the start");
+    steps = {step(1, 6), step(0, 10), step(2, 4), step(0, 8)};
+    macro_steps_set_lengths(&steps, false, 1);
+    check(steps[0].frames == 1 && steps[2].frames == 1 && steps[1].frames == 10 && steps[3].frames == 8,
+          "lengths: ALL STEPS: 1 FRAME leaves the pauses");
+    macro_steps_set_lengths(&steps, true, 1);
+    check(steps[1].frames == 1 && steps[3].frames == 1 && steps[0].buttons == 1, "lengths: ALL PAUSES: 1 FRAME");
     steps = {step(1, 4), step(2, 4), step(4, 4)};
     check(macro_steps_move(&steps, 0, true) == 0 && steps[0].buttons == 1, "move: the first doesn't go up");
     check(macro_steps_move(&steps, 0, false) == 1 && steps[0].buttons == 2 && steps[1].buttons == 1, "move: down one");

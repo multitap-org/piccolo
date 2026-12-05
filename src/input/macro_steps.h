@@ -23,5 +23,9 @@ uint32_t macro_steps_move(std::vector<InputMacroStep>* steps, uint32_t at, bool 
 // A step's length, kept to 1 .. `max` frames.
 void macro_steps_set_frames(std::vector<InputMacroStep>* steps, uint32_t at, int32_t frames, int32_t max);
 
+// Every step with buttons (`pauses`: every pause) `frames` long: MACRO
+// CREATOR's ALL STEPS / ALL PAUSES: 1 FRAME (Andrés, r2a063).
+void macro_steps_set_lengths(std::vector<InputMacroStep>* steps, bool pauses, uint16_t frames);
+
 // The index the selection has after `deleted` was removed (-1: none, or it was that one).
 int32_t macro_steps_after_delete(int32_t selected, uint32_t deleted);

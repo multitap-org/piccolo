@@ -128,10 +128,10 @@ static void test_items()
     std::snprintf(rp.reset, sizeof(rp.reset), "Y");
     ButtonGuideFacts rfacts;
     count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_menu, &rfacts, items);
-    check(count == 5 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back && !items[1].hold &&
-              items[2].word == ButtonGuideWord::close && items[2].hold && items[3].word == ButtonGuideWord::reset_all &&
-              items[3].hold && items[4].word == ButtonGuideWord::restart && !items[4].hold,
-          "remapper menu: OK, BACK, CLOSE (HOLD), RESET ALL (HOLD), RESTART");
+    check(count == 4 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back && !items[1].hold &&
+              items[2].word == ButtonGuideWord::close && items[2].hold && items[3].word == ButtonGuideWord::restart &&
+              !items[3].hold,
+          "remapper menu: OK, BACK, CLOSE (HOLD), RESTART (no RESET ALL)");
     count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_intro, &rfacts, items);
     check(count == 3 && items[0].word == ButtonGuideWord::start_now, "remapper intro: START NOW, BACK, CLOSE (HOLD)");
     rfacts.remapped = true;

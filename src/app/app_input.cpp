@@ -297,14 +297,10 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     params->pad_reset = params_up && reset_tap;
     image->pad_reset_all = image_up && reset_all;
     params->pad_reset_all = params_up && reset_all;
-    // The remapper's menu (mockup v4): RESET held is RESET ALL, ALTERNATE is RESTART.
+    // The remapper's menu (mockup v4): ALTERNATE is RESTART (no RESET ALL there, r2a054).
     Remapper* remapper = &app->input_state.remapper;
     bool remapper_menu = ui_up && ui_top(&app->ui) == UiLayer::remapper && remapper->page == RemapperPage::menu &&
                          !ui_toolkit_has_popup();
-    if (remapper_menu && reset_all)
-    {
-        remapper_reset_all(remapper, &app->input);
-    }
     if (remapper_menu && alternate_pressed)
     {
         remapper_restart(remapper, &app->input, now);

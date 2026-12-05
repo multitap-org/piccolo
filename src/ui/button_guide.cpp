@@ -210,15 +210,14 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         break;
     case ButtonGuidePlace::remapper_menu:
-        // The remapper's menu (mockup v4, Andrés 2026-12-04).
+        // The remapper's menu (mockup v4, Andrés 2026-12-04; nothing to reset there, 2026-12-05).
         add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
         if (held)
         {
             add_key(items, &count, names->back, ButtonGuideWord::back, false);
         }
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
-        add_key(items, &count, names->reset, ButtonGuideWord::reset_all, true);
-        add_key(items, &count, names->original, ButtonGuideWord::restart, false);
+        add_key(items, &count, names->original, ButtonGuideWord::restart, false);   // (no RESET ALL: r2a054)
         break;
     case ButtonGuidePlace::remapper_intro:
         add_key(items, &count, names->accept, ButtonGuideWord::start_now, false);

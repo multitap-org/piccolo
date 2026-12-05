@@ -299,9 +299,18 @@ static bool layer_page_up(App* app, UiLayer layer)
             return true;
         case UiLayer::remapper:
         {
-            // (The creators' editors close with their page: nothing is saved.)
-            app->input_state.remapper_config.combo_editing = false;
-            app->input_state.remapper_config.macro_editing = false;
+            // (The creators' editors close with their page: nothing is saved;
+            // one opened from a creator's list goes back to the list.)
+            CoreConfigWindow* config = &app->input_state.remapper_config;
+            bool editing = config->combo_editing || config->macro_editing;
+            config->combo_editing = false;
+            config->macro_editing = false;
+            Remapper* remapper = &app->input_state.remapper;
+            bool creator = remapper->page == RemapperPage::combo || remapper->page == RemapperPage::macro;
+            if (creator && editing && remapper->creator_list)
+            {
+                return true;
+            }
             bool menu = app->input_state.remapper.page == RemapperPage::menu;
             remapper_back(&app->input_state.remapper, &app->input);
             if (menu)
