@@ -16,8 +16,10 @@
 //     2026-12-04: it must never stay at NOTHING WAS PRESSED), so when the
 //     remapped pad is also the one driving the menus, every button is
 //     walked through.
-//   - The widget's buttons (mouse, touch) skip, put the default back, go
-//     back a step or close at any time.
+//   - The other controllers (the keyboard, another pad) give the four UI
+//     actions on a step too: ALTERNATE skips, RESET puts the default back,
+//     CANCEL tapped goes back, held it closes; the widget's buttons (mouse,
+//     touch) the same. On DONE any controller's: ACCEPT keeps.
 //   - After the last step, DONE: ACCEPT keeps the remap, CANCEL tapped goes
 //     back to the last step, held closes.
 //   - It writes the remap CORE CONFIGURATION > CONTROLS edits, in the scope

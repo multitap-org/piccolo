@@ -261,7 +261,6 @@ static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
         return;
     }
     uint32_t controller = wizard->controller;
-    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
     std::string id = input_controller_profile_id(input, controller);
     std::snprintf(state->controller, sizeof(state->controller), "%s", input_controller_label(input, controller).c_str());
     // The drawing is the emulated controller's (Andrés, 2026-12-04: the SNES
@@ -283,13 +282,42 @@ static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
     {
         state->lit = pad_picture_control(wizard->actions[wizard->at], &state->minus);
     }
+    // Who drives the menus (the button guide's driver, the last device used):
+    // the remapped pad, the keyboard or another pad (their keys), the mouse or
+    // a finger (the buttons).
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    int32_t driving = -1;
+    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+        static_cast<size_t>(guide->gamepad) < input->controllers.size())
+    {
+        driving = guide->gamepad;
+    }
+    else if (guide->driver == ButtonGuideDriver::keyboard)
+    {
+        for (size_t c = 0; c < input->controllers.size() && driving < 0; c++)
+        {
+            const InputDevice* candidate = input_devices_find_const(&input->devices, input->controllers[c].device_id);
+            driving = candidate != nullptr && candidate->kind == InputDeviceKind::keyboard ? static_cast<int32_t>(c) : -1;
+        }
+    }
+    if (driving < 0)
+    {
+        state->driver = RemapWizardDriver::pointer;
+        driving = static_cast<int32_t>(controller);   // (names for nothing shown)
+    }
+    else
+    {
+        state->driver = static_cast<uint32_t>(driving) == controller ? RemapWizardDriver::remapped : RemapWizardDriver::keys;
+    }
+    uint32_t namer = static_cast<uint32_t>(driving);
+    const InputDevice* namer_device = input_devices_find_const(&input->devices, input->controllers[namer].device_id);
     const InputSdl* sdl = &app->input_state.input_sdl;
     const InputLayouts* layouts = &app->files.layouts;
-    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_accept, state->accept, sizeof(state->accept));
-    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_back, state->back, sizeof(state->back));
-    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_alternate, state->alternate, sizeof(state->alternate));
-    input_window_action_label(input, sdl, layouts, controller, InputAction::ui_reset, state->reset, sizeof(state->reset));
-    if (device != nullptr && device->kind == InputDeviceKind::keyboard)
+    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_accept, state->accept, sizeof(state->accept));
+    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_back, state->back, sizeof(state->back));
+    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_alternate, state->alternate, sizeof(state->alternate));
+    input_window_action_label(input, sdl, layouts, namer, InputAction::ui_reset, state->reset, sizeof(state->reset));
+    if (namer_device != nullptr && namer_device->kind == InputDeviceKind::keyboard)
     {
         button_guide_short_key(state->accept, sizeof(state->accept));   // ENTER, ESC...
         button_guide_short_key(state->back, sizeof(state->back));

@@ -27,6 +27,14 @@
 
 constexpr uint32_t REMAP_WIZARD_NAME_MAX = 48;
 
+// Who drives the menus now (the button guide's driver), for what the page offers.
+enum class RemapWizardDriver
+{
+    pointer,    // the mouse or a finger (or nothing yet): the buttons
+    remapped,   // the pad being remapped: only the rules (its presses are answers)
+    keys,       // the keyboard or another pad: its keys for SKIP, DEFAULT, BACK, CLOSE
+};
+
 struct RemapWizardWidgetState
 {
     const Localization* strings = nullptr;
@@ -35,7 +43,8 @@ struct RemapWizardWidgetState
     char                controller[REMAP_WIZARD_NAME_MAX] = {};
     InputMapControl     lit = InputMapControl::count;   // the step's RetroPad button on the drawing
     bool                minus = false;
-    // The controller's own UI buttons, named.
+    RemapWizardDriver   driver = RemapWizardDriver::pointer;
+    // The driving controller's UI buttons, named.
     char                accept[REMAP_WIZARD_NAME_MAX] = {};
     char                back[REMAP_WIZARD_NAME_MAX] = {};
     char                alternate[REMAP_WIZARD_NAME_MAX] = {};

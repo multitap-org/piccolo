@@ -7,13 +7,23 @@ constexpr uint8_t HELD_ACCEPT = 1;
 constexpr uint8_t HELD_ALTERNATE = 2;
 constexpr uint8_t HELD_RESET = 4;
 
+// Another controller's CANCEL is being held to close (it goes on across a
+// step that moves on by itself meanwhile).
+static bool closing(const RemapWizard* wizard)
+{
+    return wizard->cancel.hold.since_ms != 0 && !wizard->cancel.hold.fired;
+}
+
 // A step starts: after the cool-off it listens; the button that got here
 // counts again only once let go.
 static void enter_step(RemapWizard* wizard, uint64_t now_ms)
 {
     wizard->step_ms = now_ms;
     wizard->wait_release = true;
-    wizard->cancel = InputTapHold{};   // (a CANCEL held over counts again once let go)
+    if (!closing(wizard))
+    {
+        wizard->cancel = InputTapHold{};   // (a CANCEL held over counts again once let go)
+    }
 }
 
 static void stop_listening(RemapWizard* wizard, InputSystem* input)
@@ -33,7 +43,10 @@ static void next_step(RemapWizard* wizard, InputSystem* input, uint64_t now_ms)
         wizard->at = static_cast<uint32_t>(wizard->actions.size()) - 1;
         wizard->stage = RemapWizardStage::done;
         wizard->wait_release = true;
-        wizard->cancel = InputTapHold{};
+        if (!closing(wizard))
+        {
+            wizard->cancel = InputTapHold{};
+        }
         return;
     }
     enter_step(wizard, now_ms);
@@ -177,32 +190,57 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
         remap_wizard_close(wizard, input);   // the controller went away
         return;
     }
-    if (wizard->capture.active)
-    {
-        listen(wizard, input, now_ms);
-        return;
-    }
     if (wizard->stage == RemapWizardStage::step)
     {
-        // The cool-off (the press that got here is still let go), then it listens.
-        if (now_ms - wizard->step_ms >= BIND_CAPTURE_COOL_OFF_MS)
+        uint32_t at = wizard->at;
+        if (wizard->capture.active)
         {
+            listen(wizard, input, now_ms);
+        }
+        else if (now_ms - wizard->step_ms >= BIND_CAPTURE_COOL_OFF_MS)
+        {
+            // The cool-off (the press that got here is let go), then it listens.
             bind_capture_start(&wizard->capture, input, input->controllers[wizard->controller].device_id,
                                wizard->actions[wizard->at], 0, now_ms);
         }
+        if (wizard->stage != RemapWizardStage::step || wizard->at != at)
+        {
+            return;   // a new page: its buttons from the next frame
+        }
+    }
+    if (wizard->stage == RemapWizardStage::closed)
+    {
         return;
     }
-    // DONE: the controller's own UI actions.
-    uint32_t c = wizard->controller;
-    bool back = input_controller_action_held(input, c, InputAction::ui_back);
+    // The UI actions: on a step only the other controllers' (the keyboard,
+    // another pad: the remapped one's every button is an answer there); on
+    // DONE any controller's.
+    bool step = wizard->stage == RemapWizardStage::step;
+    bool back = false;
     uint32_t bits = 0;
-    bits |= input_controller_action_held(input, c, InputAction::ui_accept) ? HELD_ACCEPT : 0u;
-    bits |= input_controller_action_held(input, c, InputAction::ui_alternate) ? HELD_ALTERNATE : 0u;
-    bits |= input_controller_action_held(input, c, InputAction::ui_reset) ? HELD_RESET : 0u;
+    for (size_t i = 0; i < input->controllers.size(); i++)
+    {
+        uint32_t c = static_cast<uint32_t>(i);
+        if (step && c == wizard->controller)
+        {
+            continue;
+        }
+        back = back || input_controller_action_held(input, c, InputAction::ui_back);
+        bits |= input_controller_action_held(input, c, InputAction::ui_accept) ? HELD_ACCEPT : 0u;
+        bits |= input_controller_action_held(input, c, InputAction::ui_alternate) ? HELD_ALTERNATE : 0u;
+        bits |= input_controller_action_held(input, c, InputAction::ui_reset) ? HELD_RESET : 0u;
+    }
     uint8_t held = static_cast<uint8_t>(bits);
     if (wizard->wait_release)
     {
-        wizard->wait_release = held != 0 || back;
+        // A close hold under way goes on; anything else held counts once let go.
+        bool was_closing = closing(wizard);
+        if (was_closing && input_tap_hold_update(&wizard->cancel, back, now_ms, close_ms) == InputTapHoldEvent::hold)
+        {
+            remap_wizard_close(wizard, input);
+            return;
+        }
+        wizard->wait_release = held != 0 || (back && !was_closing);
         wizard->held = held;
         return;
     }
@@ -218,7 +256,7 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
     {
         press = RemapWizardPress::back;
     }
-    else if ((pressed & HELD_ACCEPT) != 0)
+    else if ((pressed & HELD_ACCEPT) != 0 && !step)
     {
         press = RemapWizardPress::keep;
     }
