@@ -28,6 +28,7 @@
 #include "guest_window.h"
 #include "button_guide.h"
 #include "input_devices.h"
+#include "libretro_input.h"
 #include "input_layouts.h"
 #include "input_sdl_mapping.h"
 #include "input_net.h"
@@ -48,6 +49,7 @@
 #include "piccolo_text.h"
 #include "piccolo_version.h"
 #include "ports_widget.h"
+#include "pad_pictures.h"
 #include "quick_menu.h"
 #include "remap_wizard.h"
 #include "remap_wizard_widget.h"
@@ -261,16 +263,32 @@ static void remap_wizard_view(const App* app, RemapWizardWidgetState* state)
     uint32_t controller = wizard->controller;
     const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
     std::string id = input_controller_profile_id(input, controller);
-    state->layout = input_window_layout(input, &app->files.layouts, device);
-    state->gamepad = device != nullptr && device->kind == InputDeviceKind::gamepad;
+    const InputLayout* physical = input_window_layout(input, &app->files.layouts, device);
     std::snprintf(state->controller, sizeof(state->controller), "%s", input_controller_label(input, controller).c_str());
     InputSource now = remap_wizard_current_source(wizard, input);
     if (now.type != InputSourceType::none)
     {
-        input_window_source_label(&app->input_state.input_sdl, device, state->layout, input_profile(input, id), now,
-                                  state->now, sizeof(state->now));
-        state->lit = input_map_control_for_source(now);
-        state->minus = now.type == InputSourceType::axis_minus;
+        input_window_source_label(&app->input_state.input_sdl, device, physical, input_profile(input, id), now,
+                                  state->now, sizeof(state->now));   // (the button on the controller in the hands)
+    }
+    // The drawing is the emulated controller's (Andrés, 2026-12-04: the SNES
+    // Joypad is our SNES pad, no sticks or triggers): pad_pictures.h's table
+    // from the core and its device on the port, else the RetroPad. The step's
+    // RetroPad button is lit on it.
+    const char* device_name = nullptr;
+    bool joypad = false;
+    if (app->session.host != nullptr && wizard->port < app->session.host->input_info.port_count)
+    {
+        unsigned core_device = app->session.host->port_devices[wizard->port];
+        device_name = libretro_input_controller_name(&app->session.host->input_info, wizard->port, core_device);
+        joypad = (core_device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
+    }
+    const char* picture = pad_picture_layout(input->core_name.c_str(), device_name, joypad);
+    state->layout = picture != nullptr ? input_layouts_find(&app->files.layouts, picture) : nullptr;
+    state->gamepad = true;
+    if (wizard->stage == RemapWizardStage::step && wizard->at < wizard->actions.size())
+    {
+        state->lit = pad_picture_control(wizard->actions[wizard->at], &state->minus);
     }
     const InputSdl* sdl = &app->input_state.input_sdl;
     const InputLayouts* layouts = &app->files.layouts;

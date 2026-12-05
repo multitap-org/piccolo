@@ -32,11 +32,11 @@ constexpr uint32_t REMAP_WIZARD_NAME_MAX = 48;
 struct RemapWizardWidgetState
 {
     const Localization* strings = nullptr;
-    const InputLayout*  layout = nullptr;       // the controller's drawing (nullptr: every part)
-    bool                gamepad = false;        // a gamepad: the drawing shows
+    const InputLayout*  layout = nullptr;       // the emulated controller's drawing (pad_pictures.h; nullptr: the RetroPad, every part)
+    bool                gamepad = false;        // the drawing shows
     char                controller[REMAP_WIZARD_NAME_MAX] = {};
     char                now[REMAP_WIZARD_NAME_MAX] = {};   // what the step's button has now ("": nothing)
-    InputMapControl     lit = InputMapControl::count;
+    InputMapControl     lit = InputMapControl::count;   // the step's RetroPad button on the drawing
     bool                minus = false;
     // The controller's own UI buttons, named.
     char                accept[REMAP_WIZARD_NAME_MAX] = {};
