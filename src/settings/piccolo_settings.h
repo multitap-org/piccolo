@@ -178,6 +178,10 @@ constexpr const char* PICCOLO_SCREEN_EFFECT_SCREENSHOT = "screen_effect_screensh
 // below 1). Global only; the ZOOM IN / OUT / AUTO hotkeys change it too. Not part of
 // a theme (not ui_*). The desktop and the TV: a phone keeps its own scale.
 constexpr const char* PICCOLO_INTERFACE_SIZE = "interface_size";
+// INTERFACE > UI HELP SIZE (Andrés, 2026-12-04): SMALL (the help bars one
+// text size smaller, as before; the default) or NORMAL (the text's size).
+// Global only. (Not a ui_* key: those are a theme's.)
+constexpr const char* PICCOLO_HELP_TEXT_SIZE = "help_text_size";
 constexpr const char* PICCOLO_UI_MENU_BOXES = "ui_menu_boxes";
 constexpr const char* PICCOLO_UI_SHADOWS = "ui_shadows";
 constexpr const char* PICCOLO_BUTTON_GUIDE = "button_guide";
@@ -322,6 +326,8 @@ int32_t piccolo_settings_ui_size_offset(const Settings* settings);
 // Sets UI SIZE to `offset` steps from AUTO, kept to -1 .. +2 (global).
 // False when it was already there.
 bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset);
+// UI HELP SIZE is SMALL.
+bool piccolo_settings_help_text_smaller(const Settings* settings);
 
 // Low latency: frames in flight (1 or 2).
 uint32_t piccolo_settings_frames_in_flight(const Settings* settings);

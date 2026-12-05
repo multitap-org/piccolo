@@ -93,7 +93,7 @@ static float draw_header(const TouchUi* ui, const char* title, bool back, FilePi
 static float bar_height(const TouchUi* ui, const char* text)
 {
     float room = touch_ui_width(ui) - 2.0f * MARGIN;
-    return std::ceil(touch_ui_text_wrapped_height(ui, room, text, TouchText::smaller)) + 2.0f * BAR_PAD + 1.0f;
+    return std::ceil(touch_ui_text_wrapped_height(ui, room, text, TouchText::help)) + 2.0f * BAR_PAD + 1.0f;
 }
 
 static void draw_bar(const TouchUi* ui, const char* text, float y, float height)
@@ -102,7 +102,7 @@ static void draw_bar(const TouchUi* ui, const char* text, float y, float height)
     float width = touch_ui_width(ui);
     touch_ui_rect(ui, 0.0f, y, width, height, palette->field_face);
     touch_ui_rect(ui, 0.0f, y, width, 1.0f, palette->panel_dark);
-    touch_ui_text_wrapped(ui, MARGIN, y + 1.0f + BAR_PAD, width - 2.0f * MARGIN, text, palette->text, TouchText::smaller);
+    touch_ui_text_wrapped(ui, MARGIN, y + 1.0f + BAR_PAD, width - 2.0f * MARGIN, text, palette->text, TouchText::help);
 }
 
 // A list being drawn: only the rows near the visible part are submitted (a

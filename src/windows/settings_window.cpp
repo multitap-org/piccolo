@@ -755,8 +755,19 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
 {
     SettingsUiContext global = *context;
     global.scope = SettingLayer::global;
+    const char* sizes[UI_SIZE_STEPS] = {};
+    if (state->ui_size != nullptr)
+    {
+        for (uint32_t i = 0; i < UI_SIZE_STEPS; i++)
+        {
+            sizes[i] = state->ui_size->text[i];
+        }
+        global.labels_key = PICCOLO_INTERFACE_SIZE;
+        global.labels = sizes;
+    }
     const SettingsUiContext* ui = &global;
     settings_ui_row(ui, PICCOLO_INTERFACE_SIZE, nullptr);
+    settings_ui_row(ui, PICCOLO_HELP_TEXT_SIZE, nullptr);
     draw_theme_preset(window, ui, state->themes, action);
     draw_save_theme(window, ui, state->themes, action);
     settings_ui_row(ui, PICCOLO_UI_MENU_BOXES, nullptr);

@@ -115,17 +115,26 @@ static const SettingEnumValue OSK_VALUES[] = {
 };
 constexpr uint32_t OSK_COUNT = sizeof(OSK_VALUES) / sizeof(OSK_VALUES[0]);
 
-// UI SIZE: AUTO, then steps from it (the index order is the offset order
-// after AUTO: piccolo_settings_ui_size_offset).
+// UI SIZE: a step smaller, AUTO in the middle, a step and two bigger
+// (Andrés, 2026-12-04: AUTO where the 0 goes). Saved by key, so files from
+// before the reordering read the same. The labels shown are the scale each
+// gives on this screen now (ui_size_labels.h); these are the fallback.
 static const SettingEnumValue UI_SIZE_VALUES[] = {
-    {"auto", text_id(Str::value_ui_size_auto)},
     {"-1"},
+    {"auto", text_id(Str::value_ui_size_auto)},
     {"+1"},
     {"+2"},
 };
 constexpr uint32_t UI_SIZE_COUNT = sizeof(UI_SIZE_VALUES) / sizeof(UI_SIZE_VALUES[0]);
-static const int32_t UI_SIZE_OFFSETS[] = {0, -1, 1, 2};
+static const int32_t UI_SIZE_OFFSETS[] = {-1, 0, 1, 2};
 static_assert(sizeof(UI_SIZE_OFFSETS) / sizeof(UI_SIZE_OFFSETS[0]) == UI_SIZE_COUNT, "one offset per UI SIZE value");
+
+// UI HELP SIZE: the help bars at the text's size, or one size smaller (as always).
+static const SettingEnumValue HELP_TEXT_SIZE_VALUES[] = {
+    {"normal", text_id(Str::value_help_size_normal)},
+    {"small", text_id(Str::value_help_size_small)},
+};
+constexpr uint32_t HELP_TEXT_SIZE_COUNT = sizeof(HELP_TEXT_SIZE_VALUES) / sizeof(HELP_TEXT_SIZE_VALUES[0]);
 
 static const SettingEnumValue TOUCH_PAD_VALUES[] = {
     {"auto", text_id(Str::value_touch_pad_auto)},
@@ -478,6 +487,9 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_INTERFACE_SIZE, .type = SettingType::enumeration, .default_value = "auto",
      .values = UI_SIZE_VALUES, .value_count = UI_SIZE_COUNT, .label = text_id(Str::setting_ui_size),
      .help = text_id(Str::setting_ui_size_help)},
+    {.key = PICCOLO_HELP_TEXT_SIZE, .type = SettingType::enumeration, .default_value = "small",
+     .values = HELP_TEXT_SIZE_VALUES, .value_count = HELP_TEXT_SIZE_COUNT, .label = text_id(Str::setting_help_size),
+     .help = text_id(Str::setting_help_size_help)},
     {.key = PICCOLO_UI_MENU_BOXES, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_ui_menu_boxes), .help = text_id(Str::setting_ui_menu_boxes_help)},
     {.key = PICCOLO_UI_BACKGROUND_TRANSPARENCY, .type = SettingType::integer, .default_value = "40", .min = 0, .max = 100,
@@ -849,6 +861,11 @@ bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset)
         }
     }
     return false;
+}
+
+bool piccolo_settings_help_text_smaller(const Settings* settings)
+{
+    return settings_get_enum(settings, PICCOLO_HELP_TEXT_SIZE) == 1;   // SMALL
 }
 
 uint32_t piccolo_settings_frames_in_flight(const Settings* settings)

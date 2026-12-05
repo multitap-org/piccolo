@@ -144,8 +144,13 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
 }
 
 // An enum value's label in the current language, or its key ("4:3") when it has none.
-static const char* value_label(const SettingsUiContext* context, const SettingEnumValue* value)
+static const char* value_label(const SettingsUiContext* context, const SettingDescriptor* descriptor, uint32_t index)
 {
+    if (context->labels != nullptr && context->labels_key != nullptr && std::strcmp(descriptor->key, context->labels_key) == 0)
+    {
+        return context->labels[index];   // named now by the program
+    }
+    const SettingEnumValue* value = &descriptor->values[index];
     return value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(context->strings, value->label);
 }
 
@@ -166,13 +171,13 @@ static void draw_checkbox(const SettingRowState* state, SettingRowAction* action
 static void draw_enum(const SettingsUiContext* context, const SettingRowState* state, SettingRowAction* action)
 {
     const SettingDescriptor* descriptor = state->descriptor;
-    if (!retro_ui_begin_choice("value", value_label(context, &descriptor->values[state->enum_index])))
+    if (!retro_ui_begin_choice("value", value_label(context, descriptor, state->enum_index)))
     {
         return;
     }
     for (uint32_t i = 0; i < descriptor->value_count; i++)
     {
-        if (retro_ui_choice_item(i, value_label(context, &descriptor->values[i]), i == state->enum_index))
+        if (retro_ui_choice_item(i, value_label(context, descriptor, i), i == state->enum_index))
         {
             action->edit = SettingRowEdit::set_enum;
             action->enum_index = i;

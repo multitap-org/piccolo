@@ -19,6 +19,7 @@
 #include <cstdint>
 
 struct HudStack;
+struct UiSizeLabels;
 struct Localization;
 
 constexpr uint64_t LEVEL_WIDGET_SHOW_MS = 1500;   // up this long after the last change...
@@ -40,6 +41,7 @@ struct LevelValues
     int32_t volume = 100;    // 0..100
     bool    muted = false;
     int32_t zoom = 0;        // UI SIZE's steps from AUTO: -1, 0 (AUTO), +1, +2
+    const UiSizeLabels* zoom_labels = nullptr;   // the scales they give now ("AUTO (3X)"); nullptr: -1, AUTO, +1, +2
 };
 
 struct LevelWidget

@@ -355,6 +355,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     }
     settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
                           app->game.core_name, app->game.game_name, &notes, &app->files.themes, &view->network);
+    view->settings.ui_size = &app->ui_size_labels;
     image_settings_place(app, &view->settings.image);
 }
 

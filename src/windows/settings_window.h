@@ -28,6 +28,7 @@
 #include "localization.h"
 #include "net_window.h"
 #include "piccolo_settings.h"
+#include "ui_size_labels.h"
 #include "settings.h"
 
 #include "retro_ui_font.h"
@@ -118,6 +119,7 @@ struct SettingsWindowState
     const std::vector<PiccoloThemeFile>* themes = nullptr;   // themes/*.cfg, for THEME
     ImageWindowState    image;                   // IMAGE SETTINGS (and the crop shown under its button)
     const NetWindowState* network = nullptr;     // the NETWORK tab; nullptr: no tab
+    const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
 };
 
 // What the user did this frame. app_settings.cpp acts on the requests itself

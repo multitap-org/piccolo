@@ -300,11 +300,23 @@ static bool app_frame(App* app)
         ui_toolkit_screen_size(&screen_width, &screen_height);
         // UI SIZE moves the scale by whole steps, on the desktop and on the
         // phone / TV pages alike (the pages stop where they'd stop fitting).
+        // Each choice's scale is taken too: SETTINGS and the ZOOM widget name
+        // them by it ("2X", "AUTO (3X)"...).
         int32_t ui_size = piccolo_settings_ui_size_offset(&app->settings);
-        app->ui_scale = app->phone_ui ? ui_toolkit_scale_for_phone(screen_width, screen_height, ui_size)
-                                      : ui_toolkit_scale_with_offset(ui_toolkit_scale_for_screen(screen_width, screen_height),
-                                                                     ui_size);
+        int32_t automatic = ui_toolkit_scale_for_screen(screen_width, screen_height);
+        int32_t scales[UI_SIZE_STEPS] = {};
+        for (uint32_t i = 0; i < UI_SIZE_STEPS; i++)
+        {
+            int32_t offset = UI_SIZE_FIRST_OFFSET + static_cast<int32_t>(i);
+            scales[i] = app->phone_ui ? ui_toolkit_scale_for_phone(screen_width, screen_height, offset)
+                                      : ui_toolkit_scale_with_offset(automatic, offset);
+        }
+        ui_size_labels_make(scales, piccolo_text(&app->strings, Str::value_ui_size_auto_scale),
+                            piccolo_text(&app->strings, Str::value_ui_size_scale),
+                            piccolo_text(&app->strings, Str::value_ui_size_auto), &app->ui_size_labels);
+        app->ui_scale = scales[ui_size_index(ui_size)];
         ui_toolkit_set_scale(app->ui_scale);
+        ui_toolkit_set_help_text_smaller(piccolo_settings_help_text_smaller(&app->settings));
         // A phone turned (or the window resized): the open windows back to
         // the middle, or they'd keep the old one, half off the screen. Not on
         // the first frame (nothing is up yet).

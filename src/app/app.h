@@ -19,6 +19,7 @@
 #include "localization.h"
 #include "net_service.h"
 #include "piccolo_settings.h"
+#include "ui_size_labels.h"
 #include "piccolo_window.h"
 #include "retro_ui_font.h"
 #include "settings.h"
@@ -55,6 +56,7 @@ struct App
     bool window_focused     = true;
     RetroUiFont* pixel_font = nullptr;   // piccolo's pixel font, as the GUI toolkit holds it (ui_toolkit_start)
     int32_t ui_scale   = 1;         // window pixels per retro pixel
+    UiSizeLabels ui_size_labels;    // UI SIZE's choices by the scale each gives now (main.cpp, every frame)
     float   ui_display_width  = 0.0f;   // the screen's size last frame (a turn changes it)
     float   ui_display_height = 0.0f;
     Localization strings = {};   // UI text (piccolo_text.h)
