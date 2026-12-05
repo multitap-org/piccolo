@@ -5,8 +5,8 @@
 //
 //   +- REMAP CONTROLLER -----------------------------+
 //   | SN30 PRO  -  PORT 1                            |
-//   | STEP 3 / 12                                    |
-//   |        [ the emulated pad, the step's button lit ]
+//   | [ the emulated pad, the step's button lit ]    |
+//   | # # o . . . . . . . . .   (done, now, to do)    |
 //   | HOLD THE BUTTON YOU WANT FOR JUMP  (4) (ring)  |
 //   | BACK   SKIP   DEFAULT   CLOSE                  |
 //   +------------------------------------------------+

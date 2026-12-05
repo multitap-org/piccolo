@@ -112,5 +112,15 @@ float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* i
 uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
 
 
+// A step's dot under the drawing (the progress): before the one shown, the
+// one shown, after it. On DONE every step is done.
+enum class RemapWizardDot
+{
+    done,
+    current,
+    to_do,
+};
+RemapWizardDot remap_wizard_dot(const RemapWizard* wizard, uint32_t step);
+
 // How far CANCEL's hold is (0..1; 0: not held).
 float remap_wizard_close_progress(const RemapWizard* wizard, uint64_t now_ms, uint64_t close_ms);

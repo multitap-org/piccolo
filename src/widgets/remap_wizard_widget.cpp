@@ -48,6 +48,31 @@ static void close_line(const RemapWizardWidgetState* state, const char* text)
     }
 }
 
+// A small dot per step under the drawing, on its left edge: done (the text's
+// color), the current one (lit), to do (greyed). As MAP CONTROLLER's page
+// indicator, half the text's size.
+static void draw_dots(const RemapWizard* wizard)
+{
+    uint32_t total = static_cast<uint32_t>(wizard->actions.size());
+    if (total == 0)
+    {
+        return;
+    }
+    float size = static_cast<float>(static_cast<int>(retro_ui_font_size() * 0.5f));
+    float gap = size;
+    float width = static_cast<float>(total) * size + static_cast<float>(total - 1) * gap;
+    float spacing_below = retro_ui_line_step() - retro_ui_line_height();
+    retro_ui_canvas(width, size + spacing_below);
+    for (uint32_t s = 0; s < total; s++)
+    {
+        RemapWizardDot dot = remap_wizard_dot(wizard, s);
+        uint32_t color = dot == RemapWizardDot::current ? YELLOW
+                         : dot == RemapWizardDot::done  ? retro_ui_palette()->text
+                                                        : retro_ui_palette()->text_disabled;
+        retro_ui_canvas_rect(static_cast<float>(s) * (size + gap), 0.0f, size, size, color);
+    }
+}
+
 static void draw_pad(const RemapWizardWidgetState* state, float block)
 {
     if (!state->gamepad)
@@ -130,12 +155,10 @@ static void draw_step(const RemapWizard* wizard, const RemapWizardWidgetState* s
     const char* label = wizard->labels[wizard->at].c_str();
     bool listening = remap_wizard_listening(wizard);
     char text[256] = {};
-    // STEP 3 / 12 alone: the instruction under the drawing names the button
-    // (Andrés: the same information three times was too much).
-    std::snprintf(text, sizeof(text), piccolo_text(strings, Str::remap_wizard_step), static_cast<unsigned>(wizard->at + 1),
-                  static_cast<unsigned>(wizard->actions.size()));
-    retro_ui_text_wrapped_colored(title_color(), text);
+    // No step counter (Andrés, 2026-12-04: the dots under the drawing say it):
+    // the drawing, its dots, then the one prompt naming the core's button.
     draw_pad(state, block);
+    draw_dots(wizard);
     // The control held for it fills a ring (HOLD TO BIND, as SET's); the
     // count is to the step moving on by itself.
     char press[200] = {};

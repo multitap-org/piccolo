@@ -169,6 +169,9 @@ static void test_steps_and_keep()
     run(&rig, FRAME_MS);
     check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.alternate), "steps: B is the button held, alone");
     check(rig.wizard.at == 1 && rig.wizard.answers[0] == RemapWizardAnswer::bound, "steps: on to A");
+    check(remap_wizard_dot(&rig.wizard, 0) == RemapWizardDot::done && remap_wizard_dot(&rig.wizard, 1) == RemapWizardDot::current &&
+              remap_wizard_dot(&rig.wizard, 2) == RemapWizardDot::to_do,
+          "steps: the dots: done, current, to do");
     // A tap of a UI button while listening is no answer and no action.
     to_listening(&rig);
     tap(&rig, rig.back);

@@ -291,3 +291,12 @@ float remap_wizard_close_progress(const RemapWizard* wizard, uint64_t now_ms, ui
     float progress = static_cast<float>(now_ms - since) / static_cast<float>(close_ms);
     return progress > 1.0f ? 1.0f : progress;
 }
+
+RemapWizardDot remap_wizard_dot(const RemapWizard* wizard, uint32_t step)
+{
+    if (wizard->stage == RemapWizardStage::done || step < wizard->at)
+    {
+        return RemapWizardDot::done;
+    }
+    return step == wizard->at ? RemapWizardDot::current : RemapWizardDot::to_do;
+}
