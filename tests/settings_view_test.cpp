@@ -201,14 +201,15 @@ static void test_game_scope()
     settings_set_int(&settings, SettingLayer::folder, "volume", 20);
     choose = true;
     settings_view_game_scope(&settings, &scope, &choose);
-    check(scope == SettingLayer::folder, "opened, the folder has values: FOLDER");
+    check(scope == SettingLayer::core, "opened, the folder has values: still CORE");
+    scope = SettingLayer::folder;
     SettingRowState row = {};
     settings_view_row(&settings, nullptr, SettingLayer::global, "volume", &row);
     check(row.override_layer == SettingLayer::folder, "set for the folder: its marker");
     settings_set_int(&settings, SettingLayer::game, "volume", 30);
     choose = true;
     settings_view_game_scope(&settings, &scope, &choose);
-    check(scope == SettingLayer::game, "opened, the game has values: GAME");
+    check(scope == SettingLayer::core, "opened, the game has values: still CORE");
     scope = SettingLayer::core;
     settings_view_game_scope(&settings, &scope, &choose);
     check(scope == SettingLayer::core, "open, the one picked stays");

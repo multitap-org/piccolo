@@ -170,14 +170,6 @@ void settings_view_game_scope(const Settings* settings, SettingLayer* scope, boo
     {
         *choose_scope = false;
         *scope = SettingLayer::core;
-        if (has_game && settings_layer_has_values(settings, SettingLayer::game))
-        {
-            *scope = SettingLayer::game;
-        }
-        else if (has_folder && settings_layer_has_values(settings, SettingLayer::folder))
-        {
-            *scope = SettingLayer::folder;
-        }
     }
     bool there = *scope != SettingLayer::global && settings_view_scope_exists(*scope, true, has_folder, has_game);
     *scope = there ? *scope : SettingLayer::core;

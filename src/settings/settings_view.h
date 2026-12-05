@@ -82,7 +82,7 @@ void settings_view_scope(const Settings* settings, bool has_core, bool has_game,
 // Is there such a layer to edit now?
 bool settings_view_scope_exists(SettingLayer layer, bool has_core, bool has_folder, bool has_game);
 // The QUICK MENU's SCOPE: CORE, FOLDER or GAME, never GLOBAL (Andrés,
-// 2026-12-03). On opening (*choose_scope) the most specific one with values.
+// 2026-12-03). On opening (*choose_scope) always CORE (Andrés, 2026-12-05).
 constexpr uint32_t SETTINGS_GAME_SCOPES = 3;
 constexpr SettingLayer SETTINGS_GAME_SCOPE_LAYERS[SETTINGS_GAME_SCOPES] = {SettingLayer::core, SettingLayer::folder,
                                                                            SettingLayer::game};
