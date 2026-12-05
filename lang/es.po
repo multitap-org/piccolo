@@ -4289,20 +4289,20 @@ msgid "%u MS"
 msgstr "%u MS"
 
 msgctxt "ports_nobody"
-msgid "NOBODY"
-msgstr "NADIE"
+msgid "DISCONNECTED"
+msgstr "DESCONECTADO"
 
 msgctxt "ports_off"
 msgid "OFF"
 msgstr "DESC."
 
 msgctxt "ports_out"
-msgid "DISABLED"
-msgstr "DESACTIVADOS"
+msgid "DISCONNECTED"
+msgstr "DESCONECTADOS"
 
 msgctxt "ports_title"
-msgid "DEVICES"
-msgstr "DISPOSITIVOS"
+msgid "PORT MANAGER"
+msgstr "GESTOR DE PUERTOS"
 
 msgctxt "ports_done"
 msgid "DONE"
@@ -4318,12 +4318,16 @@ msgid "LEFT / RIGHT: MOVE YOUR CONTROLLER. PORT 1: UP / DOWN PICKS ANY OR DONE, 
 msgstr "IZQUIERDA / DERECHA: MUEVE TU CONTROL. PUERTO 1: ARRIBA / ABAJO ELIGE CUALQUIERA O LISTO, B: LISTO (AHÍ SE APLICA)"
 
 msgctxt "ports_tap_device"
-msgid "TAP A DEVICE TO MOVE IT"
-msgstr "TOCA UN DISPOSITIVO PARA MOVERLO"
+msgid "TAP ON A DEVICE TO SELECT IT"
+msgstr "TOCA UN DISPOSITIVO PARA ELEGIRLO"
 
 msgctxt "ports_tap_new_port"
-msgid "TAP ITS NEW PORT"
-msgstr "TOCA SU NUEVO PUERTO"
+msgid "TAP ANOTHER PORT TO MOVE YOUR DEVICE THERE"
+msgstr "TOCA OTRO PUERTO PARA MOVER TU DISPOSITIVO AHÍ"
+
+msgctxt "ports_remap"
+msgid "REMAP"
+msgstr "REMAPEAR"
 
 msgctxt "value_touch_pad_auto"
 msgid "AUTO"
@@ -4897,6 +4901,10 @@ msgstr "EMPEZAR YA"
 msgctxt "guide_skip"
 msgid "SKIP"
 msgstr "SALTAR"
+
+msgctxt "guide_move_port"
+msgid "MOVE TO ANOTHER PORT"
+msgstr "MOVER A OTRO PUERTO"
 
 msgctxt "guide_restore"
 msgid "DEFAULT"

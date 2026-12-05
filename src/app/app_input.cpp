@@ -762,6 +762,10 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::ports;
         state->facts.remap = game_running(app);   // the remapper's wizard needs a game
+        // A finger or the mouse: where to tap (r2a046).
+        bool picked = app->input_state.ports_widget.view.has_pick;
+        std::snprintf(state->note, sizeof(state->note), "%s",
+                      piccolo_text(&app->strings, picked ? Str::ports_tap_new_port : Str::ports_tap_device));
     }
     else if (adjust_panel_up(app))
     {

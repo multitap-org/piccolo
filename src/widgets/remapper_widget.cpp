@@ -223,8 +223,9 @@ static void begin_screen(Screen* s, const char* title, RetroUiFont* font, int32_
     {
         // Under the button guide: its room at the bottom (a phone's strip is reserved already), one
         // color across the whole width (the guide's own goes only behind its items).
-        s->height -= SIDE_PANEL_GUIDE;
-        rect(s, 0.0f, s->height, s->width + 1.0f, SIDE_PANEL_GUIDE + 1.0f, alpha(p->panel_dark, 0xFF));
+        float guide = retro_ui_guide_height() > 0.0f ? retro_ui_guide_height() : SIDE_PANEL_GUIDE;   // (two lines upright)
+        s->height -= guide;
+        rect(s, 0.0f, s->height, s->width + 1.0f, guide + 1.0f, alpha(p->panel_dark, 0xFF));
     }
     rect(s, 0.0f, 0.0f, s->width + 1.0f, TITLE, alpha(p->panel_dark, 0xEB));
     rect(s, 0.0f, TITLE - 1.0f, s->width + 1.0f, 1.0f, p->panel_light);

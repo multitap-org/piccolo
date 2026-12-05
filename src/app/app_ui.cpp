@@ -631,7 +631,10 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     file_picker_state(&view->shader_picker, &app->shaders.picker, &app->game.catalog, &app->strings);
     // A phone held upright: DEVICES has a row per port (five columns don't fit).
     bool upright_phone = app->phone_ui && view->screen_height > view->screen_width;
-    ports_widget_state(&view->ports_board, &app->strings, view->menu_shown, upright_phone, app->phone_ui, SDL_GetTicks());
+    // (Touch or the mouse used last: REMAP and DONE on the board, r2a049.)
+    bool pointer_last = app->input_state.button_guide.driver == ButtonGuideDriver::mouse ||
+                        (app->phone_ui && app->input_state.button_guide.driver == ButtonGuideDriver::none);
+    ports_widget_state(&view->ports_board, &app->strings, view->menu_shown, upright_phone, pointer_last, SDL_GetTicks());
     float game_aspect = game_running(app) ? static_cast<float>(app->session.host->av_info.geometry.aspect_ratio) : 0.0f;
     app->game.dvr.core_aspect = game_aspect;
     dvr_widget_state(&view->dvr, &app->game.dvr, &app->game.rewind, &app->strings, app->phone_ui, game_aspect);

@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "piccolo_text.h"
 #include "pixel_font.h"
@@ -66,6 +67,7 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::start_now:  return piccolo_text(strings, Str::guide_start_now);
     case ButtonGuideWord::skip:       return piccolo_text(strings, Str::guide_skip);
     case ButtonGuideWord::restore:    return piccolo_text(strings, Str::guide_restore);
+    case ButtonGuideWord::move_port:  return piccolo_text(strings, Str::guide_move_port);
     }
     return "";
 }
@@ -242,21 +244,143 @@ static void draw_play(const ButtonGuideBarState* state, float left, float right,
     draw_text(text, -1.0f, right, screen_height, block, background);
 }
 
+// One line of items, right aligned at `right`, its top at `top` (retro pixels).
+static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* items, uint32_t count, float right, float top,
+                       float block, bool background, bool retropad)
+{
+    const RetroUiPalette* palette = retro_ui_palette();
+    float width = line_width(state, items, count, block);
+    float x = std::floor(right - width);
+    if (!background)
+    {
+        draw_background(x, top, width, block);
+    }
+    x += SIDE_GAP;
+    float chip_y = top + std::floor((SIDE_PANEL_GUIDE - CHIP_HEIGHT) * 0.5f);
+    float text_y = (chip_y + 1.0f) * block;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const ButtonGuideItem* item = &items[i];
+        bool lit = item->hold && item->word != ButtonGuideWord::original && item->word != ButtonGuideWord::defaults &&
+                   item->word != ButtonGuideWord::reset && state->held > 0.0f;
+        x += i > 0 ? ITEM_GAP : 0.0f;
+        if (item->glyph != ButtonGuideGlyph::none)
+        {
+            draw_mouse(item->glyph, x, chip_y, block);
+            x += GLYPH_WIDTH + KEY_GAP;
+        }
+        for (uint32_t k = 0; k < item->key_count; k++)
+        {
+            float chip = chip_width(item->keys[k], block);
+            draw_chip(item->keys[k], lit, x, chip_y, chip, block);
+            x += chip + KEY_GAP;
+        }
+        if (lit)
+        {
+            char ring[4] = {};
+            spinner_text(state->held, ring);
+            retro_ui_layer_text(x * block, text_y, ring, palette->check);
+            x += text_width(ring, block) + KEY_GAP;
+        }
+        const char* word = word_text(state->strings, item->word);
+        retro_ui_layer_text(x * block, text_y, word, palette->text);
+        x += text_width(word, block);
+        if (item->hold)
+        {
+            // After the action: "CLOSE (HOLD)", never "HOLD: CLOSE" (Andrés, 2026-12-04).
+            const char* hold = piccolo_text(state->strings, Str::guide_hold);
+            x += KEY_GAP;
+            retro_ui_layer_text(x * block, text_y, hold, palette->text_disabled);
+            x += text_width(hold, block);
+        }
+    }
+    if (retropad && state->retropad)
+    {
+        // Whose letters these are: a pad with no layout yet (Andrés, 2026-12-04).
+        retro_ui_layer_text((x + ITEM_GAP) * block, text_y, piccolo_text(state->strings, Str::guide_retropad),
+                            palette->text_disabled);
+    }
+}
+
+// Upright (a phone held so), a line that doesn't fit takes two, with no
+// short forms (Andrés, r2a046: a rule for the bar everywhere). Returns where
+// the items split (count: one line).
+static uint32_t split_items(const ButtonGuideBarState* state, const ButtonGuideItem* items, uint32_t count, float room,
+                            float block)
+{
+    if (line_width(state, items, count, block) <= room)
+    {
+        return count;
+    }
+    for (uint32_t k = count - 1; k >= 1; k--)
+    {
+        if (line_width(state, items, k, block) <= room && line_width(state, items + k, count - k, block) <= room)
+        {
+            return k;
+        }
+    }
+    return count;
+}
+
+// A note too wide for one line, upright: cut at the space nearest its middle.
+static bool split_note(const char* note, char* first, char* second, size_t size)
+{
+    size_t length = std::strlen(note);
+    size_t best = 0;
+    for (size_t i = 1; i + 1 < length; i++)
+    {
+        bool nearer = best == 0 || (i > length / 2 ? i - length / 2 : length / 2 - i) < (best > length / 2 ? best - length / 2 : length / 2 - best);
+        best = note[i] == ' ' && nearer ? i : best;
+    }
+    if (best == 0 || best >= size || length - best >= size)
+    {
+        return false;
+    }
+    std::memcpy(first, note, best);
+    first[best] = '\0';
+    std::snprintf(second, size, "%s", note + best + 1);
+    return true;
+}
+
 void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
                            float right, float screen_height, bool row)
 {
     bool strip = state->strip && !row;
     if (!state->shown && !strip)
     {
+        retro_ui_set_guide_height(0.0f);
         return;
     }
     float block = static_cast<float>(scale);
     retro_ui_begin_layer("##button_guide", pixel_font, scale, true);
+    bool upright = screen_height > right;
+    ButtonGuideItem items[BUTTON_GUIDE_ITEMS_MAX];
+    uint32_t count = 0;
+    if (state->shown && !state->play)
+    {
+        count = button_guide_items(state->driver, &state->names, state->place, &state->facts, items);
+    }
+    // How many lines: two, upright, for items or a note that don't fit one.
+    uint32_t split = count;
+    char first[96] = {};
+    char second[96] = {};
+    bool note = count == 0 && state->shown && !state->play && state->note[0] != '\0';
+    bool note_split = false;
+    if (upright && note && text_width(state->note, block) + 2.0f * SIDE_GAP > right - left)
+    {
+        note_split = split_note(state->note, first, second, sizeof(first));
+    }
+    if (upright && count > 0)
+    {
+        split = split_items(state, items, count, right - left, block);
+    }
+    float lines = note_split || split < count ? 2.0f : 1.0f;
+    retro_ui_set_guide_height(lines * SIDE_PANEL_GUIDE);
     if (strip)
     {
         // (Down to the last window pixel: the height isn't always a whole number of retro pixels.)
-        float from = screen_height * block - SIDE_PANEL_GUIDE * block;
-        retro_ui_layer_rect(0.0f, from, right * block, SIDE_PANEL_GUIDE * block, retro_ui_palette()->panel_dark | 0xFF000000u);
+        float from = screen_height * block - lines * SIDE_PANEL_GUIDE * block;
+        retro_ui_layer_rect(0.0f, from, right * block, lines * SIDE_PANEL_GUIDE * block, retro_ui_palette()->panel_dark | 0xFF000000u);
     }
     if (state->shown && state->play)
     {
@@ -264,74 +388,32 @@ void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_
         retro_ui_end_layer();
         return;
     }
-    ButtonGuideItem items[BUTTON_GUIDE_ITEMS_MAX];
-    uint32_t count = 0;
-    if (state->shown)
+    if (note)
     {
-        count = button_guide_items(state->driver, &state->names, state->place, &state->facts, items);
+        if (note_split)
+        {
+            draw_text(first, state->note_ring, right, screen_height - SIDE_PANEL_GUIDE, block, row || strip);
+            draw_text(second, -1.0f, right, screen_height, block, row || strip);
+        }
+        else
+        {
+            draw_text(state->note, state->note_ring, right, screen_height, block, row || strip);
+        }
+        retro_ui_end_layer();
+        return;
     }
-    if (count == 0 && state->shown && state->note[0] != '\0')
+    float top = std::floor(screen_height) - SIDE_PANEL_GUIDE;
+    if (split < count)
     {
-        draw_text(state->note, state->note_ring, right, screen_height, block, row || strip);
+        draw_items(state, items, split, right, top - SIDE_PANEL_GUIDE, block, row || strip, false);
+        draw_items(state, items + split, count - split, right, top, block, row || strip, true);
         retro_ui_end_layer();
         return;
     }
     fit(state, items, &count, right - left, block);
     if (count > 0)
     {
-        const RetroUiPalette* palette = retro_ui_palette();
-        float top = std::floor(screen_height) - SIDE_PANEL_GUIDE;
-        float width = line_width(state, items, count, block);
-        float x = std::floor(right - width);
-        if (!row && !strip)
-        {
-            draw_background(x, top, width, block);
-        }
-        x += SIDE_GAP;
-        float chip_y = top + std::floor((SIDE_PANEL_GUIDE - CHIP_HEIGHT) * 0.5f);
-        float text_y = (chip_y + 1.0f) * block;
-        for (uint32_t i = 0; i < count; i++)
-        {
-            const ButtonGuideItem* item = &items[i];
-            bool lit = item->hold && item->word != ButtonGuideWord::original && item->word != ButtonGuideWord::defaults &&
-        item->word != ButtonGuideWord::reset && state->held > 0.0f;
-            x += i > 0 ? ITEM_GAP : 0.0f;
-            if (item->glyph != ButtonGuideGlyph::none)
-            {
-                draw_mouse(item->glyph, x, chip_y, block);
-                x += GLYPH_WIDTH + KEY_GAP;
-            }
-            for (uint32_t k = 0; k < item->key_count; k++)
-            {
-                float chip = chip_width(item->keys[k], block);
-                draw_chip(item->keys[k], lit, x, chip_y, chip, block);
-                x += chip + KEY_GAP;
-            }
-            if (lit)
-            {
-                char ring[4] = {};
-                spinner_text(state->held, ring);
-                retro_ui_layer_text(x * block, text_y, ring, palette->check);
-                x += text_width(ring, block) + KEY_GAP;
-            }
-            const char* word = word_text(state->strings, item->word);
-            retro_ui_layer_text(x * block, text_y, word, palette->text);
-            x += text_width(word, block);
-            if (item->hold)
-            {
-                // After the action: "CLOSE (HOLD)", never "HOLD: CLOSE" (Andrés, 2026-12-04).
-                const char* hold = piccolo_text(state->strings, Str::guide_hold);
-                x += KEY_GAP;
-                retro_ui_layer_text(x * block, text_y, hold, palette->text_disabled);
-                x += text_width(hold, block);
-            }
-        }
-        if (state->retropad)
-        {
-            // Whose letters these are: a pad with no layout yet (Andrés, 2026-12-04).
-            retro_ui_layer_text((x + ITEM_GAP) * block, text_y, piccolo_text(state->strings, Str::guide_retropad),
-                                palette->text_disabled);
-        }
+        draw_items(state, items, count, right, top, block, row || strip, true);
     }
     retro_ui_end_layer();
 }

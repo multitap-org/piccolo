@@ -899,6 +899,21 @@ static bool app_startup(App* app, const AppOptions* options)
             debug_preview_show(&app->debug.debug_previews, DebugPreview::quick_menu);
             found = true;
         }
+        // PORT MANAGER, with a pad's line or (ports_touch) as after a tap.
+        if (SDL_strcasecmp("ports", debug_preview) == 0 || SDL_strcasecmp("ports_touch", debug_preview) == 0)
+        {
+            found = true;
+            if (app->input.controllers.size() > 0 && input_controller_port(&app->input, 0) == INPUT_NO_PORT)
+            {
+                input_join(&app->input, 0);
+            }
+            app->debug.guide_preview = SDL_strcasecmp("ports", debug_preview) == 0 ? ButtonGuidePreview::xbox : ButtonGuidePreview::none;
+            if (SDL_strcasecmp("ports_touch", debug_preview) == 0)
+            {
+                app->input_state.button_guide.driver = ButtonGuideDriver::mouse;
+            }
+            app_open_widget(app, UiLayer::ports);
+        }
         // The remapper's pages (a game given with --game for EDIT MAPPING and the creators).
         const char* remapper_names[] = {"remapper", "remapper_intro", "remapper_edit", "remapper_turbo", "remapper_combos",
                                         "remapper_combo", "remapper_macro", "remapper_macros",

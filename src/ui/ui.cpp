@@ -145,7 +145,9 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     windows->quick->panel.touch_guide = view->guide.strip;
     windows->previews->quick.panel.touch_guide = view->guide.strip;
     bool strip = view->guide.strip && quick_menu_drawn(view, windows) == nullptr;
-    retro_ui_set_bottom_reserved(strip ? SIDE_PANEL_GUIDE * static_cast<float>(scale) : 0.0f);
+    // (Two lines upright when one doesn't fit: the height the guide had last frame.)
+    float guide_lines = retro_ui_guide_height() > SIDE_PANEL_GUIDE ? retro_ui_guide_height() : SIDE_PANEL_GUIDE;
+    retro_ui_set_bottom_reserved(strip ? guide_lines * static_cast<float>(scale) : 0.0f);
     draw_game(view);   // background, behind everything
     if (view->game_alone)
     {

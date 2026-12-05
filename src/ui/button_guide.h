@@ -109,6 +109,7 @@ enum class ButtonGuideWord
     start_now,  // REMAP ALL's INTRO
     skip,       // a step: UNCHANGED, on
     restore,    // a step: the button's default (DEFAULT)
+    move_port,  // PORT MANAGER: LEFT / RIGHT move the controller to another port
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -150,6 +151,9 @@ struct ButtonGuideItem
 };
 
 constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 5;
+
+// The D-pad's left and right as one key (PORT MANAGER's MOVE TO ANOTHER PORT): the pixel font's triangles.
+constexpr const char* BUTTON_GUIDE_LEFT_RIGHT = "\xE2\x97\x80\xE2\x96\xB6";
 
 // The line's items, in order; how many.
 uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* names, ButtonGuidePlace place,

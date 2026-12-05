@@ -113,6 +113,10 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
     {
         return 0;
     }
+    if (driver == ButtonGuideDriver::mouse && place == ButtonGuidePlace::ports)
+    {
+        return 0;   // a finger or the mouse: the note says where to tap (r2a046)
+    }
     if (driver == ButtonGuideDriver::mouse)
     {
         add_glyph(items, &count, ButtonGuideGlyph::mouse_left, ButtonGuideWord::select);
@@ -203,6 +207,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         // PORT MANAGER: a pad's CANCEL held closes it (Escape at once), and
         // REMAP's button held opens the remapper's wizard for that controller
         // (Andrés, 2026-12-04: the same line on every platform).
+        add_key(items, &count, BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::move_port, false);   // (r2a045)
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
         if (facts->remap)
         {

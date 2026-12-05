@@ -1,5 +1,7 @@
 #include "ports_widget.h"
 
+#include "retro_ui.h"
+
 #include "input_devices.h"
 #include "piccolo_text.h"
 
@@ -301,7 +303,8 @@ static PortsViewText view_text(const Localization* strings)
     text.out = piccolo_text(strings, Str::ports_out);
     text.title = piccolo_text(strings, Str::ports_title);
     text.done = piccolo_text(strings, Str::ports_done);
-    text.help = piccolo_text(strings, Str::ports_help);
+    text.help = "";   // (the button guide's line says the keys, or where to tap)
+    text.remap = piccolo_text(strings, Str::ports_remap);
     text.move_here = piccolo_text(strings, Str::ports_move_here);
     return text;
 }
@@ -313,8 +316,6 @@ void ports_widget_state(PortsWidgetState* state, const Localization* strings, bo
     state->menu_shown = menu_shown;
     state->rows = rows;
     state->touch = touch;
-    state->touch_pick_help = piccolo_text(strings, Str::ports_tap_device);
-    state->touch_port_help = piccolo_text(strings, Str::ports_tap_new_port);
     state->now_ms = now_ms;
 }
 
@@ -337,16 +338,14 @@ void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state,
     }
     PortsViewBoardInput clicks;
     widget->view.rows = state->rows;
-    PortsViewText text = state->text;
-    if (state->touch)
-    {
-        text.help = widget->view.has_pick ? state->touch_port_help : state->touch_pick_help;
-    }
-    ports_view_draw_board(&widget->view, pixel_font, scale, &text, state->now_ms, &clicks);
+    widget->view.touch = state->touch;
+    widget->view.bottom_room = retro_ui_guide_height();   // the button guide's line stays uncovered (r2a041)
+    ports_view_draw_board(&widget->view, pixel_font, scale, &state->text, state->now_ms, &clicks);
     action->move = clicks.move;
     action->key = clicks.key;
     action->port = clicks.port;
     action->done = clicks.done;
+    action->remap = clicks.remap;
 }
 
 // ---------------------------------------------------------------------------
@@ -658,6 +657,11 @@ void ports_widget_apply(PortsWidget* widget, const PortsWidgetAction* action, In
     {
         staged_fit(widget, input);
         stage_to(widget, action->key, action->port);   // (happens when DEVICES closes)
+    }
+    if (action->remap && action->key < input->controllers.size() &&
+        staged_port(widget, input, action->key) != INPUT_NO_PORT)
+    {
+        widget->wizard_controller = static_cast<int32_t>(action->key);   // as START held does
     }
     if (action->done)
     {

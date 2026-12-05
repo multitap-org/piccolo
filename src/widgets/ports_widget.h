@@ -81,11 +81,9 @@ struct PortsWidgetState
     bool          menu_shown = false;   // the tabs peek
     bool          front = false;        // the tabs over every window (the phone's HOME covers the screen)
     bool          rows = false;         // the phone held upright: DEVICES has a row per port
-    // The phone UI: DEVICES is tapped, so its help line is piccoletto's
-    // (TAP A DEVICE TO MOVE IT, then TAP ITS NEW PORT), not the gamepad's.
+    // Touch or the mouse was used last: REMAP and DONE in the board's title
+    // bar (r2a049); what to tap is the button guide's note (r2a046).
     bool          touch = false;
-    const char*   touch_pick_help = "";   // nothing picked
-    const char*   touch_port_help = "";   // a device picked
     uint64_t      now_ms = 0;
 };
 
@@ -96,10 +94,11 @@ struct PortsWidgetAction
     uint32_t key = 0;
     int32_t  port = -1;
     bool     done = false;   // DONE: closes it
+    bool     remap = false;  // REMAP (touch): the remapper for controller `key`
 };
 
 // `rows`: the phone UI held upright (the board's ports under each other);
-// `touch`: the phone UI (the touch help lines).
+// `touch`: touch or the mouse used last (REMAP and DONE on the board).
 void ports_widget_state(PortsWidgetState* state, const Localization* strings, bool menu_shown, bool rows, bool touch,
                         uint64_t now_ms);
 

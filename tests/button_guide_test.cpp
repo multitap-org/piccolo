@@ -103,16 +103,20 @@ static void test_items()
     ButtonGuideFacts ports_game;
     ports_game.remap = true;
     count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_game, items);
-    check(count == 2 && items[0].word == ButtonGuideWord::close && items[0].hold && std::strcmp(items[0].keys[0], "B") == 0,
+    check(count == 3 && items[0].word == ButtonGuideWord::move_port && std::strcmp(items[0].keys[0], BUTTON_GUIDE_LEFT_RIGHT) == 0,
+          "ports: LEFT / RIGHT: MOVE TO ANOTHER PORT first");
+    check(items[1].word == ButtonGuideWord::close && items[1].hold && std::strcmp(items[1].keys[0], "B") == 0,
           "ports: CANCEL held closes");
-    check(items[1].word == ButtonGuideWord::remap && items[1].hold && std::strcmp(items[1].keys[0], "START") == 0,
+    check(items[2].word == ButtonGuideWord::remap && items[2].hold && std::strcmp(items[2].keys[0], "START") == 0,
           "ports: REMAP's button held: REMAP (HOLD)");
     ButtonGuideFacts ports_menu;
     count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_menu, items);
-    check(count == 1, "ports: no game, no REMAP");
+    check(count == 2, "ports: no game, no REMAP");
     ButtonGuideNames esc = names("ENTER", "ESC", "PG UP", "PG DN");
     count = button_guide_items(ButtonGuideDriver::keyboard, &esc, ButtonGuidePlace::ports, &ports_game, items);
-    check(count == 1 && !items[0].hold, "ports: the keyboard: ESC closes at once, no REMAP key");
+    check(count == 2 && !items[1].hold, "ports: the keyboard: MOVE, ESC closes at once, no REMAP key");
+    count = button_guide_items(ButtonGuideDriver::mouse, &esc, ButtonGuidePlace::ports, &ports_game, items);
+    check(count == 0, "ports: a finger or the mouse: no items (the note says where to tap)");
     // MAP CONTROLLER taking inputs: a pad gets no items (the line's note
     // explains), the keyboard OK and CLOSE at once.
     ButtonGuideFacts map_facts;
