@@ -29,12 +29,25 @@
 // shows what is happening instead of folders (CONNECT grey with CHECK AGAIN
 // when its last word was no FILE TRANSFER).
 //
-// One pane has the focus (its name lit; a click in it, or Tab): COPY and MOVE
+// One pane has the focus (its name lit; a click in it, or ACCEPT on one of
+// its entries): COPY and MOVE
 // go from it to the other pane (their arrows point there), RENAME (F2),
 // DELETE (Delete) and NEW FOLDER act in it. Ctrl + click adds a file to the
 // pick, Shift + click picks a range; Ctrl + click on a folder picks it
-// (RENAME, DELETE) instead of opening it. On a gamepad, Y marks or unmarks
-// the file or folder with the focus (A still opens a folder). A button that can't act is grey.
+// (RENAME, DELETE) instead of opening it. A button that can't act is grey.
+//
+// A phone, the X1 and small screens show one list at a time instead
+// (file_manager_layout.h): a switch on top (THIS PICCOLO / the other side; L
+// and R on a gamepad), the folders and files in one list of big rows, and
+// under it COPY, MOVE and ACTIONS. A tap (or ACCEPT) on a file marks it or
+// unmarks it; on a folder it opens it.
+//
+// The gamepad, in both layouts (Andrés, 2026-12-04; ui_mode.h): ACCEPT opens
+// a folder or marks a file (the mouse's click still picks one alone);
+// CANCEL, a tap, goes up a folder, held it closes; ALTERNATE opens ACTIONS,
+// a menu with every action and the two checkboxes (with nothing marked, the
+// entry with the focus is marked first); RESET unmarks this side, held both;
+// L / R pick the side (one list). Escape and Android BACK close at once.
 // DELETE asks first in its own window (every file that goes, on which
 // device; NO is the default); RENAME and NEW FOLDER ask for the name in a
 // window of their own, with what's wrong with it on a line under the field.
@@ -116,6 +129,10 @@ struct FileManagerWindow
     // CHECK AGAIN: connected to the picked piccolo only to read what it
     // gives us now; disconnected at once if it's still no FILE TRANSFER.
     bool      checking = false;
+    // ACTIONS: the menu with every action (ALTERNATE, the ACTIONS button).
+    bool      actions_open = false;
+    // Drawn as one list last frame (file_manager_layout_for): the help says L / R then.
+    bool      one_list = false;
 };
 
 struct FileManagerWindowState
@@ -124,7 +141,8 @@ struct FileManagerWindowState
     const NetShareLinkStatus* link = nullptr;   // our connection to another piccolo (nullptr: none)
     const ShareTransferLine*  line = nullptr;
     bool                      connected = false;   // ready, FILE TRANSFER granted: the other piccolo can show
-    bool                      mark = false;        // Y on a gamepad: the entry with the focus is marked or unmarked
+    bool                      alternate = false;   // ALTERNATE pressed: ACTIONS opens (marking the focus' entry first)
+    bool                      by_keys = false;     // a gamepad or the keyboard drives: ACCEPT on a file marks it
 };
 
 enum class FileManagerWindowPress
@@ -178,7 +196,7 @@ struct FileManagerWindowAction
     bool                        rename = false;          // RENAME (or F2): its window opens
     bool                        remove = false;          // DELETE (or Delete): its question opens
     bool                        new_folder = false;      // NEW FOLDER: its window opens
-    bool                        switch_focus = false;    // Tab
+    bool                        switch_focus = false;    // the other side (the one list's switch, L/R)
     bool                        name_ok = false;         // the name window's OK (or Enter)
     bool                        name_cancel = false;     // ...CANCEL (or Escape)
     bool                        delete_yes = false;      // DELETE's YES
@@ -186,6 +204,8 @@ struct FileManagerWindowAction
     ShareAnswer                 answer = ShareAnswer::none;   // REPLACE, SKIP... to the conflict in front
     bool                        mirror_folders_set = false;   // MIRROR FOLDER STRUCTURE clicked: the setting
     bool                        mirror_folders = true;        // becomes this (app_ui.cpp writes it, global)
+    bool                        actions_open = false;         // ACTIONS opens
+    bool                        actions_close = false;        // ...closes (something in it was pressed, or Escape)
 };
 
 // What app_ui.cpp does itself after file_manager_window_apply.
@@ -196,9 +216,11 @@ enum class FileManagerWindowRequest
     pair_internet,   // open TOOLS > PAIR across the internet
 };
 
-// `mark`: Y was pressed on a gamepad this frame (app_input.cpp).
+// `alternate`: ALTERNATE was pressed this frame (app_input.cpp); `by_keys`: a
+// gamepad or the keyboard drives the menus (the button guide's driver).
 void file_manager_window_state(FileManagerWindowState* state, const Localization* strings,
-                               const NetShareLinkStatus* link, const ShareTransferLine* line, bool mark);
+                               const NetShareLinkStatus* link, const ShareTransferLine* line, bool alternate,
+                               bool by_keys);
 void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* browser,
                               const FileManagerWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                               FileManagerWindowAction* action);
@@ -207,6 +229,13 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
 // the other one's name). Also drawn alone as a preview (MENU > DEBUG).
 void file_manager_window_draw_delete(const ShareBrowser* browser, const char* device, const Localization* strings,
                                      FileManagerWindowAction* action);
+// ACTIONS for `window->actions_open`: COPY TO and MOVE TO the other side
+// (`other`: its name), RENAME, DELETE, NEW FOLDER, WITH ITS SAVE AND N
+// STATES, MIRROR FOLDER STRUCTURE, DISCONNECT (`connected`). Also drawn alone
+// as a preview (MENU > DEBUG).
+void file_manager_window_draw_actions(FileManagerWindow* window, const ShareBrowser* browser, const char* other,
+                                      bool right_shown, bool connected, const Localization* strings,
+                                      FileManagerWindowAction* action);
 // RENAME / NEW FOLDER's window for `window->name_mode`, in `window->name`.
 // Also drawn alone as a preview.
 void file_manager_window_draw_name(FileManagerWindow* window, const ShareBrowser* browser,

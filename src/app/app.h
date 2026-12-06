@@ -12,12 +12,14 @@
 #include "app_paths.h"
 #include "app_shell.h"
 #include "continue_panel.h"
+#include "continue_window.h"
 #include "core_session.h"
 #include "input_bindings.h"
 #include "libretro.h"
 #include "localization.h"
 #include "net_service.h"
 #include "piccolo_settings.h"
+#include "ui_size_labels.h"
 #include "piccolo_window.h"
 #include "retro_ui_font.h"
 #include "settings.h"
@@ -48,10 +50,14 @@ struct App
     bool     link_handed_over = false;   // the copy already running took this launch's link: nothing else was made
     bool     shell_tried = false;        // app_shell_create was called (it may have failed half way)
     bool     started = false;            // the whole startup ran
+    bool     testing = false;            // --testing: the testing aids are on (F12: the next theme)
+    uint64_t startup_began_ns = 0;       // app_startup's start, for the log's "Start: first frame"
+    bool     first_frame_logged = false;
     PiccoloWindow window = {};   // Display settings applied to the window
     bool window_focused     = true;
     RetroUiFont* pixel_font = nullptr;   // piccolo's pixel font, as the GUI toolkit holds it (ui_toolkit_start)
     int32_t ui_scale   = 1;         // window pixels per retro pixel
+    UiSizeLabels ui_size_labels;    // UI SIZE's choices by the scale each gives now (main.cpp, every frame)
     float   ui_display_width  = 0.0f;   // the screen's size last frame (a turn changes it)
     float   ui_display_height = 0.0f;
     Localization strings = {};   // UI text (piccolo_text.h)
@@ -78,6 +84,7 @@ struct App
     bool        phone_ui = PICCOLO_MOBILE;
 
     ContinuePanel continue_panel;     // the CONTINUE card: the last game closed (continue_panel.h)
+    ContinueWindow continue_window;   // ...the desktop shows it in this window (continue_window.h)
 
     // Each file's own state, defined in its header.
     AppFiles         files;

@@ -13,26 +13,35 @@
 //     opening it closes the QUICK MENU) and the game stops while it's open
 //     (its own logic, not a pause cause). Drawn with retroui's dvr_view: the
 //     game shrinks into the space above the strip.
-//     No navigation: every button acts at once. BACK TO NOW keeps only its
-//     own button (A / Escape, or clicked) since UP / DOWN switch lanes.
-//       UP / DOWN      two lanes (Andrés, 2026-11-22, "Timelines: two for
-//                      now"): PLAY FROM HERE keeps the future it leaves as
-//                      the kept lane (a history of its own, as big as the
-//                      recorded one), drawn above; UP goes to it, DOWN back
-//                      to the recorded lane, at the same frame (or the
-//                      lane's newest). PLAY FROM HERE on the kept lane plays
-//                      on there and keeps the other one instead.
-//       LEFT / RIGHT   SCRUB: plays that way at 1x (back: silent), until
-//                      the other way, Y or an end; held, 2x while held.
-//                      SNAPSHOTS: a snapshot; held, one a second
+//     No navigation: every button acts by itself.
+//       UP / DOWN      CURRENT (what is being played) and PREVIOUS (what
+//                      was left once, one backup; Andrés, 2026-12-03). FORK
+//                      FROM HERE on CURRENT: the future it leaves becomes
+//                      PREVIOUS, and if there already is one it asks first,
+//                      since that one is lost. On PREVIOUS: the two swap, and
+//                      what came after it there goes, without a question. UP
+//                      goes to PREVIOUS, DOWN to CURRENT, at the same frame
+//                      (or its newest), only to look. Only the one the cursor
+//                      is on is drawn, with a stub where the other leaves it.
+//       LEFT / RIGHT   CONTINUOUS: plays that way at 1x (back: silent), until
+//                      the other way, WATCH REPLAY or an end; held, 2x while
+//                      held. SNAPSHOTS: a snapshot; held, one a second
 //                      (Andrés, 2026-11-22)
-//       L / R          5 s (SCRUB) or a snapshot (INTERFACE's PAGE LEFT / RIGHT)
-//       B (accept)     PLAY FROM HERE: play on from the cursor
-//       Y (menu)       WATCH = RIGHT; while it plays either way, pauses
-//                      (keyboard: Space)
-//       A (back)       BACK TO NOW (the game as it was), and Escape
+//       L / R          5 s (CONTINUOUS) or a snapshot (INTERFACE's PAGE LEFT / RIGHT)
+//       B (accept)     held 1 s, FORK FROM HERE: play on from the cursor
+//       Y (menu)       held 1 s, WATCH REPLAY: from the start of what's
+//                      recorded, playing; while it plays, either way, a
+//                      press pauses (keyboard: Space; Andrés, 2026-12-03)
+//       A (back)       held 1 s, RESUME GAME: the game as it was. The
+//                      keyboard's back (Escape) at once, without a hold
+//                      (Andrés, 2026-12-03)
 //     (The RetroPad's names for INTERFACE's default buttons: the bottom,
 //     left and right face buttons and the shoulders.)
+//     The holds (WATCH REPLAY and the two ways out) are held by the mouse or a finger too, and their key
+//     fills meanwhile (Andrés, 2026-12-02: "asi es menos probable que se haga
+//     fork o resume por error"). The time isn't a setting.
+//     Times are counted from NOW, the game's moment when the DVR opened, on
+//     both: PREVIOUS's future past it reads +0:05.
 //     A move that can't go further (the oldest or newest frame) lands on
 //     the end and the selected thumbnail bounces, its border blinking.
 //     Each action is logged (what it did to the cursor).
@@ -40,14 +49,19 @@
 //     gamepad used last (its profile's, layout's or SDL's names: A / X / B
 //     LB RB on an Xbox pad, ✕ □ ○ L1 R1 on a PlayStation one), or the
 //     keyboard's keys when it was used last (dvr_widget_name_keys).
-//   - HUD (no input, never pauses): the PLAY state icon after PLAY FROM
-//     HERE (state_widget), or a notification card saying why it didn't open.
+//   - REWIND, the hotkey (held, Andrés 2026-12-02): rewinds as LEFT does in
+//     the DVR, over the whole screen with no strip; let go, the game plays on
+//     from there and what was rewound is gone (PREVIOUS stays as it is).
+//     Nothing rewound: the DVR opens
+//     (dvr_widget_rewind).
+//   - HUD (no input, never pauses): the PLAY state icon after FORK FROM
+//     HERE (state_widget), REWINDING while the hotkey rewinds, or a notification card saying why it didn't open.
 //
 // Split like every window: dvr_widget_prepare builds the strip's view from
 // the history and dvr_widget_state fills its words (no GUI), dvr_widget_draw
 // draws it and records what was clicked / tapped (and Space), and
 // dvr_widget_apply acts on it (no GUI): the history's seek, play, watch,
-// lane, BACK TO NOW. PLAY FROM HERE is reported to the app (the time it
+// timeline, the holds. FORK FROM HERE is reported to the app (the time it
 // happened, for the PLAY state icon and the screen effects).
 //
 // Kept behind these calls on purpose: the app's UI state is being reworked
@@ -58,6 +72,7 @@
 
 #include "core_rewind.h"
 #include "dvr_view.h"
+#include "retro_ui_controls.h"
 #include "video_texture.h"
 
 struct AppShell;
@@ -71,6 +86,15 @@ struct InputSystem;
 struct Localization;
 struct Settings;
 
+// What holds: a gamepad's or the keyboard's INTERFACE action, the mouse or a
+// finger, or the keyboard's Space (not an action of the router).
+enum class DvrHoldBy : uint8_t
+{
+    buttons,
+    pointer,
+    space,
+};
+
 struct DvrWidget
 {
     bool       open = false;
@@ -81,20 +105,21 @@ struct DvrWidget
 
     // The strip.
     DvrView               view;
-    std::vector<uint64_t> previews;   // frames with a thumbnail (every 5 s in SCRUB, every snapshot); built at open
+    std::vector<uint64_t> previews;   // frames with a thumbnail (every 5 s in CONTINUOUS, every snapshot); built at open
     uint64_t              preview_frames = 1;   // frames between two previews
     VideoTexture          thumbs[DVR_VIEW_MAX_THUMBS];
     uint64_t              thumb_frame[DVR_VIEW_MAX_THUMBS] = {};   // the preview each holds
-    bool                  thumb_kept[DVR_VIEW_MAX_THUMBS] = {};    // made on the kept lane (frames before the fork: both)
+    bool                  thumb_kept[DVR_VIEW_MAX_THUMBS] = {};    // made on PREVIOUS (frames before the fork: both)
     bool                  thumb_used[DVR_VIEW_MAX_THUMBS] = {};
 
-    // LEFT / RIGHT: the last one pressed and since when (SCRUB: 2x while
+    // LEFT / RIGHT: the last one pressed and since when (CONTINUOUS: 2x while
     // held; SNAPSHOTS: the next repeat).
     int32_t  held_direction = 0;
     uint64_t held_since_ms  = 0;
     uint64_t next_step_ms   = 0;
+    uint64_t start_since_ms = 0;   // L held since (0: not): held, to the start
 
-    // SCRUB: which way it plays (-1 back, 0 still, 1 forward). Forward at 1x
+    // CONTINUOUS: which way it plays (-1 back, 0 still, 1 forward). Forward at 1x
     // is the history's own playback (heard); back and 2x step through the
     // states, `play_frames` keeping the part of a frame that's due.
     int32_t  play_direction = 0;
@@ -107,12 +132,32 @@ struct DvrWidget
     // The gamepad used last in the interface (a controller index, -1 none
     // yet: port 1's first gamepad), whose buttons the hints name.
     int32_t gamepad = -1;
-    // The hints' control names (dvr_widget_name_keys): PLAY FROM HERE,
-    // WATCH, BACK TO NOW and the jumps' pair. "" = the RetroPad's.
+    // What is being held (WATCH REPLAY or a way out; none: nothing), since
+    // when and by what.
+    DvrViewAction hold = DvrViewAction::none;
+    uint64_t      hold_since_ms = 0;
+    DvrHoldBy     hold_by = DvrHoldBy::buttons;
+    bool          pointer_spent = false;   // the mouse's press already paused: not a hold of WATCH REPLAY too
+
+    // FORK FROM HERE would lose PREVIOUS: the question is up. The DVR takes no
+    // buttons meanwhile.
+    bool asking = false;
+
+    // REWIND held: the history is open with no strip (`open` is false).
+    bool rewinding = false;
+    bool rewound   = false;   // it moved
+    bool rewind_held = false; // the hotkey is down since a press already handled
+
+    // The hints' control names (dvr_widget_name_keys): FORK FROM HERE,
+    // WATCH REPLAY, RESUME GAME and the jumps' pair. "" = the RetroPad's.
     char key_accept[32] = {};
     char key_watch[32]  = {};
     char key_back[32]   = {};
     char key_pages[64]  = {};
+    // Which face button each of those is (a gamepad's; none on the keyboard).
+    DvrViewFace face_accept = DvrViewFace::none;
+    DvrViewFace face_watch  = DvrViewFace::none;
+    DvrViewFace face_back   = DvrViewFace::none;
 
     // A move hit an end of the history: the selected thumbnail bounces.
     int32_t  bump_direction = 0;   // -1 the oldest, 1 the newest
@@ -126,27 +171,51 @@ struct DvrWidget
     char     hud[96] = {};
     uint64_t hud_since_ms = 0;
 
-    // The phone's strip held by a finger (dvr_view_draw_phone): SCRUB moves
+    // The phone's strip held by a finger (dvr_view_draw_phone): CONTINUOUS moves
     // faster the further it is from where it went down; SNAPSHOTS moves a
     // snapshot per picture it slides.
     bool     dragging = false;
     uint64_t drag_last_ms = 0;
-    double   drag_frames = 0.0;   // SCRUB: the part of a frame due; SNAPSHOTS: of a picture
+    double   drag_frames = 0.0;   // CONTINUOUS: the part of a frame due; SNAPSHOTS: of a picture
 
     char readout[16] = {};
-    char kept[32]    = {};
-    char mode[48]    = {};
+    char recorded[48] = {};
+    char mode[48]     = {};
+    char resume_key[48] = {};    // "HOLD A"
+    char fork_key[48]   = {};    // "HOLD B"
+    char hold_fork[96]   = {};   // the strip's touch buttons: "HOLD: FORK FROM HERE"
+    char hold_resume[96] = {};
+    char hold_watch[96]  = {};
+    char watch_key[48]   = {};   // "HOLD X"
+    char speed_key[48]   = {};   // "HOLD ◀ ▶" (the LEGEND)
+    // The LEGEND's keys with "(HOLD)" split off: the chip's text, then the
+    // note after it (dvr_widget_fill, split_note). Speed, watch, fork, resume.
+    char legend_keys[4][48] = {};
 };
 
 // Opens the GUI. False (and the HUD says why) if there's nothing to go back to.
 bool dvr_widget_open(DvrWidget* widget, CoreRewind* rewind, const Localization* strings, uint64_t now_ms);
-// BACK TO NOW: closes, the game as it was.
+// RESUME GAME: closes, the game as it was.
 void dvr_widget_close(DvrWidget* widget, CoreRewind* rewind);
 
 // Every frame, after input_update: the gamepads' and keyboard's actions
 // while open (and, open or not, which gamepad was used last). Returns when
-// PLAY FROM HERE happened this frame (0: it did not).
+// FORK FROM HERE happened this frame (0: it did not).
 uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFrame* frame, uint64_t now_ms);
+
+// REWIND, every frame before the hotkeys act: `held` is the hotkey (false
+// when anything but the game has the input). Only while the DVR is closed.
+enum class DvrRewind : uint8_t
+{
+    none,
+    rewinding,   // held
+    played_on,   // let go: the game plays on from where it got (*played_from_ms)
+    show_dvr,    // let go without having rewound anything: the DVR should open (or say why it can't)
+};
+DvrRewind dvr_widget_rewind(DvrWidget* widget, CoreRewind* rewind, bool held, uint64_t now_ms, uint64_t* played_from_ms);
+
+// The question's CANCEL (a held SELECT: the app closes what's on top).
+void dvr_widget_cancel_question(DvrWidget* widget);
 
 // While open, before dvr_widget_prepare: names the hints' controls from the
 // INTERFACE bindings of the gamepad used last, or the keyboard's.
@@ -162,14 +231,20 @@ float dvr_widget_strip_height(const DvrWidget* widget, const CoreRewind* rewind,
 
 // Every frame before dvr_widget_state: the GUI follows the history (closed
 // when the game stopped) and, while open, the strip's view is built from the
-// cursor. `touch`: the hints are buttons, with arrows for the steps.
-void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Localization* strings, bool touch, uint64_t now_ms);
+// cursor. `touch_screen`: there is one; `by_buttons`: a
+// gamepad or the keyboard drives (the button guide's driver), not a finger.
+// By touch the strip's hints are buttons and the phone's LEGEND has no keys;
+// by buttons both name the controls.
+void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Localization* strings, bool touch_screen, bool by_buttons,
+                        uint64_t now_ms);
 
 // What the strip shows besides its view (the widget's own, from prepare).
 struct DvrWidgetState
 {
-    DvrViewText text;   // title, mode, kept, readout, BACK TO NOW, the lane, the phone's buttons
+    DvrViewText text;   // the header's words, the phone's buttons
     bool  phone = false;          // the phone UI: dvr_view_draw_phone, at the touch scale
+    const Localization* strings = nullptr;
+    bool asking = false;          // the question FORK FROM HERE asks is up
     float game_aspect = 4.0f / 3.0f;   // the game's picture (the phone's layout leaves it room)
 };
 
@@ -177,8 +252,12 @@ struct DvrWidgetState
 struct DvrWidgetAction
 {
     DvrViewAction press = DvrViewAction::none;
+    RetroUiAnswer answer = RetroUiAnswer::none;   // the question's
+    DvrViewAction held  = DvrViewAction::none;   // a way out held by the mouse or a finger
     int32_t       clicked = -1;      // a thumbnail clicked (-1 none): the cursor goes there
-    bool          keyboard = false;  // Space was WATCH: the hints name the keyboard's keys
+    bool          space_pressed = false;   // Space: WATCH REPLAY, PAUSE
+    bool          space_down = false;
+    bool          keyboard = false;  // Space was used: the hints name the keyboard's keys
     bool          dragging = false;  // the phone's strip held (dvr_view_draw_phone's)
     float         drag_from = 0.0f;
     float         drag_moved = 0.0f;
@@ -193,18 +272,22 @@ void dvr_widget_state(DvrWidgetState* state, const DvrWidget* widget, const Core
 bool dvr_widget_phone_game_area(const DvrWidget* widget, const CoreRewind* rewind, float screen_width, float screen_height, int32_t scale,
                                 float game_aspect, float* width, float* height);
 
+// The question FORK FROM HERE asks before it loses PREVIOUS
+// (MENU > DEBUG shows it too).
+RetroUiAnswer dvr_widget_draw_question(const Localization* strings, RetroUiFont* pixel_font, int32_t scale);
+
 // The strip, above every window.
 void dvr_widget_draw(DvrWidget* widget, const DvrWidgetState* state, RetroUiFont* pixel_font, int32_t scale,
                      DvrWidgetAction* action);
 
-// A click / tap: as the buttons do. Returns when PLAY FROM HERE happened (0: it did not).
+// A click / tap: as the buttons do. Returns when FORK FROM HERE happened (0: it did not).
 uint64_t dvr_widget_apply(DvrWidget* widget, CoreRewind* rewind, const DvrWidgetAction* action, uint64_t now_ms);
 
 // Why it didn't open, as a notification card for a few seconds (hud_view).
 void dvr_widget_add_hud(const DvrWidget* widget, HudStack* stack, uint64_t now_ms);
 
-// For SETTINGS > GENERAL: AUTO measuring, or no savestates ("" = nothing; the
-// mode in use is the caller's CURRENT MODE).
+// For SETTINGS > GENERAL: AUTO measuring, or no savestates ("" = nothing: the
+// mode in use is the caller's).
 void dvr_widget_note(const CoreRewind* rewind, const Localization* strings, char* out, size_t out_size);
 
 // Frees the thumbnails (the history goes with the game: core_session_stop).

@@ -53,9 +53,8 @@ void set_status(App* app, const char* text)
 }
 
 // What the core session reports after an action (a state saved, a game
-// started): its failures always; its successes only when `announce` (Andrés,
-// testing round 3: a hotkey or another device's action, where no menu shows
-// what happened).
+// started): its failures always; its successes only when `announce` (a state
+// saved or loaded, from anywhere; not a game that starts, which is seen).
 const char* session_message(App* app)
 {
     Str id = {};
@@ -144,6 +143,7 @@ void app_game_ended(App* app)
     drop_undos(app);
     remove_running_marker(app);   // a proper end
     update_settings_context(app);
+    remapper_forget_places(&app->input_state.remapper);   // (where the remapper was: for this game only)
     ui_game_stopped(&app->ui);
     ui_follow_changes(app);
 }
@@ -364,11 +364,58 @@ void close_game(App* app)
     }
 }
 
+// --- MEASURE AGAIN ----------------------------------------------------------
+
+bool rewind_measure_possible(const App* app)
+{
+    CoreRewindState state = app->game.rewind.state;
+    return game_running(app) && app->game.rewind.settings.mode == RewindMode::automatic &&
+           (state == CoreRewindState::scrub || state == CoreRewindState::snapshots || state == CoreRewindState::measuring);
+}
+
+bool rewind_measuring(const App* app)
+{
+    return app->game.measure_until_ms != 0;
+}
+
+void rewind_measure_start(App* app)
+{
+    if (!rewind_measure_possible(app) || rewind_measuring(app))
+    {
+        return;
+    }
+    settings_reset(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN);
+    save_settings(app);
+    rewind_setup_start(&app->game.rewind, &app->session, &app->settings);   // a new history, measured
+    if (app->game.rewind.state != CoreRewindState::measuring)
+    {
+        return;   // a core AUTO never measures (its states aren't whole)
+    }
+    cancel_grabs(app);
+    app->game.measure_until_ms = SDL_GetTicks() + REWIND_MEASURE_MS;
+    SDL_Log("Rewind: MEASURE AGAIN");
+}
+
+void rewind_measure_update(App* app)
+{
+    if (!rewind_measuring(app))
+    {
+        return;
+    }
+    if (SDL_GetTicks() < app->game.measure_until_ms && game_running(app) && !app->game.android_background)
+    {
+        return;
+    }
+    app->game.measure_until_ms = 0;
+    release_input(app);   // what's held now doesn't press anything in the menu that comes back
+    SDL_Log("Rewind: MEASURE AGAIN is over%s", app->game.rewind.state == CoreRewindState::measuring ? ", not decided yet" : "");
+}
+
 // TOOLS > GAME DVR, QUICK MENU's GAME DVR: the rewind DVR, a window widget
 // (it refuses, its HUD saying why, with nothing to go back to).
 void open_game_dvr(App* app)
 {
-    app_open_widget(app, UiWidget::dvr);
+    app_open_widget(app, UiLayer::dvr);
 }
 
 // The burger menu's CONTROLLERS: the ports widget, as the DEVICES hotkey
@@ -378,6 +425,6 @@ void open_controllers(App* app)
 {
     if (game_running(app) && app->input_state.ports_widget.port_count > 0)
     {
-        app_open_widget(app, UiWidget::ports);
+        app_open_widget(app, UiLayer::ports);
     }
 }

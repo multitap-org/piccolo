@@ -31,6 +31,9 @@ constexpr uint32_t SETTINGS_UI_KEY_MAX = 128;
 // (an integer's +, a slider) that changes its own value at once.
 constexpr uint32_t SETTINGS_UI_EDITS_MAX = 2;
 
+// RESET held is RESET ALL (Andrés, 2026-12-04): every row of what's shown, in one frame.
+constexpr uint32_t SETTINGS_UI_RESETS_MAX = 64;
+
 struct SettingsUiEditEntry
 {
     SettingLayer     scope  = SettingLayer::global;
@@ -45,6 +48,10 @@ struct SettingsUiEdit
 {
     uint32_t            count = 0;
     SettingsUiEditEntry entries[SETTINGS_UI_EDITS_MAX] = {};
+    // RESET ALL: these keys go back to the layer below, at `reset_scope`.
+    uint32_t            reset_count = 0;
+    SettingLayer        reset_scope = SettingLayer::global;
+    char                reset_keys[SETTINGS_UI_RESETS_MAX][SETTINGS_UI_KEY_MAX] = {};
 };
 
 // Which layer edits go to: SettingLayer::global, ::core or ::game.
@@ -54,17 +61,43 @@ struct SettingsUiContext
     const Localization* strings     = nullptr;   // UI text (piccolo_text.h)
     SettingLayer scope       = SettingLayer::global;
     float        label_width = 0.0f;   // width of the label column
+    bool         no_reset    = false;    // no RESET on the rows (a button of the gamepad does it)
     SettingsUiEdit* edit     = nullptr;   // where a change goes (the window applies it after drawing)
+    // An enumeration whose values the program names now (UI SIZE: the scale
+    // each gives, "AUTO (3X)"), one label per value; else their own labels.
+    const char*        labels_key = nullptr;
+    const char* const* labels     = nullptr;
+    // ...and which value each shows as (nullptr: itself); a value shown as
+    // another isn't listed, and when it's the one set, that other is marked
+    // (UI SIZE: steps the clamp makes the same size are listed once).
+    const uint32_t*    labels_as  = nullptr;
 };
 
 // Applies the pending edits to the settings, in order, and clears them. True
 // when a value changed (as settings_view_apply).
 bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit);
 
+// Adds an edit made by something other than a row (a button).
+void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action);
+
+// RESET ALL's: `key` back to the layer below at `scope` (a full list ignores more).
+void settings_ui_add_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key);
+
+// The UI actions RESET (a tap: the focused row) and RESET held (RESET ALL: every
+// row with a value here) for this frame's rows, in the window that has the keys'
+// focus (app_input.cpp sets it each frame).
+void settings_ui_set_reset(bool row, bool all);
+// RESET was tapped this frame and the row just ended has the focus (a row drawn elsewhere: CORE OPTIONS').
+bool settings_ui_reset_on_row();
+
 // One setting's row. `hint` is shown in an empty path field (e.g. the
 // default folder); may be nullptr. Returns true if the user changed the
 // value (the change is in context->edit, applied after drawing).
 bool settings_ui_row(const SettingsUiContext* context, const char* key, const char* hint);
+
+// The same with a note after the control, on the same line (what it does
+// now); `note_help` is the note's tooltip (nullptr: none). "" = no note.
+bool settings_ui_row_with_note(const SettingsUiContext* context, const char* key, const char* note, const char* note_help);
 
 // A folder setting changed with CHOOSE FOLDER: the row of settings_ui_row,
 // but the field is read-only and a click on it returns true (the caller
@@ -104,7 +137,7 @@ float settings_ui_label_width_of(const Settings* settings, const Localization* s
 bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first);
 
 // The SCOPE selector: GLOBAL / THIS CORE (name) / THIS GAME (name), only the
-// ones that exist now. With *choose_scope set (just opened) it picks the most
-// specific layer already in use, so changes keep going there, and clears it.
+// ones that exist now. With *choose_scope set (just opened) it picks GLOBAL
+// and clears it.
 void settings_ui_scope(const Settings* settings, const Localization* strings, const char* core_name, const char* game_name,
                        SettingLayer* scope, bool* choose_scope);

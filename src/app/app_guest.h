@@ -23,6 +23,8 @@ struct AppGuest
 
 // The link and its card
 void open_guest_window(App* app);
+void guest_prepare(App* app);
+void guest_apply(App* app, const GuestWindowAction* action);
 void guest_make_link(App* app);
 void guest_end(App* app, NetAccess* access);
 void guest_update_locked(App* app);

@@ -11,6 +11,7 @@
 
 #include "continue_card.h"
 #include "continue_panel.h"
+#include "continue_window.h"
 #include "debug_preview.h"
 #include "file_picker.h"
 #include "mobile_home.h"
@@ -24,15 +25,27 @@
 #include "app_menus.h"
 
 // ---------------------------------------------------------------------------
-// The CONTINUE card (continue_panel.h): the last game closed, on the empty
-// screen. Part of it, not a window: no game running, MAIN MENU's bar alone
-// or with things over it; it's never in Esc's chain. A, Enter or a click
-// press its first button only while nothing is open over it.
+// The CONTINUE card (continue_panel.h): the last game closed. On the phone,
+// part of HOME. On a console / TV (Andrés, 2026-11-30) a panel on the empty
+// screen once RECENT > SHOW RECENTS opened it: behind every window, it takes
+// the keys while nothing is open over it; Esc / back closes it (the last in
+// Esc's chain), and so does a game starting. On the desktop (2026-12-04,
+// "Desktop keeps windows") SHOW RECENTS opens the RECENT GAMES window
+// instead (continue_window.h), with the same card; a game starting closes it.
 // ---------------------------------------------------------------------------
 
+// The panel (or the phone's card) may show: the phone's HOME, or SHOW
+// RECENTS opened it on a console / TV.
+static bool continue_panel_wanted(const App* app)
+{
+    return (app->phone_ui || app->continue_panel.opened) && !game_running(app) && ui_menu_shown(&app->ui) &&
+           !app->input_state.onscreen_pad.editor.active;
+}
+
+// The card's files and pictures are needed: the panel, or the desktop's window.
 static bool continue_card_wanted(const App* app)
 {
-    return !game_running(app) && app->ui.mode == UiMode::main_menu && !app->input_state.onscreen_pad.editor.active;
+    return continue_panel_wanted(app) || (app->continue_window.open && !game_running(app));
 }
 
 // Shown at all this frame (the real one has a card to show; a fake one
@@ -43,19 +56,17 @@ static bool continue_card_shown(const App* app)
     {
         return true;
     }
-    return continue_card_wanted(app) && continue_panel_choice(&app->continue_panel).kind != ContinueKind::none;
+    return continue_panel_wanted(app) && continue_panel_choice(&app->continue_panel).kind != ContinueKind::none;
 }
 
-// Nothing open over it: its first button is highlighted and takes A / Enter.
+// Nothing open over it: its first button is highlighted and takes ACCEPT (Enter).
 bool continue_card_active(const App* app)
 {
     if (app->continue_panel.preview == ContinuePreview::phone)
     {
         return true;   // over everything
     }
-    bool nothing_open = app->ui.window_count == 0 && !ui_toolkit_has_popup() && !app->share.pair_window.open &&
-                        !app->guest.guest_window.open && !debug_preview_shown(&app->debug.debug_previews) &&
-                        app->ui.mode == UiMode::main_menu;
+    bool nothing_open = ui_top(&app->ui) == UiLayer::main_menu && !ui_toolkit_has_popup();
     return continue_card_shown(app) && nothing_open;
 }
 
@@ -87,17 +98,35 @@ void continue_card_press(App* app, ContinueViewButton button)
     app->savestates.resume_skip = button == ContinueViewButton::start;
 }
 
-// A tile / row of the shelf chosen (a click, or A / Enter on it): its game
+// A tile / row of the shelf chosen (a click, or ACCEPT / Enter on it): its game
 // goes into the card. Nothing starts: that is RESUME or RESTART.
 void continue_card_choose(App* app, uint32_t tile)
 {
     continue_panel_choose(&app->continue_panel, tile);
 }
 
+// The same for a game of the phone's HOME list, by its position in the order.
+void continue_card_choose_position(App* app, size_t position)
+{
+    if (app->continue_panel.preview == ContinuePreview::none)
+    {
+        continue_panel_choose_position(&app->continue_panel, position);
+    }
+}
+
 // Before the view: the files and the picture, scaled for its size on screen.
 void continue_card_update(App* app, const UiView* view)
 {
     ContinuePanel* panel = &app->continue_panel;
+    if (app->phone_ui && game_running(app) && panel->preview == ContinuePreview::none)
+    {
+        continue_panel_reset_order(panel);   // HOME comes back with the game just played in the card
+    }
+    if (game_running(app) || app->game.has_pending_start)
+    {
+        panel->opened = false;   // back to the menu when the game closes, not to the card
+        continue_window_close(&app->continue_window);
+    }
     const ContinueRecord* record = continue_panel_record(panel, &app->files.continue_records);
     ContinueViewCard card = {};
     card.aspect_width = record->aspect_width;
@@ -129,7 +158,7 @@ void continue_card_update(App* app, const UiView* view)
         // room: still sharp, a touch softer.
         float scale = static_cast<float>(app->ui_scale);
         float screen_width = std::floor(view->screen_width / scale);
-        float screen_height = std::floor(view->screen_height / scale);
+        float screen_height = std::floor((view->screen_height - retro_ui_bottom_reserved()) / scale);
         if (screen_width > screen_height)
         {
             float box_width = 0.0f;
@@ -143,6 +172,15 @@ void continue_card_update(App* app, const UiView* view)
         }
         width *= scale;
         height *= scale;
+    }
+    else if (app->continue_window.open)
+    {
+        // The desktop's window (continue_window.h): its picture box and tiles.
+        float scale = static_cast<float>(app->ui_scale);
+        continue_view_picture_size(card.aspect_width, card.aspect_height, CONTINUE_WINDOW_PICTURE_WIDTH * scale,
+                                   CONTINUE_WINDOW_PICTURE_HEIGHT * scale, &width, &height);
+        tile_width = CONTINUE_WINDOW_TILE_WIDTH * scale;
+        tile_height = CONTINUE_WINDOW_TILE_HEIGHT * scale;
     }
     else
     {
@@ -162,13 +200,17 @@ void continue_card_update(App* app, const UiView* view)
                           SDL_GetTicks());
 }
 
-// The desktop's panel, or the card on the phone's HOME (or a fake one).
+// The console's / TV's panel, the card on the phone's HOME, the desktop's
+// window (or a fake one: in the window while it's open, else as the panel).
 void continue_card_view(const App* app, UiView* view)
 {
     bool fake = app->continue_panel.preview != ContinuePreview::none;
+    bool window = app->continue_window.open;
     bool real = !fake && continue_card_shown(app);
-    view->continue_card.shown = fake || (real && !app->phone_ui);
-    if (!fake && !real)
+    view->continue_card.shown = (fake && !window) || (real && !app->phone_ui);
+    view->continue_window.strings = &app->strings;
+    view->continue_window.card = window ? &view->continue_card.card : nullptr;
+    if (!fake && !real && !window)
     {
         return;
     }
@@ -185,11 +227,11 @@ void continue_card_view(const App* app, UiView* view)
     now.minute = date.minute;
     continue_panel_state(&view->continue_card, &app->continue_panel, &app->files.continue_records, &app->strings, &now, continue_card_active(app),
                          app->phone_ui);
-    // The phone's HOME shows a card only for a game with a record (a game
-    // without one is just in its list).
-    if (real && app->phone_ui && view->mobile_home.home_shown && continue_panel_card_has_record(&app->continue_panel, &app->files.continue_records))
+    if (real && app->phone_ui && view->mobile_home.home_shown &&
+        app->continue_panel.order.size() == static_cast<size_t>(view->mobile_home.game_count))
     {
         view->continue_card.card.hint = "";   // the phone shows no keys
+        view->mobile_home.order = app->continue_panel.order.data();
         view->mobile_home.card = &view->continue_card.card;
     }
 }

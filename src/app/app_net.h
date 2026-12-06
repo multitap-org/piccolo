@@ -26,7 +26,8 @@ struct AppNet
     // in <settings>/net_identity.cfg and net_devices.cfg.
     bool       ready = false;        // net_init() succeeded
     bool       running = false;      // `net` is listening
-    bool       listen_failed = false;
+    bool       listen_failed = false;    // on, but `port` couldn't be opened (tried again only on another port)
+    bool       discovery_failed = false; // running, but LAN discovery's port (NET_DISCOVERY_PORT) couldn't be opened
     bool       has_identity = false;
     bool       identity_unreadable = false;   // the key file is there but can't be read: networking stays off (NETWORK says so)
     NetKeypair identity = {};
@@ -64,6 +65,8 @@ void net_enable_for_session(App* app);
 void net_internet_for_session(App* app);
 bool net_enabled_now(const App* app);
 bool net_internet_now(const App* app);
+uint16_t net_listen_failed_port(const App* app);
+uint16_t net_discovery_failed_port(const App* app);
 
 // Once per loop
 void net_update(App* app);

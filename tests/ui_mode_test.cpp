@@ -1,6 +1,6 @@
-// Checks piccolo's UI modes (src/ui/ui_mode.h) with no window: the transitions,
-// MAIN MENU's stack, what Esc / B does, grabs and their owners, and what is
-// derived from the mode (input layer, hotkeys, overlay, pause causes).
+// Checks what is open (src/ui/ui_mode.h) with no window: one stack, what back
+// does, grabs and their owners, and what is derived from it (input layer,
+// hotkeys, overlay, pause causes).
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -19,172 +19,137 @@ static void check(bool condition, const char* what)
     }
 }
 
-static void test_transitions()
+// Is the stack exactly these, bottom first (none ends it)?
+static bool stack_is(const UiState* state, UiLayer a, UiLayer b, UiLayer c)
+{
+    UiLayer want[3] = {a, b, c};
+    uint32_t count = 0;
+    while (count < 3 && want[count] != UiLayer::none)
+    {
+        if (count >= state->count || state->stack[count] != want[count])
+        {
+            return false;
+        }
+        count++;
+    }
+    return state->count == count;
+}
+
+// The rule: what opens goes on top, closing only closes it.
+static void test_stack()
 {
     UiState state = {};
-    check(state.mode == UiMode::main_menu, "start: MAIN MENU (nothing runs)");
-    check(!ui_enter_game(&state) && state.mode == UiMode::main_menu, "no game: GAME refused");
-    check(!ui_enter_widget(&state, UiWidget::quick_menu), "no game: QUICK MENU refused");
-    check(!ui_enter_widget(&state, UiWidget::ports), "no game: widgets refused");
-    ui_push_window(&state, UiWindow::load_game);
-
+    check(stack_is(&state, UiLayer::main_menu, UiLayer::none, UiLayer::none), "start: MAIN MENU (nothing runs)");
+    check(!ui_to_game(&state) && ui_top(&state) == UiLayer::main_menu, "no game: the game refused");
+    check(!ui_open(&state, UiLayer::quick_menu) && !ui_open(&state, UiLayer::ports), "no game: what needs one refused");
+    ui_close(&state, UiLayer::main_menu);
+    check(ui_top(&state) == UiLayer::main_menu, "no game: MAIN MENU stays");
+    ui_open(&state, UiLayer::load_game);
     uint32_t changes = state.changes;
     ui_game_started(&state);
-    check(state.mode == UiMode::game && state.window_count == 0, "a game starts: GAME, LOAD GAME closed");
-    check(state.changes == changes + 1, "a game starts: counted as a change");
+    check(state.count == 0 && state.changes == changes + 1, "a game starts: everything closed, the input changed hands");
 
-    check(ui_enter_widget(&state, UiWidget::quick_menu) && state.mode == UiMode::widget &&
-              state.widget == UiWidget::quick_menu,
-          "F1: QUICK MENU (a window widget)");
-    check(!ui_enter_widget(&state, UiWidget::quick_menu), "QUICK MENU again: no change");
-    check(ui_enter_widget(&state, UiWidget::ports) && state.mode == UiMode::widget && state.widget == UiWidget::ports,
-          "a window widget from QUICK MENU replaces it");
-    check(ui_enter_widget(&state, UiWidget::text_input) && state.widget == UiWidget::text_input,
-          "one window widget at a time");
-    check(ui_enter_main_menu(&state) && state.widget == UiWidget::none, "MAIN MENU closes the widget");
-    check(ui_enter_widget(&state, UiWidget::quick_menu) && state.widget == UiWidget::quick_menu, "F1 in MAIN MENU: QUICK MENU");
-    ui_push_window(&state, UiWindow::core_config);
-    check(state.mode == UiMode::main_menu && ui_top_window(&state) == UiWindow::core_config && state.widget == UiWidget::none,
-          "CONFIG: CORE CONFIGURATION, a MAIN MENU window, closes QUICK MENU");
-    ui_remove_window(&state, UiWindow::core_config);
+    // Every pair: closing the one on top brings back the one under it.
+    for (uint32_t u = 1; u < UI_LAYER_MAX; u++)
+    {
+        for (uint32_t o = 1; o < UI_LAYER_MAX; o++)
+        {
+            UiLayer under = static_cast<UiLayer>(u);
+            UiLayer over = static_cast<UiLayer>(o);
+            if (under == over)
+            {
+                continue;
+            }
+            ui_to_game(&state);
+            ui_open(&state, under);
+            ui_open(&state, over);
+            check(stack_is(&state, under, over, UiLayer::none), "what opens goes on top of what was there");
+            ui_close(&state, over);
+            bool back = over == UiLayer::dvr ? state.count == 0 : stack_is(&state, under, UiLayer::none, UiLayer::none);
+            check(back, "closing only closes it: what was under is back (the DVR: the game)");
+        }
+    }
 
-    ui_push_window(&state, UiWindow::settings);
-    check(state.mode == UiMode::main_menu && ui_top_window(&state) == UiWindow::settings, "a window enters MAIN MENU");
-    ui_push_window(&state, UiWindow::choose_folder);
-    ui_push_window(&state, UiWindow::settings);
-    check(state.window_count == 2 && ui_top_window(&state) == UiWindow::settings, "an open window moves to the top");
-    ui_remove_window(&state, UiWindow::settings);
-    check(ui_top_window(&state) == UiWindow::choose_folder && state.mode == UiMode::main_menu, "closing one keeps MAIN MENU");
-    check(ui_enter_widget(&state, UiWidget::ports) && state.window_count == 0, "F3 in MAIN MENU: its windows close, DEVICES opens");
+    ui_to_game(&state);
+    ui_open(&state, UiLayer::quick_menu);
+    ui_open(&state, UiLayer::guest);
+    ui_open(&state, UiLayer::quick_menu);
+    check(stack_is(&state, UiLayer::guest, UiLayer::quick_menu, UiLayer::none), "already open: it moves to the top");
+    ui_close(&state, UiLayer::guest);
+    check(stack_is(&state, UiLayer::quick_menu, UiLayer::none, UiLayer::none), "one under the top closes alone");
+    ui_open(&state, UiLayer::dvr);
+    ui_open(&state, UiLayer::pair);
+    ui_close(&state, UiLayer::dvr);
+    check(stack_is(&state, UiLayer::quick_menu, UiLayer::pair, UiLayer::none), "the DVR closing under something: only it");
 
-    changes = state.changes;
+    ui_open(&state, UiLayer::ports);
     ui_game_stopped(&state);
-    check(state.mode == UiMode::main_menu && state.widget == UiWidget::none, "the game stops: MAIN MENU");
-    check(state.changes == changes + 1, "the game stops: counted");
+    check(stack_is(&state, UiLayer::main_menu, UiLayer::pair, UiLayer::none),
+          "the game stops: what needs it closes, MAIN MENU at the bottom");
+}
+
+static void test_context()
+{
+    UiState state = {};
+    ui_open(&state, UiLayer::settings);
+    check(state.changes == 0 && ui_menu_shown(&state), "a window over MAIN MENU: the same hands, the menu shows");
+    ui_game_started(&state);
+    check(ui_context(&state) == UiLayer::none && !ui_menu_shown(&state), "the game has the input");
+    ui_open(&state, UiLayer::core_config);
+    check(ui_context(&state) == UiLayer::main_menu && !ui_menu_shown(&state), "a window over the game: no menu");
+    ui_open(&state, UiLayer::quick_menu);
+    uint32_t changes = state.changes;
+    ui_open(&state, UiLayer::guest);
+    check(state.changes == changes + 1, "REMOTE PLAY over QUICK MENU takes the input");
+    ui_open(&state, UiLayer::main_menu);
+    check(ui_menu_shown(&state), "MAIN MENU over QUICK MENU shows");
+    ui_open(&state, UiLayer::quick_menu);
+    check(!ui_menu_shown(&state), "QUICK MENU over MAIN MENU: it doesn't");
 }
 
 static void test_back()
 {
     UiState state = {};
-    UiBackFacts none = {};
-    UiBackFacts sub_view = {};
-    sub_view.sub_view = true;
-    check(ui_back(&state, &none) == UiBack::none, "back: the bar alone with nothing running stays");
+    check(ui_back(&state, false, false) == UiBack::top, "back: MAIN MENU's");
     ui_game_started(&state);
-    check(ui_back(&state, &none) == UiBack::none, "back: in GAME it's the game's");
-    ui_enter_widget(&state, UiWidget::quick_menu);
-    check(ui_back(&state, &none) == UiBack::close_widget, "back: QUICK MENU closes (a widget)");
-    ui_push_window(&state, UiWindow::core_config);
-    check(ui_back(&state, &sub_view) == UiBack::close_sub_view, "back: CORE CONFIGURATION's remap view first");
-    check(ui_back(&state, &none) == UiBack::close_window, "back: then the window");
-    ui_remove_window(&state, UiWindow::core_config);
-    ui_enter_widget(&state, UiWidget::shader_check);
-    check(ui_back(&state, &none) == UiBack::close_widget, "back: a widget's own back");
-    ui_push_window(&state, UiWindow::settings);
-    check(ui_back(&state, &none) == UiBack::close_window, "back: MAIN MENU's top window");
-    ui_remove_window(&state, UiWindow::settings);
-    check(ui_back(&state, &none) == UiBack::to_game, "back: the bar alone to GAME");
-    ui_push_window(&state, UiWindow::input);
+    check(ui_back(&state, false, false) == UiBack::none, "back: in the game it's the game's");
+    check(ui_back(&state, false, true) == UiBack::open_quick_menu, "back button: in the game, QUICK MENU");
+    check(ui_back(&state, true, true) == UiBack::close_list, "back button: the touch pad's burger menu closes first");
+    for (uint32_t l = 1; l < UI_LAYER_MAX; l++)
+    {
+        ui_to_game(&state);
+        ui_open(&state, static_cast<UiLayer>(l));
+        check(ui_back(&state, false, false) == UiBack::top && ui_back(&state, false, true) == UiBack::top,
+              "back: whatever is open, it's the top's");
+        check(ui_back(&state, true, false) == UiBack::close_list, "back: an open list closes first");
+    }
     ui_grab_begin(&state, UiGrab::capture);
-    check(ui_back(&state, &none) == UiBack::cancel_grab, "back: a grab is cancelled first");
-}
-
-// PAIR and REMOTE PLAY TOGETHER live outside MAIN MENU's stack: back closes
-// them first, wherever they are up (c7).
-static void test_back_loose_windows()
-{
-    UiState state = {};
-    UiBackFacts loose = {};
-    loose.loose_window = true;
-    check(ui_back(&state, &loose) == UiBack::close_loose_window, "back: PAIR over the bar alone closes");
-    ui_push_window(&state, UiWindow::settings);
-    check(ui_back(&state, &loose) == UiBack::close_loose_window, "back: PAIR over SETTINGS closes first");
-    ui_game_started(&state);
-    check(ui_back(&state, &loose) == UiBack::close_loose_window, "back: PAIR over the game (a request) closes");
-    check(ui_back_button(&state, &loose) == UiBack::close_loose_window, "back button: PAIR over the game closes, no QUICK MENU");
-    UiBackFacts preview = loose;
-    preview.preview = true;
-    check(ui_back(&state, &preview) == UiBack::close_preview, "back: the debug preview is over PAIR");
-    ui_grab_begin(&state, UiGrab::capture);
-    check(ui_back(&state, &preview) == UiBack::cancel_grab, "back: a grab before anything closes");
-}
-
-// The phone's ☰ over HOME: a menu's items, then the sidebar (c4).
-static void test_back_phone_menu()
-{
-    UiState state = {};
-    UiBackFacts menu = {};
-    menu.phone_menu = true;
-    UiBackFacts submenu = menu;
-    submenu.phone_submenu = true;
-    check(ui_back(&state, &submenu) == UiBack::close_phone_submenu, "back: ☰'s items back to the menus");
-    check(ui_back(&state, &menu) == UiBack::close_phone_menu, "back: then ☰ closes");
-    check(ui_back_button(&state, &menu) == UiBack::close_phone_menu, "back button: ☰ closes, no background");
-    ui_push_window(&state, UiWindow::settings);
-    check(ui_back(&state, &menu) == UiBack::close_window, "back: a window over ☰ closes first");
-}
-
-// Android's back button (c5): in the game QUICK MENU, back again closes it;
-// a window closes; at the root the background.
-static void test_back_button()
-{
-    UiState state = {};
-    UiBackFacts none = {};
-    UiBackFacts popup = {};
-    popup.popup = true;
-    check(ui_back_button(&state, &none) == UiBack::to_background, "back button: HOME with nothing open: background");
-    check(ui_back_button(&state, &popup) == UiBack::close_popup, "back button: an open list closes first");
-    ui_push_window(&state, UiWindow::load_game);
-    check(ui_back_button(&state, &none) == UiBack::close_window, "back button: LOAD GAME closes");
-    ui_remove_window(&state, UiWindow::load_game);
-    ui_game_started(&state);
-    check(ui_back_button(&state, &none) == UiBack::open_quick_menu, "back button: in the game, QUICK MENU");
-    ui_enter_widget(&state, UiWidget::quick_menu);
-    check(ui_back_button(&state, &none) == UiBack::close_widget, "back button: again, QUICK MENU closes");
-    ui_enter_widget(&state, UiWidget::ports);
-    check(ui_back_button(&state, &none) == UiBack::close_widget, "back button: DEVICES closes");
-    ui_enter_main_menu(&state);
-    check(ui_back_button(&state, &none) == UiBack::to_game, "back button: the menu alone over a game: the game");
-    ui_push_window(&state, UiWindow::core_config);
-    ui_grab_begin(&state, UiGrab::capture);
-    check(ui_back_button(&state, &popup) == UiBack::cancel_grab, "back button: a grab first");
-    ui_grab_end(&state);
-    ui_remove_window(&state, UiWindow::core_config);   // (app_ui closes it: its core is gone)
-    ui_game_stopped(&state);
-    check(ui_back_button(&state, &none) == UiBack::to_background, "back button: the game closed, nothing open: background");
+    check(ui_back(&state, true, true) == UiBack::cancel_grab, "back: a grab is cancelled before anything");
 }
 
 static void test_grabs()
 {
     UiState state = {};
     ui_game_started(&state);
-    ui_push_window(&state, UiWindow::settings);
-    ui_push_window(&state, UiWindow::input);
+    ui_open(&state, UiLayer::settings);
+    ui_open(&state, UiLayer::input);
     ui_grab_begin(&state, UiGrab::capture);
-    check(state.grab_window == UiWindow::input && !ui_grab_orphaned(&state), "grab: owned by INPUT");
-    ui_push_window(&state, UiWindow::map_controller);
+    check(state.grab_layer == UiLayer::input && !ui_grab_orphaned(&state), "grab: owned by INPUT");
+    ui_open(&state, UiLayer::map_controller);
     check(!ui_grab_orphaned(&state), "grab: another window on top keeps it");
-    ui_remove_window(&state, UiWindow::input);
+    ui_close(&state, UiLayer::input);
     check(ui_grab_orphaned(&state), "grab: INPUT closed (its X): orphaned");
     ui_grab_end(&state);
     check(!ui_grab_orphaned(&state) && state.grab == UiGrab::none, "grab: ended");
-
-    ui_push_window(&state, UiWindow::core_config);
-    ui_grab_begin(&state, UiGrab::macro);
-    check(state.grab_mode == UiMode::main_menu && state.grab_window == UiWindow::core_config,
-          "grab: the macro recorder is CORE CONFIGURATION's");
-    ui_remove_window(&state, UiWindow::core_config);
-    check(ui_grab_orphaned(&state), "grab: CORE CONFIGURATION closed: orphaned");
-    ui_grab_end(&state);
     uint32_t changes = state.changes;
-    ui_push_window(&state, UiWindow::core_config);
+    ui_open(&state, UiLayer::core_config);
     ui_grab_begin(&state, UiGrab::macro);
-    ui_enter_game(&state);
-    check(state.grab == UiGrab::none && state.changes == changes + 1, "grab: a mode change ends it");
-    ui_push_window(&state, UiWindow::core_config);
-    ui_grab_begin(&state, UiGrab::macro);
-    state.mode = UiMode::game;   // (as if something changed the mode behind its back)
-    check(ui_grab_orphaned(&state), "grab: its mode gone: orphaned");
+    ui_to_game(&state);
+    check(state.grab == UiGrab::none && state.changes == changes + 1, "grab: the input changing hands ends it");
+    ui_grab_begin(&state, UiGrab::mapping);
+    state.stack[0] = UiLayer::settings;   // (as if something opened behind its back)
+    state.count = 1;
+    check(ui_grab_orphaned(&state), "grab: the game's, with a window over it: orphaned");
 }
 
 static void test_derive()
@@ -201,7 +166,7 @@ static void test_derive()
     check(!d.interface_layer && !d.keyboard_hotkeys_free && d.overlay_active && d.pause == 0 && !d.frame_delay_interrupt,
           "derive: GAME: the game's input, overlay on, runs");
 
-    ui_enter_widget(&state, UiWidget::quick_menu);
+    ui_open(&state, UiLayer::quick_menu);
     d = ui_derive(&state, &facts);
     check(d.interface_layer && !d.keyboard_hotkeys_free && !d.overlay_active, "derive: QUICK MENU: interface, hotkeys need Shift");
     check(d.pause == ui_pause_bit(UiPause::menu) && d.frame_delay_interrupt, "derive: QUICK MENU pauses with PAUSE IN MENU");
@@ -210,24 +175,24 @@ static void test_derive()
     check(d.pause == 0 && d.frame_delay_interrupt, "derive: without PAUSE IN MENU it runs, no frame delay measuring");
     facts.pause_in_menu = true;
 
-    ui_enter_widget(&state, UiWidget::text_input);
+    ui_open(&state, UiLayer::text_input);
     d = ui_derive(&state, &facts);
     check(d.interface_layer && d.pause == 0, "derive: the text box takes input and doesn't pause");
-    ui_enter_widget(&state, UiWidget::shader_check);
+    ui_open(&state, UiLayer::shader_check);
     check(ui_derive(&state, &facts).pause == 0, "derive: KEEP / REVERT doesn't pause");
-    ui_enter_widget(&state, UiWidget::dvr);
+    ui_open(&state, UiLayer::dvr);
     check(ui_derive(&state, &facts).pause == 0, "derive: the DVR doesn't pause");
-    ui_enter_widget(&state, UiWidget::ports);
+    ui_open(&state, UiLayer::ports);
     check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::menu), "derive: DEVICES pauses with PAUSE IN MENU");
     facts.headless = true;
     check(ui_derive(&state, &facts).pause == 0, "derive: headless: no MENU cause");
     facts.headless = false;
 
-    ui_enter_main_menu(&state);
+    ui_open(&state, UiLayer::main_menu);
     d = ui_derive(&state, &facts);
     check(d.keyboard_hotkeys_free && d.pause == ui_pause_bit(UiPause::menu), "derive: MAIN MENU: free keyboard hotkeys, MENU");
 
-    ui_enter_game(&state);
+    ui_to_game(&state);
     facts.focused = false;
     facts.pause_on_focus_loss = true;
     check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::focus), "derive: FOCUS");
@@ -254,13 +219,122 @@ static void test_derive()
     check(!state.user_paused && ui_derive(&state, &facts).pause == 0, "derive: nothing runs: no pause, USER forgotten");
 }
 
+// Leaving QUICK MENU for the game lifts the player's pause, however it closes
+// ; other windows don't.
+static void test_quick_menu_resumes()
+{
+    UiState state = {};
+    UiFacts facts = {};
+    facts.pause_in_menu = true;
+    ui_game_started(&state);
+    state.user_paused = true;
+    ui_open(&state, UiLayer::quick_menu);
+    check(state.user_paused && ui_derive(&state, &facts).pause == (ui_pause_bit(UiPause::menu) | ui_pause_bit(UiPause::user)),
+          "quick menu: paused by the player, opening keeps it");
+    ui_to_game(&state);
+    check(!state.user_paused && state.user_pause_lifted && ui_derive(&state, &facts).pause == 0,
+          "quick menu: leaving resumes, the player's pause too, and says so");
+
+    state.user_pause_lifted = false;
+    ui_open(&state, UiLayer::quick_menu);
+    ui_to_game(&state);
+    check(!state.user_pause_lifted, "quick menu: nothing lifted without a pause");
+
+    ui_open(&state, UiLayer::quick_menu);
+    state.user_paused = true;   // the PAUSE hotkey with it up
+    ui_close(&state, UiLayer::quick_menu);
+    check(!state.user_paused, "quick menu: paused with it up, BACK resumes");
+
+    // Something opened from it isn't leaving it: the pause stays until it closes.
+    state.user_paused = true;
+    ui_open(&state, UiLayer::quick_menu);
+    ui_open(&state, UiLayer::core_config);
+    ui_close(&state, UiLayer::core_config);
+    check(state.user_paused && ui_top(&state) == UiLayer::quick_menu, "quick menu: back from CORE CONFIGURATION, still paused");
+    ui_open(&state, UiLayer::main_menu);
+    ui_close(&state, UiLayer::quick_menu);
+    check(state.user_paused, "quick menu: closing under MAIN MENU isn't leaving to the game");
+    ui_to_game(&state);
+    check(state.user_paused, "main menu: leaving it keeps the player's pause");
+    ui_open(&state, UiLayer::ports);
+    ui_close(&state, UiLayer::ports);
+    check(state.user_paused, "DEVICES: keeps the player's pause");
+    state.user_paused = false;
+
+    // Other causes aren't the menu's to lift.
+    ui_open(&state, UiLayer::quick_menu);
+    ui_to_game(&state);
+    facts.background = true;
+    check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::background), "quick menu: other causes stay");
+}
+
+// REMOTE PLAY TOGETHER from QUICK MENU: over it, and back to it.
+static void test_window_from_quick_menu()
+{
+    UiFacts facts = {};
+    facts.pause_in_menu = true;
+    UiState state = {};
+    ui_game_started(&state);
+    ui_open(&state, UiLayer::quick_menu);
+    ui_open(&state, UiLayer::guest);
+    UiDerived derived = ui_derive(&state, &facts);
+    check(derived.pause == ui_pause_bit(UiPause::menu) && derived.interface_layer, "from quick menu: paused, the window has the input");
+    ui_close(&state, UiLayer::guest);
+    derived = ui_derive(&state, &facts);
+    check(ui_top(&state) == UiLayer::quick_menu && derived.pause == ui_pause_bit(UiPause::menu) && derived.interface_layer,
+          "from quick menu: closed, QUICK MENU has the input, paused");
+    ui_close(&state, UiLayer::quick_menu);
+    check(ui_derive(&state, &facts).pause == 0, "from quick menu: and then the game runs");
+}
+
+// Android's BACK on a gamepad: the system's back with anything open, the button in the game.
+static void test_gamepad_back()
+{
+    UiState state = {};
+    check(ui_takes_gamepad_back(&state), "gamepad back: at the main menu it's the system's");
+    ui_game_started(&state);
+    check(!ui_takes_gamepad_back(&state), "gamepad back: in the game it's the button");
+    ui_open(&state, UiLayer::pair);
+    check(ui_takes_gamepad_back(&state), "gamepad back: PAIR over the game: the system's");
+    ui_grab_begin(&state, UiGrab::capture);
+    check(!ui_takes_gamepad_back(&state), "gamepad back: while a control is bound it's the button");
+}
+
+// MEASURE AGAIN: the game runs over the menu that asked for it, whatever
+// else would pause it, and nothing takes input; the menu is there after it.
+static void test_measuring()
+{
+    UiState state = {};
+    ui_game_started(&state);
+    ui_open(&state, UiLayer::settings);
+    state.user_paused = true;
+    UiFacts facts = {};
+    facts.pause_in_menu = true;
+    facts.pause_on_focus_loss = true;
+    facts.focused = false;
+    check(ui_derive(&state, &facts).pause != 0, "measuring: paused in the menu before it");
+    facts.measuring = true;
+    UiDerived derived = ui_derive(&state, &facts);
+    check(derived.pause == 0, "measuring: the game runs (menu, focus and the player's pause don't count)");
+    check(derived.interface_layer && !derived.overlay_active && !derived.keyboard_hotkeys_free,
+          "measuring: no input for the core, the touch pad or the menu's free hotkeys");
+    check(ui_top(&state) == UiLayer::settings, "measuring: the window stays up underneath");
+    facts.background = true;
+    check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::background), "measuring: the background still pauses");
+    facts.background = false;
+    facts.measuring = false;
+    check(ui_derive(&state, &facts).pause != 0 && state.user_paused, "measuring: over, paused as before");
+}
+
 int main()
 {
-    test_transitions();
+    test_gamepad_back();
+    test_measuring();
+    test_window_from_quick_menu();
+    test_quick_menu_resumes();
+    test_stack();
+    test_context();
     test_back();
-    test_back_loose_windows();
-    test_back_phone_menu();
-    test_back_button();
     test_grabs();
     test_derive();
     if (g_failures == 0)

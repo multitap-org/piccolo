@@ -50,6 +50,7 @@ constexpr const char* PICCOLO_REWIND_KNOWN = "rewind_known";
 constexpr const char* PICCOLO_INPUT_SHARE_PORT1 = "input_keyboard_shares_port1";
 constexpr const char* PICCOLO_INPUT_PRESS_TIME = "input_press_seconds";   // binding: wait for a press this long, then go on
 constexpr const char* PICCOLO_INPUT_HOLD_TIME = "input_hold_seconds";     // binding with SET / MAP CONTROLLER: hold this long
+constexpr const char* PICCOLO_INPUT_CLOSE_TIME = "input_close_seconds";   // BACK held this long closes a window
 // INPUT > ENABLE OSK: the system's on-screen keyboard for text fields and for
 // a core that asks for the keyboard. "auto" = on for phones, TVs and handhelds
 // (Android, Steam Deck, no physical keyboard), off on a PC. Global only.
@@ -118,6 +119,8 @@ constexpr const char* PICCOLO_VIDEO_FILTER = "video_filter";
 constexpr const char* PICCOLO_VIDEO_POSITION = "video_position";
 constexpr const char* PICCOLO_VIDEO_SHADER_PRESET = "video_shader_preset";   // a .slangp; empty = none
 // Pass 0 (shaders/pass0.slang): the picture controls, each one of its parameters.
+constexpr const char* PICCOLO_IMAGE_COLOR = "image_color";         // COLOR: off, the profile and the controls do nothing
+constexpr const char* PICCOLO_VIDEO_GEOMETRY = "video_geometry";   // GEOMETRY: off, the crop does nothing
 constexpr const char* PICCOLO_IMAGE_COLOR_PROFILE = "image_color_profile";       // a screen's colors (piccolo_color_profile_params)
 constexpr const char* PICCOLO_IMAGE_PROFILE_STRENGTH = "image_profile_strength";
 constexpr const char* PICCOLO_IMAGE_BRIGHTNESS = "image_brightness";
@@ -170,8 +173,23 @@ constexpr const char* PICCOLO_SCREEN_EFFECTS = "screen_effects";
 // round 3): REWIND (SNAP) and SCREENSHOT (SHUTTER). On by default.
 constexpr const char* PICCOLO_SCREEN_EFFECT_REWIND = "screen_effect_rewind";
 constexpr const char* PICCOLO_SCREEN_EFFECT_SCREENSHOT = "screen_effect_screenshot";
+// INTERFACE > UI SIZE: AUTO (the scale that fits the window,
+// retro_ui_scale_for_window), or a step smaller or bigger (-1, +1, +2; never
+// below 1). Global only; the ZOOM IN / OUT / AUTO hotkeys change it too. Not part of
+// a theme (not ui_*). The desktop and the TV: a phone keeps its own scale.
+constexpr const char* PICCOLO_INTERFACE_SIZE = "interface_size";
+// INTERFACE > UI HELP SIZE (Andrés, 2026-12-04): SMALL (the help bars one
+// text size smaller, as before; the default) or NORMAL (the text's size).
+// Global only. (Not a ui_* key: those are a theme's.)
+constexpr const char* PICCOLO_HELP_TEXT_SIZE = "help_text_size";
 constexpr const char* PICCOLO_UI_MENU_BOXES = "ui_menu_boxes";
 constexpr const char* PICCOLO_UI_SHADOWS = "ui_shadows";
+// The HD look (Andrés, 2026-12-05; DOLPHIN WHITE / BLACK): our pixel font
+// drawn rounded and smooth on the same grid, and rounded corners (retro
+// pixels; 0 = square) on buttons, cards and chips. Part of the theme.
+constexpr const char* PICCOLO_UI_HD_FONT = "ui_hd_font";
+constexpr const char* PICCOLO_UI_CORNER_RADIUS = "ui_corner_radius";
+constexpr const char* PICCOLO_BUTTON_GUIDE = "button_guide";
 constexpr const char* PICCOLO_UI_COLOR_BACKGROUND = "ui_color_background";
 constexpr const char* PICCOLO_UI_COLOR_TITLE = "ui_color_title";
 constexpr const char* PICCOLO_UI_COLOR_TITLE_BOTTOM = "ui_color_title_bottom";
@@ -220,6 +238,16 @@ constexpr const char* PICCOLO_UI_COLOR_PAD_CENTER = "ui_color_pad_center";
 constexpr const char* PICCOLO_UI_COLOR_PAD_CENTER_HELD = "ui_color_pad_center_held";
 constexpr const char* PICCOLO_UI_COLOR_PAD_CENTER_TEXT = "ui_color_pad_center_text";
 constexpr const char* PICCOLO_UI_COLOR_PAD_BORDER = "ui_color_pad_border";
+constexpr const char* PICCOLO_UI_COLOR_LIT = "ui_color_lit";
+constexpr const char* PICCOLO_UI_COLOR_LIT_DONE = "ui_color_lit_done";
+constexpr const char* PICCOLO_UI_COLOR_EDGE = "ui_color_edge";
+constexpr const char* PICCOLO_UI_COLOR_BUTTON_IDLE = "ui_color_button_idle";
+constexpr const char* PICCOLO_UI_COLOR_BUTTON_IDLE_TEXT = "ui_color_button_idle_text";
+constexpr const char* PICCOLO_UI_COLOR_FACE_A = "ui_color_face_a";
+constexpr const char* PICCOLO_UI_COLOR_FACE_B = "ui_color_face_b";
+constexpr const char* PICCOLO_UI_COLOR_FACE_X = "ui_color_face_x";
+constexpr const char* PICCOLO_UI_COLOR_FACE_Y = "ui_color_face_y";
+constexpr const char* PICCOLO_UI_COLOR_CONTROL = "ui_color_control";
 constexpr const char* PICCOLO_UI_COLOR_BAR = "ui_color_bar";
 constexpr const char* PICCOLO_UI_COLOR_BAR_CENTER = "ui_color_bar_center";
 constexpr const char* PICCOLO_UI_COLOR_BAR_LIGHT = "ui_color_bar_light";
@@ -247,8 +275,10 @@ constexpr const char* PICCOLO_AUDIO_MAX_DEVIATION = "audio_max_deviation";
 constexpr const char* PICCOLO_AUDIO_QUALITY = "audio_resampler_quality";
 
 // Values of the enumerations above, by index.
-constexpr uint32_t PICCOLO_FULLSCREEN_BORDERLESS = 0;
+constexpr uint32_t PICCOLO_FULLSCREEN_BORDERLESS = 0;     // desktop
 constexpr uint32_t PICCOLO_FULLSCREEN_EXCLUSIVE = 1;
+constexpr uint32_t PICCOLO_FULLSCREEN_STANDARD = 0;       // Android: at Android's size
+constexpr uint32_t PICCOLO_FULLSCREEN_NATIVE_PANEL = 1;   // Android: at the panel's own size
 constexpr uint32_t PICCOLO_WINDOW_FIXED = 0;
 constexpr uint32_t PICCOLO_WINDOW_DYNAMIC = 1;
 
@@ -261,12 +291,16 @@ struct PiccoloPass0Control
 constexpr uint32_t PICCOLO_PASS0_CONTROL_COUNT = 10;
 extern const PiccoloPass0Control PICCOLO_PASS0_CONTROLS[PICCOLO_PASS0_CONTROL_COUNT];
 
+// What control `index` gives pass 0: its setting, or its neutral value (its
+// default) with COLOR off or `original` (HOLD: ORIGINAL). The settings keep their values.
+float piccolo_pass0_value(const Settings* settings, uint32_t index, bool original);
+
 // The color profile's pass 0 parameters: the chosen profile's numbers (gamma
 // in, gamma out, curve, the 3x3 matrix with the luminance folded in) and the
-// strength. Names and values in the same order.
+// strength. Names and values in the same order. NONE's with COLOR off or `original`.
 constexpr uint32_t PICCOLO_PROFILE_PARAM_COUNT = 13;
 extern const char* const PICCOLO_PROFILE_PARAM_NAMES[PICCOLO_PROFILE_PARAM_COUNT];
-void piccolo_color_profile_params(const Settings* settings, float values[PICCOLO_PROFILE_PARAM_COUNT]);
+void piccolo_color_profile_params(const Settings* settings, bool original, float values[PICCOLO_PROFILE_PARAM_COUNT]);
 
 // Bytes for a device name, the end included. It is the network's limit
 // (NET_DEVICE_NAME_MAX + 1, net_trust.h; main.cpp checks they agree): settings
@@ -299,10 +333,24 @@ bool piccolo_settings_remove_game_folder(Settings* settings, uint32_t index);
 // something moves: a file that is already compact is not marked dirty.
 void piccolo_settings_compact_game_folders(Settings* settings);
 
+// After loading: settings kept under an older key moved to their place.
+// display_native_panel (Android, December 2026) became FULLSCREEN TYPE's
+// NATIVE PANEL: "true" sets it on Android; the old key goes everywhere.
+// Writes only when there was something to move.
+void piccolo_settings_upgrade(Settings* settings);
+
 // The language to show: an index for piccolo_language_code() (piccolo_text.h).
 // "auto" picks the first of the system's preferred languages piccolo has,
 // else English.
 uint32_t piccolo_settings_language(const Settings* settings);
+
+// UI SIZE as steps from AUTO: -5 .. -1, 0 (AUTO), +1 or +2.
+int32_t piccolo_settings_ui_size_offset(const Settings* settings);
+// Sets UI SIZE to `offset` steps from AUTO, kept to -5 .. +2 (global).
+// False when it was already there.
+bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset);
+// UI HELP SIZE is SMALL.
+bool piccolo_settings_help_text_smaller(const Settings* settings);
 
 // Low latency: frames in flight (1 or 2).
 uint32_t piccolo_settings_frames_in_flight(const Settings* settings);
@@ -371,6 +419,12 @@ bool piccolo_settings_check_ui_keys(const Settings* settings);
 // interface setting is saved. True if it set anything.
 bool piccolo_settings_complete_ui_theme(Settings* settings);
 
+// TESTING AID (Andrés, 2026-12-05: every theme captured quickly; F12 with
+// --testing): the built-in theme after the current one (after the
+// last, or a theme file, the first), applied as THEME's preset does (its
+// colors and ui_theme). Returns it.
+RetroUiTheme piccolo_settings_next_ui_theme(Settings* settings);
+
 // ui_theme's value for a built-in theme and for a theme file.
 std::string piccolo_ui_theme_id(RetroUiTheme theme);
 std::string piccolo_ui_theme_file_id(const PiccoloThemeFile* theme);
@@ -398,6 +452,9 @@ const char* piccolo_settings_ui_color_key(uint32_t index);
 
 // The Input settings (SETTINGS > INPUT) as the input layer's.
 void piccolo_settings_input(const Settings* settings, InputSettings* input);
+
+// HOLD TO CLOSE WINDOW, in milliseconds.
+uint64_t piccolo_settings_close_ms(const Settings* settings);
 
 // The ports piccolo shows (CONTROLS, the ports' tabs, DEVICES, the network's
 // lists): as many as INPUT > PORTS says, no more than the core describes

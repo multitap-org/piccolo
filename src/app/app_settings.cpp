@@ -31,7 +31,9 @@
 #include "net_trust.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "rewind_setup.h"
 #include "piccolo_version.h"
+#include "retro_ui.h"   // retro_ui_console
 #include "settings.h"
 #include "video_output.h"
 #include "video_texture.h"
@@ -80,6 +82,10 @@ static void choose_folder_start(App* app, const char* key)
     }
     app->settings_state.choose_folder_key = key;
     file_picker_open_folder(&app->settings_state.picker, start, &game_folders);
+    if (app->phone_ui)
+    {
+        file_picker_on_page(&app->settings_state.picker);
+    }
 }
 
 static bool is_game_folder_key(const char* key, uint32_t* slot)
@@ -146,6 +152,17 @@ void refresh_audio_devices(App* app)
     }
 }
 
+// What IMAGE SETTINGS gets from the rest: the game's room, pass 0.
+void image_settings_place(const App* app, ImageWindowState* state)
+{
+    state->controls_available = app->shaders.library.loaded || app->shell.api == GpuApi::gl;
+    if (!adjust_panel_room(app, &state->game_width, &state->game_height))
+    {
+        state->game_width = 0.0f;
+        state->game_height = 0.0f;
+    }
+}
+
 // SETTINGS' state: its notes as text, IMAGE SETTINGS' picture, and the
 // NETWORK tab (read under the network lock).
 void settings_view(App* app, UiView* view, const AppUiFrame* frame)
@@ -157,20 +174,6 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     {
         return;
     }
-    const CoreSession* session = &app->session;
-    ImageWindowSource image = {};
-    if (game_running(app) && session->texture.has_content && session->texture.ui_texture != 0)
-    {
-        image.texture_id = session->texture.ui_texture;
-        video_texture_uv_max(&session->texture, &image.uv_max_x, &image.uv_max_y);
-        image.frame_width = session->texture.content_width;
-        image.frame_height = session->texture.content_height;
-        // Pass 0's result (the shown part, after the crop): drawn over the
-        // preview so the picture controls show.
-        video_output_stage0_result(&app->picture.video, &image.processed_texture_id, &image.processed_width,
-                                   &image.processed_height);
-    }
-    image.controls_available = app->shaders.library.loaded || app->shell.api == GpuApi::gl;
     SettingsWindowNotes notes = {};
     // The NETWORK tab: its state is filled under the network lock, below.
     // FILE TRANSFER's connection (our side): read in app_ui_update.
@@ -218,9 +221,18 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     notes.audio_latency = audio_latency;
     dvr_widget_note(&app->game.rewind, &app->strings, app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note));
     notes.rewind_note = app->settings_state.rewind_note;
-    notes.rewind_known = settings_get_layer(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN) != nullptr;
-    // The mode the running game records in now: "CURRENT MODE: SCRUB"
-    // (Andrés, testing round 3; REWIND's header used to say it). Measuring or
+    // MEASURE AGAIN: while AUTO decides for the running game.
+    notes.rewind_can_measure = rewind_measure_possible(app);
+    const char* memory = settings_get(&app->settings, PICCOLO_REWIND_MEMORY, nullptr);
+    app->settings_state.rewind_memory[0] = '\0';
+    if (memory != nullptr && std::strcmp(memory, "auto") == 0)
+    {
+        std::snprintf(app->settings_state.rewind_memory, sizeof(app->settings_state.rewind_memory), "%llu MB",
+                      static_cast<unsigned long long>(rewind_setup_memory_megabytes(0, SDL_GetSystemRAM())));
+    }
+    notes.rewind_memory = app->settings_state.rewind_memory;
+    // The mode the running game records in now: "CONTINUOUS",
+    // on REWIND's own line (Andrés, 2026-12-02). Measuring or
     // no savestates: that note instead.
     if (game_running(app) && (app->game.rewind.state == CoreRewindState::off ||
                               app->game.rewind.state == CoreRewindState::scrub ||
@@ -235,9 +247,13 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         {
             mode = Str::value_rewind_snapshots;
         }
-        size_t used = std::strlen(app->settings_state.rewind_note);
-        std::snprintf(app->settings_state.rewind_note + used, sizeof(app->settings_state.rewind_note) - used, "%s%s %s", used > 0 ? " / " : "",
-                      piccolo_text(&app->strings, Str::rewind_note_current), piccolo_text(&app->strings, mode));
+        std::snprintf(app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note), "%s", piccolo_text(&app->strings, mode));
+    }
+    // (Only AUTO needs it: the other values say the mode themselves.)
+    const char* rewind_value = settings_get(&app->settings, PICCOLO_REWIND, nullptr);
+    if (rewind_value == nullptr || std::strcmp(rewind_value, "auto") != 0)
+    {
+        app->settings_state.rewind_note[0] = '\0';
     }
     Str game_mode = Str::game_mode_off;
     switch (app->game.game_mode.state)
@@ -313,7 +329,8 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         net_service_lock(&app->net_service);
     }
     NetAccess* network_access = app->net.running ? &app->net_service.access : nullptr;
-    net_window_state(&view->network, &app->settings, &app->strings, network_access, link, app->net.listen_failed,
+    net_window_state(&view->network, &app->settings, &app->strings, network_access, link, net_listen_failed_port(app),
+                     net_discovery_failed_port(app),
                      app->net.fingerprint, &app->remote.speed_results,
                      net_internet_now(app),   // (ENABLE INTERNET DISCOVERY's switch counts)
                      net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
@@ -337,7 +354,9 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         view->network.devices_known = true;
     }
     settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
-                          app->game.core_name, app->game.game_name, &notes, &app->files.themes, &image, &view->network);
+                          app->game.core_name, app->game.game_name, &notes, &app->files.themes, &view->network);
+    view->settings.ui_size = &app->ui_size_labels;
+    image_settings_place(app, &view->settings.image);
 }
 
 // What was done in SETTINGS (its NETWORK tab under the network lock: it
@@ -399,11 +418,9 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     {
         search_frame_delay_again(app);
     }
-    // MEASURE AGAIN: AUTO forgets this game's verdict (measured at its next start).
     if (action->rewind_measure_again)
     {
-        settings_reset(&app->settings, SettingLayer::game, PICCOLO_REWIND_KNOWN);
-        save_settings(app);
+        rewind_measure_start(app);
     }
     // SAVE THEME: into themes/ in piccolo's folder, then listed in THEME.
     if (action->save_theme)
@@ -446,11 +463,8 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
 // What the core options UI (CORE CONFIGURATION's options, the manager) shows this frame.
 void core_options_state(App* app, CoreOptionsUiState* state)
 {
-    const std::string& folder_section = app->files.option_store.directory_section;
-    size_t folder_at = folder_section.find("/dir:");
-    const char* folder = folder_at != std::string::npos ? folder_section.c_str() + folder_at + 5 : "";
     core_options_ui_state(state, &app->strings, &app->session, &app->files.option_store, &app->files.option_cache,
-                          game_running(app) ? app->game.core_name : "", folder, app->game.game_name);
+                          game_running(app) ? app->game.core_name : "", content_folder_name(app), app->game.game_name);
 }
 
 // TOOLS > CORES: the downloader is set up again on every open (unless it's
@@ -473,4 +487,19 @@ void open_cores_window(App* app)
                           core_index_build_target(), app->game.cores_directory.c_str(), work.c_str());
     }
     cores_window_open(&app->settings_state.cores_window, &app->settings_state.core_updater, &app->settings_state.update_all);
+}
+
+// TESTING AID (Andrés, 2026-12-05: every theme captured quickly on the
+// desktop): F12, when piccolo started with --testing, applies the next
+// built-in theme as THEME's preset does, saves it, and says which.
+void app_next_theme(App* app)
+{
+    RetroUiTheme theme = piccolo_settings_next_ui_theme(&app->settings);
+    app->settings_state.settings_window.theme_choice = piccolo_ui_theme_id(theme);
+    app->settings_state.settings_window.theme_custom = false;
+    save_settings(app);
+    char text[96] = {};
+    std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::theme_next_status),
+                  piccolo_text(&app->strings, piccolo_settings_ui_theme_name(theme)));
+    set_status(app, text);
 }

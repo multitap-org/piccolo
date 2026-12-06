@@ -124,15 +124,15 @@ bool undo_save_state(App* app, uint32_t slot)
     return undone;
 }
 
-// An undo's card, as report_session decides a save's or a load's: NOTHING TO
-// UNDO always, the undo done only when `announce` (a hotkey, a device).
-void report_undo_save(App* app, bool undone, uint32_t slot, bool announce)
+// An undo's card, done or NOTHING TO UNDO, from wherever it was asked (the menus
+// too: Andrés, 2026-12-02).
+void report_undo_save(App* app, bool undone, uint32_t slot)
 {
     if (!undone)
     {
         set_status(app, piccolo_text(&app->strings, Str::status_undo_nothing));
     }
-    else if (announce)
+    else
     {
         char text[128] = {};
         std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::status_undo_save), slot);
@@ -140,12 +140,9 @@ void report_undo_save(App* app, bool undone, uint32_t slot, bool announce)
     }
 }
 
-void report_undo_load(App* app, bool undone, bool announce)
+void report_undo_load(App* app, bool undone)
 {
-    if (!undone || announce)
-    {
-        set_status(app, piccolo_text(&app->strings, undone ? Str::status_undo_load : Str::status_undo_nothing));
-    }
+    set_status(app, piccolo_text(&app->strings, undone ? Str::status_undo_load : Str::status_undo_nothing));
 }
 
 // ---------------------------------------------------------------------------
@@ -219,7 +216,15 @@ void save_state_on_exit(App* app)
     LibretroHost* host = app->session.host;
     ContinueRecord record = {};
     record.saved = ContinueSaved::off;
-    if (settings_get_bool(&app->settings, PICCOLO_SAVESTATE_ON_EXIT))
+    bool unreadable = host_fs_access(path) == HostFsAccess::unreadable;
+    if (unreadable)
+    {
+        // Protected, as the game's save file: nobody asked for this one to be
+        // written, so what can't be read isn't written over (Andrés, 2026-12-02).
+        record.saved = ContinueSaved::no_states;
+        SDL_Log("Save state on exit: %s is there but unreadable, not saving over it", path);
+    }
+    else if (settings_get_bool(&app->settings, PICCOLO_SAVESTATE_ON_EXIT))
     {
         size_t size = libretro_host_state_size(host);
         std::vector<uint8_t> state;   // once, as the game closes: not a hot path
@@ -358,7 +363,7 @@ bool quick_save(App* app)
     app->session.state_slot = QUICK_SLOT;
     bool saved = save_state_with_thumbnail(app);
     app->session.state_slot = selected;
-    report_session(app, saved, false);
+    report_session(app, saved, true);
     return saved;
 }
 
@@ -372,14 +377,14 @@ bool quick_load(App* app)
     app->session.state_slot = QUICK_SLOT;
     bool loaded = load_state_keeping_undo(app);
     app->session.state_slot = selected;
-    report_session(app, loaded, false);
+    report_session(app, loaded, true);
     return loaded;
 }
 
 // SAVE STATE / LOAD STATE in the selected slot (GAME menu, hotkeys, another
-// device): back to the game when it worked. `announce`: say so when it
-// worked too (a hotkey's or a device's; the menus show it themselves).
-void save_state_from(App* app, bool announce)
+// device): back to the game when it worked, and a card says so wherever it was
+// asked (Andrés, 2026-12-02).
+void save_state_from(App* app)
 {
     if (!game_running(app))
     {
@@ -390,10 +395,10 @@ void save_state_from(App* app, bool announce)
     {
         app_leave_main_menu(app);
     }
-    report_session(app, saved, announce);
+    report_session(app, saved, true);
 }
 
-void load_state_from(App* app, bool announce)
+void load_state_from(App* app)
 {
     if (!game_running(app))
     {
@@ -404,12 +409,12 @@ void load_state_from(App* app, bool announce)
     {
         app_leave_main_menu(app);
     }
-    report_session(app, loaded, announce);
+    report_session(app, loaded, true);
 }
 
 // UNDO SAVE STATE / UNDO LOAD STATE from the GAME menu, the hotkeys or
 // another device, as SAVE / LOAD STATE: back to the game when it worked.
-void undo_save_from(App* app, bool announce)
+void undo_save_from(App* app)
 {
     uint32_t slot = undo_save_slot(app);
     bool undone = undo_save_state(app, slot);
@@ -417,15 +422,15 @@ void undo_save_from(App* app, bool announce)
     {
         app_leave_main_menu(app);
     }
-    report_undo_save(app, undone, slot, announce);
+    report_undo_save(app, undone, slot);
 }
 
-void undo_load_from(App* app, bool announce)
+void undo_load_from(App* app)
 {
     bool undone = undo_load_state(app);
     if (undone)
     {
         app_leave_main_menu(app);
     }
-    report_undo_load(app, undone, announce);
+    report_undo_load(app, undone);
 }

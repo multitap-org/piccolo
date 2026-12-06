@@ -95,6 +95,7 @@ struct GuestWindowState
     const Localization* strings = nullptr;
     bool             network = false;            // the network runs (else: NETWORK IS OFF)
     bool             network_enabled = false;    // ENABLE NETWORKING (or its switch): else ENABLE NETWORK is offered
+    char             listen_failed[128] = {};    // on but not running: LISTEN FAILED ON PORT n (guest_window_state)
     bool             game = false;               // a game runs (a link needs one)
     bool             internet = false;           // the beacon is on (a link needs it)
     GuestWindowGuest guests[NET_MAX_PEERS];
@@ -109,6 +110,7 @@ struct GuestWindowAction
     bool     level_changed = false;              // ROLE changed: `level` is the session's now (a live link takes it)
     uint32_t level = 0;                          // NetGuestLevel
     bool     copy_link = false;                  // the link field was clicked: it goes to the clipboard
+    bool     share_link = false;                 // QUICK MENU's QR: Android's share sheet, else the clipboard
     bool     kick = false;                       // KICK on `kick_peer`, if it's still `kick_key`
     bool     ban = false;                        // BAN on `kick_peer`, if it's still `kick_key`
     uint32_t kick_peer = 0;
@@ -123,8 +125,10 @@ void guest_window_open(GuestWindow* window);
 // run's switch), `internet`: the beacon is on. `input_net` / `input`: the
 // router, for who plays where.
 void guest_window_state(GuestWindowState* state, const NetAccess* access, const InputNet* input_net,
-                        const InputSystem* input, bool game, bool network_enabled, bool internet,
+                        const InputSystem* input, bool game, bool network_enabled, uint16_t port, bool internet,
                         const Localization* strings);
+// Why CREATE LINK is greyed out, or nullptr when it isn't.
+const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state);
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
 // Under the network lock (`access` nullptr: the network is off): guests,

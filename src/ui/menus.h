@@ -9,8 +9,9 @@
 //                     QUICK LOAD, UNDO SAVE STATE, UNDO LOAD STATE (greyed with
 //                     nothing to undo), TAKE SCREENSHOT, SOFT RESET, HARD RESET,
 //                     CORE CONFIGURATION, QUIT
-//   SETTINGS          GENERAL, INTERFACE, VIDEO, SOUND, NETWORK (the window's
-//                     tabs, in order), INPUT
+//   SETTINGS          GENERAL, INTERFACE, VIDEO (a menu of its own: PICTURE,
+//                     DISPLAY where it exists, SYNC), SOUND, NETWORK, INPUT: a
+//                     window each
 //   TOOLS             GAME DVR (greyed without a game), CORE MANAGER, CORE
 //                     OPTIONS MANAGER, ---, the network tools
 //   MISC              DEBUG, ABOUT
@@ -39,13 +40,16 @@ enum class MenuAction
     quit,
     general,
     interface,
-    video,
+    picture,       // SETTINGS > VIDEO >
+    display,
+    sync,
     sound,
     input,
     about,
     debug_window,  // MISC > DEBUG
     recent_game,   // from the RECENT menu (see retro_ui_menu_bar)
     clear_recents, // RECENT > CLEAR ALL
+    show_recents,  // RECENT > SHOW RECENTS (the desktop: the CONTINUE card)
     game_dvr,      // TOOLS > GAME DVR (the rewind DVR; also QUICK MENU's)
     options_manager,   // TOOLS > CORE OPTIONS MANAGER (stored core options)
     cores,         // TOOLS > CORE MANAGER (the core downloader)
@@ -54,6 +58,7 @@ enum class MenuAction
     guests,        // TOOLS > REMOTE PLAY (a guest link for the running game)
     network,       // CONFIG > NETWORK (listener, pairing, paired devices)
     core_config,   // GAME > CORE CONFIGURATION (the running core's options, controls, shader)
+    submenu,       // not an action: opens a menu (menus_item_submenu)
     separator,     // not an action: a line between items (its label isn't shown)
 };
 
@@ -63,14 +68,17 @@ enum class MenuShown
     always,
     with_game,       // hidden while no game runs
     greyed_no_game,  // greyed out while no game runs (people see where it is)
+    with_display,        // listed only where piccolo has DISPLAY settings (platform.h)
     with_core_manager,   // listed only where the platform has a CORE MANAGER (platform.h)
 };
 
-int32_t     menus_count();
+int32_t     menus_count();       // on the bar: the first ones
+int32_t     menus_total();       // and the ones their items open
 Str         menus_label(int32_t menu);
 int32_t     menus_item_count(int32_t menu);
 Str         menus_item_label(int32_t menu, int32_t item);
 MenuAction  menus_item_action(int32_t menu, int32_t item);
+int32_t     menus_item_submenu(int32_t menu, int32_t item);   // the menu it opens, or -1
 MenuShown   menus_item_shown(int32_t menu, int32_t item);
 
 // "LOAD GAME" etc., for logs (English on purpose).

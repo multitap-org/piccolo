@@ -3,10 +3,13 @@
 
 #include "debug_preview.h"
 
+#include "continue_card.h"   // continue_order_*
+
 #include <cstring>
 
 #include "net_caps_ui.h"
 #include "net_trust.h"
+#include "piccolo_settings.h"
 #include "piccolo_text.h"
 
 #include <cstdio>
@@ -72,9 +75,20 @@ static void show_devices(DebugPreviews* previews)
     ports_view_open_board(view);
 }
 
-// The DVR's phone panel: SCRUB 27 s back, five pictures (not made: empty
-// cards), a kept lane from between the third and fourth.
-static void show_phone_dvr(DebugPreviews* previews)
+static bool is_replace(DebugPreview which)
+{
+    return which == DebugPreview::dvr_replace;
+}
+
+static bool is_phone_dvr(DebugPreview which)
+{
+    return which == DebugPreview::phone_dvr || which == DebugPreview::phone_dvr_held;
+}
+
+// The DVR's phone panel, 27 s back, five pictures (not made: empty cards),
+// another timeline leaving between the third and the fourth; `held`: FORK
+// FROM HERE part of the way.
+static void show_phone_dvr(DebugPreviews* previews, bool held)
 {
     DvrView* view = &previews->phone_dvr;
     *view = DvrView{};
@@ -88,10 +102,9 @@ static void show_phone_dvr(DebugPreviews* previews)
         std::snprintf(view->thumbs[i].label, sizeof(view->thumbs[i].label), "%s", labels[i]);
         view->thumbs[i].after = i > view->selected;
     }
-    view->lanes = true;
-    view->fork_at = 2.6f;
-    view->upper_end = 4.3f;
-    view->lower_end = 4.8f;
+    view->timelines = true;
+    view->fork_at = 2.8f;
+    view->fork_fill = held ? 0.6f : 0.0f;
 }
 
 // CORE MANAGER's CAN'T BE USED: one fake file per reason the catalog gives
@@ -351,28 +364,179 @@ static void show_guest(DebugPreviews* previews, DebugPreview which)
     }
 }
 
-// QUICK MENU on slot 1, SAVE STATES open: the quick slot and two others
-// used (today and an older day), no pictures. UNDO SAVE: slot 1 has an
-// undo, slot 3 none (greyed when picked); UNDO LOAD is on.
-static void show_quick(DebugPreviews* previews)
+static bool is_quick(DebugPreview which)
+{
+    return which == DebugPreview::quick_menu || which == DebugPreview::quick_menu_states ||
+           which == DebugPreview::quick_menu_unreadable || which == DebugPreview::quick_menu_remote ||
+           which == DebugPreview::quick_menu_touch || which == DebugPreview::quick_menu_tabs ||
+           which == DebugPreview::quick_menu_picture;
+}
+
+// QUICK MENU with a fake game's slots: the quick slot and 1, 3, 5 used (3
+// saved last; 5 an older day), 4 unreadable, no pictures. UNDO SAVE: slot 1
+// has an undo; UNDO LOAD is on. Each preview opens on its page.
+static void show_quick(DebugPreviews* previews, DebugPreview which)
 {
     QuickMenu* menu = &previews->quick;
-    menu->open = true;
+    quick_menu_open(menu, 1);
     menu->refresh = false;   // nothing on disk to read: these slots stay
-    menu->states_open = true;
-    menu->slot = 1;
-    menu->focus_slot = true;
     SDL_Time now = 0;
     SDL_GetCurrentTime(&now);
     const SDL_Time day = static_cast<SDL_Time>(24) * 3600 * 1000000000;   // SDL_Time: nanoseconds
-    const uint32_t used[3] = {QUICK_SLOT, 1, 3};
-    const SDL_Time when[3] = {now, now, now - 40 * day};
-    for (uint32_t i = 0; i < 3; i++)
+    const SDL_Time minute = static_cast<SDL_Time>(60) * 1000000000;
+    const uint32_t used[4] = {QUICK_SLOT, 1, 3, 5};
+    const SDL_Time when[4] = {now - 30 * minute, now - 2 * day, now - 5 * minute, now - 40 * day};
+    for (uint32_t i = 0; i < 4; i++)
     {
         menu->slots[used[i]].used = true;
         menu->slots[used[i]].modified = when[i];
     }
+    menu->slots[4].unreadable = true;
     menu->undo[1] = true;
+    previews->quick_touch = which == DebugPreview::quick_menu_touch;
+    menu->focus_tabs = which == DebugPreview::quick_menu_tabs;
+    if (menu->focus_tabs)
+    {
+        menu->page = QuickMenuPage::options;   // the last one: a short window scrolls to it
+    }
+    if (which == DebugPreview::quick_menu_states)
+    {
+        menu->page = QuickMenuPage::states;
+        menu->slot = 3;   // the slot saved last, as SAVE STATES opens
+    }
+    else if (which == DebugPreview::quick_menu_unreadable)
+    {
+        menu->page = QuickMenuPage::states;
+        menu->slot = 4;
+    }
+    else if (which == DebugPreview::quick_menu_remote)
+    {
+        menu->page = QuickMenuPage::remote;
+    }
+    else if (which == DebugPreview::quick_menu_picture)
+    {
+        menu->page = QuickMenuPage::picture;
+        menu->shader_scope = SettingLayer::game;
+    }
+}
+
+// CORE OPTIONS' preview: a fake core's, in two sections.
+static void preview_quick_options(DebugPreviewView* view)
+{
+    static char video_key[] = "video";
+    static char video_label[] = "Video";
+    static char sound_key[] = "sound";
+    static char sound_label[] = "Sound";
+    static char on[] = "ON";
+    static char off[] = "OFF";
+    static char* switch_values[] = {on, off};
+    static char* no_labels[] = {nullptr, nullptr};
+    static char names[4][32] = {"Show the overscan", "NTSC filter", "Widescreen", "Interpolation"};
+    static char keys[4][16] = {"overscan", "ntsc", "wide", "interp"};
+    static char info[] = "The lines an old TV hid behind its edges.";
+    static LibretroOptionCategory categories[2];
+    static LibretroOption options[4];
+    static LibretroOptions all;
+    static const CoreOptionsStore store;
+    categories[0].key = video_key;
+    categories[0].label = video_label;
+    categories[1].key = sound_key;
+    categories[1].label = sound_label;
+    for (uint32_t i = 0; i < 4; i++)
+    {
+        options[i].key = keys[i];
+        options[i].label = names[i];
+        options[i].info = info;
+        options[i].category_key = i < 3 ? video_key : sound_key;
+        options[i].values = switch_values;
+        options[i].value_labels = no_labels;
+        options[i].value_count = 2;
+    }
+    all.options = options;
+    all.count = 4;
+    all.categories = categories;
+    all.category_count = 2;
+    view->quick_config.strings = view->quick.strings;
+    view->quick_config.options.strings = view->quick.strings;
+    view->quick_config.options.options = &all;
+    view->quick_config.options.store = &store;
+    view->quick_config.options.running_core = PREVIEW_CORE;
+    // PICTURE: its settings, a preset for this game.
+    static Settings settings;
+    if (settings.descriptors == nullptr)
+    {
+        settings_init(&settings, piccolo_settings_table(), piccolo_settings_count());
+        settings_set_context(&settings, PREVIEW_CORE, PREVIEW_GAME, "Super Nintendo");
+        settings_set(&settings, SettingLayer::game, PICCOLO_VIDEO_SHADER_PRESET, "crt/crt-easymode.slangp");
+    }
+    view->quick_config.settings = &settings;
+    view->quick_config.core_name = PREVIEW_CORE;
+    view->quick_config.game_name = PREVIEW_GAME;
+    view->quick_config.shaders_available = true;
+    static std::vector<ShaderParam> params;
+    static const std::string shader = "crt/crt-easymode";
+    if (params.empty())
+    {
+        params = {
+            {"MASK_STRENGTH", "Mask Strength", 0.3f, 0.0f, 1.0f, 0.01f},
+            {"SCANLINE", "Scanline Strength", 1.0f, 0.0f, 1.0f, 0.05f},
+            {"GAMMA_INPUT", "Gamma Input", 2.0f, 0.1f, 5.0f, 0.1f},
+            {"GAMMA_OUTPUT", "Gamma Output", 1.8f, 0.1f, 5.0f, 0.1f},
+            {"BRIGHT_BOOST", "Brightness Boost", 1.2f, 1.0f, 2.0f, 0.01f},
+            {"MASK_DOT_WIDTH", "Mask Dot Width", 1.0f, 1.0f, 100.0f, 1.0f},
+        };
+    }
+    view->quick.params = &params;
+    view->params.strings = view->quick.strings;
+    view->params.params = &params;
+    view->params.shader = &shader;
+    view->params.scope = SettingLayer::game;
+    view->params.has_core = true;
+    view->params.has_folder = true;
+    view->params.has_game = true;
+    view->quick.config = &view->quick_config;
+}
+
+// REMOTE PLAY's preview: PAIRING with two devices, INVITE with a live link, a player on port 2 and a spectator.
+static void preview_quick_remote(DebugPreviewView* view, const DebugPreviews* previews)
+{
+    QuickMenuState* state = &view->quick;
+    static GuestSession session;
+    session.live = true;
+    std::snprintf(session.link_text, sizeof(session.link_text), "%s", "https://beacon.get-piccolo.app/join/K3X9Q2");
+    state->session = &session;
+    state->guest.strings = state->strings;
+    state->guest.network = true;
+    state->guest.network_enabled = true;
+    state->guest.game = true;
+    state->guest.internet = true;
+    state->guest.guests[0].present = true;
+    std::snprintf(state->guest.guests[0].name, sizeof(state->guest.guests[0].name), "%s", "KITCHEN PC");
+    state->guest.guests[0].port = 1;
+    state->guest.guests[1].present = true;
+    std::snprintf(state->guest.guests[1].name, sizeof(state->guest.guests[1].name), "%s", "PHONE");
+    state->guest.guests[1].port = INPUT_NO_PORT;
+    static NetWindowState net;
+    if (net.devices.empty())
+    {
+        NetWindowDevice device;
+        device.record.name = "PIXEL 8";
+        device.record.kind = NetAppKind::piccoletto;
+        device.record.signed_build = true;
+        device.record.grants = NET_CAP_GAMEPAD | NET_CAP_STREAM;
+        device.connected = true;
+        net.devices.push_back(device);
+        device.record.name = "STEAM DECK";
+        device.record.key[0] = 1;
+        device.connected = false;
+        device.online = 0;
+        net.devices.push_back(device);
+    }
+    net.offers = NET_CAPS_ALL;
+    state->net = &net;
+    state->pair = &view->pair;
+    state->pair_window = &previews->pair;
+    state->pairing = &previews->pairing;
 }
 
 // --- FILE MANAGER's previews --------------------------------------------------
@@ -381,7 +545,7 @@ static bool is_file_manager(DebugPreview which)
 {
     return which == DebugPreview::file_manager || which == DebugPreview::file_manager_denied ||
            which == DebugPreview::file_manager_delete || which == DebugPreview::file_manager_rename ||
-           which == DebugPreview::file_manager_new_folder;
+           which == DebugPreview::file_manager_new_folder || which == DebugPreview::file_manager_actions;
 }
 
 static NetShareEntry preview_entry(NetShareKind kind, const char* name, uint64_t size)
@@ -447,7 +611,8 @@ static void show_file_manager(DebugPreviews* previews, DebugPreview which)
     }
     companions->saves = 1;
     companions->states = 2;
-    preview_picks(&browser->local, 3, which == DebugPreview::file_manager ? 2 : -1);
+    preview_picks(&browser->local, 3,
+                  which == DebugPreview::file_manager || which == DebugPreview::file_manager_actions ? 2 : -1);
 
     if (which == DebugPreview::file_manager_denied)
     {
@@ -487,10 +652,157 @@ static void show_file_manager(DebugPreviews* previews, DebugPreview which)
         previews->file_manager.name_mode = FileManagerNameMode::new_folder;
         previews->file_manager.name_focus = true;
     }
+    else if (which == DebugPreview::file_manager_actions)
+    {
+        previews->file_manager.actions_open = true;   // two games marked (preview_picks)
+    }
+}
+
+static bool is_map(DebugPreview which)
+{
+    return which >= DebugPreview::map_waiting && which <= DebugPreview::map_question;
+}
+
+static bool is_image(DebugPreview which)
+{
+    return which == DebugPreview::image_settings || which == DebugPreview::image_settings_off;
+}
+
+bool debug_preview_shows_image(const DebugPreviews* previews)
+{
+    return is_image(previews->shown);
+}
+
+bool debug_preview_shows_panel(const DebugPreviews* previews)
+{
+    return is_image(previews->shown) || previews->shown == DebugPreview::shader_params;
+}
+
+static bool is_load(DebugPreview which)
+{
+    return which >= DebugPreview::load_game && which <= DebugPreview::choose_folder_places;
+}
+
+// STEP 2 asking for the left button; the bottom and right ones taken (b0, b1).
+static void show_map(DebugPreviews* previews, DebugPreview which)
+{
+    MapWindow* window = &previews->map;
+    window->name = "8BITDO SN30 PRO";
+    window->take_focus = true;
+    window->stage = which == DebugPreview::map_question ? MapStage::extras_guide : MapStage::mapping;
+    window->page_started_ms = SDL_GetTicks();
+    window->drawn_stage = window->stage;
+    InputSdlMapper* mapper = &window->mapper;
+    mapper->active = true;
+    mapper->role_count = 1;
+    mapper->wanted[static_cast<uint32_t>(InputMapControl::south)] = true;
+    mapper->wanted[static_cast<uint32_t>(InputMapControl::east)] = true;
+    mapper->wanted[static_cast<uint32_t>(InputMapControl::west)] = true;
+    mapper->elements[static_cast<uint32_t>(InputMapControl::south)] = "b0";
+    mapper->elements[static_cast<uint32_t>(InputMapControl::east)] = "b1";
+    mapper->step = static_cast<uint32_t>(InputMapControl::west);
+    if (which == DebugPreview::map_role)
+    {
+        mapper->role_count = MAP_RESULT_ROLE_COUNT;
+        mapper->step = INPUT_MAP_CONTROL_COUNT + MAP_RESULT_ROLE_COUNT - 1;   // QUICK MENU
+        window->interface_intro_done = true;
+    }
+    if (which == DebugPreview::map_taken)
+    {
+        mapper->taken_by = static_cast<int32_t>(InputMapControl::east);
+        mapper->taken = "b1";
+    }
+}
+
+static void add_core(CoreCatalog* catalog, const char* name, const char* version, const char* extensions, bool alone)
+{
+    LibretroCoreInfo* info = &catalog->entries[catalog->count].info;
+    *info = LibretroCoreInfo{};
+    info->usable = true;
+    info->supports_no_game = alone;
+    std::snprintf(info->name, sizeof(info->name), "%s", name);
+    std::snprintf(info->version, sizeof(info->version), "%s", version);
+    std::snprintf(info->extensions, sizeof(info->extensions), "%s", extensions);
+    catalog->count++;
+}
+
+// A fake folder, a zip in it picked; nothing is read from disk.
+static void show_load(DebugPreviews* previews, DebugPreview which)
+{
+    CoreCatalog* catalog = &previews->load_catalog;
+    catalog->count = 0;
+    add_core(catalog, "Gambatte", "v0.5.0", "gb|gbc", false);
+    add_core(catalog, "mGBA", "0.11", "gb|gbc|gba", false);
+    add_core(catalog, "SameBoy", "1.0", "gb|gbc", false);
+    add_core(catalog, "2048", "v1.0", "2048", true);
+    add_core(catalog, "Mr.Boom", "5.2", "mrboom", true);
+    add_core(catalog, "FinalBurn Neo", "v1.0.0.03", "zip|7z", false);
+    add_core(catalog, "piccobots", "0.3", "bots", true);
+    FilePicker* picker = &previews->load;
+    *picker = FilePicker{};
+    file_picker_on_page(picker);
+    picker->open = true;
+    picker->listing_stale = false;
+    std::snprintf(picker->directory, sizeof(picker->directory), "/roms");
+    const char* folders[] = {"demos", "homebrew"};
+    const char* files[] = {"2048.gb", "adjustris.gb", "compo.zip", "libbet.zip", "tobu tobu girl deluxe (world).gbc", "ucity.gbc"};
+    for (uint32_t i = 0; i < 2; i++)
+    {
+        picker->folders.push_back(folders[i]);
+        picker->shown_folders.push_back(i);
+    }
+    for (uint32_t i = 0; i < 6; i++)
+    {
+        picker->files.push_back(files[i]);
+        picker->shown_files.push_back(i);
+    }
+    picker->game_folders.push_back("/roms");
+    picker->selected_file = 3;
+    picker->archive_readable = true;
+    picker->peek_loadable = 1;
+    picker->peek_single = "libbet.gb";
+    if (which == DebugPreview::choose_folder || which == DebugPreview::choose_folder_places)
+    {
+        picker->mode = FilePickerMode::folder;
+        picker->files.clear();
+        picker->shown_files.clear();
+        picker->selected_file = -1;
+        std::snprintf(picker->directory, sizeof(picker->directory), "/storage/emulated/0/piccolo/games");
+        picker->game_folders[0] = picker->directory;
+        picker->volumes = {"/storage/emulated/0", "/storage/3E1A-0F42"};
+        picker->page = which == DebugPreview::choose_folder ? FilePickerPage::files : FilePickerPage::places;
+    }
+    if (which == DebugPreview::load_game_long)
+    {
+        picker->selected_file = 4;
+    }
+    if (which == DebugPreview::load_game_cores)
+    {
+        picker->page = FilePickerPage::cores;
+        picker->cores = {0, 1, 2};
+        picker->core_file = "libbet.zip#libbet.gb";
+    }
+    else if (which == DebugPreview::load_game_archive)
+    {
+        picker->page = FilePickerPage::cores;
+        picker->cores = {5};
+        picker->core_file = "compo.zip";
+        picker->browse_offered = true;
+    }
+    else if (which == DebugPreview::load_game_standalone)
+    {
+        picker->page = FilePickerPage::standalone;
+        picker->cores = {3, 4, 6};
+    }
 }
 
 void debug_preview_show(DebugPreviews* previews, DebugPreview which)
 {
+    continue_order_reset(&previews->phone_order, sizeof(PREVIEW_GAMES) / sizeof(PREVIEW_GAMES[0]));
+    previews->image_open = is_image(which);
+    previews->image = AdjustPanel{};
+    previews->params = ParamsWindow{};
+    previews->params.open = which == DebugPreview::shader_params;
     debug_preview_end(previews);
     previews->shown = which;
     if (is_pair(which))
@@ -505,13 +817,13 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         previews->about.open = true;
     }
-    else if (which == DebugPreview::quick_menu)
+    else if (is_quick(which))
     {
-        show_quick(previews);
+        show_quick(previews, which);
     }
-    else if (which == DebugPreview::phone_dvr)
+    else if (is_phone_dvr(which))
     {
-        show_phone_dvr(previews);
+        show_phone_dvr(previews, which == DebugPreview::phone_dvr_held);
     }
     else if (which == DebugPreview::devices)
     {
@@ -524,6 +836,14 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     else if (is_file_manager(which))
     {
         show_file_manager(previews, which);
+    }
+    else if (is_map(which))
+    {
+        show_map(previews, which);
+    }
+    else if (is_load(which))
+    {
+        show_load(previews, which);
     }
 }
 
@@ -539,8 +859,15 @@ void debug_preview_end(DebugPreviews* previews)
     previews->phone = {};
     previews->devices.open = false;
     previews->cores.open = false;
+    previews->map = MapWindow{};
+    previews->load = FilePicker{};
     previews->file_manager = FileManagerWindow();
     previews->file_browser = ShareBrowser();
+}
+
+bool debug_preview_shows_quick(const DebugPreviews* previews)
+{
+    return is_quick(previews->shown);
 }
 
 bool debug_preview_shown(const DebugPreviews* previews)
@@ -550,7 +877,7 @@ bool debug_preview_shown(const DebugPreviews* previews)
 
 bool debug_preview_covers_screen(const DebugPreviews* previews)
 {
-    return is_phone(previews->shown) || previews->shown == DebugPreview::phone_dvr;
+    return is_phone(previews->shown) || is_phone_dvr(previews->shown) || previews->shown == DebugPreview::loading;
 }
 
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
@@ -560,9 +887,9 @@ void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_op
     DebugPreview shown = previews->shown;
     if ((pair_open && is_pair(shown)) || (about_open && shown == DebugPreview::about) ||
         (file_manager_open && is_file_manager(shown)) ||
-        (guest_open && is_guest(shown)) || (quick_open && shown == DebugPreview::quick_menu) ||
+        (guest_open && is_guest(shown)) || (quick_open && is_quick(shown)) ||
         (settings_error_open && shown == DebugPreview::settings_error) ||
-        (devices_open && shown == DebugPreview::devices) || (dvr_open && shown == DebugPreview::phone_dvr) ||
+        (devices_open && shown == DebugPreview::devices) || (dvr_open && is_phone_dvr(shown)) ||
         (cores_open && shown == DebugPreview::cores_unusable))
     {
         debug_preview_end(previews);
@@ -626,6 +953,15 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         view->pad_menu = *pad;
     }
+    if (previews->shown == DebugPreview::loading)
+    {
+        // 120 files over 3 s, then 2 s of not knowing (the cores), again and again.
+        uint64_t now_ms = SDL_GetTicks();
+        uint64_t at = now_ms % 5000;
+        int32_t total = at < 3000 ? 120 : 0;
+        int32_t done = at < 3000 ? static_cast<int32_t>(at * 120 / 3000) : 0;
+        loading_screen_state(strings, done, total, now_ms, &view->loading);
+    }
     if (previews->shown == DebugPreview::rotate)
     {
         view->rotate_now_ms = SDL_GetTicks();
@@ -636,19 +972,35 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         ports_widget_state(&view->devices, strings, false, phone_upright, phone_ui, SDL_GetTicks());
     }
     view->shown = previews->shown;
-    if (previews->shown == DebugPreview::phone_dvr)
+    view->strings = strings;
+    if (is_phone_dvr(previews->shown))
     {
         DvrViewText* text = &view->dvr_text;
+        std::snprintf(view->dvr_words[0], sizeof(view->dvr_words[0]), piccolo_text(strings, Str::dvr_recorded), "4:12");
         text->title = piccolo_text(strings, Str::dvr_title);
+        text->state = piccolo_text(strings, Str::dvr_state_paused);
         text->mode = piccolo_text(strings, Str::dvr_mode_scrub);
         text->readout = "-0:27.8";
-        text->exit = piccolo_text(strings, Str::dvr_back_to_now);
-        text->play_here = piccolo_text(strings, Str::dvr_play_here);
-        text->watch = piccolo_text(strings, Str::dvr_watch);
-        text->jump_back = piccolo_text(strings, Str::dvr_jump_back);
-        text->jump_forward = piccolo_text(strings, Str::dvr_jump_forward);
-        text->lane_recorded = piccolo_text(strings, Str::dvr_tab_recorded);
-        text->lane_kept = piccolo_text(strings, Str::dvr_tab_kept);
+        text->recorded = view->dvr_words[0];
+        text->timeline = piccolo_text(strings, Str::dvr_current);
+        text->fork_tag = piccolo_text(strings, Str::dvr_tag_previous);
+        text->legend = piccolo_text(strings, Str::dvr_legend);
+        DvrView* dvr = &view->dvr_view;
+        *dvr = previews->phone_dvr;
+        dvr->legend_touch = true;
+        dvr->legend_moves[0].label = "\xE2\x97\x80";   // ◀
+        dvr->legend_moves[1].label = piccolo_text(strings, Str::dvr_jump_back);
+        dvr->legend_moves[2].label = piccolo_text(strings, Str::dvr_jump_forward);
+        dvr->legend_moves[3].label = "\xE2\x96\xB6";   // ▶
+        dvr->legend_moves[4].label = piccolo_text(strings, Str::dvr_to_previous);
+        dvr->legend_moves[4].action = DvrViewAction::switch_timeline;
+        dvr->legend_move_count = 5;
+        const char* hold_word = piccolo_text(strings, Str::dvr_legend_hold);
+        dvr->legend_holds[0] = {.key = hold_word, .label = piccolo_text(strings, Str::dvr_watch), .hold = true, .action = DvrViewAction::watch};
+        dvr->legend_holds[1] = {.key = hold_word, .label = piccolo_text(strings, Str::dvr_fork_here), .hold = true,
+                                .fill = dvr->fork_fill, .action = DvrViewAction::fork_here};
+        dvr->legend_holds[2] = {.key = hold_word, .label = piccolo_text(strings, Str::dvr_resume_game), .hold = true,
+                                .action = DvrViewAction::resume_game};
     }
     if (is_phone(previews->shown))
     {
@@ -661,6 +1013,33 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         phone->game_count = previews->shown == DebugPreview::phone_home
                                 ? static_cast<int32_t>(sizeof(PREVIEW_GAMES) / sizeof(PREVIEW_GAMES[0]))
                                 : 0;
+        if (phone->game_count > 0)
+        {
+            // The last one has no state: START and why. The second's save is newer: RESUME, held.
+            uint32_t game = previews->phone_order[0];
+            bool start = game + 1 == static_cast<uint32_t>(phone->game_count);
+            ContinueViewCard* card = &view->phone_card;
+            card->game = PREVIEW_GAMES[game].name;
+            card->core = PREVIEW_GAMES[game].core;
+            bool newer = game == 1;
+            card->reason = start ? piccolo_text(strings, Str::continue_why_off) : "";
+            if (newer)
+            {
+                std::snprintf(view->phone_reason, sizeof(view->phone_reason), "%s %s",
+                              piccolo_text(strings, Str::continue_why_newer_save),
+                              piccolo_text(strings, Str::continue_hold_to_resume));
+                card->reason = view->phone_reason;
+            }
+            card->first_hold_seconds = newer ? static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f : 0.0f;
+            card->first_label = piccolo_text(strings, start ? Str::continue_start : Str::continue_resume);
+            card->second_label = start ? "" : piccolo_text(strings, Str::continue_restart);
+            card->first = start ? ContinueViewButton::start : ContinueViewButton::resume;
+            card->second = start ? ContinueViewButton::none : ContinueViewButton::start;
+            phone->order = previews->phone_order.data();
+            phone->card = card;
+            phone->keys = true;
+            phone->front = true;
+        }
         phone->menus = menus;
         phone->menu_count = menu_count;
     }
@@ -671,7 +1050,8 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         const NetShareLinkStatus* link = previews->shown == DebugPreview::pair_device_no_network ? nullptr : &previews->pair_link;
         bool network = previews->shown != DebugPreview::pair_code_network_off;
         bool internet = previews->shown != DebugPreview::pair_code_no_internet;
-        pair_window_state(&view->pair, strings, link, network, network, internet, previews->devices_unreadable);
+        pair_window_state(&view->pair, strings, link, network, network, NET_DEFAULT_PORT, internet,
+                          previews->devices_unreadable);
     }
     else if (is_guest(previews->shown))
     {
@@ -686,6 +1066,26 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         settings_error_window_state(&view->settings_error, strings);
         view->settings_error.files = "piccolo.cfg, input.cfg";   // a fake list
     }
+    else if (previews->shown == DebugPreview::safe_start)
+    {
+        safe_start_window_state(&view->safe_start, strings, PREVIEW_CORE, false);
+    }
+    else if (previews->shown == DebugPreview::shader_check)
+    {
+        view->shader_text.title = piccolo_text(strings, Str::shader_slow_title);
+        view->shader_text.speed = piccolo_text(strings, Str::shader_slow_text);
+        view->shader_text.question = piccolo_text(strings, Str::shader_slow_question);
+        view->shader_text.keep = piccolo_text(strings, Str::shader_slow_keep);
+        view->shader_text.revert = piccolo_text(strings, Str::shader_slow_revert_n);
+    }
+    else if (is_map(previews->shown))
+    {
+        map_window_state(&view->map, &previews->map, strings, &previews->map_layouts, SDL_GetTicks());
+    }
+    else if (is_load(previews->shown))
+    {
+        file_picker_state(&view->load, &previews->load, &previews->load_catalog, strings);
+    }
     else if (previews->shown == DebugPreview::cores_unusable)
     {
         cores_state(&view->cores, previews, strings);
@@ -694,11 +1094,21 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         const NetShareLinkStatus* link =
             previews->shown == DebugPreview::file_manager_denied ? &previews->file_link : nullptr;
-        file_manager_window_state(&view->file_manager, strings, link, &previews->file_line, false);
+        file_manager_window_state(&view->file_manager, strings, link, &previews->file_line, false, false);
     }
-    else if (previews->shown == DebugPreview::quick_menu)
+    else if (previews->shown == DebugPreview::shader_params)
     {
-        quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, false, true);
+        view->quick.strings = strings;
+        preview_quick_options(view);
+    }
+    else if (is_quick(previews->shown))
+    {
+        quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, previews->quick_touch || phone_ui, true);
+        preview_quick_options(view);
+        if (previews->shown == DebugPreview::quick_menu_remote)
+        {
+            preview_quick_remote(view, previews);
+        }
     }
 }
 
@@ -728,18 +1138,59 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         about_window_draw(&previews->about, &view->about, pixel_font, scale, &actions->about);
     }
+    else if (is_replace(view->shown))
+    {
+        actions->dvr_answer = dvr_widget_draw_question(view->strings, pixel_font, scale);
+    }
     else if (view->shown == DebugPreview::settings_error)
     {
         settings_error_window_draw(&view->settings_error, pixel_font, scale, &actions->settings_error);
+    }
+    else if (view->shown == DebugPreview::safe_start)
+    {
+        safe_start_window_draw(&view->safe_start, pixel_font, scale, &actions->safe_start);
+    }
+    else if (view->shown == DebugPreview::shader_check)
+    {
+        // Its countdown stands still: nothing reverts by itself.
+        actions->shader_check = shader_check_view_draw_window(pixel_font, scale, &view->shader_text, "crt-geom", 38.0, 60.0, 0, 5000);
+    }
+    else if (is_map(view->shown))
+    {
+        MapWindow* window = &previews->map;
+        window->page_started_ms = view->map.now_ms;   // its countdown stands still
+        map_window_draw(window, &view->map, pixel_font, scale, &actions->map);
+    }
+    else if (is_image(view->shown))
+    {
+        image_window_draw(&previews->image_open, &previews->image, &view->image, pixel_font, scale, &actions->image);
+    }
+    else if (view->shown == DebugPreview::shader_params)
+    {
+        // (What is moved isn't kept.)
+        params_window_update(&previews->params, &view->params, view->quick_config.settings);
+        params_window_draw(&previews->params, &view->params, pixel_font, scale, &actions->params);
+    }
+    else if (is_load(view->shown))
+    {
+        file_picker_draw(&previews->load, &view->load, pixel_font, scale, &actions->load);
     }
     else if (is_file_manager(view->shown))
     {
         file_manager_window_draw(&previews->file_manager, &previews->file_browser, &view->file_manager, pixel_font,
                                  scale, &actions->file_manager);
     }
-    else if (view->shown == DebugPreview::quick_menu)
+    else if (is_quick(view->shown))
     {
-        quick_menu_draw(&previews->quick, &view->quick, pixel_font, scale, &actions->quick);
+        if (previews->quick.window)
+        {
+            quick_menu_window_draw(&previews->quick, &previews->quick_options, &view->quick, pixel_font, scale, &actions->quick);
+        }
+        else
+        {
+            quick_menu_draw(&previews->quick, &previews->quick_options, &view->quick, pixel_font, scale, &actions->quick);
+        }
+        quick_menu_apply_page(&previews->quick, &actions->quick);   // ◀ and the pages work; the actions are ignored
     }
     else if (view->shown == DebugPreview::cores_unusable)
     {
@@ -748,7 +1199,14 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     else if (view->shown == DebugPreview::rotate)
     {
         HudChip rotate = view->rotate;
-        actions->rotate = rotate_widget_draw(&rotate, pixel_font, "##rotate_preview", view->rotate_now_ms);
+        ImGuiIO& io = ImGui::GetIO();
+        int32_t phone_scale = touch_ui_scale_for(io.DisplaySize.x, io.DisplaySize.y);
+        actions->rotate = rotate_widget_draw(&rotate, pixel_font, phone_scale, "##rotate_preview", view->rotate_now_ms);
+    }
+    else if (view->shown == DebugPreview::loading)
+    {
+        loading_screen_draw(&view->loading, pixel_font);
+        actions->loading_tapped = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     }
     else if (view->shown == DebugPreview::pad_menu)
     {
@@ -758,15 +1216,15 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         ports_widget_draw_board(&previews->devices, &view->devices, pixel_font, scale, &actions->devices);
     }
-    else if (view->shown == DebugPreview::phone_dvr)
+    else if (is_phone_dvr(view->shown))
     {
         // At the phone's touch scale; the game's room is left empty.
         const ImGuiIO& io = ImGui::GetIO();
         int32_t phone_scale = touch_ui_scale_for(io.DisplaySize.x, io.DisplaySize.y);
         float block = static_cast<float>(phone_scale);
         DvrPhoneAreas areas;
-        dvr_view_phone_areas(&previews->phone_dvr, io.DisplaySize.x / block, io.DisplaySize.y / block, 4.0f / 3.0f, &areas);
-        dvr_view_draw_phone(&previews->phone_dvr, pixel_font, phone_scale, &view->dvr_text, &areas, &actions->dvr);
+        dvr_view_phone_areas(&view->dvr_view, io.DisplaySize.x / block, io.DisplaySize.y / block, 4.0f / 3.0f, &areas);
+        dvr_view_draw_phone(&view->dvr_view, pixel_font, phone_scale, &view->dvr_text, &areas, &actions->dvr);
     }
     else if (is_phone(view->shown))
     {
@@ -806,12 +1264,20 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // REMOTE PLAY closes itself (its X, CLOSE); STOP REMOTE PLAY is ignored.
     closed = closed || (is_guest(previews->shown) && !previews->guest.open);
     closed = closed || (previews->shown == DebugPreview::about && actions->about.closed);
-    closed = closed || (previews->shown == DebugPreview::quick_menu && actions->quick.closed);
+    closed = closed || (is_quick(previews->shown) && actions->quick.closed);
     // CORE MANAGER closes itself (its X); its buttons and switches are ignored.
     closed = closed || (previews->shown == DebugPreview::cores_unusable && !previews->cores.open);
     // SETTINGS COULD NOT BE READ: OK ends it (the real one's answer isn't applied).
+    closed = closed || (is_replace(previews->shown) && actions->dvr_answer != RetroUiAnswer::none);
     closed = closed || (previews->shown == DebugPreview::settings_error &&
                         settings_error_window_apply(&actions->settings_error));
+    closed = closed || (previews->shown == DebugPreview::safe_start && actions->safe_start.choice != SafeStartChoice::none);
+    closed = closed || (previews->shown == DebugPreview::shader_check && actions->shader_check != ShaderCheckChoice::none);
+    closed = closed || (is_map(previews->shown) && actions->map.press != MapWindowPress::none);
+    closed = closed || (is_image(previews->shown) && !previews->image_open);
+    closed = closed || (previews->shown == DebugPreview::shader_params && !previews->params.open);
+    closed = closed || (is_load(previews->shown) && (actions->load.closed || actions->load.press == FilePickerPress::page_back ||
+                                               actions->load.press == FilePickerPress::use_folder));
     // FILE MANAGER: its X; DELETE's YES / NO and the name window's OK /
     // CANCEL end theirs. Nothing is deleted, renamed or made.
     const FileManagerWindowAction* file_action = &actions->file_manager;
@@ -821,11 +1287,16 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || ((previews->shown == DebugPreview::file_manager_rename ||
                          previews->shown == DebugPreview::file_manager_new_folder) &&
                         (file_action->name_ok || file_action->name_cancel));
+    closed = closed || (previews->shown == DebugPreview::file_manager_actions && file_action->actions_close);
     // The phone's: ☰ on HOME moves on to the sidebar, a menu's name opens
     // its items, ◀ goes back; any other tap ends it.
     if (is_phone(previews->shown))
     {
-        mobile_home_apply(&previews->phone, &actions->phone, previews->shown == DebugPreview::phone_menu);
+        mobile_home_apply(&previews->phone, &actions->phone);
+        if (actions->phone.chosen >= 0)
+        {
+            continue_order_select(&previews->phone_order, static_cast<size_t>(actions->phone.chosen));
+        }
     }
     if (is_phone(previews->shown) && actions->phone.open_menu)
     {
@@ -834,13 +1305,14 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // The burger menu: a tap outside ends it; a pick is ignored.
     closed = closed || (previews->shown == DebugPreview::pad_menu && actions->pad_menu == OnscreenPadMenuPress::close);
     closed = closed || (previews->shown == DebugPreview::rotate && actions->rotate);
+    closed = closed || (previews->shown == DebugPreview::loading && actions->loading_tapped);
     // DEVICES: DONE ends it; a move is ignored (the pick still shows).
     closed = closed || (previews->shown == DebugPreview::devices && actions->devices.done);
-    // The DVR's: BACK TO NOW or PLAY FROM HERE ends it; the rest is ignored.
-    closed = closed || (previews->shown == DebugPreview::phone_dvr && (actions->dvr.action == DvrViewAction::back_to_now ||
-                                                                        actions->dvr.action == DvrViewAction::play_here));
+    // The DVR's: RESUME GAME or FORK FROM HERE touched ends it; the rest is ignored.
+    closed = closed || (is_phone_dvr(previews->shown) && actions->dvr.held != DvrViewAction::none);
     closed = closed || (is_phone(previews->shown) &&
-                        (actions->phone.close_menu || actions->phone.picked != RETRO_UI_MENU_NONE || actions->phone.rotate));
+                        (actions->phone.close_menu || actions->phone.picked != RETRO_UI_MENU_NONE || actions->phone.rotate ||
+                         actions->phone.continue_pressed != ContinueViewButton::none));
     if (closed)
     {
         debug_preview_end(previews);

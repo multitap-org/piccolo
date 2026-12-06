@@ -1,0 +1,275 @@
+// The button guide's items (button_guide.h).
+
+#include "button_guide.h"
+
+#include <cstdio>
+#include <cstring>
+
+void button_guide_follow(ButtonGuide* guide, const ButtonGuideUse* use)
+{
+    if (use->gamepad >= 0)
+    {
+        guide->driver = ButtonGuideDriver::gamepad;
+        guide->gamepad = use->gamepad;
+        return;
+    }
+    if (use->keyboard)
+    {
+        guide->driver = ButtonGuideDriver::keyboard;
+        return;
+    }
+    if (use->mouse)
+    {
+        guide->driver = ButtonGuideDriver::mouse;
+        return;
+    }
+    bool gone = guide->driver == ButtonGuideDriver::gamepad && !use->gamepad_ok;
+    if (guide->driver == ButtonGuideDriver::none || gone)
+    {
+        // Nobody used anything yet, or that pad left port 1: another pad
+        // there, else the keyboard, which always can.
+        guide->gamepad = use->gamepad_there;
+        if (use->gamepad_there >= 0)
+        {
+            guide->driver = ButtonGuideDriver::gamepad;
+        }
+        else if (gone)
+        {
+            guide->driver = ButtonGuideDriver::keyboard;
+        }
+    }
+}
+
+bool button_guide_there(bool phone_ui, bool gamepad, bool keyboard)
+{
+    return !phone_ui || gamepad || keyboard;
+}
+
+bool button_guide_play(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool control_there, bool nobody_joined)
+{
+    return control_there && (nobody_joined || (!game_running && now_ms >= last_input_ms + BUTTON_GUIDE_PLAY_MS));
+}
+
+void button_guide_short_key(char* name, size_t size)
+{
+    static const char* const LONG_NAMES[4] = {"RETURN", "ESCAPE", "PAGEUP", "PAGEDOWN"};
+    static const char* const SHORT_NAMES[4] = {"ENTER", "ESC", "PG UP", "PG DN"};
+    for (size_t i = 0; i < 4; i++)
+    {
+        if (std::strcmp(name, LONG_NAMES[i]) == 0)
+        {
+            std::snprintf(name, size, "%s", SHORT_NAMES[i]);
+            return;
+        }
+    }
+}
+
+static void add_glyph(ButtonGuideItem* items, uint32_t* count, ButtonGuideGlyph glyph, ButtonGuideWord word)
+{
+    ButtonGuideItem item;
+    item.glyph = glyph;
+    item.word = word;
+    items[*count] = item;
+    (*count)++;
+}
+
+// Nothing when the control has no button.
+static void add_key(ButtonGuideItem* items, uint32_t* count, const char* key, ButtonGuideWord word, bool hold)
+{
+    if (key[0] == '\0')
+    {
+        return;
+    }
+    ButtonGuideItem item;
+    item.keys[0] = key;
+    item.key_count = 1;
+    item.word = word;
+    item.hold = hold;
+    items[*count] = item;
+    (*count)++;
+}
+
+static void add_pages(ButtonGuideItem* items, uint32_t* count, const ButtonGuideNames* names)
+{
+    if (names->page_left[0] == '\0' || names->page_right[0] == '\0')
+    {
+        return;
+    }
+    ButtonGuideItem item;
+    item.keys[0] = names->page_left;
+    item.keys[1] = names->page_right;
+    item.key_count = 2;
+    item.word = ButtonGuideWord::tabs;
+    item.extra = true;
+    items[*count] = item;
+    (*count)++;
+}
+
+uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* names, ButtonGuidePlace place,
+                            const ButtonGuideFacts* facts, ButtonGuideItem* items)
+{
+    uint32_t count = 0;
+    if (driver == ButtonGuideDriver::none)
+    {
+        return 0;
+    }
+    if (driver == ButtonGuideDriver::mouse && place == ButtonGuidePlace::ports)
+    {
+        return 0;   // a finger or the mouse: the note says where to tap (r2a046)
+    }
+    if (driver == ButtonGuideDriver::mouse)
+    {
+        add_glyph(items, &count, ButtonGuideGlyph::mouse_left, ButtonGuideWord::select);
+        add_glyph(items, &count, ButtonGuideGlyph::mouse_wheel, ButtonGuideWord::scroll);
+        return count;
+    }
+    // The keyboard's back does one thing at once: up a page, or it closes. A
+    // gamepad's tap only goes up a page, held it closes (ui_mode.h).
+    bool held = driver == ButtonGuideDriver::gamepad;
+    switch (place)
+    {
+    case ButtonGuidePlace::list_open:
+        add_key(items, &count, names->accept, ButtonGuideWord::pick, false);
+        add_key(items, &count, names->back, ButtonGuideWord::close_list, false);
+        break;
+    case ButtonGuidePlace::window:
+    case ButtonGuidePlace::quick_menu:
+        add_key(items, &count, names->accept, facts->opens ? ButtonGuideWord::open : ButtonGuideWord::ok, false);
+        if (facts->page_up)
+        {
+            add_key(items, &count, names->back, ButtonGuideWord::back, false);
+        }
+        if (held || !facts->page_up)
+        {
+            bool game = place == ButtonGuidePlace::quick_menu && !facts->over;
+            add_key(items, &count, names->back, game ? ButtonGuideWord::game : ButtonGuideWord::close, held);
+        }
+        if (facts->tabs)
+        {
+            add_pages(items, &count, names);
+        }
+        if (facts->no_shader)
+        {
+            add_key(items, &count, names->reset, ButtonGuideWord::no_shader, false);
+        }
+        if (facts->alternate)
+        {
+            add_key(items, &count, names->original, facts->alternate_word, false);
+        }
+        break;
+    case ButtonGuidePlace::adjust_panel:
+        if (facts->reset_all)
+        {
+            add_key(items, &count, names->accept, ButtonGuideWord::reset, true);
+        }
+        else
+        {
+            add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
+        }
+        if (facts->page_up)
+        {
+            add_key(items, &count, names->back, ButtonGuideWord::back, false);
+        }
+        if (facts->original)
+        {
+            add_key(items, &count, names->original, facts->defaults ? ButtonGuideWord::defaults : ButtonGuideWord::original, true);
+        }
+        if (!facts->reset_all)
+        {
+            add_key(items, &count, names->reset, ButtonGuideWord::reset, false);
+        }
+        for (uint32_t i = 1; i < count; i++)
+        {
+            items[i].extra = items[i].word == ButtonGuideWord::original || items[i].word == ButtonGuideWord::defaults ||
+                             items[i].word == ButtonGuideWord::reset;
+        }
+        if (held || !facts->page_up)
+        {
+            add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        }
+        break;
+    case ButtonGuidePlace::menu_bar:
+        add_key(items, &count, names->accept,
+                facts->row    ? ButtonGuideWord::pick
+                : facts->home ? ButtonGuideWord::ok
+                              : ButtonGuideWord::open,
+                false);
+        if (facts->alternate)
+        {
+            add_key(items, &count, names->original, facts->alternate_word, false);   // the menu bar, the phone's ☰
+        }
+        break;
+    case ButtonGuidePlace::menu_bar_game:
+        add_key(items, &count, names->accept, ButtonGuideWord::open, false);
+        add_key(items, &count, names->back, ButtonGuideWord::game, held);
+        break;
+    case ButtonGuidePlace::ports:
+        // PORT MANAGER: a pad's CANCEL held closes it (Escape at once), and
+        // REMAP's button held opens the remapper's wizard for that controller
+        // (Andrés, 2026-12-04: the same line on every platform).
+        add_key(items, &count, BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::move_port, false);   // (r2a045)
+        add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        if (facts->remap)
+        {
+            add_key(items, &count, names->remap, ButtonGuideWord::remap, true);
+        }
+        break;
+    case ButtonGuidePlace::remapper_menu:
+        // The remapper's menu (mockup v4, Andrés 2026-12-04; nothing to reset there, 2026-12-05).
+        add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
+        if (held)
+        {
+            add_key(items, &count, names->back, ButtonGuideWord::back, false);
+        }
+        add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        add_key(items, &count, names->original, ButtonGuideWord::restart, false);   // (no RESET ALL: r2a054)
+        break;
+    case ButtonGuidePlace::remapper_intro:
+        add_key(items, &count, names->accept, ButtonGuideWord::start_now, false);
+        if (held)
+        {
+            add_key(items, &count, names->back, ButtonGuideWord::back, false);
+        }
+        add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        break;
+    case ButtonGuidePlace::remapper_step:
+        // The pad being remapped: every button is an answer, nothing to list
+        // (the note counts down). Another pad or the keyboard: its keys.
+        if (!facts->remapped)
+        {
+            add_key(items, &count, names->original, ButtonGuideWord::skip, false);
+            add_key(items, &count, names->reset, ButtonGuideWord::restore, false);
+            if (held)
+            {
+                add_key(items, &count, names->back, ButtonGuideWord::back, false);
+            }
+            add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        }
+        break;
+    case ButtonGuidePlace::mapping:
+        // MAP CONTROLLER taking inputs: a pad's presses are its answers (the
+        // router is suspended), so a pad gets no items, only the line's note
+        // (ButtonGuideBarState::note). The keyboard presses the focused
+        // button and Escape closes at once.
+        if (!held)
+        {
+            add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
+            add_key(items, &count, names->back, ButtonGuideWord::close, false);
+        }
+        break;
+    }
+    // Each key's face button, by which name it is.
+    for (uint32_t i = 0; i < count; i++)
+    {
+        for (uint32_t k = 0; k < items[i].key_count; k++)
+        {
+            const char* key = items[i].keys[k];
+            items[i].faces[k] = key == names->accept     ? names->accept_face
+                                : key == names->back     ? names->back_face
+                                : key == names->original ? names->original_face
+                                : key == names->reset    ? names->reset_face
+                                                         : ButtonGuideFace::none;
+        }
+    }
+    return count;
+}

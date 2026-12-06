@@ -11,7 +11,9 @@
 
 #include "app_shell.h"
 #include "audio_output.h"
+#include "button_names.h"
 #include "continue_panel.h"
+#include "continue_window.h"
 #include "core_session.h"
 #include "frame_timing.h"
 #include "host_libretro_version.h"
@@ -25,13 +27,51 @@
 #include "snow_view.h"
 #include "state_widget.h"
 #include "ui_mode.h"
+#include "ui_toolkit.h"
 
 #include "app_game.h"
 #include "app_shaders.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
+#include "input_devices.h"
 
 // --- The debug window -------------------------------------------------------
+
+// The button guide as another controller's: its names in place of the real ones.
+void debug_guide_preview(const App* app, ButtonGuideBarState* state)
+{
+    static const char* const NAMES[static_cast<uint32_t>(ButtonGuidePreview::count)][4] = {
+        {"", "", "", ""},   // none
+        {"A", "B", "LB", "RB"},
+        {BUTTON_NAME_CROSS, BUTTON_NAME_CIRCLE, "L1", "R1"},
+        {"B", "A", "L", "R"},
+        {"B", "A", "", ""},   // an NES pad: no shoulders
+        {"ENTER", "ESC", "PG UP", "PG DN"},
+        {"", "", "", ""},   // the mouse
+        {"A", "B", "LB", "RB"},   // PRESS ENTER OR START TO PLAY
+    };
+    ButtonGuidePreview preview = app->debug.guide_preview;
+    if (preview == ButtonGuidePreview::none)
+    {
+        return;
+    }
+    state->play = preview == ButtonGuidePreview::play;
+    if (state->play)
+    {
+        std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "ENTER");
+        std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "START");
+    }
+    const char* const* names = NAMES[static_cast<uint32_t>(preview)];
+    state->driver = preview == ButtonGuidePreview::mouse      ? ButtonGuideDriver::mouse
+                    : preview == ButtonGuidePreview::keyboard ? ButtonGuideDriver::keyboard
+                                                              : ButtonGuideDriver::gamepad;
+    std::snprintf(state->names.accept, sizeof(state->names.accept), "%s", names[0]);
+    std::snprintf(state->names.back, sizeof(state->names.back), "%s", names[1]);
+    std::snprintf(state->names.page_left, sizeof(state->names.page_left), "%s", names[2]);
+    std::snprintf(state->names.original, sizeof(state->names.original), "%s", preview == ButtonGuidePreview::nintendo ? "Y" : "X");
+    std::snprintf(state->names.reset, sizeof(state->names.reset), "%s", preview == ButtonGuidePreview::nintendo ? "X" : "Y");
+    std::snprintf(state->names.page_right, sizeof(state->names.page_right), "%s", names[3]);
+}
 
 // The debug window's text box answers here (a fake TEXT request).
 static void debug_text_done(const char* text)
@@ -74,6 +114,7 @@ void debug_window_state(App* app, DebugWindowState* state)
     {
         state->icons_forced[i] = app->picture.state_icons.debug_show[i];
     }
+    state->measure_possible = rewind_measure_possible(app);
     state->devices_available = app->input_state.ports_widget.port_count > 0;
     // Any request of the core's (TEXT or KEYS) is left alone: the debug box would overwrite it.
     state->text_box_allowed = state->game_running && app->session.host->text_input.mode == RETRO_EXT_TEXT_INPUT_OFF;
@@ -88,10 +129,41 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->file_manager_open = app->share.file_manager_window.open;
     state->guest_open = app->guest.guest_window.open;
     state->cores_open = app->settings_state.cores_window.open;
+    state->desktop = !app->phone_ui && !ui_toolkit_console();
+    state->quick_menu_panel = app->debug.quick_menu_panel;
     state->snow = app->picture.snow_debug;
     state->snow_in_season = app->picture.snow_in_season;
     state->snow_falling = app->picture.snow_was_shown;
     state->snow_params = app->picture.snow.params;
+}
+
+// MENU > DEBUG > REMAPPER (and --debug-preview remapper...): the remapper on
+// port 1's first gamepad, else any gamepad on a port, else any controller on
+// one (the keyboard is often first on port 1: Andrés held the pad and the
+// wizard listened to the keyboard). False: no controller on a port.
+bool debug_open_remapper(App* app)
+{
+    bool opened = false;
+    for (uint32_t pass = 0; pass < 3 && !opened; pass++)
+    {
+        for (uint32_t p = 0; p < INPUT_PORT_COUNT && !opened; p++)
+        {
+            for (size_t c = 0; c < app->input.controllers.size() && !opened; c++)
+            {
+                uint32_t controller = static_cast<uint32_t>(c);
+                const InputDevice* device =
+                    input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+                bool gamepad = device != nullptr && device->kind == InputDeviceKind::gamepad;
+                if ((pass == 0 && p > 0) || (pass < 2 && !gamepad) || !input_port_has(&app->input, p, controller))
+                {
+                    continue;
+                }
+                app_open_remapper(app, p, controller, false);
+                opened = true;
+            }
+        }
+    }
+    return opened;
 }
 
 // What was pressed in the debug window.
@@ -106,6 +178,7 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         app->picture.state_icons.debug_show[i] = action->icons_forced[i];
     }
     app->picture.snow_debug = action->snow;
+    app->debug.quick_menu_panel = action->quick_menu_panel;
     snow_view_set_params(&app->picture.snow, &action->snow_params);
 
     uint64_t now_ms = SDL_GetTicks();
@@ -158,10 +231,16 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         break;
     }
     case DebugWindowPress::open_devices:
-        app_open_widget(app, UiWidget::ports);
+        app_open_widget(app, UiLayer::ports);
         break;
     case DebugWindowPress::open_dvr:
-        app_open_widget(app, UiWidget::dvr);
+        app_open_widget(app, UiLayer::dvr);
+        break;
+    case DebugWindowPress::open_remapper:
+        debug_open_remapper(app);
+        break;
+    case DebugWindowPress::measure_again:
+        rewind_measure_start(app);
         break;
     case DebugWindowPress::text_box:
     {
@@ -207,13 +286,19 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         debug_preview_show_card(&app->debug.debug_previews, DebugCard::forget_here_only, now_ms);
         break;
     case DebugWindowPress::card_undo_save:
-        report_undo_save(app, true, 3, true);   // the real cards, nothing undone
+        report_undo_save(app, true, 3);   // the real cards, nothing undone
         break;
     case DebugWindowPress::card_undo_load:
-        report_undo_load(app, true, true);
+        report_undo_load(app, true);
         break;
     case DebugWindowPress::card_undo_nothing:
-        report_undo_load(app, false, true);
+        report_undo_load(app, false);
+        break;
+    case DebugWindowPress::level_volume:
+        level_widget_show(&app->picture.levels, LevelKind::volume, SDL_GetTicks());
+        break;
+    case DebugWindowPress::level_zoom:
+        level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());
         break;
     case DebugWindowPress::card_resumed:
         set_status(app, piccolo_text(&app->strings, Str::status_resumed));
@@ -230,6 +315,12 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::sleigh_now:
         snow_view_sleigh_now(&app->picture.snow);
         break;
+    case DebugWindowPress::guide_next:
+    {
+        uint32_t next = static_cast<uint32_t>(app->debug.guide_preview) + 1;
+        app->debug.guide_preview = static_cast<ButtonGuidePreview>(next % static_cast<uint32_t>(ButtonGuidePreview::count));
+        break;
+    }
     case DebugWindowPress::snow_restart:
         snow_view_restart(&app->picture.snow);
         break;
@@ -250,6 +341,9 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         break;
     case DebugWindowPress::continue_real:
         continue_panel_preview(&app->continue_panel, ContinuePreview::none);
+        break;
+    case DebugWindowPress::continue_window:
+        continue_window_open(&app->continue_window);   // the fake cards show in it while it's open
         break;
     }
     if (dvr_card < 3)

@@ -17,6 +17,7 @@
 #include "input_layouts.h"
 #include "libretro.h"
 #include "libretro_host.h"
+#include "pad_pictures.h"
 #include "piccolo_settings.h"
 #include "settings_file.h"
 
@@ -43,6 +44,7 @@ struct AppFiles
     char           settings_error_files[128] = {};    // "piccolo.cfg, input.cfg": for the dialog, built once at start
     std::string input_config_path;   // settings/input.cfg
     InputLayouts layouts = {};       // controller layouts (layouts/*.cfg)
+    PadPictureTable pad_pictures;    // which drawing shows a core's device (layouts/pad_pictures.cfg)
     std::vector<PiccoloThemeFile> themes;   // interface themes from files (themes/*.cfg)
     // AUTO audio latency learned per core (<settings>/audio_latency.cfg,
     // "core = ms"): state, not a setting. A game on that core starts its
@@ -96,6 +98,8 @@ void save_input_config(App* app);
 void build_settings_error_files(App* app);
 void save_settings(App* app);
 void update_settings_context(App* app);
+// The running content's folder, its name only ("": none).
+const char* content_folder_name(const App* app);
 void save_core_options(App* app);
 void save_after_options_windows(App* app);
 

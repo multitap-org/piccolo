@@ -18,6 +18,7 @@
 
 #include "continue_card.h"
 #include "continue_view.h"
+#include "input_hold.h"
 #include "localization.h"
 #include "ui_picture.h"
 
@@ -30,7 +31,7 @@ enum class ContinuePreview
     none,
     resume,       // RESUME / RESTART (a 4:3 game)
     no_states,    // RESTART: the core can't save states
-    newer_save,   // RESTART / RESUME: the save file is newer (a 10:9 game)
+    newer_save,   // RESUME held / RESTART: the save file is newer (a 10:9 game)
     vertical,     // a vertical (3:4) game in the card
     phone,        // the phone's HOME card (resume), drawn over the screen
 };
@@ -63,6 +64,7 @@ struct ContinuePanel
     uint32_t                    shelf_page = 0;
     int32_t                     focus_tile = -1;       // the keys: on this tile of the page, -1 = on the buttons
     bool                        focus_second = false;  // ... on the second button
+    InputHold                   hold;                  // the desktop's keys hold RESUME
     bool                        as_list = false;   // the other games are a list at the right (Down / Up along it), not a shelf
     ContinueChoice              choice;    // for the card's game, read at `checked_ms`
     bool                        card_recorded = false;   // the card's game has a record
@@ -71,6 +73,10 @@ struct ContinuePanel
 
     ContinuePicture card_picture;
     ContinuePicture tile_pictures[CONTINUE_VIEW_TILES_MAX];   // the shelf page shown
+
+    // The desktop: SHOW RECENTS (RECENT's first item) opened the panel; Esc /
+    // back or a game starting closes it. The phone's card needs no opening.
+    bool                        opened = false;
 
     ContinuePreview             preview = ContinuePreview::none;
     std::vector<ContinueRecord> fakes;   // the fake games (preview), `order` indexes them then
@@ -86,6 +92,7 @@ struct ContinuePanelView
     char             when[CONTINUE_TEXT_MAX] = {};
     char             game[CONTINUE_TEXT_MAX] = {};
     char             hint[CONTINUE_TEXT_MAX] = {};
+    char             reason[CONTINUE_TEXT_MAX] = {};
     char             tile_game[CONTINUE_VIEW_TILES_MAX][CONTINUE_TEXT_MAX] = {};
     char             tile_line[CONTINUE_VIEW_TILES_MAX][CONTINUE_TEXT_MAX] = {};
     char             tile_core[CONTINUE_VIEW_TILES_MAX][CONTINUE_TEXT_MAX] = {};
@@ -114,28 +121,34 @@ ContinueChoice continue_panel_choice(const ContinuePanel* panel);
 // The record of the game in the card (an empty one when it has none, or
 // the fake one while previewing).
 const ContinueRecord* continue_panel_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records);
-// Whether the card's game has a record (the phone shows no card without one).
-bool continue_panel_card_has_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records);
 // The game in the card, nullptr while previewing or without games.
 const RecentGame* continue_panel_card_game(const ContinuePanel* panel);
 
 // The card's words, picture, buttons and the shelf page. `now` the local
-// date and time. `phone`: the phone's card (no shelf, one button).
+// date and time. `phone`: the phone's card (no shelf).
 void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel,
                           const std::vector<ContinueRecord>* records, const Localization* strings,
                           const ContinueDate* now, bool active, bool phone);
 
 // The two buttons of the card, by what it offers.
 void continue_panel_buttons(ContinueKind kind, ContinueViewButton* first, ContinueViewButton* second);
-// The button the keys are on (A / Enter presses it): none while on a tile.
+// The button the keys are on (ACCEPT / Enter presses it): none while on a tile.
 ContinueViewButton continue_panel_focused_button(const ContinuePanel* panel);
+
+// The keys are on a button that must be held (RESUME, the save file is newer).
+bool continue_panel_focused_holds(const ContinuePanel* panel);
 
 // A direction key: Left / Right between the buttons, Down into the shelf,
 // along its tiles and over to the next page, Up back to the buttons. With a
 // list instead (`as_list`): Right from the last button into it, Down / Up
 // along its rows and over the pages, Left back to the buttons.
 void continue_panel_key(ContinuePanel* panel, ContinueKey key);
-// A tile of the shelf page chosen (A / Enter on it, a click): its game goes
+// The game at `position` of the order goes to the card (the phone's list: all of
+// them, no pages). The card's goes to the list's front.
+void continue_panel_choose_position(ContinuePanel* panel, size_t position);
+// Back to RECENT's order on the next update (the phone, when a game starts).
+void continue_panel_reset_order(ContinuePanel* panel);
+// A tile of the shelf page chosen (ACCEPT / Enter on it, a click): its game goes
 // to the card, the card's to the shelf's front. Focus back on the first button.
 void continue_panel_choose(ContinuePanel* panel, uint32_t tile);
 // The page indicator's arrows (-1 / +1).

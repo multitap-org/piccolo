@@ -115,6 +115,32 @@ static const SettingEnumValue OSK_VALUES[] = {
 };
 constexpr uint32_t OSK_COUNT = sizeof(OSK_VALUES) / sizeof(OSK_VALUES[0]);
 
+// UI SIZE: five steps smaller (down to -5 for a 4K screen, Andrés
+// 2026-12-05), AUTO, a step and two bigger (Andrés, 2026-12-04: AUTO where
+// the 0 goes). Saved by key, so files from
+// before the reordering read the same. The labels shown are the scale each
+// gives on this screen now (ui_size_labels.h); these are the fallback.
+static const SettingEnumValue UI_SIZE_VALUES[] = {
+    {"-5"},
+    {"-4"},
+    {"-3"},
+    {"-2"},
+    {"-1"},
+    {"auto", text_id(Str::value_ui_size_auto)},
+    {"+1"},
+    {"+2"},
+};
+constexpr uint32_t UI_SIZE_COUNT = sizeof(UI_SIZE_VALUES) / sizeof(UI_SIZE_VALUES[0]);
+static const int32_t UI_SIZE_OFFSETS[] = {-5, -4, -3, -2, -1, 0, 1, 2};
+static_assert(sizeof(UI_SIZE_OFFSETS) / sizeof(UI_SIZE_OFFSETS[0]) == UI_SIZE_COUNT, "one offset per UI SIZE value");
+
+// UI HELP SIZE: the help bars at the text's size, or one size smaller (as always).
+static const SettingEnumValue HELP_TEXT_SIZE_VALUES[] = {
+    {"normal", text_id(Str::value_help_size_normal)},
+    {"small", text_id(Str::value_help_size_small)},
+};
+constexpr uint32_t HELP_TEXT_SIZE_COUNT = sizeof(HELP_TEXT_SIZE_VALUES) / sizeof(HELP_TEXT_SIZE_VALUES[0]);
+
 static const SettingEnumValue TOUCH_PAD_VALUES[] = {
     {"auto", text_id(Str::value_touch_pad_auto)},
     {"on", text_id(Str::value_touch_pad_on)},
@@ -128,10 +154,25 @@ static const SettingEnumValue FRAMES_IN_FLIGHT_VALUES[] = {
 };
 constexpr uint32_t FRAMES_IN_FLIGHT_COUNT = sizeof(FRAMES_IN_FLIGHT_VALUES) / sizeof(FRAMES_IN_FLIGHT_VALUES[0]);
 
+// FULLSCREEN TYPE: on Android (always full screen) the size piccolo draws
+// at, Android's or the panel's (PiccoloActivity.applyNativePanel; Andrés,
+// 2026-12-04: "al final sí es un modo de fullscreen"); the desktop's kinds
+// of full screen elsewhere. Indices: PICCOLO_FULLSCREEN_*.
+#if defined(SDL_PLATFORM_ANDROID)
+static const SettingEnumValue FULLSCREEN_TYPE_VALUES[] = {
+    {"standard", text_id(Str::value_fullscreen_standard)},
+    {"native_panel", text_id(Str::value_fullscreen_native_panel)},
+};
+constexpr const char* FULLSCREEN_TYPE_DEFAULT = "standard";
+constexpr Str FULLSCREEN_TYPE_HELP = Str::setting_fullscreen_type_help_android;
+#else
 static const SettingEnumValue FULLSCREEN_TYPE_VALUES[] = {
     {"borderless", text_id(Str::value_fullscreen_borderless)},
     {"exclusive", text_id(Str::value_fullscreen_exclusive)},
 };
+constexpr const char* FULLSCREEN_TYPE_DEFAULT = "borderless";
+constexpr Str FULLSCREEN_TYPE_HELP = Str::setting_fullscreen_type_help;
+#endif
 
 static const SettingEnumValue WINDOW_MODE_VALUES[] = {
     {"fixed", text_id(Str::value_window_fixed)},
@@ -228,9 +269,12 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_INPUT_PRESS_TIME, .type = SettingType::real, .default_value = "5", .min_real = 1.0, .max_real = 15.0,
      .step_real = 0.5, .label = text_id(Str::setting_input_press_time),
      .help = text_id(Str::setting_input_press_time_help), .real_format = "%.1f S"},
-    {.key = PICCOLO_INPUT_HOLD_TIME, .type = SettingType::real, .default_value = "0.5", .min_real = 0.1, .max_real = 5.0,
+    {.key = PICCOLO_INPUT_HOLD_TIME, .type = SettingType::real, .default_value = "1", .min_real = 0.1, .max_real = 5.0,
      .step_real = 0.1, .label = text_id(Str::setting_input_hold_time),
      .help = text_id(Str::setting_input_hold_time_help), .real_format = "%.1f S"},
+    {.key = PICCOLO_INPUT_CLOSE_TIME, .type = SettingType::real, .default_value = "1", .min_real = 0.1, .max_real = 5.0,
+     .step_real = 0.1, .label = text_id(Str::setting_input_close_time),
+     .help = text_id(Str::setting_input_close_time_help), .real_format = "%.1f S"},
     {.key = PICCOLO_INPUT_OSK, .type = SettingType::enumeration, .default_value = "auto", .values = OSK_VALUES,
      .value_count = OSK_COUNT, .label = text_id(Str::setting_input_osk), .help = text_id(Str::setting_input_osk_help)},
     {.key = PICCOLO_TOUCH_PAD, .type = SettingType::enumeration, .default_value = "auto", .values = TOUCH_PAD_VALUES,
@@ -270,19 +314,19 @@ static const SettingDescriptor SETTINGS[] = {
      .values = REWIND_VALUES, .value_count = REWIND_COUNT, .label = text_id(Str::setting_rewind),
      .help = text_id(Str::setting_rewind_help)},
     {.key = PICCOLO_REWIND_LENGTH, .type = SettingType::integer, .default_value = "5", .min = 1, .max = 30, .step = 1,
-     .label = text_id(Str::setting_rewind_length), .help = text_id(Str::setting_rewind_length_help)},
+     .label = text_id(Str::setting_rewind_length), .help = text_id(Str::setting_rewind_length_help), .integer_format = "%d MIN"},
     {.key = PICCOLO_REWIND_SNAPSHOT_FREQUENCY, .type = SettingType::integer, .default_value = "10", .min = 1, .max = 60,
      .step = 1, .label = text_id(Str::setting_rewind_snapshot_frequency),
-     .help = text_id(Str::setting_rewind_snapshot_frequency_help)},
+     .help = text_id(Str::setting_rewind_snapshot_frequency_help), .integer_format = "%d S"},
     {.key = PICCOLO_REWIND_MEMORY, .type = SettingType::enumeration, .default_value = "auto",
      .values = REWIND_MEMORY_VALUES, .value_count = REWIND_MEMORY_COUNT, .label = text_id(Str::setting_rewind_memory),
      .help = text_id(Str::setting_rewind_memory_help)},
     {.key = PICCOLO_REWIND_KNOWN, .type = SettingType::enumeration, .default_value = "auto", .overridable = true,
      .values = REWIND_KNOWN_VALUES, .value_count = REWIND_KNOWN_COUNT, .label = text_id(Str::setting_rewind)},
-    // Network (CONFIG > NETWORK); 55420 = NET_DEFAULT_PORT.
+    // Network (CONFIG > NETWORK); 25601 = NET_DEFAULT_PORT (discovery: NET_DISCOVERY_PORT, not a setting).
     {.key = PICCOLO_NET_ENABLED, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_net_enabled), .help = text_id(Str::setting_net_enabled_help)},
-    {.key = PICCOLO_NET_PORT, .type = SettingType::integer, .default_value = "55420", .min = 1024, .max = 65535,
+    {.key = PICCOLO_NET_PORT, .type = SettingType::integer, .default_value = "25601", .min = 1024, .max = 65535,
      .label = text_id(Str::setting_net_port), .help = text_id(Str::setting_net_port_help)},
     {.key = PICCOLO_NET_NAME, .type = SettingType::text, .default_value = g_default_net_name,
      .label = text_id(Str::setting_net_name), .help = text_id(Str::setting_net_name_help)},
@@ -354,6 +398,8 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_shader_preset), .help = text_id(Str::setting_shader_preset_help)},
 
     // Image: pass 0's picture controls (overridable per core / game)
+    {.key = PICCOLO_IMAGE_COLOR, .type = SettingType::boolean, .default_value = "true", .overridable = true,
+     .label = text_id(Str::setting_image_color), .help = text_id(Str::setting_image_color_help)},
     {.key = PICCOLO_IMAGE_COLOR_PROFILE, .type = SettingType::enumeration, .default_value = "none", .overridable = true,
      .values = COLOR_PROFILE_VALUES, .value_count = COLOR_PROFILE_COUNT, .label = text_id(Str::setting_image_color_profile),
      .help = text_id(Str::setting_image_color_profile_help)},
@@ -394,6 +440,8 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_VIDEO_POSITION, .type = SettingType::enumeration, .default_value = "center", .overridable = true,
      .values = POSITION_VALUES, .value_count = POSITION_COUNT, .label = text_id(Str::setting_position),
      .help = text_id(Str::setting_position_help)},
+    {.key = PICCOLO_VIDEO_GEOMETRY, .type = SettingType::boolean, .default_value = "true", .overridable = true,
+     .label = text_id(Str::setting_geometry), .help = text_id(Str::setting_geometry_help)},
     {.key = PICCOLO_VIDEO_CROP_TOP, .type = SettingType::integer, .default_value = "0", .overridable = true,
      .min = 0, .max = CROP_MAX, .label = text_id(Str::setting_crop_top), .help = text_id(Str::setting_crop_top_help)},
     {.key = PICCOLO_VIDEO_CROP_BOTTOM, .type = SettingType::integer, .default_value = "0", .overridable = true,
@@ -435,9 +483,9 @@ static const SettingDescriptor SETTINGS[] = {
     // Video: Display (global-only)
     {.key = PICCOLO_DISPLAY_FULLSCREEN, .type = SettingType::boolean, .default_value = "false", .label = text_id(Str::setting_fullscreen),
      .help = text_id(Str::setting_fullscreen_help)},
-    {.key = PICCOLO_DISPLAY_FULLSCREEN_TYPE, .type = SettingType::enumeration, .default_value = "borderless",
+    {.key = PICCOLO_DISPLAY_FULLSCREEN_TYPE, .type = SettingType::enumeration, .default_value = FULLSCREEN_TYPE_DEFAULT,
      .values = FULLSCREEN_TYPE_VALUES, .value_count = FULLSCREEN_TYPE_COUNT, .label = text_id(Str::setting_fullscreen_type),
-     .help = text_id(Str::setting_fullscreen_type_help)},
+     .help = text_id(FULLSCREEN_TYPE_HELP)},
     {.key = PICCOLO_WINDOW_MODE, .type = SettingType::enumeration, .default_value = "fixed",
      .values = WINDOW_MODE_VALUES, .value_count = WINDOW_MODE_COUNT, .label = text_id(Str::setting_window_mode),
      .help = text_id(Str::setting_window_mode_help)},
@@ -456,6 +504,12 @@ static const SettingDescriptor SETTINGS[] = {
     // Interface (global-only): MENU TITLE BOXES and the palette; defaults =
     // the BLUE theme (retro_ui_palette.cpp). The THEME presets set them all.
     {.key = PICCOLO_UI_THEME, .type = SettingType::text, .default_value = "blue"},
+    {.key = PICCOLO_INTERFACE_SIZE, .type = SettingType::enumeration, .default_value = "auto",
+     .values = UI_SIZE_VALUES, .value_count = UI_SIZE_COUNT, .label = text_id(Str::setting_ui_size),
+     .help = text_id(Str::setting_ui_size_help)},
+    {.key = PICCOLO_HELP_TEXT_SIZE, .type = SettingType::enumeration, .default_value = "small",
+     .values = HELP_TEXT_SIZE_VALUES, .value_count = HELP_TEXT_SIZE_COUNT, .label = text_id(Str::setting_help_size),
+     .help = text_id(Str::setting_help_size_help)},
     {.key = PICCOLO_UI_MENU_BOXES, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_ui_menu_boxes), .help = text_id(Str::setting_ui_menu_boxes_help)},
     {.key = PICCOLO_UI_BACKGROUND_TRANSPARENCY, .type = SettingType::integer, .default_value = "40", .min = 0, .max = 100,
@@ -471,6 +525,12 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_ui_pad_background), .help = text_id(Str::setting_ui_pad_background_help)},
     {.key = PICCOLO_UI_SHADOWS, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_ui_shadows), .help = text_id(Str::setting_ui_shadows_help)},
+    {.key = PICCOLO_UI_HD_FONT, .type = SettingType::boolean, .default_value = "false",
+     .label = text_id(Str::setting_ui_hd_font), .help = text_id(Str::setting_ui_hd_font_help)},
+    {.key = PICCOLO_UI_CORNER_RADIUS, .type = SettingType::integer, .default_value = "0", .min = 0, .max = 8, .step = 1,
+     .label = text_id(Str::setting_ui_corner_radius), .help = text_id(Str::setting_ui_corner_radius_help)},
+    {.key = PICCOLO_BUTTON_GUIDE, .type = SettingType::boolean, .default_value = "true",
+     .label = text_id(Str::setting_button_guide), .help = text_id(Str::setting_button_guide_help)},
     {.key = PICCOLO_SCREEN_EFFECTS, .type = SettingType::boolean, .default_value = "true",
      .label = text_id(Str::setting_screen_effects), .help = text_id(Str::setting_screen_effects_help)},
     {.key = PICCOLO_SCREEN_EFFECT_REWIND, .type = SettingType::boolean, .default_value = "true",
@@ -595,6 +655,26 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_ui_color_pad_center_text), .help = text_id(Str::setting_ui_color_pad_center_text_help)},
     {.key = PICCOLO_UI_COLOR_PAD_BORDER, .type = SettingType::color, .default_value = "#8CB4F0",
      .label = text_id(Str::setting_ui_color_pad_border), .help = text_id(Str::setting_ui_color_pad_border_help)},
+    {.key = PICCOLO_UI_COLOR_LIT, .type = SettingType::color, .default_value = "#FFDC50",
+     .label = text_id(Str::setting_ui_color_lit), .help = text_id(Str::setting_ui_color_lit_help)},
+    {.key = PICCOLO_UI_COLOR_LIT_DONE, .type = SettingType::color, .default_value = "#8CB4F0",
+     .label = text_id(Str::setting_ui_color_lit_done), .help = text_id(Str::setting_ui_color_lit_done_help)},
+    {.key = PICCOLO_UI_COLOR_EDGE, .type = SettingType::color, .default_value = "#FFFFFF",
+     .label = text_id(Str::setting_ui_color_edge), .help = text_id(Str::setting_ui_color_edge_help)},
+    {.key = PICCOLO_UI_COLOR_BUTTON_IDLE, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_button_idle), .help = text_id(Str::setting_ui_color_button_idle_help)},
+    {.key = PICCOLO_UI_COLOR_BUTTON_IDLE_TEXT, .type = SettingType::color, .default_value = "#E0E6F0",
+     .label = text_id(Str::setting_ui_color_button_idle_text), .help = text_id(Str::setting_ui_color_button_idle_text_help)},
+    {.key = PICCOLO_UI_COLOR_FACE_A, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_face_a), .help = text_id(Str::setting_ui_color_face_a_help)},
+    {.key = PICCOLO_UI_COLOR_FACE_B, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_face_b), .help = text_id(Str::setting_ui_color_face_b_help)},
+    {.key = PICCOLO_UI_COLOR_FACE_X, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_face_x), .help = text_id(Str::setting_ui_color_face_x_help)},
+    {.key = PICCOLO_UI_COLOR_FACE_Y, .type = SettingType::color, .default_value = "#4A6898",
+     .label = text_id(Str::setting_ui_color_face_y), .help = text_id(Str::setting_ui_color_face_y_help)},
+    {.key = PICCOLO_UI_COLOR_CONTROL, .type = SettingType::color, .default_value = "#8CB4F0",
+     .label = text_id(Str::setting_ui_color_control), .help = text_id(Str::setting_ui_color_control_help)},
 
     // Sound. Volume and latency overridable per core / game (plan-milestones,
     // milestone 2); the device and the advanced ones are global.
@@ -695,6 +775,11 @@ void piccolo_settings_viewport(const Settings* settings, ViewportInput* input)
     input->max_offscreen_percent = settings_get_real(settings, PICCOLO_VIDEO_MAX_OFFSCREEN);
     input->filter = FILTERS[settings_get_enum(settings, PICCOLO_VIDEO_FILTER)];
     input->anchor = ANCHORS[settings_get_enum(settings, PICCOLO_VIDEO_POSITION)];
+    input->crop = {};
+    if (!settings_get_bool(settings, PICCOLO_VIDEO_GEOMETRY))
+    {
+        return;
+    }
     input->crop.top = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_TOP));
     input->crop.bottom = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_BOTTOM));
     input->crop.left = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_VIDEO_CROP_LEFT));
@@ -752,9 +837,10 @@ const char* const PICCOLO_PROFILE_PARAM_NAMES[PICCOLO_PROFILE_PARAM_COUNT] = {
     "M00", "M01", "M02", "M10", "M11", "M12", "M20", "M21", "M22",
 };
 
-void piccolo_color_profile_params(const Settings* settings, float values[PICCOLO_PROFILE_PARAM_COUNT])
+void piccolo_color_profile_params(const Settings* settings, bool original, float values[PICCOLO_PROFILE_PARAM_COUNT])
 {
-    const ColorProfile* profile = &COLOR_PROFILES[settings_get_enum(settings, PICCOLO_IMAGE_COLOR_PROFILE)];
+    bool color = !original && settings_get_bool(settings, PICCOLO_IMAGE_COLOR);
+    const ColorProfile* profile = &COLOR_PROFILES[color ? settings_get_enum(settings, PICCOLO_IMAGE_COLOR_PROFILE) : 0];
     values[0] = profile->gamma_in;
     values[1] = profile->gamma_out;
     values[2] = profile->srgb_curve ? 1.0f : 0.0f;
@@ -781,11 +867,49 @@ const PiccoloPass0Control PICCOLO_PASS0_CONTROLS[PICCOLO_PASS0_CONTROL_COUNT] = 
     {PICCOLO_IMAGE_GAIN_BLUE, "GAIN_B"},
 };
 
+float piccolo_pass0_value(const Settings* settings, uint32_t index, bool original)
+{
+    const char* key = PICCOLO_PASS0_CONTROLS[index].key;
+    if (original || !settings_get_bool(settings, PICCOLO_IMAGE_COLOR))
+    {
+        return static_cast<float>(SDL_atof(settings_find(settings, key)->default_value));
+    }
+    return static_cast<float>(settings_get_real(settings, key));
+}
+
 // --- Timing, latency and audio ----------------------------------------------
 
 TimingMode piccolo_settings_timing(const Settings* settings)
 {
     return settings_get_enum(settings, PICCOLO_VIDEO_TIMING) == 0 ? TimingMode::vsync : TimingMode::exact;
+}
+
+int32_t piccolo_settings_ui_size_offset(const Settings* settings)
+{
+    uint32_t index = settings_get_enum(settings, PICCOLO_INTERFACE_SIZE);
+    return index < UI_SIZE_COUNT ? UI_SIZE_OFFSETS[index] : 0;
+}
+
+bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset)
+{
+    offset = offset < -5 ? -5 : (offset > 2 ? 2 : offset);
+    if (offset == piccolo_settings_ui_size_offset(settings))
+    {
+        return false;
+    }
+    for (uint32_t i = 0; i < UI_SIZE_COUNT; i++)
+    {
+        if (UI_SIZE_OFFSETS[i] == offset)
+        {
+            return settings_set_enum(settings, SettingLayer::global, PICCOLO_INTERFACE_SIZE, i);
+        }
+    }
+    return false;
+}
+
+bool piccolo_settings_help_text_smaller(const Settings* settings)
+{
+    return settings_get_enum(settings, PICCOLO_HELP_TEXT_SIZE) == 1;   // SMALL
 }
 
 uint32_t piccolo_settings_frames_in_flight(const Settings* settings)
@@ -904,6 +1028,23 @@ bool piccolo_settings_remove_game_folder(Settings* settings, uint32_t index)
     return true;
 }
 
+void piccolo_settings_upgrade(Settings* settings)
+{
+    constexpr const char* OLD_NATIVE_PANEL = "display_native_panel";
+    const char* native_panel = settings_get_layer(settings, SettingLayer::global, OLD_NATIVE_PANEL);
+    if (native_panel == nullptr)
+    {
+        return;
+    }
+    bool on = std::strcmp(native_panel, "true") == 0;
+    if (on && PICCOLO_MOBILE)
+    {
+        settings_set_enum(settings, SettingLayer::global, PICCOLO_DISPLAY_FULLSCREEN_TYPE, PICCOLO_FULLSCREEN_NATIVE_PANEL);
+    }
+    settings_reset(settings, SettingLayer::global, OLD_NATIVE_PANEL);
+    SDL_Log("Settings: %s = %s moved to FULLSCREEN TYPE", OLD_NATIVE_PANEL, on ? "true" : "false");
+}
+
 void piccolo_settings_compact_game_folders(Settings* settings)
 {
     uint32_t next = 0;   // the first slot not yet filled
@@ -972,6 +1113,11 @@ void piccolo_settings_input(const Settings* settings, InputSettings* input)
     input->keyboard_shares_port1 = settings_get_bool(settings, PICCOLO_INPUT_SHARE_PORT1);
     input->press_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_PRESS_TIME) * 1000.0 + 0.5);
     input->hold_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_HOLD_TIME) * 1000.0 + 0.5);
+}
+
+uint64_t piccolo_settings_close_ms(const Settings* settings)
+{
+    return static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_CLOSE_TIME) * 1000.0 + 0.5);
 }
 
 uint32_t piccolo_settings_ports(const Settings* settings, uint32_t core_ports)
@@ -1068,6 +1214,18 @@ Str piccolo_settings_ui_theme_name(RetroUiTheme theme)
         return Str::theme_gray16a;
     case RetroUiTheme::gray16b:
         return Str::theme_gray16b;
+    case RetroUiTheme::xenon_white:
+        return Str::theme_xenon_white;
+    case RetroUiTheme::acid_black:
+        return Str::theme_acid_black;
+    case RetroUiTheme::dolphin_white:
+        return Str::theme_dolphin_white;
+    case RetroUiTheme::dolphin_black:
+        return Str::theme_dolphin_black;
+    case RetroUiTheme::gray32:
+        return Str::theme_gray32;
+    case RetroUiTheme::monolith_black:
+        return Str::theme_monolith_black;
     case RetroUiTheme::count:
         break;
     }
@@ -1363,6 +1521,21 @@ bool piccolo_themes_save(const Settings* settings, const char* name, const char*
 // ---------------------------------------------------------------------------
 // The theme piccolo.cfg names (ui_theme), not its colors
 
+RetroUiTheme piccolo_settings_next_ui_theme(Settings* settings)
+{
+    std::string current = settings_get_text(settings, PICCOLO_UI_THEME);
+    uint32_t count = static_cast<uint32_t>(RetroUiTheme::count);
+    uint32_t next = 0;
+    for (uint32_t t = 0; t < count; t++)
+    {
+        next = piccolo_ui_theme_id(static_cast<RetroUiTheme>(t)) == current ? (t + 1) % count : next;
+    }
+    RetroUiTheme theme = static_cast<RetroUiTheme>(next);
+    piccolo_settings_apply_ui_palette(settings, retro_ui_theme_palette(theme));
+    settings_set(settings, SettingLayer::global, PICCOLO_UI_THEME, piccolo_ui_theme_id(theme).c_str());
+    return theme;
+}
+
 std::string piccolo_ui_theme_id(RetroUiTheme theme)
 {
     switch (theme)
@@ -1383,6 +1556,18 @@ std::string piccolo_ui_theme_id(RetroUiTheme theme)
         return "gray16a";
     case RetroUiTheme::gray16b:
         return "gray16b";
+    case RetroUiTheme::xenon_white:
+        return "xenon_white";
+    case RetroUiTheme::acid_black:
+        return "acid_black";
+    case RetroUiTheme::dolphin_white:
+        return "dolphin_white";
+    case RetroUiTheme::dolphin_black:
+        return "dolphin_black";
+    case RetroUiTheme::gray32:
+        return "gray32";
+    case RetroUiTheme::monolith_black:
+        return "monolith_black";
     case RetroUiTheme::count:
         break;
     }

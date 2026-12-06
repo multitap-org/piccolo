@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -22,7 +23,7 @@ constexpr uint64_t QUESTION_MS = 15000;   // a STEP 4 question: NO by itself aft
 // The window's size and where the controller drawing sits, in UI blocks:
 // always the same place, whatever the text above it.
 constexpr float WINDOW_WIDTH = 320.0f;
-constexpr float WINDOW_HEIGHT = 252.0f;
+constexpr float WINDOW_HEIGHT = 262.0f;   // (a line for SKIPPING IN, 2026-12-04)
 constexpr float PAD_TOP = 112.0f;
 constexpr float PAD_UNIT = 1.25f;
 
@@ -46,6 +47,7 @@ constexpr uint32_t ROLE_COUNT = MAP_RESULT_ROLE_COUNT;
 static_assert(sizeof(ROLE_LABELS) / sizeof(ROLE_LABELS[0]) == ROLE_COUNT, "a label per role");
 
 constexpr uint32_t YELLOW = 0xFFFFDC50u;   // like the lit pad
+constexpr uint32_t TAKEN_RED = 0xFFFF9090u;   // a refused button
 
 // --- SDL's mapping and closing ----------------------------------------------
 
@@ -224,7 +226,7 @@ static void start_mapper(MapWindow* window, InputSystem* input, const InputLayou
         return;
     }
     window->mapper.hold_ms = input->settings.hold_ms;   // SETTINGS > INPUT
-    window->mapper.optional_wait_ms = input->settings.press_ms;
+    window->mapper.wait_ms = input->settings.press_ms;
     if (!positions)
     {
         char* mapping = SDL_GetGamepadMappingForID(static_cast<SDL_JoystickID>(window->joystick_id));
@@ -234,6 +236,7 @@ static void start_mapper(MapWindow* window, InputSystem* input, const InputLayou
     window->interface_intro_done = false;
     go(window, now_ms, MapStage::mapping);
     input->suspended = true;   // its presses are the mapping's alone
+    input->suspended_one = true;   // (the others drive the wizard's buttons)
 }
 
 // After STEP 3: STEP 4 from SETTINGS, else the summary.
@@ -329,13 +332,14 @@ static void start_extras(MapWindow* window, InputSystem* input, uint64_t now_ms,
         return;
     }
     window->mapper.hold_ms = input->settings.hold_ms;
-    window->mapper.optional_wait_ms = input->settings.press_ms;
+    window->mapper.wait_ms = input->settings.press_ms;
     window->mapper.end_on_skip_from = first;
     input_sdl_mapper_load(&window->mapper, mapping);
     SDL_free(mapping);
     window->extras_part = part;
     go(window, now_ms, MapStage::extras_mapping);
     input->suspended = true;
+    input->suspended_one = true;
 }
 
 // A STEP 4 part's inputs done: into the mapping SDL uses now; the next part.
@@ -489,77 +493,276 @@ static void wrapped(const char* text)
     retro_ui_text_wrapped(text);
 }
 
+static uint32_t section_color()
+{
+    return retro_ui_page_mode() ? YELLOW : retro_ui_section_color();   // (the full screen's, as the mockup's)
+}
+
 static void section(const char* text)
 {
-    retro_ui_push_section_text();
-    retro_ui_text(text);
-    retro_ui_pop_section_text();
+    retro_ui_text_wrapped_colored(section_color(), text);
+}
+
+// On a page (phones and consoles) the wizard is a modal over the whole screen,
+// its drawing right under the step's title and its words under it; sideways the
+// drawing is at the left and the title and the words at its right. What a page
+// says before its drawing waits here for it.
+constexpr float PAGE_PAD_UNIT = 1.75f;    // the drawing's, at most
+constexpr float PAGE_PAD_SHARE = 0.45f;   // sideways: the drawing's column
+constexpr uint32_t PAGE_WORDS_MAX = 2;
+
+struct PageWords
+{
+    const char* title = nullptr;
+    const char* texts[PAGE_WORDS_MAX] = {};
+    uint32_t    count = 0;
+    bool        beside = false;   // the words are being drawn beside the drawing
+};
+static PageWords g_words;
+
+static void draw_words()
+{
+    if (g_words.title != nullptr)
+    {
+        section(g_words.title);
+        g_words.title = nullptr;
+    }
+    for (uint32_t i = 0; i < g_words.count; i++)
+    {
+        wrapped(g_words.texts[i]);
+    }
+    g_words.count = 0;
+}
+
+// A text over the drawing (under it on a page).
+static void page_text(const char* text)
+{
+    if (retro_ui_page_mode() && g_words.count < PAGE_WORDS_MAX)
+    {
+        g_words.texts[g_words.count] = text;
+        g_words.count++;
+        return;
+    }
+    wrapped(text);
 }
 
 // The controller's name, the step's title, what it is about.
 static void header(const MapWindow* window, const Localization* strings, Str title, const char* text)
 {
+    g_words = PageWords{};
     retro_ui_separator_text(window->name.c_str());
-    section(piccolo_text(strings, title));
+    if (retro_ui_page_mode() && !retro_ui_page_upright())
+    {
+        g_words.title = piccolo_text(strings, title);
+    }
+    else
+    {
+        section(piccolo_text(strings, title));
+    }
     if (text != nullptr)
     {
-        wrapped(text);
+        page_text(text);
     }
+}
+
+static float page_pad_unit(float width, float block)
+{
+    float unit = std::floor(width / block / 100.0f * 4.0f) * 0.25f;   // quarters of a block
+    return (unit < PAGE_PAD_UNIT ? unit : PAGE_PAD_UNIT) * block;
 }
 
 // The controller drawing, always in the same place.
 static void pad_area(const InputLayout* layout, PadView view, InputMapControl lit, bool minus, float block)
 {
-    retro_ui_down_to(PAD_TOP * block);
-    pad_picture_draw_view(layout, view, lit, minus, PAD_UNIT * block);
+    if (!retro_ui_page_mode())
+    {
+        retro_ui_down_to(PAD_TOP * block);
+        pad_picture_draw_view(layout, view, lit, minus, PAD_UNIT * block);
+        return;
+    }
+    retro_ui_spacing();
+    float width = retro_ui_width_left();
+    if (!retro_ui_page_upright())
+    {
+        width = std::floor(width * PAGE_PAD_SHARE);
+    }
+    pad_picture_draw_on_dark(layout, view, lit, minus, page_pad_unit(width, block), width);
+    if (!retro_ui_page_upright())
+    {
+        retro_ui_same_line();
+        retro_ui_begin_group();
+        g_words.beside = true;
+    }
+    else
+    {
+        retro_ui_spacing();
+    }
+    draw_words();
 }
 
-// The wizard's buttons: at the bottom of the window, always.
-static void footer()
+static void draw_page_indicator(const MapWindow* window, float bottom);
+
+// A page's buttons, at the bottom of the window, always. `seconds` >= 0: the
+// label counts down (a format with %d).
+struct MapButton
 {
+    const char*    id = nullptr;
+    const char*    label = nullptr;
+    MapWindowPress press = MapWindowPress::none;
+    bool           enabled = true;
+    const char*    help = nullptr;
+    int            seconds = -1;
+};
+constexpr uint32_t MAP_BUTTONS_MAX = 4;
+
+static MapButton map_button(const char* id, const char* label, MapWindowPress press)
+{
+    MapButton button;
+    button.id = id;
+    button.label = label;
+    button.press = press;
+    return button;
+}
+
+static MapButton map_countdown(const char* id, const char* label, MapWindowPress press, int seconds)
+{
+    MapButton button = map_button(id, label, press);
+    button.seconds = seconds;
+    return button;
+}
+
+static void draw_page_buttons(const MapWindow* window, const MapButton* buttons, uint32_t count, MapWindowAction* action)
+{
+    if (g_words.beside)
+    {
+        retro_ui_end_group();
+        g_words.beside = false;
+    }
+    draw_words();   // (a page without a drawing)
+    float window_width = 0.0f;
+    float window_height = 0.0f;
+    retro_ui_window_size(&window_width, &window_height);
+    draw_page_indicator(window, window_height - retro_ui_font_size() - retro_ui_modal_buttons_height(count));
+    char labels[MAP_BUTTONS_MAX][128] = {};
+    RetroUiModalButton shown[MAP_BUTTONS_MAX] = {};
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (buttons[i].seconds >= 0)
+        {
+            std::snprintf(labels[i], sizeof(labels[i]), buttons[i].label, buttons[i].seconds);
+        }
+        else
+        {
+            std::snprintf(labels[i], sizeof(labels[i]), "%s", buttons[i].label);
+        }
+        shown[i].id = buttons[i].id;
+        shown[i].label = labels[i];
+        shown[i].enabled = buttons[i].enabled;
+        shown[i].help = buttons[i].help;
+    }
+    int32_t pressed = retro_ui_modal_buttons(shown, count);
+    if (pressed >= 0)
+    {
+        action->press = buttons[pressed].press;
+    }
+}
+
+static void draw_buttons(const MapWindow* window, const MapButton* buttons, uint32_t count, MapWindowAction* action)
+{
+    if (retro_ui_page_mode())
+    {
+        draw_page_buttons(window, buttons, count, action);
+        return;
+    }
     retro_ui_down_to(retro_ui_bottom_line_y());
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (i > 0)
+        {
+            retro_ui_same_line();
+        }
+        retro_ui_begin_disabled(!buttons[i].enabled);
+        bool hit = buttons[i].seconds >= 0 ? retro_ui_countdown_button(buttons[i].label, buttons[i].seconds, buttons[i].id)
+                                             : retro_ui_button(buttons[i].label);
+        if (buttons[i].help != nullptr)
+        {
+            retro_ui_named_item_tooltip(buttons[i].label, buttons[i].help);
+        }
+        retro_ui_end_disabled();
+        if (hit && action->press == MapWindowPress::none)
+        {
+            action->press = buttons[i].press;
+        }
+    }
+}
+
+// The button or axis just pressed that another position already has.
+static void refused(const MapWindow* window, const MapWindowState* state)
+{
+    const Localization* strings = state->strings;
+    const InputSdlMapper* mapper = &window->mapper;
+    int32_t taken = input_sdl_mapper_taken_by(mapper);
+    if (taken < 0)
+    {
+        return;
+    }
+    const char* label = control_label(picked_layout(window, state->layouts), strings, static_cast<InputMapControl>(taken));
+    bool axis = false;
+    int32_t number = 0;
+    char text[200] = {};
+    if (input_sdl_mapper_taken_number(mapper, &axis, &number))
+    {
+        std::snprintf(text, sizeof(text), piccolo_text(strings, axis ? Str::map_taken_axis : Str::map_taken_button),
+                      static_cast<int>(number), label);
+    }
+    else
+    {
+        std::snprintf(text, sizeof(text), piccolo_text(strings, Str::map_taken_other), label);
+    }
+    retro_ui_text_wrapped_colored(TAKEN_RED, text);
 }
 
 // The prompt under the drawing while a step takes its inputs: what to hold,
 // the ring closing, what holding means.
 static void prompt(const MapWindow* window, const MapWindowState* state, const char* text, Str hint)
 {
-    section(text);
+    retro_ui_text_wrapped_before_ring(section_color(), text);   // (a role's or a button's name can be long)
     retro_ui_hold_ring(input_sdl_mapper_hold_progress(&window->mapper, state->now_ms), YELLOW);
     wrapped(piccolo_text(state->strings, hint));
+    // Every step skips itself after INPUT TIMEOUT: a pad without the button
+    // just waits (the SKIP button counts down too).
+    int left = static_cast<int>(input_sdl_mapper_seconds_left(&window->mapper, state->now_ms));
+    if (left > 0)
+    {
+        char skipping[160] = {};
+        std::snprintf(skipping, sizeof(skipping), piccolo_text(state->strings, Str::map_skip_in), left);
+        retro_ui_text_wrapped_colored(YELLOW, skipping);
+    }
+    retro_ui_text_wrapped_colored(retro_ui_palette()->highlight, piccolo_text(state->strings, Str::map_other_device));
+    refused(window, state);
 }
 
-// A step's own buttons while it takes its inputs: BACK (the previous input),
-// RESET (the step's first input), SKIP (this one; counting down when it
-// skips by itself), CANCEL (the whole wizard, nothing kept).
+// A step's own buttons while it takes its inputs. The controller being mapped
+// can't press them (it's being listened to): another one, the keyboard, the mouse
+// and a finger can. BACK (the previous button or axis), RESET (the step's first),
+// SKIP (this one; counting down when it skips by itself), CANCEL (nothing kept).
 static void step_buttons(const MapWindow* window, const MapWindowState* state, MapWindowAction* action)
 {
     const Localization* strings = state->strings;
-    footer();
-    retro_ui_begin_disabled(input_sdl_mapper_at_phase_start(&window->mapper));
-    if (retro_ui_button(piccolo_text(strings, Str::map_back)))
-    {
-        action->press = MapWindowPress::step_back;
-    }
-    retro_ui_end_disabled();
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_reset)))
-    {
-        action->press = MapWindowPress::step_reset;
-    }
-    retro_ui_same_line();
-    uint32_t left = input_sdl_mapper_seconds_left(&window->mapper, state->now_ms);
-    bool skip = left > 0 ? retro_ui_countdown_button(piccolo_text(strings, Str::map_skip_n), static_cast<int>(left), "skip")
-                         : retro_ui_button(piccolo_text(strings, Str::map_skip));
-    if (skip)
-    {
-        action->press = MapWindowPress::step_skip;
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
-    {
-        action->press = MapWindowPress::cancel;   // nothing kept: SDL's mapping as it was
-    }
+    int left = static_cast<int>(input_sdl_mapper_seconds_left(&window->mapper, state->now_ms));
+    MapButton buttons[4] = {
+        map_button("back", piccolo_text(strings, Str::map_back), MapWindowPress::step_back),
+        map_button("reset", piccolo_text(strings, Str::map_reset), MapWindowPress::step_reset),
+        left > 0 ? map_countdown("skip", piccolo_text(strings, Str::map_skip_n), MapWindowPress::step_skip, left)
+                 : map_button("skip", piccolo_text(strings, Str::map_skip), MapWindowPress::step_skip),
+        map_button("cancel", piccolo_text(strings, Str::map_cancel), MapWindowPress::cancel),
+    };
+    buttons[0].enabled = !input_sdl_mapper_at_phase_start(&window->mapper);
+    buttons[0].help = buttons[0].enabled ? piccolo_text(strings, Str::map_back_help) : nullptr;   // (a greyed one's help would say why)
+    buttons[1].help = piccolo_text(strings, Str::map_reset_help);
+    buttons[2].help = piccolo_text(strings, Str::map_skip_help);
+    buttons[3].help = piccolo_text(strings, Str::map_cancel_help);
+    draw_buttons(window, buttons, 4, action);
 }
 
 // --- Drawing: the pages -----------------------------------------------------
@@ -567,6 +770,7 @@ static void step_buttons(const MapWindow* window, const MapWindowState* state, M
 static void draw_offer(const MapWindow* window, const MapWindowState* state, MapWindowAction* action)
 {
     const Localization* strings = state->strings;
+    g_words = PageWords{};
     retro_ui_separator_text(window->name.c_str());
     wrapped(piccolo_text(strings, Str::map_offer_text));
     if (window->needed)
@@ -576,19 +780,12 @@ static void draw_offer(const MapWindow* window, const MapWindowState* state, Map
     }
     retro_ui_spacing();
     wrapped(piccolo_text(strings, Str::map_offer_any_button));
-    footer();
-    // Any button on the new controller is MAP too (map_window_apply).
-    if (retro_ui_button(piccolo_text(strings, Str::map_map)))
-    {
-        action->press = MapWindowPress::map;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_countdown_button(piccolo_text(strings, Str::map_not_now),
-                                  retro_ui_seconds_left(state->now_ms, window->offer_started_ms, OFFER_MS), "not_now"))
-    {
-        action->press = MapWindowPress::not_now;
-    }
+    MapButton buttons[2] = {
+        map_button("map", piccolo_text(strings, Str::map_map), MapWindowPress::map),   // any button on the controller too (map_window_apply)
+        map_countdown("not_now", piccolo_text(strings, Str::map_not_now), MapWindowPress::not_now,
+                      retro_ui_seconds_left(state->now_ms, window->offer_started_ms, OFFER_MS)),
+    };
+    draw_buttons(window, buttons, 2, action);
 }
 
 // STEP 1: the type (LABELS, LAYOUT) and HOTKEY MODE.
@@ -596,6 +793,7 @@ static void draw_type(MapWindow* window, const MapWindowState* state, float bloc
 {
     const Localization* strings = state->strings;
     header(window, strings, Str::map_step_type, nullptr);
+    draw_words();
     // LABELS (the folder), then LAYOUT among that folder's layouts.
     const InputLayout* layout = picked_layout(window, state->layouts);
     std::string maker = layout != nullptr ? layout->maker : std::string();
@@ -662,8 +860,10 @@ static void draw_type(MapWindow* window, const MapWindowState* state, float bloc
     }
     retro_ui_spacing();
     wrapped(piccolo_text(strings, window->needed ? Str::map_type_goes_on_any : Str::map_type_goes_on));
-    pad_area(layout, PadView::front, InputMapControl::count, false, block);
-    footer();
+    if (!retro_ui_page_mode() || retro_ui_page_upright())   // sideways a page has no room for it
+    {
+        pad_area(layout, PadView::front, InputMapControl::count, false, block);
+    }
     // Choosing in a list (or opening one) starts the countdown again; the
     // buttons below don't (their press is a choice, not a touch).
     if (ui_toolkit_has_popup())
@@ -671,28 +871,15 @@ static void draw_type(MapWindow* window, const MapWindowState* state, float bloc
         window->page_started_ms = state->now_ms;
     }
     // START by itself (untouched, or any button on one SDL doesn't know):
-    // map_window_apply.
-    if (retro_ui_countdown_button(piccolo_text(strings, Str::map_start),
-                                  retro_ui_seconds_left(state->now_ms, window->page_started_ms, START_MS), "start"))
-    {
-        action->press = MapWindowPress::start;
-        return;
-    }
-    // SKIP: keep its type (only for a controller already mapped).
-    retro_ui_same_line();
-    retro_ui_begin_disabled(!state->is_gamepad);
-    bool skip = retro_ui_button(piccolo_text(strings, Str::map_skip));
-    retro_ui_end_disabled();
-    if (skip)
-    {
-        action->press = MapWindowPress::skip;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
-    {
-        action->press = MapWindowPress::cancel;
-    }
+    // map_window_apply. SKIP: keep its type (only for a controller already mapped).
+    MapButton buttons[3] = {
+        map_countdown("start", piccolo_text(strings, Str::map_start), MapWindowPress::start,
+                      retro_ui_seconds_left(state->now_ms, window->page_started_ms, START_MS)),
+        map_button("skip", piccolo_text(strings, Str::map_skip), MapWindowPress::skip),
+        map_button("cancel", piccolo_text(strings, Str::map_cancel), MapWindowPress::cancel),
+    };
+    buttons[1].enabled = state->is_gamepad;
+    draw_buttons(window, buttons, 3, action);
 }
 
 // STEP 2's first page: START begins its inputs.
@@ -701,36 +888,18 @@ static void draw_intro_buttons(const MapWindow* window, const MapWindowState* st
 {
     const Localization* strings = state->strings;
     header(window, strings, Str::map_step_buttons, piccolo_text(strings, Str::map_step_buttons_text));
-    wrapped(piccolo_text(strings, Str::map_starts_any));
+    page_text(piccolo_text(strings, Str::map_starts_any));
     pad_area(picked_layout(window, state->layouts), PadView::front, InputMapControl::count, false, block);
-    footer();
-    if (retro_ui_button(piccolo_text(strings, Str::map_back)))
-    {
-        action->press = MapWindowPress::back;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_countdown_button(piccolo_text(strings, Str::map_start),
-                                  retro_ui_seconds_left(state->now_ms, window->page_started_ms, START_MS), "start"))
-    {
-        action->press = MapWindowPress::start;
-        return;
-    }
     // SKIP: keep SDL's mapping (only one SDL knows: STEP 3 needs its buttons mapped).
-    retro_ui_same_line();
-    retro_ui_begin_disabled(!state->is_gamepad);
-    bool skip = retro_ui_button(piccolo_text(strings, Str::map_skip));
-    retro_ui_end_disabled();
-    if (skip)
-    {
-        action->press = MapWindowPress::skip;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
-    {
-        action->press = MapWindowPress::cancel;
-    }
+    MapButton buttons[4] = {
+        map_button("back", piccolo_text(strings, Str::map_back), MapWindowPress::back),
+        map_countdown("start", piccolo_text(strings, Str::map_start), MapWindowPress::start,
+                      retro_ui_seconds_left(state->now_ms, window->page_started_ms, START_MS)),
+        map_button("skip", piccolo_text(strings, Str::map_skip), MapWindowPress::skip),
+        map_button("cancel", piccolo_text(strings, Str::map_cancel), MapWindowPress::cancel),
+    };
+    buttons[2].enabled = state->is_gamepad;
+    draw_buttons(window, buttons, 4, action);
 }
 
 // STEP 3's first page (the mapper waits on the first role).
@@ -739,33 +908,17 @@ static void draw_intro_interface(const MapWindow* window, const MapWindowState* 
 {
     const Localization* strings = state->strings;
     header(window, strings, Str::map_step_interface, piccolo_text(strings, Str::map_step_interface_text));
-    wrapped(piccolo_text(strings, Str::map_starts_any));   // the router is suspended: no controller drives the page
+    page_text(piccolo_text(strings, Str::map_starts_any));   // the router is suspended: no controller drives the page
     pad_area(picked_layout(window, state->layouts), PadView::front, InputMapControl::count, false, block);
-    footer();
-    if (retro_ui_button(piccolo_text(strings, Str::map_back)))
-    {
-        action->press = MapWindowPress::back;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_countdown_button(piccolo_text(strings, Str::map_start),
-                                  retro_ui_seconds_left(state->now_ms, window->page_started_ms, START_MS), "start"))
-    {
-        action->press = MapWindowPress::start;
-        return;
-    }
     // SKIP: keep its interface buttons.
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_skip)))
-    {
-        action->press = MapWindowPress::skip;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
-    {
-        action->press = MapWindowPress::cancel;
-    }
+    MapButton buttons[4] = {
+        map_button("back", piccolo_text(strings, Str::map_back), MapWindowPress::back),
+        map_countdown("start", piccolo_text(strings, Str::map_start), MapWindowPress::start,
+                      retro_ui_seconds_left(state->now_ms, window->page_started_ms, START_MS)),
+        map_button("skip", piccolo_text(strings, Str::map_skip), MapWindowPress::skip),
+        map_button("cancel", piccolo_text(strings, Str::map_cancel), MapWindowPress::cancel),
+    };
+    draw_buttons(window, buttons, 4, action);
 }
 
 // STEP 2's inputs, then STEP 3's.
@@ -813,31 +966,15 @@ static void draw_question(const MapWindow* window, const MapWindowState* state, 
     const Localization* strings = state->strings;
     header(window, strings, Str::map_step_extras, piccolo_text(strings, question));
     pad_area(picked_layout(window, state->layouts), view, lit, false, block);
-    footer();
-    if (retro_ui_button(piccolo_text(strings, Str::map_back)))
-    {
-        action->press = MapWindowPress::back;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_yes)))
-    {
-        action->press = MapWindowPress::yes;
-        return;
-    }
-    retro_ui_same_line();
-    // NO by itself after a while: map_window_apply.
-    if (retro_ui_countdown_button(piccolo_text(strings, Str::map_no),
-                                  retro_ui_seconds_left(state->now_ms, window->page_started_ms, QUESTION_MS), "no"))
-    {
-        action->press = MapWindowPress::no;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
-    {
-        action->press = MapWindowPress::cancel;
-    }
+    MapButton buttons[4] = {
+        map_button("back", piccolo_text(strings, Str::map_back), MapWindowPress::back),
+        map_button("yes", piccolo_text(strings, Str::map_yes), MapWindowPress::yes),
+        // By itself after a while: map_window_apply.
+        map_countdown("no", piccolo_text(strings, Str::map_no), MapWindowPress::no,
+                      retro_ui_seconds_left(state->now_ms, window->page_started_ms, QUESTION_MS)),
+        map_button("cancel", piccolo_text(strings, Str::map_cancel), MapWindowPress::cancel),
+    };
+    draw_buttons(window, buttons, 4, action);
 }
 
 // Which other button this is, as small squares under the drawing (the
@@ -902,6 +1039,7 @@ static void draw_summary(const MapWindow* window, const MapWindowState* state, f
 {
     const Localization* strings = state->strings;
     header(window, strings, Str::map_summary, nullptr);
+    draw_words();
     float label_width = 120.0f * block;
     const char* changed = piccolo_text(strings, Str::map_summary_changed);
     const char* unchanged = piccolo_text(strings, Str::map_summary_unchanged);
@@ -909,45 +1047,35 @@ static void draw_summary(const MapWindow* window, const MapWindowState* state, f
 
     retro_ui_text(piccolo_text(strings, Str::map_summary_type));
     retro_ui_same_line_at(label_width);
-    retro_ui_text(window->skip_type || layout == nullptr ? unchanged : layout->name.c_str());
+    wrapped(window->skip_type || layout == nullptr ? unchanged : layout->name.c_str());
     retro_ui_text(piccolo_text(strings, Str::map_summary_buttons));
     retro_ui_same_line_at(label_width);
-    retro_ui_text(window->skip_buttons ? unchanged : changed);
+    wrapped(window->skip_buttons ? unchanged : changed);
     retro_ui_text(piccolo_text(strings, Str::map_summary_interface));
     retro_ui_same_line_at(label_width);
-    retro_ui_text(window->roles_done ? changed : unchanged);
+    wrapped(window->roles_done ? changed : unchanged);
     if (!window->offered)
     {
         char text[64] = {};
         std::snprintf(text, sizeof(text), piccolo_text(strings, Str::map_summary_added), static_cast<int>(window->extras_mapped));
         retro_ui_text(piccolo_text(strings, Str::map_summary_extras));
         retro_ui_same_line_at(label_width);
-        retro_ui_text(window->extras_mapped > 0 ? text : unchanged);
+        wrapped(window->extras_mapped > 0 ? text : unchanged);
     }
     retro_ui_spacing();
     wrapped(piccolo_text(strings, Str::map_summary_text));
-    footer();
-    if (retro_ui_button(piccolo_text(strings, Str::map_restart)))
-    {
-        action->press = MapWindowPress::restart;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
-    {
-        action->press = MapWindowPress::cancel;
-        return;
-    }
-    retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, Str::map_finish)))
-    {
-        action->press = MapWindowPress::finish;
-    }
+    MapButton buttons[3] = {
+        map_button("restart", piccolo_text(strings, Str::map_restart), MapWindowPress::restart),
+        map_button("cancel", piccolo_text(strings, Str::map_cancel), MapWindowPress::cancel),
+        map_button("finish", piccolo_text(strings, Str::map_finish), MapWindowPress::finish),
+    };
+    draw_buttons(window, buttons, 3, action);
 }
 
 // Which page of the wizard this is, as a row of small squares above the
 // buttons (the current one lit): the steps, then the summary. None on OFFER.
-static void draw_page_indicator(const MapWindow* window)
+// `bottom`: the y its squares end over (window pixels).
+static void draw_page_indicator(const MapWindow* window, float bottom)
 {
     int32_t page = -1;
     switch (window->stage)
@@ -978,7 +1106,7 @@ static void draw_page_indicator(const MapWindow* window)
     float x = static_cast<float>(static_cast<int>((window_width - width) * 0.5f));
     // A gap between it and the buttons.
     float spacing_below = retro_ui_line_step() - retro_ui_line_height();
-    float y = retro_ui_bottom_line_y() - spacing_below - size * 2.0f;
+    float y = bottom - spacing_below - size * 2.0f;
     for (int32_t p = 0; p < PAGES; p++)
     {
         float px = x + static_cast<float>(p) * (size + gap);
@@ -1013,6 +1141,7 @@ void map_window_draw(MapWindow* window, const MapWindowState* state, RetroUiFont
     frame.centered = true;
     frame.closable = false;
     frame.scrolls = false;
+    frame.modal = true;
     frame.focus = window->take_focus;   // on top of the others when it opens
     window->take_focus = false;
     if (retro_ui_window_begin(&frame, scale, nullptr))
@@ -1026,7 +1155,10 @@ void map_window_draw(MapWindow* window, const MapWindowState* state, RetroUiFont
             }
             window->drawn_stage = window->stage;
         }
-        draw_page_indicator(window);
+        if (!retro_ui_page_mode())
+        {
+            draw_page_indicator(window, retro_ui_bottom_line_y());   // (a page's: with its buttons)
+        }
         switch (window->stage)
         {
         case MapStage::offer:

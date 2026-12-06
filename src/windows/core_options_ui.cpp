@@ -8,6 +8,7 @@
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "settings_ui.h"   // RESET (the UI action) on a row
 #include "ui_toolkit.h"
 
 // Marker colors (0xAARRGGBB): core and game as in settings_ui, folder its own.
@@ -116,47 +117,45 @@ static void draw_core_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state, 
     retro_ui_row_end(&row);
 }
 
-static const char* layer_name(const CoreOptionsUiState* state, CoreOptionLayer layer, char* buffer, size_t size)
+const char* core_options_ui_layer_name(const CoreOptionsUiState* state, CoreOptionLayer layer, char* buffer, size_t size)
 {
     const Localization* strings = state->strings;
     switch (layer)
     {
     case CoreOptionLayer::core:
-        std::snprintf(buffer, size, "%s (%s)", piccolo_text(strings, Str::core_options_layer_core), state->running_core);
+        std::snprintf(buffer, size, "%s", piccolo_text(strings, Str::core_options_layer_core));
         break;
     case CoreOptionLayer::directory:
-        std::snprintf(buffer, size, "%s (%s)", piccolo_text(strings, Str::core_options_layer_folder), state->folder);
+        std::snprintf(buffer, size, "%s", piccolo_text(strings, Str::core_options_layer_folder));
         break;
     case CoreOptionLayer::game:
-        std::snprintf(buffer, size, "%s (%s)", piccolo_text(strings, Str::core_options_layer_game), state->game);
+        std::snprintf(buffer, size, "%s", piccolo_text(strings, Str::core_options_layer_game));
         break;
     }
     return buffer;
 }
 
-static void draw_layer_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state, float label_width)
+void core_options_ui_fix_layer(CoreOptionsUi* ui, const CoreOptionsUiState* state)
 {
     bool has_folder = state->has_folder;
     bool has_game = state->has_game;
     if (ui->choose_layer)
     {
-        // The most specific layer already in use, so changes keep going there.
+        // Always the core's, the base: a folder or game override only on purpose (Andrés, 2026-12-05).
         ui->choose_layer = false;
         ui->layer = CoreOptionLayer::core;
-        if (has_game && state->game_has_values)
-        {
-            ui->layer = CoreOptionLayer::game;
-        }
-        else if (has_folder && state->folder_has_values)
-        {
-            ui->layer = CoreOptionLayer::directory;
-        }
     }
     if ((ui->layer == CoreOptionLayer::game && !has_game) || (ui->layer == CoreOptionLayer::directory && !has_folder))
     {
         ui->layer = CoreOptionLayer::core;
     }
+}
 
+static void draw_layer_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state, float label_width)
+{
+    core_options_ui_fix_layer(ui, state);
+    bool has_folder = state->has_folder;
+    bool has_game = state->has_game;
     char preview[600] = {};
     RetroUiRow row = {};
     row.id = "layer";
@@ -165,7 +164,7 @@ static void draw_layer_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state,
     row.help = piccolo_text(state->strings, Str::core_options_save_to_help);
     row.label_width = label_width;
     retro_ui_row_begin(&row);
-    if (retro_ui_begin_choice("choice", layer_name(state, ui->layer, preview, sizeof(preview))))
+    if (retro_ui_begin_choice("choice", core_options_ui_layer_name(state, ui->layer, preview, sizeof(preview))))
     {
         CoreOptionLayer layers[3] = {CoreOptionLayer::core, CoreOptionLayer::directory, CoreOptionLayer::game};
         bool exists[3] = {true, has_folder, has_game};
@@ -176,7 +175,7 @@ static void draw_layer_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state,
                 continue;
             }
             char label[600] = {};
-            layer_name(state, layers[i], label, sizeof(label));
+            core_options_ui_layer_name(state, layers[i], label, sizeof(label));
             if (retro_ui_choice_item(static_cast<uint32_t>(i), label, ui->layer == layers[i]))
             {
                 ui->layer = layers[i];
@@ -206,16 +205,45 @@ static void set_marker(const CoreOptionsUiState* state, const char* key, RetroUi
     row->marker_help = piccolo_text(state->strings, help);
 }
 
-static const char* value_label(const LibretroOption* option, uint32_t index)
+const char* core_options_ui_value_label(const LibretroOption* option, uint32_t index)
 {
     const char* label = option->value_labels[index];
     return label != nullptr ? label : option->values[index];
 }
 
-static const char* option_label(const LibretroOption* option, bool in_category)
+const char* core_options_ui_option_label(const LibretroOption* option, bool in_category)
 {
     const char* label = in_category && option->label_in_category != nullptr ? option->label_in_category : option->label;
     return label != nullptr ? label : option->key;
+}
+
+uint32_t core_options_ui_current(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option)
+{
+    const char* at_layer = core_options_store_get_at(state->store, ui->layer, option->key, nullptr);
+    uint32_t current = option->default_index;
+    for (uint32_t v = 0; at_layer != nullptr && v < option->value_count; v++)
+    {
+        if (std::strcmp(option->values[v], at_layer) == 0)
+        {
+            current = v;
+        }
+    }
+    return current;
+}
+
+bool core_options_ui_stored_here(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option)
+{
+    return core_options_store_get_layer(state->store, ui->layer, option->key) != nullptr;
+}
+
+const char* core_options_ui_marker(const CoreOptionsUiState* state, const char* key)
+{
+    CoreOptionLayer source = CoreOptionLayer::core;
+    if (core_options_store_get(state->store, key, &source) == nullptr)
+    {
+        return "";
+    }
+    return source == CoreOptionLayer::game ? "G" : (source == CoreOptionLayer::directory ? "D" : "C");
 }
 
 static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option,
@@ -223,10 +251,10 @@ static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state
 {
     // Labels longer than the column are cut, not drawn over the combo (the
     // whole label is in the tooltip with the core's help).
-    const char* label = option_label(option, in_category);
+    const char* label = core_options_ui_option_label(option, in_category);
     std::string help = option->info != nullptr ? std::string(label) + "\n\n" + option->info : std::string(label);
     // RESET keeps its room while hidden, so the combos line up.
-    bool stored_here = core_options_store_get_layer(state->store, ui->layer, option->key) != nullptr;
+    bool stored_here = core_options_ui_stored_here(ui, state, option);
     RetroUiRow row = {};
     row.id = option->key;
     set_marker(state, option->key, &row);
@@ -239,21 +267,12 @@ static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state
     row.end_button_help = piccolo_text(state->strings, Str::reset_help_override);
     retro_ui_row_begin(&row);
 
-    // The value as it resolves at the edited layer (or the core's default).
-    const char* at_layer = core_options_store_get_at(state->store, ui->layer, option->key, nullptr);
-    uint32_t current = option->default_index;
-    for (uint32_t v = 0; at_layer != nullptr && v < option->value_count; v++)
-    {
-        if (std::strcmp(option->values[v], at_layer) == 0)
-        {
-            current = v;
-        }
-    }
-    if (retro_ui_begin_choice("value", value_label(option, current)))
+    uint32_t current = core_options_ui_current(ui, state, option);
+    if (retro_ui_begin_choice("value", core_options_ui_value_label(option, current)))
     {
         for (uint32_t v = 0; v < option->value_count; v++)
         {
-            if (retro_ui_choice_item(v, value_label(option, v), v == current))
+            if (retro_ui_choice_item(v, core_options_ui_value_label(option, v), v == current))
             {
                 action->set = true;
                 action->key = option->key;
@@ -262,14 +281,15 @@ static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state
         }
         retro_ui_end_choice();
     }
-    if (retro_ui_row_end(&row))
+    // Its RESET, or RESET (the UI action) on it, while it has a value at SAVE TO's layer.
+    if (retro_ui_row_end(&row) || (stored_here && settings_ui_reset_on_row()))
     {
         action->reset = true;
         action->key = option->key;
     }
 }
 
-static bool in_section(const LibretroOptions* options, const LibretroOption* option, const std::string& section)
+bool core_options_ui_in_section(const LibretroOptions* options, const LibretroOption* option, const std::string& section)
 {
     bool known_category = false;
     for (uint32_t c = 0; option->category_key != nullptr && c < options->category_count; c++)
@@ -283,16 +303,12 @@ static bool in_section(const LibretroOptions* options, const LibretroOption* opt
     return section == option->category_key;
 }
 
-// SECTION: GENERAL (options without a category) and each category, one at a
-// time (a long list in one scroll was hard to use). Hidden when the core has
-// no categories.
-static void draw_section_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state, float label_width)
+bool core_options_ui_fix_section(CoreOptionsUi* ui, const LibretroOptions* options)
 {
-    const LibretroOptions* options = state->options;
     bool has_general = false;
     for (uint32_t i = 0; i < options->count; i++)
     {
-        has_general = has_general || (options->options[i].visible && in_section(options, &options->options[i], ""));
+        has_general = has_general || (options->options[i].visible && core_options_ui_in_section(options, &options->options[i], ""));
     }
     // A section that no longer exists (another core): the first one.
     bool known = ui->section.empty() && has_general;
@@ -304,6 +320,16 @@ static void draw_section_combo(CoreOptionsUi* ui, const CoreOptionsUiState* stat
     {
         ui->section = has_general || options->category_count == 0 ? "" : options->categories[0].key;
     }
+    return has_general;
+}
+
+// SECTION: GENERAL (options without a category) and each category, one at a
+// time (a long list in one scroll was hard to use). Hidden when the core has
+// no categories.
+static void draw_section_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state, float label_width)
+{
+    const LibretroOptions* options = state->options;
+    bool has_general = core_options_ui_fix_section(ui, options);
     if (options->category_count == 0)
     {
         return;
@@ -363,9 +389,9 @@ static void draw_live(CoreOptionsUi* ui, const CoreOptionsUiState* state, float 
     for (uint32_t i = 0; i < options->count; i++)
     {
         const LibretroOption* option = &options->options[i];
-        if (option->visible && in_section(options, option, ui->section))
+        if (option->visible && core_options_ui_in_section(options, option, ui->section))
         {
-            float width = retro_ui_text_width(option_label(option, categorized));
+            float width = retro_ui_text_width(core_options_ui_option_label(option, categorized));
             widest = width > widest ? width : widest;
         }
     }
@@ -380,7 +406,7 @@ static void draw_live(CoreOptionsUi* ui, const CoreOptionsUiState* state, float 
         for (uint32_t i = 0; i < options->count; i++)
         {
             const LibretroOption* option = &options->options[i];
-            if (option->visible && in_section(options, option, ui->section))
+            if (option->visible && core_options_ui_in_section(options, option, ui->section))
             {
                 draw_option(ui, state, option, categorized, option_width, action);
             }
@@ -642,6 +668,10 @@ void core_options_ui_apply(const CoreOptionsUi* ui, const CoreOptionsUiAction* a
     if (action->reset)
     {
         core_session_reset_option(session, ui->layer, action->key);
+    }
+    for (uint32_t i = 0; action->reset_all && session->host != nullptr && i < session->host->options.count; i++)
+    {
+        core_session_reset_option(session, ui->layer, session->host->options.options[i].key);
     }
 }
 

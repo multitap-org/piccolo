@@ -20,7 +20,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "app_assets.h"
+#include "app_debug.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_guest.h"
@@ -34,6 +34,7 @@
 #include "app_net_remote.h"
 #include "app_paths.h"
 #include "app_picture.h"
+#include "app_prepare.h"
 #include "app_screenshots.h"
 #include "app_settings.h"
 #include "app_shaders.h"
@@ -44,6 +45,8 @@
 #include "app_ui_modes.h"
 #include "bundled_files.h"
 #include "continue_card.h"
+#include "core_config_editors.h"
+#include "remap_edit.h"
 #include "continue_panel.h"
 #include "core_options_cache.h"
 #include "core_options_store.h"
@@ -57,7 +60,9 @@
 #include "guest_window.h"
 #include "headless.h"
 #include "host_fs.h"
+#include "host_log.h"
 #include "host_libretro_version.h"
+#include "net_http.h"
 #include "input_config.h"
 #include "input_devices.h"
 #include "input_layouts.h"
@@ -73,9 +78,11 @@
 #include "onscreen_pad.h"
 #include "pad_layout.h"
 #include "piccolo_settings.h"
+#include "platform.h"
 #include "piccolo_text.h"
 #include "piccolo_version.h"
 #include "piccolo_window.h"
+#include "hd_font_imgui.h"
 #include "pixel_font.h"
 #include "quick_menu.h"
 #include "recent_games.h"
@@ -83,6 +90,7 @@
 #include "remap_prompt.h"
 #include "vk_renderer.h"
 #include "retro_ui.h"
+#include "shader_presets.h"
 #include "screenshot_writer.h"
 #include "settings.h"
 #include "settings_file.h"
@@ -152,6 +160,7 @@ static bool app_frame(App* app)
         net_answer_load_refused(app);
     }
     update_pause(app);
+    piccolo_window_gamepad_back(ui_takes_gamepad_back(&app->ui));
     if (app->savestates.quick_slot_stale)
     {
         // Read only after a save or a start, never every frame (a file check).
@@ -171,7 +180,8 @@ static bool app_frame(App* app)
     }
     if (app->menus.built_paused != app->ui.user_paused || app->menus.built_running != game_running(app) ||
         app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
-        app->menus.built_undo_load != (app->savestates.undo_load_size > 0))
+        app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
+        app->menus.built_panel_differs != app->window.panel_differs)
     {
         build_menus(app);   // GAME > PAUSE / RESUME, what shows with a game
     }
@@ -244,6 +254,7 @@ static bool app_frame(App* app)
         app->files.marker_options_changed = true;   // recorded in case this change brings the core down
         write_running_marker(app);
     }
+    rewind_measure_update(app);
     app_update_input(app);
     uint64_t frames_before = app->session.stats.frames;   // SHOW FPS counts what really ran (fast forward too)
     CoreSessionFrame ran = core_session_run_frame(&app->session, &app->shell, &app->input_state.cursor_input, game_has_keyboard(app));
@@ -267,7 +278,7 @@ static bool app_frame(App* app)
     // LEFT let go stayed "held" and the cursor kept stepping (Andrés,
     // 2026-11-22). It reads its keys in app_update_input, earlier this loop.
     bool minimized = (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_MINIMIZED) != 0;
-    bool frame_coming = game_running(app) && !app->session.paused && !app->game.dvr.open && !minimized;
+    bool frame_coming = game_running(app) && !app->session.paused && !app->game.dvr.open && !app->game.dvr.rewinding && !minimized;
     if (ran != CoreSessionFrame::skipped || !frame_coming)
     {
         input_devices_end_frame(&app->input.devices);
@@ -293,9 +304,24 @@ static bool app_frame(App* app)
         float screen_width = 0.0f;
         float screen_height = 0.0f;
         ui_toolkit_screen_size(&screen_width, &screen_height);
-        app->ui_scale = app->phone_ui ? ui_toolkit_scale_for_phone(screen_width, screen_height)
-                                      : ui_toolkit_scale_for_screen(screen_width, screen_height);
+        // UI SIZE moves the scale by whole steps, on the desktop and on the
+        // phone / TV pages alike (the pages stop where they'd stop fitting).
+        // Each choice's scale is taken too: SETTINGS and the ZOOM widget name
+        // them by it ("2X", "AUTO (3X)"...).
+        int32_t ui_size = piccolo_settings_ui_size_offset(&app->settings);
+        int32_t automatic = ui_toolkit_scale_for_screen(screen_width, screen_height);
+        int32_t scales[UI_SIZE_STEPS] = {};
+        for (uint32_t i = 0; i < UI_SIZE_STEPS; i++)
+        {
+            int32_t offset = UI_SIZE_FIRST_OFFSET + static_cast<int32_t>(i);
+            scales[i] = app->phone_ui ? ui_toolkit_scale_for_phone(screen_width, screen_height, offset)
+                                      : ui_toolkit_scale_with_offset(automatic, offset);
+        }
+        ui_size_labels_make(scales, piccolo_text(&app->strings, Str::value_ui_size_auto_scale),
+                            piccolo_text(&app->strings, Str::value_ui_size_scale), &app->ui_size_labels);
+        app->ui_scale = scales[ui_size_index(ui_size)];
         ui_toolkit_set_scale(app->ui_scale);
+        ui_toolkit_set_help_text_smaller(piccolo_settings_help_text_smaller(&app->settings));
         // A phone turned (or the window resized): the open windows back to
         // the middle, or they'd keep the old one, half off the screen. Not on
         // the first frame (nothing is up yet).
@@ -343,6 +369,11 @@ static bool app_frame(App* app)
         {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Fatal rendering error, exiting");
             return false;
+        }
+        if (!app->first_frame_logged)
+        {
+            app->first_frame_logged = true;
+            app_start_log("first frame (from the start of startup)", app->startup_began_ns);
         }
         if (app_loop_can_wait())
         {
@@ -393,6 +424,13 @@ struct AppOptions
     bool        phone_menu = false;           // --phone-menu
     const char* start_menu = nullptr;         // --menu NAME
     const char* continue_preview = nullptr;   // --continue-preview CASE
+    bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
+    const char* debug_preview = nullptr;      // --debug-preview NAME: a MENU > DEBUG preview at start (screenshots)
+    const char* game_core = nullptr;          // --game CORE CONTENT: that game started first (screenshots)
+    bool        testing = false;              // --testing: the testing aids (F12 cycles the themes)
+    const char* game_content = nullptr;
+    int32_t     phone_width = 0;              // --phone-size WxH: the phone window in pixels (0: a phone's
+    int32_t     phone_height = 0;             // shape at 2 per retro pixel), to try UI SIZE at a TV's or a phone's
 };
 
 // Reads the arguments (pointers into argv: they last as long as the program).
@@ -423,7 +461,83 @@ static void parse_options(int argc, char** argv, AppOptions* options)
             options->continue_preview = argv[i + 1];
             i++;
         }
+        else if (std::strcmp(argv[i], "--console") == 0)
+        {
+            options->console = true;
+        }
+        else if (std::strcmp(argv[i], "--testing") == 0)
+        {
+            options->testing = true;   // the switch for every testing aid
+        }
+        else if (std::strcmp(argv[i], "--game") == 0 && i + 2 < argc)
+        {
+            options->game_core = argv[i + 1];
+            options->game_content = argv[i + 2];
+            i += 2;
+        }
+        else if (std::strcmp(argv[i], "--debug-preview") == 0 && i + 1 < argc)
+        {
+            options->debug_preview = argv[i + 1];
+            i++;
+        }
+        else if (std::strcmp(argv[i], "--phone-size") == 0 && i + 1 < argc)
+        {
+            int width = 0;
+            int height = 0;
+            if (std::sscanf(argv[i + 1], "%dx%d", &width, &height) == 2 && width > 0 && height > 0)
+            {
+                options->phone_width = width;
+                options->phone_height = height;
+            }
+            i++;
+        }
     }
+}
+
+// --debug-preview remapper_combos / _macros: a combo (Y + B) and a macro of
+// the running core, each bound to a key in the remap on the remapper's port
+// (screenshots of their rows). Only the preview's run: kept nowhere.
+static void debug_remapper_samples(App* app, const Remapper* remapper)
+{
+    InputSystem* input = &app->input;
+    input->core_name = app->game.core_name;   // (as the first frame sets it: the samples are this core's)
+    for (size_t k = 0; k < input->combos.size(); k++)
+    {
+        if (input->combos[k].id == "c_preview")
+        {
+            return;   // (kept in input.cfg by an earlier preview)
+        }
+    }
+    InputCombo combo;
+    combo.core = input->core_name;
+    combo.id = "c_preview";
+    combo.name = "GRAB";
+    combo.buttons = static_cast<uint16_t>((1u << RETRO_DEVICE_ID_JOYPAD_Y) | (1u << RETRO_DEVICE_ID_JOYPAD_B));
+    input->combos.push_back(combo);
+    InputMacro macro;
+    macro.core = input->core_name;
+    macro.id = "m_preview";
+    macro.name = "SPIN";
+    InputMacroStep step;
+    step.buttons = static_cast<uint16_t>(1u << RETRO_DEVICE_ID_JOYPAD_DOWN);
+    step.frames = 6;
+    macro.steps.push_back(step);
+    step.buttons = static_cast<uint16_t>(1u << RETRO_DEVICE_ID_JOYPAD_A);
+    macro.steps.push_back(step);
+    input->macros.push_back(macro);
+    InputCoreProfile* profile = remap_edit_profile(input, remapper->controller, remapper->port);
+    if (profile == nullptr)
+    {
+        return;
+    }
+    InputComboBinding bound;
+    bound.combo = combo.id;
+    bound.sources[0].type = InputSourceType::key;
+    bound.sources[0].code = 0x14;   // Q (HID usage)
+    profile->combos.push_back(bound);
+    bound.combo = macro.id;
+    bound.sources[0].code = 0x1A;   // W
+    profile->combos.push_back(bound);
 }
 
 // Everything piccolo needs before its loop: the link hand-over, the window,
@@ -432,6 +546,8 @@ static void parse_options(int argc, char** argv, AppOptions* options)
 // link_handed_over); app_shutdown() then undoes what was made.
 static bool app_startup(App* app, const AppOptions* options)
 {
+    app->startup_began_ns = SDL_GetTicksNS();
+    app->testing = options->testing;
     // A launch with a piccolo:// link hands it to the copy already running
     // and quits before any window; otherwise this copy takes the links.
     if (!app_links_start(&app->links, "piccolo", options->link))
@@ -451,6 +567,7 @@ static bool app_startup(App* app, const AppOptions* options)
     bool landscape = options->landscape;
     const char* start_menu = options->start_menu;
     const char* continue_preview = options->continue_preview;
+    const char* debug_preview = options->debug_preview;
     if (options->mobile)
     {
         app->phone_ui = true;
@@ -464,6 +581,11 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         // A phone's shape, the same window as piccoletto's (retroui).
         touch_ui_phone_window_size(landscape, &config.window_width, &config.window_height);
+        if (options->phone_width > 0)
+        {
+            config.window_width = options->phone_width;
+            config.window_height = options->phone_height;
+        }
         SDL_Log("Phone UI: %s window", landscape ? "landscape" : "portrait");
     }
 
@@ -487,12 +609,29 @@ static bool app_startup(App* app, const AppOptions* options)
     app_loop_prepare_window(app->shell.window);
     app->pixel_font = ui_toolkit_start();
     ui_toolkit_set_phone(app->phone_ui);
+    // A console or a phone, once: it's the device. (--console pretends on the desktop.)
+    PlatformDevice device;
+    platform_read_device(&device);
+    device.tv = SDL_IsTV();
+    bool console = platform_is_console(&device);
+    bool named = device.maker[0] != '\0' || device.model[0] != '\0';
+    SDL_Log("Device: %s%s%s, TV %s, built-in gamepad %s: %s", named ? device.maker : "unknown",
+            device.maker[0] != '\0' && device.model[0] != '\0' ? " " : "", device.model, device.tv ? "yes" : "no",
+            device.built_in_gamepad ? "yes" : "no", console ? "a console" : "not a console");
+    ui_toolkit_set_console(options->console || console);
     if (app->pixel_font == nullptr)
     {
         return false;
     }
 
     app_name_this_device();
+#if defined(PICCOLO_GUEST_CARD)
+    // HTTP's one setup, here on the main thread (curl's isn't thread safe)
+    // and before anything downloads: the network's start fetches this build's
+    // signed record (net_device_info), which used to come before the first
+    // net_http_init ("net_http_init wasn't called" in the log).
+    net_http_init("piccolo/" PICCOLO_VERSION);
+#endif
     if (!settings_init(&app->settings, piccolo_settings_table(), piccolo_settings_count()))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "piccolo's settings table is broken (see above)");
@@ -505,15 +644,32 @@ static bool app_startup(App* app, const AppOptions* options)
 
     // Everything in piccolo's folder.
     // Without it nothing is saved, but games still run.
-    if (app_paths_init(&app->paths, bundled_files_folder_name()))
+    bool have_paths = app_paths_init(&app->paths, bundled_files_folder_name());
+
+    // The files that come with piccolo (layouts, themes, shaders): next to the
+    // program; on Android a copy out of the APK (frontends-common's app_assets),
+    // which an update replaces. The user's own are in piccolo's folder: made
+    // empty here, never written to. Lists show both; the same name there wins.
+    // The copy and the bundled cores (before the catalog first looks) run
+    // with PREPARING FILES up when they're slow (app_prepare.h).
+    // shaders: piccolo's own presets + the curated ones.
+    constexpr uint32_t USER_FOLDER_COUNT = 3;
+    const char* const shipped_folders[USER_FOLDER_COUNT] = {"layouts", "themes", "shaders"};
+    std::string program_folder =
+        app_prepare_files(app, have_paths ? app->paths.cores.c_str() : nullptr, shipped_folders, USER_FOLDER_COUNT);
+    host_fs_forward_slashes(program_folder.data());
+    // The rounded version of the pixel font, for the themes that ask for it.
+    ui_toolkit_add_hd_font();
+
+    if (have_paths)
     {
-        bundled_files_install_cores(app->paths.cores.c_str());   // before the catalog first looks
         ui_toolkit_set_layout_file((app->paths.settings + "/imgui.ini").c_str());
         app->files.settings_path = app->paths.settings + "/piccolo.cfg";
         if (settings_load(&app->settings, app->files.settings_path.c_str()))
         {
             // Before anything reads the game folders (apply_folders, the share paths).
             piccolo_settings_compact_game_folders(&app->settings);
+            piccolo_settings_upgrade(&app->settings);
         }
         else
         {
@@ -547,24 +703,22 @@ static bool app_startup(App* app, const AppOptions* options)
         ui_toolkit_set_layout_file(nullptr);   // nowhere to keep it
     }
 
-    // The files that come with piccolo (layouts, themes, shaders): next to the
-    // program; on Android a copy out of the APK (frontends-common's app_assets).
-    const char* const shipped_folders[3] = {"layouts", "themes", "shaders"};   // shaders: piccolo's own presets + the curated ones
-    std::string program_folder = app_assets_shipped_folder(shipped_folders, 3);
+    for (uint32_t i = 0; i < USER_FOLDER_COUNT && !app->paths.root.empty(); i++)
+    {
+        host_fs_make_directories((app->paths.root + "/" + shipped_folders[i]).c_str());   // (a failure is logged)
+    }
 
     // librashader (shader presets): next to the program, in piccolo's folder,
     // or wherever the system finds it (on Android: the APK's native
     // libraries, where dlopen looks for a bare name). Without it, presets are off.
     shader_library_load_default(&app->shaders.library, app->paths.root.c_str());
-    const char* program_folder_for_shaders = SDL_GetBasePath();   // SDL owns it
     // piccolo's own presets: the user's copy in piccolo's folder wins over
     // the ones that come with piccolo (next to the program), like lang/.
     {
         // OpenGL ES: our own presets, in shaders/gl/ (same layout).
         const char* subfolder = app->shell.api == GpuApi::gl ? "shaders/gl/" : "shaders/";
         std::string user_folder = app->paths.root.empty() ? std::string() : app->paths.root + "/" + subfolder;
-        std::string bundled_folder = std::string(program_folder_for_shaders != nullptr ? program_folder_for_shaders : "") +
-                                     subfolder;
+        std::string bundled_folder = program_folder + subfolder;
         host_fs_forward_slashes(bundled_folder.data());
         const char* vulkan_names[4] = {"pass0.slangp", "scale-nearest.slangp", "scale-bilinear.slangp",
                                        "scale-sharp-bilinear.slangp"};
@@ -578,13 +732,13 @@ static bool app_startup(App* app, const AppOptions* options)
             std::string user_copy = user_folder.empty() ? std::string() : user_folder + names[i];
             *targets[i] = !user_copy.empty() && host_fs_exists(user_copy.c_str()) ? user_copy : bundled_folder + names[i];
         }
-        // The curated presets: the copy in piccolo's folder when the build
-        // put one there, else the one next to the program. On OpenGL ES they
-        // come from deps/piccolo-shaders-legacy (the build copies them to
+        // The presets to choose from (shader_presets.h): the user's and the
+        // curated ones. On OpenGL ES those come from
+        // deps/piccolo-shaders-legacy (the build copies them to
         // shaders/gl/presets, like deps/piccolo-shaders to shaders/presets).
-        std::string user_presets = user_folder.empty() ? std::string() : user_folder + "presets";
-        app->shaders.presets_folder = !user_presets.empty() && host_fs_exists(user_presets.c_str()) ? user_presets
-                                                                                                  : bundled_folder + "presets";
+        shader_presets_folders(app->paths.root.c_str(), program_folder.c_str(), app->shell.api == GpuApi::gl,
+                               &app->shaders.preset_folders);
+        app->shaders.presets_folder = bundled_folder + "presets";
     }
 
     // Controllers: MAP CONTROLLER's mappings are in their profiles (input.cfg);
@@ -601,6 +755,20 @@ static bool app_startup(App* app, const AppOptions* options)
         input_layouts_load_directory(&app->files.layouts, (app->paths.root + "/layouts").c_str());
     }
     input_layouts_ensure_generic(&app->files.layouts);
+    // Which drawing shows a core's device: the user's own file in piccolo's
+    // folder if there is one, else the one next to the program, else the rows
+    // built in (logged once: the remapper then still works).
+    {
+        std::string user_table = app->paths.root.empty() ? "" : app->paths.root + "/layouts/pad_pictures.cfg";
+        // (The copy in piccolo's folder is optional: only read when it's there, so its absence logs nothing.)
+        if ((user_table.empty() || !host_fs_exists(user_table.c_str()) ||
+             !pad_picture_table_load(&app->files.pad_pictures, user_table.c_str())) &&
+            !pad_picture_table_load(&app->files.pad_pictures, (bundled_layouts + "/pad_pictures.cfg").c_str()))
+        {
+            host_log(LogLevel::warning, "layouts/pad_pictures.cfg is missing or unreadable: using the built-in pad pictures");
+            pad_picture_table_builtin(&app->files.pad_pictures);
+        }
+    }
     // Interface themes from files: the ones next to the program, then piccolo's
     // folder's (the same name there wins). The built-in ones are in retro_ui_palette.cpp.
     std::string bundled_themes = program_folder + "themes";
@@ -690,6 +858,158 @@ static bool app_startup(App* app, const AppOptions* options)
         }
     }
 
+    if (options->game_core != nullptr)
+    {
+        FilePickerChoice choice;
+        std::snprintf(choice.core_path, sizeof(choice.core_path), "%s", options->game_core);
+        std::snprintf(choice.content_path, sizeof(choice.content_path), "%s", options->game_content);
+        if (!start_game(app, &choice))
+        {
+            SDL_Log("--game %s %s: didn't start", options->game_core, options->game_content);
+        }
+    }
+    if (debug_preview != nullptr)
+    {
+        // The QUICK MENU's previews by name (more can be added the same way).
+        const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
+                               "quick_menu_touch", "quick_menu_tabs", "quick_menu_picture", "pair_code", "settings_error", "safe_start",
+                               "shader_check", "map_waiting", "map_role", "map_taken", "map_question", "load_game",
+                               "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "choose_folder", "choose_folder_places", "dvr_replace",
+                               "image_settings", "image_settings_off", "shader_params", "loading"};
+        const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
+                                         DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
+                                         DebugPreview::quick_menu_touch, DebugPreview::quick_menu_tabs, DebugPreview::quick_menu_picture,
+                                         DebugPreview::pair_code_shown, DebugPreview::settings_error, DebugPreview::safe_start,
+                                         DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_role, DebugPreview::map_taken,
+                                         DebugPreview::map_question, DebugPreview::load_game,
+                                         DebugPreview::load_game_long, DebugPreview::load_game_cores, DebugPreview::load_game_archive,
+                                         DebugPreview::load_game_standalone, DebugPreview::choose_folder,
+                                         DebugPreview::choose_folder_places, DebugPreview::dvr_replace,
+                                         DebugPreview::image_settings, DebugPreview::image_settings_off, DebugPreview::shader_params,
+                                         DebugPreview::loading};
+        bool found = false;
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+        {
+            if (SDL_strcasecmp(names[i], debug_preview) == 0)
+            {
+                debug_preview_show(&app->debug.debug_previews, previews[i]);
+                found = true;
+            }
+        }
+        // "guide_xbox"...: SETTINGS with the button guide as that controller's.
+        const char* guides[] = {"guide_xbox", "guide_playstation", "guide_nintendo", "guide_nes", "guide_keyboard", "guide_mouse", "guide_play"};
+        for (uint32_t i = 0; i < sizeof(guides) / sizeof(guides[0]); i++)
+        {
+            if (SDL_strcasecmp(guides[i], debug_preview) == 0)
+            {
+                app->debug.guide_preview = static_cast<ButtonGuidePreview>(i + 1);
+                settings_window_open(&app->settings_state.settings_window, SettingsPage::general);
+                found = true;
+            }
+        }
+        if (SDL_strcasecmp("map_help", debug_preview) == 0)   // MAP CONTROLLER's buttons driven by another controller: the help bar
+        {
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            debug_preview_show(&app->debug.debug_previews, DebugPreview::map_taken);
+            found = true;
+        }
+        if (SDL_strcasecmp("image_open", debug_preview) == 0)   // the real IMAGE SETTINGS, over the game given
+        {
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            app->settings_state.settings_window.image_open = true;
+            found = true;
+        }
+        if (SDL_strcasecmp("guide_quick", debug_preview) == 0)   // the QUICK MENU with the line in its last row
+        {
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            debug_preview_show(&app->debug.debug_previews, DebugPreview::quick_menu);
+            found = true;
+        }
+        // PORT MANAGER, with a pad's line or (ports_touch) as after a tap.
+        if (SDL_strcasecmp("ports", debug_preview) == 0 || SDL_strcasecmp("ports_touch", debug_preview) == 0)
+        {
+            found = true;
+            if (app->input.controllers.size() > 0 && input_controller_port(&app->input, 0) == INPUT_NO_PORT)
+            {
+                input_join(&app->input, 0);
+            }
+            app->debug.guide_preview = SDL_strcasecmp("ports", debug_preview) == 0 ? ButtonGuidePreview::xbox : ButtonGuidePreview::none;
+            if (SDL_strcasecmp("ports_touch", debug_preview) == 0)
+            {
+                app->input_state.button_guide.driver = ButtonGuideDriver::mouse;
+            }
+            app_open_widget(app, UiLayer::ports);
+        }
+        // The remapper's pages (a game given with --game for EDIT MAPPING and the creators).
+        const char* remapper_names[] = {"remapper", "remapper_intro", "remapper_edit", "remapper_turbo", "remapper_combos",
+                                        "remapper_combo", "remapper_macro", "remapper_macros",
+                                        "remapper_combo_list", "remapper_macro_list"};
+        for (uint32_t i = 0; i < sizeof(remapper_names) / sizeof(remapper_names[0]); i++)
+        {
+            if (SDL_strcasecmp(remapper_names[i], debug_preview) != 0)
+            {
+                continue;
+            }
+            found = true;
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            if (!debug_open_remapper(app) && !app->input.controllers.empty())
+            {
+                input_join(&app->input, 0);   // (nothing pressed yet: the first controller joins, as START would)
+            }
+            if (!remapper_open_now(&app->input_state.remapper) && !debug_open_remapper(app))
+            {
+                SDL_Log("--debug-preview %s: no controller on a port", debug_preview);
+                break;
+            }
+            Remapper* remapper = &app->input_state.remapper;
+            const RemapperItem items[] = {RemapperItem::count, RemapperItem::remap_all, RemapperItem::edit_mapping,
+                                          RemapperItem::edit_mapping, RemapperItem::edit_mapping, RemapperItem::combo_creator,
+                                          RemapperItem::macro_creator, RemapperItem::edit_mapping, RemapperItem::combo_creator,
+                                          RemapperItem::macro_creator};
+            if (i == 4 || i == 7 || i == 8 || i == 9)
+            {
+                debug_remapper_samples(app, remapper);   // a combo and a macro, each bound to a key
+            }
+            remapper->page = RemapperPage::menu;
+            if (items[i] != RemapperItem::count)
+            {
+                remapper_choose(remapper, &app->input, items[i], SDL_GetTicks());
+            }
+            remapper->edit_tab = i == 3 ? 1 : (i == 4 ? 2 : (i == 7 ? 3 : 0));
+            CoreConfigWindow* remap_config = &app->input_state.remapper_config;
+            if (i == 8 || i == 9)
+            {
+                remapper->creator_list = true;   // the saved ones' list (r2a064)
+            }
+            else if (remapper->page == RemapperPage::combo)
+            {
+                open_combo_editor(remap_config, nullptr);
+                remap_config->combo_edit_buttons = (1u << RETRO_DEVICE_ID_JOYPAD_Y) | (1u << RETRO_DEVICE_ID_JOYPAD_B);   // something lit
+            }
+            else if (remapper->page == RemapperPage::macro)
+            {
+                open_macro_editor(remap_config, nullptr);
+                // A move: down, down-right, right + Y, then a pause.
+                const uint16_t buttons[4] = {1u << RETRO_DEVICE_ID_JOYPAD_DOWN,
+                                             (1u << RETRO_DEVICE_ID_JOYPAD_DOWN) | (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT),
+                                             (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT) | (1u << RETRO_DEVICE_ID_JOYPAD_Y), 0};
+                const uint16_t frames[4] = {6, 6, 4, 10};
+                remap_config->macro_edit_steps.clear();
+                for (uint32_t k = 0; k < 4; k++)
+                {
+                    InputMacroStep step;
+                    step.buttons = static_cast<uint16_t>(buttons[k]);
+                    step.frames = frames[k];
+                    remap_config->macro_edit_steps.push_back(step);
+                }
+            }
+        }
+        if (!found)
+        {
+            SDL_Log("--debug-preview %s: no such preview", debug_preview);
+        }
+    }
+
     app->started = true;
     return true;
 }
@@ -755,6 +1075,7 @@ int main(int argc, char** argv)
     bool started = app_startup(app, &options);
     if (started)
     {
+        app_start_log("startup (window, files, settings, sound)", app->startup_began_ns);
         app->running = true;
         app_loop_on_leave(app_save_on_leave, app);
         app_loop_on_open(app_open_file, app);

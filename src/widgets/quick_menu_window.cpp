@@ -1,0 +1,700 @@
+// QUICK MENU as the desktop's traditional window (quick_menu.h; Andrés,
+// 2026-12-02, "Desktop keeps windows"): the panel's tabs across the top, the
+// same items, names and options, each row's values in a combo in its place.
+//
+//   +- QUICK MENU -------------------------------------------- X +
+//   | SUPER METROID - SNES9X                                      |
+//   | [GAME][SAVE STATES][REMOTE PLAY][CONTROLS][PICTURE][OPTIONS]|
+//   |  ...the tab...                                              |
+//   +-------------------------------------------------------------+
+//
+// It fills the same QuickMenuAction as the panel and keeps its state in the
+// same QuickMenu; what an item does is quick_menu_parts.h's, app_ui.cpp's and
+// quick_menu_apply's. The window has the room, so no sublists or lists of
+// values: PICTURE shows SETTINGS and SHADERS as sections, a row's values are
+// a combo. REMOTE PLAY's processes are their own windows on the desktop:
+// GENERATE PAIRING CODE and PAIR A DEVICE open TOOLS > PAIR, INVITE opens
+// TOOLS > REMOTE PLAY (over this one, as anything opened from it).
+//
+// The UI actions: ACCEPT and the arrows are the toolkit's, CANCEL closes it
+// (Escape at once), PAGE LEFT / RIGHT change tabs, RESET on a row resets it
+// (PRESET: NONE), held it is RESET ALL (PICTURE, CORE OPTIONS), as in the panel.
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+#include <SDL3/SDL.h>
+
+#include "input_hold.h"   // INPUT_LONG_PRESS_MS
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "quick_menu_parts.h"
+#include "retro_ui.h"
+#include "retro_ui_controls.h"
+#include "settings_ui.h"
+#include "ui_toolkit.h"
+
+// The window, in retro pixels (no bigger than the screen).
+constexpr float WINDOW_WIDTH = 400.0f;
+constexpr float WINDOW_HEIGHT = 280.0f;
+constexpr uint32_t SLOT_UNREADABLE_FACE = 0xFF5A2424u;   // an unreadable slot's number (as the panel's)
+constexpr float HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
+
+// --- Pieces -----------------------------------------------------------------
+
+// The last item's help: the help bar's with the keys, its tooltip with the mouse.
+static void help(const char* name, const char* text)
+{
+    retro_ui_item_help(name, text);
+}
+
+// A button across `width` (0: as wide as its label), greyed when not `enabled`.
+static bool button(const char* label, const char* help_text, bool enabled, float width)
+{
+    retro_ui_begin_disabled(!enabled);
+    bool pressed = retro_ui_button_sized(label, width, 0.0f);
+    retro_ui_end_disabled();
+    if (enabled)
+    {
+        help(label, help_text);
+    }
+    else
+    {
+        retro_ui_disabled_item_tooltip(help_text);
+    }
+    return pressed && enabled;
+}
+
+// A button held 1 s to act (HARD RESET, CLOSE GAME, SAVE over a used slot):
+// its label says (HOLD), with a ring while it's held. True once when done.
+static bool hold_button(QuickMenu* menu, QuickMenuHold which, const char* label, const char* help_text, float width,
+                        const Localization* strings)
+{
+    char held[QUICK_MENU_TEXT_MAX];
+    std::snprintf(held, sizeof(held), piccolo_text(strings, Str::hold_label), label);
+    char shown[QUICK_MENU_TEXT_MAX];
+    retro_ui_hold_label(held, menu->holds[static_cast<uint32_t>(which)], shown, sizeof(shown));
+    char id[QUICK_MENU_TEXT_MAX + 16];
+    std::snprintf(id, sizeof(id), "%s###hold%u", shown, static_cast<uint32_t>(which));   // (the id stays while the ring turns)
+    retro_ui_button_sized(id, width, 0.0f);
+    help(held, help_text);
+    bool done = false;
+    menu->holds[static_cast<uint32_t>(which)] = retro_ui_item_hold(HOLD_SECONDS, &done);
+    return done;
+}
+
+// Two buttons' width across the line.
+static float half_width()
+{
+    return std::floor((retro_ui_width_left() - retro_ui_item_spacing()) * 0.5f);
+}
+
+// A row: its label in the column, then its combo.
+static void row_label(const char* label, const char* help_text, float label_width)
+{
+    retro_ui_label(label);
+    retro_ui_item_tooltip(help_text);
+    retro_ui_same_line_at(label_width);
+}
+
+// --- GAME -------------------------------------------------------------------
+
+static void draw_game(QuickMenu* menu, const QuickMenuState* state, QuickMenuAction* action)
+{
+    const Localization* strings = state->strings;
+    float width = retro_ui_width_left();
+    if (retro_ui_primary_button_sized(piccolo_text(strings, Str::quick_menu_resume), width, 0.0f))
+    {
+        action->press = QuickMenuPress::resume;
+    }
+    help(piccolo_text(strings, Str::quick_menu_resume), piccolo_text(strings, Str::quick_menu_resume_help));
+    if (QUICK_MENU_QUICK_SLOTS_ON_LIST)
+    {
+        float half = half_width();
+        if (button(piccolo_text(strings, Str::quick_menu_quick_save), piccolo_text(strings, Str::quick_menu_quick_save_help),
+                   true, half))
+        {
+            action->press = QuickMenuPress::quick_save;
+        }
+        retro_ui_same_line();
+        bool can_load = menu->slots[QUICK_SLOT].used;
+        Str load_help = can_load                             ? Str::quick_menu_quick_load_help
+                        : menu->slots[QUICK_SLOT].unreadable ? Str::quick_menu_load_unreadable
+                                                             : Str::quick_menu_quick_load_empty;
+        if (button(piccolo_text(strings, Str::quick_menu_quick_load), piccolo_text(strings, load_help), can_load,
+                   retro_ui_width_left()))
+        {
+            action->press = QuickMenuPress::quick_load;
+        }
+    }
+    if (button(piccolo_text(strings, Str::quick_menu_dvr), piccolo_text(strings, Str::quick_menu_dvr_help), true, width))
+    {
+        action->press = QuickMenuPress::dvr;   // a window widget: it replaces QUICK MENU
+    }
+    if (button(piccolo_text(strings, Str::quick_menu_screenshot), piccolo_text(strings, Str::quick_menu_screenshot_help), true,
+               width))
+    {
+        action->press = QuickMenuPress::screenshot;
+    }
+    float half = half_width();
+    if (button(piccolo_text(strings, Str::quick_menu_reset), piccolo_text(strings, Str::quick_menu_reset_help), true, half))
+    {
+        action->press = QuickMenuPress::soft_reset;
+    }
+    retro_ui_same_line();
+    if (hold_button(menu, QuickMenuHold::hard_reset, piccolo_text(strings, Str::quick_menu_hard_reset),
+                    piccolo_text(strings, Str::quick_menu_hard_reset_help), retro_ui_width_left(), strings))
+    {
+        action->press = QuickMenuPress::hard_reset;
+    }
+    retro_ui_spacing();
+    if (hold_button(menu, QuickMenuHold::close_game, piccolo_text(strings, Str::quick_menu_close_game),
+                    piccolo_text(strings, Str::quick_menu_close_game_help), width, strings))
+    {
+        action->press = QuickMenuPress::close_game;
+    }
+}
+
+// --- SAVE STATES ------------------------------------------------------------
+
+// The picked slot's picture, `width` across, at most `height` tall (as the
+// panel's: the one scaled up by a whole number, else its thumbnail); its date
+// at the bottom left, LATEST at the top right, or why there's none.
+static void draw_picture(QuickMenu* menu, const QuickMenuState* state, float width, float height)
+{
+    const RetroUiPalette* palette = retro_ui_palette();
+    float box_width = 0.0f;
+    float box_height = 0.0f;
+    quick_fit_picture(width, height, quick_picture_aspect(menu), &box_width, &box_height);
+    retro_ui_canvas(width, box_height);
+    retro_ui_canvas_rect(0.0f, 0.0f, width, box_height, 0xFF000000u);
+    float x = std::floor((width - box_width) * 0.5f);
+    menu->preview_width = box_width;   // window pixels: what the whole number is chosen for
+    menu->preview_height = box_height;
+    const UiPicture* picture = nullptr;
+    if (menu->preview.shown && menu->preview_slot == menu->slot)
+    {
+        picture = &menu->preview;
+    }
+    else if (menu->thumbs[menu->slot].shown)
+    {
+        picture = &menu->thumbs[menu->slot];
+    }
+    if (picture != nullptr)
+    {
+        float u = 0.0f;
+        float v = 0.0f;
+        video_texture_uv_max(&picture->texture, &u, &v);
+        retro_ui_canvas_image_smooth(picture->texture.ui_texture, x, 0.0f, box_width, box_height, u, v, 0xFFFFFFFFu);
+    }
+    float pad = std::floor(retro_ui_font_size() * 0.5f);
+    float band = retro_ui_font_size() + 2.0f * pad;
+    const StateSlotInfo* info = &menu->slots[menu->slot];
+    if (state->when[0] != '\0')
+    {
+        char when[64];
+        std::snprintf(when, sizeof(when), "%s %u \xC2\xB7 %s", piccolo_text(state->strings, Str::quick_menu_slot), menu->slot,
+                      state->when);
+        retro_ui_canvas_rect(0.0f, box_height - band, retro_ui_text_width(when) + 2.0f * pad, band, 0xC0000000u);
+        retro_ui_canvas_text(pad, box_height - band + pad, when, palette->text);
+    }
+    if (menu->slot == state->latest)
+    {
+        const char* latest = piccolo_text(state->strings, Str::quick_menu_latest);
+        float text_width = retro_ui_text_width(latest);
+        retro_ui_canvas_rect(width - text_width - 2.0f * pad, 0.0f, text_width + 2.0f * pad, band, palette->highlight);
+        retro_ui_canvas_text(width - text_width - pad, pad, latest, palette->text_highlight);
+    }
+    if (!info->used)
+    {
+        const char* empty = piccolo_text(state->strings, info->unreadable ? Str::quick_menu_unreadable_long
+                                                                           : Str::quick_menu_empty);
+        if (retro_ui_text_width(empty) > width - 2.0f * pad)
+        {
+            empty = piccolo_text(state->strings, info->unreadable ? Str::quick_menu_unreadable : Str::quick_menu_empty);
+        }
+        float text_x = std::floor((width - retro_ui_text_width(empty)) * 0.5f);
+        float text_y = std::floor((box_height - retro_ui_font_size()) * 0.5f);
+        retro_ui_canvas_text(text_x > pad ? text_x : pad, text_y, empty, info->unreadable ? 0xFFFF9A8Au : palette->text_disabled);
+    }
+}
+
+// SAVE STATES: the picture, the slot numbers (a press picks, ACCEPT held 1 s
+// saves into it), SAVE (held over a used slot) / LOAD, the undos.
+static void draw_states(QuickMenu* menu, const QuickMenuState* state, float block, QuickMenuAction* action)
+{
+    const Localization* strings = state->strings;
+    float width = retro_ui_width_left();
+    // The picture takes the height the rest leaves (the numbers and two rows of buttons).
+    float rest = 3.0f * retro_ui_line_step() + retro_ui_line_step();
+    float room = retro_ui_height_left() - rest;
+    float least = 40.0f * block;
+    draw_picture(menu, state, width, room > least ? room : least);
+
+    float gap = retro_ui_item_spacing();
+    float slot_width = std::floor((width - gap * static_cast<float>(QUICK_MENU_SLOT_LAST - QUICK_MENU_SLOT_FIRST)) /
+                                  static_cast<float>(QUICK_MENU_SLOT_LAST - QUICK_MENU_SLOT_FIRST + 1));
+    const char* slot_help = piccolo_text(strings, Str::quick_menu_slot_help);
+    for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
+    {
+        if (slot != QUICK_MENU_SLOT_FIRST)
+        {
+            retro_ui_same_line();
+        }
+        const StateSlotInfo* info = &menu->slots[slot];
+        RetroUiTile tile = {};
+        tile.width = slot_width;
+        tile.height = retro_ui_line_height();
+        tile.chosen = slot == menu->slot;
+        tile.edge = block;
+        tile.focus = menu->page_changed && slot == menu->slot;
+        tile.face = info->used ? 0u : info->unreadable ? SLOT_UNREADABLE_FACE : retro_ui_palette()->field_face;
+        retro_ui_push_index(slot);
+        bool picked = retro_ui_tile("slot", state->numbers[slot], &tile);
+        help(state->slot_names[slot], slot_help);
+        bool done = false;
+        retro_ui_item_hold(HOLD_SECONDS, &done);
+        retro_ui_pop_id();
+        if (picked)
+        {
+            menu->slot = slot;
+        }
+        if (done)
+        {
+            menu->slot = slot;
+            action->press = QuickMenuPress::save;
+        }
+    }
+
+    const StateSlotInfo* info = &menu->slots[menu->slot];
+    float half = half_width();
+    const char* save = piccolo_text(strings, Str::quick_menu_save);
+    const char* save_help = piccolo_text(strings, Str::quick_menu_save_help);
+    if (info->used)
+    {
+        if (hold_button(menu, QuickMenuHold::save, save, save_help, half, strings))
+        {
+            action->press = QuickMenuPress::save;
+        }
+    }
+    else if (button(save, save_help, true, half))
+    {
+        action->press = QuickMenuPress::save;
+    }
+    retro_ui_same_line();
+    Str load_help = info->used ? Str::quick_menu_load_help : info->unreadable ? Str::quick_menu_load_unreadable : Str::quick_menu_load_empty;
+    if (button(piccolo_text(strings, Str::quick_menu_load), piccolo_text(strings, load_help), info->used, retro_ui_width_left()))
+    {
+        action->press = QuickMenuPress::load;
+    }
+    half = half_width();
+    bool undo_save = menu->undo[menu->slot];
+    if (button(piccolo_text(strings, Str::quick_menu_undo_save),
+               piccolo_text(strings, undo_save ? Str::quick_menu_undo_save_help : Str::quick_menu_undo_save_none), undo_save, half))
+    {
+        action->press = QuickMenuPress::undo_save;
+    }
+    retro_ui_same_line();
+    if (button(piccolo_text(strings, Str::quick_menu_undo_load),
+               piccolo_text(strings, state->undo_load ? Str::quick_menu_undo_load_help : Str::quick_menu_undo_load_none),
+               state->undo_load, retro_ui_width_left()))
+    {
+        action->press = QuickMenuPress::undo_load;
+    }
+}
+
+// --- REMOTE PLAY ------------------------------------------------------------
+
+// PAIRING (the paired devices; the process in TOOLS > PAIR) and INVITE (TOOLS > REMOTE PLAY).
+static void draw_remote(const QuickMenuState* state, QuickMenuAction* action)
+{
+    const Localization* strings = state->strings;
+    retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_pairing));
+    retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_pairing_help), 0.0f);
+    if (state->net != nullptr && state->net->devices_known)
+    {
+        for (size_t i = 0; i < state->net->devices.size(); i++)
+        {
+            const NetWindowDevice* device = &state->net->devices[i];
+            retro_ui_text(device->record.name.c_str());
+            if (device->online == 1 || device->connected)
+            {
+                retro_ui_same_line();
+                retro_ui_dim_text(piccolo_text(strings, Str::net_online), nullptr);
+            }
+        }
+    }
+    RetroUiRowButton pairing[2];
+    pairing[0].id = "pair_code";
+    pairing[0].label = piccolo_text(strings, Str::pair_mode_code);
+    pairing[1].id = "pair_device";
+    pairing[1].label = piccolo_text(strings, Str::pair_mode_device);
+    int32_t pressed = retro_ui_equal_buttons(pairing, 2, retro_ui_width_left());
+    if (pressed == 0)
+    {
+        action->press = QuickMenuPress::pair_code;
+    }
+    else if (pressed == 1)
+    {
+        action->press = QuickMenuPress::pair_device;
+    }
+    retro_ui_spacing();
+    retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_invite));
+    retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_invite_help), 0.0f);
+    if (button(piccolo_text(strings, Str::quick_menu_invite), piccolo_text(strings, Str::quick_menu_invite_help), true,
+               retro_ui_width_left()))
+    {
+        action->press = QuickMenuPress::invite;
+    }
+}
+
+// --- CONTROLS ---------------------------------------------------------------
+
+// Each port's core device (the ports whose core offers more than one).
+static void draw_controls(const QuickMenuState* quick, float label_width, QuickMenuAction* action)
+{
+    const Localization* strings = quick->strings;
+    const CoreConfigWindowState* state = quick->config;
+    const LibretroHost* host = state != nullptr && state->game_loaded ? state->host : nullptr;
+    uint32_t ports = host != nullptr ? state->ports : 0;
+    ports = host != nullptr && ports > host->input_info.port_count ? host->input_info.port_count : ports;
+    bool any = false;
+    for (uint32_t p = 0; p < ports; p++)
+    {
+        const LibretroPortControllers* types = &host->input_info.ports[p];
+        if (types->count < 2)
+        {
+            continue;   // nothing to choose
+        }
+        any = true;
+        char label[QUICK_MENU_TEXT_MAX];
+        std::snprintf(label, sizeof(label), "%s %u", piccolo_text(strings, Str::quick_menu_device), p + 1);
+        row_label(label, piccolo_text(strings, Str::quick_menu_device_help), label_width);
+        const char* current = libretro_input_controller_name(&host->input_info, p, host->port_devices[p]);
+        retro_ui_push_index(p);
+        retro_ui_next_width(retro_ui_width_left());
+        if (retro_ui_begin_choice("device", current != nullptr ? current : "?"))
+        {
+            for (uint32_t t = 0; t < types->count; t++)
+            {
+                if (retro_ui_choice_item(t, types->types[t].description, types->types[t].id == host->port_devices[p]))
+                {
+                    action->config.press = CoreConfigPress::port_device;
+                    action->config.port = p;
+                    action->config.device = types->types[t].id;
+                }
+            }
+            retro_ui_end_choice();
+        }
+        retro_ui_pop_id();
+    }
+    if (!any)
+    {
+        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_controls_none), 0.0f);
+    }
+}
+
+// --- PICTURE ----------------------------------------------------------------
+
+// GEOMETRY SETTINGS or COLOR SETTINGS: ENABLED or DISABLED at PICTURE's scope,
+// RESET at its end while the scope has its own.
+static void picture_switch(const QuickMenu* menu, const Settings* settings, const Localization* strings, const char* key,
+                           Str title, Str help_id, float label_width, QuickMenuAction* action)
+{
+    SettingRowState row = {};
+    if (!settings_view_row(settings, strings, menu->shader_scope, key, &row))
+    {
+        return;
+    }
+    RetroUiRow line = {};
+    line.id = key;
+    line.label = piccolo_text(strings, title);
+    line.help = piccolo_text(strings, help_id);
+    line.label_width = label_width;
+    line.end_button = piccolo_text(strings, Str::reset);
+    line.end_button_hidden = !row.can_reset;
+    line.end_button_help = piccolo_text(strings, Str::reset_help_override);
+    retro_ui_row_begin(&line);
+    if (retro_ui_begin_choice("value", quick_switch_value(strings, row.checked)))
+    {
+        for (uint32_t i = 0; i < 2; i++)
+        {
+            bool enabled = i == 0;
+            if (retro_ui_choice_item(i, quick_switch_value(strings, enabled), enabled == row.checked))
+            {
+                static SettingRowAction change;
+                change = SettingRowAction{};
+                change.edit = SettingRowEdit::set_bool;
+                change.boolean = enabled;
+                quick_edit_setting(menu, key, &change, action);
+            }
+        }
+        retro_ui_end_choice();
+    }
+    bool reset = retro_ui_row_end(&line);
+    if ((reset || (menu->reset_row && retro_ui_row_focused())) && row.can_reset)
+    {
+        quick_reset_setting(menu, key, action);
+    }
+}
+
+// PRESET: NONE, one from another folder, the presets; RESET at its end (the
+// wider scope's applies again); RESET (the UI action) on it: NONE at the scope.
+static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, const SettingRowState* preset, float label_width,
+                        QuickMenuAction* action)
+{
+    const Localization* strings = quick->strings;
+    std::string current = preset->value != nullptr ? preset->value : "";
+    bool on = !current.empty();
+    std::string name = on ? quick_preset_label(current) : piccolo_text(strings, Str::shader_preset_none);
+    const char* preset_help = quick_preset_help(menu, strings);
+    RetroUiRow line = {};
+    line.id = "preset";
+    line.label = piccolo_text(strings, Str::quick_menu_shader_preset);
+    line.help = preset_help;
+    line.label_width = label_width;
+    line.end_button = piccolo_text(strings, Str::reset);
+    line.end_button_hidden = !preset->can_reset;
+    line.end_button_help = piccolo_text(strings, Str::reset_help_override);
+    retro_ui_row_begin(&line);
+    if (retro_ui_begin_choice("value", name.c_str()))
+    {
+        if (retro_ui_choice_item(0, piccolo_text(strings, Str::shader_preset_none), !on))
+        {
+            quick_set_preset(menu, SettingRowEdit::set_empty, "", action);
+        }
+        bool listed = !on;
+        for (size_t i = 0; i < menu->presets.size(); i++)
+        {
+            listed = listed || menu->presets[i].path == current;
+        }
+        if (!listed)
+        {
+            retro_ui_choice_item(1, name.c_str(), true);   // one from another folder (CORE CONFIGURATION > SHADER > CHOOSE)
+        }
+        for (size_t i = 0; i < menu->presets.size(); i++)
+        {
+            if (retro_ui_choice_item(static_cast<uint32_t>(i) + 2, menu->presets[i].label.c_str(), menu->presets[i].path == current))
+            {
+                quick_set_preset(menu, SettingRowEdit::set_text, menu->presets[i].path.c_str(), action);
+            }
+        }
+        retro_ui_end_choice();
+    }
+    if (retro_ui_row_end(&line) && preset->can_reset)
+    {
+        quick_set_preset(menu, SettingRowEdit::reset, "", action);
+    }
+    else if (menu->reset_row && retro_ui_row_focused() && on)
+    {
+        quick_set_preset(menu, SettingRowEdit::set_empty, "", action);   // RESET on PRESET: NONE at the scope (Andrés, 2026-12-04)
+    }
+}
+
+// PICTURE: SCOPE, then SETTINGS (FILTER, SCALING, ADVANCED: IMAGE SETTINGS)
+// and SHADERS (PRESET, PARAMETERS, GEOMETRY and COLOR SETTINGS).
+static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, QuickMenuAction* action)
+{
+    const Localization* strings = quick->strings;
+    const CoreConfigWindowState* state = quick->config;
+    if (state == nullptr || state->settings == nullptr)
+    {
+        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::shader_unavailable), 0.0f);
+        return;
+    }
+    if (menu->reset_all)
+    {
+        quick_picture_reset_all(menu, action);   // RESET held, anywhere in the tab
+    }
+    settings_ui_scope(state->settings, strings, quick->core_name, quick->game_name, &menu->shader_scope,
+                      &menu->shader_choose_scope);
+    static const char* const KEYS[] = {PICCOLO_VIDEO_FILTER, PICCOLO_VIDEO_SCALING};
+    float label_width = settings_ui_label_width_of(state->settings, strings, KEYS, 2);
+    float own = retro_ui_label_column_width(retro_ui_text_width(piccolo_text(strings, Str::quick_menu_geometry)));
+    label_width = own > label_width ? own : label_width;
+    own = retro_ui_label_column_width(retro_ui_text_width(piccolo_text(strings, Str::quick_menu_color)));
+    label_width = own > label_width ? own : label_width;
+    SettingsUiContext ui = {};
+    ui.settings = state->settings;
+    ui.edit = &action->config.setting;
+    ui.strings = strings;
+    ui.scope = menu->shader_scope;
+    ui.label_width = label_width;
+
+    retro_ui_spacing();
+    retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_picture_settings));
+    settings_ui_row(&ui, PICCOLO_VIDEO_FILTER, nullptr);
+    settings_ui_row(&ui, PICCOLO_VIDEO_SCALING, nullptr);
+    if (button(piccolo_text(strings, Str::quick_menu_advanced), piccolo_text(strings, Str::quick_menu_image_settings_help), true,
+               retro_ui_width_left()))
+    {
+        action->press = QuickMenuPress::image_settings;
+    }
+
+    retro_ui_spacing();
+    retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_shaders));
+    if (!state->shaders_available)
+    {
+        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::shader_unavailable), 0.0f);
+    }
+    SettingRowState preset = {};
+    if (settings_view_row(state->settings, strings, menu->shader_scope, PICCOLO_VIDEO_SHADER_PRESET, &preset))
+    {
+        draw_preset(menu, quick, &preset, label_width, action);
+    }
+    bool params = quick->params != nullptr;
+    if (button(piccolo_text(strings, Str::quick_menu_params),
+               piccolo_text(strings, params ? Str::quick_menu_params_help : Str::quick_menu_params_none), params,
+               retro_ui_width_left()))
+    {
+        action->press = QuickMenuPress::shader_params;
+    }
+    picture_switch(menu, state->settings, strings, PICCOLO_VIDEO_GEOMETRY, Str::quick_menu_geometry, Str::quick_menu_geometry_help,
+                   label_width, action);
+    picture_switch(menu, state->settings, strings, PICCOLO_IMAGE_COLOR, Str::quick_menu_color, Str::quick_menu_color_help,
+                   label_width, action);
+}
+
+// --- CORE OPTIONS -----------------------------------------------------------
+
+static void draw_options(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* quick, float block,
+                         QuickMenuAction* action)
+{
+    const CoreOptionsUiState* state = quick->config != nullptr ? &quick->config->options : nullptr;
+    if (state == nullptr || options_ui == nullptr || state->options == nullptr || state->options->count == 0)
+    {
+        retro_ui_dim_text_wrapped_at(piccolo_text(quick->strings, Str::core_options_none), 0.0f);
+        return;
+    }
+    // SAVE TO / SECTION; the options size their own column (as CORE CONFIGURATION's).
+    core_options_ui_draw_running(options_ui, state, 80.0f * block, &action->config.options);
+    action->config.options.reset_all = action->config.options.reset_all || menu->reset_all;   // RESET held: all of them, at SAVE TO's layer
+}
+
+// --- The window -------------------------------------------------------------
+
+void quick_menu_window_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
+                            int32_t scale, QuickMenuAction* action)
+{
+    *action = {};
+    menu->text_count = 0;
+    if (!menu->open)
+    {
+        return;
+    }
+    const Localization* strings = state->strings;
+    uint32_t slot_before = menu->slot;
+    // No sublists or lists of values here (the window shows them in place).
+    menu->sub = QuickMenuSub::none;
+    menu->picker = QuickMenuPicker::none;
+    bool select = menu->opening || menu->page_changed;
+    menu->opening = false;
+    menu->covered = false;
+    menu->preset_focused = false;
+    menu->panel_left = 0.0f;
+
+    float block = static_cast<float>(scale > 0 ? scale : 1);
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    retro_ui_push_theme(pixel_font, scale);
+    float width = WINDOW_WIDTH * block;
+    float height = WINDOW_HEIGHT * block;
+    width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
+    height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
+    RetroUiWindow frame = {};
+    frame.id = "quick_menu_window";
+    frame.title = piccolo_text(strings, Str::quick_menu_title);
+    frame.width = width;
+    frame.height = height;
+    frame.centered_on_open = true;
+    frame.focus_on_open = true;
+    frame.scrolls = false;   // each tab's contents do
+    bool closed = false;
+    if (retro_ui_window_begin(&frame, scale, &closed))
+    {
+        if (closed)
+        {
+            action->closed = true;
+        }
+        char running[600] = {};
+        quick_running_text(state, running, sizeof(running));
+        retro_ui_dim_text(running, nullptr);
+        if (retro_ui_begin_tabs("tabs"))
+        {
+            // PAGE LEFT / RIGHT: the next or previous tab that's there and usable.
+            uint32_t usable[static_cast<uint32_t>(QuickMenuPage::count)] = {};
+            int usable_count = 0;
+            int current = 0;
+            for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count); i++)
+            {
+                QuickTabInfo info = quick_tab_info(static_cast<QuickMenuPage>(i));
+                if (info.shown && info.enabled)
+                {
+                    current = static_cast<QuickMenuPage>(i) == menu->page ? usable_count : current;
+                    usable[usable_count] = i;
+                    usable_count++;
+                }
+            }
+            int next = retro_ui_tab_switch(current, usable_count);
+            if (next >= 0)
+            {
+                action->open_page = true;
+                action->page = static_cast<QuickMenuPage>(usable[next]);
+            }
+            for (int u = 0; u < usable_count; u++)
+            {
+                QuickMenuPage page = static_cast<QuickMenuPage>(usable[u]);
+                QuickTabInfo info = quick_tab_info(page);
+                char id[16];
+                std::snprintf(id, sizeof(id), "tab%u", usable[u]);
+                if (!retro_ui_begin_tab(id, piccolo_text(strings, info.name), select && page == menu->page))
+                {
+                    continue;
+                }
+                if (!select && page != menu->page && next < 0)
+                {
+                    action->open_page = true;   // a click on it
+                    action->page = page;
+                }
+                retro_ui_begin_scroll_area("content", 0.0f, 0.0f);
+                switch (page)
+                {
+                case QuickMenuPage::states:
+                    draw_states(menu, state, block, action);
+                    break;
+                case QuickMenuPage::remote:
+                    draw_remote(state, action);
+                    break;
+                case QuickMenuPage::controls:
+                    draw_controls(state, 80.0f * block, action);
+                    break;
+                case QuickMenuPage::picture:
+                    draw_picture_tab(menu, state, action);
+                    break;
+                case QuickMenuPage::options:
+                    draw_options(menu, options_ui, state, block, action);
+                    break;
+                case QuickMenuPage::netplay:
+                case QuickMenuPage::cheats:
+                case QuickMenuPage::achievements:
+                    retro_ui_dim_text(piccolo_text(strings, Str::quick_menu_not_yet), nullptr);
+                    break;
+                case QuickMenuPage::list:
+                case QuickMenuPage::count:
+                    draw_game(menu, state, action);
+                    break;
+                }
+                retro_ui_end_scroll_area();
+                retro_ui_end_tab();
+            }
+            retro_ui_end_tabs();
+        }
+    }
+    retro_ui_window_end();
+    retro_ui_pop_theme();
+    menu->page_changed = false;
+    quick_handle_keys(menu, state, SDL_GetTicks(), action);
+    action->slot_picked = menu->slot != slot_before;
+}

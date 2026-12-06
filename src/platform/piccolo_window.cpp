@@ -139,6 +139,65 @@ void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Sett
     state->applied = true;
 }
 
+#if defined(SDL_PLATFORM_ANDROID)
+// PiccoloActivity.panelDiffers: Android lays out at another size than the panel's.
+static bool panel_differs()
+{
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr)
+    {
+        return false;
+    }
+    bool differs = false;
+    jclass type = env->GetObjectClass(activity);
+    jmethodID method = env->GetMethodID(type, "panelDiffers", "()Z");
+    if (method != nullptr)
+    {
+        differs = env->CallBooleanMethod(activity, method) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        differs = false;
+    }
+    env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    return differs;
+}
+#endif
+
+// Android: FULLSCREEN TYPE's NATIVE PANEL to PiccoloActivity when it changes (it
+// sizes the surface and logs both sizes), and whether the row is worth
+// showing, asked again when the window's size changes. Nothing elsewhere.
+static void native_panel(PiccoloWindow* state, SDL_Window* window, const Settings* settings)
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    constexpr Uint32 COMMAND_NATIVE_PANEL = 0x8002;   // PiccoloActivity.COMMAND_NATIVE_PANEL
+    bool wanted = settings_get_enum(settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE) == PICCOLO_FULLSCREEN_NATIVE_PANEL;
+    if ((!state->native_panel_told || state->native_panel != wanted) &&
+        SDL_SendAndroidMessage(COMMAND_NATIVE_PANEL, wanted ? 1 : 0))
+    {
+        state->native_panel_told = true;
+        state->native_panel = wanted;
+        SDL_Log("Fullscreen type: %s (PiccoloActivity logs the sizes)", wanted ? "native panel" : "standard");
+    }
+    int32_t width = 0;
+    int32_t height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+    if (width != state->panel_checked_width || height != state->panel_checked_height)
+    {
+        state->panel_checked_width = width;
+        state->panel_checked_height = height;
+        state->panel_differs = panel_differs();
+    }
+#else
+    (void)state;
+    (void)window;
+    (void)settings;
+#endif
+}
+
 void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settings* settings,
                           const ViewportInput* picture)
 {
@@ -146,10 +205,11 @@ void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settin
     {
         return;   // --mobile: the phone's size, turned only by ROTATE
     }
+    native_panel(state, window, settings);
     // A phone is always full screen, borderless (PICCOLO_MOBILE).
     bool fullscreen = PICCOLO_MOBILE || settings_get_bool(settings, PICCOLO_DISPLAY_FULLSCREEN);
     uint32_t fullscreen_type =
-        PICCOLO_MOBILE ? PICCOLO_FULLSCREEN_BORDERLESS : settings_get_enum(settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE);
+        PICCOLO_MOBILE ? PICCOLO_FULLSCREEN_BORDERLESS : settings_get_enum(settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE);   // (Android's values: native_panel above)
     bool was_fullscreen = state->fullscreen;
     if (fullscreen != state->fullscreen || (fullscreen && fullscreen_type != state->fullscreen_type))
     {
@@ -253,6 +313,22 @@ void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window)
     state->has_saved = true;
 }
 
+void piccolo_window_gamepad_back(bool menus)
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    constexpr Uint32 COMMAND_GAMEPAD_BACK = 0x8001;   // PiccoloActivity.COMMAND_GAMEPAD_BACK
+    static bool told = false;
+    static bool last = false;
+    if ((!told || last != menus) && SDL_SendAndroidMessage(COMMAND_GAMEPAD_BACK, menus ? 1 : 0))
+    {
+        told = true;
+        last = menus;
+    }
+#else
+    (void)menus;
+#endif
+}
+
 bool piccolo_window_to_background()
 {
 #if defined(SDL_PLATFORM_ANDROID)
@@ -285,6 +361,105 @@ bool piccolo_window_to_background()
     env->DeleteLocalRef(activity);
     return moved;
 #else
+    return false;
+#endif
+}
+
+bool piccolo_window_has_keyboard()
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr)
+    {
+        return false;
+    }
+    bool there = false;
+    jclass type = env->GetObjectClass(activity);
+    jmethodID method = env->GetMethodID(type, "hasKeyboard", "()Z");
+    if (method != nullptr)
+    {
+        there = env->CallBooleanMethod(activity, method) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        there = false;
+    }
+    env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    return there;
+#else
+    return SDL_HasKeyboard();
+#endif
+}
+
+bool piccolo_window_can_share()
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    static int known = -1;   // -1: not asked yet (the installed apps rarely change while piccolo runs)
+    if (known >= 0)
+    {
+        return known == 1;
+    }
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr)
+    {
+        return false;
+    }
+    bool can = false;
+    jclass type = env->GetObjectClass(activity);
+    jmethodID method = env->GetMethodID(type, "canShareText", "()Z");
+    if (method != nullptr)
+    {
+        can = env->CallBooleanMethod(activity, method) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        can = false;
+    }
+    env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    known = can ? 1 : 0;
+    return can;
+#else
+    return false;
+#endif
+}
+
+bool piccolo_window_share_text(const char* text)
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr)
+    {
+        return false;
+    }
+    bool asked = false;
+    jclass type = env->GetObjectClass(activity);
+    jmethodID method = env->GetMethodID(type, "shareText", "(Ljava/lang/String;)Z");
+    jstring value = env->NewStringUTF(text);
+    if (method != nullptr && value != nullptr)
+    {
+        asked = env->CallBooleanMethod(activity, method, value) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        asked = false;
+    }
+    if (value != nullptr)
+    {
+        env->DeleteLocalRef(value);
+    }
+    env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    return asked;
+#else
+    (void)text;
     return false;
 #endif
 }

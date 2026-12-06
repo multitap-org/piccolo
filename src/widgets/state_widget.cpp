@@ -1,6 +1,9 @@
 #include "state_widget.h"
 
+#include <cstdio>
+
 #include "hud_view.h"
+#include "piccolo_text.h"
 
 static bool shown(const StateWidget* widget, StateIcon icon, bool fact)
 {
@@ -29,4 +32,25 @@ void state_widget_add_hud(const StateWidget* widget, const StateFacts* facts, Hu
     {
         hud_view_add_icon(stack, HudIcon::fast_forward, "");
     }
+    if (shown(widget, StateIcon::no_input, facts->no_input_ms > 0))
+    {
+        uint64_t left = facts->no_input_ms > 0 ? facts->no_input_ms : 10000;   // (the debug window's: any number)
+        char seconds[8] = {};
+        std::snprintf(seconds, sizeof(seconds), "%u", static_cast<unsigned>((left + 999) / 1000));
+        hud_view_add_icon(stack, HudIcon::no_input, seconds);
+    }
+}
+
+void state_widget_add_measure_card(const Localization* strings, uint64_t left_ms, uint64_t all_ms, HudStack* stack)
+{
+    if (left_ms == 0)
+    {
+        return;
+    }
+    HudCard card = {};
+    std::snprintf(card.title, sizeof(card.title), "%s", piccolo_text(strings, Str::measure_card_title));
+    std::snprintf(card.before, sizeof(card.before), "%s", piccolo_text(strings, Str::measure_card_text));
+    std::snprintf(card.corner, sizeof(card.corner), "%u", static_cast<unsigned>((left_ms + 999) / 1000));
+    card.bar = static_cast<float>(left_ms) / static_cast<float>(all_ms);
+    hud_view_add_card(stack, &card);
 }

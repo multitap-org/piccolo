@@ -1,5 +1,7 @@
 #include "ports_widget.h"
 
+#include "retro_ui.h"
+
 #include "input_devices.h"
 #include "piccolo_text.h"
 
@@ -161,7 +163,7 @@ static void rebuild(PortsViewColumn* column, const InputSystem* input, const Inp
 static void rebuild_staged(PortsWidget* widget, const InputSystem* input, const InputNet* net);
 
 void ports_widget_update(PortsWidget* widget, const InputSystem* input, const InputNet* net, const InputFrame* frame,
-                         uint32_t port_count, uint64_t now_ms)
+                         uint32_t port_count, bool quiet, uint64_t now_ms)
 {
     PortsView* view = &widget->view;
     if (port_count == 0)
@@ -252,7 +254,7 @@ void ports_widget_update(PortsWidget* widget, const InputSystem* input, const In
         changed[frame->left_port] = true;
         any = true;
     }
-    if (any && !widget->open)
+    if (any && !widget->open && !quiet)
     {
         ports_view_pop(view, changed, now_ms);
     }
@@ -301,7 +303,8 @@ static PortsViewText view_text(const Localization* strings)
     text.out = piccolo_text(strings, Str::ports_out);
     text.title = piccolo_text(strings, Str::ports_title);
     text.done = piccolo_text(strings, Str::ports_done);
-    text.help = piccolo_text(strings, Str::ports_help);
+    text.help = "";   // (the button guide's line says the keys, or where to tap)
+    text.remap = piccolo_text(strings, Str::ports_remap);
     text.move_here = piccolo_text(strings, Str::ports_move_here);
     return text;
 }
@@ -313,8 +316,6 @@ void ports_widget_state(PortsWidgetState* state, const Localization* strings, bo
     state->menu_shown = menu_shown;
     state->rows = rows;
     state->touch = touch;
-    state->touch_pick_help = piccolo_text(strings, Str::ports_tap_device);
-    state->touch_port_help = piccolo_text(strings, Str::ports_tap_new_port);
     state->now_ms = now_ms;
 }
 
@@ -324,7 +325,7 @@ void ports_widget_state(PortsWidgetState* state, const Localization* strings, bo
 
 void ports_widget_draw_tabs(PortsWidget* widget, const PortsWidgetState* state, RetroUiFont* pixel_font, int32_t scale)
 {
-    ports_view_draw_tabs(&widget->view, pixel_font, scale, &state->text, state->menu_shown, widget->open, false, state->now_ms);
+    ports_view_draw_tabs(&widget->view, pixel_font, scale, &state->text, state->menu_shown, widget->open, state->front, state->now_ms);
 }
 
 // What a mouse did on it goes to the action (the moves are staged in apply).
@@ -337,16 +338,14 @@ void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state,
     }
     PortsViewBoardInput clicks;
     widget->view.rows = state->rows;
-    PortsViewText text = state->text;
-    if (state->touch)
-    {
-        text.help = widget->view.has_pick ? state->touch_port_help : state->touch_pick_help;
-    }
-    ports_view_draw_board(&widget->view, pixel_font, scale, &text, state->now_ms, &clicks);
+    widget->view.touch = state->touch;
+    widget->view.bottom_room = retro_ui_guide_height();   // the button guide's line stays uncovered (r2a041)
+    ports_view_draw_board(&widget->view, pixel_font, scale, &state->text, state->now_ms, &clicks);
     action->move = clicks.move;
     action->key = clicks.key;
     action->port = clicks.port;
     action->done = clicks.done;
+    action->remap = clicks.remap;
 }
 
 // ---------------------------------------------------------------------------
@@ -423,6 +422,19 @@ static void stage_by(PortsWidget* widget, const InputSystem* input, uint32_t con
     }
 }
 
+int32_t ports_widget_port_of(const PortsWidget* widget, const InputSystem* input, uint32_t controller)
+{
+    if (controller >= input->controllers.size())
+    {
+        return INPUT_NO_PORT;
+    }
+    if (controller < widget->moved.size())
+    {
+        return staged_port(widget, input, controller);
+    }
+    return input_controller_port(input, controller);
+}
+
 // The board's columns as they'll be: moved controllers where they're going,
 // the rest where the router has them (on several ports, N:N, too).
 static void rebuild_staged(PortsWidget* widget, const InputSystem* input, const InputNet* net)
@@ -481,6 +493,13 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input)
         widget->leader[c] = input_port_has(input, 0, static_cast<uint32_t>(c)) ? 1 : 0;
     }
     widget->staged_dirty = true;   // (the board's columns are drawn from the staged state at once)
+    // A START held as it opens counts once let go.
+    widget->remap_holds.assign(input->controllers.size(), InputHold{});
+    for (size_t c = 0; c < input->controllers.size(); c++)
+    {
+        widget->remap_holds[c].fired = input_controller_action_held(input, static_cast<uint32_t>(c), InputAction::hotkey_remap);
+    }
+    widget->wizard_controller = -1;
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
         widget->board_summary[p] = port_summary(input, p);
@@ -526,7 +545,7 @@ void ports_widget_close(PortsWidget* widget, InputSystem* input)
     widget->leader.clear();
 }
 
-void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
+void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms)
 {
     if (!widget->open)
     {
@@ -550,6 +569,8 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
         view->has_pick = false;
     }
     staged_fit(widget, input);
+    widget->remap_holds.resize(count);
+    bool leader_back = false;   // port 1's pad holds CANCEL
     for (size_t c = 0; c < count && widget->open; c++)
     {
         uint32_t controller = static_cast<uint32_t>(c);
@@ -557,6 +578,17 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
         uint8_t pressed = static_cast<uint8_t>(bits & ~widget->held[c]);
         widget->held[c] = bits;
         const InputDevice* device = shown_device(input, controller);
+        // START held: the remapper's wizard for this controller (where the
+        // board has it; not OUT).
+        bool remap_held = device != nullptr && !device->game_only &&
+                          input_controller_action_held(input, controller, InputAction::hotkey_remap);
+        if (input_hold_update(&widget->remap_holds[c], remap_held, now_ms, INPUT_LONG_PRESS_MS) &&
+            staged_port(widget, input, controller) != INPUT_NO_PORT)
+        {
+            widget->wizard_controller = static_cast<int32_t>(controller);
+        }
+        leader_back = leader_back || (c < widget->leader.size() && widget->leader[c] != 0 && (bits & HELD_BACK) != 0 &&
+                                      device != nullptr && device->kind != InputDeviceKind::keyboard);
         // A remote pad moves from its own device's DEVICES (never the interface here).
         if (pressed == 0 || device == nullptr || device->game_only)
         {
@@ -571,12 +603,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
         int32_t direction = (pressed & HELD_LEFT) != 0 ? -1 : ((pressed & HELD_RIGHT) != 0 ? 1 : 0);
         if (widget->leader[c] != 0)
         {
-            // Port 1 (as DEVICES opened): picks anyone, moves the pick, closes.
-            if ((pressed & HELD_BACK) != 0)
-            {
-                ports_widget_close(widget, input);
-                break;
-            }
+            // Port 1 (as DEVICES opened): picks anyone, moves the pick; CANCEL held closes (below).
             if ((pressed & HELD_UP) != 0)
             {
                 ports_view_pick_next(view, -1);
@@ -609,6 +636,19 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input)
             stage_by(widget, input, controller, direction);
         }
     }
+    if (!widget->open || !leader_back)
+    {
+        widget->back_since_ms = 0;
+    }
+    else if (widget->back_since_ms == 0)
+    {
+        widget->back_since_ms = now_ms == 0 ? 1 : now_ms;
+    }
+    else if (now_ms - widget->back_since_ms >= close_ms)
+    {
+        widget->back_since_ms = 0;
+        ports_widget_close(widget, input);
+    }
 }
 
 void ports_widget_apply(PortsWidget* widget, const PortsWidgetAction* action, InputSystem* input)
@@ -617,6 +657,11 @@ void ports_widget_apply(PortsWidget* widget, const PortsWidgetAction* action, In
     {
         staged_fit(widget, input);
         stage_to(widget, action->key, action->port);   // (happens when DEVICES closes)
+    }
+    if (action->remap && action->key < input->controllers.size() &&
+        staged_port(widget, input, action->key) != INPUT_NO_PORT)
+    {
+        widget->wizard_controller = static_cast<int32_t>(action->key);   // as START held does
     }
     if (action->done)
     {

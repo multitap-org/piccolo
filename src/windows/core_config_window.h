@@ -74,6 +74,7 @@ struct CoreConfigWindow
     // functions (its row is the one being set; its count = a new row (+)).
     InputCoreProfile capture_backup;    // the remap as the SET / BIND ALL began (CANCEL)
     std::string   capture_combo;        // SET on a combo's row: its id ("" = on the capture's action)
+    bool          capture_turbo = false;   // SET on TURBO's dedicated row: the control taken is the action's turbo input
     InputAction   pad_action = InputAction::count;   // the row the drawn pad shows when not capturing (focused or hovered)
     std::string   pad_combo;            // ...or this combo's row (its id)
     uint32_t      pad_row = 0;          // which of its sources
@@ -93,7 +94,7 @@ struct CoreConfigWindow
     int32_t       macro_change_pauses = 3;    // CHANGE PAUSES TO
     bool          input_dirty = false;
     // SHADER: the settings scope it edits (GLOBAL / THIS CORE / THIS GAME,
-    // the most specific one in use when the window opens). Its CHOOSE is
+    // GLOBAL when the window opens). Its CHOOSE is
     // answered by piccolo (CoreConfigRequest::choose_shader), which opens the
     // shader picker for that scope.
     SettingLayer  shader_scope = SettingLayer::global;
@@ -151,6 +152,10 @@ enum class CoreConfigPress
     clear,                // CLEAR: `row` of `input_action` removed
     percent,              // a stick direction's `row` pushes it `percent`
     turbo,                // TURBO box: `row` of `input_action` gets `turbo`
+    reset_row,            // RESET on a row: `input_action` back to the controller's own binding
+    turbo_set,            // TURBO's dedicated row: SET (the next control is `input_action`'s turbo input)
+    turbo_clear,          // ...CLEAR (no turbo input)
+    turbo_frequency,      // ...its frequency is `percent` (1 .. 3)
     combo_set,            // SET or + on combo / macro `combo`'s `row`
     combo_clear,          // CLEAR on combo / macro `combo`'s `row`
     combo_save,           // the combo editor's SAVE (what it edits is in the window)
@@ -186,6 +191,7 @@ enum class CoreConfigRequest
 {
     none,
     choose_shader,   // open the shader picker for shader_scope
+    remap_wizard,    // BIND ALL: open the remapper's wizard on remap_port / remap_controller
 };
 
 // Opens on the tab it was last closed on (the remap view closed; a SET still waiting is cancelled
