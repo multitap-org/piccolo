@@ -258,6 +258,10 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::game_dvr:
             open_game_dvr(app);
             break;
+        case MenuAction::second_console:
+            app_second_start(app);
+            app_leave_main_menu(app);   // back to the game, the second console's window over it
+            break;
         case MenuAction::show_recents:
             // The desktop: the RECENT GAMES window; a console / TV: the
             // panel on the empty screen (the phone has no SHOW RECENTS).
