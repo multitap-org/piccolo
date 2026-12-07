@@ -5220,6 +5220,26 @@ msgctxt "menu_game_dvr"
 msgid "GAME DVR..."
 msgstr "DVR DEL JUEGO..."
 
+msgctxt "menu_second"
+msgid "SECOND CONSOLE..."
+msgstr "SEGUNDA CONSOLA..."
+
+msgctxt "second_title"
+msgid "SECOND CONSOLE"
+msgstr "SEGUNDA CONSOLA"
+
+msgctxt "second_port"
+msgid "PORT 4 PLAYS IT. NO SOUND."
+msgstr "LA JUEGA EL PUERTO 4. SIN SONIDO."
+
+msgctxt "second_starting"
+msgid "STARTING..."
+msgstr "INICIANDO..."
+
+msgctxt "second_failed"
+msgid "THE SECOND CONSOLE COULD NOT START."
+msgstr "LA SEGUNDA CONSOLA NO PUDO INICIAR."
+
 msgctxt "guests_title"
 msgid "REMOTE PLAY"
 msgstr "JUGAR A DISTANCIA"
