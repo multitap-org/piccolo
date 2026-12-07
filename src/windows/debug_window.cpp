@@ -208,6 +208,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->about_open);
     preview_button(action, "ABOUT", DebugPreview::about, false);
     retro_ui_end_disabled();
+    preview_button(action, "SECOND CONSOLE", DebugPreview::second_console, false);
     // QUICK MENU STYLE: the desktop's window or the panel (quick_menu.h),
     // for the real one and these previews. Memory only.
     static const char* const STYLES[2] = {"WINDOW", "PANEL"};
