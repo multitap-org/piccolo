@@ -1,5 +1,7 @@
 #include "ports_widget.h"
 
+#include <algorithm>
+
 #include "retro_ui.h"
 
 #include "input_devices.h"
@@ -35,6 +37,55 @@ static const InputDevice* shown_device(const InputSystem* input, uint32_t contro
 static uint64_t mix(uint64_t summary, uint64_t value)
 {
     return (summary ^ value) * 1099511628211ull;
+}
+
+static uint32_t port_bit(int32_t port)
+{
+    return 1u << static_cast<uint32_t>(port);
+}
+
+static uint32_t count_ports(uint32_t ports)
+{
+    uint32_t count = 0;
+    for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
+    {
+        count += (ports >> p) & 1u;
+    }
+    return count;
+}
+
+static int32_t first_port(uint32_t ports)
+{
+    for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
+    {
+        if ((ports & (1u << p)) != 0)
+        {
+            return static_cast<int32_t>(p);
+        }
+    }
+    return INPUT_NO_PORT;
+}
+
+// The ports the router has a controller on (a bit each).
+static uint32_t router_ports(const InputSystem* input, uint32_t controller)
+{
+    uint32_t ports = 0;
+    for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
+    {
+        ports |= input_port_has(input, p, controller) ? 1u << p : 0u;
+    }
+    return ports;
+}
+
+// MULTIPORT: a device's copies first, alphabetically (Andrés, 2026-12-08);
+// the rest as they joined.
+static void order_copies(PortsViewColumn* column)
+{
+    std::vector<PortsViewChip>* chips = &column->chips;
+    auto copies_end = std::stable_partition(chips->begin(), chips->end(),
+                                            [](const PortsViewChip& chip) { return chip.linked && !chip.gone; });
+    std::stable_sort(chips->begin(), copies_end,
+                     [](const PortsViewChip& a, const PortsViewChip& b) { return a.label < b.label; });
 }
 
 static uint64_t port_summary(const InputSystem* input, uint32_t port)
@@ -88,12 +139,15 @@ static bool remote_peer(const InputNet* net, uint32_t device_id, uint32_t* peer)
     return false;
 }
 
+// `ports`: the ports it's on (two or more: a linked copy).
 static void add_chip(PortsViewColumn* column, const std::vector<PortsViewChip>* before, const InputSystem* input,
-                     const InputNet* net, uint32_t controller, const InputDevice* device)
+                     const InputNet* net, uint32_t controller, const InputDevice* device, uint32_t ports)
 {
     PortsViewChip chip;
     chip.key = controller;
     chip.label = input_controller_label(input, controller);
+    chip.linked = count_ports(ports) > 1;
+    chip.adds = device->kind == InputDeviceKind::keyboard;   // no LINK: ADD MAPPING
     uint32_t peer = 0;
     chip.has_ping = remote_peer(net, device->id, &peer);
     // The last ping it had (refreshed every so often).
@@ -134,7 +188,7 @@ static void rebuild(PortsViewColumn* column, const InputSystem* input, const Inp
             const InputDevice* device = shown_device(input, (*members)[m]);
             if (device != nullptr)
             {
-                add_chip(column, &before, input, net, (*members)[m], device);
+                add_chip(column, &before, input, net, (*members)[m], device, router_ports(input, (*members)[m]));
             }
         }
     }
@@ -146,7 +200,7 @@ static void rebuild(PortsViewColumn* column, const InputSystem* input, const Inp
             const InputDevice* device = shown_device(input, controller);
             if (device != nullptr && input_controller_port(input, controller) == INPUT_NO_PORT)
             {
-                add_chip(column, &before, input, net, controller, device);
+                add_chip(column, &before, input, net, controller, device, 0);
             }
         }
     }
@@ -157,6 +211,7 @@ static void rebuild(PortsViewColumn* column, const InputSystem* input, const Inp
             column->chips.push_back(before[i]);
         }
     }
+    order_copies(column);
 }
 
 // (DEVICES' columns from the staged moves: below, with the board.)
@@ -305,6 +360,9 @@ static PortsViewText view_text(const Localization* strings)
     text.done = piccolo_text(strings, Str::ports_done);
     text.help = "";   // (the button guide's line says the keys, or where to tap)
     text.remap = piccolo_text(strings, Str::ports_remap);
+    text.link = piccolo_text(strings, Str::ports_link);
+    text.unlink = piccolo_text(strings, Str::ports_unlink);
+    text.add_mapping = piccolo_text(strings, Str::ports_add_mapping);
     text.move_here = piccolo_text(strings, Str::ports_move_here);
     return text;
 }
@@ -342,8 +400,11 @@ void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state,
     widget->view.bottom_room = retro_ui_guide_height();   // the button guide's line stays uncovered (r2a041)
     ports_view_draw_board(&widget->view, pixel_font, scale, &state->text, state->now_ms, &clicks);
     action->move = clicks.move;
+    action->link = clicks.link;
+    action->unlink = clicks.unlink;
     action->key = clicks.key;
     action->port = clicks.port;
+    action->from = clicks.from;
     action->done = clicks.done;
     action->remap = clicks.remap;
 }
@@ -364,22 +425,26 @@ static uint8_t held_bits(const InputSystem* input, uint32_t controller)
     return static_cast<uint8_t>(bits);
 }
 
-// A controller on that port only (-1 = on none).
-static void move_to(InputSystem* input, uint32_t controller, int32_t to)
+// A controller on those ports only (0 = on none). The ports it stays on
+// keep their place in the members' order.
+static void set_ports(InputSystem* input, uint32_t controller, uint32_t ports)
 {
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
-        input_port_remove(input, p, controller);
-    }
-    if (to >= 0)
-    {
-        input_port_add(input, static_cast<uint32_t>(to), controller);
+        if ((ports & (1u << p)) != 0)
+        {
+            input_port_add(input, p, controller);
+        }
+        else
+        {
+            input_port_remove(input, p, controller);
+        }
     }
 }
 
 // The moves wait until DEVICES closes (a controller moved OUT keeps its
-// input meanwhile, so it can still get to DONE). Per controller: where it's
-// going and whether it moved; sized as controllers come (only then).
+// input meanwhile, so it can still get to DONE). Per controller: the ports
+// it's going to and whether it moved; sized as controllers come (only then).
 static void staged_fit(PortsWidget* widget, const InputSystem* input)
 {
     size_t count = input->controllers.size();
@@ -388,38 +453,136 @@ static void staged_fit(PortsWidget* widget, const InputSystem* input)
     {
         return;
     }
-    widget->staged.resize(count, INPUT_NO_PORT);
+    widget->staged.resize(count, 0);
     widget->moved.resize(count, 0);
     widget->leader.resize(count, 0);   // (a newcomer isn't port 1's)
     for (size_t c = before; c < count; c++)
     {
-        widget->staged[c] = input_controller_port(input, static_cast<uint32_t>(c));
+        widget->staged[c] = router_ports(input, static_cast<uint32_t>(c));
     }
 }
 
-static int32_t staged_port(const PortsWidget* widget, const InputSystem* input, uint32_t controller)
+static uint32_t staged_ports(const PortsWidget* widget, const InputSystem* input, uint32_t controller)
 {
-    return widget->moved[controller] != 0 ? widget->staged[controller] : input_controller_port(input, controller);
+    if (controller < widget->moved.size() && widget->moved[controller] != 0)
+    {
+        return widget->staged[controller];
+    }
+    return router_ports(input, controller);
 }
 
-static void stage_to(PortsWidget* widget, uint32_t controller, int32_t to)
+static void stage_ports(PortsWidget* widget, uint32_t controller, uint32_t ports)
 {
-    widget->staged[controller] = to;
+    widget->staged[controller] = ports;
     widget->moved[controller] = 1;
     widget->staged_dirty = true;
 }
 
-// One port to the left (OUT before port 1) or right.
-static void stage_by(PortsWidget* widget, const InputSystem* input, uint32_t controller, int32_t direction)
+// No shown controller is going to this port.
+static bool port_empty(const PortsWidget* widget, const InputSystem* input, int32_t port)
 {
-    int32_t from = staged_port(widget, input, controller);   // INPUT_NO_PORT (-1) = OUT
-    int32_t to = from + direction;
-    to = to < INPUT_NO_PORT ? INPUT_NO_PORT : to;
-    to = to >= static_cast<int32_t>(widget->port_count) ? static_cast<int32_t>(widget->port_count) - 1 : to;
-    if (to != from)
+    for (size_t c = 0; c < input->controllers.size(); c++)
     {
-        stage_to(widget, controller, to);
+        uint32_t controller = static_cast<uint32_t>(c);
+        if (shown_device(input, controller) != nullptr && (staged_ports(widget, input, controller) & port_bit(port)) != 0)
+        {
+            return false;
+        }
     }
+    return true;
+}
+
+// The copy on `from` (-1: OUT) one port to the left or right, over the ports
+// that have it already (Andrés, 2026-12-08: it skips ahead). OUT takes that
+// copy off. Returns the column the pick goes to: the copy's new port, or
+// another copy when it went OUT and the controller is still on some.
+static int32_t stage_by(PortsWidget* widget, const InputSystem* input, uint32_t controller, int32_t from, int32_t direction)
+{
+    uint32_t ports = staged_ports(widget, input, controller);
+    int32_t last = static_cast<int32_t>(widget->port_count) - 1;
+    int32_t to = from + direction;
+    while (to >= 0 && to <= last && (ports & port_bit(to)) != 0)
+    {
+        to += direction;
+    }
+    if (to < INPUT_NO_PORT || to > last || to == from)
+    {
+        return from;
+    }
+    uint32_t next = from >= 0 ? ports & ~port_bit(from) : ports;
+    next |= to >= 0 ? port_bit(to) : 0u;
+    stage_ports(widget, controller, next);
+    return to == INPUT_NO_PORT && next != 0 ? first_port(next) : to;
+}
+
+// A mouse's move: the copy on `from` to `to`, unless `to` has it already.
+static int32_t stage_to(PortsWidget* widget, const InputSystem* input, uint32_t controller, int32_t from, int32_t to)
+{
+    uint32_t ports = staged_ports(widget, input, controller);
+    if (to == from || (to >= 0 && (ports & port_bit(to)) != 0))
+    {
+        return from;
+    }
+    uint32_t next = from >= 0 ? ports & ~port_bit(from) : ports;
+    next |= to >= 0 ? port_bit(to) : 0u;
+    stage_ports(widget, controller, next);
+    return to == INPUT_NO_PORT && next != 0 ? first_port(next) : to;
+}
+
+// LINK: a copy on the next empty port after `from` (round); with none empty,
+// the next port without it, which it then shares (Andrés, 2026-12-08).
+// Returns the new copy's port, or -1 when it's on every port already.
+static int32_t stage_link(PortsWidget* widget, const InputSystem* input, uint32_t controller, int32_t from)
+{
+    uint32_t ports = staged_ports(widget, input, controller);
+    int32_t count = static_cast<int32_t>(widget->port_count);
+    int32_t start = from >= 0 ? from : -1;
+    for (int32_t pass = 0; pass < 2; pass++)
+    {
+        for (int32_t step = 1; step <= count; step++)
+        {
+            int32_t port = (start + step + count) % count;
+            if ((ports & port_bit(port)) == 0 && (pass == 1 || port_empty(widget, input, port)))
+            {
+                stage_ports(widget, controller, ports | port_bit(port));
+                return port;
+            }
+        }
+    }
+    return INPUT_NO_PORT;
+}
+
+// UNLINK: the copy on `from` off (only one of several). Returns the column
+// the pick goes to (another copy).
+static int32_t stage_unlink(PortsWidget* widget, const InputSystem* input, uint32_t controller, int32_t from)
+{
+    uint32_t ports = staged_ports(widget, input, controller);
+    if (from < 0 || (ports & port_bit(from)) == 0 || count_ports(ports) < 2)
+    {
+        return from;
+    }
+    uint32_t next = ports & ~port_bit(from);
+    stage_ports(widget, controller, next);
+    return first_port(next);
+}
+
+// LINK on a controller (the keyboard's: ADD MAPPING, the app's to do).
+// Returns the column the pick goes to.
+static int32_t link_or_add(PortsWidget* widget, const InputSystem* input, uint32_t controller, int32_t from)
+{
+    const InputDevice* device = shown_device(input, controller);
+    if (device == nullptr || device->game_only)
+    {
+        return from;
+    }
+    if (device->kind == InputDeviceKind::keyboard)
+    {
+        widget->add_mapping = true;
+        widget->add_mapping_device = device->id;
+        return from;
+    }
+    int32_t port = stage_link(widget, input, controller, from);
+    return port == INPUT_NO_PORT ? from : port;
 }
 
 int32_t ports_widget_port_of(const PortsWidget* widget, const InputSystem* input, uint32_t controller)
@@ -428,11 +591,14 @@ int32_t ports_widget_port_of(const PortsWidget* widget, const InputSystem* input
     {
         return INPUT_NO_PORT;
     }
-    if (controller < widget->moved.size())
+    uint32_t ports = staged_ports(widget, input, controller);
+    int32_t picked = 0;
+    if (widget->open && widget->view.picked == controller && ports_view_picked_column(&widget->view, &picked) && picked >= 0 &&
+        (ports & port_bit(picked)) != 0)
     {
-        return staged_port(widget, input, controller);
+        return picked;
     }
-    return input_controller_port(input, controller);
+    return first_port(ports);
 }
 
 // The board's columns as they'll be: moved controllers where they're going,
@@ -452,21 +618,14 @@ static void rebuild_staged(PortsWidget* widget, const InputSystem* input, const 
             {
                 continue;
             }
-            bool here = false;
-            if (c < widget->moved.size() && widget->moved[c] != 0)
-            {
-                here = widget->staged[c] == column;
-            }
-            else
-            {
-                here = column < 0 ? input_controller_port(input, controller) == INPUT_NO_PORT
-                                  : input_port_has(input, static_cast<uint32_t>(column), controller);
-            }
+            uint32_t ports = staged_ports(widget, input, controller);
+            bool here = column < 0 ? ports == 0 : (ports & port_bit(column)) != 0;
             if (here)
             {
-                add_chip(list, &before, input, net, controller, device);
+                add_chip(list, &before, input, net, controller, device, ports);
             }
         }
+        order_copies(list);
     }
 }
 
@@ -478,9 +637,14 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input)
     ports_view_open_board(view);   // slides up again; placed at once on the first draw
     // What's held now (the hotkey that opened it) does nothing until let go.
     widget->held.assign(input->controllers.size(), 0);
+    widget->link_buttons.assign(input->controllers.size(), InputTapHold{});
     for (size_t c = 0; c < input->controllers.size(); c++)
     {
-        widget->held[c] = held_bits(input, static_cast<uint32_t>(c));
+        uint32_t controller = static_cast<uint32_t>(c);
+        widget->held[c] = held_bits(input, controller);
+        bool y_held = input_controller_action_held(input, controller, InputAction::ui_alternate);
+        widget->link_buttons[c].down = y_held;
+        widget->link_buttons[c].hold.fired = y_held;   // (neither a tap nor a hold until let go)
     }
     // Nothing moved yet; port 1's controllers now lead the board until it
     // closes (even if they move themselves elsewhere).
@@ -500,6 +664,8 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input)
         widget->remap_holds[c].fired = input_controller_action_held(input, static_cast<uint32_t>(c), InputAction::hotkey_remap);
     }
     widget->wizard_controller = -1;
+    widget->wizard_port = -1;
+    widget->add_mapping = false;
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
         widget->board_summary[p] = port_summary(input, p);
@@ -513,14 +679,12 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input)
         const InputDevice* device = shown_device(input, (*first)[i].key);
         if (device != nullptr && device->kind == InputDeviceKind::gamepad)
         {
-            view->picked = (*first)[i].key;
-            view->has_pick = true;
+            ports_view_pick(view, (*first)[i].key, 0);
         }
     }
     if (!view->has_pick && !first->empty())
     {
-        view->picked = (*first)[0].key;
-        view->has_pick = true;
+        ports_view_pick(view, (*first)[0].key, 0);
     }
 }
 
@@ -537,12 +701,18 @@ void ports_widget_close(PortsWidget* widget, InputSystem* input)
         uint32_t controller = static_cast<uint32_t>(c);
         if (widget->moved[c] != 0 && shown_device(input, controller) != nullptr)
         {
-            move_to(input, controller, widget->staged[c]);
+            set_ports(input, controller, widget->staged[c]);
         }
     }
     widget->staged.clear();
     widget->moved.clear();
     widget->leader.clear();
+}
+
+// The pick, after a change to `controller`'s copies: on `column`, or OUT.
+static void pick_copy(PortsWidget* widget, uint32_t controller, int32_t column)
+{
+    ports_view_pick(&widget->view, controller, column);
 }
 
 void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms)
@@ -558,18 +728,24 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         // Controllers came or went: the new ones start as held (only when the count changes).
         size_t before = widget->held.size();
         widget->held.resize(count, 0);
+        widget->link_buttons.resize(count);
         for (size_t c = before; c < count; c++)
         {
-            widget->held[c] = held_bits(input, static_cast<uint32_t>(c));
+            uint32_t controller = static_cast<uint32_t>(c);
+            widget->held[c] = held_bits(input, controller);
+            bool y_held = input_controller_action_held(input, controller, InputAction::ui_alternate);
+            widget->link_buttons[c].down = y_held;
+            widget->link_buttons[c].hold.fired = y_held;
         }
     }
     int32_t column = 0;
-    if (view->has_pick && !ports_view_find(view, view->picked, &column))
+    if (view->has_pick && !ports_view_picked_column(view, &column))
     {
         view->has_pick = false;
     }
     staged_fit(widget, input);
     widget->remap_holds.resize(count);
+    widget->link_buttons.resize(count);
     bool leader_back = false;   // port 1's pad holds CANCEL
     for (size_t c = 0; c < count && widget->open; c++)
     {
@@ -578,19 +754,54 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         uint8_t pressed = static_cast<uint8_t>(bits & ~widget->held[c]);
         widget->held[c] = bits;
         const InputDevice* device = shown_device(input, controller);
+        bool leads = c < widget->leader.size() && widget->leader[c] != 0;
         // START held: the remapper's wizard for this controller (where the
-        // board has it; not OUT).
+        // board has it; not OUT), on the picked copy's port.
         bool remap_held = device != nullptr && !device->game_only &&
                           input_controller_action_held(input, controller, InputAction::hotkey_remap);
-        if (input_hold_update(&widget->remap_holds[c], remap_held, now_ms, INPUT_LONG_PRESS_MS) &&
-            staged_port(widget, input, controller) != INPUT_NO_PORT)
+        if (input_hold_update(&widget->remap_holds[c], remap_held, now_ms, INPUT_LONG_PRESS_MS))
         {
-            widget->wizard_controller = static_cast<int32_t>(controller);
+            int32_t port = ports_widget_port_of(widget, input, controller);
+            if (port != INPUT_NO_PORT)
+            {
+                widget->wizard_controller = static_cast<int32_t>(controller);
+                widget->wizard_port = port;
+            }
         }
-        leader_back = leader_back || (c < widget->leader.size() && widget->leader[c] != 0 && (bits & HELD_BACK) != 0 &&
-                                      device != nullptr && device->kind != InputDeviceKind::keyboard);
+        leader_back = leader_back || (leads && (bits & HELD_BACK) != 0 && device != nullptr &&
+                                      device->kind != InputDeviceKind::keyboard);
         // A remote pad moves from its own device's DEVICES (never the interface here).
-        if (pressed == 0 || device == nullptr || device->game_only)
+        if (device == nullptr || device->game_only)
+        {
+            continue;
+        }
+        // Y: a tap picks the pick's next copy (port 1's), held it's LINK
+        // (port 1's: on the pick; another pad: on itself).
+        bool y_held = input_controller_action_held(input, controller, InputAction::ui_alternate);
+        InputTapHoldEvent y = input_tap_hold_update(&widget->link_buttons[c], y_held, now_ms, INPUT_LONG_PRESS_MS);
+        if (y == InputTapHoldEvent::tap && leads && !view->done_focus)
+        {
+            ports_view_cycle_copy(view);
+        }
+        else if (y == InputTapHoldEvent::hold && !view->done_focus)
+        {
+            int32_t from = INPUT_NO_PORT;
+            uint32_t who = controller;
+            if (leads && view->has_pick && ports_view_picked_column(view, &from))
+            {
+                who = view->picked;
+            }
+            else
+            {
+                from = first_port(staged_ports(widget, input, controller));
+            }
+            int32_t to = link_or_add(widget, input, who, from);
+            if (leads)
+            {
+                pick_copy(widget, who, to);
+            }
+        }
+        if (pressed == 0)
         {
             continue;
         }
@@ -601,7 +812,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
             break;
         }
         int32_t direction = (pressed & HELD_LEFT) != 0 ? -1 : ((pressed & HELD_RIGHT) != 0 ? 1 : 0);
-        if (widget->leader[c] != 0)
+        if (leads)
         {
             // Port 1 (as DEVICES opened): picks anyone, moves the pick; CANCEL held closes (below).
             if ((pressed & HELD_UP) != 0)
@@ -623,17 +834,19 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
             }
             else if (direction != 0)
             {
-                if (!view->has_pick)
+                int32_t from = INPUT_NO_PORT;
+                if (!view->has_pick || !ports_view_picked_column(view, &from))
                 {
-                    view->picked = controller;
-                    view->has_pick = true;
+                    from = first_port(staged_ports(widget, input, controller));
+                    pick_copy(widget, controller, from);
                 }
-                stage_by(widget, input, view->picked, direction);
+                pick_copy(widget, view->picked, stage_by(widget, input, view->picked, from, direction));
             }
         }
         else if (direction != 0)
         {
-            stage_by(widget, input, controller, direction);
+            // Another pad moves itself: its first copy.
+            stage_by(widget, input, controller, first_port(staged_ports(widget, input, controller)), direction);
         }
     }
     if (!widget->open || !leader_back)
@@ -653,15 +866,31 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
 
 void ports_widget_apply(PortsWidget* widget, const PortsWidgetAction* action, InputSystem* input)
 {
-    if (action->move && action->key < input->controllers.size())
+    bool known = action->key < input->controllers.size();
+    if ((action->move || action->link || action->unlink) && known)
     {
-        staged_fit(widget, input);
-        stage_to(widget, action->key, action->port);   // (happens when DEVICES closes)
+        staged_fit(widget, input);   // (happens when DEVICES closes)
     }
-    if (action->remap && action->key < input->controllers.size() &&
-        staged_port(widget, input, action->key) != INPUT_NO_PORT)
+    if (action->move && known)
     {
-        widget->wizard_controller = static_cast<int32_t>(action->key);   // as START held does
+        pick_copy(widget, action->key, stage_to(widget, input, action->key, action->from, action->port));
+    }
+    if (action->link && known)
+    {
+        pick_copy(widget, action->key, link_or_add(widget, input, action->key, action->from));
+    }
+    if (action->unlink && known)
+    {
+        pick_copy(widget, action->key, stage_unlink(widget, input, action->key, action->from));
+    }
+    if (action->remap && known)
+    {
+        int32_t port = ports_widget_port_of(widget, input, action->key);   // as START held does
+        if (port != INPUT_NO_PORT)
+        {
+            widget->wizard_controller = static_cast<int32_t>(action->key);
+            widget->wizard_port = port;
+        }
     }
     if (action->done)
     {

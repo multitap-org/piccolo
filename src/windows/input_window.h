@@ -42,6 +42,7 @@ struct InputWindow
 {
     bool         open = false;
     int          tab = 0;                    // 0 SETTINGS .. 3 DEVICES (for PAGE LEFT / RIGHT)
+    int          open_tab = -1;              // shown on the next draw (-1: as it was)
     SettingLayer scope = SettingLayer::global;
     bool         choose_scope = false;       // pick the scope on the next draw (just opened)
     uint32_t     mapping = UINT32_MAX;       // the controller mapped in RETROPAD / INTERFACE / HOTKEYS (UINT32_MAX: port 1's)
@@ -135,6 +136,10 @@ enum class InputWindowRequest
 };
 
 void input_window_open(InputWindow* window);
+
+// Opens on DEVICES with one more player on that keyboard, as its ADD does
+// (PORT MANAGER's ADD MAPPING, Andrés 2026-12-08).
+void input_window_add_player(InputWindow* window, InputSystem* input, uint32_t device_id);
 
 // Every frame, before the state: runs the SET / BIND ALL in `capture` and
 // writes the control it takes. (The app ends a capture whose window closed:

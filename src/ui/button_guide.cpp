@@ -208,6 +208,16 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         // REMAP's button held opens the remapper's wizard for that controller
         // (Andrés, 2026-12-04: the same line on every platform).
         add_key(items, &count, BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::move_port, false);   // (r2a045)
+        // MULTIPORT (Andrés, 2026-12-08): Y (ALTERNATE) a tap, the pick's next
+        // copy; held, LINK (the keyboard: ADD MAPPING).
+        if (facts->linked)
+        {
+            add_key(items, &count, names->original, ButtonGuideWord::cycle_linked_port, false);
+        }
+        if (facts->link)
+        {
+            add_key(items, &count, names->original, facts->adds ? ButtonGuideWord::add_mapping : ButtonGuideWord::link, true);
+        }
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
         if (facts->remap)
         {

@@ -12,9 +12,16 @@
 //     itself with LEFT / RIGHT (its own interface bindings, read here: the
 //     router lets only port 1 drive the UI); port 1's controllers also pick
 //     any controller with UP / DOWN and move that one, and close it with
-//     BACK. A mouse picks and moves (ports_view). A move puts the controller
-//     on that port only (as the network's DEVICES does). Remote (game_only)
-//     pads move from their own device.
+//     BACK. A mouse picks and moves (ports_view). Remote (game_only) pads
+//     move from their own device.
+//   - MULTIPORT (Andrés, 2026-12-08): a controller can be on several ports
+//     (the router's ports are N:N), a chip on each, underlined, at the top of
+//     the port in alphabetical order. A move moves one copy (onto a port
+//     that has it already: skipped); HOLD Y (ALTERNATE) is LINK, a copy on
+//     the next empty port (none empty: the next port without it); a tap of Y
+//     picks the next copy (CYCLE LINKED PORT); OUT (DISABLED) or UNLINK takes
+//     one copy off. The keyboard has no LINK: there it's ADD MAPPING, one
+//     more player on it, as INPUT > DEVICES' ADD (the app opens INPUT).
 //
 // Mice aren't shown (one would always sit on port 1).
 //
@@ -46,7 +53,7 @@ struct PortsWidget
     std::vector<uint8_t> held;     // per controller: its directions and BACK last frame
     // DEVICES' moves wait until it closes (a controller moved OUT keeps its
     // input until then); port 1's controllers as it opened lead it.
-    std::vector<int32_t> staged;   // per controller: the port it's going to (-1 OUT)
+    std::vector<uint32_t> staged;  // per controller: the ports it's going to (a bit each; 0 = OUT)
     std::vector<uint8_t> moved;    // ...if it was moved
     std::vector<uint8_t> leader;   // on port 1 when DEVICES opened
     bool      staged_dirty = false;
@@ -58,6 +65,13 @@ struct PortsWidget
     // and puts this back to -1.
     std::vector<InputHold> remap_holds;   // per controller
     int32_t   wizard_controller = -1;
+    int32_t   wizard_port = -1;           // ...on this port (the picked copy's)
+    // Y: a tap picks the next copy, held it's LINK (per controller).
+    std::vector<InputTapHold> link_buttons;
+    // ADD MAPPING (the keyboard's LINK): the app opens INPUT with one more
+    // player on this device, and puts `add_mapping` back to false.
+    bool      add_mapping = false;
+    uint32_t  add_mapping_device = 0;
 };
 
 // Every frame, after input_update. `port_count` 0 = none shown (piccolo gives
@@ -90,9 +104,12 @@ struct PortsWidgetState
 // What a mouse did on DEVICES this frame.
 struct PortsWidgetAction
 {
-    bool     move = false;   // move `key` to `port` (-1 = OUT), staged until DEVICES closes
+    bool     move = false;   // move `key`'s copy on `from` to `port` (-1 = OUT), staged until DEVICES closes
+    bool     link = false;   // LINK `key` (from its copy on `from`); ADD MAPPING on the keyboard
+    bool     unlink = false; // UNLINK `key`'s copy on `from`
     uint32_t key = 0;
     int32_t  port = -1;
+    int32_t  from = -1;
     bool     done = false;   // DONE: closes it
     bool     remap = false;  // REMAP (touch): the remapper for controller `key`
 };
@@ -117,7 +134,7 @@ void ports_widget_close(PortsWidget* widget, InputSystem* input);
 void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms);
 
 // The port a controller is on as the board shows it (a move staged there
-// counts); -1: OUT.
+// counts): the picked copy's when it's the pick, else its first; -1: OUT.
 int32_t ports_widget_port_of(const PortsWidget* widget, const InputSystem* input, uint32_t controller);
 
 // DEVICES, above everything (what a mouse did on it goes to `action`).

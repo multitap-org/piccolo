@@ -4393,16 +4393,16 @@ msgid "%u MS"
 msgstr "%u MS"
 
 msgctxt "ports_nobody"
-msgid "DISCONNECTED"
-msgstr "DESCONECTADO"
+msgid "DISABLED"
+msgstr "DESACTIVADO"
 
 msgctxt "ports_off"
 msgid "OFF"
 msgstr "DESC."
 
 msgctxt "ports_out"
-msgid "DISCONNECTED"
-msgstr "DESCONECTADOS"
+msgid "DISABLED"
+msgstr "DESACTIVADOS"
 
 msgctxt "ports_title"
 msgid "PORT MANAGER"
@@ -4432,6 +4432,18 @@ msgstr "TOCA OTRO PUERTO PARA MOVER TU DISPOSITIVO AHÍ"
 msgctxt "ports_remap"
 msgid "REMAP"
 msgstr "REMAPEAR"
+
+msgctxt "ports_link"
+msgid "LINK"
+msgstr "ENLAZAR"
+
+msgctxt "ports_unlink"
+msgid "UNLINK"
+msgstr "DESENLAZAR"
+
+msgctxt "ports_add_mapping"
+msgid "ADD MAPPING"
+msgstr "AGREGAR MAPEO"
 
 msgctxt "value_touch_pad_auto"
 msgid "AUTO"
@@ -5009,6 +5021,18 @@ msgstr "SALTAR"
 msgctxt "guide_move_port"
 msgid "MOVE TO ANOTHER PORT"
 msgstr "MOVER A OTRO PUERTO"
+
+msgctxt "guide_link"
+msgid "LINK"
+msgstr "ENLAZAR"
+
+msgctxt "guide_cycle_linked_port"
+msgid "CYCLE LINKED PORT"
+msgstr "OTRO PUERTO ENLAZADO"
+
+msgctxt "guide_add_mapping"
+msgid "ADD MAPPING"
+msgstr "AGREGAR MAPEO"
 
 msgctxt "theme_next_status"
 msgid "THEME: %s"

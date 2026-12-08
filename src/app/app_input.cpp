@@ -762,6 +762,21 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::ports;
         state->facts.remap = game_running(app);   // the remapper's wizard needs a game
+        // MULTIPORT: Y on the pick (LINK held, a tap to its next copy).
+        const PortsView* ports_view = &app->input_state.ports_widget.view;
+        int32_t pick_port = 0;
+        if (ports_view_picked_column(ports_view, &pick_port) && pick_port >= 0 && !ports_view->done_focus)
+        {
+            for (const PortsViewChip& chip : ports_view->ports[pick_port].chips)
+            {
+                if (chip.key == ports_view->picked && !chip.gone)
+                {
+                    state->facts.link = true;
+                    state->facts.adds = chip.adds;
+                    state->facts.linked = chip.linked;
+                }
+            }
+        }
         // A finger or the mouse: where to tap (r2a046).
         bool picked = app->input_state.ports_widget.view.has_pick;
         std::snprintf(state->note, sizeof(state->note), "%s",
@@ -1149,12 +1164,20 @@ void app_update_input(App* app)
     if (app->input_state.ports_widget.wizard_controller >= 0)
     {
         uint32_t controller = static_cast<uint32_t>(app->input_state.ports_widget.wizard_controller);
+        int32_t port = app->input_state.ports_widget.wizard_port;   // (the picked copy's, MULTIPORT)
         app->input_state.ports_widget.wizard_controller = -1;
-        int32_t port = ports_widget_port_of(&app->input_state.ports_widget, &app->input, controller);
+        app->input_state.ports_widget.wizard_port = -1;
         if (port >= 0)
         {
             app_open_remapper(app, static_cast<uint32_t>(port), controller, false);
         }
+    }
+    // PORT MANAGER's ADD MAPPING (the keyboard's LINK): INPUT opens over it on
+    // DEVICES with one more player on that keyboard, as its ADD does.
+    if (app->input_state.ports_widget.add_mapping)
+    {
+        app->input_state.ports_widget.add_mapping = false;
+        input_window_add_player(&app->input_state.input_window, &app->input, app->input_state.ports_widget.add_mapping_device);
     }
     // The remapper widget: REMAP ALL reads its controllers itself (the
     // listening, the UI actions), so the pads don't drive the menus then; its

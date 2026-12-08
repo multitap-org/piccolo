@@ -757,6 +757,10 @@ if(MULTITAP_BUILD_TESTS)
                      PASS "bind capture: all checks passed")
 
     # HOLD START TO REMAP's decision (its countdown, hold, answers, what keeping the RetroPad writes), no GUI and no SDL.
+    # PORT MANAGER's MULTIPORT rules (link, unlink, skip, cycle, ADD MAPPING), no window.
+    piccolo_add_test(ports_widget SOURCES tests/ports_widget_test.cpp src/widgets/ports_widget.cpp src/ui/button_names.cpp
+                     LIBS piccolo_logic frontend_net retroui PASS "ports widget: all checks passed")
+
     piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap prompt: all checks passed")
 

@@ -1252,6 +1252,11 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         if (retro_ui_begin_tabs("input_tabs"))
         {
             int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, 4);
+            if (window->open_tab >= 0)
+            {
+                target = window->open_tab;
+                window->open_tab = -1;
+            }
             if (retro_ui_begin_tab("general", piccolo_text(strings, Str::input_tab_general), target == 0))
             {
                 window->tab = 0;
@@ -1312,6 +1317,14 @@ static void add_player(InputWindow* window, InputSystem* input, uint32_t device_
     InputBindingSet empty = {};
     window->mapping = input_add_controller(input, device_id, name, &empty);   // ready to map
     window->mapping_picked = true;
+}
+
+void input_window_add_player(InputWindow* window, InputSystem* input, uint32_t device_id)
+{
+    input_window_open(window);
+    window->open_tab = 3;   // DEVICES
+    add_player(window, input, device_id);
+    window->dirty = true;
 }
 
 // Stops a waiting SET / BIND ALL and puts the controller's bindings back as

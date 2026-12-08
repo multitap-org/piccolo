@@ -126,6 +126,9 @@ enum class ButtonGuideWord
     skip,       // a step: UNCHANGED, on
     restore,    // a step: the button's default (DEFAULT)
     move_port,  // PORT MANAGER: LEFT / RIGHT move the controller to another port
+    link,       // ...ALTERNATE held: a copy of it on another port (MULTIPORT)
+    cycle_linked_port,   // ...ALTERNATE, a tap: the pick's next copy
+    add_mapping,         // ...the keyboard's LINK: one more player on it
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -144,6 +147,9 @@ struct ButtonGuideFacts
     ButtonGuideWord alternate_word = ButtonGuideWord::ok;
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
     bool remap = false;     // ports: holding REMAP opens the remapper's wizard (a game runs)
+    bool link = false;      // ports: ALTERNATE held is LINK (a pick on a port)
+    bool adds = false;      // ...that pick is the keyboard: ADD MAPPING instead
+    bool linked = false;    // ...that pick has copies: a tap of ALTERNATE is CYCLE LINKED PORT
     bool remapped = false;  // remapper_step: the pad being remapped drives (its buttons are answers)
 };
 

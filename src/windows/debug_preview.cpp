@@ -46,8 +46,19 @@ static bool is_phone(DebugPreview preview)
     return preview >= DebugPreview::phone_home && preview <= DebugPreview::phone_menu;
 }
 
-// DEVICES: nobody OUT, the touch pad (the viewer's) and a gamepad on port 1,
-// a phone over the network on port 2, nobody on 3 and 4.
+// PORT MANAGER (fake): nobody OUT; MULTIPORT's linked copies (the DualSense
+// on ports 1 and 3, the SN30 Pro on 3 and 4: underlined, first, in
+// alphabetical order), the keyboard (ADD MAPPING), a second DualSense, and a
+// phone over the network on port 2; the DualSense's copy on port 3 picked.
+static PortsViewChip preview_chip(uint32_t key, const char* label, bool linked)
+{
+    PortsViewChip chip;
+    chip.key = key;
+    chip.label = label;
+    chip.linked = linked;
+    return chip;
+}
+
 static void show_devices(DebugPreviews* previews)
 {
     PortsWidget* widget = &previews->devices;
@@ -55,24 +66,23 @@ static void show_devices(DebugPreviews* previews)
     PortsView* view = &widget->view;
     view->port_count = 4;
     view->chip_height = 18.0f;   // the touch size
-    PortsViewChip touch;
-    touch.key = 1;
-    touch.label = "TOUCH PAD";
-    touch.yours = true;
-    PortsViewChip pad;
-    pad.key = 2;
-    pad.label = "XBOX PAD 1";
-    PortsViewChip phone;
-    phone.key = 3;
-    phone.label = "PIXEL 8";
+    PortsViewChip keyboard = preview_chip(1, "KEYBOARD", false);
+    keyboard.adds = true;
+    PortsViewChip phone = preview_chip(5, "PIXEL 8", false);
     phone.has_ping = true;
     phone.ping_known = true;
     phone.ping_ms = 24;
-    view->ports[0].chips.push_back(touch);
-    view->ports[0].chips.push_back(pad);
+    view->ports[0].chips.push_back(preview_chip(2, "DUALSENSE", true));
+    view->ports[0].chips.push_back(keyboard);
     view->ports[1].chips.push_back(phone);
+    view->ports[2].chips.push_back(preview_chip(2, "DUALSENSE", true));
+    view->ports[2].chips.push_back(preview_chip(3, "SN30 PRO", true));
+    view->ports[2].chips.push_back(preview_chip(4, "XBOX PAD", false));
+    view->ports[3].chips.push_back(preview_chip(3, "SN30 PRO", true));
+    view->ports[3].chips.push_back(preview_chip(6, "DUALSENSE 2", false));
     widget->open = true;
     ports_view_open_board(view);
+    ports_view_pick(view, 2, 2);
 }
 
 static bool is_replace(DebugPreview which)
