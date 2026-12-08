@@ -5,8 +5,8 @@
 #   web/build-core.sh [core]   -> web/build/cores/<core>_libretro_emscripten.a
 #   web/build.sh [core]        -> web/build/wasm/<core>/piccolo.{js,wasm,data}, the core linked in
 #
-# core: sameboy (the default) or another core with a web build in deps/cores
-# (web/build-core.sh, web/package.sh's list). Each core is its own build
+# core: sameboy (the default) or another of web/web-cores.sh's (core.cfg web=
+# in the cores repository). Each core is its own build
 # folder (the same piccolo, a different core linked in).
 #
 # Needs Emscripten in the environment (emcc on PATH), the version CI pins:
@@ -38,7 +38,7 @@ wasm_build="$build/wasm/$core"
 BUILD_TYPE=${BUILD_TYPE:-Release}
 CORE_ARCHIVE=${CORE_ARCHIVE:-$build/cores/${core}_libretro_emscripten.a}
 if [ -z "${CORE_FILE:-}" ]; then
-    file=$(sed -n 's/^file=//p' "$root/deps/cores/cores/$core/core.cfg" 2>/dev/null | head -n 1)
+    file=$(sed -n 's/^file=//p' "${MULTITAP_CORES_DIR:-$root/deps/cores}/cores/$core/core.cfg" 2>/dev/null | head -n 1)
     CORE_FILE=${file:-$core}_libretro.so
 fi
 if [ ! -f "$CORE_ARCHIVE" ]; then

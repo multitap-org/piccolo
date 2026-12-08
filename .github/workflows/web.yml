@@ -13,9 +13,17 @@ name: Web
 
 # main and v* tags: release.yml calls this workflow (workflow_call), to sign
 # what it builds (a snapshot or a release).
+# The cores come from the cores repository's main as it is when this runs
+# (web/web-cores.sh: every core.cfg with web=), not from deps/cores' pin:
+# adding a core to Play is a change to the cores repository only (Andrés,
+# 2026-12-08). By hand, cores_ref picks another branch of it, to try one.
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      cores_ref:
+        description: Branch of multitap-org/cores to take the cores from
+        default: main
   workflow_call:
 
 env:
@@ -51,10 +59,20 @@ jobs:
             deps/common/hosts-common deps/common/multitap-net deps/common/frontends-common deps/common/retroui \
             deps/libretro/host-libretro deps/libretro/frontend-libretro
           git submodule update --init --depth 1 deps/librashader
-          # The cores' recipes (web/build-core.sh), and of its own submodules
-          # libretro-common: piccobots (built from source here) needs its libretro.h.
-          git submodule update --init --checkout deps/cores
-          git -C deps/cores submodule update --init --depth 1 deps/libretro-common
+
+      # The cores' recipes (web/build-core.sh): the cores repository's main,
+      # and of its own submodules libretro-common: piccobots (built from
+      # source here) needs its libretro.h.
+      - uses: actions/checkout@v4
+        with:
+          repository: multitap-org/cores
+          ref: ${{ inputs.cores_ref || 'main' }}
+          path: cores-src
+      - name: Cores repository
+        run: |
+          git -C cores-src submodule update --init --depth 1 deps/libretro-common
+          echo "MULTITAP_CORES_DIR=$PWD/cores-src" >> "$GITHUB_ENV"
+          echo "cores-src at $(git -C cores-src rev-parse --short HEAD): $(MULTITAP_CORES_DIR=$PWD/cores-src web/web-cores.sh | tr '\n' ' ')"
 
       # Ninja; the Vulkan headers (web/build.sh: frontends-common's headers name
       # Vulkan types even with Vulkan off); bison + libpng for the cores repo to
@@ -90,7 +108,7 @@ jobs:
       - name: Build and package
         run: |
           . "$HOME/emsdk/emsdk_env.sh"
-          for core in sameboy snes9x piccobots gearboy gearsystem geargrafx gearlynx beetle-pce beetle-wswan beetle-ngp beetle-vb dosbox-pure; do
+          for core in $(web/web-cores.sh); do
             web/build-core.sh "$core"
             web/build.sh "$core"
           done
