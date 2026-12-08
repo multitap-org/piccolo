@@ -125,10 +125,16 @@ static bool copy_core(App* app, AppSecond* second)
     std::string folder = app->paths.cache + "/second-console";
     if (!host_fs_make_directories(folder.c_str()))
     {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Second console: could not make %s", folder.c_str());
         return false;
     }
-    const char* name = std::strrchr(core_path, '/');
-    name = name != nullptr ? name + 1 : core_path;
+    // Either separator: on Windows the core's path has backslashes.
+    std::string name = core_path;
+    size_t slash = name.find_last_of("/\\");
+    if (slash != std::string::npos)
+    {
+        name.erase(0, slash + 1);
+    }
     std::string copy = folder + "/" + std::to_string(second->session.next_console) + "-" + name;
     if (!host_fs_copy(core_path, copy.c_str()))
     {
@@ -149,6 +155,9 @@ void app_second_start(App* app)
     }
     if (!second->session_made || !game_running(app) || app->session.host->content_path[0] == '\0')
     {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Second console: not started (link session %s, game %s, content path %s)",
+                     second->session_made ? "made" : "NOT MADE", game_running(app) ? "running" : "NOT RUNNING",
+                     app->session.host->content_path[0] != '\0' ? "set" : "EMPTY");
         return;
     }
     second->game_path = app->session.host->content_path;
