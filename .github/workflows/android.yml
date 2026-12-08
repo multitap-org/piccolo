@@ -1,6 +1,7 @@
 # Builds piccolo's Android APKs with android/build-apk.sh, the same script as
 # on the development machine, and uploads them as artifacts:
-#   piccolo.apk          arm64-v8a, Android 9+, Vulkan (OpenGL ES 3 fallback)
+#   piccolo.apk          arm64-v8a, armeabi-v7a and x86_64 in one APK, Android 9+,
+#                        Vulkan (OpenGL ES 3 fallback)
 #   piccolo-legacy.apk   armeabi-v7a, Android 5+, OpenGL ES 2 only: the SHIELD
 #                        Portable (Tegra 4) and other 32-bit devices without
 #                        Vulkan (build-apk.sh --legacy, docs/gl.md)
@@ -104,19 +105,19 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q ninja-build libvulkan-dev
 
-      # librashader is Rust: the runner's rustup gets the Android target
-      # (build-apk.sh uses ~/.cargo/bin/cargo). Crates and the build are
-      # cached per librashader commit and NDK.
+      # librashader is Rust: the runner's rustup gets the Android targets of
+      # the main APK's ABIs (build-apk.sh uses ~/.cargo/bin/cargo). Crates and
+      # the builds are cached per librashader commit and NDK.
       - name: Rust for Android
-        run: rustup target add aarch64-linux-android
+        run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
       - name: Cache librashader
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
-            android/build/librashader/target
-          key: librashader-android-${{ env.NDK_VERSION }}-${{ hashFiles('deps/librashader/Cargo.lock') }}
+            android/build/librashader-*/target
+          key: librashader-android-abis-${{ env.NDK_VERSION }}-${{ hashFiles('deps/librashader/Cargo.lock') }}
 
       - name: Build the APK
         env:

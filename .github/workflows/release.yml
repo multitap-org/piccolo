@@ -183,7 +183,11 @@ jobs:
           }
           cp "$(one piccolo.apk)" "release/piccolo-$version-android-arm64-v8a.apk"
           cp "$(one piccolo-legacy.apk)" "release/piccolo-$version-android-armeabi-v7a-legacy.apk"
+          # The main APK keeps its asset name (get-piccolo.app links to it) and
+          # holds three ABIs: one record each, as build_target() names them.
           zip_exe_hash android-arm64-v8a "release/piccolo-$version-android-arm64-v8a.apk" 'lib/arm64-v8a/libmain.so'
+          zip_exe_hash android-armeabi-v7a "release/piccolo-$version-android-arm64-v8a.apk" 'lib/armeabi-v7a/libmain.so'
+          zip_exe_hash android-x86_64 "release/piccolo-$version-android-arm64-v8a.apk" 'lib/x86_64/libmain.so'
           zip_exe_hash android-armeabi-v7a-legacy "release/piccolo-$version-android-armeabi-v7a-legacy.apk" 'lib/*/libmain.so'
           cp "$(one '*-web.zip')" "release/piccolo-$version-web.zip"
           # The web build's list must name the wasm files it ships, as they are.
