@@ -79,7 +79,8 @@ void app_second_start(App* app);
 // Stops it (its window's X, the game ending). Between game frames.
 void app_second_stop(App* app);
 
-// Every loop, after the game's frame: hands port 4's controls to it.
+// Every loop, after app_update_input and before the game's frame: hands port 4's
+// controls to it, for its frame of the same number.
 void app_second_frame(App* app);
 // After the game's picture was uploaded: its picture too.
 void app_second_upload(App* app);

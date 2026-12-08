@@ -256,9 +256,9 @@ static bool app_frame(App* app)
     }
     rewind_measure_update(app);
     app_update_input(app);
+    app_second_frame(app);   // port 4's controls to the second console, before its frame starts
     uint64_t frames_before = app->session.stats.frames;   // SHOW FPS counts what really ran (fast forward too)
     CoreSessionFrame ran = core_session_run_frame(&app->session, &app->shell, &app->input_state.cursor_input, game_has_keyboard(app));
-    app_second_frame(app);   // port 4's controls to the second console
     if (ran == CoreSessionFrame::ran)
     {
         net_stream_frame(app);
