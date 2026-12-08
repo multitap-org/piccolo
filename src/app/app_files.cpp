@@ -26,6 +26,7 @@
 #include "settings.h"
 
 #include "app_game.h"
+#include "app_prepare.h"
 
 // --- Last used core and folder (<settings>/last_used.cfg) -------------------
 
@@ -130,8 +131,10 @@ void apply_folders(App* app)
     {
         app->game.cores_directory = cores;
         std::string cache_path = app->paths.root + "/core_info_cache.cfg";
+        uint64_t began_ns = SDL_GetTicksNS();
         core_catalog_init(&app->game.catalog, cores.c_str(), cache_path.c_str());
         core_catalog_scan(&app->game.catalog, nullptr);
+        app_start_log("core catalog", began_ns);   // (at start; again when CORES moves)
     }
 }
 
@@ -203,6 +206,13 @@ void save_settings(App* app)
 
 // The core/game layers follow what runs: core = the core's short name,
 // game = the content file's name (the same names the save files use).
+const char* content_folder_name(const App* app)
+{
+    const std::string& section = app->files.option_store.directory_section;
+    size_t at = section.find("/dir:");
+    return at != std::string::npos ? section.c_str() + at + 5 : "";
+}
+
 void update_settings_context(App* app)
 {
     app->game.core_name[0] = '\0';
@@ -216,7 +226,10 @@ void update_settings_context(App* app)
             host_fs_stem(host->content_path, app->game.game_name, sizeof(app->game.game_name));
         }
     }
-    settings_set_context(&app->settings, app->game.core_name, app->game.game_name);
+    // The folder as the core options name it (core_options_store.h).
+    const char* folder = app->game.game_name[0] != '\0' ? content_folder_name(app) : "";
+    settings_set_context(&app->settings, app->game.core_name, app->game.game_name, folder);
+    level_widget_rebase(&app->picture.levels);   // its VOLUME isn't a change the player made
 }
 
 void save_core_options(App* app)
@@ -239,7 +252,8 @@ void save_core_options(App* app)
 // option that crashes the core at once is not kept.)
 void save_after_options_windows(App* app)
 {
-    bool open = app->modes.core_config.open || app->settings_state.core_options_manager;
+    bool open = app->modes.core_config.open || app->settings_state.core_options_manager ||
+                (app->modes.quick_menu.open && app->modes.quick_menu.config_used);
     if (app->files.options_window_was_open && !open)
     {
         save_core_options(app);

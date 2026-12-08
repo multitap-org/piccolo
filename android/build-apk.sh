@@ -212,6 +212,14 @@ if [ -n "$librashader" ]; then
     mkdir -p "$apk_dir/assets/licenses"
     cp "$root/deps/librashader/LICENSE.md" "$apk_dir/assets/licenses/librashader-LICENSE.md"
 fi
+# The list of every asset, "<sha256> <size> <path>" per line (frontends-common's
+# APP_ASSETS_MANIFEST): the start copies out only the files whose line changed
+# since the last copy, and lists them from it instead of SDL parsing the APK.
+(cd "$apk_dir/assets" && find . -type f ! -path ./bundled-files.txt -printf '%P\n' | LC_ALL=C sort |
+    while IFS= read -r file; do
+        printf '%s %s %s\n' "$(sha256sum < "$file" | cut -c1-64)" "$(stat -c %s "$file")" "$file"
+    done) > "$apk_dir/bundled-files.txt"
+mv "$apk_dir/bundled-files.txt" "$apk_dir/assets/bundled-files.txt"
 # Resources: the name, launcher icon and TV banner (android/res, exported
 # from assets/branding). Debug builds lay android/res-debug over them (the
 # later -R wins) and rename the package; aapt2 keeps the activities' class

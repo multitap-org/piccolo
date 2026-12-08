@@ -44,4 +44,6 @@ void rotate_widget_hide(RotateWidget* widget);
 // The chip, over the game (and over the touch gamepad), as it is at
 // `now_ms`: the caller's copy (UiView's), hidden there when tapped. True when
 // tapped. `id` unique on the screen (the debug preview draws its own).
-bool rotate_widget_draw(HudChip* chip, RetroUiFont* pixel_font, const char* id, uint64_t now_ms);
+// `scale`: the touch scale HOME is drawn at (UI SIZE included), so the chip
+// sits on HOME's ROTATE.
+bool rotate_widget_draw(HudChip* chip, RetroUiFont* pixel_font, int32_t scale, const char* id, uint64_t now_ms);

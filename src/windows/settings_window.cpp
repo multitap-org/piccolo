@@ -21,20 +21,24 @@
 
 // --- State: opening the window, what it shows -------------------------------
 
-void settings_window_open(SettingsWindow* window, SettingsTab tab)
+void settings_window_open(SettingsWindow* window, SettingsPage page)
 {
     if (!window->open)
     {
         window->choose_scope = true;   // needs the settings: done on the next update
     }
     window->open = true;
-    window->tab = tab;
-    window->select_tab = true;
+    window->page = page;
 }
 
 void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
                             const char* game_name)
 {
+    if (!window->image_open)
+    {
+        window->image = AdjustPanel{};
+        window->image_quick = false;
+    }
     if (!window->open && !window->image_open)
     {
         return;   // IMAGE SETTINGS is its own window and uses the scope too
@@ -54,7 +58,7 @@ static bool true_at_scope(const Settings* settings, SettingLayer scope, const ch
 void settings_window_state(SettingsWindowState* state, const SettingsWindow* window, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
-                           const std::vector<PiccoloThemeFile>* themes, const ImageWindowSource* image,
+                           const std::vector<PiccoloThemeFile>* themes,
                            const NetWindowState* network)
 {
     SettingLayer scope = window->scope;
@@ -92,7 +96,11 @@ void settings_window_state(SettingsWindowState* state, const SettingsWindow* win
     state->frame_delay_auto = true_at_scope(settings, scope, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
     state->rate_control = true_at_scope(settings, scope, PICCOLO_AUDIO_RATE_CONTROL);
     state->themes = themes;
-    image_window_state(&state->image, settings, strings, scope, image);
+    bool has_core = core_name[0] != '\0';
+    SettingLayer image_scope = window->image_quick ? window->image_quick_scope : scope;
+    image_window_state(&state->image, settings, strings, image_scope, has_core, has_core && game_name[0] != '\0');
+    state->image.has_folder = !settings->folder_section.empty();
+    state->image.game_scopes = window->image_quick;
     state->network = network;
 }
 
@@ -176,22 +184,18 @@ static void draw_game_folders(SettingsWindow* window, const SettingsUiContext* u
 }
 
 // REWIND, folded at first. Its header is just REWIND (testing round 3); what
-// runs now is the note under the rows.
+// runs now is the note on REWIND's own line (Andrés, 2026-12-02).
 static void draw_rewind(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
 {
     if (!settings_ui_section("rewind", piccolo_text(ui->strings, Str::section_rewind), nullptr, false))
     {
         return;
     }
-    settings_ui_row(ui, PICCOLO_REWIND, nullptr);
+    settings_ui_row_with_note(ui, PICCOLO_REWIND, state->notes.rewind_note, piccolo_text(ui->strings, Str::rewind_note_help));
     settings_ui_row(ui, PICCOLO_REWIND_LENGTH, nullptr);
     settings_ui_row(ui, PICCOLO_REWIND_SNAPSHOT_FREQUENCY, nullptr);
-    settings_ui_row(ui, PICCOLO_REWIND_MEMORY, nullptr);
-    if (state->notes.rewind_note != nullptr && state->notes.rewind_note[0] != '\0')
-    {
-        retro_ui_dim_text(state->notes.rewind_note, nullptr);
-    }
-    if (state->notes.rewind_known)
+    settings_ui_row_with_note(ui, PICCOLO_REWIND_MEMORY, state->notes.rewind_memory, nullptr);   // what AUTO is
+    if (state->notes.rewind_can_measure)
     {
         if (retro_ui_button(piccolo_text(ui->strings, Str::rewind_measure_again)))
         {
@@ -212,8 +216,7 @@ static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, co
     settings_ui_row(ui, PICCOLO_SAVESTATE_ON_EXIT, nullptr);
     if (state->game_mode_supported)   // Linux only: nothing to turn on elsewhere
     {
-        settings_ui_row(ui, PICCOLO_GAME_MODE, nullptr);
-        retro_ui_dim_text(state->notes.game_mode, nullptr);
+        settings_ui_row_with_note(ui, PICCOLO_GAME_MODE, state->notes.game_mode, nullptr);
     }
     settings_ui_row(ui, PICCOLO_SHOW_FPS, nullptr);
     settings_ui_row(ui, PICCOLO_SCREENSHOT_MODE, nullptr);
@@ -270,8 +273,9 @@ static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, co
     if (retro_ui_id_button("image", piccolo_text(ui->strings, Str::image_settings_button)))
     {
         window->image_open = true;
+        window->image_quick = false;
     }
-    if (state->image.source.texture_id == 0)
+    if (state->core_name[0] == '\0')
     {
         retro_ui_item_tooltip(piccolo_text(ui->strings, Str::image_settings_button_help));
     }
@@ -280,6 +284,14 @@ static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, co
 
 static void draw_display(const SettingsUiContext* ui, const SettingsWindowState* state)
 {
+    if (PICCOLO_MOBILE)
+    {
+        // Always full screen, no window: only the size it's drawn at
+        // (STANDARD or NATIVE PANEL; the page is on the menu only when the
+        // panel's size and Android's differ: app_menus.cpp).
+        settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN_TYPE, nullptr);
+        return;
+    }
     settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN, nullptr);
     settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN_TYPE, nullptr);
     // WINDOW: closed at first, like most sections (Andrés, testing round 2).
@@ -459,6 +471,14 @@ static RetroUiRow theme_row(const SettingsUiContext* ui, const char* id, Str lab
     return row;
 }
 
+// The next theme listed shows its key colors before its name (every list of themes).
+static void theme_swatches(const RetroUiPalette* palette)
+{
+    uint32_t colors[RETRO_UI_SWATCHES] = {};
+    retro_ui_palette_swatches(palette, colors);
+    retro_ui_next_choice_swatches(colors, RETRO_UI_SWATCHES);
+}
+
 // THEME and CUSTOM THEME: they set every interface color. Not settings
 // themselves: they show the theme the colors match.
 //   THEME          the built-in themes and the ones that ship in themes/,
@@ -517,6 +537,7 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
     {
         for (size_t i = 0; i < shipped.size(); i++)
         {
+            theme_swatches(shipped[i].palette);
             if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), shipped[i].label.c_str(),
                                             !on_custom && static_cast<int32_t>(i) == shipped_current))
             {
@@ -549,6 +570,7 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
     {
         for (size_t i = 0; i < custom.size(); i++)
         {
+            theme_swatches(custom[i].palette);
             if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), custom[i].label.c_str(),
                                             static_cast<int32_t>(i) == custom_current))
             {
@@ -582,8 +604,9 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
     const Localization* strings = ui->strings;
     bool global = ui->scope == SettingLayer::global;
 
-    // The user's own themes, sorted by name.
+    // The user's own themes, sorted by name, and each one's colors.
     std::vector<std::string> custom;
+    std::vector<const RetroUiPalette*> custom_palettes;
     for (size_t i = 0; files != nullptr && i < files->size(); i++)
     {
         if ((*files)[i].custom)
@@ -592,6 +615,15 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
         }
     }
     std::sort(custom.begin(), custom.end());
+    for (size_t c = 0; c < custom.size(); c++)
+    {
+        const RetroUiPalette* palette = nullptr;
+        for (size_t i = 0; palette == nullptr && i < files->size(); i++)
+        {
+            palette = (*files)[i].custom && (*files)[i].name == custom[c] ? &(*files)[i].palette : nullptr;
+        }
+        custom_palettes.push_back(palette);
+    }
 
     retro_ui_push_id("ui_theme_save");
     retro_ui_space(retro_ui_text_width("C"), retro_ui_font_size());   // the marker column
@@ -633,7 +665,7 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
     {
         if (retro_ui_key_pressed(RetroUiKey::escape, true))
         {
-            window->save_theme_open = false;   // (B on a gamepad sends Escape while a popup is up)
+            window->save_theme_open = false;   // (a pad's CANCEL sends Escape while a popup is up)
         }
         // A target that is gone (deleted from the folder) is NEW again.
         bool target_found = window->save_theme_target.empty();
@@ -663,6 +695,7 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
             }
             for (size_t i = 0; i < custom.size(); i++)
             {
+                theme_swatches(custom_palettes[i]);
                 if (retro_ui_choice_item(static_cast<uint32_t>(i + 1), custom[i].c_str(),
                                          custom[i] == window->save_theme_target))
                 {
@@ -700,16 +733,35 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
         }
 
         bool can_save = !name.empty();
-        retro_ui_begin_disabled(!can_save);
-        if ((retro_ui_button(piccolo_text(strings, Str::ui_theme_save_button)) || enter) && can_save)
+        bool save = false;
+        bool cancel = false;
+        if (retro_ui_page_mode())
+        {
+            RetroUiModalButton buttons[2] = {};
+            buttons[0].id = "save";
+            buttons[0].label = piccolo_text(strings, Str::ui_theme_save_button);
+            buttons[0].enabled = can_save;
+            buttons[1].id = "cancel";
+            buttons[1].label = piccolo_text(strings, Str::map_cancel);
+            int32_t pressed = retro_ui_modal_buttons(buttons, 2);
+            save = pressed == 0;
+            cancel = pressed == 1;
+        }
+        else
+        {
+            retro_ui_begin_disabled(!can_save);
+            save = retro_ui_button(piccolo_text(strings, Str::ui_theme_save_button));
+            retro_ui_end_disabled();
+            retro_ui_same_line();
+            cancel = retro_ui_button(piccolo_text(strings, Str::map_cancel));
+        }
+        if ((save || enter) && can_save)
         {
             action->save_theme = true;
             action->save_theme_name = name;
             window->save_theme_open = false;
         }
-        retro_ui_end_disabled();
-        retro_ui_same_line();
-        if (retro_ui_button(piccolo_text(strings, Str::map_cancel)))
+        if (cancel)
         {
             window->save_theme_open = false;
         }
@@ -732,11 +784,27 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
 {
     SettingsUiContext global = *context;
     global.scope = SettingLayer::global;
+    const char* sizes[UI_SIZE_STEPS] = {};
+    if (state->ui_size != nullptr)
+    {
+        for (uint32_t i = 0; i < UI_SIZE_STEPS; i++)
+        {
+            sizes[i] = state->ui_size->text[i];
+        }
+        global.labels_key = PICCOLO_INTERFACE_SIZE;
+        global.labels = sizes;
+        global.labels_as = state->ui_size->as;   // (the clamp's repeats listed once)
+    }
     const SettingsUiContext* ui = &global;
+    settings_ui_row(ui, PICCOLO_INTERFACE_SIZE, nullptr);
+    settings_ui_row(ui, PICCOLO_HELP_TEXT_SIZE, nullptr);
     draw_theme_preset(window, ui, state->themes, action);
     draw_save_theme(window, ui, state->themes, action);
     settings_ui_row(ui, PICCOLO_UI_MENU_BOXES, nullptr);
     settings_ui_row(ui, PICCOLO_UI_SHADOWS, nullptr);
+    settings_ui_row(ui, PICCOLO_UI_HD_FONT, nullptr);
+    settings_ui_row(ui, PICCOLO_UI_CORNER_RADIUS, nullptr);
+    settings_ui_row(ui, PICCOLO_BUTTON_GUIDE, nullptr);
     settings_ui_row(ui, PICCOLO_UI_THEME_CURSOR, nullptr);
     settings_ui_row(ui, PICCOLO_UI_BACKGROUND_TRANSPARENCY, nullptr);
     // COLORS, then EFFECTS (Andrés, testing round 1). COLORS is a long list
@@ -764,7 +832,7 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     }
 }
 
-// --- Drawing: the window and its tabs ---------------------------------------
+// --- Drawing: the window and its pages --------------------------------------
 
 // GLOBAL / THIS CORE / THIS GAME (settings_ui_scope).
 static void draw_scope(SettingsWindow* window, const SettingsWindowState* state)
@@ -773,107 +841,54 @@ static void draw_scope(SettingsWindow* window, const SettingsWindowState* state)
                       &window->choose_scope);
 }
 
-// A tab's contents scroll on their own, under the scope and tabs, which stay
-// put (the window itself doesn't scroll: a scrolling window with this layout
-// jumped back to the top, as the core options list in the quick menu did).
-static void begin_tab_content()
+static Str page_title(SettingsPage page)
 {
-    retro_ui_begin_scroll_area("content", 0.0f, 0.0f);
+    switch (page)
+    {
+        case SettingsPage::general:   return Str::tab_general;
+        case SettingsPage::interface: return Str::tab_interface;
+        case SettingsPage::picture:   return Str::tab_picture;
+        case SettingsPage::display:   return Str::tab_display;
+        case SettingsPage::sync:      return Str::tab_sync;
+        case SettingsPage::sound:     return Str::tab_sound;
+        case SettingsPage::network:   return Str::net_title;
+    }
+    return Str::settings_title;
 }
 
-static void end_tab_content()
-{
-    retro_ui_end_scroll_area();
-}
-
-static void draw_tabs(SettingsWindow* window, NetWindow* network_window, const SettingsUiContext* ui,
+// The page goes straight in the window, under the scope, and the window
+// scrolls with both (Andrés, 2026-12-04: the scroll area was there to keep the
+// scope put under the GLOBAL tabs, which are gone).
+static void draw_page(SettingsWindow* window, NetWindow* network_window, const SettingsUiContext* ui,
                       const SettingsWindowState* state, SettingsWindowAction* action)
 {
-    const Localization* strings = state->strings;
-    if (!retro_ui_begin_tabs("tabs"))
+    switch (window->page)
     {
-        return;
-    }
-    int target = retro_ui_tab_switch(static_cast<int>(window->tab), 5);
-    if (target >= 0)
-    {
-        window->tab = static_cast<SettingsTab>(target);
-        window->select_tab = true;
-    }
-    // Which tab is chosen now, decided before any tab is drawn (a tab shown
-    // becomes window->tab).
-    bool select_general = window->select_tab && window->tab == SettingsTab::general;
-    bool select_interface = window->select_tab && window->tab == SettingsTab::interface;
-    bool select_video = window->select_tab && window->tab == SettingsTab::video;
-    bool select_sound = window->select_tab && window->tab == SettingsTab::sound;
-    bool select_network = window->select_tab && window->tab == SettingsTab::network;
-    window->select_tab = false;
-    if (retro_ui_begin_tab("general", piccolo_text(strings, Str::tab_general), select_general))
-    {
-        window->tab = SettingsTab::general;
-        begin_tab_content();
-        draw_general(window, ui, state, action);
-        end_tab_content();
-        retro_ui_end_tab();
-    }
-    if (retro_ui_begin_tab("interface", piccolo_text(strings, Str::tab_interface), select_interface))
-    {
-        window->tab = SettingsTab::interface;
-        begin_tab_content();
-        draw_interface(window, ui, state, action);
-        end_tab_content();
-        retro_ui_end_tab();
-    }
-    if (retro_ui_begin_tab("video", piccolo_text(strings, Str::tab_video), select_video))
-    {
-        window->tab = SettingsTab::video;
-        if (retro_ui_begin_tabs("video_tabs"))
-        {
-            if (retro_ui_begin_tab("picture", piccolo_text(strings, Str::tab_picture), false))
+        case SettingsPage::general:
+            draw_general(window, ui, state, action);
+            break;
+        case SettingsPage::interface:
+            draw_interface(window, ui, state, action);
+            break;
+        case SettingsPage::picture:
+            draw_picture(window, ui, state);
+            break;
+        case SettingsPage::display:
+            draw_display(ui, state);
+            break;
+        case SettingsPage::sync:
+            draw_sync(ui, state, action);
+            break;
+        case SettingsPage::sound:
+            draw_sound(ui, state);
+            break;
+        case SettingsPage::network:
+            if (state->network != nullptr)
             {
-                begin_tab_content();
-                draw_picture(window, ui, state);
-                end_tab_content();
-                retro_ui_end_tab();
+                net_window_draw_tab(network_window, state->network, ui->label_width, &action->network);
             }
-            // DISPLAY (full screen, the window): the browser's page owns them;
-            // a phone is always full screen.
-            if (!PICCOLO_BROWSER && !PICCOLO_MOBILE && retro_ui_begin_tab("display", piccolo_text(strings, Str::tab_display), false))
-            {
-                begin_tab_content();
-                draw_display(ui, state);
-                end_tab_content();
-                retro_ui_end_tab();
-            }
-            if (retro_ui_begin_tab("sync", piccolo_text(strings, Str::tab_sync), false))
-            {
-                begin_tab_content();
-                draw_sync(ui, state, action);
-                end_tab_content();
-                retro_ui_end_tab();
-            }
-            retro_ui_end_tabs();
-        }
-        retro_ui_end_tab();
+            break;
     }
-    if (retro_ui_begin_tab("sound", piccolo_text(strings, Str::tab_sound), select_sound))
-    {
-        window->tab = SettingsTab::sound;
-        begin_tab_content();
-        draw_sound(ui, state);
-        end_tab_content();
-        retro_ui_end_tab();
-    }
-    if (state->network != nullptr &&
-        retro_ui_begin_tab("network", piccolo_text(strings, Str::net_title), select_network))
-    {
-        window->tab = SettingsTab::network;
-        begin_tab_content();
-        net_window_draw_tab(network_window, state->network, ui->label_width, &action->network);
-        end_tab_content();
-        retro_ui_end_tab();
-    }
-    retro_ui_end_tabs();
 }
 
 void settings_window_draw(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
@@ -888,7 +903,9 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
     float screen_width = 0.0f;
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
-    if (window->open)
+    // (IMAGE SETTINGS leaves the game seen: not SETTINGS under it.)
+    bool under_image = window->image_open && state->image.game_width > 0.0f;
+    if (window->open && !under_image)
     {
         retro_ui_push_theme(pixel_font, scale);
         // 360 x 240 retro pixels, never bigger than the window.
@@ -896,14 +913,17 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         float height = 240.0f * block;
         width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
         height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
-        // The window itself never scrolls: each tab's contents do.
+        // One window per page (the same place and size): each keeps its own
+        // scroll, and a page that comes up takes the focus as a window opening.
+        const char* const ids[] = {"settings_general", "settings_interface", "settings_picture", "settings_display",
+                                   "settings_sync", "settings_sound", "settings_network"};
         RetroUiWindow frame = {};
-        frame.id = "settings";
-        frame.title = piccolo_text(state->strings, Str::settings_title);
+        frame.id = ids[static_cast<size_t>(window->page)];
+        frame.title = piccolo_text(state->strings, page_title(window->page));
         frame.width = width;
         frame.height = height;
         frame.centered_on_open = true;
-        frame.scrolls = false;
+        frame.scrolls = true;
         bool closed = false;
         if (retro_ui_window_begin(&frame, scale, &closed))
         {
@@ -920,7 +940,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
             ui.scope = window->scope;
             ui.label_width = settings_ui_label_width(state->settings, state->strings);
             ui.edit = &action->setting;
-            draw_tabs(window, network_window, &ui, state, action);
+            draw_page(window, network_window, &ui, state, action);
         }
         retro_ui_window_end();
         retro_ui_pop_theme();
@@ -928,7 +948,13 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
 
     if (window->image_open)
     {
-        image_window_draw(&window->image_open, &state->image, pixel_font, scale, &action->image);
+        action->image_scope = window->image_quick ? window->image_quick_scope : window->scope;
+        image_window_draw(&window->image_open, &window->image, &state->image, pixel_font, scale, &action->image);
+        // (The scope is SETTINGS' own, or the QUICK MENU's, which takes it back: app_ui.cpp.)
+        if (action->image.panel.set_scope)
+        {
+            *(window->image_quick ? &window->image_quick_scope : &window->scope) = action->image.panel.scope;
+        }
     }
 }
 
@@ -938,7 +964,7 @@ bool settings_window_apply(const SettingsWindowAction* action, Settings* setting
 {
     SettingsUiEdit edit = action->setting;
     bool changed = settings_ui_apply_edit(settings, &edit);
-    changed = image_window_apply(&action->image, settings) || changed;
+    changed = image_window_apply(&action->image, action->image_scope, settings) || changed;
     if (action->remove_game_folder)
     {
         changed = piccolo_settings_remove_game_folder(settings, action->game_folder) || changed;

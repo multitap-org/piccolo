@@ -10,6 +10,7 @@
 #include "fps_meter.h"
 #include "frame_delay.h"
 #include "hud_view.h"
+#include "level_widget.h"
 #include "libretro.h"
 #include "retro_ui.h"
 #include "snow_view.h"
@@ -18,6 +19,7 @@
 #include "video_output.h"
 
 struct App;
+struct AdjustPanel;
 
 // The picture and its timing: what app_picture.cpp keeps between frames (app->picture).
 struct AppPicture
@@ -46,6 +48,8 @@ struct AppPicture
     uint64_t  snow_date_checked_ms = 0;
     HudStack    hud;                   // what the HUD widgets show this frame (retroui's hud_view)
     StateWidget state_icons;           // PAUSED, REWINDING, PLAY, FAST FORWARD in the top right (state_widget.h)
+    LevelWidget levels;                // VOLUME and ZOOM as they change (level_widget.h)
+    bool        levels_game = false;   // a game ran last frame: when that changes the levels aren't the player's
 };
 
 // The window and the picture
@@ -60,6 +64,9 @@ void frame_delay(App* app);
 
 // Behind the windows: background, HUD, snow
 uint32_t background_over_black(const RetroUiPalette* palette);
+const AdjustPanel* adjust_panel_shown(const App* app);
+bool adjust_panel_is_image(const App* app);
+bool adjust_panel_room(const App* app, float* width, float* height);
 uint32_t menu_backdrop(const App* app);
 void hud_fill(App* app, UiView* view);
 void snow_fill(App* app, UiView* view);

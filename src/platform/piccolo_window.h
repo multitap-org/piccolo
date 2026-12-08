@@ -43,6 +43,16 @@ struct PiccoloWindow
     int32_t saved_y     = 0;
     int32_t saved_width = 0;
     int32_t saved_height = 0;
+
+    // Android's FULLSCREEN TYPE NATIVE PANEL (PiccoloActivity.applyNativePanel):
+    // what PiccoloActivity was last told, and whether Android lays out at
+    // another size than the panel's (DISPLAY shows only then), asked again
+    // when the window's size changes.
+    bool    native_panel_told = false;
+    bool    native_panel = false;
+    bool    panel_differs = false;
+    int32_t panel_checked_width = 0;
+    int32_t panel_checked_height = 0;
 };
 
 // At startup, after the window exists and the settings are loaded: the
@@ -50,7 +60,9 @@ struct PiccoloWindow
 void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Settings* settings);
 
 // Every frame. `picture` = the running game's frame and Picture settings
-// (window fields unused), or nullptr when no game runs.
+// (window fields unused), or nullptr when no game runs. On Android it tells
+// PiccoloActivity FULLSCREEN TYPE's NATIVE PANEL when it changes, and keeps
+// `panel_differs` up to date.
 void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settings* settings,
                           const ViewportInput* picture);
 
@@ -59,6 +71,23 @@ void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settin
 // no call for it). False where there is no such thing (the desktop: back at
 // the root does nothing there) or the call failed.
 bool piccolo_window_to_background();
+
+// A real keyboard is connected (Android: one with letters that isn't virtual
+// nor the device's power / volume keys; PiccoloActivity.hasKeyboard).
+bool piccolo_window_has_keyboard();
+
+// Android: some app takes a shared text (PiccoloActivity.canShareText; Android
+// TV usually has none). Asked once, then remembered. False elsewhere.
+bool piccolo_window_can_share();
+
+// Android: the share sheet with `text` (PiccoloActivity.shareText). False
+// elsewhere, if nothing takes it, or if it couldn't be asked for: copy it instead.
+bool piccolo_window_share_text(const char* text);
+
+// Android: while `menus`, BACK on a gamepad reaches the app as the system's back
+// (SDL_SCANCODE_AC_BACK), not as the gamepad's button (PiccoloActivity, which is
+// told only when it changes). Nothing elsewhere.
+void piccolo_window_gamepad_back(bool menus);
 
 // Before saving the "last used" file: the window's current windowed size and
 // position (skipped while fullscreen, so the windowed ones are kept).

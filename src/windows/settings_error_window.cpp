@@ -41,6 +41,7 @@ void settings_error_window_draw(const SettingsErrorWindowState* state, RetroUiFo
     window.centered = true;
     window.closable = false;   // the one way out is OK
     window.focus = true;
+    window.modal = true;
     if (retro_ui_window_begin(&window, scale, nullptr))
     {
         retro_ui_text_wrapped(piccolo_text(strings, Str::settings_error_text));
@@ -48,7 +49,19 @@ void settings_error_window_draw(const SettingsErrorWindowState* state, RetroUiFo
         retro_ui_spacing();
         retro_ui_text_wrapped(piccolo_text(strings, Str::settings_error_defaults));
         retro_ui_spacing();
-        if (retro_ui_button(piccolo_text(strings, Str::settings_error_ok)))
+        bool pressed = false;
+        if (retro_ui_page_mode())
+        {
+            RetroUiModalButton ok = {};
+            ok.id = "ok";
+            ok.label = piccolo_text(strings, Str::modal_understand);
+            pressed = retro_ui_modal_buttons(&ok, 1) == 0;
+        }
+        else
+        {
+            pressed = retro_ui_button(piccolo_text(strings, Str::settings_error_ok));
+        }
+        if (pressed)
         {
             action->ok = true;
         }

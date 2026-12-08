@@ -175,6 +175,7 @@ set(PICCOLO_SOURCES
     # app/: main and the glue (struct App and one file per topic)
     src/app/main.cpp
     src/app/app_continue.cpp
+    src/app/app_prepare.cpp
     src/app/app_debug.cpp
     src/app/app_files.cpp
     src/app/app_game.cpp
@@ -194,6 +195,7 @@ set(PICCOLO_SOURCES
     src/app/app_ui_modes.cpp
     # windows/: the windows and what only they use
     src/windows/about_window.cpp
+    src/windows/continue_window.cpp
     src/windows/core_config_editors.cpp
     src/windows/core_config_remap.cpp
     src/windows/core_config_window.cpp
@@ -201,10 +203,16 @@ set(PICCOLO_SOURCES
     src/windows/cores_window.cpp
     src/windows/debug_preview.cpp
     src/windows/debug_window.cpp
+    src/windows/file_manager_layout.cpp
     src/windows/file_manager_window.cpp
     src/windows/file_picker.cpp
+    src/windows/load_game_page.cpp
+    src/windows/load_game_rules.cpp
     src/windows/guest_window.cpp
+    src/windows/adjust_panel.cpp
     src/windows/image_window.cpp
+    src/windows/image_window_state.cpp
+    src/windows/params_window.cpp
     src/windows/input_window.cpp
     src/windows/map_window.cpp
     src/windows/mobile_home.cpp
@@ -218,15 +226,22 @@ set(PICCOLO_SOURCES
     src/windows/text_input_window.cpp
     # widgets/: what draws over the game or the empty screen
     src/widgets/continue_panel.cpp
+    src/widgets/button_guide_bar.cpp
     src/widgets/dvr_widget.cpp
     src/widgets/rotate_widget.cpp
+    src/widgets/loading_screen.cpp
     src/widgets/fps_meter.cpp
+    src/widgets/level_widget.cpp
     src/widgets/message_widget.cpp
     src/widgets/onscreen_pad.cpp
     src/widgets/ports_widget.cpp
     src/widgets/qr_view.cpp
     src/widgets/quick_menu.cpp
+    src/widgets/quick_menu_pages.cpp
+    src/widgets/quick_menu_remote.cpp
+    src/widgets/quick_menu_window.cpp
     src/widgets/remap_widget.cpp
+    src/widgets/remapper_widget.cpp
     src/widgets/state_widget.cpp
     # net/: the network's piccolo side (processes without GUI)
     src/net/core_update_all.cpp
@@ -246,15 +261,25 @@ set(PICCOLO_SOURCES
     src/input/bind_capture.cpp
     src/input/macro_recorder.cpp
     src/input/map_result.cpp
+    src/input/pad_pictures.cpp
+    src/input/remap_controls.cpp
+    src/input/remap_edit.cpp
     src/input/remap_prompt.cpp
+    src/input/remap_wizard.cpp
+    src/input/remapper.cpp
+    src/input/macro_steps.cpp
     src/input/touch_device.cpp
     # settings/: piccolo's settings and the other small files it keeps
     src/settings/continue_card.cpp
     src/settings/piccolo_settings.cpp
+    src/settings/ui_size_labels.cpp
     src/settings/recent_games.cpp
     src/settings/rewind_setup.cpp
+    src/settings/shader_params.cpp
+    src/settings/shader_presets.cpp
     src/settings/state_undo.cpp
     # ui/: the UI's own core (the rest is in piccolo_logic, below)
+    src/ui/button_guide.cpp
     src/ui/button_names.cpp
     src/ui/ui.cpp
     src/ui/ui_picture.cpp
@@ -561,6 +586,15 @@ if(MULTITAP_BUILD_TESTS)
                          PASS_REGULAR_EXPRESSION "gl presets: all [0-9]+ load, run and come out even"
                          FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
+    # The main menu by keys: entering a submenu puts the focus on its first entry.
+    piccolo_add_test(menu_focus SOURCES tests/menu_focus_test.cpp src/windows/mobile_home.cpp LIBS piccolo_logic retroui
+                     SDL3::SDL3 PASS "menu focus: all checks passed")
+
+    # MAP CONTROLLER: no role's, button's or layout's name leaves the window, in English and Spanish.
+    piccolo_add_test(map_text SOURCES tests/map_text_test.cpp src/windows/map_window.cpp src/input/map_result.cpp
+                     src/ui/ui_toolkit_imgui.cpp LIBS piccolo_logic frontend_common retroui SDL3::SDL3
+                     ARGS "${CMAKE_CURRENT_SOURCE_DIR}" PASS "map text: all checks passed")
+
     # The UI modes' pure core (ui_mode.h): modes, windows and widgets opening and closing, no GUI.
     piccolo_add_test(ui_mode SOURCES tests/ui_mode_test.cpp LIBS piccolo_logic)
 
@@ -574,6 +608,34 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS piccolo_logic retroui host_common SDL3::SDL3
                      ARGS "${CMAKE_CURRENT_BINARY_DIR}/theme_settings_scratch" "${CMAKE_CURRENT_SOURCE_DIR}/themes"
                      PASS "theme settings: all checks passed")
+
+    # Settings kept under an older key moved to their place (display_native_panel into FULLSCREEN TYPE).
+    piccolo_add_test(settings_upgrade
+                     SOURCES tests/settings_upgrade_test.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic retroui host_common SDL3::SDL3
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/settings_upgrade_scratch"
+                     PASS "settings upgrade: all checks passed")
+
+    # UI SIZE's choices named by the scale each gives, their order and the saved values; HELP TEXT SIZE.
+    piccolo_add_test(ui_size_labels
+                     SOURCES tests/ui_size_labels_test.cpp src/settings/ui_size_labels.cpp src/settings/piccolo_settings.cpp
+                             src/platform/platform.cpp
+                     LIBS piccolo_logic retroui host_common SDL3::SDL3
+                     PASS "ui size labels: all checks passed")
+
+    # IMAGE SETTINGS: what COLOR and GEOMETRY grey, at the scope being edited.
+    piccolo_add_test(image_window SOURCES tests/image_window_test.cpp src/windows/image_window_state.cpp
+                     src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic retroui host_common SDL3::SDL3
+                     PASS "image window: all checks passed")
+
+    # ... and walked whole with the arrows (headless ImGui).
+    piccolo_add_test(image_window_nav SOURCES tests/image_window_nav_test.cpp src/windows/image_window.cpp
+                     src/windows/adjust_panel.cpp src/windows/params_window.cpp src/settings/shader_params.cpp
+                     src/windows/image_window_state.cpp src/windows/settings_ui.cpp src/settings/settings_view.cpp
+                     src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic retroui host_common SDL3::SDL3 imgui
+                     PASS "image window arrows: all checks passed")
 
     # The screen effects (screen_effects.h): when SNAP and SHUTTER start and end, their curves, EFFECTS. No window.
     piccolo_add_test(screen_effects SOURCES tests/screen_effects_test.cpp LIBS piccolo_logic
@@ -593,13 +655,43 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/state_undo_test"
                      PASS "state undo: all checks passed")
 
+    # The DVR widget's input on host-libretro's test core, no window: REWIND held and let go, the two holds,
+    # Escape at once, the question before a fork that would lose a timeline.
+    if(TARGET test_core)
+        piccolo_add_test(dvr_widget SOURCES tests/dvr_widget_test.cpp src/widgets/dvr_widget.cpp src/ui/button_names.cpp src/ui/button_guide.cpp
+                         LIBS piccolo_logic retroui frontend_libretro SDL3::SDL3 ARGS "$<TARGET_FILE:test_core>"
+                         PASS "dvr widget: all checks passed")
+    endif()
+
+    # The shaders' own parameters: the values by shader and SCOPE, and their order.
+    piccolo_add_test(shader_params SOURCES tests/shader_params_test.cpp src/settings/shader_params.cpp
+                     src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic frontend_common_core retroui host_common SDL3::SDL3
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/shader_params_scratch")
+    # The shader presets' folders and list (shader_presets.h): the user's and the shipped ones together.
+    piccolo_add_test(shader_presets SOURCES tests/shader_presets_test.cpp src/settings/shader_presets.cpp
+                     LIBS host_common SDL3::SDL3 ARGS "${CMAKE_CURRENT_BINARY_DIR}/shader_presets_test"
+                     PASS "shader presets: all checks passed")
+
     # How controls are named (the DVR's hints, INPUT): layouts, SDL's labels, the font's glyphs. No SDL.
     piccolo_add_test(button_names SOURCES tests/button_names_test.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts"
                      PASS "button names: all checks passed")
 
+    # The button guide: who drives the menus, the line's items.
+    piccolo_add_test(button_guide SOURCES tests/button_guide_test.cpp src/ui/button_guide.cpp LIBS piccolo_logic
+                     PASS "button guide: all checks passed")
+
+    # LOAD GAME with the core asked after: the cores for a file, archives, standalone cores.
+    piccolo_add_test(load_game_rules SOURCES tests/load_game_rules_test.cpp src/windows/load_game_rules.cpp LIBS frontend_libretro
+                     PASS "load game rules: all checks passed")
+
     # FILE TRANSFER's target paths (MIRROR FOLDER STRUCTURE), no GUI.
     piccolo_add_test(share_paths SOURCES tests/share_paths_test.cpp src/net/share_paths.cpp LIBS frontend_net)
+
+    # FILE MANAGER's layout: two panes on the desktop, one list on a phone, the X1 and small screens.
+    piccolo_add_test(file_manager_layout SOURCES tests/file_manager_layout_test.cpp src/windows/file_manager_layout.cpp
+                     PASS "file manager layout: all checks passed")
 
     # FILE MANAGER's browser (panes, a game's saves and states, grey marks, conflicts, copies), no GUI.
     # This side is read from folders made under the scratch folder.
@@ -645,6 +737,11 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(pairing SOURCES tests/pairing_test.cpp src/net/pairing.cpp
                      LIBS piccolo_logic frontend_net)   # piccolo_logic: Str
 
+    # The QUICK MENU's sublists, no GUI.
+    piccolo_add_test(quick_menu_pages SOURCES tests/quick_menu_pages_test.cpp src/widgets/quick_menu_pages.cpp
+                     LIBS piccolo_logic retroui frontend_net frontend_libretro
+                     PASS "quick menu pages: all checks passed")
+
     # ENABLE NETWORK / ENABLE INTERNET DISCOVERY: on for this run only, the setting never written.
     piccolo_add_test(session_switch SOURCES tests/session_switch_test.cpp src/net/session_switch.cpp
                      PASS "session switch: all checks passed")
@@ -660,8 +757,30 @@ if(MULTITAP_BUILD_TESTS)
                      PASS "bind capture: all checks passed")
 
     # HOLD START TO REMAP's decision (its countdown, hold, answers, what keeping the RetroPad writes), no GUI and no SDL.
+    # PORT MANAGER's MULTIPORT rules (link, unlink, skip, cycle, ADD MAPPING), no window.
+    piccolo_add_test(ports_widget SOURCES tests/ports_widget_test.cpp src/widgets/ports_widget.cpp src/ui/button_names.cpp
+                     LIBS piccolo_logic frontend_net retroui PASS "ports widget: all checks passed")
+
     piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap prompt: all checks passed")
+
+    # What a remap lists and REMAP ALL walks per device (descriptors for any device, the fallbacks), no GUI.
+    piccolo_add_test(remap_controls SOURCES tests/remap_controls_test.cpp src/input/remap_controls.cpp
+                     LIBS piccolo_logic frontend_common host_libretro PASS "remap controls: all checks passed")
+
+    # MACRO CREATOR's step actions (+ STEP, + PAUSE, DELETE, MOVE, FRAMES), no GUI.
+    piccolo_add_test(macro_steps SOURCES tests/macro_steps_test.cpp src/input/macro_steps.cpp LIBS frontend_common
+                     PASS "macro steps: all checks passed")
+
+    # Which drawing shows a core's emulated controller (the table, the fallback, the lit part).
+    piccolo_add_test(pad_pictures SOURCES tests/pad_pictures_test.cpp src/input/pad_pictures.cpp LIBS frontend_common
+                     ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts" PASS "pad pictures: all checks passed")
+
+    # The remapper's wizard (its steps, listening, time-out, the UI actions, what it writes and in which scope), no GUI and no SDL.
+    piccolo_add_test(remap_wizard
+                     SOURCES tests/remap_wizard_test.cpp src/input/remap_wizard.cpp src/input/remapper.cpp src/input/remap_edit.cpp
+                             src/input/bind_capture.cpp src/ui/button_names.cpp
+                     LIBS frontend_common retroui_font PASS "remap wizard: all checks passed")
 
     # The touch pad as a router device (plugging, AUTO hiding, the RetroPad handed over), no GUI and no SDL window.
     piccolo_add_test(touch_device SOURCES tests/touch_device_test.cpp src/input/touch_device.cpp

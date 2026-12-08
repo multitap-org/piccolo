@@ -1,61 +1,47 @@
 #pragma once
 
-// What has piccolo's screen and input: one mode at a time (docs/design-notes.md,
-// "UI modes" and "What pauses a core", decided 2026-11-21). No ImGui and no
-// SDL here, so the rules can be tested alone (tests/ui_mode_test.cpp);
-// app_ui_modes.cpp opens and closes the windows themselves.
+// What has piccolo's screen and input: one stack of what is open
+// (docs/design-notes.md, "B (Andrés, 2026-12-02)" and "What pauses a core").
+// No ImGui and no SDL here, so the rules can be tested alone
+// (tests/ui_mode_test.cpp); app_ui_modes.cpp opens and closes the windows
+// themselves.
 //
-//   GAME        the game has the input (the on-screen pad too).
-//   WIDGET      one window widget during play: QUICK MENU (the actions on the
-//               running core: states, DVR, PAUSE, RESTART, CLOSE GAME,
-//               CONFIG), the ports popup (DEVICES), a core's text box, the
-//               shader KEEP / REVERT question, the DVR's GUI. HUD widgets (the
-//               ports' tabs, indicators) are no mode: they draw over anything
-//               and take no input.
-//   MAIN MENU   the menu bar and its stack of windows (settings, LOAD GAME,
-//               CORE CONFIGURATION...); always this mode while no game runs.
+// The rule: what opens goes on top of what was there; closing only closes it
+// and what was under is back. Nothing open: the game has the input. Without a
+// game MAIN MENU is always at the bottom.
 //
-// QUICK MENU was a mode of its own until 2026-11-22 (Andrés split it: the
-// actions became a widget, the per-core settings the CORE CONFIGURATION
-// window).
+// Back talks to the top of the stack only (app_ui_modes.cpp):
+//   a tap of B             up a page inside it, if it has one; else nothing
+//   B or SELECT held       it closes
+//   Escape, Android's BACK up a page, else it closes, at once
+// An open list or question closes first, and a grab before anything.
 //
-// The mode changes only through the ui_enter_* functions. Each change counts
-// in UiState::changes: app_ui_modes.cpp then lets go of every held key and cancels
-// any input grab (SET, MAP CONTROLLER, the macro recorder).
-//
-// Everything that depends on the mode comes from ui_derive(), in one place:
-// the input router's layer, the hotkeys' modifier, the on-screen pad, the
-// pause and its causes, and when AUTO FRAME DELAY stops measuring.
+// Everything that depends on what is open comes from ui_derive(), in one
+// place: the input router's layer, the hotkeys' modifier, the on-screen pad,
+// the pause and its causes, and when AUTO FRAME DELAY stops measuring.
 
 #include <cstdint>
 
-enum class UiMode
-{
-    game,
-    widget,
-    main_menu,
-};
-
-enum class UiWidget
-{
-    none,
-    quick_menu,     // QUICK MENU: the actions on the running core
-    ports,          // DEVICES (the ports widget's popup)
-    text_input,     // a core's TEXT request (libretro extension); the core waits for it
-    shader_check,   // KEEP / REVERT a preset that's too slow; it measures the frame time
-    dvr,            // the DVR's GUI (piccolo-rewind)
-};
-
-// MAIN MENU's windows. Each is drawn by its own module; app_ui_modes.cpp keeps the
-// modules' open flags and this stack in step (a window closing itself with
+// What can be open. Each is drawn by its own module; app_ui_modes.cpp keeps
+// the modules' open flags and the stack in step (a window closing itself with
 // its X leaves the stack).
-enum class UiWindow
+enum class UiLayer
 {
     none,
+    main_menu,         // the menu bar, or the phone's HOME and ☰
+    // During play only (ui_layer_needs_game):
+    quick_menu,        // QUICK MENU: the actions on the running core
+    ports,             // DEVICES (the ports widget's popup)
+    text_input,        // a core's TEXT request (libretro extension); the core waits for it
+    shader_check,      // KEEP / REVERT a preset that's too slow; it measures the frame time
+    dvr,               // the DVR's GUI (piccolo-rewind): leaving it goes to the game
+    remapper,          // the remapper widget (HOLD START in PORT MANAGER): REMAP ALL, EDIT MAPPING, the creators
+    // Windows:
     load_game,
     choose_folder,     // CHOOSE FOLDER (the file picker, from SETTINGS)
     settings,
     image_settings,
+    shader_params,     // QUICK MENU > PICTURE > PARAMETERS
     core_options,      // CORE OPTIONS MANAGER
     cores,             // TOOLS > CORES
     share,             // TOOLS > SHARE
@@ -64,15 +50,21 @@ enum class UiWindow
     safe_start,        // SAFE START (after a crash, before the game starts)
     debug,             // the debug window
     pad_editor,        // the on-screen pad's EDIT LAYOUT (drawn by the overlay)
-    core_config,       // CORE CONFIGURATION: core options, controls, shader (also QUICK MENU's CONFIG)
+    core_config,       // CORE CONFIGURATION: core options, controls, shader
+    choose_shader,     // its shader picker
     about,             // MISC > ABOUT
+    continue_window,   // RECENT GAMES: the desktop's CONTINUE (RECENT > SHOW RECENTS)
+    settings_error,    // SETTINGS COULD NOT BE READ
+    guest,             // REMOTE PLAY
+    pair,              // TOOLS > PAIR, also a device asking to pair
+    preview,           // MENU > DEBUG's preview of a window
     count,
 };
 
-constexpr uint32_t UI_WINDOW_MAX = static_cast<uint32_t>(UiWindow::count);
+constexpr uint32_t UI_LAYER_MAX = static_cast<uint32_t>(UiLayer::count);
 
-// Input grabs: a control is being read raw for a binding. Owned by the mode
-// (and MAIN MENU's window) that took it, cancelled when that ends.
+// Input grabs: a control is being read raw for a binding. Owned by what was on
+// top when it started, cancelled when that closes.
 enum class UiGrab
 {
     none,
@@ -83,88 +75,64 @@ enum class UiGrab
 
 struct UiState
 {
-    UiMode   mode = UiMode::main_menu;
-    UiWidget widget = UiWidget::none;          // mode == widget only
-    UiWindow windows[UI_WINDOW_MAX] = {};      // MAIN MENU's stack, bottom first
-    uint32_t window_count = 0;
+    UiLayer  stack[UI_LAYER_MAX] = {UiLayer::main_menu};   // what is open, the bottom first
+    uint32_t count = 1;
     bool     game_running = false;             // set by ui_game_started / ui_game_stopped
     UiGrab   grab = UiGrab::none;
-    UiMode   grab_mode = UiMode::main_menu;    // its owner...
-    UiWindow grab_window = UiWindow::none;     // ...and MAIN MENU's window that took it (none: the mode itself)
+    UiLayer  grab_layer = UiLayer::none;       // its owner (none: the game)
     bool     user_paused = false;              // the USER pause cause: only the user lifts it
-    uint32_t changes = 0;                      // counts mode changes
+    bool     user_pause_lifted = false;        // leaving QUICK MENU lifted it (the app shows PLAY and clears this)
+    uint32_t changes = 0;                      // counts the times the input changed hands (ui_context)
 };
 
-// A game started (GAME, everything closed, no USER pause: it was the old
-// game's) or stopped (MAIN MENU). Stopping again does nothing.
+// A game started (everything closed, no USER pause: it was the old game's) or
+// stopped (what needs a game closes). Stopping again does nothing.
 void ui_game_started(UiState* state);
 void ui_game_stopped(UiState* state);
 
-// The transitions. True when the mode (or the widget) changed. Entering a
-// mode closes what the old one had open (MAIN MENU's stack, the widget).
-// GAME and the widgets need a running game (refused otherwise).
-bool ui_enter_game(UiState* state);
-bool ui_enter_widget(UiState* state, UiWidget widget);
-bool ui_enter_main_menu(UiState* state);
+// Opens on top (already open: moves there). False: refused, it needs a game.
+bool ui_open(UiState* state, UiLayer layer);
+// Closes only it (MAIN MENU stays while no game runs). The DVR on top: every
+// way out of it goes to the game.
+void ui_close(UiState* state, UiLayer layer);
+// Everything closes: the game has the input (refused without a game). QUICK
+// MENU closing with the game next lifts the USER pause, however it closes.
+bool ui_to_game(UiState* state);
 
-// MAIN MENU's stack. Pushing enters MAIN MENU (from any mode); a window
-// already open moves to the top. Removing keeps MAIN MENU (the bar alone).
-void     ui_push_window(UiState* state, UiWindow window);
-void     ui_remove_window(UiState* state, UiWindow window);
-bool     ui_window_open(const UiState* state, UiWindow window);
-UiWindow ui_top_window(const UiState* state);
+bool    ui_is_open(const UiState* state, UiLayer layer);
+UiLayer ui_top(const UiState* state);          // none: the game
+bool    ui_layer_needs_game(UiLayer layer);
+// Who has the input: none (the game), what needs a game, or main_menu (it and
+// every window). `changes` counts this changing: app_ui_modes.cpp then lets go
+// of every held key and cancels any grab.
+UiLayer ui_context(const UiState* state);
+// MAIN MENU shows: open, under windows at most.
+bool    ui_menu_shown(const UiState* state);
 
-// A grab starts (owned by the mode and MAIN MENU's top window now) or ends.
-// Orphaned: its owner is gone; app_ui_modes.cpp cancels it (the lockout guard).
+// A grab starts (owned by the top now) or ends. Orphaned: its owner is gone;
+// app_ui_modes.cpp cancels it (the lockout guard).
 void ui_grab_begin(UiState* state, UiGrab grab);
 void ui_grab_end(UiState* state);
 bool ui_grab_orphaned(const UiState* state);
 
-// Esc / B ("back"): UI navigation, never a hotkey, no modifier in any mode.
-// Android's back button is the same, plus (Andrés, 2026-12-01: "si estamos
-// en un juego, quick menu, si estamos en una ventana, cierra la ventana
-// (quick menu cuenta como ventana), si estamos en el menu principal sin abrir
-// nada, segundo plano"; every window closes on back) QUICK MENU from the game
-// and the background from the root.
+// What gets a back: B, Escape and Android's back button.
 enum class UiBack
 {
-    none,                 // GAME: the key is the game's; MAIN MENU with nothing open and no game: nothing
-    cancel_grab,          // a grab is on: it's cancelled, nothing closes
-    close_popup,          // the back button: an open list or popup, the touch pad's burger menu
-    close_preview,        // MENU > DEBUG's preview of a window (over everything)
-    close_loose_window,   // PAIR or REMOTE PLAY TOGETHER: outside MAIN MENU's stack, over everything
-    close_phone_submenu,  // the phone's ☰ shows a menu's items: back to the menus' names
-    close_phone_menu,     // the phone's ☰ open over HOME closes
-    close_sub_view,       // a view inside the window that's up (CORE CONFIGURATION's remap view, its shader picker)
-    close_widget,         // the widget's own back (text box: cancel; KEEP / REVERT: REVERT), then GAME
-    close_window,         // MAIN MENU's top window
-    to_game,              // the bar alone with a game running
-    open_quick_menu,      // the back button in the game, nothing else up
-    to_background,        // the back button at the root (no game, nothing open): the app goes behind the others
+    none,              // the game's own key
+    cancel_grab,       // a control is being read: that's cancelled, nothing closes
+    close_list,        // an open list, popup or question, the touch pad's burger menu
+    top,               // the top of the stack: up a page, or it closes
+    open_quick_menu,   // Android's back button in the game
 };
 
-// What is up besides the modes and MAIN MENU's stack: the windows that live
-// outside it, the phone's ☰, a view inside the window that's up.
-struct UiBackFacts
-{
-    bool popup = false;          // a list or popup, or the touch pad's burger menu (only the back button
-                                 // looks: Escape and B reach the toolkit's popup themselves)
-    bool preview = false;        // MENU > DEBUG shows a window's preview
-    bool loose_window = false;   // PAIR or REMOTE PLAY TOGETHER is open
-    bool phone_submenu = false;  // the phone's ☰ shows a menu's items (MAIN MENU's stack empty)
-    bool phone_menu = false;     // the phone's ☰ is open over HOME (MAIN MENU's stack empty)
-    bool sub_view = false;       // the window that's up (the widget, or MAIN MENU's top window) shows a view
-                                 // of its own that back leaves first
-};
+// `list_open`: a list, popup or question is open over the top. `back_button`:
+// Android's, which in the game opens QUICK MENU (Andrés, 2026-12-01).
+UiBack ui_back(const UiState* state, bool list_open, bool back_button);
 
-// Escape / B: what closes, in order: a grab, the preview, PAIR or REMOTE
-// PLAY, the phone's ☰ (a menu's items, then the sidebar), a sub view, the
-// widget or MAIN MENU's top window, then the game. Nothing in GAME, nothing
-// at the root.
-UiBack ui_back(const UiState* state, const UiBackFacts* facts);
-// Android's back button: as ui_back, after a popup; in the game QUICK MENU
-// (back again closes it: a widget), at the root the background.
-UiBack ui_back_button(const UiState* state, const UiBackFacts* facts);
+// Android: BACK on a gamepad is the system's back, whatever it is bound to,
+// while anything is open. In the game it's the gamepad's button, and while a
+// control is being read for a binding too.
+bool ui_takes_gamepad_back(const UiState* state);
 
 // The pause causes (a bit each; the pause is their sum).
 enum class UiPause
@@ -192,6 +160,7 @@ struct UiFacts
     bool played_with_gamepad = false;   // the last game input came from a local gamepad
     bool gamepad_on_port = false;       // a local gamepad is on a port now
     bool background = false;            // Android: in the background
+    bool measuring = false;             // MEASURE AGAIN: the game alone, no input taken
     bool pairing_request = false;       // a device asks to pair (TOOLS > PAIR... shows it)
 };
 

@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "piccolo_text.h"
 #include "retro_ui.h"
@@ -15,6 +16,7 @@
 
 // Marker colors: our own, distinct from the theme's blues (0xAARRGGBB).
 constexpr uint32_t MARKER_CORE = 0xFFF0C040u;   // amber
+constexpr uint32_t MARKER_FOLDER = 0xFF60B0F0u; // light blue, as CORE OPTIONS'
 constexpr uint32_t MARKER_GAME = 0xFF60E080u;   // green
 
 const char* settings_ui_scope_name(const Localization* strings, SettingLayer scope)
@@ -26,6 +28,8 @@ const char* settings_ui_scope_name(const Localization* strings, SettingLayer sco
         return piccolo_text(strings, Str::scope_global);
     case SettingLayer::core:
         return piccolo_text(strings, Str::scope_core);
+    case SettingLayer::folder:
+        return piccolo_text(strings, Str::scope_folder);
     case SettingLayer::game:
         return piccolo_text(strings, Str::scope_game);
     }
@@ -85,6 +89,10 @@ bool settings_ui_section(const char* id, const char* label, const char* detail, 
     return retro_ui_section_header(id, text, open_at_first);
 }
 
+// RESET this frame (settings_ui_set_reset).
+static bool g_reset_row = false;
+static bool g_reset_all = false;
+
 // ---------------------------------------------------------------------------
 // One row: its SettingRowState as a retroui row, the control for its type.
 // Nothing here reads or changes the settings: what the user did goes into a
@@ -99,12 +107,23 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
 {
     RetroUiRow row = {};
     row.id = state->key;
-    if (state->override_layer == SettingLayer::core || state->override_layer == SettingLayer::game)
+    if (state->override_layer == SettingLayer::core)
     {
-        bool core = state->override_layer == SettingLayer::core;
-        row.marker = core ? "C" : "G";
-        row.marker_color = core ? MARKER_CORE : MARKER_GAME;
-        row.marker_help = piccolo_text(context->strings, core ? Str::marker_core_help : Str::marker_game_help);
+        row.marker = "C";
+        row.marker_color = MARKER_CORE;
+        row.marker_help = piccolo_text(context->strings, Str::marker_core_help);
+    }
+    else if (state->override_layer == SettingLayer::folder)
+    {
+        row.marker = "D";
+        row.marker_color = MARKER_FOLDER;
+        row.marker_help = piccolo_text(context->strings, Str::marker_folder_help);
+    }
+    else if (state->override_layer == SettingLayer::game)
+    {
+        row.marker = "G";
+        row.marker_color = MARKER_GAME;
+        row.marker_help = piccolo_text(context->strings, Str::marker_game_help);
     }
     if (label)
     {
@@ -114,7 +133,7 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
     }
     row.enabled = state->enabled;
     row.disabled_help = piccolo_text(context->strings, Str::global_only_help);
-    if (state->can_reset || reset_room)
+    if (!context->no_reset && (state->can_reset || reset_room))
     {
         row.end_button = piccolo_text(context->strings, Str::reset);
         row.end_button_hidden = !state->can_reset;
@@ -125,8 +144,13 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
 }
 
 // An enum value's label in the current language, or its key ("4:3") when it has none.
-static const char* value_label(const SettingsUiContext* context, const SettingEnumValue* value)
+static const char* value_label(const SettingsUiContext* context, const SettingDescriptor* descriptor, uint32_t index)
 {
+    if (context->labels != nullptr && context->labels_key != nullptr && std::strcmp(descriptor->key, context->labels_key) == 0)
+    {
+        return context->labels[index];   // named now by the program
+    }
+    const SettingEnumValue* value = &descriptor->values[index];
     return value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(context->strings, value->label);
 }
 
@@ -147,13 +171,22 @@ static void draw_checkbox(const SettingRowState* state, SettingRowAction* action
 static void draw_enum(const SettingsUiContext* context, const SettingRowState* state, SettingRowAction* action)
 {
     const SettingDescriptor* descriptor = state->descriptor;
-    if (!retro_ui_begin_choice("value", value_label(context, &descriptor->values[state->enum_index])))
+    const uint32_t* as = context->labels != nullptr && context->labels_key != nullptr &&
+                                 std::strcmp(descriptor->key, context->labels_key) == 0
+                             ? context->labels_as
+                             : nullptr;
+    uint32_t shown = as != nullptr ? as[state->enum_index] : state->enum_index;   // the value set, as listed
+    if (!retro_ui_begin_choice("value", value_label(context, descriptor, shown)))
     {
         return;
     }
     for (uint32_t i = 0; i < descriptor->value_count; i++)
     {
-        if (retro_ui_choice_item(i, value_label(context, &descriptor->values[i]), i == state->enum_index))
+        if (as != nullptr && as[i] != i)
+        {
+            continue;   // the same as another listed
+        }
+        if (retro_ui_choice_item(i, value_label(context, descriptor, i), i == shown))
         {
             action->edit = SettingRowEdit::set_enum;
             action->enum_index = i;
@@ -165,7 +198,10 @@ static void draw_enum(const SettingsUiContext* context, const SettingRowState* s
 static void draw_integer(const SettingRowState* state, SettingRowAction* action)
 {
     int32_t number = state->integer;
-    if (retro_ui_number_field("value", &number, state->descriptor->step))
+    const char* format = state->descriptor->integer_format;
+    bool changed = format != nullptr ? retro_ui_number_field_unit("value", &number, state->descriptor->step, format)
+                                     : retro_ui_number_field("value", &number, state->descriptor->step);
+    if (changed)
     {
         action->edit = SettingRowEdit::set_integer;
         action->integer = number;
@@ -176,8 +212,11 @@ static void draw_real(const SettingRowState* state, SettingRowAction* action)
 {
     float number = state->real;
     const char* format = state->descriptor->real_format != nullptr ? state->descriptor->real_format : "%.1f%%";
-    if (retro_ui_slider("value", &number, static_cast<float>(state->descriptor->min_real),
-                        static_cast<float>(state->descriptor->max_real), format))
+    // The setting's own step: ImGui's keys move by a part of the range, which
+    // settings_view_apply would round back to where it was (0.01 of a 0.05 step).
+    if (retro_ui_slider_steps("value", &number, static_cast<float>(state->descriptor->min_real),
+                              static_cast<float>(state->descriptor->max_real),
+                              static_cast<float>(state->descriptor->step_real), format))
     {
         action->edit = SettingRowEdit::set_real;
         action->real = static_cast<double>(number);
@@ -203,12 +242,43 @@ static void draw_text(const SettingRowState* state, const char* hint, SettingRow
     }
 }
 
-static void draw_row(const SettingsUiContext* context, const SettingRowState* state, const char* hint,
-                     SettingRowAction* action)
+// A note after the control. A greyed out row dims it already: dimmed twice
+// it can't be read.
+static void draw_note(const SettingRowState* state, const char* note, const char* note_help)
+{
+    retro_ui_same_line();
+    if (state->descriptor->type == SettingType::boolean)
+    {
+        retro_ui_dim_label("\xC2\xB7", nullptr);   // · between the check box's label and the note
+        retro_ui_same_line();
+    }
+    if (state->enabled)
+    {
+        retro_ui_dim_label(note, note_help);
+    }
+    else
+    {
+        retro_ui_label(note);
+    }
+}
+
+static void draw_row(const SettingsUiContext* context, const SettingRowState* state, const char* hint, const char* note,
+                     const char* note_help, SettingRowAction* action)
 {
     bool checkbox = state->descriptor->type == SettingType::boolean;
     RetroUiRow row = make_row(context, state, !checkbox, true);
+    // The note has no focus of its own: with a gamepad its help is the row's.
+    std::string help;
+    if (!checkbox && note[0] != '\0' && note_help != nullptr && row.help != nullptr)
+    {
+        help = std::string(row.help) + " " + note_help;
+        row.help = help.c_str();
+    }
     retro_ui_row_begin(&row);
+    if (note[0] != '\0' && !checkbox)
+    {
+        retro_ui_reserve_button(note);   // the note's room after the control (a check box takes only its own)
+    }
     switch (state->descriptor->type)
     {
     case SettingType::boolean:
@@ -231,7 +301,16 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
         draw_color(state, action);
         break;
     }
+    if (note[0] != '\0')
+    {
+        draw_note(state, note, note_help);
+    }
     if (retro_ui_row_end(&row))
+    {
+        action->edit = SettingRowEdit::reset;
+    }
+    // RESET (the UI action): the row with the focus; held, every row (finish_row).
+    if (g_reset_row && state->can_reset && state->enabled && retro_ui_row_focused())
     {
         action->edit = SettingRowEdit::reset;
     }
@@ -241,6 +320,27 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
 // The rows the windows use: state from settings_view, drawing above, the
 // action handed to the window (context->edit), which applies it after
 // drawing with settings_ui_apply_edit.
+
+void settings_ui_set_reset(bool row, bool all)
+{
+    g_reset_row = row;
+    g_reset_all = all;
+}
+
+bool settings_ui_reset_on_row()
+{
+    return g_reset_row && retro_ui_row_focused();
+}
+
+void settings_ui_add_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key)
+{
+    if (edit->reset_count < SETTINGS_UI_RESETS_MAX)
+    {
+        edit->reset_scope = scope;
+        std::snprintf(edit->reset_keys[edit->reset_count], SETTINGS_UI_KEY_MAX, "%s", key);
+        edit->reset_count++;
+    }
+}
 
 // Hands a row's action out. True when the user changed something.
 static bool finish_row(const SettingsUiContext* context, const char* key, const SettingRowAction* action)
@@ -262,6 +362,11 @@ static bool finish_row(const SettingsUiContext* context, const char* key, const 
     return true;
 }
 
+void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action)
+{
+    finish_row(context, key, action);
+}
+
 bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)
 {
     bool changed = false;
@@ -274,10 +379,38 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)
         }
     }
     edit->count = 0;
+    SettingRowAction reset = {};
+    reset.edit = SettingRowEdit::reset;
+    for (uint32_t i = 0; i < edit->reset_count; i++)
+    {
+        changed = settings_view_apply(settings, edit->reset_scope, edit->reset_keys[i], &reset) || changed;
+    }
+    edit->reset_count = 0;
     return changed;
 }
 
-bool settings_ui_row(const SettingsUiContext* context, const char* key, const char* hint)
+// RESET held: this row too, when it has a value here and its window the focus.
+static void reset_all_row(const SettingsUiContext* context, const SettingRowState* state, const char* key)
+{
+    if (g_reset_all && context->edit != nullptr && state->can_reset && state->enabled && retro_ui_window_focused())
+    {
+        settings_ui_add_reset(context->edit, context->scope, key);
+    }
+}
+
+// The row's end: its RESET button, or RESET (the UI action) on it; held, RESET ALL.
+static void end_row(const SettingsUiContext* context, const RetroUiRow* row, const SettingRowState* state, const char* key,
+                    SettingRowAction* action)
+{
+    bool pressed = retro_ui_row_end(row);
+    if (pressed || (g_reset_row && state->can_reset && state->enabled && retro_ui_row_focused()))
+    {
+        action->edit = SettingRowEdit::reset;
+    }
+    reset_all_row(context, state, key);
+}
+
+static bool row_with(const SettingsUiContext* context, const char* key, const char* hint, const char* note, const char* note_help)
 {
     SettingRowState state = {};
     if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
@@ -285,8 +418,19 @@ bool settings_ui_row(const SettingsUiContext* context, const char* key, const ch
         return false;
     }
     SettingRowAction action = {};
-    draw_row(context, &state, hint, &action);
+    draw_row(context, &state, hint, note, note_help, &action);
+    reset_all_row(context, &state, key);
     return finish_row(context, key, &action);
+}
+
+bool settings_ui_row(const SettingsUiContext* context, const char* key, const char* hint)
+{
+    return row_with(context, key, hint, "", nullptr);
+}
+
+bool settings_ui_row_with_note(const SettingsUiContext* context, const char* key, const char* note, const char* note_help)
+{
+    return row_with(context, key, nullptr, note, note_help);
 }
 
 bool settings_ui_folder_row(const SettingsUiContext* context, const char* key, const char* hint)
@@ -303,10 +447,7 @@ bool settings_ui_folder_row(const SettingsUiContext* context, const char* key, c
     bool clicked = retro_ui_picker_field("value", hint, state.value,
                                          piccolo_text(context->strings, Str::game_folder_choose_help)) &&
                    state.enabled;
-    if (retro_ui_row_end(&row))
-    {
-        action.edit = SettingRowEdit::reset;
-    }
+    end_row(context, &row, &state, key, &action);
     finish_row(context, key, &action);
     return clicked;
 }
@@ -327,10 +468,7 @@ bool settings_ui_path_row_with_button(const SettingsUiContext* context, const ch
     retro_ui_reserve_button(button);
     draw_text(&state, hint, &action);
     *button_clicked = retro_ui_row_button("button", button);
-    if (retro_ui_row_end(&row))
-    {
-        action.edit = SettingRowEdit::reset;
-    }
+    end_row(context, &row, &state, key, &action);
     return finish_row(context, key, &action);
 }
 
@@ -381,10 +519,7 @@ bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* k
         }
         retro_ui_end_choice();
     }
-    if (retro_ui_row_end(&row))
-    {
-        action.edit = SettingRowEdit::reset;
-    }
+    end_row(context, &row, &state, key, &action);
     return finish_row(context, key, &action);
 }
 
@@ -405,8 +540,8 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, co
 
     char labels[3][600] = {};
     std::snprintf(labels[0], sizeof(labels[0]), "%s", piccolo_text(strings, Str::scope_global));
-    std::snprintf(labels[1], sizeof(labels[1]), "%s (%s)", piccolo_text(strings, Str::scope_core), core_name);
-    std::snprintf(labels[2], sizeof(labels[2]), "%s (%s)", piccolo_text(strings, Str::scope_game), game_name);
+    std::snprintf(labels[1], sizeof(labels[1]), "%s", piccolo_text(strings, Str::scope_core));
+    std::snprintf(labels[2], sizeof(labels[2]), "%s", piccolo_text(strings, Str::scope_game));
     const SettingLayer layers[3] = {SettingLayer::global, SettingLayer::core, SettingLayer::game};
     uint32_t count = has_game ? 3 : 2;
     uint32_t current = 0;

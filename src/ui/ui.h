@@ -16,6 +16,8 @@
 #include <string>
 
 #include "about_window.h"
+#include "continue_window.h"
+#include "button_guide_bar.h"
 #include "core_config_window.h"
 #include "continue_panel.h"
 #include "core_options_ui.h"
@@ -37,6 +39,8 @@
 #include "pair_window.h"
 #include "pairing.h"
 #include "ports_widget.h"
+#include "remapper_widget.h"
+#include "params_window.h"
 #include "quick_menu.h"
 #include "retro_ui.h"
 #include "retro_ui_font.h"
@@ -71,6 +75,8 @@ struct UiView
     // The game's picture, behind everything (none while no game shows).
     bool       game_shown = false;
     ShownImage game_image = {};
+    bool       compare_shown = false;   // IMAGE SETTINGS / PARAMETERS compared: the left half before the changes
+    ShownImage compare_image = {};
 
     // The menu snow over it (behind every window and the menu bar), when it falls.
     const SnowView* snow = nullptr;
@@ -81,12 +87,17 @@ struct UiView
     uint64_t         rotate_now_ms = 0;
     PortsWidgetState ports_tabs = {};
     const HudStack*  hud = nullptr;     // the App's, built this frame
+    bool    hud_front = false;   // over the windows (QUICK MENU covers where the cards go)
     HudArea          hud_area = {};     // retro pixels
     uint64_t         hud_now_ms = 0;
     ContinuePanelView continue_card;  // the CONTINUE card on the empty screen (or the debug window's fake one)
     uint32_t         backdrop = 0;   // ARGB behind the windows: BACKGROUND, at 100 - BACKGROUND TRANSPARENCY (alpha 0: none)
 
     // The menu bar (messages are HUD cards: message_widget.h).
+    bool               quick_shown = false;  // QUICK MENU, DEVICES, the DVR: on top of everything
+    bool               ports_shown = false;
+    bool               dvr_shown = false;
+    bool               remapper_shown = false;
     bool               menu_shown = false;   // the MAIN MENU's bar (not during EDIT LAYOUT)
     const RetroUiMenu* menus = nullptr;
     int32_t            menu_count = 0;
@@ -97,6 +108,7 @@ struct UiView
     bool            phone = false;
     MobileHomeState mobile_home = {};
 
+    bool                    game_alone = false;   // MEASURE AGAIN: the game, its HUD and nothing else
     // The windows, in drawing order.
     UiSettingsText          settings_text;
     NetWindowState          network = {};
@@ -104,11 +116,15 @@ struct UiView
     SettingsWindowState     settings = {};
     FilePickerState         picker = {};
     QuickMenuState          quick = {};
+    NetWindowState          quick_net;   // its PAIRING's devices
+    ParamsWindowState       params = {};
     CoreOptionsUiState      config_options = {};
     CoreConfigWindowState   config = {};
+    CoreConfigWindowState   remapper_config = {};   // the remapper's CONTROLS instance (EDIT MAPPING, the creators)
     FilePickerState         shader_picker = {};
     PortsWidgetState        ports_board = {};
     DvrWidgetState          dvr = {};
+    RemapperWidgetState     remapper = {};
     CoreOptionsUiState      manager = {};
     CoresWindowState        cores = {};
     bool                    share_shown = false;
@@ -137,9 +153,11 @@ struct UiView
     DebugWindowState        debug = {};
     DebugPreviewView        preview = {};   // the debug window's preview of a window, if any
     AboutWindowState        about = {};
+    ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
     bool                    fps_shown = false;
     const FpsMeter*         fps_meter = nullptr;
     double                  fps_target = 0.0;
+    ButtonGuideBarState     guide;                  // the line with what the buttons do
     bool                    cursor_shown = false;   // the theme's cursor (a menu or window is up)
 };
 
@@ -153,12 +171,15 @@ struct UiWindows
     NetWindow*         network = nullptr;   // SETTINGS > NETWORK
     FilePicker*        picker = nullptr;
     QuickMenu*         quick = nullptr;
+    ParamsWindow*      params = nullptr;
     CoreConfigWindow*  config = nullptr;
     const BindCapture* remap_capture = nullptr;      // ...its SET / BIND ALL in progress
     const MacroRecorder* macro_recorder = nullptr;   // ...and its macro recording
     CoreOptionsUi*     options_ui = nullptr;   // shared by CORE CONFIGURATION and the manager
     FilePicker*        shader_picker = nullptr;
     DvrWidget*         dvr = nullptr;
+    Remapper*          remapper = nullptr;
+    RemapperWidgetParts remapper_parts;
     bool*              manager_open = nullptr;   // the CORE OPTIONS MANAGER
     CoresWindow*       cores = nullptr;
     FileManagerWindow*       share = nullptr;
@@ -172,6 +193,7 @@ struct UiWindows
     MapWindow*         map = nullptr;
     TextInputWindow*   text_input = nullptr;
     AboutWindow*       about = nullptr;
+    ContinueWindow*    continue_window = nullptr;
     DebugPreviews*     previews = nullptr;   // the debug window's fake windows
 };
 
@@ -189,10 +211,12 @@ struct UiActions
     SettingsWindowAction     settings = {};
     FilePickerAction         picker = {};
     QuickMenuAction          quick = {};
+    ParamsWindowAction       params = {};
     CoreConfigWindowAction   config = {};
     FilePickerAction         shader_picker = {};
     PortsWidgetAction        ports = {};
     DvrWidgetAction          dvr = {};
+    RemapperWidgetAction     remapper = {};
     CoreOptionsManagerAction manager = {};
     CoresWindowAction        cores = {};
     FileManagerWindowAction        share = {};
@@ -207,6 +231,7 @@ struct UiActions
     DebugWindowAction        debug = {};
     DebugPreviewActions      preview = {};
     AboutWindowAction        about = {};
+    ContinueWindowAction     continue_window = {};
 };
 
 // All the frame's drawing, back to front: the game, the menu snow, the touch

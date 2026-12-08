@@ -35,7 +35,7 @@ struct SettingRowState
     float    real       = 0.0f;    // real
     uint32_t color      = 0xFF000000u;   // color, 0xFFRRGGBB
     bool enabled = true;           // false: a global-only setting while a core or game scope is edited
-    SettingLayer override_layer = SettingLayer::defaults;   // core or game: draw C or G; anything else: nothing
+    SettingLayer override_layer = SettingLayer::defaults;   // core, folder or game: draw C, D or G; anything else: nothing
     bool can_reset = false;        // the scope being edited defines the value (RESET shows)
 };
 
@@ -48,6 +48,7 @@ enum class SettingRowEdit
     set_real,
     set_color,
     set_text,   // an empty text means "back to the default" (reset)
+    set_empty,  // ... this one keeps it, over the layers below (PRESET: NONE)
     reset,
 };
 
@@ -71,9 +72,18 @@ bool settings_view_row(const Settings* settings, const Localization* strings, Se
 // that removed something counts).
 bool settings_view_apply(Settings* settings, SettingLayer scope, const char* key, const SettingRowAction* action);
 
-// The SCOPE a settings screen edits: with *choose_scope set (just opened) the
-// most specific layer already in use, so changes keep going there, and
-// *choose_scope is cleared. A scope that no longer exists (the game stopped)
+// The SCOPE a settings screen edits: with *choose_scope set (just opened)
+// always GLOBAL, so an override is only made on purpose (Andrés, 2026-12-05;
+// the QUICK MENU opens on CORE), and *choose_scope is cleared. A scope that no longer exists (the game stopped)
 // falls back to global.
 void settings_view_scope(const Settings* settings, bool has_core, bool has_game, SettingLayer* scope,
                          bool* choose_scope);
+
+// Is there such a layer to edit now?
+bool settings_view_scope_exists(SettingLayer layer, bool has_core, bool has_folder, bool has_game);
+// The QUICK MENU's SCOPE: CORE, FOLDER or GAME, never GLOBAL (Andrés,
+// 2026-12-03). On opening (*choose_scope) always CORE (Andrés, 2026-12-05).
+constexpr uint32_t SETTINGS_GAME_SCOPES = 3;
+constexpr SettingLayer SETTINGS_GAME_SCOPE_LAYERS[SETTINGS_GAME_SCOPES] = {SettingLayer::core, SettingLayer::folder,
+                                                                           SettingLayer::game};
+void settings_view_game_scope(const Settings* settings, SettingLayer* scope, bool* choose_scope);

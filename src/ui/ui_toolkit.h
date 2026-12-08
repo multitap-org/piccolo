@@ -15,19 +15,28 @@
 // pixel font as the toolkit holds it (for retroui), or nullptr if it failed.
 RetroUiFont* ui_toolkit_start();
 
+// Adds the HD font (the pixel font drawn rounded and smooth, compiled in) for
+// the themes that ask for it (the palette's hd_font). If it fails (logged),
+// those themes keep the pixel font.
+void ui_toolkit_add_hd_font();
+
 // Where the toolkit keeps its window layout between runs (imgui.ini);
 // nullptr: nowhere.
 void ui_toolkit_set_layout_file(const char* path);
 
 // The retro UI's scale this frame (the text shadows follow it).
 void ui_toolkit_set_scale(int32_t scale);
+// UI HELP SIZE: the help bars one size smaller (true) or the normal size.
+void ui_toolkit_set_help_text_smaller(bool smaller);
 
 // The retro UI's scale (window pixels per retro pixel) for a screen this
 // size, in the toolkit's units.
 int32_t ui_toolkit_scale_for_screen(float width, float height);
+// That scale moved by UI SIZE's steps, never below 1.
+int32_t ui_toolkit_scale_with_offset(int32_t automatic, int32_t offset);
 // The phone UI's scale (touch sized, as piccoletto's): the short side holds
 // about 195 retro pixels.
-int32_t ui_toolkit_scale_for_phone(float width, float height);
+int32_t ui_toolkit_scale_for_phone(float width, float height, int32_t offset);
 
 // The phone UI on or off (PICCOLO_MOBILE, --mobile): every window becomes a
 // full-screen page (retroui's page mode). Before the frame's first window.
@@ -63,6 +72,13 @@ bool ui_toolkit_has_popup();
 
 // A text field is being typed in: keys are text, not commands.
 bool ui_toolkit_wants_text();
+// The mouse moved, clicked or turned its wheel this frame (a finger counts).
+bool ui_toolkit_mouse_used();
+// The device is a console, not a phone (once, at the start).
+void ui_toolkit_set_console(bool on);
+bool ui_toolkit_console();   // ...as it was set
+// A gamepad or the keyboard drives the UI: help bars in place of tooltips. Every frame.
+void ui_toolkit_set_help_bar(bool on);
 
 // An interface key went down or up (from a gamepad; the keyboard reaches the
 // toolkit through its own events).

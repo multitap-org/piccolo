@@ -24,10 +24,18 @@
 #include "cores_window.h"
 #include "debug_window.h"
 #include "dvr_view.h"
+#include "dvr_widget.h"
+#include "file_picker.h"
 #include "file_manager_window.h"
 #include "guest_window.h"
+#include "image_window.h"
+#include "params_window.h"
 #include "hud_view.h"
+#include "input_bindings.h"
+#include "input_layouts.h"
+#include "loading_screen.h"
 #include "localization.h"
+#include "map_window.h"
 #include "mobile_home.h"
 #include "ports_widget.h"
 #include "net_share_link.h"
@@ -36,7 +44,9 @@
 #include "pairing.h"
 #include "quick_menu.h"
 #include "rotate_widget.h"
+#include "safe_start_window.h"
 #include "settings_error_window.h"
+#include "shader_check_view.h"
 
 #include "retro_ui_font.h"
 
@@ -78,8 +88,11 @@ struct DebugPreviews
     GuestWindow        guest;          // REMOTE PLAY (its picture: none)
     GuestSession       guest_session;  // ...and its link
     QuickMenu          quick;          // its slots: a few used, no pictures
+    CoreOptionsUi      quick_options;
+    bool               quick_touch = false;   // the touch preview: a finger drives it
     MobileHome         phone;          // the phone's HOME and ☰
-    DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, a kept lane
+    std::vector<uint32_t> phone_order;   // ... its fake games, as picked
+    DvrView            phone_dvr;      // the DVR's phone panel: five empty pictures, two timelines
     PortsWidget        devices;        // DEVICES: its board open, fake controllers
     CoresWindow        cores;          // CORE MANAGER: CAN'T BE USED under a short list
     CoreUpdater        cores_updater;  // ...its list: two cores, never set up (nothing downloads)
@@ -87,6 +100,13 @@ struct DebugPreviews
     ShareBrowser       file_browser;
     NetShareLinkStatus file_link;      // ...a paired piccolo that gave no FILE TRANSFER
     ShareTransferLine  file_line;
+    MapWindow          map;            // MAP CONTROLLER, its mapper never begun (no joystick)
+    InputLayouts       map_layouts;    // ...none: every part, the default names
+    FilePicker         load;           // LOAD GAME: a fake folder
+    CoreCatalog        load_catalog;   // ...and fake cores
+    bool               image_open = false;   // IMAGE SETTINGS
+    AdjustPanel        image;
+    ParamsWindow       params;         // PARAMETERS
 };
 
 // What the preview shows this frame (UiView).
@@ -97,15 +117,29 @@ struct DebugPreviewView
     AboutWindowState about = {};
     GuestWindowState guest = {};
     QuickMenuState   quick = {};
+    CoreConfigWindowState quick_config;   // CORE OPTIONS' fake options
     MobileHomeState  phone = {};
+    ContinueViewCard phone_card = {};
+    char             phone_reason[300] = {};   // its line, with HOLD TO RESUME
+    const Localization* strings = nullptr;
+    DvrView          dvr_view = {};   // the DVR's panel, its words in the language
     DvrViewText      dvr_text = {};
+    char             dvr_words[4][64] = {};   // the words of it made here
     PortsWidgetState devices = {};
     SettingsErrorWindowState settings_error = {};
+    SafeStartWindowState safe_start = {};
+    ShaderCheckText  shader_text;
+    uint64_t         now_ms = 0;
+    MapWindowState   map = {};
+    FilePickerState  load = {};
+    ImageWindowState image = {};      // (app_ui.cpp: the real settings, read)
+    ParamsWindowState params = {};    // (its game's room: app_ui.cpp)
     FileManagerWindowState file_manager = {};
     OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
     HudChip          rotate = {};     // ROTATE during play: the chip, shown until tapped (no game behind it)
     uint64_t         rotate_now_ms = 0;
     CoresWindowState cores = {};
+    LoadingViewState loading = {};    // PREPARING FILES, its bar filling and then sliding
 };
 
 // What was pressed in it (UiActions): only closing it counts.
@@ -117,18 +151,29 @@ struct DebugPreviewActions
     QuickMenuAction   quick = {};
     MobileHomeAction  phone = {};
     DvrViewInput      dvr = {};
+    RetroUiAnswer     dvr_answer = RetroUiAnswer::none;   // the DVR's question
     PortsWidgetAction devices = {};
     SettingsErrorWindowAction settings_error = {};
+    SafeStartWindowAction safe_start = {};
+    ShaderCheckChoice shader_check = ShaderCheckChoice::none;
+    MapWindowAction   map = {};
+    FilePickerAction  load = {};
+    ImageWindowAction image = {};     // ignored
+    ParamsWindowAction params = {};   // ignored
     FileManagerWindowAction file_manager = {};
     OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
     bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)
     CoresWindowAction cores = {};
+    bool              loading_tapped = false;   // a tap or click on PREPARING FILES: it ends
 };
 
 // Shows `which` (another one shown ends), from its first step's fake state.
 void debug_preview_show(DebugPreviews* previews, DebugPreview which);
 void debug_preview_end(DebugPreviews* previews);
 bool debug_preview_shown(const DebugPreviews* previews);
+bool debug_preview_shows_quick(const DebugPreviews* previews);   // the QUICK MENU's
+bool debug_preview_shows_image(const DebugPreviews* previews);   // IMAGE SETTINGS'
+bool debug_preview_shows_panel(const DebugPreviews* previews);   // ... or PARAMETERS'
 // A phone screen is shown: it covers the whole screen, so the debug window
 // (and the phone's own HOME) step aside until it ends.
 bool debug_preview_covers_screen(const DebugPreviews* previews);

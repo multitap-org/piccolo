@@ -49,6 +49,7 @@ void macro_recorder_start(MacroRecorder* recorder, InputSystem* input, uint64_t 
     recorder->times.clear();
     recorder->buttons.clear();
     input->suspended = true;
+    input->suspended_one = false;
 }
 
 uint64_t macro_recorder_seconds_left(const MacroRecorder* recorder, uint64_t now_ms)

@@ -42,8 +42,8 @@ static void press(DebugWindowAction* action, bool pressed, DebugWindowPress what
 static void draw_hud_widgets(DebugWindowAction* action)
 {
     static const char* const ICON_NAMES[DEBUG_WINDOW_ICON_COUNT] = {"PAUSED icon", "REWINDING icon", "PLAY icon",
-                                                                    "FAST FORWARD icon"};
-    static const char* const ICON_IDS[DEBUG_WINDOW_ICON_COUNT] = {"pause", "rewind", "play", "fast_forward"};
+                                                                    "FAST FORWARD icon", "NO INPUT icon"};
+    static const char* const ICON_IDS[DEBUG_WINDOW_ICON_COUNT] = {"pause", "rewind", "play", "fast_forward", "no_input"};
 
     press(action, retro_ui_button("Remap card: port 1's first controller"), DebugWindowPress::remap_card);
     for (uint32_t i = 0; i < DEBUG_WINDOW_ICON_COUNT; i++)
@@ -54,13 +54,17 @@ static void draw_hud_widgets(DebugWindowAction* action)
         }
         retro_ui_check(ICON_IDS[i], ICON_NAMES[i], &action->icons_forced[i]);
     }
-    press(action, retro_ui_button("PLAY icon as after PLAY FROM HERE (2.5 s)"), DebugWindowPress::play_from_here);
+    press(action, retro_ui_button("PLAY icon as after FORK FROM HERE (2.5 s)"), DebugWindowPress::play_from_here);
     press(action, retro_ui_button("DVR card: OFF"), DebugWindowPress::dvr_card_off);
     retro_ui_same_line();
     press(action, retro_ui_button("DVR card: NO SAVESTATES"), DebugWindowPress::dvr_card_unsupported);
     retro_ui_same_line();
     press(action, retro_ui_button("DVR card: NOTHING YET"), DebugWindowPress::dvr_card_nothing);
     press(action, retro_ui_button("Ports' tabs rise"), DebugWindowPress::ports_rise);
+    press(action, retro_ui_button("VOLUME widget"), DebugWindowPress::level_volume);
+    retro_ui_same_line();
+    press(action, retro_ui_button("ZOOM widget"), DebugWindowPress::level_zoom);
+    press(action, retro_ui_button("BUTTON GUIDE: the next controller's"), DebugWindowPress::guide_next);
     // The cards REMOTE PLAY and PAIR leave (debug_preview.h: fake ones, the
     // real windows don't know).
     press(action, retro_ui_button("LINK COPIED card"), DebugWindowPress::card_link_copied);
@@ -98,6 +102,12 @@ static void draw_window_widgets(const DebugWindowState* state, DebugWindowAction
     press(action, retro_ui_button("DEVICES") && state->devices_available, DebugWindowPress::open_devices);
     retro_ui_same_line();
     press(action, retro_ui_button("DVR"), DebugWindowPress::open_dvr);
+    retro_ui_same_line();
+    press(action, retro_ui_button("REMAPPER"), DebugWindowPress::open_remapper);
+    retro_ui_same_line();
+    retro_ui_begin_disabled(!state->measure_possible);
+    press(action, retro_ui_button("MEASURE AGAIN (10 s)"), DebugWindowPress::measure_again);
+    retro_ui_end_disabled();
     // Asked for by the game: they wait until the menu is closed.
     retro_ui_same_line();
     press(action, retro_ui_button("Text box") && state->text_box_allowed, DebugWindowPress::text_box);
@@ -133,6 +143,7 @@ static void draw_continue_card(DebugWindowAction* action)
     press(action, retro_ui_button("PHONE (HOME card)"), DebugWindowPress::continue_phone);
     retro_ui_same_line();
     press(action, retro_ui_button("REAL CARD"), DebugWindowPress::continue_real);
+    press(action, retro_ui_button("RECENT GAMES WINDOW"), DebugWindowPress::continue_window);
     retro_ui_dim_text("Drawn behind the windows: close this one to see it active; its shelf has fake games (tiles swap into the card).", nullptr);
 }
 
@@ -197,12 +208,58 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->about_open);
     preview_button(action, "ABOUT", DebugPreview::about, false);
     retro_ui_end_disabled();
+    // QUICK MENU STYLE: the desktop's window or the panel (quick_menu.h),
+    // for the real one and these previews. Memory only.
+    static const char* const STYLES[2] = {"WINDOW", "PANEL"};
+    uint32_t style = action->quick_menu_panel ? 1u : 0u;
+    retro_ui_label("QUICK MENU STYLE");
+    retro_ui_same_line();
+    retro_ui_begin_disabled(!state->desktop);
+    if (retro_ui_begin_choice("quick_menu_style", state->desktop ? STYLES[style] : STYLES[1]))
+    {
+        for (uint32_t i = 0; i < 2; i++)
+        {
+            if (retro_ui_choice_item(i, STYLES[i], i == style))
+            {
+                action->quick_menu_panel = i == 1;
+            }
+        }
+        retro_ui_end_choice();
+    }
+    retro_ui_end_disabled();
+    if (!state->desktop)
+    {
+        retro_ui_dim_text("The phone UI and consoles always have the panel.", nullptr);
+    }
     // The real QUICK MENU needs a game; this one is a fake game's, its
     // slots without pictures.
-    preview_button(action, "QUICK MENU, SAVE STATES open", DebugPreview::quick_menu, true);
+    preview_button(action, "QUICK MENU", DebugPreview::quick_menu, false);
+    preview_button(action, "...SAVE STATES", DebugPreview::quick_menu_states, true);
+    preview_button(action, "...UNREADABLE SLOT", DebugPreview::quick_menu_unreadable, true);
+    preview_button(action, "...REMOTE PLAY", DebugPreview::quick_menu_remote, false);
+    preview_button(action, "...PICTURE", DebugPreview::quick_menu_picture, true);
+    preview_button(action, "...FOCUS ON THE TABS", DebugPreview::quick_menu_tabs, true);
+    preview_button(action, "...TOUCH, FIRST TAP", DebugPreview::quick_menu_touch, true);
     retro_ui_begin_disabled(state->settings_error_open);
     preview_button(action, "SETTINGS COULD NOT BE READ", DebugPreview::settings_error, false);
     retro_ui_end_disabled();
+    retro_ui_text("FULL SCREEN MODALS (on the phone UI)");
+    preview_button(action, "SAFE START", DebugPreview::safe_start, false);
+    preview_button(action, "SHADER TOO SLOW", DebugPreview::shader_check, true);
+    preview_button(action, "MAP CONTROLLER, waiting", DebugPreview::map_waiting, false);
+    preview_button(action, "... STEP 3, a long role", DebugPreview::map_role, true);
+    preview_button(action, "... already bound", DebugPreview::map_taken, true);
+    preview_button(action, "... a question", DebugPreview::map_question, true);
+    preview_button(action, "LOAD GAME", DebugPreview::load_game, false);
+    preview_button(action, "... a long name", DebugPreview::load_game_long, true);
+    preview_button(action, "... its cores", DebugPreview::load_game_cores, true);
+    preview_button(action, "... an archive's", DebugPreview::load_game_archive, true);
+    preview_button(action, "... STANDALONE CORES", DebugPreview::load_game_standalone, true);
+    preview_button(action, "CHOOSE FOLDER", DebugPreview::choose_folder, false);
+    preview_button(action, "... its places", DebugPreview::choose_folder_places, true);
+    preview_button(action, "IMAGE SETTINGS", DebugPreview::image_settings, false);
+    preview_button(action, "... COLOR and GEOMETRY off", DebugPreview::image_settings_off, true);
+    preview_button(action, "PARAMETERS", DebugPreview::shader_params, true);
     // Fake files in the cores folder that can't be used, one per reason.
     retro_ui_begin_disabled(state->cores_open);
     preview_button(action, "CORE MANAGER, unusable cores", DebugPreview::cores_unusable, true);
@@ -214,6 +271,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "DELETE", DebugPreview::file_manager_delete, true);
     preview_button(action, "RENAME", DebugPreview::file_manager_rename, true);
     preview_button(action, "NEW FOLDER", DebugPreview::file_manager_new_folder, true);
+    preview_button(action, "ACTIONS", DebugPreview::file_manager_actions, true);
     retro_ui_end_disabled();
     if (state->file_manager_open)
     {
@@ -225,11 +283,16 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "HOME, no games", DebugPreview::phone_home_empty, true);
     preview_button(action, "MENU over a game", DebugPreview::phone_menu, true);
     preview_button(action, "DVR", DebugPreview::phone_dvr, true);
+    preview_button(action, "DVR, FORK FROM HERE held", DebugPreview::phone_dvr_held, true);
+    retro_ui_text("DVR");
+    preview_button(action, "FORK: PREVIOUS WILL BE LOST", DebugPreview::dvr_replace, false);
     preview_button(action, "DEVICES", DebugPreview::devices, true);
     // The touch gamepad's pop-up (the pad itself shows only in a game).
     retro_ui_text("TOUCH GAMEPAD");
     preview_button(action, "BURGER MENU", DebugPreview::pad_menu, false);
     preview_button(action, "ROTATE (phone turned)", DebugPreview::rotate, true);
+    retro_ui_text("START");
+    preview_button(action, "PREPARING FILES", DebugPreview::loading, false);
 }
 
 // The knobs' sliders line up in a column after the widest label.
@@ -312,6 +375,7 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
     action->identity_unreadable = state->identity_unreadable;
     action->device_beacon = state->device_beacon;
     action->snow = state->snow;
+    action->quick_menu_panel = state->quick_menu_panel;
     action->snow_params = state->snow_params;
 
     retro_ui_push_theme(pixel_font, scale);

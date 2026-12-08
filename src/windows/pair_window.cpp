@@ -6,6 +6,7 @@
 
 #include "hud_view.h"
 #include "net_access.h"
+#include "net_window.h"
 #include "pairing.h"
 #include "piccolo_text.h"
 #include "remap_prompt.h"
@@ -46,6 +47,7 @@ static void open_on_request(PairWindow* window, Pairing* pairing)
         reset_window_device(window);
     }
     window->open = true;
+    window->panel = false;   // the window takes it from the panel
     window->mode = PairMode::code;
     window->select_mode = true;
     window->raise = true;
@@ -65,6 +67,19 @@ void pair_window_open(PairWindow* window, Pairing* pairing)
     window->select_mode = true;
 }
 
+bool pair_window_open_panel(PairWindow* window, Pairing* pairing, PairMode mode)
+{
+    if (window->open)
+    {
+        return false;
+    }
+    pairing_reset_for_window(pairing);
+    *window = {};
+    window->panel = true;
+    window->mode = mode;
+    return true;
+}
+
 // --- State: following the connection and the requests -----------------------
 
 // What the network's events asked of the window (Pairing::news), once each.
@@ -75,7 +90,7 @@ static void apply_news(PairWindow* window, Pairing* pairing)
     if ((news & PAIRING_NEWS_PAIRED) != 0)
     {
         // PAIRED WITH, on GENERATE PAIRING CODE.
-        if (!window->open)
+        if (!window->open && !window->panel)
         {
             pairing_reset_device(pairing);
             reset_window_device(window);
@@ -110,7 +125,7 @@ void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* conn
     // ends), or the player is in the game with the window closed (a card
     // asks: pair_window_hold_accept opens it). A new request also replaces
     // PAIRED WITH, and raises the window even when it waits behind a step.
-    bool device_busy = window->open && device_in_progress(pairing);
+    bool device_busy = (window->open || window->panel) && device_in_progress(pairing);
     bool as_card = in_game && !window->open;
     bool fresh = pairing->offer.request && pairing->offer.request_fresh;
     pairing->offer.request_fresh = false;
@@ -126,12 +141,13 @@ void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* conn
 }
 
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
-                       bool network, bool network_enabled, bool internet, bool devices_unreadable)
+                       bool network, bool network_enabled, uint16_t port, bool internet, bool devices_unreadable)
 {
     state->strings = strings;
     state->link = link;
     state->network = network;
     state->network_enabled = network_enabled;
+    state->port = port;
     state->internet = internet;
     state->devices_unreadable = devices_unreadable;
 }
@@ -372,7 +388,9 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
         action->request_peer = offer->request_peer;
         // Off: ENABLE NETWORK, for this run only (the setting stays as saved).
         // On but not running: the port couldn't be opened.
-        retro_ui_dim_text(piccolo_text(strings, state->network_enabled ? Str::net_listen_failed : Str::net_off), nullptr);
+        char off[128];
+        net_window_off_text(strings, state->network_enabled, state->port, off, sizeof(off));
+        retro_ui_dim_text(off, nullptr);
         if (!state->network_enabled)
         {
             add_button(buttons, "enable_network", piccolo_text(strings, Str::net_enable_network),
@@ -619,9 +637,16 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
     // It belongs to the request it was asked about: if that one is gone (or
     // another device sits on its peer now) it is dropped, never ticked on
     // someone else.
-    if (window->ask.cap != 0 && window->ask.target == ASK_REQUEST &&
-        (!pairing->offer.request || pairing->offer.request_peer != window->ask_peer ||
-         window->ask.name != pairing->offer.request_info.name))
+    // Except when that request just paired (its device typed the code while
+    // the question was up): the answer goes to the device's record then.
+    // Dropped, the second right ticked was lost and the device stored with the
+    // first only (Andrés, 2026-12-04: FILE TRANSFER ticked, SETTINGS only).
+    const NetPairOffer* asked_offer = &pairing->offer;
+    bool request_paired = !asked_offer->request && asked_offer->done && asked_offer->done_peer == window->ask_peer &&
+                          window->ask.name == asked_offer->done_info.name;
+    if (window->ask.cap != 0 && window->ask.target == ASK_REQUEST && !request_paired &&
+        (!asked_offer->request || asked_offer->request_peer != window->ask_peer ||
+         window->ask.name != asked_offer->request_info.name))
     {
         window->ask.cap = 0;
     }
@@ -643,6 +668,11 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
         action->request_grants_value = grants | granted;
         action->on_request = true;
         action->request_peer = pairing->offer.request_peer;
+    }
+    else if (granted != 0 && target == ASK_REQUEST && request_paired)
+    {
+        action->done_grants = true;
+        action->done_grants_value = pairing->offer.done_here | granted;
     }
     else if (granted != 0 && target == ASK_DEVICE && pairing->try_.step == NetPairStep::done)
     {
@@ -676,6 +706,7 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
         pairing_leave_device(pairing, link, share_open);
         reset_window_device(window);
         window->open = false;
+        window->panel = false;
         return;
     }
     if (action->mode != PairMode::device)
@@ -708,6 +739,7 @@ void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWi
         pairing_leave_device(pairing, link, share_open);
         reset_window_device(window);
         window->open = false;
+        window->panel = false;
         break;
     default:
         break;
@@ -729,7 +761,7 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
     // Leaving GENERATE PAIRING CODE (the other tab, or closed): its code goes
     // (or why the last one went).
     if ((pairing->offer.shown || pairing->shown_gone != NetPairNotice::none) &&
-        (action->mode != PairMode::code || action->press == PairWindowPress::close || !window->open))
+        (action->mode != PairMode::code || action->press == PairWindowPress::close || (!window->open && !window->panel)))
     {
         pairing_end_shown(pairing, access);
     }
@@ -740,6 +772,15 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
     if (action->shown_grants)
     {
         pairing_set_shown_grants(pairing, access, action->shown_grants_value);
+    }
+    if (action->done_grants && pairing->offer.done && access != nullptr)
+    {
+        int32_t device = net_trust_find(&access->trust, pairing->offer.done_key);
+        if (device >= 0)
+        {
+            net_access_set_grants(access, static_cast<uint32_t>(device), action->done_grants_value);   // told at once
+            pairing->offer.done_here = action->done_grants_value;   // PAIRED WITH shows it
+        }
     }
     if (action->mode != PairMode::code && action->press != PairWindowPress::close)
     {
@@ -762,6 +803,7 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
         {
             pairing_end_shown(pairing, access);
             window->open = false;
+        window->panel = false;
         }
         break;
     case PairWindowPress::close:
@@ -772,6 +814,7 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
         pairing_end_shown(pairing, access);
         pairing_end_done(pairing);
         window->open = false;
+        window->panel = false;
         break;
     default:
         break;

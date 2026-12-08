@@ -8,7 +8,9 @@
 #include <cstdint>
 #include <vector>
 
+#include "button_guide.h"
 #include "input_bindings.h"
+#include "input_hold.h"
 #include "input_layouts.h"
 #include "input_sdl.h"
 #include "input_window.h"
@@ -19,7 +21,13 @@
 #include "onscreen_pad.h"
 #include "ports_widget.h"
 #include "remap_prompt.h"
+#include "bind_capture.h"
+#include "core_config_window.h"
+#include "macro_recorder.h"
+#include "remapper.h"
+#include "remapper_widget.h"
 #include "rotate_widget.h"
+#include "button_guide_bar.h"
 #include "ui_toolkit.h"
 
 struct App;
@@ -48,8 +56,21 @@ struct AppInputState
     InputSdl    input_sdl = {};   // the keyboard and gamepads, from SDL
     bool        ui_keys_down[UI_KEY_COUNT] = {};   // gamepad interface actions given to the toolkit as keys (drive_ui_with_gamepads)
     bool        ui_back_down = false;
+    // RESET and ALTERNATE, the UI actions of their own (Andrés, 2026-12-04):
+    // from any controller in the interface, the keyboard's too (not while text is typed).
+    InputTapHold ui_reset_button;          // a tap resets the focused row, held it's RESET ALL
+    bool        ui_reset_tap = false;      // ...this frame
+    bool        ui_reset_all = false;
+    bool        ui_alternate_pressed = false;   // ALTERNATE went down this frame
+    bool        ui_alternate_held = false;      // ...is down (IMAGE SETTINGS, PARAMETERS: the picture before)
     uint64_t    ui_back_since_ms = 0;      // BACK / SELECT held since (0 = not held)
     bool        ui_back_done = false;      // this hold already closed a window
+    // GAME FOCUS (B8; Andrés, 2026-12-04), the keyboard's only: while it is on
+    // (and the game has the keyboard) every key is the game's, no hotkey fires.
+    // On by itself when the core asks for a keyboard (its keyboard callback, a
+    // keyboard device on a port); Scroll Lock turns it on and off.
+    bool        game_focus = false;
+    bool        game_focus_wanted = false;   // the core asked for a keyboard (last frame): a change turns it on / off
     InputWindow input_window = {};   // CONFIG > INPUT
     BindCapture bind_capture;        // ...its SET / BIND ALL in progress
     MapWindow   map_window = {};     // MAP CONTROLLER
@@ -57,6 +78,11 @@ struct AppInputState
     LibretroInputState cursor_input = {};
     bool               mouse_grabbed = false;
     bool               mouse_released = false;   // MOUSE GRAB let it go
+    uint64_t    last_input_ms = 0;     // the last key, button, stick, mouse or touch
+    bool        someone_joined = false;   // a controller joined a port with START since the start (button_guide_play)
+    bool        keyboard_there = false;   // the phone UI: a real keyboard (asked now and then)
+    uint64_t    keyboard_asked_ms = 0;    // when it is asked next
+    ButtonGuide button_guide;          // who drives the menus, for the line at the bottom (button_guide.h)
     PortsWidget ports_widget;          // the ports' tabs over the game, and DEVICES (the ports hotkey)
     uint64_t    ports_ping_ms = 0;     // when the tabs' pings were last read
     OnscreenPad onscreen_pad;          // the touch gamepad over the game (onscreen_pad.h)
@@ -64,6 +90,13 @@ struct AppInputState
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
     RotateWidget rotate_widget;        // ROTATE during play on the phone UI, a few seconds after a turn (rotate_widget.h)
     RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
+    // The remapper widget (remapper.h): its flow, and the CONTROLS instance its
+    // EDIT MAPPING and creators run on (open on that controller's remap), with
+    // its own SET and macro recorder.
+    Remapper         remapper;
+    CoreConfigWindow remapper_config;
+    BindCapture      remapper_capture;
+    MacroRecorder    remapper_recorder;
 };
 
 // The controllers, once per loop
@@ -71,6 +104,12 @@ bool gamepad_on_a_port(const App* app);
 const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* name);
 const InputLayout* auto_layout(const App* app);
 void app_update_input(App* app);
+void button_guide_fill(const App* app, ButtonGuideBarState* state);
+// Who drives the menus over the remapper widget (the button guide's driver,
+// the last device used): the pad being remapped, the keyboard or another pad,
+// or the mouse / a finger (pointer). `*controller`: the one driving (its
+// names), the remapped one when none does.
+RemapperDriver app_remapper_driver(const App* app, uint32_t* controller);
 
 // Events
 void app_handle_events(App* app);

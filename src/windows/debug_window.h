@@ -21,7 +21,7 @@
 
 // The state icons the window can force on (StateIcon order: pause, rewind,
 // play, fast forward).
-constexpr uint32_t DEBUG_WINDOW_ICON_COUNT = 4;
+constexpr uint32_t DEBUG_WINDOW_ICON_COUNT = 5;
 
 // The windows the debug window shows as previews (debug_preview.h), one at a
 // time: drawn by their own draw functions with fake state, what's pressed in
@@ -52,16 +52,42 @@ enum class DebugPreview
     remote_no_link,            // before CREATE LINK
     remote_no_guests,          // a link, nobody in
     remote_guests,             // a link, a player on a port and a spectator
-    quick_menu,                // QUICK MENU with SAVE STATES open (quick_menu.h): no game needed
+    quick_menu,                // QUICK MENU, its list (quick_menu.h): no game needed
+    quick_menu_states,         // ...SAVE STATES on the slot saved last
+    quick_menu_unreadable,     // ...SAVE STATES on a slot that can't be read
+    quick_menu_remote,         // ...REMOTE PLAY: two devices, two guests
+    quick_menu_picture,        // ...PICTURE
+    quick_menu_tabs,           // ...with the focus on the tabs, the last one open
+    quick_menu_touch,          // ...as a finger drives it: a first tap picked HARD RESET
     // The phone UI (mobile_home.h), at the phone's touch scale.
     phone_home,                // HOME with recent games
     phone_home_empty,          // HOME, no recent games yet
     phone_menu,                // the ☰ sidebar over a paused game (RESUME first)
-    phone_dvr,                 // the DVR's phone panel (dvr_view_draw_phone): a kept lane, no pictures
+    phone_dvr,                 // the DVR's phone panel (dvr_view_draw_phone): two timelines, no pictures
+    dvr_replace,               // FORK FROM HERE's question: it would lose PREVIOUS
+    phone_dvr_held,            // ... FORK FROM HERE half held
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
+    // The full screen modals' previews: modals on a phone, windows elsewhere.
+    safe_start,                // SAFE START
+    shader_check,              // KEEP / REVERT a slow shader
+    map_waiting,               // MAP CONTROLLER, STEP 2 waiting for a button
+    map_role,                  // ... STEP 3 asking for its longest role
+    map_taken,                 // ... a button already bound was pressed
+    map_question,              // STEP 4's question
+    load_game,                 // LOAD GAME with a file picked (core after the file)
+    load_game_long,            // ... a long name picked
+    load_game_cores,           // ... its cores
+    load_game_archive,         // ... an archive with several games: BROWSE ARCHIVE and the cores that take archives
+    load_game_standalone,      // ... STANDALONE CORES
+    choose_folder,             // CHOOSE FOLDER on a page
+    choose_folder_places,      // ... FOLDER's list
+    image_settings,            // IMAGE SETTINGS, no game
+    image_settings_off,        // ... with COLOR and GEOMETRY off
+    shader_params,             // PARAMETERS, crt-easymode's
     pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
     rotate,                    // ROTATE during play (rotate_widget.h): the chip after the phone was turned
+    loading,                   // PREPARING FILES (loading_screen.h): the first start after an install or update
     cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED
     // TOOLS > FILE MANAGER (file_manager_window.h): fake folders, nothing on disk.
     file_manager,              // two folders of this piccolo, two files picked
@@ -69,6 +95,7 @@ enum class DebugPreview
     file_manager_delete,       // DELETE's question: a game, its save and states
     file_manager_rename,       // RENAME's window, a game picked
     file_manager_new_folder,   // NEW FOLDER's window
+    file_manager_actions,      // ACTIONS (ALTERNATE, the ACTIONS button)
 };
 
 // MENU > DEBUG > SNOW: the menu snow (an easter egg with no setting) forced
@@ -109,6 +136,7 @@ struct DebugWindowState
 
     // WIDGETS
     bool icons_forced[DEBUG_WINDOW_ICON_COUNT] = {};
+    bool measure_possible = false;    // AUTO decides the rewind's mode for the game that runs
     bool devices_available = false;   // a port has a controller (DEVICES has something to show)
     bool text_box_allowed  = false;   // no text box is pending already
     bool keep_revert_allowed = false; // KEEP / REVERT isn't asking already
@@ -122,6 +150,8 @@ struct DebugWindowState
     bool file_manager_open = false;   // the real FILE MANAGER (no preview of it meanwhile)
     bool guest_open = false;          // the real REMOTE PLAY
     bool cores_open = false;          // the real CORE MANAGER
+    bool desktop = false;             // neither the phone UI nor a console: QUICK MENU STYLE counts
+    bool quick_menu_panel = false;    // QUICK MENU STYLE: PANEL (else WINDOW, the desktop's default)
 
     // EASTER EGGS
     DebugSnow snow = DebugSnow::automatic;
@@ -134,13 +164,15 @@ enum class DebugWindowPress
 {
     none,
     remap_card,       // a remap card for port 1's first controller
-    play_from_here,   // the PLAY icon as after PLAY FROM HERE
+    play_from_here,   // the PLAY icon as after FORK FROM HERE
     dvr_card_off,
     dvr_card_unsupported,
     dvr_card_nothing,
     ports_rise,       // the ports' tabs rise
     open_devices,
     open_dvr,
+    open_remapper,       // the remapper widget for port 1's first gamepad
+    measure_again,    // SETTINGS > GENERAL > REWIND > MEASURE AGAIN
     text_box,         // a fake TEXT request from the game
     keep_revert,      // the KEEP / REVERT question
     card_link_copied,     // REMOTE PLAY's LINK COPIED TO THE CLIPBOARD
@@ -156,16 +188,20 @@ enum class DebugWindowPress
     card_resume_failed,   // COULD NOT RESUME WHERE YOU LEFT OFF
     card_save_unreadable,    // THE SAVE FILE COULDN'T BE READ (as a game starts)
     card_state_unreadable,   // THAT STATE COULDN'T BE READ (a load)
-    effect_snap,          // the REWIND screen effect (SNAP), as after PLAY FROM HERE
+    effect_snap,          // the REWIND screen effect (SNAP), as after FORK FROM HERE
     effect_shutter,       // the SCREENSHOT screen effect (SHUTTER), without a screenshot
     sleigh_now,           // the December 25 sleigh crosses now (the snow must be falling)
+    guide_next,           // the button guide as the next controller's (then the real one)
     snow_restart,         // the snow starts again from the sky
+    level_volume,         // the VOLUME widget, as after VOLUME UP / DOWN (nothing changed)
+    level_zoom,           // the ZOOM widget, as after ZOOM IN (nothing changed)
     continue_resume,      // the CONTINUE card, fake: RESUME
     continue_no_states,   // ... START, the core can't save states (a card and a fake shelf of games)
     continue_newer_save,  // ... RESTART / RESUME, the save file is newer
     continue_vertical,    // ... a vertical (3:4) game in the card
     continue_phone,       // ... the phone's HOME card
     continue_real,        // the real card again (or none)
+    continue_window,      // RECENT GAMES, the desktop's window (the fake cards above show in it while it's open)
 };
 
 struct DebugWindowAction
@@ -179,9 +215,10 @@ struct DebugWindowAction
     bool device_beacon = false;                        // its checkbox after this frame
     DebugPreview preview = DebugPreview::none;         // a preview to show
     DebugSnow snow = DebugSnow::automatic;             // SNOW after this frame
+    bool quick_menu_panel = false;                     // QUICK MENU STYLE after this frame (true: PANEL)
     SnowParams snow_params = {};                       // the knobs after this frame
 };
 
 // Draws the window (inside the retro theme's push / pop, done here).
-// action->icons_forced, pair_request_card, snow and snow_params start as the state's.
+// action->icons_forced, pair_request_card, snow, quick_menu_panel and snow_params start as the state's.
 void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, int32_t scale, DebugWindowAction* action);

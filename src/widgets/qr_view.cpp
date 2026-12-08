@@ -59,3 +59,13 @@ void qr_view_draw(const QrView* view)
         }
     }
 }
+
+int32_t qr_view_size(const QrView* view)
+{
+    return view->ok ? static_cast<int32_t>(qrcodegen_getSize(view->modules)) : 0;
+}
+
+bool qr_view_dark(const QrView* view, int32_t x, int32_t y)
+{
+    return view->ok && qrcodegen_getModule(view->modules, x, y);
+}

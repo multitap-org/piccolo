@@ -111,13 +111,12 @@ constexpr uint64_t CONTINUE_SAVE_GRACE_SECONDS = 30;
 // What the card offers.
 enum class ContinueKind
 {
-    none,              // no card
-    resume,            // RESUME
-    start,             // RESTART only (nothing to resume)
-    start_or_resume,   // RESTART first, RESUME second (the save file is newer)
+    none,     // no card
+    resume,   // RESUME first, RESTART second
+    start,    // START only (nothing to resume)
 };
 
-// Why it says RESTART alone (the card's line).
+// Why it says START alone, or RESUME must be held (the card's line).
 enum class ContinueReason
 {
     none,
@@ -125,7 +124,8 @@ enum class ContinueReason
     incomplete,       // its states are incomplete
     off,              // SAVE STATE ON EXIT is off
     state_missing,    // the auto state was deleted since
-    newer_save,       // the save file is newer than the auto state
+    no_record,        // no record of this game (only in RECENT)
+    newer_save,       // the save file is newer than the auto state (RESUME, held)
 };
 
 struct ContinueChoice

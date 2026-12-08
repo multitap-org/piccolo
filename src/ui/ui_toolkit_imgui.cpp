@@ -5,17 +5,27 @@
 #include <string>
 
 #include "imgui.h"
+#include "imgui_internal.h"   // ConfigNavEnableTabbing
 
+#include "hd_font_imgui.h"
 #include "pixel_font_imgui.h"
 #include "retro_ui.h"
-#include "touch_ui.h"   // touch_ui_scale_for
+#include "touch_ui.h"   // touch_ui_scale_with_offset
 
 static std::string g_layout_file;   // ImGui keeps a pointer to it
 
 RetroUiFont* ui_toolkit_start()
 {
+    // Tab is the keyboard's RESET (Andrés, 2026-12-04): ImGui's own Tab
+    // (focus to the next field) is off.
+    ImGui::GetCurrentContext()->ConfigNavEnableTabbing = false;
     retro_ui_start_text_shadows();   // the theme's text shadows, added to what ImGui is about to draw
     return pixel_font_imgui_add();
+}
+
+void ui_toolkit_add_hd_font()
+{
+    retro_ui_set_hd_font(hd_font_imgui_add());
 }
 
 void ui_toolkit_set_layout_file(const char* path)
@@ -34,14 +44,24 @@ void ui_toolkit_set_scale(int32_t scale)
     retro_ui_set_text_shadow_scale(scale);
 }
 
+void ui_toolkit_set_help_text_smaller(bool smaller)
+{
+    retro_ui_set_help_text_smaller(smaller);
+}
+
 int32_t ui_toolkit_scale_for_screen(float width, float height)
 {
     return retro_ui_scale_for_window(width, height);
 }
 
-int32_t ui_toolkit_scale_for_phone(float width, float height)
+int32_t ui_toolkit_scale_with_offset(int32_t automatic, int32_t offset)
 {
-    return touch_ui_scale_for(width, height);
+    return retro_ui_scale_with_offset(automatic, offset);
+}
+
+int32_t ui_toolkit_scale_for_phone(float width, float height, int32_t offset)
+{
+    return touch_ui_scale_with_offset(width, height, offset);
 }
 
 void ui_toolkit_set_phone(bool on)
@@ -92,6 +112,28 @@ bool ui_toolkit_has_popup()
 bool ui_toolkit_wants_text()
 {
     return ImGui::GetIO().WantTextInput;
+}
+
+void ui_toolkit_set_console(bool on)
+{
+    retro_ui_set_console(on);
+}
+
+bool ui_toolkit_console()
+{
+    return retro_ui_console();
+}
+
+bool ui_toolkit_mouse_used()
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    return io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f || io.MouseWheel != 0.0f ||
+           ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+}
+
+void ui_toolkit_set_help_bar(bool on)
+{
+    retro_ui_set_help_bar(on);
 }
 
 void ui_toolkit_nav_key(UiNavKey key, bool down)

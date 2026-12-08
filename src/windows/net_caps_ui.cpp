@@ -123,7 +123,7 @@ NetCaps net_caps_ui_unsigned(NetCapsUnsignedAsk* ask, const Localization* string
     question.no = piccolo_text(strings, Str::unsigned_cancel);
     question.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
     // The theme's red twin, for this question only (Andrés: a red hue that
-    // matches the theme). Escape (B on a gamepad) answers CANCEL.
+    // matches the theme). Escape (a pad's CANCEL) answers CANCEL.
     RetroUiPalette red;
     retro_ui_danger_palette(retro_ui_palette(), &red);
     retro_ui_push_palette(&red);

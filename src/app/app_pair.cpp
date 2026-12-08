@@ -26,7 +26,8 @@
 // itself while open (pair_window.h).
 void pair_update(App* app)
 {
-    if (net_share_link_started(&app->share.link) && app->share.pair_window.open && !app->share.file_manager_window.open)
+    if (net_share_link_started(&app->share.link) && (app->share.pair_window.open || app->share.pair_window.panel || quick_menu_pairing_up(&app->modes.quick_menu)) &&
+        !app->share.file_manager_window.open)
     {
         net_share_link_status(&app->share.link, &app->share.status);
     }
@@ -74,7 +75,7 @@ void pair_expire(App* app)
 // player is in the game with no window over it (pair_window.h).
 bool pair_request_in_game(const App* app)
 {
-    return game_has_keyboard(app) && !app->share.pair_window.open && !app->guest.guest_window.open;
+    return game_has_keyboard(app);
 }
 
 // START held on any controller, for the pairing request's card: REMAP on a

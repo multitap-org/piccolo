@@ -49,8 +49,13 @@ static void build_layout(std::vector<LayoutRow>* rows)
     add_row(rows, Str::tab_general, none, text_id(Str::section_rewind), PICCOLO_REWIND_SNAPSHOT_FREQUENCY);
     add_row(rows, Str::tab_general, none, text_id(Str::section_rewind), PICCOLO_REWIND_MEMORY);
 
+    add_row(rows, Str::tab_interface, none, none, PICCOLO_INTERFACE_SIZE);
+    add_row(rows, Str::tab_interface, none, none, PICCOLO_HELP_TEXT_SIZE);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_MENU_BOXES);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_SHADOWS);
+    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_HD_FONT);
+    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_CORNER_RADIUS);
+    add_row(rows, Str::tab_interface, none, none, PICCOLO_BUTTON_GUIDE);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_THEME_CURSOR);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_BACKGROUND_TRANSPARENCY);
     for (uint32_t i = 0; i < piccolo_settings_ui_color_count(); i++)
@@ -72,6 +77,7 @@ static void build_layout(std::vector<LayoutRow>* rows)
     add_row(rows, Str::tab_video, picture, none, PICCOLO_VIDEO_FILTER);
     add_row(rows, Str::tab_video, picture, none, PICCOLO_VIDEO_POSITION);
     uint32_t crop = text_id(Str::crop_summary);   // IMAGE SETTINGS' crop
+    add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_GEOMETRY);
     add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_TOP);
     add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_BOTTOM);
     add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_LEFT);

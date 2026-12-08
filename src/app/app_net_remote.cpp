@@ -206,19 +206,19 @@ static void net_do_action(App* app, uint32_t peer, const std::string* key, bool 
     }
     if (*key == "save_state")
     {
-        save_state_from(app, true);
+        save_state_from(app);
     }
     else if (*key == "load_state")
     {
-        load_state_from(app, true);
+        load_state_from(app);
     }
     else if (*key == "undo_save_state")
     {
-        undo_save_from(app, true);
+        undo_save_from(app);
     }
     else if (*key == "undo_load_state")
     {
-        undo_load_from(app, true);
+        undo_load_from(app);
     }
     else if (*key == "slot_next" || *key == "slot_previous")
     {

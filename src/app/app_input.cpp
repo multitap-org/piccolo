@@ -18,8 +18,8 @@
 #include "core_session.h"
 #include "debug_preview.h"
 #include "dvr_widget.h"
+#include "file_picker.h"
 #include "input_devices.h"
-#include "input_hold.h"   // INPUT_LONG_PRESS_MS
 #include "libretro_input.h"
 #include "net_access.h"
 #include "net_host.h"
@@ -27,12 +27,15 @@
 #include "pair_window.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "piccolo_window.h"
+#include "settings_ui.h"
 #include "settings.h"
 #include "text_input.h"
 #include "ui_mode.h"
 #include "web_pad.h"
 
 #include "app_continue.h"
+#include "app_debug.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_menus.h"
@@ -46,73 +49,132 @@
 
 // --- Hotkeys ----------------------------------------------------------------
 
+// REWIND, held: the game rewinds; let go, it plays on from there, or the DVR
+// shows if nothing was rewound. Another hotkey meanwhile lets go of it first
+// (it acts on the game the player sees).
+static void handle_rewind(App* app, const InputFrame* frame)
+{
+    bool other = false;
+    for (uint32_t a = static_cast<uint32_t>(InputAction::hotkey_enable) + 1; a < INPUT_ACTION_COUNT; a++)
+    {
+        InputAction action = static_cast<InputAction>(a);
+        other = other || (frame->pressed[a] && action != InputAction::hotkey_rewind && action != InputAction::hotkey_fast_forward);
+    }
+    bool held = frame->held[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app) && !other;
+    uint64_t played_from_ms = 0;
+    DvrRewind done = dvr_widget_rewind(&app->game.dvr, &app->game.rewind, held, SDL_GetTicks(), &played_from_ms);
+    if (done == DvrRewind::played_on)
+    {
+        app->game.played_from_ms = played_from_ms;
+    }
+    else if (done == DvrRewind::show_dvr && game_has_keyboard(app) && !other)
+    {
+        app_open_widget(app, UiLayer::dvr);
+    }
+}
+
+// VOLUME UP / DOWN (hotkeys: = and - on a keyboard, no gamepad button): piccolo's own volume
+// a step (10) up or down, where it's set (this game's, this core's or the
+// global one); up from MUTE lets the sound back. The VOLUME widget shows it
+// (at either end too).
+static void step_volume(App* app, int32_t direction)
+{
+    SettingLayer layer = SettingLayer::global;
+    settings_get(&app->settings, PICCOLO_AUDIO_VOLUME, &layer);
+    if (layer == SettingLayer::defaults)
+    {
+        layer = SettingLayer::global;
+    }
+    int32_t volume = settings_get_int(&app->settings, PICCOLO_AUDIO_VOLUME) + 10 * direction;
+    volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
+    bool changed = settings_set_int(&app->settings, layer, PICCOLO_AUDIO_VOLUME, volume);
+    if (direction > 0 && settings_get_bool(&app->settings, PICCOLO_AUDIO_MUTE))
+    {
+        changed = settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_AUDIO_MUTE, false) || changed;
+    }
+    if (changed)
+    {
+        save_settings(app);
+    }
+    level_widget_show(&app->picture.levels, LevelKind::volume, SDL_GetTicks());
+}
+
+// ZOOM IN / OUT / AUTO (hotkeys, nothing bound by default): INTERFACE > UI
+// SIZE a step bigger, a step smaller (-5..+2), back to AUTO (0, direction
+// 0). The ZOOM widget shows it (at either end too). The phone / TV pages
+// too (a step that wouldn't fit there stops at the last that does). Steps
+// giving the size of one nearer AUTO (the clamp's repeats) are skipped.
+static void step_zoom(App* app, int32_t direction)
+{
+    int32_t offset = direction == 0 ? 0 : ui_size_step(&app->ui_size_labels, piccolo_settings_ui_size_offset(&app->settings), direction);
+    if (piccolo_settings_set_ui_size_offset(&app->settings, offset))
+    {
+        save_settings(app);
+    }
+    level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());
+}
+
 // The hotkeys of this frame (input_bindings: the keyboard's F1 / F2 / F3 /
 // F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
 // without Shift in MAIN MENU).
+static void guide_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out);
+
 static void app_handle_hotkeys(App* app, const InputFrame* frame)
 {
+    handle_rewind(app, frame);
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_menu)])
     {
-        if (app->ui.mode == UiMode::main_menu)
-        {
-            ui_do_back(app);   // its top window, then the game
-        }
-        else
-        {
-            app_enter_main_menu(app);
-        }
+        app_toggle_main_menu(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_quick_menu)])
     {
-        if (quick_menu_up(app))
-        {
-            app_enter_game(app);
-        }
-        else if (game_running(app))
-        {
-            app_open_quick_menu(app);
-        }
+        app_toggle_widget(app, UiLayer::quick_menu);
     }
-    // DEVICES: the same hotkey closes it; from any mode it replaces what's up.
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_ports)])
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_ports)] && app->input_state.ports_widget.port_count > 0)
     {
-        if (app->ui.mode == UiMode::widget && app->ui.widget == UiWidget::ports)
-        {
-            app_enter_game(app);
-        }
-        else if (game_running(app) && app->input_state.ports_widget.port_count > 0)
-        {
-            app_open_widget(app, UiWidget::ports);
-        }
+        app_toggle_widget(app, UiLayer::ports);
     }
-    // The DVR: a window widget (it replaces what's up); the same hotkey goes
-    // back to now.
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_dvr)])
+    // The DVR. The hotkey only opens
+    // it: the ways out are the DVR's own, held (Andrés, 2026-12-02).
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_dvr)] && game_running(app))
     {
-        if (app->ui.mode == UiMode::widget && app->ui.widget == UiWidget::dvr)
-        {
-            app_enter_game(app);
-        }
-        else if (game_running(app))
-        {
-            app_open_widget(app, UiWidget::dvr);
-        }
+        app_open_widget(app, UiLayer::dvr);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_save_state)])
     {
-        save_state_from(app, true);
+        save_state_from(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_load_state)])
     {
-        load_state_from(app, true);
+        load_state_from(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_save_state)])
     {
-        undo_save_from(app, true);
+        undo_save_from(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_load_state)])
     {
-        undo_load_from(app, true);
+        undo_load_from(app);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_volume_up)])
+    {
+        step_volume(app, 1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_volume_down)])
+    {
+        step_volume(app, -1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_in)])
+    {
+        step_zoom(app, 1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_out)])
+    {
+        step_zoom(app, -1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_auto)])
+    {
+        step_zoom(app, 0);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_screenshot)])
     {
@@ -133,6 +195,8 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
 
 // --- Gamepads in the UI -----------------------------------------------------
 
+static bool drives_ui(const App* app, int32_t controller);
+
 static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, bool ui_up)
 {
     const InputFrame* frame = source_frame;
@@ -146,10 +210,9 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
             app->input_state.ui_keys_down[i] = down;
         }
     }
-    // BACK (RetroPad B): a tap closes an open list or popup, or backs out of
-    // a view inside a window; a window closes only when BACK, or SELECT by
-    // itself, is held INPUT_LONG_PRESS_MS (a tap must not close a window by
-    // accident).
+    // CANCEL (ui_back; the east face button, RetroPad A), the one rule
+    // (ui_mode.h): a tap closes an open list, else goes up a page in what is on
+    // top; held (or SELECT by itself), HOLD TO CLOSE WINDOW, it closes what is on top.
     uint32_t back = static_cast<uint32_t>(InputAction::ui_back);
     bool back_down = ui_up && frame->gamepad_held[back];
     bool hold_down = ui_up && (back_down || frame->gamepad_enable_alone);
@@ -160,10 +223,12 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         {
             ui_toolkit_nav_key(UiNavKey::back, true);   // a list or popup closes first
             ui_toolkit_nav_key(UiNavKey::back, false);
+            app->input_state.ui_back_since_ms = now;
+            app->input_state.ui_back_done = true;   // that was this press's: held, nothing else closes
         }
-        else if (ui_top_window(&app->ui) == UiWindow::core_config && core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture))
+        else
         {
-            core_config_window_close_sub_view(&app->modes.core_config);   // a view inside a window: back out of it
+            ui_top_page_up(app);
         }
     }
     if (!hold_down)
@@ -175,34 +240,109 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     {
         app->input_state.ui_back_since_ms = now;
     }
-    else if (!app->input_state.ui_back_done && now - app->input_state.ui_back_since_ms >= INPUT_LONG_PRESS_MS)
+    else if (!app->input_state.ui_back_done && now - app->input_state.ui_back_since_ms >= piccolo_settings_close_ms(&app->settings))
     {
         app->input_state.ui_back_done = true;   // once per hold
-        ui_do_back(app);
+        ui_hold_back(app);
     }
     app->input_state.ui_back_down = back_down;
 
-    // FILE MANAGER on top: Y on a gamepad (OPEN MENU's button, which does
-    // nothing over a window) marks the entry with the focus (Andrés,
-    // 2026-12-01: pad-mark). The keyboard's F10 stays the menu bar's.
-    if (ui_up && ui_top_window(&app->ui) == UiWindow::share &&
-        frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)] &&
-        !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
+    // RESET and ALTERNATE (input_bindings.h; Andrés, 2026-12-04), from any
+    // controller in the interface; the keyboard's not while text is typed (its
+    // keys are the text's then). RESET: a tap resets the focused row, held it's
+    // RESET ALL. ALTERNATE: the screen's secondary action.
+    bool typing = ui_toolkit_wants_text();
+    uint32_t reset_index = static_cast<uint32_t>(InputAction::ui_reset);
+    uint32_t alternate_index = static_cast<uint32_t>(InputAction::ui_alternate);
+    bool reset_down = ui_up && (frame->gamepad_held[reset_index] || (!typing && frame->held[reset_index]));
+    InputTapHoldEvent reset_event =
+        input_tap_hold_update(&app->input_state.ui_reset_button, reset_down, now, INPUT_LONG_PRESS_MS);
+    bool reset_tap = reset_event == InputTapHoldEvent::tap;
+    bool reset_all = reset_event == InputTapHoldEvent::hold;
+    bool alternate_pressed = ui_up && frame->pressed[alternate_index] && (!typing || !frame->keyboard_pressed[alternate_index]);
+    bool alternate_held = ui_up && (frame->gamepad_held[alternate_index] || (!typing && frame->held[alternate_index]));
+    app->input_state.ui_reset_tap = reset_tap;
+    app->input_state.ui_reset_all = reset_all;
+    app->input_state.ui_alternate_pressed = alternate_pressed;
+    app->input_state.ui_alternate_held = alternate_held;
+
+    // FILE MANAGER on top (Andrés, 2026-12-04): ALTERNATE opens ACTIONS; RESET
+    // unmarks the side shown, held both sides.
+    bool share_up = ui_up && ui_top(&app->ui) == UiLayer::share && !ui_toolkit_has_popup();
+    if (share_up && alternate_pressed)
     {
-        app->share.pad_mark = true;
+        app->share.pad_alternate = true;
     }
-    // OPEN MENU (Y on a gamepad, START too on a RetroPad device): the menu
-    // bar's first menu, when the bar is up and nothing else is open on top of it.
-    // Not for the START that just joined a port.
-    bool bar_alone = app->ui.mode == UiMode::main_menu && app->ui.window_count == 0 &&
-                     !ui_toolkit_has_popup();
-    if (bar_alone && frame->joined_port == INPUT_NO_PORT && frame->pressed[static_cast<uint32_t>(InputAction::ui_open_menu)])
+    if (share_up && (reset_tap || reset_all))
+    {
+        ShareBrowser* browser = &app->share.browser;
+        bool remote = browser->focus_remote;
+        share_browser_select(browser, remote, -1, &app->share.folders);
+        if (reset_all)
+        {
+            share_browser_select(browser, !remote, -1, &app->share.folders);
+            share_browser_set_focus(browser, remote);
+        }
+    }
+    // IMAGE SETTINGS and PARAMETERS on top: ALTERNATE held shows the picture
+    // before the changes; RESET puts the focused row back, held all of them.
+    bool panel_up = ui_up && !ui_toolkit_has_popup();
+    bool image_up = panel_up && ui_top(&app->ui) == UiLayer::image_settings;
+    bool params_up = panel_up && ui_top(&app->ui) == UiLayer::shader_params;
+    AdjustPanel* image = &app->settings_state.settings_window.image;
+    AdjustPanel* params = &app->modes.params.panel;
+    image->pad_compare = image_up && alternate_held;
+    params->pad_compare = params_up && alternate_held;
+    image->pad_reset = image_up && reset_tap;
+    params->pad_reset = params_up && reset_tap;
+    image->pad_reset_all = image_up && reset_all;
+    params->pad_reset_all = params_up && reset_all;
+    // The remapper's menu (mockup v4): ALTERNATE is RESTART (no RESET ALL there, r2a054).
+    Remapper* remapper = &app->input_state.remapper;
+    bool remapper_menu = ui_up && ui_top(&app->ui) == UiLayer::remapper && remapper->page == RemapperPage::menu &&
+                         !ui_toolkit_has_popup();
+    if (remapper_menu && alternate_pressed)
+    {
+        remapper_restart(remapper, &app->input, now);
+    }
+    // QUICK MENU: RESET on its rows (PRESET: NONE), ALTERNATE on INVITE's link.
+    QuickMenu* quick = &app->modes.quick_menu;
+    bool quick_up = ui_up && quick_menu_up(app);
+    quick->reset_row = quick_up && reset_tap;
+    quick->reset_all = quick_up && reset_all;
+    quick->pad_alternate = quick_up && alternate_pressed;
+    // ...RESET named in PRESET's help as the pad that drives names it (none: the help names no button).
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    quick->reset_button[0] = '\0';
+    if (quick_up && guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
+    {
+        guide_name(app, static_cast<uint32_t>(guide->gamepad), InputAction::ui_reset, false, quick->reset_button);
+    }
+    // The windows' settings rows (SETTINGS, INPUT...): the same, in the window that has the focus.
+    // (The desktop's QUICK MENU window has such rows too: PICTURE's, CORE OPTIONS'.)
+    bool rows_up = ui_up && (!quick_up || quick->window) && !image_up && !params_up;
+    settings_ui_set_reset(rows_up && reset_tap, rows_up && reset_all);
+
+    // ALTERNATE on the desktop's menu bar: its first menu, when the bar is up
+    // and nothing else is open on top of it. Not for the START that just joined a port.
+    bool bar_alone = ui_top(&app->ui) == UiLayer::main_menu && !ui_toolkit_has_popup();
+    if (bar_alone && frame->joined_port == INPUT_NO_PORT && alternate_pressed && !app->phone_ui)
     {
         app->menus.open_first_menu = true;
     }
+    // ...on the phone's HOME it opens ☰ (as its button does).
+    MobileHome* home = &app->input_state.mobile_home;
+    if (bar_alone && app->phone_ui && !game_running(app) && !home->menu_open && frame->joined_port == INPUT_NO_PORT &&
+        alternate_pressed)
+    {
+        MobileHomeAction open = {};
+        open.open_menu = true;
+        mobile_home_apply(home, &open);
+    }
     // The CONTINUE card, while nothing covers it: the directions move its
-    // focus (buttons, the shelf's tiles or the list's rows), A / Enter presses
-    // the button or chooses the tile that has it.
+    // focus (buttons, the shelf's tiles or the list's rows), ACCEPT / Enter presses
+    // the button (RESUME over a newer save: held) or chooses the tile that has it.
     if (bar_alone && !app->phone_ui && frame->joined_port == INPUT_NO_PORT && !ui_toolkit_wants_text() &&
         continue_card_active(app) && app->continue_panel.preview != ContinuePreview::phone)
     {
@@ -223,7 +363,15 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         {
             continue_panel_key(panel, ContinueKey::right);
         }
-        if (frame->pressed[static_cast<uint32_t>(InputAction::ui_accept)])
+        uint32_t accept = static_cast<uint32_t>(InputAction::ui_accept);
+        bool holds = continue_panel_focused_holds(panel);
+        // (It starts with a press on it, not with a key held since before.)
+        bool held = holds && frame->held[accept] && (frame->pressed[accept] || panel->hold.since_ms != 0);
+        if (input_hold_update(&panel->hold, held, SDL_GetTicks(), INPUT_LONG_PRESS_MS))
+        {
+            continue_card_press(app, ContinueViewButton::resume);
+        }
+        if (frame->pressed[accept] && !holds)
         {
             if (panel->focus_tile >= 0)
             {
@@ -235,6 +383,10 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
             }
         }
     }
+    else
+    {
+        input_hold_reset(&app->continue_panel.hold);
+    }
 }
 
 // MAP CONTROLLER offered: once per session for a controller SDL doesn't
@@ -245,7 +397,11 @@ static void offer_mapping(App* app, const InputFrame* frame)
 {
     MapWindow* map = &app->input_state.map_window;
     uint64_t now = SDL_GetTicks();
-    if (!map_window_open_now(map))
+    // During a game, or with the remapper open, a controller's arrival opens
+    // nothing (Andrés, 2026-12-04: only the card); an unknown one is offered
+    // once the game is over.
+    bool may_offer = remapper_controller_event(&app->input_state.remapper, game_running(app), UINT32_MAX).may_open;
+    if (may_offer && !map_window_open_now(map))
     {
         for (size_t u = 0; u < app->input_state.input_sdl.unmapped.size(); u++)
         {
@@ -263,7 +419,7 @@ static void offer_mapping(App* app, const InputFrame* frame)
             }
         }
     }
-    if (!map_window_open_now(map) && frame->joined_controller >= 0)
+    if (may_offer && !map_window_open_now(map) && frame->joined_controller >= 0)
     {
         uint32_t device_id = app->input.controllers[static_cast<size_t>(frame->joined_controller)].device_id;
         const InputDevice* device = input_devices_find_const(&app->input.devices, device_id);
@@ -342,6 +498,382 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
     {
         SDL_SetWindowRelativeMouseMode(app->shell.window, grab);
         app->input_state.mouse_grabbed = grab;
+    }
+}
+
+constexpr int16_t  GUIDE_STICK = 8000;          // a stick past this is input
+constexpr uint64_t GUIDE_KEYBOARD_MS = 2000;    // a phone's keyboard is looked for this often
+
+// --- The button guide ---------------------------------------------------------
+
+// A gamepad that can drive the menus: connected and on port 1.
+static bool drives_ui(const App* app, int32_t controller)
+{
+    if (controller < 0 || static_cast<size_t>(controller) >= app->input.controllers.size())
+    {
+        return false;
+    }
+    const InputDevice* device =
+        input_devices_find_const(&app->input.devices, app->input.controllers[static_cast<size_t>(controller)].device_id);
+    return device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad && !device->game_only &&
+           input_controller_port(&app->input, static_cast<uint32_t>(controller)) == 0;
+}
+
+// Who drives the menus now (the line at the bottom, and the help bars).
+static void follow_ui_driver(App* app, const InputFrame* frame)
+{
+    ButtonGuide* guide = &app->input_state.button_guide;
+    ButtonGuideUse use;
+    use.gamepad = frame->ui_gamepad;
+    // A gamepad that just joined drives from now: the line names its buttons at once.
+    if (use.gamepad < 0 && frame->joined_controller >= 0 && drives_ui(app, frame->joined_controller))
+    {
+        use.gamepad = frame->joined_controller;
+    }
+    for (uint32_t a = 0; a < INPUT_ACTION_COUNT; a++)
+    {
+        use.keyboard = use.keyboard || frame->keyboard_pressed[a];
+    }
+    use.mouse = ui_toolkit_mouse_used();
+    use.gamepad_ok = drives_ui(app, guide->gamepad);
+    for (size_t c = 0; c < app->input.controllers.size() && use.gamepad_there < 0; c++)
+    {
+        use.gamepad_there = drives_ui(app, static_cast<int32_t>(c)) ? static_cast<int32_t>(c) : -1;
+    }
+    button_guide_follow(guide, &use);
+    bool nav = guide->driver == ButtonGuideDriver::gamepad || guide->driver == ButtonGuideDriver::keyboard;
+    // (MENU > DEBUG's pretend controller: as if it drove.)
+    if (app->debug.guide_preview != ButtonGuidePreview::none)
+    {
+        nav = app->debug.guide_preview != ButtonGuidePreview::mouse;
+    }
+    ui_toolkit_set_help_bar(nav);
+}
+
+// The keyboard's controller, or -1.
+static int32_t keyboard_controller(const App* app)
+{
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+        if (device != nullptr && device->kind == InputDeviceKind::keyboard)
+        {
+            return static_cast<int32_t>(c);
+        }
+    }
+    return -1;
+}
+
+static void guide_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out)
+{
+    input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, controller, action, out,
+                              BUTTON_GUIDE_NAME_MAX);
+    if (keyboard)
+    {
+        button_guide_short_key(out, BUTTON_GUIDE_NAME_MAX);
+    }
+}
+
+// A gamepad connected here, whether it joined or not (not the on-screen pad,
+// nor the network's, nor what only looks like one): its controller, or -1.
+static int32_t physical_gamepad(const App* app)
+{
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+        if (device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad && !device->game_only &&
+            !device->retropad && !input_devices_ignored(device))
+        {
+            return static_cast<int32_t>(c);
+        }
+    }
+    return -1;
+}
+
+// PRESS ENTER OR START TO PLAY's names. (His words where a control has none.)
+static void guide_play_names(const App* app, bool keyboard, int32_t gamepad, ButtonGuideBarState* state)
+{
+    int32_t keys = keyboard ? keyboard_controller(app) : -1;
+    if (keyboard)
+    {
+        if (keys >= 0)
+        {
+            guide_name(app, static_cast<uint32_t>(keys), InputAction::pad_start, true, state->play_keyboard);
+        }
+        if (state->play_keyboard[0] == '\0')
+        {
+            std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "ENTER");
+        }
+    }
+    if (gamepad >= 0)
+    {
+        guide_name(app, static_cast<uint32_t>(gamepad), InputAction::pad_start, false, state->play_gamepad);
+        if (state->play_gamepad[0] == '\0')
+        {
+            std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "START");
+        }
+    }
+}
+
+// What counts as input for the line: anything but the sticks' noise.
+static bool is_input(const SDL_Event* event)
+{
+    switch (event->type)
+    {
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_MOUSE_MOTION:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_WHEEL:
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+        return true;
+    case SDL_EVENT_JOYSTICK_HAT_MOTION:
+        return event->jhat.value != SDL_HAT_CENTERED;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        return event->gaxis.value > GUIDE_STICK || event->gaxis.value < -GUIDE_STICK;
+    default:
+        return false;
+    }
+}
+
+// The line for this frame, with a control that isn't touch. Over PORT MANAGER too (its close and REMAP held: the same
+// line on every platform), not over the DVR (its own hints) nor while a control is being read for a binding.
+static bool adjust_panel_up(const App* app)
+{
+    return ui_top(&app->ui) == UiLayer::image_settings || ui_top(&app->ui) == UiLayer::shader_params ||
+           debug_preview_shows_panel(&app->debug.debug_previews);
+}
+
+RemapperDriver app_remapper_driver(const App* app, uint32_t* controller)
+{
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    const Remapper* remapper = &app->input_state.remapper;
+    *controller = remapper->controller;
+    int32_t driving = -1;
+    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
+    {
+        driving = guide->gamepad;
+    }
+    else if (guide->driver == ButtonGuideDriver::keyboard)
+    {
+        driving = keyboard_controller(app);
+    }
+    if (driving < 0)
+    {
+        return RemapperDriver::pointer;
+    }
+    *controller = static_cast<uint32_t>(driving);
+    return *controller == remapper->controller ? RemapperDriver::remapped : RemapperDriver::keys;
+}
+
+void button_guide_fill(const App* app, ButtonGuideBarState* state)
+{
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    UiLayer top = ui_top(&app->ui);
+    bool menu = top != UiLayer::none && top != UiLayer::dvr;
+    state->strings = &app->strings;
+    state->driver = guide->driver;
+    state->retropad = false;
+    state->note[0] = '\0';
+    state->note_ring = -1.0f;
+    bool preview = app->debug.guide_preview != ButtonGuidePreview::none;
+    int32_t pad = physical_gamepad(app);
+    bool keyboard_there = !app->phone_ui || app->input_state.keyboard_there;
+    // MAP CONTROLLER taking inputs (its grab): the line still shows (Andrés,
+    // 2026-12-04: it was empty), its own way (ButtonGuidePlace::mapping).
+    bool mapping = top == UiLayer::map_controller && grab_now(app) == UiGrab::mapping;
+    // The remapper's REMAP ALL listening (its grab): the line shows too.
+    const Remapper* remapper = &app->input_state.remapper;
+    bool remapping = top == UiLayer::remapper && remap_wizard_listening(&remapper->wizard);
+    bool there = preview || button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
+    state->shown = menu && there && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
+                   (grab_now(app) == UiGrab::none || mapping || remapping) && !app->input_state.onscreen_pad.editor.active;
+    // (The phone UI, and IMAGE SETTINGS or PARAMETERS on any, keep its place while a control is read: nothing moves.)
+    state->strip = menu && there && (app->phone_ui || adjust_panel_up(app)) && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
+                   !app->input_state.onscreen_pad.editor.active;
+    int32_t shown_pad = guide->gamepad;
+    if (app->phone_ui && (guide->driver == ButtonGuideDriver::mouse || guide->driver == ButtonGuideDriver::none))
+    {
+        // A finger has no line of its own: the pad that can drive, else the keyboard.
+        shown_pad = -1;
+        for (size_t c = 0; c < app->input.controllers.size() && shown_pad < 0; c++)
+        {
+            shown_pad = drives_ui(app, static_cast<int32_t>(c)) ? static_cast<int32_t>(c) : -1;
+        }
+        state->driver = shown_pad >= 0   ? ButtonGuideDriver::gamepad
+                        : keyboard_there ? ButtonGuideDriver::keyboard
+                                         : ButtonGuideDriver::none;
+    }
+    if (pad < 0 && state->driver == ButtonGuideDriver::gamepad && shown_pad >= 0)
+    {
+        pad = shown_pad;   // a pad that drives the menus counts too, whatever it looks like
+    }
+    state->play = button_guide_play(SDL_GetTicks(), app->input_state.last_input_ms, game_running(app), keyboard_there || pad >= 0,
+                                    !app->input_state.someone_joined);
+    if (state->play)
+    {
+        guide_play_names(app, keyboard_there, pad, state);
+    }
+    debug_guide_preview(app, state);
+    if (!state->shown)
+    {
+        return;
+    }
+    if (mapping)
+    {
+        // A pad's presses are the mapping's answers: only what to do.
+        state->place = ButtonGuidePlace::mapping;
+        std::snprintf(state->note, sizeof(state->note), "%s", piccolo_text(&app->strings, Str::guide_map_note));
+    }
+    else if (top == UiLayer::remapper && remapper->page == RemapperPage::wizard)
+    {
+        // REMAP ALL: INTRO's keys; a step's, or only SKIPPING IN 3 when the
+        // pad being remapped drives (or a finger / the mouse: no buttons there).
+        if (remapper->wizard.stage == RemapWizardStage::intro)
+        {
+            state->place = ButtonGuidePlace::remapper_intro;
+        }
+        else
+        {
+            uint32_t namer = 0;
+            RemapperDriver driver = app_remapper_driver(app, &namer);
+            state->place = ButtonGuidePlace::remapper_step;
+            state->facts.remapped = driver != RemapperDriver::keys;
+            std::snprintf(state->note, sizeof(state->note), piccolo_text(&app->strings, Str::remapper_skipping_in),
+                          static_cast<unsigned>(remap_wizard_seconds_left(&remapper->wizard, &app->input, SDL_GetTicks())));
+            state->note_ring = remap_wizard_skip_progress(&remapper->wizard, &app->input, SDL_GetTicks());
+        }
+    }
+    else if (top == UiLayer::remapper && remapper->page == RemapperPage::menu && !ui_toolkit_has_popup())
+    {
+        state->place = ButtonGuidePlace::remapper_menu;
+    }
+    else if (ui_toolkit_has_popup())
+    {
+        state->place = ButtonGuidePlace::list_open;
+    }
+    else if (quick_menu_up(app) || debug_preview_shows_quick(&app->debug.debug_previews))
+    {
+        state->place = ButtonGuidePlace::quick_menu;
+    }
+    else if (top == UiLayer::ports)
+    {
+        state->place = ButtonGuidePlace::ports;
+        state->facts.remap = game_running(app);   // the remapper's wizard needs a game
+        // MULTIPORT: Y on the pick (LINK held, a tap to its next copy).
+        const PortsView* ports_view = &app->input_state.ports_widget.view;
+        int32_t pick_port = 0;
+        if (ports_view_picked_column(ports_view, &pick_port) && pick_port >= 0 && !ports_view->done_focus)
+        {
+            for (const PortsViewChip& chip : ports_view->ports[pick_port].chips)
+            {
+                if (chip.key == ports_view->picked && !chip.gone)
+                {
+                    state->facts.link = true;
+                    state->facts.adds = chip.adds;
+                    state->facts.linked = chip.linked;
+                }
+            }
+        }
+        // A finger or the mouse: where to tap (r2a046).
+        bool picked = app->input_state.ports_widget.view.has_pick;
+        std::snprintf(state->note, sizeof(state->note), "%s",
+                      piccolo_text(&app->strings, picked ? Str::ports_tap_new_port : Str::ports_tap_device));
+    }
+    else if (adjust_panel_up(app))
+    {
+        const AdjustPanel* panel = adjust_panel_shown(app);
+        state->place = ButtonGuidePlace::adjust_panel;
+        state->facts.original = true;   // ALTERNATE held compares
+        state->facts.defaults = !adjust_panel_is_image(app);
+        state->facts.reset_all = panel->reset_focused;
+    }
+    else if (top == UiLayer::main_menu)
+    {
+        // (The phone's ☰ is a window with pages: a tap goes up one, held it closes.)
+        bool sidebar = app->phone_ui && (game_running(app) || app->input_state.mobile_home.menu_open);
+        state->place = sidebar              ? ButtonGuidePlace::window
+                       : game_running(app) ? ButtonGuidePlace::menu_bar_game
+                                           : ButtonGuidePlace::menu_bar;
+    }
+    // ALTERNATE, named where it does something (Andrés, 2026-12-04): the desktop's
+    // menu bar, the phone's ☰ from HOME, SHARE's mark.
+    bool bar = state->place == ButtonGuidePlace::menu_bar || state->place == ButtonGuidePlace::menu_bar_game;
+    if (bar && top == UiLayer::main_menu)
+    {
+        state->facts.alternate = true;
+        state->facts.alternate_word = ButtonGuideWord::menu;
+    }
+    else if (top == UiLayer::share && state->place == ButtonGuidePlace::window)
+    {
+        state->facts.alternate = true;
+        state->facts.alternate_word = ButtonGuideWord::actions;
+    }
+    state->facts.home = app->phone_ui;
+    state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;
+    state->facts.no_shader = state->place == ButtonGuidePlace::quick_menu && quick_menu_up(app) &&
+                             app->modes.quick_menu.preset_focused;
+    state->facts.page_up = ui_top_has_page(app);
+    state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
+    state->facts.tabs = ui_top_has_tabs(app) || (top == UiLayer::share && app->share.file_manager_window.one_list);
+    state->facts.over = app->ui.count > 1;
+    // PORT MANAGER reads its own CANCEL hold (ports_widget_board_update).
+    uint64_t back_since_ms = top == UiLayer::ports ? app->input_state.ports_widget.back_since_ms : app->input_state.ui_back_since_ms;
+    if (top == UiLayer::ports && back_since_ms != 0)
+    {
+        uint64_t close_ms = piccolo_settings_close_ms(&app->settings);
+        state->held = static_cast<float>(SDL_GetTicks() - back_since_ms) / static_cast<float>(close_ms);
+        state->held = state->held < 0.01f ? 0.01f : state->held > 1.0f ? 1.0f : state->held;
+    }
+    else if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)
+    {
+        uint64_t close_ms = piccolo_settings_close_ms(&app->settings);   // HOLD TO CLOSE WINDOW, as drive_ui_with_gamepads
+        state->held = static_cast<float>(SDL_GetTicks() - app->input_state.ui_back_since_ms) / static_cast<float>(close_ms);
+        state->held = state->held < 0.01f ? 0.01f : state->held > 1.0f ? 1.0f : state->held;
+    }
+    // PORT MANAGER: REMAP's button (START) held, its own ring (not BACK's).
+    state->remap_held = 0.0f;
+    if (top == UiLayer::ports)
+    {
+        const std::vector<InputHold>* holds = &app->input_state.ports_widget.remap_holds;
+        for (size_t c = 0; c < holds->size(); c++)
+        {
+            const InputHold* hold = &(*holds)[c];
+            if (hold->since_ms != 0 && !hold->fired)
+            {
+                float done = static_cast<float>(SDL_GetTicks() - hold->since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
+                done = done < 0.01f ? 0.01f : (done > 1.0f ? 1.0f : done);
+                state->remap_held = done > state->remap_held ? done : state->remap_held;
+            }
+        }
+    }
+    bool keyboard = state->driver == ButtonGuideDriver::keyboard;
+    int32_t controller = keyboard ? keyboard_controller(app) : shown_pad;
+    if (app->debug.guide_preview != ButtonGuidePreview::none || controller < 0 || state->driver == ButtonGuideDriver::mouse ||
+        static_cast<size_t>(controller) >= app->input.controllers.size())
+    {
+        return;
+    }
+    uint32_t index = static_cast<uint32_t>(controller);
+    state->retropad = !keyboard && input_window_retropad_names(&app->input, &app->input_state.input_sdl, &app->files.layouts, index);
+    guide_name(app, index, InputAction::ui_accept, keyboard, state->names.accept);
+    guide_name(app, index, InputAction::ui_back, keyboard, state->names.back);
+    guide_name(app, index, InputAction::ui_page_left, keyboard, state->names.page_left);
+    guide_name(app, index, InputAction::ui_page_right, keyboard, state->names.page_right);
+    guide_name(app, index, InputAction::ui_alternate, keyboard, state->names.original);
+    guide_name(app, index, InputAction::ui_reset, keyboard, state->names.reset);
+    guide_name(app, index, InputAction::hotkey_remap, keyboard, state->names.remap);
+    // The face buttons' colors (r2a074): a gamepad's A / B / X / Y.
+    if (!keyboard)
+    {
+        const ButtonGuideFace faces[5] = {ButtonGuideFace::none, ButtonGuideFace::a, ButtonGuideFace::b, ButtonGuideFace::x,
+                                          ButtonGuideFace::y};
+        state->names.accept_face = faces[input_window_action_face(&app->input, index, InputAction::ui_accept)];
+        state->names.back_face = faces[input_window_action_face(&app->input, index, InputAction::ui_back)];
+        state->names.original_face = faces[input_window_action_face(&app->input, index, InputAction::ui_alternate)];
+        state->names.reset_face = faces[input_window_action_face(&app->input, index, InputAction::ui_reset)];
     }
 }
 
@@ -453,6 +985,61 @@ const InputLayout* auto_layout(const App* app)
     return input_layouts_for_extension(&app->files.layouts, extension.c_str());
 }
 
+// --- GAME FOCUS (the keyboard's) ---------------------------------------------
+
+// The core asks for a keyboard: its keyboard callback, or a keyboard on a port.
+static bool core_wants_keyboard(const App* app)
+{
+    const LibretroHost* host = app->session.host;
+    if (host->keyboard_callback != nullptr)
+    {
+        return true;
+    }
+    for (unsigned port = 0; port < LIBRETRO_MAX_PORTS; port++)
+    {
+        if ((host->port_devices[port] & RETRO_DEVICE_MASK) == RETRO_DEVICE_KEYBOARD)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void set_game_focus(App* app, bool on)
+{
+    if (app->input_state.game_focus == on)
+    {
+        return;
+    }
+    app->input_state.game_focus = on;
+    set_status(app, piccolo_text(&app->strings, on ? Str::status_game_focus_on : Str::status_game_focus_off));
+}
+
+// On by itself as the core starts asking for a keyboard, off as it stops;
+// off without a word when the game closes.
+static void follow_game_focus(App* app)
+{
+    AppInputState* state = &app->input_state;
+    if (!game_running(app))
+    {
+        state->game_focus = false;
+        state->game_focus_wanted = false;
+        return;
+    }
+    bool wanted = core_wants_keyboard(app);
+    if (wanted != state->game_focus_wanted)
+    {
+        state->game_focus_wanted = wanted;
+        set_game_focus(app, wanted);
+    }
+}
+
+// GAME FOCUS is on and the game has the keyboard: every key is the game's.
+static bool game_focus_now(const App* app)
+{
+    return app->input_state.game_focus && game_has_keyboard(app);
+}
+
 // Once per loop, after the events: what the controllers say (ports,
 // hotkeys), handed to the core session before it runs frames.
 void app_update_input(App* app)
@@ -464,13 +1051,14 @@ void app_update_input(App* app)
         ui_game_stopped(&app->ui);
     }
     ui_sync_windows(app);
-    ui_follow_widgets(app);
     ui_follow_grabs(app);
     app->ui_derived = app_derive(app);
     bool ui_up = app->ui_derived.interface_layer;
     piccolo_settings_input(&app->settings, &app->input.settings);   // SETTINGS > INPUT, per core / game too
     app->input.settings.ui_active = ui_up;   // the INTERFACE layer: the core gets no input
     app->input.settings.keyboard_hotkeys_free = app->ui_derived.keyboard_hotkeys_free;   // MAIN MENU: no Shift
+    follow_game_focus(app);
+    app->input.settings.keyboard_game_focus = game_focus_now(app);
     text_input_set_osk(&app->shell.text_input, piccolo_settings_osk(&app->settings) ? TextInputOsk::on : TextInputOsk::off);
     // The core and the device on each port: a controller's bindings for them.
     app->input.core_name = game_running(app) ? app->game.core_name : "";
@@ -486,8 +1074,26 @@ void app_update_input(App* app)
     bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !web_pad_active();
     onscreen_pad_update(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->input, onscreen_on, show,
                         app->ui_derived.overlay_active);
+    // MAP CONTROLLER holds one controller: the others drive its buttons.
+    app->input.suspended_device = 0;
+    for (size_t d = 0; app->input.suspended_one && d < app->input.devices.devices.size(); d++)
+    {
+        uint32_t id = app->input.devices.devices[d].id;
+        uint32_t joystick = input_sdl_joystick_of(&app->input_state.input_sdl, id);
+        if (joystick != 0 && joystick == app->input_state.map_window.joystick_id)
+        {
+            app->input.suspended_device = id;
+        }
+    }
     InputFrame frame = {};
     input_update(&app->input, SDL_GetTicks(), &frame);
+    if (rewind_measuring(app))
+    {
+        frame = InputFrame{};   // MEASURE AGAIN: no input is taken
+    }
+    follow_ui_driver(app, &frame);
+    // A join by START: the keyboard, the mouse and the touch pad sit on port 1 from the start without one.
+    app->input_state.someone_joined = app->input_state.someone_joined || frame.joined_port != INPUT_NO_PORT;
     offer_mapping(app, &frame);
     update_cursors(app, &frame, ui_up);
     if (frame.profiles_changed && !app->files.input_config_path.empty())
@@ -513,37 +1119,84 @@ void app_update_input(App* app)
         // does it pause (the setting) and CONTROLS (the ports' board) open,
         // where a controller joins again (Andrés, testing round 3; no message).
         // (ui_derive's CONTROLLERS cause; it lifts by itself when one is back.)
+        // During a game only the card (Andrés, 2026-12-04): PORT MANAGER no
+        // longer opens by itself; the pause (the setting) stays.
+        RemapperEventRule rule = remapper_controller_event(&app->input_state.remapper, game_running(app),
+                                                           static_cast<uint32_t>(frame.left_controller));
         if (game_running(app) && settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT) &&
             app->game.played_with_gamepad && !gamepad_on_a_port(app))
         {
             SDL_Log("Paused: the last gamepad playing went away");
-            if (app->ui.mode == UiMode::game && app->input_state.ports_widget.port_count > 0)
+            if (rule.may_open && ui_top(&app->ui) == UiLayer::none && app->input_state.ports_widget.port_count > 0)
             {
-                app_open_widget(app, UiWidget::ports);
+                app_open_widget(app, UiLayer::ports);
             }
         }
     }
     follow_what_plays(app);
     // The ports' tabs and DEVICES: its moves first (each controller reads
     // its own buttons), then who is where.
-    bool board_was_open = app->input_state.ports_widget.open;
-    ports_widget_board_update(&app->input_state.ports_widget, &app->input);
+    bool board_was_open = ui_top(&app->ui) == UiLayer::ports;
+    if (board_was_open)
+    {
+        ports_widget_board_update(&app->input_state.ports_widget, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
+    }
     // Without a game, the PORTS setting's: a pad joining at the menu (START)
     // makes the tabs rise too, as in a game (Andrés: that's what shows a join).
     uint32_t shown_ports = game_running(app) ? piccolo_settings_ports(&app->settings, app->session.host->input_info.port_count)
                                              : piccolo_settings_ports(&app->settings, 0);
-    ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, SDL_GetTicks());
+    // (While the remapper is open, other controllers' joins and leaves show no card.)
+    bool quiet = remapper_open_now(&app->input_state.remapper);
+    ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
-    // opens QUICK MENU on that controller's remap.
+    // opens the remapper widget for that controller (Andrés, 2026-12-02).
     RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),
-                                                  app->ui.mode == UiMode::game, app->remote.headless.on, SDL_GetTicks());
+                                                  ui_top(&app->ui) == UiLayer::none, app->remote.headless.on, SDL_GetTicks());
     if (remap.save && !app->files.input_config_path.empty())
     {
         save_input_config(app);   // a RetroPad remembered as decided
     }
     if (remap.open_remap)
     {
-        app_open_core_config(app, remap.port, remap.controller);   // CONTROLS, that controller's remap
+        app_open_remapper(app, remap.port, remap.controller, false);
+    }
+    // PORT MANAGER: a controller holding START opens the remapper for itself.
+    if (app->input_state.ports_widget.wizard_controller >= 0)
+    {
+        uint32_t controller = static_cast<uint32_t>(app->input_state.ports_widget.wizard_controller);
+        int32_t port = app->input_state.ports_widget.wizard_port;   // (the picked copy's, MULTIPORT)
+        app->input_state.ports_widget.wizard_controller = -1;
+        app->input_state.ports_widget.wizard_port = -1;
+        if (port >= 0)
+        {
+            app_open_remapper(app, static_cast<uint32_t>(port), controller, false);
+        }
+    }
+    // PORT MANAGER's ADD MAPPING (the keyboard's LINK): INPUT opens over it on
+    // DEVICES with one more player on that keyboard, as its ADD does.
+    if (app->input_state.ports_widget.add_mapping)
+    {
+        app->input_state.ports_widget.add_mapping = false;
+        input_window_add_player(&app->input_state.input_window, &app->input, app->input_state.ports_widget.add_mapping_device);
+    }
+    // The remapper widget: REMAP ALL reads its controllers itself (the
+    // listening, the UI actions), so the pads don't drive the menus then; its
+    // other pages are standard navigation. What it writes goes to input.cfg.
+    Remapper* remapper = &app->input_state.remapper;
+    bool remapper_top = ui_top(&app->ui) == UiLayer::remapper;
+    bool wizard_was_open = remapper_top && remapper->page == RemapperPage::wizard;
+    if (remapper_top)
+    {
+        remapper_update(remapper, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
+    }
+    if (remapper->dirty || app->input_state.remapper_config.input_dirty)
+    {
+        remapper->dirty = false;
+        app->input_state.remapper_config.input_dirty = false;
+        if (!app->files.input_config_path.empty())
+        {
+            save_input_config(app);
+        }
     }
     // A pairing request's card (in GAME): START held opens its window (the
     // game pauses then, as for a request that opens it by itself).
@@ -556,17 +1209,25 @@ void app_update_input(App* app)
     update_port_pings(app);
     // The DVR reads its buttons itself (before the hotkeys: the one that
     // opens it doesn't act in it the same frame).
-    bool dvr_was_open = app->game.dvr.open;
-    uint64_t played_from_ms = dvr_widget_update(&app->game.dvr, &app->game.rewind, &frame, SDL_GetTicks());
+    bool dvr_was_open = ui_top(&app->ui) == UiLayer::dvr;
+    bool asking = app->game.dvr.asking;   // (its question, before this frame's buttons)
+    uint64_t played_from_ms =
+        dvr_was_open || !app->game.dvr.open ? dvr_widget_update(&app->game.dvr, &app->game.rewind, &frame, SDL_GetTicks()) : 0;
     if (played_from_ms != 0)
     {
         app->game.played_from_ms = played_from_ms;
     }
+    if (!asking && app->game.dvr.asking)
+    {
+        input_hold_until_released(&app->input);   // the button that asked doesn't answer (the toolkit's keys stay down)
+    }
     app_handle_hotkeys(app, &frame);
     // DEVICES reads the pads itself: they don't drive the menus meanwhile, and
     // its BACK (Escape too) only closes it. The DVR the same.
-    bool board = board_was_open || app->input_state.ports_widget.open || dvr_was_open || app->game.dvr.open;
-    drive_ui_with_gamepads(app, &frame, ui_up && !board);
+    UiLayer top = ui_top(&app->ui);
+    bool board = board_was_open || dvr_was_open || wizard_was_open || top == UiLayer::ports || top == UiLayer::dvr ||
+                 (top == UiLayer::remapper && remapper->page == RemapperPage::wizard);
+    drive_ui_with_gamepads(app, &frame, ui_up && (!board || asking));   // the DVR's question is the toolkit's
     // Escape in the UI: back, at once (an open list or popup is the toolkit's:
     // it closes on the same key).
     if (frame.keyboard_pressed[static_cast<uint32_t>(InputAction::ui_back)] && !board_was_open && !dvr_was_open &&
@@ -601,8 +1262,17 @@ void app_update_input(App* app)
 void app_handle_events(App* app)
 {
     SDL_Event event;
+    if (app->phone_ui && SDL_GetTicks() >= app->input_state.keyboard_asked_ms)
+    {
+        app->input_state.keyboard_asked_ms = SDL_GetTicks() + GUIDE_KEYBOARD_MS;
+        app->input_state.keyboard_there = piccolo_window_has_keyboard();
+    }
     while (SDL_PollEvent(&event))
     {
+        if (is_input(&event))
+        {
+            app->input_state.last_input_ms = SDL_GetTicks();
+        }
         // A link dropped on the window, or Android's (PiccoloActivity hands a
         // link to the running app as a dropped file).
         if ((event.type == SDL_EVENT_DROP_TEXT || event.type == SDL_EVENT_DROP_FILE) && event.drop.data != nullptr)
@@ -623,7 +1293,7 @@ void app_handle_events(App* app)
         {
             if (!event.key.repeat)
             {
-                SDL_Log("Back button");
+                SDL_Log("Back button");   // (a gamepad's too, while a menu is up: PiccoloActivity)
                 app_back_button(app);
             }
             continue;
@@ -632,13 +1302,26 @@ void app_handle_events(App* app)
         {
             continue;
         }
+        // GAME FOCUS's key, Scroll Lock: never the game's (nor the router's,
+        // unless a binding waits for a key); turns it on and off while the game
+        // has the keyboard.
+        bool scroll_lock = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
+                           event.key.scancode == SDL_SCANCODE_SCROLLLOCK;
+        if (scroll_lock && grab_now(app) == UiGrab::none)
+        {
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && game_has_keyboard(app))
+            {
+                set_game_focus(app, !app->input_state.game_focus);
+            }
+            continue;
+        }
         if (core_session_handle_event(&app->session, &app->shell, &event, game_has_keyboard(app)))
         {
             continue;
         }
         // While INPUT waits for a key (SET), keys are the binding's, not the menus'.
         bool key_event = event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP || event.type == SDL_EVENT_TEXT_INPUT;
-        if (!(key_event && (app->input_state.bind_capture.active || app->modes.remap_capture.active)))
+        if (!(key_event && (app->input_state.bind_capture.active || app->modes.remap_capture.active || rewind_measuring(app))))
         {
             app_shell_process_event(&app->shell, &event);
         }
@@ -700,12 +1383,18 @@ void app_handle_events(App* app)
         {
             app->running = false;
         }
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !game_focus_now(app))   // GAME FOCUS: the game's keys
         {
-            switch (event.key.key)
+            switch (rewind_measuring(app) ? SDLK_UNKNOWN : event.key.key)
             {
                 case SDLK_F11:
                     toggle_fullscreen(app);
+                    break;
+                case SDLK_F12:
+                    if (app->testing)
+                    {
+                        app_next_theme(app);   // TESTING AID (--testing; Andrés, 2026-12-05): the next built-in theme
+                    }
                     break;
                 case SDLK_RETURN:
                     if (event.key.mod & SDL_KMOD_ALT)

@@ -37,13 +37,14 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
     Str::input_action_gun_select,
     Str::input_action_ui_up, Str::input_action_ui_down, Str::input_action_ui_left, Str::input_action_ui_right,
     Str::input_action_ui_accept, Str::input_action_ui_back, Str::input_action_ui_page_left,
-    Str::input_action_ui_page_right, Str::input_action_ui_open_menu,
+    Str::input_action_ui_page_right, Str::input_action_ui_alternate, Str::input_action_ui_reset,
     Str::input_action_hotkey_enable, Str::input_action_hotkey_menu, Str::input_action_hotkey_quick_menu,
     Str::input_action_hotkey_save_state, Str::input_action_hotkey_load_state, Str::input_action_hotkey_fast_forward,
     Str::input_action_hotkey_grab_mouse, Str::input_action_hotkey_ports, Str::input_action_hotkey_pause,
-    Str::input_action_hotkey_dvr, Str::input_action_hotkey_remap, Str::input_action_hotkey_screenshot,
+    Str::input_action_hotkey_rewind, Str::input_action_hotkey_dvr, Str::input_action_hotkey_remap, Str::input_action_hotkey_screenshot,
     Str::input_action_hotkey_reset, Str::input_action_hotkey_undo_save_state,
-    Str::input_action_hotkey_undo_load_state,
+    Str::input_action_hotkey_undo_load_state, Str::input_action_hotkey_volume_up, Str::input_action_hotkey_volume_down,
+    Str::input_action_hotkey_zoom_in, Str::input_action_hotkey_zoom_out, Str::input_action_hotkey_zoom_auto,
 };
 
 // --- Names of sources, actions and controllers; a controller's defaults -----
@@ -95,8 +96,7 @@ const InputLayout* input_window_layout(const InputSystem* input, const InputLayo
     return profile != nullptr ? input_layouts_find(layouts, profile->appearance.c_str()) : nullptr;
 }
 
-void input_window_source_label(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
-                               const InputProfile* profile, InputSource source, char* out, size_t out_size)
+static ButtonNamesPad names_pad(const InputSdl* sdl, const InputDevice* device)
 {
     ButtonNamesPad pad = {};
     SDL_Gamepad* gamepad = device != nullptr ? input_sdl_gamepad(sdl, device->id) : nullptr;
@@ -108,7 +108,29 @@ void input_window_source_label(const InputSdl* sdl, const InputDevice* device, c
         pad.north = face_label(gamepad, InputButton::north);
         pad.family = family_of(gamepad);
     }
+    return pad;
+}
+
+void input_window_source_label(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
+                               const InputProfile* profile, InputSource source, char* out, size_t out_size)
+{
+    ButtonNamesPad pad = names_pad(sdl, device);
     button_names_source(layout, profile, &pad, source, out, out_size);
+}
+
+bool input_window_retropad_names(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
+                                 uint32_t controller)
+{
+    if (controller >= input->controllers.size())
+    {
+        return false;
+    }
+    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
+    if (device == nullptr || device->kind != InputDeviceKind::gamepad || input_window_layout(input, layouts, device) != nullptr)
+    {
+        return false;
+    }
+    return names_pad(sdl, device).south == ButtonFaceLabel::unknown;
 }
 
 bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
@@ -127,8 +149,33 @@ bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, co
     }
     const InputDevice* device = input_devices_find_const(&input->devices, mapped->device_id);
     const InputProfile* profile = device != nullptr ? input_profile(input, device->guid) : nullptr;
-    input_window_source_label(sdl, device, input_window_layout(input, layouts, device), profile, source, out, out_size);
+    ButtonNamesPad pad = names_pad(sdl, device);
+    pad.retropad = input_window_retropad_names(input, sdl, layouts, controller);   // hints: B, A, Y, X
+    button_names_source(input_window_layout(input, layouts, device), profile, &pad, source, out, out_size);
     return true;
+}
+
+uint32_t input_window_action_face(const InputSystem* input, uint32_t controller, InputAction action)
+{
+    InputSource source = {};
+    if (controller >= input->controllers.size() ||
+        !button_names_first_source(&input->controllers[controller].bindings, action, &source) || source.type != InputSourceType::button)
+    {
+        return 0;
+    }
+    switch (static_cast<InputButton>(source.code))
+    {
+    case InputButton::east:
+        return 1;
+    case InputButton::south:
+        return 2;
+    case InputButton::north:
+        return 3;
+    case InputButton::west:
+        return 4;
+    default:
+        return 0;
+    }
 }
 
 void input_window_controller_defaults(const InputSystem* input, uint32_t controller, InputBindingSet* set)
@@ -303,8 +350,8 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
 
 // GENERAL (the tab was SETTINGS): one SCOPE for the whole tab (it was drawn
 // once per group, two controls with one id), then the general rows, always
-// shown (Andrés, testing round 2: no section of their own), and ON-SCREEN
-// GAMEPAD, which folds away. The rows hand their edit out
+// shown (Andrés, testing round 2: no section of their own), and TIMERS and
+// ON-SCREEN GAMEPAD, which fold away. The rows hand their edit out
 // (input_window_apply).
 static void draw_settings(InputWindow* window, const InputWindowState* state, InputWindowAction* action)
 {
@@ -317,11 +364,20 @@ static void draw_settings(InputWindow* window, const InputWindowState* state, In
     ui.label_width = settings_ui_label_width(state->settings, state->strings);
     ui.edit = &action->setting;
 
-    static const char* const KEYS[] = {PICCOLO_INPUT_SHARE_PORT1, PICCOLO_INPUT_PORTS, PICCOLO_INPUT_PRESS_TIME,
-                                       PICCOLO_INPUT_HOLD_TIME, PICCOLO_INPUT_OSK};
+    static const char* const KEYS[] = {PICCOLO_INPUT_SHARE_PORT1, PICCOLO_INPUT_PORTS, PICCOLO_INPUT_OSK};
     for (uint32_t k = 0; k < sizeof(KEYS) / sizeof(KEYS[0]); k++)
     {
         settings_ui_row(&ui, KEYS[k], nullptr);
+    }
+
+    // TIMERS (Andrés, 2026-12-02): the ones the player sets; the other holds are 1 s.
+    if (settings_ui_section("timers", piccolo_text(state->strings, Str::input_section_timers), nullptr, true))
+    {
+        static const char* const TIMER_KEYS[] = {PICCOLO_INPUT_HOLD_TIME, PICCOLO_INPUT_PRESS_TIME, PICCOLO_INPUT_CLOSE_TIME};
+        for (uint32_t k = 0; k < sizeof(TIMER_KEYS) / sizeof(TIMER_KEYS[0]); k++)
+        {
+            settings_ui_row(&ui, TIMER_KEYS[k], nullptr);
+        }
     }
 
     // ON-SCREEN GAMEPAD (onscreen_pad.h): its settings and EDIT LAYOUT. Open
@@ -637,8 +693,9 @@ static void draw_bindings(InputWindow* window, const BindCapture* capture, const
     InputBindingSet defaults = {};
     input_window_controller_defaults(input, controller, &defaults);
 
-    // HOTKEYS: how this controller's modifier works.
-    if (first == InputAction::hotkey_enable)
+    // HOTKEYS: how this controller's modifier works. Not the keyboard's: it
+    // has no HOTKEY MODE (B8; its hotkeys fire by themselves in the game).
+    if (first == InputAction::hotkey_enable && !is_keyboard(input, controller))
     {
         const InputController* mapped = &input->controllers[controller];
         retro_ui_label(piccolo_text(strings, Str::input_hotkey_mode));
@@ -1195,6 +1252,11 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         if (retro_ui_begin_tabs("input_tabs"))
         {
             int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, 4);
+            if (window->open_tab >= 0)
+            {
+                target = window->open_tab;
+                window->open_tab = -1;
+            }
             if (retro_ui_begin_tab("general", piccolo_text(strings, Str::input_tab_general), target == 0))
             {
                 window->tab = 0;
@@ -1206,14 +1268,14 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             if (retro_ui_begin_tab("interface", piccolo_text(strings, Str::input_section_interface), target == 1))
             {
                 window->tab = 1;
-                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_open_menu, Str::input_column_action,
+                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_reset, Str::input_column_action,
                               label_width, action);
                 retro_ui_end_tab();
             }
             if (retro_ui_begin_tab("hotkeys", piccolo_text(strings, Str::input_section_hotkeys), target == 2))
             {
                 window->tab = 2;
-                draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_undo_load_state,
+                draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_zoom_auto,
                               Str::input_column_action, label_width, action);
                 retro_ui_end_tab();
             }
@@ -1255,6 +1317,14 @@ static void add_player(InputWindow* window, InputSystem* input, uint32_t device_
     InputBindingSet empty = {};
     window->mapping = input_add_controller(input, device_id, name, &empty);   // ready to map
     window->mapping_picked = true;
+}
+
+void input_window_add_player(InputWindow* window, InputSystem* input, uint32_t device_id)
+{
+    input_window_open(window);
+    window->open_tab = 3;   // DEVICES
+    add_player(window, input, device_id);
+    window->dirty = true;
 }
 
 // Stops a waiting SET / BIND ALL and puts the controller's bindings back as

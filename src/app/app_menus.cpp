@@ -11,6 +11,8 @@
 
 #include "about_window.h"
 #include "bundled_files.h"
+#include "continue_panel.h"
+#include "continue_window.h"
 #include "core_catalog.h"
 #include "core_options_ui.h"
 #include "file_picker.h"
@@ -32,18 +34,28 @@
 
 // --- The menu bar's data and RECENT -----------------------------------------
 
-static bool menu_item_listed(int32_t menu, int32_t item, bool running)
+// `panel_differs`: Android lays out at another size than the panel's
+// (PiccoloWindow), so DISPLAY's FULLSCREEN TYPE has a choice there.
+static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool panel_differs)
 {
     MenuShown shown = menus_item_shown(menu, item);
     if (shown == MenuShown::with_core_manager)
     {
         return PICCOLO_HAS_CORE_MANAGER;
     }
+    if (shown == MenuShown::with_display)
+    {
+        // The browser's page owns the window. A phone is always full screen:
+        // DISPLAY has only FULLSCREEN TYPE there, a choice only when the
+        // panel's size and Android's differ (NATIVE PANEL), else it's hidden.
+        return !PICCOLO_BROWSER && (!PICCOLO_MOBILE || panel_differs);
+    }
     return running || shown != MenuShown::with_game;
 }
 
 // piccolo's menus (menus.h) as retroui's menu bar takes them: RECENT first
-// (the hamburger glyph: the games, then CLEAR ALL), then the menus in the
+// (the hamburger glyph: on the desktop with no game SHOW RECENTS, the
+// CONTINUE card; the games; then CLEAR ALL), then the menus in the
 // current language, with the items that show while a game runs (or not).
 // Built when the labels change, the pause and whether a game runs, never
 // per frame.
@@ -55,16 +67,17 @@ void build_menus(App* app)
     app->menus.built_paused = app->ui.user_paused;
     bool running = game_running(app);
     app->menus.built_running = running;
+    app->menus.built_panel_differs = app->window.panel_differs;
     app->menus.built_quick_used = app->savestates.quick_slot_used;
     app->menus.built_undo_save = app->savestates.undo_save_ready;
     app->menus.built_undo_load = app->savestates.undo_load_size > 0;
     // The labels first: the items point into them (push_back may move them).
-    for (int32_t menu = 0; menu < menus_count(); menu++)
+    for (int32_t menu = 0; menu < menus_total(); menu++)
     {
         app->menus.texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running))
+            if (!menu_item_listed(menu, item, running, app->window.panel_differs))
             {
                 continue;
             }
@@ -77,6 +90,14 @@ void build_menus(App* app)
         }
     }
     // The items, every menu's back to back (the menus point into them).
+    // SHOW RECENTS first (Andrés, 2026-11-30: the desktop's CONTINUE card
+    // opens from the menu, never by itself); the phone's HOME has the card.
+    if (!app->menus.recent_label_pointers.empty() && !running && !app->phone_ui)
+    {
+        app->menus.items.push_back(RetroUiMenuItem{piccolo_text(&app->strings, Str::menu_show_recents),
+                                                  static_cast<int32_t>(MenuAction::show_recents)});
+        app->menus.items.push_back(RetroUiMenuItem{"", RETRO_UI_MENU_SEPARATOR});
+    }
     for (size_t i = 0; i < app->menus.recent_label_pointers.size(); i++)
     {
         app->menus.items.push_back(RetroUiMenuItem{app->menus.recent_label_pointers[i], MENU_ID_RECENT + static_cast<int32_t>(i)});
@@ -90,13 +111,13 @@ void build_menus(App* app)
     int32_t recent_count = static_cast<int32_t>(app->menus.items.size());
     std::vector<int32_t> counts;
     size_t text = 0;
-    for (int32_t menu = 0; menu < menus_count(); menu++)
+    for (int32_t menu = 0; menu < menus_total(); menu++)
     {
         text++;   // (the menu's own label)
         int32_t count = 0;
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running))
+            if (!menu_item_listed(menu, item, running, app->window.panel_differs))
             {
                 continue;
             }
@@ -112,7 +133,8 @@ void build_menus(App* app)
             {
                 enabled = false;   // nothing to undo
             }
-            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled});
+            int32_t submenu = menus_item_submenu(menu, item);
+            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1});   // (RECENT is 0 in the bar)
             text++;
             count++;
         }
@@ -122,7 +144,7 @@ void build_menus(App* app)
                                      piccolo_text(&app->strings, Str::menu_recent_empty)});
     size_t first_item = static_cast<size_t>(recent_count);
     text = 0;
-    for (int32_t menu = 0; menu < menus_count(); menu++)
+    for (int32_t menu = 0; menu < menus_total(); menu++)
     {
         int32_t count = counts[static_cast<size_t>(menu)];
         app->menus.bar.push_back(RetroUiMenu{app->menus.texts[text].c_str(), app->menus.items.data() + first_item, count, nullptr});
@@ -196,6 +218,10 @@ void handle_menu_action(App* app, MenuAction action)
             std::vector<std::string> game_folders;
             piccolo_settings_game_folders(&app->settings, &game_folders);
             file_picker_open(&app->settings_state.picker, &app->game.catalog, app->files.last_folder, app->files.last_core, &game_folders);
+            if (app->phone_ui)
+            {
+                file_picker_on_page(&app->settings_state.picker);
+            }
             break;
         }
         case MenuAction::pause:
@@ -232,6 +258,18 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::game_dvr:
             open_game_dvr(app);
             break;
+        case MenuAction::show_recents:
+            // The desktop: the RECENT GAMES window; a console / TV: the
+            // panel on the empty screen (the phone has no SHOW RECENTS).
+            if (!game_running(app) && app_desktop_ui(app))
+            {
+                continue_window_open(&app->continue_window);
+            }
+            else if (!game_running(app))
+            {
+                app->continue_panel.opened = true;
+            }
+            break;
         case MenuAction::clear_recents:
             app->menus.recent.games.clear();
             if (!app->menus.recent_path.empty() && !app->files.recent_unreadable)   // see remember_recent
@@ -244,7 +282,7 @@ void handle_menu_action(App* app, MenuAction action)
             about_window_open(&app->debug.about_window);
             break;
         case MenuAction::save_state:
-            save_state_from(app, false);
+            save_state_from(app);
             break;
         case MenuAction::screenshot:
             if (game_running(app))
@@ -254,13 +292,13 @@ void handle_menu_action(App* app, MenuAction action)
             take_screenshot(app);
             break;
         case MenuAction::load_state:
-            load_state_from(app, false);
+            load_state_from(app);
             break;
         case MenuAction::undo_save_state:
-            undo_save_from(app, false);
+            undo_save_from(app);
             break;
         case MenuAction::undo_load_state:
-            undo_load_from(app, false);
+            undo_load_from(app);
             break;
         case MenuAction::quit:
             app->running = false;
@@ -268,19 +306,25 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::recent_game:
             break;   // handled in app_apply_ui (it needs the index)
         case MenuAction::general:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::general);
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::general);
             break;
         case MenuAction::input:
             input_window_open(&app->input_state.input_window);
             break;
         case MenuAction::interface:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::interface);
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::interface);
             break;
-        case MenuAction::video:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::video);
+        case MenuAction::picture:
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::picture);
+            break;
+        case MenuAction::display:
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::display);
+            break;
+        case MenuAction::sync:
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::sync);
             break;
         case MenuAction::sound:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::sound);
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::sound);
             break;
         case MenuAction::options_manager:
             core_options_manager_open(&app->settings_state.core_options_manager, &app->settings_state.core_options_ui);
@@ -301,7 +345,7 @@ void handle_menu_action(App* app, MenuAction action)
             open_guest_window(app);
             break;
         case MenuAction::network:
-            settings_window_open(&app->settings_state.settings_window, SettingsTab::network);
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::network);
             break;
         case MenuAction::debug_window:
             app->debug.show_debug_window = !app->debug.show_debug_window;

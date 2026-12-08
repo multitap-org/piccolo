@@ -42,6 +42,7 @@ struct InputWindow
 {
     bool         open = false;
     int          tab = 0;                    // 0 SETTINGS .. 3 DEVICES (for PAGE LEFT / RIGHT)
+    int          open_tab = -1;              // shown on the next draw (-1: as it was)
     SettingLayer scope = SettingLayer::global;
     bool         choose_scope = false;       // pick the scope on the next draw (just opened)
     uint32_t     mapping = UINT32_MAX;       // the controller mapped in RETROPAD / INTERFACE / HOTKEYS (UINT32_MAX: port 1's)
@@ -136,6 +137,10 @@ enum class InputWindowRequest
 
 void input_window_open(InputWindow* window);
 
+// Opens on DEVICES with one more player on that keyboard, as its ADD does
+// (PORT MANAGER's ADD MAPPING, Andrés 2026-12-08).
+void input_window_add_player(InputWindow* window, InputSystem* input, uint32_t device_id);
+
 // Every frame, before the state: runs the SET / BIND ALL in `capture` and
 // writes the control it takes. (The app ends a capture whose window closed:
 // ui_follow_grabs.)
@@ -165,8 +170,13 @@ const InputLayout* input_window_layout(const InputSystem* input, const InputLayo
 void input_window_source_label(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
                                const InputProfile* profile, InputSource source, char* out, size_t out_size);
 
+// A gamepad with no layout whose faces SDL doesn't name: its hints use the
+// RetroPad's letters, and the button guide says "(RetroPad layout)".
+bool input_window_retropad_names(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
+                                 uint32_t controller);
+
 // The first control bound to `action` on that controller, named as above
-// ("" and false when nothing is bound).
+// ("" and false when nothing is bound; a pad with no layout: RetroPad letters).
 bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
                                uint32_t controller, InputAction action, char* out, size_t out_size);
 
@@ -183,6 +193,10 @@ const char* input_window_hotkey_mode_label(const Localization* strings, InputHot
 // "…" (all of it in the tooltip); NONE when there's none.
 void input_window_draw_sources(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
                                const InputProfile* profile, const InputSource* sources, float width, const Localization* strings);
+
+// The RetroPad face button (0 none, 1 A east, 2 B south, 3 X north, 4 Y
+// west) a controller's first input for `action` is: the button guide's colors.
+uint32_t input_window_action_face(const InputSystem* input, uint32_t controller, InputAction action);
 
 // Waiting for a binding: PRESS A BUTTON (4) / PRESS A KEY (4).
 void input_window_draw_waiting(bool keyboard, uint64_t seconds_left, float hold_progress, const Localization* strings);

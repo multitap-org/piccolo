@@ -1,0 +1,250 @@
+// The button guide: who drives the menus, and the line's items.
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "button_guide.h"
+
+static int g_failures = 0;
+
+static void check(bool ok, const char* what)
+{
+    if (!ok)
+    {
+        std::printf("FAIL %s\n", what);
+        g_failures++;
+    }
+}
+
+static ButtonGuideNames names(const char* accept, const char* back, const char* left, const char* right)
+{
+    ButtonGuideNames out;
+    std::snprintf(out.accept, sizeof(out.accept), "%s", accept);
+    std::snprintf(out.back, sizeof(out.back), "%s", back);
+    std::snprintf(out.page_left, sizeof(out.page_left), "%s", left);
+    std::snprintf(out.page_right, sizeof(out.page_right), "%s", right);
+    return out;
+}
+
+static void test_driver()
+{
+    ButtonGuide guide;
+    ButtonGuideUse use;
+    button_guide_follow(&guide, &use);
+    check(guide.driver == ButtonGuideDriver::none, "nothing used, no pad: none");
+    use.gamepad_there = 2;
+    button_guide_follow(&guide, &use);
+    check(guide.driver == ButtonGuideDriver::gamepad && guide.gamepad == 2, "nothing used: port 1's pad");
+    use.gamepad_ok = true;
+    use.mouse = true;
+    button_guide_follow(&guide, &use);
+    check(guide.driver == ButtonGuideDriver::mouse, "the mouse moved");
+    use.mouse = false;
+    use.keyboard = true;
+    button_guide_follow(&guide, &use);
+    check(guide.driver == ButtonGuideDriver::keyboard, "a key");
+    use.keyboard = false;
+    use.gamepad = 3;
+    button_guide_follow(&guide, &use);
+    check(guide.driver == ButtonGuideDriver::gamepad && guide.gamepad == 3, "a pad");
+    use.gamepad = -1;
+    button_guide_follow(&guide, &use);
+    check(guide.gamepad == 3, "nothing pressed: it stays");
+    use.gamepad_ok = false;
+    button_guide_follow(&guide, &use);
+    check(guide.driver == ButtonGuideDriver::gamepad && guide.gamepad == 2, "it left port 1: the pad that is there");
+    use.gamepad_there = -1;
+    button_guide_follow(&guide, &use);
+    check(guide.driver == ButtonGuideDriver::keyboard, "none there: the keyboard");
+}
+
+static void test_items()
+{
+    ButtonGuideItem items[BUTTON_GUIDE_ITEMS_MAX];
+    ButtonGuideNames xbox = names("A", "B", "LB", "RB");
+    ButtonGuideFacts facts;
+    facts.page_up = true;
+    facts.tabs = true;
+    uint32_t count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::window, &facts, items);
+    check(count == 4, "gamepad, window: OK, BACK, HOLD CLOSE, TABS");
+    check(items[2].hold && items[2].word == ButtonGuideWord::close && std::strcmp(items[2].keys[0], "B") == 0, "close is held");
+    check(items[3].key_count == 2 && items[3].extra, "the tabs' two buttons go first when it doesn't fit");
+    ButtonGuideNames nes = names("B", "A", "", "");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &nes, ButtonGuidePlace::window, &facts, items);
+    check(count == 3, "no page buttons: no TABS");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::list_open, &facts, items);
+    check(count == 2 && items[1].word == ButtonGuideWord::close_list && !items[1].hold, "a list: a tap closes it");
+    ButtonGuideFacts plain;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::window, &plain, items);
+    check(count == 2 && items[1].word == ButtonGuideWord::close && items[1].hold, "no pages, no tabs: OK and HOLD CLOSE only");
+    count = button_guide_items(ButtonGuideDriver::keyboard, &xbox, ButtonGuidePlace::window, &facts, items);
+    check(count == 3 && items[1].word == ButtonGuideWord::back, "keyboard, a page to go up: BACK, not CLOSE");
+    ButtonGuideFacts on_preset;
+    on_preset.no_shader = true;
+    ButtonGuideNames with_y = xbox;
+    std::snprintf(with_y.original, sizeof(with_y.original), "X");
+    std::snprintf(with_y.reset, sizeof(with_y.reset), "Y");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::quick_menu, &on_preset, items);
+    check(count > 0 && items[count - 1].word == ButtonGuideWord::no_shader && !items[count - 1].hold &&
+              std::strcmp(items[count - 1].keys[0], "Y") == 0,
+          "PRESET: RESET's button, a tap, for no shader");
+    count = button_guide_items(ButtonGuideDriver::keyboard, &with_y, ButtonGuidePlace::quick_menu, &on_preset, items);
+    check(items[count - 1].word == ButtonGuideWord::no_shader, "... the keyboard's RESET too");
+    ButtonGuideFacts on_bar;
+    on_bar.alternate = true;
+    on_bar.alternate_word = ButtonGuideWord::menu;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::menu_bar, &on_bar, items);
+    check(count == 2 && items[1].word == ButtonGuideWord::menu && std::strcmp(items[1].keys[0], "X") == 0,
+          "the menu bar: ALTERNATE named, MENU");
+    // PORT MANAGER (Andrés, 2026-12-04): CLOSE held, and REMAP held while a game runs.
+    ButtonGuideNames ports_names = xbox;
+    std::snprintf(ports_names.remap, sizeof(ports_names.remap), "START");
+    ButtonGuideFacts ports_game;
+    ports_game.remap = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_game, items);
+    check(count == 3 && items[0].word == ButtonGuideWord::move_port && std::strcmp(items[0].keys[0], BUTTON_GUIDE_LEFT_RIGHT) == 0,
+          "ports: LEFT / RIGHT: MOVE TO ANOTHER PORT first");
+    check(items[1].word == ButtonGuideWord::close && items[1].hold && std::strcmp(items[1].keys[0], "B") == 0,
+          "ports: CANCEL held closes");
+    check(items[2].word == ButtonGuideWord::remap && items[2].hold && std::strcmp(items[2].keys[0], "START") == 0,
+          "ports: REMAP's button held: REMAP (HOLD)");
+    ButtonGuideFacts ports_menu;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_menu, items);
+    check(count == 2, "ports: no game, no REMAP");
+    ButtonGuideNames esc = names("ENTER", "ESC", "PG UP", "PG DN");
+    count = button_guide_items(ButtonGuideDriver::keyboard, &esc, ButtonGuidePlace::ports, &ports_game, items);
+    check(count == 2 && !items[1].hold, "ports: the keyboard: MOVE, ESC closes at once, no REMAP key");
+    count = button_guide_items(ButtonGuideDriver::mouse, &esc, ButtonGuidePlace::ports, &ports_game, items);
+    check(count == 0, "ports: a finger or the mouse: no items (the note says where to tap)");
+    // MAP CONTROLLER taking inputs: a pad gets no items (the line's note
+    // explains), the keyboard OK and CLOSE at once.
+    ButtonGuideFacts map_facts;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::mapping, &map_facts, items);
+    check(count == 0, "mapping, the pad: no items (its presses are answers)");
+    ButtonGuideNames map_keys = names("ENTER", "ESC", "PG UP", "PG DN");
+    count = button_guide_items(ButtonGuideDriver::keyboard, &map_keys, ButtonGuidePlace::mapping, &map_facts, items);
+    check(count == 2 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::close && !items[1].hold,
+          "mapping, the keyboard: OK, ESC closes at once");
+    // The remapper widget (mockup v4): the menu, INTRO, a step.
+    ButtonGuideNames rp = names("A", "B", "LB", "RB");
+    std::snprintf(rp.original, sizeof(rp.original), "X");
+    std::snprintf(rp.reset, sizeof(rp.reset), "Y");
+    ButtonGuideFacts rfacts;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_menu, &rfacts, items);
+    check(count == 4 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back && !items[1].hold &&
+              items[2].word == ButtonGuideWord::close && items[2].hold && items[3].word == ButtonGuideWord::restart &&
+              !items[3].hold,
+          "remapper menu: OK, BACK, CLOSE (HOLD), RESTART (no RESET ALL)");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_intro, &rfacts, items);
+    check(count == 3 && items[0].word == ButtonGuideWord::start_now, "remapper intro: START NOW, BACK, CLOSE (HOLD)");
+    rfacts.remapped = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_step, &rfacts, items);
+    check(count == 0, "remapper step, the remapped pad: no items (the note counts down)");
+    rfacts.remapped = false;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_step, &rfacts, items);
+    check(count == 4 && items[0].word == ButtonGuideWord::skip && std::strcmp(items[0].keys[0], "X") == 0 &&
+              items[1].word == ButtonGuideWord::restore && items[3].hold,
+          "remapper step, another pad: SKIP, DEFAULT, BACK, CLOSE (HOLD)");
+    ButtonGuideFacts params;
+    params.original = true;
+    params.defaults = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::adjust_panel, &params, items);
+    bool defaults = false;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        defaults = defaults || (items[i].word == ButtonGuideWord::defaults && items[i].hold);
+    }
+    check(defaults, "PARAMETERS: ALTERNATE held, DEFAULTS");
+    // FILE MANAGER as one list (a phone, the X1), inside a folder: the whole line fits five items.
+    ButtonGuideFacts files;
+    files.page_up = true;
+    files.tabs = true;
+    files.alternate = true;
+    files.alternate_word = ButtonGuideWord::actions;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::window, &files, items);
+    check(count == 5 && items[1].word == ButtonGuideWord::back && items[2].word == ButtonGuideWord::close &&
+              items[2].hold && items[3].key_count == 2 && items[4].word == ButtonGuideWord::actions &&
+              std::strcmp(items[4].keys[0], "X") == 0,
+          "FILE MANAGER: OK, BACK, CLOSE (HOLD), LB RB TABS, X ACTIONS");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
+    check(count == 2 && items[1].word == ButtonGuideWord::game && items[1].hold, "QUICK MENU: held, the game");
+    plain.opens = true;
+    button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::window, &plain, items);
+    check(items[0].word == ButtonGuideWord::open, "on a folder of CHOOSE FOLDER: OPEN");
+    plain.opens = false;
+    plain.over = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
+    check(count == 2 && items[1].word == ButtonGuideWord::close, "QUICK MENU over something: CLOSE");
+    plain.over = false;
+    plain.page_up = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
+    check(count == 3 && items[1].word == ButtonGuideWord::back && !items[1].hold, "a page inside it: a tap is BACK");
+    plain.page_up = false;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &facts, items);
+    check(count == 1, "the bar with no game: only OPEN");
+    ButtonGuideFacts home;
+    home.home = true;
+    button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &home, items);
+    check(items[0].word == ButtonGuideWord::ok, "the phone's HOME: OK");
+    home.row = true;
+    button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &home, items);
+    check(items[0].word == ButtonGuideWord::pick, "a game of its list: PICK");
+    ButtonGuideNames image = names("A", "B", "LB", "RB");
+    std::snprintf(image.original, sizeof(image.original), "X");
+    std::snprintf(image.reset, sizeof(image.reset), "Y");
+    ButtonGuideFacts image_facts;
+    image_facts.original = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &image_facts, items);
+    check(count == 4 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::original && items[1].hold &&
+              items[2].word == ButtonGuideWord::reset && items[3].word == ButtonGuideWord::close && items[3].hold,
+          "IMAGE SETTINGS: OK, HOLD ORIGINAL, RESET, HOLD CLOSE");
+    image_facts.reset_all = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &image_facts, items);
+    check(count == 3 && items[0].word == ButtonGuideWord::reset && items[0].hold, "... RESET ALL: HOLD A RESET");
+    image_facts.reset_all = false;
+    image_facts.page_up = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &image_facts, items);
+    check(count == 5 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back, "... taken: OK or BACK let it go");
+    ButtonGuideFacts params_facts;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &params_facts, items);
+    check(count == 3 && items[1].word == ButtonGuideWord::reset, "PARAMETERS: no ORIGINAL");
+    ButtonGuideNames keys = names("ENTER", "ESC", "PG UP", "PG DN");
+    count = button_guide_items(ButtonGuideDriver::keyboard, &keys, ButtonGuidePlace::window, &facts, items);
+    check(count == 3 && !items[1].hold && items[1].word == ButtonGuideWord::back, "keyboard: one back, at once");
+    count = button_guide_items(ButtonGuideDriver::mouse, &keys, ButtonGuidePlace::window, &facts, items);
+    check(count == 2 && items[0].glyph == ButtonGuideGlyph::mouse_left && items[1].glyph == ButtonGuideGlyph::mouse_wheel,
+          "mouse: left SELECT, wheel SCROLL");
+    check(button_guide_items(ButtonGuideDriver::none, &keys, ButtonGuidePlace::window, &facts, items) == 0, "nobody: nothing");
+    char key[16] = "PAGEDOWN";
+    button_guide_short_key(key, sizeof(key));
+    check(std::strcmp(key, "PG DN") == 0, "short key names");
+}
+
+static void test_there()
+{
+    check(button_guide_there(false, false, false), "the desktop: always");
+    check(!button_guide_there(true, false, false), "a phone with only touch: no line");
+    check(button_guide_there(true, true, false), "a phone with a gamepad");
+    check(button_guide_there(true, false, true), "a phone with a keyboard");
+    check(!button_guide_play(14999, 0, false, true, false), "not yet");
+    check(button_guide_play(15000, 0, false, true, false), "15 seconds: PRESS START TO PLAY");
+    check(!button_guide_play(20000, 10000, false, true, false), "input brings the line back");
+    check(!button_guide_play(90000, 0, true, true, false), "not over a running game");
+    check(!button_guide_play(90000, 0, false, false, false), "nothing to press");
+    check(button_guide_play(0, 0, false, true, true), "at the start, nobody joined: PRESS START TO PLAY");
+    check(button_guide_play(20000, 10000, true, true, true), "until someone joins, input or not");
+    check(!button_guide_play(0, 0, false, false, true), "nobody joined, nothing to press");
+}
+
+int main()
+{
+    test_there();
+    test_driver();
+    test_items();
+    if (g_failures == 0)
+    {
+        std::printf("button guide: all checks passed\n");
+    }
+    return g_failures;
+}

@@ -122,10 +122,10 @@ void button_names_source(const InputLayout* layout, const InputProfile* profile,
     case InputSourceType::button:
         switch (static_cast<InputButton>(source.code))
         {
-        case InputButton::south:          text = face_label(pad->south, "BOTTOM BUTTON"); break;
-        case InputButton::east:           text = face_label(pad->east, "RIGHT BUTTON"); break;
-        case InputButton::west:           text = face_label(pad->west, "LEFT BUTTON"); break;
-        case InputButton::north:          text = face_label(pad->north, "TOP BUTTON"); break;
+        case InputButton::south:          text = face_label(pad->south, pad->retropad ? "B" : "BOTTOM BUTTON"); break;
+        case InputButton::east:           text = face_label(pad->east, pad->retropad ? "A" : "RIGHT BUTTON"); break;
+        case InputButton::west:           text = face_label(pad->west, pad->retropad ? "Y" : "LEFT BUTTON"); break;
+        case InputButton::north:          text = face_label(pad->north, pad->retropad ? "X" : "TOP BUTTON"); break;
         case InputButton::back:           text = "SELECT"; break;
         case InputButton::guide:          text = "HOME"; break;
         case InputButton::start:          text = "START"; break;

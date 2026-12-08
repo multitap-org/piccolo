@@ -1,4 +1,5 @@
-// Checks platform.h's functions with no window: the local time conversion.
+// Checks platform.h's functions with no window: the local time conversion, and
+// what counts as a console.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -18,8 +19,32 @@ static void check(bool condition, const char* what)
     }
 }
 
+static bool console(bool tv, bool gamepad, const char* maker, const char* model)
+{
+    PlatformDevice device;
+    device.tv = tv;
+    device.built_in_gamepad = gamepad;
+    std::snprintf(device.maker, sizeof(device.maker), "%s", maker);
+    std::snprintf(device.model, sizeof(device.model), "%s", model);
+    return platform_is_console(&device);
+}
+
+static void test_console()
+{
+    check(!console(false, false, "", ""), "a desktop isn't a console");
+    check(!console(false, false, "Google", "Pixel 8"), "a phone isn't");
+    check(console(true, false, "Sony", "BRAVIA"), "a TV is");
+    check(console(false, true, "Retroid", "Pocket 5"), "a built-in gamepad is");
+    check(console(false, false, "NVIDIA", "SHIELD Portable"), "the SHIELD Portable by name");
+    check(console(false, false, "nvidia", "shield portable"), "in any case");
+    check(!console(false, false, "NVIDIA", "SHIELD Tablet"), "not another SHIELD");
+    check(!console(false, false, "NVIDIA", "SHIELD Portable 2"), "not a longer name");
+    check(!console(false, false, "Other", "SHIELD Portable"), "not another maker's");
+}
+
 int main()
 {
+    test_console();
     // Noon UTC on 2024-06-15 is the 14th, 15th or 16th somewhere, and noon
     // within a day of it everywhere.
     std::tm local = {};

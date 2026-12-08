@@ -34,7 +34,8 @@ struct AppSettingsState
     CoreUpdater        core_updater;
     CoresWindow        cores_window;
     CoreUpdateAll      update_all;         // UPDATE ALL (stepped in app_ui.cpp while the window is open)
-    char        rewind_note[96] = {};  // SETTINGS > GENERAL: what AUTO chose for this game
+    char        rewind_note[96] = {};  // SETTINGS > GENERAL: what the rewind does now
+    char        rewind_memory[16] = {};   // ... what MEMORY's AUTO is
     NetWindow      net_window;         // SETTINGS > NETWORK between frames (the red question)
 };
 
@@ -44,7 +45,9 @@ void choose_folder_done(App* app, const FilePickerChoice* picked);
 // SETTINGS
 void refresh_audio_devices(App* app);
 void settings_view(App* app, UiView* view, const AppUiFrame* frame);
+void image_settings_place(const App* app, ImageWindowState* state);
 void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* action);
+void app_next_theme(App* app);   // TESTING AID: F12 with --testing
 
 // CORE OPTIONS and CORES
 void core_options_state(App* app, CoreOptionsUiState* state);

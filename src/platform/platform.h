@@ -95,3 +95,24 @@ constexpr uint64_t PICCOLO_REWIND_AUTO_MEMORY_MEGABYTES = 256;
 // localtime_r elsewhere: the arguments differ and each exists on one side
 // only). False when the time cannot be converted.
 bool platform_local_time(std::time_t time, std::tm* out);
+
+// --- The device -------------------------------------------------------------
+
+// A console, not a phone: a TV, a handheld with a gamepad of its own, or one
+// known by its maker and model (case doesn't matter). Facts of the device, read
+// once at the start (Android: PiccoloActivity sets PICCOLO_DEVICE_*).
+constexpr size_t PLATFORM_DEVICE_TEXT_SIZE = 64;
+struct PlatformDevice
+{
+    bool tv = false;                 // SDL_IsTV
+    bool built_in_gamepad = false;
+    char maker[PLATFORM_DEVICE_TEXT_SIZE] = {};   // "" when unknown
+    char model[PLATFORM_DEVICE_TEXT_SIZE] = {};
+};
+bool platform_is_console(const PlatformDevice* device);
+
+// What PiccoloActivity said of the device (`tv` stays false: SDL knows).
+// Linux: the board or the computer as the firmware names it (the device
+// tree's model, else DMI's vendor and product). Nothing on the other
+// platforms.
+void platform_read_device(PlatformDevice* device);

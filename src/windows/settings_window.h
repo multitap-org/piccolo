@@ -2,21 +2,21 @@
 
 // piccolo's settings window, in the retro style:
 //
-//   +- SETTINGS ------------------------------------------+
+//   +- PICTURE -------------------------------------------+
 //   | SCOPE [ THIS CORE (SNES9X)                       v ] |   only while a game runs
-//   | [GENERAL] [INTERFACE] [VIDEO] [SOUND] [NETWORK]     |
-//   |   [PICTURE] [DISPLAY] [SYNC]                        |
 //   |   ASPECT RATIO  [ CORE PROVIDED            v ]      |
 //   | C SCALING       [ INTEGER (OVER)           v ] [RESET]
 //   |   ...                                               |
 //   |   [IMAGE SETTINGS...]                               |
 //   +-----------------------------------------------------+
 //
+// One page per entry of the SETTINGS menu (no tabs: the menu is the way
+// between them); another entry changes the page.
+//
 // The scope says which layer changes go to: GLOBAL, THIS CORE or THIS GAME
 // (plan-settings: avoids "which layer did my change go to"). When the window
-// opens it starts at the most specific layer already in use (Andrés,
-// 2026-11-13): a game with its own settings opens on THIS GAME, else a core
-// with its own on THIS CORE, else GLOBAL. Changes keep going to the override.
+// opens it starts at GLOBAL, so an override is only made on purpose (Andrés,
+// 2026-12-05; it used to open on the most specific layer in use).
 
 #include <cstdint>
 #include <string>
@@ -27,15 +27,18 @@
 #include "localization.h"
 #include "net_window.h"
 #include "piccolo_settings.h"
+#include "ui_size_labels.h"
 #include "settings.h"
 
 #include "retro_ui_font.h"
 
-enum class SettingsTab
+enum class SettingsPage
 {
     general,
     interface,
-    video,
+    picture,
+    display,
+    sync,
     sound,
     network,
 };
@@ -52,9 +55,11 @@ enum class FolderSection
 struct SettingsWindow
 {
     bool         open        = false;
-    bool         image_open  = false;   // the IMAGE SETTINGS window
-    SettingsTab  tab         = SettingsTab::general;
-    bool         select_tab  = false;   // select `tab` on the next draw
+    bool         image_open  = false;   // IMAGE SETTINGS
+    AdjustPanel  image;                 // ... what it keeps
+    bool         image_quick = false;   // ... opened from the QUICK MENU, at its scope
+    SettingLayer image_quick_scope = SettingLayer::core;
+    SettingsPage page        = SettingsPage::general;
     SettingLayer scope       = SettingLayer::global;
     bool         choose_scope = false;  // pick the scope on the next update (just opened)
     bool         save_theme_open = false;      // the SAVE THEME popup (asks for the name)
@@ -78,8 +83,9 @@ struct SettingsWindowNotes
     uint32_t           audio_device_count = 0;
     const char*        audio_latency = "";  // the latency in use, for the Sound tab
     const char*        game_mode = "";      // GameMode's state, for the General tab
-    const char*        rewind_note = "";    // the running game's rewind: AUTO's choice, the mode now ("" = no game)
-    bool               rewind_known = false;   // the running game has AUTO's verdict (MEASURE AGAIN shows)
+    const char*        rewind_note = "";    // the running game's rewind: the mode now, or measuring ("" = no game)
+    const char*        rewind_memory = "";  // MEMORY's AUTO: how much it is ("" = MEMORY isn't AUTO)
+    bool               rewind_can_measure = false;   // AUTO measures the running game (MEASURE AGAIN shows)
 };
 
 constexpr uint32_t SETTINGS_FOLDER_COUNT = 5;   // CORES, SYSTEM, SAVES, STATES, SCREENSHOTS
@@ -112,6 +118,7 @@ struct SettingsWindowState
     const std::vector<PiccoloThemeFile>* themes = nullptr;   // themes/*.cfg, for THEME
     ImageWindowState    image;                   // IMAGE SETTINGS (and the crop shown under its button)
     const NetWindowState* network = nullptr;     // the NETWORK tab; nullptr: no tab
+    const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
 };
 
 // What the user did this frame. app_settings.cpp acts on the requests itself
@@ -134,22 +141,22 @@ struct SettingsWindowAction
     bool           save_theme = false;         // SAVE (SAVE THEME) with `save_theme_name`
     std::string    save_theme_name;
     ImageWindowAction image;                   // IMAGE SETTINGS
+    SettingLayer      image_scope = SettingLayer::global;   // ... where it was drawn
     NetWindowAction   network;                 // the NETWORK tab
 };
 
-void settings_window_open(SettingsWindow* window, SettingsTab tab);
+void settings_window_open(SettingsWindow* window, SettingsPage page);
 
-// Before the state: picks the scope when just opened (the most specific one
-// in use), or back to GLOBAL when the core or game it edited has gone.
+// Before the state: GLOBAL when just opened, or back to GLOBAL when the core or game it edited has gone.
 void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
                             const char* game_name);
 
-// Fills *state. `image` may be nullptr (no picture); `network` nullptr: no
+// Fills *state. `network` nullptr: no
 // NETWORK tab.
 void settings_window_state(SettingsWindowState* state, const SettingsWindow* window, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
-                           const std::vector<PiccoloThemeFile>* themes, const ImageWindowSource* image,
+                           const std::vector<PiccoloThemeFile>* themes,
                            const NetWindowState* network);
 
 // Draws the window (and IMAGE SETTINGS) while open; `network_window` is the

@@ -6,6 +6,7 @@
 
 #include "continue_view.h"
 #include "game_view.h"
+#include "ports_view.h"
 #include "touch_ui.h"
 
 // ---------------------------------------------------------------------------
@@ -18,13 +19,19 @@ static void draw_game(const UiView* view)
     {
         game_view_draw(&view->game_image);
     }
+    if (view->game_shown && view->compare_shown)
+    {
+        game_view_draw(&view->compare_image);   // over its left half, a line where they meet
+        game_view_draw_divider(view->compare_image.x + view->compare_image.width, view->compare_image.y,
+                               view->compare_image.height);
+    }
 }
 
 // The HUD widgets' state icons and notification cards (retroui's hud_view),
 // behind every window.
 static void draw_hud(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
 {
-    hud_view_draw(view->hud, &view->hud_area, pixel_font, scale, view->hud_now_ms);
+    hud_view_draw(view->hud, &view->hud_area, pixel_font, scale, view->hud_now_ms, view->hud_front);
 }
 
 // INTERFACE > BACKGROUND TRANSPARENCY: the whole screen covered by the
@@ -94,12 +101,60 @@ static ContinueViewButton draw_continue_phone(const UiView* view, RetroUiFont* p
     return pressed;
 }
 
+// The QUICK MENU panel being drawn (or MENU > DEBUG's), nullptr: none (or
+// the desktop's window, which leaves the screen's edges alone).
+static const QuickMenu* quick_menu_drawn(const UiView* view, const UiWindows* windows)
+{
+    const QuickMenu* quick = nullptr;
+    if (view->quick_shown)
+    {
+        quick = windows->quick;
+    }
+    else if (debug_preview_shows_quick(windows->previews))
+    {
+        quick = &windows->previews->quick;
+    }
+    return quick != nullptr && !quick->window ? quick : nullptr;
+}
+
+// The button guide: the QUICK MENU panel's last row, else right of the ports' tabs.
+static void draw_button_guide(const UiView* view, const UiWindows* windows, RetroUiFont* pixel_font, int32_t scale)
+{
+    float block = static_cast<float>(scale > 0 ? scale : 1);
+    float left = view->ports_tabs.menu_shown && !view->guide.strip ? ports_view_tabs_right(&windows->ports->view) : 0.0f;
+    float right = view->screen_width / block;
+    const QuickMenu* quick = quick_menu_drawn(view, windows);
+    bool touch = view->quick_shown ? view->quick.touch : view->preview.quick.touch;
+    if (quick != nullptr && touch && !view->guide.strip)
+    {
+        return;   // a finger drives it: the panel keeps no row for the line
+    }
+    if (quick != nullptr)
+    {
+        left = quick->panel_left;
+    }
+    button_guide_bar_draw(&view->guide, pixel_font, scale, left, right, view->screen_height / block, quick != nullptr);
+}
+
 // ---------------------------------------------------------------------------
 // The frame
 
 void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, int32_t scale, UiActions* actions)
 {
+    // The phone UI's screens end above the button guide (the QUICK MENU has its own row for it).
+    windows->quick->panel.touch_guide = view->guide.strip;
+    windows->previews->quick.panel.touch_guide = view->guide.strip;
+    bool strip = view->guide.strip && quick_menu_drawn(view, windows) == nullptr;
+    // (Two lines upright when one doesn't fit: the height the guide had last frame.)
+    float guide_lines = retro_ui_guide_height() > SIDE_PANEL_GUIDE ? retro_ui_guide_height() : SIDE_PANEL_GUIDE;
+    retro_ui_set_bottom_reserved(strip ? guide_lines * static_cast<float>(scale) : 0.0f);
     draw_game(view);   // background, behind everything
+    if (view->game_alone)
+    {
+        draw_hud(view, pixel_font, scale);
+        retro_ui_cursor(scale, false);
+        return;
+    }
     // The menu snow, on the same background list after the game: over the
     // picture, behind every window and the menu bar.
     if (view->snow != nullptr)
@@ -110,7 +165,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     onscreen_pad_draw(windows->pad, &view->pad, pixel_font, &actions->pad);
     // ROTATE for a few seconds after the phone was turned, over the pad.
     HudChip rotate = view->rotate;
-    actions->rotate = rotate_widget_draw(&rotate, pixel_font, "##rotate_widget", view->rotate_now_ms);
+    actions->rotate = rotate_widget_draw(&rotate, pixel_font, scale, "##rotate_widget", view->rotate_now_ms);
     // The ports' tabs, behind every window (they peek while the menu is up).
     ports_widget_draw_tabs(windows->ports, &view->ports_tabs, pixel_font, scale);
     draw_hud(view, pixel_font, scale);
@@ -131,12 +186,37 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
                          &actions->settings);
     // After SETTINGS, so CHOOSE FOLDER opened from it is drawn on top.
     file_picker_draw(windows->picker, &view->picker, pixel_font, scale, &actions->picker);
-    quick_menu_draw(windows->quick, &view->quick, pixel_font, scale, &actions->quick);
+    if (view->quick_shown)
+    {
+        if (windows->quick->window)
+        {
+            quick_menu_window_draw(windows->quick, windows->options_ui, &view->quick, pixel_font, scale, &actions->quick);
+        }
+        else
+        {
+            quick_menu_draw(windows->quick, windows->options_ui, &view->quick, pixel_font, scale, &actions->quick);
+        }
+    }
+    else
+    {
+        windows->quick->covered = windows->quick->open;
+    }
+    params_window_draw(windows->params, &view->params, pixel_font, scale, &actions->params);
     core_config_window_draw(windows->config, windows->remap_capture, windows->macro_recorder, windows->options_ui, &view->config, pixel_font, scale, &actions->config);
     // CORE CONFIGURATION > SHADER > CHOOSE's picker, over that window.
     file_picker_draw(windows->shader_picker, &view->shader_picker, pixel_font, scale, &actions->shader_picker);
-    ports_widget_draw_board(windows->ports, &view->ports_board, pixel_font, scale, &actions->ports);
-    dvr_widget_draw(windows->dvr, &view->dvr, pixel_font, scale, &actions->dvr);
+    if (view->ports_shown)
+    {
+        ports_widget_draw_board(windows->ports, &view->ports_board, pixel_font, scale, &actions->ports);
+    }
+    if (view->dvr_shown)
+    {
+        dvr_widget_draw(windows->dvr, &view->dvr, pixel_font, scale, &actions->dvr);
+    }
+    if (view->remapper_shown)
+    {
+        remapper_widget_draw(windows->remapper, &windows->remapper_parts, &view->remapper, pixel_font, scale, &actions->remapper);
+    }
     core_options_manager_draw(windows->manager_open, windows->options_ui, &view->manager, pixel_font, scale,
                               &actions->manager);
     cores_window_draw(windows->cores, &view->cores, pixel_font, scale, &actions->cores);
@@ -176,11 +256,15 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
         text_input_window_draw(windows->text_input, &view->text_input, pixel_font, scale, &actions->text_input);
     }
     about_window_draw(windows->about, &view->about, pixel_font, scale, &actions->about);
+    continue_window_draw(windows->continue_window, &view->continue_window, pixel_font, scale, &actions->continue_window);
     // The debug window's preview of a window (never up with the real one).
     debug_preview_draw(windows->previews, &view->preview, pixel_font, scale, &actions->preview);
     if (view->debug_shown)
     {
-        debug_window_draw(&view->debug, pixel_font, scale, &actions->debug);
+        // At 1x on the desktop and the TV whatever UI SIZE says (Andrés: too
+        // big); the previews it opens keep the normal scale. A phone's page
+        // keeps the phone's.
+        debug_window_draw(&view->debug, pixel_font, view->phone ? scale : 1, &actions->debug);
     }
     ContinueViewButton phone = draw_continue_phone(view, pixel_font);
     if (phone != ContinueViewButton::none)
@@ -191,6 +275,8 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         fps_meter_draw(view->fps_meter, view->fps_target, pixel_font, scale, view->screen_width);
     }
+    draw_button_guide(view, windows, pixel_font, scale);
+    retro_ui_raise_popups();   // the temporary popups over the guide; full widgets stay under it
     retro_ui_scrollbars(scale);
     retro_ui_cursor(scale, view->cursor_shown);   // the theme's cursor, on top of everything
 }

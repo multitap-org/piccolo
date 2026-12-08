@@ -73,8 +73,8 @@ int main(int argc, char** argv)
                "the save written as the game stopped (seconds later): still RESUME");
     check_pick(&record, true, T, T + CONTINUE_SAVE_GRACE_SECONDS, ContinueKind::resume, ContinueReason::none,
                "the save at the end of the grace: RESUME");
-    check_pick(&record, true, T, T + CONTINUE_SAVE_GRACE_SECONDS + 1, ContinueKind::start_or_resume,
-               ContinueReason::newer_save, "a newer save: START first, RESUME second");
+    check_pick(&record, true, T, T + CONTINUE_SAVE_GRACE_SECONDS + 1, ContinueKind::resume,
+               ContinueReason::newer_save, "a newer save: RESUME, held");
     check_pick(&record, true, 0, 0, ContinueKind::start, ContinueReason::state_missing,
                "the auto state deleted since: START");
     record.saved = ContinueSaved::no_states;
@@ -229,11 +229,13 @@ int main(int argc, char** argv)
     continue_files_read(&saved, &files);
     saved.saved = ContinueSaved::state;
     ContinueChoice choice = continue_card_pick(&saved, true, &files);
-    check(choice.kind == ContinueKind::start_or_resume, "a save copied in an hour later: START / RESUME");
+    check(choice.kind == ContinueKind::resume && choice.reason == ContinueReason::newer_save,
+          "a save copied in an hour later: RESUME, held");
     host_fs_set_mtime(save.c_str(), files.state_modified + 1);
     continue_files_read(&saved, &files);
     choice = continue_card_pick(&saved, true, &files);
-    check(choice.kind == ContinueKind::resume, "the save written right after the state: RESUME");
+    check(choice.kind == ContinueKind::resume && choice.reason == ContinueReason::none,
+          "the save written right after the state: RESUME");
 
     // --- When ---------------------------------------------------------------
     ContinueDate thursday = date(2026, 11, 26, 4);
