@@ -30,6 +30,16 @@
   .companion { display: grid; gap: 12px; margin: 8px 0 32px; padding-top: 28px; border-top: 2px solid var(--shadow); }
   .companion h2 { margin: 0; font-size: 26px; text-shadow: none; }
   .companion p { margin: 0; max-width: 46em; color: var(--muted); }
+  /* SHOW: NON-FREE / OLDER VERSIONS / EXPERIMENTAL, TOOLS > CORES' switches:
+     a card whose data-free / data-type (core.cfg, web/package.sh) isn't
+     switched on is hidden. */
+  .show { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 0 18px; }
+  .show .label { margin: 0; }
+  .show label { display: flex; align-items: center; gap: 8px; cursor: pointer;
+                font: 700 13px/1.4 var(--font-text); letter-spacing: 0.08em; text-transform: uppercase; }
+  .show input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  a.core[hidden] { display: none; }
+  a.core[data-free="false"] b::after { content: " *"; color: var(--heading-accent); }
   .notes { color: var(--muted); font-size: 14px; max-width: 46em; }
   .notes p { margin: 0 0 8px; }
   #drop-hint { background: var(--accent); color: var(--on-accent); padding: 10px 14px; font-weight: 700; }
@@ -62,6 +72,12 @@
     </div>
   </nav>
   <p class="label" data-i18n="web_emulators"></p>
+  <div class="show">
+    <p class="label" data-i18n="cores_show"></p>
+    <label data-i18n-title="cores_show_non_free_help"><input type="checkbox" id="show-non-free"><span data-i18n="cores_non_free"></span></label>
+    <label data-i18n-title="cores_show_legacy_help"><input type="checkbox" id="show-legacy"><span data-i18n="cores_show_legacy"></span></label>
+    <label data-i18n-title="cores_show_experimental_help"><input type="checkbox" id="show-experimental"><span data-i18n="cores_show_experimental"></span></label>
+  </div>
   <div class="cores">
     <a class="core panel" href="sameboy/"><div><b>SameBoy</b><span>Game Boy, Game Boy Color, Super Game Boy</span></div><span class="go" data-i18n="web_play"></span></a>
     <a class="core panel" href="snes9x/"><div><b>Snes9x</b><span>Super Nintendo, Super Famicom</span></div><span class="go" data-i18n="web_play"></span></a>
@@ -69,6 +85,11 @@
     <a class="core panel" href="gearsystem/"><div><b>Gearsystem</b><span>Master System, Game Gear, SG-1000</span></div><span class="go" data-i18n="web_play"></span></a>
     <a class="core panel" href="geargrafx/"><div><b>Geargrafx</b><span>PC Engine, TurboGrafx-16, SuperGrafx</span></div><span class="go" data-i18n="web_play"></span></a>
     <a class="core panel" href="gearlynx/"><div><b>Gearlynx</b><span>Atari Lynx</span></div><span class="go" data-i18n="web_play"></span></a>
+    <a class="core panel" href="beetle-pce/"><div><b>Beetle PCE</b><span>PC Engine, PC Engine CD, SuperGrafx</span></div><span class="go" data-i18n="web_play"></span></a>
+    <a class="core panel" href="beetle-wswan/"><div><b>Beetle WonderSwan</b><span>WonderSwan, WonderSwan Color</span></div><span class="go" data-i18n="web_play"></span></a>
+    <a class="core panel" href="beetle-ngp/"><div><b>Beetle NeoPop</b><span>Neo Geo Pocket, Neo Geo Pocket Color</span></div><span class="go" data-i18n="web_play"></span></a>
+    <a class="core panel" href="beetle-vb/"><div><b>Beetle VB</b><span>Virtual Boy</span></div><span class="go" data-i18n="web_play"></span></a>
+    <a class="core panel" href="dosbox-pure/"><div><b>DOSBox Pure</b><span>MS-DOS</span></div><span class="go" data-i18n="web_play"></span></a>
     <a class="core panel" href="piccobots/"><div><b>piccobots</b><span data-i18n="web_demo_description"></span></div><span class="go" data-i18n="web_play"></span></a>
   </div>
   <section class="companion" id="piccoletto" hidden>
@@ -78,6 +99,7 @@
   </section>
   <p id="drop-hint" data-i18n="web_chooser_drop" hidden></p>
   <div class="notes">
+    <p id="non-free-note" data-i18n="cores_non_free_note" hidden></p>
     <p data-i18n="web_play_controls"></p>
     <p><span data-i18n="web_licenses"></span> (<a href="LICENSES/">LICENSES/</a>).</p>
   </div>
@@ -135,6 +157,43 @@
   fetch('piccoletto/manifest.webmanifest', { method: 'HEAD' }).then(function (response) {
     document.getElementById('piccoletto').hidden = !response.ok;
   }).catch(function () {});
+  // SHOW: the same three switches as TOOLS > CORES, off at first,
+  // remembered in this browser. NON-FREE asks first, as there.
+  const piccolo_show_key = 'piccolo-play-show';
+  const piccolo_show = { non_free: false, legacy: false, experimental: false };
+  try {
+    Object.assign(piccolo_show, JSON.parse(localStorage.getItem(piccolo_show_key) || '{}'));
+  } catch (error) {}
+  function piccolo_show_apply() {
+    let non_free_shown = false;
+    for (const card of document.querySelectorAll('.cores a.core')) {
+      const free = card.dataset.free !== 'false';
+      const type = card.dataset.type || 'main';
+      card.hidden = (!free && !piccolo_show.non_free) ||
+                    (type === 'legacy' && !piccolo_show.legacy) ||
+                    (type === 'experimental' && !piccolo_show.experimental);
+      non_free_shown = non_free_shown || (!free && !card.hidden);
+    }
+    document.getElementById('non-free-note').hidden = !non_free_shown;
+    for (const name of ['non_free', 'legacy', 'experimental']) {
+      document.getElementById('show-' + name.replace('_', '-')).checked = piccolo_show[name];
+    }
+    try {
+      localStorage.setItem(piccolo_show_key, JSON.stringify(piccolo_show));
+    } catch (error) {}
+  }
+  for (const name of ['non_free', 'legacy', 'experimental']) {
+    document.getElementById('show-' + name.replace('_', '-')).addEventListener('change', function (event) {
+      if (name === 'non_free' && event.target.checked &&
+          !window.confirm(piccolo_web_text('cores_non_free_confirm_text'))) {
+        event.target.checked = false;
+        return;
+      }
+      piccolo_show[name] = event.target.checked;
+      piccolo_show_apply();
+    });
+  }
+  piccolo_show_apply();
   // A game dropped here would make the browser open or download it: say
   // where it goes instead.
   window.addEventListener('dragover', function (event) { event.preventDefault(); });

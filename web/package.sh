@@ -2,7 +2,7 @@
 # Packs the browser build into the folder and zip that deploy by unzipping
 # on any static server (docs/wasm.md, web/page/README.txt):
 #
-#   for core in sameboy snes9x piccobots gearboy gearsystem geargrafx gearlynx; do web/build-core.sh $core && web/build.sh $core; done
+#   for core in <web/package.sh's cores>; do web/build-core.sh $core && web/build.sh $core; done
 #   web/package.sh
 #
 # Python 3 generates the page's translation bundle from Piccolo's catalogs.
@@ -40,7 +40,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 build="$here/build"
-cores="sameboy snes9x piccobots gearboy gearsystem geargrafx gearlynx"   # index.html links each one
+cores="sameboy snes9x piccobots gearboy gearsystem geargrafx gearlynx beetle-pce beetle-wswan beetle-ngp beetle-vb dosbox-pure"   # index.html links each one
 
 for core in $cores; do
     if [ ! -f "$build/wasm/$core/piccolo.wasm" ]; then
@@ -109,10 +109,25 @@ for core in $cores; do
         gearsystem) core_name=Gearsystem; pad=gb ;;
         geargrafx)  core_name=Geargrafx; pad=gb ;;
         gearlynx)   core_name=Gearlynx; pad=gb ;;
+        beetle-pce)   core_name="Beetle PCE"; pad=gb ;;
+        beetle-ngp)   core_name="Beetle NeoPop"; pad=gb ;;
+        # WonderSwan's X and Y pads, the Virtual Boy's two d-pads and L / R,
+        # DOS: the pad with the most buttons.
+        beetle-wswan) core_name="Beetle WonderSwan"; pad=snes ;;
+        beetle-vb)    core_name="Beetle VB"; pad=snes ;;
+        dosbox-pure)  core_name="DOSBox Pure"; pad=snes ;;
         *)       core_name=$core; pad=snes ;;
     esac
     # @PAD@: the touch gamepad's buttons (multitap-pad.js: gb or snes).
     sed -i "s/@CORE_NAME@/$core_name/g; s/@PAD@/$pad/g" "$dist/$core/index.html"
+    # The start page's card says whether the core is free and its type
+    # (core.cfg), for SHOW: NON-FREE / OLDER VERSIONS / EXPERIMENTAL, the
+    # same switches as TOOLS > CORES.
+    cfg="$root/deps/cores/cores/$core/core.cfg"
+    free=$(sed -n 's/^free=//p' "$cfg" | head -n 1)
+    type=$(sed -n 's/^type=//p' "$cfg" | head -n 1)
+    sed -i "s|<a class=\"core panel\" href=\"$core/\">|<a class=\"core panel\" href=\"$core/\" data-free=\"${free:-true}\" data-type=\"${type:-main}\">|" \
+        "$dist/index.html"
 done
 for page in "$dist/index.html" "$dist"/*/index.html; do
     sed -i "s/@CHANNEL@/$channel/g; s/@COMMIT@/$commit/g" "$page"
@@ -142,6 +157,11 @@ cp "$build/cores/gearboy-LICENSE" "$dist/LICENSES/Gearboy.txt"
 cp "$build/cores/gearsystem-LICENSE" "$dist/LICENSES/Gearsystem.txt"
 cp "$build/cores/geargrafx-LICENSE" "$dist/LICENSES/Geargrafx.txt"
 cp "$build/cores/gearlynx-LICENSE" "$dist/LICENSES/Gearlynx.txt"
+cp "$build/cores/beetle-pce-LICENSE" "$dist/LICENSES/Beetle PCE.txt"
+cp "$build/cores/beetle-wswan-LICENSE" "$dist/LICENSES/Beetle WonderSwan.txt"
+cp "$build/cores/beetle-ngp-LICENSE" "$dist/LICENSES/Beetle NeoPop.txt"
+cp "$build/cores/beetle-vb-LICENSE" "$dist/LICENSES/Beetle VB.txt"
+cp "$build/cores/dosbox-pure-LICENSE" "$dist/LICENSES/DOSBox Pure.txt"
 
 # piccoletto, when there's a build of it.
 PICCOLETTO=${PICCOLETTO:-}
