@@ -229,6 +229,11 @@ void app_second_shutdown(App* app)
 // ---------------------------------------------------------------------------
 // Every loop
 
+uint32_t app_second_ports(const App* app)
+{
+    return app->second.running ? SECOND_PICCOLO_PORT + 1 : 0;
+}
+
 void app_second_frame(App* app)
 {
     AppSecond* second = &app->second;
