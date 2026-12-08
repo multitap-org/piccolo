@@ -82,6 +82,8 @@ void app_second_stop(App* app);
 // Every loop, after app_update_input and before the game's frame: hands port 4's
 // controls to it, for its frame of the same number.
 void app_second_frame(App* app);
+// The ports piccolo must show while it runs (up to port 4, its port), 0 when stopped.
+uint32_t app_second_ports(const App* app);
 // After the game's picture was uploaded: its picture too.
 void app_second_upload(App* app);
 
