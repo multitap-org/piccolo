@@ -90,7 +90,7 @@ jobs:
       - name: Build and package
         run: |
           . "$HOME/emsdk/emsdk_env.sh"
-          for core in sameboy snes9x piccobots; do
+          for core in sameboy snes9x piccobots gearboy gearsystem geargrafx gearlynx; do
             web/build-core.sh "$core"
             web/build.sh "$core"
           done

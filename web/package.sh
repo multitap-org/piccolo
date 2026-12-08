@@ -2,7 +2,7 @@
 # Packs the browser build into the folder and zip that deploy by unzipping
 # on any static server (docs/wasm.md, web/page/README.txt):
 #
-#   for core in sameboy snes9x piccobots; do web/build-core.sh $core && web/build.sh $core; done
+#   for core in sameboy snes9x piccobots gearboy gearsystem geargrafx gearlynx; do web/build-core.sh $core && web/build.sh $core; done
 #   web/package.sh
 #
 # Python 3 generates the page's translation bundle from Piccolo's catalogs.
@@ -22,7 +22,7 @@
 # Layout (all paths relative):
 #   index.html                 choose the emulator (it lists every core below)
 #   _site/v1/                  piccolo's websites' shared look (site.css, fonts, bar, footer)
-#   sameboy/ snes9x/           piccolo with that core linked in: index.html, piccolo.js/.wasm/.data
+#   sameboy/ snes9x/ ...       piccolo with that core linked in: index.html, piccolo.js/.wasm/.data
 #   wasm.sha256                every core's piccolo.wasm and its hash (the build proof's program)
 #   piccoletto/                piccoletto (PICCOLETTO=...): index.html, piccoletto-page.js,
 #                              manifest.webmanifest, icons, piccoletto.js/.wasm
@@ -40,7 +40,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 build="$here/build"
-cores="sameboy snes9x piccobots"   # index.html links each one
+cores="sameboy snes9x piccobots gearboy gearsystem geargrafx gearlynx"   # index.html links each one
 
 for core in $cores; do
     if [ ! -f "$build/wasm/$core/piccolo.wasm" ]; then
@@ -103,6 +103,12 @@ for core in $cores; do
         sameboy) core_name=SameBoy; pad=gb ;;
         snes9x)  core_name=Snes9x; pad=snes ;;
         piccobots) core_name=piccobots; pad=snes ;;
+        # drhelius's cores: two buttons plus START / SELECT (RUN, OPTION ...),
+        # the Game Boy's pad.
+        gearboy)    core_name=Gearboy; pad=gb ;;
+        gearsystem) core_name=Gearsystem; pad=gb ;;
+        geargrafx)  core_name=Geargrafx; pad=gb ;;
+        gearlynx)   core_name=Gearlynx; pad=gb ;;
         *)       core_name=$core; pad=snes ;;
     esac
     # @PAD@: the touch gamepad's buttons (multitap-pad.js: gb or snes).
@@ -132,6 +138,10 @@ cp "$root/deps/monocypher/LICENCE.md" "$dist/LICENSES/monocypher.txt"
 cp "$build/cores/sameboy-LICENSE" "$dist/LICENSES/SameBoy.txt"
 cp "$build/cores/snes9x-LICENSE" "$dist/LICENSES/Snes9x.txt"
 cp "$build/cores/piccobots-LICENSE" "$dist/LICENSES/piccobots.txt"
+cp "$build/cores/gearboy-LICENSE" "$dist/LICENSES/Gearboy.txt"
+cp "$build/cores/gearsystem-LICENSE" "$dist/LICENSES/Gearsystem.txt"
+cp "$build/cores/geargrafx-LICENSE" "$dist/LICENSES/Geargrafx.txt"
+cp "$build/cores/gearlynx-LICENSE" "$dist/LICENSES/Gearlynx.txt"
 
 # piccoletto, when there's a build of it.
 PICCOLETTO=${PICCOLETTO:-}
