@@ -227,12 +227,22 @@ void app_second_frame(App* app)
     {
         return;
     }
-    // What the game was given this frame on port 4: the second console's
-    // next frame (one frame later than the game's own ports, for now).
-    const LibretroInputState* game = &app->session.host->input;
+    // Port 4 as the input layer set it this loop (core_session_set_pads), before
+    // the game's frame k runs: the link lets the second console's frame k start
+    // only then, so it plays the same frame's controls as the game's ports.
+    // Without external pads only the fixed controls play, on port 1: port 4 is idle.
+    const LibretroInputState* pads = &app->session.pads;
+    bool external = app->session.external_pads;
     std::lock_guard<std::mutex> guard(second->lock);
-    second->input.joypad_buttons[0] = game->joypad_buttons[SECOND_PICCOLO_PORT];
-    std::memcpy(second->input.analog[0], game->analog[SECOND_PICCOLO_PORT], sizeof(second->input.analog[0]));
+    second->input.joypad_buttons[0] = external ? pads->joypad_buttons[SECOND_PICCOLO_PORT] : 0;
+    if (external)
+    {
+        std::memcpy(second->input.analog[0], pads->analog[SECOND_PICCOLO_PORT], sizeof(second->input.analog[0]));
+    }
+    else
+    {
+        std::memset(second->input.analog[0], 0, sizeof(second->input.analog[0]));
+    }
 }
 
 void app_second_upload(App* app)
