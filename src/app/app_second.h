@@ -6,8 +6,10 @@
 // link interface and link bus).
 //
 // The second console is a second LibretroHost (the same host code as the
-// game's), run on its own OS thread (std::thread), which calls retro_run once
-// per frame in lockstep with the game: the link session makes its frame k
+// game's), run on its own OS thread, or on a fiber of the main thread when the
+// core takes the direct link (EXT_GET_DIRECT_LINK, an experiment:
+// libretro_link_session_follower_run). Either calls retro_run once per frame
+// in lockstep with the game: the link session makes its frame k
 // wait for the game's frame k to start, and the game's frame k end wait for
 // its frame k to end. Its controls are piccolo's port 4 (its own port 1);
 // its sound is muted; its picture shows in the SECOND CONSOLE window
@@ -18,15 +20,14 @@
 // loads a real copy of the core file (another inode), made in piccolo's
 // cache folder and deleted when it stops.
 //
-// Threads: the follower thread owns `host` while it runs. What it shares with
-// the main thread (the input for it, its last picture, its status) is under
-// `lock`. The main thread stops it between two game frames, where both
-// consoles stand at a frame edge.
+// Threads: the follower (thread or fiber) owns `host` while it runs. What it
+// shares with the main thread (the input for it, its last picture, its
+// status) is under `lock`. The main thread stops it between two game frames,
+// where both consoles stand at a frame edge.
 
 #include <cstdint>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "libretro_host.h"
@@ -45,15 +46,14 @@ struct AppSecond
     bool session_made = false;
 
     // The follower (the second console).
-    std::thread  thread;
-    bool         running = false;      // the thread was started (main thread's view)
-    LibretroHost* host = nullptr;      // made at start, freed at stop; the thread's while it runs
+    bool         running = false;      // the follower was started (main thread's view)
+    LibretroHost* host = nullptr;      // made at start, freed at stop; the follower's while it runs
     uint32_t     console = 0;          // its console on the link session
     std::string  core_copy;            // the copy of the core it loaded (deleted at stop)
     std::string  game_path;
     void*        game_library = nullptr;   // the game's core library handle, to check the copy differs
 
-    // Shared with the follower thread.
+    // Shared with the follower.
     std::mutex           lock;
     LibretroInputState   input = {};        // its port 1: piccolo's port 4
     std::vector<uint8_t> frame;             // its last picture, XRGB8888, tightly packed

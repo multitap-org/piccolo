@@ -17,7 +17,7 @@
 constexpr uint32_t SECOND_PICCOLO_PORT = 3;
 
 // ---------------------------------------------------------------------------
-// The follower thread
+// The follower (its thread or fiber)
 
 static void set_status(AppSecond* second, SecondWindowStatus status)
 {
@@ -50,8 +50,9 @@ static void keep_picture(AppSecond* second)
     second->frame_serial = video->serial;
 }
 
-static void follower_run(AppSecond* second)
+static void follower_run(void* user)
 {
+    AppSecond* second = static_cast<AppSecond*>(user);
     LibretroHost* host = second->host;
     LibretroHostConfig config = {};
     // No saves of its own: the game's SRAM is the game's (an empty folder
@@ -185,11 +186,20 @@ void app_second_start(App* app)
         second->status = SecondWindowStatus::starting;
     }
     second->uploaded_serial = second->frame_serial;
-    second->thread = std::thread(follower_run, second);
+    // A core on the direct link runs here on a fiber; any other on a thread.
+    LibretroLinkRun run = libretro_link_session_follower_run(&second->session);
+    if (!libretro_link_session_start_follower(&second->session, run, follower_run, second))
+    {
+        delete second->host;
+        second->host = nullptr;
+        host_fs_remove_file(second->core_copy.c_str());
+        second->core_copy.clear();
+        return;
+    }
     second->running = true;
     second_window_open(&second->window);
-    SDL_Log("Second console: starting %s with %s, console %u", second->core_copy.c_str(), second->game_path.c_str(),
-            second->console);
+    SDL_Log("Second console: starting %s with %s, console %u, on a %s", second->core_copy.c_str(), second->game_path.c_str(),
+            second->console, run == LibretroLinkRun::fiber ? "fiber (direct link)" : "thread");
 }
 
 void app_second_stop(App* app)
@@ -202,8 +212,7 @@ void app_second_stop(App* app)
     }
     // Between game frames: the follower stands at a frame start, waiting
     // for the game's next frame; told to stop, it unloads and ends.
-    libretro_link_session_stop_follower(&second->session);
-    second->thread.join();
+    libretro_link_session_finish_follower(&second->session);
     second->running = false;
     delete second->host;
     second->host = nullptr;
