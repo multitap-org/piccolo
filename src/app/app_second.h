@@ -77,7 +77,7 @@ void app_second_shutdown(App* app);
 // or while one runs: then its window just opens again).
 void app_second_start(App* app);
 // Stops it (its window's X, the game ending). Between game frames.
-void app_second_stop(App* app);
+void app_second_stop(App* app, const char* why);   // why: for the log
 
 // Every loop, after app_update_input and before the game's frame: hands port 4's
 // controls to it, for its frame of the same number.

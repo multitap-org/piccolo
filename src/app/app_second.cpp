@@ -92,6 +92,12 @@ static void follower_run(void* user)
         libretro_host_set_input(host, &input);
         if (!libretro_host_run_frame(host))
         {
+            // Why it ends (read without the lock: only for the log).
+            SDL_Log("Second console: its frames end (%s)",
+                    host->shutdown_requested       ? "its core asked to shut down"
+                    : second->session.stop_follower ? "piccolo asked it to stop"
+                    : second->session.released      ? "the link session was released"
+                                                    : "its game is not loaded");
             break;
         }
         // Its sound is dropped (muted for the proof of concept): the next
@@ -202,7 +208,7 @@ void app_second_start(App* app)
             second->console, run == LibretroLinkRun::fiber ? "fiber (direct link)" : "thread");
 }
 
-void app_second_stop(App* app)
+void app_second_stop(App* app, const char* why)
 {
     AppSecond* second = &app->second;
     second->window.open = false;
@@ -210,6 +216,7 @@ void app_second_stop(App* app)
     {
         return;
     }
+    SDL_Log("Second console: stopping (%s)", why);
     // Between game frames: the follower stands at a frame start, waiting
     // for the game's next frame; told to stop, it unloads and ends.
     libretro_link_session_finish_follower(&second->session);
@@ -223,7 +230,7 @@ void app_second_stop(App* app)
 
 void app_second_shutdown(App* app)
 {
-    app_second_stop(app);
+    app_second_stop(app, "piccolo is shutting down");
     if (app->second.session_made)
     {
         if (app->session.host != nullptr)
@@ -338,6 +345,6 @@ void app_second_apply(App* app, const UiActions* actions)
     second_window_apply(&app->second.window, &actions->second);
     if (actions->second.closed)
     {
-        app_second_stop(app);
+        app_second_stop(app, "its window was closed");
     }
 }
