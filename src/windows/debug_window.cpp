@@ -388,25 +388,31 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
     {
         draw_about(state);
         // Every section after the numbers folds away, closed at first (Andrés, testing rounds 1 and 2).
-        if (retro_ui_section_header("hud", "Widgets (HUD)", false))
+        // The previews of every widget, window and dialog, together under UI TESTING (Andrés, 2026-12-09).
+        if (retro_ui_section_header("ui_testing", "UI testing", false))
         {
-            draw_hud_widgets(action);
-        }
-        if (retro_ui_section_header("windows", "Widgets (windows; a game must run)", false))
-        {
-            draw_window_widgets(state, action);
-        }
-        if (retro_ui_section_header("effects", "Screen effects (a game must run)", false))
-        {
-            draw_screen_effects(state, action);
-        }
-        if (retro_ui_section_header("continue", "CONTINUE card (fake)", false))
-        {
-            draw_continue_card(action);
-        }
-        if (retro_ui_section_header("previews", "Dialogs (preview)", false))
-        {
-            draw_previews(state, action);
+            retro_ui_indent();
+            if (retro_ui_section_header("hud", "Widgets (HUD)", false))
+            {
+                draw_hud_widgets(action);
+            }
+            if (retro_ui_section_header("windows", "Widgets (windows; a game must run)", false))
+            {
+                draw_window_widgets(state, action);
+            }
+            if (retro_ui_section_header("effects", "Screen effects (a game must run)", false))
+            {
+                draw_screen_effects(state, action);
+            }
+            if (retro_ui_section_header("continue", "CONTINUE card (fake)", false))
+            {
+                draw_continue_card(action);
+            }
+            if (retro_ui_section_header("previews", "Dialogs (preview)", false))
+            {
+                draw_previews(state, action);
+            }
+            retro_ui_unindent();
         }
         if (retro_ui_section_header("easter_eggs", "Easter eggs", false))
         {
