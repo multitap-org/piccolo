@@ -809,3 +809,17 @@ multitap_set_project_flags(rewind_measure)
 add_executable(rewind_dvr_check tools/rewind_dvr_check.cpp tools/measure_common.cpp)
 target_link_libraries(rewind_dvr_check PRIVATE frontend_libretro)
 multitap_set_project_flags(rewind_dvr_check)
+
+# Instrumented runs (docs/bench.md): a core and game with no window, an input
+# script to get somewhere, then frame times, speed and CPU measured; each
+# feature's cost (--matrix: run-ahead, rewind), two consoles on the link cable
+# (--link), picture hashes for regression tests.
+add_executable(piccolo_bench tools/bench.cpp tools/bench_script.cpp tools/measure_common.cpp)
+target_link_libraries(piccolo_bench PRIVATE frontend_libretro)
+multitap_set_project_flags(piccolo_bench)
+if(MULTITAP_BUILD_TESTS)
+    # piccolo_bench's script (bench_script.h): commands, repeats, pads by frame, errors. No core.
+    piccolo_add_test(bench_script SOURCES tests/bench_script_test.cpp tools/bench_script.cpp
+                     PASS "bench script: all checks passed")
+    target_include_directories(piccolo_bench_script_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tools")
+endif()
