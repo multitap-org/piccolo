@@ -8,7 +8,8 @@
 # The recipe is multitap-org/cores' (deps/cores, a submodule): the core's
 # pinned source, patches and build, its web platform (Emscripten, -pthread).
 # This only runs it and picks up what it writes. Cores with a web build
-# there: sameboy, snes9x, piccobots.
+# there: web/web-cores.sh's (core.cfg web=). MULTITAP_CORES_DIR: another
+# checkout of the cores repository (CI: its main) instead of deps/cores.
 #
 # Needs: deps/cores checked out (git submodule update --init deps/cores),
 # Emscripten in the environment (see web/build.sh), and what the core's
@@ -19,7 +20,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 out="$here/build/cores"
-cores="$root/deps/cores"
+cores=${MULTITAP_CORES_DIR:-$root/deps/cores}   # CI: the cores repository's main
 core=${1:-sameboy}
 
 if [ ! -f "$cores/scripts/build-core.sh" ]; then

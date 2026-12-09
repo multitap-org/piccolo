@@ -5,11 +5,19 @@ from pathlib import Path
 import re
 
 
+# TOOLS > CORES' SHOW switches, which the start page has too (same words).
+SHARED_KEYS = {
+    "cores_show", "cores_non_free", "cores_show_non_free_help", "cores_non_free_confirm_text",
+    "cores_show_legacy", "cores_show_legacy_help", "cores_show_experimental", "cores_show_experimental_help",
+    "cores_non_free_note",
+}
+
+
 def english_catalog(path):
     catalog = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         key, _, value = line.partition("=")
-        if key.strip().startswith("web_"):
+        if key.strip().startswith("web_") or key.strip() in SHARED_KEYS:
             catalog[key.strip()] = json.loads('"' + value.strip() + '"')
     return catalog
 

@@ -5,8 +5,9 @@
 #   web/build-core.sh [core]   -> web/build/cores/<core>_libretro_emscripten.a
 #   web/build.sh [core]        -> web/build/wasm/<core>/piccolo.{js,wasm,data}, the core linked in
 #
-# core: sameboy (the default), snes9x or piccobots (web/build-core.sh). Each core is its
-# own build folder (the same piccolo, a different core linked in).
+# core: sameboy (the default) or another of web/web-cores.sh's (core.cfg web=
+# in the cores repository). Each core is its own build
+# folder (the same piccolo, a different core linked in).
 #
 # Needs Emscripten in the environment (emcc on PATH), the version CI pins:
 #   git clone https://github.com/emscripten-core/emsdk ~/emsdk
@@ -23,7 +24,8 @@
 # Overridable from the environment:
 #   BUILD_TYPE   CMake build type (default Release)
 #   CORE_ARCHIVE the core's static archive (default: <core>'s, from web/build-core.sh)
-#   CORE_FILE    the file name it answers to (default <core>_libretro.so)
+#   CORE_FILE    the file name it answers to (default: core.cfg file= + _libretro.so,
+#                the desktop's name, e.g. mednafen_pce_libretro.so)
 
 set -eu
 
@@ -35,7 +37,10 @@ host_build="$build/host"
 wasm_build="$build/wasm/$core"
 BUILD_TYPE=${BUILD_TYPE:-Release}
 CORE_ARCHIVE=${CORE_ARCHIVE:-$build/cores/${core}_libretro_emscripten.a}
-CORE_FILE=${CORE_FILE:-${core}_libretro.so}
+if [ -z "${CORE_FILE:-}" ]; then
+    file=$(sed -n 's/^file=//p' "${MULTITAP_CORES_DIR:-$root/deps/cores}/cores/$core/core.cfg" 2>/dev/null | head -n 1)
+    CORE_FILE=${file:-$core}_libretro.so
+fi
 if [ ! -f "$CORE_ARCHIVE" ]; then
     echo "web/build.sh: no core archive at $CORE_ARCHIVE (run web/build-core.sh $core first)" >&2
     exit 1
