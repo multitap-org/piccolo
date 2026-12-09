@@ -1,5 +1,5 @@
 // piccolo_bench: instrumented runs of a core and game with no window, for
-// benchmarks and regression tests (docs/bench.md). An input script
+// benchmarks and regression tests. An input script
 // (bench_script.h) takes the game where it should be, then measures stretches
 // of frames: frame times, speed, CPU, what each frontend feature costs.
 //
@@ -25,6 +25,19 @@
 //
 // Exit code: 0 ran, 1 something didn't load or the core stopped, 2 usage,
 // 3 an expect-hash failed.
+//
+// Reading the numbers:
+//   - a frame's time is retro_run (+ rewind's recording when on); linked, the
+//     first console's also waits for the second (the lockstep).
+//   - headroom = a frame's budget minus the p99: the FRAME DELAY that fits.
+//     Frame delay itself costs no CPU, so it isn't run; latency and the GPU's
+//     work (shaders, present) need the real app.
+//   - run-ahead is only applied by cores with Multitap's run-ahead extension
+//     (libretro_extensions.h); the report says what was applied (0 = none).
+//   - rewind unpaced: its worker falls behind and skips states (reported),
+//     so it looks cheaper than it is. Measure it with --paced.
+//   - the matrix compares each run's final work RAM with the baseline's. A
+//     core with random power-on RAM (SameBoy, linked) differs on its own.
 
 #include <algorithm>
 #include <atomic>
@@ -89,7 +102,7 @@ void usage()
                  "                     [--rewind off|auto|scrub|snapshots] [--matrix] [--matrix-run-ahead N]\n"
                  "                     [--link] [--paced] [--option KEY=VALUE]... [--system DIR] [--scratch DIR]\n"
                  "                     [--quiet] <core> <game or zip>\n"
-                 "see docs/bench.md\n");
+                 "the script: tools/bench_script.h\n");
 }
 
 bool read_all(const char* path, std::string* out)

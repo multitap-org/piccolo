@@ -1,6 +1,6 @@
 #pragma once
 
-// piccolo_bench's input script (tools/bench.cpp, docs/bench.md): what each
+// piccolo_bench's input script (tools/bench.cpp): what each
 // console's pads do frame by frame, what happens between frames (a state
 // loaded, a picture's hash checked) and which frames are measured. Plain
 // text, one command a line (or several split by ';'), '#' starts a comment:

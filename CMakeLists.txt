@@ -810,7 +810,7 @@ add_executable(rewind_dvr_check tools/rewind_dvr_check.cpp tools/measure_common.
 target_link_libraries(rewind_dvr_check PRIVATE frontend_libretro)
 multitap_set_project_flags(rewind_dvr_check)
 
-# Instrumented runs (docs/bench.md): a core and game with no window, an input
+# Instrumented runs: a core and game with no window, an input
 # script to get somewhere, then frame times, speed and CPU measured; each
 # feature's cost (--matrix: run-ahead, rewind), two consoles on the link cable
 # (--link), picture hashes for regression tests.
