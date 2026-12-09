@@ -53,6 +53,7 @@ second_title = SECOND CONSOLE
 second_port = PORT 4 PLAYS IT. NO SOUND.
 second_starting = STARTING...
 second_failed = THE SECOND CONSOLE COULD NOT START.
+second_no_time_travel = NOT WITH A SECOND CONSOLE LINKED: NO REWIND OR STATE LOADS.
 menu_recent_empty = NO RECENT GAMES
 menu_show_recents = SHOW RECENTS
 menu_clear_recents = CLEAR ALL

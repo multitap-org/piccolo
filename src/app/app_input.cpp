@@ -61,6 +61,15 @@ static void handle_rewind(App* app, const InputFrame* frame)
         other = other || (frame->pressed[a] && action != InputAction::hotkey_rewind && action != InputAction::hotkey_fast_forward);
     }
     bool held = frame->held[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app) && !other;
+    if (app->session.host != nullptr && libretro_host_linked(app->session.host))
+    {
+        // Linked: no rewind and no DVR (the game can't go back alone).
+        if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app))
+        {
+            set_status(app, piccolo_text(&app->strings, Str::second_no_time_travel));
+        }
+        return;
+    }
     uint64_t played_from_ms = 0;
     DvrRewind done = dvr_widget_rewind(&app->game.dvr, &app->game.rewind, held, SDL_GetTicks(), &played_from_ms);
     if (done == DvrRewind::played_on)

@@ -68,6 +68,11 @@ static void undo_load_commit(App* app, bool captured)
 // HERE) doesn't: it has its own lane.
 bool load_state_keeping_undo(App* app)
 {
+    if (game_running(app) && libretro_host_linked(app->session.host))
+    {
+        set_status(app, piccolo_text(&app->strings, Str::second_no_time_travel));
+        return false;
+    }
     bool kept = false;
     if (game_running(app))
     {
@@ -91,6 +96,11 @@ bool undo_load_state(App* app)
         return false;
     }
     LibretroHost* host = app->session.host;
+    if (libretro_host_linked(host))
+    {
+        set_status(app, piccolo_text(&app->strings, Str::second_no_time_travel));
+        return false;
+    }
     bool kept = undo_load_capture(app);
     // A load as the player's (the rewind history jumps here, as for a slot).
     if (!libretro_host_load_state_memory(host, app->savestates.undo_load.data(), app->savestates.undo_load_size))

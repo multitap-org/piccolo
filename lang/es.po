@@ -5240,6 +5240,10 @@ msgctxt "second_failed"
 msgid "THE SECOND CONSOLE COULD NOT START."
 msgstr "LA SEGUNDA CONSOLA NO PUDO INICIAR."
 
+msgctxt "second_no_time_travel"
+msgid "NOT WITH A SECOND CONSOLE LINKED: NO REWIND OR STATE LOADS."
+msgstr "NO CON UNA SEGUNDA CONSOLA CONECTADA: NI REBOBINAR NI CARGAR ESTADOS."
+
 msgctxt "guests_title"
 msgid "REMOTE PLAY"
 msgstr "JUGAR A DISTANCIA"
