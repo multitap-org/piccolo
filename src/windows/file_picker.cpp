@@ -564,9 +564,27 @@ void file_picker_update(FilePicker* picker, const CoreCatalog* catalog)
 
 // --- State: what the window shows -------------------------------------------
 
+// A folder as the player reads it: an archive's "a.zip#d" as "a.zip/d" (its
+// top, "a.zip#", as "a.zip"), with no separator at the end.
+static std::string shown_path(const char* directory)
+{
+    std::string archive;
+    std::string folder;
+    std::string shown = directory;
+    if (split_archive_path(directory, &archive, &folder))
+    {
+        shown = folder.empty() ? archive : archive + "/" + folder;
+    }
+    while (shown.size() > 1 && is_separator(shown.back()))
+    {
+        shown.pop_back();
+    }
+    return shown;
+}
+
 // FOLDER's text: the game folder we're in (the longest, if they nest),
-// else HOME when we're right there, else where we are.
-static const char* folder_preview(const FilePicker* picker, const Localization* strings)
+// else HOME when we're right there, else where we are (in `shown`).
+static const char* folder_preview(const FilePicker* picker, const Localization* strings, char* shown, size_t shown_size)
 {
     int32_t best = -1;
     for (size_t i = 0; i < picker->game_folders.size(); i++)
@@ -605,7 +623,33 @@ static const char* folder_preview(const FilePicker* picker, const Localization* 
             return piccolo_text(strings, Str::picker_home);   // the home folder itself (with or without its trailing '/')
         }
     }
-    return picker->directory;
+    std::snprintf(shown, shown_size, "%s", shown_path(picker->directory).c_str());
+    return shown;
+}
+
+// Where we are below FOLDER's folder ("" right there, or when FOLDER already
+// says it): FOLDER has the rest of the path (T49).
+static std::string where_below(const FilePicker* picker)
+{
+    std::string shown = shown_path(picker->directory);
+    std::string base;
+    for (const std::string& folder : picker->game_folders)
+    {
+        if (folder_holds(&folder, picker->directory) && folder.size() > base.size())
+        {
+            base = folder;
+        }
+    }
+    while (base.size() > 1 && is_separator(base.back()))
+    {
+        base.pop_back();
+    }
+    if (base.empty() || shown.size() <= base.size() || shown.compare(0, base.size(), base) != 0)
+    {
+        return std::string();   // FOLDER is HOME or the folder itself
+    }
+    size_t start = is_separator(shown[base.size()]) ? base.size() + 1 : base.size();
+    return shown.substr(start);
 }
 
 // The selected file, if it's an archive in a real folder (archives inside
@@ -664,7 +708,7 @@ static void where_text(const FilePicker* picker, const LibretroCoreInfo* core, c
     }
     else
     {
-        std::snprintf(where, where_size, "%s", picker->directory);
+        std::snprintf(where, where_size, "%s", where_below(picker).c_str());
     }
 }
 
@@ -681,7 +725,7 @@ void file_picker_state(FilePickerState* state, const FilePicker* picker, const C
     state->no_game = core != nullptr && core->supports_no_game;
     std::snprintf(state->core_preview, sizeof(state->core_preview), "%s %s",
                   core != nullptr ? core->name : piccolo_text(strings, Str::picker_no_cores), core != nullptr ? core->version : "");
-    state->folder_preview = folder_preview(picker, strings);
+    state->folder_preview = folder_preview(picker, strings, state->folder_text, sizeof(state->folder_text));
     state->selected_archive = selected_archive(picker);
     if (picker->on_page && picker->mode == FilePickerMode::game)
     {

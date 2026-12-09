@@ -176,6 +176,7 @@ struct FilePickerState
     const CoreCatalog*  catalog = nullptr;   // CORE's choices (only read)
     char        core_preview[LIBRETRO_INFO_TEXT_MAX * 2 + 8] = {};   // the chosen core, its version
     const char* folder_preview = "";         // FOLDER's text (a game folder, HOME or where we are)
+    char        folder_text[LIBRETRO_PATH_MAX] = {};   // ...where we are, as shown (an archive's '#' as a '/')
     bool        no_game = false;             // the core starts without a game: START WITHOUT GAME shows
     bool        standalone = false;          // some core starts alone: STANDALONE CORES shows (on_page)
     bool        selected_archive = false;    // the selected file is an archive (BROWSE)

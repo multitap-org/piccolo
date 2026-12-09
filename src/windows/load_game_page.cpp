@@ -181,6 +181,7 @@ static void focus_first(FilePicker* picker)
 static void draw_files(FilePicker* picker, const FilePickerState* state, LoadList* list, FilePickerAction* action)
 {
     const Localization* strings = state->strings;
+    focus_first(picker);   // the list's first row
     if (state->standalone)
     {
         TouchRow row;
@@ -348,25 +349,25 @@ static void draw_cores(FilePicker* picker, const FilePickerState* state, LoadLis
     }
 }
 
-// FOLDER and FILTER, from `y`, each `height` tall.
+// FILTER and FOLDER, from `y`, each `height` tall (FILTER first: T48). The
+// focus starts in the list, not here.
 static void draw_choices(const TouchUi* ui, FilePicker* picker, const FilePickerState* state, float x, float y, float width,
                          float height, FilePickerAction* action)
 {
     const Localization* strings = state->strings;
+    touch_ui_field(ui, "##filter", x, y, width, height, piccolo_text(strings, Str::picker_filter),
+                   piccolo_text(strings, Str::picker_filter_hint), picker->filter, sizeof(picker->filter));
     // LOAD GAME says the place we started in; CHOOSE FOLDER the folder that would be used.
     std::string where = choosing_folder(picker) ? path_in_row(ui, picker->directory, width, true) : std::string(state->folder_preview);
     TouchRow folder;
     folder.name = piccolo_text(strings, Str::picker_folder);
     folder.detail = where.c_str();
     folder.opens = true;
-    focus_first(picker);
-    if (touch_ui_row(ui, "##folder", x, y, width, height, &folder) == TouchRowTap::row)
+    if (touch_ui_row(ui, "##folder", x, y + height + GAP, width, height, &folder) == TouchRowTap::row)
     {
         action->press = FilePickerPress::places;
         action->volumes_opened = true;
     }
-    touch_ui_field(ui, "##filter", x, y + height + GAP, width, height, piccolo_text(strings, Str::picker_filter),
-                   piccolo_text(strings, Str::picker_filter_hint), picker->filter, sizeof(picker->filter));
 }
 
 // LOAD GAME's last choice: SHOW ALL FILES. CHOOSE FOLDER's: USE THIS FOLDER.
