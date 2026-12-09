@@ -917,15 +917,32 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
     bool closed = false;
     if (retro_ui_window_begin(&window, scale, &closed))
     {
-        // Core first: it decides which files are shown. Neither the core nor
-        // the game folders matter when picking a shader preset.
+        // FILTER on top, as a search is (not focused: T48), then the core: it
+        // decides which files are shown. Neither the core nor the game
+        // folders matter when picking a shader preset.
         bool core_row = !choosing_folder && !shader;
         const char* core_label = piccolo_text(strings, Str::picker_core);
         const char* folder_label = piccolo_text(strings, Str::picker_folder);
-        // One label column for CORE and FOLDER, so the choices line up.
+        const char* filter_label = piccolo_text(strings, Str::picker_filter);
+        // One label column for FILTER, CORE and FOLDER, so the choices line up.
         float label_width = core_row ? retro_ui_text_width(core_label) : 0.0f;
         float folder_label_width = retro_ui_text_width(folder_label);
-        label_width = (label_width > folder_label_width ? label_width : folder_label_width) + retro_ui_item_spacing();
+        float filter_label_width = retro_ui_text_width(filter_label);
+        label_width = label_width > folder_label_width ? label_width : folder_label_width;
+        label_width = (label_width > filter_label_width ? label_width : filter_label_width) + retro_ui_item_spacing();
+
+        // FILTER: both lists narrowed to the names with this text in them.
+        RetroUiRow filter_row = {};
+        filter_row.id = "filter";
+        filter_row.marker_column = false;
+        filter_row.label = filter_label;
+        filter_row.label_width = label_width;
+        retro_ui_row_begin(&filter_row);
+        RetroUiEditField filter_field = {};
+        filter_field.hint = piccolo_text(strings, Str::picker_filter_hint);
+        retro_ui_edit_field("field", picker->filter, sizeof(picker->filter), &filter_field);
+        retro_ui_row_end(&filter_row);
+
         if (core_row)
         {
             RetroUiRow row = {};
@@ -996,18 +1013,7 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
             retro_ui_end_choice();
         }
         retro_ui_row_end(&folder_row);
-
-        // FILTER: both lists narrowed to the names with this text in them.
-        RetroUiRow filter_row = {};
-        filter_row.id = "filter";
-        filter_row.marker_column = false;
-        filter_row.label = piccolo_text(strings, Str::picker_filter);
-        filter_row.label_width = label_width;
-        retro_ui_row_begin(&filter_row);
-        RetroUiEditField filter_field = {};
-        filter_field.hint = piccolo_text(strings, Str::picker_filter_hint);
-        retro_ui_edit_field("field", picker->filter, sizeof(picker->filter), &filter_field);
-        retro_ui_row_end(&filter_row);
+        retro_ui_focus_past_here();   // the window opens with the focus in the lists, not FILTER
 
         // Files (left) and folders (right), leaving room for two rows below.
         // A phone held upright: the folders above the files, each the whole
