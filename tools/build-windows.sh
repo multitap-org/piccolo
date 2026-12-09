@@ -87,6 +87,17 @@ for tool in git cmake ninja ntldd cygpath; do
         exit 1
     fi
 done
+# Vulkan's headers and loader (the vulkan-devel group): without them CMake
+# only says "Could NOT find Vulkan (missing: Vulkan_INCLUDE_DIR)". The loader
+# can be there without the headers (another package pulls it in).
+if [ ! -f "${MINGW_PREFIX:?}/include/vulkan/vulkan.h" ]; then
+    echo "build-windows.sh: no Vulkan headers ($MINGW_PREFIX/include/vulkan/vulkan.h): pacman -S --needed $MINGW_PACKAGE_PREFIX-vulkan-headers (or tools/build-windows.sh --deps)" >&2
+    exit 1
+fi
+if ! ls "$MINGW_PREFIX"/lib/libvulkan*.dll.a >/dev/null 2>&1; then
+    echo "build-windows.sh: no Vulkan loader ($MINGW_PREFIX/lib/libvulkan*.dll.a): pacman -S --needed $MINGW_PACKAGE_PREFIX-vulkan-loader (or tools/build-windows.sh --deps)" >&2
+    exit 1
+fi
 
 cd "$(dirname "$0")/.."
 src_dir=$(pwd -P)
