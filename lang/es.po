@@ -6097,6 +6097,10 @@ msgctxt "guide_actions"
 msgid "ACTIONS"
 msgstr "ACCIONES"
 
+msgctxt "guide_filter"
+msgid "FILTER"
+msgstr "FILTRO"
+
 msgctxt "guide_remap"
 msgid "REMAP"
 msgstr "REMAPEAR"

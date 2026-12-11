@@ -197,6 +197,17 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
 
 static bool drives_ui(const App* app, int32_t controller);
 
+// A file picker is on top with its FILTER on screen: ALTERNATE focuses it.
+static bool alternate_filters(const App* app)
+{
+    UiLayer top = ui_top(&app->ui);
+    if (top == UiLayer::choose_shader)
+    {
+        return file_picker_shows_filter(&app->shaders.picker);
+    }
+    return (top == UiLayer::load_game || top == UiLayer::choose_folder) && file_picker_shows_filter(&app->settings_state.picker);
+}
+
 static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, bool ui_up)
 {
     const InputFrame* frame = source_frame;
@@ -283,6 +294,12 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
             share_browser_select(browser, !remote, -1, &app->share.folders);
             share_browser_set_focus(browser, remote);
         }
+    }
+    // LOAD GAME, CHOOSE FOLDER and a preset's picker on top: ALTERNATE puts the focus on FILTER (Andrés, 2026-12-10).
+    if (alternate_pressed && alternate_filters(app) && !ui_toolkit_has_popup())
+    {
+        FilePicker* picker = ui_top(&app->ui) == UiLayer::choose_shader ? &app->shaders.picker : &app->settings_state.picker;
+        picker->focus_filter = true;
     }
     // IMAGE SETTINGS and PARAMETERS on top: ALTERNATE held shows the picture
     // before the changes; RESET puts the focused row back, held all of them.
@@ -810,6 +827,11 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->facts.alternate = true;
         state->facts.alternate_word = ButtonGuideWord::actions;
+    }
+    else if (alternate_filters(app) && state->place == ButtonGuidePlace::window)
+    {
+        state->facts.alternate = true;
+        state->facts.alternate_word = ButtonGuideWord::filter;
     }
     state->facts.home = app->phone_ui;
     state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;

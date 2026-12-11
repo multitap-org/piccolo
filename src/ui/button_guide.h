@@ -118,6 +118,7 @@ enum class ButtonGuideWord
     copy,       // ...elsewhere
     mark,       // SHARE: the entry with the focus
     actions,    // FILE MANAGER's ACTIONS
+    filter,     // LOAD GAME, CHOOSE FOLDER, a preset's picker: FILTER takes the focus
     menu,       // the desktop's menu bar; the phone's ☰
     remap,      // PORT MANAGER: REMAP's button held opens the remapper's wizard
     restart,    // the remapper's menu: REMAP ALL again from its first step

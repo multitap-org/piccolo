@@ -107,6 +107,9 @@ struct FilePicker
     std::vector<uint32_t> shown_folders;              // indices into folders / files
     std::vector<uint32_t> shown_files;
     bool    listing_stale = true;
+    // ALTERNATE's tap (a gamepad, the keyboard's key): FILTER takes the focus (not typed in: A or a click types).
+    // Set by the app, taken by the drawing.
+    bool    focus_filter = false;
 
     // An archive's listing: the one browsed (`directory` is "a.7z#" or
     // "a.7z#dir") or peeked at, read once rather than on every change.
@@ -163,6 +166,9 @@ void file_picker_open_folder(FilePicker* picker, const char* directory, const st
 // exist: the home folder).
 // `extension`: the presets this GPU path takes (".slangp" on Vulkan, ".glpreset" on OpenGL ES).
 void file_picker_open_shader(FilePicker* picker, const char* directory, const char* extension);
+
+// FILTER is on screen: in the window always; on a page, in the files' list (not FOLDER's or the cores').
+bool file_picker_shows_filter(const FilePicker* picker);
 
 // Every frame before file_picker_state: the folder listed again when the
 // folder, the core or SHOW ALL FILES changed.

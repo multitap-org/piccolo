@@ -549,6 +549,11 @@ static bool folder_holds(const std::string* folder, const char* directory)
 
 // Every frame before the state: the folder's contents again when the
 // folder, the core or "show all" changed.
+bool file_picker_shows_filter(const FilePicker* picker)
+{
+    return picker->open && (!picker->on_page || picker->page == FilePickerPage::files);
+}
+
 void file_picker_update(FilePicker* picker, const CoreCatalog* catalog)
 {
     if (picker->open && picker->listing_stale)
@@ -938,6 +943,11 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
         filter_row.label = filter_label;
         filter_row.label_width = label_width;
         retro_ui_row_begin(&filter_row);
+        if (picker->focus_filter)
+        {
+            picker->focus_filter = false;
+            retro_ui_focus_next();
+        }
         RetroUiEditField filter_field = {};
         filter_field.hint = piccolo_text(strings, Str::picker_filter_hint);
         retro_ui_edit_field("field", picker->filter, sizeof(picker->filter), &filter_field);

@@ -350,11 +350,16 @@ static void draw_cores(FilePicker* picker, const FilePickerState* state, LoadLis
 }
 
 // FILTER and FOLDER, from `y`, each `height` tall (FILTER first: T48). The
-// focus starts in the list, not here.
+// focus starts in the list, not here; ALTERNATE puts it on FILTER.
 static void draw_choices(const TouchUi* ui, FilePicker* picker, const FilePickerState* state, float x, float y, float width,
                          float height, FilePickerAction* action)
 {
     const Localization* strings = state->strings;
+    if (picker->focus_filter)
+    {
+        picker->focus_filter = false;   // ALTERNATE: the focus on FILTER, not typing yet
+        touch_ui_focus_next_quiet();
+    }
     touch_ui_field(ui, "##filter", x, y, width, height, piccolo_text(strings, Str::picker_filter),
                    piccolo_text(strings, Str::picker_filter_hint), picker->filter, sizeof(picker->filter));
     // LOAD GAME says the place we started in; CHOOSE FOLDER the folder that would be used.

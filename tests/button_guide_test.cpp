@@ -167,6 +167,13 @@ static void test_items()
               items[2].hold && items[3].key_count == 2 && items[4].word == ButtonGuideWord::actions &&
               std::strcmp(items[4].keys[0], "X") == 0,
           "FILE MANAGER: OK, BACK, CLOSE (HOLD), LB RB TABS, X ACTIONS");
+    // LOAD GAME: Y FILTER after OK and CLOSE (HOLD).
+    ButtonGuideFacts picker;
+    picker.alternate = true;
+    picker.alternate_word = ButtonGuideWord::filter;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::window, &picker, items);
+    check(count == 3 && items[1].word == ButtonGuideWord::close && items[2].word == ButtonGuideWord::filter,
+          "LOAD GAME: OK, CLOSE (HOLD), ALTERNATE FILTER");
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::quick_menu, &plain, items);
     check(count == 2 && items[1].word == ButtonGuideWord::game && items[1].hold, "QUICK MENU: held, the game");
     plain.opens = true;
