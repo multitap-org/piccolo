@@ -29,7 +29,9 @@
 #include "ui_mode.h"
 #include "ui_toolkit.h"
 
+#include "app_files.h"
 #include "app_game.h"
+#include "app_second.h"
 #include "app_shaders.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
@@ -131,6 +133,9 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->cores_open = app->settings_state.cores_window.open;
     state->desktop = !app->phone_ui && !ui_toolkit_console();
     state->quick_menu_panel = app->debug.quick_menu_panel;
+    state->experimental_features = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES);
+    state->experimental_label = piccolo_text(&app->strings, Str::experimental_features_setting);
+    state->experimental_help = piccolo_text(&app->strings, Str::experimental_features_help);
     state->snow = app->picture.snow_debug;
     state->snow_in_season = app->picture.snow_in_season;
     state->snow_falling = app->picture.snow_was_shown;
@@ -179,6 +184,13 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     }
     app->picture.snow_debug = action->snow;
     app->debug.quick_menu_panel = action->quick_menu_panel;
+    if (action->experimental_features != settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES) &&
+        settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_EXPERIMENTAL_FEATURES,
+                          action->experimental_features))
+    {
+        save_settings(app);
+        app_second_experimental_changed(app);   // off: a second console that runs stops
+    }
     snow_view_set_params(&app->picture.snow, &action->snow_params);
 
     uint64_t now_ms = SDL_GetTicks();

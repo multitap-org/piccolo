@@ -181,7 +181,8 @@ static bool app_frame(App* app)
     if (app->menus.built_paused != app->ui.user_paused || app->menus.built_running != game_running(app) ||
         app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
         app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
-        app->menus.built_panel_differs != app->window.panel_differs)
+        app->menus.built_panel_differs != app->window.panel_differs ||
+        app->menus.built_experimental != settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES))
     {
         build_menus(app);   // GAME > PAUSE / RESUME, what shows with a game
     }
@@ -256,7 +257,7 @@ static bool app_frame(App* app)
     }
     rewind_measure_update(app);
     app_update_input(app);
-    app_second_frame(app);   // port 4's controls to the second console, before its frame starts
+    app_second_frame(app);   // each link console its port's controls, before its frame starts
     uint64_t frames_before = app->session.stats.frames;   // SHOW FPS counts what really ran (fast forward too)
     CoreSessionFrame ran = core_session_run_frame(&app->session, &app->shell, &app->input_state.cursor_input, game_has_keyboard(app));
     if (ran == CoreSessionFrame::ran)
@@ -1027,7 +1028,7 @@ static void app_shutdown(App* app)
         headless_leave(&app->remote.headless, app->shell.window);   // the tray icon goes, the window comes back for its size
         piccolo_window_capture(&app->window, app->shell.window);
         app_game_ending(app);   // before the settings are saved: an unanswered slow preset is reverted
-        app_second_shutdown(app);   // the second console stopped (app_game_ending), then the link bus
+        app_second_shutdown(app);   // the link consoles stopped (app_game_ending), then the link bus
         save_last_used(app);
         save_settings(app);
         save_learned_latency(app);

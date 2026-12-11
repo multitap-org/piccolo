@@ -154,6 +154,11 @@ struct DebugWindowState
     bool desktop = false;             // neither the phone UI nor a console: QUICK MENU STYLE counts
     bool quick_menu_panel = false;    // QUICK MENU STYLE: PANEL (else WINDOW, the desktop's default)
 
+    // EXPERIMENTAL FEATURES (a saved setting, PICCOLO_EXPERIMENTAL_FEATURES)
+    bool        experimental_features = false;
+    const char* experimental_label = "";   // its SETTINGS label and help, translated
+    const char* experimental_help  = "";
+
     // EASTER EGGS
     DebugSnow snow = DebugSnow::automatic;
     bool snow_in_season = false;      // today is in the snow's season (local date)
@@ -217,9 +222,11 @@ struct DebugWindowAction
     DebugPreview preview = DebugPreview::none;         // a preview to show
     DebugSnow snow = DebugSnow::automatic;             // SNOW after this frame
     bool quick_menu_panel = false;                     // QUICK MENU STYLE after this frame (true: PANEL)
+    bool experimental_features = false;                // EXPERIMENTAL FEATURES after this frame
     SnowParams snow_params = {};                       // the knobs after this frame
 };
 
 // Draws the window (inside the retro theme's push / pop, done here).
-// action->icons_forced, pair_request_card, snow, quick_menu_panel and snow_params start as the state's.
+// action->icons_forced, pair_request_card, snow, quick_menu_panel, experimental_features and snow_params
+// start as the state's.
 void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, int32_t scale, DebugWindowAction* action);
