@@ -127,6 +127,7 @@ void update_pause(App* app)
 // update_settings_context, so everything lands in this game's own layers.
 void app_game_ending(App* app)
 {
+    app_second_stop_all(app);   // between game frames: they stand at a frame edge
     shader_check_end(app);
     save_core_options(app);
     if (game_running(app))
@@ -139,6 +140,7 @@ void app_game_ending(App* app)
 // down by itself): nothing of the game stays, and MAIN MENU has the screen.
 void app_game_ended(App* app)
 {
+    app_second_stop_all(app);   // (the core may have shut down by itself)
     app->game.running_core_file[0] = '\0';
     drop_undos(app);
     remove_running_marker(app);   // a proper end

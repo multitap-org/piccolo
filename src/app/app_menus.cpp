@@ -36,9 +36,14 @@
 
 // `panel_differs`: Android lays out at another size than the panel's
 // (PiccoloWindow), so DISPLAY's FULLSCREEN TYPE has a choice there.
-static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool panel_differs)
+// `experimental`: MENU > DEBUG > EXPERIMENTAL FEATURES is on.
+static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool panel_differs, bool experimental)
 {
     MenuShown shown = menus_item_shown(menu, item);
+    if (shown == MenuShown::experimental)
+    {
+        return experimental;
+    }
     if (shown == MenuShown::with_core_manager)
     {
         return PICCOLO_HAS_CORE_MANAGER;
@@ -68,6 +73,8 @@ void build_menus(App* app)
     bool running = game_running(app);
     app->menus.built_running = running;
     app->menus.built_panel_differs = app->window.panel_differs;
+    bool experimental = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES);
+    app->menus.built_experimental = experimental;
     app->menus.built_quick_used = app->savestates.quick_slot_used;
     app->menus.built_undo_save = app->savestates.undo_save_ready;
     app->menus.built_undo_load = app->savestates.undo_load_size > 0;
@@ -77,7 +84,7 @@ void build_menus(App* app)
         app->menus.texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, app->window.panel_differs))
+            if (!menu_item_listed(menu, item, running, app->window.panel_differs, experimental))
             {
                 continue;
             }
@@ -117,13 +124,14 @@ void build_menus(App* app)
         int32_t count = 0;
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, app->window.panel_differs))
+            if (!menu_item_listed(menu, item, running, app->window.panel_differs, experimental))
             {
                 continue;
             }
             MenuAction action = menus_item_action(menu, item);
             int32_t id = action == MenuAction::separator ? RETRO_UI_MENU_SEPARATOR : static_cast<int32_t>(action);
-            bool enabled = running || menus_item_shown(menu, item) != MenuShown::greyed_no_game;
+            MenuShown shown = menus_item_shown(menu, item);
+            bool enabled = running || (shown != MenuShown::greyed_no_game && shown != MenuShown::experimental);
             if (action == MenuAction::quick_load && !app->savestates.quick_slot_used)
             {
                 enabled = false;   // as QUICK MENU's QUICK LOAD and LOAD: an empty slot has nothing to load
@@ -257,6 +265,10 @@ void handle_menu_action(App* app, MenuAction action)
             break;
         case MenuAction::game_dvr:
             open_game_dvr(app);
+            break;
+        case MenuAction::second_console:
+            app_second_tools_start(app);
+            app_leave_main_menu(app);   // back to the game, the second console's window over it
             break;
         case MenuAction::show_recents:
             // The desktop: the RECENT GAMES window; a console / TV: the

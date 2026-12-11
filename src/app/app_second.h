@@ -1,0 +1,251 @@
+#pragma once
+
+// The link cable's consoles (EXPERIMENTAL: MENU > DEBUG > EXPERIMENTAL
+// FEATURES, off by default; Andrés, 2026-12-09). Console 1 is the game; each
+// more console is another instance of the same core, joined to the game by
+// the link cable (host-libretro's libretro_link_session.h: RetroArch pull
+// request #20167's link interface and link bus).
+//
+// The API below is what the link UI builds on (PORT MANAGER's GB 2 button,
+// START THE SAME GAME / A DIFFERENT GAME, SCREENS, FOCUS, AUDIO; design-notes,
+// "PORT MANAGER: link cable consoles"). Consoles are numbered as the player
+// sees them: 1 is the game, 2 the first one more. Everything is called from
+// the main thread and never blocks on a console. TOOLS > SECOND CONSOLE and
+// its window (second_window.h) are the proof of concept's UI on top of it,
+// until the real one replaces them.
+//
+// Each more console is a second LibretroHost (the same host code as the
+// game's), run on its own OS thread (std::thread), which calls retro_run once
+// per frame in lockstep with the game: the link session makes its frame k
+// wait for the game's frame k to start, and the game's frame k end wait for
+// its frame k to end. Its controls are one of piccolo's ports (port 4 at
+// first), played as its port 1. It has its own saves and states folders
+// (`<saves>/console 2/...`): it never shares console 1's files.
+//
+// libretro cores are one global instance per loaded library: a second dlopen
+// of the same file shares the first one's globals. So each console loads a
+// real copy of the core file (another inode), made in piccolo's cache folder
+// and deleted when it stops.
+//
+// Threads: a console's thread owns its `host` while it runs. What it shares
+// with the main thread (its input, its last picture, its state) is under
+// `lock`. The main thread stops it between two game frames, where every
+// console stands at a frame edge.
+//
+// Today the link session runs one more console at a time
+// (APP_LINK_FOLLOWERS_MAX): a cable of up to 4 consoles (the Game Boy
+// Advance's) still offers 2. Sound: console 1 is heard, the others are muted,
+// whatever FOCUS and AUDIO say (their routing comes with the link UI).
+
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "libretro_host.h"
+#include "libretro_link_session.h"
+#include "second_window.h"
+#include "video_texture.h"
+
+struct App;
+struct UiView;
+struct UiWindows;
+struct UiActions;
+
+// The consoles run besides the game at once: what the link session allows.
+constexpr uint32_t APP_LINK_FOLLOWERS_MAX = 1;
+// Every console, the game's included.
+constexpr uint32_t APP_LINK_CONSOLES_MAX = APP_LINK_FOLLOWERS_MAX + 1;
+
+// A console's state. Console 1 is `running` while a game runs.
+enum class AppConsoleState
+{
+    stopped,
+    starting,   // its core and game are loading on its thread
+    running,
+    failed,     // it couldn't start (app_second_error says why); stopping it clears it
+};
+
+// Why a console couldn't start (the UI words it).
+enum class AppConsoleError
+{
+    none,
+    core_copy,      // the copy of the core file couldn't be made (disk full, no cache folder)
+    no_console,     // the link session has no console left (restart piccolo)
+    core_load,      // the core copy didn't load
+    game_load,      // the core refused the game (a different game it can't run)
+};
+
+// AUDIO in SCREEN LAYOUT (design-notes): what the speakers play.
+enum class AppLinkAudio
+{
+    focus_only,        // the console in focus (the default)
+    mix,               // every console
+    left_right,        // the leftmost on the left channel, the rightmost on the right, each folded to mono
+    one_device_each,   // each console on its own output (only where app_second_audio_offered)
+};
+
+// A console's last picture, uploaded to the GPU, for the UI to draw where its
+// layout puts it.
+struct AppConsolePicture
+{
+    uint64_t texture = 0;     // the UI's texture id (as an image widget takes it)
+    float    u_max = 1.0f;    // the picture's part of the texture
+    float    v_max = 1.0f;
+    uint32_t width = 0;       // the core's frame, in pixels
+    uint32_t height = 0;
+    float    aspect = 0.0f;   // its display aspect (the core's, else width / height)
+};
+
+// One more console.
+struct AppConsole
+{
+    std::thread   thread;
+    bool          running = false;     // the thread was started (main thread's view)
+    LibretroHost* host = nullptr;      // made at start, freed at stop; the thread's while it runs
+    uint32_t      link_console = 0;    // its console on the link session (a fresh one each start)
+    uint32_t      port = 3;            // the piccolo port (0-based) that plays it: port 4 at first
+    std::string   core_copy;           // the copy of the core it loaded (deleted at stop)
+    std::string   game_path;
+    std::string   saves_directory;     // its own: <saves>/console N
+    std::string   states_directory;    // its own: <states>/console N
+    std::string   system_directory;    // the game's (BIOS files are shared)
+    uint32_t      language = 0;
+    uint32_t      options_version = 2;
+    void*         game_library = nullptr;   // the game's core library handle, to check the copy differs
+    // The main thread's copies of what its thread says (refreshed each loop
+    // by app_second_frame, and by start and stop), so the UI reads them
+    // without the lock.
+    AppConsoleState seen_state = AppConsoleState::stopped;
+    AppConsoleError error = AppConsoleError::none;
+
+    // Shared with its thread.
+    std::mutex           lock;
+    LibretroInputState   input = {};        // its port 1: piccolo's `port`
+    std::vector<uint8_t> frame;             // its last picture, XRGB8888, tightly packed
+    uint32_t             frame_width = 0;
+    uint32_t             frame_height = 0;
+    float                frame_aspect = 0.0f;
+    uint64_t             frame_serial = 0;
+    AppConsoleState      state = AppConsoleState::stopped;
+    AppConsoleError      thread_error = AppConsoleError::none;
+
+    // Main thread only: the picture on the GPU, and its size as uploaded.
+    VideoTexture texture = {};
+    uint64_t     uploaded_serial = 0;
+    uint32_t     uploaded_width = 0;
+    uint32_t     uploaded_height = 0;
+    float        uploaded_aspect = 0.0f;
+};
+
+struct AppSecond
+{
+    LibretroLinkSession session;   // the game's host is console 0 of it from the start
+    bool session_made = false;
+
+    AppConsole consoles[APP_LINK_FOLLOWERS_MAX];   // consoles 2, 3...
+
+    // What the game's core said of its cable, read each loop (app_second_frame).
+    LibretroLinkLeaderInfo leader = {};
+    bool experimental = false;     // EXPERIMENTAL FEATURES, read each loop
+
+    uint32_t     focus = 1;        // the console in focus (heard; console 1 drives the menus anyway)
+    AppLinkAudio audio = AppLinkAudio::focus_only;
+
+    SecondWindow window = {};      // TOOLS > SECOND CONSOLE's window (proof of concept)
+};
+
+// At startup, after core_session_create: the game's host joins the link
+// session as console 0. At shutdown, after the game's core is gone.
+void app_second_startup(App* app);
+void app_second_shutdown(App* app);
+
+// --- The link UI's API --------------------------------------------------------
+
+// The game's core takes the link cable (it asked for the link interface,
+// env 109), a game runs and EXPERIMENTAL FEATURES is on: the one check the UI
+// needs before it shows any of the link's buttons or rows.
+bool app_second_supported(const App* app);
+// The most consoles the UI may offer, console 1 included: the core's cable's
+// (2 for a Game Boy, 4 for a Game Boy Advance; 2 when it didn't say), capped
+// at APP_LINK_CONSOLES_MAX. 0 when not supported.
+uint32_t app_second_max_consoles(const App* app);
+// The game's link protocol ("gb-sio", "gba-sio"; "" until its core attached a
+// port), and its core's name ("Gambatte Link"): with the game's file
+// extension, what the UI's table of short and long names (GB 2, GAME BOY
+// ADVANCE 2) goes by.
+const char* app_second_protocol(const App* app);
+const char* app_second_core_name(const App* app);
+
+// Starts console `console` (2 up to app_second_max_consoles) with the game's
+// core: `game_path` nullptr = the same game as console 1, else another game
+// (the core must take it, or the console fails with game_load). False when
+// it can't start at all (not supported, a console number out of range, or
+// already started); a console that fails later shows `failed`.
+bool app_second_start(App* app, uint32_t console, const char* game_path);
+// Stops it (between game frames), or clears a failed one. Nothing for console 1.
+void app_second_stop(App* app, uint32_t console);
+// Stops every console but the game (the game ending, EXPERIMENTAL FEATURES off).
+void app_second_stop_all(App* app);
+
+// The consoles running or starting, console 1 included (0 without a game).
+uint32_t app_second_count(const App* app);
+AppConsoleState app_second_state(const App* app, uint32_t console);
+AppConsoleError app_second_error(const App* app, uint32_t console);
+// A console other than 1 runs or starts: the game is linked (no rewind, no
+// DVR: DISABLED WITH CORE LINKING).
+bool app_second_linked(const App* app);
+
+// Console `console`'s last picture (2 up). False before its first one, and for
+// console 1: the game's picture is the screen's own.
+bool app_second_picture(const App* app, uint32_t console, AppConsolePicture* picture);
+
+// The piccolo port (0-based) whose controls play console `console` (2 up), as
+// its port 1. A port can play one console only: moving it here takes it from
+// the console that had it.
+void app_second_set_port(App* app, uint32_t console, uint32_t port);
+uint32_t app_second_port(const App* app, uint32_t console);
+
+// FOCUS: the console heard (and later the one the touch pad plays). Console 1
+// by default, and again when the focused one stops.
+void app_second_set_focus(App* app, uint32_t console);
+uint32_t app_second_focus(const App* app);
+// AUDIO: kept and returned; the routing itself comes with the link UI.
+void app_second_set_audio(App* app, AppLinkAudio audio);
+AppLinkAudio app_second_audio(const App* app);
+// ONE DEVICE EACH only where the platform plays to several devices at once
+// (the desktop); the others everywhere.
+bool app_second_audio_offered(AppLinkAudio audio);
+
+// Console `console`'s host, for CORE OPTIONS and SAVE STATES per console:
+// console 1's is the game's. Another console's host belongs to its thread: use
+// it only between game frames (where it waits for the next one), and nullptr
+// while it isn't running.
+LibretroHost* app_second_host(App* app, uint32_t console);
+
+// After MENU > DEBUG > EXPERIMENTAL FEATURES changed: off stops every console
+// but the game.
+void app_second_experimental_changed(App* app);
+
+// --- Every loop -----------------------------------------------------------------
+
+// After app_update_input and before the game's frame: reads the game's link
+// info and hands each console its port's controls, for its frame of the same
+// number.
+void app_second_frame(App* app);
+// The ports piccolo must show while consoles run (up to the highest port that
+// plays one), 0 when none runs.
+uint32_t app_second_ports(const App* app);
+// After the game's picture was uploaded: the consoles' pictures too.
+void app_second_upload(App* app);
+
+// --- TOOLS > SECOND CONSOLE (proof of concept) ------------------------------
+
+// Starts console 2 with the same game and opens its window (just opens it
+// again while it runs).
+void app_second_tools_start(App* app);
+// The window in the frame's UI: console 2's picture.
+void app_second_view(App* app, UiView* view);
+void app_second_windows(App* app, UiWindows* windows);
+void app_second_apply(App* app, const UiActions* actions);

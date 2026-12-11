@@ -3868,6 +3868,14 @@ msgctxt "cores_show_experimental_help"
 msgid "Also lists cores that are unsupported upstream or don't fully work in piccolo yet. Off: they're hidden, unless already installed."
 msgstr "También lista cores sin soporte de sus autores o que todavía no funcionan del todo en piccolo. Apagado: ocultos, salvo los ya instalados."
 
+msgctxt "experimental_features_setting"
+msgid "EXPERIMENTAL FEATURES"
+msgstr "FUNCIONES EXPERIMENTALES"
+
+msgctxt "experimental_features_help"
+msgid "Turns on features that aren't finished yet: the LINK CABLE (a second console of the same game, joined by cable). Off: none of their buttons or rows show, and a second console that runs stops."
+msgstr "Activa funciones que todavía no están terminadas: el CABLE LINK (una segunda consola del mismo juego, unida por cable). Apagado: ninguno de sus botones ni filas se muestra, y una segunda consola en marcha se detiene."
+
 msgctxt "cores_legacy_note"
 msgid "AN OLDER VERSION OF A CORE: FOR WEAK DEVICES OR OLD GAME SETS."
 msgstr "VERSIÓN VIEJA DE UN CORE: PARA EQUIPOS DÉBILES O SETS DE JUEGOS VIEJOS."
@@ -5219,6 +5227,26 @@ msgstr "JUGAR A DISTANCIA..."
 msgctxt "menu_game_dvr"
 msgid "GAME DVR..."
 msgstr "DVR DEL JUEGO..."
+
+msgctxt "menu_second"
+msgid "SECOND CONSOLE..."
+msgstr "SEGUNDA CONSOLA..."
+
+msgctxt "second_title"
+msgid "SECOND CONSOLE"
+msgstr "SEGUNDA CONSOLA"
+
+msgctxt "second_port"
+msgid "PORT 4 PLAYS IT. NO SOUND."
+msgstr "LA JUEGA EL PUERTO 4. SIN SONIDO."
+
+msgctxt "second_starting"
+msgid "STARTING..."
+msgstr "INICIANDO..."
+
+msgctxt "second_failed"
+msgid "THE SECOND CONSOLE COULD NOT START."
+msgstr "LA SEGUNDA CONSOLA NO PUDO INICIAR."
 
 msgctxt "guests_title"
 msgid "REMOTE PLAY"

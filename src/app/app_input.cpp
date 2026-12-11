@@ -1145,6 +1145,9 @@ void app_update_input(App* app)
     // makes the tabs rise too, as in a game (Andrés: that's what shows a join).
     uint32_t shown_ports = game_running(app) ? piccolo_settings_ports(&app->settings, app->session.host->input_info.port_count)
                                              : piccolo_settings_ports(&app->settings, 0);
+    // A link console's port (port 4 at first): shown even when the core has fewer ports.
+    uint32_t second_ports = app_second_ports(app);
+    shown_ports = shown_ports < second_ports ? second_ports : shown_ports;
     // (While the remapper is open, other controllers' joins and leaves show no card.)
     bool quiet = remapper_open_now(&app->input_state.remapper);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());

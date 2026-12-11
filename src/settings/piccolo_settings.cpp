@@ -361,6 +361,8 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::cores_show_legacy_setting), .help = text_id(Str::cores_show_legacy_help)},
     {.key = PICCOLO_CORES_SHOW_EXPERIMENTAL, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::cores_show_experimental_setting), .help = text_id(Str::cores_show_experimental_help)},
+    {.key = PICCOLO_EXPERIMENTAL_FEATURES, .type = SettingType::boolean, .default_value = "false",
+     .label = text_id(Str::experimental_features_setting), .help = text_id(Str::experimental_features_help)},
     {.key = PICCOLO_PATH_GAMES[0], .type = SettingType::path, .default_value = "", .label = text_id(Str::setting_path_games),
      .help = text_id(Str::setting_path_games_help)},
     {.key = PICCOLO_PATH_GAMES[1], .type = SettingType::path, .default_value = "", .label = text_id(Str::setting_path_games),
