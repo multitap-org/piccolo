@@ -318,6 +318,14 @@ static void snow_slider_int(const char* label, const char* id, int32_t* value, i
     retro_ui_slider_int(id, value, min, max, format);
 }
 
+// EXPERIMENTAL FEATURES: one saved switch, its help under it (as SHOW
+// EXPERIMENTAL CORES in CORE MANAGER).
+static void draw_experimental(const DebugWindowState* state, DebugWindowAction* action)
+{
+    retro_ui_check("experimental_features", state->experimental_label, &action->experimental_features);
+    retro_ui_dim_text(state->experimental_help, nullptr);
+}
+
 // The easter eggs: the menu snow and its sleigh (retroui's snow_view).
 static void draw_easter_eggs(const DebugWindowState* state, DebugWindowAction* action)
 {
@@ -377,6 +385,7 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
     action->device_beacon = state->device_beacon;
     action->snow = state->snow;
     action->quick_menu_panel = state->quick_menu_panel;
+    action->experimental_features = state->experimental_features;
     action->snow_params = state->snow_params;
 
     retro_ui_push_theme(pixel_font, scale);
@@ -414,6 +423,10 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
                 draw_previews(state, action);
             }
             retro_ui_unindent();
+        }
+        if (retro_ui_section_header("experimental", "Experimental features", false))
+        {
+            draw_experimental(state, action);
         }
         if (retro_ui_section_header("easter_eggs", "Easter eggs", false))
         {

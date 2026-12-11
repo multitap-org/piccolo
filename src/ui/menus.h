@@ -12,7 +12,8 @@
 //   SETTINGS          GENERAL, INTERFACE, VIDEO (a menu of its own: PICTURE,
 //                     DISPLAY where it exists, SYNC), SOUND, NETWORK, INPUT: a
 //                     window each
-//   TOOLS             GAME DVR, SECOND CONSOLE (both greyed without a game), CORE MANAGER, CORE
+//   TOOLS             GAME DVR, SECOND CONSOLE (both greyed without a game; SECOND CONSOLE only with
+//                     DEBUG > EXPERIMENTAL FEATURES), CORE MANAGER, CORE
 //                     OPTIONS MANAGER, ---, the network tools
 //   MISC              DEBUG, ABOUT
 //
@@ -71,6 +72,7 @@ enum class MenuShown
     greyed_no_game,  // greyed out while no game runs (people see where it is)
     with_display,        // listed only where piccolo has DISPLAY settings (platform.h)
     with_core_manager,   // listed only where the platform has a CORE MANAGER (platform.h)
+    experimental,        // listed only with MENU > DEBUG > EXPERIMENTAL FEATURES on; greyed while no game runs
 };
 
 int32_t     menus_count();       // on the bar: the first ones
