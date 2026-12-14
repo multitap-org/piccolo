@@ -184,7 +184,7 @@ void draw_combo_modal(CoreConfigWindow* config, const CoreConfigWindowState* sta
     modal.width = static_cast<float>(static_cast<int>(screen_width * 0.45f));
     if (retro_ui_begin_modal(&modal, config->combo_editing))
     {
-        if (retro_ui_key_pressed(RetroUiKey::escape, true))
+        if (retro_ui_modal_escape_pressed())
         {
             config->combo_editing = false;   // (a pad's CANCEL sends Escape while a popup is up)
         }
@@ -461,7 +461,7 @@ void draw_macro_modal(CoreConfigWindow* config, const MacroRecorder* recorder, c
     modal.width = static_cast<float>(static_cast<int>(screen_width * 0.55f));
     if (retro_ui_begin_modal(&modal, config->macro_editing))
     {
-        if (retro_ui_key_pressed(RetroUiKey::escape, true))
+        if (retro_ui_modal_escape_pressed())
         {
             if (recorder->state != MacroRecording::off)
             {

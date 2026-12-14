@@ -663,7 +663,7 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
     modal.height = static_cast<float>(static_cast<int>(height));
     if (retro_ui_begin_modal(&modal, window->save_theme_open))
     {
-        if (retro_ui_key_pressed(RetroUiKey::escape, true))
+        if (retro_ui_modal_escape_pressed())
         {
             window->save_theme_open = false;   // (a pad's CANCEL sends Escape while a popup is up)
         }
