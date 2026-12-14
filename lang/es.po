@@ -2308,7 +2308,7 @@ msgstr "BORDE"
 
 msgctxt "setting_ui_color_edge_help"
 msgid "The focus outline and PORT MANAGER's targets: the general border, near-white on a dark theme."
-msgstr "El contorno del foco y los destinos del GESTOR DE PUERTOS: el borde general, casi blanco en un tema oscuro."
+msgstr "El contorno del foco y los destinos del ADMINISTRADOR DE PUERTOS: el borde general, casi blanco en un tema oscuro."
 
 msgctxt "setting_ui_color_button_idle"
 msgid "BUTTON AT REST"
@@ -4406,7 +4406,7 @@ msgstr "DESACTIVADOS"
 
 msgctxt "ports_title"
 msgid "PORT MANAGER"
-msgstr "GESTOR DE PUERTOS"
+msgstr "ADMINISTRADOR DE PUERTOS"
 
 msgctxt "ports_done"
 msgid "DONE"
@@ -5927,7 +5927,7 @@ msgstr "EL MANDO QUE EL CORE VE EN ESTE PUERTO."
 
 msgctxt "quick_menu_controls_none"
 msgid "NOTHING TO CHOOSE FOR THIS CORE. BUTTONS: PORT MANAGER."
-msgstr "NADA QUE ELEGIR EN ESTE CORE. BOTONES: GESTOR DE PUERTOS."
+msgstr "NADA QUE ELEGIR EN ESTE CORE. BOTONES: ADMINISTRADOR DE PUERTOS."
 
 msgctxt "quick_menu_enabled"
 msgid "Enabled"
@@ -6411,7 +6411,7 @@ msgstr "DS"
 
 msgctxt "screen_manager_title"
 msgid "SCREEN MANAGER"
-msgstr "GESTOR DE PANTALLAS"
+msgstr "ADMINISTRADOR DE PANTALLAS"
 
 msgctxt "view_top"
 msgid "TOP"
@@ -6427,7 +6427,7 @@ msgstr "TÁCTIL"
 
 msgctxt "input_action_hotkey_screen_manager"
 msgid "SCREEN MANAGER"
-msgstr "GESTOR DE PANTALLAS"
+msgstr "ADMINISTRADOR DE PANTALLAS"
 
 msgctxt "input_action_hotkey_quick_switch_previous"
 msgid "QUICK SWITCH BACK"
