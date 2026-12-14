@@ -4527,7 +4527,71 @@ msgstr "EDITAR LAYOUT"
 
 msgctxt "input_touch_pad_edit_help"
 msgid "Move and resize the touch gamepad's buttons (drag a group, pinch or SIZE, RESET, DONE). Upright and sideways have their own layouts."
-msgstr "Mueve y cambia el tamaño de los botones del control táctil (arrastra un grupo, pellizca o SIZE, RESET, DONE). Vertical y horizontal tienen su propio layout."
+msgstr "Mueve y cambia el tamaño de los botones del control táctil (arrastra un grupo, pellizca o TAMAÑO, RESTAURAR, LISTO). Vertical y horizontal tienen su propio layout."
+
+msgctxt "pad_edit_size"
+msgid "SIZE"
+msgstr "TAMAÑO"
+
+msgctxt "pad_edit_opacity"
+msgid "OPACITY"
+msgstr "OPACIDAD"
+
+msgctxt "pad_edit_fill"
+msgid "FILL"
+msgstr "RELLENO"
+
+msgctxt "pad_edit_border"
+msgid "BORDER"
+msgstr "BORDE"
+
+msgctxt "pad_edit_labels"
+msgid "LABELS"
+msgstr "ETIQUETAS"
+
+msgctxt "pad_edit_background"
+msgid "BACKGROUND"
+msgstr "FONDO"
+
+msgctxt "pad_edit_snap"
+msgid "SNAP"
+msgstr "REJILLA"
+
+msgctxt "pad_edit_reset"
+msgid "RESET"
+msgstr "RESTAURAR"
+
+msgctxt "pad_edit_done"
+msgid "DONE"
+msgstr "LISTO"
+
+msgctxt "pad_edit_group_left_shoulders"
+msgid "L SHOULDERS"
+msgstr "HOMBROS IZQ."
+
+msgctxt "pad_edit_group_right_shoulders"
+msgid "R SHOULDERS"
+msgstr "HOMBROS DER."
+
+msgctxt "pad_edit_group_dpad"
+msgid "D-PAD"
+msgstr "CRUCETA"
+
+msgctxt "pad_edit_group_face"
+msgid "BUTTONS"
+msgstr "BOTONES"
+
+msgctxt "pad_edit_group_center"
+msgid "SELECT / START"
+msgstr "SELECT / START"
+
+msgctxt "pad_edit_group_left_stick"
+msgid "LEFT STICK"
+msgstr "STICK IZQ."
+
+msgctxt "pad_edit_group_right_stick"
+msgid "RIGHT STICK"
+msgstr "STICK DER."
 
 msgctxt "setting_touch_pad_style"
 msgid "STYLE"

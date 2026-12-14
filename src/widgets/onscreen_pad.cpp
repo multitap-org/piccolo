@@ -206,6 +206,26 @@ void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const
     state->game_dvr_label = piccolo_text(strings, Str::quick_menu_dvr);
     state->controllers_label = piccolo_text(strings, Str::touch_pad_controllers);
     state->edit_layout_label = piccolo_text(strings, Str::input_touch_pad_edit);
+    PadEditorText* words = &state->editor_text;
+    words->title = piccolo_text(strings, Str::input_touch_pad_edit);
+    words->size = piccolo_text(strings, Str::pad_edit_size);
+    words->opacity = piccolo_text(strings, Str::pad_edit_opacity);
+    words->fill = piccolo_text(strings, Str::pad_edit_fill);
+    words->border = piccolo_text(strings, Str::pad_edit_border);
+    words->labels = piccolo_text(strings, Str::pad_edit_labels);
+    words->background = piccolo_text(strings, Str::pad_edit_background);
+    words->snap = piccolo_text(strings, Str::pad_edit_snap);
+    words->reset = piccolo_text(strings, Str::pad_edit_reset);
+    words->done = piccolo_text(strings, Str::pad_edit_done);
+    // In PadGroup's order.
+    const Str GROUPS[PAD_GROUP_COUNT] = {Str::pad_edit_group_left_shoulders, Str::pad_edit_group_right_shoulders,
+                                         Str::pad_edit_group_dpad,           Str::pad_edit_group_face,
+                                         Str::pad_edit_group_center,         Str::pad_edit_group_left_stick,
+                                         Str::pad_edit_group_right_stick};
+    for (int32_t g = 0; g < PAD_GROUP_COUNT; g++)
+    {
+        words->groups[g] = piccolo_text(strings, GROUPS[g]);
+    }
     state->look = onscreen_pad_look(settings);
     state->vibrate = settings_get_bool(settings, PICCOLO_TOUCH_PAD_VIBRATE);
 }
@@ -432,6 +452,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     bool open_menu = false;
     if (pad->editor.active)
     {
+        pad->editor.text = state->editor_text;
         if (pad_editor_draw(&pad->editor, &ui, &frame, layout))
         {
             action->edit_done = true;

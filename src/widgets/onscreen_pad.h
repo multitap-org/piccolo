@@ -150,6 +150,7 @@ struct OnscreenPadState
     const char* game_dvr_label = "";
     const char* controllers_label = "";
     const char* edit_layout_label = "";
+    PadEditorText editor_text;             // EDIT LAYOUT's words
     PadLook     look;                      // FILL / BORDER / LABEL / BACKGROUND OPACITY, 0..1
     bool        vibrate = false;           // a buzz on each press
     OnscreenPadPicture picture;            // set by app_ui.cpp (the pad doesn't place the picture)
