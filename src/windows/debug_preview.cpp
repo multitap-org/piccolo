@@ -858,6 +858,11 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         previews->second.open = true;
     }
+    else if (which == DebugPreview::screen_manager)
+    {
+        previews->screen_mode = ScreenLayoutMode::automatic;
+        previews->screen_opening = true;
+    }
     else if (is_quick(which))
     {
         show_quick(previews, which);
@@ -991,6 +996,63 @@ static void cores_state(CoresWindowState* state, const DebugPreviews* previews, 
     state->unusable_count = count;
 }
 
+// Two fake DS screens (4:3), laid out in the window as SCREEN MANAGER's
+// preview picked (AUTO for the labels'), with their labels.
+static void preview_screens(DebugPreviewView* view, const DebugPreviews* previews, const Localization* strings)
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    ScreenLayoutInput input = {};
+    input.area.width = io.DisplaySize.x;
+    input.area.height = io.DisplaySize.y;
+    input.view_count = 2;
+    input.aspect[0] = 4.0f / 3.0f;
+    input.aspect[1] = 4.0f / 3.0f;
+    input.mode = previews->shown == DebugPreview::screen_manager ? previews->screen_mode : ScreenLayoutMode::automatic;
+    ScreenLayoutResult result = {};
+    screen_layout_compute(&input, &result);
+    ScreenLabelsView* labels = &view->screen_labels;
+    *labels = {};
+    labels->count = 2;
+    for (uint32_t i = 0; i < 2; i++)
+    {
+        view->screen_rects[i] = result.shown[i] ? result.rect[i] : ScreenRect{};
+        labels->rect[i] = view->screen_rects[i];
+        labels->view_alpha[i] = result.shown[i] ? 1.0f : 0.0f;
+        std::snprintf(labels->name[i], sizeof(labels->name[i]), "%s", piccolo_text(strings, i == 0 ? Str::view_top : Str::view_bottom));
+    }
+    labels->alpha = 1.0f;
+    labels->touch = 1;
+    std::snprintf(labels->touch_text, sizeof(labels->touch_text), "%s", piccolo_text(strings, Str::view_touch));
+    labels->touch_alpha = 1.0f;
+    ScreenManagerWindowState* state = &view->screen_manager;
+    *state = {};
+    screen_manager_window_state(state, strings);
+    state->mode = previews->screen_mode;
+    state->view_count = 2;
+    state->aspect[0] = 4.0f / 3.0f;
+    state->aspect[1] = 4.0f / 3.0f;
+    state->screen_aspect = io.DisplaySize.y > 0.0f ? io.DisplaySize.x / io.DisplaySize.y : 16.0f / 9.0f;
+    std::snprintf(state->switch_keys, sizeof(state->switch_keys), "PAGEUP / PAGEDOWN");
+    view->screen_opening = previews->screen_opening;
+}
+
+// The fake screens: black, a grey band across each, and their labels.
+static void draw_screens(const DebugPreviewView* view, RetroUiFont* pixel_font, int32_t scale)
+{
+    retro_ui_begin_layer("##preview_screens", pixel_font, scale, false);
+    for (uint32_t i = 0; i < 2; i++)
+    {
+        const ScreenRect* rect = &view->screen_rects[i];
+        if (rect->width > 0.0f)
+        {
+            retro_ui_layer_rect(rect->x, rect->y, rect->width, rect->height, 0xFF101018u);
+            retro_ui_layer_rect(rect->x, rect->y + rect->height * 0.4f, rect->width, rect->height * 0.2f, i == 0 ? 0xFF3A4A6Au : 0xFF4A6A3Au);
+        }
+    }
+    retro_ui_end_layer();
+    screen_labels_draw(&view->screen_labels, pixel_font, scale);
+}
+
 void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, const Localization* strings,
                          const char* version, const RetroUiMenu* menus, int32_t menu_count, bool phone_ui,
                          bool phone_upright, const OnscreenPadState* pad)
@@ -1110,6 +1172,10 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     else if (previews->shown == DebugPreview::link_choice)
     {
         link_choice_window_state(&view->link_choice, strings, "GAME BOY ADVANCE 2", "SN30 PRO");
+    }
+    else if (previews->shown == DebugPreview::screen_manager || previews->shown == DebugPreview::screen_labels)
+    {
+        preview_screens(view, previews, strings);
     }
     else if (previews->shown == DebugPreview::second_console)
     {
@@ -1275,6 +1341,19 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         link_choice_window_draw(&view->link_choice, pixel_font, scale, &actions->link_choice);
     }
+    else if (view->shown == DebugPreview::screen_manager || view->shown == DebugPreview::screen_labels)
+    {
+        draw_screens(view, pixel_font, scale);
+        if (view->shown == DebugPreview::screen_manager)
+        {
+            screen_manager_window_draw(&view->screen_manager, pixel_font, scale, view->screen_opening, &actions->screen_manager);
+            previews->screen_opening = false;
+        }
+        else
+        {
+            actions->screen_labels_tapped = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+        }
+    }
     else if (is_devices(view->shown))
     {
         ports_widget_draw_board(&previews->devices, &view->devices, pixel_font, scale, &actions->devices);
@@ -1374,6 +1453,13 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (is_devices(previews->shown) && actions->devices.done);
     // The link cable's choice: any answer ends it (nothing starts).
     closed = closed || (previews->shown == DebugPreview::link_choice && actions->link_choice.choice != LinkChoice::none);
+    // SCREEN MANAGER: the focus picks the layout (the fake screens move); ACCEPT or X ends it. The labels: a tap.
+    if (previews->shown == DebugPreview::screen_manager && actions->screen_manager.focused)
+    {
+        previews->screen_mode = actions->screen_manager.mode;
+    }
+    closed = closed || (previews->shown == DebugPreview::screen_manager && actions->screen_manager.close);
+    closed = closed || (previews->shown == DebugPreview::screen_labels && actions->screen_labels_tapped);
     // The DVR's: RESUME GAME or FORK FROM HERE touched ends it; the rest is ignored.
     closed = closed || (is_phone_dvr(previews->shown) && actions->dvr.held != DvrViewAction::none);
     closed = closed || (is_phone(previews->shown) &&

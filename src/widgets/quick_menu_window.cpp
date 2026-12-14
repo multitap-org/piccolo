@@ -526,6 +526,22 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_picture_settings));
     settings_ui_row(&ui, PICCOLO_VIDEO_FILTER, nullptr);
     settings_ui_row(&ui, PICCOLO_VIDEO_SCALING, nullptr);
+    // SCREEN LAYOUT (it opens SCREEN MANAGER) and SCREEN GAP: only while the game's views are laid out.
+    SettingRowState layout = {};
+    if (quick->views && settings_view_row(state->settings, strings, menu->shader_scope, PICCOLO_SCREEN_LAYOUT, &layout))
+    {
+        char shown[96] = {};
+        std::snprintf(shown, sizeof(shown), "%s: %s", layout.label,
+                      quick_enum_label(strings, &layout.descriptor->values[layout.enum_index]));
+        if (button(shown, layout.help, true, retro_ui_width_left()))
+        {
+            action->press = QuickMenuPress::screen_manager;
+        }
+    }
+    if (quick->views_apart)
+    {
+        settings_ui_row(&ui, PICCOLO_SCREEN_GAP, nullptr);
+    }
     if (button(piccolo_text(strings, Str::quick_menu_advanced), piccolo_text(strings, Str::quick_menu_image_settings_help), true,
                retro_ui_width_left()))
     {

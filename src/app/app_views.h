@@ -16,6 +16,7 @@
 
 struct App;
 struct HudStack;
+struct UiActions;
 struct UiView;
 struct ViewportInput;
 
@@ -54,12 +55,24 @@ struct AppViews
     float    mouse_x = -1.0f;
     float    mouse_y = -1.0f;
 
-    // The notification card: F7 SCREEN MANAGER and the layout in use, after a change.
+    // The notification card: F7 SCREEN MANAGER and the layout in use, after a
+    // change; the labels (TOP / BOTTOM, TOUCH) at the same moments, shorter.
     uint64_t card_since_ms = 0;
     uint64_t card_until_ms = 0;
-    bool     was_shown = false;
-    uint32_t last_mode = 0;
-    uint32_t last_primary = 0;
+    uint64_t labels_until_ms = 0;
+    bool     card_preview = false;   // MENU > DEBUG's: shown without views
+
+    // SCREEN MANAGER (UiLayer::screen_manager).
+    bool     manager_open = false;
+    bool     manager_opening = false;   // its first frame: the focus goes to the layout in use
+    bool     manager_changed = false;   // a layout was chosen in it: saved when it closes
+    bool             was_shown = false;
+    ScreenLayoutMode last_mode = ScreenLayoutMode::automatic;
+    uint32_t         last_primary = 0;    // the chosen primary (QUICK SWITCH), for the card
+    uint32_t         drawn_primary = 0;   // the one drawn (the peek's other view while it shows)
+    uint32_t         area_width = 0;      // the window the views were laid out in (a change cuts)
+    uint32_t         area_height = 0;
+    uint32_t         game_starts = 0;     // the game the primary belongs to (AppFiles::game_starts)
 };
 
 // Whether piccolo would lay a map out now (GET_VIDEO_VIEWS_STATUS: PRESENTS).
@@ -89,8 +102,22 @@ void app_views_set_primary(App* app, uint32_t primary);
 // QUICK SWITCH: the primary view one back (-1) or on (+1).
 void app_views_quick_switch(App* app, int32_t direction);
 
+// The layout card's preview (MENU > DEBUG): shown a while, as for two DS screens.
+void app_views_preview_card(App* app);
+
 // The layout card, while it shows.
 void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms);
 
-// SCREEN MANAGER's hotkey (F7). Until the widget exists: the layout card.
+// SCREEN MANAGER's hotkey (F7): opens it, or closes it when it's up.
 void app_views_screen_manager(App* app);
+// Opens SCREEN MANAGER's state (app_open_widget): false when the game has no views.
+bool app_views_manager_open(App* app);
+// It closed (app_close): what was chosen in it is saved.
+void app_views_manager_closed(App* app);
+// SCREEN LAYOUT written at its layer: the game's when SCOPE GAME set it there, else the core's.
+void app_views_set_layout(App* app, ScreenLayoutMode mode);
+// The frame's SCREEN MANAGER, and what was done in it.
+void app_views_view(App* app, UiView* view);
+void app_views_apply(App* app, const UiActions* actions);
+// Whether the game has views now (QUICK MENU > PICTURE's rows show only then).
+bool app_views_relevant(const App* app);

@@ -215,8 +215,40 @@ static void test_reflow()
     check(!frame.moving && near(frame.rect[0].width, 960.0f), "no animations: a cut");
 }
 
+// Review G4 / G9: SCREEN GAP between the secondaries too; a resize cuts.
+static void test_review_fixes()
+{
+    ScreenLayoutInput three = ds(1280.0f, 720.0f, ScreenLayoutMode::primary_secondary);
+    three.view_count = 3;
+    three.aspect[2] = 4.0f / 3.0f;
+    three.gap = 20.0f;
+    ScreenLayoutResult result = {};
+    screen_layout_compute(&three, &result);
+    const ScreenRect* a = &result.rect[1];
+    const ScreenRect* b = &result.rect[2];
+    check(b->y - (a->y + a->height) >= 20.0f - 0.5f, "PRIMARY / SECONDARY: SCREEN GAP between the secondaries");
+    check(a->x >= result.rect[0].x + result.rect[0].width + 20.0f - 0.5f, "PRIMARY / SECONDARY: and between the primary and the strip");
+
+    ScreenLayoutInput side = ds(1280.0f, 720.0f, ScreenLayoutMode::side_by_side);
+    ScreenLayoutResult small = {};
+    screen_layout_compute(&side, &small);
+    ScreenReflow reflow = {};
+    ScreenReflowFrame frame = {};
+    screen_reflow_set_target(&reflow, &small, ScreenReflowStyle::slide, 1000);
+    side.area.width = 1920.0f;
+    side.area.height = 1080.0f;
+    ScreenLayoutResult large = {};
+    screen_layout_compute(&side, &large);
+    screen_reflow_set_target(&reflow, &large, ScreenReflowStyle::slide, 2000);
+    screen_reflow_cut(&reflow);
+    screen_reflow_frame(&reflow, 2000, &frame);
+    check(!frame.moving && rect_is(&frame.rect[0], large.rect[0].x, large.rect[0].y, large.rect[0].width, large.rect[0].height),
+          "a resize: the views are at once where they go");
+}
+
 int main()
 {
+    test_review_fixes();
     test_auto();
     test_modes();
     test_gap_and_excluded();

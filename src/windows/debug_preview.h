@@ -22,6 +22,7 @@
 #include "about_window.h"
 #include "second_window.h"
 #include "link_choice_window.h"
+#include "screen_manager_window.h"
 #include "core_updater.h"
 #include "cores_window.h"
 #include "debug_window.h"
@@ -65,6 +66,9 @@ enum class DebugCard
 
 struct DebugPreviews
 {
+    // SCREEN MANAGER's preview: the layout its focus picked, the fake screens' primary.
+    ScreenLayoutMode screen_mode = ScreenLayoutMode::automatic;
+    bool        screen_opening = false;
     // The cards, each from a window's own state that only they use.
     GuestSession card_guest;           // LINK COPIED: its copied_ms
     PairWindow  card_pair;             // PAIRING TIMED OUT / FAILED, and a request in the game
@@ -120,6 +124,10 @@ struct DebugPreviewView
     AboutWindowState about = {};
     SecondWindowState second = {};
     LinkChoiceWindowState link_choice = {};
+    ScreenManagerWindowState screen_manager = {};
+    ScreenLabelsView screen_labels = {};
+    ScreenRect       screen_rects[2] = {};   // the fake DS screens, where they're drawn
+    bool             screen_opening = false;
     GuestWindowState guest = {};
     QuickMenuState   quick = {};
     CoreConfigWindowState quick_config;   // CORE OPTIONS' fake options
@@ -154,6 +162,8 @@ struct DebugPreviewActions
     AboutWindowAction about = {};
     SecondWindowAction second = {};
     LinkChoiceWindowAction link_choice = {};
+    ScreenManagerWindowAction screen_manager = {};
+    bool              screen_labels_tapped = false;
     GuestWindowAction guest = {};
     QuickMenuAction   quick = {};
     MobileHomeAction  phone = {};

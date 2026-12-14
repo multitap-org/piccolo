@@ -98,3 +98,5 @@ struct ScreenReflowFrame
 // Calling it again with the same layout changes nothing (no restart).
 void screen_reflow_set_target(ScreenReflow* reflow, const ScreenLayoutResult* target, ScreenReflowStyle style, uint64_t now_ms);
 void screen_reflow_frame(const ScreenReflow* reflow, uint64_t now_ms, ScreenReflowFrame* frame);
+// Every view straight at its target: the window changed size (a resize, FULLSCREEN), nothing to watch move.
+void screen_reflow_cut(ScreenReflow* reflow);

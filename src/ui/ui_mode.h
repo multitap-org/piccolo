@@ -37,6 +37,7 @@ enum class UiLayer
     dvr,               // the DVR's GUI (piccolo-rewind): leaving it goes to the game
     remapper,          // the remapper widget (HOLD START in PORT MANAGER): REMAP ALL, EDIT MAPPING, the creators
     link_choice,       // the link cable's START THE SAME / A DIFFERENT GAME (PORT MANAGER's console button)
+    screen_manager,    // SCREEN MANAGER: the game's views' layout (F7, app_views.h)
     // Windows:
     load_game,
     choose_folder,     // CHOOSE FOLDER (the file picker, from SETTINGS)

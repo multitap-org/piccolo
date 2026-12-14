@@ -226,6 +226,7 @@ set(PICCOLO_SOURCES
     src/windows/pair_window.cpp
     src/windows/safe_start_window.cpp
     src/windows/link_choice_window.cpp
+    src/windows/screen_manager_window.cpp
     src/windows/settings_error_window.cpp
     src/windows/settings_ui.cpp
     src/windows/settings_window.cpp

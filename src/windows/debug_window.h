@@ -71,6 +71,8 @@ enum class DebugPreview
     devices_link_start,        // ...the link cable: PORT 2 offers ▶ GBA 2
     devices_link_running,      // ...GBA 2 runs on PORT 2: its name and STOP, half held (the ring)
     link_choice,               // the link cable's START THE SAME GAME / A DIFFERENT GAME (link_choice_window.h)
+    screen_manager,            // SCREEN MANAGER over two fake DS screens: the tiles move them (screen_manager_window.h)
+    screen_labels,             // the views' labels: TOP / BOTTOM and TOUCH over two fake DS screens
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
     // The full screen modals' previews: modals on a phone, windows elsewhere.
     safe_start,                // SAFE START
@@ -192,6 +194,7 @@ enum class DebugWindowPress
     card_forget_here_only,   // FORGET couldn't tell the device: REMOVE THIS DEVICE ON IT TOO
     card_undo_save,       // SAVE STATE UNDONE, SLOT 3
     card_undo_load,       // LOAD STATE UNDONE
+    card_screen_layout,   // F7 SCREEN MANAGER with the layout in use (app_views.h)
     card_undo_nothing,    // NOTHING TO UNDO
     card_resumed,         // RESUMED WHERE YOU LEFT OFF (SAVE STATE ON EXIT)
     card_resume_failed,   // COULD NOT RESUME WHERE YOU LEFT OFF
