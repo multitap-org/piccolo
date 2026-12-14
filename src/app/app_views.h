@@ -83,6 +83,9 @@ void app_views_set_sources(App* app, const AppViewSource* sources, uint32_t coun
 // or -1: for the link cable's consoles, whose input isn't one core's frame.
 int32_t app_views_hit(const App* app, float x, float y, float* view_x, float* view_y);
 
+// The primary view, set from outside (a console leaving gives it back to console 1).
+void app_views_set_primary(App* app, uint32_t primary);
+
 // QUICK SWITCH: the primary view one back (-1) or on (+1).
 void app_views_quick_switch(App* app, int32_t direction);
 

@@ -281,6 +281,12 @@ bool app_views_cursor(const App* app, float x, float y, float* frame_x, float* f
     return true;
 }
 
+void app_views_set_primary(App* app, uint32_t primary)
+{
+    app->views.primary = primary < SCREEN_LAYOUT_MAX_VIEWS ? primary : 0;
+    app->views.peeking = false;
+}
+
 void app_views_quick_switch(App* app, int32_t direction)
 {
     AppViews* views = &app->views;
