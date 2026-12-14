@@ -1,6 +1,9 @@
 // strings_check: piccolo's UI text against its translations and its font
 // (CTest). Catches drift: a key added to strings.txt but not translated, a
-// translation for a key that no longer exists, or a character the pixel font
+// translation for a key that no longer exists, a stale translation (its msgid
+// is not the English text of strings.txt any more: the English changed and
+// the translation still says the old thing), printf conversions that differ
+// from the English (the loader refuses those), or a character the pixel font
 // can't draw (it would show as a box).
 //
 // Usage: piccolo_strings_check <lang directory> <code>...
@@ -9,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "localization.h"
 #include "piccolo_strings.h"
@@ -30,6 +34,140 @@ static void check_glyphs(const char* text, const char* key, const char* language
             g_failures++;
         }
         codepoint = pixel_font_next_codepoint(&cursor);
+    }
+}
+
+// One entry of a .po file as written: its key (msgctxt) and msgid.
+struct PoKeyId
+{
+    std::string key;
+    std::string id;
+    uint32_t    line = 0;
+};
+
+// Appends the quoted string at `text`'s start ("..." with its backslash
+// escapes, read as the loader reads them) to `out`.
+static void append_quoted(const std::string* text, size_t start, std::string* out)
+{
+    size_t open = text->find('"', start);
+    if (open == std::string::npos)
+    {
+        return;
+    }
+    for (size_t i = open + 1; i < text->size(); i++)
+    {
+        char c = (*text)[i];
+        if (c == '"')
+        {
+            return;
+        }
+        if (c == '\\' && i + 1 < text->size())
+        {
+            i++;
+            char escaped = (*text)[i];
+            out->push_back(escaped == 'n' ? '\n' : escaped == 't' ? '\t' : escaped == 'r' ? '\r' : escaped);
+            continue;
+        }
+        out->push_back(c);
+    }
+}
+
+// Every msgctxt / msgid pair of the file (continuation lines appended to the
+// field before them). False if it can't be read.
+static bool read_po_ids(const char* path, std::vector<PoKeyId>* entries)
+{
+    FILE* file = std::fopen(path, "rb");
+    if (file == nullptr)
+    {
+        return false;
+    }
+    std::string line;
+    std::string* field = nullptr;   // the field a continuation line adds to
+    PoKeyId entry;
+    bool has_key = false;
+    uint32_t number = 0;
+    int c = 0;
+    while (c != EOF)
+    {
+        line.clear();
+        c = std::fgetc(file);
+        while (c != EOF && c != '\n')
+        {
+            line.push_back(static_cast<char>(c));
+            c = std::fgetc(file);
+        }
+        number++;
+        if (line.compare(0, 8, "msgctxt ") == 0)
+        {
+            if (has_key)
+            {
+                entries->push_back(entry);
+            }
+            entry = PoKeyId{};
+            entry.line = number;
+            has_key = true;
+            field = &entry.key;
+            append_quoted(&line, 8, field);
+        }
+        else if (line.compare(0, 6, "msgid ") == 0)
+        {
+            field = has_key ? &entry.id : nullptr;
+            if (field != nullptr)
+            {
+                append_quoted(&line, 6, field);
+            }
+        }
+        else if (!line.empty() && line[0] == '"')
+        {
+            if (field != nullptr)
+            {
+                append_quoted(&line, 0, field);
+            }
+        }
+        else
+        {
+            field = nullptr;   // msgstr, comments, blank lines
+        }
+    }
+    if (has_key)
+    {
+        entries->push_back(entry);
+    }
+    std::fclose(file);
+    return true;
+}
+
+// The .po's msgids against strings.txt's English: a key strings.txt no longer
+// has, or a msgid that is not its English text any more (stale).
+static void check_msgids(const char* path, const char* language, const LocalizedString* table, uint32_t count)
+{
+    std::vector<PoKeyId> entries;
+    if (!read_po_ids(path, &entries))
+    {
+        std::printf("FAIL could not read %s\n", path);
+        g_failures++;
+        return;
+    }
+    for (size_t i = 0; i < entries.size(); i++)
+    {
+        const PoKeyId* entry = &entries[i];
+        uint32_t id = count;
+        for (uint32_t k = 0; k < count && id == count; k++)
+        {
+            id = entry->key == table[k].key ? k : count;
+        }
+        if (id == count)
+        {
+            std::printf("FAIL %s:%u: %s is not a key of strings.txt (a translation of a key that no longer exists)\n",
+                        language, entry->line, entry->key.c_str());
+            g_failures++;
+        }
+        else if (entry->id != table[id].english)
+        {
+            std::printf("FAIL %s:%u: %s is stale: msgid \"%s\", strings.txt says \"%s\"\n", language, entry->line,
+                        entry->key.c_str(), entry->id.c_str(), table[id].english);
+            g_failures++;
+        }
     }
 }
 
@@ -67,6 +205,7 @@ int main(int argc, char** argv)
             g_failures++;
             continue;
         }
+        check_msgids(path.c_str(), code, table, count);
         // The loader keeps English for a translation whose printf conversions
         // differ from the English text's (it would be undefined behaviour in
         // snprintf): fail here so it is fixed, not silently shown in English.

@@ -1707,8 +1707,8 @@ msgid "BLUE"
 msgstr "AZUL"
 
 msgctxt "theme_purple"
-msgid "PURPLE"
-msgstr "MORADO"
+msgid "ATOMIC PURPLE"
+msgstr "MORADO ATÓMICO"
 
 msgctxt "theme_zsnes"
 msgid "ZSNES"
@@ -3115,8 +3115,8 @@ msgid "CANCEL"
 msgstr "CANCELAR"
 
 msgctxt "map_press"
-msgid "%s (HOLD)"
-msgstr "%s (MANTENER)"
+msgid "HOLD %s"
+msgstr "MANTÉN %s"
 
 msgctxt "map_skip"
 msgid "SKIP"
@@ -4870,8 +4870,8 @@ msgid "SWITCH TO CURRENT"
 msgstr "IR AL ACTUAL"
 
 msgctxt "dvr_hold_key"
-msgid "HOLD %s"
-msgstr "MANTÉN %s"
+msgid "%s (HOLD)"
+msgstr "%s (MANTENER)"
 
 msgctxt "dvr_replace_title"
 msgid "PREVIOUS WILL BE LOST"
