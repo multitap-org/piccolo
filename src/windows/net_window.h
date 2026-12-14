@@ -52,13 +52,17 @@
 #include "settings_ui.h"
 #include "speed_summary.h"
 
+#include "retro_ui_controls.h"
 #include "retro_ui_font.h"
 
 // What the tab keeps between frames: the red question asked for a card's
-// checkbox (the device by key: the list may change meanwhile).
+// checkbox, and FORGET's (the device by key: the list may change meanwhile).
 struct NetWindow
 {
     NetCapsUnsignedAsk ask;
+    bool        forget_asking = false;   // FORGET pressed: its NO / YES question is up
+    std::string forget_name;
+    uint8_t     forget_key[NET_KEY_SIZE] = {};
 };
 
 // One connection, for CONNECTED NOW.
@@ -132,6 +136,12 @@ struct NetWindowAction
 // OFF, or, networking on (`enabled`), LISTEN FAILED ON PORT `port` (it is
 // taken: the port is what the player can change). Never just OFF when it's on.
 void net_window_off_text(const Localization* strings, bool enabled, uint16_t port, char* out, size_t capacity);
+
+// FORGET's question (W29: it unpaired at once): NO / YES, NO first, as FILE
+// MANAGER's DELETE. `id` keeps the DEBUG preview's apart from the real one.
+// Call it every frame.
+RetroUiAnswer net_window_forget_question(const Localization* strings, const char* id, const char* device,
+                                         bool asking);
 
 // The tab's state. `access` nullptr while networking is off; `link`
 // FILE TRANSFER's connection's status, nullptr when it doesn't run; `speed`:

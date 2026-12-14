@@ -3768,6 +3768,22 @@ msgctxt "net_device_forget_help"
 msgid "Unpairs this device: if it can be reached now it forgets this piccolo too; either way it has to pair again to connect."
 msgstr "Desvincula este dispositivo: si se le puede contactar ahora también olvida este piccolo; en todo caso tiene que vincularse de nuevo para conectarse."
 
+msgctxt "net_forget_title"
+msgid "FORGET THIS DEVICE?"
+msgstr "¿OLVIDAR ESTE DISPOSITIVO?"
+
+msgctxt "net_forget_text"
+msgid "It is unpaired: if it can be reached now it forgets this piccolo too; either way it has to pair again to connect."
+msgstr "Se desempareja: si se puede contactar ahora, también olvida este piccolo; en cualquier caso tendrá que emparejarse de nuevo para conectarse."
+
+msgctxt "net_forget_no"
+msgid "NO"
+msgstr "NO"
+
+msgctxt "net_forget_yes"
+msgid "YES"
+msgstr "SÍ"
+
 msgctxt "net_device_disconnect"
 msgid "DISCONNECT"
 msgstr "DESCONECTAR"
