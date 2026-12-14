@@ -198,7 +198,11 @@ static void test_wizard()
     check(remap_wizard_seconds_left(wizard(&rig), rig.input, rig.now_ms) == 1, "intro: it counts down");
     run(&rig, rig.input->settings.press_ms + FRAME_MS);
     check(wizard(&rig)->stage == RemapWizardStage::step, "intro: it starts by itself");
+    float cooling = remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms);
     to_listening(&rig);
+    check(remap_wizard_listening(wizard(&rig)) &&
+              remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms) >= cooling,
+          "step: the skip ring goes on when it starts listening (one time base)");
     float skip_before = remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms);
     check(skip_before >= 0.0f && skip_before < 1.0f &&
               remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms + 200) > skip_before,

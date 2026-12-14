@@ -280,6 +280,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->cores_open);
     preview_button(action, "CORE MANAGER, unusable cores", DebugPreview::cores_unusable, true);
     retro_ui_end_disabled();
+    preview_button(action, "OPTIONS MANAGER: RESET ALL?", DebugPreview::core_options_reset_all, false);
+    preview_button(action, "NETWORK: FORGET THIS DEVICE?", DebugPreview::net_forget, true);
     retro_ui_text("FILE MANAGER");
     retro_ui_begin_disabled(state->file_manager_open);
     preview_button(action, "Two folders here", DebugPreview::file_manager, false);

@@ -312,6 +312,21 @@ static void test_debug_card()
     rig.input->ports[0].clear();
     check(!remap_prompt_debug_card(&rig.prompt, rig.input, 0), "debug: no controller on port 1, no card");
     rig_destroy(&rig);
+    // No game (S20): the preview stays, counts down at once, remembers nothing.
+    rig_create(&rig);
+    check(remap_prompt_debug_card(&rig.prompt, rig.input, 1000), "debug, no game: the card is made");
+    remap_prompt_update(&rig.prompt, rig.input, false, false, false, 1000);
+    remap_prompt_update(&rig.prompt, rig.input, false, false, false, 1050);
+    check(rig.prompt.cards.size() == 1, "debug, no game: the card stays");
+    for (uint64_t t = 1100; t <= 7000; t += 50)
+    {
+        remap_prompt_update(&rig.prompt, rig.input, false, false, false, t);
+    }
+    check(rig.prompt.cards.empty() && core_profile(&rig, "") == nullptr, "debug, no game: the countdown ends it, nothing kept");
+    remap_prompt_debug_card(&rig.prompt, rig.input, 8000);
+    remap_prompt_update(&rig.prompt, rig.input, false, false, true, 8050);
+    check(rig.prompt.cards.empty(), "debug, headless: no card");
+    rig_destroy(&rig);
 }
 
 int main()

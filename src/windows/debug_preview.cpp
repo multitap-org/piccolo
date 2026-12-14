@@ -117,6 +117,12 @@ static bool is_replace(DebugPreview which)
     return which == DebugPreview::dvr_replace;
 }
 
+// The NO / YES questions drawn on their own (RESET ALL, FORGET).
+static bool is_question(DebugPreview which)
+{
+    return which == DebugPreview::core_options_reset_all || which == DebugPreview::net_forget;
+}
+
 static bool is_phone_dvr(DebugPreview which)
 {
     return which == DebugPreview::phone_dvr || which == DebugPreview::phone_dvr_held;
@@ -1263,6 +1269,16 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         actions->dvr_answer = dvr_widget_draw_question(view->strings, pixel_font, scale);
     }
+    else if (is_question(view->shown))
+    {
+        // Their own ids: never the real question's.
+        retro_ui_push_theme(pixel_font, scale);
+        actions->question_answer =
+            view->shown == DebugPreview::core_options_reset_all
+                ? core_options_reset_all_question(view->strings, "debug_core_options_reset_all", "snes9x", true)
+                : net_window_forget_question(view->strings, "debug_net_forget", "KITCHEN PC", true);
+        retro_ui_pop_theme();
+    }
     else if (view->shown == DebugPreview::settings_error)
     {
         settings_error_window_draw(&view->settings_error, pixel_font, scale, &actions->settings_error);
@@ -1407,6 +1423,8 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (previews->shown == DebugPreview::cores_unusable && !previews->cores.open);
     // SETTINGS COULD NOT BE READ: OK ends it (the real one's answer isn't applied).
     closed = closed || (is_replace(previews->shown) && actions->dvr_answer != RetroUiAnswer::none);
+    // RESET ALL / FORGET: NO or YES ends it (nothing is deleted or unpaired).
+    closed = closed || (is_question(previews->shown) && actions->question_answer != RetroUiAnswer::none);
     closed = closed || (previews->shown == DebugPreview::settings_error &&
                         settings_error_window_apply(&actions->settings_error));
     closed = closed || (previews->shown == DebugPreview::safe_start && actions->safe_start.choice != SafeStartChoice::none);

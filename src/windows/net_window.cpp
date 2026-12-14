@@ -610,9 +610,30 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     }
     else if (pressed == 1)
     {
-        action->forget = true;
-        std::memcpy(action->key, record->key, NET_KEY_SIZE);
+        // Only on YES (draw_paired asks).
+        window->forget_asking = true;
+        window->forget_name = record->name;
+        std::memcpy(window->forget_key, record->key, NET_KEY_SIZE);
     }
+}
+
+RetroUiAnswer net_window_forget_question(const Localization* strings, const char* id, const char* device,
+                                         bool asking)
+{
+    char text[1024] = {};
+    std::snprintf(text, sizeof(text), "%s\n\n%s", device, piccolo_text(strings, Str::net_forget_text));
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    RetroUiQuestion question = {};
+    question.id = id;
+    question.title = piccolo_text(strings, Str::net_forget_title);
+    question.text = text;
+    question.yes = piccolo_text(strings, Str::net_forget_yes);
+    question.no = piccolo_text(strings, Str::net_forget_no);
+    question.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
+    question.no_first = true;   // a stray ACCEPT changes nothing
+    return retro_ui_question(&question, asking);
 }
 
 // PAIRED DEVICES, then the red question a card's checkbox asked, if any:
@@ -629,6 +650,17 @@ static void draw_paired(NetWindow* window, const DeviceColumns* columns, const N
         draw_device_card(window, columns, state, static_cast<uint32_t>(i), action);
     }
     retro_ui_pop_id();
+    RetroUiAnswer forget = net_window_forget_question(strings, "net_forget", window->forget_name.c_str(),
+                                                      window->forget_asking);
+    if (forget == RetroUiAnswer::yes)
+    {
+        action->forget = true;
+        std::memcpy(action->key, window->forget_key, NET_KEY_SIZE);
+    }
+    if (forget != RetroUiAnswer::none)
+    {
+        window->forget_asking = false;
+    }
     NetCaps granted = net_caps_ui_unsigned(&window->ask, strings);
     if (granted == 0)
     {

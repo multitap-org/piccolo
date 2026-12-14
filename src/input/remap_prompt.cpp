@@ -29,7 +29,7 @@ void remap_prompt_rescan(RemapPrompt* prompt)
 // Who plays where (and each port's device): a number that changes when they do.
 static uint64_t ports_summary(const InputSystem* input)
 {
-    uint64_t hash = 1469598103934665603ull;   // FNV-1a
+    uint64_t hash = 14695981039346656037ull;   // FNV-1a (only compared in memory: nothing stored)
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
         hash = (hash ^ (static_cast<uint64_t>(input->port_devices[p]) + 0x100u)) * 1099511628211ull;
@@ -165,7 +165,17 @@ RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, b
     prompt->last_ms = now_ms;
     if (!game_running || headless || input->core_name.empty())
     {
-        prompt->cards.clear();
+        // No game: no card asks. Only the debug window's previews stay (not
+        // while headless), counting down at once: there is no GAME to wait for.
+        for (size_t i = prompt->cards.size(); i > 0; i--)
+        {
+            RemapCard* card = &prompt->cards[i - 1];
+            card->counted_ms += card->debug ? step : 0;
+            if (!card->debug || headless || card->counted_ms >= REMAP_PROMPT_ASK_MS)
+            {
+                prompt->cards.erase(prompt->cards.begin() + static_cast<long>(i - 1));
+            }
+        }
         prompt->scan = true;
         return result;
     }
