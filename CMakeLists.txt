@@ -193,6 +193,7 @@ set(PICCOLO_SOURCES
     src/app/app_states.cpp
     src/app/app_ui.cpp
     src/app/app_ui_modes.cpp
+    src/app/app_views.cpp
     # windows/: the windows and what only they use
     src/windows/about_window.cpp
     src/windows/continue_window.cpp
@@ -342,6 +343,7 @@ add_library(piccolo_logic STATIC
     src/ui/ui_mode.cpp
     src/ui/menus.cpp
     src/widgets/screen_effects.cpp
+    src/ui/screen_layout.cpp
     "${PICCOLO_GENERATED}/piccolo_strings.cpp"
 )
 # src/'s folders: files include each other by name alone.
@@ -640,6 +642,8 @@ if(MULTITAP_BUILD_TESTS)
     # The screen effects (screen_effects.h): when SNAP and SHUTTER start and end, their curves, EFFECTS. No window.
     piccolo_add_test(screen_effects SOURCES tests/screen_effects_test.cpp LIBS piccolo_logic
                      PASS "screen effects: all checks passed")
+    piccolo_add_test(screen_layout SOURCES tests/screen_layout_test.cpp LIBS piccolo_logic
+                     PASS "screen layout: all checks passed")
 
     # The recent games list (recent_games.h): order, the limit, labels, save and load.
     piccolo_add_test(recent_games SOURCES tests/recent_games_test.cpp src/settings/recent_games.cpp

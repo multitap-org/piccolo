@@ -45,6 +45,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
     Str::input_action_hotkey_reset, Str::input_action_hotkey_undo_save_state,
     Str::input_action_hotkey_undo_load_state, Str::input_action_hotkey_volume_up, Str::input_action_hotkey_volume_down,
     Str::input_action_hotkey_zoom_in, Str::input_action_hotkey_zoom_out, Str::input_action_hotkey_zoom_auto,
+    Str::input_action_hotkey_screen_manager, Str::input_action_hotkey_quick_switch_previous, Str::input_action_hotkey_quick_switch_next,
 };
 
 // --- Names of sources, actions and controllers; a controller's defaults -----
@@ -1275,7 +1276,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             if (retro_ui_begin_tab("hotkeys", piccolo_text(strings, Str::input_section_hotkeys), target == 2))
             {
                 window->tab = 2;
-                draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_zoom_auto,
+                draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_quick_switch_next,
                               Str::input_column_action, label_width, action);
                 retro_ui_end_tab();
             }

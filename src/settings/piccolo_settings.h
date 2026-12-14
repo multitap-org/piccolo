@@ -116,6 +116,11 @@ constexpr const char* PICCOLO_VIDEO_ASPECT = "video_aspect";
 constexpr const char* PICCOLO_VIDEO_SCALING = "video_scaling";
 constexpr const char* PICCOLO_VIDEO_MAX_OFFSCREEN = "video_max_offscreen";
 constexpr const char* PICCOLO_VIDEO_FILTER = "video_filter";
+// A game with several views (a DS's two screens, the link cable's consoles):
+// how they share the screen (SCREEN MANAGER's tiles) and the space between
+// them. Saved per core by default (Andrés, 2026-12-13); shown only when relevant.
+constexpr const char* PICCOLO_SCREEN_LAYOUT = "screen_layout";
+constexpr const char* PICCOLO_SCREEN_GAP = "screen_gap";
 constexpr const char* PICCOLO_VIDEO_POSITION = "video_position";
 constexpr const char* PICCOLO_VIDEO_SHADER_PRESET = "video_shader_preset";   // a .slangp; empty = none
 // Pass 0 (shaders/pass0.slang): the picture controls, each one of its parameters.

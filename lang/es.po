@@ -6360,3 +6360,79 @@ msgstr "ESTÁNDAR"
 msgctxt "value_fullscreen_native_panel"
 msgid "NATIVE PANEL"
 msgstr "PANEL NATIVO"
+
+msgctxt "setting_screen_layout"
+msgid "SCREEN LAYOUT"
+msgstr "DISPOSICIÓN DE PANTALLAS"
+
+msgctxt "setting_screen_layout_help"
+msgid "How the game's screens share yours. F7 opens it during the game."
+msgstr "Cómo comparten tu pantalla las pantallas del juego. F7 la abre durante el juego."
+
+msgctxt "setting_screen_gap"
+msgid "SCREEN GAP"
+msgstr "SEPARACIÓN"
+
+msgctxt "setting_screen_gap_help"
+msgid "Space between the screens: none, small, or about a real DS's hinge."
+msgstr "Espacio entre las pantallas: ninguno, pequeño, o como la bisagra de una DS real."
+
+msgctxt "value_screen_layout_auto"
+msgid "AUTO"
+msgstr "AUTO"
+
+msgctxt "value_screen_layout_side_by_side"
+msgid "SIDE BY SIDE"
+msgstr "LADO A LADO"
+
+msgctxt "value_screen_layout_stacked"
+msgid "TOP / BOTTOM"
+msgstr "ARRIBA / ABAJO"
+
+msgctxt "value_screen_layout_primary_secondary"
+msgid "PRIMARY / SECONDARY"
+msgstr "PRINCIPAL / SECUNDARIA"
+
+msgctxt "value_screen_layout_primary"
+msgid "PRIMARY"
+msgstr "PRINCIPAL"
+
+msgctxt "value_screen_gap_none"
+msgid "NONE"
+msgstr "NINGUNA"
+
+msgctxt "value_screen_gap_small"
+msgid "SMALL"
+msgstr "PEQUEÑA"
+
+msgctxt "value_screen_gap_ds"
+msgid "DS"
+msgstr "DS"
+
+msgctxt "screen_manager_title"
+msgid "SCREEN MANAGER"
+msgstr "GESTOR DE PANTALLAS"
+
+msgctxt "view_top"
+msgid "TOP"
+msgstr "ARRIBA"
+
+msgctxt "view_bottom"
+msgid "BOTTOM"
+msgstr "ABAJO"
+
+msgctxt "view_touch"
+msgid "TOUCH"
+msgstr "TÁCTIL"
+
+msgctxt "input_action_hotkey_screen_manager"
+msgid "SCREEN MANAGER"
+msgstr "GESTOR DE PANTALLAS"
+
+msgctxt "input_action_hotkey_quick_switch_previous"
+msgid "QUICK SWITCH BACK"
+msgstr "CAMBIO RÁPIDO ATRÁS"
+
+msgctxt "input_action_hotkey_quick_switch_next"
+msgid "QUICK SWITCH"
+msgstr "CAMBIO RÁPIDO"
