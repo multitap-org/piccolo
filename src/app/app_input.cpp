@@ -1168,6 +1168,7 @@ void app_update_input(App* app)
     // The ports' tabs and DEVICES: its moves first (each controller reads
     // its own buttons), then who is where.
     bool board_was_open = ui_top(&app->ui) == UiLayer::ports;
+    app_link_ui_ports(app);   // each port's console button (the link cable), before the board reads the pads
     if (board_was_open)
     {
         ports_widget_board_update(&app->input_state.ports_widget, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
@@ -1182,6 +1183,7 @@ void app_update_input(App* app)
     // (While the remapper is open, other controllers' joins and leaves show no card.)
     bool quiet = remapper_open_now(&app->input_state.remapper);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());
+    app_link_ui_follow(app);   // a console button pressed: the choice, STOP
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
     // opens the remapper widget for that controller (Andrés, 2026-12-02).
     RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),

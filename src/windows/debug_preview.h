@@ -21,6 +21,7 @@
 
 #include "about_window.h"
 #include "second_window.h"
+#include "link_choice_window.h"
 #include "core_updater.h"
 #include "cores_window.h"
 #include "debug_window.h"
@@ -118,6 +119,7 @@ struct DebugPreviewView
     PairWindowState  pair = {};
     AboutWindowState about = {};
     SecondWindowState second = {};
+    LinkChoiceWindowState link_choice = {};
     GuestWindowState guest = {};
     QuickMenuState   quick = {};
     CoreConfigWindowState quick_config;   // CORE OPTIONS' fake options
@@ -151,6 +153,7 @@ struct DebugPreviewActions
     PairWindowAction  pair = {};
     AboutWindowAction about = {};
     SecondWindowAction second = {};
+    LinkChoiceWindowAction link_choice = {};
     GuestWindowAction guest = {};
     QuickMenuAction   quick = {};
     MobileHomeAction  phone = {};

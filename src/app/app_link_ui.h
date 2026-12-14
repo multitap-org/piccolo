@@ -1,0 +1,63 @@
+#pragma once
+
+// The link cable's UI (design-notes, "PORT MANAGER: link cable consoles";
+// Andrés, 2026-12-08 / 2026-12-13), on app_second.h's API, behind MENU >
+// DEBUG > EXPERIMENTAL FEATURES (app_second_supported):
+//
+//   - PORT MANAGER: no ADD CONSOLE row. When the game's core takes the cable,
+//     port N (2, 3, 4) with someone on it offers ▶ GBA N (the system's short
+//     name, link_names.h), once console N-1 runs. ACCEPT by that port's own
+//     controller (or a tap) opens the choice below. Once it runs, the port
+//     belongs to it: its name and STOP, held (the yellow ring; a tap says
+//     HOLD TO STOP).
+//   - The choice (link_choice_window.h): START THE SAME GAME starts it at
+//     once; START A DIFFERENT GAME opens LOAD GAME with the CORE read-only
+//     (the game's) in console 1's game folder, titled LOAD GAME · GAME BOY
+//     ADVANCE 2.
+//   - A console that couldn't start says why on a HUD card (and is cleared).
+//
+// Where the consoles' pictures go (SCREEN MANAGER, the reflow, QUICK SWITCH)
+// is the shared screen engine's (feature-viewports): until it is in, console
+// 2's picture stays in TOOLS > SECOND CONSOLE's window.
+
+#include <cstddef>
+#include <cstdint>
+
+#include "app_second.h"
+
+struct App;
+struct UiView;
+struct UiActions;
+struct FilePickerChoice;
+
+struct AppLinkUi
+{
+    // The choice: open for console `choice_console` (0: closed), started from
+    // `choice_port` (0-based) by `choice_controller` (-1: touch / the mouse).
+    uint32_t choice_console = 0;
+    uint32_t choice_port = 0;
+    int32_t  choice_controller = -1;
+    // START A DIFFERENT GAME: LOAD GAME is open for this console (0: not).
+    uint32_t picking_console = 0;
+    uint32_t picking_port = 0;
+    // Each console's state as last seen (its failure is said once).
+    AppConsoleState seen[APP_LINK_CONSOLES_MAX + 1] = {};
+};
+
+// Console `console`'s short (GBA 2) or long (GAME BOY ADVANCE 2) name.
+void app_link_ui_console_name(const App* app, uint32_t console, bool long_form, char* out, size_t out_size);
+
+// Every loop, before PORT MANAGER's board reads the pads: each port's console
+// button.
+void app_link_ui_ports(App* app);
+// After it did: what was pressed (START opens the choice, STOP held stops,
+// a tap says HOLD TO STOP), and a console that failed.
+void app_link_ui_follow(App* app);
+
+// The choice window in the frame's UI, and its answer.
+void app_link_ui_view(App* app, UiView* view);
+void app_link_ui_apply(App* app, const UiActions* actions);
+
+// LOAD GAME picked `picked`: true when it was START A DIFFERENT GAME's (the
+// console starts with it; the game isn't changed).
+bool app_link_ui_picked(App* app, const FilePickerChoice* picked);

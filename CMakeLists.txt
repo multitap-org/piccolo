@@ -178,6 +178,8 @@ set(PICCOLO_SOURCES
     src/app/app_prepare.cpp
     src/app/app_debug.cpp
     src/app/app_second.cpp
+    src/app/app_link_ui.cpp
+    src/ui/link_names.cpp
     src/app/app_files.cpp
     src/app/app_game.cpp
     src/app/app_guest.cpp
@@ -222,6 +224,7 @@ set(PICCOLO_SOURCES
     src/windows/net_window.cpp
     src/windows/pair_window.cpp
     src/windows/safe_start_window.cpp
+    src/windows/link_choice_window.cpp
     src/windows/settings_error_window.cpp
     src/windows/settings_ui.cpp
     src/windows/settings_window.cpp
@@ -599,6 +602,9 @@ if(MULTITAP_BUILD_TESTS)
 
     # The UI modes' pure core (ui_mode.h): modes, windows and widgets opening and closing, no GUI.
     piccolo_add_test(ui_mode SOURCES tests/ui_mode_test.cpp LIBS piccolo_logic)
+
+    # The link cable's console names (link_names.h): GBA 2, GAME BOY ADVANCE 2.
+    piccolo_add_test(link_names SOURCES tests/link_names_test.cpp src/ui/link_names.cpp PASS "link names: all checks passed")
 
     # The settings rows as plain data (settings_view.h): what a row shows at each scope, how an action lands.
     piccolo_add_test(settings_view SOURCES tests/settings_view_test.cpp LIBS piccolo_logic

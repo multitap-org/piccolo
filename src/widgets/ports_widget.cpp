@@ -398,6 +398,12 @@ void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state,
     widget->view.rows = state->rows;
     widget->view.touch = state->touch;
     widget->view.bottom_room = retro_ui_guide_height();   // the button guide's line stays uncovered (r2a041)
+    for (uint32_t p = 0; p < INPUT_PORT_COUNT && p < PORTS_VIEW_MAX_PORTS; p++)
+    {
+        widget->view.ports[p].console = widget->console_button[p];
+        widget->view.ports[p].console_name = widget->console_name[p];
+        widget->view.ports[p].console_held = widget->console_held[p];
+    }
     ports_view_draw_board(&widget->view, pixel_font, scale, &state->text, state->now_ms, &clicks);
     action->move = clicks.move;
     action->link = clicks.link;
@@ -407,6 +413,40 @@ void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state,
     action->from = clicks.from;
     action->done = clicks.done;
     action->remap = clicks.remap;
+    action->console = clicks.console;
+    action->console_down = clicks.console_down;
+    if (clicks.console || clicks.console_down)
+    {
+        action->port = clicks.port;
+    }
+}
+
+void ports_widget_set_console(PortsWidget* widget, uint32_t port, PortsViewConsole button, const char* name)
+{
+    if (port >= INPUT_PORT_COUNT)
+    {
+        return;
+    }
+    widget->console_button[port] = button;
+    if (widget->console_name[port] != name)
+    {
+        widget->console_name[port] = name;   // (the same name every frame: no allocation)
+    }
+    if (button != PortsViewConsole::owned)
+    {
+        widget->console_held[port] = 0.0f;
+    }
+}
+
+// How far a held STOP has gone (0 .. 1): while down and not fired yet.
+static float stop_progress(const InputTapHold* button, uint64_t now_ms)
+{
+    if (!button->down || button->hold.fired || button->hold.since_ms == 0 || now_ms < button->hold.since_ms)
+    {
+        return 0.0f;
+    }
+    float progress = static_cast<float>(now_ms - button->hold.since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
+    return progress > 1.0f ? 1.0f : progress;
 }
 
 // ---------------------------------------------------------------------------
@@ -666,6 +706,20 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input)
     widget->wizard_controller = -1;
     widget->wizard_port = -1;
     widget->add_mapping = false;
+    // An ACCEPT held as it opens is neither a press nor a hold until let go.
+    widget->console_accepts.assign(input->controllers.size(), InputTapHold{});
+    for (size_t c = 0; c < input->controllers.size(); c++)
+    {
+        bool accept_held = (widget->held[c] & HELD_ACCEPT) != 0;
+        widget->console_accepts[c].down = accept_held;
+        widget->console_accepts[c].hold.fired = accept_held;
+    }
+    widget->console_touch = InputTapHold{};
+    widget->console_touch_port = -1;
+    widget->console_start_port = -1;
+    widget->console_start_controller = -1;
+    widget->console_stop_port = -1;
+    widget->console_hint_port = -1;
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
         widget->board_summary[p] = port_summary(input, p);
@@ -729,6 +783,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         size_t before = widget->held.size();
         widget->held.resize(count, 0);
         widget->link_buttons.resize(count);
+        widget->console_accepts.resize(count);
         for (size_t c = before; c < count; c++)
         {
             uint32_t controller = static_cast<uint32_t>(c);
@@ -736,7 +791,20 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
             bool y_held = input_controller_action_held(input, controller, InputAction::ui_alternate);
             widget->link_buttons[c].down = y_held;
             widget->link_buttons[c].hold.fired = y_held;
+            bool accept_held = (widget->held[c] & HELD_ACCEPT) != 0;
+            widget->console_accepts[c].down = accept_held;
+            widget->console_accepts[c].hold.fired = accept_held;
         }
+    }
+    widget->now_ms = now_ms;
+    widget->console_accepts.resize(count);
+    for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
+    {
+        widget->console_held[p] = 0.0f;   // (filled below by whoever holds STOP)
+    }
+    if (widget->console_touch_port >= 0 && widget->console_touch_port < static_cast<int32_t>(INPUT_PORT_COUNT))
+    {
+        widget->console_held[widget->console_touch_port] = stop_progress(&widget->console_touch, now_ms);
     }
     int32_t column = 0;
     if (view->has_pick && !ports_view_picked_column(view, &column))
@@ -800,6 +868,33 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
             {
                 pick_copy(widget, who, to);
             }
+        }
+        // The link cable: ACCEPT on its own port's console button. (Port 1's
+        // A on DONE stays DONE's.)
+        int32_t own = ports_widget_port_of(widget, input, controller);
+        PortsViewConsole button = own >= 0 && own < static_cast<int32_t>(INPUT_PORT_COUNT)
+                                      ? widget->console_button[own]
+                                      : PortsViewConsole::none;
+        bool on_button = button != PortsViewConsole::none && !(leads && view->done_focus);
+        bool accept_held = on_button && (bits & HELD_ACCEPT) != 0;
+        InputTapHoldEvent accept = input_tap_hold_update(&widget->console_accepts[c], accept_held, now_ms, INPUT_LONG_PRESS_MS);
+        if (button == PortsViewConsole::start && on_button && (pressed & HELD_ACCEPT) != 0)
+        {
+            widget->console_start_port = own;
+            widget->console_start_controller = static_cast<int32_t>(controller);
+        }
+        else if (button == PortsViewConsole::owned && on_button)
+        {
+            if (accept == InputTapHoldEvent::hold)
+            {
+                widget->console_stop_port = own;
+            }
+            else if (accept == InputTapHoldEvent::tap)
+            {
+                widget->console_hint_port = own;
+            }
+            float progress = stop_progress(&widget->console_accepts[c], now_ms);
+            widget->console_held[own] = progress > widget->console_held[own] ? progress : widget->console_held[own];
         }
         if (pressed == 0)
         {
@@ -890,6 +985,37 @@ void ports_widget_apply(PortsWidget* widget, const PortsWidgetAction* action, In
         {
             widget->wizard_controller = static_cast<int32_t>(action->key);
             widget->wizard_port = port;
+        }
+    }
+    // The link cable's console button under a finger / the mouse: START at
+    // once; STOP held (a tap only says HOLD TO STOP).
+    int32_t console_port = action->port;
+    bool valid_port = console_port >= 0 && console_port < static_cast<int32_t>(INPUT_PORT_COUNT);
+    if (action->console && valid_port && widget->console_button[console_port] == PortsViewConsole::start)
+    {
+        widget->console_start_port = console_port;
+        widget->console_start_controller = -1;
+    }
+    bool touch_down = action->console_down && valid_port && widget->console_button[console_port] == PortsViewConsole::owned;
+    if (touch_down && widget->console_touch_port != console_port)
+    {
+        widget->console_touch = InputTapHold{};   // another port's STOP: from the start
+        widget->console_touch_port = console_port;
+    }
+    if (widget->console_touch_port >= 0)
+    {
+        InputTapHoldEvent touch = input_tap_hold_update(&widget->console_touch, touch_down, widget->now_ms, INPUT_LONG_PRESS_MS);
+        if (touch == InputTapHoldEvent::hold)
+        {
+            widget->console_stop_port = widget->console_touch_port;
+        }
+        else if (touch == InputTapHoldEvent::tap)
+        {
+            widget->console_hint_port = widget->console_touch_port;
+        }
+        if (!touch_down && !widget->console_touch.down)
+        {
+            widget->console_touch_port = -1;
         }
     }
     if (action->done)

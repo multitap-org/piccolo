@@ -35,6 +35,7 @@
 #include "app_net_remote.h"
 #include "app_picture.h"
 #include "app_screenshots.h"
+#include "app_link_ui.h"
 #include "app_second.h"
 #include "app_settings.h"
 #include "app_shaders.h"
@@ -103,7 +104,8 @@ struct App
     AppDebug         debug;
     AppNet           net;
     AppRemote        remote;
-    AppSecond        second;          // TOOLS > SECOND CONSOLE (link-poc)
+    AppSecond        second;          // the link cable's consoles (app_second.h)
+    AppLinkUi        link_ui;         // ...their UI: PORT MANAGER's console button, the choice
 };
 
 // What the frame's UI phases decided that its apply needs too: the clocks

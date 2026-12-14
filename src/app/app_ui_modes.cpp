@@ -74,6 +74,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->game.dvr.open;
         case UiLayer::remapper:
             return remapper_open_now(&app->input_state.remapper);
+        case UiLayer::link_choice:
+            return app->link_ui.choice_console != 0;
         case UiLayer::choose_shader:
             return app->shaders.picker.open;
         case UiLayer::settings_error:
@@ -158,6 +160,9 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::remapper:
             close_remapper(app);   // (what was done stays)
+            break;
+        case UiLayer::link_choice:
+            app->link_ui.choice_console = 0;   // as its CANCEL
             break;
         case UiLayer::choose_shader:
             app->shaders.picker.open = false;
