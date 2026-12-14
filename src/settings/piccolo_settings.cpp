@@ -34,7 +34,7 @@ static const SettingEnumValue SCALING_VALUES[] = {
     {"auto", text_id(Str::value_scaling_auto)},
 };
 
-// In SCREEN MANAGER's order (app_views.cpp's MODES).
+// In SCREEN MANAGER's order (its tiles: piccolo_settings_screen_layout_at).
 static const SettingEnumValue SCREEN_LAYOUT_VALUES[] = {
     {"auto", text_id(Str::value_screen_layout_auto)},
     {"side_by_side", text_id(Str::value_screen_layout_side_by_side)},
@@ -797,6 +797,16 @@ float piccolo_settings_screen_gap_share(const Settings* settings)
 {
     uint32_t index = settings_get_enum(settings, PICCOLO_SCREEN_GAP);
     return SCREEN_GAP_SHARES[index < SCREEN_GAP_COUNT ? index : 0];
+}
+
+uint32_t piccolo_settings_screen_layout_count()
+{
+    return SCREEN_LAYOUT_COUNT;
+}
+
+ScreenLayoutMode piccolo_settings_screen_layout_at(uint32_t index)
+{
+    return SCREEN_LAYOUT_MODES[index < SCREEN_LAYOUT_COUNT ? index : 0];
 }
 
 const char* piccolo_settings_screen_layout_value(ScreenLayoutMode mode)

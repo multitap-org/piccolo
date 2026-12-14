@@ -13,6 +13,7 @@
 #include <cstdint>
 
 #include "screen_layout.h"
+#include "settings.h"
 
 struct App;
 struct HudStack;
@@ -30,7 +31,7 @@ struct AppViewSource
     float    u_max = 1.0f;
     float    v_max = 1.0f;
     float    aspect = 0.0f;    // display aspect (width / height), > 0
-    bool     excluded = false; // not drawn here (hidden information, a remote seat)
+    bool     excluded = false; // not drawn here: a console with no picture (starting, or stopped between others)
 };
 
 struct AppViews
@@ -43,6 +44,7 @@ struct AppViews
     uint32_t          frame_height = 0;
     ScreenReflow      reflow = {};
     ScreenReflowFrame places = {};   // where each view is drawn this frame (window pixels)
+    uint32_t          visible = 0;   // of them, those with a picture (not excluded): 2 or more to lay out
 
     // The link cable's consoles, when it gives them (they win over a core's map).
     AppViewSource external[SCREEN_LAYOUT_MAX_VIEWS] = {};
@@ -66,9 +68,11 @@ struct AppViews
     bool     manager_open = false;
     bool     manager_opening = false;   // its first frame: the focus goes to the layout in use
     bool     manager_changed = false;   // a layout was chosen in it: saved when it closes
+    bool     manager_scoped = false;    // opened from QUICK MENU > PICTURE: it writes at `manager_layer`
+    SettingLayer manager_layer = SettingLayer::core;   // ...the row's SCOPE
     bool             was_shown = false;
     ScreenLayoutMode last_mode = ScreenLayoutMode::automatic;
-    uint32_t         last_primary = 0;    // the chosen primary (QUICK SWITCH), for the card
+    uint32_t         last_primary = 0;    // the chosen primary (QUICK SWITCH; the first with a picture if it has none), for the card
     uint32_t         drawn_primary = 0;   // the one drawn (the peek's other view while it shows)
     uint32_t         area_width = 0;      // the window the views were laid out in (a change cuts)
     uint32_t         area_height = 0;
@@ -84,12 +88,16 @@ void app_views_update_status(App* app);
 bool app_views_prepare(App* app, const ViewportInput* input, UiView* view);
 
 // The mouse / touch at (x, y) in window pixels: the point in the core's frame
-// (0..1 each way) of the view under it. False: on no view (off screen).
+// (0..1 each way) of the view under it. False: on no view (off screen). With
+// the link cable's consoles: console 1's (the game's) only; the others' input
+// is the link cable's (app_views_hit).
 bool app_views_cursor(const App* app, float x, float y, float* frame_x, float* frame_y);
 
-// The link cable's consoles as views, one per console in a fixed order (the
-// index is the console's id), given each frame before the picture is drawn;
-// count 0: none. A console coming or going slides in or out by itself.
+// The link cable's consoles as views, one per console in a fixed order (view
+// i is console i + 1, always; one with no picture yet, or stopped between
+// others, is excluded), given each frame before the picture is drawn; count
+// 0: none. A console coming or going slides in or out by itself. QUICK
+// SWITCH and the peek skip the excluded ones.
 void app_views_set_sources(App* app, const AppViewSource* sources, uint32_t count);
 
 // The view under (x, y) in window pixels and the point on it (0..1 each way),
@@ -110,14 +118,19 @@ void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms);
 
 // SCREEN MANAGER's hotkey (F7): opens it, or closes it when it's up.
 void app_views_screen_manager(App* app);
-// Opens SCREEN MANAGER's state (app_open_widget): false when the game has no views.
+// QUICK MENU > PICTURE > SCREEN LAYOUT: opens it, writing at the row's SCOPE.
+void app_views_open_manager_at(App* app, SettingLayer scope);
+// Opens SCREEN MANAGER's state (app_open_widget): false (and a card saying
+// so) when fewer than two views have a picture.
 bool app_views_manager_open(App* app);
 // It closed (app_close): what was chosen in it is saved.
 void app_views_manager_closed(App* app);
-// SCREEN LAYOUT written at its layer: the game's when SCOPE GAME set it there, else the core's.
+// SCREEN LAYOUT written at its layer: opened from PICTURE, the row's SCOPE;
+// from its hotkey, the game's or folder's when it comes from there, else the core's.
 void app_views_set_layout(App* app, ScreenLayoutMode mode);
 // The frame's SCREEN MANAGER, and what was done in it.
 void app_views_view(App* app, UiView* view);
 void app_views_apply(App* app, const UiActions* actions);
-// Whether the game has views now (QUICK MENU > PICTURE's rows show only then).
+// Whether the game's views are laid out now, two or more with a picture
+// (QUICK MENU > PICTURE's rows show only then; SCREEN MANAGER opens only then).
 bool app_views_relevant(const App* app);

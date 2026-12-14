@@ -10,25 +10,23 @@
 #include "retro_ui_controls.h"
 #include "ui_toolkit.h"
 
-// SCREEN LAYOUT's values, in the setting's order (piccolo_settings.cpp).
-static const ScreenLayoutMode TILES[SCREEN_MANAGER_TILES] = {
-    ScreenLayoutMode::automatic, ScreenLayoutMode::side_by_side, ScreenLayoutMode::stacked,
-    ScreenLayoutMode::primary_secondary, ScreenLayoutMode::primary,
-};
-static const Str TILE_HELP[SCREEN_MANAGER_TILES] = {
-    Str::screen_manager_help_auto, Str::screen_manager_help_side_by_side, Str::screen_manager_help_stacked,
-    Str::screen_manager_help_primary_secondary, Str::screen_manager_help_primary,
-};
-
-void screen_manager_window_state(ScreenManagerWindowState* state, const Localization* strings)
+// Each tile's help.
+static Str tile_help_text(ScreenLayoutMode mode)
 {
-    state->strings = strings;
-}
-
-// 0xAARRGGBB (the palette's) as ImGui's 0xAABBGGRR.
-static ImU32 imgui_color(uint32_t argb)
-{
-    return (argb & 0xFF00FF00u) | ((argb & 0x00FF0000u) >> 16) | ((argb & 0x000000FFu) << 16);
+    switch (mode)
+    {
+        case ScreenLayoutMode::side_by_side:
+            return Str::screen_manager_help_side_by_side;
+        case ScreenLayoutMode::stacked:
+            return Str::screen_manager_help_stacked;
+        case ScreenLayoutMode::primary_secondary:
+            return Str::screen_manager_help_primary_secondary;
+        case ScreenLayoutMode::primary:
+            return Str::screen_manager_help_primary;
+        case ScreenLayoutMode::automatic:
+            break;
+    }
+    return Str::screen_manager_help_auto;
 }
 
 // The layout `mode` of this game's views, drawn small in the tile's picture
@@ -53,7 +51,8 @@ static void draw_mini(const ScreenManagerWindowState* state, ScreenLayoutMode mo
     }
     float left = std::floor(min.x + (max.x - min.x - width) * 0.5f);
     float top = std::floor(min.y + (max.y - min.y - height) * 0.5f);
-    draw->AddRect(ImVec2(left, top), ImVec2(left + width, top + height), imgui_color(palette->panel_light), 0.0f, 0, block);
+    draw->AddRect(ImVec2(left, top), ImVec2(left + width, top + height), retro_ui_color_imgui(palette->panel_light), 0.0f, 0,
+                  block);
 
     ScreenLayoutInput input = {};
     input.area.width = width;
@@ -67,12 +66,7 @@ static void draw_mini(const ScreenManagerWindowState* state, ScreenLayoutMode mo
     input.mode = mode;
     input.primary = state->primary;
     ScreenLayoutResult result = {};
-    screen_layout_compute(&input, &result);
-    if (state->gap_share > 0.0f && mode != ScreenLayoutMode::primary)
-    {
-        input.gap = std::floor(result.rect[result.primary].height * state->gap_share);
-        screen_layout_compute(&input, &result);
-    }
+    screen_layout_compute_gap_share(&input, state->gap_share, &result);
     for (uint32_t i = 0; i < result.view_count; i++)
     {
         if (!result.shown[i])
@@ -86,7 +80,7 @@ static void draw_mini(const ScreenManagerWindowState* state, ScreenLayoutMode mo
         {
             continue;
         }
-        draw->AddRectFilled(a, b, imgui_color(i == result.primary ? palette->highlight : palette->field_face));
+        draw->AddRectFilled(a, b, retro_ui_color_imgui(i == result.primary ? palette->highlight : palette->field_face));
         char name[4] = {};
         if (state->ds && state->view_count == 2)
         {
@@ -100,22 +94,29 @@ static void draw_mini(const ScreenManagerWindowState* state, ScreenLayoutMode mo
         if (size.x < b.x - a.x && size.y < b.y - a.y)
         {
             ImVec2 at(std::floor((a.x + b.x - size.x) * 0.5f), std::floor((a.y + b.y - size.y) * 0.5f));
-            draw->AddText(at, imgui_color(palette->text_highlight), name);
+            draw->AddText(at, retro_ui_color_imgui(palette->text_highlight), name);
         }
     }
 }
 
 // Its help: PRIMARY / SECONDARY and PRIMARY add QUICK SWITCH's keys (and PRIMARY the mouse).
-static void tile_help(const ScreenManagerWindowState* state, uint32_t tile, char* out, size_t out_size)
+static void tile_help(const ScreenManagerWindowState* state, ScreenLayoutMode mode, char* out, size_t out_size)
 {
-    const char* help = piccolo_text(state->strings, TILE_HELP[tile]);
-    if (TILES[tile] == ScreenLayoutMode::primary_secondary && state->switch_keys[0] != '\0')
+    const char* help = piccolo_text(state->strings, tile_help_text(mode));
+    const char* mouse = piccolo_text(state->strings, Str::screen_manager_mouse);
+    bool keys = state->switch_keys[0] != '\0';
+    if (mode == ScreenLayoutMode::primary_secondary && keys)
     {
         std::snprintf(out, out_size, "%s %s: %s", help, state->switch_keys, piccolo_text(state->strings, Str::screen_manager_switch));
     }
-    else if (TILES[tile] == ScreenLayoutMode::primary && state->switch_keys[0] != '\0')
+    else if (mode == ScreenLayoutMode::primary && keys)
     {
-        std::snprintf(out, out_size, "%s %s \xC2\xB7 %s", help, state->switch_keys, piccolo_text(state->strings, Str::screen_manager_mouse));
+        std::snprintf(out, out_size, "%s %s: %s \xC2\xB7 %s", help, state->switch_keys,
+                      piccolo_text(state->strings, Str::screen_manager_switch), mouse);
+    }
+    else if (mode == ScreenLayoutMode::primary)
+    {
+        std::snprintf(out, out_size, "%s %s", help, mouse);
     }
     else
     {
@@ -132,15 +133,16 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
     bool upright = screen_height > screen_width;
-    uint32_t columns = upright ? 2 : SCREEN_MANAGER_TILES;
-    uint32_t rows = (SCREEN_MANAGER_TILES + columns - 1) / columns;
+    uint32_t tiles = piccolo_settings_screen_layout_count();
+    uint32_t columns = upright ? 2 : tiles;
+    uint32_t rows = (tiles + columns - 1) / columns;
 
     retro_ui_push_theme(pixel_font, scale);
     // Every tile as wide as the widest name; the picture a 16:9 box over it.
     float tile_width = 64.0f * block;
-    for (uint32_t t = 0; t < SCREEN_MANAGER_TILES; t++)
+    for (uint32_t t = 0; t < tiles; t++)
     {
-        const char* label = piccolo_text(state->strings, piccolo_settings_screen_layout_label(TILES[t]));
+        const char* label = piccolo_text(state->strings, piccolo_settings_screen_layout_label(piccolo_settings_screen_layout_at(t)));
         float label_width = ImGui::CalcTextSize(label).x + 8.0f * block;
         tile_width = label_width > tile_width ? label_width : tile_width;
     }
@@ -157,7 +159,7 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
     float width = tile_width * static_cast<float>(columns) + gap * static_cast<float>(columns - 1) + chrome_width;
     float height = (tile_height + gap) * static_cast<float>(rows) + chrome_height;
     RetroUiWindow window = {};
-    window.id = "screen_manager";
+    window.id = state->preview ? "screen_manager_preview" : "screen_manager";   // (both up: two windows, not one)
     window.title = piccolo_text(state->strings, Str::screen_manager_title);
     window.width = width;
     // At the bottom, over the game: the views stay in sight as they move.
@@ -168,8 +170,9 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
     bool closed = false;
     if (retro_ui_window_begin(&window, scale, &closed))
     {
-        for (uint32_t t = 0; t < SCREEN_MANAGER_TILES; t++)
+        for (uint32_t t = 0; t < tiles; t++)
         {
+            ScreenLayoutMode mode = piccolo_settings_screen_layout_at(t);
             if (t % columns != 0)
             {
                 retro_ui_same_line();
@@ -178,37 +181,29 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
             tile.width = tile_width;
             tile.height = tile_height;
             tile.picture_height = picture_height;
-            tile.chosen = TILES[t] == state->mode;
+            tile.chosen = mode == state->mode;
             tile.edge = block;
-            tile.focus = opening && TILES[t] == state->mode;
+            tile.focus = opening && mode == state->mode;
             retro_ui_push_index(t);
-            const char* label = piccolo_text(state->strings, piccolo_settings_screen_layout_label(TILES[t]));
+            const char* label = piccolo_text(state->strings, piccolo_settings_screen_layout_label(mode));
             bool focused = retro_ui_tile("tile", label, &tile);
+            // ACCEPT (ImGui's activation, from whatever the interface's ACCEPT is) or a click.
+            bool accepted = ImGui::IsItemActivated();
             ImVec2 min = ImGui::GetItemRectMin();
             ImVec2 max = ImGui::GetItemRectMin();
             max.x += tile_width;
             max.y += picture_height;
-            draw_mini(state, TILES[t], min, max, block);
+            draw_mini(state, mode, min, max, block);
             char help[256] = {};
-            tile_help(state, t, help, sizeof(help));
+            tile_help(state, mode, help, sizeof(help));
             retro_ui_item_help(label, help);
-            bool accepted = ImGui::IsItemClicked(ImGuiMouseButton_Left) ||
-                            (ImGui::IsItemFocused() && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-                                                        ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
-                                                        ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
-                                                        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false)));
             retro_ui_pop_id();
-            if (focused || ImGui::IsItemFocused())
+            if (focused || accepted)
             {
                 action->focused = true;
-                action->mode = TILES[t];
+                action->mode = mode;
             }
-            if (accepted)
-            {
-                action->focused = true;
-                action->mode = TILES[t];
-                action->close = true;
-            }
+            action->close = action->close || accepted;
         }
     }
     retro_ui_window_end();
@@ -217,13 +212,6 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
     {
         action->close = true;
     }
-}
-
-// ARGB `argb` at `alpha` (0..1) of its own alpha.
-static uint32_t faded(uint32_t argb, float alpha)
-{
-    float a = static_cast<float>(argb >> 24) * (alpha < 0.0f ? 0.0f : (alpha > 1.0f ? 1.0f : alpha));
-    return (static_cast<uint32_t>(a + 0.5f) << 24) | (argb & 0x00FFFFFFu);
 }
 
 void screen_labels_draw(const ScreenLabelsView* labels, RetroUiFont* pixel_font, int32_t scale)
@@ -249,10 +237,10 @@ void screen_labels_draw(const ScreenLabelsView* labels, RetroUiFont* pixel_font,
         if (static_cast<int32_t>(i) == labels->touch && labels->touch_alpha > 0.0f && labels->touch_text[0] != '\0')
         {
             float alpha = labels->touch_alpha * shown;
-            retro_ui_layer_rect(rect->x, rect->y, rect->width, rect->height, faded(0x80000000u, alpha));
+            retro_ui_layer_rect(rect->x, rect->y, rect->width, rect->height, retro_ui_color_with_alpha(0x80000000u, alpha));
             float width = retro_ui_layer_text_width(labels->touch_text);
             retro_ui_layer_text(std::floor(rect->x + (rect->width - width) * 0.5f), std::floor(rect->y + (rect->height - line) * 0.5f),
-                                labels->touch_text, faded(palette->text_highlight, alpha));
+                                labels->touch_text, retro_ui_color_with_alpha(palette->text_highlight, alpha));
         }
         // The name, a chip at its top left.
         if (labels->alpha > 0.0f && labels->name[i][0] != '\0')
@@ -261,8 +249,8 @@ void screen_labels_draw(const ScreenLabelsView* labels, RetroUiFont* pixel_font,
             float width = retro_ui_layer_text_width(labels->name[i]) + 2.0f * pad;
             float x = rect->x + 3.0f * block;
             float y = rect->y + 3.0f * block;
-            retro_ui_layer_face(x, y, width, line + 2.0f * pad, faded(palette->panel_face, alpha));
-            retro_ui_layer_text(x + pad, y + pad, labels->name[i], faded(palette->text, alpha));
+            retro_ui_layer_face(x, y, width, line + 2.0f * pad, retro_ui_color_with_alpha(palette->panel_face, alpha));
+            retro_ui_layer_text(x + pad, y + pad, labels->name[i], retro_ui_color_with_alpha(palette->text, alpha));
         }
     }
     retro_ui_end_layer();

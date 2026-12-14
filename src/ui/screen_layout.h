@@ -58,6 +58,15 @@ struct ScreenLayoutResult
 // Lays the views out. Views keep their order (a DS's TOP before BOTTOM, console 1 before 2).
 void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* result);
 
+// The same with SCREEN GAP given as a share of a view's height (0: none):
+// laid out without a gap, then twice more with the gap that layout's primary
+// asks for (close enough: the gap is small next to a view). PRIMARY has no
+// gap. The game's views and SCREEN MANAGER's minis both lay out this way.
+void screen_layout_compute_gap_share(const ScreenLayoutInput* input, float gap_share, ScreenLayoutResult* result);
+
+// How many of the views are shown somewhere (not excluded, with a picture).
+uint32_t screen_layout_shown_count(const ScreenLayoutInput* input);
+
 // The view under a point, or -1. A later view wins where two overlap.
 int32_t screen_layout_hit(const ScreenRect* rects, const float* alpha, uint32_t view_count, float x, float y);
 

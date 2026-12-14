@@ -505,7 +505,7 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     }
     if (menu->reset_all)
     {
-        quick_picture_reset_all(menu, action);   // RESET held, anywhere in the tab
+        quick_picture_reset_all(menu, quick, action);   // RESET held, anywhere in the tab
     }
     settings_ui_scope(state->settings, strings, quick->core_name, quick->game_name, &menu->shader_scope,
                       &menu->shader_choose_scope);
@@ -522,11 +522,8 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     ui.scope = menu->shader_scope;
     ui.label_width = label_width;
 
-    retro_ui_spacing();
-    retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_picture_settings));
-    settings_ui_row(&ui, PICCOLO_VIDEO_FILTER, nullptr);
-    settings_ui_row(&ui, PICCOLO_VIDEO_SCALING, nullptr);
-    // SCREEN LAYOUT (it opens SCREEN MANAGER) and SCREEN GAP: only while the game's views are laid out.
+    // SCREEN LAYOUT (it opens SCREEN MANAGER) and SCREEN GAP: only while the game's views are laid out;
+    // right under SCOPE, as on the panel.
     SettingRowState layout = {};
     if (quick->views && settings_view_row(state->settings, strings, menu->shader_scope, PICCOLO_SCREEN_LAYOUT, &layout))
     {
@@ -542,6 +539,10 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     {
         settings_ui_row(&ui, PICCOLO_SCREEN_GAP, nullptr);
     }
+    retro_ui_spacing();
+    retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_picture_settings));
+    settings_ui_row(&ui, PICCOLO_VIDEO_FILTER, nullptr);
+    settings_ui_row(&ui, PICCOLO_VIDEO_SCALING, nullptr);
     if (button(piccolo_text(strings, Str::quick_menu_advanced), piccolo_text(strings, Str::quick_menu_image_settings_help), true,
                retro_ui_width_left()))
     {

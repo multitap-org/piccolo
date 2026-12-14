@@ -288,6 +288,33 @@ void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* r
     place_grid(input, order, shown, cols, rows, result);
 }
 
+void screen_layout_compute_gap_share(const ScreenLayoutInput* input, float gap_share, ScreenLayoutResult* result)
+{
+    ScreenLayoutInput gapped = *input;
+    gapped.gap = 0.0f;
+    screen_layout_compute(&gapped, result);
+    if (gap_share <= 0.0f || input->mode == ScreenLayoutMode::primary)
+    {
+        return;
+    }
+    for (uint32_t pass = 0; pass < 2; pass++)
+    {
+        gapped.gap = std::floor(result->rect[result->primary].height * gap_share);
+        screen_layout_compute(&gapped, result);
+    }
+}
+
+uint32_t screen_layout_shown_count(const ScreenLayoutInput* input)
+{
+    uint32_t shown = 0;
+    for (uint32_t i = 0; i < input->view_count && i < SCREEN_LAYOUT_MAX_VIEWS; i++)
+    {
+        shown += !input->excluded[i] && input->aspect[i] > 0.0f ? 1u : 0u;
+    }
+    return shown;
+}
+
+
 int32_t screen_layout_hit(const ScreenRect* rects, const float* alpha, uint32_t view_count, float x, float y)
 {
     for (uint32_t i = view_count; i > 0; i--)

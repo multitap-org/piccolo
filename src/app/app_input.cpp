@@ -715,6 +715,47 @@ RemapperDriver app_remapper_driver(const App* app, uint32_t* controller)
     return *controller == remapper->controller ? RemapperDriver::remapped : RemapperDriver::keys;
 }
 
+void app_input_keyboard_key_name(const App* app, InputAction action, char* out, size_t out_size)
+{
+    out[0] = '\0';
+    int32_t keyboard = keyboard_controller(app);
+    if (keyboard < 0 || (app->phone_ui && !app->input_state.keyboard_there))
+    {
+        return;
+    }
+    char name[BUTTON_GUIDE_NAME_MAX] = {};
+    guide_name(app, static_cast<uint32_t>(keyboard), action, true, name);
+    std::snprintf(out, out_size, "%s", name);
+}
+
+void app_input_driver_key_name(const App* app, InputAction action, char* out, size_t out_size)
+{
+    out[0] = '\0';
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    int32_t pad = -1;
+    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
+    {
+        pad = guide->gamepad;
+    }
+    else if (guide->driver != ButtonGuideDriver::keyboard && app->phone_ui && !app->input_state.keyboard_there)
+    {
+        // A finger on a phone without a keyboard: the pad that can drive the menus, if any.
+        for (size_t c = 0; c < app->input.controllers.size() && pad < 0; c++)
+        {
+            pad = drives_ui(app, static_cast<int32_t>(c)) ? static_cast<int32_t>(c) : -1;
+        }
+    }
+    if (pad < 0)
+    {
+        app_input_keyboard_key_name(app, action, out, out_size);
+        return;
+    }
+    char name[BUTTON_GUIDE_NAME_MAX] = {};
+    guide_name(app, static_cast<uint32_t>(pad), action, false, name);
+    std::snprintf(out, out_size, "%s", name);
+}
+
 void button_guide_fill(const App* app, ButtonGuideBarState* state)
 {
     const ButtonGuide* guide = &app->input_state.button_guide;
@@ -879,6 +920,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->facts.page_up = ui_top_has_page(app);
     state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
     state->facts.tabs = ui_top_has_tabs(app) || (top == UiLayer::share && app->share.file_manager_window.one_list);
+    state->facts.quick_switch = top == UiLayer::screen_manager;   // its PAGE LEFT / RIGHT
     state->facts.over = app->ui.count > 1;
     // PORT MANAGER reads its own CANCEL hold (ports_widget_board_update).
     uint64_t back_since_ms = top == UiLayer::ports ? app->input_state.ports_widget.back_since_ms : app->input_state.ui_back_since_ms;

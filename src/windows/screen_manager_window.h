@@ -12,21 +12,21 @@
 //
 // Five tiles, SCREEN LAYOUT's values, each with a mini of that layout for
 // this game's views; the views move live as the focus goes through them
-// (that's the choice). PAGE LEFT / RIGHT (QUICK SWITCH's keys, Page Up /
-// Page Down) change the primary view on PRIMARY / SECONDARY and PRIMARY.
-// ACCEPT, F7 or BACK closes it. On a phone held upright: two columns.
+// (that's the choice). PAGE LEFT / RIGHT (QUICK SWITCH's: LB / RB, Page Up /
+// Page Down) change the primary view on PRIMARY / SECONDARY and PRIMARY; the
+// help names them as the controller in use has them. ACCEPT, the X, its
+// hotkey or BACK held closes it (a tap of BACK goes up a page, and it has
+// none: ui_mode.h's one rule). On a phone held upright: two columns.
 //
-// Split like every window: screen_manager_window_state fills what it shows
-// (no GUI), screen_manager_window_draw draws it and records the answer; the
-// app acts on it (app_views.h).
+// The app fills its state (app_views_view; the DEBUG preview its own, with
+// fake screens); screen_manager_window_draw draws it and records the answer;
+// the app acts on it (app_views_apply).
 
 #include <cstdint>
 
 #include "localization.h"
 #include "retro_ui_font.h"
 #include "screen_layout.h"
-
-constexpr uint32_t SCREEN_MANAGER_TILES = 5;
 
 struct ScreenManagerWindowState
 {
@@ -39,7 +39,8 @@ struct ScreenManagerWindowState
     float               gap_share = 0.0f;   // SCREEN GAP, a share of a view's height
     float               screen_aspect = 16.0f / 9.0f;   // the window's, for the minis
     bool                ds = true;          // two views: T and B on the minis (else 1, 2, ...)
-    char                switch_keys[32] = {};   // QUICK SWITCH's keys: "PG UP / PG DN"
+    char                switch_keys[48] = {};   // PAGE LEFT / RIGHT as the controller in use names them: "LB / RB", "PG UP / PG DN"
+    bool                preview = false;        // DEBUG's: a window of its own (the real one may be up too)
 };
 
 struct ScreenManagerWindowAction
@@ -67,7 +68,6 @@ struct ScreenLabelsView
 // Behind every window, over the game.
 void screen_labels_draw(const ScreenLabelsView* labels, RetroUiFont* pixel_font, int32_t scale);
 
-void screen_manager_window_state(ScreenManagerWindowState* state, const Localization* strings);
 // Draws it (at the bottom of the screen, over the game).
 void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                                 bool opening, ScreenManagerWindowAction* action);

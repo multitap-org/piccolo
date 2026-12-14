@@ -196,7 +196,7 @@ bool debug_preview_covers_screen(const DebugPreviews* previews);
 // whose window shares its preview's ImGui id).
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
                           bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open,
-                          bool file_manager_open, bool link_choice_open);
+                          bool file_manager_open, bool link_choice_open, bool screen_manager_open);
 // `version`: ABOUT's (PICCOLO_VERSION). `menus`: the menu bar's, for the
 // phone's ☰ (the real items; only the games and the paused game are fake).
 // `phone_ui`: the phone UI (DEVICES' touch help), `phone_upright`: held upright

@@ -788,14 +788,23 @@ static bool row_reset(const QuickMenu* menu, const SidePanelFrame* frame)
     return menu->reset_row && frame->item_focused;
 }
 
-// RESET held on PICTURE: its own settings back to the layer below, at its scope.
-void quick_picture_reset_all(const QuickMenu* menu, QuickMenuAction* action)
+// RESET held on PICTURE: its own settings back to the layer below, at its
+// scope; SCREEN LAYOUT and SCREEN GAP only while their rows show.
+void quick_picture_reset_all(const QuickMenu* menu, const QuickMenuState* quick, QuickMenuAction* action)
 {
     static const char* const KEYS[] = {PICCOLO_VIDEO_FILTER, PICCOLO_VIDEO_SCALING, PICCOLO_VIDEO_SHADER_PRESET,
-                                       PICCOLO_VIDEO_GEOMETRY, PICCOLO_IMAGE_COLOR, PICCOLO_SCREEN_LAYOUT, PICCOLO_SCREEN_GAP};
+                                       PICCOLO_VIDEO_GEOMETRY, PICCOLO_IMAGE_COLOR};
     for (size_t k = 0; k < sizeof(KEYS) / sizeof(KEYS[0]); k++)
     {
         settings_ui_add_reset(&action->config.setting, menu->shader_scope, KEYS[k]);
+    }
+    if (quick->views)
+    {
+        settings_ui_add_reset(&action->config.setting, menu->shader_scope, PICCOLO_SCREEN_LAYOUT);
+    }
+    if (quick->views_apart)
+    {
+        settings_ui_add_reset(&action->config.setting, menu->shader_scope, PICCOLO_SCREEN_GAP);
     }
 }
 
@@ -1126,7 +1135,7 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
     // RESET held, anywhere in the tab: PICTURE's own settings back to the layer below, at its scope.
     if (menu->reset_all)
     {
-        quick_picture_reset_all(menu, action);
+        quick_picture_reset_all(menu, quick, action);
     }
     if (menu->sub == QuickMenuSub::settings)
     {

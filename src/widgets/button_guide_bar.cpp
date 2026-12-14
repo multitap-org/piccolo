@@ -69,6 +69,7 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::skip:       return piccolo_text(strings, Str::guide_skip);
     case ButtonGuideWord::restore:    return piccolo_text(strings, Str::guide_restore);
     case ButtonGuideWord::move_port:  return piccolo_text(strings, Str::guide_move_port);
+    case ButtonGuideWord::quick_switch: return piccolo_text(strings, Str::input_action_hotkey_quick_switch_next);
     case ButtonGuideWord::link:       return piccolo_text(strings, Str::guide_link);
     case ButtonGuideWord::cycle_linked_port: return piccolo_text(strings, Str::guide_cycle_linked_port);
     case ButtonGuideWord::add_mapping: return piccolo_text(strings, Str::guide_add_mapping);
