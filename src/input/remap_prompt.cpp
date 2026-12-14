@@ -165,7 +165,17 @@ RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, b
     prompt->last_ms = now_ms;
     if (!game_running || headless || input->core_name.empty())
     {
-        prompt->cards.clear();
+        // No game: no card asks. Only the debug window's previews stay (not
+        // while headless), counting down at once: there is no GAME to wait for.
+        for (size_t i = prompt->cards.size(); i > 0; i--)
+        {
+            RemapCard* card = &prompt->cards[i - 1];
+            card->counted_ms += card->debug ? step : 0;
+            if (!card->debug || headless || card->counted_ms >= REMAP_PROMPT_ASK_MS)
+            {
+                prompt->cards.erase(prompt->cards.begin() + static_cast<long>(i - 1));
+            }
+        }
         prompt->scan = true;
         return result;
     }
