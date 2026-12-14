@@ -285,14 +285,28 @@ float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* i
     return remap_wizard_listening(wizard) ? input_capture_hold_progress(input, now_ms) : 0.0f;
 }
 
+// A step's time until it skips, on one time base (the page's start): the
+// cool-off until it listens (or the time it actually began to), then
+// press_ms of listening. (Two bases made the ring fill, drop back to 0 and
+// fill again, S21.) INTRO: press_ms until it starts by itself.
+static void page_span(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms, uint64_t* elapsed,
+                      uint64_t* total)
+{
+    *elapsed = now_ms >= wizard->page_ms ? now_ms - wizard->page_ms : 0;
+    uint64_t wait = 0;
+    if (wizard->stage == RemapWizardStage::step)
+    {
+        bool began = remap_wizard_listening(wizard) && wizard->capture.started_ms >= wizard->page_ms;
+        wait = began ? wizard->capture.started_ms - wizard->page_ms : BIND_CAPTURE_COOL_OFF_MS;
+    }
+    *total = wait + input->settings.press_ms;
+}
+
 uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)
 {
-    if (remap_wizard_listening(wizard))
-    {
-        return bind_capture_seconds_left(&wizard->capture, input, now_ms);
-    }
-    uint64_t total = input->settings.press_ms + (wizard->stage == RemapWizardStage::step ? BIND_CAPTURE_COOL_OFF_MS : 0);
-    uint64_t elapsed = now_ms - wizard->page_ms;
+    uint64_t elapsed = 0;
+    uint64_t total = 0;
+    page_span(wizard, input, now_ms, &elapsed, &total);
     if (wizard->stage == RemapWizardStage::closed || elapsed >= total)
     {
         return 0;
@@ -308,15 +322,7 @@ float remap_wizard_skip_progress(const RemapWizard* wizard, const InputSystem* i
     }
     uint64_t elapsed = 0;
     uint64_t total = 0;
-    if (remap_wizard_listening(wizard))
-    {
-        bind_capture_progress(&wizard->capture, input, now_ms, &elapsed, &total);
-    }
-    else
-    {
-        total = input->settings.press_ms + BIND_CAPTURE_COOL_OFF_MS;
-        elapsed = now_ms - wizard->page_ms;
-    }
+    page_span(wizard, input, now_ms, &elapsed, &total);
     if (total == 0)
     {
         return 0.0f;
