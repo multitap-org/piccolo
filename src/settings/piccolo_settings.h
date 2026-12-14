@@ -334,6 +334,9 @@ void piccolo_settings_viewport(const Settings* settings, ViewportInput* input);
 // SCREEN LAYOUT's mode, and SCREEN GAP as a share of a view's height (0: NONE).
 ScreenLayoutMode piccolo_settings_screen_layout(const Settings* settings);
 float piccolo_settings_screen_gap_share(const Settings* settings);
+// SCREEN LAYOUT's modes in the setting's order (SCREEN MANAGER's tiles).
+uint32_t piccolo_settings_screen_layout_count();
+ScreenLayoutMode piccolo_settings_screen_layout_at(uint32_t index);
 // The setting's value for a mode (SCREEN MANAGER writes it), and its label.
 const char* piccolo_settings_screen_layout_value(ScreenLayoutMode mode);
 Str piccolo_settings_screen_layout_label(ScreenLayoutMode mode);

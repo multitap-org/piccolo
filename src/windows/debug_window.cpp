@@ -220,7 +220,9 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "LOAD GAME \xC2\xB7 GAME BOY ADVANCE 2", DebugPreview::load_game_locked, true);
     // A game's views (a DS's two screens), with fake screens.
     retro_ui_text("SCREENS");
+    retro_ui_begin_disabled(state->screen_manager_open);
     preview_button(action, "SCREEN MANAGER", DebugPreview::screen_manager, false);
+    retro_ui_end_disabled();
     preview_button(action, "TOP / BOTTOM / TOUCH", DebugPreview::screen_labels, true);
     // QUICK MENU STYLE: the desktop's window or the panel (quick_menu.h),
     // for the real one and these previews. Memory only.

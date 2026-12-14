@@ -130,6 +130,7 @@ enum class ButtonGuideWord
     link,       // ...ALTERNATE held: a copy of it on another port (MULTIPORT)
     cycle_linked_port,   // ...ALTERNATE, a tap: the pick's next copy
     add_mapping,         // ...the keyboard's LINK: one more player on it
+    quick_switch,        // SCREEN MANAGER: the page buttons change the primary view
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -138,6 +139,7 @@ struct ButtonGuideFacts
     bool page_up = false;   // a tap of back goes up a page inside it
     bool opens = false;     // accept opens the row with the focus (CHOOSE FOLDER's folders)
     bool tabs = false;      // the page buttons change tabs
+    bool quick_switch = false;   // ...or they're QUICK SWITCH (SCREEN MANAGER: the primary view)
     bool original = false;  // IMAGE SETTINGS, PARAMETERS: ALTERNATE held compares
     bool defaults = false;  // ...PARAMETERS': against the shader's default values
     bool reset_all = false; // ... on RESET ALL, which is held

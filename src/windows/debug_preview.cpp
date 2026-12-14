@@ -935,11 +935,12 @@ bool debug_preview_covers_screen(const DebugPreviews* previews)
 
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
                           bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open,
-                          bool file_manager_open, bool link_choice_open)
+                          bool file_manager_open, bool link_choice_open, bool screen_manager_open)
 {
     DebugPreview shown = previews->shown;
     if ((pair_open && is_pair(shown)) || (about_open && shown == DebugPreview::about) ||
         (link_choice_open && shown == DebugPreview::link_choice) ||
+        (screen_manager_open && shown == DebugPreview::screen_manager) ||
         (file_manager_open && is_file_manager(shown)) ||
         (guest_open && is_guest(shown)) || (quick_open && is_quick(shown)) ||
         (settings_error_open && shown == DebugPreview::settings_error) ||
@@ -1029,13 +1030,14 @@ static void preview_screens(DebugPreviewView* view, const DebugPreviews* preview
     labels->touch_alpha = 1.0f;
     ScreenManagerWindowState* state = &view->screen_manager;
     *state = {};
-    screen_manager_window_state(state, strings);
+    state->strings = strings;
+    state->preview = true;
     state->mode = previews->screen_mode;
     state->view_count = 2;
     state->aspect[0] = 4.0f / 3.0f;
     state->aspect[1] = 4.0f / 3.0f;
     state->screen_aspect = io.DisplaySize.y > 0.0f ? io.DisplaySize.x / io.DisplaySize.y : 16.0f / 9.0f;
-    std::snprintf(state->switch_keys, sizeof(state->switch_keys), "PAGEUP / PAGEDOWN");
+    std::snprintf(state->switch_keys, sizeof(state->switch_keys), "PG UP / PG DN");
     view->screen_opening = previews->screen_opening;
 }
 

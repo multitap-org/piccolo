@@ -7,8 +7,9 @@
 #include <cstring>
 
 #include "app.h"
+#include "app_game.h"
+#include "app_input.h"
 #include "hud_view.h"
-#include "input_window.h"
 #include "piccolo_text.h"
 #include "ui.h"
 #include "viewport.h"
@@ -97,7 +98,44 @@ static float aspect_of(const App* app, uint32_t screen)
     return source[3] > 0 ? static_cast<float>(source[2]) / static_cast<float>(source[3]) : 0.0f;
 }
 
-// A mouse move (or a touch) over the picture in PRIMARY: the other view for a moment.
+// A view with a picture now (a link console starting, or stopped between others, has none).
+static bool has_picture(const App* app, uint32_t view)
+{
+    const AppViews* views = &app->views;
+    if (view >= views->count)
+    {
+        return false;
+    }
+    if (views->external_count >= 2 && views->external[view].excluded)
+    {
+        return false;
+    }
+    return aspect_of(app, view) > 0.0f;
+}
+
+// The next view with a picture from `from`, one way (+1 / -1); `from` itself if none.
+static uint32_t next_with_picture(const App* app, uint32_t from, int32_t direction)
+{
+    uint32_t count = app->views.count;
+    for (uint32_t step = 1; count > 0 && step < count; step++)
+    {
+        uint32_t view = direction < 0 ? (from + count * step - step) % count : (from + step) % count;
+        if (has_picture(app, view))
+        {
+            return view;
+        }
+    }
+    return from;
+}
+
+// The primary as drawn: the chosen one, or the first with a picture when it has none.
+static uint32_t chosen_primary(const App* app)
+{
+    uint32_t primary = app->views.primary;
+    return has_picture(app, primary) ? primary : next_with_picture(app, primary, 1);
+}
+
+// A mouse move (or a touch) over the picture in PRIMARY: the next view for a moment.
 static void update_peek(App* app, ScreenLayoutMode mode, uint64_t now_ms)
 {
     AppViews* views = &app->views;
@@ -151,20 +189,11 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
         layout.excluded[i] = views->external_count >= 2 && views->external[i].excluded;
     }
     layout.mode = mode;
-    layout.primary = views->peeking ? (views->primary + 1) % views->count : views->primary;
+    uint32_t primary = chosen_primary(app);
+    layout.primary = views->peeking ? next_with_picture(app, primary, 1) : primary;
+    views->visible = screen_layout_shown_count(&layout);
     ScreenLayoutResult result = {};
-    screen_layout_compute(&layout, &result);
-    // SCREEN GAP is a share of a view's height: found from the layout without
-    // one, then once more with it (close enough: the gap is small next to a view).
-    float share = piccolo_settings_screen_gap_share(&app->settings);
-    if (share > 0.0f && mode != ScreenLayoutMode::primary)
-    {
-        for (uint32_t pass = 0; pass < 2; pass++)
-        {
-            layout.gap = std::floor(result.rect[result.primary].height * share);
-            screen_layout_compute(&layout, &result);
-        }
-    }
+    screen_layout_compute_gap_share(&layout, piccolo_settings_screen_gap_share(&app->settings), &result);
     // PRIMARY's view changing (QUICK SWITCH, the peek) cross fades in place; anything else slides.
     ScreenReflowStyle style = ScreenReflowStyle::slide;
     if (mode == ScreenLayoutMode::primary && views->was_shown && result.primary != views->drawn_primary)
@@ -184,7 +213,7 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
 
     // The card after a change of layout or of primary (and when the views
     // first show); the peek is a glance, not a change.
-    if (!views->was_shown || mode != views->last_mode || views->primary != views->last_primary)
+    if (!views->was_shown || mode != views->last_mode || primary != views->last_primary)
     {
         views->card_since_ms = now_ms;
         views->card_until_ms = now_ms + CARD_MS;
@@ -192,7 +221,7 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
     }
     views->was_shown = true;
     views->last_mode = mode;
-    views->last_primary = views->primary;
+    views->last_primary = primary;
     views->drawn_primary = result.primary;
 
     // One image per view, from the core's frame as it was uploaded (plain: FILTER's nearest or linear).
@@ -293,19 +322,26 @@ int32_t app_views_hit(const App* app, float x, float y, float* view_x, float* vi
 bool app_views_cursor(const App* app, float x, float y, float* frame_x, float* frame_y)
 {
     const AppViews* views = &app->views;
-    if (views->external_count >= 2)
-    {
-        return false;   // the consoles' input is the link cable's (app_views_hit)
-    }
     int32_t hit = screen_layout_hit(views->places.rect, views->places.alpha, views->count, x, y);
-    if (hit < 0 || views->frame_width == 0 || views->frame_height == 0)
+    if (hit < 0)
     {
         return false;
     }
     const ScreenRect* rect = &views->places.rect[hit];
-    const uint32_t* source = views->source[hit];
     float u = (x - rect->x) / rect->width;
     float v = (y - rect->y) / rect->height;
+    if (views->external_count >= 2)
+    {
+        // Console 1 is the game's whole frame; the others' input is the link cable's (app_views_hit).
+        *frame_x = u;
+        *frame_y = v;
+        return hit == 0;
+    }
+    if (views->frame_width == 0 || views->frame_height == 0)
+    {
+        return false;
+    }
+    const uint32_t* source = views->source[hit];
     *frame_x = (static_cast<float>(source[0]) + u * static_cast<float>(source[2])) / static_cast<float>(views->frame_width);
     *frame_y = (static_cast<float>(source[1]) + v * static_cast<float>(source[3])) / static_cast<float>(views->frame_height);
     return true;
@@ -320,32 +356,12 @@ void app_views_set_primary(App* app, uint32_t primary)
 void app_views_quick_switch(App* app, int32_t direction)
 {
     AppViews* views = &app->views;
-    if (!views->shown || views->count < 2)
+    if (!app_views_relevant(app))
     {
         return;
     }
-    uint32_t count = views->count;
-    views->primary = direction < 0 ? (views->primary + count - 1) % count : (views->primary + 1) % count;
+    views->primary = next_with_picture(app, chosen_primary(app), direction < 0 ? -1 : 1);
     views->peeking = false;
-}
-
-// The keyboard's key for a hotkey ("F7"), or nothing.
-static void key_name(const App* app, InputAction action, char* out, size_t out_size)
-{
-    out[0] = '\0';
-    for (uint32_t c = 0; c < app->input.controllers.size(); c++)
-    {
-        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
-        if (device != nullptr && device->kind == InputDeviceKind::keyboard)
-        {
-            char name[64] = {};
-            if (input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, c, action, name, sizeof(name)))
-            {
-                std::snprintf(out, out_size, "%s", name);
-            }
-            return;
-        }
-    }
 }
 
 void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms)
@@ -357,7 +373,7 @@ void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms)
         return;
     }
     HudCard card = {};
-    key_name(app, InputAction::hotkey_screen_manager, card.chip, sizeof(card.chip));
+    app_input_keyboard_key_name(app, InputAction::hotkey_screen_manager, card.chip, sizeof(card.chip));
     std::snprintf(card.title, sizeof(card.title), "%s", piccolo_text(&app->strings, Str::screen_manager_title));
     ScreenLayoutMode layout = piccolo_settings_screen_layout(&app->settings);
     const char* mode = piccolo_text(&app->strings, piccolo_settings_screen_layout_label(layout));
@@ -411,20 +427,32 @@ void app_views_preview_card(App* app)
 
 void app_views_screen_manager(App* app)
 {
+    if (!app->views.manager_open)
+    {
+        app->views.manager_scoped = false;   // its hotkey's rule (app_views_set_layout)
+    }
     app_toggle_widget(app, UiLayer::screen_manager);
+}
+
+void app_views_open_manager_at(App* app, SettingLayer scope)
+{
+    app->views.manager_scoped = true;
+    app->views.manager_layer = scope;
+    app_open_widget(app, UiLayer::screen_manager);
 }
 
 bool app_views_relevant(const App* app)
 {
-    // A DS's screens laid out, or the link cable on (a console besides the game runs or starts).
-    return app->views.shown || app_second_linked(app);
+    // A DS's screens, or the link cable's consoles, laid out: two or more with a picture.
+    return app->views.shown && app->views.visible >= 2;
 }
 
 bool app_views_manager_open(App* app)
 {
     AppViews* views = &app->views;
-    if (!views->shown)
+    if (!app_views_relevant(app))
     {
+        set_status(app, piccolo_text(&app->strings, Str::screen_manager_one_screen));
         return false;
     }
     if (!views->manager_open)
@@ -456,6 +484,10 @@ void app_views_set_layout(App* app, ScreenLayoutMode mode)
     SettingLayer source = SettingLayer::defaults;
     settings_get(&app->settings, PICCOLO_SCREEN_LAYOUT, &source);
     SettingLayer layer = source == SettingLayer::game || source == SettingLayer::folder ? source : SettingLayer::core;
+    if (app->views.manager_scoped)
+    {
+        layer = app->views.manager_layer;   // opened from PICTURE: its row's SCOPE, as the rows around it
+    }
     settings_set(&app->settings, layer, PICCOLO_SCREEN_LAYOUT, piccolo_settings_screen_layout_value(mode));
     app->views.manager_changed = true;
 }
@@ -463,11 +495,12 @@ void app_views_set_layout(App* app, ScreenLayoutMode mode)
 void app_views_view(App* app, UiView* view)
 {
     AppViews* views = &app->views;
-    if (views->manager_open && !views->shown)
+    if (views->manager_open && !app_views_relevant(app))
     {
-        app_close(app, UiLayer::screen_manager);   // the views went (the game ended, a preset came on)
+        app_close(app, UiLayer::screen_manager);   // the views went (the game ended, a preset came on, a console stopped)
     }
-    view->screen_manager_shown = views->manager_open;
+    // Under anything else (the menu over it): out of sight, as the other widgets.
+    view->screen_manager_shown = views->manager_open && ui_top(&app->ui) == UiLayer::screen_manager;
     view->screen_manager_opening = views->manager_opening;
     views->manager_opening = false;
     if (!view->screen_manager_shown)
@@ -476,7 +509,7 @@ void app_views_view(App* app, UiView* view)
     }
     ScreenManagerWindowState* state = &view->screen_manager;
     *state = {};
-    screen_manager_window_state(state, &app->strings);
+    state->strings = &app->strings;
     state->mode = piccolo_settings_screen_layout(&app->settings);
     state->view_count = views->count;
     bool external = views->external_count >= 2;
@@ -485,17 +518,18 @@ void app_views_view(App* app, UiView* view)
         state->aspect[i] = aspect_of(app, i);
         state->excluded[i] = external && views->external[i].excluded;
     }
-    state->primary = views->primary;
+    state->primary = chosen_primary(app);
     state->gap_share = piccolo_settings_screen_gap_share(&app->settings);
     if (views->area_width > 0 && views->area_height > 0)
     {
         state->screen_aspect = static_cast<float>(views->area_width) / static_cast<float>(views->area_height);
     }
     state->ds = !external;
-    char back[32] = {};
-    char next[32] = {};
-    key_name(app, InputAction::hotkey_quick_switch_previous, back, sizeof(back));
-    key_name(app, InputAction::hotkey_quick_switch_next, next, sizeof(next));
+    // PAGE LEFT / RIGHT, as the controller in use names them (LB / RB, PG UP / PG DN).
+    char back[24] = {};
+    char next[24] = {};
+    app_input_driver_key_name(app, InputAction::ui_page_left, back, sizeof(back));
+    app_input_driver_key_name(app, InputAction::ui_page_right, next, sizeof(next));
     if (back[0] != '\0' && next[0] != '\0')
     {
         std::snprintf(state->switch_keys, sizeof(state->switch_keys), "%s / %s", back, next);

@@ -110,6 +110,13 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state);
 // or the mouse / a finger (pointer). `*controller`: the one driving (its
 // names), the remapped one when none does.
 RemapperDriver app_remapper_driver(const App* app, uint32_t* controller);
+// `action`'s key on the keyboard, short as the button guide writes it (F7,
+// PG UP), or nothing (no keyboard, or nothing bound there).
+void app_input_keyboard_key_name(const App* app, InputAction action, char* out, size_t out_size);
+// `action`'s name on the controller that drives the menus now, as the
+// button guide names it (a pad's LB, the keyboard's PG UP), or nothing (a
+// finger with no pad or keyboard to name).
+void app_input_driver_key_name(const App* app, InputAction action, char* out, size_t out_size);
 
 // Events
 void app_handle_events(App* app);

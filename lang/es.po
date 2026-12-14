@@ -6426,8 +6426,8 @@ msgid "SCREEN LAYOUT"
 msgstr "DISPOSICIÓN DE PANTALLAS"
 
 msgctxt "setting_screen_layout_help"
-msgid "How the game's screens share yours. F7 opens it during the game."
-msgstr "Cómo comparten tu pantalla las pantallas del juego. F7 la abre durante el juego."
+msgid "How the game's screens share yours. The SCREEN MANAGER hotkey changes it during the game (INPUT > HOTKEYS)."
+msgstr "Cómo comparten tu pantalla las pantallas del juego. El hotkey ADMINISTRADOR DE PANTALLAS lo cambia durante el juego (CONTROLES > HOTKEYS)."
 
 msgctxt "setting_screen_gap"
 msgid "SCREEN GAP"
@@ -6522,5 +6522,9 @@ msgid "WHICH ONE IS LARGE"
 msgstr "CUÁL ES LA GRANDE"
 
 msgctxt "screen_manager_mouse"
-msgid "MOUSE: THE OTHER ONE"
-msgstr "RATÓN: LA OTRA"
+msgid "MOUSE: A PEEK AT THE NEXT ONE"
+msgstr "RATÓN: UN VISTAZO A LA SIGUIENTE"
+
+msgctxt "screen_manager_one_screen"
+msgid "ONE SCREEN: NOTHING TO ARRANGE"
+msgstr "UNA SOLA PANTALLA: NADA QUE ORGANIZAR"

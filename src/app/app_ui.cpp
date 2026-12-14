@@ -248,7 +248,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
                          app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open,
                          app->settings_state.cores_window.open, app->share.file_manager_window.open,
-                         app->link_ui.choice_console != 0);
+                         app->link_ui.choice_console != 0, app->views.manager_open);
     frame->input_now = SDL_GetTicks();
     input_window_update(&app->input_state.input_window, &app->input_state.bind_capture, &app->input, frame->input_now);
     frame->map_now = SDL_GetTicks();
@@ -487,8 +487,6 @@ static void quick_remote_view(App* app, UiView* view)
         return;
     }
     QuickMenuState* quick = &view->quick;
-    quick->views = app_views_relevant(app);
-    quick->views_apart = quick->views && piccolo_settings_screen_layout(&app->settings) != ScreenLayoutMode::primary;
     quick->pair = &view->pair;   // (filled with PAIR's own, below)
     quick->pair_window = &app->share.pair_window;
     quick->pairing = &app->share.pairing;
@@ -630,6 +628,9 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     quick_menu_state(&view->quick, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
                      app->savestates.undo_load_size > 0);
     view->quick.params = shader_preset_params(app);
+    // PICTURE's SCREEN LAYOUT and SCREEN GAP: only while the game's views are laid out.
+    view->quick.views = app_views_relevant(app);
+    view->quick.views_apart = view->quick.views && piccolo_settings_screen_layout(&app->settings) != ScreenLayoutMode::primary;
     params_window_state(app, &view->params);
     params_window_update(&app->modes.params, &view->params, &app->settings);
     quick_remote_view(app, view);
@@ -1045,7 +1046,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app->modes.params.open = true;
         break;
     case QuickMenuPress::screen_manager:
-        app_open_widget(app, UiLayer::screen_manager);
+        app_views_open_manager_at(app, app->modes.quick_menu.shader_scope);
         break;
     case QuickMenuPress::pair_code:
     case QuickMenuPress::pair_device:

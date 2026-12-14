@@ -153,6 +153,7 @@ struct DebugWindowState
     bool device_beacon = false;       // the fake paired device with its own beacon is in SETTINGS > NETWORK > DEVICES
     bool about_open = false;          // the real ABOUT
     bool link_choice_open = false;    // the real START THE SAME / A DIFFERENT GAME (one ImGui id with its preview)
+    bool screen_manager_open = false; // the real SCREEN MANAGER (no preview of it meanwhile)
     bool settings_error_open = false; // the real SETTINGS COULD NOT BE READ dialog
     bool file_manager_open = false;   // the real FILE MANAGER (no preview of it meanwhile)
     bool guest_open = false;          // the real REMOTE PLAY

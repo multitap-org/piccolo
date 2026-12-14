@@ -89,7 +89,7 @@ static void add_key(ButtonGuideItem* items, uint32_t* count, const char* key, Bu
     (*count)++;
 }
 
-static void add_pages(ButtonGuideItem* items, uint32_t* count, const ButtonGuideNames* names)
+static void add_pages(ButtonGuideItem* items, uint32_t* count, const ButtonGuideNames* names, ButtonGuideWord word)
 {
     if (names->page_left[0] == '\0' || names->page_right[0] == '\0')
     {
@@ -99,7 +99,7 @@ static void add_pages(ButtonGuideItem* items, uint32_t* count, const ButtonGuide
     item.keys[0] = names->page_left;
     item.keys[1] = names->page_right;
     item.key_count = 2;
-    item.word = ButtonGuideWord::tabs;
+    item.word = word;
     item.extra = true;
     items[*count] = item;
     (*count)++;
@@ -144,9 +144,9 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
             bool game = place == ButtonGuidePlace::quick_menu && !facts->over;
             add_key(items, &count, names->back, game ? ButtonGuideWord::game : ButtonGuideWord::close, held);
         }
-        if (facts->tabs)
+        if (facts->tabs || facts->quick_switch)
         {
-            add_pages(items, &count, names);
+            add_pages(items, &count, names, facts->tabs ? ButtonGuideWord::tabs : ButtonGuideWord::quick_switch);
         }
         if (facts->no_shader)
         {
