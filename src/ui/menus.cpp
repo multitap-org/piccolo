@@ -54,6 +54,7 @@ static const MenuItem VIDEO_ITEMS[] = {
 // is no CORE MANAGER (platform.h) its item is not listed.
 static const MenuItem TOOLS_ITEMS[] = {
     { Str::menu_game_dvr,        MenuAction::game_dvr,        MenuShown::greyed_no_game },
+    { Str::menu_second,          MenuAction::second_console,  MenuShown::greyed_no_game },
     { Str::menu_cores,           MenuAction::cores,           MenuShown::with_core_manager },
     { Str::menu_options_manager, MenuAction::options_manager, MenuShown::always },
     { Str::menu_tools,           MenuAction::separator,       MenuShown::always },
@@ -148,6 +149,7 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::clear_recents: return "CLEAR ALL";
         case MenuAction::show_recents: return "SHOW RECENTS";
         case MenuAction::game_dvr:     return "GAME DVR";
+        case MenuAction::second_console: return "SECOND CONSOLE";
         case MenuAction::options_manager: return "CORE OPTIONS MANAGER";
         case MenuAction::core_config: return "CORE CONFIGURATION";
         case MenuAction::cores:      return "CORE MANAGER";

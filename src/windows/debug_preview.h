@@ -20,6 +20,7 @@
 #include <cstdint>
 
 #include "about_window.h"
+#include "second_window.h"
 #include "core_updater.h"
 #include "cores_window.h"
 #include "debug_window.h"
@@ -85,6 +86,7 @@ struct DebugPreviews
     Pairing            pairing;        // what the PAIR window shows
     NetShareLinkStatus pair_link;      // the devices PAIR WITH A HOST finds
     AboutWindow        about;
+    SecondWindow       second;         // SECOND CONSOLE (a fake picture)
     GuestWindow        guest;          // REMOTE PLAY (its picture: none)
     GuestSession       guest_session;  // ...and its link
     QuickMenu          quick;          // its slots: a few used, no pictures
@@ -115,6 +117,7 @@ struct DebugPreviewView
     DebugPreview     shown = DebugPreview::none;
     PairWindowState  pair = {};
     AboutWindowState about = {};
+    SecondWindowState second = {};
     GuestWindowState guest = {};
     QuickMenuState   quick = {};
     CoreConfigWindowState quick_config;   // CORE OPTIONS' fake options
@@ -147,6 +150,7 @@ struct DebugPreviewActions
 {
     PairWindowAction  pair = {};
     AboutWindowAction about = {};
+    SecondWindowAction second = {};
     GuestWindowAction guest = {};
     QuickMenuAction   quick = {};
     MobileHomeAction  phone = {};

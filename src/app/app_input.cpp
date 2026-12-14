@@ -61,6 +61,15 @@ static void handle_rewind(App* app, const InputFrame* frame)
         other = other || (frame->pressed[a] && action != InputAction::hotkey_rewind && action != InputAction::hotkey_fast_forward);
     }
     bool held = frame->held[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app) && !other;
+    if (app->session.host != nullptr && libretro_host_linked(app->session.host))
+    {
+        // Linked: no rewind and no DVR (the game can't go back alone).
+        if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app))
+        {
+            set_status(app, piccolo_text(&app->strings, Str::second_no_time_travel));
+        }
+        return;
+    }
     uint64_t played_from_ms = 0;
     DvrRewind done = dvr_widget_rewind(&app->game.dvr, &app->game.rewind, held, SDL_GetTicks(), &played_from_ms);
     if (done == DvrRewind::played_on)
@@ -1167,6 +1176,9 @@ void app_update_input(App* app)
     // makes the tabs rise too, as in a game (Andrés: that's what shows a join).
     uint32_t shown_ports = game_running(app) ? piccolo_settings_ports(&app->settings, app->session.host->input_info.port_count)
                                              : piccolo_settings_ports(&app->settings, 0);
+    // SECOND CONSOLE plays on port 4: shown even when the core has fewer ports.
+    uint32_t second_ports = app_second_ports(app);
+    shown_ports = shown_ports < second_ports ? second_ports : shown_ports;
     // (While the remapper is open, other controllers' joins and leaves show no card.)
     bool quiet = remapper_open_now(&app->input_state.remapper);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());

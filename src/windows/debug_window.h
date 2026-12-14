@@ -46,6 +46,7 @@ enum class DebugPreview
     pair_code_unsigned,        // the red UNSIGNED BUILD question (FILE TRANSFER ticked)
     pair_code_done,            // paired: permissions granted here and there
     about,                     // MISC > ABOUT (about_window.h)
+    second_console,            // TOOLS > SECOND CONSOLE (second_window.h): a fake picture
     // REMOTE PLAY (guest_window.h).
     remote_network_off,        // networking off: ENABLE NETWORK
     remote_no_internet,        // no beacon: ENABLE INTERNET DISCOVERY

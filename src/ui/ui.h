@@ -45,6 +45,7 @@
 #include "retro_ui.h"
 #include "retro_ui_font.h"
 #include "safe_start_window.h"
+#include "second_window.h"
 #include "settings_error_window.h"
 #include "settings_window.h"
 #include "shader_check_view.h"
@@ -153,6 +154,7 @@ struct UiView
     DebugWindowState        debug = {};
     DebugPreviewView        preview = {};   // the debug window's preview of a window, if any
     AboutWindowState        about = {};
+    SecondWindowState       second = {};   // TOOLS > SECOND CONSOLE
     ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
     bool                    fps_shown = false;
     const FpsMeter*         fps_meter = nullptr;
@@ -193,6 +195,7 @@ struct UiWindows
     MapWindow*         map = nullptr;
     TextInputWindow*   text_input = nullptr;
     AboutWindow*       about = nullptr;
+    SecondWindow*      second = nullptr;
     ContinueWindow*    continue_window = nullptr;
     DebugPreviews*     previews = nullptr;   // the debug window's fake windows
 };
@@ -231,6 +234,7 @@ struct UiActions
     DebugWindowAction        debug = {};
     DebugPreviewActions      preview = {};
     AboutWindowAction        about = {};
+    SecondWindowAction       second = {};
     ContinueWindowAction     continue_window = {};
 };
 

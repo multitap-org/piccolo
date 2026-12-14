@@ -12,7 +12,7 @@
 //   SETTINGS          GENERAL, INTERFACE, VIDEO (a menu of its own: PICTURE,
 //                     DISPLAY where it exists, SYNC), SOUND, NETWORK, INPUT: a
 //                     window each
-//   TOOLS             GAME DVR (greyed without a game), CORE MANAGER, CORE
+//   TOOLS             GAME DVR, SECOND CONSOLE (both greyed without a game), CORE MANAGER, CORE
 //                     OPTIONS MANAGER, ---, the network tools
 //   MISC              DEBUG, ABOUT
 //
@@ -51,6 +51,7 @@ enum class MenuAction
     clear_recents, // RECENT > CLEAR ALL
     show_recents,  // RECENT > SHOW RECENTS (the desktop: the CONTINUE card)
     game_dvr,      // TOOLS > GAME DVR (the rewind DVR; also QUICK MENU's)
+    second_console,   // TOOLS > SECOND CONSOLE (link-poc: the same game linked by cable, app_second.h)
     options_manager,   // TOOLS > CORE OPTIONS MANAGER (stored core options)
     cores,         // TOOLS > CORE MANAGER (the core downloader)
     share,         // TOOLS > FILE TRANSFER (files with another piccolo)

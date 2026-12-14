@@ -827,6 +827,10 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         previews->about.open = true;
     }
+    else if (which == DebugPreview::second_console)
+    {
+        previews->second.open = true;
+    }
     else if (is_quick(which))
     {
         show_quick(previews, which);
@@ -863,6 +867,7 @@ void debug_preview_end(DebugPreviews* previews)
     previews->pair = {};
     previews->pairing = {};
     previews->about = {};
+    previews->second = {};
     previews->guest = {};
     previews->guest_session = {};
     previews->quick = {};
@@ -1071,6 +1076,11 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         about_window_state(&view->about, strings, version);
     }
+    else if (previews->shown == DebugPreview::second_console)
+    {
+        second_window_state(&view->second, strings, SecondWindowStatus::running, 0, 1.0f, 1.0f, 160, 144);
+        view->second.fake_picture = true;
+    }
     else if (previews->shown == DebugPreview::settings_error)
     {
         settings_error_window_state(&view->settings_error, strings);
@@ -1147,6 +1157,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     else if (view->shown == DebugPreview::about)
     {
         about_window_draw(&previews->about, &view->about, pixel_font, scale, &actions->about);
+    }
+    else if (view->shown == DebugPreview::second_console)
+    {
+        second_window_draw(&previews->second, &view->second, pixel_font, scale, &actions->second);
     }
     else if (is_replace(view->shown))
     {
@@ -1274,6 +1288,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // REMOTE PLAY closes itself (its X, CLOSE); STOP REMOTE PLAY is ignored.
     closed = closed || (is_guest(previews->shown) && !previews->guest.open);
     closed = closed || (previews->shown == DebugPreview::about && actions->about.closed);
+    closed = closed || (previews->shown == DebugPreview::second_console && actions->second.closed);
     closed = closed || (is_quick(previews->shown) && actions->quick.closed);
     // CORE MANAGER closes itself (its X); its buttons and switches are ignored.
     closed = closed || (previews->shown == DebugPreview::cores_unusable && !previews->cores.open);
