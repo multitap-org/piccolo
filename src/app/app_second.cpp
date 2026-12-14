@@ -83,7 +83,7 @@ static void keep_picture(AppConsole* one)
 }
 
 // Its run: on its own thread, or on a fiber of the main thread when the
-// core takes the direct link (libretro_link_session_start_follower).
+// core takes the direct link (libretro_link_session_start_console).
 static void console_run(void* user)
 {
     AppConsole* one = static_cast<AppConsole*>(user);
@@ -132,13 +132,8 @@ static void console_run(void* user)
         libretro_host_set_input(host, &input);
         if (!libretro_host_run_frame(host))
         {
-            // Why it ends (read without the lock: only for the log).
             SDL_Log("Link console %u: its frames end (%s)", one->link_console,
-                    host->shutdown_requested       ? "its core asked to shut down"
-                    : second->session.stop_follower || second->session.consoles[one->link_console].stop
-                        ? "piccolo asked it to stop"
-                    : second->session.released      ? "the link session was released"
-                                                    : "its game is not loaded");
+                    host->shutdown_requested ? "its core asked to shut down" : "piccolo asked it to stop");
             break;
         }
         // Its sound is dropped (muted until the link UI routes it): the next
@@ -149,6 +144,9 @@ static void console_run(void* user)
     libretro_host_unload_game(host);   // its SRAM goes to its own saves folder
     libretro_link_session_leave(&second->session, one->link_console);
     libretro_host_unload_core(host);
+    // Ended: by a stop (app_second_stop sets it stopped too), or on its own
+    // (its core shut down), which app_second_frame then finishes.
+    set_state(one, AppConsoleState::stopped, AppConsoleError::none);
     SDL_Log("Link console %u: stopped", one->link_console);
 }
 
@@ -170,7 +168,8 @@ void app_second_startup(App* app)
     }
 }
 
-// A real copy of the core file, in piccolo's cache folder.
+// A real copy of the core file, in piccolo's cache folder, named after the
+// console's link console (one copy per console running at once).
 static bool copy_core(App* app, AppConsole* one)
 {
     const char* core_path = app->session.host->core_path;
@@ -187,7 +186,7 @@ static bool copy_core(App* app, AppConsole* one)
     {
         name.erase(0, slash + 1);
     }
-    std::string copy = folder + "/" + std::to_string(app->second.session.next_console) + "-" + name;
+    std::string copy = folder + "/" + std::to_string(one->link_console) + "-" + name;
     if (!host_fs_copy(core_path, copy.c_str()))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console: could not copy %s to %s", core_path, copy.c_str());
@@ -198,6 +197,39 @@ static bool copy_core(App* app, AppConsole* one)
 }
 
 // A start that failed before the thread: the console shows `failed`.
+// A console's texture after this loop's draw list may already hold it (a
+// stop from a window, a texture outgrown in upload_one): it is destroyed at
+// the next loop's start (destroy_retired), never while still to be drawn.
+static void retire_texture(App* app, AppConsole* one)
+{
+    if (!video_texture_created(&one->texture))
+    {
+        return;
+    }
+    // A texture retired before is past its last draw (no view took it since).
+    for (uint32_t i = 0; i < APP_CONSOLE_RETIRED_MAX; i++)
+    {
+        if (!video_texture_created(&one->retired[i]))
+        {
+            one->retired[i] = one->texture;
+            one->texture = VideoTexture{};
+            return;
+        }
+    }
+    video_texture_destroy(&one->texture, &app->shell);   // no room: at once, as before
+}
+
+static void destroy_retired(App* app, AppConsole* one)
+{
+    for (uint32_t i = 0; i < APP_CONSOLE_RETIRED_MAX; i++)
+    {
+        if (video_texture_created(&one->retired[i]))
+        {
+            video_texture_destroy(&one->retired[i], &app->shell);   // waits for the GPU
+        }
+    }
+}
+
 static bool start_failed(AppConsole* one, AppConsoleError error)
 {
     one->error = error;
@@ -229,18 +261,16 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     }
     one->game_library = app->session.host->core.library.handle;
     one->error = AppConsoleError::none;
-    if (!copy_core(app, one))
-    {
-        return start_failed(one, AppConsoleError::core_copy);
-    }
     one->link_console = libretro_link_session_new_follower(&second->session);
     if (one->link_console == 0)
     {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: the link session has no console left (restart piccolo)",
-                     console);
-        host_fs_remove_file(one->core_copy.c_str());
-        one->core_copy.clear();
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: the link session has no console free", console);
         return start_failed(one, AppConsoleError::no_console);
+    }
+    if (!copy_core(app, one))
+    {
+        libretro_link_session_finish_console(&second->session, one->link_console);   // frees it
+        return start_failed(one, AppConsoleError::core_copy);
     }
     // Its own files: console 1's are never shared.
     std::string folder = "console " + std::to_string(console);
@@ -277,11 +307,9 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     // only); any other on a thread of its own, as many as the cable takes.
     LibretroLinkRun run = libretro_link_session_follower_run(&second->session);
     one->on_fiber = run == LibretroLinkRun::fiber;
-    bool started = one->on_fiber ? libretro_link_session_start_follower(&second->session, run, console_run, one)
-                                 : libretro_link_session_start_console(&second->session, one->link_console, console_run, one);
-    if (!started)
+    if (!libretro_link_session_start_console(&second->session, one->link_console, run, console_run, one))
     {
-        libretro_link_session_leave(&second->session, one->link_console);
+        libretro_link_session_finish_console(&second->session, one->link_console);   // frees it
         delete one->host;
         one->host = nullptr;
         host_fs_remove_file(one->core_copy.c_str());
@@ -308,20 +336,13 @@ void app_second_stop(App* app, uint32_t console, const char* why)
         SDL_Log("Link console %u: stopping (%s)", console, why);
         // Between game frames: it stands at a frame start, waiting for the
         // game's next frame (or still loads); told to stop, it unloads and ends.
-        if (one->on_fiber)
-        {
-            libretro_link_session_finish_follower(&second->session);
-        }
-        else
-        {
-            libretro_link_session_finish_console(&second->session, one->link_console);
-        }
+        libretro_link_session_finish_console(&second->session, one->link_console);   // frees its console too
         one->running = false;
         delete one->host;
         one->host = nullptr;
         host_fs_remove_file(one->core_copy.c_str());
         one->core_copy.clear();
-        video_texture_destroy(&one->texture, &app->shell);   // waits for the GPU
+        retire_texture(app, one);
     }
     one->error = AppConsoleError::none;
     one->seen_state = AppConsoleState::stopped;
@@ -336,8 +357,13 @@ void app_second_stop(App* app, uint32_t console, const char* why)
     {
         second->focus = 1;
     }
-    // The large view goes back to console 1 (the views shift down by one).
-    app_views_set_primary(app, 0);
+    // Its view (console N is view N - 1) is left out from now on: the
+    // others keep theirs. The large one goes back to console 1 only when it
+    // was this console's.
+    if (app->views.primary == console - 1)
+    {
+        app_views_set_primary(app, 0);
+    }
 }
 
 void app_second_stop_all(App* app, const char* why)
@@ -351,6 +377,10 @@ void app_second_stop_all(App* app, const char* why)
 void app_second_shutdown(App* app)
 {
     app_second_stop_all(app, "piccolo is shutting down");
+    for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
+    {
+        destroy_retired(app, &app->second.consoles[i]);   // nothing draws any more
+    }
     if (app->second.session_made)
     {
         if (app->session.host != nullptr)
@@ -420,6 +450,22 @@ AppConsoleError app_second_error(const App* app, uint32_t console)
 {
     const AppConsole* one = follower_const(app, console);
     return one != nullptr ? one->error : AppConsoleError::none;
+}
+
+bool app_second_time_travel_off(const App* app)
+{
+    return game_running(app) &&
+           (app_second_linked(app) || (app->session.host != nullptr && libretro_host_linked(app->session.host)));
+}
+
+bool app_second_refuse_time_travel(App* app)
+{
+    if (!app_second_time_travel_off(app))
+    {
+        return false;
+    }
+    set_status(app, piccolo_text(&app->strings, Str::second_no_time_travel));
+    return true;
 }
 
 bool app_second_linked(const App* app)
@@ -558,6 +604,7 @@ void app_second_frame(App* app)
     for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
     {
         AppConsole* one = &second->consoles[i];
+        destroy_retired(app, one);   // last loop's draw is done with them
         if (!one->running)
         {
             continue;
@@ -578,6 +625,15 @@ void app_second_frame(App* app)
             one->error = one->thread_error;
         }
     }
+    // A console whose run ended on its own (its core shut down): finished
+    // here, between game frames, as a STOP would.
+    for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
+    {
+        if (second->consoles[i].running && second->consoles[i].seen_state == AppConsoleState::stopped)
+        {
+            app_second_stop(app, i + 2, "its run ended on its own");
+        }
+    }
 }
 
 static void upload_one(App* app, AppConsole* one)
@@ -590,7 +646,7 @@ static void upload_one(App* app, AppConsole* one)
     if (!video_texture_created(&one->texture) || one->frame_width > one->texture.capacity_width ||
         one->frame_height > one->texture.capacity_height)
     {
-        video_texture_destroy(&one->texture, &app->shell);
+        retire_texture(app, one);   // this loop's draw list may hold it
         uint32_t width = one->frame_width > PICTURE_FIRST_WIDTH ? one->frame_width : PICTURE_FIRST_WIDTH;
         uint32_t height = one->frame_height > PICTURE_FIRST_HEIGHT ? one->frame_height : PICTURE_FIRST_HEIGHT;
         if (!video_texture_create(&one->texture, &app->shell, width, height, FramePixelFormat::xrgb8888, true))
@@ -627,16 +683,17 @@ void app_second_upload(App* app)
 
 void app_second_views(App* app)
 {
-    // Console 1 (the game's own picture) first, then each console with a
-    // picture, in order: SCREEN LAYOUT lays them out, QUICK SWITCH moves
-    // between them. A console still starting has no picture yet: it slides
-    // in with its first one.
+    // View N - 1 is console N, always (app_views takes a view's place as its
+    // identity: its name, the primary): console 1 is the game's own picture,
+    // then one view per console up to the last one running or starting. A
+    // console without a picture (still starting, or stopped between two
+    // that run) is left out of the layout (excluded) and keeps its place.
     AppViewSource sources[APP_LINK_CONSOLES_MAX] = {};
     uint32_t count = 0;
     const VideoTexture* texture = &app->session.texture;
     if (game_running(app) && texture->has_content && texture->capacity_width > 0 && texture->capacity_height > 0)
     {
-        AppViewSource* game = &sources[count++];
+        AppViewSource* game = &sources[0];
         game->ui_texture = texture->ui_texture;
         game->u_max = static_cast<float>(texture->content_width) / static_cast<float>(texture->capacity_width);
         game->v_max = static_cast<float>(texture->content_height) / static_cast<float>(texture->capacity_height);
@@ -645,19 +702,43 @@ void app_second_views(App* app)
         {
             game->aspect = static_cast<float>(texture->content_width) / static_cast<float>(texture->content_height);
         }
-        for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX && game->aspect > 0.0f; console++)
+        count = game->aspect > 0.0f ? 1 : 0;
+        bool pictured = false;   // a console besides the game shows one
+        for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX && count > 0; console++)
         {
-            AppConsolePicture picture = {};
-            if (!app_second_picture(app, console, &picture) || picture.aspect <= 0.0f)
+            AppConsoleState state = app_second_state(app, console);
+            if (state != AppConsoleState::running && state != AppConsoleState::starting)
             {
                 continue;
             }
-            AppViewSource* source = &sources[count++];
-            source->ui_texture = picture.texture;
-            source->u_max = picture.u_max;
-            source->v_max = picture.v_max;
-            source->aspect = picture.aspect;
+            AppViewSource* source = &sources[console - 1];
+            AppConsolePicture picture = {};
+            if (app_second_picture(app, console, &picture) && picture.aspect > 0.0f)
+            {
+                source->ui_texture = picture.texture;
+                source->u_max = picture.u_max;
+                source->v_max = picture.v_max;
+                source->aspect = picture.aspect;
+                pictured = true;
+            }
+            else
+            {
+                source->aspect = 1.0f;
+                source->excluded = true;
+            }
+            count = console;
+        }
+        // Views only once a console besides the game has a picture.
+        count = pictured ? count : 0;
+        // Places left by stopped consoles below the last one: left out too.
+        for (uint32_t i = 1; i < count; i++)
+        {
+            if (sources[i].aspect <= 0.0f)
+            {
+                sources[i].aspect = 1.0f;
+                sources[i].excluded = true;
+            }
         }
     }
-    app_views_set_sources(app, sources, count >= 2 ? count : 0);
+    app_views_set_sources(app, sources, count);
 }

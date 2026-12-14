@@ -17,8 +17,8 @@
 //   - A console that couldn't start says why on a HUD card (and is cleared).
 //
 // Where the consoles' pictures go (SCREEN MANAGER, the reflow, QUICK SWITCH)
-// is the shared screen engine's (feature-viewports): until it is in, console
-// 2's picture stays in TOOLS > SECOND CONSOLE's window.
+// is the shared screen engine's (app_views): console N is view N - 1
+// (app_second_views).
 
 #include <cstddef>
 #include <cstdint>

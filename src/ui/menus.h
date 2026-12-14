@@ -12,8 +12,7 @@
 //   SETTINGS          GENERAL, INTERFACE, VIDEO (a menu of its own: PICTURE,
 //                     DISPLAY where it exists, SYNC), SOUND, NETWORK, INPUT: a
 //                     window each
-//   TOOLS             GAME DVR, SECOND CONSOLE (both greyed without a game; SECOND CONSOLE only with
-//                     DEBUG > EXPERIMENTAL FEATURES), CORE MANAGER, CORE
+//   TOOLS             GAME DVR (greyed without a game), CORE MANAGER, CORE
 //                     OPTIONS MANAGER, ---, the network tools
 //   MISC              DEBUG, ABOUT
 //

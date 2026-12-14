@@ -974,6 +974,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     case QuickMenuPress::load:
     {
+        if (app_second_refuse_time_travel(app))
+        {
+            break;
+        }
         bool loaded = load_state_keeping_undo(app);
         if (loaded)
         {
@@ -990,6 +994,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     case QuickMenuPress::undo_load:
     {
+        if (app_second_refuse_time_travel(app))
+        {
+            break;
+        }
         bool undone = undo_load_state(app);
         if (undone)
         {

@@ -635,12 +635,7 @@ void play(Run* run, ConsoleRun* console)
             // Paced, the second console would spend most of its frame time
             // waiting (inside run_frame) for the first to start the frame:
             // it waits here instead, so its frame times are its own work.
-            LibretroLinkSession* link = run->link;
-            std::unique_lock<std::mutex> guard(link->lock);
-            const LibretroLinkConsole* self = &link->consoles[host->link_console];
-            link->changed.wait(guard, [link, self] {
-                return link->stop_follower || link->released || link->consoles[0].frames_started > self->first_frame;
-            });
+            libretro_link_session_wait_leader(run->link, host->link_console);
         }
         uint64_t start = now_ns();
         if (console->rewind != nullptr)
@@ -696,8 +691,9 @@ LibretroHostConfig host_config(const Run* run, std::vector<LibretroOptionValue>*
 
 // The second console's thread: loads its copy of the core, joins the link,
 // plays the timeline, leaves.
-void follower_thread(Run* run)
+void follower_thread(void* user)
 {
+    Run* run = static_cast<Run*>(user);
     ConsoleRun* console = &run->consoles[1];
     std::vector<LibretroOptionValue> values;
     LibretroHostConfig config = host_config(run, &values);
@@ -771,13 +767,16 @@ void run_once(Run* run)
         }
     }
 
-    std::thread follower;
     if (options->link)
     {
         ConsoleRun* second = &run->consoles[1];
         second->host->link = run->link;
         second->host->link_console = libretro_link_session_new_follower(run->link);
-        follower = std::thread(follower_thread, run);
+        if (!libretro_link_session_start_console(run->link, second->host->link_console, LibretroLinkRun::thread,
+                                                 follower_thread, run))
+        {
+            run->follower_ready = -1;
+        }
         // Both consoles start at frame 0: the leader waits for the follower to join.
         while (run->follower_ready == 0)
         {
@@ -789,8 +788,7 @@ void run_once(Run* run)
 
     if (options->link)
     {
-        libretro_link_session_stop_follower(run->link);
-        follower.join();
+        libretro_link_session_finish_console(run->link, run->consoles[1].host->link_console);
         run->link_stats = run->link->stats;
     }
     if (leader->rewind != nullptr)

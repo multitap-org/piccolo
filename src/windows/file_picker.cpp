@@ -710,11 +710,13 @@ static void where_text(const FilePicker* picker, const LibretroCoreInfo* core, c
         {
             std::snprintf(where, where_size, "%s: %s", name, piccolo_text(strings, Str::picker_peek_unreadable));
         }
-        else if (picker->peek_loadable > 1 && picker->on_page)
+        // On a page LOAD asks for the core; locked (a link console's LOAD
+        // GAME) the core is set, so the line says what it loads, as off a page.
+        else if (picker->peek_loadable > 1 && picker->on_page && !picker->core_locked)
         {
             std::snprintf(where, where_size, "%s", name);   // LOAD asks: a core that takes archives, or BROWSE ARCHIVE
         }
-        else if (picker->peek_loadable == 1 && picker->on_page)
+        else if (picker->peek_loadable == 1 && picker->on_page && !picker->core_locked)
         {
             std::snprintf(where, where_size, "%s: %s", name, picker->peek_single.c_str());   // (LOAD asks for the core)
         }

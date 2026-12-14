@@ -7,19 +7,22 @@
 // request #20167's link interface and link bus).
 //
 // The API below is what the link UI builds on (PORT MANAGER's GB 2 button,
-// START THE SAME GAME / A DIFFERENT GAME, SCREENS, FOCUS, AUDIO; design-notes,
-// "PORT MANAGER: link cable consoles"). Consoles are numbered as the player
+// START THE SAME GAME / A DIFFERENT GAME; and, still to come, FOCUS, AUDIO
+// and the CONSOLE row of CORE OPTIONS / SAVE STATES: design-notes, "PORT
+// MANAGER: link cable consoles"). Consoles are numbered as the player
 // sees them: 1 is the game, 2 the first one more. Everything is called from
 // the main thread. Only stopping a console waits for it: it stands at its next
 // frame start (or finishes loading first, then stops). Their pictures share
-// piccolo's screen with the game's (app_second_views: SCREEN LAYOUT, QUICK
-// SWITCH; design-notes: no second window).
+// piccolo's screen with the game's, console N as view N - 1
+// (app_second_views: SCREEN LAYOUT, QUICK SWITCH; design-notes: no second
+// window).
 //
 // Each more console is another LibretroHost (the same host code as the
-// game's), run on its own OS thread (libretro_link_session_start_console:
-// up to 3 at once, all on the game's cable), or on a fiber of the main thread
+// game's), run by libretro_link_session_start_console on its own OS thread
+// (up to 3 at once, all on the game's cable), or on a fiber of the main thread
 // when the core takes the direct link (EXT_GET_DIRECT_LINK, an experiment:
-// libretro_link_session_follower_run; one console only). Each calls retro_run
+// libretro_link_session_follower_run; one console only). Each start takes a
+// free console of the link session and each stop gives it back. Each calls retro_run
 // once per frame in lockstep with the game: the link session makes its frame k
 // wait for the game's frame k to start, and the game's frame k end wait for
 // every console's frame k to end. Its controls are one of piccolo's ports
@@ -72,7 +75,7 @@ enum class AppConsoleError
 {
     none,
     core_copy,      // the copy of the core file couldn't be made (disk full, no cache folder)
-    no_console,     // the link session has no console left (restart piccolo)
+    no_console,     // the link session has no console free
     core_load,      // the core copy didn't load
     game_load,      // the core refused the game (a different game it can't run)
 };
@@ -98,13 +101,17 @@ struct AppConsolePicture
     float    aspect = 0.0f;   // its display aspect (the core's, else width / height)
 };
 
+// Textures a console let go this loop, destroyed at the next one's start
+// (its stop and an outgrown picture: at most two in a loop).
+constexpr uint32_t APP_CONSOLE_RETIRED_MAX = 2;
+
 // One more console.
 struct AppConsole
 {
     AppSecond*    second = nullptr;    // its owner (its run gets only this console)
     bool          running = false;     // its run was started (main thread's view)
     LibretroHost* host = nullptr;      // made at start, freed at stop; its run's while it runs
-    uint32_t      link_console = 0;    // its console on the link session (a fresh one each start)
+    uint32_t      link_console = 0;    // its console on the link session (a free one each start)
     uint32_t      port = 0;            // the piccolo port (0-based) that plays it: console N's is port N at first
     bool          on_fiber = false;    // its run is the session's one fiber follower (the direct link)
     std::string   core_copy;           // the copy of the core it loaded (deleted at stop)
@@ -134,6 +141,7 @@ struct AppConsole
 
     // Main thread only: the picture on the GPU, and its size as uploaded.
     VideoTexture texture = {};
+    VideoTexture retired[APP_CONSOLE_RETIRED_MAX] = {};   // this loop's draw list may hold them
     uint64_t     uploaded_serial = 0;
     uint32_t     uploaded_width = 0;
     uint32_t     uploaded_height = 0;
@@ -185,6 +193,8 @@ const char* app_second_core_name(const App* app);
 // already started); a console that fails later shows `failed`.
 bool app_second_start(App* app, uint32_t console, const char* game_path);
 // Stops it (between game frames), or clears a failed one. Nothing for console 1.
+// A console whose run ends on its own (its core shut down) is stopped by
+// app_second_frame.
 // `why` is for the log. It waits for the console's run to end: at its next
 // frame start, or once its load is done when it still loads.
 void app_second_stop(App* app, uint32_t console, const char* why);
@@ -198,6 +208,12 @@ AppConsoleError app_second_error(const App* app, uint32_t console);
 // run-ahead) counts a console once it has joined, the only time its peer
 // could be left behind; this one is the UI's, and starts with the console.
 bool app_second_linked(const App* app);
+// The one gate for going back in time (a state load, UNDO LOAD, rewind, the
+// DVR) while linked: either test above says linked. refuse also shows
+// DISABLED WITH CORE LINKING and returns true then: the caller does nothing
+// more (no card of its own).
+bool app_second_time_travel_off(const App* app);
+bool app_second_refuse_time_travel(App* app);
 
 // Console `console`'s last picture (2 up). False before its first one, and for
 // console 1: the game's picture is the screen's own.
@@ -243,5 +259,7 @@ uint32_t app_second_ports(const App* app);
 void app_second_upload(App* app);
 
 // Before the picture is laid out (app_views_prepare): the game's picture and
-// each console's as the views, while a console shows one (none otherwise).
+// each console's as the views, console N as view N - 1, while a console
+// besides the game shows one (none otherwise). One without a picture keeps
+// its place, left out of the layout (AppViewSource::excluded).
 void app_second_views(App* app);

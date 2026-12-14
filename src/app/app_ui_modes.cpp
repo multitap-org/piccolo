@@ -481,9 +481,8 @@ void app_open_widget(App* app, UiLayer layer)
     // of its ways in (the hotkey, TOOLS, the QUICK MENU, the pad, rewind's
     // SHOW DVR). The game can't go back alone, and PLAY FROM HERE would cut
     // a history the consoles never went back to.
-    if (layer == UiLayer::dvr && app_second_linked(app))
+    if (layer == UiLayer::dvr && app_second_refuse_time_travel(app))
     {
-        set_status(app, piccolo_text(&app->strings, Str::second_no_time_travel));
         return;
     }
     if (layer == UiLayer::dvr && !dvr_widget_open(&app->game.dvr, &app->game.rewind, &app->strings, SDL_GetTicks()))
