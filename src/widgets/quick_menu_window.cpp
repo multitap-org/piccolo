@@ -577,7 +577,7 @@ static void draw_options(QuickMenu* menu, CoreOptionsUi* options_ui, const Quick
 void quick_menu_window_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
                             int32_t scale, QuickMenuAction* action)
 {
-    *action = {};
+    *action = QuickMenuAction();   // not "= {}": GCC 13 finds no conversion from the empty list
     menu->text_count = 0;
     if (!menu->open)
     {

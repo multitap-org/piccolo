@@ -1701,7 +1701,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
         {
             frames -= 1;
         }
-        char count[8] = {};
+        char count[12] = {};
         std::snprintf(count, sizeof(count), "%d", frames);
         float cw = text_width(s, "9999");
         float tw = text_width(s, count);
