@@ -13,7 +13,7 @@
 // Drawing helpers
 
 // The game view widget: behind every window, menu bar included.
-static void draw_game(const UiView* view)
+static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
 {
     if (view->game_shown && view->view_count > 0)
     {
@@ -21,6 +21,7 @@ static void draw_game(const UiView* view)
         {
             game_view_draw(&view->view_images[i]);
         }
+        screen_labels_draw(&view->view_labels, pixel_font, scale);
         return;
     }
     if (view->game_shown)
@@ -156,7 +157,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     // (Two lines upright when one doesn't fit: the height the guide had last frame.)
     float guide_lines = retro_ui_guide_height() > SIDE_PANEL_GUIDE ? retro_ui_guide_height() : SIDE_PANEL_GUIDE;
     retro_ui_set_bottom_reserved(strip ? guide_lines * static_cast<float>(scale) : 0.0f);
-    draw_game(view);   // background, behind everything
+    draw_game(view, pixel_font, scale);   // background, behind everything
     if (view->game_alone)
     {
         draw_hud(view, pixel_font, scale);
@@ -267,6 +268,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     if (view->link_choice_shown)
     {
         link_choice_window_draw(&view->link_choice, pixel_font, scale, &actions->link_choice);
+    }
+    if (view->screen_manager_shown)
+    {
+        screen_manager_window_draw(&view->screen_manager, pixel_font, scale, view->screen_manager_opening, &actions->screen_manager);
     }
     continue_window_draw(windows->continue_window, &view->continue_window, pixel_font, scale, &actions->continue_window);
     // The debug window's preview of a window (never up with the real one).

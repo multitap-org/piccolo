@@ -487,6 +487,8 @@ static void quick_remote_view(App* app, UiView* view)
         return;
     }
     QuickMenuState* quick = &view->quick;
+    quick->views = app_views_relevant(app);
+    quick->views_apart = quick->views && piccolo_settings_screen_layout(&app->settings) != ScreenLayoutMode::primary;
     quick->pair = &view->pair;   // (filled with PAIR's own, below)
     quick->pair_window = &app->share.pair_window;
     quick->pairing = &app->share.pairing;
@@ -755,6 +757,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     }
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
     app_link_ui_view(app, view);
+    app_views_view(app, view);
     view->debug_shown = app->debug.show_debug_window && !view->game_alone && !debug_preview_covers_screen(&app->debug.debug_previews) &&
                         !debug_preview_shows_panel(&app->debug.debug_previews);
     if (view->debug_shown)
@@ -1033,6 +1036,9 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::shader_params:
         app->modes.params.open = true;
         break;
+    case QuickMenuPress::screen_manager:
+        app_open_widget(app, UiLayer::screen_manager);
+        break;
     case QuickMenuPress::pair_code:
     case QuickMenuPress::pair_device:
     {
@@ -1172,6 +1178,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     about_window_apply(&app->debug.about_window, &actions->about);
     app_link_ui_apply(app, actions);
+    app_views_apply(app, actions);
     // RECENT GAMES: its buttons start the card's game (which closes it), a
     // tile goes into the card, the arrows change the page.
     const ContinueWindowAction* recent = &actions->continue_window;

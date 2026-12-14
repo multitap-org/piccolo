@@ -792,7 +792,7 @@ static bool row_reset(const QuickMenu* menu, const SidePanelFrame* frame)
 void quick_picture_reset_all(const QuickMenu* menu, QuickMenuAction* action)
 {
     static const char* const KEYS[] = {PICCOLO_VIDEO_FILTER, PICCOLO_VIDEO_SCALING, PICCOLO_VIDEO_SHADER_PRESET,
-                                       PICCOLO_VIDEO_GEOMETRY, PICCOLO_IMAGE_COLOR};
+                                       PICCOLO_VIDEO_GEOMETRY, PICCOLO_IMAGE_COLOR, PICCOLO_SCREEN_LAYOUT, PICCOLO_SCREEN_GAP};
     for (size_t k = 0; k < sizeof(KEYS) / sizeof(KEYS[0]); k++)
     {
         settings_ui_add_reset(&action->config.setting, menu->shader_scope, KEYS[k]);
@@ -1140,8 +1140,37 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
     {
         return draw_scope_list(ui, menu, state->settings, strings, frame, x, width, y);
     }
+    SettingRowState gap = {};
+    bool has_gap = quick->views_apart && settings_view_row(state->settings, strings, menu->shader_scope, PICCOLO_SCREEN_GAP, &gap);
+    if (menu->picker == QuickMenuPicker::screen_gap && has_gap)
+    {
+        return draw_enum_list(ui, menu, strings, frame, &gap, x, width, y, action);
+    }
     y = picture_row(ui, menu, frame, QuickMenuPicker::scope, piccolo_text(strings, Str::scope),
                     quick_scope_name(strings, menu->shader_scope), piccolo_text(strings, Str::quick_menu_scope_help), true, x, width, y);
+    // SCREEN LAYOUT (it opens SCREEN MANAGER) and SCREEN GAP: only while the game's views are laid out.
+    SettingRowState layout = {};
+    if (quick->views && settings_view_row(state->settings, strings, menu->shader_scope, PICCOLO_SCREEN_LAYOUT, &layout))
+    {
+        SidePanelItem entry;
+        entry.label = layout.label;
+        entry.name = quick_enum_label(strings, &layout.descriptor->values[layout.enum_index]);
+        entry.help = layout.help;
+        if (quick_item(ui, menu, frame, "##screen_layout", x, y, width, &entry))
+        {
+            action->press = QuickMenuPress::screen_manager;
+        }
+        y += SIDE_PANEL_ROW + SIDE_PANEL_GAP;
+    }
+    if (has_gap)
+    {
+        y = picture_row(ui, menu, frame, QuickMenuPicker::screen_gap, gap.label,
+                        quick_enum_label(strings, &gap.descriptor->values[gap.enum_index]), gap.help, false, x, width, y);
+        if (row_reset(menu, frame) && gap.can_reset)
+        {
+            quick_reset_setting(menu, PICCOLO_SCREEN_GAP, action);
+        }
+    }
     y = picture_sub(ui, menu, frame, QuickMenuSub::settings, Str::quick_menu_picture_settings, Str::quick_menu_picture_settings_help,
                     strings, x, width, y);
     return picture_sub(ui, menu, frame, QuickMenuSub::shaders, Str::quick_menu_shaders, Str::quick_menu_shaders_help, strings, x, width, y);

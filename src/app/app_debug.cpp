@@ -301,6 +301,9 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::card_undo_save:
         report_undo_save(app, true, 3);   // the real cards, nothing undone
         break;
+    case DebugWindowPress::card_screen_layout:
+        app_views_preview_card(app);
+        break;
     case DebugWindowPress::card_undo_load:
         report_undo_load(app, true);
         break;

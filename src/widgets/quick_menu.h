@@ -116,6 +116,7 @@ enum class QuickMenuPress
     pair_code,    // REMOTE PLAY > PAIRING: GENERATE PAIRING CODE
     pair_device,  // ... PAIR A DEVICE
     invite,       // REMOTE PLAY > INVITE opened
+    screen_manager,   // PICTURE > SCREEN LAYOUT: SCREEN MANAGER (over the menu)
 };
 
 // The tabs (option B): each a glyph down the panel's left edge.
@@ -150,6 +151,7 @@ enum class QuickMenuPicker
     filter,
     geometry,  // PICTURE > SHADERS: GEOMETRY SETTINGS, ENABLED or DISABLED
     color,     // ... COLOR SETTINGS
+    screen_gap,   // PICTURE: SCREEN GAP
     seats,     // INVITE: GUESTS
     role,
 };
@@ -264,6 +266,8 @@ struct QuickMenuState
     const CoreConfigWindowState* config = nullptr;   // CORE OPTIONS, CONTROLS, SHADER read it (nullptr: not there)
     const std::vector<ShaderParam>* params = nullptr;   // the preset's own (nullptr: none): PARAMETERS is there
     bool                undo_load = false;     // a state load can be undone (UNDO LOAD)
+    bool                views = false;         // the game's views are laid out: PICTURE has SCREEN LAYOUT
+    bool                views_apart = false;   // ...two or more side by side (not PRIMARY): SCREEN GAP too
     uint32_t            latest = QUICK_MENU_SLOTS;   // the slot saved last (QUICK_MENU_SLOTS: none)
     char                labels[QUICK_MENU_SLOTS][QUICK_MENU_LABEL_MAX] = {};   // "3 · 00:30" (today), "1 · 11-24", "2"
     char                numbers[QUICK_MENU_SLOTS][4] = {};   // "3": SAVE STATES' row

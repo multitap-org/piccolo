@@ -160,7 +160,8 @@ static void place_primary_secondary(const ScreenLayoutInput* input, const uint32
     }
     strip = std::fmax(strip, 0.0f);
 
-    // The secondaries, each fitted in its share of the strip.
+    // The secondaries, each fitted in its share of the strip, SCREEN GAP between them too.
+    float between = gap * static_cast<float>(others - 1);
     ScreenRect small[SCREEN_LAYOUT_MAX_VIEWS] = {};
     float used = 0.0f;   // how much of the strip's depth the secondaries really use
     uint32_t k = 0;
@@ -173,14 +174,14 @@ static void place_primary_secondary(const ScreenLayoutInput* input, const uint32
         }
         if (landscape)
         {
-            float cell = area->height / static_cast<float>(others);
-            small[view] = fit(0.0f, area->y + static_cast<float>(k) * cell, strip, cell, input->aspect[view]);
+            float cell = std::fmax(area->height - between, 0.0f) / static_cast<float>(others);
+            small[view] = fit(0.0f, area->y + static_cast<float>(k) * (cell + gap), strip, cell, input->aspect[view]);
             used = std::fmax(used, small[view].width);
         }
         else
         {
-            float cell = area->width / static_cast<float>(others);
-            small[view] = fit(area->x + static_cast<float>(k) * cell, 0.0f, cell, strip, input->aspect[view]);
+            float cell = std::fmax(area->width - between, 0.0f) / static_cast<float>(others);
+            small[view] = fit(area->x + static_cast<float>(k) * (cell + gap), 0.0f, cell, strip, input->aspect[view]);
             used = std::fmax(used, small[view].height);
         }
         k++;
@@ -398,6 +399,15 @@ void screen_reflow_set_target(ScreenReflow* reflow, const ScreenLayoutResult* ta
     }
     reflow->start_ms = now_ms;
     reflow->started = true;
+}
+
+void screen_reflow_cut(ScreenReflow* reflow)
+{
+    for (uint32_t i = 0; i < reflow->view_count; i++)
+    {
+        reflow->view[i].from = reflow->view[i].to;
+        reflow->view[i].from_alpha = reflow->view[i].to_alpha;
+    }
 }
 
 void screen_reflow_frame(const ScreenReflow* reflow, uint64_t now_ms, ScreenReflowFrame* frame)

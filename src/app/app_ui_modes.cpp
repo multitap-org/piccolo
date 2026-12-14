@@ -76,6 +76,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return remapper_open_now(&app->input_state.remapper);
         case UiLayer::link_choice:
             return app->link_ui.choice_console != 0;
+        case UiLayer::screen_manager:
+            return app->views.manager_open;
         case UiLayer::choose_shader:
             return app->shaders.picker.open;
         case UiLayer::settings_error:
@@ -163,6 +165,9 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::link_choice:
             app->link_ui.choice_console = 0;   // as its CANCEL
+            break;
+        case UiLayer::screen_manager:
+            app_views_manager_closed(app);   // the layout chosen stays (and is saved)
             break;
         case UiLayer::choose_shader:
             app->shaders.picker.open = false;
@@ -484,6 +489,10 @@ void app_open_widget(App* app, UiLayer layer)
     if (layer == UiLayer::dvr && !dvr_widget_open(&app->game.dvr, &app->game.rewind, &app->strings, SDL_GetTicks()))
     {
         return;
+    }
+    if (layer == UiLayer::screen_manager && !app_views_manager_open(app))
+    {
+        return;   // no views in this game: nothing to lay out
     }
     if (layer == UiLayer::ports && !app->input_state.ports_widget.open)
     {

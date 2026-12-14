@@ -47,6 +47,7 @@
 #include "retro_ui_font.h"
 #include "safe_start_window.h"
 #include "link_choice_window.h"
+#include "screen_manager_window.h"
 #include "settings_error_window.h"
 #include "settings_window.h"
 #include "shader_check_view.h"
@@ -82,6 +83,7 @@ struct UiView
     // Or, when the game's views are laid out (app_views.h), one image per view in game_image's place.
     uint32_t   view_count = 0;
     ShownImage view_images[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    ScreenLabelsView view_labels = {};   // their names and TOUCH, for a moment
 
     // The menu snow over it (behind every window and the menu bar), when it falls.
     const SnowView* snow = nullptr;
@@ -160,6 +162,9 @@ struct UiView
     AboutWindowState        about = {};
     bool                    link_choice_shown = false;   // START THE SAME / A DIFFERENT GAME (the link cable)
     LinkChoiceWindowState   link_choice = {};
+    bool                    screen_manager_shown = false;   // SCREEN MANAGER (F7)
+    bool                    screen_manager_opening = false; // its first frame: the focus on the layout in use
+    ScreenManagerWindowState screen_manager = {};
     ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
     bool                    fps_shown = false;
     const FpsMeter*         fps_meter = nullptr;
@@ -239,6 +244,7 @@ struct UiActions
     DebugPreviewActions      preview = {};
     AboutWindowAction        about = {};
     LinkChoiceWindowAction   link_choice = {};
+    ScreenManagerWindowAction screen_manager = {};
     ContinueWindowAction     continue_window = {};
 };
 

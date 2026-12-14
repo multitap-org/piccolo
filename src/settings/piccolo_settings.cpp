@@ -409,13 +409,13 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_VIDEO_MAX_OFFSCREEN, .type = SettingType::real, .default_value = "5", .overridable = true,
      .min_real = 0.0, .max_real = 50.0, .step_real = 0.5, .label = text_id(Str::setting_max_offscreen),
      .help = text_id(Str::setting_max_offscreen_help)},
-    // SHARP BILINEAR by default (with FULL, above), on every platform.
     {.key = PICCOLO_SCREEN_LAYOUT, .type = SettingType::enumeration, .default_value = "auto", .overridable = true,
      .values = SCREEN_LAYOUT_VALUES, .value_count = SCREEN_LAYOUT_COUNT, .label = text_id(Str::setting_screen_layout),
      .help = text_id(Str::setting_screen_layout_help)},
     {.key = PICCOLO_SCREEN_GAP, .type = SettingType::enumeration, .default_value = "none", .overridable = true,
      .values = SCREEN_GAP_VALUES, .value_count = SCREEN_GAP_COUNT, .label = text_id(Str::setting_screen_gap),
      .help = text_id(Str::setting_screen_gap_help)},
+    // SHARP BILINEAR by default (with FULL, above), on every platform.
     {.key = PICCOLO_VIDEO_FILTER, .type = SettingType::enumeration, .default_value = "sharp_bilinear", .overridable = true,
      .values = FILTER_VALUES, .value_count = FILTER_COUNT, .label = text_id(Str::setting_filter),
      .help = text_id(Str::setting_filter_help)},
@@ -764,6 +764,50 @@ uint32_t piccolo_settings_count()
 }
 
 // --- The screen: viewport, window and colors --------------------------------
+
+// In SCREEN_LAYOUT_VALUES' order, and SCREEN_GAP_VALUES'.
+static const ScreenLayoutMode SCREEN_LAYOUT_MODES[] = {
+    ScreenLayoutMode::automatic, ScreenLayoutMode::side_by_side, ScreenLayoutMode::stacked,
+    ScreenLayoutMode::primary_secondary, ScreenLayoutMode::primary,
+};
+static_assert(sizeof(SCREEN_LAYOUT_MODES) / sizeof(SCREEN_LAYOUT_MODES[0]) == SCREEN_LAYOUT_COUNT, "one mode per value");
+// NONE, SMALL, and DS: about a real DS's hinge, 90 px between two 192 px screens.
+static const float SCREEN_GAP_SHARES[] = {0.0f, 0.1f, 90.0f / 192.0f};
+static_assert(sizeof(SCREEN_GAP_SHARES) / sizeof(SCREEN_GAP_SHARES[0]) == SCREEN_GAP_COUNT, "one share per value");
+
+static uint32_t screen_layout_index(ScreenLayoutMode mode)
+{
+    for (uint32_t i = 0; i < SCREEN_LAYOUT_COUNT; i++)
+    {
+        if (SCREEN_LAYOUT_MODES[i] == mode)
+        {
+            return i;
+        }
+    }
+    return 0;
+}
+
+ScreenLayoutMode piccolo_settings_screen_layout(const Settings* settings)
+{
+    uint32_t index = settings_get_enum(settings, PICCOLO_SCREEN_LAYOUT);
+    return SCREEN_LAYOUT_MODES[index < SCREEN_LAYOUT_COUNT ? index : 0];
+}
+
+float piccolo_settings_screen_gap_share(const Settings* settings)
+{
+    uint32_t index = settings_get_enum(settings, PICCOLO_SCREEN_GAP);
+    return SCREEN_GAP_SHARES[index < SCREEN_GAP_COUNT ? index : 0];
+}
+
+const char* piccolo_settings_screen_layout_value(ScreenLayoutMode mode)
+{
+    return SCREEN_LAYOUT_VALUES[screen_layout_index(mode)].key;
+}
+
+Str piccolo_settings_screen_layout_label(ScreenLayoutMode mode)
+{
+    return static_cast<Str>(SCREEN_LAYOUT_VALUES[screen_layout_index(mode)].label);
+}
 
 void piccolo_settings_viewport(const Settings* settings, ViewportInput* input)
 {

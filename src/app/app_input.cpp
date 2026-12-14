@@ -1308,6 +1308,12 @@ void app_update_input(App* app)
         page = frame.pressed[static_cast<uint32_t>(InputAction::ui_page_right)] ? 1
              : frame.pressed[static_cast<uint32_t>(InputAction::ui_page_left)]  ? -1 : 0;
     }
+    // SCREEN MANAGER: PAGE LEFT / RIGHT are QUICK SWITCH's (Page Up / Page Down), the primary view back and on.
+    if (page != 0 && ui_top(&app->ui) == UiLayer::screen_manager)
+    {
+        app_views_quick_switch(app, page);
+        page = 0;
+    }
     ui_toolkit_page_request(page);
     core_session_set_pads(&app->session, frame.pad_buttons, frame.analog);
     bool net_fast_forward = false;

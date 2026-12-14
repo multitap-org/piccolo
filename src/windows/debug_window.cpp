@@ -83,6 +83,8 @@ static void draw_hud_widgets(DebugWindowAction* action)
     press(action, retro_ui_button("UNDO LOAD card"), DebugWindowPress::card_undo_load);
     retro_ui_same_line();
     press(action, retro_ui_button("NOTHING TO UNDO card"), DebugWindowPress::card_undo_nothing);
+    // F7 SCREEN MANAGER's card, as for two DS screens.
+    press(action, retro_ui_button("SCREEN LAYOUT card"), DebugWindowPress::card_screen_layout);
     // SAVE STATE ON EXIT's cards, as a game starts.
     press(action, retro_ui_button("RESUMED card"), DebugWindowPress::card_resumed);
     retro_ui_same_line();
@@ -216,6 +218,10 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "START THE SAME / A DIFFERENT GAME", DebugPreview::link_choice, true);
     retro_ui_end_disabled();
     preview_button(action, "LOAD GAME \xC2\xB7 GAME BOY ADVANCE 2", DebugPreview::load_game_locked, true);
+    // A game's views (a DS's two screens), with fake screens.
+    retro_ui_text("SCREENS");
+    preview_button(action, "SCREEN MANAGER", DebugPreview::screen_manager, false);
+    preview_button(action, "TOP / BOTTOM / TOUCH", DebugPreview::screen_labels, true);
     // QUICK MENU STYLE: the desktop's window or the panel (quick_menu.h),
     // for the real one and these previews. Memory only.
     static const char* const STYLES[2] = {"WINDOW", "PANEL"};

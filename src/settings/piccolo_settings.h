@@ -18,6 +18,7 @@
 #include "platform.h"   // PICCOLO_BROWSER, PICCOLO_MOBILE: used all over
 #include "retro_ui.h"
 #include "settings.h"
+#include "screen_layout.h"
 #include "viewport.h"
 
 // Keys (file keys: stable, never translated).
@@ -122,7 +123,9 @@ constexpr const char* PICCOLO_VIDEO_MAX_OFFSCREEN = "video_max_offscreen";
 constexpr const char* PICCOLO_VIDEO_FILTER = "video_filter";
 // A game with several views (a DS's two screens, the link cable's consoles):
 // how they share the screen (SCREEN MANAGER's tiles) and the space between
-// them. Saved per core by default (Andrés, 2026-12-13); shown only when relevant.
+// them. SCREEN MANAGER and QUICK MENU > PICTURE write them to the core's layer
+// (per core, Andrés 2026-12-13); SCOPE GAME moves them to the game's. The
+// PICTURE rows show only while a game has views.
 constexpr const char* PICCOLO_SCREEN_LAYOUT = "screen_layout";
 constexpr const char* PICCOLO_SCREEN_GAP = "screen_gap";
 constexpr const char* PICCOLO_VIDEO_POSITION = "video_position";
@@ -327,6 +330,13 @@ uint32_t piccolo_settings_count();
 
 // The Picture settings as viewport settings (frame and window sizes not touched).
 void piccolo_settings_viewport(const Settings* settings, ViewportInput* input);
+
+// SCREEN LAYOUT's mode, and SCREEN GAP as a share of a view's height (0: NONE).
+ScreenLayoutMode piccolo_settings_screen_layout(const Settings* settings);
+float piccolo_settings_screen_gap_share(const Settings* settings);
+// The setting's value for a mode (SCREEN MANAGER writes it), and its label.
+const char* piccolo_settings_screen_layout_value(ScreenLayoutMode mode);
+Str piccolo_settings_screen_layout_label(ScreenLayoutMode mode);
 
 TimingMode piccolo_settings_timing(const Settings* settings);
 
