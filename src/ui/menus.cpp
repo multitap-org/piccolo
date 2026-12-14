@@ -54,7 +54,7 @@ static const MenuItem VIDEO_ITEMS[] = {
 // is no CORE MANAGER (platform.h) its item is not listed.
 static const MenuItem TOOLS_ITEMS[] = {
     { Str::menu_game_dvr,        MenuAction::game_dvr,        MenuShown::greyed_no_game },
-    { Str::menu_second,          MenuAction::second_console,  MenuShown::greyed_no_game },
+    { Str::menu_second,          MenuAction::second_console,  MenuShown::experimental },
     { Str::menu_cores,           MenuAction::cores,           MenuShown::with_core_manager },
     { Str::menu_options_manager, MenuAction::options_manager, MenuShown::always },
     { Str::menu_tools,           MenuAction::separator,       MenuShown::always },

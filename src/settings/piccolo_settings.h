@@ -104,6 +104,10 @@ constexpr const char* PICCOLO_CORE_SERVER_INSECURE = "core_server_insecure";
 constexpr const char* PICCOLO_CORES_SHOW_NON_FREE = "cores_show_non_free";   // TOOLS > CORES's SHOW row
 constexpr const char* PICCOLO_CORES_SHOW_LEGACY = "cores_show_legacy";
 constexpr const char* PICCOLO_CORES_SHOW_EXPERIMENTAL = "cores_show_experimental";
+// MENU > DEBUG > EXPERIMENTAL FEATURES (Andrés, 2026-12-09): features not ready
+// for everyone (the link cable's consoles, app_second.h). Off: none of their
+// buttons or rows show. Global only.
+constexpr const char* PICCOLO_EXPERIMENTAL_FEATURES = "experimental_features";
 // Game folders (SETTINGS > GENERAL, "+" adds one): LOAD GAME offers them as
 // places to start, and they're the only folders a network client may browse
 // and load games from. Global only; kept in order, no gaps (an emptied slot
