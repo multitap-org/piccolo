@@ -511,7 +511,7 @@ static float draw_typing(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     for (uint32_t i = 0; i < 10; i++)
     {
         uint32_t digit = (i + 1) % 10;
-        char id[16];
+        char id[24];
         std::snprintf(id, sizeof(id), "##digit%u", digit);
         char* label = quick_frame_text(menu);
         std::snprintf(label, QUICK_MENU_TEXT_MAX, "%u", digit);

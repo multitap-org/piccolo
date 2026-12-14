@@ -35,7 +35,7 @@ void state_widget_add_hud(const StateWidget* widget, const StateFacts* facts, Hu
     if (shown(widget, StateIcon::no_input, facts->no_input_ms > 0))
     {
         uint64_t left = facts->no_input_ms > 0 ? facts->no_input_ms : 10000;   // (the debug window's: any number)
-        char seconds[8] = {};
+        char seconds[12] = {};
         std::snprintf(seconds, sizeof(seconds), "%u", static_cast<unsigned>((left + 999) / 1000));
         hud_view_add_icon(stack, HudIcon::no_input, seconds);
     }

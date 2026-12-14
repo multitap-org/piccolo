@@ -987,7 +987,7 @@ static float draw_preset_list(const TouchUi* ui, QuickMenu* menu, const Localiza
 bool quick_sub_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, QuickMenuSub sub, uint32_t index,
                    SidePanelItem* entry, bool first, float x, float width, float* y)
 {
-    char id[24];
+    char id[32];
     std::snprintf(id, sizeof(id), "##sub%u_%u", static_cast<uint32_t>(sub), index);
     entry->opens = true;
     entry->focus_now = menu->back_to == QuickMenuPicker::none &&
@@ -1259,7 +1259,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
         const StateSlotInfo* info = &menu->slots[slot];
-        char id[16];
+        char id[24];
         std::snprintf(id, sizeof(id), "##slot%u", slot);
         SidePanelItem entry;
         entry.label = state->numbers[slot];

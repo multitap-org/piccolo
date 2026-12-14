@@ -1144,7 +1144,7 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     format_time(widget->readout, sizeof(widget->readout), position.cursor, position.newest, fps, true, now_word);
     uint64_t end = timeline_end(&position);   // the cursor's timeline's own end
     uint32_t span = static_cast<uint32_t>(static_cast<double>(end > position.oldest ? end - position.oldest : 0) / fps);
-    char length[16] = {};
+    char length[24] = {};
     std::snprintf(length, sizeof(length), "%u:%02u", span / 60, span % 60);
     std::snprintf(widget->recorded, sizeof(widget->recorded), piccolo_text(strings, Str::dvr_recorded), length);
     bool scrub = scrubbing(rewind);

@@ -36,7 +36,7 @@ static std::string screenshot_path(const App* app, const std::string& folder, co
 {
     SDL_Time now = 0;
     SDL_DateTime date = {};
-    char stamp[32] = "";
+    char stamp[80] = "";
     if (SDL_GetCurrentTime(&now) && SDL_TimeToDateTime(now, &date, true))
     {
         std::snprintf(stamp, sizeof(stamp), "%04d-%02d-%02d %02d-%02d-%02d", date.year, date.month, date.day,

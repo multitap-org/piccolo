@@ -565,7 +565,7 @@ static void draw_menu(Remapper* remapper, const Screen* s, const RemapperWidgetS
     }
     for (uint32_t i = 0; i < count; i++)
     {
-        char id[16] = {};
+        char id[24] = {};
         std::snprintf(id, sizeof(id), "##item%u", static_cast<unsigned>(i));
         if (appeared && remapper->focused == static_cast<RemapperItem>(i))
         {
@@ -829,7 +829,7 @@ static int32_t row_frame(const Screen* s, const List* list, const char* id, floa
     float x = bx + 2.0f;
     for (uint32_t b = 0; b < buttons->count; b++)
     {
-        char bid[8] = {};
+        char bid[16] = {};
         std::snprintf(bid, sizeof(bid), "##%u", static_cast<unsigned>(b));
         float w = 0.0f;
         Pressed pressed = small_button(s, bid, x, sy + (ROW - SMALL) * 0.5f, buttons->labels[b], buttons->enabled[b], &w,
@@ -1362,7 +1362,7 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         iy += FIELD + 4.0f;
     }
     List list;
-    char list_id[16] = {};
+    char list_id[24] = {};
     std::snprintf(list_id, sizeof(list_id), "##rows%u", static_cast<unsigned>(pointer_device ? 0 : remapper->edit_tab));
     list_begin(s, &list, list_id, ix, iy, iw, y + h - 6.0f - iy);
     if (appeared)
@@ -1687,7 +1687,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
             g_help = piccolo_text(strings, Str::remapper_step_help);
         }
         face(s, list.x, ry, list.w, STEP, pause ? p->panel_dark : p->panel_face);
-        char number[8] = {};
+        char number[12] = {};
         std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(i + 1));
         text_in(s, list.x + 5.0f, ry, 12.0f, STEP, number, p->text);
         std::string named = buttons_named_in(s, step->buttons, controls, strings, name_w - 21.0f);   // (a pause: PAUSE)

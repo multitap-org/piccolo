@@ -572,7 +572,7 @@ static void draw_turbo_rows(CoreConfigWindow* config, const BindCapture* capture
         {
             for (uint32_t f = 1; f <= REMAP_TURBO_FREQUENCIES; f++)
             {
-                char item[8] = {};
+                char item[12] = {};
                 std::snprintf(item, sizeof(item), "%u", static_cast<unsigned>(f));
                 if (retro_ui_choice_item_repick(f, item, turbo.turbo == f))
                 {
