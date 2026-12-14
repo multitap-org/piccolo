@@ -432,6 +432,10 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
 
     bool choosing = choosing_folder(picker);
     const char* title = piccolo_text(state->strings, choosing ? Str::picker_folder_title : Str::picker_title);
+    if (!choosing && !picker->title.empty())
+    {
+        title = picker->title.c_str();   // LOAD GAME · GAME BOY ADVANCE 2 (START A DIFFERENT GAME)
+    }
     if (picker->page == FilePickerPage::cores)
     {
         title = piccolo_text(state->strings, Str::picker_core);

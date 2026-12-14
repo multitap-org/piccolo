@@ -135,6 +135,13 @@ struct FilePicker
     bool                 focus_load = false;     // LOAD takes the focus (its file was just picked)
     bool                 folder_focused = false; // CHOOSE FOLDER: the gamepad's focus is on a folder (its A opens it)
     std::string          place_focused;          // ... in FOLDER's list: the path of the place with the focus
+    // START A DIFFERENT GAME (the link cable's consoles): LOAD GAME for one
+    // more console of the game's core. Its CORE is the game's, read-only (the
+    // cable joins one core); no START WITHOUT GAME, no STANDALONE CORES, and
+    // on a page no core asked after the file. `title` names the console
+    // (LOAD GAME · GAME BOY ADVANCE 2); empty: LOAD GAME's own.
+    bool                 core_locked = false;
+    std::string          title;
 };
 
 // What the user chose. CHOOSE FOLDER: the folder in content_path, no core.
@@ -150,6 +157,11 @@ struct FilePickerChoice
 // folder / the first usable core).
 void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,
                       const std::vector<std::string>* game_folders);
+
+// After file_picker_open (and file_picker_on_page): the CORE is `core_path`'s
+// and can't change; `title` is the window's (see core_locked). False when the
+// catalog doesn't have that core (the picker is left as it was).
+bool file_picker_lock_core(FilePicker* picker, const CoreCatalog* catalog, const char* core_path, const char* title);
 
 // After file_picker_open or file_picker_open_folder, on a phone or a console:
 // a page with big rows (load_game_page.h). LOAD GAME asks for the core after the file.
