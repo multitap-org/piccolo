@@ -110,7 +110,7 @@ static void draw_scope(const AdjustPanelState* state, float x, float y, float ro
     for (uint32_t i = 0; i < count; i++)
     {
         TouchButton style = layers[i] == state->scope ? TouchButton::primary : TouchButton::normal;
-        char id[16];
+        char id[24];
         std::snprintf(id, sizeof(id), "##scope%u", static_cast<unsigned>(i));
         if (touch_ui_button(&g_ui, id, x, y, widths[i] + more, SCOPE_HEIGHT, piccolo_text(state->strings, names[i]), style,
                             TouchText::normal))
