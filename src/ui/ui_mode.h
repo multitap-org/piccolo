@@ -36,6 +36,7 @@ enum class UiLayer
     shader_check,      // KEEP / REVERT a preset that's too slow; it measures the frame time
     dvr,               // the DVR's GUI (piccolo-rewind): leaving it goes to the game
     remapper,          // the remapper widget (HOLD START in PORT MANAGER): REMAP ALL, EDIT MAPPING, the creators
+    link_choice,       // the link cable's START THE SAME / A DIFFERENT GAME (PORT MANAGER's console button)
     // Windows:
     load_game,
     choose_folder,     // CHOOSE FOLDER (the file picker, from SETTINGS)

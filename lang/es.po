@@ -5252,6 +5252,54 @@ msgctxt "second_no_time_travel"
 msgid "DISABLED WITH CORE LINKING"
 msgstr "DESACTIVADO AL ENLAZAR NÚCLEOS"
 
+msgctxt "ports_stop"
+msgid "STOP"
+msgstr "PARAR"
+
+msgctxt "link_choice_plays_on"
+msgid "PLAYS ON IT."
+msgstr "JUEGA EN ELLA."
+
+msgctxt "link_choice_question"
+msgid "WHICH GAME?"
+msgstr "¿QUÉ JUEGO?"
+
+msgctxt "link_choice_same"
+msgid "START THE SAME GAME"
+msgstr "INICIAR EL MISMO JUEGO"
+
+msgctxt "link_choice_different"
+msgid "START A DIFFERENT GAME"
+msgstr "INICIAR OTRO JUEGO"
+
+msgctxt "link_choice_cancel"
+msgid "CANCEL"
+msgstr "CANCELAR"
+
+msgctxt "link_hold_to_stop"
+msgid "HOLD TO STOP"
+msgstr "MANTÉN PARA PARAR"
+
+msgctxt "link_stopped"
+msgid "STOPPED"
+msgstr "DETENIDA"
+
+msgctxt "link_failed_core_copy"
+msgid "COULD NOT START: THE CORE COULDN'T BE COPIED (IS THE DISK FULL?)"
+msgstr "NO PUDO INICIAR: NO SE PUDO COPIAR EL NÚCLEO (¿DISCO LLENO?)"
+
+msgctxt "link_failed_no_console"
+msgid "COULD NOT START: THE CABLE HAS NO CONSOLE LEFT (RESTART PICCOLO)"
+msgstr "NO PUDO INICIAR: NO QUEDAN CONSOLAS EN EL CABLE (REINICIA PICCOLO)"
+
+msgctxt "link_failed_core_load"
+msgid "COULD NOT START: ITS CORE DIDN'T LOAD"
+msgstr "NO PUDO INICIAR: SU NÚCLEO NO CARGÓ"
+
+msgctxt "link_failed_game_load"
+msgid "COULD NOT START: THE CORE REFUSED THAT GAME"
+msgstr "NO PUDO INICIAR: EL NÚCLEO RECHAZÓ ESE JUEGO"
+
 msgctxt "guests_title"
 msgid "REMOTE PLAY"
 msgstr "JUGAR A DISTANCIA"

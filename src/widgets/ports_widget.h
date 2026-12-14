@@ -32,6 +32,7 @@
 // stay the widget's own state.
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "input_bindings.h"
@@ -72,7 +73,29 @@ struct PortsWidget
     // player on this device, and puts `add_mapping` back to false.
     bool      add_mapping = false;
     uint32_t  add_mapping_device = 0;
+    // The link cable's consoles (app_link_ui.h): each port's console button,
+    // set by the app every frame (ports_widget_set_console). ACCEPT by that
+    // port's own controller presses it: START at once; STOP held
+    // (INPUT_LONG_PRESS_MS, its ring on the button), a tap only says HOLD TO
+    // STOP. Touch / the mouse: a tap on START, STOP held under the finger.
+    PortsViewConsole console_button[INPUT_PORT_COUNT] = {};
+    std::string      console_name[INPUT_PORT_COUNT];
+    float            console_held[INPUT_PORT_COUNT] = {};   // STOP's ring (0 .. 1), drawn
+    std::vector<InputTapHold> console_accepts;   // per controller: its ACCEPT on its port's button
+    InputTapHold     console_touch;              // STOP held by a finger / the mouse
+    int32_t          console_touch_port = -1;
+    uint64_t         now_ms = 0;                 // the last board update's (apply has no clock)
+    // What the app does next; it puts each back to -1.
+    int32_t   console_start_port = -1;        // START pressed: ask which game
+    int32_t   console_start_controller = -1;  // ...by this controller (-1: touch / the mouse)
+    int32_t   console_stop_port = -1;         // STOP held long enough: stop it
+    int32_t   console_hint_port = -1;         // STOP only tapped: HOLD TO STOP
 };
+
+// The link cable: port `port`'s console button (none, START or the console
+// that port plays) and the console's short name (GBA 2). Every frame, before
+// ports_widget_board_update.
+void ports_widget_set_console(PortsWidget* widget, uint32_t port, PortsViewConsole button, const char* name);
 
 // Every frame, after input_update. `port_count` 0 = none shown (piccolo gives
 // its PORTS setting without a game, so a join at the menu shows). `net` may be
@@ -112,6 +135,8 @@ struct PortsWidgetAction
     int32_t  from = -1;
     bool     done = false;   // DONE: closes it
     bool     remap = false;  // REMAP (touch): the remapper for controller `key`
+    bool     console = false;       // the console button on `port` tapped (touch / the mouse)
+    bool     console_down = false;  // ...STOP held there now
 };
 
 // `rows`: the phone UI held upright (the board's ports under each other);

@@ -85,6 +85,33 @@ static void show_devices(DebugPreviews* previews)
     ports_view_pick(view, 2, 2);
 }
 
+// DEVICES and its link cable variants (the same board).
+static bool is_devices(DebugPreview which)
+{
+    return which == DebugPreview::devices || which == DebugPreview::devices_link_start ||
+           which == DebugPreview::devices_link_running;
+}
+
+// The link cable on DEVICES: the SN30 PRO alone on PORT 2, which offers ▶ GBA 2
+// (`running`: GBA 2 runs there, STOP half held).
+static void show_devices_link(DebugPreviews* previews, bool running)
+{
+    PortsWidget* widget = &previews->devices;
+    *widget = PortsWidget{};
+    PortsView* view = &widget->view;
+    view->port_count = 4;
+    view->chip_height = 18.0f;   // the touch size
+    PortsViewChip keyboard = preview_chip(1, "KEYBOARD", false);
+    keyboard.adds = true;
+    view->ports[0].chips.push_back(keyboard);
+    view->ports[1].chips.push_back(preview_chip(3, "SN30 PRO", false));
+    ports_widget_set_console(widget, 1, running ? PortsViewConsole::owned : PortsViewConsole::start, "GBA 2");
+    widget->console_held[1] = running ? 0.5f : 0.0f;
+    widget->open = true;
+    ports_view_open_board(view);
+    ports_view_pick(view, 3, 1);
+}
+
 static bool is_replace(DebugPreview which)
 {
     return which == DebugPreview::dvr_replace;
@@ -843,6 +870,10 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         show_devices(previews);
     }
+    else if (which == DebugPreview::devices_link_start || which == DebugPreview::devices_link_running)
+    {
+        show_devices_link(previews, which == DebugPreview::devices_link_running);
+    }
     else if (which == DebugPreview::cores_unusable)
     {
         show_cores(previews);
@@ -904,7 +935,7 @@ void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_op
         (file_manager_open && is_file_manager(shown)) ||
         (guest_open && is_guest(shown)) || (quick_open && is_quick(shown)) ||
         (settings_error_open && shown == DebugPreview::settings_error) ||
-        (devices_open && shown == DebugPreview::devices) || (dvr_open && is_phone_dvr(shown)) ||
+        (devices_open && is_devices(shown)) || (dvr_open && is_phone_dvr(shown)) ||
         (cores_open && shown == DebugPreview::cores_unusable))
     {
         debug_preview_end(previews);
@@ -982,7 +1013,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         view->rotate_now_ms = SDL_GetTicks();
         hud_chip_show(&view->rotate, view->rotate_now_ms, 0);   // until tapped or Escape: no fading here
     }
-    if (previews->shown == DebugPreview::devices)
+    if (is_devices(previews->shown))
     {
         ports_widget_state(&view->devices, strings, false, phone_upright, phone_ui, SDL_GetTicks());
     }
@@ -1075,6 +1106,10 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     else if (previews->shown == DebugPreview::about)
     {
         about_window_state(&view->about, strings, version);
+    }
+    else if (previews->shown == DebugPreview::link_choice)
+    {
+        link_choice_window_state(&view->link_choice, strings, "GAME BOY ADVANCE 2", "SN30 PRO");
     }
     else if (previews->shown == DebugPreview::second_console)
     {
@@ -1236,7 +1271,11 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         actions->pad_menu = onscreen_pad_menu_preview(&view->pad_menu, pixel_font);
     }
-    else if (view->shown == DebugPreview::devices)
+    else if (view->shown == DebugPreview::link_choice)
+    {
+        link_choice_window_draw(&view->link_choice, pixel_font, scale, &actions->link_choice);
+    }
+    else if (is_devices(view->shown))
     {
         ports_widget_draw_board(&previews->devices, &view->devices, pixel_font, scale, &actions->devices);
     }
@@ -1332,7 +1371,9 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (previews->shown == DebugPreview::rotate && actions->rotate);
     closed = closed || (previews->shown == DebugPreview::loading && actions->loading_tapped);
     // DEVICES: DONE ends it; a move is ignored (the pick still shows).
-    closed = closed || (previews->shown == DebugPreview::devices && actions->devices.done);
+    closed = closed || (is_devices(previews->shown) && actions->devices.done);
+    // The link cable's choice: any answer ends it (nothing starts).
+    closed = closed || (previews->shown == DebugPreview::link_choice && actions->link_choice.choice != LinkChoice::none);
     // The DVR's: RESUME GAME or FORK FROM HERE touched ends it; the rest is ignored.
     closed = closed || (is_phone_dvr(previews->shown) && actions->dvr.held != DvrViewAction::none);
     closed = closed || (is_phone(previews->shown) &&

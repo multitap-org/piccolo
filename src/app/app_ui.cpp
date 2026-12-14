@@ -754,6 +754,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     }
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
     app_second_view(app, view);
+    app_link_ui_view(app, view);
     view->debug_shown = app->debug.show_debug_window && !view->game_alone && !debug_preview_covers_screen(&app->debug.debug_previews) &&
                         !debug_preview_shows_panel(&app->debug.debug_previews);
     if (view->debug_shown)
@@ -907,6 +908,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         if (choosing_folder)
         {
             choose_folder_done(app, &picked);
+        }
+        else if (app_link_ui_picked(app, &picked))
+        {
+            // START A DIFFERENT GAME: a link console started with it (the game stays).
         }
         else
         {
@@ -1168,6 +1173,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     about_window_apply(&app->debug.about_window, &actions->about);
     app_second_apply(app, actions);
+    app_link_ui_apply(app, actions);
     // RECENT GAMES: its buttons start the card's game (which closes it), a
     // tile goes into the card, the arrows change the page.
     const ContinueWindowAction* recent = &actions->continue_window;

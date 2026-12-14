@@ -260,6 +260,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         second_window_draw(windows->second, &view->second, pixel_font, scale, &actions->second);
     }
+    if (view->link_choice_shown)
+    {
+        link_choice_window_draw(&view->link_choice, pixel_font, scale, &actions->link_choice);
+    }
     continue_window_draw(windows->continue_window, &view->continue_window, pixel_font, scale, &actions->continue_window);
     // The debug window's preview of a window (never up with the real one).
     debug_preview_draw(windows->previews, &view->preview, pixel_font, scale, &actions->preview);

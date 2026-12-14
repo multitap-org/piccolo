@@ -3,7 +3,8 @@
 bool ui_layer_needs_game(UiLayer layer)
 {
     return layer == UiLayer::quick_menu || layer == UiLayer::ports || layer == UiLayer::text_input ||
-           layer == UiLayer::shader_check || layer == UiLayer::dvr || layer == UiLayer::remapper;
+           layer == UiLayer::shader_check || layer == UiLayer::dvr || layer == UiLayer::remapper ||
+           layer == UiLayer::link_choice;
 }
 
 bool ui_is_open(const UiState* state, UiLayer layer)

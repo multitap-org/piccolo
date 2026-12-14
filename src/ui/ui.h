@@ -46,6 +46,7 @@
 #include "retro_ui_font.h"
 #include "safe_start_window.h"
 #include "second_window.h"
+#include "link_choice_window.h"
 #include "settings_error_window.h"
 #include "settings_window.h"
 #include "shader_check_view.h"
@@ -155,6 +156,8 @@ struct UiView
     DebugPreviewView        preview = {};   // the debug window's preview of a window, if any
     AboutWindowState        about = {};
     SecondWindowState       second = {};   // TOOLS > SECOND CONSOLE
+    bool                    link_choice_shown = false;   // START THE SAME / A DIFFERENT GAME (the link cable)
+    LinkChoiceWindowState   link_choice = {};
     ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
     bool                    fps_shown = false;
     const FpsMeter*         fps_meter = nullptr;
@@ -235,6 +238,7 @@ struct UiActions
     DebugPreviewActions      preview = {};
     AboutWindowAction        about = {};
     SecondWindowAction       second = {};
+    LinkChoiceWindowAction   link_choice = {};
     ContinueWindowAction     continue_window = {};
 };
 

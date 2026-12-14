@@ -68,6 +68,9 @@ enum class DebugPreview
     dvr_replace,               // FORK FROM HERE's question: it would lose PREVIOUS
     phone_dvr_held,            // ... FORK FROM HERE half held
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
+    devices_link_start,        // ...the link cable: PORT 2 offers ▶ GBA 2
+    devices_link_running,      // ...GBA 2 runs on PORT 2: its name and STOP, half held (the ring)
+    link_choice,               // the link cable's START THE SAME GAME / A DIFFERENT GAME (link_choice_window.h)
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
     // The full screen modals' previews: modals on a phone, windows elsewhere.
     safe_start,                // SAFE START
