@@ -157,6 +157,8 @@ void prepare_game_picture(App* app, UiView* view)
     CoreSession* session = &app->session;
     video_output_skip(&app->picture.video);
     app->input.view_width = 0.0f;   // (until it is drawn)
+    view->view_count = 0;
+    app_views_update_status(app);
     app->picture.shown_aspect = 0.0;
     if (!game_running(app) || !session->texture.has_content || session->texture.ui_texture == 0)
     {
@@ -195,6 +197,20 @@ void prepare_game_picture(App* app, UiView* view)
     if (app->phone_ui && screen_height > screen_width)
     {
         input.anchor = ViewportAnchor::top;
+    }
+
+    // A game whose views piccolo lays out (a DS's screens): drawn plain, one image per view;
+    // the cursors live on the whole area and find their view (app_views_cursor).
+    if (app_views_prepare(app, &input, view))
+    {
+        app->input.view_x = 0.0f;
+        app->input.view_y = 0.0f;
+        app->input.view_width = static_cast<float>(input.window_width);
+        app->input.view_height = static_cast<float>(input.window_height);
+        app->picture.view_frame[0] = input.frame_width;
+        app->picture.view_frame[1] = input.frame_height;
+        app->picture.shown_aspect = static_cast<double>(input.window_width) / static_cast<double>(input.window_height);
+        return;
     }
 
     update_shader_stages(app, input.filter, false);
@@ -484,6 +500,7 @@ void hud_fill(App* app, UiView* view)
     }
     level_widget_watch(&app->picture.levels, &levels, now_ms);
     level_widget_add_hud(&app->picture.levels, &levels, &app->strings, &app->picture.hud, now_ms);
+    app_views_add_hud(app, &app->picture.hud, now_ms);
     message_widget_add_hud(&app->game.messages, &app->picture.hud, now_ms);
 
     float block = static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);

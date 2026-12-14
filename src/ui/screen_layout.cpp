@@ -1,0 +1,437 @@
+#include "screen_layout.h"
+
+#include <cmath>
+
+// The share of the long side the primary takes in PRIMARY / SECONDARY, and how
+// big a secondary may get next to it (a third of the primary: "one large, the
+// others small", the mockup's 960 + 320 on a 1280 × 720 screen).
+static constexpr float PRIMARY_SHARE = 0.75f;
+static constexpr float SECONDARY_MAX = 1.0f / 3.0f;
+// AUTO keeps the first grid (fewest columns) unless another one is clearly bigger.
+static constexpr float AUTO_BETTER_BY = 0.5f;
+
+static ScreenRect fit(float x, float y, float width, float height, float aspect)
+{
+    // The biggest rect of that aspect inside the cell, centred.
+    ScreenRect rect = {};
+    if (width <= 0.0f || height <= 0.0f || aspect <= 0.0f)
+    {
+        rect.x = x;
+        rect.y = y;
+        return rect;
+    }
+    rect.width = std::fmin(width, height * aspect);
+    rect.height = rect.width / aspect;
+    rect.x = x + (width - rect.width) * 0.5f;
+    rect.y = y + (height - rect.height) * 0.5f;
+    return rect;
+}
+
+static bool same_aspect(const ScreenLayoutInput* input, const uint32_t* order, uint32_t count)
+{
+    for (uint32_t i = 1; i < count; i++)
+    {
+        if (std::fabs(input->aspect[order[i]] - input->aspect[order[0]]) > 0.001f)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The width each view gets in a cols × rows grid when they all share one aspect.
+static float uniform_width(const ScreenRect* area, uint32_t cols, uint32_t rows, float aspect, float gap)
+{
+    float cell_width = (area->width - static_cast<float>(cols - 1) * gap) / static_cast<float>(cols);
+    float cell_height = (area->height - static_cast<float>(rows - 1) * gap) / static_cast<float>(rows);
+    return std::fmax(0.0f, std::fmin(cell_width, cell_height * aspect));
+}
+
+// The total picture area of a grid when the views' aspects differ (each one fitted in its cell).
+static float mixed_area(const ScreenLayoutInput* input, const uint32_t* order, uint32_t count, uint32_t cols, uint32_t rows)
+{
+    const ScreenRect* area = &input->area;
+    float gap = input->gap;
+    float cell_width = (area->width - static_cast<float>(cols - 1) * gap) / static_cast<float>(cols);
+    float cell_height = (area->height - static_cast<float>(rows - 1) * gap) / static_cast<float>(rows);
+    float total = 0.0f;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        ScreenRect rect = fit(0.0f, 0.0f, cell_width, cell_height, input->aspect[order[i]]);
+        total += rect.width * rect.height;
+    }
+    return total;
+}
+
+static void place_grid(const ScreenLayoutInput* input, const uint32_t* order, uint32_t count, uint32_t cols, uint32_t rows,
+                       ScreenLayoutResult* result)
+{
+    const ScreenRect* area = &input->area;
+    float gap = input->gap;
+    result->columns = cols;
+    result->rows = rows;
+    if (same_aspect(input, order, count))
+    {
+        // One block of equal views, centred: neighbours touch (or sit a gap apart) even
+        // when the screen has room to spare, like a DS's two screens. A short last row is centred.
+        float aspect = input->aspect[order[0]];
+        float width = uniform_width(area, cols, rows, aspect, gap);
+        float height = width / aspect;
+        float block_height = static_cast<float>(rows) * height + static_cast<float>(rows - 1) * gap;
+        float top = area->y + (area->height - block_height) * 0.5f;
+        for (uint32_t i = 0; i < count; i++)
+        {
+            uint32_t row = i / cols;
+            uint32_t column = i % cols;
+            uint32_t in_row = count - row * cols < cols ? count - row * cols : cols;
+            float row_width = static_cast<float>(in_row) * width + static_cast<float>(in_row - 1) * gap;
+            float left = area->x + (area->width - row_width) * 0.5f;
+            ScreenRect* rect = &result->rect[order[i]];
+            rect->x = left + static_cast<float>(column) * (width + gap);
+            rect->y = top + static_cast<float>(row) * (height + gap);
+            rect->width = width;
+            rect->height = height;
+        }
+        return;
+    }
+    // Different aspects: each view fitted in its own cell.
+    float cell_width = (area->width - static_cast<float>(cols - 1) * gap) / static_cast<float>(cols);
+    float cell_height = (area->height - static_cast<float>(rows - 1) * gap) / static_cast<float>(rows);
+    for (uint32_t i = 0; i < count; i++)
+    {
+        uint32_t row = i / cols;
+        uint32_t column = i % cols;
+        uint32_t in_row = count - row * cols < cols ? count - row * cols : cols;
+        float shift = (static_cast<float>(cols - in_row) * (cell_width + gap)) * 0.5f;
+        result->rect[order[i]] = fit(area->x + shift + static_cast<float>(column) * (cell_width + gap),
+                                     area->y + static_cast<float>(row) * (cell_height + gap), cell_width, cell_height,
+                                     input->aspect[order[i]]);
+    }
+}
+
+static void auto_grid(const ScreenLayoutInput* input, const uint32_t* order, uint32_t count, uint32_t* cols, uint32_t* rows)
+{
+    bool uniform = same_aspect(input, order, count);
+    float best = -1.0f;
+    for (uint32_t c = 1; c <= count; c++)
+    {
+        uint32_t r = (count + c - 1) / c;
+        float score = 0.0f;
+        if (uniform)
+        {
+            score = uniform_width(&input->area, c, r, input->aspect[order[0]], input->gap);
+        }
+        else
+        {
+            score = std::sqrt(mixed_area(input, order, count, c, r));
+        }
+        if (best < 0.0f || score > best + AUTO_BETTER_BY)
+        {
+            best = score;
+            *cols = c;
+            *rows = r;
+        }
+    }
+}
+
+static void place_primary_secondary(const ScreenLayoutInput* input, const uint32_t* order, uint32_t count, uint32_t primary,
+                                    ScreenLayoutResult* result)
+{
+    const ScreenRect* area = &input->area;
+    float gap = input->gap;
+    float aspect = input->aspect[primary];
+    uint32_t others = count - 1;
+    bool landscape = area->width >= area->height;
+    ScreenRect big = {};
+    float strip = 0.0f;
+    if (landscape)
+    {
+        // The primary on the left at full height, the others in a strip on its right.
+        big.width = std::fmin((area->width - gap) * PRIMARY_SHARE, area->height * aspect);
+        big.height = big.width / aspect;
+        strip = std::fmin(area->width - big.width - gap, big.width * SECONDARY_MAX);
+    }
+    else
+    {
+        // Upright: the primary on top, the others in a strip under it.
+        big.height = std::fmin((area->height - gap) * PRIMARY_SHARE, area->width / aspect);
+        big.width = big.height * aspect;
+        strip = std::fmin(area->height - big.height - gap, big.height * SECONDARY_MAX);
+    }
+    strip = std::fmax(strip, 0.0f);
+
+    // The secondaries, each fitted in its share of the strip.
+    ScreenRect small[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    float used = 0.0f;   // how much of the strip's depth the secondaries really use
+    uint32_t k = 0;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        uint32_t view = order[i];
+        if (view == primary)
+        {
+            continue;
+        }
+        if (landscape)
+        {
+            float cell = area->height / static_cast<float>(others);
+            small[view] = fit(0.0f, area->y + static_cast<float>(k) * cell, strip, cell, input->aspect[view]);
+            used = std::fmax(used, small[view].width);
+        }
+        else
+        {
+            float cell = area->width / static_cast<float>(others);
+            small[view] = fit(area->x + static_cast<float>(k) * cell, 0.0f, cell, strip, input->aspect[view]);
+            used = std::fmax(used, small[view].height);
+        }
+        k++;
+    }
+
+    // The primary and the strip as one group, centred.
+    if (landscape)
+    {
+        float total = big.width + gap + used;
+        float left = area->x + (area->width - total) * 0.5f;
+        big.x = left;
+        big.y = area->y + (area->height - big.height) * 0.5f;
+        for (uint32_t i = 0; i < count; i++)
+        {
+            uint32_t view = order[i];
+            if (view != primary)
+            {
+                small[view].x = left + big.width + gap + (used - small[view].width) * 0.5f;
+                result->rect[view] = small[view];
+            }
+        }
+    }
+    else
+    {
+        float total = big.height + gap + used;
+        float top = area->y + (area->height - total) * 0.5f;
+        big.x = area->x + (area->width - big.width) * 0.5f;
+        big.y = top;
+        for (uint32_t i = 0; i < count; i++)
+        {
+            uint32_t view = order[i];
+            if (view != primary)
+            {
+                small[view].y = top + big.height + gap + (used - small[view].height) * 0.5f;
+                result->rect[view] = small[view];
+            }
+        }
+    }
+    result->rect[primary] = big;
+}
+
+void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* result)
+{
+    *result = {};
+    uint32_t count = input->view_count < SCREEN_LAYOUT_MAX_VIEWS ? input->view_count : SCREEN_LAYOUT_MAX_VIEWS;
+    result->view_count = count;
+
+    // The views that go on this screen, in their order.
+    uint32_t order[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    uint32_t shown = 0;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (!input->excluded[i] && input->aspect[i] > 0.0f)
+        {
+            order[shown] = i;
+            shown++;
+        }
+    }
+    if (shown == 0 || input->area.width <= 0.0f || input->area.height <= 0.0f)
+    {
+        return;
+    }
+
+    // An excluded (or missing) primary moves on to the first view shown.
+    uint32_t primary = order[0];
+    for (uint32_t i = 0; i < shown; i++)
+    {
+        if (order[i] == input->primary)
+        {
+            primary = input->primary;
+        }
+    }
+    result->primary = primary;
+
+    if (input->mode == ScreenLayoutMode::primary || shown == 1)
+    {
+        result->rect[primary] = fit(input->area.x, input->area.y, input->area.width, input->area.height, input->aspect[primary]);
+        result->shown[primary] = true;
+        return;
+    }
+    for (uint32_t i = 0; i < shown; i++)
+    {
+        result->shown[order[i]] = true;
+    }
+    if (input->mode == ScreenLayoutMode::primary_secondary)
+    {
+        place_primary_secondary(input, order, shown, primary, result);
+        return;
+    }
+    uint32_t cols = 1;
+    uint32_t rows = 1;
+    if (input->mode == ScreenLayoutMode::side_by_side)
+    {
+        cols = shown;
+    }
+    else if (input->mode == ScreenLayoutMode::stacked)
+    {
+        rows = shown;
+    }
+    else
+    {
+        auto_grid(input, order, shown, &cols, &rows);
+    }
+    place_grid(input, order, shown, cols, rows, result);
+}
+
+int32_t screen_layout_hit(const ScreenRect* rects, const float* alpha, uint32_t view_count, float x, float y)
+{
+    for (uint32_t i = view_count; i > 0; i--)
+    {
+        const ScreenRect* rect = &rects[i - 1];
+        if (alpha[i - 1] > 0.0f && x >= rect->x && y >= rect->y && x < rect->x + rect->width && y < rect->y + rect->height)
+        {
+            return static_cast<int32_t>(i - 1);
+        }
+    }
+    return -1;
+}
+
+// ---------------------------------------------------------------- the reflow
+
+static float lerp(float a, float b, float t)
+{
+    return a + (b - a) * t;
+}
+
+static bool same_rect(const ScreenRect* a, const ScreenRect* b)
+{
+    return std::fabs(a->x - b->x) < 0.5f && std::fabs(a->y - b->y) < 0.5f && std::fabs(a->width - b->width) < 0.5f
+        && std::fabs(a->height - b->height) < 0.5f;
+}
+
+// A rect with no width at the right edge of another: where a view slides out to, and in from.
+static ScreenRect edge_of(const ScreenRect* rect)
+{
+    ScreenRect edge = *rect;
+    edge.x = rect->x + rect->width;
+    edge.width = 0.0f;
+    return edge;
+}
+
+void screen_reflow_set_target(ScreenReflow* reflow, const ScreenLayoutResult* target, ScreenReflowStyle style, uint64_t now_ms)
+{
+    // The views' rects and alphas when the target arrives: where they are now.
+    ScreenReflowFrame now = {};
+    screen_reflow_frame(reflow, now_ms, &now);
+
+    ScreenReflowView next[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    bool changed = !reflow->started || target->view_count != reflow->view_count;
+    const ScreenRect* primary_rect = &target->rect[target->primary];
+    for (uint32_t i = 0; i < target->view_count; i++)
+    {
+        ScreenReflowView* view = &next[i];
+        bool was_there = i < now.view_count && now.alpha[i] > 0.0f;
+        view->to_alpha = target->shown[i] ? 1.0f : 0.0f;
+        if (target->shown[i])
+        {
+            view->to = target->rect[i];
+        }
+        else if (style == ScreenReflowStyle::fade)
+        {
+            view->to = *primary_rect;   // fades out where it is replaced
+        }
+        else
+        {
+            view->to = edge_of(was_there ? &now.rect[i] : primary_rect);
+        }
+        if (!target->shown[i] && i < reflow->view_count && reflow->view[i].to_alpha <= 0.0f)
+        {
+            view->to = reflow->view[i].to;   // already hidden: stays where it went
+        }
+
+        if (was_there)
+        {
+            view->from = now.rect[i];
+            view->from_alpha = now.alpha[i];
+        }
+        else if (style == ScreenReflowStyle::fade)
+        {
+            view->from = view->to;
+            view->from_alpha = 0.0f;
+        }
+        else
+        {
+            view->from = edge_of(primary_rect);
+            view->from_alpha = 0.0f;
+        }
+
+        if (i < reflow->view_count)
+        {
+            const ScreenReflowView* old = &reflow->view[i];
+            if (!same_rect(&old->to, &view->to) || std::fabs(old->to_alpha - view->to_alpha) > 0.001f)
+            {
+                changed = true;
+            }
+        }
+    }
+    if (!changed)
+    {
+        return;
+    }
+    if (!reflow->started)
+    {
+        // The first layout is a cut: nothing was on screen to move from.
+        for (uint32_t i = 0; i < target->view_count; i++)
+        {
+            next[i].from = next[i].to;
+            next[i].from_alpha = next[i].to_alpha;
+        }
+    }
+    reflow->view_count = target->view_count;
+    for (uint32_t i = 0; i < target->view_count; i++)
+    {
+        reflow->view[i] = next[i];
+    }
+    reflow->start_ms = now_ms;
+    reflow->started = true;
+}
+
+void screen_reflow_frame(const ScreenReflow* reflow, uint64_t now_ms, ScreenReflowFrame* frame)
+{
+    *frame = {};
+    frame->view_count = reflow->view_count;
+    float t = 1.0f;
+    if (reflow->duration_ms > 0 && now_ms < reflow->start_ms + reflow->duration_ms)
+    {
+        t = now_ms <= reflow->start_ms ? 0.0f : static_cast<float>(now_ms - reflow->start_ms) / static_cast<float>(reflow->duration_ms);
+        // Moving only if some view goes somewhere (a cut doesn't).
+        for (uint32_t i = 0; i < reflow->view_count; i++)
+        {
+            const ScreenReflowView* view = &reflow->view[i];
+            if (!same_rect(&view->from, &view->to) || std::fabs(view->from_alpha - view->to_alpha) > 0.001f)
+            {
+                frame->moving = true;
+            }
+        }
+    }
+    // Ease out (cubic): fast at first, settling at the end.
+    float inverse = 1.0f - t;
+    float eased = 1.0f - inverse * inverse * inverse;
+    for (uint32_t i = 0; i < reflow->view_count; i++)
+    {
+        const ScreenReflowView* view = &reflow->view[i];
+        frame->rect[i].x = lerp(view->from.x, view->to.x, eased);
+        frame->rect[i].y = lerp(view->from.y, view->to.y, eased);
+        frame->rect[i].width = lerp(view->from.width, view->to.width, eased);
+        frame->rect[i].height = lerp(view->from.height, view->to.height, eased);
+        frame->alpha[i] = lerp(view->from_alpha, view->to_alpha, eased);
+        if (frame->rect[i].width < 0.5f || frame->rect[i].height < 0.5f)
+        {
+            frame->alpha[i] = 0.0f;
+        }
+    }
+}

@@ -15,6 +15,14 @@
 // The game view widget: behind every window, menu bar included.
 static void draw_game(const UiView* view)
 {
+    if (view->game_shown && view->view_count > 0)
+    {
+        for (uint32_t i = 0; i < view->view_count; i++)
+        {
+            game_view_draw(&view->view_images[i]);
+        }
+        return;
+    }
     if (view->game_shown)
     {
         game_view_draw(&view->game_image);

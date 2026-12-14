@@ -34,6 +34,23 @@ static const SettingEnumValue SCALING_VALUES[] = {
     {"auto", text_id(Str::value_scaling_auto)},
 };
 
+// In SCREEN MANAGER's order (app_views.cpp's MODES).
+static const SettingEnumValue SCREEN_LAYOUT_VALUES[] = {
+    {"auto", text_id(Str::value_screen_layout_auto)},
+    {"side_by_side", text_id(Str::value_screen_layout_side_by_side)},
+    {"stacked", text_id(Str::value_screen_layout_stacked)},
+    {"primary_secondary", text_id(Str::value_screen_layout_primary_secondary)},
+    {"primary", text_id(Str::value_screen_layout_primary)},
+};
+constexpr uint32_t SCREEN_LAYOUT_COUNT = sizeof(SCREEN_LAYOUT_VALUES) / sizeof(SCREEN_LAYOUT_VALUES[0]);
+
+static const SettingEnumValue SCREEN_GAP_VALUES[] = {
+    {"none", text_id(Str::value_screen_gap_none)},
+    {"small", text_id(Str::value_screen_gap_small)},
+    {"ds", text_id(Str::value_screen_gap_ds)},
+};
+constexpr uint32_t SCREEN_GAP_COUNT = sizeof(SCREEN_GAP_VALUES) / sizeof(SCREEN_GAP_VALUES[0]);
+
 static const SettingEnumValue FILTER_VALUES[] = {
     {"nearest", text_id(Str::value_filter_nearest)},
     {"bilinear", text_id(Str::value_filter_bilinear)},
@@ -393,6 +410,12 @@ static const SettingDescriptor SETTINGS[] = {
      .min_real = 0.0, .max_real = 50.0, .step_real = 0.5, .label = text_id(Str::setting_max_offscreen),
      .help = text_id(Str::setting_max_offscreen_help)},
     // SHARP BILINEAR by default (with FULL, above), on every platform.
+    {.key = PICCOLO_SCREEN_LAYOUT, .type = SettingType::enumeration, .default_value = "auto", .overridable = true,
+     .values = SCREEN_LAYOUT_VALUES, .value_count = SCREEN_LAYOUT_COUNT, .label = text_id(Str::setting_screen_layout),
+     .help = text_id(Str::setting_screen_layout_help)},
+    {.key = PICCOLO_SCREEN_GAP, .type = SettingType::enumeration, .default_value = "none", .overridable = true,
+     .values = SCREEN_GAP_VALUES, .value_count = SCREEN_GAP_COUNT, .label = text_id(Str::setting_screen_gap),
+     .help = text_id(Str::setting_screen_gap_help)},
     {.key = PICCOLO_VIDEO_FILTER, .type = SettingType::enumeration, .default_value = "sharp_bilinear", .overridable = true,
      .values = FILTER_VALUES, .value_count = FILTER_COUNT, .label = text_id(Str::setting_filter),
      .help = text_id(Str::setting_filter_help)},

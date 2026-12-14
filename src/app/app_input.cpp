@@ -185,6 +185,19 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     {
         step_zoom(app, 0);
     }
+    // SCREEN MANAGER (F7) and QUICK SWITCH (Page Up / Page Down): only with views laid out.
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_screen_manager)])
+    {
+        app_views_screen_manager(app);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_quick_switch_previous)])
+    {
+        app_views_quick_switch(app, -1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_quick_switch_next)])
+    {
+        app_views_quick_switch(app, 1);
+    }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_screenshot)])
     {
         take_screenshot(app);   // the menus stay as they are (they're not in the picture)
@@ -487,7 +500,15 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
         LibretroCursorState* cursor = &app->input_state.cursor_input.cursor[p];
         float x = (static_cast<float>(frame->cursor_x[p]) / 32767.0f + 1.0f) * 0.5f;
         float y = (static_cast<float>(frame->cursor_y[p]) / 32767.0f + 1.0f) * 0.5f;
-        if (app->picture.view_frame[0] > 0 && app->picture.view_frame[1] > 0 && app->picture.view_source[2] > 0 && app->picture.view_source[3] > 0)
+        bool on_view = true;
+        if (app->views.shown)
+        {
+            // The game's views: the point on whichever view is under it, in the core's frame.
+            float window_x = app->input.view_x + x * app->input.view_width;
+            float window_y = app->input.view_y + y * app->input.view_height;
+            on_view = app_views_cursor(app, window_x, window_y, &x, &y);
+        }
+        else if (app->picture.view_frame[0] > 0 && app->picture.view_frame[1] > 0 && app->picture.view_source[2] > 0 && app->picture.view_source[3] > 0)
         {
             x = (static_cast<float>(app->picture.view_source[0]) + x * static_cast<float>(app->picture.view_source[2])) /
                 static_cast<float>(app->picture.view_frame[0]);
@@ -496,7 +517,7 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
         }
         cursor->x = static_cast<int16_t>(x * 65534.0f - 32767.0f);
         cursor->y = static_cast<int16_t>(y * 65534.0f - 32767.0f);
-        cursor->off_screen = frame->cursor_off[p] || app->input.view_width <= 0.0f;
+        cursor->off_screen = frame->cursor_off[p] || app->input.view_width <= 0.0f || !on_view;
         cursor->mouse_dx = frame->mouse_dx[p];
         cursor->mouse_dy = frame->mouse_dy[p];
         cursor->buttons = frame->mouse_buttons[p];   // (the same bits: left, right, middle, wheel, reload, the lightgun's)

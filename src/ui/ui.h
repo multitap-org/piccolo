@@ -29,6 +29,7 @@
 #include "fps_meter.h"
 #include "guest_window.h"
 #include "hud_view.h"
+#include "screen_layout.h"
 #include "input_window.h"
 #include "map_window.h"
 #include "mobile_home.h"
@@ -79,6 +80,9 @@ struct UiView
     ShownImage game_image = {};
     bool       compare_shown = false;   // IMAGE SETTINGS / PARAMETERS compared: the left half before the changes
     ShownImage compare_image = {};
+    // Or, when the game's views are laid out (app_views.h), one image per view in game_image's place.
+    uint32_t   view_count = 0;
+    ShownImage view_images[SCREEN_LAYOUT_MAX_VIEWS] = {};
 
     // The menu snow over it (behind every window and the menu bar), when it falls.
     const SnowView* snow = nullptr;
