@@ -468,8 +468,20 @@ void app_open_widget(App* app, UiLayer layer)
     // It opens first and the stack changes only if it did: a refusal (the DVR
     // with rewind off, no savestates or no history yet: its HUD says why)
     // leaves what was up.
-    if (!game_running(app) ||
-        (layer == UiLayer::dvr && !dvr_widget_open(&app->game.dvr, &app->game.rewind, &app->strings, SDL_GetTicks())))
+    if (!game_running(app))
+    {
+        return;
+    }
+    // Linked (a console besides the game runs or starts): no DVR, from any
+    // of its ways in (the hotkey, TOOLS, the QUICK MENU, the pad, rewind's
+    // SHOW DVR). The game can't go back alone, and PLAY FROM HERE would cut
+    // a history the consoles never went back to.
+    if (layer == UiLayer::dvr && app_second_linked(app))
+    {
+        set_status(app, piccolo_text(&app->strings, Str::second_no_time_travel));
+        return;
+    }
+    if (layer == UiLayer::dvr && !dvr_widget_open(&app->game.dvr, &app->game.rewind, &app->strings, SDL_GetTicks()))
     {
         return;
     }

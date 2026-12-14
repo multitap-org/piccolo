@@ -52,7 +52,6 @@ enum class MenuAction
     clear_recents, // RECENT > CLEAR ALL
     show_recents,  // RECENT > SHOW RECENTS (the desktop: the CONTINUE card)
     game_dvr,      // TOOLS > GAME DVR (the rewind DVR; also QUICK MENU's)
-    second_console,   // TOOLS > SECOND CONSOLE (link-poc: the same game linked by cable, app_second.h)
     options_manager,   // TOOLS > CORE OPTIONS MANAGER (stored core options)
     cores,         // TOOLS > CORE MANAGER (the core downloader)
     share,         // TOOLS > FILE TRANSFER (files with another piccolo)

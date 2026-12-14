@@ -283,6 +283,8 @@ void file_picker_open_folder(FilePicker* picker, const char* directory, const st
     picker->open = true;
     picker->mode = FilePickerMode::folder;
     picker->on_page = false;
+    picker->core_locked = false;
+    picker->title.clear();
     picker->game_folders = *game_folders;
     reset_listing(picker);
     if (directory != nullptr && is_directory(directory))
@@ -300,6 +302,8 @@ void file_picker_open_shader(FilePicker* picker, const char* directory, const ch
     std::snprintf(picker->shader_extension, sizeof(picker->shader_extension), "%s", extension);
     picker->open = true;
     picker->mode = FilePickerMode::shader_preset;
+    picker->core_locked = false;
+    picker->title.clear();
     picker->core_index = -1;
     picker->show_all = false;
     picker->game_folders.clear();
@@ -410,7 +414,7 @@ static void list_archive(FilePicker* picker, const CoreCatalog* catalog, const L
         {
             add_folder_once(picker, first.c_str());
         }
-        else if (picker->show_all || (picker->on_page ? load_game_opens(catalog, rest.c_str())
+        else if (picker->show_all || (picker->on_page && !picker->core_locked ? load_game_opens(catalog, rest.c_str())
                                                          : core == nullptr || libretro_core_info_accepts(core, rest.c_str())))
         {
             add_file(picker, rest.c_str());
@@ -437,7 +441,7 @@ static bool listed_file(const FilePicker* picker, const CoreCatalog* catalog, co
     {
         return is_shader_preset(name, picker->shader_extension);
     }
-    if (picker->on_page)   // what some core opens
+    if (picker->on_page && !picker->core_locked)   // what some core opens (locked: the page lists the core's, as below)
     {
         return picker->show_all || archive_format(name) != ArchiveFormat::none || load_game_opens(catalog, name);
     }
@@ -659,11 +663,12 @@ static std::string where_below(const FilePicker* picker)
 {
     std::string shown = shown_path(picker->directory);
     std::string base;
-    for (const std::string& folder : picker->game_folders)
+    for (size_t i = 0; i < picker->game_folders.size(); i++)
     {
-        if (folder_holds(&folder, picker->directory) && folder.size() > base.size())
+        const std::string* folder = &picker->game_folders[i];
+        if (folder_holds(folder, picker->directory) && folder->size() > base.size())
         {
-            base = folder;
+            base = *folder;
         }
     }
     while (base.size() > 1 && is_separator(base.back()))
@@ -1114,7 +1119,7 @@ static void peek_selected(FilePicker* picker, const CoreCatalog* catalog)
     }
     std::string archive = path;
     read_archive(picker, &archive);
-    if (picker->on_page)
+    if (picker->on_page && !picker->core_locked)
     {
         picker->peek_loadable = load_game_archive_files(catalog, &picker->archive_entries, &picker->peek_single);
         return;

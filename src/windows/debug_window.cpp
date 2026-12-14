@@ -208,12 +208,14 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->about_open);
     preview_button(action, "ABOUT", DebugPreview::about, false);
     retro_ui_end_disabled();
-    preview_button(action, "SECOND CONSOLE", DebugPreview::second_console, false);
     // The link cable's UI (EXPERIMENTAL FEATURES), with fake consoles.
     retro_ui_text("LINK CABLE");
     preview_button(action, "PORT MANAGER: \xE2\x96\xB6 GBA 2", DebugPreview::devices_link_start, false);
     preview_button(action, "PORT MANAGER: GBA 2 RUNS", DebugPreview::devices_link_running, true);
+    retro_ui_begin_disabled(state->link_choice_open);
     preview_button(action, "START THE SAME / A DIFFERENT GAME", DebugPreview::link_choice, true);
+    retro_ui_end_disabled();
+    preview_button(action, "LOAD GAME \xC2\xB7 GAME BOY ADVANCE 2", DebugPreview::load_game_locked, true);
     // QUICK MENU STYLE: the desktop's window or the panel (quick_menu.h),
     // for the real one and these previews. Memory only.
     static const char* const STYLES[2] = {"WINDOW", "PANEL"};

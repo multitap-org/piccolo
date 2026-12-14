@@ -201,6 +201,7 @@ void prepare_game_picture(App* app, UiView* view)
 
     // A game whose views piccolo lays out (a DS's screens): drawn plain, one image per view;
     // the cursors live on the whole area and find their view (app_views_cursor).
+    app_second_views(app);   // the link cable's consoles, when they show
     if (app_views_prepare(app, &input, view))
     {
         app->input.view_x = 0.0f;

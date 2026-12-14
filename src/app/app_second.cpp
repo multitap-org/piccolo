@@ -9,9 +9,9 @@
 
 #include "app.h"
 #include "app_game.h"
+#include "app_views.h"
 #include "host_fs.h"
 #include "platform.h"
-#include "ui.h"
 
 // A cable that didn't say how many consoles it joins: two, as every cable does.
 constexpr uint32_t LINK_CONSOLES_UNSAID = 2;
@@ -135,7 +135,8 @@ static void console_run(void* user)
             // Why it ends (read without the lock: only for the log).
             SDL_Log("Link console %u: its frames end (%s)", one->link_console,
                     host->shutdown_requested       ? "its core asked to shut down"
-                    : second->session.stop_follower ? "piccolo asked it to stop"
+                    : second->session.stop_follower || second->session.consoles[one->link_console].stop
+                        ? "piccolo asked it to stop"
                     : second->session.released      ? "the link session was released"
                                                     : "its game is not loaded");
             break;
@@ -157,6 +158,10 @@ static void console_run(void* user)
 void app_second_startup(App* app)
 {
     AppSecond* second = &app->second;
+    for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
+    {
+        second->consoles[i].port = i + 1;   // console N on port N
+    }
     second->session_made = libretro_link_session_create(&second->session);
     if (second->session_made)
     {
@@ -268,10 +273,13 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     one->uploaded_height = 0;
     one->uploaded_aspect = 0.0f;
     one->second = second;
-    // A core on the direct link runs on a fiber of this thread; any other on
-    // a thread of its own.
+    // A core on the direct link runs on a fiber of this thread (one console
+    // only); any other on a thread of its own, as many as the cable takes.
     LibretroLinkRun run = libretro_link_session_follower_run(&second->session);
-    if (!libretro_link_session_start_follower(&second->session, run, console_run, one))
+    one->on_fiber = run == LibretroLinkRun::fiber;
+    bool started = one->on_fiber ? libretro_link_session_start_follower(&second->session, run, console_run, one)
+                                 : libretro_link_session_start_console(&second->session, one->link_console, console_run, one);
+    if (!started)
     {
         libretro_link_session_leave(&second->session, one->link_console);
         delete one->host;
@@ -300,7 +308,14 @@ void app_second_stop(App* app, uint32_t console, const char* why)
         SDL_Log("Link console %u: stopping (%s)", console, why);
         // Between game frames: it stands at a frame start, waiting for the
         // game's next frame (or still loads); told to stop, it unloads and ends.
-        libretro_link_session_finish_follower(&second->session);
+        if (one->on_fiber)
+        {
+            libretro_link_session_finish_follower(&second->session);
+        }
+        else
+        {
+            libretro_link_session_finish_console(&second->session, one->link_console);
+        }
         one->running = false;
         delete one->host;
         one->host = nullptr;
@@ -321,11 +336,12 @@ void app_second_stop(App* app, uint32_t console, const char* why)
     {
         second->focus = 1;
     }
+    // The large view goes back to console 1 (the views shift down by one).
+    app_views_set_primary(app, 0);
 }
 
 void app_second_stop_all(App* app, const char* why)
 {
-    app->second.window.open = false;
     for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
     {
         app_second_stop(app, console, why);
@@ -371,6 +387,11 @@ uint32_t app_second_max_consoles(const App* app)
         return 0;
     }
     uint32_t cable = app->second.leader.max_consoles != 0 ? app->second.leader.max_consoles : LINK_CONSOLES_UNSAID;
+    // The direct link pairs the game with one console.
+    if (libretro_link_session_follower_run(&app->second.session) == LibretroLinkRun::fiber)
+    {
+        cable = LINK_CONSOLES_UNSAID;
+    }
     return cable < APP_LINK_CONSOLES_MAX ? cable : APP_LINK_CONSOLES_MAX;
 }
 
@@ -399,24 +420,6 @@ AppConsoleError app_second_error(const App* app, uint32_t console)
 {
     const AppConsole* one = follower_const(app, console);
     return one != nullptr ? one->error : AppConsoleError::none;
-}
-
-uint32_t app_second_count(const App* app)
-{
-    if (!game_running(app))
-    {
-        return 0;
-    }
-    uint32_t count = 1;
-    for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
-    {
-        AppConsoleState state = app_second_state(app, console);
-        if (state == AppConsoleState::starting || state == AppConsoleState::running)
-        {
-            count++;
-        }
-    }
-    return count;
 }
 
 bool app_second_linked(const App* app)
@@ -620,51 +623,41 @@ void app_second_upload(App* app)
 }
 
 // ---------------------------------------------------------------------------
-// TOOLS > SECOND CONSOLE (proof of concept): console 2 in a window
+// The consoles on screen
 
-void app_second_tools_start(App* app)
+void app_second_views(App* app)
 {
-    AppConsoleState state = app_second_state(app, 2);
-    if (state == AppConsoleState::failed)
+    // Console 1 (the game's own picture) first, then each console with a
+    // picture, in order: SCREEN LAYOUT lays them out, QUICK SWITCH moves
+    // between them. A console still starting has no picture yet: it slides
+    // in with its first one.
+    AppViewSource sources[APP_LINK_CONSOLES_MAX] = {};
+    uint32_t count = 0;
+    const VideoTexture* texture = &app->session.texture;
+    if (game_running(app) && texture->has_content && texture->capacity_width > 0 && texture->capacity_height > 0)
     {
-        app_second_stop(app, 2, "a new try after it failed");
-        state = AppConsoleState::stopped;
+        AppViewSource* game = &sources[count++];
+        game->ui_texture = texture->ui_texture;
+        game->u_max = static_cast<float>(texture->content_width) / static_cast<float>(texture->capacity_width);
+        game->v_max = static_cast<float>(texture->content_height) / static_cast<float>(texture->capacity_height);
+        game->aspect = app->session.host->av_info.geometry.aspect_ratio;
+        if (game->aspect <= 0.0f && texture->content_height > 0)
+        {
+            game->aspect = static_cast<float>(texture->content_width) / static_cast<float>(texture->content_height);
+        }
+        for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX && game->aspect > 0.0f; console++)
+        {
+            AppConsolePicture picture = {};
+            if (!app_second_picture(app, console, &picture) || picture.aspect <= 0.0f)
+            {
+                continue;
+            }
+            AppViewSource* source = &sources[count++];
+            source->ui_texture = picture.texture;
+            source->u_max = picture.u_max;
+            source->v_max = picture.v_max;
+            source->aspect = picture.aspect;
+        }
     }
-    if (state == AppConsoleState::stopped && !app_second_start(app, 2, nullptr))
-    {
-        return;
-    }
-    second_window_open(&app->second.window);
-}
-
-void app_second_view(App* app, UiView* view)
-{
-    SecondWindowStatus status = SecondWindowStatus::starting;
-    AppConsoleState state = app_second_state(app, 2);
-    if (state == AppConsoleState::running)
-    {
-        status = SecondWindowStatus::running;
-    }
-    else if (state == AppConsoleState::failed)
-    {
-        status = SecondWindowStatus::failed;
-    }
-    AppConsolePicture picture = {};
-    app_second_picture(app, 2, &picture);
-    second_window_state(&view->second, &app->strings, status, picture.texture, picture.u_max, picture.v_max,
-                        picture.width, picture.height);
-}
-
-void app_second_windows(App* app, UiWindows* windows)
-{
-    windows->second = &app->second.window;
-}
-
-void app_second_apply(App* app, const UiActions* actions)
-{
-    second_window_apply(&app->second.window, &actions->second);
-    if (actions->second.closed)
-    {
-        app_second_stop(app, 2, "its window was closed");
-    }
+    app_views_set_sources(app, sources, count >= 2 ? count : 0);
 }

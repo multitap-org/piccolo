@@ -831,6 +831,13 @@ static void show_load(DebugPreviews* previews, DebugPreview which)
         picker->page = FilePickerPage::standalone;
         picker->cores = {3, 4, 6};
     }
+    else if (which == DebugPreview::load_game_locked)
+    {
+        // START A DIFFERENT GAME for GBA 2: the game's core (mGBA), read-only.
+        picker->core_index = 1;
+        picker->core_locked = true;
+        picker->title = "LOAD GAME \xC2\xB7 GAME BOY ADVANCE 2";
+    }
 }
 
 void debug_preview_show(DebugPreviews* previews, DebugPreview which)
@@ -853,10 +860,6 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     else if (which == DebugPreview::about)
     {
         previews->about.open = true;
-    }
-    else if (which == DebugPreview::second_console)
-    {
-        previews->second.open = true;
     }
     else if (is_quick(which))
     {
@@ -898,7 +901,6 @@ void debug_preview_end(DebugPreviews* previews)
     previews->pair = {};
     previews->pairing = {};
     previews->about = {};
-    previews->second = {};
     previews->guest = {};
     previews->guest_session = {};
     previews->quick = {};
@@ -928,10 +930,11 @@ bool debug_preview_covers_screen(const DebugPreviews* previews)
 
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
                           bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open,
-                          bool file_manager_open)
+                          bool file_manager_open, bool link_choice_open)
 {
     DebugPreview shown = previews->shown;
     if ((pair_open && is_pair(shown)) || (about_open && shown == DebugPreview::about) ||
+        (link_choice_open && shown == DebugPreview::link_choice) ||
         (file_manager_open && is_file_manager(shown)) ||
         (guest_open && is_guest(shown)) || (quick_open && is_quick(shown)) ||
         (settings_error_open && shown == DebugPreview::settings_error) ||
@@ -1111,11 +1114,6 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         link_choice_window_state(&view->link_choice, strings, "GAME BOY ADVANCE 2", "SN30 PRO");
     }
-    else if (previews->shown == DebugPreview::second_console)
-    {
-        second_window_state(&view->second, strings, SecondWindowStatus::running, 0, 1.0f, 1.0f, 160, 144);
-        view->second.fake_picture = true;
-    }
     else if (previews->shown == DebugPreview::settings_error)
     {
         settings_error_window_state(&view->settings_error, strings);
@@ -1192,10 +1190,6 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     else if (view->shown == DebugPreview::about)
     {
         about_window_draw(&previews->about, &view->about, pixel_font, scale, &actions->about);
-    }
-    else if (view->shown == DebugPreview::second_console)
-    {
-        second_window_draw(&previews->second, &view->second, pixel_font, scale, &actions->second);
     }
     else if (is_replace(view->shown))
     {
@@ -1327,7 +1321,6 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // REMOTE PLAY closes itself (its X, CLOSE); STOP REMOTE PLAY is ignored.
     closed = closed || (is_guest(previews->shown) && !previews->guest.open);
     closed = closed || (previews->shown == DebugPreview::about && actions->about.closed);
-    closed = closed || (previews->shown == DebugPreview::second_console && actions->second.closed);
     closed = closed || (is_quick(previews->shown) && actions->quick.closed);
     // CORE MANAGER closes itself (its X); its buttons and switches are ignored.
     closed = closed || (previews->shown == DebugPreview::cores_unusable && !previews->cores.open);

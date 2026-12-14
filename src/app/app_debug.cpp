@@ -127,6 +127,7 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->identity_unreadable = app->debug.debug_previews.identity_unreadable;
     state->device_beacon = app->debug.debug_previews.device_beacon;
     state->about_open = app->debug.about_window.open;
+    state->link_choice_open = app->link_ui.choice_console != 0;
     state->settings_error_open = app->files.settings_error_open;
     state->file_manager_open = app->share.file_manager_window.open;
     state->guest_open = app->guest.guest_window.open;

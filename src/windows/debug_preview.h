@@ -20,7 +20,6 @@
 #include <cstdint>
 
 #include "about_window.h"
-#include "second_window.h"
 #include "link_choice_window.h"
 #include "core_updater.h"
 #include "cores_window.h"
@@ -87,7 +86,6 @@ struct DebugPreviews
     Pairing            pairing;        // what the PAIR window shows
     NetShareLinkStatus pair_link;      // the devices PAIR WITH A HOST finds
     AboutWindow        about;
-    SecondWindow       second;         // SECOND CONSOLE (a fake picture)
     GuestWindow        guest;          // REMOTE PLAY (its picture: none)
     GuestSession       guest_session;  // ...and its link
     QuickMenu          quick;          // its slots: a few used, no pictures
@@ -118,7 +116,6 @@ struct DebugPreviewView
     DebugPreview     shown = DebugPreview::none;
     PairWindowState  pair = {};
     AboutWindowState about = {};
-    SecondWindowState second = {};
     LinkChoiceWindowState link_choice = {};
     GuestWindowState guest = {};
     QuickMenuState   quick = {};
@@ -152,7 +149,6 @@ struct DebugPreviewActions
 {
     PairWindowAction  pair = {};
     AboutWindowAction about = {};
-    SecondWindowAction second = {};
     LinkChoiceWindowAction link_choice = {};
     GuestWindowAction guest = {};
     QuickMenuAction   quick = {};
@@ -186,10 +182,11 @@ bool debug_preview_shows_panel(const DebugPreviews* previews);   // ... or PARAM
 bool debug_preview_covers_screen(const DebugPreviews* previews);
 // Before the view, every frame: the real window open ends its preview
 // (`devices_open`: the ports widget's DEVICES board; `dvr_open`: the DVR;
-// `cores_open`: CORE MANAGER).
+// `cores_open`: CORE MANAGER; `link_choice_open`: the link cable's choice,
+// whose window shares its preview's ImGui id).
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
                           bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open,
-                          bool file_manager_open);
+                          bool file_manager_open, bool link_choice_open);
 // `version`: ABOUT's (PICCOLO_VERSION). `menus`: the menu bar's, for the
 // phone's ☰ (the real items; only the games and the paused game are fake).
 // `phone_ui`: the phone UI (DEVICES' touch help), `phone_upright`: held upright

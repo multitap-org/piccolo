@@ -46,7 +46,6 @@ enum class DebugPreview
     pair_code_unsigned,        // the red UNSIGNED BUILD question (FILE TRANSFER ticked)
     pair_code_done,            // paired: permissions granted here and there
     about,                     // MISC > ABOUT (about_window.h)
-    second_console,            // TOOLS > SECOND CONSOLE (second_window.h): a fake picture
     // REMOTE PLAY (guest_window.h).
     remote_network_off,        // networking off: ENABLE NETWORK
     remote_no_internet,        // no beacon: ENABLE INTERNET DISCOVERY
@@ -84,6 +83,7 @@ enum class DebugPreview
     load_game_cores,           // ... its cores
     load_game_archive,         // ... an archive with several games: BROWSE ARCHIVE and the cores that take archives
     load_game_standalone,      // ... STANDALONE CORES
+    load_game_locked,          // ... the link cable's START A DIFFERENT GAME: CORE read-only, titled for GBA 2
     choose_folder,             // CHOOSE FOLDER on a page
     choose_folder_places,      // ... FOLDER's list
     image_settings,            // IMAGE SETTINGS, no game
@@ -150,6 +150,7 @@ struct DebugWindowState
     bool identity_unreadable = false; // the fake "network identity couldn't be read" is on
     bool device_beacon = false;       // the fake paired device with its own beacon is in SETTINGS > NETWORK > DEVICES
     bool about_open = false;          // the real ABOUT
+    bool link_choice_open = false;    // the real START THE SAME / A DIFFERENT GAME (one ImGui id with its preview)
     bool settings_error_open = false; // the real SETTINGS COULD NOT BE READ dialog
     bool file_manager_open = false;   // the real FILE MANAGER (no preview of it meanwhile)
     bool guest_open = false;          // the real REMOTE PLAY

@@ -199,7 +199,6 @@ set(PICCOLO_SOURCES
     src/app/app_views.cpp
     # windows/: the windows and what only they use
     src/windows/about_window.cpp
-    src/windows/second_window.cpp
     src/windows/continue_window.cpp
     src/windows/core_config_editors.cpp
     src/windows/core_config_remap.cpp

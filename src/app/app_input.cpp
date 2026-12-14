@@ -809,18 +809,27 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::ports;
         state->facts.remap = game_running(app);   // the remapper's wizard needs a game
-        // MULTIPORT: Y on the pick (LINK held, a tap to its next copy).
+        // MULTIPORT: Y on the pick (LINK held, a tap to its next copy), as
+        // the board does it: on a port or OUT, never a remote pad's (it
+        // moves from its own device's DEVICES).
         const PortsView* ports_view = &app->input_state.ports_widget.view;
         int32_t pick_port = 0;
-        if (ports_view_picked_column(ports_view, &pick_port) && pick_port >= 0 && !ports_view->done_focus)
+        if (ports_view_picked_column(ports_view, &pick_port) && !ports_view->done_focus)
         {
-            for (const PortsViewChip& chip : ports_view->ports[pick_port].chips)
+            const std::vector<PortsViewChip>* chips =
+                pick_port >= 0 ? &ports_view->ports[pick_port].chips : &ports_view->out.chips;
+            for (size_t i = 0; i < chips->size(); i++)
             {
-                if (chip.key == ports_view->picked && !chip.gone)
+                const PortsViewChip* chip = &(*chips)[i];
+                const InputDevice* device =
+                    chip->key < app->input.controllers.size()
+                        ? input_devices_find_const(&app->input.devices, app->input.controllers[chip->key].device_id)
+                        : nullptr;
+                if (chip->key == ports_view->picked && !chip->gone && device != nullptr && !device->game_only)
                 {
                     state->facts.link = true;
-                    state->facts.adds = chip.adds;
-                    state->facts.linked = chip.linked;
+                    state->facts.adds = chip->adds;
+                    state->facts.linked = chip->linked;
                 }
             }
         }

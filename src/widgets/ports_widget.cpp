@@ -1,6 +1,6 @@
 #include "ports_widget.h"
 
-#include <algorithm>
+#include <cstddef>
 
 #include "retro_ui.h"
 
@@ -81,11 +81,28 @@ static uint32_t router_ports(const InputSystem* input, uint32_t controller)
 // the rest as they joined.
 static void order_copies(PortsViewColumn* column)
 {
-    std::vector<PortsViewChip>* chips = &column->chips;
-    auto copies_end = std::stable_partition(chips->begin(), chips->end(),
-                                            [](const PortsViewChip& chip) { return chip.linked && !chip.gone; });
-    std::stable_sort(chips->begin(), copies_end,
-                     [](const PortsViewChip& a, const PortsViewChip& b) { return a.label < b.label; });
+    std::vector<PortsViewChip> copies;
+    std::vector<PortsViewChip> rest;
+    for (size_t i = 0; i < column->chips.size(); i++)
+    {
+        const PortsViewChip* chip = &column->chips[i];
+        if (chip->linked && !chip->gone)
+        {
+            // In among the copies by label, after the equal ones (stable).
+            size_t at = copies.size();
+            while (at > 0 && chip->label < copies[at - 1].label)
+            {
+                at--;
+            }
+            copies.insert(copies.begin() + static_cast<std::ptrdiff_t>(at), *chip);
+        }
+        else
+        {
+            rest.push_back(*chip);
+        }
+    }
+    column->chips = copies;
+    column->chips.insert(column->chips.end(), rest.begin(), rest.end());
 }
 
 static uint64_t port_summary(const InputSystem* input, uint32_t port)
@@ -233,6 +250,21 @@ void ports_widget_update(PortsWidget* widget, const InputSystem* input, const In
         return;
     }
     port_count = port_count > INPUT_PORT_COUNT ? INPUT_PORT_COUNT : port_count;
+    // Another number of ports while DEVICES is open (a link console stopped
+    // or started): the board keeps its staged moves, its pick and its
+    // scroll, shown on the new columns (a pick on a column gone is dropped).
+    if (widget->known && widget->open && port_count != widget->port_count)
+    {
+        widget->port_count = port_count;
+        view->port_count = port_count;
+        if (view->has_pick && view->picked_port >= static_cast<int32_t>(port_count))
+        {
+            view->has_pick = false;
+        }
+        rebuild_staged(widget, input, net);
+        widget->staged_dirty = false;
+        return;
+    }
     // A new game, or another number of ports: taken as they are, no tabs.
     if (!widget->known || port_count != widget->port_count)
     {
@@ -364,6 +396,7 @@ static PortsViewText view_text(const Localization* strings)
     text.unlink = piccolo_text(strings, Str::ports_unlink);
     text.add_mapping = piccolo_text(strings, Str::ports_add_mapping);
     text.move_here = piccolo_text(strings, Str::ports_move_here);
+    text.stop = piccolo_text(strings, Str::ports_stop);
     return text;
 }
 
