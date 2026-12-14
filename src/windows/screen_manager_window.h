@@ -39,7 +39,7 @@ struct ScreenManagerWindowState
     float               gap_share = 0.0f;   // SCREEN GAP, a share of a view's height
     float               screen_aspect = 16.0f / 9.0f;   // the window's, for the minis
     bool                ds = true;          // two views: T and B on the minis (else 1, 2, ...)
-    char                switch_keys[48] = {};   // PAGE LEFT / RIGHT as the controller in use names them: "LB / RB", "PG UP / PG DN"
+    char                switch_keys[64] = {};   // PAGE LEFT / RIGHT as the controller in use names them: "LB / RB", "PG UP / PG DN"
     bool                preview = false;        // DEBUG's: a window of its own (the real one may be up too)
 };
 
