@@ -568,7 +568,7 @@ static void draw_stored(CoreOptionsUi* ui, const CoreOptionsUiState* state, Core
     retro_ui_spacing();
     if (!changed && retro_ui_button(piccolo_text(strings, Str::core_options_reset_all)))
     {
-        action->press = CoreOptionsManagerPress::delete_all;
+        ui->reset_all_asking = true;   // only on YES (core_options_ui_draw asks)
     }
     retro_ui_item_tooltip(piccolo_text(strings, Str::core_options_reset_all_help));
 }
@@ -580,6 +580,25 @@ void core_options_ui_draw_running(CoreOptionsUi* ui, const CoreOptionsUiState* s
     {
         draw_live(ui, state, label_width, action);
     }
+}
+
+RetroUiAnswer core_options_reset_all_question(const Localization* strings, const char* id, const char* core,
+                                              bool asking)
+{
+    char text[1024] = {};
+    std::snprintf(text, sizeof(text), "%s\n\n%s", core, piccolo_text(strings, Str::core_options_reset_all_text));
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    RetroUiQuestion question = {};
+    question.id = id;
+    question.title = piccolo_text(strings, Str::core_options_reset_all_title);
+    question.text = text;
+    question.yes = piccolo_text(strings, Str::core_options_reset_all_yes);
+    question.no = piccolo_text(strings, Str::core_options_reset_all_no);
+    question.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
+    question.no_first = true;   // a stray ACCEPT changes nothing
+    return retro_ui_question(&question, asking);
 }
 
 void core_options_ui_draw(CoreOptionsUi* ui, const CoreOptionsUiState* state, float label_width,
@@ -611,6 +630,16 @@ void core_options_ui_draw(CoreOptionsUi* ui, const CoreOptionsUiState* state, fl
                                  0.0f);
     retro_ui_spacing();
     draw_stored(ui, state, action);
+    RetroUiAnswer answer = core_options_reset_all_question(state->strings, "core_options_reset_all",
+                                                           ui->selected_core.c_str(), ui->reset_all_asking);
+    if (answer == RetroUiAnswer::yes)
+    {
+        action->press = CoreOptionsManagerPress::delete_all;
+    }
+    if (answer != RetroUiAnswer::none)
+    {
+        ui->reset_all_asking = false;
+    }
 }
 
 void core_options_manager_draw(bool* open, CoreOptionsUi* ui, const CoreOptionsUiState* state,

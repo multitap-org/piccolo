@@ -283,6 +283,10 @@ core_options_section_game = GAME
 core_options_reset = RESET
 core_options_reset_all = RESET ALL
 core_options_reset_all_help = Back to the core's own defaults for every game. Use it when an option keeps the core from starting.
+core_options_reset_all_title = RESET ALL?
+core_options_reset_all_text = Every value stored for this core goes, for every folder and game: the core's own defaults again. It can't be undone.
+core_options_reset_all_no = NO
+core_options_reset_all_yes = YES
 core_options_gone = NO LONGER DECLARED
 
 # SAFE START window

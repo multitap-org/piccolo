@@ -1474,6 +1474,22 @@ msgctxt "core_options_reset_all_help"
 msgid "Back to the core's own defaults for every game. Use it when an option keeps the core from starting."
 msgstr "Volver a los valores del propio core en todos los juegos. Úsalo cuando una opción no deja arrancar al core."
 
+msgctxt "core_options_reset_all_title"
+msgid "RESET ALL?"
+msgstr "¿RESTABLECER TODO?"
+
+msgctxt "core_options_reset_all_text"
+msgid "Every value stored for this core goes, for every folder and game: the core's own defaults again. It can't be undone."
+msgstr "Se borran todos los valores guardados de este core, para todas las carpetas y juegos: vuelven los valores por defecto del core. No se puede deshacer."
+
+msgctxt "core_options_reset_all_no"
+msgid "NO"
+msgstr "NO"
+
+msgctxt "core_options_reset_all_yes"
+msgid "YES"
+msgstr "SÍ"
+
 msgctxt "core_options_gone"
 msgid "NO LONGER DECLARED"
 msgstr "YA NO EXISTE"
