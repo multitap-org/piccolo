@@ -23,6 +23,7 @@
 #include "link_choice_window.h"
 #include "screen_manager_window.h"
 #include "core_updater.h"
+#include "core_options_ui.h"
 #include "cores_window.h"
 #include "debug_window.h"
 #include "dvr_view.h"
@@ -38,6 +39,7 @@
 #include "loading_screen.h"
 #include "localization.h"
 #include "map_window.h"
+#include "net_window.h"
 #include "mobile_home.h"
 #include "ports_widget.h"
 #include "net_share_link.h"
@@ -165,6 +167,7 @@ struct DebugPreviewActions
     MobileHomeAction  phone = {};
     DvrViewInput      dvr = {};
     RetroUiAnswer     dvr_answer = RetroUiAnswer::none;   // the DVR's question
+    RetroUiAnswer     question_answer = RetroUiAnswer::none;   // RESET ALL's or FORGET's question
     PortsWidgetAction devices = {};
     SettingsErrorWindowAction settings_error = {};
     SafeStartWindowAction safe_start = {};

@@ -102,6 +102,8 @@ enum class DebugPreview
     file_manager_rename,       // RENAME's window, a game picked
     file_manager_new_folder,   // NEW FOLDER's window
     file_manager_actions,      // ACTIONS (ALTERNATE, the ACTIONS button)
+    core_options_reset_all,    // OPTIONS MANAGER's RESET ALL question (core_options_ui.h), a fake core
+    net_forget,                // SETTINGS > NETWORK > DEVICES' FORGET question (net_window.h), a fake device
 };
 
 // MENU > DEBUG > SNOW: the menu snow (an easter egg with no setting) forced
