@@ -682,6 +682,7 @@ static void draw_bindings(InputWindow* window, const BindCapture* capture, const
                 continue;   // ignored devices aren't mapped
             }
             controller_label(state, c, label, sizeof(label));
+            retro_ui_next_choice_led(candidate != nullptr && input_devices_active(candidate, state->now_ms));
             if (retro_ui_choice_item_repick(c, label, c == controller))
             {
                 window->mapping = c;
@@ -1032,12 +1033,16 @@ static void draw_device(const InputWindowState* state, const InputDevice* device
     {
         int32_t first = input_first_controller(input, device->id);
         retro_ui_push_index(static_cast<uint32_t>(device->id));
+        // Its name numbered among those of the same name (MOUSE 1, MOUSE 2),
+        // after a light that shows when it's used: which one is which.
+        std::string name = input_devices_label(&input->devices, device->id);
+        retro_ui_activity_led(input_devices_active(device, state->now_ms));
         // A mouse has nothing to set here: a line with its name (and why
         // it's unused), not a section that opens on nothing (Andrés, testing
         // round 2).
         if (device->kind == InputDeviceKind::mouse)
         {
-            retro_ui_label(device->name.c_str());
+            retro_ui_label(name.c_str());
             if (!device->connected || input_devices_ignored(device))
             {
                 retro_ui_same_line();
@@ -1048,7 +1053,7 @@ static void draw_device(const InputWindowState* state, const InputDevice* device
             retro_ui_pop_id();
             return;
         }
-        if (!retro_ui_section_header("device", device->name.c_str(), open_by_default))
+        if (!retro_ui_section_header("device", name.c_str(), open_by_default))
         {
             retro_ui_pop_id();
             return;

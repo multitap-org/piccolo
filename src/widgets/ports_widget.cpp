@@ -165,6 +165,7 @@ static void add_chip(PortsViewColumn* column, const std::vector<PortsViewChip>* 
     chip.label = input_controller_label(input, controller);
     chip.linked = count_ports(ports) > 1;
     chip.adds = device->kind == InputDeviceKind::keyboard;   // no LINK: ADD MAPPING
+    chip.shows_activity = true;   // lit while used (set_activity), as in INPUT's lists
     uint32_t peer = 0;
     chip.has_ping = remote_peer(net, device->id, &peer);
     // The last ping it had (refreshed every so often).
@@ -802,6 +803,26 @@ static void pick_copy(PortsWidget* widget, uint32_t controller, int32_t column)
     ports_view_pick(&widget->view, controller, column);
 }
 
+// Each chip's activity LED, lit while its device is used (every frame the board shows).
+static void set_activity_in(PortsViewColumn* column, const InputSystem* input, uint64_t now_ms)
+{
+    for (size_t i = 0; i < column->chips.size(); i++)
+    {
+        PortsViewChip* chip = &column->chips[i];
+        const InputDevice* device = shown_device(input, chip->key);
+        chip->active = device != nullptr && input_devices_active(device, now_ms);
+    }
+}
+
+static void set_activity(PortsView* view, const InputSystem* input, uint64_t now_ms)
+{
+    for (uint32_t p = 0; p < PORTS_VIEW_MAX_PORTS; p++)
+    {
+        set_activity_in(&view->ports[p], input, now_ms);
+    }
+    set_activity_in(&view->out, input, now_ms);
+}
+
 void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms)
 {
     if (!widget->open)
@@ -809,6 +830,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         return;
     }
     PortsView* view = &widget->view;
+    set_activity(view, input, now_ms);
     size_t count = input->controllers.size();
     if (widget->held.size() != count)
     {
