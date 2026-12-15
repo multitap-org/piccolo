@@ -3,10 +3,16 @@
 # the zip that deploys by unzipping on any static server (artifact
 # piccolo-web). Also builds the Docker image that serves it with the COOP/COEP
 # headers its threads need, checks those headers from a running container,
-# and publishes it to GHCR (Andrés, 2026-11-20) on pushes to main and on tags,
-# never from pull requests:
-#   ghcr.io/multitap-org/piccolo-web:main      every push to main: the latest release at /,
-#                                              main's build at /dev/ (web/channels.sh)
+# and publishes it to GHCR (Andrés, 2026-11-20), never from pull requests:
+#   ghcr.io/multitap-org/piccolo-web:main      a manual run on dev (gh workflow run web.yml --ref dev):
+#                                              the latest release at /, dev's build at /dev/
+#                                              (web/channels.sh). get-piccolo.app/play/ serves it:
+#                                              Play's DEV is the dev branch (Andrés, 2026-12-15).
+#                                              The tag keeps the name :main because the
+#                                              multitap-play stack pulls :main; renaming it means
+#                                              changing the stack on the server too. dev has no
+#                                              automatic CI (Andrés), so it is a manual run;
+#                                              main's pushes no longer publish it.
 #   ghcr.io/multitap-org/piccolo-web:<tag>     a tag (v0.4.0 -> 0.4.0), plus :latest
 #   docker run --rm -p 8080:80 ghcr.io/multitap-org/piccolo-web   -> http://localhost:8080/
 name: Web
@@ -35,7 +41,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: write   # the GHCR push (main and tags only)
+      packages: write   # the GHCR push (a manual run on dev, and tags)
     steps:
       - uses: actions/checkout@v4
 
@@ -182,10 +188,14 @@ jobs:
           grep -qi '^cross-origin-embedder-policy: require-corp' play-headers.txt
           grep -qi '^location: /play/sameboy/' play-redirect.txt
 
-      # Pushes, and a manual run on main (gh workflow run web.yml --ref main:
-      # a change only in piccoletto's main, which this build takes).
+      # A tag (through release.yml), and a manual run on dev: the site's image
+      # (:main, see the top). Run it on dev again after a release (its build
+      # goes to the top of the site), and for a change only in piccoletto's
+      # main or the cores repository, which this build takes. main's snapshots
+      # (pushes through release.yml) don't publish it: they would put main
+      # under DEV.
       - name: Publish the image (GHCR)
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -196,7 +206,7 @@ jobs:
             version="${version#v}"
             tags="$version latest"
           else
-            tags="main"
+            tags="main"   # dev's build: the tag the multitap-play stack pulls (see the top)
           fi
           for tag in $tags; do
             docker tag piccolo-web "$image:$tag"
@@ -209,14 +219,14 @@ jobs:
           name: piccolo-web
           path: web/build/dist/*.zip
 
-  # Redeploys get-piccolo.app/play/ (the piccolo-web stack on the Multitap VPS)
-  # once :main is on GHCR: Portainer's stack webhook re-pulls the image and
-  # recreates the container. The webhook URL is the PORTAINER_WEBHOOK secret
+  # Redeploys get-piccolo.app/play/ (the multitap-play stack on the Multitap VPS)
+  # once :main (dev's build, see the top) is on GHCR: Portainer's stack
+  # webhook re-pulls the image and recreates the container. The webhook URL is the PORTAINER_WEBHOOK secret
   # (the URL is the credential); without it the job does nothing. Tag builds
   # come through release.yml without secrets, so they don't redeploy.
   deploy:
     needs: web
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     permissions: {}
     steps:

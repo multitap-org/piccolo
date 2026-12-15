@@ -1,7 +1,8 @@
 #!/bin/sh
 # Puts two browser builds into one site (the piccolo-web image that serves
 # get-piccolo.app/play/): the latest release at the top, so its addresses
-# stay (play/sameboy/), and main's build under dev/. channels.json at the top
+# stay (play/sameboy/), and dev's build under dev/ (web.yml, a manual run on
+# dev: Play's DEV is the dev branch, Andrés 2026-12-15). channels.json at the top
 # names both; the start pages read it and show RELEASE | DEV (web/page/index.html).
 #
 #   web/channels.sh <dev folder> <site folder> [<release zip>]
