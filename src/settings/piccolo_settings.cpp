@@ -93,6 +93,22 @@ static const SettingEnumValue SCREENSHOT_MODE_VALUES[] = {
 };
 constexpr uint32_t SCREENSHOT_MODE_COUNT = sizeof(SCREENSHOT_MODE_VALUES) / sizeof(SCREENSHOT_MODE_VALUES[0]);
 
+static const SettingEnumValue STATISTICS_VALUES[] = {
+    {"off", text_id(Str::value_statistics_off)},
+    {"fps", text_id(Str::value_statistics_fps)},
+    {"detailed", text_id(Str::value_statistics_detailed)},
+};
+constexpr uint32_t STATISTICS_COUNT = sizeof(STATISTICS_VALUES) / sizeof(STATISTICS_VALUES[0]);
+
+// In PICCOLO_STATISTICS_*'s order.
+static const SettingEnumValue STATISTICS_POSITION_VALUES[] = {
+    {"top_left", text_id(Str::value_position_top_left)},
+    {"top_right", text_id(Str::value_position_top_right)},
+    {"bottom_left", text_id(Str::value_position_bottom_left)},
+    {"bottom_right", text_id(Str::value_position_bottom_right)},
+};
+constexpr uint32_t STATISTICS_POSITION_COUNT = sizeof(STATISTICS_POSITION_VALUES) / sizeof(STATISTICS_POSITION_VALUES[0]);
+
 static const SettingEnumValue REWIND_VALUES[] = {
     {"off", text_id(Str::value_rewind_off)},
     {"auto", text_id(Str::value_rewind_auto)},
@@ -335,8 +351,11 @@ static const SettingDescriptor SETTINGS[] = {
      .min = 0, .max = 0x7fffffff, .label = text_id(Str::setting_input_port_device), .help = text_id(Str::setting_input_port_device_help)},
     {.key = PICCOLO_GAME_MODE, .type = SettingType::boolean, .default_value = "true",
      .label = text_id(Str::setting_game_mode), .help = text_id(Str::setting_game_mode_help)},
-    {.key = PICCOLO_SHOW_FPS, .type = SettingType::boolean, .default_value = "false",
-     .label = text_id(Str::setting_show_fps), .help = text_id(Str::setting_show_fps_help)},
+    {.key = PICCOLO_STATISTICS, .type = SettingType::enumeration, .default_value = "off", .values = STATISTICS_VALUES,
+     .value_count = STATISTICS_COUNT, .label = text_id(Str::setting_statistics), .help = text_id(Str::setting_statistics_help)},
+    {.key = PICCOLO_STATISTICS_POSITION, .type = SettingType::enumeration, .default_value = "top_right",
+     .values = STATISTICS_POSITION_VALUES, .value_count = STATISTICS_POSITION_COUNT,
+     .label = text_id(Str::setting_statistics_position), .help = text_id(Str::setting_statistics_position_help)},
     {.key = PICCOLO_SCREENSHOT_MODE, .type = SettingType::enumeration, .default_value = "gpu",
      .values = SCREENSHOT_MODE_VALUES, .value_count = SCREENSHOT_MODE_COUNT, .label = text_id(Str::setting_screenshot_mode),
      .help = text_id(Str::setting_screenshot_mode_help)},
@@ -1121,7 +1140,8 @@ bool piccolo_settings_remove_game_folder(Settings* settings, uint32_t index)
     return true;
 }
 
-void piccolo_settings_upgrade(Settings* settings)
+// display_native_panel -> FULLSCREEN TYPE (see piccolo_settings_upgrade).
+static void upgrade_native_panel(Settings* settings)
 {
     constexpr const char* OLD_NATIVE_PANEL = "display_native_panel";
     const char* native_panel = settings_get_layer(settings, SettingLayer::global, OLD_NATIVE_PANEL);
@@ -1136,6 +1156,42 @@ void piccolo_settings_upgrade(Settings* settings)
     }
     settings_reset(settings, SettingLayer::global, OLD_NATIVE_PANEL);
     SDL_Log("Settings: %s = %s moved to FULLSCREEN TYPE", OLD_NATIVE_PANEL, on ? "true" : "false");
+}
+
+// show_fps -> STATISTICS: on was the detailed line (see piccolo_settings_upgrade).
+static void upgrade_show_fps(Settings* settings)
+{
+    constexpr const char* OLD_SHOW_FPS = "show_fps";
+    const char* show_fps = settings_get_layer(settings, SettingLayer::global, OLD_SHOW_FPS);
+    if (show_fps == nullptr)
+    {
+        return;
+    }
+    bool on = std::strcmp(show_fps, "true") == 0;
+    if (on)
+    {
+        settings_set_enum(settings, SettingLayer::global, PICCOLO_STATISTICS, PICCOLO_STATISTICS_DETAILED);
+    }
+    settings_reset(settings, SettingLayer::global, OLD_SHOW_FPS);
+    SDL_Log("Settings: %s = %s moved to STATISTICS", OLD_SHOW_FPS, on ? "true" : "false");
+}
+
+void piccolo_settings_upgrade(Settings* settings)
+{
+    upgrade_native_panel(settings);
+    upgrade_show_fps(settings);
+}
+
+uint32_t piccolo_settings_statistics(const Settings* settings)
+{
+    uint32_t value = settings_get_enum(settings, PICCOLO_STATISTICS);
+    return value < STATISTICS_COUNT ? value : PICCOLO_STATISTICS_OFF;
+}
+
+uint32_t piccolo_settings_statistics_position(const Settings* settings)
+{
+    uint32_t value = settings_get_enum(settings, PICCOLO_STATISTICS_POSITION);
+    return value < STATISTICS_POSITION_COUNT ? value : PICCOLO_STATISTICS_TOP_RIGHT;
 }
 
 void piccolo_settings_compact_game_folders(Settings* settings)

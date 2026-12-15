@@ -34,7 +34,11 @@ constexpr const char* PICCOLO_SCREENSAVER_WHEN_PAUSED = "screensaver_when_paused
 // May be set per core / game (a core whose states misbehave).
 constexpr const char* PICCOLO_SAVESTATE_ON_EXIT = "savestate_on_exit";
 constexpr const char* PICCOLO_GAME_MODE = "game_mode";
-constexpr const char* PICCOLO_SHOW_FPS = "show_fps";   // fps_meter.h
+// STATISTICS (fps_meter.h; Andrés, 2026-12-15, was SHOW FPS, a switch):
+// OFF, FPS, or DETAILED (CORE x/y, SCREEN, MS), and the corner it sits in.
+// Global only. The old show_fps = true becomes DETAILED (piccolo_settings_upgrade).
+constexpr const char* PICCOLO_STATISTICS = "statistics";
+constexpr const char* PICCOLO_STATISTICS_POSITION = "statistics_position";
 // Rewind (SETTINGS > GENERAL > REWIND; core_rewind.h). REWIND may be set per
 // core / game; REWIND KNOWN is AUTO's verdict, kept in the game's layer only
 // (not shown).
@@ -297,6 +301,13 @@ constexpr uint32_t PICCOLO_FULLSCREEN_STANDARD = 0;       // Android: at Android
 constexpr uint32_t PICCOLO_FULLSCREEN_NATIVE_PANEL = 1;   // Android: at the panel's own size
 constexpr uint32_t PICCOLO_WINDOW_FIXED = 0;
 constexpr uint32_t PICCOLO_WINDOW_DYNAMIC = 1;
+constexpr uint32_t PICCOLO_STATISTICS_OFF = 0;
+constexpr uint32_t PICCOLO_STATISTICS_FPS = 1;
+constexpr uint32_t PICCOLO_STATISTICS_DETAILED = 2;
+constexpr uint32_t PICCOLO_STATISTICS_TOP_LEFT = 0;   // STATISTICS POSITION: the four corners
+constexpr uint32_t PICCOLO_STATISTICS_TOP_RIGHT = 1;
+constexpr uint32_t PICCOLO_STATISTICS_BOTTOM_LEFT = 2;
+constexpr uint32_t PICCOLO_STATISTICS_BOTTOM_RIGHT = 3;
 
 // The pass 0 controls: each setting and the pass 0 parameter it sets.
 struct PiccoloPass0Control
@@ -362,8 +373,14 @@ void piccolo_settings_compact_game_folders(Settings* settings);
 // After loading: settings kept under an older key moved to their place.
 // display_native_panel (Android, December 2026) became FULLSCREEN TYPE's
 // NATIVE PANEL: "true" sets it on Android; the old key goes everywhere.
-// Writes only when there was something to move.
+// show_fps (SHOW FPS, a switch) became STATISTICS: "true" sets DETAILED
+// (what it showed). Writes only when there was something to move.
 void piccolo_settings_upgrade(Settings* settings);
+
+// STATISTICS (PICCOLO_STATISTICS_OFF / _FPS / _DETAILED) and its corner
+// (PICCOLO_STATISTICS_TOP_LEFT...).
+uint32_t piccolo_settings_statistics(const Settings* settings);
+uint32_t piccolo_settings_statistics_position(const Settings* settings);
 
 // The language to show: an index for piccolo_language_code() (piccolo_text.h).
 // "auto" picks the first of the system's preferred languages piccolo has,

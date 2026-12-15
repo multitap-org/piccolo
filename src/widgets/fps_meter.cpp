@@ -47,11 +47,16 @@ void fps_meter_loop(FpsMeter* meter, uint64_t now_ns, uint32_t core_frames, uint
     meter->work_ns = 0;
 }
 
-void fps_meter_format(const FpsMeter* meter, double target_fps, char* out, uint32_t out_size)
+void fps_meter_format(const FpsMeter* meter, FpsMeterLevel level, double target_fps, char* out, uint32_t out_size)
 {
     if (!meter->has_numbers)
     {
         std::snprintf(out, out_size, "FPS ...");
+        return;
+    }
+    if (level == FpsMeterLevel::fps)
+    {
+        std::snprintf(out, out_size, "FPS %.1f", target_fps > 0.0 ? meter->core_fps : meter->screen_hz);
         return;
     }
     if (target_fps > 0.0)
@@ -65,16 +70,21 @@ void fps_meter_format(const FpsMeter* meter, double target_fps, char* out, uint3
     }
 }
 
-void fps_meter_draw(const FpsMeter* meter, double target_fps, RetroUiFont* pixel_font, int32_t scale, float display_width)
+void fps_meter_draw(const FpsMeter* meter, FpsMeterLevel level, FpsMeterCorner corner, double target_fps,
+                    RetroUiFont* pixel_font, int32_t scale, float display_width, float display_height)
 {
     char text[96];
-    fps_meter_format(meter, target_fps, text, sizeof(text));
+    fps_meter_format(meter, level, target_fps, text, sizeof(text));
     const RetroUiPalette* palette = retro_ui_palette();
     float block = static_cast<float>(scale > 0 ? scale : 1);
     retro_ui_begin_layer("##fps_meter", pixel_font, scale, true);
     float w = std::floor(retro_ui_layer_text_width(text)) + 2.0f * CHIP_PAD * block;
-    float x = display_width - MARGIN * block - w;
-    retro_ui_layer_rect(x, MARGIN * block, w, CHIP * block, retro_ui_color_set_alpha(palette->panel_dark, CARD_ALPHA));
-    retro_ui_layer_text(x + CHIP_PAD * block, (MARGIN + 2.0f) * block, text, retro_ui_color_set_alpha(palette->section, 0xFF000000u));
+    bool left = corner == FpsMeterCorner::top_left || corner == FpsMeterCorner::bottom_left;
+    bool bottom = corner == FpsMeterCorner::bottom_left || corner == FpsMeterCorner::bottom_right;
+    float x = left ? MARGIN * block : display_width - MARGIN * block - w;
+    // (Bottom corners: above the button guide's line.)
+    float y = bottom ? display_height - retro_ui_bottom_reserved() - (MARGIN + CHIP) * block : MARGIN * block;
+    retro_ui_layer_rect(x, y, w, CHIP * block, retro_ui_color_set_alpha(palette->panel_dark, CARD_ALPHA));
+    retro_ui_layer_text(x + CHIP_PAD * block, y + 2.0f * block, text, retro_ui_color_set_alpha(palette->section, 0xFF000000u));
     retro_ui_end_layer();
 }

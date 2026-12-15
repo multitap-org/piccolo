@@ -779,9 +779,14 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         view->preview.image.geometry = on;
         view->preview.image.controls_available = true;
     }
-    view->fps_shown = app->picture.fps_from_env || settings_get_bool(&app->settings, PICCOLO_SHOW_FPS);
+    uint32_t statistics = piccolo_settings_statistics(&app->settings);
+    view->fps_shown = app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF;
     if (view->fps_shown)
     {
+        view->fps_level = statistics == PICCOLO_STATISTICS_FPS ? FpsMeterLevel::fps : FpsMeterLevel::detailed;
+        static const FpsMeterCorner CORNERS[] = {FpsMeterCorner::top_left, FpsMeterCorner::top_right,
+                                                 FpsMeterCorner::bottom_left, FpsMeterCorner::bottom_right};
+        view->fps_corner = CORNERS[piccolo_settings_statistics_position(&app->settings)];
         view->fps_meter = &app->picture.fps_meter;
         view->fps_target = game_running(app) ? app->session.host->av_info.timing.fps : 0.0;
     }

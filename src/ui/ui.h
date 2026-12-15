@@ -166,7 +166,9 @@ struct UiView
     bool                    screen_manager_opening = false; // its first frame: the focus on the layout in use
     ScreenManagerWindowState screen_manager = {};
     ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
-    bool                    fps_shown = false;
+    bool                    fps_shown = false;          // STATISTICS isn't OFF
+    FpsMeterLevel           fps_level = FpsMeterLevel::detailed;
+    FpsMeterCorner          fps_corner = FpsMeterCorner::top_right;
     const FpsMeter*         fps_meter = nullptr;
     double                  fps_target = 0.0;
     ButtonGuideBarState     guide;                  // the line with what the buttons do

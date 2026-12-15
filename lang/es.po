@@ -1322,13 +1322,33 @@ msgctxt "setting_game_mode"
 msgid "GAME MODE"
 msgstr "MODO JUEGO"
 
-msgctxt "setting_show_fps"
-msgid "SHOW FPS"
-msgstr "MOSTRAR FPS"
+msgctxt "setting_statistics"
+msgid "STATISTICS"
+msgstr "ESTADÍSTICAS"
 
-msgctxt "setting_show_fps_help"
-msgid "A corner of the screen shows the core's frames per second against its own rate, the screen's rate and how long each frame's work takes."
-msgstr "Una esquina de la pantalla muestra los cuadros por segundo del núcleo frente a su ritmo propio, el ritmo de la pantalla y cuánto tarda el trabajo de cada cuadro."
+msgctxt "setting_statistics_help"
+msgid "Numbers in a corner of the screen to judge speed. FPS: the core's frames per second. DETAILED: the core's frames against its own rate, the screen's rate and each frame's work (MS)."
+msgstr "Números en una esquina de la pantalla para juzgar la velocidad. FPS: los cuadros por segundo del núcleo. DETALLADO: los cuadros del núcleo frente a su ritmo propio, el ritmo de la pantalla y el trabajo de cada cuadro (MS)."
+
+msgctxt "value_statistics_off"
+msgid "OFF"
+msgstr "NO"
+
+msgctxt "value_statistics_fps"
+msgid "FPS"
+msgstr "FPS"
+
+msgctxt "value_statistics_detailed"
+msgid "DETAILED"
+msgstr "DETALLADO"
+
+msgctxt "setting_statistics_position"
+msgid "POSITION"
+msgstr "POSICIÓN"
+
+msgctxt "setting_statistics_position_help"
+msgid "The corner of the screen STATISTICS sits in."
+msgstr "La esquina de la pantalla donde van las ESTADÍSTICAS."
 
 msgctxt "setting_game_mode_help"
 msgid "While a game runs, ask GameMode (Linux) for full CPU speed, so the clock doesn't drop and the sound doesn't cut out. Needs GameMode installed."
@@ -5213,12 +5233,12 @@ msgid "TAKE SCREENSHOT"
 msgstr "TOMAR CAPTURA"
 
 msgctxt "setting_screenshot_mode"
-msgid "SCREENSHOTS"
-msgstr "CAPTURAS"
+msgid "SCREENSHOT MODE"
+msgstr "MODO DE CAPTURA"
 
 msgctxt "setting_screenshot_mode_help"
-msgid "What a screenshot saves. RAW: the game's own frame, as the core made it. GPU: the picture as shown, with its shader, crop and size (no menus). BOTH: one file of each."
-msgstr "Qué guarda una captura. RAW: el cuadro del juego tal como lo hizo el núcleo. GPU: la imagen como se ve, con su shader, recorte y tamaño (sin menús). AMBAS: un archivo de cada una."
+msgid "What a screenshot saves. RAW: the core's own frame, unchanged. GPU: the picture as you see it (shader, crop, size; no menus). BOTH: one file of each."
+msgstr "Qué guarda una captura. RAW: el cuadro del núcleo, sin cambios. GPU: la imagen como se ve (shader, recorte, tamaño; sin menús). AMBAS: un archivo de cada una."
 
 msgctxt "value_screenshot_raw"
 msgid "RAW"

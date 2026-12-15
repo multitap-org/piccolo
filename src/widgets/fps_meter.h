@@ -1,8 +1,9 @@
 #pragma once
 
-// SHOW FPS: a small chip in the top right corner with what a second of play
+// STATISTICS: a small chip in a corner (POSITION) with what a second of play
 // looked like, so speed can be judged without guessing (Andrés, 2026-11-21,
-// first test on a phone's browser). Three numbers:
+// first test on a phone's browser; a combo since 2026-12-15). FPS shows the
+// core's frames per second alone ("FPS 59.7"); DETAILED three numbers:
 //
 //   CORE 59.7/59.7   core frames run in the last second / the core's own rate
 //   SCREEN 120       loops (frames presented) in the last second
@@ -11,12 +12,27 @@
 //
 // A slow core frame shows as CORE under its rate with MS near or over the
 // screen's period; a pacing problem shows as CORE under its rate with MS low.
-// Shown when the setting is on, or with PICCOLO_SHOW_FPS=1 in the environment
-// (the browser page's DEV channel sets it).
+// Shown when the setting isn't OFF, or (DETAILED) with PICCOLO_SHOW_FPS=1 in
+// the environment (the browser page's DEV channel sets it).
 
 #include <cstdint>
 
 #include "retro_ui_font.h"
+
+// What the chip shows (PICCOLO_STATISTICS_FPS / _DETAILED) and where.
+enum class FpsMeterLevel
+{
+    fps,
+    detailed,
+};
+
+enum class FpsMeterCorner
+{
+    top_left,
+    top_right,
+    bottom_left,
+    bottom_right,
+};
 
 struct FpsMeter
 {
@@ -39,9 +55,11 @@ void fps_meter_loop(FpsMeter* meter, uint64_t now_ns, uint32_t core_frames, uint
 // Forgets what was counted (a game started or stopped, the meter was shown).
 void fps_meter_reset(FpsMeter* meter);
 
-// The chip's text: "CORE 59.7/59.7  SCREEN 120  9.4 MS" (`target_fps` 0: no
-// core running, CORE is left out).
-void fps_meter_format(const FpsMeter* meter, double target_fps, char* out, uint32_t out_size);
+// The chip's text: DETAILED "CORE 59.7/59.7  SCREEN 120  9.4 MS"
+// (`target_fps` 0: no core running, CORE is left out); FPS "FPS 59.7" (the
+// screen's rate with no core).
+void fps_meter_format(const FpsMeter* meter, FpsMeterLevel level, double target_fps, char* out, uint32_t out_size);
 
-// Draws the chip in the top right corner of a `display_width` wide screen.
-void fps_meter_draw(const FpsMeter* meter, double target_fps, RetroUiFont* pixel_font, int32_t scale, float display_width);
+// Draws the chip in `corner` of a `display_width` x `display_height` screen.
+void fps_meter_draw(const FpsMeter* meter, FpsMeterLevel level, FpsMeterCorner corner, double target_fps,
+                    RetroUiFont* pixel_font, int32_t scale, float display_width, float display_height);

@@ -2,6 +2,7 @@
 // NATIVE PANEL RESOLUTION row, December 2026) moved into FULLSCREEN TYPE.
 // On the desktop the old key just goes (FULLSCREEN TYPE has no NATIVE PANEL
 // there); Android's mapping to NATIVE PANEL is built by its CI only.
+// show_fps (SHOW FPS, a switch) moved into STATISTICS: on = DETAILED.
 //
 // Usage: piccolo_settings_upgrade_test <scratch directory>
 // Exit code 0 = all checks passed. Each failure is printed.
@@ -58,6 +59,20 @@ int main(int argc, char** argv)
     check(!settings.dirty, "nothing to move: not marked to be saved");
     check(settings_get_enum(&settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE) == PICCOLO_FULLSCREEN_EXCLUSIVE,
           "nothing to move: FULLSCREEN TYPE kept");
+
+    check(load(&settings, path, "show_fps = true\n"), "a file with SHOW FPS on loads");
+    settings.dirty = false;
+    piccolo_settings_upgrade(&settings);
+    check(settings_get_layer(&settings, SettingLayer::global, "show_fps") == nullptr, "show_fps is gone");
+    check(settings.dirty, "the move marks the file to be saved");
+    check(piccolo_settings_statistics(&settings) == PICCOLO_STATISTICS_DETAILED, "SHOW FPS on: STATISTICS DETAILED");
+    check(piccolo_settings_statistics_position(&settings) == PICCOLO_STATISTICS_TOP_RIGHT, "in the corner it had");
+
+    check(load(&settings, path, "show_fps = false\nstatistics_position = bottom_left\n"), "a file with SHOW FPS off loads");
+    piccolo_settings_upgrade(&settings);
+    check(settings_get_layer(&settings, SettingLayer::global, "show_fps") == nullptr, "show_fps off is gone too");
+    check(piccolo_settings_statistics(&settings) == PICCOLO_STATISTICS_OFF, "SHOW FPS off: STATISTICS OFF");
+    check(piccolo_settings_statistics_position(&settings) == PICCOLO_STATISTICS_BOTTOM_LEFT, "POSITION read");
 
     if (g_failures == 0)
     {

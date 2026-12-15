@@ -218,7 +218,11 @@ static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, co
     {
         settings_ui_row_with_note(ui, PICCOLO_GAME_MODE, state->notes.game_mode, nullptr);
     }
-    settings_ui_row(ui, PICCOLO_SHOW_FPS, nullptr);
+    settings_ui_row(ui, PICCOLO_STATISTICS, nullptr);
+    if (piccolo_settings_statistics(ui->settings) != PICCOLO_STATISTICS_OFF)
+    {
+        settings_ui_row(ui, PICCOLO_STATISTICS_POSITION, nullptr);   // only while there is something to place
+    }
     settings_ui_row(ui, PICCOLO_SCREENSHOT_MODE, nullptr);
     draw_rewind(ui, state, action);
     // FOLDERS: rarely changed, closed until opened. A click on a field
