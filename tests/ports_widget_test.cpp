@@ -3,7 +3,7 @@
 // and OUT take one copy off; a move onto a port that has it skips ahead; a
 // tap of Y picks the next copy, held it's LINK; the keyboard's LINK is ADD
 // MAPPING; copies come first in a port, underlined; two pads of a name are
-// "Pad" and "Pad 2"; the moves happen when DEVICES closes. The input devices
+// "Pad 1" and "Pad 2"; the moves happen when DEVICES closes. The input devices
 // are fed as remap_prompt_test.cpp feeds them.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
@@ -127,8 +127,8 @@ static void test_names_and_link()
     Rig rig;
     rig_create(&rig);
     step(&rig);
-    check(input_controller_label(rig.input, rig.pad_a) == "Pad" && input_controller_label(rig.input, rig.pad_b) == "Pad 2",
-          "names: Pad and Pad 2");
+    check(input_controller_label(rig.input, rig.pad_a) == "Pad 1" && input_controller_label(rig.input, rig.pad_b) == "Pad 2",
+          "names: Pad 1 and Pad 2");
     ports_widget_open(&rig.widget, rig.input);
     step(&rig);
     check(rig.widget.view.picked == rig.pad_a && pick_column(&rig) == 0, "open: port 1's pad picked");

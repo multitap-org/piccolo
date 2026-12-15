@@ -2783,8 +2783,8 @@ msgid "PORTS"
 msgstr "PUERTOS"
 
 msgctxt "setting_input_ports_help"
-msgid "How many of the core's ports QUICK MENU > CONTROLS shows (1 to 4; per core: 2 for a SNES core, say). A controller on a port not shown stays there."
-msgstr "Cuántos de los puertos del core muestra MENÚ RÁPIDO > CONTROLES (1 a 4; por core: 2 para un core de SNES, por ejemplo). Un control en un puerto que no se muestra sigue ahí."
+msgid "How many of the core's ports QUICK MENU > CONTROLS shows (1 to 8; per core: 2 for a SNES core, say). A controller on a port not shown stays there."
+msgstr "Cuántos de los puertos del core muestra MENÚ RÁPIDO > CONTROLES (1 a 8; por core: 2 para un core de SNES, por ejemplo). Un control en un puerto que no se muestra sigue ahí."
 
 msgctxt "setting_input_osk"
 msgid "ON-SCREEN KEYBOARD"
