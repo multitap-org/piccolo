@@ -113,7 +113,7 @@ struct AppConsole
     LibretroHost* host = nullptr;      // made at start, freed at stop; its run's while it runs
     uint32_t      link_console = 0;    // its console on the link session (a free one each start)
     uint32_t      port = 0;            // the piccolo port (0-based) that plays it: console N's is port N at first
-    bool          on_fiber = false;    // its run is the session's one fiber follower (the direct link)
+    bool          takes_turns = false; // its run takes turns with the leader (the direct link: fiber or turns)
     std::string   core_copy;           // the copy of the core it loaded (deleted at stop)
     std::string   game_path;
     std::string   saves_directory;     // its own: <saves>/console N
