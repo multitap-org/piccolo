@@ -19,8 +19,8 @@
 //
 // Each more console is another LibretroHost (the same host code as the
 // game's), run by libretro_link_session_start_console on its own OS thread
-// (up to 3 at once, all on the game's cable), or on a fiber of the main thread
-// when the core takes the direct link (EXT_GET_DIRECT_LINK, an experiment:
+// (up to 3 at once, all on the game's cable), or on its own thread taking
+// turns with the main thread when the core takes the direct link (EXT_GET_DIRECT_LINK, an experiment:
 // libretro_link_session_follower_run; one console only). Each start takes a
 // free console of the link session and each stop gives it back. Each calls retro_run
 // once per frame in lockstep with the game: the link session makes its frame k
@@ -34,7 +34,7 @@
 // real copy of the core file (another inode), made in piccolo's cache folder
 // and deleted when it stops.
 //
-// Threads: a console's run (thread or fiber) owns its `host` while it runs.
+// Threads: a console's run owns its `host` while it runs.
 // What it shares with the main thread (its input, its last picture, its
 // state) is under `lock`. The main thread stops it between two game frames, where every
 // console stands at a frame edge.
@@ -113,7 +113,6 @@ struct AppConsole
     LibretroHost* host = nullptr;      // made at start, freed at stop; its run's while it runs
     uint32_t      link_console = 0;    // its console on the link session (a free one each start)
     uint32_t      port = 0;            // the piccolo port (0-based) that plays it: console N's is port N at first
-    bool          takes_turns = false; // its run takes turns with the leader (the direct link: fiber or turns)
     std::string   core_copy;           // the copy of the core it loaded (deleted at stop)
     std::string   game_path;
     std::string   saves_directory;     // its own: <saves>/console N
