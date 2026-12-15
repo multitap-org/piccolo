@@ -732,6 +732,7 @@ ui_theme = THEME
 ui_theme_help = Sets every color below at once. Change them one by one for your own.
 ui_custom_theme = CUSTOM THEME
 ui_custom_theme_help = Your own themes, saved with SAVE THEME. Set THEME to CUSTOM to pick one.
+ui_theme_hd_suffix = (HD)
 ui_custom_theme_unsaved = UNSAVED
 ui_custom_theme_none = NONE SAVED
 ui_theme_save = SAVE THEME...

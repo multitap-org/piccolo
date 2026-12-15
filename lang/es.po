@@ -1690,6 +1690,10 @@ msgctxt "ui_custom_theme_help"
 msgid "Your own themes, saved with SAVE THEME. Set THEME to CUSTOM to pick one."
 msgstr "Tus temas, guardados con GUARDAR TEMA. Pon TEMA en PERSONALIZADO para elegir uno."
 
+msgctxt "ui_theme_hd_suffix"
+msgid "(HD)"
+msgstr "(HD)"
+
 msgctxt "ui_custom_theme_unsaved"
 msgid "UNSAVED"
 msgstr "SIN GUARDAR"

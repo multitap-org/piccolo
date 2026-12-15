@@ -412,10 +412,22 @@ static void draw_sound(const SettingsUiContext* ui, const SettingsWindowState* s
 // One entry of THEME's or CUSTOM THEME's list.
 struct ThemeChoice
 {
-    std::string           label;
-    std::string           id;        // ui_theme's value
+    std::string           label;     // its name (what theme_choice keeps)
+    std::string           shown;     // ... as listed: "(HD)" after an HD theme's (theme_shown_name)
+    std::string           id;        // ui_theme's value (never changes with the name shown)
     const RetroUiPalette* palette = nullptr;
 };
+
+// An HD theme (its palette has the HD font) says so in every list of themes
+// (Andrés, 2026-12-15): "DOLPHIN WHITE (HD)".
+static std::string theme_shown_name(const std::string& name, const RetroUiPalette* palette, const Localization* strings)
+{
+    if (palette == nullptr || !palette->hd_font)
+    {
+        return name;
+    }
+    return name + " " + piccolo_text(strings, Str::ui_theme_hd_suffix);
+}
 
 static bool theme_choice_before(const ThemeChoice& a, const ThemeChoice& b)
 {
@@ -486,6 +498,7 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
         choice.label = piccolo_text(strings, piccolo_settings_ui_theme_name(static_cast<RetroUiTheme>(i)));
         choice.id = piccolo_ui_theme_id(static_cast<RetroUiTheme>(i));
         choice.palette = retro_ui_theme_palette(static_cast<RetroUiTheme>(i));
+        choice.shown = theme_shown_name(choice.label, choice.palette, strings);
         shipped.push_back(choice);
     }
     for (size_t i = 0; files != nullptr && i < files->size(); i++)
@@ -494,6 +507,7 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
         choice.label = (*files)[i].name;
         choice.id = piccolo_ui_theme_file_id(&(*files)[i]);
         choice.palette = &(*files)[i].palette;
+        choice.shown = theme_shown_name(choice.label, choice.palette, strings);
         if ((*files)[i].custom)
         {
             custom.push_back(choice);
@@ -518,13 +532,13 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
     // A theme picked again applies its colors again (they may have been changed since).
     RetroUiRow row = theme_row(ui, "theme", Str::ui_theme, Str::ui_theme_help);
     retro_ui_row_begin(&row);
-    const char* theme_label = on_custom ? custom_label : shipped[static_cast<size_t>(shipped_current)].label.c_str();
+    const char* theme_label = on_custom ? custom_label : shipped[static_cast<size_t>(shipped_current)].shown.c_str();
     if (retro_ui_begin_choice("theme", theme_label))
     {
         for (size_t i = 0; i < shipped.size(); i++)
         {
             theme_swatches(shipped[i].palette);
-            if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), shipped[i].label.c_str(),
+            if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), shipped[i].shown.c_str(),
                                             !on_custom && static_cast<int32_t>(i) == shipped_current))
             {
                 action->set_palette = true;
@@ -547,7 +561,7 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
     const char* custom_theme_label = "-";
     if (on_custom)
     {
-        custom_theme_label = custom_current >= 0 ? custom[static_cast<size_t>(custom_current)].label.c_str()
+        custom_theme_label = custom_current >= 0 ? custom[static_cast<size_t>(custom_current)].shown.c_str()
                              : custom.empty()    ? piccolo_text(strings, Str::ui_custom_theme_none)
                                                  : piccolo_text(strings, Str::ui_custom_theme_unsaved);
     }
@@ -557,7 +571,7 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
         for (size_t i = 0; i < custom.size(); i++)
         {
             theme_swatches(custom[i].palette);
-            if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), custom[i].label.c_str(),
+            if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), custom[i].shown.c_str(),
                                             static_cast<int32_t>(i) == custom_current))
             {
                 action->set_palette = true;
