@@ -4730,12 +4730,12 @@ msgid "REWIND"
 msgstr "REBOBINAR"
 
 msgctxt "setting_rewind"
-msgid "REWIND"
-msgstr "REBOBINAR"
+msgid "REWIND MODE"
+msgstr "MODO DE REBOBINADO"
 
 msgctxt "setting_rewind_help"
-msgid "Keeps the game's recent past so REWIND and the GAME DVR (their hotkeys, or QUICK MENU > GAME DVR) can go back to it. AUTO measures the core for a few seconds and picks CONTINUOUS (every frame) when a state every frame is cheap, else SNAPSHOTS."
-msgstr "Guarda el pasado reciente del juego para que REBOBINAR y el GAME DVR (sus atajos, o MENÚ RÁPIDO > GAME DVR) puedan volver a él. AUTO mide el core unos segundos y elige CONTINUO (cada fotograma) si un estado por fotograma es barato, si no SNAPSHOTS."
+msgid "How the recent past is kept, for REWIND (hold its hotkey) and the GAME DVR. CONTINUOUS: a state every frame. SNAPSHOTS: one every few seconds. AUTO: measures the core and picks."
+msgstr "Cómo se guarda el pasado reciente, para REBOBINAR (mantener su atajo) y el GAME DVR. CONTINUO: un estado por fotograma. SNAPSHOTS: uno cada pocos segundos. AUTO: mide el core y elige."
 
 msgctxt "value_rewind_off"
 msgid "OFF"
@@ -4758,24 +4758,24 @@ msgid "LENGTH"
 msgstr "DURACIÓN"
 
 msgctxt "setting_rewind_length_help"
-msgid "How far back the DVR can go, in minutes, in either mode. Never more than MEMORY holds."
-msgstr "Hasta dónde puede volver el DVR, en minutos, en cualquiera de los modos. Nunca más de lo que cabe en MEMORIA."
+msgid "How far back REWIND and the DVR can go, in minutes. Never more than MEMORY holds."
+msgstr "Hasta dónde pueden volver REBOBINAR y el DVR, en minutos. Nunca más de lo que cabe en MEMORIA."
 
 msgctxt "setting_rewind_snapshot_frequency"
 msgid "SNAPSHOT EVERY"
 msgstr "SNAPSHOT CADA"
 
 msgctxt "setting_rewind_snapshot_frequency_help"
-msgid "In SNAPSHOTS, a state this often, in seconds; the frames between them are played again from the input."
-msgstr "En SNAPSHOTS, un estado con esta frecuencia, en segundos; los fotogramas entre ellos se vuelven a jugar desde la entrada."
+msgid "SNAPSHOTS: seconds between two saved states. The frames between them are replayed."
+msgstr "SNAPSHOTS: segundos entre dos estados guardados. Los fotogramas entre ellos se vuelven a jugar."
 
 msgctxt "setting_rewind_memory"
 msgid "MEMORY"
 msgstr "MEMORIA"
 
 msgctxt "setting_rewind_memory_help"
-msgid "Memory for the rewind history, taken when a game starts. AUTO: 256 MB (128 MB on Android). Never more than a quarter of this device's memory."
-msgstr "Memoria para la historia del rebobinado, tomada al empezar un juego. AUTO: 256 MB (128 MB en Android). Nunca más de un cuarto de la memoria de este equipo."
+msgid "Memory for REWIND and the DVR, taken when a game starts. AUTO: 256 MB (128 MB on Android)."
+msgstr "Memoria para REBOBINAR y el DVR, tomada al empezar un juego. AUTO: 256 MB (128 MB en Android)."
 
 msgctxt "value_memory_auto"
 msgid "AUTO"
@@ -4810,7 +4810,7 @@ msgid "NO SAVESTATES"
 msgstr "SIN SAVESTATES"
 
 msgctxt "rewind_note_help"
-msgid "What this game's rewind is doing now."
+msgid "What this game's rewind does now."
 msgstr "Lo que hace ahora el rebobinado de este juego."
 
 msgctxt "rewind_measure_again"
@@ -4818,8 +4818,8 @@ msgid "MEASURE AGAIN"
 msgstr "MEDIR DE NUEVO"
 
 msgctxt "rewind_measure_again_help"
-msgid "Go to the game for 10 seconds, without taking any input, while AUTO measures it again; then back here. The rewind history starts over."
-msgstr "Va al juego 10 segundos, sin aceptar ningún control, mientras AUTO vuelve a medirlo; luego vuelve aquí. La historia del rebobinado empieza de nuevo."
+msgid "AUTO measures the game again for 10 seconds (no input taken), then comes back here. The rewind history starts over."
+msgstr "AUTO vuelve a medir el juego durante 10 segundos (sin aceptar controles) y luego vuelve aquí. La historia del rebobinado empieza de nuevo."
 
 msgctxt "measure_card_title"
 msgid "MEASURING REWIND"
