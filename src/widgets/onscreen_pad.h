@@ -38,7 +38,8 @@
 // Split like every window: onscreen_pad_state fills what it shows (no GUI),
 // onscreen_pad_draw draws it and records what was pressed, and
 // onscreen_pad_apply acts on it (no GUI): EDIT LAYOUT's save and sliders, the
-// buzz. The menus the burger menu names are app_ui.cpp's. The
+// vibrations (a press, a slide onto another button, SLIDE GRACE's pulse:
+// retroui's pad_grace.h). The menus the burger menu names are app_ui.cpp's. The
 // fingers' RetroPad stays the pad's own state (the router gets it next
 // frame, in onscreen_pad_update).
 
@@ -99,6 +100,7 @@ struct OnscreenPad
     // ImGui as a tap on the backdrop and closed it at once).
     bool         menu_tap = false;
     uint64_t     menu_tap_finger = 0;
+    uint32_t     grace_ms = 0;     // SLIDE GRACE (touch_pad_slide_grace), from the last draw's state
 };
 
 // STYLE: look like `layout` (a controller layout from layouts/: only its
@@ -152,7 +154,8 @@ struct OnscreenPadState
     const char* edit_layout_label = "";
     PadEditorText editor_text;             // EDIT LAYOUT's words
     PadLook     look;                      // FILL / BORDER / LABEL / BACKGROUND OPACITY, 0..1
-    bool        vibrate = false;           // a buzz on each press
+    bool        vibrate = false;           // a buzz on each press (and the slides' ticks, the grace's pulse)
+    uint32_t    slide_grace_ms = 0;        // SLIDE GRACE: a button slid off stays held this long (0: off)
     OnscreenPadPicture picture;            // set by app_ui.cpp (the pad doesn't place the picture)
 };
 
@@ -167,7 +170,11 @@ struct OnscreenPadAction
     bool edit_done = false;      // EDIT LAYOUT's DONE
     bool look_changed = false;   // EDIT LAYOUT's sliders moved: `look` goes to the settings
     PadLook look;
-    bool buzz = false;        // a press with VIBRATE on
+    // With VIBRATE on (haptics.h): a press, a slide onto another button
+    // (instead of the press's buzz), a button held by SLIDE GRACE (the pulse).
+    bool buzz = false;
+    bool cross = false;
+    bool grace_held = false;
 };
 
 // What the burger menu's pop-up returned: a pick, or a tap outside.

@@ -4542,8 +4542,16 @@ msgid "VIBRATE ON PRESS"
 msgstr "VIBRAR AL PRESIONAR"
 
 msgctxt "setting_touch_pad_vibrate_help"
-msgid "A short buzz each time a button of the touch gamepad is pressed (phones with a vibrator)."
-msgstr "Una vibración corta cada vez que se presiona un botón del control táctil (teléfonos con vibrador)."
+msgid "A short buzz each time a button of the touch gamepad is pressed (phones with a vibrator). Sliding onto another button gives two sharp ticks instead, and while SLIDE GRACE holds a button the vibration swells and fades like a pulse."
+msgstr "Una vibración corta cada vez que se presiona un botón del control táctil (teléfonos con vibrador). Al deslizar el dedo a otro botón se sienten dos toques secos, y mientras el MARGEN AL DESLIZAR mantiene un botón la vibración sube y baja como un pulso."
+
+msgctxt "setting_touch_pad_slide_grace"
+msgid "SLIDE GRACE"
+msgstr "MARGEN AL DESLIZAR"
+
+msgctxt "setting_touch_pad_slide_grace_help"
+msgid "How long a button of the touch gamepad stays pressed after your finger slides off it, in milliseconds: slide from B onto A and B stays held while you press A; slip out of the d-pad and the direction stays while you come back. Moving inside the d-pad changes the direction at once. Lifting the finger lets go. 0 turns it off."
+msgstr "Cuánto tiempo sigue presionado un botón del control táctil después de que el dedo se desliza fuera de él, en milisegundos: desliza de B a A y B se mantiene mientras presionas A; si el dedo se sale de la cruceta, la dirección se mantiene mientras vuelves. Dentro de la cruceta la dirección cambia al instante. Al levantar el dedo se suelta. 0 lo desactiva."
 
 msgctxt "input_section_timers"
 msgid "TIMERS"

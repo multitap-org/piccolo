@@ -309,6 +309,12 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_TOUCH_PAD_LOOK_SET, .type = SettingType::boolean, .default_value = "false"},
     {.key = PICCOLO_TOUCH_PAD_VIBRATE, .type = SettingType::boolean, .default_value = "true",
      .label = text_id(Str::setting_touch_pad_vibrate), .help = text_id(Str::setting_touch_pad_vibrate_help)},
+    // 200 ms (about 12 frames): long enough for a thumb to roll from B onto A
+    // or slip out of the d-pad and back, short enough that a button let go on
+    // purpose doesn't feel stuck (about a human reaction time).
+    {.key = PICCOLO_TOUCH_PAD_SLIDE_GRACE, .type = SettingType::integer, .default_value = "200", .min = 0, .max = 1000,
+     .step = 25, .label = text_id(Str::setting_touch_pad_slide_grace), .help = text_id(Str::setting_touch_pad_slide_grace_help),
+     .integer_format = "%d MS"},
     {.key = PICCOLO_INPUT_PORTS, .type = SettingType::integer, .default_value = "4", .overridable = true, .min = 1, .max = 4,
      .label = text_id(Str::setting_input_ports), .help = text_id(Str::setting_input_ports_help)},
     {.key = PICCOLO_INPUT_PORT_DEVICES[0], .type = SettingType::integer, .default_value = "1", .overridable = true,

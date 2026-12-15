@@ -94,6 +94,8 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
         ui.scale = touch_ui_scale_for(screen_width, screen_height);
         ui.fingers = pad->menu_open ? nullptr : &pad->fingers;
         ui.pad = &pad->pad;
+        ui.pad_grace_ms = pad->grace_ms;
+        ui.now_ms = SDL_GetTicks();
         PadFrame frame = pad->placement.frame;
         pad_layout_play(&ui, &frame, pad_layouts_get(&pad->layouts, pad->layout));
     }
@@ -228,6 +230,7 @@ void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const
     }
     state->look = onscreen_pad_look(settings);
     state->vibrate = settings_get_bool(settings, PICCOLO_TOUCH_PAD_VIBRATE);
+    state->slide_grace_ms = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_TOUCH_PAD_SLIDE_GRACE));
 }
 
 void onscreen_pad_end_frame(OnscreenPad* pad)
@@ -425,6 +428,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     pad->menu_open = pad->menu_open && !pad->editor.active;
     ui.fingers = pad->menu_open ? nullptr : &pad->fingers;
     ui.pad = &pad->pad;
+    pad->grace_ms = state->slide_grace_ms;   // for the next onscreen_pad_update
     // The same look in every layout, upright or sideways, under the picture
     // or over it (Andrés, 2026-11-26): the theme's levels, or the settings'
     // once set, which EDIT LAYOUT's sliders change (they reach the settings
@@ -468,7 +472,11 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     {
         pad_layout_draw(&ui, &frame, layout);
         open_menu = !pad->menu_open && layout->menu_pressed;
-        action->buzz = state->vibrate && pad->fingers.presses > 0;
+        // A slide onto another button ticks instead of buzzing (its new
+        // button counts as a press too).
+        action->cross = state->vibrate && pad->fingers.crossings > 0;
+        action->buzz = state->vibrate && pad->fingers.presses > 0 && !action->cross;
+        action->grace_held = state->vibrate && layout->grace.graced != 0;
     }
     if (pad->menu_open)
     {
@@ -564,8 +572,17 @@ void onscreen_pad_apply(OnscreenPad* pad, const OnscreenPadAction* action, Setti
     {
         onscreen_pad_edit_end(pad);
     }
+    uint64_t now_ms = SDL_GetTicks();
+    if (action->cross)
+    {
+        haptics_cross(&pad->haptics, now_ms);
+    }
     if (action->buzz)
     {
         haptics_buzz(&pad->haptics);
     }
+    // The pulse: on while a button is held by grace, off with the pad
+    // hidden or VIBRATE off (the action is all false then).
+    haptics_hold(&pad->haptics, action->grace_held, now_ms);
+    haptics_update(&pad->haptics, now_ms);
 }

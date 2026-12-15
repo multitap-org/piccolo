@@ -74,6 +74,9 @@ constexpr const char* PICCOLO_TOUCH_PAD_LABEL_OPACITY = "touch_pad_label_opacity
 constexpr const char* PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY = "touch_pad_background_opacity";
 constexpr const char* PICCOLO_TOUCH_PAD_LOOK_SET = "touch_pad_look_set";
 constexpr const char* PICCOLO_TOUCH_PAD_VIBRATE = "touch_pad_vibrate";
+// SLIDE GRACE (retroui's pad_grace.h): how long, in ms, a button a finger slid
+// off stays pressed; 0 = off.
+constexpr const char* PICCOLO_TOUCH_PAD_SLIDE_GRACE = "touch_pad_slide_grace";
 constexpr const char* PICCOLO_INPUT_PORTS = "input_ports";                // CONTROLS: how many ports it shows (of the core's)
 // The emulated device on each port (the core's own ids; 1 = the joypad),
 // picked in the quick menu's CONTROLS; kept per core (or game).
