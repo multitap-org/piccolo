@@ -189,6 +189,11 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
             tile.chosen = mode == state->mode;
             tile.edge = block;
             tile.focus = opening && mode == state->mode;
+            if (strip)
+            {
+                // A card over the game, as PORT MANAGER's.
+                tile.face = retro_ui_color_set_alpha(retro_ui_palette()->button_face, RETRO_UI_CARD_ALPHA);
+            }
             retro_ui_push_index(t);
             const char* label = piccolo_text(state->strings, piccolo_settings_screen_layout_label(mode));
             bool focused = retro_ui_tile("tile", label, &tile);
