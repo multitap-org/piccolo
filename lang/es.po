@@ -722,13 +722,13 @@ msgctxt "setting_path_games"
 msgid "GAME FOLDER"
 msgstr "CARPETA DE JUEGOS"
 
+msgctxt "setting_path_games_numbered"
+msgid "GAME FOLDER - FOLDER %u"
+msgstr "CARPETA DE JUEGOS - CARPETA %u"
+
 msgctxt "setting_path_games_help"
 msgid "A folder with games. LOAD GAME offers it as a place to start, and devices with FULL access can browse and load games from it over the network (never from outside these folders)."
 msgstr "Una carpeta con juegos. CARGAR JUEGO la ofrece como punto de partida, y los dispositivos con acceso COMPLETO pueden explorarla y cargar juegos de ella por la red (nunca de fuera de estas carpetas)."
-
-msgctxt "section_game_folders"
-msgid "GAME FOLDERS"
-msgstr "CARPETAS DE JUEGOS"
 
 msgctxt "game_folder_add_help"
 msgid "Adds a game folder."

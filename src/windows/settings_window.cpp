@@ -106,41 +106,23 @@ void settings_window_state(SettingsWindowState* state, const SettingsWindow* win
 
 // --- Drawing: GENERAL -------------------------------------------------------
 
-// GAME FOLDERS: one row per folder, then "+". Clicking a row's field or
-// "+" asks piccolo for CHOOSE FOLDER (action->choose_folder); "-" removes the
-// row (settings_window_apply). Global only, like the other folders (greyed out in other scopes).
-// FOLDERS and GAME FOLDERS: one open at a time (opening one closes the
-// other; Andrés: their rows needn't line up then). True if `section` is open.
-static bool folder_section(SettingsWindow* window, FolderSection section, const char* label, const char* id)
+// The game folders, inside FOLDERS (Andrés, 2026-12-15: no section of their
+// own): one row per folder, GAME FOLDER - FOLDER 1, 2..., then "+". Clicking
+// a row's field or "+" asks piccolo for CHOOSE FOLDER (action->choose_folder);
+// "-" removes the row (settings_window_apply). Global only, like the other
+// folders (greyed out in other scopes).
+static void draw_game_folders(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
 {
-    bool open = retro_ui_section_header_open(id, label, window->folder_section == section);
-    if (open)
-    {
-        window->folder_section = section;
-    }
-    else if (window->folder_section == section)
-    {
-        window->folder_section = FolderSection::none;   // closed by its header
-    }
-    return open;
-}
-
-static void draw_game_folders(SettingsWindow* window, const SettingsUiContext* ui, const SettingsWindowState* state,
-                              SettingsWindowAction* action)
-{
-    if (!folder_section(window, FolderSection::game_folders, piccolo_text(ui->strings, Str::section_game_folders),
-                        "game_folders"))
-    {
-        return;
-    }
     bool global = ui->scope == SettingLayer::global;
     retro_ui_begin_disabled(!global);
     uint32_t set = state->game_folder_count;
     // The field up to "-" at the right edge, lined up with the setting rows.
-    const char* label = piccolo_text(ui->strings, Str::setting_path_games);
     int32_t remove = -1;
     for (uint32_t i = 0; i < set; i++)
     {
+        char label[96] = {};
+        std::snprintf(label, sizeof(label), piccolo_text(ui->strings, Str::setting_path_games_numbered),
+                      static_cast<unsigned>(i + 1));
         RetroUiRow row = {};
         row.id = PICCOLO_PATH_GAMES[state->game_folder_slots[i]];
         row.label = label;
@@ -205,8 +187,7 @@ static void draw_rewind(const SettingsUiContext* ui, const SettingsWindowState* 
     }
 }
 
-static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, const SettingsWindowState* state,
-                         SettingsWindowAction* action)
+static void draw_general(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
 {
     settings_ui_row(ui, PICCOLO_LANGUAGE, nullptr);
     settings_ui_row(ui, PICCOLO_PAUSE_IN_MENU, nullptr);
@@ -227,7 +208,8 @@ static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, co
     draw_rewind(ui, state, action);
     // FOLDERS: rarely changed, closed until opened. A click on a field
     // opens CHOOSE FOLDER (piccolo); RESET goes back to the default shown.
-    if (folder_section(window, FolderSection::folders, piccolo_text(ui->strings, Str::section_folders), "folders"))
+    // The game folders come after the others, in the same section.
+    if (settings_ui_section("folders", piccolo_text(ui->strings, Str::section_folders), nullptr, false))
     {
         const char* keys[SETTINGS_FOLDER_COUNT] = {PICCOLO_PATH_CORES, PICCOLO_PATH_SYSTEM, PICCOLO_PATH_SAVES,
                                                    PICCOLO_PATH_STATES, PICCOLO_PATH_SCREENSHOTS};
@@ -250,9 +232,9 @@ static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, co
                 action->choose_folder = keys[i];
             }
         }
+        draw_game_folders(ui, state, action);
         retro_ui_dim_text(piccolo_text(ui->strings, Str::folders_next_game), nullptr);
     }
-    draw_game_folders(window, ui, state, action);
 }
 
 // --- Drawing: VIDEO ---------------------------------------------------------
@@ -869,7 +851,7 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
     switch (window->page)
     {
         case SettingsPage::general:
-            draw_general(window, ui, state, action);
+            draw_general(ui, state, action);
             break;
         case SettingsPage::interface:
             draw_interface(window, ui, state, action);

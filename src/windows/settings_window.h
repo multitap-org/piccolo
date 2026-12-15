@@ -43,14 +43,6 @@ enum class SettingsPage
     network,
 };
 
-// Which of GENERAL's folder sections is open (one at a time).
-enum class FolderSection
-{
-    none,
-    folders,        // CORES, SYSTEM, SAVES, STATES
-    game_folders,
-};
-
 // What the window keeps between frames (the drawing may change it).
 struct SettingsWindow
 {
@@ -67,7 +59,6 @@ struct SettingsWindow
     char         save_theme_name[48] = {};
     std::string  theme_choice;                 // the theme last picked or saved: the lists show it first when several match
     bool         theme_custom = false;         // THEME was set to CUSTOM (else CUSTOM only when no shipped theme matches)
-    FolderSection folder_section = FolderSection::none;   // both closed at first (testing round 2)
 };
 
 // What piccolo says about itself this frame, as text for the tabs (app_settings.cpp
@@ -100,7 +91,7 @@ struct SettingsWindowState
     SettingsWindowNotes notes;
     // FOLDERS: the default folders, shown in empty fields (in the order above).
     const char*         folder_hints[SETTINGS_FOLDER_COUNT] = {};
-    // GAME FOLDERS: the ones set, like piccolo_settings_game_folders (a file
+    // The game folders (in FOLDERS): the ones set, like piccolo_settings_game_folders (a file
     // edited by hand may have gaps). game_folder_slots[i] is the slot row i
     // came from (what REMOVE and CHOOSE FOLDER take); game_folder_free is the
     // first empty slot, where "+" adds.
