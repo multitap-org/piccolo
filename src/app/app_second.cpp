@@ -82,7 +82,7 @@ static void keep_picture(AppConsole* one)
     one->frame_serial = video->serial;
 }
 
-// Its run: on its own thread, or on a fiber of the main thread when the
+// Its run: on its own thread, taking turns with the main thread when the
 // core takes the direct link (libretro_link_session_start_console).
 static void console_run(void* user)
 {
@@ -303,10 +303,10 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     one->uploaded_height = 0;
     one->uploaded_aspect = 0.0f;
     one->second = second;
-    // A core on the direct link runs on a fiber of this thread (one console
-    // only); any other on a thread of its own, as many as the cable takes.
+    // Each on a thread of its own: a core on the direct link takes turns with
+    // this thread (one console only); any other runs at once with the rest,
+    // as many as the cable takes.
     LibretroLinkRun run = libretro_link_session_follower_run(&second->session);
-    one->on_fiber = run == LibretroLinkRun::fiber;
     if (!libretro_link_session_start_console(&second->session, one->link_console, run, console_run, one))
     {
         libretro_link_session_finish_console(&second->session, one->link_console);   // frees it
@@ -319,7 +319,7 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     one->running = true;
     SDL_Log("Link console %u: starting %s with %s (link console %u, port %u, on a %s)", console,
             one->core_copy.c_str(), one->game_path.c_str(), one->link_console, one->port + 1,
-            run == LibretroLinkRun::fiber ? "fiber (direct link)" : "thread");
+            run == LibretroLinkRun::turns ? "thread taking turns (direct link)" : "thread");
     return true;
 }
 
@@ -418,7 +418,7 @@ uint32_t app_second_max_consoles(const App* app)
     }
     uint32_t cable = app->second.leader.max_consoles != 0 ? app->second.leader.max_consoles : LINK_CONSOLES_UNSAID;
     // The direct link pairs the game with one console.
-    if (libretro_link_session_follower_run(&app->second.session) == LibretroLinkRun::fiber)
+    if (libretro_link_session_follower_run(&app->second.session) == LibretroLinkRun::turns)
     {
         cable = LINK_CONSOLES_UNSAID;
     }
