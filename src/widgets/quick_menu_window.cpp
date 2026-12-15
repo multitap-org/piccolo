@@ -128,10 +128,6 @@ static void draw_game(QuickMenu* menu, const QuickMenuState* state, QuickMenuAct
             action->press = QuickMenuPress::quick_load;
         }
     }
-    if (button(piccolo_text(strings, Str::quick_menu_dvr), piccolo_text(strings, Str::quick_menu_dvr_help), true, width))
-    {
-        action->press = QuickMenuPress::dvr;   // a window widget: it replaces QUICK MENU
-    }
     if (button(piccolo_text(strings, Str::quick_menu_screenshot), piccolo_text(strings, Str::quick_menu_screenshot_help), true,
                width))
     {
@@ -153,6 +149,22 @@ static void draw_game(QuickMenu* menu, const QuickMenuState* state, QuickMenuAct
                     piccolo_text(strings, Str::quick_menu_close_game_help), width, strings))
     {
         action->press = QuickMenuPress::close_game;
+    }
+    // The in-game widgets (the panel's): each opens over QUICK MENU, as its hotkey.
+    retro_ui_separator();
+    if (state->ports &&
+        button(piccolo_text(strings, Str::ports_title), piccolo_text(strings, Str::quick_menu_port_manager_help), true, width))
+    {
+        action->press = QuickMenuPress::port_manager;
+    }
+    if (state->views && button(piccolo_text(strings, Str::screen_manager_title),
+                               piccolo_text(strings, Str::quick_menu_screen_manager_help), true, width))
+    {
+        action->press = QuickMenuPress::screen_manager_widget;
+    }
+    if (button(piccolo_text(strings, Str::quick_menu_dvr), piccolo_text(strings, Str::quick_menu_dvr_help), true, width))
+    {
+        action->press = QuickMenuPress::dvr;
     }
 }
 

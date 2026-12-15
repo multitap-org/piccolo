@@ -1232,6 +1232,10 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, previews->quick_touch || phone_ui, true);
         preview_quick_options(view);
+        // GAME's widgets, all three: a fake game with ports and two screens
+        // (not on PICTURE, whose SCREEN LAYOUT rows would read real settings).
+        view->quick.ports = true;
+        view->quick.views = previews->shown != DebugPreview::quick_menu_picture;
         if (previews->shown == DebugPreview::quick_menu_remote)
         {
             preview_quick_remote(view, previews);

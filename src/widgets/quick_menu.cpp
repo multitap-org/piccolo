@@ -273,15 +273,6 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         y += step;
     }
 
-    SidePanelItem dvr;
-    dvr.label = piccolo_text(strings, Str::quick_menu_dvr);
-    dvr.help = piccolo_text(strings, Str::quick_menu_dvr_help);
-    if (quick_item(ui, menu, frame, "##dvr", x, y, width, &dvr))
-    {
-        action->press = QuickMenuPress::dvr;   // a window widget: it replaces QUICK MENU
-    }
-    y += step;
-
     SidePanelItem shot;
     shot.label = piccolo_text(strings, Str::quick_menu_screenshot);
     shot.help = piccolo_text(strings, Str::quick_menu_screenshot_help);
@@ -333,6 +324,40 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     if (side_panel_last_held(frame))
     {
         action->press = QuickMenuPress::close_game;
+    }
+    y += step;
+
+    // The in-game widgets, under a line: each opens over QUICK MENU, as its hotkey.
+    touch_ui_rect(ui, x, y, width, 1.0f, ui->palette.panel_light);
+    y += 1.0f + SIDE_PANEL_GAP;
+    if (state->ports)
+    {
+        SidePanelItem ports;
+        ports.label = piccolo_text(strings, Str::ports_title);
+        ports.help = piccolo_text(strings, Str::quick_menu_port_manager_help);
+        if (quick_item(ui, menu, frame, "##port_manager", x, y, width, &ports))
+        {
+            action->press = QuickMenuPress::port_manager;
+        }
+        y += step;
+    }
+    if (state->views)
+    {
+        SidePanelItem screens;
+        screens.label = piccolo_text(strings, Str::screen_manager_title);
+        screens.help = piccolo_text(strings, Str::quick_menu_screen_manager_help);
+        if (quick_item(ui, menu, frame, "##screen_manager", x, y, width, &screens))
+        {
+            action->press = QuickMenuPress::screen_manager_widget;
+        }
+        y += step;
+    }
+    SidePanelItem dvr;
+    dvr.label = piccolo_text(strings, Str::quick_menu_dvr);
+    dvr.help = piccolo_text(strings, Str::quick_menu_dvr_help);
+    if (quick_item(ui, menu, frame, "##dvr", x, y, width, &dvr))
+    {
+        action->press = QuickMenuPress::dvr;
     }
     y += step;
     return y;

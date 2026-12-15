@@ -12,15 +12,25 @@
 //   +- GAME ------------- QUICK MENU > +
 //   | |>| SUPER METROID - SNES9X       |   the title: the open tab's name
 //   | |#| [RESUME                    ] |
-//   | |@| [QUICK SAVE ][QUICK LOAD   ] |
-//   | |o| [GAME DVR                  ] |   GAME: RESUME, the quick slot, GAME DVR,
-//   | |*| [SCREENSHOT                ] |   SCREENSHOT, the resets, CLOSE GAME
-//   | |T| [SOFT RESET ][HARD RESET   ] |
+//   | |@| [QUICK SAVE ][QUICK LOAD   ] |   GAME: RESUME, the quick slot,
+//   | |*| [SCREENSHOT                ] |   SCREENSHOT, the resets, CLOSE GAME,
+//   | |T| [SOFT RESET ][HARD RESET   ] |   then the in-game widgets
 //   | |+| [CLOSE GAME                ] |
-//   | |o|                              |   tabs: GAME, SAVE STATES, REMOTE PLAY,
-//   | |=|                              |   NETPLAY, CHEATS, ACHIEVEMENTS
-//   | GAME: RESUME, THE QUICK SLOT...  |   (the last three hidden for now),        
-//   +----------------------------------+   CONTROLS, PICTURE, CORE OPTIONS
+//   | |o| ---------------------------- |
+//   | |=| [PORT MANAGER              ] |   tabs: GAME, SAVE STATES, REMOTE PLAY,
+//   | | | [SCREEN MANAGER            ] |   NETPLAY, CHEATS, ACHIEVEMENTS
+//   | | | [GAME DVR                  ] |   (the last three hidden for now),
+//   | GAME: RESUME, THE QUICK SLOT...  |   CONTROLS, PICTURE, CORE OPTIONS
+//   +----------------------------------+
+//
+// The in-game widgets (Andrés, 2026-12-15): under a line at GAME's end,
+// PORT MANAGER, SCREEN MANAGER and GAME DVR, each opened as its hotkey opens
+// it (over QUICK MENU: closing it comes back here, the DVR excepted, whose
+// ways out go to the game). Their hotkeys suit a pad or a keyboard; on a
+// phone this is how they're reached. PORT MANAGER shows when the core has
+// ports to show, SCREEN MANAGER while the game's views are laid out (two or
+// more with a picture: a DS, the link cable's consoles), as their hotkeys
+// refuse otherwise.
 //
 // A glyph is explained by the title (the open tab) and by its own help: the
 // tooltip under the mouse, the help bar for the focused one. LB / RB (PAGE UP /
@@ -108,7 +118,7 @@ enum class QuickMenuPress
     close_game,
     save,         // save to `slot`
     load,         // load `slot`
-    dvr,          // GAME DVR: the rewind DVR (a window widget: it replaces QUICK MENU)
+    dvr,          // GAME DVR: the rewind DVR (a window widget: its ways out go to the game)
     undo_save,    // UNDO SAVE: `slot` back as before its last save
     undo_load,    // UNDO LOAD: the game back as before the last state load
     image_settings,   // PICTURE: the IMAGE SETTINGS window, at PICTURE's scope
@@ -116,7 +126,9 @@ enum class QuickMenuPress
     pair_code,    // REMOTE PLAY > PAIRING: GENERATE PAIRING CODE
     pair_device,  // ... PAIR A DEVICE
     invite,       // REMOTE PLAY > INVITE opened
-    screen_manager,   // PICTURE > SCREEN LAYOUT: SCREEN MANAGER (over the menu)
+    screen_manager,   // PICTURE > SCREEN LAYOUT: SCREEN MANAGER (over the menu), writing at SCOPE
+    port_manager,     // GAME's widgets: PORT MANAGER, as its hotkey (over the menu)
+    screen_manager_widget,   // ... SCREEN MANAGER, as its hotkey (over the menu)
 };
 
 // The tabs (option B): each a glyph down the panel's left edge.
@@ -268,6 +280,7 @@ struct QuickMenuState
     bool                undo_load = false;     // a state load can be undone (UNDO LOAD)
     bool                views = false;         // the game's views are laid out: PICTURE has SCREEN LAYOUT
     bool                views_apart = false;   // ...two or more side by side (not PRIMARY): SCREEN GAP too
+    bool                ports = false;         // the core has ports to show: GAME has PORT MANAGER
     uint32_t            latest = QUICK_MENU_SLOTS;   // the slot saved last (QUICK_MENU_SLOTS: none)
     char                labels[QUICK_MENU_SLOTS][QUICK_MENU_LABEL_MAX] = {};   // "3 · 00:30" (today), "1 · 11-24", "2"
     char                numbers[QUICK_MENU_SLOTS][4] = {};   // "3": SAVE STATES' row

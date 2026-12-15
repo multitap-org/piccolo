@@ -631,6 +631,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     // PICTURE's SCREEN LAYOUT and SCREEN GAP: only while the game's views are laid out.
     view->quick.views = app_views_relevant(app);
     view->quick.views_apart = view->quick.views && piccolo_settings_screen_layout(&app->settings) != ScreenLayoutMode::primary;
+    view->quick.ports = app->input_state.ports_widget.port_count > 0;   // as PORT MANAGER's hotkey
     params_window_state(app, &view->params);
     params_window_update(&app->modes.params, &view->params, &app->settings);
     quick_remote_view(app, view);
@@ -1047,6 +1048,13 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         break;
     case QuickMenuPress::screen_manager:
         app_views_open_manager_at(app, app->modes.quick_menu.shader_scope);
+        break;
+    // GAME's in-game widgets: the same ways in as their hotkeys (over QUICK MENU).
+    case QuickMenuPress::port_manager:
+        app_toggle_widget(app, UiLayer::ports);   // (QUICK MENU is on top: it opens)
+        break;
+    case QuickMenuPress::screen_manager_widget:
+        app_views_screen_manager(app);
         break;
     case QuickMenuPress::pair_code:
     case QuickMenuPress::pair_device:
