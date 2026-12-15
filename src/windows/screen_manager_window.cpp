@@ -81,7 +81,7 @@ static void draw_mini(const ScreenManagerWindowState* state, ScreenLayoutMode mo
             continue;
         }
         draw->AddRectFilled(a, b, retro_ui_color_imgui(i == result.primary ? palette->highlight : palette->field_face));
-        char name[4] = {};
+        char name[12] = {};   // room for any uint32_t, so -Wformat-truncation stays quiet
         if (state->ds && state->view_count == 2)
         {
             std::snprintf(name, sizeof(name), "%s", i == 0 ? "T" : "B");
