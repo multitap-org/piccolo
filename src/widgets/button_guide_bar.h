@@ -20,8 +20,9 @@ struct ButtonGuideBarState
     ButtonGuidePlace    place = ButtonGuidePlace::window;
     ButtonGuideFacts    facts;
     bool                play = false;    // nothing pressed for a while: PRESS ENTER OR START TO PLAY, in the items' place
+    bool                resume = false;  // ...over a game, on the menu bar: PRESS ESC OR HOLD B TO RESUME instead (button_guide_hint)
     char                play_keyboard[BUTTON_GUIDE_NAME_MAX] = {};   // the keyboard's and the gamepad's START ("": not there)
-    char                play_gamepad[BUTTON_GUIDE_NAME_MAX] = {};
+    char                play_gamepad[BUTTON_GUIDE_NAME_MAX] = {};    // (resume: the keyboard's menu key, the gamepad's back)
     float               held = 0.0f;   // BACK held: how much of the hold is done (0..1), 0: not held
     float               remap_held = 0.0f;   // ...REMAP's button held (PORT MANAGER's START), its own ring
     bool                retropad = false;   // the pad has no layout: RetroPad letters, and "(RetroPad layout)" at the end

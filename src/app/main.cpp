@@ -43,6 +43,7 @@
 #include "app_storage.h"
 #include "app_ui.h"
 #include "app_ui_modes.h"
+#include "app_views.h"
 #include "bundled_files.h"
 #include "continue_card.h"
 #include "core_config_editors.h"
@@ -182,9 +183,11 @@ static bool app_frame(App* app)
         app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
         app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
         app->menus.built_panel_differs != app->window.panel_differs ||
-        app->menus.built_experimental != settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES))
+        app->menus.built_experimental != settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES) ||
+        app->menus.built_menu_pauses != menu_pauses_game(app) ||
+        app->menus.built_ports != (app->input_state.ports_widget.port_count > 0) || app->menus.built_views != app_views_relevant(app))
     {
-        build_menus(app);   // GAME > PAUSE / RESUME, what shows with a game
+        build_menus(app);   // GAME > PAUSE / RESUME, what shows with a game, TOOLS' widgets
     }
     app->session.timing.mode = piccolo_settings_timing(&app->settings);
     if (app->remote.headless.on)
@@ -878,7 +881,7 @@ static bool app_startup(App* app, const AppOptions* options)
         const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
                                "quick_menu_touch", "quick_menu_tabs", "quick_menu_picture", "pair_code", "settings_error", "safe_start",
                                "shader_check", "map_waiting", "map_role", "map_taken", "map_question", "load_game",
-                               "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "load_game_locked", "choose_folder", "choose_folder_places", "dvr_replace",
+                               "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "load_game_locked", "start_core", "choose_folder", "choose_folder_places", "dvr_replace",
                                "image_settings", "image_settings_off", "shader_params", "loading"};
         const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
                                          DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
@@ -887,7 +890,7 @@ static bool app_startup(App* app, const AppOptions* options)
                                          DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_role, DebugPreview::map_taken,
                                          DebugPreview::map_question, DebugPreview::load_game,
                                          DebugPreview::load_game_long, DebugPreview::load_game_cores, DebugPreview::load_game_archive,
-                                         DebugPreview::load_game_standalone, DebugPreview::load_game_locked,
+                                         DebugPreview::load_game_standalone, DebugPreview::load_game_locked, DebugPreview::start_core,
                                          DebugPreview::choose_folder,
                                          DebugPreview::choose_folder_places, DebugPreview::dvr_replace,
                                          DebugPreview::image_settings, DebugPreview::image_settings_off, DebugPreview::shader_params,
@@ -902,7 +905,7 @@ static bool app_startup(App* app, const AppOptions* options)
             }
         }
         // "guide_xbox"...: SETTINGS with the button guide as that controller's.
-        const char* guides[] = {"guide_xbox", "guide_playstation", "guide_nintendo", "guide_nes", "guide_keyboard", "guide_mouse", "guide_play"};
+        const char* guides[] = {"guide_xbox", "guide_playstation", "guide_nintendo", "guide_nes", "guide_keyboard", "guide_mouse", "guide_play", "guide_resume"};
         for (uint32_t i = 0; i < sizeof(guides) / sizeof(guides[0]); i++)
         {
             if (SDL_strcasecmp(guides[i], debug_preview) == 0)

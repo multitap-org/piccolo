@@ -781,6 +781,7 @@ static void show_load(DebugPreviews* previews, DebugPreview which)
     add_core(catalog, "Mr.Boom", "5.2", "mrboom", true);
     add_core(catalog, "FinalBurn Neo", "v1.0.0.03", "zip|7z", false);
     add_core(catalog, "piccobots", "0.3", "bots", true);
+    add_core(catalog, "DOSBox-pure", "0.9.9", "zip|dosz|exe|com|bat", true);   // starts alone and loads games
     FilePicker* picker = &previews->load;
     *picker = FilePicker{};
     file_picker_on_page(picker);
@@ -836,6 +837,14 @@ static void show_load(DebugPreviews* previews, DebugPreview which)
     {
         picker->page = FilePickerPage::standalone;
         picker->cores = {3, 4, 6};
+    }
+    else if (which == DebugPreview::start_core)
+    {
+        // The desktop's window, not a page: the cores that start alone, the first selected.
+        picker->on_page = false;
+        picker->mode = FilePickerMode::start_core;
+        picker->cores = {3, 4, 6, 7};
+        picker->core_index = 3;
     }
     else if (which == DebugPreview::load_game_locked)
     {

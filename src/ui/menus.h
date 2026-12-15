@@ -2,20 +2,24 @@
 
 // What piccolo's menus contain: menus, their items and the action each item
 // triggers. Only data; retro_ui.h draws it. What runs decides what shows
-// (testing round 1, Andrés 2026-11-25):
+// (testing round 1, Andrés 2026-11-25; the order of the desktop round, 2026-12-15):
 //
-//   GAME, no game     LOAD GAME, CLOSE GAME (greyed), QUIT
-//   GAME, a game      LOAD GAME, CLOSE GAME, ---, PAUSE / RESUME, QUICK SAVE,
-//                     QUICK LOAD, UNDO SAVE STATE, UNDO LOAD STATE (greyed with
-//                     nothing to undo), TAKE SCREENSHOT, SOFT RESET, HARD RESET,
-//                     CORE CONFIGURATION, QUIT
+//   GAME, no game     LOAD GAME, START CORE (the desktop), CLOSE GAME (greyed),
+//                     ---, QUIT
+//   GAME, a game      LOAD GAME, START CORE, CLOSE GAME, ---, PAUSE / RESUME,
+//                     QUICK SAVE, QUICK LOAD, UNDO SAVE STATE, UNDO LOAD STATE
+//                     (greyed with nothing to undo), TAKE SCREENSHOT, RESET,
+//                     RELOAD, CORE SETTINGS, ---, QUIT
 //   SETTINGS          GENERAL, INTERFACE, VIDEO (a menu of its own: PICTURE,
 //                     DISPLAY where it exists, SYNC), SOUND, NETWORK, INPUT: a
 //                     window each
-//   TOOLS             GAME DVR (greyed without a game), CORE MANAGER, CORE
-//                     OPTIONS MANAGER, ---, the network tools
+//   TOOLS             PORT MANAGER, SCREEN MANAGER, GAME DVR (the game's
+//                     widgets, greyed when they don't apply: the QUICK MENU's
+//                     rules), ---, CORE MANAGER, CORE SETTINGS MANAGER, FILE
+//                     MANAGER, ---, PAIR A DEVICE, REMOTE PLAY
 //   MISC              DEBUG, ABOUT
 //
+// A --- is a line between items.
 // RECENT (app_menus.cpp builds it: the games, then CLEAR ALL) comes first.
 
 #include <cstdint>
@@ -27,9 +31,10 @@ enum class MenuAction
     none,
     pause,         // GAME > PAUSE / RESUME (the USER pause): back to the game, everything else closed
     load_game,
+    start_core,    // GAME > START CORE (the desktop): STANDALONE CORES, a core started without a game
     close_game,    // GAME > CLOSE GAME (also QUICK MENU's)
-    reset,         // GAME > SOFT RESET: the core's own reset
-    hard_reset,    // GAME > HARD RESET: the core and the game loaded again
+    reset,         // GAME > RESET: the core's own reset
+    hard_reset,    // GAME > RELOAD: the core and the game loaded again
     quick_save,    // GAME > QUICK SAVE: the quick slot (QUICK MENU's too)
     quick_load,    // GAME > QUICK LOAD
     save_state,    // the selected slot (the save / load hotkeys, a remote device's)
@@ -51,13 +56,15 @@ enum class MenuAction
     clear_recents, // RECENT > CLEAR ALL
     show_recents,  // RECENT > SHOW RECENTS (the desktop: the CONTINUE card)
     game_dvr,      // TOOLS > GAME DVR (the rewind DVR; also QUICK MENU's)
-    options_manager,   // TOOLS > CORE OPTIONS MANAGER (stored core options)
+    port_manager,  // TOOLS > PORT MANAGER (as its hotkey; also QUICK MENU's)
+    screen_manager,    // TOOLS > SCREEN MANAGER (as its hotkey; also QUICK MENU's)
+    options_manager,   // TOOLS > CORE SETTINGS MANAGER (stored core options)
     cores,         // TOOLS > CORE MANAGER (the core downloader)
     share,         // TOOLS > FILE TRANSFER (files with another piccolo)
-    pair,          // TOOLS > PAIR... (both ways: with a host, with a client)
+    pair,          // TOOLS > PAIR A DEVICE... (both ways: with a host, with a client)
     guests,        // TOOLS > REMOTE PLAY (a guest link for the running game)
     network,       // CONFIG > NETWORK (listener, pairing, paired devices)
-    core_config,   // GAME > CORE CONFIGURATION (the running core's options, controls, shader)
+    core_config,   // GAME > CORE SETTINGS (the running core's options, controls, shader)
     submenu,       // not an action: opens a menu (menus_item_submenu)
     separator,     // not an action: a line between items (its label isn't shown)
 };
@@ -71,6 +78,9 @@ enum class MenuShown
     with_display,        // listed only where piccolo has DISPLAY settings (platform.h)
     with_core_manager,   // listed only where the platform has a CORE MANAGER (platform.h)
     experimental,        // listed only with MENU > DEBUG > EXPERIMENTAL FEATURES on; greyed while no game runs
+    desktop,             // listed only on the desktop (not the phone's ☰, a console's or a TV's menu)
+    greyed_no_ports,     // greyed out while the core has no ports to show (PORT MANAGER's hotkey refuses then too)
+    greyed_no_views,     // greyed out unless the game's views are laid out (SCREEN MANAGER's hotkey refuses then too)
 };
 
 int32_t     menus_count();       // on the bar: the first ones

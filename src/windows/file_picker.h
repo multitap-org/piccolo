@@ -11,11 +11,14 @@
 //   | | ...                           | | Nintendo - .. | |
 //   | +-------------------------------+ +---------------+ |
 //   | /home/user/Downloads/...                             |
-//   | [x] SHOW ALL FILES        [START WITHOUT GAME] [LOAD] |
+//   | [x] SHOW ALL FILES                   [BROWSE] [LOAD] |
 //   +-------------------------------------------------------+
 //
 // The core is picked first; the file list shows only what that core says it
-// can load (its own extension list, from the core catalog). FILTER narrows
+// can load (its own extension list, from the core catalog). Only cores that
+// load games are offered (load_game_rules.h): a standalone core starts from
+// GAME > START CORE, and one that does both (DOSBox) is here only to load a
+// game (Andrés, 2026-12-15). FILTER narrows
 // both lists to the names with its text in them. A phone held upright has
 // the folders above the files (a fifth of the room) instead of beside them. Double-click a
 // file or press LOAD to start it; click a folder to open it.
@@ -36,6 +39,10 @@
 // folders): CHOOSE FOLDER, no core, only folders (archives aren't folders
 // here), and USE THIS FOLDER picks the folder shown. On a phone or a console
 // it's a page too, with LOAD GAME's rows.
+//
+// GAME > START CORE (the desktop, file_picker_open_start_core) is the same
+// window, simpler: STANDALONE CORES, the cores that start without a game, in
+// a list, and START. (On a phone or a console LOAD GAME's page has that list.)
 //
 // It also picks a shader preset (FilePickerMode::shader_preset, from
 // SETTINGS > SHADER > CHOOSE): no core row, only presets (.slangp, or .glpreset on OpenGL ES), no archives
@@ -68,6 +75,7 @@ enum class FilePickerMode
     game,            // LOAD GAME: a core and a file
     folder,          // CHOOSE FOLDER: a folder
     shader_preset,   // a preset for the SHADER setting (shader_extension)
+    start_core,      // START CORE: a core started without a game (STANDALONE CORES)
 };
 
 // On a page: what it shows (load_game_page.h). CHOOSE FOLDER has only the first two.
@@ -125,7 +133,7 @@ struct FilePicker
     bool                 on_page = false;
     FilePickerPage       page = FilePickerPage::files;
     bool                 page_opened = false;    // a list just came up: its first row takes the focus
-    std::vector<int32_t> cores;                  // cores / standalone: what's listed (indices into the catalog)
+    std::vector<int32_t> cores;                  // cores / standalone / START CORE: what's listed (indices into the catalog)
     bool                 browse_offered = false; // cores: BROWSE ARCHIVE first (an archive with several games)
     std::string          core_file;              // cores: the file, under `directory` ("a.zip#Game.gb")
     float                page_scroll = 0.0f;     // retro pixels
@@ -174,6 +182,9 @@ bool file_picker_back(FilePicker* picker);
 // the first game folder that does, else the home folder).
 void file_picker_open_folder(FilePicker* picker, const char* directory, const std::vector<std::string>* game_folders);
 
+// Opens START CORE: STANDALONE CORES, none selected yet.
+void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog);
+
 // Opens the window to pick a shader preset, in `directory` (if it doesn't
 // exist: the home folder).
 // `extension`: the presets this GPU path takes (".slangp" on Vulkan, ".glpreset" on OpenGL ES).
@@ -195,7 +206,6 @@ struct FilePickerState
     char        core_preview[LIBRETRO_INFO_TEXT_MAX * 2 + 8] = {};   // the chosen core, its version
     const char* folder_preview = "";         // FOLDER's text (a game folder, HOME or where we are)
     char        folder_text[LIBRETRO_PATH_MAX] = {};   // ...where we are, as shown (an archive's '#' as a '/')
-    bool        no_game = false;             // the core starts without a game: START WITHOUT GAME shows
     bool        standalone = false;          // some core starts alone: STANDALONE CORES shows (on_page)
     bool        selected_archive = false;    // the selected file is an archive (BROWSE)
     char        where[LIBRETRO_PATH_MAX + 300] = {};   // the line under the lists
@@ -213,7 +223,7 @@ enum class FilePickerPress
     show_all,      // SHOW ALL FILES changed
     load,          // LOAD, or a double click on a file
     browse,        // BROWSE: the selected archive as a folder
-    start_alone,   // START WITHOUT GAME
+    start_alone,   // START CORE's START: the selected core without a game
     places,        // FOLDER's list (on_page)
     standalone,    // STANDALONE CORES' list (on_page)
     page_back,     // out of a list (on_page)

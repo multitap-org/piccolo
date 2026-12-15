@@ -662,6 +662,32 @@ static void guide_play_names(const App* app, bool keyboard, int32_t gamepad, But
     }
 }
 
+// PRESS ESC OR HOLD B TO RESUME's names: the keyboard's menu key (no
+// modifier on the menu bar), the gamepad's back (held there, it goes to the game).
+static void guide_resume_names(const App* app, bool keyboard, int32_t gamepad, ButtonGuideBarState* state)
+{
+    int32_t keys = keyboard ? keyboard_controller(app) : -1;
+    if (keyboard)
+    {
+        if (keys >= 0)
+        {
+            guide_name(app, static_cast<uint32_t>(keys), InputAction::hotkey_menu, true, state->play_keyboard);
+        }
+        if (state->play_keyboard[0] == '\0')
+        {
+            std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "ESC");
+        }
+    }
+    if (gamepad >= 0)
+    {
+        guide_name(app, static_cast<uint32_t>(gamepad), InputAction::ui_back, false, state->play_gamepad);
+        if (state->play_gamepad[0] == '\0')
+        {
+            std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "B");
+        }
+    }
+}
+
 // What counts as input for the line: anything but the sticks' noise.
 static bool is_input(const SDL_Event* event)
 {
@@ -798,11 +824,19 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         pad = shown_pad;   // a pad that drives the menus counts too, whatever it looks like
     }
-    state->play = button_guide_play(SDL_GetTicks(), app->input_state.last_input_ms, game_running(app), keyboard_there || pad >= 0,
-                                    !app->input_state.someone_joined);
-    if (state->play)
+    ButtonGuideHint hint = button_guide_hint(SDL_GetTicks(), app->input_state.last_input_ms, game_running(app),
+                                             top == UiLayer::main_menu, keyboard_there || pad >= 0, !app->input_state.someone_joined);
+    state->play = hint != ButtonGuideHint::none;
+    state->resume = hint == ButtonGuideHint::resume;
+    state->play_keyboard[0] = '\0';
+    state->play_gamepad[0] = '\0';
+    if (hint == ButtonGuideHint::play)
     {
         guide_play_names(app, keyboard_there, pad, state);
+    }
+    else if (hint == ButtonGuideHint::resume)
+    {
+        guide_resume_names(app, keyboard_there, pad, state);
     }
     debug_guide_preview(app, state);
     if (!state->shown)

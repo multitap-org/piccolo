@@ -360,8 +360,9 @@ static void draw_choices(const TouchUi* ui, FilePicker* picker, const FilePicker
         picker->focus_filter = false;   // ALTERNATE: the focus on FILTER, not typing yet
         touch_ui_focus_next_quiet();
     }
-    touch_ui_field(ui, "##filter", x, y, width, height, piccolo_text(strings, Str::picker_filter),
-                   piccolo_text(strings, Str::picker_filter_hint), picker->filter, sizeof(picker->filter));
+    // No hint inside it (Andrés, 2026-12-15): FILTER's label says what it is.
+    touch_ui_field(ui, "##filter", x, y, width, height, piccolo_text(strings, Str::picker_filter), "", picker->filter,
+                   sizeof(picker->filter));
     // LOAD GAME says the place we started in; CHOOSE FOLDER the folder that would be used.
     std::string where = choosing_folder(picker) ? path_in_row(ui, picker->directory, width, true) : std::string(state->folder_preview);
     TouchRow folder;

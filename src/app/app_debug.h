@@ -23,6 +23,7 @@ enum class ButtonGuidePreview
     keyboard,
     mouse,
     play,   // nothing pressed for a while
+    resume, // ...over a game, on the menu bar
     count,
 };
 

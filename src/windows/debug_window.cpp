@@ -271,6 +271,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "... its cores", DebugPreview::load_game_cores, true);
     preview_button(action, "... an archive's", DebugPreview::load_game_archive, true);
     preview_button(action, "... STANDALONE CORES", DebugPreview::load_game_standalone, true);
+    preview_button(action, "START CORE (the desktop)", DebugPreview::start_core, true);
     preview_button(action, "CHOOSE FOLDER", DebugPreview::choose_folder, false);
     preview_button(action, "... its places", DebugPreview::choose_folder_places, true);
     preview_button(action, "IMAGE SETTINGS", DebugPreview::image_settings, false);
@@ -280,7 +281,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->cores_open);
     preview_button(action, "CORE MANAGER, unusable cores", DebugPreview::cores_unusable, true);
     retro_ui_end_disabled();
-    preview_button(action, "OPTIONS MANAGER: RESET ALL?", DebugPreview::core_options_reset_all, false);
+    preview_button(action, "CORE SETTINGS MANAGER: RESET ALL?", DebugPreview::core_options_reset_all, false);
     preview_button(action, "NETWORK: FORGET THIS DEVICE?", DebugPreview::net_forget, true);
     retro_ui_text("FILE MANAGER");
     retro_ui_begin_disabled(state->file_manager_open);

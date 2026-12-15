@@ -5,12 +5,19 @@
 #include "content_archive.h"
 #include "libretro_host.h"
 
+bool load_game_loads_games(const LibretroCoreInfo* info)
+{
+    // (An empty extension list accepts any file: a standalone core's would
+    // claim every one.)
+    return info->usable && !(info->supports_no_game && info->extensions[0] == '\0');
+}
+
 bool load_game_opens(const CoreCatalog* catalog, const char* name)
 {
     for (int32_t i = 0; i < catalog->count; i++)
     {
         const LibretroCoreInfo* info = &catalog->entries[i].info;
-        if (info->usable && libretro_core_info_accepts(info, name))
+        if (load_game_loads_games(info) && libretro_core_info_accepts(info, name))
         {
             return true;
         }
@@ -25,7 +32,7 @@ void load_game_cores_for(const CoreCatalog* catalog, const char* name, std::vect
     for (int32_t i = 0; i < catalog->count; i++)
     {
         const LibretroCoreInfo* info = &catalog->entries[i].info;
-        if (info->usable && (!any || libretro_core_info_accepts(info, name)))
+        if (load_game_loads_games(info) && (!any || libretro_core_info_accepts(info, name)))
         {
             cores->push_back(i);
         }
@@ -38,7 +45,7 @@ void load_game_archive_cores(const CoreCatalog* catalog, const char* name, std::
     for (int32_t i = 0; i < catalog->count; i++)
     {
         const LibretroCoreInfo* info = &catalog->entries[i].info;
-        if (info->usable && content_archive_core_takes_whole(info, name))
+        if (load_game_loads_games(info) && content_archive_core_takes_whole(info, name))
         {
             cores->push_back(i);
         }
@@ -70,7 +77,7 @@ int32_t load_game_archive_files(const CoreCatalog* catalog, const std::vector<Ar
         bool opens = false;
         for (int32_t i = 0; i < catalog->count && !opens; i++)
         {
-            opens = catalog->entries[i].info.usable && content_archive_loadable(&catalog->entries[i].info, &one, &name) == 1;
+            opens = load_game_loads_games(&catalog->entries[i].info) && content_archive_loadable(&catalog->entries[i].info, &one, &name) == 1;
         }
         if (opens)
         {

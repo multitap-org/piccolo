@@ -18,11 +18,13 @@ struct Menu
     int32_t         item_count;
 };
 
+// The game first, a line, the running core's, a line, QUIT (Andrés, 2026-12-15).
 static const MenuItem GAME_ITEMS[] = {
     { Str::menu_load_game,   MenuAction::load_game,   MenuShown::always },
+    { Str::menu_start_core,  MenuAction::start_core,  MenuShown::desktop },
     { Str::menu_close_game,  MenuAction::close_game,  MenuShown::greyed_no_game },
-    { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
-    { Str::menu_pause,       MenuAction::pause,       MenuShown::with_game },   // reads RESUME while the player paused (app_menus)
+    { Str::menu_game,        MenuAction::separator,   MenuShown::always },
+    { Str::menu_pause,       MenuAction::pause,       MenuShown::with_game },   // reads RESUME while paused (app_menus)
     { Str::menu_quick_save,  MenuAction::quick_save,  MenuShown::with_game },
     { Str::menu_quick_load,  MenuAction::quick_load,  MenuShown::with_game },
     { Str::menu_undo_save_state, MenuAction::undo_save_state, MenuShown::with_game },   // greyed with nothing to undo (app_menus)
@@ -31,6 +33,7 @@ static const MenuItem GAME_ITEMS[] = {
     { Str::menu_reset,       MenuAction::reset,       MenuShown::with_game },
     { Str::menu_hard_reset,  MenuAction::hard_reset,  MenuShown::with_game },
     { Str::menu_core_config, MenuAction::core_config, MenuShown::with_game },
+    { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
     { Str::menu_quit,        MenuAction::quit,        MenuShown::always },
 };
 
@@ -50,16 +53,21 @@ static const MenuItem VIDEO_ITEMS[] = {
     { Str::menu_sync,    MenuAction::sync,    MenuShown::always },
 };
 
-// Tools: the game's DVR, the core tools, then the network tools. Where there
-// is no CORE MANAGER (platform.h) its item is not listed.
+// Tools (Andrés, 2026-12-15): the game's widgets (greyed when they don't
+// apply, as the QUICK MENU hides them), the core and file tools, the
+// network tools. Where there is no CORE MANAGER (platform.h) its item is not
+// listed.
 static const MenuItem TOOLS_ITEMS[] = {
+    { Str::menu_port_manager,    MenuAction::port_manager,    MenuShown::greyed_no_ports },
+    { Str::menu_screen_manager,  MenuAction::screen_manager,  MenuShown::greyed_no_views },
     { Str::menu_game_dvr,        MenuAction::game_dvr,        MenuShown::greyed_no_game },
+    { Str::menu_tools,           MenuAction::separator,       MenuShown::always },
     { Str::menu_cores,           MenuAction::cores,           MenuShown::with_core_manager },
     { Str::menu_options_manager, MenuAction::options_manager, MenuShown::always },
+    { Str::menu_share,           MenuAction::share,           MenuShown::always },
     { Str::menu_tools,           MenuAction::separator,       MenuShown::always },
     { Str::menu_pair,            MenuAction::pair,            MenuShown::always },
     { Str::menu_guests,          MenuAction::guests,          MenuShown::always },
-    { Str::menu_share,           MenuAction::share,           MenuShown::always },
 };
 
 static const MenuItem MISC_ITEMS[] = {
@@ -124,9 +132,10 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::none:       return "NONE";
         case MenuAction::pause:      return "PAUSE";
         case MenuAction::load_game:  return "LOAD GAME";
+        case MenuAction::start_core: return "START CORE";
         case MenuAction::close_game: return "CLOSE GAME";
-        case MenuAction::reset:      return "SOFT RESET";
-        case MenuAction::hard_reset: return "HARD RESET";
+        case MenuAction::reset:      return "RESET";
+        case MenuAction::hard_reset: return "RELOAD";
         case MenuAction::quick_save: return "QUICK SAVE";
         case MenuAction::quick_load: return "QUICK LOAD";
         case MenuAction::save_state: return "SAVE STATE";
@@ -148,11 +157,13 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::clear_recents: return "CLEAR ALL";
         case MenuAction::show_recents: return "SHOW RECENTS";
         case MenuAction::game_dvr:     return "GAME DVR";
-        case MenuAction::options_manager: return "CORE OPTIONS MANAGER";
-        case MenuAction::core_config: return "CORE CONFIGURATION";
+        case MenuAction::port_manager: return "PORT MANAGER";
+        case MenuAction::screen_manager: return "SCREEN MANAGER";
+        case MenuAction::options_manager: return "CORE SETTINGS MANAGER";
+        case MenuAction::core_config: return "CORE SETTINGS";
         case MenuAction::cores:      return "CORE MANAGER";
         case MenuAction::share:      return "FILE MANAGER";
-        case MenuAction::pair:       return "PAIR";
+        case MenuAction::pair:       return "PAIR A DEVICE";
         case MenuAction::guests:     return "REMOTE PLAY";
         case MenuAction::network:    return "NETWORK";
         case MenuAction::separator:    return "SEPARATOR";

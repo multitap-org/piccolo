@@ -15,14 +15,19 @@
 #include "archive.h"
 #include "core_catalog.h"
 
-// Some usable core opens a file with this name.
+// A core LOAD GAME offers: usable, and not a standalone one (it starts
+// without a game and names no file it loads: GAME > START CORE starts it).
+// One that does both (DOSBox) loads games here (Andrés, 2026-12-15).
+bool load_game_loads_games(const LibretroCoreInfo* info);
+// Some core that loads games opens a file with this name.
 bool load_game_opens(const CoreCatalog* catalog, const char* name);
-// The usable cores that do (indices into the catalog, in its order); every
-// usable core when none does (SHOW ALL FILES lists such files).
+// The cores that load games and open it (indices into the catalog, in its
+// order); every core that loads games when none does (SHOW ALL FILES lists such files).
 void load_game_cores_for(const CoreCatalog* catalog, const char* name, std::vector<int32_t>* cores);
-// The usable cores that take an archive with this name whole (arcade).
+// The cores that load games and take an archive with this name whole (arcade).
 void load_game_archive_cores(const CoreCatalog* catalog, const char* name, std::vector<int32_t>* cores);
-// The usable cores that start without a game.
+// The usable cores that start without a game (STANDALONE CORES, START CORE;
+// DOSBox too).
 void load_game_standalone(const CoreCatalog* catalog, std::vector<int32_t>* cores);
 // `path` with its start cut ("...OS/GAMES") so that it fits in `room`, whole when
 // it does: the folder's own name is always read. `measure(user, text)` is its width.

@@ -258,12 +258,19 @@ static void draw_play(const ButtonGuideBarState* state, float left, float right,
     bool keyboard = state->play_keyboard[0] != '\0';
     bool gamepad = state->play_gamepad[0] != '\0';
     bool fits = false;
+    // RESUME: the keyboard's key is pressed, the gamepad's back held (as the line's GAME).
+    Str both = state->resume ? Str::guide_resume_both : Str::guide_play_both;
     if (keyboard && gamepad)
     {
-        std::snprintf(text, sizeof(text), piccolo_text(state->strings, Str::guide_play_both), state->play_keyboard, state->play_gamepad);
+        std::snprintf(text, sizeof(text), piccolo_text(state->strings, both), state->play_keyboard, state->play_gamepad);
         fits = text_width(text, block) + 2.0f * SIDE_GAP <= right - left;
     }
-    if (!fits)
+    if (!fits && state->resume)
+    {
+        std::snprintf(text, sizeof(text), piccolo_text(state->strings, gamepad ? Str::guide_resume_hold : Str::guide_resume),
+                      gamepad ? state->play_gamepad : state->play_keyboard);
+    }
+    else if (!fits)
     {
         std::snprintf(text, sizeof(text), piccolo_text(state->strings, Str::guide_play), gamepad ? state->play_gamepad : state->play_keyboard);
     }

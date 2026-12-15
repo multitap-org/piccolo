@@ -86,6 +86,7 @@ enum class DebugPreview
     load_game_archive,         // ... an archive with several games: BROWSE ARCHIVE and the cores that take archives
     load_game_standalone,      // ... STANDALONE CORES
     load_game_locked,          // ... the link cable's START A DIFFERENT GAME: CORE read-only, titled for GBA 2
+    start_core,                // GAME > START CORE (the desktop's window): STANDALONE CORES
     choose_folder,             // CHOOSE FOLDER on a page
     choose_folder_places,      // ... FOLDER's list
     image_settings,            // IMAGE SETTINGS, no game

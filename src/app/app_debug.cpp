@@ -51,17 +51,19 @@ void debug_guide_preview(const App* app, ButtonGuideBarState* state)
         {"ENTER", "ESC", "PG UP", "PG DN"},
         {"", "", "", ""},   // the mouse
         {"A", "B", "LB", "RB"},   // PRESS ENTER OR START TO PLAY
+        {"A", "B", "LB", "RB"},   // PRESS ESC OR HOLD B TO RESUME
     };
     ButtonGuidePreview preview = app->debug.guide_preview;
     if (preview == ButtonGuidePreview::none)
     {
         return;
     }
-    state->play = preview == ButtonGuidePreview::play;
+    state->play = preview == ButtonGuidePreview::play || preview == ButtonGuidePreview::resume;
+    state->resume = preview == ButtonGuidePreview::resume;
     if (state->play)
     {
-        std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "ENTER");
-        std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "START");
+        std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "%s", state->resume ? "ESC" : "ENTER");
+        std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "%s", state->resume ? "B" : "START");
     }
     const char* const* names = NAMES[static_cast<uint32_t>(preview)];
     state->driver = preview == ButtonGuidePreview::mouse      ? ButtonGuideDriver::mouse

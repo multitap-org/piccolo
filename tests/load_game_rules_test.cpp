@@ -1,4 +1,5 @@
-// LOAD GAME with the core asked after: the cores for a file, an archive's files, the standalone cores.
+// LOAD GAME with the core asked after: the cores for a file, an archive's files, the standalone cores
+// (START CORE's), which cores LOAD GAME offers.
 
 #include <cstdio>
 #include <cstring>
@@ -75,6 +76,17 @@ int main()
     add(&catalog, "FinalBurn Neo", "zip|7z", true, false);
     load_game_archive_cores(&catalog, "compo.zip", &cores);
     check(cores.size() == 1 && cores[0] == 5, "the cores that take archives");
+
+    // A standalone core (no game, no extensions: it would accept any file)
+    // isn't LOAD GAME's; one that does both (Piccobots, DOSBox) is.
+    add(&catalog, "2048", "", true, true);
+    check(!load_game_loads_games(&catalog.entries[6].info), "a standalone core loads no games");
+    check(load_game_loads_games(&catalog.entries[4].info), "a core that also starts alone loads games");
+    check(!load_game_opens(&catalog, "notes.txt"), "a standalone core doesn't open every file");
+    load_game_cores_for(&catalog, "notes.txt", &cores);
+    check(cores.size() == 5 && cores[3] == 4 && cores[4] == 5, "SHOW ALL FILES: every core that loads games, no standalone one");
+    load_game_standalone(&catalog, &cores);
+    check(cores.size() == 2 && cores[0] == 4 && cores[1] == 6, "STANDALONE CORES: both kinds");
 
     check(load_game_path_end("/roms/snes", 10.0f, letters, nullptr) == "/roms/snes", "a path that fits: whole");
     check(load_game_path_end("/storage/piccolo/games", 12.0f, letters, nullptr) == "...olo/games", "a long one loses its start");

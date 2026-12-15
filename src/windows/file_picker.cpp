@@ -188,14 +188,14 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
         go_to_first_game_folder(picker);
     }
 
-    // The given core if it's in the catalog, else the first usable one that
-    // needs content (the catalog lists usable cores first).
+    // The given core if it's in the catalog and loads games, else the first
+    // usable one that does (the catalog lists usable cores first).
     picker->core_index = -1;
     for (int32_t i = 0; i < catalog->count; i++)
     {
         char path[LIBRETRO_PATH_MAX] = {};
         if (core_path != nullptr && core_catalog_path(catalog, &catalog->entries[i], path, sizeof(path)) &&
-            std::strcmp(path, core_path) == 0 && catalog->entries[i].info.usable)
+            std::strcmp(path, core_path) == 0 && load_game_loads_games(&catalog->entries[i].info))
         {
             picker->core_index = i;
             return;
@@ -203,11 +203,22 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
     }
     for (int32_t i = 0; i < catalog->count && picker->core_index < 0; i++)
     {
-        if (catalog->entries[i].info.usable)
+        if (load_game_loads_games(&catalog->entries[i].info))
         {
             picker->core_index = i;
         }
     }
+}
+
+void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog)
+{
+    picker->open = true;
+    picker->mode = FilePickerMode::start_core;
+    picker->on_page = false;
+    picker->core_locked = false;
+    picker->title.clear();
+    load_game_standalone(catalog, &picker->cores);
+    picker->core_index = -1;   // none selected: the first tap selects (a tap on the one selected starts it)
 }
 
 bool file_picker_lock_core(FilePicker* picker, const CoreCatalog* catalog, const char* core_path, const char* title)
@@ -252,6 +263,10 @@ void file_picker_on_page(FilePicker* picker)
 // folder (Andrés, 2026-12-04); a page's other pages go back to its files.
 bool file_picker_has_back(const FilePicker* picker)
 {
+    if (picker->mode == FilePickerMode::start_core)
+    {
+        return false;   // no folders: back closes it
+    }
     if (picker->on_page && picker->page != FilePickerPage::files)
     {
         return true;
@@ -576,11 +591,15 @@ static bool folder_holds(const std::string* folder, const char* directory)
 // folder, the core or "show all" changed.
 bool file_picker_shows_filter(const FilePicker* picker)
 {
-    return picker->open && (!picker->on_page || picker->page == FilePickerPage::files);
+    return picker->open && picker->mode != FilePickerMode::start_core && (!picker->on_page || picker->page == FilePickerPage::files);
 }
 
 void file_picker_update(FilePicker* picker, const CoreCatalog* catalog)
 {
+    if (picker->mode == FilePickerMode::start_core)
+    {
+        return;   // no folder to list
+    }
     if (picker->open && picker->listing_stale)
     {
         list_folder(picker, catalog);
@@ -755,7 +774,6 @@ void file_picker_state(FilePickerState* state, const FilePicker* picker, const C
         return;   // nothing draws a closed picker: no work (and no stat) per frame
     }
     const LibretroCoreInfo* core = selected_core(picker, catalog);
-    state->no_game = core != nullptr && core->supports_no_game && !picker->core_locked;
     std::snprintf(state->core_preview, sizeof(state->core_preview), "%s %s",
                   core != nullptr ? core->name : piccolo_text(strings, Str::picker_no_cores), core != nullptr ? core->version : "");
     state->folder_preview = folder_preview(picker, strings, state->folder_text, sizeof(state->folder_text));
@@ -803,8 +821,8 @@ static void draw_shader_buttons(const FilePicker* picker, const Localization* st
     }
 }
 
-// LOAD GAME's bottom row: SHOW ALL FILES, then START WITHOUT GAME, BROWSE and
-// LOAD at the right.
+// LOAD GAME's bottom row: SHOW ALL FILES, then BROWSE and LOAD at the right.
+// (No START WITHOUT GAME: GAME > START CORE starts a core alone.)
 static void draw_game_buttons(FilePicker* picker, const FilePickerState* state, FilePickerAction* action)
 {
     const Localization* strings = state->strings;
@@ -813,29 +831,63 @@ static void draw_game_buttons(FilePicker* picker, const FilePickerState* state, 
     {
         action->press = FilePickerPress::show_all;
     }
-    RetroUiEndButton buttons[3] = {};
-    buttons[0].id = "alone";
-    buttons[0].label = piccolo_text(strings, Str::picker_start_without_game);
-    buttons[0].shown = state->no_game;
+    RetroUiEndButton buttons[2] = {};
     // BROWSE: the selected archive as a folder, whatever the core.
-    buttons[1].id = "browse";
-    buttons[1].label = piccolo_text(strings, Str::picker_browse);
-    buttons[1].enabled = state->selected_archive;
-    buttons[2].id = "load";
-    buttons[2].label = piccolo_text(strings, Str::picker_load);
-    buttons[2].enabled = picker->selected_file >= 0;
-    int32_t pressed = retro_ui_end_buttons(buttons, 3, true);
+    buttons[0].id = "browse";
+    buttons[0].label = piccolo_text(strings, Str::picker_browse);
+    buttons[0].enabled = state->selected_archive;
+    buttons[1].id = "load";
+    buttons[1].label = piccolo_text(strings, Str::picker_load);
+    buttons[1].enabled = picker->selected_file >= 0;
+    int32_t pressed = retro_ui_end_buttons(buttons, 2, true);
     if (pressed == 0)
-    {
-        action->press = FilePickerPress::start_alone;
-    }
-    else if (pressed == 1)
     {
         action->press = FilePickerPress::browse;
     }
-    else if (pressed == 2)
+    else if (pressed == 1)
     {
         action->press = FilePickerPress::load;
+    }
+}
+
+// START CORE: STANDALONE CORES in a list, START at the bottom right.
+static void draw_start_core(const FilePicker* picker, const FilePickerState* state, FilePickerAction* action)
+{
+    const Localization* strings = state->strings;
+    const CoreCatalog* catalog = state->catalog;
+    retro_ui_begin_list("cores", 0.0f, retro_ui_height_left() - retro_ui_line_step());
+    for (size_t i = 0; i < picker->cores.size(); i++)
+    {
+        int32_t index = picker->cores[i];
+        if (index < 0 || index >= catalog->count)
+        {
+            continue;
+        }
+        const LibretroCoreInfo* info = &catalog->entries[index].info;
+        char label[LIBRETRO_INFO_TEXT_MAX * 2 + 8] = {};
+        std::snprintf(label, sizeof(label), "%s %s", info->name, info->version);
+        // The first click (or ACCEPT) selects; a second one, or a double click, starts it.
+        bool selected = index == picker->core_index;
+        RetroUiClick click = retro_ui_list_item_click(static_cast<uint32_t>(i), label, selected);
+        if (click != RetroUiClick::none)
+        {
+            action->press = click == RetroUiClick::twice || selected ? FilePickerPress::start_alone : FilePickerPress::core;
+            action->index = index;
+        }
+    }
+    if (picker->cores.empty())
+    {
+        retro_ui_dim_text(piccolo_text(strings, Str::picker_no_cores), nullptr);
+    }
+    retro_ui_end_list();
+    RetroUiEndButton start = {};
+    start.id = "start";
+    start.label = piccolo_text(strings, Str::picker_start);
+    start.enabled = picker->core_index >= 0;
+    if (retro_ui_end_buttons(&start, 1, false) == 0)
+    {
+        action->press = FilePickerPress::start_alone;
+        action->index = picker->core_index;
     }
 }
 
@@ -932,7 +984,16 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
 
     bool choosing_folder = picker->mode == FilePickerMode::folder;
     bool shader = picker->mode == FilePickerMode::shader_preset;
-    if (choosing_folder)
+    bool start_core = picker->mode == FilePickerMode::start_core;
+    if (start_core)
+    {
+        // A list of cores needs less room than LOAD GAME's.
+        window.id = "start_core";
+        window.title = piccolo_text(strings, Str::picker_standalone);
+        window.width = window.width < 240.0f * block ? window.width : 240.0f * block;
+        window.height = window.height < 180.0f * block ? window.height : 180.0f * block;
+    }
+    else if (choosing_folder)
     {
         window.id = "choose_folder";
         window.title = piccolo_text(strings, Str::picker_folder_title);
@@ -948,6 +1009,17 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
         window.title = picker->title.empty() ? piccolo_text(strings, Str::picker_title) : picker->title.c_str();
     }
     bool closed = false;
+    if (start_core)
+    {
+        if (retro_ui_window_begin(&window, scale, &closed))
+        {
+            draw_start_core(picker, state, action);
+        }
+        retro_ui_window_end();
+        retro_ui_pop_theme();
+        action->closed = closed;
+        return;
+    }
     if (retro_ui_window_begin(&window, scale, &closed))
     {
         // FILTER on top, as a search is (not focused: T48), then the core: it
@@ -976,8 +1048,7 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
             picker->focus_filter = false;
             retro_ui_focus_next();
         }
-        RetroUiEditField filter_field = {};
-        filter_field.hint = piccolo_text(strings, Str::picker_filter_hint);
+        RetroUiEditField filter_field = {};   // no hint inside it (Andrés, 2026-12-15)
         retro_ui_edit_field("field", picker->filter, sizeof(picker->filter), &filter_field);
         retro_ui_row_end(&filter_row);
 
@@ -998,9 +1069,9 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
                 for (int32_t i = 0; i < catalog->count; i++)
                 {
                     const CoreCatalogEntry* entry = &catalog->entries[i];
-                    if (!entry->info.usable)
+                    if (!load_game_loads_games(&entry->info))
                     {
-                        continue;
+                        continue;   // (a standalone core: GAME > START CORE)
                     }
                     char label[LIBRETRO_INFO_TEXT_MAX * 2 + 8] = {};
                     std::snprintf(label, sizeof(label), "%s %s", entry->info.name, entry->info.version);
@@ -1150,7 +1221,7 @@ static void browse_selected(FilePicker* picker)
 static bool pick_file(FilePicker* picker, const CoreCatalog* catalog, const char* file_name, FilePickerChoice* choice)
 {
     *choice = FilePickerChoice{};
-    if (picker->mode == FilePickerMode::game &&
+    if ((picker->mode == FilePickerMode::game || picker->mode == FilePickerMode::start_core) &&
         (picker->core_index < 0 ||
          !core_catalog_path(catalog, &catalog->entries[picker->core_index], choice->core_path, sizeof(choice->core_path))))
     {
@@ -1257,6 +1328,11 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
         {
             break;
         }
+        if (picker->mode == FilePickerMode::start_core)
+        {
+            picker->core_index = index;   // selected; START starts it
+            break;
+        }
         if (picker->on_page)
         {
             picked = core_after_picked(picker, catalog, index, choice);
@@ -1315,7 +1391,12 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
         }
         break;
     case FilePickerPress::start_alone:
-        picked = !picker->core_locked && pick_file(picker, catalog, nullptr, choice);
+        // START CORE's START (or a double click): the core given.
+        if (picker->mode == FilePickerMode::start_core && index >= 0 && index < catalog->count)
+        {
+            picker->core_index = index;
+            picked = pick_file(picker, catalog, nullptr, choice);
+        }
         break;
     case FilePickerPress::places:
         show_page(picker, FilePickerPage::places);

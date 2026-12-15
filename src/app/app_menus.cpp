@@ -31,18 +31,24 @@
 #include "app_share.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
+#include "app_views.h"
 
 // --- The menu bar's data and RECENT -----------------------------------------
 
 // `panel_differs`: Android lays out at another size than the panel's
 // (PiccoloWindow), so DISPLAY's FULLSCREEN TYPE has a choice there.
 // `experimental`: MENU > DEBUG > EXPERIMENTAL FEATURES is on.
-static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool panel_differs, bool experimental)
+// `desktop`: the desktop's menu bar (not the phone's ☰, a console's or a TV's).
+static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool panel_differs, bool experimental, bool desktop)
 {
     MenuShown shown = menus_item_shown(menu, item);
     if (shown == MenuShown::experimental)
     {
         return experimental;
+    }
+    if (shown == MenuShown::desktop)
+    {
+        return desktop;
     }
     if (shown == MenuShown::with_core_manager)
     {
@@ -58,6 +64,30 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool pane
     return running || shown != MenuShown::with_game;
 }
 
+// An item listed is enabled unless what it needs isn't there: a game, the
+// core's ports (PORT MANAGER), the game's views laid out (SCREEN MANAGER),
+// as the QUICK MENU's rows (which hide instead).
+static bool menu_item_enabled(MenuShown shown, bool running, bool ports, bool views)
+{
+    switch (shown)
+    {
+    case MenuShown::greyed_no_game:
+    case MenuShown::experimental:
+        return running;
+    case MenuShown::greyed_no_ports:
+        return running && ports;
+    case MenuShown::greyed_no_views:
+        return running && views;
+    default:
+        return true;
+    }
+}
+
+bool menu_pauses_game(const App* app)
+{
+    return settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU) && !app->remote.headless.on;
+}
+
 // piccolo's menus (menus.h) as retroui's menu bar takes them: RECENT first
 // (the hamburger glyph: on the desktop with no game SHOW RECENTS, the
 // CONTINUE card; the games; then CLEAR ALL), then the menus in the
@@ -70,6 +100,13 @@ void build_menus(App* app)
     app->menus.items.clear();
     app->menus.bar.clear();
     app->menus.built_paused = app->ui.user_paused;
+    bool menu_pauses = menu_pauses_game(app);
+    app->menus.built_menu_pauses = menu_pauses;
+    bool ports = app->input_state.ports_widget.port_count > 0;
+    app->menus.built_ports = ports;
+    bool views = app_views_relevant(app);
+    app->menus.built_views = views;
+    bool desktop = app_desktop_ui(app);
     bool running = game_running(app);
     app->menus.built_running = running;
     app->menus.built_panel_differs = app->window.panel_differs;
@@ -84,14 +121,14 @@ void build_menus(App* app)
         app->menus.texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, app->window.panel_differs, experimental))
+            if (!menu_item_listed(menu, item, running, app->window.panel_differs, experimental, desktop))
             {
                 continue;
             }
             Str label = menus_item_label(menu, item);
-            if (menus_item_action(menu, item) == MenuAction::pause && app->ui.user_paused)
+            if (menus_item_action(menu, item) == MenuAction::pause && (app->ui.user_paused || menu_pauses))
             {
-                label = Str::menu_resume;   // GAME > PAUSE reads RESUME while the player paused
+                label = Str::menu_resume;   // GAME > PAUSE reads RESUME while the game is paused anyway
             }
             app->menus.texts.push_back(piccolo_text(&app->strings, label));
         }
@@ -124,14 +161,13 @@ void build_menus(App* app)
         int32_t count = 0;
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, app->window.panel_differs, experimental))
+            if (!menu_item_listed(menu, item, running, app->window.panel_differs, experimental, desktop))
             {
                 continue;
             }
             MenuAction action = menus_item_action(menu, item);
             int32_t id = action == MenuAction::separator ? RETRO_UI_MENU_SEPARATOR : static_cast<int32_t>(action);
-            MenuShown shown = menus_item_shown(menu, item);
-            bool enabled = running || (shown != MenuShown::greyed_no_game && shown != MenuShown::experimental);
+            bool enabled = menu_item_enabled(menus_item_shown(menu, item), running, ports, views);
             if (action == MenuAction::quick_load && !app->savestates.quick_slot_used)
             {
                 enabled = false;   // as QUICK MENU's QUICK LOAD and LOAD: an empty slot has nothing to load
@@ -235,9 +271,18 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::pause:
             // PAUSE: the player's pause, back to the (paused) game; RESUME
             // lifts it. Either way everything closes and any input grab is
-            // cancelled: the way out when something holds the input.
-            toggle_user_pause(app);
+            // cancelled: the way out when something holds the input. With
+            // the menu pausing the game it reads RESUME and only goes back.
+            if (app->ui.user_paused || !menu_pauses_game(app))
+            {
+                toggle_user_pause(app);
+            }
             resume_game(app);
+            break;
+        case MenuAction::start_core:
+            // STANDALONE CORES (the desktop): a core started without a game.
+            core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
+            file_picker_open_start_core(&app->settings_state.picker, &app->game.catalog);
             break;
         case MenuAction::close_game:
             close_game(app);
@@ -265,6 +310,12 @@ void handle_menu_action(App* app, MenuAction action)
             break;
         case MenuAction::game_dvr:
             open_game_dvr(app);
+            break;
+        case MenuAction::port_manager:
+            open_controllers(app);   // as its hotkey
+            break;
+        case MenuAction::screen_manager:
+            app_views_screen_manager(app);   // as its hotkey (the menu bar is on top: it opens)
             break;
         case MenuAction::show_recents:
             // The desktop: the RECENT GAMES window; a console / TV: the
