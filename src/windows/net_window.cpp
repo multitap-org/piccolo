@@ -772,13 +772,8 @@ static void draw_devices(NetWindow* window, const NetWindowState* state, NetWind
     retro_ui_begin_group();
     draw_paired(window, &columns, state, action);
     retro_ui_end_group();
-    // Under both columns: PAIR (TOOLS > PAIR), the way to add one from here.
+    // (No PAIR under them: TOOLS > PAIR A DEVICE, Andrés 2026-12-15.)
     retro_ui_down_to(columns.top + columns.height + columns.gap);
-    retro_ui_set_cursor_x(columns.left);
-    if (retro_ui_button(piccolo_text(strings, Str::pair_button)))
-    {
-        action->pair = true;
-    }
 }
 
 void net_window_draw_tab(NetWindow* window, const NetWindowState* state, float label_width,

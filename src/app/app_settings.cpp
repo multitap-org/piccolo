@@ -407,12 +407,6 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
             }
         }
     }
-    // DEVICES' PAIR: TOOLS > PAIR, over SETTINGS (app_ui_update starts FILE
-    // TRANSFER's connection for it).
-    if (action->network.pair)
-    {
-        pair_window_open(&app->share.pair_window, &app->share.pairing);
-    }
     choose_folder_start(app, action->choose_folder);
     if (action->search_frame_delay)
     {

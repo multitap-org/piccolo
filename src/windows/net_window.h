@@ -32,8 +32,8 @@
 // question, net_caps_ui.h) and PERMISSIONS GRANTED ON <NAME> (read only, the
 // other device decides; the last it said). CONNECT opens FILE TRANSFER
 // connected to it; FORGET unpairs. Every action names its device by key.
-// PAIR under the columns opens TOOLS > PAIR (with devices or without: NO
-// PAIRED DEVICES; Andrés, 2026-12-01).
+// No PAIR button here (Andrés, 2026-12-15): pairing is an action, TOOLS >
+// PAIR A DEVICE does it.
 //
 // Split like every window: *_state fills what it shows (no GUI), *_draw
 // draws it and records what was done in an action, and *_apply acts on it
@@ -129,7 +129,6 @@ struct NetWindowAction
     uint32_t       disconnect_peer = 0;  // device with `disconnect_key`
     uint8_t        disconnect_key[NET_KEY_SIZE] = {};
     bool           disconnect_link = false;   // DISCONNECT our own (FILE TRANSFER's)
-    bool           pair = false;              // PAIR under the devices: TOOLS > PAIR opens (app_settings.cpp)
 };
 
 // What a network screen says while the NetAccess doesn't run: NETWORKING IS
