@@ -16,7 +16,10 @@
 // Page Down) change the primary view on PRIMARY / SECONDARY and PRIMARY; the
 // help names them as the controller in use has them. ACCEPT, the X, its
 // hotkey or BACK held closes it (a tap of BACK goes up a page, and it has
-// none: ui_mode.h's one rule). On a phone held upright: two columns.
+// none: ui_mode.h's one rule). On a phone (page mode) it's a strip along the
+// bottom, over the game, which stays where it is behind it; its tiles one row
+// that a finger scrolls sideways (Andrés, 2026-12-14; mockup:
+// screen-manager-phone). On an upright screen otherwise: two columns.
 //
 // The app fills its state (app_views_view; the DEBUG preview its own, with
 // fake screens); screen_manager_window_draw draws it and records the answer;
