@@ -1,24 +1,37 @@
 // QUICK MENU as the desktop's traditional window (quick_menu.h; Andrés,
-// 2026-12-02, "Desktop keeps windows"): the panel's tabs across the top, the
-// same items, names and options, each row's values in a combo in its place.
+// 2026-12-02, "Desktop keeps windows"; its form 2026-12-15, the "QUICK MENU
+// parts" mockup's 60 and 61): the panel's tabs as a list of sections at the
+// left, the open one's contents at the right, the help as tooltips.
 //
-//   +- QUICK MENU -------------------------------------------- X +
-//   | SUPER METROID - SNES9X                                      |
-//   | [GAME][SAVE STATES][REMOTE PLAY][CONTROLS][PICTURE][OPTIONS]|
-//   |  ...the tab...                                              |
-//   +-------------------------------------------------------------+
+//   +- QUICK MENU ------------------------------------------ X +
+//   | SUPER METROID - SNES9X                                    |
+//   | +- - - - - - - -+  [RESUME                             ]  |
+//   | |GAME           |  [QUICK SAVE      ][QUICK LOAD       ]  |
+//   | |SAVE STATES    |  [SCREENSHOT                         ]  |
+//   | |REMOTE PLAY    |  ...                                    |
+//   | |CONTROLS       |                                         |
+//   | |PICTURE        |                                         |
+//   | |CORE OPTIONS   |                                         |
+//   | +- - - - - - - -+                                         |
+//   +-----------------------------------------------------------+
 //
-// It fills the same QuickMenuAction as the panel and keeps its state in the
-// same QuickMenu; what an item does is quick_menu_parts.h's, app_ui.cpp's and
-// quick_menu_apply's. The window has the room, so no sublists or lists of
-// values: PICTURE shows SETTINGS and SHADERS as sections, a row's values are
-// a combo. REMOTE PLAY's processes are their own windows on the desktop:
-// GENERATE PAIRING CODE and PAIR A DEVICE open TOOLS > PAIR, INVITE opens
-// TOOLS > REMOTE PLAY (over this one, as anything opened from it).
+// The panel, the most developed, dictates what each section holds (Andrés,
+// 2026-12-15): the same items, names and options; the window only changes the
+// form. It fills the same QuickMenuAction as the panel and keeps its state in
+// the same QuickMenu; what an item does is quick_menu_parts.h's, app_ui.cpp's
+// and quick_menu_apply's. The window has the room, so no sublists or lists of
+// values: PICTURE shows SETTINGS and SHADERS as parts, a row's values are a
+// combo. REMOTE PLAY has PAIRING and INVITE as tabs: INVITE's rows are TOOLS >
+// REMOTE PLAY's (guest_window_draw_invite); PAIRING lists the paired devices,
+// and its processes (GENERATE PAIRING CODE, PAIR A DEVICE) open TOOLS > PAIR
+// over this one.
 //
-// The UI actions: ACCEPT and the arrows are the toolkit's, CANCEL closes it
-// (Escape at once), PAGE LEFT / RIGHT change tabs, RESET on a row resets it
-// (PRESET: NONE), held it is RESET ALL (PICTURE, CORE OPTIONS), as in the panel.
+// The UI actions: ACCEPT and the arrows are the toolkit's (the d-pad's left
+// reaches the list), CANCEL closes it (Escape at once), PAGE LEFT / RIGHT
+// change sections, RESET on a row resets it (PRESET: NONE), held it is RESET
+// ALL (PICTURE, CORE OPTIONS), as in the panel. It opens with the focus on
+// RESUME; a section picked in the list keeps the focus there, PAGE LEFT /
+// RIGHT take it into the section.
 
 #include <cmath>
 #include <cstdio>
@@ -36,8 +49,8 @@
 #include "ui_toolkit.h"
 
 // The window, in retro pixels (no bigger than the screen).
-constexpr float WINDOW_WIDTH = 400.0f;
-constexpr float WINDOW_HEIGHT = 280.0f;
+constexpr float WINDOW_WIDTH = 460.0f;
+constexpr float WINDOW_HEIGHT = 290.0f;
 constexpr uint32_t SLOT_UNREADABLE_FACE = 0xFF5A2424u;   // an unreadable slot's number (as the panel's)
 constexpr float HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
 
@@ -234,7 +247,8 @@ static void draw_picture(QuickMenu* menu, const QuickMenuState* state, float wid
 
 // SAVE STATES: the picture, the slot numbers (a press picks, ACCEPT held 1 s
 // saves into it), SAVE (held over a used slot) / LOAD, the undos.
-static void draw_states(QuickMenu* menu, const QuickMenuState* state, float block, QuickMenuAction* action)
+// `focus`: the focus goes to the picked slot (the section was just opened by its keys).
+static void draw_states(QuickMenu* menu, const QuickMenuState* state, float block, bool focus, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
     float width = retro_ui_width_left();
@@ -260,7 +274,7 @@ static void draw_states(QuickMenu* menu, const QuickMenuState* state, float bloc
         tile.height = retro_ui_line_height();
         tile.chosen = slot == menu->slot;
         tile.edge = block;
-        tile.focus = menu->page_changed && slot == menu->slot;
+        tile.focus = focus && slot == menu->slot;
         tile.face = info->used ? 0u : info->unreadable ? SLOT_UNREADABLE_FACE : retro_ui_palette()->field_face;
         retro_ui_push_index(slot);
         bool picked = retro_ui_tile("slot", state->numbers[slot], &tile);
@@ -318,25 +332,12 @@ static void draw_states(QuickMenu* menu, const QuickMenuState* state, float bloc
 
 // --- REMOTE PLAY ------------------------------------------------------------
 
-// PAIRING (the paired devices; the process in TOOLS > PAIR) and INVITE (TOOLS > REMOTE PLAY).
-static void draw_remote(const QuickMenuState* state, QuickMenuAction* action)
+// PAIRING: the paired devices, and the process in TOOLS > PAIR.
+static void draw_pairing(const QuickMenuState* state, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
-    retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_pairing));
     retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_pairing_help), 0.0f);
-    if (state->net != nullptr && state->net->devices_known)
-    {
-        for (size_t i = 0; i < state->net->devices.size(); i++)
-        {
-            const NetWindowDevice* device = &state->net->devices[i];
-            retro_ui_text(device->record.name.c_str());
-            if (device->online == 1 || device->connected)
-            {
-                retro_ui_same_line();
-                retro_ui_dim_text(piccolo_text(strings, Str::net_online), nullptr);
-            }
-        }
-    }
+    // The two ways to pair, then the devices already paired (the panel's order).
     RetroUiRowButton pairing[2];
     pairing[0].id = "pair_code";
     pairing[0].label = piccolo_text(strings, Str::pair_mode_code);
@@ -351,14 +352,51 @@ static void draw_remote(const QuickMenuState* state, QuickMenuAction* action)
     {
         action->press = QuickMenuPress::pair_device;
     }
-    retro_ui_spacing();
-    retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_invite));
-    retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_invite_help), 0.0f);
-    if (button(piccolo_text(strings, Str::quick_menu_invite), piccolo_text(strings, Str::quick_menu_invite_help), true,
-               retro_ui_width_left()))
+    if (state->net == nullptr || !state->net->devices_known)
     {
-        action->press = QuickMenuPress::invite;
+        return;
     }
+    for (size_t i = 0; i < state->net->devices.size(); i++)
+    {
+        const NetWindowDevice* device = &state->net->devices[i];
+        retro_ui_text(device->record.name.c_str());
+        if (device->online == 1 || device->connected)
+        {
+            retro_ui_same_line();
+            retro_ui_dim_text(piccolo_text(strings, Str::net_online), nullptr);
+        }
+    }
+}
+
+// PAIRING and INVITE, as tabs (`select`: the section just opened, on the one up last).
+static void draw_remote(QuickMenu* menu, const QuickMenuState* state, bool select, QuickMenuAction* action)
+{
+    const Localization* strings = state->strings;
+    if (!retro_ui_begin_tabs("remote"))
+    {
+        return;
+    }
+    if (retro_ui_begin_tab("pairing", piccolo_text(strings, Str::quick_menu_pairing), select && !menu->invite_tab))
+    {
+        menu->invite_tab = false;
+        draw_pairing(state, action);
+        retro_ui_end_tab();
+    }
+    if (retro_ui_begin_tab("invite", piccolo_text(strings, Str::quick_menu_invite), select && menu->invite_tab))
+    {
+        if (!menu->invite_tab || select)
+        {
+            action->press = QuickMenuPress::invite;   // the session's title and picture (guest_prepare)
+        }
+        menu->invite_tab = true;
+        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_invite_help), 0.0f);
+        if (state->session != nullptr)
+        {
+            guest_window_draw_invite(state->session, &state->guest, &action->guest);
+        }
+        retro_ui_end_tab();
+    }
+    retro_ui_end_tabs();
 }
 
 // --- CONTROLS ---------------------------------------------------------------
@@ -603,6 +641,107 @@ static void draw_options(QuickMenu* menu, CoreOptionsUi* options_ui, const Quick
 
 // --- The window -------------------------------------------------------------
 
+// The sections there and usable (the panel's tabs), in order; how many.
+static uint32_t usable_sections(QuickMenuPage* pages)
+{
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count); i++)
+    {
+        QuickTabInfo info = quick_tab_info(static_cast<QuickMenuPage>(i));
+        if (info.shown && info.enabled)
+        {
+            pages[count] = static_cast<QuickMenuPage>(i);
+            count++;
+        }
+    }
+    return count;
+}
+
+// The list of sections at the left, the open one at the right. `select`: it
+// just opened or changed section.
+static void draw_sections(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, bool select, float block,
+                          QuickMenuAction* action)
+{
+    const Localization* strings = state->strings;
+    QuickMenuPage pages[static_cast<uint32_t>(QuickMenuPage::count)] = {};
+    uint32_t count = usable_sections(pages);
+    // PAGE LEFT / RIGHT: the next or previous section, the focus into it.
+    int current = 0;
+    float list_width = 0.0f;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        current = pages[i] == menu->page ? static_cast<int>(i) : current;
+        float name = retro_ui_text_width(piccolo_text(strings, quick_tab_info(pages[i]).name));
+        list_width = name > list_width ? name : list_width;
+    }
+    list_width += 2.0f * retro_ui_font_size();
+    int next = retro_ui_tab_switch(current, static_cast<int>(count));
+    if (next >= 0)
+    {
+        action->open_page = true;
+        action->page = pages[next];
+    }
+    // The focus goes into a section its keys opened, not one picked in the list.
+    bool into = menu->page_changed && !menu->section_picked;
+    if (menu->page_changed)
+    {
+        menu->section_picked = false;
+    }
+
+    retro_ui_begin_list("sections", list_width, 0.0f);
+    for (uint32_t i = 0; i < count; i++)
+    {
+        QuickTabInfo info = quick_tab_info(pages[i]);
+        const char* name = piccolo_text(strings, info.name);
+        if (retro_ui_list_item(i, name, pages[i] == menu->page, nullptr) && pages[i] != menu->page && next < 0)
+        {
+            action->open_page = true;
+            action->page = pages[i];
+            menu->section_picked = true;
+        }
+        help(name, piccolo_text(strings, info.help));
+    }
+    retro_ui_end_list();
+    retro_ui_focus_past_here();   // it opens on RESUME, not on the list
+    retro_ui_same_line();
+
+    retro_ui_begin_scroll_area("content", 0.0f, 0.0f);
+    retro_ui_push_index(static_cast<uint32_t>(menu->page));   // each section's own ids
+    if (into && menu->page != QuickMenuPage::states)
+    {
+        retro_ui_focus_next();
+    }
+    switch (menu->page)
+    {
+    case QuickMenuPage::states:
+        draw_states(menu, state, block, into, action);
+        break;
+    case QuickMenuPage::remote:
+        draw_remote(menu, state, select, action);
+        break;
+    case QuickMenuPage::controls:
+        draw_controls(state, 80.0f * block, action);
+        break;
+    case QuickMenuPage::picture:
+        draw_picture_tab(menu, state, action);
+        break;
+    case QuickMenuPage::options:
+        draw_options(menu, options_ui, state, block, action);
+        break;
+    case QuickMenuPage::netplay:
+    case QuickMenuPage::cheats:
+    case QuickMenuPage::achievements:
+        retro_ui_dim_text(piccolo_text(strings, Str::quick_menu_not_yet), nullptr);
+        break;
+    case QuickMenuPage::list:
+    case QuickMenuPage::count:
+        draw_game(menu, state, action);
+        break;
+    }
+    retro_ui_pop_id();
+    retro_ui_end_scroll_area();
+}
+
 void quick_menu_window_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
                             int32_t scale, QuickMenuAction* action)
 {
@@ -650,76 +789,7 @@ void quick_menu_window_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const Qu
         char running[600] = {};
         quick_running_text(state, running, sizeof(running));
         retro_ui_dim_text(running, nullptr);
-        if (retro_ui_begin_tabs("tabs"))
-        {
-            // PAGE LEFT / RIGHT: the next or previous tab that's there and usable.
-            uint32_t usable[static_cast<uint32_t>(QuickMenuPage::count)] = {};
-            int usable_count = 0;
-            int current = 0;
-            for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count); i++)
-            {
-                QuickTabInfo info = quick_tab_info(static_cast<QuickMenuPage>(i));
-                if (info.shown && info.enabled)
-                {
-                    current = static_cast<QuickMenuPage>(i) == menu->page ? usable_count : current;
-                    usable[usable_count] = i;
-                    usable_count++;
-                }
-            }
-            int next = retro_ui_tab_switch(current, usable_count);
-            if (next >= 0)
-            {
-                action->open_page = true;
-                action->page = static_cast<QuickMenuPage>(usable[next]);
-            }
-            for (int u = 0; u < usable_count; u++)
-            {
-                QuickMenuPage page = static_cast<QuickMenuPage>(usable[u]);
-                QuickTabInfo info = quick_tab_info(page);
-                char id[16];
-                std::snprintf(id, sizeof(id), "tab%u", usable[u]);
-                if (!retro_ui_begin_tab(id, piccolo_text(strings, info.name), select && page == menu->page))
-                {
-                    continue;
-                }
-                if (!select && page != menu->page && next < 0)
-                {
-                    action->open_page = true;   // a click on it
-                    action->page = page;
-                }
-                retro_ui_begin_scroll_area("content", 0.0f, 0.0f);
-                switch (page)
-                {
-                case QuickMenuPage::states:
-                    draw_states(menu, state, block, action);
-                    break;
-                case QuickMenuPage::remote:
-                    draw_remote(state, action);
-                    break;
-                case QuickMenuPage::controls:
-                    draw_controls(state, 80.0f * block, action);
-                    break;
-                case QuickMenuPage::picture:
-                    draw_picture_tab(menu, state, action);
-                    break;
-                case QuickMenuPage::options:
-                    draw_options(menu, options_ui, state, block, action);
-                    break;
-                case QuickMenuPage::netplay:
-                case QuickMenuPage::cheats:
-                case QuickMenuPage::achievements:
-                    retro_ui_dim_text(piccolo_text(strings, Str::quick_menu_not_yet), nullptr);
-                    break;
-                case QuickMenuPage::list:
-                case QuickMenuPage::count:
-                    draw_game(menu, state, action);
-                    break;
-                }
-                retro_ui_end_scroll_area();
-                retro_ui_end_tab();
-            }
-            retro_ui_end_tabs();
-        }
+        draw_sections(menu, options_ui, state, select, block, action);
     }
     retro_ui_window_end();
     retro_ui_pop_theme();

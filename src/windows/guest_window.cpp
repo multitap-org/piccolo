@@ -319,6 +319,50 @@ static void draw_guests(int32_t seats, uint32_t level, const GuestWindowState* s
     retro_ui_end_list();
 }
 
+// STOP REMOTE PLAY (greyed out with no link; while one is made it stops
+// that). With no link and no network (or no beacon) it is ENABLE NETWORK
+// (ENABLE INTERNET DISCOVERY): on for this run only, nothing saved. What it does.
+static GuestWindowPress stop_button(const GuestSession* session, const GuestWindowState* state, RetroUiRowButton* button)
+{
+    const Localization* strings = state->strings;
+    button->id = "guest_stop";
+    button->label = piccolo_text(strings, Str::guests_end);
+    button->enabled = session->live;
+    if (!session->live && !state->network && !state->network_enabled)
+    {
+        button->id = "guest_enable_network";
+        button->label = piccolo_text(strings, Str::net_enable_network);
+        button->enabled = true;
+        return GuestWindowPress::enable_network;
+    }
+    if (!session->live && state->network && !state->internet)
+    {
+        button->id = "guest_enable_internet";
+        button->label = piccolo_text(strings, Str::net_enable_internet);
+        button->enabled = true;
+        return GuestWindowPress::enable_internet;
+    }
+    return GuestWindowPress::end;
+}
+
+void guest_window_draw_invite(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
+{
+    GuestGrid grid = grid_columns(state->strings);
+    grid.left = 0.0f;
+    grid.width = wider(grid.width, retro_ui_width_left());
+    int32_t seats = session->seats;
+    uint32_t level = session->level;
+    draw_link_row(session, state, &grid, action);
+    draw_guests_row(&seats, &level, state->strings, &grid, action);
+    draw_guests(seats, level, state, action);
+    RetroUiRowButton stop;
+    GuestWindowPress press = stop_button(session, state, &stop);
+    if (retro_ui_equal_buttons(&stop, 1, 0.0f) == 0)
+    {
+        action->press = press;
+    }
+}
+
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action)
 {
@@ -361,29 +405,9 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
         draw_guests_row(&seats, &level, strings, &grid, action);
         retro_ui_end_group();
         draw_guests(seats, level, state, action);
-        // STOP REMOTE PLAY (greyed out with no link; while one is made it
-        // stops that) and CLOSE, splitting the full width. With no link and
-        // no network (or no beacon) the first is ENABLE NETWORK (ENABLE
-        // INTERNET DISCOVERY): on for this run only, nothing saved.
-        GuestWindowPress first = GuestWindowPress::end;
+        // STOP REMOTE PLAY (or ENABLE NETWORK...) and CLOSE, splitting the full width.
         RetroUiRowButton buttons[2];
-        buttons[0].id = "guest_stop";
-        buttons[0].label = piccolo_text(strings, Str::guests_end);
-        buttons[0].enabled = session->live;
-        if (!session->live && !state->network && !state->network_enabled)
-        {
-            first = GuestWindowPress::enable_network;
-            buttons[0].id = "guest_enable_network";
-            buttons[0].label = piccolo_text(strings, Str::net_enable_network);
-            buttons[0].enabled = true;
-        }
-        else if (!session->live && state->network && !state->internet)
-        {
-            first = GuestWindowPress::enable_internet;
-            buttons[0].id = "guest_enable_internet";
-            buttons[0].label = piccolo_text(strings, Str::net_enable_internet);
-            buttons[0].enabled = true;
-        }
+        GuestWindowPress first = stop_button(session, state, &buttons[0]);
         buttons[1].id = "guest_close";
         buttons[1].label = piccolo_text(strings, Str::guests_close);
         int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);

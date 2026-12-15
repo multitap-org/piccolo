@@ -217,6 +217,10 @@ struct QuickMenu
     StateSlotInfo slots[QUICK_MENU_SLOTS] = {};
     bool          undo[QUICK_MENU_SLOTS] = {};   // the slot has an undo (UNDO SAVE), read with `slots`
     bool          focus_tabs = false;    // MENU > DEBUG: opens with the focus on the open tab
+    // The desktop window: a section picked in its list keeps the focus there (PAGE LEFT / RIGHT
+    // take it into the section), and REMOTE PLAY's tab up (INVITE, else PAIRING).
+    bool          section_picked = false;
+    bool          invite_tab = false;
     bool          refresh = true;   // read the slots again on the next update
     bool          pick_latest = false;   // SAVE STATES just opened: pick the slot saved last once they're read
     SidePanel     panel;

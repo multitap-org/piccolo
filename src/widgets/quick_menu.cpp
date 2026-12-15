@@ -1585,6 +1585,8 @@ void quick_menu_open(QuickMenu* menu, uint32_t slot)
     menu->shader_choose_scope = true;
     menu->config_used = false;
     menu->page = QuickMenuPage::list;
+    menu->section_picked = false;
+    menu->invite_tab = false;
     menu->slot = slot >= QUICK_MENU_SLOT_FIRST && slot <= QUICK_MENU_SLOT_LAST ? slot : QUICK_MENU_SLOT_FIRST;
     menu->refresh = true;
 }

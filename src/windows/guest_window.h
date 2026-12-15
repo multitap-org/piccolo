@@ -131,6 +131,9 @@ void guest_window_state(GuestWindowState* state, const NetAccess* access, const 
 const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state);
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
+// Its rows inside another window (QUICK MENU's INVITE on the desktop), across
+// the width left: LINK, GUESTS and ROLE, the guests, STOP REMOTE PLAY. No preview, no CLOSE.
+void guest_window_draw_invite(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action);
 // Under the network lock (`access` nullptr: the network is off): guests,
 // role, KICK, and the link copied when its field was clicked (the card says
 // so from `now_ms`). Returns what app_ui.cpp does itself.

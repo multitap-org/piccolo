@@ -411,7 +411,7 @@ static bool is_quick(DebugPreview which)
 {
     return which == DebugPreview::quick_menu || which == DebugPreview::quick_menu_states ||
            which == DebugPreview::quick_menu_unreadable || which == DebugPreview::quick_menu_remote ||
-           which == DebugPreview::quick_menu_touch || which == DebugPreview::quick_menu_tabs ||
+           which == DebugPreview::quick_menu_invite || which == DebugPreview::quick_menu_touch || which == DebugPreview::quick_menu_tabs ||
            which == DebugPreview::quick_menu_picture;
 }
 
@@ -452,9 +452,14 @@ static void show_quick(DebugPreviews* previews, DebugPreview which)
         menu->page = QuickMenuPage::states;
         menu->slot = 4;
     }
-    else if (which == DebugPreview::quick_menu_remote)
+    else if (which == DebugPreview::quick_menu_remote || which == DebugPreview::quick_menu_invite)
     {
         menu->page = QuickMenuPage::remote;
+        menu->invite_tab = which == DebugPreview::quick_menu_invite;
+        if (menu->invite_tab)
+        {
+            quick_menu_open_sub(menu, QuickMenuSub::invite);   // the panel's INVITE page (the window shows its tab)
+        }
     }
     else if (which == DebugPreview::quick_menu_picture)
     {
@@ -1245,7 +1250,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         // (not on PICTURE, whose SCREEN LAYOUT rows would read real settings).
         view->quick.ports = true;
         view->quick.views = previews->shown != DebugPreview::quick_menu_picture;
-        if (previews->shown == DebugPreview::quick_menu_remote)
+        if (previews->shown == DebugPreview::quick_menu_remote || previews->shown == DebugPreview::quick_menu_invite)
         {
             preview_quick_remote(view, previews);
         }

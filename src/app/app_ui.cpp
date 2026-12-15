@@ -1073,14 +1073,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         break;
     }
     case QuickMenuPress::invite:
-        if (app->modes.quick_menu.window)
-        {
-            open_guest_window(app);   // the desktop: TOOLS > REMOTE PLAY, over QUICK MENU
-        }
-        else
-        {
-            guest_prepare(app);
-        }
+        guest_prepare(app);   // INVITE opened (the panel's page, the window's tab)
         break;
     case QuickMenuPress::dvr:
         open_game_dvr(app);
