@@ -60,7 +60,7 @@ constexpr const char* PICCOLO_INPUT_CLOSE_TIME = "input_close_seconds";   // BAC
 // a core that asks for the keyboard. "auto" = on for phones, TVs and handhelds
 // (Android, Steam Deck, no physical keyboard), off on a PC. Global only.
 constexpr const char* PICCOLO_INPUT_OSK = "input_osk";
-// INPUT > ON-SCREEN GAMEPAD (onscreen_pad.h): SHOW auto / on / off (auto = a
+// INPUT > OVERLAY > ON-SCREEN GAMEPAD (onscreen_pad.h): SHOW auto / on / off (auto = a
 // touch screen, hidden while a real gamepad plays), OPACITY (percent, the
 // layouts not changed in EDIT LAYOUT), VIBRATE ON PRESS. Global only.
 constexpr const char* PICCOLO_TOUCH_PAD = "touch_pad";
@@ -507,7 +507,7 @@ uint32_t piccolo_settings_ports(const Settings* settings, uint32_t core_ports);
 // INPUT > ENABLE OSK resolved for this machine ("auto" decided here).
 bool piccolo_settings_osk(const Settings* settings);
 
-// INPUT > ON-SCREEN GAMEPAD > SHOW: 0 auto, 1 on, 2 off (OnscreenPadShow's order).
+// INPUT > OVERLAY > ON-SCREEN GAMEPAD > SHOW: 0 auto, 1 on, 2 off (OnscreenPadShow's order).
 uint32_t piccolo_settings_touch_pad(const Settings* settings);
 
 // The Sound settings as audio_output's config.

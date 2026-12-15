@@ -347,14 +347,12 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
     state->hold_progress = input_capture_hold_progress(input, now_ms);
 }
 
-// --- Drawing: the SETTINGS tab ----------------------------------------------
+// --- Drawing: the GENERAL and OVERLAY tabs ---------------------------------
 
-// GENERAL (the tab was SETTINGS): one SCOPE for the whole tab (it was drawn
-// once per group, two controls with one id), then the general rows, always
-// shown (Andrés, testing round 2: no section of their own), and TIMERS and
-// ON-SCREEN GAMEPAD, which fold away. The rows hand their edit out
-// (input_window_apply).
-static void draw_settings(InputWindow* window, const InputWindowState* state, InputWindowAction* action)
+// The rows hand their edit out (input_window_apply). One SCOPE at the top of
+// each tab with settings (it was drawn once per group, two controls with one
+// id); both tabs share it.
+static SettingsUiContext settings_context(InputWindow* window, const InputWindowState* state, InputWindowAction* action)
 {
     settings_ui_scope(state->settings, state->strings, state->core_name, state->game_name, &window->scope,
                       &window->choose_scope);
@@ -364,7 +362,16 @@ static void draw_settings(InputWindow* window, const InputWindowState* state, In
     ui.scope = window->scope;
     ui.label_width = settings_ui_label_width(state->settings, state->strings);
     ui.edit = &action->setting;
+    return ui;
+}
 
+// GENERAL (the tab was SETTINGS): the general rows, always shown (Andrés,
+// testing round 2: no section of their own), then TIMERS, which folds away,
+// last (Andrés, 2026-12-15: few people change them). The on-screen gamepad
+// is OVERLAY's.
+static void draw_settings(InputWindow* window, const InputWindowState* state, InputWindowAction* action)
+{
+    SettingsUiContext ui = settings_context(window, state, action);
     static const char* const KEYS[] = {PICCOLO_INPUT_SHARE_PORT1, PICCOLO_INPUT_PORTS, PICCOLO_INPUT_OSK};
     for (uint32_t k = 0; k < sizeof(KEYS) / sizeof(KEYS[0]); k++)
     {
@@ -380,14 +387,15 @@ static void draw_settings(InputWindow* window, const InputWindowState* state, In
             settings_ui_row(&ui, TIMER_KEYS[k], nullptr);
         }
     }
+}
 
-    // ON-SCREEN GAMEPAD (onscreen_pad.h): its settings and EDIT LAYOUT. Open
-    // at first only where there's likely a touch screen to use it on (platform.h).
-    if (!settings_ui_section("touch_pad", piccolo_text(state->strings, Str::input_section_touch_pad), nullptr,
-                             PICCOLO_TOUCH_SCREEN_LIKELY))
-    {
-        return;
-    }
+// OVERLAY (Andrés, 2026-12-15): what is drawn on the screen to touch. For now
+// the ON-SCREEN GAMEPAD (onscreen_pad.h): its settings and EDIT LAYOUT; an
+// on-screen keyboard of piccolo's own would come here too.
+static void draw_overlay(InputWindow* window, const InputWindowState* state, InputWindowAction* action)
+{
+    SettingsUiContext ui = settings_context(window, state, action);
+    retro_ui_separator_text(piccolo_text(state->strings, Str::input_section_touch_pad));
     static const char* const TOUCH_KEYS[] = {PICCOLO_TOUCH_PAD, PICCOLO_TOUCH_PAD_OPACITY, PICCOLO_TOUCH_PAD_BORDER_OPACITY,
                                              PICCOLO_TOUCH_PAD_LABEL_OPACITY, PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY,
                                              PICCOLO_TOUCH_PAD_VIBRATE, PICCOLO_TOUCH_PAD_SLIDE_GRACE};
@@ -1257,7 +1265,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         float label_width = 110.0f * block;
         if (retro_ui_begin_tabs("input_tabs"))
         {
-            int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, 4);
+            int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, 5);
             if (window->open_tab >= 0)
             {
                 target = window->open_tab;
@@ -1290,6 +1298,14 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
                 window->tab = 3;
                 begin_content();
                 draw_devices(state, label_width, action);
+                end_content();
+                retro_ui_end_tab();
+            }
+            if (retro_ui_begin_tab("overlay", piccolo_text(strings, Str::input_tab_overlay), target == 4))
+            {
+                window->tab = 4;
+                begin_content();
+                draw_overlay(window, state, action);
                 end_content();
                 retro_ui_end_tab();
             }

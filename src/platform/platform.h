@@ -50,15 +50,6 @@ constexpr bool PICCOLO_CORES_ONLY_IN_APP_STORAGE = false;
 // the page's program.
 constexpr bool PICCOLO_HAS_CORE_MANAGER = !PICCOLO_BROWSER;
 
-// There is likely a touch screen, so the ON-SCREEN GAMEPAD's settings start
-// open (input_window.cpp). (Only Android: on the others a touch screen is
-// the exception.)
-#if defined(SDL_PLATFORM_ANDROID)
-constexpr bool PICCOLO_TOUCH_SCREEN_LIKELY = true;
-#else
-constexpr bool PICCOLO_TOUCH_SCREEN_LIKELY = false;
-#endif
-
 // The on-screen keyboard is on without asking where it is the only way to
 // type: phones and tablets (INPUT > ON-SCREEN KEYBOARD, AUTO).
 #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)

@@ -2408,6 +2408,10 @@ msgctxt "input_tab_devices"
 msgid "DEVICES"
 msgstr "DISPOSITIVOS"
 
+msgctxt "input_tab_overlay"
+msgid "OVERLAY"
+msgstr "OVERLAY"
+
 
 
 
@@ -4682,8 +4686,8 @@ msgid "PAD FILL OPACITY"
 msgstr "OPACIDAD DEL RELLENO DEL CONTROL"
 
 msgctxt "setting_ui_pad_fill_help"
-msgid "How solid the touch gamepad's buttons are with this theme, in percent, until you set your own (INPUT > ON-SCREEN GAMEPAD). Saved with the theme."
-msgstr "Qué tan sólidos son los botones del control táctil con este tema, en porcentaje, hasta que pongas los tuyos (CONTROLES > CONTROL EN PANTALLA). Se guarda con el tema."
+msgid "How solid the touch gamepad's buttons are with this theme, in percent, until you set your own (INPUT > OVERLAY). Saved with the theme."
+msgstr "Qué tan sólidos son los botones del control táctil con este tema, en porcentaje, hasta que pongas los tuyos (CONTROLES > OVERLAY). Se guarda con el tema."
 
 msgctxt "setting_ui_pad_border"
 msgid "PAD BORDER OPACITY"

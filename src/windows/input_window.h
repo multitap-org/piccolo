@@ -2,15 +2,19 @@
 
 // SETTINGS > INPUT (milestone 3, step 4), one level of tabs:
 //
-//   SETTINGS   the input settings, with the SCOPE selector (GLOBAL / THIS
-//              CORE / THIS GAME): keyboard shares port 1. (HOTKEYS has the
-//              hotkey mode the same way, above its bindings.)
+//   GENERAL    the input settings, with the SCOPE selector (GLOBAL / THIS
+//              CORE / THIS GAME): SHARE PORT 1, PORTS, ON-SCREEN KEYBOARD,
+//              TIMERS last. (HOTKEYS has the hotkey mode the same way, above
+//              its bindings.)
 //   RETROPAD   the bindings of one controller (MAPPING: the one on port 1
 //   INTERFACE  unless another is picked), no scope (they're the
 //   HOTKEYS    controller's): GAME / GAMEPAD (or KEY) columns, SET / CLEAR,
 //              RESET on changed rows (shown highlighted), BIND ALL asks for
 //              each in turn (5 s each skips one, Esc stops).
 //   DEVICES    every device: state, NAME, DEADZONE, IGNORE; keyboard players.
+//   OVERLAY    what is drawn on the screen to touch: the ON-SCREEN GAMEPAD
+//              (SHOW, opacities, VIBRATE, SLIDE GRACE, STYLE, EDIT LAYOUT),
+//              with the same SCOPE (Andrés, 2026-12-15).
 //
 // Nothing about the running game here: a core's own devices are asked for
 // in the game (step 5). Binding changes mark the window dirty (piccolo
@@ -41,7 +45,7 @@
 struct InputWindow
 {
     bool         open = false;
-    int          tab = 0;                    // 0 SETTINGS .. 3 DEVICES (for PAGE LEFT / RIGHT)
+    int          tab = 0;                    // 0 GENERAL .. 4 OVERLAY (for PAGE LEFT / RIGHT)
     int          open_tab = -1;              // shown on the next draw (-1: as it was)
     SettingLayer scope = SettingLayer::global;
     bool         choose_scope = false;       // pick the scope on the next draw (just opened)

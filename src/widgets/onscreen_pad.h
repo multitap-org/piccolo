@@ -28,7 +28,7 @@
 //     GAME BOY pad, a Super Nintendo game the SUPER NINTENDO one, each in its
 //     MINIMAL arrangement (only its buttons, bigger: retroui PadMinimal), any
 //     other game the RetroPad (FULL). RETROPAD or a layout by name otherwise.
-//   - EDIT LAYOUT (SETTINGS > INPUT > ON-SCREEN GAMEPAD, or the pad's burger
+//   - EDIT LAYOUT (SETTINGS > INPUT > OVERLAY, or the pad's burger
 //     menu): piccoletto's editor; saved in <settings>/touch_layouts.cfg, its
 //     sliders in the settings.
 //
