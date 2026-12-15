@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "app_menus.h"
 #include "app_shell.h"
 #include "audio_output.h"
 #include "core_index.h"
@@ -356,6 +357,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
                           app->game.core_name, app->game.game_name, &notes, &app->files.themes, &view->network);
     view->settings.ui_size = &app->ui_size_labels;
+    view->settings.display_listed = display_page_listed(app->window.panel_differs);
     image_settings_place(app, &view->settings.image);
 }
 

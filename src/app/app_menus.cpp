@@ -35,6 +35,15 @@
 
 // --- The menu bar's data and RECENT -----------------------------------------
 
+// VIDEO > DISPLAY is listed (the menu, and the VIDEO window's tabs). The
+// browser's page owns the window. A phone is always full screen: DISPLAY has
+// only FULLSCREEN TYPE there, a choice only when the panel's size and
+// Android's differ (NATIVE PANEL), else it's hidden.
+bool display_page_listed(bool panel_differs)
+{
+    return !PICCOLO_BROWSER && (!PICCOLO_MOBILE || panel_differs);
+}
+
 // `panel_differs`: Android lays out at another size than the panel's
 // (PiccoloWindow), so DISPLAY's FULLSCREEN TYPE has a choice there.
 // `experimental`: MENU > DEBUG > EXPERIMENTAL FEATURES is on.
@@ -56,10 +65,7 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool pane
     }
     if (shown == MenuShown::with_display)
     {
-        // The browser's page owns the window. A phone is always full screen:
-        // DISPLAY has only FULLSCREEN TYPE there, a choice only when the
-        // panel's size and Android's differ (NATIVE PANEL), else it's hidden.
-        return !PICCOLO_BROWSER && (!PICCOLO_MOBILE || panel_differs);
+        return display_page_listed(panel_differs);
     }
     return running || shown != MenuShown::with_game;
 }

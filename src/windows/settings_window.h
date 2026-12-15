@@ -52,6 +52,7 @@ struct SettingsWindow
     bool         image_quick = false;   // ... opened from the QUICK MENU, at its scope
     SettingLayer image_quick_scope = SettingLayer::core;
     SettingsPage page        = SettingsPage::general;
+    bool         page_requested = false;   // `page` was asked for (a menu): its tab comes up
     SettingLayer scope       = SettingLayer::global;
     bool         choose_scope = false;  // pick the scope on the next update (just opened)
     bool         save_theme_open = false;      // the SAVE THEME popup (asks for the name)
@@ -110,6 +111,7 @@ struct SettingsWindowState
     ImageWindowState    image;                   // IMAGE SETTINGS (and the crop shown under its button)
     const NetWindowState* network = nullptr;     // the NETWORK tab; nullptr: no tab
     const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
+    bool                  display_listed = true; // VIDEO > DISPLAY is listed: its tab shows
 };
 
 // What the user did this frame. app_settings.cpp acts on the requests itself

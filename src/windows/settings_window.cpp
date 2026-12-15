@@ -29,6 +29,7 @@ void settings_window_open(SettingsWindow* window, SettingsPage page)
     }
     window->open = true;
     window->page = page;
+    window->page_requested = true;
 }
 
 void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
@@ -841,6 +842,13 @@ static void draw_scope(SettingsWindow* window, const SettingsWindowState* state)
                       &window->choose_scope);
 }
 
+static const char* page_ids(SettingsPage page)
+{
+    const char* const ids[] = {"settings_general", "settings_interface", "settings_picture", "settings_display",
+                               "settings_sync", "settings_sound", "settings_network"};
+    return ids[static_cast<size_t>(page)];
+}
+
 static Str page_title(SettingsPage page)
 {
     switch (page)
@@ -891,6 +899,81 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
     }
 }
 
+// A page of a group with several (VIDEO: PICTURE, DISPLAY, SYNC) is a tab of
+// the group's window (Andrés, 2026-12-15): the same rule as INPUT's tabs.
+// Returns the group's pages (`count`); none: the page stands alone.
+static uint32_t page_group(SettingsPage page, const SettingsWindowState* state, SettingsPage* pages)
+{
+    if (page != SettingsPage::picture && page != SettingsPage::display && page != SettingsPage::sync)
+    {
+        return 0;
+    }
+    uint32_t count = 0;
+    pages[count++] = SettingsPage::picture;
+    if (state->display_listed)
+    {
+        pages[count++] = SettingsPage::display;
+    }
+    pages[count++] = SettingsPage::sync;
+    return count;
+}
+
+// The scope and the rows of one page (the rows hand their edit out:
+// settings_window_apply).
+static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
+                                 SettingsWindowAction* action)
+{
+    draw_scope(window, state);
+    SettingsUiContext ui = {};
+    ui.settings = state->settings;
+    ui.strings = state->strings;
+    ui.scope = window->scope;
+    ui.label_width = settings_ui_label_width(state->settings, state->strings);
+    ui.edit = &action->setting;
+    draw_page(window, network_window, &ui, state, action);
+}
+
+// The group's tabs, each page in its own scroll area under the bar.
+// PAGE LEFT / RIGHT switch them; a page asked for (the menu) comes up.
+static void draw_page_tabs(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
+                           const SettingsPage* pages, uint32_t count, SettingsWindowAction* action)
+{
+    if (!retro_ui_begin_tabs("settings_tabs"))
+    {
+        return;
+    }
+    int current = 0;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        current = pages[i] == window->page ? static_cast<int>(i) : current;
+    }
+    int target = retro_ui_tab_switch(current, static_cast<int>(count));
+    if (window->page_requested)
+    {
+        target = current;
+    }
+    // The page shown this frame (a tab just asked for may come up only on the next).
+    for (uint32_t i = 0; i < count; i++)
+    {
+        SettingsPage page = pages[i];
+        if (!retro_ui_begin_tab(page_ids(page), piccolo_text(state->strings, page_title(page)),
+                                target == static_cast<int>(i)))
+        {
+            continue;
+        }
+        if (target < 0 || target == static_cast<int>(i))
+        {
+            window->page = page;
+            window->page_requested = false;
+            retro_ui_begin_scroll_area("content", 0.0f, 0.0f);
+            draw_page_with_scope(window, network_window, state, action);
+            retro_ui_end_scroll_area();
+        }
+        retro_ui_end_tab();
+    }
+    retro_ui_end_tabs();
+}
+
 void settings_window_draw(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                           RetroUiFont* pixel_font, int32_t scale, SettingsWindowAction* action)
 {
@@ -913,17 +996,18 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         float height = 240.0f * block;
         width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
         height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
-        // One window per page (the same place and size): each keeps its own
-        // scroll, and a page that comes up takes the focus as a window opening.
-        const char* const ids[] = {"settings_general", "settings_interface", "settings_picture", "settings_display",
-                                   "settings_sync", "settings_sound", "settings_network"};
+        // One window per page or group of pages (the same place and size):
+        // each keeps its own scroll, and a page that comes up takes the focus
+        // as a window opening. A group's pages are its tabs (VIDEO).
+        SettingsPage pages[3] = {};
+        uint32_t page_count = page_group(window->page, state, pages);
         RetroUiWindow frame = {};
-        frame.id = ids[static_cast<size_t>(window->page)];
-        frame.title = piccolo_text(state->strings, page_title(window->page));
+        frame.id = page_count > 0 ? "settings_video" : page_ids(window->page);
+        frame.title = piccolo_text(state->strings, page_count > 0 ? Str::menu_video : page_title(window->page));
         frame.width = width;
         frame.height = height;
         frame.centered_on_open = true;
-        frame.scrolls = true;
+        frame.scrolls = page_count == 0;   // the tabs' contents scroll under the bar
         bool closed = false;
         if (retro_ui_window_begin(&frame, scale, &closed))
         {
@@ -931,16 +1015,15 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
             {
                 window->open = false;
             }
-            draw_scope(window, state);
-
-            // The rows hand their edit out (settings_window_apply).
-            SettingsUiContext ui = {};
-            ui.settings = state->settings;
-            ui.strings = state->strings;
-            ui.scope = window->scope;
-            ui.label_width = settings_ui_label_width(state->settings, state->strings);
-            ui.edit = &action->setting;
-            draw_page(window, network_window, &ui, state, action);
+            if (page_count > 0)
+            {
+                draw_page_tabs(window, network_window, state, pages, page_count, action);
+            }
+            else
+            {
+                window->page_requested = false;
+                draw_page_with_scope(window, network_window, state, action);
+            }
         }
         retro_ui_window_end();
         retro_ui_pop_theme();

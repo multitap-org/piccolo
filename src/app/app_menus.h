@@ -53,6 +53,8 @@ struct AppMenus
 
 // The menu bar's data and RECENT
 void build_menus(App* app);
+// VIDEO > DISPLAY is listed (`panel_differs`: PiccoloWindow's).
+bool display_page_listed(bool panel_differs);
 // The menu pauses the game (PAUSE WHILE THE MENU IS OPEN; not when headless):
 // GAME > PAUSE reads RESUME then and only goes back (Andrés, 2026-12-15).
 bool menu_pauses_game(const App* app);
