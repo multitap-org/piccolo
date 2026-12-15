@@ -133,8 +133,11 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
     bool upright = screen_height > screen_width;
+    // On a page (a phone): a strip along the bottom over the game (Andrés,
+    // 2026-12-14), its tiles one row that a finger scrolls sideways.
+    bool strip = retro_ui_page_mode();
     uint32_t tiles = piccolo_settings_screen_layout_count();
-    uint32_t columns = upright ? 2 : tiles;
+    uint32_t columns = upright && !strip ? 2 : tiles;
     uint32_t rows = (tiles + columns - 1) / columns;
 
     retro_ui_push_theme(pixel_font, scale);
@@ -149,7 +152,7 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
     float gap = 4.0f * block;
     float margin = 8.0f * block;
     float most = (screen_width - 2.0f * margin - gap * static_cast<float>(columns - 1)) / static_cast<float>(columns) - 8.0f * block;
-    tile_width = std::floor(tile_width < most ? tile_width : most);
+    tile_width = std::floor(strip || tile_width < most ? tile_width : most);
     float picture_height = std::floor(tile_width * 9.0f / 16.0f);
     float tile_height = picture_height + retro_ui_line_height();
 
@@ -162,6 +165,7 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
     window.id = state->preview ? "screen_manager_preview" : "screen_manager";   // (both up: two windows, not one)
     window.title = piccolo_text(state->strings, Str::screen_manager_title);
     window.width = width;
+    window.strip = true;
     // At the bottom, over the game: the views stay in sight as they move.
     window.x = std::floor((screen_width - width) * 0.5f);
     window.y = std::floor(screen_height - height - margin);
@@ -170,7 +174,8 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
     bool closed = false;
     if (retro_ui_window_begin(&window, scale, &closed))
     {
-        for (uint32_t t = 0; t < tiles; t++)
+        bool row = strip && retro_ui_begin_finger_row("tiles", 0.0f, tile_height);
+        for (uint32_t t = 0; t < tiles && (row || !strip); t++)
         {
             ScreenLayoutMode mode = piccolo_settings_screen_layout_at(t);
             if (t % columns != 0)
@@ -187,8 +192,10 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
             retro_ui_push_index(t);
             const char* label = piccolo_text(state->strings, piccolo_settings_screen_layout_label(mode));
             bool focused = retro_ui_tile("tile", label, &tile);
-            // ACCEPT (ImGui's activation, from whatever the interface's ACCEPT is) or a click.
-            bool accepted = ImGui::IsItemActivated();
+            // ACCEPT (ImGui's activation, from whatever the interface's ACCEPT is), or a
+            // click or tap let go on it (a finger that scrolled the row lets it go before).
+            bool accepted = (ImGui::IsItemActivated() && !ImGui::IsMouseClicked(0)) ||
+                            (ImGui::IsItemDeactivated() && ImGui::IsMouseReleased(0) && ImGui::IsItemHovered());
             ImVec2 min = ImGui::GetItemRectMin();
             ImVec2 max = ImGui::GetItemRectMin();
             max.x += tile_width;
@@ -204,6 +211,10 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFo
                 action->mode = mode;
             }
             action->close = action->close || accepted;
+        }
+        if (strip)
+        {
+            retro_ui_end_finger_row();
         }
     }
     retro_ui_window_end();
