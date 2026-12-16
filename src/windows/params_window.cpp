@@ -69,12 +69,13 @@ static void draw_param(ParamsWindow* window, const ParamsWindowState* state, siz
         action->value = shader_params_round(param, value);
     }
     bool reset = retro_ui_row_end(&row);
-    if (reset || (window->panel.pad_reset && retro_ui_row_focused()))
+    bool focused = retro_ui_row_focused();
+    if (reset || (window->panel.pad_reset && focused))
     {
         action->reset = true;
         action->param = i;
     }
-    if (retro_ui_row_end_held())
+    if (retro_ui_row_end_held() || (window->panel.pad_reset_held && focused))   // RESET held, its button's or the pad's
     {
         action->reset_every_scope = true;
         action->param = i;
@@ -98,8 +99,8 @@ void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, Re
     frame.has_core = state->has_core;
     frame.has_folder = state->has_folder;
     frame.has_game = state->has_game;
+    frame.quick_menu = true;  // (opened from QUICK MENU > PICTURE only)
     frame.has_help = false;   // (a shader gives none)
-    frame.reset_all_help = piccolo_text(state->strings, Str::quick_menu_params_reset_help);
     frame.game_width = state->game_width;
     frame.game_height = state->game_height;
     for (size_t i = 0; i < state->params->size(); i++)
@@ -123,7 +124,7 @@ void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, Re
             retro_ui_dim_text_wrapped_at(param->description.c_str(), retro_ui_right_edge());   // only a title
         }
     }
-    adjust_panel_end(&window->panel, &frame, &action->panel);
+    adjust_panel_end(&window->panel, &frame);
     retro_ui_pop_theme();
     if (action->panel.closed)
     {
@@ -133,7 +134,7 @@ void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, Re
 
 bool params_window_apply(const ParamsWindowAction* action, const ParamsWindowState* state, Settings* settings)
 {
-    if ((!action->set && !action->reset && !action->reset_every_scope && !action->panel.reset_all) || state->params == nullptr)
+    if ((!action->set && !action->reset && !action->reset_every_scope) || state->params == nullptr)
     {
         return false;
     }
@@ -144,7 +145,7 @@ bool params_window_apply(const ParamsWindowAction* action, const ParamsWindowSta
         {
             shader_params_reset_every_scope(settings, *state->shader, param);
         }
-        else if (action->panel.reset_all || (action->reset && action->param == i))
+        else if (action->reset && action->param == i)
         {
             shader_params_reset(settings, state->scope, *state->shader, param);
         }

@@ -176,3 +176,16 @@ bool settings_view_scope_exists_now(const Settings* settings, SettingLayer layer
     return settings_view_scope_exists(layer, !settings->core_section.empty(), !settings->folder_section.empty(),
                                       !settings->game_section.empty());
 }
+
+bool settings_view_scope_offered(SettingLayer layer, bool quick_menu)
+{
+    return !quick_menu || layer != SettingLayer::global;
+}
+
+void settings_view_scope_quick_menu(const Settings* settings, SettingsScope* scope)
+{
+    if (scope->layer == SettingLayer::global && settings_view_scope_exists_now(settings, SettingLayer::core))
+    {
+        scope->layer = SettingLayer::core;
+    }
+}

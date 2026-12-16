@@ -55,6 +55,7 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::original:   return piccolo_text(strings, Str::guide_original);
     case ButtonGuideWord::no_shader:  return piccolo_text(strings, Str::guide_no_shader);
     case ButtonGuideWord::reset:      return piccolo_text(strings, Str::guide_reset);
+    case ButtonGuideWord::reset_every_scope: return piccolo_text(strings, Str::guide_reset_every_scope);
     case ButtonGuideWord::defaults:   return piccolo_text(strings, Str::guide_defaults);
     case ButtonGuideWord::share:      return piccolo_text(strings, Str::guide_share);
     case ButtonGuideWord::copy:       return piccolo_text(strings, Str::guide_copy);
@@ -110,7 +111,7 @@ static float item_held(const ButtonGuideBarState* state, const ButtonGuideItem* 
         return state->link_held;
     }
     if (!item->hold || item->word == ButtonGuideWord::original || item->word == ButtonGuideWord::defaults ||
-        item->word == ButtonGuideWord::reset)
+        item->word == ButtonGuideWord::reset || item->word == ButtonGuideWord::reset_every_scope)
     {
         return 0.0f;
     }

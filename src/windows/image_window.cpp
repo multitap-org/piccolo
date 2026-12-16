@@ -65,7 +65,7 @@ static float value_width(const ImageWindowState* state, const char* key)
     return widest + around;
 }
 
-// One of the rows; Y puts it back when it has the focus.
+// One of the rows; RESET puts it back when it has the focus (held: off every scope).
 static void draw_row(AdjustPanel* panel, const ImageWindowState* state, const SettingsUiContext* rows, const char* key)
 {
     bool on = image_window_setting_on(state, key);
@@ -82,10 +82,10 @@ static void draw_row(AdjustPanel* panel, const ImageWindowState* state, const Se
     {
         retro_ui_end_disabled();
     }
-    if (panel->pad_reset && on && retro_ui_row_focused())
+    if ((panel->pad_reset || panel->pad_reset_held) && on && retro_ui_row_focused())
     {
         SettingRowAction action = {};
-        action.edit = SettingRowEdit::reset;
+        action.edit = panel->pad_reset_held ? SettingRowEdit::reset_every_scope : SettingRowEdit::reset;
         settings_ui_add_edit(rows, key, &action);
     }
 }
@@ -177,8 +177,8 @@ void image_window_draw(bool* open, AdjustPanel* panel, const ImageWindowState* s
     frame.has_core = state->has_core;
     frame.has_folder = state->has_folder;
     frame.has_game = state->has_game;
+    frame.quick_menu = state->quick_menu;
     frame.has_original = true;
-    frame.reset_all_help = piccolo_text(state->strings, Str::image_reset_all_help);
     frame.game_width = state->game_width;
     frame.game_height = state->game_height;
     frame.names_width = names_width(state, static_cast<float>(scale));
@@ -195,7 +195,7 @@ void image_window_draw(bool* open, AdjustPanel* panel, const ImageWindowState* s
     {
         draw_rows(panel, state, &rows);
     }
-    adjust_panel_end(panel, &frame, &action->panel);
+    adjust_panel_end(panel, &frame);
     retro_ui_pop_theme();
     if (action->panel.closed)
     {
@@ -207,24 +207,8 @@ void image_window_draw(bool* open, AdjustPanel* panel, const ImageWindowState* s
 // ---------------------------------------------------------------------------
 // Apply
 
-bool image_window_apply(const ImageWindowAction* action, SettingLayer scope, Settings* settings)
+bool image_window_apply(const ImageWindowAction* action, Settings* settings)
 {
     SettingsUiEdit edit = action->setting;
-    bool changed = settings_ui_apply_edit(settings, &edit);
-    if (!action->panel.reset_all)
-    {
-        return changed;
-    }
-    SettingRowAction reset = {};
-    reset.edit = SettingRowEdit::reset;
-    for (int32_t i = 0; i < CROP_KEY_COUNT; i++)
-    {
-        changed = settings_view_apply(settings, scope, CROP_KEYS[i], &reset) || changed;
-    }
-    for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
-    {
-        changed = settings_view_apply(settings, scope, PICCOLO_PASS0_CONTROLS[i].key, &reset) || changed;
-    }
-    changed = settings_view_apply(settings, scope, PICCOLO_IMAGE_COLOR_PROFILE, &reset) || changed;
-    return settings_view_apply(settings, scope, PICCOLO_IMAGE_PROFILE_STRENGTH, &reset) || changed;
+    return settings_ui_apply_edit(settings, &edit);
 }

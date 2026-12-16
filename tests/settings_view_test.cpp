@@ -200,6 +200,26 @@ static void test_scope()
     check(row.override_layer == SettingLayer::folder, "set for the folder: its marker, seen from GLOBAL");
 }
 
+// The QUICK MENU never offers GLOBAL; it opens on CORE when the SCOPE was GLOBAL.
+static void test_scope_quick_menu()
+{
+    Settings settings;
+    check(settings_init(&settings, DESCRIPTORS, DESCRIPTOR_COUNT), "the test table is valid");
+    check(!settings_view_scope_offered(SettingLayer::global, true) && settings_view_scope_offered(SettingLayer::core, true) &&
+              settings_view_scope_offered(SettingLayer::folder, true) && settings_view_scope_offered(SettingLayer::game, true),
+          "QUICK MENU: CORE, FOLDER, GAME");
+    check(settings_view_scope_offered(SettingLayer::global, false), "elsewhere: GLOBAL too");
+    SettingsScope scope;
+    settings_set_context(&settings, "core", "game");
+    settings_view_scope(&settings, &scope);
+    scope.layer = SettingLayer::global;   // picked in SETTINGS
+    settings_view_scope_quick_menu(&settings, &scope);
+    check(scope.layer == SettingLayer::core, "the QUICK MENU opens: GLOBAL becomes CORE");
+    scope.layer = SettingLayer::game;
+    settings_view_scope_quick_menu(&settings, &scope);
+    check(scope.layer == SettingLayer::game, "... any other stays");
+}
+
 // RESET held: the setting off every scope, back to its default; a tap only
 // the scope being edited.
 static void test_reset_every_scope()
@@ -249,6 +269,7 @@ int main()
     test_apply();
     test_real_steps();
     test_scope();
+    test_scope_quick_menu();
     test_reset_every_scope();
     test_set_empty();
     if (g_failures == 0)

@@ -562,14 +562,6 @@ msgctxt "image_hold_original_help"
 msgid "While it is held, the picture shows without these settings."
 msgstr "Mientras se mantiene, la imagen se ve sin estos ajustes."
 
-msgctxt "image_reset_all_help"
-msgid "Every image setting back, in this scope."
-msgstr "Todos los ajustes de imagen vuelven, en este alcance."
-
-msgctxt "image_hold_reset_all"
-msgid "RESET ALL (HOLD)"
-msgstr "RESTABLECER TODO (MANTENER)"
-
 msgctxt "image_section_crop"
 msgid "OVERSCAN CROP"
 msgstr "RECORTE DE OVERSCAN"
@@ -6133,10 +6125,6 @@ msgctxt "quick_menu_params_none"
 msgid "THIS SHADER HAS NO CONTROLS OF ITS OWN."
 msgstr "ESTE SHADER NO TIENE CONTROLES PROPIOS."
 
-msgctxt "quick_menu_params_reset_help"
-msgid "THE SHADER'S OWN VALUES, OR THE WIDER SCOPE'S."
-msgstr "LOS VALORES DEL SHADER, O LOS DEL ALCANCE MAYOR."
-
 msgctxt "quick_menu_image_settings_help"
 msgid "BRIGHTNESS, COLORS AND THE CROP, OVER THE GAME."
 msgstr "BRILLO, COLORES Y RECORTE, SOBRE EL JUEGO."
@@ -6260,6 +6248,10 @@ msgstr "ORIGINAL"
 msgctxt "guide_reset"
 msgid "RESET"
 msgstr "RESTABLECER"
+
+msgctxt "guide_reset_every_scope"
+msgid "RESET EVERY SCOPE"
+msgstr "RESTABLECER TODOS LOS ALCANCES"
 
 msgctxt "guide_defaults"
 msgid "DEFAULTS"

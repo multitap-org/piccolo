@@ -246,6 +246,7 @@ static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, co
     if (retro_ui_id_button("image", piccolo_text(ui->strings, Str::image_settings_button)))
     {
         window->image_open = true;
+        window->image_in_quick_menu = false;   // SETTINGS' own: GLOBAL too
     }
     if (state->core_name[0] == '\0')
     {
@@ -902,7 +903,7 @@ static uint32_t page_group(SettingsPage page, const SettingsWindowState* state, 
 static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                                  SettingsWindowAction* action)
 {
-    settings_ui_scope(state->settings, state->strings, state->scope);
+    settings_ui_scope(state->settings, state->strings, state->scope, false);
     SettingsUiContext ui = {};
     ui.settings = state->settings;
     ui.strings = state->strings;
@@ -1010,7 +1011,6 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
 
     if (window->image_open)
     {
-        action->image_scope = *state->scope;
         image_window_draw(&window->image_open, &window->image, &state->image, pixel_font, scale, &action->image);
         if (action->image.panel.set_scope)
         {
@@ -1025,7 +1025,7 @@ bool settings_window_apply(const SettingsWindowAction* action, Settings* setting
 {
     SettingsUiEdit edit = action->setting;
     bool changed = settings_ui_apply_edit(settings, &edit);
-    changed = image_window_apply(&action->image, action->image_scope, settings) || changed;
+    changed = image_window_apply(&action->image, settings) || changed;
     if (action->remove_game_folder)
     {
         changed = piccolo_settings_remove_game_folder(settings, action->game_folder) || changed;

@@ -89,9 +89,20 @@ bool settings_ui_section(const char* id, const char* label, const char* detail, 
     return retro_ui_section_header(id, text, open_at_first);
 }
 
-// RESET this frame (settings_ui_set_reset).
+// RESET this frame (settings_ui_set_reset): tapped, or held.
 static bool g_reset_row = false;
-static bool g_reset_all = false;
+static bool g_reset_held = false;
+
+// RESET (the UI action) on the focused row: a tap off the scope being edited,
+// held off every scope (as the row's RESET button held).
+static SettingRowEdit pad_reset(const SettingRowState* state)
+{
+    if (!state->can_reset || !state->enabled || !retro_ui_row_focused())
+    {
+        return SettingRowEdit::none;
+    }
+    return g_reset_held ? SettingRowEdit::reset_every_scope : g_reset_row ? SettingRowEdit::reset : SettingRowEdit::none;
+}
 
 // ---------------------------------------------------------------------------
 // One row: its SettingRowState as a retroui row, the control for its type.
@@ -314,10 +325,10 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     {
         action->edit = SettingRowEdit::reset_every_scope;
     }
-    // RESET (the UI action): the row with the focus; held, every row (finish_row).
-    if (g_reset_row && state->can_reset && state->enabled && retro_ui_row_focused())
+    SettingRowEdit pad = pad_reset(state);
+    if (pad != SettingRowEdit::none)
     {
-        action->edit = SettingRowEdit::reset;
+        action->edit = pad;
     }
 }
 
@@ -326,25 +337,15 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
 // action handed to the window (context->edit), which applies it after
 // drawing with settings_ui_apply_edit.
 
-void settings_ui_set_reset(bool row, bool all)
+void settings_ui_set_reset(bool tap, bool held)
 {
-    g_reset_row = row;
-    g_reset_all = all;
+    g_reset_row = tap;
+    g_reset_held = held;
 }
 
 bool settings_ui_reset_on_row()
 {
-    return g_reset_row && retro_ui_row_focused();
-}
-
-void settings_ui_add_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key)
-{
-    if (edit->reset_count < SETTINGS_UI_RESETS_MAX)
-    {
-        edit->reset_scope = scope;
-        std::snprintf(edit->reset_keys[edit->reset_count], SETTINGS_UI_KEY_MAX, "%s", key);
-        edit->reset_count++;
-    }
+    return (g_reset_row || g_reset_held) && retro_ui_row_focused();
 }
 
 // Hands a row's action out. True when the user changed something.
@@ -384,32 +385,14 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)
         }
     }
     edit->count = 0;
-    SettingRowAction reset = {};
-    reset.edit = SettingRowEdit::reset;
-    for (uint32_t i = 0; i < edit->reset_count; i++)
-    {
-        changed = settings_view_apply(settings, edit->reset_scope, edit->reset_keys[i], &reset) || changed;
-    }
-    edit->reset_count = 0;
     return changed;
 }
 
-// RESET held: this row too, when it has a value here and its window the focus.
-static void reset_all_row(const SettingsUiContext* context, const SettingRowState* state, const char* key)
+// The row's end: its RESET button, or RESET (the UI action) on it; either
+// held: off every scope.
+static void end_row(const RetroUiRow* row, const SettingRowState* state, SettingRowAction* action)
 {
-    if (g_reset_all && context->edit != nullptr && state->can_reset && state->enabled && retro_ui_window_focused())
-    {
-        settings_ui_add_reset(context->edit, context->scope, key);
-    }
-}
-
-// The row's end: its RESET button (held: off every scope), or RESET (the UI
-// action) on it; the UI action held, RESET ALL.
-static void end_row(const SettingsUiContext* context, const RetroUiRow* row, const SettingRowState* state, const char* key,
-                    SettingRowAction* action)
-{
-    bool pressed = retro_ui_row_end(row);
-    if (pressed || (g_reset_row && state->can_reset && state->enabled && retro_ui_row_focused()))
+    if (retro_ui_row_end(row))
     {
         action->edit = SettingRowEdit::reset;
     }
@@ -417,7 +400,11 @@ static void end_row(const SettingsUiContext* context, const RetroUiRow* row, con
     {
         action->edit = SettingRowEdit::reset_every_scope;
     }
-    reset_all_row(context, state, key);
+    SettingRowEdit pad = pad_reset(state);
+    if (pad != SettingRowEdit::none)
+    {
+        action->edit = pad;
+    }
 }
 
 static bool row_with(const SettingsUiContext* context, const char* key, const char* hint, const char* note, const char* note_help)
@@ -429,7 +416,6 @@ static bool row_with(const SettingsUiContext* context, const char* key, const ch
     }
     SettingRowAction action = {};
     draw_row(context, &state, hint, note, note_help, &action);
-    reset_all_row(context, &state, key);
     return finish_row(context, key, &action);
 }
 
@@ -457,7 +443,7 @@ bool settings_ui_folder_row(const SettingsUiContext* context, const char* key, c
     bool clicked = retro_ui_picker_field("value", hint, state.value,
                                          piccolo_text(context->strings, Str::game_folder_choose_help)) &&
                    state.enabled;
-    end_row(context, &row, &state, key, &action);
+    end_row(&row, &state, &action);
     finish_row(context, key, &action);
     return clicked;
 }
@@ -478,7 +464,7 @@ bool settings_ui_path_row_with_button(const SettingsUiContext* context, const ch
     retro_ui_reserve_button(button);
     draw_text(&state, hint, &action);
     *button_clicked = retro_ui_row_button("button", button);
-    end_row(context, &row, &state, key, &action);
+    end_row(&row, &state, &action);
     return finish_row(context, key, &action);
 }
 
@@ -529,11 +515,11 @@ bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* k
         }
         retro_ui_end_choice();
     }
-    end_row(context, &row, &state, key, &action);
+    end_row(&row, &state, &action);
     return finish_row(context, key, &action);
 }
 
-void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope)
+void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu)
 {
     if (settings->core_section.empty())
     {
@@ -549,7 +535,8 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, Se
     uint32_t current = 0;
     for (uint32_t i = 0; i < SETTINGS_SCOPES; i++)
     {
-        if (settings_view_scope_exists_now(settings, SETTINGS_SCOPE_LAYERS[i]))
+        if (settings_view_scope_exists_now(settings, SETTINGS_SCOPE_LAYERS[i]) &&
+            settings_view_scope_offered(SETTINGS_SCOPE_LAYERS[i], quick_menu))
         {
             current = SETTINGS_SCOPE_LAYERS[i] == *scope ? count : current;
             layers[count] = SETTINGS_SCOPE_LAYERS[i];

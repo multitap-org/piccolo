@@ -28,7 +28,6 @@ void  quick_fit_picture(float width, float room_height, float aspect, float* out
 void quick_edit_setting(SettingLayer scope, const char* key, const SettingRowAction* change, QuickMenuAction* action);
 void quick_set_preset(SettingLayer scope, SettingRowEdit what, const char* path, QuickMenuAction* action);
 void quick_reset_setting(SettingLayer scope, SettingRowEdit what, const char* key, QuickMenuAction* action);   // reset or reset_every_scope
-void quick_picture_reset_all(const QuickMenuState* quick, QuickMenuAction* action);   // RESET held on the tab
 const char* quick_enum_label(const Localization* strings, const SettingEnumValue* value);
 std::string quick_preset_label(const std::string& path);   // its file name without folder and extension
 const char* quick_scope_name(const Localization* strings, SettingLayer layer);

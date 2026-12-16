@@ -97,3 +97,13 @@ bool settings_view_scope_exists_now(const Settings* settings, SettingLayer layer
 constexpr uint32_t SETTINGS_SCOPES = 4;
 constexpr SettingLayer SETTINGS_SCOPE_LAYERS[SETTINGS_SCOPES] = {SettingLayer::global, SettingLayer::core,
                                                                  SettingLayer::folder, SettingLayer::game};
+
+// The QUICK MENU never offers GLOBAL (Andrés, 2026-12-03): its SCOPE rows, and
+// those of what it opens (IMAGE SETTINGS from PICTURE, PARAMETERS), offer CORE /
+// FOLDER / GAME. Everywhere else every layer there is. One rule for every
+// SCOPE row: is `layer` offered there?
+bool settings_view_scope_offered(SettingLayer layer, bool quick_menu);
+
+// The QUICK MENU opens: a SCOPE of GLOBAL becomes CORE (a game runs then). The
+// same one SCOPE, no hidden one of its own.
+void settings_view_scope_quick_menu(const Settings* settings, SettingsScope* scope);

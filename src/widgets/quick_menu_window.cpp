@@ -484,11 +484,12 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, Sett
         retro_ui_end_choice();
     }
     bool reset = retro_ui_row_end(&line);
-    if ((reset || (menu->reset_row && retro_ui_row_focused())) && row.can_reset)
+    bool focused = retro_ui_row_focused();
+    if ((reset || (menu->reset_row && focused)) && row.can_reset)
     {
         quick_reset_setting(scope, SettingRowEdit::reset, key, action);
     }
-    if (retro_ui_row_end_held())
+    if (retro_ui_row_end_held() || (menu->reset_held && focused && row.can_reset))   // its RESET or the pad's, held
     {
         quick_reset_setting(scope, SettingRowEdit::reset_every_scope, key, action);
     }
@@ -542,9 +543,9 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLay
     {
         quick_set_preset(scope, SettingRowEdit::reset, "", action);
     }
-    else if (retro_ui_row_end_held())
+    else if (retro_ui_row_end_held() || (menu->reset_held && retro_ui_row_focused() && preset->can_reset))
     {
-        quick_set_preset(scope, SettingRowEdit::reset_every_scope, "", action);
+        quick_set_preset(scope, SettingRowEdit::reset_every_scope, "", action);   // its RESET or the pad's, held
     }
     else if (menu->reset_row && retro_ui_row_focused() && on)
     {
@@ -563,11 +564,7 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
         retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::shader_unavailable), 0.0f);
         return;
     }
-    if (menu->reset_all)
-    {
-        quick_picture_reset_all(quick, action);   // RESET held, anywhere in the tab
-    }
-    settings_ui_scope(state->settings, strings, state->scope);
+    settings_ui_scope(state->settings, strings, state->scope, true);   // no GLOBAL in the QUICK MENU
     SettingLayer scope = *state->scope;
     static const char* const KEYS[] = {PICCOLO_VIDEO_FILTER, PICCOLO_VIDEO_SCALING};
     float label_width = settings_ui_label_width_of(state->settings, strings, KEYS, 2);
@@ -635,7 +632,7 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
 
 // --- CORE OPTIONS -----------------------------------------------------------
 
-static void draw_options(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* quick, float block,
+static void draw_options(CoreOptionsUi* options_ui, const QuickMenuState* quick, float block,
                          QuickMenuAction* action)
 {
     const CoreOptionsUiState* state = quick->config != nullptr ? &quick->config->options : nullptr;
@@ -646,7 +643,6 @@ static void draw_options(QuickMenu* menu, CoreOptionsUi* options_ui, const Quick
     }
     // SAVE TO / SECTION; the options size their own column (as CORE CONFIGURATION's).
     core_options_ui_draw_running(options_ui, state, 80.0f * block, &action->config.options);
-    action->config.options.reset_all = action->config.options.reset_all || menu->reset_all;   // RESET held: all of them, at SAVE TO's layer
 }
 
 // --- The window -------------------------------------------------------------
@@ -736,7 +732,7 @@ static void draw_sections(QuickMenu* menu, CoreOptionsUi* options_ui, const Quic
         draw_picture_tab(menu, state, action);
         break;
     case QuickMenuPage::options:
-        draw_options(menu, options_ui, state, block, action);
+        draw_options(options_ui, state, block, action);
         break;
     case QuickMenuPage::netplay:
     case QuickMenuPage::cheats:

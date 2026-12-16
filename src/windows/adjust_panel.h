@@ -5,14 +5,15 @@
 // docs/mockups/image-mobile): everything but the rows.
 //
 //   +------------------+  TITLE                       X
-//   |                  |  SCOPE [GLOBAL][CORE][GAME] (from the QUICK MENU: [CORE][FOLDER][GAME])
+//   |                  |  SCOPE [GLOBAL][CORE][FOLDER][GAME] (from the QUICK MENU: [CORE][FOLDER][GAME])
 //   |     the game     |    the rows, which scroll
 //   |                  |
 //   |                  |
-//   +------------------+  [HOLD: ORIGINAL] [RESET ALL]
+//   +------------------+  [HOLD: ORIGINAL]
 //
 // The game moves to the left, or on an upright screen to the top. On a console
-// the buttons aren't there: RESET ALL is the last row, ORIGINAL is ALTERNATE held.
+// the button isn't there: ORIGINAL is ALTERNATE held. No RESET ALL: RESET puts
+// the focused row back, held off every scope (Andrés, 2026-12-16).
 //
 //   retro_ui_push_theme(...);
 //   adjust_panel_begin(...);
@@ -40,12 +41,10 @@ struct AdjustPanel
     bool stacked = false;          // every row's name is over its control
     bool value_taken = false;      // the keys took a slider or a field
     bool original = false;         // HOLD: ORIGINAL's button is down
-    float reset_hold = 0.0f;       // how much of RESET ALL's hold is done
-    bool reset_focused = false;    // the keys' focus is on it
     // The UI actions (app_input.cpp, before the drawing; Andrés, 2026-12-04):
     bool pad_compare = false;      // ALTERNATE held: the picture before the changes (IMAGE: the original; PARAMETERS: the defaults)
-    bool pad_reset = false;        // RESET tapped: what has the focus goes back to its start value (this frame)
-    bool pad_reset_all = false;    // RESET held: RESET ALL, with no question
+    bool pad_reset = false;        // RESET tapped: the focused row off SCOPE, the wider one's applies (this frame)
+    bool pad_reset_held = false;   // RESET held: the focused row off every scope, as its RESET button held
 };
 
 // What it shows, read only.
@@ -58,9 +57,9 @@ struct AdjustPanelState
     bool         has_core = false;      // the scopes to choose from
     bool         has_folder = false;
     bool         has_game = false;
+    bool         quick_menu = false;    // opened from the QUICK MENU: no GLOBAL (settings_view_scope_offered)
     bool         has_help = true;       // the rows have help: false, no bar for it
     bool         has_original = false;  // HOLD: ORIGINAL is there
-    const char*  reset_all_help = "";
     float        game_width = 0.0f;     // the game's room (adjust_panel_game_area), window pixels; 0: no game,
     float        game_height = 0.0f;    // the panel has the whole screen
     // The rows, measured in the theme (window pixels): the names' column, and the
@@ -74,7 +73,6 @@ struct AdjustPanelAction
 {
     bool         rows = false;        // begin: the rows are drawn now
     bool         closed = false;      // its X
-    bool         reset_all = false;   // RESET ALL was held
     bool         set_scope = false;   // `scope` was picked
     SettingLayer scope = SettingLayer::global;
 };
@@ -90,7 +88,7 @@ constexpr float ADJUST_PANEL_NAME_MAX = 104.0f;
 
 void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, RetroUiFont* pixel_font, int32_t scale,
                         AdjustPanelAction* action);
-void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state, AdjustPanelAction* action);
+void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state);
 
 // Around a row; `value_width`: its longest value's (0: not a list). Begin is true
 // when the name goes over the control.

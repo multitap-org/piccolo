@@ -168,14 +168,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         break;
     case ButtonGuidePlace::adjust_panel:
-        if (facts->reset_all)
-        {
-            add_key(items, &count, names->accept, ButtonGuideWord::reset, true);
-        }
-        else
-        {
-            add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
-        }
+        add_key(items, &count, names->accept, ButtonGuideWord::ok, false);
         if (facts->page_up)
         {
             add_key(items, &count, names->back, ButtonGuideWord::back, false);
@@ -184,14 +177,13 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         {
             add_key(items, &count, names->original, facts->defaults ? ButtonGuideWord::defaults : ButtonGuideWord::original, true);
         }
-        if (!facts->reset_all)
-        {
-            add_key(items, &count, names->reset, ButtonGuideWord::reset, false);
-        }
+        // RESET on the focused row: a tap off SCOPE, held off every scope (no RESET ALL; Andrés, 2026-12-16).
+        add_key(items, &count, names->reset, ButtonGuideWord::reset, false);
+        add_key(items, &count, names->reset, ButtonGuideWord::reset_every_scope, true);
         for (uint32_t i = 1; i < count; i++)
         {
             items[i].extra = items[i].word == ButtonGuideWord::original || items[i].word == ButtonGuideWord::defaults ||
-                             items[i].word == ButtonGuideWord::reset;
+                             items[i].word == ButtonGuideWord::reset || items[i].word == ButtonGuideWord::reset_every_scope;
         }
         if (held || !facts->page_up)
         {

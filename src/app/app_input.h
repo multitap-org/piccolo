@@ -58,9 +58,9 @@ struct AppInputState
     bool        ui_back_down = false;
     // RESET and ALTERNATE, the UI actions of their own (Andrés, 2026-12-04):
     // from any controller in the interface, the keyboard's too (not while text is typed).
-    InputTapHold ui_reset_button;          // a tap resets the focused row, held it's RESET ALL
+    InputTapHold ui_reset_button;          // a tap resets the focused row, held off every scope
     bool        ui_reset_tap = false;      // ...this frame
-    bool        ui_reset_all = false;
+    bool        ui_reset_held = false;
     bool        ui_alternate_pressed = false;   // ALTERNATE went down this frame
     bool        ui_alternate_held = false;      // ...is down (IMAGE SETTINGS, PARAMETERS: the picture before)
     uint64_t    ui_back_since_ms = 0;      // BACK / SELECT held since (0 = not held)

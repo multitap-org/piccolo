@@ -282,8 +282,9 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
 
     // RESET and ALTERNATE (input_bindings.h; Andrés, 2026-12-04), from any
     // controller in the interface; the keyboard's not while text is typed (its
-    // keys are the text's then). RESET: a tap resets the focused row, held it's
-    // RESET ALL. ALTERNATE: the screen's secondary action.
+    // keys are the text's then). RESET: a tap resets the focused row at the
+    // SCOPE, held off every scope, as the row's RESET button held (no page-wide
+    // RESET ALL, Andrés 2026-12-16). ALTERNATE: the screen's secondary action.
     bool typing = ui_toolkit_wants_text();
     uint32_t reset_index = static_cast<uint32_t>(InputAction::ui_reset);
     uint32_t alternate_index = static_cast<uint32_t>(InputAction::ui_alternate);
@@ -291,11 +292,11 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     InputTapHoldEvent reset_event =
         input_tap_hold_update(&app->input_state.ui_reset_button, reset_down, now, INPUT_LONG_PRESS_MS);
     bool reset_tap = reset_event == InputTapHoldEvent::tap;
-    bool reset_all = reset_event == InputTapHoldEvent::hold;
+    bool reset_held = reset_event == InputTapHoldEvent::hold;
     bool alternate_pressed = ui_up && frame->pressed[alternate_index] && (!typing || !frame->keyboard_pressed[alternate_index]);
     bool alternate_held = ui_up && (frame->gamepad_held[alternate_index] || (!typing && frame->held[alternate_index]));
     app->input_state.ui_reset_tap = reset_tap;
-    app->input_state.ui_reset_all = reset_all;
+    app->input_state.ui_reset_held = reset_held;
     app->input_state.ui_alternate_pressed = alternate_pressed;
     app->input_state.ui_alternate_held = alternate_held;
 
@@ -306,12 +307,12 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     {
         app->share.pad_alternate = true;
     }
-    if (share_up && (reset_tap || reset_all))
+    if (share_up && (reset_tap || reset_held))
     {
         ShareBrowser* browser = &app->share.browser;
         bool remote = browser->focus_remote;
         share_browser_select(browser, remote, -1, &app->share.folders);
-        if (reset_all)
+        if (reset_held)
         {
             share_browser_select(browser, !remote, -1, &app->share.folders);
             share_browser_set_focus(browser, remote);
@@ -324,7 +325,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         picker->focus_filter = true;
     }
     // IMAGE SETTINGS and PARAMETERS on top: ALTERNATE held shows the picture
-    // before the changes; RESET puts the focused row back, held all of them.
+    // before the changes; RESET puts the focused row back, held off every scope.
     bool panel_up = ui_up && !ui_toolkit_has_popup();
     bool image_up = panel_up && ui_top(&app->ui) == UiLayer::image_settings;
     bool params_up = panel_up && ui_top(&app->ui) == UiLayer::shader_params;
@@ -334,8 +335,8 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     params->pad_compare = params_up && alternate_held;
     image->pad_reset = image_up && reset_tap;
     params->pad_reset = params_up && reset_tap;
-    image->pad_reset_all = image_up && reset_all;
-    params->pad_reset_all = params_up && reset_all;
+    image->pad_reset_held = image_up && reset_held;
+    params->pad_reset_held = params_up && reset_held;
     // The remapper's menu (mockup v4): ALTERNATE is RESTART (no RESET ALL there, r2a054).
     Remapper* remapper = &app->input_state.remapper;
     bool remapper_menu = ui_up && ui_top(&app->ui) == UiLayer::remapper && remapper->page == RemapperPage::menu &&
@@ -348,7 +349,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     QuickMenu* quick = &app->modes.quick_menu;
     bool quick_up = ui_up && quick_menu_up(app);
     quick->reset_row = quick_up && reset_tap;
-    quick->reset_all = quick_up && reset_all;
+    quick->reset_held = quick_up && reset_held;
     quick->pad_alternate = quick_up && alternate_pressed;
     // ...RESET named in PRESET's help as the pad that drives names it (none: the help names no button).
     const ButtonGuide* guide = &app->input_state.button_guide;
@@ -361,7 +362,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // The windows' settings rows (SETTINGS, INPUT...): the same, in the window that has the focus.
     // (The desktop's QUICK MENU window has such rows too: PICTURE's, CORE OPTIONS'.)
     bool rows_up = ui_up && (!quick_up || quick->window) && !image_up && !params_up;
-    settings_ui_set_reset(rows_up && reset_tap, rows_up && reset_all);
+    settings_ui_set_reset(rows_up && reset_tap, rows_up && reset_held);
 
     // ALTERNATE on the desktop's menu bar: its first menu, when the bar is up
     // and nothing else is open on top of it. Not for the START that just joined a port.
@@ -915,11 +916,9 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     }
     else if (adjust_panel_up(app))
     {
-        const AdjustPanel* panel = adjust_panel_shown(app);
         state->place = ButtonGuidePlace::adjust_panel;
         state->facts.original = true;   // ALTERNATE held compares
         state->facts.defaults = !adjust_panel_is_image(app);
-        state->facts.reset_all = panel->reset_focused;
     }
     else if (top == UiLayer::main_menu)
     {

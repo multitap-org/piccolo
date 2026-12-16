@@ -359,6 +359,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     view->settings.ui_size = &app->ui_size_labels;
     view->settings.display_listed = display_page_listed(app->window.panel_differs);
     image_settings_place(app, &view->settings.image);
+    view->settings.image.quick_menu = app->settings_state.settings_window.image_in_quick_menu;
 }
 
 // What was done in SETTINGS (its NETWORK tab under the network lock: it

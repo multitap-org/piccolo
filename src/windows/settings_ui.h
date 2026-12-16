@@ -37,9 +37,6 @@ constexpr uint32_t SETTINGS_UI_EDITS_MAX = 2;
 // its default (a tap: off the scope being edited). As long as every hold.
 constexpr float SETTINGS_UI_RESET_HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
 
-// RESET (the UI action) held is RESET ALL (Andrés, 2026-12-04): every row of what's shown, in one frame.
-constexpr uint32_t SETTINGS_UI_RESETS_MAX = 64;
-
 struct SettingsUiEditEntry
 {
     SettingLayer     scope  = SettingLayer::global;
@@ -54,10 +51,6 @@ struct SettingsUiEdit
 {
     uint32_t            count = 0;
     SettingsUiEditEntry entries[SETTINGS_UI_EDITS_MAX] = {};
-    // RESET ALL: these keys go back to the layer below, at `reset_scope`.
-    uint32_t            reset_count = 0;
-    SettingLayer        reset_scope = SettingLayer::global;
-    char                reset_keys[SETTINGS_UI_RESETS_MAX][SETTINGS_UI_KEY_MAX] = {};
 };
 
 // Which layer edits go to: SettingLayer::global, ::core or ::game.
@@ -86,14 +79,13 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit);
 // Adds an edit made by something other than a row (a button).
 void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action);
 
-// RESET ALL's: `key` back to the layer below at `scope` (a full list ignores more).
-void settings_ui_add_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key);
-
-// The UI actions RESET (a tap: the focused row) and RESET held (RESET ALL: every
-// row with a value here) for this frame's rows, in the window that has the keys'
-// focus (app_input.cpp sets it each frame).
-void settings_ui_set_reset(bool row, bool all);
-// RESET was tapped this frame and the row just ended has the focus (a row drawn elsewhere: CORE OPTIONS').
+// The UI action RESET on the focused row, for this frame's rows, in the window
+// that has the keys' focus (app_input.cpp sets it each frame): a tap, off the
+// scope being edited; held, off every scope, as the row's RESET button held.
+// No page-wide RESET ALL (Andrés, 2026-12-16).
+void settings_ui_set_reset(bool tap, bool held);
+// RESET was tapped or held this frame and the row just ended has the focus (a
+// row drawn elsewhere: CORE OPTIONS', which have one layer to leave, SAVE TO's).
 bool settings_ui_reset_on_row();
 
 // One setting's row. `hint` is shown in an empty path field (e.g. the
@@ -143,6 +135,7 @@ float settings_ui_label_width_of(const Settings* settings, const Localization* s
 bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first);
 
 // The SCOPE row: GLOBAL / CORE / FOLDER / GAME, the ones there are now
-// (settings_view_scope_exists_now). *scope is the app's one SCOPE
+// (settings_view_scope_exists_now); in the QUICK MENU (`quick_menu`) no GLOBAL
+// (settings_view_scope_offered). *scope is the app's one SCOPE
 // (SettingsScope::layer): a pick changes it for every window.
-void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope);
+void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu);

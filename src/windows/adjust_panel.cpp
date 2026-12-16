@@ -6,7 +6,6 @@
 #include <cmath>
 #include <cstdio>
 
-#include "input_hold.h"   // INPUT_LONG_PRESS_MS
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
@@ -17,7 +16,6 @@
 
 // Retro pixels.
 constexpr float MARGIN = 6.0f;
-constexpr float GAP = 4.0f;                  // between the buttons
 constexpr float BUTTON = 18.0f;              // those under the list
 constexpr float SCOPE_HEIGHT = 16.0f;
 constexpr float SCOPE_PADDING = 4.0f;        // inside each, at its sides
@@ -58,13 +56,16 @@ void adjust_panel_back()
 
 constexpr uint32_t SCOPES = SETTINGS_SCOPES;
 
-// Those there are, in order: GLOBAL, CORE, FOLDER, GAME (as every SCOPE row).
+// Those there are, in order: GLOBAL, CORE, FOLDER, GAME (as every SCOPE row;
+// from the QUICK MENU no GLOBAL).
 static uint32_t list_scopes(const AdjustPanelState* state, SettingLayer layers[SCOPES])
 {
     uint32_t count = 0;
     for (uint32_t i = 0; i < SCOPES; i++)
     {
-        if (settings_view_scope_exists(SETTINGS_SCOPE_LAYERS[i], state->has_core, state->has_folder, state->has_game))
+        SettingLayer layer = SETTINGS_SCOPE_LAYERS[i];
+        if (settings_view_scope_exists(layer, state->has_core, state->has_folder, state->has_game) &&
+            settings_view_scope_offered(layer, state->quick_menu))
         {
             layers[count] = SETTINGS_SCOPE_LAYERS[i];
             count++;
@@ -119,71 +120,23 @@ static void draw_scope(const AdjustPanelState* state, float x, float y, float ro
 }
 
 // ---------------------------------------------------------------------------
-// RESET ALL and HOLD: ORIGINAL
+// HOLD: ORIGINAL (no RESET ALL: RESET on a row, held off every scope; Andrés, 2026-12-16)
 
-// RESET ALL's words: what to do, or while it's held what it does and the ring.
-static void reset_label(const AdjustPanel* panel, const AdjustPanelState* state, char* out, size_t out_size)
+static float buttons_height(const AdjustPanelState* state)
 {
-    if (panel->reset_hold > 0.0f)
+    return state->has_original ? BUTTON : 0.0f;
+}
+
+static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state)
+{
+    if (!state->has_original)
     {
-        retro_ui_hold_label(piccolo_text(state->strings, Str::core_options_reset_all), panel->reset_hold, out, out_size);
         return;
     }
-    std::snprintf(out, out_size, "%s", piccolo_text(state->strings, Str::image_hold_reset_all));
-}
-
-// After its button: the hold (a tap does nothing).
-static void hold_reset(AdjustPanel* panel, const AdjustPanelState* state, AdjustPanelAction* action)
-{
-    bool done = false;
-    panel->reset_hold = retro_ui_item_hold(static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f, &done);
-    panel->reset_focused = retro_ui_item_focused();
-    action->reset_all = action->reset_all || done;
-    retro_ui_item_help(piccolo_text(state->strings, Str::core_options_reset_all), state->reset_all_help);
-}
-
-// Side by side; one over the other where their words don't fit (Spanish, upright).
-static bool buttons_side_by_side(const AdjustPanelState* state, float width)
-{
-    float half = std::floor((width - GAP) * 0.5f);
-    float original = touch_ui_text_width(&g_ui, piccolo_text(state->strings, Str::image_hold_original), TouchText::smaller);
-    float reset = touch_ui_text_width(&g_ui, piccolo_text(state->strings, Str::image_hold_reset_all), TouchText::smaller);
-    return (original > reset ? original : reset) + 2.0f * SCOPE_PADDING <= half;
-}
-
-static float buttons_height(const AdjustPanelState* state, float width)
-{
-    return !state->has_original || buttons_side_by_side(state, width) ? BUTTON : 2.0f * BUTTON + GAP;
-}
-
-static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state, AdjustPanelAction* action)
-{
-    bool beside = state->has_original && buttons_side_by_side(state, g_buttons.width);
-    float width = beside ? std::floor((g_buttons.width - GAP) * 0.5f) : g_buttons.width;
-    if (state->has_original)
-    {
-        touch_ui_button(&g_ui, "##original", g_buttons.x, g_buttons.y, width, BUTTON,
-                        piccolo_text(state->strings, Str::image_hold_original), TouchButton::normal, TouchText::smaller);
-        panel->original = retro_ui_item_held();
-        retro_ui_item_help(piccolo_text(state->strings, Str::image_original), piccolo_text(state->strings, Str::image_hold_original_help));
-    }
-    char words[128] = {};
-    reset_label(panel, state, words, sizeof(words));
-    touch_ui_button(&g_ui, "##reset_all", g_buttons.x + g_buttons.width - width, g_buttons.y + g_buttons.height - BUTTON, width, BUTTON,
-                    words, TouchButton::normal, TouchText::smaller);
-    hold_reset(panel, state, action);
-}
-
-// A console's last row.
-// (The gamepad has no button for it; HOLD: ORIGINAL has.)
-static void draw_reset_row(AdjustPanel* panel, const AdjustPanelState* state, AdjustPanelAction* action)
-{
-    char words[128] = {};
-    reset_label(panel, state, words, sizeof(words));
-    char label[160] = {};
-    std::snprintf(label, sizeof(label), "%s###reset_all", words);   // (the same button while its words change)
-    retro_ui_button_sized(label, retro_ui_width_left(), retro_ui_line_height());
-    hold_reset(panel, state, action);
+    touch_ui_button(&g_ui, "##original", g_buttons.x, g_buttons.y, g_buttons.width, BUTTON,
+                    piccolo_text(state->strings, Str::image_hold_original), TouchButton::normal, TouchText::smaller);
+    panel->original = retro_ui_item_held();
+    retro_ui_item_help(piccolo_text(state->strings, Str::image_original), piccolo_text(state->strings, Str::image_hold_original_help));
 }
 
 // ---------------------------------------------------------------------------
@@ -332,9 +285,10 @@ static void begin_contents(AdjustPanel* panel, const AdjustPanelState* state, Ad
     list.width = width - 2.0f * MARGIN;
     g_buttons.x = left + list.x;
     g_buttons.width = list.width;
-    g_buttons.height = buttons_height(state, list.width);
+    g_buttons.height = buttons_height(state);
     g_buttons.y = above + bottom - g_buttons.height;
-    list.height = bottom - list.y - (retro_ui_console() ? 2.0f : g_buttons.height + 4.0f);
+    bool buttons = !retro_ui_console() && g_buttons.height > 0.0f;
+    list.height = bottom - list.y - (buttons ? g_buttons.height + 4.0f : 2.0f);
     if (!panel->was_open)
     {
         retro_ui_focus_finger_area_first();
@@ -370,14 +324,13 @@ void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, Retro
     }
 }
 
-void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state, AdjustPanelAction* action)
+void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state)
 {
     if (g_open)
     {
         bool console = retro_ui_console();
         if (g_visible && console)
         {
-            draw_reset_row(panel, state, action);
             retro_ui_pop_close_rows();
         }
         retro_ui_end_finger_area();
@@ -385,13 +338,12 @@ void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state, AdjustP
         panel->original = false;
         if (!console)
         {
-            draw_buttons(panel, state, action);
+            draw_buttons(panel, state);
         }
         panel->value_taken = retro_ui_value_taken();
         panel->was_open = true;
     }
-    action->reset_all = action->reset_all || panel->pad_reset_all;   // RESET held
     retro_ui_window_end();
     panel->pad_reset = false;
-    panel->pad_reset_all = false;
+    panel->pad_reset_held = false;
 }

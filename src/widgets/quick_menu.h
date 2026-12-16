@@ -247,8 +247,8 @@ struct QuickMenu
     // app's one SCOPE (CoreConfigWindowState::scope).
     std::vector<QuickMenuPreset> presets;
     // The UI actions this frame (app_input.cpp, before the drawing; Andrés, 2026-12-04):
-    bool          reset_row = false;     // RESET tapped: the focused row resets (PRESET: NONE)
-    bool          reset_all = false;     // RESET held: every row of the tab's list resets
+    bool          reset_row = false;     // RESET tapped: the focused row off SCOPE (PRESET: NONE)
+    bool          reset_held = false;    // RESET held: the focused row off every scope (a core option: off SAVE TO)
     bool          pad_alternate = false; // ALTERNATE pressed: the row's secondary action (INVITE's link: share)
     QrView        link_qr;               // INVITE's link as a QR
     InputHold     save_key_hold;         // S held over a used slot (SAVE STATES)

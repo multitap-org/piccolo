@@ -203,19 +203,17 @@ static void test_items()
     ButtonGuideFacts image_facts;
     image_facts.original = true;
     count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &image_facts, items);
-    check(count == 4 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::original && items[1].hold &&
-              items[2].word == ButtonGuideWord::reset && items[3].word == ButtonGuideWord::close && items[3].hold,
-          "IMAGE SETTINGS: OK, HOLD ORIGINAL, RESET, HOLD CLOSE");
-    image_facts.reset_all = true;
-    count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &image_facts, items);
-    check(count == 3 && items[0].word == ButtonGuideWord::reset && items[0].hold, "... RESET ALL: HOLD A RESET");
-    image_facts.reset_all = false;
+    check(count == 5 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::original && items[1].hold &&
+              items[2].word == ButtonGuideWord::reset && !items[2].hold && items[3].word == ButtonGuideWord::reset_every_scope &&
+              items[3].hold && items[4].word == ButtonGuideWord::close && items[4].hold,
+          "IMAGE SETTINGS: OK, HOLD ORIGINAL, RESET, HOLD RESET EVERY SCOPE, HOLD CLOSE (no RESET ALL)");
     image_facts.page_up = true;
     count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &image_facts, items);
-    check(count == 5 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back, "... taken: OK or BACK let it go");
+    check(count == 6 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back, "... taken: OK or BACK let it go");
     ButtonGuideFacts params_facts;
     count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &params_facts, items);
-    check(count == 3 && items[1].word == ButtonGuideWord::reset, "PARAMETERS: no ORIGINAL");
+    check(count == 4 && items[1].word == ButtonGuideWord::reset && items[2].word == ButtonGuideWord::reset_every_scope,
+          "PARAMETERS: no ORIGINAL");
     ButtonGuideNames keys = names("ENTER", "ESC", "PG UP", "PG DN");
     count = button_guide_items(ButtonGuideDriver::keyboard, &keys, ButtonGuidePlace::window, &facts, items);
     check(count == 3 && !items[1].hold && items[1].word == ButtonGuideWord::back, "keyboard: one back, at once");

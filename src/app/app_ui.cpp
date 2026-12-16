@@ -161,6 +161,10 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     // The one SCOPE of every settings view: picked again when a game starts or ends.
     settings_view_scope(&app->settings, &app->settings_state.scope);
+    if (quick_menu_up(app))
+    {
+        settings_view_scope_quick_menu(&app->settings, &app->settings_state.scope);   // it never offers GLOBAL
+    }
     settings_window_update(&app->settings_state.settings_window);
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
     // The desktop's window or the panel (quick_menu.h), for the real one and MENU > DEBUG's.
@@ -1043,6 +1047,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         break;
     case QuickMenuPress::image_settings:
         app->settings_state.settings_window.image_open = true;
+        app->settings_state.settings_window.image_in_quick_menu = true;
         break;
     case QuickMenuPress::shader_params:
         app->modes.params.open = true;

@@ -124,6 +124,7 @@ enum class ButtonGuideWord
     original,
     no_shader,
     reset,
+    reset_every_scope,   // RESET held on a row: that setting off every scope (as its RESET button held)
     defaults,   // PARAMETERS compared
     share,      // INVITE's link (Android)
     copy,       // ...elsewhere
@@ -153,7 +154,6 @@ struct ButtonGuideFacts
     bool quick_switch = false;   // ...or they're QUICK SWITCH (SCREEN MANAGER: the primary view)
     bool original = false;  // IMAGE SETTINGS, PARAMETERS: ALTERNATE held compares
     bool defaults = false;  // ...PARAMETERS': against the shader's default values
-    bool reset_all = false; // ... on RESET ALL, which is held
     bool row = false;       // menu_bar: the phone's HOME, the focus on a game of its list
     bool home = false;      // ...: the phone's HOME, no menu bar
     bool no_shader = false; // QUICK MENU, on PRESET: RESET takes the shader off
@@ -187,7 +187,7 @@ struct ButtonGuideItem
     bool        extra = false;      // goes first when the line doesn't fit
 };
 
-constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 5;
+constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 6;   // (IMAGE SETTINGS with a slider taken: OK, BACK, ORIGINAL, RESET, RESET held, CLOSE)
 
 // The D-pad's left and right as one key (PORT MANAGER's MOVE TO ANOTHER PORT): the pixel font's triangles.
 constexpr const char* BUTTON_GUIDE_LEFT_RIGHT = "\xE2\x97\x80\xE2\x96\xB6";

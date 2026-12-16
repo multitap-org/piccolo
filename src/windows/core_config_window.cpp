@@ -152,7 +152,7 @@ void core_config_window_state(CoreConfigWindowState* state, const CoreConfigWind
 // game.
 static void draw_shader_tab(const CoreConfigWindowState* state, CoreConfigWindowAction* action)
 {
-    settings_ui_scope(state->settings, state->strings, state->scope);
+    settings_ui_scope(state->settings, state->strings, state->scope, false);
     retro_ui_spacing();
     SettingsUiContext ui = {};
     ui.settings = state->settings;

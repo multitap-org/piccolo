@@ -353,7 +353,7 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
 // id); both tabs share it.
 static SettingsUiContext settings_context(const InputWindowState* state, InputWindowAction* action)
 {
-    settings_ui_scope(state->settings, state->strings, state->scope);
+    settings_ui_scope(state->settings, state->strings, state->scope, false);
     SettingsUiContext ui = {};
     ui.settings = state->settings;
     ui.strings = state->strings;

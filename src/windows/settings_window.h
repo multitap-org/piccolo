@@ -49,6 +49,7 @@ struct SettingsWindow
 {
     bool         open        = false;
     bool         image_open  = false;   // IMAGE SETTINGS
+    bool         image_in_quick_menu = false;   // ... opened from QUICK MENU > PICTURE: part of it (no GLOBAL)
     AdjustPanel  image;                 // ... what it keeps
     SettingsPage page        = SettingsPage::general;
     bool         page_requested = false;   // `page` was asked for (a menu): its tab comes up
@@ -134,7 +135,6 @@ struct SettingsWindowAction
     bool           save_theme = false;         // SAVE (SAVE THEME) with `save_theme_name`
     std::string    save_theme_name;
     ImageWindowAction image;                   // IMAGE SETTINGS
-    SettingLayer      image_scope = SettingLayer::global;   // ... where it was drawn
     NetWindowAction   network;                 // the NETWORK tab
 };
 

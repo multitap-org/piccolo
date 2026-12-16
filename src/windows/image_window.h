@@ -23,6 +23,7 @@ struct ImageWindowState
     bool                has_core   = false;     // the scopes to choose from
     bool                has_game   = false;
     bool                has_folder = false;
+    bool                quick_menu = false;     // opened from QUICK MENU > PICTURE: no GLOBAL (settings_view_scope_offered)
     float               crop[4]    = {};        // top, bottom, left, right as they resolve at `scope` (SETTINGS shows it)
     bool                color      = true;      // false: the color controls do nothing now, they're grey
     bool                geometry   = true;      // ... the crop
@@ -49,5 +50,5 @@ bool image_window_setting_on(const ImageWindowState* state, const char* key);
 void image_window_draw(bool* open, AdjustPanel* panel, const ImageWindowState* state, RetroUiFont* pixel_font,
                        int32_t scale, ImageWindowAction* action);
 
-// Applies the edits; `scope`: where RESET ALL goes. True when a setting changed.
-bool image_window_apply(const ImageWindowAction* action, SettingLayer scope, Settings* settings);
+// Applies the edits. True when a setting changed.
+bool image_window_apply(const ImageWindowAction* action, Settings* settings);

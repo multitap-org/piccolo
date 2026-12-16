@@ -1,6 +1,6 @@
 // IMAGE SETTINGS walked with the arrows, as a gamepad or the keyboard does it:
-// the scopes and every row of the list down to RESET ALL, and
-// back (ImGui, no window or GPU). Console (1920 x 1080), desktop, and a phone
+// the scopes and every row of the list, and back, and RESET on a row (ImGui,
+// no window or GPU). Console (1920 x 1080), desktop, and a phone
 // both ways. And PARAMETERS, in the same frame.
 
 #include <cstdio>
@@ -56,8 +56,6 @@ static int32_t      g_scale = 1;
 static bool         g_open = true;
 static float        g_game_width = 0.0f;   // the game's room
 static float        g_game_height = 0.0f;
-static float        g_reset_x = 0.0f;   // RESET ALL's middle, on a phone
-static float        g_reset_y = 0.0f;
 static ImageWindowAction g_action;   // the last frame's, applied
 
 static void frame()
@@ -72,7 +70,7 @@ static void frame()
     state.game_height = g_game_height;
     g_action = ImageWindowAction{};
     image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &g_action);
-    image_window_apply(&g_action, SettingLayer::global, &g_settings);
+    image_window_apply(&g_action, &g_settings);
     ImGui::Render();
 }
 
@@ -150,57 +148,32 @@ static void open_window(const char* screen, float width, float height, int32_t s
     frames(8);
 }
 
-// RESET ALL with the focus: a tap does nothing, held a second it resets, once.
-static void hold(ImGuiKey key)
+// Where BRIGHTNESS comes from, seen from `layer`.
+static SettingLayer brightness_from(SettingLayer layer)
 {
-    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
-    settings_set(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, "8");
-    press(key);
-    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "a tap does nothing");
-    ImGui::GetIO().AddKeyEvent(key, true);
-    frames(55);   // 0.88 s
-    check(g_window.reset_hold > 0.8f && settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "held, not yet a second: nothing");
-    frames(10);
-    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.0 && settings_get_int(&g_settings, PICCOLO_VIDEO_CROP_TOP) == 0,
-          "a second: every setting back");
-    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
-    frames(80);
-    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "once a hold");
-    ImGui::GetIO().AddKeyEvent(key, false);
-    frames(4);
-    settings_reset(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS);
-    check(ImGui::GetCurrentContext()->OpenPopupStack.Size == 0, "no question");
+    SettingLayer source = SettingLayer::defaults;
+    settings_get_at(&g_settings, layer, PICCOLO_IMAGE_BRIGHTNESS, &source);
+    return source;
 }
 
-// ... with the mouse or a finger, on its button under the list.
-static void hold_pointer(bool finger, float x, float y)
+// RESET (the UI action) on the focused row, BRIGHTNESS: a tap off the scope
+// edited (GLOBAL here), held off every scope (no RESET ALL; Andrés, 2026-12-16).
+static void pad_reset_row()
 {
-    ImGuiIO& io = ImGui::GetIO();
     settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
-    io.AddMouseSourceEvent(finger ? ImGuiMouseSource_TouchScreen : ImGuiMouseSource_Mouse);
-    io.AddMousePosEvent(x, y);
-    frames(3);
-    io.AddMouseButtonEvent(0, true);
-    frames(4);
-    io.AddMouseButtonEvent(0, false);
-    frames(4);
-    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "a tap on it does nothing");
-    io.AddMouseButtonEvent(0, true);
-    frames(40);
-    io.AddMousePosEvent(x, y - 400.0f);
-    frames(40);
-    io.AddMouseButtonEvent(0, false);
-    frames(4);
-    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.5, "moved off it: nothing");
-    io.AddMousePosEvent(x, y);
-    frames(3);
-    io.AddMouseButtonEvent(0, true);
-    frames(70);
-    io.AddMouseButtonEvent(0, false);
-    frames(4);
-    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) == 0.0, "held a second on it: back");
-    io.AddMousePosEvent(-1.0f, -1.0f);
-    frames(3);
+    settings_set(&g_settings, SettingLayer::core, PICCOLO_IMAGE_BRIGHTNESS, "0.25");
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, "8");
+    g_window.pad_reset = true;
+    frames(2);
+    check(brightness_from(SettingLayer::global) == SettingLayer::defaults && brightness_from(SettingLayer::core) == SettingLayer::core,
+          "RESET tapped: the focused row off GLOBAL only");
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
+    g_window.pad_reset_held = true;
+    frames(2);
+    check(brightness_from(SettingLayer::core) == SettingLayer::defaults, "RESET held: the focused row off every scope");
+    check(settings_get_int(&g_settings, PICCOLO_VIDEO_CROP_TOP) == 8, "... only that row");
+    settings_reset(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP);
+    check(ImGui::GetCurrentContext()->OpenPopupStack.Size == 0, "no question");
 }
 
 // The whole list, from its first row: down to its last and back up, always seen.
@@ -318,7 +291,7 @@ static void check_panel(bool upright)
     check(rect.Max.x == ImGui::GetIO().DisplaySize.x && rect.Max.y == bottom, "to the screen's edges");
 }
 
-// A console: the sliders and RESET ALL in one list, nothing under it.
+// A console: the sliders in one list, nothing under it.
 static void walk_console(int rows)
 {
     check(opens_on_first_row(), "it opens on the list's first row");
@@ -327,14 +300,8 @@ static void walk_console(int rows)
     press(ImGuiKey_UpArrow);
     check(on_scopes(), "up from the first row: the scopes");
     press(ImGuiKey_DownArrow);
-    check(in_list(), "down: the list again");
-    for (int i = 0; i < rows; i++)
-    {
-        press(ImGuiKey_DownArrow);
-    }
-    check(in_list() && g_window.reset_focused, "the last row is RESET ALL");
-    hold(ImGuiKey_Space);
-    hold(ImGuiKey_Enter);
+    check(in_list() && focused() == g_first_row, "down: the list again");
+    pad_reset_row();
 }
 
 // A phone either way, or the desktop: the list from BRIGHTNESS to the buttons.
@@ -362,14 +329,15 @@ static void walk_buttons(int rows, bool upright)
     {
         press(ImGuiKey_DownArrow);
     }
-    check(on_buttons(), "down past the last row: the buttons under it");
+    check(on_buttons(), "down past the last row: HOLD: ORIGINAL under it");
     press(ImGuiKey_UpArrow);
     check(in_list(), "and back up");
-    press(ImGuiKey_DownArrow);
-    press(ImGuiKey_RightArrow);
-    check(g_window.reset_focused, "right of the first: RESET ALL");
-    g_reset_x = focus().GetCenter().x;
-    g_reset_y = focus().GetCenter().y;
+    for (int i = 0; i < rows - 1; i++)
+    {
+        press(ImGuiKey_UpArrow);
+    }
+    check(focused() == first, "up to the first row");
+    pad_reset_row();
 }
 
 // The game's room is at the left, or on an upright screen at the top.
@@ -449,9 +417,9 @@ static void test_params(const char* screen, float width, float height, int32_t s
     check(g_params.values.size() == 4 && g_params.values[1] == 0.5f, "the preset's own values");
     check(opens_on_first_row(), "PARAMETERS opens on its first slider");
     {
-        // No band for help: the list (or the buttons under it) goes down to the window's end.
+        // No band for help, no buttons (no ORIGINAL, no RESET ALL): the list goes down to the window's end.
         const ImGuiWindow* list = ImGui::GetCurrentContext()->NavWindow;
-        float bottom = list->Pos.y + list->Size.y + (console ? 0.0f : 22.0f * static_cast<float>(scale));
+        float bottom = list->Pos.y + list->Size.y;
         float end = list->RootWindow->Pos.y + list->RootWindow->Size.y;
         check(end - bottom < 14.0f * static_cast<float>(scale), "no empty band under it");
     }
@@ -473,13 +441,20 @@ static void test_params(const char* screen, float width, float height, int32_t s
     params_frame(&params);
     check(!g_params.here[2] && near(g_params.values[2], 2.0f), "the gamepad's reset: the one with the focus");
     check(g_params.here[1], "... only that one");
-    params_press(&params, ImGuiKey_DownArrow, 1);
-    params_press(&params, ImGuiKey_DownArrow, 1);
-    check(g_params.panel.reset_focused, "under the last: RESET ALL");
     params_press(&params, ImGuiKey_Space, 2);
-    check(g_params.here[1], "a tap on it does nothing");
-    params_press(&params, ImGuiKey_Space, 70);
-    check(!g_params.here[1] && near(g_params.values[1], 0.5f), "held: every one back");
+    params_press(&params, ImGuiKey_RightArrow, 1);
+    params_press(&params, ImGuiKey_Space, 2);
+    check(g_params.here[2], "changed again");
+    g_params.panel.pad_reset_held = true;
+    params_frame(&params);
+    params_frame(&params);
+    check(!g_params.here[2] && near(g_params.values[2], 2.0f), "the gamepad's reset held: the one with the focus, off every scope");
+    check(g_params.here[1], "... only that one");
+    params_press(&params, ImGuiKey_UpArrow, 1);
+    g_params.panel.pad_reset_held = true;
+    params_frame(&params);
+    params_frame(&params);
+    check(!g_params.here[1] && near(g_params.values[1], 0.5f), "... and the one over it");
     params_frame(nullptr);
     check(!g_params.open, "a shader with none closes it");
 }
@@ -500,7 +475,6 @@ int main()
     check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
     open_window("desktop", 1280.0f, 720.0f, 2, false, false);
     walk_buttons(19, false);
-    hold_pointer(false, g_reset_x, g_reset_y);
     g_open = false;
     frames(4);
     open_window("console, a list over it, keyboard", 1920.0f, 1080.0f, 5, true, true);
@@ -516,27 +490,23 @@ int main()
     g_open = false;
     frames(4);
     open_window("console", 1920.0f, 1080.0f, 5, true, true);
-    walk_console(20);
+    walk_console(19);
     g_open = false;
     frames(4);
     open_window("console, scale 4", 1440.0f, 810.0f, 4, true, true);
-    walk_console(20);
+    walk_console(19);
     g_open = false;
     frames(4);
     open_window("console, 1280 x 720", 1280.0f, 720.0f, 3, true, true);
-    walk_console(20);
+    walk_console(19);
     g_open = false;
     frames(4);
     open_window("phone sideways", 2160.0f, 1080.0f, 5, true, false);
     walk_buttons(19, false);
-    hold_pointer(true, g_reset_x, g_reset_y);
-    hold_pointer(false, g_reset_x, g_reset_y);
     g_open = false;
     frames(4);
     open_window("phone upright", 1080.0f, 2340.0f, 5, true, false);
     walk_buttons(19, true);
-    hold_pointer(true, g_reset_x, g_reset_y);
-    hold_pointer(false, g_reset_x, g_reset_y);
     test_game_area();
     test_params("PARAMETERS, console", 1920.0f, 1080.0f, 5, true, true);
     test_params("PARAMETERS, desktop", 1280.0f, 720.0f, 2, false, false);
