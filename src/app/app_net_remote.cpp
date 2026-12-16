@@ -884,7 +884,8 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
     }
     else if (type == NET_STREAM_CONSOLE_START)
     {
-        // ▶ GBA N from the device: only the console it was offered, still free.
+        // ▶ GBA N from a paired device: only the console it was offered, still
+        // free (net_peer_offer: never a guest).
         uint32_t console = 0;
         if (net_stream_read_console_start(event->data, event->size, &console) && console == net_peer_offer(app, event->peer))
         {
@@ -1070,10 +1071,13 @@ void net_follow_stream_sources(App* app)
 // The console a streaming device may start (Andrés, 2026-12-16, Q1: a
 // device whose port has no console sees console 1, and ▶ GBA N): its first
 // pad's port N - 1 (port 2 up), while the link cable is offered, console N
-// is stopped and the cable takes that many. 0 = none.
+// is stopped and the cable takes that many. Only the owner's paired devices:
+// an invited guest never starts a console (Andrés, 2026-12-16; multitap-net
+// drops its 81 too). 0 = none.
 static uint32_t net_peer_offer(const App* app, uint32_t peer)
 {
-    if (peer >= NET_MAX_PEERS || app->net_service.stream.flags[peer] == 0 || !app_second_supported(app))
+    if (peer >= NET_MAX_PEERS || app->net_service.access.peers[peer].state != NetAccessPeerState::authorized ||
+        app->net_service.stream.flags[peer] == 0 || !app_second_supported(app))
     {
         return 0;
     }
