@@ -406,8 +406,11 @@ void app_second_experimental_changed(App* app)
 
 bool app_second_supported(const App* app)
 {
-    return app->second.experimental && app->second.session_made && game_running(app) &&
-           app->second.leader.interface_given;
+    // The link bus's interface, or the direct link (EXT_GET_DIRECT_LINK: the
+    // test cores take it instead of the bus).
+    bool cable = app->second.leader.interface_given ||
+                 (app->second.session_made && libretro_link_session_follower_run(&app->second.session) == LibretroLinkRun::turns);
+    return app->second.experimental && app->second.session_made && game_running(app) && cable;
 }
 
 uint32_t app_second_max_consoles(const App* app)
