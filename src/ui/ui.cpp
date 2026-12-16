@@ -19,7 +19,10 @@ static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale
     {
         for (uint32_t i = 0; i < view->view_count; i++)
         {
-            game_view_draw(&view->view_images[i]);
+            if (view->view_images[i].texture != 0)   // (none: no descriptor set to bind)
+            {
+                game_view_draw(&view->view_images[i]);
+            }
         }
         screen_labels_draw(&view->view_labels, pixel_font, scale);
         return;

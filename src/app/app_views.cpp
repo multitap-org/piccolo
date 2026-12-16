@@ -329,6 +329,14 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
             shaded.alpha = image->alpha;
             *image = shaded;
         }
+        // A console without a picture (stopped between two that run, still
+        // starting) fades out of its place with nothing to draw: texture 0
+        // would reach the renderer as no descriptor set at all (Andrés,
+        // 2026-12-16: STOP on GBA 3 with GBA 4 running crashed in the driver).
+        if (image->texture == 0)
+        {
+            continue;
+        }
         view->view_count++;
     }
     video_output_free_views(&app->picture.video, &app->shaders.library, &app->shell, views->count);   // views that went
