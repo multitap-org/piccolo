@@ -102,6 +102,7 @@ enum class ButtonGuidePlace
     quick_menu,
     adjust_panel,   // IMAGE SETTINGS, PARAMETERS
     ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
+    screen_manager, // SCREEN MANAGER: the arrows pick a layout, QUICK SWITCH, its close (PORT MANAGER's line)
     mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
     remapper_menu,  // the remapper widget's menu: OK, BACK, CLOSE (HOLD), RESET ALL (HOLD), RESTART
     remapper_intro, // REMAP ALL's INTRO: START NOW, BACK, CLOSE (HOLD)
@@ -152,7 +153,6 @@ struct ButtonGuideFacts
     bool page_up = false;   // a tap of back goes up a page inside it
     bool opens = false;     // accept opens the row with the focus (CHOOSE FOLDER's folders)
     bool tabs = false;      // the page buttons change tabs
-    bool quick_switch = false;   // ...or they're QUICK SWITCH (SCREEN MANAGER: the primary view)
     bool original = false;  // IMAGE SETTINGS, PARAMETERS: ALTERNATE held compares
     bool defaults = false;  // ...PARAMETERS': against the shader's default values
     bool row = false;       // menu_bar: the phone's HOME, the focus on a game of its list
@@ -167,6 +167,7 @@ struct ButtonGuideFacts
     bool linked = false;    // ...that pick has copies: a tap of ALTERNATE is CYCLE LINKED PORT
     bool gui = false;       // ...UP held puts the pick in or out of GUI (it can change: never the last one out)
     bool remapped = false;  // remapper_step: the pad being remapped drives (its buttons are answers)
+    bool rows = false;      // screen_manager: its cards one under the other (upright): UP / DOWN move
 };
 
 enum class ButtonGuideGlyph
@@ -193,6 +194,8 @@ constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 6;   // (IMAGE SETTINGS with a slide
 
 // The D-pad's left and right as one key (PORT MANAGER's MOVE TO ANOTHER PORT): the pixel font's triangles.
 constexpr const char* BUTTON_GUIDE_LEFT_RIGHT = "\xE2\x97\x80\xE2\x96\xB6";
+// The D-pad's up and down as one key (SCREEN MANAGER upright): the pixel font's triangles.
+constexpr const char* BUTTON_GUIDE_UP_DOWN = "\xE2\x96\xB2\xE2\x96\xBC";
 // The D-pad's up (PORT MANAGER's GUI, held): the pixel font's triangle.
 constexpr const char* BUTTON_GUIDE_UP = "\xE2\x96\xB2";
 

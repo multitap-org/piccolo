@@ -70,6 +70,7 @@ struct DebugPreviews
     // SCREEN MANAGER's preview: the layout its focus picked, the fake screens' primary.
     ScreenLayoutMode screen_mode = ScreenLayoutMode::automatic;
     bool        screen_opening = false;
+    BottomSheet screen_sheet;   // ...its sheet (it slides up)
     // The cards, each from a window's own state that only they use.
     GuestSession card_guest;           // LINK COPIED: its copied_ms
     PairWindow  card_pair;             // PAIRING TIMED OUT / FAILED, and a request in the game

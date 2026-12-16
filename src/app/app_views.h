@@ -12,6 +12,7 @@
 
 #include <cstdint>
 
+#include "bottom_sheet.h"
 #include "screen_layout.h"
 #include "settings.h"
 
@@ -69,6 +70,7 @@ struct AppViews
     bool     manager_opening = false;   // its first frame: the focus goes to the layout in use
     bool     manager_changed = false;   // a layout was chosen in it: saved when it closes
     bool     manager_scoped = false;    // opened from QUICK MENU > PICTURE: it writes at the app's one SCOPE
+    BottomSheet manager_sheet;          // its sheet (it slides up when it opens)
     bool             was_shown = false;
     ScreenLayoutMode last_mode = ScreenLayoutMode::automatic;
     uint32_t         last_primary = 0;    // the chosen primary (QUICK SWITCH; the first with a picture if it has none), for the card

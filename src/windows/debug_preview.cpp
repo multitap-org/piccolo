@@ -1072,7 +1072,7 @@ static void preview_screens(DebugPreviewView* view, const DebugPreviews* preview
     state->aspect[0] = 4.0f / 3.0f;
     state->aspect[1] = 4.0f / 3.0f;
     state->screen_aspect = io.DisplaySize.y > 0.0f ? io.DisplaySize.x / io.DisplaySize.y : 16.0f / 9.0f;
-    std::snprintf(state->switch_keys, sizeof(state->switch_keys), "PG UP / PG DN");
+    state->now_ms = SDL_GetTicks();
     view->screen_opening = previews->screen_opening;
 }
 
@@ -1391,7 +1391,8 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
         draw_screens(view, pixel_font, scale);
         if (view->shown == DebugPreview::screen_manager)
         {
-            screen_manager_window_draw(&view->screen_manager, pixel_font, scale, view->screen_opening, &actions->screen_manager);
+            screen_manager_window_draw(&view->screen_manager, &previews->screen_sheet, pixel_font, scale, view->screen_opening,
+                                       &actions->screen_manager);
             previews->screen_opening = false;
         }
         else

@@ -208,6 +208,7 @@ struct UiWindows
     TextInputWindow*   text_input = nullptr;
     AboutWindow*       about = nullptr;
     ContinueWindow*    continue_window = nullptr;
+    BottomSheet*       screen_sheet = nullptr;   // SCREEN MANAGER's sheet
     DebugPreviews*     previews = nullptr;   // the debug window's fake windows
 };
 

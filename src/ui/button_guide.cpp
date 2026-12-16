@@ -123,7 +123,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
     {
         return 0;
     }
-    if (driver == ButtonGuideDriver::mouse && place == ButtonGuidePlace::ports)
+    if (driver == ButtonGuideDriver::mouse && (place == ButtonGuidePlace::ports || place == ButtonGuidePlace::screen_manager))
     {
         return 0;   // a finger or the mouse: the note says where to tap (r2a046)
     }
@@ -154,9 +154,9 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
             bool game = place == ButtonGuidePlace::quick_menu && !facts->over;
             add_key(items, &count, names->back, game ? ButtonGuideWord::game : ButtonGuideWord::close, held);
         }
-        if (facts->tabs || facts->quick_switch)
+        if (facts->tabs)
         {
-            add_pages(items, &count, names, facts->tabs ? ButtonGuideWord::tabs : ButtonGuideWord::quick_switch);
+            add_pages(items, &count, names, ButtonGuideWord::tabs);
         }
         if (facts->no_shader)
         {
@@ -231,6 +231,14 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         {
             add_key(items, &count, names->remap, ButtonGuideWord::remap, true);
         }
+        break;
+    case ButtonGuidePlace::screen_manager:
+        // PORT MANAGER's line (Andrés, 2026-12-16): the arrows go through the
+        // layouts (each one applied as it's reached), ACCEPT keeps it and closes.
+        add_key(items, &count, facts->rows ? BUTTON_GUIDE_UP_DOWN : BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::select, false);
+        add_key(items, &count, names->accept, ButtonGuideWord::pick, false);
+        add_pages(items, &count, names, ButtonGuideWord::quick_switch);
+        add_key(items, &count, names->back, ButtonGuideWord::close, held);
         break;
     case ButtonGuidePlace::remapper_menu:
         // The remapper's menu (mockup v4, Andrés 2026-12-04; nothing to reset there, 2026-12-05).

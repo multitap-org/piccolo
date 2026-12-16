@@ -835,6 +835,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->text_input = &app->game.text_input_window;
     windows->about = &app->debug.about_window;
     windows->continue_window = &app->continue_window;
+    windows->screen_sheet = &app->views.manager_sheet;
     windows->previews = &app->debug.debug_previews;
 }
 

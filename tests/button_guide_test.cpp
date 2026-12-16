@@ -124,6 +124,20 @@ static void test_items()
     check(count == 2 && !items[1].hold, "ports: the keyboard: MOVE, ESC closes at once, no REMAP key");
     count = button_guide_items(ButtonGuideDriver::mouse, &esc, ButtonGuidePlace::ports, &ports_game, items);
     check(count == 0, "ports: a finger or the mouse: no items (the note says where to tap)");
+    // SCREEN MANAGER (Andrés, 2026-12-16): PORT MANAGER's line, its arrows SELECT,
+    // ACCEPT PICK, QUICK SWITCH, CLOSE held; UP / DOWN upright.
+    ButtonGuideFacts screens;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::screen_manager, &screens, items);
+    check(count == 4 && items[0].word == ButtonGuideWord::select && std::strcmp(items[0].keys[0], BUTTON_GUIDE_LEFT_RIGHT) == 0 &&
+              items[1].word == ButtonGuideWord::pick && items[2].word == ButtonGuideWord::quick_switch &&
+              items[3].word == ButtonGuideWord::close && items[3].hold,
+          "screen manager: SELECT, PICK, QUICK SWITCH, CLOSE held");
+    screens.rows = true;
+    count = button_guide_items(ButtonGuideDriver::keyboard, &esc, ButtonGuidePlace::screen_manager, &screens, items);
+    check(count == 4 && std::strcmp(items[0].keys[0], BUTTON_GUIDE_UP_DOWN) == 0 && !items[3].hold,
+          "screen manager upright, the keyboard: UP / DOWN, ESC closes at once");
+    count = button_guide_items(ButtonGuideDriver::mouse, &esc, ButtonGuidePlace::screen_manager, &screens, items);
+    check(count == 0, "screen manager: a finger or the mouse: the note");
     // MAP CONTROLLER taking inputs: a pad gets no items (the line's note
     // explains), the keyboard OK and CLOSE at once.
     ButtonGuideFacts map_facts;

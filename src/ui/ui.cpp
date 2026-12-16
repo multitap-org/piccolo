@@ -271,7 +271,8 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     if (view->screen_manager_shown)
     {
-        screen_manager_window_draw(&view->screen_manager, pixel_font, scale, view->screen_manager_opening, &actions->screen_manager);
+        screen_manager_window_draw(&view->screen_manager, windows->screen_sheet, pixel_font, scale, view->screen_manager_opening,
+                                   &actions->screen_manager);
     }
     continue_window_draw(windows->continue_window, &view->continue_window, pixel_font, scale, &actions->continue_window);
     // The debug window's preview of a window (never up with the real one).

@@ -920,6 +920,17 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         std::snprintf(state->note, sizeof(state->note), "%s",
                       piccolo_text(&app->strings, picked ? Str::ports_tap_new_port : Str::ports_tap_device));
     }
+    else if (top == UiLayer::screen_manager)
+    {
+        // PORT MANAGER's line: its arrows (UP / DOWN upright, where the cards
+        // are rows), ACCEPT, QUICK SWITCH and its close; a finger or the mouse: where to tap.
+        state->place = ButtonGuidePlace::screen_manager;
+        float screen_width = 0.0f;
+        float screen_height = 0.0f;
+        ui_toolkit_screen_size(&screen_width, &screen_height);
+        state->facts.rows = screen_height > screen_width;
+        std::snprintf(state->note, sizeof(state->note), "%s", piccolo_text(&app->strings, Str::screen_manager_tap));
+    }
     else if (adjust_panel_up(app))
     {
         state->place = ButtonGuidePlace::adjust_panel;
@@ -959,7 +970,6 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->facts.page_up = ui_top_has_page(app);
     state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
     state->facts.tabs = ui_top_has_tabs(app) || (top == UiLayer::share && app->share.file_manager_window.one_list);
-    state->facts.quick_switch = top == UiLayer::screen_manager;   // its PAGE LEFT / RIGHT
     state->facts.over = app->ui.count > 1;
     // PORT MANAGER reads its own CANCEL hold (ports_widget_board_update).
     uint64_t back_since_ms = top == UiLayer::ports ? app->input_state.ports_widget.back_since_ms : app->input_state.ui_back_since_ms;

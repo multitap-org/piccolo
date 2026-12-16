@@ -4,22 +4,28 @@
 // cable's consoles). F7 pops it up during the game; QUICK MENU > PICTURE >
 // SCREEN LAYOUT opens it too (Andrés, 2026-12-13). Mockup: ds-viewports.
 //
-//   +- SCREEN MANAGER ------------------------------------------+
-//   | [T|B]  [T/B]  [T B]  [T b]  [T]                           |
-//   | AUTO   SIDE   TOP /  PRIM / PRIMARY                      |
-//   |        BY SIDE BOTTOM SECOND.                            |
-//   +-----------------------------------------------------------+
+// PORT MANAGER's layout (Andrés, 2026-12-16: "el screen manager debe seguir
+// el layout, full width y hay demasiados bordes, y no necesita tooltips"):
+// a sheet across the bottom over the game (bottom_sheet.h), its dark title
+// band, a card per layout with nothing around it but its face, the one in
+// use outlined; the button guide's line under it says the keys.
 //
-// Five tiles, SCREEN LAYOUT's values, each with a mini of that layout for
+//   +-------------------------------------------------------------+
+//   | ### SCREEN MANAGER ######################################## |
+//   | +---------+ +---------+ +---------+ +---------+ +---------+ |
+//   | |  AUTO   | |  SIDE   | |  TOP /  | | PRIMARY | | PRIMARY | |
+//   | | [T][B]  | | [T][B]  | |  [T]    | | [T ][b] | |  [T]    | |
+//   | +---------+ +---------+ +---------+ +---------+ +---------+ |
+//   +-------------------------------------------------------------+
+//
+// Five cards, SCREEN LAYOUT's values, each with a mini of that layout for
 // this game's views; the views move live as the focus goes through them
 // (that's the choice). PAGE LEFT / RIGHT (QUICK SWITCH's: LB / RB, Page Up /
-// Page Down) change the primary view on PRIMARY / SECONDARY and PRIMARY; the
-// help names them as the controller in use has them. ACCEPT, the X, its
-// hotkey or BACK held closes it (a tap of BACK goes up a page, and it has
-// none: ui_mode.h's one rule). On a phone (page mode) it's a strip along the
-// bottom, over the game, which stays where it is behind it; its tiles one row
-// that a finger scrolls sideways (Andrés, 2026-12-14; mockup:
-// screen-manager-phone). On an upright screen otherwise: two columns.
+// Page Down) change the primary view on PRIMARY / SECONDARY and PRIMARY.
+// ACCEPT, a click or a tap on a card, its hotkey or BACK held closes it (a
+// tap of BACK goes up a page, and it has none: ui_mode.h's one rule). On an
+// upright screen (a phone held so) the cards are rows, one under the other,
+// as PORT MANAGER's ports there.
 //
 // The app fills its state (app_views_view; the DEBUG preview its own, with
 // fake screens); screen_manager_window_draw draws it and records the answer;
@@ -27,6 +33,7 @@
 
 #include <cstdint>
 
+#include "bottom_sheet.h"
 #include "localization.h"
 #include "retro_ui_font.h"
 #include "screen_layout.h"
@@ -42,8 +49,8 @@ struct ScreenManagerWindowState
     float               gap_share = 0.0f;   // SCREEN GAP, a share of a view's height
     float               screen_aspect = 16.0f / 9.0f;   // the window's, for the minis
     bool                ds = true;          // two views: T and B on the minis (else 1, 2, ...)
-    char                switch_keys[64] = {};   // PAGE LEFT / RIGHT as the controller in use names them: "LB / RB", "PG UP / PG DN"
     bool                preview = false;        // DEBUG's: a window of its own (the real one may be up too)
+    uint64_t            now_ms = 0;             // (the sheet slides up)
 };
 
 struct ScreenManagerWindowAction
@@ -71,6 +78,8 @@ struct ScreenLabelsView
 // Behind every window, over the game.
 void screen_labels_draw(const ScreenLabelsView* labels, RetroUiFont* pixel_font, int32_t scale);
 
-// Draws it (at the bottom of the screen, over the game).
-void screen_manager_window_draw(const ScreenManagerWindowState* state, RetroUiFont* pixel_font, int32_t scale,
-                                bool opening, ScreenManagerWindowAction* action);
+// Draws it (at the bottom of the screen, over the game). `sheet` is kept by
+// the caller while it's open; `opening`: its first frame (it slides up, the
+// focus on the layout in use).
+void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomSheet* sheet, RetroUiFont* pixel_font,
+                                int32_t scale, bool opening, ScreenManagerWindowAction* action);
