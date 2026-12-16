@@ -820,6 +820,8 @@ void net_follow_stream_tuning(App* app)
     }
 }
 
+static uint32_t net_peer_offer(const App* app, uint32_t peer);   // (below, with the stream's sources)
+
 // stream_start / stream_stop / keyframe_request (net_stream.h; net_access let
 // them through only for STREAM devices).
 void net_stream_message(App* app, const NetAccessEvent* event, const char* device)
@@ -879,6 +881,19 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
             headless_back(app, false);
         }
         headless_tell(app);   // the asker learns the result either way
+    }
+    else if (type == NET_STREAM_CONSOLE_START)
+    {
+        // ▶ GBA N from the device: only the console it was offered, still free.
+        uint32_t console = 0;
+        if (net_stream_read_console_start(event->data, event->size, &console) && console == net_peer_offer(app, event->peer))
+        {
+            SDL_Log("Network: %s starts console %u on its port", device, console);
+            if (app_second_start(app, console, nullptr))
+            {
+                app_second_set_port(app, console, console - 1);
+            }
+        }
     }
     else if (event->peer < NET_MAX_PEERS &&
              net_stream_read_tuning(event->data, event->size, NET_STREAM_TUNING, &app->remote.stream_tuning_asked[event->peer]))
@@ -1049,6 +1064,60 @@ void net_follow_stream_sources(App* app)
     {
         bool away = app_second_linked(app) && watched[console - 1] && !local_pad_on_port(app, console_port(app, console));
         app_second_set_away(app, console, away);
+    }
+}
+
+// The console a streaming device may start (Andrés, 2026-12-16, Q1: a
+// device whose port has no console sees console 1, and ▶ GBA N): its first
+// pad's port N - 1 (port 2 up), while the link cable is offered, console N
+// is stopped and the cable takes that many. 0 = none.
+static uint32_t net_peer_offer(const App* app, uint32_t peer)
+{
+    if (peer >= NET_MAX_PEERS || app->net_service.stream.flags[peer] == 0 || !app_second_supported(app))
+    {
+        return 0;
+    }
+    for (uint32_t pad = 0; pad < NET_INPUT_MAX_PADS; pad++)
+    {
+        int32_t port = net_pad_port(app, peer, pad);
+        if (port < 0)
+        {
+            continue;
+        }
+        uint32_t console = static_cast<uint32_t>(port) + 1;
+        bool free = console >= 2 && console <= app_second_max_consoles(app) &&
+                    app_second_state(app, console) == AppConsoleState::stopped && net_peer_console(app, peer) == 1;
+        return free ? console : 0;
+    }
+    return 0;
+}
+
+void net_follow_console_offers(App* app)
+{
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        uint32_t offer = net_peer_offer(app, peer);
+        if (offer == app->remote.console_offer_sent[peer])
+        {
+            continue;
+        }
+        NetStreamConsole offered;
+        offered.number = offer;
+        if (offer != 0)
+        {
+            char text[NET_STREAM_CONSOLE_NAME_MAX + 1];
+            app_link_ui_console_name(app, offer, false, text, sizeof(text));
+            offered.short_name = text;
+            app_link_ui_console_name(app, offer, true, text, sizeof(text));
+            offered.full_name = text;
+        }
+        uint8_t message[2 * NET_STREAM_CONSOLE_NAME_MAX + 16];
+        size_t size = net_stream_write_console_offer(message, sizeof(message), &offered);
+        if (size > 0)
+        {
+            net_access_send(&app->net_service.access, peer, NetChannel::control, message, size);
+        }
+        app->remote.console_offer_sent[peer] = offer;
     }
 }
 

@@ -125,6 +125,7 @@ static void net_peer_forget(App* app, uint32_t peer)
     app->remote.fast_forward[peer] = false;    // a dropped device doesn't keep it held
     app->remote.peer_language[peer][0] = '\0';
     app->remote.devices_wanted[peer] = false;
+    app->remote.console_offer_sent[peer] = 0;
     app->guest.name[peer][0] = '\0';
     if (app->net.load_waiting && app->net.load_peer == peer)
     {
@@ -465,6 +466,7 @@ static void net_update_locked(App* app)
     net_follow_remote(app);
     net_follow_join(app);
     net_follow_stream_sources(app);
+    net_follow_console_offers(app);
     net_speed_update(app);
     // Remote play: frames and audio are handed over only while someone streams.
     app->remote.streaming = net_service_streaming(&app->net_service);

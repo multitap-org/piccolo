@@ -51,6 +51,7 @@ struct AppRemote
     bool       source_watched[NET_SERVICE_MAX_SOURCES] = {};
     uint64_t   console_serial[APP_LINK_FOLLOWERS_MAX] = {};   // a link console's frame last handed over
     AppConsoleStream console_stream;                          // a link console's take (reused)
+    uint32_t   console_offer_sent[NET_MAX_PEERS] = {};   // the console each streaming device was last offered (0 = none)
     Headless   headless;                      // GO HEADLESS: a streaming device has the game (headless.h)
     char       peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
     bool       fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer
@@ -96,6 +97,8 @@ void net_follow_stream_tuning(App* app);
 void net_stream_message(App* app, const NetAccessEvent* event, const char* device);
 void net_follow_join(App* app);
 void net_follow_stream_sources(App* app);
+// Each streaming device's ▶ GBA N: the console it may start on its port (console_offer).
+void net_follow_console_offers(App* app);
 void net_stream_frame(App* app);
 
 // Games
