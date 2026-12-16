@@ -181,6 +181,10 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         app->modes.core_config.open = false;   // the core it configured is gone
     }
     frame->config_now = SDL_GetTicks();
+    // One shader SCOPE for CORE SETTINGS > SHADER and the QUICK MENU: the
+    // same setting shown in two places (Andrés, 2026-12-15).
+    app->modes.core_config.shader_scope = app->modes.quick_menu.shader_scope;
+    app->modes.core_config.shader_choose_scope = false;
     core_config_window_update(&app->modes.core_config, &app->modes.remap_capture, &app->modes.macro_recorder, &app->input,
                               app->session.host, &app->settings, app->game.core_name, app->game.game_name, frame->config_now);
     // The remapper's CONTROLS instance (EDIT MAPPING's SET, a creator's RECORD).
@@ -948,6 +952,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
                                                                 &app->modes.macro_recorder, &actions->config, &app->input,
                                                                 app->session.host, &app->settings, frame->config_now);
     core_options_ui_apply(&app->settings_state.core_options_ui, &actions->config.options, &app->session);
+    if (app->modes.core_config.open)
+    {
+        app->modes.quick_menu.shader_scope = app->modes.core_config.shader_scope;   // its SCOPE row, as the QUICK MENU's
+    }
     bool shader_picker_same = shader_picker_drawn;
     if (config_request == CoreConfigRequest::remap_wizard)
     {
