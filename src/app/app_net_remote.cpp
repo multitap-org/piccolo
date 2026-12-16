@@ -952,6 +952,54 @@ static uint32_t net_peer_console(const App* app, uint32_t peer)
     return 1;
 }
 
+// Whether a gamepad of this machine's own plays on `port`: the host mapped
+// it there (Q2: a console a device streams stays on piccolo's screen only
+// then). The keyboard, the mouse and the touch pad are seated on port 1 by
+// themselves, so they don't count; nor do the network's pads.
+static bool local_pad_on_port(const App* app, uint32_t port)
+{
+    if (port >= INPUT_PORT_COUNT)
+    {
+        return false;
+    }
+    const std::vector<uint32_t>* members = &app->input.ports[port];
+    for (size_t m = 0; m < members->size(); m++)
+    {
+        uint32_t controller = (*members)[m];
+        if (controller >= app->input.controllers.size())
+        {
+            continue;
+        }
+        uint32_t device_id = app->input.controllers[controller].device_id;
+        const InputDevice* device = input_devices_find_const(&app->input.devices, device_id);
+        if (device == nullptr || !device->connected || device->kind != InputDeviceKind::gamepad || device->shares_port1)
+        {
+            continue;
+        }
+        bool remote = false;
+        for (uint32_t peer = 0; peer < NET_MAX_PEERS && !remote; peer++)
+        {
+            for (uint32_t pad = 0; pad < NET_INPUT_MAX_PADS && !remote; pad++)
+            {
+                const InputNetPad* entry = &app->net.input_net.pads[peer][pad];
+                remote = entry->active && entry->device == device_id;
+            }
+        }
+        if (!remote)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The port that plays console `console`: a link console's own, console 1's
+// port 1.
+static uint32_t console_port(const App* app, uint32_t console)
+{
+    return console == 1 ? 0 : app_second_port(app, console);
+}
+
 // Under the lock, once a loop: each streaming device on the source of its
 // console (a PORT MANAGER move, a console starting or stopping moves it; the
 // service then owes it the new console's info, name and a keyframe), and
@@ -993,6 +1041,14 @@ void net_follow_stream_sources(App* app)
             app->remote.console_serial[console - 2] = 0;   // its picture goes again for the newcomer
         }
         app->remote.source_watched[source] = watched[source];
+    }
+    // A console a device streams leaves piccolo's screen, unless a gamepad
+    // here plays it too; only while the link cable runs consoles (a game
+    // alone always stays).
+    for (uint32_t console = 1; console <= APP_LINK_CONSOLES_MAX; console++)
+    {
+        bool away = app_second_linked(app) && watched[console - 1] && !local_pad_on_port(app, console_port(app, console));
+        app_second_set_away(app, console, away);
     }
 }
 

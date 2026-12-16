@@ -662,6 +662,36 @@ void app_second_set_focus(App* app, uint32_t console)
     }
 }
 
+void app_second_set_away(App* app, uint32_t console, bool away)
+{
+    AppSecond* second = &app->second;
+    if (console < 1 || console > APP_LINK_CONSOLES_MAX || second->away[console] == away)
+    {
+        return;
+    }
+    second->away[console] = away;
+    SDL_Log("Link console %u: %s", console, away ? "played on a device away, off piccolo's screen" : "back on piccolo's screen");
+    if (away && second->focus == console)
+    {
+        // Q5: focus goes back to console 1, or the first console still here.
+        for (uint32_t other = 1; other <= APP_LINK_CONSOLES_MAX; other++)
+        {
+            AppConsoleState state = app_second_state(app, other);
+            bool runs = other == 1 || state == AppConsoleState::running || state == AppConsoleState::starting;
+            if (runs && !second->away[other])
+            {
+                second->focus = other;
+                break;
+            }
+        }
+    }
+}
+
+bool app_second_away(const App* app, uint32_t console)
+{
+    return console >= 1 && console <= APP_LINK_CONSOLES_MAX && app->second.away[console];
+}
+
 uint32_t app_second_focus(const App* app)
 {
     return app->second.focus;
@@ -863,6 +893,21 @@ void app_second_views(App* app)
         }
         // Views only once a console besides the game has a picture.
         count = pictured ? count : 0;
+        // Consoles played on a device away are left out (the others reflow);
+        // console 1 stays when nothing else would be left.
+        bool any_here = false;
+        for (uint32_t i = 1; i < count; i++)
+        {
+            if (app->second.away[i + 1])
+            {
+                sources[i].excluded = true;
+            }
+            any_here = any_here || !sources[i].excluded;
+        }
+        if (count > 0 && app->second.away[1] && any_here)
+        {
+            sources[0].excluded = true;
+        }
         // Places left by stopped consoles below the last one: left out too.
         for (uint32_t i = 1; i < count; i++)
         {

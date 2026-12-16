@@ -167,6 +167,9 @@ struct AppSecond
     bool experimental = false;     // EXPERIMENTAL FEATURES, read each loop
 
     uint32_t     focus = 1;        // the console in focus (heard; console 1 drives the menus anyway)
+    // Played on a device away (app_second_set_away): left out of piccolo's
+    // screen, by console number (index 0 unused).
+    bool         away[APP_LINK_CONSOLES_MAX + 1] = {};
     AppLinkAudio audio = AppLinkAudio::focus_only;
 
 };
@@ -250,6 +253,14 @@ void app_second_set_stream_sound(App* app, uint32_t console, bool keep);
 // the console that had it.
 void app_second_set_port(App* app, uint32_t console, uint32_t port);
 uint32_t app_second_port(const App* app, uint32_t console);
+
+// A console a piccoletto plays (Andrés, 2026-12-16): it streams there, so it
+// leaves piccolo's screen and the others reflow; back when the device leaves
+// or moves away. Console 1 too (Q2), unless that would leave the screen
+// empty. Focus on a console that goes away returns to the first one still
+// here. The network decides which (net_follow_stream_sources).
+void app_second_set_away(App* app, uint32_t console, bool away);
+bool app_second_away(const App* app, uint32_t console);
 
 // FOCUS: the console heard (and later the one the touch pad plays). Console 1
 // by default, and again when the focused one stops.
