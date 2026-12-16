@@ -69,6 +69,7 @@ struct LinkCableWindowMemory
     BottomSheet sheet;
     int32_t     focused = -1;   // the item with the focus last frame
     int32_t     refocus = -1;   // give the focus to this one next frame (a row entered: its pick)
+    float       help_height = 0.0f;   // the help line's, as the sheet took it last frame (window pixels): it grows by that
 };
 
 struct LinkCableWindowAction

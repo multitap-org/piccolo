@@ -917,6 +917,18 @@ static bool app_startup(App* app, const AppOptions* options)
                 found = true;
             }
         }
+        // The link cable's LINK CABLE (with a pad's help line) and its HOLD START card.
+        if (SDL_strcasecmp("link_cable", debug_preview) == 0)
+        {
+            app->debug.guide_preview = ButtonGuidePreview::xbox;
+            debug_preview_show(&app->debug.debug_previews, DebugPreview::link_cable);
+            found = true;
+        }
+        if (SDL_strcasecmp("link_card", debug_preview) == 0)
+        {
+            app_link_ui_debug_card(app);
+            found = true;
+        }
         if (SDL_strcasecmp("map_help", debug_preview) == 0)   // MAP CONTROLLER's buttons driven by another controller: the help bar
         {
             app->debug.guide_preview = ButtonGuidePreview::xbox;

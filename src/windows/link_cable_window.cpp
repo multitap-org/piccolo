@@ -245,10 +245,14 @@ void link_cable_window_draw(const LinkCableWindowState* state, LinkCableWindowMe
     // The same height whatever is picked (COPY's rows kept): it doesn't jump.
     float content = LINE + GAP + LINE + LABEL_GAP + COUNT_H + GAP + LINE + LABEL_GAP + GAME_H + GAP + COPY_H + NOTE_GAP + LINE + GAP +
                     BUTTON_H;
-    float needed = 2.0f * BOTTOM_SHEET_MARGIN + BOTTOM_SHEET_HEADER + BOTTOM_SHEET_GAP + content;
+    // The help line takes its row from the content (bottom_sheet_begin_window):
+    // the sheet grows by it, as tall as it was last frame, so START stays in.
+    float needed = 2.0f * BOTTOM_SHEET_MARGIN + BOTTOM_SHEET_HEADER + BOTTOM_SHEET_GAP + content + memory->help_height / block;
     BottomSheetPlace place;
     bottom_sheet_place(&memory->sheet, needed, retro_ui_guide_height(), scale, state->now_ms, &place);
+    float before_help = place.content_height;
     bottom_sheet_begin_window(state->preview ? "##link_cable_preview" : "##link_cable", &place, pixel_font, scale, opening);
+    memory->help_height = before_help - place.content_height;
     bottom_sheet_draw_backdrop(&place);
     char title[128] = {};
     std::snprintf(title, sizeof(title), "%s \xC2\xB7 %s", piccolo_text(strings, Str::link_cable_title), state->long_name);
@@ -288,11 +292,17 @@ void link_cable_window_draw(const LinkCableWindowState* state, LinkCableWindowMe
         float boxes = static_cast<float>(n) * BOX + static_cast<float>(n - 1) * BOX_GAP;
         float box_x = std::floor(tile_x + (count_width - boxes * block) * 0.5f);
         float box_y = y + count_height - (BOX + 5.0f) * block;
+        // (On the lit tile this one is a hollow box: lit on lit wouldn't show.)
         for (uint32_t b = 0; b < n; b++)
         {
-            uint32_t color = b == 0 ? palette->lit : (greyed ? palette->text_disabled : tile_text(picked, false));
-            retro_ui_layer_rect(box_x + static_cast<float>(b) * (BOX + BOX_GAP) * block, box_y, BOX * block, BOX * block,
-                                greyed ? retro_ui_color_with_alpha(color, 0.5f) : color);
+            float box_left = box_x + static_cast<float>(b) * (BOX + BOX_GAP) * block;
+            uint32_t color = greyed ? retro_ui_color_with_alpha(palette->text_disabled, 0.5f) : tile_text(picked, false);
+            if (b == 0 && picked)
+            {
+                retro_ui_layer_outline(box_left, box_y, BOX * block, BOX * block, block, color);
+                continue;
+            }
+            retro_ui_layer_rect(box_left, box_y, BOX * block, BOX * block, b == 0 && !greyed ? palette->lit : color);
         }
         if (greyed)
         {
