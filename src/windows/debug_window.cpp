@@ -129,7 +129,11 @@ static void draw_screen_effects(const DebugWindowState* state, DebugWindowAction
     press(action, retro_ui_button("REWIND (SNAP)"), DebugWindowPress::effect_snap);
     retro_ui_same_line();
     press(action, retro_ui_button("SCREENSHOT (SHUTTER)"), DebugWindowPress::effect_shutter);
+    press(action, retro_ui_button("LINK: CONNECTING"), DebugWindowPress::effect_connecting);
+    retro_ui_same_line();
+    press(action, retro_ui_button("LINK: TUNING"), DebugWindowPress::effect_tuning);
     retro_ui_end_disabled();
+    retro_ui_dim_text("LINK plays on console 2 when it runs, else on the game picture.", nullptr);
 }
 
 // The CONTINUE card (continue_panel.h), fake, on the empty screen behind

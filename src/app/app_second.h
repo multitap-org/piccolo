@@ -105,6 +105,15 @@ struct AppConsolePicture
 // (its stop and an outgrown picture: at most two in a loop).
 constexpr uint32_t APP_CONSOLE_RETIRED_MAX = 2;
 
+// The animation a console plays while it goes to a device away or comes
+// back (screen_effects.h's CONNECTING and TUNING).
+enum class AppConsoleSignal
+{
+    none,
+    connecting,   // going: it leaves piccolo's screen when this ends
+    tuning,       // back: rolling in
+};
+
 // One more console.
 struct AppConsole
 {
@@ -168,8 +177,13 @@ struct AppSecond
 
     uint32_t     focus = 1;        // the console in focus (heard; console 1 drives the menus anyway)
     // Played on a device away (app_second_set_away): left out of piccolo's
-    // screen, by console number (index 0 unused).
+    // screen, by console number (index 0 unused). `away_wanted` is what the
+    // network asks; `away` follows it once CONNECTING has played.
     bool         away[APP_LINK_CONSOLES_MAX + 1] = {};
+    bool         away_wanted[APP_LINK_CONSOLES_MAX + 1] = {};
+    AppConsoleSignal signal[APP_LINK_CONSOLES_MAX + 1] = {};
+    uint64_t     signal_start_ms[APP_LINK_CONSOLES_MAX + 1] = {};
+    bool         signal_test[APP_LINK_CONSOLES_MAX + 1] = {};   // MENU > DEBUG's: no away behind it
     AppLinkAudio audio = AppLinkAudio::focus_only;
 
 };
@@ -258,9 +272,15 @@ uint32_t app_second_port(const App* app, uint32_t console);
 // leaves piccolo's screen and the others reflow; back when the device leaves
 // or moves away. Console 1 too (Q2), unless that would leave the screen
 // empty. Focus on a console that goes away returns to the first one still
-// here. The network decides which (net_follow_stream_sources).
+// here. The network decides which (net_follow_stream_sources), every loop.
+// Going, it first plays CONNECTING on its view and leaves when that ends
+// (Andrés, 2026-12-08); coming back, the others reflow at once and it rolls
+// in with TUNING. With EFFECTS off it goes and comes at once.
 void app_second_set_away(App* app, uint32_t console, bool away);
 bool app_second_away(const App* app, uint32_t console);
+// MENU > DEBUG: console `console` plays CONNECTING or TUNING on its view
+// now, without going anywhere.
+void app_second_test_signal(App* app, uint32_t console, AppConsoleSignal signal);
 
 // FOCUS: the console heard (and later the one the touch pad plays). Console 1
 // by default, and again when the focused one stops.

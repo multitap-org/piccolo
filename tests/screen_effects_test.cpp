@@ -1,5 +1,6 @@
 // Checks piccolo's screen effects (src/widgets/screen_effects.h) with no window: when
-// SNAP and SHUTTER start and end, their curves, and the EFFECTS switch.
+// SNAP and SHUTTER start and end, their curves, and the EFFECTS switch; the
+// link consoles' CONNECTING and TUNING curves.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -69,11 +70,50 @@ static void test_switch()
     check(screen_effect_params_at_rest(&params), "turned on again: what started while off doesn't play");
 }
 
+static void test_connecting()
+{
+    ScreenEffectParams params = {};
+    ScreenEffectsCaption caption = {};
+    check(screen_effects_connecting_at(0, &params, &caption), "CONNECTING: plays from 0 ms");
+    params = {};
+    screen_effects_connecting_at(1000, &params, &caption);
+    check(params.noise > 0.3f && params.noise < 0.5f, "CONNECTING 1 s: noise over the picture, which still shows");
+    check(params.tracking_height > 0.1f && params.tracking_y == 0.5f, "CONNECTING 1 s: the bar in the middle");
+    check(params.tracking_fill > 0.3f && params.tracking_fill < 0.7f, "CONNECTING 1 s: the bar half full");
+    check(caption.alpha == 1.0f && caption.y == 0.5f, "CONNECTING 1 s: the caption on the bar");
+    params = {};
+    screen_effects_connecting_at(1800, &params, &caption);
+    check(params.tracking_fill == 1.0f, "CONNECTING 1.8 s: the bar full");
+    params = {};
+    screen_effects_connecting_at(2300, &params, &caption);
+    check(params.tracking_y > 0.5f && caption.alpha < 0.5f, "CONNECTING 2.3 s: the bar going down, the caption fading");
+    params = {};
+    check(!screen_effects_connecting_at(SCREEN_EFFECTS_CONNECTING_MS, &params, &caption), "CONNECTING: over at 2.4 s");
+    check(screen_effect_params_at_rest(&params) && caption.alpha == 0.0f, "CONNECTING over: at rest");
+}
+
+static void test_tuning()
+{
+    ScreenEffectParams params = {};
+    check(screen_effects_tuning_at(200, &params), "TUNING: plays at 200 ms");
+    check(!screen_effect_params_at_rest(&params), "TUNING 200 ms: rolling");
+    float early = params.roll;
+    params = {};
+    screen_effects_tuning_at(1700, &params);
+    check(params.roll > early && params.roll < 2.0f, "TUNING 1.7 s: still rolling, slower");
+    params = {};
+    check(!screen_effects_tuning_at(SCREEN_EFFECTS_TUNING_MS, &params), "TUNING: over at 1.8 s");
+    params.roll = 2.0f;   // two whole rolls: the picture where it started
+    check(screen_effect_params_at_rest(&params), "a whole roll: at rest");
+}
+
 int main()
 {
     test_snap();
     test_shutter();
     test_switch();
+    test_connecting();
+    test_tuning();
     if (g_failures == 0)
     {
         std::printf("screen effects: all checks passed\n");

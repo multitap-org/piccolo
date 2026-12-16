@@ -37,6 +37,10 @@ static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale
         game_view_draw_divider(view->compare_image.x + view->compare_image.width, view->compare_image.y,
                                view->compare_image.height);
     }
+    if (view->game_shown)
+    {
+        screen_labels_draw(&view->view_labels, pixel_font, scale);   // (MENU > DEBUG's CONNECTING)
+    }
 }
 
 // The HUD widgets' state icons and notification cards (retroui's hud_view),

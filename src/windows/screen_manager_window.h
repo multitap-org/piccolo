@@ -74,6 +74,11 @@ struct ScreenLabelsView
     int32_t    touch = -1;           // the touch screen's view, or -1
     char       touch_text[16] = {};  // TOUCH
     float      touch_alpha = 0.0f;
+    // CONNECTING over a view (a link console beaming to a device away), on
+    // its tracking bar: its middle at caption_y (0..1 of the view's height).
+    char       caption[24] = {};
+    float      caption_y[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    float      caption_alpha[SCREEN_LAYOUT_MAX_VIEWS] = {};
 };
 
 // Behind every window, over the game.

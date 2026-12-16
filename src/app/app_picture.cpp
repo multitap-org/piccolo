@@ -267,6 +267,19 @@ void prepare_game_picture(App* app, UiView* view)
         view->game_shown = video_output_shown_image(&app->picture.video, &session->texture, 0.0f, 0.0f, &view->game_image);
         view->compare_shown =
             video_output_compare_image(&app->picture.video, &session->texture, 0.0f, 0.0f, &view->compare_image);
+        // MENU > DEBUG's CONNECTING on the whole picture: its caption.
+        ScreenLabelsView* labels = &view->view_labels;
+        *labels = {};
+        const ScreenEffectsCaption* caption = &app->screenshots.screen_effects.caption;
+        if (view->game_shown && caption->alpha > 0.0f)
+        {
+            labels->count = 1;
+            labels->rect[0] = { view->game_image.x, view->game_image.y, view->game_image.width, view->game_image.height };
+            labels->view_alpha[0] = 1.0f;
+            labels->caption_y[0] = caption->y;
+            labels->caption_alpha[0] = caption->alpha;
+            std::snprintf(labels->caption, sizeof(labels->caption), "%s", piccolo_text(&app->strings, Str::view_connecting));
+        }
     }
 }
 

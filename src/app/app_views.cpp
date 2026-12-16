@@ -240,6 +240,16 @@ static void view_image_at(const ScreenRect* now, const ViewportResult* viewport,
     }
 }
 
+// A link console's screen effect, for the prepare that follows (each prepare
+// takes it once).
+static void set_view_effect(App* app, uint32_t index)
+{
+    if (app->views.external_count >= 2 && index < app->views.external_count)
+    {
+        video_output_set_view_effect(&app->picture.video, index, &app->views.external[index].effect);
+    }
+}
+
 // View `index` through its own shader chain (video_output_prepare_view), as
 // the single picture goes through the stages. False: drawn plain.
 static bool shaded_view(App* app, const ViewportInput* input, uint32_t index, ShownImage* image)
@@ -252,6 +262,7 @@ static bool shaded_view(App* app, const ViewportInput* input, uint32_t index, Sh
     ViewportResult viewport = {};
     view_viewport(app, texture, index, input->filter, &viewport);
     app->views.chained[index] = true;
+    set_view_effect(app, index);
     if (!video_output_prepare_view(&app->picture.video, &app->shaders.library, &app->shell, index, texture, &viewport) ||
         !video_output_view_image(&app->picture.video, index, image))
     {
@@ -273,6 +284,7 @@ static bool plain_view(App* app, uint32_t index, ViewportFilter filter, ShownIma
     }
     ViewportResult viewport = {};
     view_viewport(app, texture, index, filter, &viewport);
+    set_view_effect(app, index);
     if (!video_output_prepare_view_plain(&app->picture.video, &app->shell, index, texture, &viewport) ||
         !video_output_view_image(&app->picture.video, index, image))
     {
@@ -471,6 +483,22 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
             std::snprintf(labels->touch_text, sizeof(labels->touch_text), "%s", piccolo_text(&app->strings, Str::view_touch));
             labels->touch_alpha = alpha;
         }
+    }
+    // A link console's CONNECTING, on its tracking bar (drawn even where
+    // the effect can't run: then the caption alone tells it).
+    for (uint32_t i = 0; views->shown && external && i < views->count; i++)
+    {
+        const AppViewSource* source = &views->external[i];
+        if (source->caption_alpha <= 0.0f)
+        {
+            continue;
+        }
+        labels->count = views->count;
+        labels->rect[i] = views->places.rect[i];
+        labels->view_alpha[i] = views->places.alpha[i];
+        labels->caption_y[i] = source->caption_y;
+        labels->caption_alpha[i] = source->caption_alpha;
+        std::snprintf(labels->caption, sizeof(labels->caption), "%s", piccolo_text(&app->strings, Str::view_connecting));
     }
     return views->shown;
 }

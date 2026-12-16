@@ -14,6 +14,8 @@
 #include "libretro_host.h"
 #include "link_saves.h"
 #include "platform.h"
+#include "piccolo_settings.h"
+#include "screen_effects.h"
 
 // A cable that didn't say how many consoles it joins: two, as every cable does.
 constexpr uint32_t LINK_CONSOLES_UNSAID = 2;
@@ -664,11 +666,26 @@ void app_second_set_focus(App* app, uint32_t console)
 
 void app_second_set_away(App* app, uint32_t console, bool away)
 {
-    AppSecond* second = &app->second;
-    if (console < 1 || console > APP_LINK_CONSOLES_MAX || second->away[console] == away)
+    if (console >= 1 && console <= APP_LINK_CONSOLES_MAX)
     {
-        return;
+        app->second.away_wanted[console] = away;
     }
+}
+
+void app_second_test_signal(App* app, uint32_t console, AppConsoleSignal signal)
+{
+    if (console >= 1 && console <= APP_LINK_CONSOLES_MAX)
+    {
+        app->second.signal[console] = signal;
+        app->second.signal_start_ms[console] = SDL_GetTicks();
+        app->second.signal_test[console] = true;
+    }
+}
+
+// Off piccolo's screen, or back on it.
+static void move_away(App* app, uint32_t console, bool away)
+{
+    AppSecond* second = &app->second;
     second->away[console] = away;
     SDL_Log("Link console %u: %s", console, away ? "played on a device away, off piccolo's screen" : "back on piccolo's screen");
     if (away && second->focus == console)
@@ -683,6 +700,58 @@ void app_second_set_away(App* app, uint32_t console, bool away)
                 second->focus = other;
                 break;
             }
+        }
+    }
+}
+
+// Every loop, before the views: each console follows what the network
+// wants, through its animation; finished animations end.
+static void follow_away(App* app, uint64_t now_ms)
+{
+    AppSecond* second = &app->second;
+    bool effects = settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS);
+    for (uint32_t console = 1; console <= APP_LINK_CONSOLES_MAX; console++)
+    {
+        uint64_t ms = now_ms - second->signal_start_ms[console];
+        AppConsoleSignal* signal = &second->signal[console];
+        bool wanted = second->away_wanted[console];
+        if (wanted && !second->away[console])
+        {
+            if (!effects)
+            {
+                move_away(app, console, true);
+                *signal = AppConsoleSignal::none;
+            }
+            else if (*signal != AppConsoleSignal::connecting || second->signal_test[console])
+            {
+                *signal = AppConsoleSignal::connecting;
+                second->signal_start_ms[console] = now_ms;
+                second->signal_test[console] = false;
+            }
+            else if (ms >= SCREEN_EFFECTS_CONNECTING_MS)
+            {
+                move_away(app, console, true);
+                *signal = AppConsoleSignal::none;
+            }
+            continue;
+        }
+        if (!wanted && second->away[console])
+        {
+            move_away(app, console, false);
+            *signal = effects ? AppConsoleSignal::tuning : AppConsoleSignal::none;
+            second->signal_start_ms[console] = now_ms;
+            second->signal_test[console] = false;
+            continue;
+        }
+        // Staying where it is: a CONNECTING called off ends (MENU > DEBUG's
+        // plays on), and each ends in its time.
+        bool called_off = *signal == AppConsoleSignal::connecting && !second->signal_test[console];
+        bool over = (*signal == AppConsoleSignal::connecting && ms >= SCREEN_EFFECTS_CONNECTING_MS) ||
+                    (*signal == AppConsoleSignal::tuning && ms >= SCREEN_EFFECTS_TUNING_MS);
+        if (called_off || over)
+        {
+            *signal = AppConsoleSignal::none;
+            second->signal_test[console] = false;
         }
     }
 }
@@ -849,6 +918,8 @@ void app_second_views(App* app)
     // then one view per console up to the last one running or starting. A
     // console without a picture (still starting, or stopped between two
     // that run) is left out of the layout (excluded) and keeps its place.
+    uint64_t now_ms = SDL_GetTicks();
+    follow_away(app, now_ms);
     AppViewSource sources[APP_LINK_CONSOLES_MAX] = {};
     uint32_t count = 0;
     const VideoTexture* texture = &app->session.texture;
@@ -907,6 +978,23 @@ void app_second_views(App* app)
         if (count > 0 && app->second.away[1] && any_here)
         {
             sources[0].excluded = true;
+        }
+        // Each one's CONNECTING or TUNING.
+        for (uint32_t i = 0; i < count; i++)
+        {
+            uint32_t console = i + 1;
+            uint64_t ms = now_ms - app->second.signal_start_ms[console];
+            ScreenEffectsCaption caption = {};
+            if (app->second.signal[console] == AppConsoleSignal::connecting)
+            {
+                screen_effects_connecting_at(ms, &sources[i].effect, &caption);
+            }
+            else if (app->second.signal[console] == AppConsoleSignal::tuning)
+            {
+                screen_effects_tuning_at(ms, &sources[i].effect);
+            }
+            sources[i].caption_y = caption.y;
+            sources[i].caption_alpha = caption.alpha;
         }
         // Places left by stopped consoles below the last one: left out too.
         for (uint32_t i = 1; i < count; i++)

@@ -234,6 +234,24 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::effect_shutter:
         screen_effects_test_shutter(&app->screenshots.screen_effects, SDL_GetTicks());
         break;
+    case DebugWindowPress::effect_connecting:
+    case DebugWindowPress::effect_tuning:
+    {
+        bool connecting = action->press == DebugWindowPress::effect_connecting;
+        if (app_second_state(app, 2) == AppConsoleState::running)
+        {
+            app_second_test_signal(app, 2, connecting ? AppConsoleSignal::connecting : AppConsoleSignal::tuning);
+        }
+        else if (connecting)
+        {
+            screen_effects_test_connecting(&app->screenshots.screen_effects, SDL_GetTicks());
+        }
+        else
+        {
+            screen_effects_test_tuning(&app->screenshots.screen_effects, SDL_GetTicks());
+        }
+        break;
+    }
     case DebugWindowPress::play_from_here:
         app->game.played_from_ms = now_ms;
         break;

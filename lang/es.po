@@ -6737,6 +6737,10 @@ msgctxt "view_touch"
 msgid "TOUCH"
 msgstr "TÁCTIL"
 
+msgctxt "view_connecting"
+msgid "CONNECTING"
+msgstr "CONECTANDO"
+
 msgctxt "input_action_hotkey_screen_manager"
 msgid "SCREEN MANAGER"
 msgstr "ADMINISTRADOR DE PANTALLAS"

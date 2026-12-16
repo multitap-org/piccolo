@@ -859,6 +859,7 @@ screen_manager_one_screen = ONE SCREEN: NOTHING TO ARRANGE
 view_top = TOP
 view_bottom = BOTTOM
 view_touch = TOUCH
+view_connecting = CONNECTING
 value_scaling_full = FULL
 value_scaling_integer_under = INTEGER (UNDER)
 value_scaling_integer_over = INTEGER (OVER)
