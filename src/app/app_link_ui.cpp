@@ -606,7 +606,7 @@ void app_link_ui_add_hud(App* app, HudStack* stack, uint64_t now_ms)
         return;
     }
     HudCard card = {};
-    char name[32] = {};
+    char name[sizeof(HudCard::chip)] = {};
     if (request->debug && !game_running(app))
     {
         std::snprintf(name, sizeof(name), "%s", "GBA 1");

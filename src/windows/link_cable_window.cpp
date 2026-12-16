@@ -100,9 +100,8 @@ static void start_help(const LinkCableWindowState* state, uint32_t count, uint32
         std::snprintf(text, sizeof(text), "%s %s.", subject, state->game_name);
         if (copy && state->copy_offered)
         {
-            char more[384] = {};
-            std::snprintf(more, sizeof(more), "%s %s", text, piccolo_text(strings, Str::link_cable_start_copied));
-            std::snprintf(text, sizeof(text), "%s", more);
+            size_t used = std::strlen(text);
+            std::snprintf(text + used, sizeof(text) - used, " %s", piccolo_text(strings, Str::link_cable_start_copied));
         }
     }
     else
