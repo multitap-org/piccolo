@@ -222,6 +222,13 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
         draw_game_folders(ui, state, action);
         retro_ui_dim_text(piccolo_text(ui->strings, Str::folders_next_game), nullptr);
     }
+    // LOGGING (Andrés, 2026-12-16): closed until opened, at the end.
+    if (settings_ui_section("logging", piccolo_text(ui->strings, Str::section_logging), nullptr, false))
+    {
+        settings_ui_row(ui, PICCOLO_LOG_LEVEL, nullptr);
+        settings_ui_row(ui, PICCOLO_CORE_LOG_LEVEL, nullptr);
+        settings_ui_row(ui, PICCOLO_LOG_TO_FILE, nullptr);
+    }
 }
 
 // --- Drawing: VIDEO ---------------------------------------------------------

@@ -248,6 +248,7 @@ static bool app_frame(App* app)
     // Held for the whole game, paused or not: a request is a D-Bus call
     // that may block, so not on every pause and resume.
     game_mode_set(&app->game.game_mode, game_running(app) && settings_get_bool(&app->settings, PICCOLO_GAME_MODE));
+    app_log_apply(app);   // LOGGING changed: at once
     core_session_update(&app->session, &app->shell, game_has_keyboard(app));
     if (app->files.option_cache.dirty)
     {
@@ -709,6 +710,7 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         ui_toolkit_set_layout_file(nullptr);   // nowhere to keep it
     }
+    app_log_start(app);   // LOGGING (the defaults without a settings file)
 
     for (uint32_t i = 0; i < USER_FOLDER_COUNT && !app->paths.root.empty(); i++)
     {
@@ -1069,6 +1071,7 @@ static void app_shutdown(App* app)
     {
         app_links_stop(&app->links);
     }
+    app_log_stop(app);   // (SDL's output back before the App it points into goes)
     delete app;
 }
 

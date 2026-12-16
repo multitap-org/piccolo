@@ -1302,6 +1302,54 @@ msgctxt "setting_statistics_help"
 msgid "Numbers in a corner of the screen to judge speed. FPS: the core's frames per second. DETAILED: the core's frames against its own rate, the screen's rate and each frame's work (MS)."
 msgstr "Números en una esquina de la pantalla para juzgar la velocidad. FPS: los cuadros por segundo del núcleo. DETALLADO: los cuadros del núcleo frente a su ritmo propio, el ritmo de la pantalla y el trabajo de cada cuadro (MS)."
 
+msgctxt "setting_log_level"
+msgid "LOG LEVEL"
+msgstr "NIVEL DE REGISTRO"
+
+msgctxt "setting_log_level_help"
+msgid "How much piccolo writes to its log: ERRORS only, WARNINGS too, INFO (what it does) or DEBUG (everything). Applied at once."
+msgstr "Cuánto escribe piccolo en su registro: solo ERRORES, también AVISOS, INFO (lo que hace) o DEPURACIÓN (todo). Se aplica al momento."
+
+msgctxt "setting_core_log_level"
+msgid "CORE LOG LEVEL"
+msgstr "NIVEL DE REGISTRO DEL NÚCLEO"
+
+msgctxt "setting_core_log_level_help"
+msgid "How much of what the core says goes to the log ([core] lines): OFF, ERRORS, WARNINGS, INFO or DEBUG. Some cores write a line every frame at INFO. Applied at once."
+msgstr "Cuánto de lo que dice el núcleo va al registro (líneas [core]): NO, ERRORES, AVISOS, INFO o DEPURACIÓN. Algunos núcleos escriben una línea cada cuadro en INFO. Se aplica al momento."
+
+msgctxt "setting_log_to_file"
+msgid "LOG TO FILE"
+msgstr "REGISTRO EN ARCHIVO"
+
+msgctxt "setting_log_to_file_help"
+msgid "Also write every log line to piccolo.log in piccolo's folder, emptied each time piccolo starts. Useful to send when something goes wrong."
+msgstr "Escribe también cada línea del registro en piccolo.log, en la carpeta de piccolo; se vacía cada vez que piccolo arranca. Útil para enviarlo cuando algo falla."
+
+msgctxt "value_log_off"
+msgid "OFF"
+msgstr "NO"
+
+msgctxt "value_log_errors"
+msgid "ERRORS"
+msgstr "ERRORES"
+
+msgctxt "value_log_warnings"
+msgid "WARNINGS"
+msgstr "AVISOS"
+
+msgctxt "value_log_info"
+msgid "INFO"
+msgstr "INFO"
+
+msgctxt "value_log_debug"
+msgid "DEBUG"
+msgstr "DEPURACIÓN"
+
+msgctxt "section_logging"
+msgid "LOGGING"
+msgstr "REGISTRO"
+
 msgctxt "value_statistics_off"
 msgid "OFF"
 msgstr "NO"

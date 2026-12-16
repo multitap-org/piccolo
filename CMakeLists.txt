@@ -179,6 +179,7 @@ set(PICCOLO_SOURCES
     src/app/app_debug.cpp
     src/app/app_second.cpp
     src/app/app_link_ui.cpp
+    src/app/app_log.cpp
     src/input/link_start.cpp
     src/ui/link_names.cpp
     src/app/app_files.cpp

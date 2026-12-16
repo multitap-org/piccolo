@@ -14,6 +14,7 @@
 #include "input_bindings.h"
 #include "audio_output.h"
 #include "frame_timing.h"
+#include "host_log.h"
 #include "piccolo_text.h"
 #include "platform.h"   // PICCOLO_BROWSER, PICCOLO_MOBILE: used all over
 #include "retro_ui.h"
@@ -106,6 +107,14 @@ constexpr const char* PICCOLO_PATH_STATES = "path_states";
 // shaders, crop, aspect, scale; no UI) or BOTH. PNG files.
 constexpr const char* PICCOLO_PATH_SCREENSHOTS = "path_screenshots";
 constexpr const char* PICCOLO_SCREENSHOT_MODE = "screenshot_mode";
+// SETTINGS > GENERAL > LOGGING (Andrés, 2026-12-16), global only, applied at
+// once (app_log.h): LOG LEVEL, piccolo's own lines (ERRORS / WARNINGS / INFO /
+// DEBUG, INFO by default); CORE LOG LEVEL, the lines a core logs ("[core]";
+// OFF too, WARNINGS by default: some cores log every frame); LOG TO FILE,
+// every line also in piccolo.log in piccolo's folder, emptied at each start.
+constexpr const char* PICCOLO_LOG_LEVEL = "log_level";
+constexpr const char* PICCOLO_CORE_LOG_LEVEL = "core_log_level";
+constexpr const char* PICCOLO_LOG_TO_FILE = "log_to_file";
 // TOOLS > CORES: the core downloader's server (no row in SETTINGS yet: set in
 // piccolo.cfg), and the development switch that lets it be http:// or file://.
 constexpr const char* PICCOLO_CORE_SERVER = "core_server";
@@ -381,6 +390,12 @@ void piccolo_settings_upgrade(Settings* settings);
 // (PICCOLO_STATISTICS_TOP_LEFT...).
 uint32_t piccolo_settings_statistics(const Settings* settings);
 uint32_t piccolo_settings_statistics_position(const Settings* settings);
+
+// LOG LEVEL: the lowest of piccolo's own lines shown.
+LogLevel piccolo_settings_log_level(const Settings* settings);
+
+// CORE LOG LEVEL: the lowest of the cores' lines shown, into `level`; false: OFF.
+bool piccolo_settings_core_log_level(const Settings* settings, LogLevel* level);
 
 // The language to show: an index for piccolo_language_code() (piccolo_text.h).
 // "auto" picks the first of the system's preferred languages piccolo has,

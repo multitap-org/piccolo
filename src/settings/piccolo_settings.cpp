@@ -100,6 +100,25 @@ static const SettingEnumValue STATISTICS_VALUES[] = {
 };
 constexpr uint32_t STATISTICS_COUNT = sizeof(STATISTICS_VALUES) / sizeof(STATISTICS_VALUES[0]);
 
+// LOGGING: LOG LEVEL from the fewest lines to the most (log_level_at);
+// CORE LOG LEVEL the same after OFF.
+static const SettingEnumValue LOG_LEVEL_VALUES[] = {
+    {"errors", text_id(Str::value_log_errors)},
+    {"warnings", text_id(Str::value_log_warnings)},
+    {"info", text_id(Str::value_log_info)},
+    {"debug", text_id(Str::value_log_debug)},
+};
+constexpr uint32_t LOG_LEVEL_COUNT = sizeof(LOG_LEVEL_VALUES) / sizeof(LOG_LEVEL_VALUES[0]);
+
+static const SettingEnumValue CORE_LOG_LEVEL_VALUES[] = {
+    {"off", text_id(Str::value_log_off)},
+    {"errors", text_id(Str::value_log_errors)},
+    {"warnings", text_id(Str::value_log_warnings)},
+    {"info", text_id(Str::value_log_info)},
+    {"debug", text_id(Str::value_log_debug)},
+};
+constexpr uint32_t CORE_LOG_LEVEL_COUNT = sizeof(CORE_LOG_LEVEL_VALUES) / sizeof(CORE_LOG_LEVEL_VALUES[0]);
+
 // In PICCOLO_STATISTICS_*'s order.
 static const SettingEnumValue STATISTICS_POSITION_VALUES[] = {
     {"top_left", text_id(Str::value_position_top_left)},
@@ -359,6 +378,14 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_SCREENSHOT_MODE, .type = SettingType::enumeration, .default_value = "gpu",
      .values = SCREENSHOT_MODE_VALUES, .value_count = SCREENSHOT_MODE_COUNT, .label = text_id(Str::setting_screenshot_mode),
      .help = text_id(Str::setting_screenshot_mode_help)},
+    // LOGGING (GENERAL > LOGGING), global only.
+    {.key = PICCOLO_LOG_LEVEL, .type = SettingType::enumeration, .default_value = "info", .values = LOG_LEVEL_VALUES,
+     .value_count = LOG_LEVEL_COUNT, .label = text_id(Str::setting_log_level), .help = text_id(Str::setting_log_level_help)},
+    {.key = PICCOLO_CORE_LOG_LEVEL, .type = SettingType::enumeration, .default_value = "warnings",
+     .values = CORE_LOG_LEVEL_VALUES, .value_count = CORE_LOG_LEVEL_COUNT, .label = text_id(Str::setting_core_log_level),
+     .help = text_id(Str::setting_core_log_level_help)},
+    {.key = PICCOLO_LOG_TO_FILE, .type = SettingType::boolean, .default_value = "false",
+     .label = text_id(Str::setting_log_to_file), .help = text_id(Str::setting_log_to_file_help)},
     // Rewind (GENERAL > REWIND).
     {.key = PICCOLO_REWIND, .type = SettingType::enumeration, .default_value = "auto", .overridable = true,
      .values = REWIND_VALUES, .value_count = REWIND_COUNT, .label = text_id(Str::setting_rewind),
@@ -1192,6 +1219,37 @@ uint32_t piccolo_settings_statistics_position(const Settings* settings)
 {
     uint32_t value = settings_get_enum(settings, PICCOLO_STATISTICS_POSITION);
     return value < STATISTICS_POSITION_COUNT ? value : PICCOLO_STATISTICS_TOP_RIGHT;
+}
+
+// LOG_LEVEL_VALUES' order: ERRORS, WARNINGS, INFO, DEBUG.
+static LogLevel log_level_at(uint32_t index)
+{
+    switch (index)
+    {
+        case 0: return LogLevel::error;
+        case 1: return LogLevel::warning;
+        case 2: return LogLevel::info;
+        default: break;
+    }
+    return LogLevel::debug;
+}
+
+LogLevel piccolo_settings_log_level(const Settings* settings)
+{
+    uint32_t value = settings_get_enum(settings, PICCOLO_LOG_LEVEL);
+    return value < LOG_LEVEL_COUNT ? log_level_at(value) : LogLevel::info;
+}
+
+bool piccolo_settings_core_log_level(const Settings* settings, LogLevel* level)
+{
+    uint32_t value = settings_get_enum(settings, PICCOLO_CORE_LOG_LEVEL);
+    if (value >= CORE_LOG_LEVEL_COUNT)
+    {
+        *level = LogLevel::warning;
+        return true;
+    }
+    *level = value == 0 ? LogLevel::warning : log_level_at(value - 1);
+    return value != 0;
 }
 
 void piccolo_settings_compact_game_folders(Settings* settings)
