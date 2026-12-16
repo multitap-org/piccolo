@@ -26,7 +26,7 @@ void button_guide_follow(ButtonGuide* guide, const ButtonGuideUse* use)
     bool gone = guide->driver == ButtonGuideDriver::gamepad && !use->gamepad_ok;
     if (guide->driver == ButtonGuideDriver::none || gone)
     {
-        // Nobody used anything yet, or that pad left port 1: another pad
+        // Nobody used anything yet, or that pad left GUI: another pad
         // there, else the keyboard, which always can.
         guide->gamepad = use->gamepad_there;
         if (use->gamepad_there >= 0)
@@ -219,6 +219,12 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         if (facts->link)
         {
             add_key(items, &count, names->original, facts->adds ? ButtonGuideWord::split : ButtonGuideWord::link, true);
+        }
+        // GUI (Andrés, 2026-12-16): UP held on the pick, only for who drives
+        // (the app says when it can change).
+        if (facts->gui)
+        {
+            add_key(items, &count, BUTTON_GUIDE_UP, ButtonGuideWord::gui, true);
         }
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
         if (facts->remap)

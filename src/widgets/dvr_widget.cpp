@@ -938,8 +938,8 @@ static const char* named(const char* name, const char* retropad)
 }
 
 // The controller whose controls the hints name: the keyboard's first when
-// it was used last, else the gamepad used last, else port 1's first gamepad
-// (-1: none, the RetroPad's names).
+// it was used last, else the gamepad used last, else the first that drives
+// the UI (GUI's; -1: none, the RetroPad's names).
 static int32_t hint_controller(const DvrWidget* widget, const InputSystem* input)
 {
     InputDeviceKind kind = widget->keyboard ? InputDeviceKind::keyboard : InputDeviceKind::gamepad;
@@ -952,11 +952,11 @@ static int32_t hint_controller(const DvrWidget* widget, const InputSystem* input
             return widget->gamepad;
         }
     }
-    for (size_t m = 0; m < input->ports[0].size(); m++)
+    for (size_t c = 0; c < input->controllers.size(); c++)
     {
-        uint32_t controller = input->ports[0][m];
-        const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
-        if (device != nullptr && device->connected && device->kind == kind)
+        uint32_t controller = static_cast<uint32_t>(c);
+        const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[c].device_id);
+        if (device != nullptr && device->kind == kind && input_controller_drives_ui(input, controller))
         {
             return static_cast<int32_t>(controller);
         }

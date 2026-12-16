@@ -50,6 +50,8 @@ static bool is_phone(DebugPreview preview)
 // on ports 1 and 3, the SN30 Pro on 3 and 4: underlined, first, in
 // alphabetical order), the keyboard (SPLIT), a second DualSense, and a
 // phone over the network on port 2; the DualSense's copy on port 3 picked.
+// GUI: the DualSense and the XBOX PAD carry the flag, the keyboard a dimmed
+// one; DUALSENSE 2's line (not in GUI) shows for its first seconds.
 static PortsViewChip preview_chip(uint32_t key, const char* label, bool linked)
 {
     PortsViewChip chip;
@@ -68,21 +70,33 @@ static void show_devices(DebugPreviews* previews)
     view->chip_height = 18.0f;   // the touch size
     PortsViewChip keyboard = preview_chip(1, "KEYBOARD", false);
     keyboard.adds = true;
+    keyboard.gui = true;       // GUI: the keyboard always drives (dimmed flag)
+    keyboard.gui_dim = true;
     PortsViewChip phone = preview_chip(5, "PIXEL 8", false);
     phone.has_ping = true;
     phone.ping_known = true;
     phone.ping_ms = 24;
-    view->ports[0].chips.push_back(preview_chip(2, "DUALSENSE", true));
+    // GUI's flag on every copy of the DualSense (in GUI); the XBOX PAD too.
+    PortsViewChip dualsense = preview_chip(2, "DUALSENSE", true);
+    dualsense.gui = true;
+    PortsViewChip xbox = preview_chip(4, "XBOX PAD", false);
+    xbox.gui = true;
+    view->ports[0].chips.push_back(dualsense);
     view->ports[0].chips.push_back(keyboard);
     view->ports[1].chips.push_back(phone);
-    view->ports[2].chips.push_back(preview_chip(2, "DUALSENSE", true));
+    view->ports[2].chips.push_back(dualsense);
     view->ports[2].chips.push_back(preview_chip(3, "SN30 PRO", true));
-    view->ports[2].chips.push_back(preview_chip(4, "XBOX PAD", false));
+    view->ports[2].chips.push_back(xbox);
     view->ports[3].chips.push_back(preview_chip(3, "SN30 PRO", true));
     view->ports[3].chips.push_back(preview_chip(6, "DUALSENSE 2", false));
     widget->open = true;
     ports_view_open_board(view);
     ports_view_pick(view, 2, 2);
+    view->gui_lit = true;      // touch's GUI button: the pick is in GUI, another one stays
+    view->gui_usable = true;
+    // The line a pad not in GUI gets when it presses a menu button.
+    widget->gui_note_name = "DUALSENSE 2";
+    widget->gui_note_ms = SDL_GetTicks() == 0 ? 1 : SDL_GetTicks();
 }
 
 // DEVICES and its link cable variants (the same board).

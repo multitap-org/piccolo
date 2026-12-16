@@ -130,7 +130,7 @@ struct DvrWidget
     // The keyboard was used last (the hints show its keys, Space is WATCH).
     bool keyboard = false;
     // The gamepad used last in the interface (a controller index, -1 none
-    // yet: port 1's first gamepad), whose buttons the hints name.
+    // yet: the first GUI gamepad), whose buttons the hints name.
     int32_t gamepad = -1;
     // What is being held (WATCH REPLAY or a way out; none: nothing), since
     // when and by what.

@@ -75,6 +75,7 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::link:       return piccolo_text(strings, Str::guide_link);
     case ButtonGuideWord::cycle_linked_port: return piccolo_text(strings, Str::guide_cycle_linked_port);
     case ButtonGuideWord::split: return piccolo_text(strings, Str::guide_split);
+    case ButtonGuideWord::gui:   return piccolo_text(strings, Str::guide_gui);
     }
     return "";
 }
@@ -98,6 +99,10 @@ static float item_held(const ButtonGuideBarState* state, const ButtonGuideItem* 
     if (item->hold && (item->word == ButtonGuideWord::link || item->word == ButtonGuideWord::split))
     {
         return state->link_held;
+    }
+    if (item->hold && item->word == ButtonGuideWord::gui)
+    {
+        return state->gui_held;
     }
     if (!item->hold || item->word == ButtonGuideWord::original || item->word == ButtonGuideWord::defaults ||
         item->word == ButtonGuideWord::reset || item->word == ButtonGuideWord::reset_every_scope)

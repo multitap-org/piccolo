@@ -4477,6 +4477,14 @@ msgctxt "ports_split"
 msgid "SPLIT"
 msgstr "DIVIDIR"
 
+msgctxt "ports_gui"
+msgid "GUI"
+msgstr "GUI"
+
+msgctxt "ports_not_in_gui"
+msgid "%s: NOT IN GUI. A GUI PAD CAN ADD IT: PICK IT, HOLD UP."
+msgstr "%s: NO ESTÁ EN GUI. UN MANDO DE GUI PUEDE AÑADIRLO: ELÍGELO Y MANTÉN ARRIBA."
+
 msgctxt "value_touch_pad_auto"
 msgid "AUTO"
 msgstr "AUTO"
@@ -5129,6 +5137,10 @@ msgstr "OTRO PUERTO ENLAZADO"
 msgctxt "guide_split"
 msgid "SPLIT"
 msgstr "DIVIDIR"
+
+msgctxt "guide_gui"
+msgid "GUI"
+msgstr "GUI"
 
 msgctxt "theme_next_status"
 msgid "THEME: %s"

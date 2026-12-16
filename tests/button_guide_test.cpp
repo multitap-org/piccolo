@@ -109,6 +109,13 @@ static void test_items()
           "ports: CANCEL held closes");
     check(items[2].word == ButtonGuideWord::remap && items[2].hold && std::strcmp(items[2].keys[0], "START") == 0,
           "ports: REMAP's button held: REMAP (HOLD)");
+    // GUI (Andrés, 2026-12-16): ▲ GUI held, before CLOSE, when the pick can change.
+    ButtonGuideFacts ports_gui = ports_game;
+    ports_gui.gui = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_gui, items);
+    check(count == 4 && items[1].word == ButtonGuideWord::gui && items[1].hold && std::strcmp(items[1].keys[0], BUTTON_GUIDE_UP) == 0 &&
+              items[2].word == ButtonGuideWord::close,
+          "ports: UP held: GUI (HOLD), before CLOSE");
     ButtonGuideFacts ports_menu;
     count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_menu, items);
     check(count == 2, "ports: no game, no REMAP");

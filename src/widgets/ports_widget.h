@@ -10,10 +10,19 @@
 //     is greyed on the port it left.
 //   - DEVICES (hotkey.ports) over the paused game: every controller moves
 //     itself with LEFT / RIGHT (its own interface bindings, read here: the
-//     router lets only port 1 drive the UI); port 1's controllers also pick
-//     any controller with UP / DOWN and move that one, and close it with
-//     BACK. A mouse picks and moves (ports_view). Remote (game_only) pads
-//     move from their own device.
+//     router lets only GUI drive the UI); the controllers that drive the UI
+//     (GUI's, the keyboard) also pick any controller with UP / DOWN and move
+//     that one, and close it with BACK. A mouse picks and moves (ports_view).
+//     Remote (game_only) pads move from their own device. Every move, LINK,
+//     UNLINK and SPLIT happens at once (Andrés, 2026-12-16: GUI doesn't hang
+//     on port 1, so nothing needs to wait until it closes).
+//   - GUI (Andrés, 2026-12-15/16): who drives the UI (input_gui_*), a flag
+//     on its chips (dimmed on the keyboard, which always does). A tap of UP
+//     picks; UP held toggles GUI for the pick's device (never the last one
+//     out); touch / the mouse have the bar's GUI button. Moving a pad to
+//     DISABLED takes it out of GUI too (unless it's the last). A pad not in
+//     GUI pressing UP, DOWN, ACCEPT or BACK gets one line in the theme's lit
+//     color saying how to get in.
 //   - MULTIPORT (Andrés, 2026-12-08): a controller can be on several ports
 //     (the router's ports are N:N), a chip on each, underlined, at the top of
 //     the port in alphabetical order. A move moves one copy (onto a port
@@ -29,9 +38,9 @@
 //
 // Split like every window: the updates and ports_widget_state (no GUI) say
 // what it shows, ports_widget_draw_tabs / ports_widget_draw_board draw it and
-// record what a mouse did on the board, and ports_widget_apply stages that
-// move or closes DEVICES (no GUI). The columns, the pick and the staged moves
-// stay the widget's own state.
+// record what a mouse did on the board, and ports_widget_apply makes that
+// move or closes DEVICES (no GUI). The columns and the pick stay the
+// widget's own state.
 
 #include <cstdint>
 #include <string>
@@ -54,15 +63,17 @@ struct PortsWidget
     uint64_t  out_summary = 0;
     bool      open = false;        // DEVICES
     std::vector<uint8_t> held;     // per controller: its directions and BACK last frame
-    // DEVICES' moves wait until it closes (a controller moved OUT keeps its
-    // input until then); port 1's controllers as it opened lead it.
-    std::vector<uint32_t> staged;  // per controller: the ports it's going to (a bit each; 0 = OUT)
-    std::vector<uint8_t> moved;    // ...if it was moved
-    std::vector<uint8_t> leader;   // on port 1 when DEVICES opened
-    bool      staged_dirty = false;
+    uint64_t  gui_summary = 0;     // who is in GUI (a change redraws the flags; the tabs don't rise)
     uint64_t  board_summary[INPUT_PORT_COUNT] = {};   // the router as the board last drew it
     uint64_t  board_out_summary = 0;
-    uint64_t  back_since_ms = 0;   // port 1's pad holds CANCEL since (0: not held): held, DEVICES closes
+    uint64_t  back_since_ms = 0;   // a GUI pad holds CANCEL since (0: not held): held, DEVICES closes
+    // UP of a controller that drives the UI: a tap picks the one before,
+    // held it's GUI in / out for the pick (per controller).
+    std::vector<InputTapHold> gui_buttons;
+    // A pad not in GUI pressed a menu button: its line (its name, when).
+    std::string gui_note_name;
+    uint64_t    gui_note_ms = 0;   // 0: none
+    char        help[160] = {};    // the line as drawn
     // START held (REMAP's button, INPUT_LONG_PRESS_MS) by a controller opens
     // the remapper's wizard for it (Andrés, 2026-12-02): the app opens it
     // and puts this back to -1.
@@ -124,15 +135,17 @@ struct PortsWidgetState
     // Touch or the mouse was used last: REMAP and DONE in the board's title
     // bar (r2a049); what to tap is the button guide's note (r2a046).
     bool          touch = false;
+    const char*   not_in_gui = "";   // the line for a pad not in GUI (a %s: its name)
     uint64_t      now_ms = 0;
 };
 
 // What a mouse did on DEVICES this frame.
 struct PortsWidgetAction
 {
-    bool     move = false;   // move `key`'s copy on `from` to `port` (-1 = OUT), staged until DEVICES closes
+    bool     move = false;   // move `key`'s copy on `from` to `port` (-1 = OUT), at once
     bool     link = false;   // LINK `key` (from its copy on `from`); SPLIT on the keyboard
     bool     unlink = false; // UNLINK `key`'s copy on `from`
+    bool     gui = false;    // GUI in / out for `key` (touch / the mouse)
     uint32_t key = 0;
     int32_t  port = -1;
     int32_t  from = -1;
@@ -152,27 +165,29 @@ void ports_widget_draw_tabs(PortsWidget* widget, const PortsWidgetState* state, 
 
 // DEVICES: open (what's held now is ignored until let go), close.
 void ports_widget_open(PortsWidget* widget, const InputSystem* input);
-// Closing applies the moves made on it.
 void ports_widget_close(PortsWidget* widget, InputSystem* input);
 
-// Every frame while open, after input_update: the pads' moves (and port 1's
-// BACK, which closes it).
+// Every frame while open, after input_update: the pads' moves (and a GUI
+// pad's BACK, which closes it).
 // A tap of a pad's CANCEL does nothing there; held `close_ms` it closes
 // (Andrés, 2026-12-04). The keyboard's Escape closes it at once.
 void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms);
 
-// SPLIT's new player (`controller`, just made by the app): staged on the next
-// empty port after its keyboard's, as LINK does, so the board shows it at
-// once (it gets there when DEVICES closes); picked if `split_picks`.
-void ports_widget_place_split(PortsWidget* widget, const InputSystem* input, uint32_t controller);
+// SPLIT's new player (`controller`, just made by the app): on the next empty
+// port after its keyboard's, as LINK does; picked if `split_picks`.
+void ports_widget_place_split(PortsWidget* widget, InputSystem* input, uint32_t controller);
 
-// The port a controller is on as the board shows it (a move staged there
-// counts): the picked copy's when it's the pick, else its first; -1: OUT.
+// The port a controller is on: the picked copy's when it's the pick, else
+// its first; -1: OUT.
 int32_t ports_widget_port_of(const PortsWidget* widget, const InputSystem* input, uint32_t controller);
+
+// The pick's device can go in or out of GUI now (a gamepad; out only if
+// another one stays): the guide's ▲ GUI and touch's GUI button.
+bool ports_widget_gui_can_toggle(const PortsWidget* widget, const InputSystem* input);
 
 // DEVICES, above everything (what a mouse did on it goes to `action`).
 void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state, RetroUiFont* pixel_font, int32_t scale,
                              PortsWidgetAction* action);
 
-// The board's move (staged) or DONE (closes it, the moves happen).
+// The board's move, LINK, UNLINK, GUI (at once) or DONE (closes it).
 void ports_widget_apply(PortsWidget* widget, const PortsWidgetAction* action, InputSystem* input);

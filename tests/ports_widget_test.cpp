@@ -3,8 +3,10 @@
 // and OUT take one copy off; a move onto a port that has it skips ahead; a
 // tap of Y picks the next copy, held it's LINK; the keyboard's LINK is SPLIT,
 // and a keyboard's own hold is SPLIT whatever is picked; copies come first in a port, underlined; two pads of a name are
-// "Pad 1" and "Pad 2"; the moves happen when DEVICES closes. The input devices
-// are fed as remap_prompt_test.cpp feeds them.
+// "Pad 1" and "Pad 2"; every move happens at once. GUI: a tap of UP picks,
+// UP held toggles the pick's GUI (never the last one out), DISABLED takes a
+// pad out of GUI, a pad not in GUI can't pick and gets its line. The input
+// devices are fed as remap_prompt_test.cpp feeds them.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -30,6 +32,7 @@ struct Rig
     InputSystem* input = nullptr;
     PortsWidget  widget;
     uint32_t     pad_a_device = 0;
+    uint32_t     pad_b_device = 0;
     uint32_t     keyboard_device = 0;
     uint32_t     keyboard = 0;   // controllers
     uint32_t     pad_a = 0;
@@ -45,7 +48,7 @@ static uint32_t add_pad(Rig* rig, const char* guid, uint32_t* device)
     return input_add_controller(rig->input, *device, "Pad", &set);
 }
 
-// The keyboard and pad A on port 1, pad B on port 2; 4 ports shown.
+// The keyboard and pad A on port 1, pad B on port 2; 4 ports shown; pad A in GUI.
 static void rig_create(Rig* rig)
 {
     rig->input = new InputSystem{};
@@ -54,11 +57,11 @@ static void rig_create(Rig* rig)
     input_default_bindings_for(input_devices_find_const(&rig->input->devices, rig->keyboard_device), &keys);
     rig->keyboard = input_add_controller(rig->input, rig->keyboard_device, "Keyboard", &keys);
     rig->pad_a = add_pad(rig, "pad-a", &rig->pad_a_device);
-    uint32_t pad_b_device = 0;
-    rig->pad_b = add_pad(rig, "pad-b", &pad_b_device);
+    rig->pad_b = add_pad(rig, "pad-b", &rig->pad_b_device);
     input_port_add(rig->input, 0, rig->keyboard);
     input_port_add(rig->input, 0, rig->pad_a);
     input_port_add(rig->input, 1, rig->pad_b);
+    input_gui_set(rig->input, rig->pad_a, true);   // (the first gamepad used, as the router does it)
 }
 
 static void rig_destroy(Rig* rig)
@@ -142,7 +145,7 @@ static void test_names_and_link()
     // LINK: the next empty port (port 2 has pad B): port 3.
     act(&rig, true, false, false, rig.pad_a, 0, -1);
     check(pick_column(&rig) == 2 && rig.widget.view.picked == rig.pad_a, "link: the new copy on port 3 is picked");
-    check(ports_of(&rig, rig.pad_a) == 1u, "link: nothing moves until DEVICES closes");
+    check(ports_of(&rig, rig.pad_a) == ((1u << 0) | (1u << 2)), "link: the copy is there at once");
     const PortsViewColumn* port1 = &rig.widget.view.ports[0];
     check(port1->chips.size() == 2 && port1->chips[0].key == rig.pad_a && port1->chips[0].linked && !port1->chips[1].linked,
           "link: the copy first in port 1, underlined; the keyboard after it");
@@ -173,11 +176,12 @@ static void test_names_and_link()
     check(rig.widget.view.ports[1].chips.size() == 1, "keyboard: no copy");
     rig.widget.split = false;
 
-    // DONE: the moves happen.
+    // DONE: nothing more happens; it was all there already.
+    check(ports_of(&rig, rig.pad_a) == ((1u << 0) | (1u << 2)), "open: pad A on ports 1 and 3 already");
     PortsWidgetAction done;
     done.done = true;
     ports_widget_apply(&rig.widget, &done, rig.input);
-    check(ports_of(&rig, rig.pad_a) == ((1u << 0) | (1u << 2)), "close: pad A on ports 1 and 3");
+    check(!rig.widget.open && ports_of(&rig, rig.pad_a) == ((1u << 0) | (1u << 2)), "close: pad A on ports 1 and 3");
     check(ports_of(&rig, rig.pad_b) == (1u << 1), "close: pad B where it was");
     rig_destroy(&rig);
 }
@@ -209,7 +213,7 @@ static void test_keyboard_split()
     ports_widget_place_split(&rig.widget, rig.input, second);
     step(&rig);
     check(rig.widget.view.picked == second && pick_column(&rig) == 2, "keyboard split: the new player on port 3, picked");
-    check(ports_of(&rig, second) == 0, "keyboard split: it gets there when DEVICES closes");
+    check(ports_of(&rig, second) == (1u << 2), "keyboard split: there at once");
     PortsWidgetAction done;
     done.done = true;
     ports_widget_apply(&rig.widget, &done, rig.input);
@@ -256,11 +260,102 @@ static void test_pad()
     rig_destroy(&rig);
 }
 
+// Holds an interface action of a controller ~1.1 s (past INPUT_LONG_PRESS_MS), then lets go.
+static void hold_on(Rig* rig, uint32_t controller, uint32_t device, InputAction action)
+{
+    press_on(rig, controller, device, action, true);
+    for (int i = 0; i < 22; i++)
+    {
+        step(rig);
+    }
+    press_on(rig, controller, device, action, false);
+    step(rig);
+}
+
+// GUI (Andrés, 2026-12-15/16) and moves at once.
+static void test_gui()
+{
+    Rig rig;
+    rig_create(&rig);
+    step(&rig);
+    // The flags: pad A (in GUI), the keyboard dimmed (always), pad B none.
+    const PortsViewColumn* port1 = &rig.widget.view.ports[0];
+    bool pad_flag = false;
+    bool keyboard_dim = false;
+    for (size_t i = 0; i < port1->chips.size(); i++)
+    {
+        pad_flag = pad_flag || (port1->chips[i].key == rig.pad_a && port1->chips[i].gui && !port1->chips[i].gui_dim);
+        keyboard_dim = keyboard_dim || (port1->chips[i].key == rig.keyboard && port1->chips[i].gui && port1->chips[i].gui_dim);
+    }
+    check(pad_flag && keyboard_dim, "gui: pad A's flag, the keyboard's dimmed");
+    check(!rig.widget.view.ports[1].chips[0].gui, "gui: pad B has none");
+
+    ports_widget_open(&rig.widget, rig.input);
+    step(&rig);
+    check(rig.widget.view.picked == rig.pad_a, "gui: open picks the GUI pad");
+    check(!ports_widget_gui_can_toggle(&rig.widget, rig.input), "gui: the only GUI pad picked can't leave");
+    // Pad A moves itself to port 2 (RIGHT): at once, and it keeps GUI.
+    tap(&rig, InputAction::ui_right);
+    check(ports_of(&rig, rig.pad_a) == (1u << 1) && input_controller_in_gui(rig.input, rig.pad_a), "gui: moved at once, still in GUI");
+    check(rig.widget.view.ports[1].chips.size() == 2, "gui: the board shows it there");
+    // Pad A back to port 1, at once (it still leads: GUI, not port 1).
+    tap(&rig, InputAction::ui_left);
+    check(ports_of(&rig, rig.pad_a) == 1u, "gui: back to port 1 at once");
+
+    // Pad B (not in GUI) presses UP: nothing picked, its line.
+    uint32_t before = rig.widget.view.picked;
+    press_on(&rig, rig.pad_b, rig.pad_b_device, InputAction::ui_up, true);
+    step(&rig);
+    press_on(&rig, rig.pad_b, rig.pad_b_device, InputAction::ui_up, false);
+    step(&rig);
+    check(rig.widget.view.picked == before && rig.widget.gui_note_ms != 0 && rig.widget.gui_note_name == "Pad 2",
+          "gui: a pad not in GUI can't pick; its line");
+
+    // Pad A: a tap of DOWN picks the next chip; UP held on pad B adds it.
+    ports_view_pick(&rig.widget.view, rig.pad_b, 1);
+    check(ports_widget_gui_can_toggle(&rig.widget, rig.input), "gui: pad B picked can go in");
+    hold_on(&rig, rig.pad_a, rig.pad_a_device, InputAction::ui_up);
+    check(input_controller_in_gui(rig.input, rig.pad_b) && rig.widget.view.picked == rig.pad_b, "gui: UP held adds the pick, no tap after");
+    step(&rig);
+    check(rig.widget.view.ports[1].chips[0].gui, "gui: pad B's chip gets the flag");
+    // Pad B now leads: its UP held takes pad A out (pick A first).
+    ports_view_pick(&rig.widget.view, rig.pad_a, 0);
+    hold_on(&rig, rig.pad_b, rig.pad_b_device, InputAction::ui_up);
+    check(!input_controller_in_gui(rig.input, rig.pad_a) && input_controller_in_gui(rig.input, rig.pad_b), "gui: UP held takes the pick out");
+    // Pad B, the last one, can't leave (picked on itself).
+    ports_view_pick(&rig.widget.view, rig.pad_b, 1);
+    hold_on(&rig, rig.pad_b, rig.pad_b_device, InputAction::ui_up);
+    check(input_controller_in_gui(rig.input, rig.pad_b), "gui: never the last one out");
+    // A tap of UP picks (pad B leads).
+    ports_view_pick(&rig.widget.view, rig.pad_b, 1);
+    press_on(&rig, rig.pad_b, rig.pad_b_device, InputAction::ui_up, true);
+    step(&rig);
+    check(rig.widget.view.picked == rig.pad_b, "gui: UP picks on its release, not its press");
+    press_on(&rig, rig.pad_b, rig.pad_b_device, InputAction::ui_up, false);
+    step(&rig);
+    check(rig.widget.view.picked != rig.pad_b || pick_column(&rig) != 1, "gui: a tap of UP picks the one before");
+
+    // Touch's GUI button: pad A back in; DISABLED takes it out again.
+    ports_view_pick(&rig.widget.view, rig.pad_a, 0);
+    PortsWidgetAction gui;
+    gui.gui = true;
+    gui.key = rig.pad_a;
+    ports_widget_apply(&rig.widget, &gui, rig.input);
+    check(input_controller_in_gui(rig.input, rig.pad_a), "gui: the bar's GUI adds the pick");
+    act(&rig, false, false, true, rig.pad_a, 0, -1);
+    check(ports_of(&rig, rig.pad_a) == 0 && !input_controller_in_gui(rig.input, rig.pad_a), "gui: DISABLED takes it out of GUI");
+    // The last one to DISABLED stays in GUI.
+    act(&rig, false, false, true, rig.pad_b, 1, -1);
+    check(ports_of(&rig, rig.pad_b) == 0 && input_controller_in_gui(rig.input, rig.pad_b), "gui: the last one stays in GUI, disabled");
+    rig_destroy(&rig);
+}
+
 int main()
 {
     test_names_and_link();
     test_keyboard_split();
     test_pad();
+    test_gui();
     if (g_failures == 0)
     {
         std::printf("ports widget: all checks passed\n");

@@ -554,17 +554,14 @@ constexpr uint64_t GUIDE_KEYBOARD_MS = 2000;    // a phone's keyboard is looked 
 
 // --- The button guide ---------------------------------------------------------
 
-// A gamepad that can drive the menus: connected and on port 1.
+// A gamepad that can drive the menus: connected and in GUI (whatever port it plays).
 static bool drives_ui(const App* app, int32_t controller)
 {
     if (controller < 0 || static_cast<size_t>(controller) >= app->input.controllers.size())
     {
         return false;
     }
-    const InputDevice* device =
-        input_devices_find_const(&app->input.devices, app->input.controllers[static_cast<size_t>(controller)].device_id);
-    return device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad && !device->game_only &&
-           input_controller_port(&app->input, static_cast<uint32_t>(controller)) == 0;
+    return input_controller_in_gui(&app->input, static_cast<uint32_t>(controller));
 }
 
 // Who drives the menus now (the line at the bottom, and the help bars).
@@ -909,6 +906,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                 }
             }
         }
+        // GUI: UP held on the pick, where it can change (never the last one out).
+        state->facts.gui = !ports_view->done_focus && ports_widget_gui_can_toggle(&app->input_state.ports_widget, &app->input);
         // The keyboard's hold is always SPLIT for itself, whatever is picked
         // (ports_widget_board_update): the word says what the press does.
         if (state->driver == ButtonGuideDriver::keyboard && !ports_view->done_focus)
@@ -979,8 +978,21 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     // PORT MANAGER: REMAP's button (START) held, its own ring (not BACK's).
     state->remap_held = 0.0f;
     state->link_held = 0.0f;
+    state->gui_held = 0.0f;
     if (top == UiLayer::ports)
     {
+        // UP held for GUI: its own ring.
+        const std::vector<InputTapHold>* gui_buttons = &app->input_state.ports_widget.gui_buttons;
+        for (size_t c = 0; c < gui_buttons->size(); c++)
+        {
+            const InputTapHold* gui = &(*gui_buttons)[c];
+            if (gui->down && !gui->hold.fired && gui->hold.since_ms != 0 && SDL_GetTicks() >= gui->hold.since_ms)
+            {
+                float done = static_cast<float>(SDL_GetTicks() - gui->hold.since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
+                done = done < 0.01f ? 0.01f : (done > 1.0f ? 1.0f : done);
+                state->gui_held = done > state->gui_held ? done : state->gui_held;
+            }
+        }
         // LINK's button (Y; the keyboard's SPLIT) held: its own ring.
         for (const InputTapHold& link : app->input_state.ports_widget.link_buttons)
         {

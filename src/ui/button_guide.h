@@ -5,8 +5,8 @@
 // LB RB TABS", ◌ the hold ring: the pad's own labels, never the code's words for them). No SDL and no GUI here (tests/button_guide_test.cpp): the app says
 // who pressed what and what is up, widgets/button_guide_bar draws the items.
 //
-// It shows who can drive the menus, not who pressed last: a pad that isn't on
-// port 1 never gets here (InputFrame::ui_gamepad and the keyboard's actions
+// It shows who can drive the menus, not who pressed last: a pad that isn't in
+// GUI never gets here (InputFrame::ui_gamepad and the keyboard's actions
 // only come from controllers that can). A control with no button bound is not
 // shown, nor its word.
 
@@ -28,7 +28,7 @@ struct ButtonGuideUse
     bool    keyboard = false;   // a key did something in the UI
     bool    mouse = false;      // it moved, clicked or turned its wheel
     int32_t gamepad_there = -1;   // the gamepad to take at the start and when the one shown is gone (-1: none)
-    bool    gamepad_ok = false;   // the one shown still can (connected, on port 1)
+    bool    gamepad_ok = false;   // the one shown still can (connected, in GUI)
 };
 
 struct ButtonGuide
@@ -142,6 +142,7 @@ enum class ButtonGuideWord
     link,       // ...ALTERNATE held: a copy of it on another port (MULTIPORT)
     cycle_linked_port,   // ...ALTERNATE, a tap: the pick's next copy
     split,               // ...the keyboard's LINK: one more player on it
+    gui,                 // ...UP held: the pick in or out of GUI (who drives the menus)
     quick_switch,        // SCREEN MANAGER: the page buttons change the primary view
 };
 
@@ -164,6 +165,7 @@ struct ButtonGuideFacts
     bool link = false;      // ports: ALTERNATE held is LINK (a pick on a port)
     bool adds = false;      // ...SPLIT instead (the keyboard drives, or the pick is the keyboard)
     bool linked = false;    // ...that pick has copies: a tap of ALTERNATE is CYCLE LINKED PORT
+    bool gui = false;       // ...UP held puts the pick in or out of GUI (it can change: never the last one out)
     bool remapped = false;  // remapper_step: the pad being remapped drives (its buttons are answers)
 };
 
@@ -191,6 +193,8 @@ constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 6;   // (IMAGE SETTINGS with a slide
 
 // The D-pad's left and right as one key (PORT MANAGER's MOVE TO ANOTHER PORT): the pixel font's triangles.
 constexpr const char* BUTTON_GUIDE_LEFT_RIGHT = "\xE2\x97\x80\xE2\x96\xB6";
+// The D-pad's up (PORT MANAGER's GUI, held): the pixel font's triangle.
+constexpr const char* BUTTON_GUIDE_UP = "\xE2\x96\xB2";
 
 // The line's items, in order; how many.
 uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* names, ButtonGuidePlace place,
