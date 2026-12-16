@@ -182,6 +182,7 @@ bool start_game(App* app, const FilePickerChoice* choice)
     auto_frame_delay_reset(&app->picture.auto_delay);   // each game finds its own
     app->savestates.quick_slot_stale = true;   // the new game's own quick slot
     drop_undos(app);                // the previous game's
+    dvr_widget_new_game(&app->game.dvr);   // the DVR's replace question is asked again
     app->files.marker_core_path = choice->core_path;
     app->files.marker_content_path = choice->content_path;
     write_running_marker(app);

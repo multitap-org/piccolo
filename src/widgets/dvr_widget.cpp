@@ -349,7 +349,7 @@ static uint64_t play_on(DvrWidget* widget, CoreRewind* rewind, bool fork, uint64
 // PREVIOUS) the question comes up. Returns when it happened.
 static uint64_t fork_or_ask(DvrWidget* widget, CoreRewind* rewind, uint64_t now_ms)
 {
-    if (!core_rewind_dvr_fork_loses_kept(rewind))
+    if (!core_rewind_dvr_fork_loses_kept(rewind) || widget->replace_confirmed)
     {
         return play_on(widget, rewind, true, now_ms);
     }
@@ -915,6 +915,11 @@ void dvr_widget_upload(DvrWidget* widget, CoreRewind* rewind, CoreSession* sessi
     widget->next_thumb_ms = cost > THUMB_SLOW_NS ? now_ms + cost * THUMB_SPACING / 1000000 : 0;
 }
 
+void dvr_widget_new_game(DvrWidget* widget)
+{
+    widget->replace_confirmed = false;
+}
+
 void dvr_widget_destroy(DvrWidget* widget, AppShell* shell)
 {
     for (uint32_t i = 0; i < DVR_VIEW_MAX_THUMBS; i++)
@@ -1451,6 +1456,7 @@ uint64_t dvr_widget_apply(DvrWidget* widget, CoreRewind* rewind, const DvrWidget
     {
         if (action->answer == RetroUiAnswer::yes)
         {
+            widget->replace_confirmed = true;   // once per game
             return play_on(widget, rewind, true, now_ms);
         }
         if (action->answer == RetroUiAnswer::no)

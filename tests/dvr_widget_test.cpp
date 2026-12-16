@@ -399,6 +399,19 @@ static void test_question(LibretroHost* host, const Localization* strings)
     check(dvr_widget_apply(widget, &rewind, &action, 7100) == 7100 && !widget->open && !widget->asking && rewind.frame == 200,
           "question: YES forks");
 
+    // Answered YES once: the next fork replaces without asking, until a new game.
+    check(widget->replace_confirmed, "question: YES is remembered");
+    play(&rewind, host, 100);
+    dvr_widget_open(widget, &rewind, strings, 7200);
+    core_rewind_dvr_seek(&rewind, 50);
+    check(core_rewind_dvr_fork_loses_kept(&rewind), "question: the next fork would lose PREVIOUS");
+    step(widget, &rewind, InputAction::ui_accept, true, false, 7200);
+    check(step(widget, &rewind, InputAction::ui_accept, false, false, 8200) == 8200 && !widget->asking && !widget->open,
+          "question: not asked again this game");
+    dvr_widget_new_game(widget);
+    check(!widget->replace_confirmed, "question: a new game asks again");
+    widget->replace_confirmed = true;
+
     // On PREVIOUS it doesn't ask: the two swap.
     play(&rewind, host, 100);
     dvr_widget_open(widget, &rewind, strings, 7500);

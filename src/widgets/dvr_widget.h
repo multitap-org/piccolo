@@ -143,6 +143,11 @@ struct DvrWidget
     // buttons meanwhile.
     bool asking = false;
 
+    // The question was answered YES once this game: later forks replace PREVIOUS
+    // without asking (Andrés, 2026-12-16: "sino cada Split pregunta"). CANCEL
+    // leaves it false. dvr_widget_new_game clears it.
+    bool replace_confirmed = false;
+
     // REWIND held: the history is open with no strip (`open` is false).
     bool rewinding = false;
     bool rewound   = false;   // it moved
@@ -282,6 +287,9 @@ void dvr_widget_add_hud(const DvrWidget* widget, HudStack* stack, uint64_t now_m
 // For SETTINGS > GENERAL: AUTO measuring, or no savestates ("" = nothing: the
 // mode in use is the caller's).
 void dvr_widget_note(const CoreRewind* rewind, const Localization* strings, char* out, size_t out_size);
+
+// A new game starts: the replace question is asked again.
+void dvr_widget_new_game(DvrWidget* widget);
 
 // Frees the thumbnails (the history goes with the game: core_session_stop).
 void dvr_widget_destroy(DvrWidget* widget, AppShell* shell);
