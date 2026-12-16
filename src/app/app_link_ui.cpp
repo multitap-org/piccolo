@@ -11,6 +11,7 @@
 #include "app_ui_modes.h"
 #include "core_catalog.h"
 #include "file_picker.h"
+#include "input_bindings.h"
 #include "link_names.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
@@ -59,6 +60,14 @@ static bool port_taken(const App* app, uint32_t port, uint32_t console)
     return false;
 }
 
+// Console `console` (stopped) may start on `port`: the console before it
+// runs and no other console plays that port.
+static bool console_may_start(const App* app, uint32_t port, uint32_t console)
+{
+    bool before_runs = app_second_state(app, console - 1) == AppConsoleState::running;
+    return before_runs && app_second_state(app, console) == AppConsoleState::stopped && !port_taken(app, port, console);
+}
+
 void app_link_ui_ports(App* app)
 {
     PortsWidget* widget = &app->input_state.ports_widget;
@@ -72,15 +81,13 @@ void app_link_ui_ports(App* app)
         {
             AppConsoleState state = app_second_state(app, console);
             bool runs = state == AppConsoleState::running || state == AppConsoleState::starting;
-            // START once the console before it runs, on a port someone is on
-            // (as the board shows it) that no other console plays.
-            bool before_runs = app_second_state(app, console - 1) == AppConsoleState::running;
+            // START on a port someone is on (as the board shows it).
             bool someone = port < PORTS_VIEW_MAX_PORTS && !widget->view.ports[port].chips.empty();
             if (runs)
             {
                 button = PortsViewConsole::owned;
             }
-            else if (before_runs && someone && !port_taken(app, port, console))
+            else if (someone && console_may_start(app, port, console))
             {
                 button = PortsViewConsole::start;
             }
@@ -88,6 +95,44 @@ void app_link_ui_ports(App* app)
         }
         ports_widget_set_console(widget, port, button, button == PortsViewConsole::none ? "" : name);
     }
+}
+
+void app_link_ui_start(App* app, InputFrame* frame, bool ui_up)
+{
+    AppLinkUi* ui = &app->link_ui;
+    uint32_t max = app_second_supported(app) ? app_second_max_consoles(app) : 0;
+    bool offers[INPUT_PORT_COUNT] = {};
+    uint32_t consoles[INPUT_PORT_COUNT] = {};
+    for (uint32_t port = 1; max >= 2 && port < INPUT_PORT_COUNT; port++)
+    {
+        uint32_t console = console_on_port(app, port);
+        offers[port] = console != 0 && console_may_start(app, port, console);
+        consoles[port] = console;
+    }
+    bool may_open = game_running(app) && !ui_up && ui_top(&app->ui) == UiLayer::none && ui->choice_console == 0 &&
+                    ui->picking_console == 0;
+    int32_t opened = link_start_update(&ui->start, frame->pad_buttons, INPUT_PORT_COUNT, offers, frame->joined_port, may_open);
+    if (opened < 0)
+    {
+        return;
+    }
+    uint32_t port = static_cast<uint32_t>(opened);
+    // Who pressed it: a controller on that port holding START.
+    int32_t controller = -1;
+    uint32_t start = static_cast<uint32_t>(InputAction::pad_start);
+    for (size_t c = 0; c < app->input.controllers.size() && controller < 0; c++)
+    {
+        uint32_t index = static_cast<uint32_t>(c);
+        if (input_port_has(&app->input, port, index) && app->input.controllers[c].held_last[start])
+        {
+            controller = static_cast<int32_t>(index);
+        }
+    }
+    ui->choice_console = consoles[port];
+    ui->choice_port = port;
+    ui->choice_controller = controller;
+    input_hold_until_released(&app->input);   // the START that opened it doesn't press the choice
+    SDL_Log("Link: START on port %u opens console %u's choice", port + 1, consoles[port]);
 }
 
 // "GBA 2 <text>" as a HUD card.

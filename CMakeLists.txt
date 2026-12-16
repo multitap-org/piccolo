@@ -179,6 +179,7 @@ set(PICCOLO_SOURCES
     src/app/app_debug.cpp
     src/app/app_second.cpp
     src/app/app_link_ui.cpp
+    src/input/link_start.cpp
     src/ui/link_names.cpp
     src/app/app_files.cpp
     src/app/app_game.cpp
@@ -607,6 +608,8 @@ if(MULTITAP_BUILD_TESTS)
 
     # The link cable's console names (link_names.h): GBA 2, GAME BOY ADVANCE 2.
     piccolo_add_test(link_names SOURCES tests/link_names_test.cpp src/ui/link_names.cpp PASS "link names: all checks passed")
+    # START on a link console's port (link_start.h): it opens the choice, never the game's START.
+    piccolo_add_test(link_start SOURCES tests/link_start_test.cpp src/input/link_start.cpp PASS "link start: all checks passed")
 
     # The settings rows as plain data (settings_view.h): what a row shows at each scope, how an action lands.
     piccolo_add_test(settings_view SOURCES tests/settings_view_test.cpp LIBS piccolo_logic

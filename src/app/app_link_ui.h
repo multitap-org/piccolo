@@ -9,7 +9,8 @@
 //     name, link_names.h), once console N-1 runs. ACCEPT by that port's own
 //     controller (or a tap) opens the choice below. Once it runs, the port
 //     belongs to it: its name and STOP, held (the yellow ring; a tap says
-//     HOLD TO STOP).
+//     HOLD TO STOP). START pressed by a pad on that port, while no menu or
+//     window is up, opens the same choice (link_start.h).
 //   - The choice (link_choice_window.h): START THE SAME GAME starts it at
 //     once; START A DIFFERENT GAME opens LOAD GAME with the CORE read-only
 //     (the game's) in console 1's game folder, titled LOAD GAME · GAME BOY
@@ -24,11 +25,13 @@
 #include <cstdint>
 
 #include "app_second.h"
+#include "link_start.h"
 
 struct App;
 struct UiView;
 struct UiActions;
 struct FilePickerChoice;
+struct InputFrame;
 
 struct AppLinkUi
 {
@@ -40,6 +43,8 @@ struct AppLinkUi
     // START A DIFFERENT GAME: LOAD GAME is open for this console (0: not).
     uint32_t picking_console = 0;
     uint32_t picking_port = 0;
+    // START on a console's port (link_start.h).
+    LinkStart start;
     // Each console's state as last seen (its failure is said once).
     AppConsoleState seen[APP_LINK_CONSOLES_MAX + 1] = {};
 };
@@ -53,6 +58,11 @@ void app_link_ui_ports(App* app);
 // After it did: what was pressed (START opens the choice, STOP held stops,
 // a tap says HOLD TO STOP), and a console that failed.
 void app_link_ui_follow(App* app);
+
+// After input_update: START pressed on port N, whose console N could start,
+// opens the choice for it (and START never reaches the game there).
+// `ui_up`: the interface layer is up.
+void app_link_ui_start(App* app, InputFrame* frame, bool ui_up);
 
 // The choice window in the frame's UI, and its answer.
 void app_link_ui_view(App* app, UiView* view);

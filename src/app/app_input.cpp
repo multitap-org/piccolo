@@ -1268,6 +1268,7 @@ void app_update_input(App* app)
         frame = InputFrame{};   // MEASURE AGAIN: no input is taken
     }
     follow_ui_driver(app, &frame);
+    app_link_ui_start(app, &frame, ui_up);   // START on a link console's port: its choice
     // A join by START: the keyboard, the mouse and the touch pad sit on port 1 from the start without one.
     app->input_state.someone_joined = app->input_state.someone_joined || frame.joined_port != INPUT_NO_PORT;
     offer_mapping(app, &frame);
