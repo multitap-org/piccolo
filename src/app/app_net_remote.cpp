@@ -913,7 +913,7 @@ void net_stream_frame(App* app)
     const LibretroHost* host = app->session.host;
     if (!app->session.captured_audio.empty())
     {
-        net_service_submit_audio(&app->net_service, app->session.captured_audio.data(),
+        net_service_submit_audio(&app->net_service, 0, app->session.captured_audio.data(),
                                  app->session.captured_audio.size() / 2, app->remote.stream_loop);
         app->session.captured_audio.clear();
     }
@@ -936,8 +936,8 @@ void net_stream_frame(App* app)
     info.aspect = static_cast<double>(host->av_info.geometry.aspect_ratio);
     info.fps = host->av_info.timing.fps;
     info.sample_rate = host->av_info.timing.sample_rate;
-    net_service_submit_frame(&app->net_service, video->pixels, video->width, video->height, format, app->remote.stream_loop,
-                             &info);
+    net_service_submit_frame(&app->net_service, 0, video->pixels, video->width, video->height, format,
+                             app->remote.stream_loop, &info);
 }
 
 // --- Games ------------------------------------------------------------------
