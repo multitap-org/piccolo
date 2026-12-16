@@ -604,6 +604,15 @@ void app_views_view(App* app, UiView* view)
         state->screen_aspect = static_cast<float>(views->area_width) / static_cast<float>(views->area_height);
     }
     state->ds = !external;
+    // PAGE LEFT / RIGHT, as the controller in use names them (LB / RB, PG UP / PG DN): the cards' help.
+    char back[24] = {};
+    char next[24] = {};
+    app_input_driver_key_name(app, InputAction::ui_page_left, back, sizeof(back));
+    app_input_driver_key_name(app, InputAction::ui_page_right, next, sizeof(next));
+    if (back[0] != '\0' && next[0] != '\0')
+    {
+        std::snprintf(state->switch_keys, sizeof(state->switch_keys), "%s / %s", back, next);
+    }
     state->now_ms = SDL_GetTicks();
 }
 

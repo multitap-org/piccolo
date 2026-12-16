@@ -88,6 +88,50 @@ static void draw_mini(const ScreenManagerWindowState* state, ScreenLayoutMode mo
     }
 }
 
+// Each card's help.
+static Str card_help_text(ScreenLayoutMode mode)
+{
+    switch (mode)
+    {
+        case ScreenLayoutMode::side_by_side:
+            return Str::screen_manager_help_side_by_side;
+        case ScreenLayoutMode::stacked:
+            return Str::screen_manager_help_stacked;
+        case ScreenLayoutMode::primary_secondary:
+            return Str::screen_manager_help_primary_secondary;
+        case ScreenLayoutMode::primary:
+            return Str::screen_manager_help_primary;
+        case ScreenLayoutMode::automatic:
+            break;
+    }
+    return Str::screen_manager_help_auto;
+}
+
+// Its help: PRIMARY / SECONDARY and PRIMARY add QUICK SWITCH's keys (and PRIMARY the mouse).
+static void card_help(const ScreenManagerWindowState* state, ScreenLayoutMode mode, char* out, size_t out_size)
+{
+    const char* help = piccolo_text(state->strings, card_help_text(mode));
+    const char* mouse = piccolo_text(state->strings, Str::screen_manager_mouse);
+    bool keys = state->switch_keys[0] != '\0';
+    if (mode == ScreenLayoutMode::primary_secondary && keys)
+    {
+        std::snprintf(out, out_size, "%s %s: %s", help, state->switch_keys, piccolo_text(state->strings, Str::screen_manager_switch));
+    }
+    else if (mode == ScreenLayoutMode::primary && keys)
+    {
+        std::snprintf(out, out_size, "%s %s: %s \xC2\xB7 %s", help, state->switch_keys,
+                      piccolo_text(state->strings, Str::screen_manager_switch), mouse);
+    }
+    else if (mode == ScreenLayoutMode::primary)
+    {
+        std::snprintf(out, out_size, "%s %s", help, mouse);
+    }
+    else
+    {
+        std::snprintf(out, out_size, "%s", help);
+    }
+}
+
 // A label wider than `width`: cut in two lines at the space nearest its
 // middle (SIDE BY SIDE, PRIMARY / SECONDARY on a narrow card). False: one line.
 static bool split_label(const char* label, float width, char* first, char* second, size_t size)
@@ -213,6 +257,11 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
         retro_ui_push_index(c);
         BottomSheetCardInput input;
         bottom_sheet_card("##card", x, y, card_width, card_height, opening && picked, &input);
+        // Its help, as every widget's (Andrés, 2026-12-16: "por uniformidad"): the
+        // mouse's tooltip; a pad's or the keys' help line, above the button guide.
+        char help[256] = {};
+        card_help(state, mode, help, sizeof(help));
+        retro_ui_item_help(label, help);
         retro_ui_pop_id();
         if (input.focused || input.pressed)
         {

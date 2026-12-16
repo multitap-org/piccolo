@@ -6673,6 +6673,34 @@ msgctxt "input_action_hotkey_quick_switch_next"
 msgid "QUICK SWITCH"
 msgstr "CAMBIO RÁPIDO"
 
+msgctxt "screen_manager_help_auto"
+msgid "THE LAYOUT WHERE EVERY SCREEN IS BIGGEST."
+msgstr "LA DISPOSICIÓN DONDE CADA PANTALLA ES MÁS GRANDE."
+
+msgctxt "screen_manager_help_side_by_side"
+msgid "THE SCREENS IN ONE ROW."
+msgstr "LAS PANTALLAS EN UNA FILA."
+
+msgctxt "screen_manager_help_stacked"
+msgid "THE SCREENS ONE OVER THE OTHER."
+msgstr "LAS PANTALLAS UNA SOBRE OTRA."
+
+msgctxt "screen_manager_help_primary_secondary"
+msgid "ONE SCREEN LARGE, THE OTHERS SMALL."
+msgstr "UNA PANTALLA GRANDE, LAS OTRAS PEQUEÑAS."
+
+msgctxt "screen_manager_help_primary"
+msgid "ONE SCREEN ONLY."
+msgstr "UNA SOLA PANTALLA."
+
+msgctxt "screen_manager_switch"
+msgid "WHICH ONE IS LARGE"
+msgstr "CUÁL ES LA GRANDE"
+
+msgctxt "screen_manager_mouse"
+msgid "MOUSE: A PEEK AT THE NEXT ONE"
+msgstr "RATÓN: UN VISTAZO A LA SIGUIENTE"
+
 msgctxt "screen_manager_one_screen"
 msgid "ONE SCREEN: NOTHING TO ARRANGE"
 msgstr "UNA SOLA PANTALLA: NADA QUE ORGANIZAR"
