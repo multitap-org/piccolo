@@ -25,6 +25,7 @@ struct ButtonGuideBarState
     char                play_gamepad[BUTTON_GUIDE_NAME_MAX] = {};    // (resume: the keyboard's menu key, the gamepad's back)
     float               held = 0.0f;   // BACK held: how much of the hold is done (0..1), 0: not held
     float               remap_held = 0.0f;   // ...REMAP's button held (PORT MANAGER's START), its own ring
+    float               link_held = 0.0f;    // ...LINK's button held (PORT MANAGER's Y; the keyboard's ADD MAPPING), its own ring
     bool                retropad = false;   // the pad has no layout: RetroPad letters, and "(RetroPad layout)" at the end
     char                note[96] = {};      // in the items' place when there are none (MAP CONTROLLER's pad: what to do; REMAP ALL: SKIPPING IN 3)
     float               note_ring = -1.0f;  // a countdown ring before the note (0..1; below 0: none)

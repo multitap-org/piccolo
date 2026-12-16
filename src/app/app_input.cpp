@@ -972,8 +972,19 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     }
     // PORT MANAGER: REMAP's button (START) held, its own ring (not BACK's).
     state->remap_held = 0.0f;
+    state->link_held = 0.0f;
     if (top == UiLayer::ports)
     {
+        // LINK's button (Y; the keyboard's ADD MAPPING) held: its own ring.
+        for (const InputTapHold& link : app->input_state.ports_widget.link_buttons)
+        {
+            if (link.down && !link.hold.fired && link.hold.since_ms != 0 && SDL_GetTicks() >= link.hold.since_ms)
+            {
+                float done = static_cast<float>(SDL_GetTicks() - link.hold.since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
+                done = done < 0.01f ? 0.01f : (done > 1.0f ? 1.0f : done);
+                state->link_held = done > state->link_held ? done : state->link_held;
+            }
+        }
         const std::vector<InputHold>* holds = &app->input_state.ports_widget.remap_holds;
         for (size_t c = 0; c < holds->size(); c++)
         {
