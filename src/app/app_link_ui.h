@@ -5,12 +5,14 @@
 // DEBUG > EXPERIMENTAL FEATURES (app_second_supported):
 //
 //   - PORT MANAGER: no ADD CONSOLE row. When the game's core takes the cable,
-//     port N (2, 3, 4) with someone on it offers ▶ GBA N (the system's short
-//     name, link_names.h), once console N-1 runs. ACCEPT by that port's own
-//     controller (or a tap) opens the choice below. Once it runs, the port
-//     belongs to it: its name and STOP, held (the yellow ring; a tap says
-//     HOLD TO STOP). START pressed by a pad on that port, while no menu or
-//     window is up, opens the same choice (link_start.h).
+//     a row of console cards sits above the ports (2026-12-16): GBA 1 over
+//     port 1, GBA N (the system's short name, link_names.h) over port N
+//     (2, 3, 4) with someone on it, with START (dimmed until console N-1
+//     runs). ACCEPT on it (the cursor's, or that port's own controller) or a
+//     tap opens the choice below. Once it runs, the port belongs to it: STOP,
+//     held (the yellow ring; a tap says HOLD TO STOP). START pressed by a pad
+//     on that port, while no menu or window is up, opens the same choice
+//     (link_start.h).
 //   - The choice (link_choice_window.h): START THE SAME GAME starts it at
 //     once; START A DIFFERENT GAME opens LOAD GAME with the CORE read-only
 //     (the game's) in console 1's game folder, titled LOAD GAME · GAME BOY
