@@ -246,8 +246,164 @@ static void test_review_fixes()
           "a resize: the views are at once where they go");
 }
 
+// Two DS screens of 256 × 192 with integer VIDEO SCALING.
+static ScreenLayoutInput ds_integer(float width, float height, ScreenLayoutMode mode, ScreenLayoutScaling scaling)
+{
+    ScreenLayoutInput input = ds(width, height, mode);
+    input.scaling = scaling;
+    input.base_height[0] = 192.0f;
+    input.base_height[1] = 192.0f;
+    return input;
+}
+
+static void test_integer_grids()
+{
+    ScreenLayoutResult result = {};
+    // SIDE BY SIDE on 1280 × 720: 640 × 480 each would be 2.5×.
+    ScreenLayoutInput side = ds_integer(1280.0f, 720.0f, ScreenLayoutMode::side_by_side, ScreenLayoutScaling::integer_under);
+    screen_layout_compute(&side, &result);
+    check(rect_is(&result.rect[0], 128.0f, 168.0f, 512.0f, 384.0f) && rect_is(&result.rect[1], 640.0f, 168.0f, 512.0f, 384.0f),
+          "integer UNDER, SIDE BY SIDE: both 2× (512 × 384), touching, centred");
+    side.scaling = ScreenLayoutScaling::integer_over;
+    screen_layout_compute(&side, &result);
+    check(rect_is(&result.rect[0], -128.0f, 72.0f, 768.0f, 576.0f) && rect_is(&result.rect[1], 640.0f, 72.0f, 768.0f, 576.0f),
+          "integer OVER, SIDE BY SIDE: both 3×, the block past the edges, centred");
+
+    // TOP / BOTTOM on 1280 × 720: 480 × 360 each would be 1.875×.
+    ScreenLayoutInput stacked = ds_integer(1280.0f, 720.0f, ScreenLayoutMode::stacked, ScreenLayoutScaling::integer_under);
+    screen_layout_compute(&stacked, &result);
+    check(rect_is(&result.rect[0], 512.0f, 168.0f, 256.0f, 192.0f) && rect_is(&result.rect[1], 512.0f, 360.0f, 256.0f, 192.0f),
+          "integer UNDER, TOP / BOTTOM: both 1×, touching");
+    stacked.scaling = ScreenLayoutScaling::integer_over;
+    screen_layout_compute(&stacked, &result);
+    check(rect_is(&result.rect[0], 384.0f, -24.0f, 512.0f, 384.0f) && rect_is(&result.rect[1], 384.0f, 360.0f, 512.0f, 384.0f),
+          "integer OVER, TOP / BOTTOM: both 2×");
+
+    // AUTO 2 × 2: four GBA consoles (240 × 160) on 1920 × 1080, 810 × 540 each would be 3.375×.
+    ScreenLayoutInput four = {};
+    four.area.width = 1920.0f;
+    four.area.height = 1080.0f;
+    four.view_count = 4;
+    for (uint32_t i = 0; i < 4; i++)
+    {
+        four.aspect[i] = 1.5f;
+        four.base_height[i] = 160.0f;
+    }
+    four.scaling = ScreenLayoutScaling::integer_under;
+    screen_layout_compute(&four, &result);
+    check(result.columns == 2 && result.rows == 2, "integer AUTO: four consoles 2 × 2");
+    check(rect_is(&result.rect[0], 240.0f, 60.0f, 720.0f, 480.0f) && rect_is(&result.rect[3], 960.0f, 540.0f, 720.0f, 480.0f),
+          "integer UNDER, AUTO 2 × 2: all 3× (720 × 480), one block, centred");
+    four.scaling = ScreenLayoutScaling::integer_over;
+    screen_layout_compute(&four, &result);
+    check(rect_is(&result.rect[0], 0.0f, -100.0f, 960.0f, 640.0f) && rect_is(&result.rect[3], 960.0f, 540.0f, 960.0f, 640.0f),
+          "integer OVER, AUTO 2 × 2: all 4×");
+
+    // Different aspects: the primary (a GBA) whole, the GB fills its cell.
+    ScreenLayoutInput mixed = {};
+    mixed.area.width = 1280.0f;
+    mixed.area.height = 720.0f;
+    mixed.view_count = 2;
+    mixed.aspect[0] = 1.5f;
+    mixed.aspect[1] = 10.0f / 9.0f;
+    mixed.base_height[0] = 160.0f;
+    mixed.base_height[1] = 144.0f;
+    mixed.mode = ScreenLayoutMode::side_by_side;
+    mixed.scaling = ScreenLayoutScaling::integer_under;
+    screen_layout_compute(&mixed, &result);
+    check(rect_is(&result.rect[0], 80.0f, 200.0f, 480.0f, 320.0f), "integer, mixed aspects: the primary 2×, centred in its cell");
+    check(near(result.rect[1].height, 576.0f), "integer, mixed aspects: another size fills its cell");
+
+    // No lines known, or FILL: as before.
+    ScreenLayoutInput unknown = ds(1280.0f, 720.0f, ScreenLayoutMode::side_by_side);
+    unknown.scaling = ScreenLayoutScaling::integer_under;
+    screen_layout_compute(&unknown, &result);
+    check(rect_is(&result.rect[0], 0.0f, 120.0f, 640.0f, 480.0f), "integer without the lines: the views fill");
+}
+
+static void test_integer_primary()
+{
+    ScreenLayoutResult result = {};
+    // PRIMARY / SECONDARY on 1280 × 720: the large one would be 960 × 720 (3.75×).
+    ScreenLayoutInput both = ds_integer(1280.0f, 720.0f, ScreenLayoutMode::primary_secondary, ScreenLayoutScaling::integer_under);
+    screen_layout_compute(&both, &result);
+    check(rect_is(&result.rect[0], 96.0f, 72.0f, 768.0f, 576.0f), "integer UNDER, PRIMARY / SECONDARY: the primary 3×");
+    check(rect_is(&result.rect[1], 864.0f, 240.0f, 320.0f, 240.0f),
+          "integer UNDER, PRIMARY / SECONDARY: the small one fills its place (not integer)");
+    both.scaling = ScreenLayoutScaling::integer_over;
+    screen_layout_compute(&both, &result);
+    check(rect_is(&result.rect[0], 0.0f, -24.0f, 1024.0f, 768.0f), "integer OVER, PRIMARY / SECONDARY: the primary 4×");
+    check(rect_is(&result.rect[1], 1024.0f, 264.0f, 256.0f, 192.0f), "integer OVER, PRIMARY / SECONDARY: the small one in what's left");
+    both.primary = 1;
+    screen_layout_compute(&both, &result);
+    check(near(result.rect[1].height, 768.0f) && near(result.rect[0].height, 192.0f), "integer, QUICK SWITCH: BOTTOM 4×");
+
+    // PRIMARY: as the single picture (viewport_compute: 3×, 768 × 576 at 256, 72).
+    ScreenLayoutInput solo = ds_integer(1280.0f, 720.0f, ScreenLayoutMode::primary, ScreenLayoutScaling::integer_under);
+    screen_layout_compute(&solo, &result);
+    check(rect_is(&result.rect[0], 256.0f, 72.0f, 768.0f, 576.0f), "integer UNDER, PRIMARY: 3×, centred");
+    solo.scaling = ScreenLayoutScaling::integer_over;
+    screen_layout_compute(&solo, &result);
+    check(rect_is(&result.rect[0], 128.0f, -24.0f, 1024.0f, 768.0f), "integer OVER, PRIMARY: 4×, past the edges");
+
+    // A size that is already whole stays (720 = 5 × 144, no OVER to 6×).
+    ScreenLayoutInput exact = {};
+    exact.area.width = 800.0f;
+    exact.area.height = 720.0f;
+    exact.view_count = 2;
+    exact.aspect[0] = 10.0f / 9.0f;
+    exact.aspect[1] = 10.0f / 9.0f;
+    exact.base_height[0] = 144.0f;
+    exact.base_height[1] = 144.0f;
+    exact.mode = ScreenLayoutMode::primary;
+    exact.scaling = ScreenLayoutScaling::integer_over;
+    screen_layout_compute(&exact, &result);
+    check(rect_is(&result.rect[0], 0.0f, 0.0f, 800.0f, 720.0f), "integer OVER on an exact fit: stays 5×");
+}
+
+// Which views run the shader chain: the primary's size only.
+static void test_primary_size()
+{
+    ScreenLayoutResult result = {};
+    ScreenReflow reflow = {};
+    reflow.duration_ms = SCREEN_REFLOW_MS;
+    ScreenLayoutInput both = ds_integer(1280.0f, 720.0f, ScreenLayoutMode::primary_secondary, ScreenLayoutScaling::integer_under);
+    screen_layout_compute(&both, &result);
+    screen_reflow_set_target(&reflow, &result, ScreenReflowStyle::slide, 1000);
+    check(screen_reflow_primary_size(&reflow, result.primary, 0) && !screen_reflow_primary_size(&reflow, result.primary, 1),
+          "PRIMARY / SECONDARY: the chain on the primary only");
+
+    // QUICK SWITCH: the shader follows the large one at once (the target's sizes).
+    both.primary = 1;
+    screen_layout_compute(&both, &result);
+    screen_reflow_set_target(&reflow, &result, ScreenReflowStyle::slide, 2000);
+    check(!screen_reflow_primary_size(&reflow, result.primary, 0) && screen_reflow_primary_size(&reflow, result.primary, 1),
+          "QUICK SWITCH: the chain moves to BOTTOM");
+
+    ScreenLayoutInput side = ds_integer(1280.0f, 720.0f, ScreenLayoutMode::side_by_side, ScreenLayoutScaling::integer_under);
+    screen_layout_compute(&side, &result);
+    screen_reflow_set_target(&reflow, &result, ScreenReflowStyle::slide, 3000);
+    check(screen_reflow_primary_size(&reflow, result.primary, 0) && screen_reflow_primary_size(&reflow, result.primary, 1),
+          "SIDE BY SIDE: the chain on both");
+
+    // PRIMARY: the one sliding away is smaller than the primary (plain);
+    // the peek's cross fade swaps two of the same size (both with the chain).
+    ScreenLayoutInput solo = ds(1280.0f, 720.0f, ScreenLayoutMode::primary);
+    screen_layout_compute(&solo, &result);
+    screen_reflow_set_target(&reflow, &result, ScreenReflowStyle::slide, 4000);
+    check(!screen_reflow_primary_size(&reflow, result.primary, 1), "PRIMARY: the view sliding out, smaller, goes plain");
+    solo.primary = 1;
+    screen_layout_compute(&solo, &result);
+    screen_reflow_set_target(&reflow, &result, ScreenReflowStyle::fade, 5000);
+    check(screen_reflow_primary_size(&reflow, result.primary, 0) && screen_reflow_primary_size(&reflow, result.primary, 1),
+          "PRIMARY's peek: both views the primary's size while they cross fade");
+}
+
 int main()
 {
+    test_integer_grids();
+    test_integer_primary();
+    test_primary_size();
     test_review_fixes();
     test_auto();
     test_modes();

@@ -8,8 +8,11 @@
 // While the views are laid out, each view goes through the shader stages on
 // its own (pass 0 and the preset, or the final scale), each with its own
 // chain at that view's size (video_output_prepare_view; Andrés, 2026-12-16:
-// the applied preset runs on every view). Where the stages can't run, a view
-// is drawn plain (FILTER: nearest or bilinear). No screen effect on views.
+// the applied preset runs on every view). Only the primary and the views of
+// its size do (the grids); PRIMARY / SECONDARY's smaller views skip the
+// chain and are drawn plain with SHARP BILINEAR (Andrés, 2026-12-16). Where
+// the stages can't run, a view is drawn plain with FILTER. Integer VIDEO
+// SCALING sizes the primary (screen_layout.h). No screen effect on views.
 
 #include <cstdint>
 
@@ -81,6 +84,7 @@ struct AppViews
     uint32_t         area_width = 0;      // the window the views were laid out in (a change cuts)
     uint32_t         area_height = 0;
     uint32_t         game_starts = 0;     // the game the primary belongs to (AppFiles::game_starts)
+    bool             chained[SCREEN_LAYOUT_MAX_VIEWS] = {};   // the view has had a shader chain since it was freed
 };
 
 // Whether piccolo would lay a map out now (GET_VIDEO_VIEWS_STATUS: PRESENTS).

@@ -27,6 +27,44 @@ static ScreenRect fit(float x, float y, float width, float height, float aspect)
     return rect;
 }
 
+// Integer scaling for the primary: a whole factor of its lines. Factors from
+// divisions (720 / 144 = 4.9999) get this much slack to count as exact.
+static constexpr float INTEGER_SLACK = 0.001f;
+
+static bool integer_scaling(const ScreenLayoutInput* input, uint32_t primary)
+{
+    return input->scaling != ScreenLayoutScaling::fill && input->base_height[primary] > 0.0f;
+}
+
+// `height` (the view's size filling its place) at a whole multiple of `base`:
+// the largest that fits (UNDER, at least 1×) or the smallest that reaches it (OVER).
+static float integer_height(float height, float base, ScreenLayoutScaling scaling)
+{
+    if (scaling == ScreenLayoutScaling::fill || base <= 0.0f || height <= 0.0f)
+    {
+        return height;
+    }
+    float factor = height / base;
+    float below = std::floor(factor + INTEGER_SLACK);
+    float whole = below;
+    if (scaling == ScreenLayoutScaling::integer_over && factor - below > INTEGER_SLACK)
+    {
+        whole = below + 1.0f;
+    }
+    return std::fmax(whole, 1.0f) * base;
+}
+
+// A fitted rect at the primary's integer size, centred where it was, on whole pixels.
+static void integer_rect(const ScreenLayoutInput* input, uint32_t primary, float aspect, ScreenRect* rect)
+{
+    float centre_x = rect->x + rect->width * 0.5f;
+    float centre_y = rect->y + rect->height * 0.5f;
+    rect->height = integer_height(rect->height, input->base_height[primary], input->scaling);
+    rect->width = std::round(rect->height * aspect);
+    rect->x = std::floor(centre_x - rect->width * 0.5f);
+    rect->y = std::floor(centre_y - rect->height * 0.5f);
+}
+
 static bool same_aspect(const ScreenLayoutInput* input, const uint32_t* order, uint32_t count)
 {
     for (uint32_t i = 1; i < count; i++)
@@ -64,21 +102,33 @@ static float mixed_area(const ScreenLayoutInput* input, const uint32_t* order, u
 }
 
 static void place_grid(const ScreenLayoutInput* input, const uint32_t* order, uint32_t count, uint32_t cols, uint32_t rows,
-                       ScreenLayoutResult* result)
+                       uint32_t primary, ScreenLayoutResult* result)
 {
     const ScreenRect* area = &input->area;
     float gap = input->gap;
+    bool integer = integer_scaling(input, primary);
     result->columns = cols;
     result->rows = rows;
     if (same_aspect(input, order, count))
     {
         // One block of equal views, centred: neighbours touch (or sit a gap apart) even
         // when the screen has room to spare, like a DS's two screens. A short last row is centred.
+        // Integer scaling: every view at the primary's whole multiple, the block still centred
+        // (OVER may take it past the area, as the single picture goes past the window).
         float aspect = input->aspect[order[0]];
         float width = uniform_width(area, cols, rows, aspect, gap);
         float height = width / aspect;
+        if (integer)
+        {
+            height = integer_height(height, input->base_height[primary], input->scaling);
+            width = std::round(height * aspect);
+        }
         float block_height = static_cast<float>(rows) * height + static_cast<float>(rows - 1) * gap;
         float top = area->y + (area->height - block_height) * 0.5f;
+        if (integer)
+        {
+            top = std::floor(top);
+        }
         for (uint32_t i = 0; i < count; i++)
         {
             uint32_t row = i / cols;
@@ -86,6 +136,10 @@ static void place_grid(const ScreenLayoutInput* input, const uint32_t* order, ui
             uint32_t in_row = count - row * cols < cols ? count - row * cols : cols;
             float row_width = static_cast<float>(in_row) * width + static_cast<float>(in_row - 1) * gap;
             float left = area->x + (area->width - row_width) * 0.5f;
+            if (integer)
+            {
+                left = std::floor(left);
+            }
             ScreenRect* rect = &result->rect[order[i]];
             rect->x = left + static_cast<float>(column) * (width + gap);
             rect->y = top + static_cast<float>(row) * (height + gap);
@@ -106,6 +160,22 @@ static void place_grid(const ScreenLayoutInput* input, const uint32_t* order, ui
         result->rect[order[i]] = fit(area->x + shift + static_cast<float>(column) * (cell_width + gap),
                                      area->y + static_cast<float>(row) * (cell_height + gap), cell_width, cell_height,
                                      input->aspect[order[i]]);
+    }
+    if (!integer)
+    {
+        return;
+    }
+    // Integer scaling: the primary, and the views of its size (its aspect and
+    // lines), at its whole multiple in their cells; the others fill theirs.
+    float aspect = input->aspect[primary];
+    for (uint32_t i = 0; i < count; i++)
+    {
+        uint32_t view = order[i];
+        if (std::fabs(input->aspect[view] - aspect) <= 0.001f &&
+            std::fabs(input->base_height[view] - input->base_height[primary]) < 0.5f)
+        {
+            integer_rect(input, primary, aspect, &result->rect[view]);
+        }
     }
 }
 
@@ -158,6 +228,16 @@ static void place_primary_secondary(const ScreenLayoutInput* input, const uint32
         big.width = big.height * aspect;
         strip = std::fmin(area->height - big.height - gap, big.height * SECONDARY_MAX);
     }
+    bool integer = integer_scaling(input, primary);
+    if (integer)
+    {
+        // The primary at a whole multiple; the strip keeps its place (the
+        // small views fill it, no integer), within what's left of the area.
+        big.height = integer_height(big.height, input->base_height[primary], input->scaling);
+        big.width = std::round(big.height * aspect);
+        float left = landscape ? area->width - big.width - gap : area->height - big.height - gap;
+        strip = std::fmin(strip, left);
+    }
     strip = std::fmax(strip, 0.0f);
 
     // The secondaries, each fitted in its share of the strip, SCREEN GAP between them too.
@@ -192,8 +272,13 @@ static void place_primary_secondary(const ScreenLayoutInput* input, const uint32
     {
         float total = big.width + gap + used;
         float left = area->x + (area->width - total) * 0.5f;
-        big.x = left;
         big.y = area->y + (area->height - big.height) * 0.5f;
+        if (integer)
+        {
+            left = std::floor(left);
+            big.y = std::floor(big.y);
+        }
+        big.x = left;
         for (uint32_t i = 0; i < count; i++)
         {
             uint32_t view = order[i];
@@ -209,6 +294,11 @@ static void place_primary_secondary(const ScreenLayoutInput* input, const uint32
         float total = big.height + gap + used;
         float top = area->y + (area->height - total) * 0.5f;
         big.x = area->x + (area->width - big.width) * 0.5f;
+        if (integer)
+        {
+            top = std::floor(top);
+            big.x = std::floor(big.x);
+        }
         big.y = top;
         for (uint32_t i = 0; i < count; i++)
         {
@@ -259,6 +349,10 @@ void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* r
     if (input->mode == ScreenLayoutMode::primary || shown == 1)
     {
         result->rect[primary] = fit(input->area.x, input->area.y, input->area.width, input->area.height, input->aspect[primary]);
+        if (integer_scaling(input, primary))
+        {
+            integer_rect(input, primary, input->aspect[primary], &result->rect[primary]);
+        }
         result->shown[primary] = true;
         return;
     }
@@ -285,7 +379,7 @@ void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* r
     {
         auto_grid(input, order, shown, &cols, &rows);
     }
-    place_grid(input, order, shown, cols, rows, result);
+    place_grid(input, order, shown, cols, rows, primary, result);
 }
 
 void screen_layout_compute_gap_share(const ScreenLayoutInput* input, float gap_share, ScreenLayoutResult* result)
@@ -435,6 +529,32 @@ void screen_reflow_cut(ScreenReflow* reflow)
         reflow->view[i].from = reflow->view[i].to;
         reflow->view[i].from_alpha = reflow->view[i].to_alpha;
     }
+}
+
+// Where a view settles: the reflow's target, or the size one going away leaves from.
+static const ScreenRect* settled_rect(const ScreenReflowView* view)
+{
+    if (view->to.width >= 1.0f && view->to.height >= 1.0f)
+    {
+        return &view->to;
+    }
+    return &view->from;
+}
+
+bool screen_reflow_primary_size(const ScreenReflow* reflow, uint32_t primary, uint32_t view)
+{
+    if (primary >= reflow->view_count || view >= reflow->view_count)
+    {
+        return true;
+    }
+    const ScreenRect* big = settled_rect(&reflow->view[primary]);
+    const ScreenRect* rect = settled_rect(&reflow->view[view]);
+    if (big->width < 1.0f || big->height < 1.0f)
+    {
+        return true;   // nothing to compare with
+    }
+    // A pixel of slack: the grids' equal views may round apart.
+    return rect->width >= big->width - 1.0f && rect->height >= big->height - 1.0f;
 }
 
 void screen_reflow_frame(const ScreenReflow* reflow, uint64_t now_ms, ScreenReflowFrame* frame)

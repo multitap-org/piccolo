@@ -26,6 +26,20 @@ enum class ScreenLayoutMode
     primary,             // the primary alone
 };
 
+// VIDEO SCALING on the views (Andrés, 2026-12-16): `fill` makes each view as
+// big as its place allows; the integer ones give the primary a whole multiple
+// of its lines (base_height), as the single picture: the largest that fits
+// its place (UNDER, at least 1×) or the smallest that reaches it (OVER, going
+// past it as the single picture goes past the window), centred. The views of
+// its size (the grids) get that size too; PRIMARY / SECONDARY's small ones
+// don't: they fill their place, keeping their aspect.
+enum class ScreenLayoutScaling
+{
+    fill,
+    integer_under,
+    integer_over,
+};
+
 struct ScreenRect
 {
     float x = 0.0f;
@@ -43,6 +57,8 @@ struct ScreenLayoutInput
     ScreenLayoutMode mode = ScreenLayoutMode::automatic;
     uint32_t primary = 0;                          // the large view of primary_secondary and primary
     float gap = 0.0f;                              // SCREEN GAP, pixels between neighbouring views
+    ScreenLayoutScaling scaling = ScreenLayoutScaling::fill;
+    float base_height[SCREEN_LAYOUT_MAX_VIEWS] = {};   // each view's lines in the core's pixels (0: unknown, no integer)
 };
 
 struct ScreenLayoutResult
@@ -109,3 +125,8 @@ void screen_reflow_set_target(ScreenReflow* reflow, const ScreenLayoutResult* ta
 void screen_reflow_frame(const ScreenReflow* reflow, uint64_t now_ms, ScreenReflowFrame* frame);
 // Every view straight at its target: the window changed size (a resize, FULLSCREEN), nothing to watch move.
 void screen_reflow_cut(ScreenReflow* reflow);
+// Whether `view` settles at the primary's size (a grid's views, the primary
+// itself) rather than smaller (PRIMARY / SECONDARY's others): those run the
+// shader chain, the smaller ones are drawn plain. Settles = the reflow's
+// target, or for one going away the size it leaves from.
+bool screen_reflow_primary_size(const ScreenReflow* reflow, uint32_t primary, uint32_t view);

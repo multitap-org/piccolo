@@ -168,21 +168,21 @@ static bool has_size(const ScreenRect* rect)
     return rect->width >= 1.0f && rect->height >= 1.0f;
 }
 
-// View `index` through its own shader chain (video_output_prepare_view), as
-// the single picture goes through the stages. Its output is made at the size
-// the view settles at (the reflow's target; one going away, the size it
-// leaves from) and drawn over the rectangle it has now: while views slide, it
-// is scaled for a moment instead of remaking the chain's images every frame.
-// False: drawn plain.
-static bool shaded_view(App* app, const ViewportInput* input, uint32_t index, ShownImage* image)
+// The texture view `index` comes from: the game's (a DS's screens), or a link console's own.
+static VideoTexture* view_texture(App* app, uint32_t index)
 {
     AppViews* views = &app->views;
-    bool external = views->external_count >= 2;
-    VideoTexture* texture = external ? views->external[index].texture : &app->session.texture;
-    if (texture == nullptr || !texture->has_content)
-    {
-        return false;
-    }
+    return views->external_count >= 2 ? views->external[index].texture : &app->session.texture;
+}
+
+// View `index`'s viewport for its chain or its plain picture. Made at the
+// size the view settles at (the reflow's target; one going away, the size it
+// leaves from) and drawn over the rectangle it has now: while views slide,
+// it is scaled for a moment instead of remaking the images every frame.
+static void view_viewport(const App* app, const VideoTexture* texture, uint32_t index, ViewportFilter filter,
+                          ViewportResult* viewport)
+{
+    const AppViews* views = &app->views;
     const ScreenRect* now = &views->places.rect[index];
     const ScreenRect* settled = now;
     if (index < views->reflow.view_count)
@@ -190,38 +190,122 @@ static bool shaded_view(App* app, const ViewportInput* input, uint32_t index, Sh
         const ScreenReflowView* moving = &views->reflow.view[index];
         settled = has_size(&moving->to) ? &moving->to : (has_size(&moving->from) ? &moving->from : now);
     }
-    ViewportResult viewport = {};
-    viewport.x = static_cast<int32_t>(std::lround(now->x));
-    viewport.y = static_cast<int32_t>(std::lround(now->y));
-    viewport.width = static_cast<uint32_t>(std::lround(settled->width));
-    viewport.height = static_cast<uint32_t>(std::lround(settled->height));
-    if (external)
+    *viewport = {};
+    viewport->x = static_cast<int32_t>(std::lround(now->x));
+    viewport->y = static_cast<int32_t>(std::lround(now->y));
+    viewport->width = static_cast<uint32_t>(std::lround(settled->width));
+    viewport->height = static_cast<uint32_t>(std::lround(settled->height));
+    if (views->external_count >= 2)
     {
-        viewport.source_width = texture->content_width;   // a console's whole frame
-        viewport.source_height = texture->content_height;
+        viewport->source_width = texture->content_width;   // a console's whole frame
+        viewport->source_height = texture->content_height;
     }
     else
     {
-        viewport.source_x = views->source[index][0];
-        viewport.source_y = views->source[index][1];
-        viewport.source_width = views->source[index][2];
-        viewport.source_height = views->source[index][3];
+        viewport->source_x = views->source[index][0];
+        viewport->source_y = views->source[index][1];
+        viewport->source_width = views->source[index][2];
+        viewport->source_height = views->source[index][3];
     }
-    viewport.filter = input->filter;
+    viewport->filter = filter;
+    // Sharp bilinear's prescale: the whole part of the scale, as viewport_compute gives it.
+    if (viewport->source_width > 0 && viewport->width >= viewport->source_width)
+    {
+        viewport->prescale_x = viewport->width / viewport->source_width;
+    }
+    if (viewport->source_height > 0 && viewport->height >= viewport->source_height)
+    {
+        viewport->prescale_y = viewport->height / viewport->source_height;
+    }
+}
+
+// The image made at the settled size, over the rectangle the view has now:
+// 1:1 (nearest) once settled, scaled smoothly while it moves. A plain one
+// keeps its filter (sharp bilinear's copy is drawn linear).
+static void view_image_at(const ScreenRect* now, const ViewportResult* viewport, bool keep_filter, ShownImage* image)
+{
+    bool scaled = std::fabs(now->width - static_cast<float>(viewport->width)) > 0.5f ||
+                  std::fabs(now->height - static_cast<float>(viewport->height)) > 0.5f;
+    image->x = now->x;
+    image->y = now->y;
+    image->width = now->width;
+    image->height = now->height;
+    if (scaled)
+    {
+        image->filter = ShownImageFilter::linear;
+    }
+    else if (!keep_filter)
+    {
+        image->filter = ShownImageFilter::nearest;
+    }
+}
+
+// View `index` through its own shader chain (video_output_prepare_view), as
+// the single picture goes through the stages. False: drawn plain.
+static bool shaded_view(App* app, const ViewportInput* input, uint32_t index, ShownImage* image)
+{
+    VideoTexture* texture = view_texture(app, index);
+    if (texture == nullptr || !texture->has_content)
+    {
+        return false;
+    }
+    ViewportResult viewport = {};
+    view_viewport(app, texture, index, input->filter, &viewport);
+    app->views.chained[index] = true;
     if (!video_output_prepare_view(&app->picture.video, &app->shaders.library, &app->shell, index, texture, &viewport) ||
         !video_output_view_image(&app->picture.video, index, image))
     {
         return false;
     }
-    // 1:1 (nearest) once settled; scaled smoothly while it moves.
-    bool scaled = std::fabs(now->width - static_cast<float>(viewport.width)) > 0.5f ||
-                  std::fabs(now->height - static_cast<float>(viewport.height)) > 0.5f;
-    image->x = now->x;
-    image->y = now->y;
-    image->width = now->width;
-    image->height = now->height;
-    image->filter = scaled ? ShownImageFilter::linear : ShownImageFilter::nearest;
+    view_image_at(&app->views.places.rect[index], &viewport, false, image);
     return true;
+}
+
+// View `index` without the stages, through its own plain picture with
+// `filter` (video_output_prepare_view_plain: sharp bilinear's prescaled
+// copy, as the single picture's). False: drawn straight from the frame.
+static bool plain_view(App* app, uint32_t index, ViewportFilter filter, ShownImage* image)
+{
+    VideoTexture* texture = view_texture(app, index);
+    if (texture == nullptr || !texture->has_content)
+    {
+        return false;
+    }
+    ViewportResult viewport = {};
+    view_viewport(app, texture, index, filter, &viewport);
+    if (!video_output_prepare_view_plain(&app->picture.video, &app->shell, index, texture, &viewport) ||
+        !video_output_view_image(&app->picture.video, index, image))
+    {
+        return false;
+    }
+    view_image_at(&app->views.places.rect[index], &viewport, true, image);
+    return true;
+}
+
+// The views' chains go: all of them (`from` 0, the views went) or those past the last view.
+static void free_view_chains(App* app, uint32_t from)
+{
+    video_output_free_views(&app->picture.video, &app->shaders.library, &app->shell, from);
+    for (uint32_t i = from; i < SCREEN_LAYOUT_MAX_VIEWS; i++)
+    {
+        app->views.chained[i] = false;
+    }
+}
+
+// VIDEO SCALING's integer modes on the views (screen_layout.h); the others fill.
+static ScreenLayoutScaling layout_scaling(ViewportScaling scaling)
+{
+    switch (scaling)
+    {
+    case ViewportScaling::integer_under:
+        return ScreenLayoutScaling::integer_under;
+    case ViewportScaling::integer_over:
+        return ScreenLayoutScaling::integer_over;
+    case ViewportScaling::full:
+    case ViewportScaling::automatic:
+        break;
+    }
+    return ScreenLayoutScaling::fill;
 }
 
 bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
@@ -232,7 +316,7 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
     {
         views->was_shown = false;
         views->reflow = {};   // the next map starts with a cut
-        video_output_free_views(&app->picture.video, &app->shaders.library, &app->shell, 0);
+        free_view_chains(app, 0);
         return false;
     }
     uint64_t now_ms = SDL_GetTicks();
@@ -251,8 +335,12 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
     {
         layout.aspect[i] = aspect_of(app, i);
         layout.excluded[i] = views->external_count >= 2 && views->external[i].excluded;
+        // The lines integer scaling multiplies: a DS screen's, a console's whole frame.
+        const VideoTexture* lines = views->external_count >= 2 ? views->external[i].texture : nullptr;
+        layout.base_height[i] = static_cast<float>(lines != nullptr ? lines->content_height : views->source[i][3]);
     }
     layout.mode = mode;
+    layout.scaling = layout_scaling(input->scaling);
     uint32_t primary = chosen_primary(app);
     layout.primary = views->peeking ? next_with_picture(app, primary, 1) : primary;
     views->visible = screen_layout_shown_count(&layout);
@@ -288,8 +376,12 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
     views->last_primary = primary;
     views->drawn_primary = result.primary;
 
-    // One image per view: through its own shader chain (shaded_view), else
-    // plain from the frame as it was uploaded (FILTER's nearest or linear).
+    // One image per view. The primary and the views of its size (the grids)
+    // through their own shader chains (shaded_view); the smaller ones
+    // (PRIMARY / SECONDARY's) skip the chain, drawn plain with SHARP
+    // BILINEAR whatever FILTER says (Andrés, 2026-12-16), and their chains
+    // are freed. Where a chain can't run, plain with FILTER; where that
+    // can't either, straight from the frame (nearest or linear).
     const VideoTexture* texture = &app->session.texture;
     float capacity_width = static_cast<float>(texture->capacity_width);
     float capacity_height = static_cast<float>(texture->capacity_height);
@@ -323,11 +415,18 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
         }
         image->filter = input->filter == ViewportFilter::nearest ? ShownImageFilter::nearest : ShownImageFilter::linear;
         image->alpha = views->places.alpha[i];
-        ShownImage shaded = {};
-        if (shaded_view(app, input, i, &shaded))
+        bool full = screen_reflow_primary_size(&views->reflow, views->drawn_primary, i);
+        if (!full && views->chained[i])
         {
-            shaded.alpha = image->alpha;
-            *image = shaded;
+            video_output_free_view_chain(&app->picture.video, &app->shaders.library, &app->shell, i);
+            views->chained[i] = false;
+        }
+        ShownImage drawn = {};
+        if ((full && shaded_view(app, input, i, &drawn)) ||
+            plain_view(app, i, full ? input->filter : ViewportFilter::sharp_bilinear, &drawn))
+        {
+            drawn.alpha = image->alpha;
+            *image = drawn;
         }
         // A console without a picture (stopped between two that run, still
         // starting) fades out of its place with nothing to draw: texture 0
@@ -339,7 +438,7 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
         }
         view->view_count++;
     }
-    video_output_free_views(&app->picture.video, &app->shaders.library, &app->shell, views->count);   // views that went
+    free_view_chains(app, views->count);   // views that went
     view->game_shown = view->view_count > 0;
     views->shown = view->game_shown;
 
