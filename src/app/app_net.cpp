@@ -463,6 +463,8 @@ static void net_update_locked(App* app)
     }
     net_follow_game_state(app);
     net_follow_remote(app);
+    net_follow_join(app);
+    net_follow_stream_sources(app);
     net_speed_update(app);
     // Remote play: frames and audio are handed over only while someone streams.
     app->remote.streaming = net_service_streaming(&app->net_service);

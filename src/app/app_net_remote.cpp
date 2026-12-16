@@ -40,6 +40,7 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_states.h"
+#include "app_link_ui.h"
 #include "app_ui_modes.h"
 
 // --- The game's state -------------------------------------------------------
@@ -859,9 +860,13 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
     else if (net_stream_read_go_headless(event->data, event->size, &headless_on))
     {
         // Taken only by a device streaming a running game, and only if no
-        // other device holds it; given back only by the one holding it.
+        // other device holds it; given back only by the one holding it. Only
+        // the owner's own (paired) devices, never an invited guest (Andrés,
+        // 2026-12-16).
         bool streaming = event->peer < NET_MAX_PEERS && app->net_service.stream.flags[event->peer] != 0;
-        if (headless_on && !app->remote.headless.on && game_running(app) && streaming)
+        bool owner = event->peer < NET_MAX_PEERS &&
+                     app->net_service.access.peers[event->peer].state == NetAccessPeerState::authorized;
+        if (headless_on && !app->remote.headless.on && game_running(app) && streaming && owner)
         {
             headless_enter(&app->remote.headless, app->shell.window, event->peer, &app_icon_images[2],
                            piccolo_text(&app->strings, Str::headless_tooltip),
@@ -888,6 +893,153 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
     }
 }
 
+// Under the lock, once a loop: where each device's pads join and whether
+// they drive the menus (Andrés, 2026-12-16). The owner's own device (a
+// paired one) goes on port 1 beside whoever plays there and may drive the
+// interface (Q10: "como entra al slot uno le damos permiso de interfaz");
+// only one at a time: another paired device of the owner, with one already
+// on port 1, takes the first free port from 2 (Q11), as invited guests do.
+void net_follow_join(App* app)
+{
+    const NetAccess* access = &app->net_service.access;
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        NetAccessPeerState state = access->peers[peer].state;
+        if (state != NetAccessPeerState::authorized && state != NetAccessPeerState::guest)
+        {
+            continue;
+        }
+        bool owner_first = state == NetAccessPeerState::authorized;
+        for (uint32_t other = 0; other < NET_MAX_PEERS && owner_first; other++)
+        {
+            if (other != peer && access->peers[other].state == NetAccessPeerState::authorized &&
+                input_net_peer_port(&app->net.input_net, &app->input, other) == 0)
+            {
+                owner_first = false;   // another of the owner's devices has port 1
+            }
+        }
+        InputNetJoin join;
+        join.from = owner_first ? 0 : 1;
+        join.beside = owner_first;
+        join.interface = owner_first;
+        input_net_set_join(&app->net.input_net, &app->input, peer, &join);
+    }
+}
+
+// The console a streaming device plays and sees (Andrés, 2026-12-16): the
+// link cable console its port plays; console 1 (the game) when its port
+// plays none (Q1: a guest on port 3 with no GBA 3 sees GBA 1). Its first pad
+// on a port decides.
+static uint32_t net_peer_console(const App* app, uint32_t peer)
+{
+    for (uint32_t pad = 0; pad < NET_INPUT_MAX_PADS; pad++)
+    {
+        int32_t port = net_pad_port(app, peer, pad);
+        if (port < 0)
+        {
+            continue;
+        }
+        for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
+        {
+            if (app_second_state(app, console) == AppConsoleState::running &&
+                app_second_port(app, console) == static_cast<uint32_t>(port))
+            {
+                return console;
+            }
+        }
+        return 1;
+    }
+    return 1;
+}
+
+// Under the lock, once a loop: each streaming device on the source of its
+// console (a PORT MANAGER move, a console starting or stopping moves it; the
+// service then owes it the new console's info, name and a keyframe), and
+// which sources someone watches. A link console keeps its sound only while
+// watched. A source that becomes watched is named (stream_console: GBA 2).
+void net_follow_stream_sources(App* app)
+{
+    bool watched[NET_SERVICE_MAX_SOURCES] = {};
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        if (app->net_service.stream.flags[peer] == 0)
+        {
+            continue;
+        }
+        uint32_t source = net_peer_console(app, peer) - 1;
+        net_service_set_stream_source(&app->net_service, peer, source);
+        watched[source] = true;
+    }
+    for (uint32_t source = 0; source < NET_SERVICE_MAX_SOURCES; source++)
+    {
+        uint32_t console = source + 1;
+        if (watched[source] && !app->remote.source_watched[source])
+        {
+            NetStreamConsole named;
+            named.number = console;
+            char text[NET_STREAM_CONSOLE_NAME_MAX + 1];
+            if (app_second_linked(app) || console > 1)
+            {
+                app_link_ui_console_name(app, console, false, text, sizeof(text));
+                named.short_name = text;
+                app_link_ui_console_name(app, console, true, text, sizeof(text));
+                named.full_name = text;
+            }
+            net_service_set_console(&app->net_service, source, &named);
+        }
+        if (console >= 2 && console <= APP_LINK_CONSOLES_MAX && watched[source] != app->remote.source_watched[source])
+        {
+            app_second_set_stream_sound(app, console, watched[source]);
+            app->remote.console_serial[console - 2] = 0;   // its picture goes again for the newcomer
+        }
+        app->remote.source_watched[source] = watched[source];
+    }
+}
+
+// The link cable consoles someone streams: each one's newest picture and
+// its sound to its source. Their timing is the game's (one core, one
+// system); their run owns their host, so it isn't read here.
+static void net_stream_consoles(App* app, bool owed)
+{
+    const LibretroHost* game = app->session.host;
+    for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
+    {
+        uint32_t source = console - 1;
+        uint64_t* serial = &app->remote.console_serial[console - 2];
+        if (!app->remote.source_watched[source])
+        {
+            continue;
+        }
+        if (owed)
+        {
+            *serial = 0;   // a keyframe asked for: its picture goes again
+        }
+        AppConsoleStream* take = &app->remote.console_stream;
+        if (!app_second_take_stream(app, console, serial, take))
+        {
+            continue;
+        }
+        if (!take->sound.empty())
+        {
+            net_service_submit_audio(&app->net_service, source, take->sound.data(), take->sound.size() / 2,
+                                     app->remote.stream_loop);
+        }
+        if (!take->new_picture)
+        {
+            continue;
+        }
+        NetStreamInfo info;
+        info.width = take->width;
+        info.height = take->height;
+        info.format = FramePixelFormat::xrgb8888;
+        info.aspect = static_cast<double>(take->aspect);
+        info.fps = game->av_info.timing.fps;
+        info.sample_rate = game->av_info.timing.sample_rate;
+        net_service_submit_frame(&app->net_service, source, take->pixels.data(), take->width, take->height,
+                                 FramePixelFormat::xrgb8888, app->remote.stream_loop, &info);
+    }
+}
+
 // After the frames of this loop ran: the frame shown and the audio heard go
 // to the network thread (it codes and sends; this loop never waits for it).
 // With run-ahead (later) this stays the shown frame and the real timeline's
@@ -910,6 +1062,12 @@ void net_stream_frame(App* app)
         app->remote.stream_serial = 0;   // the same core frame again (serials start at 1)
     }
     app->remote.stream_loop++;
+    net_stream_consoles(app, owed);
+    if (!app->remote.source_watched[0])
+    {
+        app->session.captured_audio.clear();
+        return;   // no device watches console 1: nothing of it is coded
+    }
     const LibretroHost* host = app->session.host;
     if (!app->session.captured_audio.empty())
     {

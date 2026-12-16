@@ -9,12 +9,14 @@
 #include <string>
 #include <vector>
 
+#include "app_second.h"
 #include "frame_delay.h"
 #include "headless.h"
 #include "libretro.h"
 #include "net_access.h"
 #include "net_host.h"
 #include "net_remote.h"
+#include "net_service.h"
 #include "net_speed.h"
 #include "net_stream.h"
 #include "net_trust.h"
@@ -43,6 +45,12 @@ struct AppRemote
     uint64_t   stream_serial = 0;        // the core frame last handed over (a repeat isn't sent again)
     bool       stream_frame_owed = false;   // a stream started or asked for a keyframe: the shown frame goes again
                                             // even if no core frame runs (paused), or that device gets nothing
+    // Each device streams the console of its port (net_follow_stream_sources,
+    // under the lock): which sources someone watches, for net_stream_frame
+    // (outside it). Source 0 is console 1 (the game), N console N + 1.
+    bool       source_watched[NET_SERVICE_MAX_SOURCES] = {};
+    uint64_t   console_serial[APP_LINK_FOLLOWERS_MAX] = {};   // a link console's frame last handed over
+    AppConsoleStream console_stream;                          // a link console's take (reused)
     Headless   headless;                      // GO HEADLESS: a streaming device has the game (headless.h)
     char       peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
     bool       fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer
@@ -86,6 +94,8 @@ void net_speed_update(App* app);
 // The stream
 void net_follow_stream_tuning(App* app);
 void net_stream_message(App* app, const NetAccessEvent* event, const char* device);
+void net_follow_join(App* app);
+void net_follow_stream_sources(App* app);
 void net_stream_frame(App* app);
 
 // Games

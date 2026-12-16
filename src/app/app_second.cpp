@@ -20,6 +20,9 @@ constexpr uint32_t LINK_CONSOLES_UNSAID = 2;
 // The texture's first size: a Game Boy Advance's screen and smaller fit.
 constexpr uint32_t PICTURE_FIRST_WIDTH = 256;
 constexpr uint32_t PICTURE_FIRST_HEIGHT = 224;
+// A streamed console's sound kept between two main-thread loops: stereo
+// values, a quarter second at 32 kHz (a loop takes one frame's, ~1 / 60).
+constexpr size_t CONSOLE_SOUND_RESERVE = 16384;
 
 // Console `console` (2 up) as an index into AppSecond::consoles, or -1.
 static int32_t follower_index(uint32_t console)
@@ -84,6 +87,25 @@ static void keep_picture(AppConsole* one)
     one->frame_serial = video->serial;
 }
 
+// Its sound, for a device that streams it: added to what the main thread
+// hasn't taken yet, within what was reserved (no allocation on its run; a
+// main thread that stopped taking loses the newest, never blocks it).
+static void keep_sound(AppConsole* one)
+{
+    const LibretroAudioBuffer* audio = &one->host->audio;
+    if (audio->frames == 0)
+    {
+        return;
+    }
+    std::lock_guard<std::mutex> guard(one->lock);
+    size_t count = audio->frames * 2;
+    if (!one->keep_sound || one->sound.size() + count > one->sound.capacity())
+    {
+        return;
+    }
+    one->sound.insert(one->sound.end(), audio->samples, audio->samples + count);
+}
+
 // Its run: on its own thread, taking turns with the main thread when the
 // core takes the direct link (libretro_link_session_start_console).
 static void console_run(void* user)
@@ -139,9 +161,10 @@ static void console_run(void* user)
                     host->shutdown_requested ? "its core asked to shut down" : "piccolo asked it to stop");
             break;
         }
-        // Its sound is dropped (muted until the link UI routes it): the next
-        // run_frame clears it.
+        // Its sound is muted on piccolo's speakers (until the link UI routes
+        // it); kept only for a device that streams this console.
         keep_picture(one);
+        keep_sound(one);
     }
 
     libretro_host_unload_game(host);   // its SRAM goes to its own saves folder
@@ -349,6 +372,8 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
         std::lock_guard<std::mutex> guard(one->lock);
         one->input = LibretroInputState{};
         one->frame.reserve(PICTURE_FIRST_WIDTH * PICTURE_FIRST_HEIGHT * 4u);
+        one->sound.clear();
+        one->sound.reserve(CONSOLE_SOUND_RESERVE);
         one->frame_width = 0;
         one->frame_height = 0;
         one->frame_aspect = 0.0f;
@@ -540,6 +565,51 @@ bool app_second_linked(const App* app)
         }
     }
     return false;
+}
+
+bool app_second_take_stream(App* app, uint32_t console, uint64_t* serial, AppConsoleStream* out)
+{
+    out->new_picture = false;
+    out->sound.clear();
+    AppConsole* one = follower(app, console);
+    if (one == nullptr || !one->running)
+    {
+        return false;
+    }
+    std::lock_guard<std::mutex> guard(one->lock);
+    out->sound.insert(out->sound.end(), one->sound.begin(), one->sound.end());
+    one->sound.clear();
+    if (one->frame_width == 0 || one->frame_height == 0 || one->frame_serial == *serial)
+    {
+        return true;
+    }
+    size_t bytes = static_cast<size_t>(one->frame_width) * one->frame_height * 4u;
+    if (out->pixels.size() < bytes)
+    {
+        out->pixels.resize(bytes);   // grows to the largest picture once, then stays
+    }
+    std::memcpy(out->pixels.data(), one->frame.data(), bytes);
+    out->width = one->frame_width;
+    out->height = one->frame_height;
+    out->aspect = one->frame_aspect;
+    out->new_picture = true;
+    *serial = one->frame_serial;
+    return true;
+}
+
+void app_second_set_stream_sound(App* app, uint32_t console, bool keep)
+{
+    AppConsole* one = follower(app, console);
+    if (one == nullptr)
+    {
+        return;
+    }
+    std::lock_guard<std::mutex> guard(one->lock);
+    if (one->keep_sound != keep)
+    {
+        one->keep_sound = keep;
+        one->sound.clear();   // a new stream starts from now
+    }
 }
 
 bool app_second_picture(const App* app, uint32_t console, AppConsolePicture* picture)

@@ -138,6 +138,11 @@ struct AppConsole
     uint32_t             frame_height = 0;
     float                frame_aspect = 0.0f;
     uint64_t             frame_serial = 0;
+    // Its sound while a device streams it (app_second_set_stream_sound):
+    // stereo pairs since the main thread last took them, reserved at start
+    // and never grown by its run (what doesn't fit is dropped).
+    bool                 keep_sound = false;
+    std::vector<int16_t> sound;
     AppConsoleState      state = AppConsoleState::stopped;
     AppConsoleError      thread_error = AppConsoleError::none;
 
@@ -220,6 +225,25 @@ bool app_second_refuse_time_travel(App* app);
 // Console `console`'s last picture (2 up). False before its first one, and for
 // console 1: the game's picture is the screen's own.
 bool app_second_picture(const App* app, uint32_t console, AppConsolePicture* picture);
+
+// Console `console`'s picture and sound for remote play (a piccoletto guest
+// plays the console of its port, Andrés 2026-12-16): copied out under its
+// lock, the picture only when newer than `serial` (then `serial` is its
+// serial). XRGB8888, tightly packed. The vectors are the caller's, reused.
+struct AppConsoleStream
+{
+    std::vector<uint8_t> pixels;
+    uint32_t             width = 0;
+    uint32_t             height = 0;
+    float                aspect = 0.0f;
+    bool                 new_picture = false;   // pixels hold a picture newer than the serial given
+    std::vector<int16_t> sound;                 // stereo pairs since the last take
+};
+// False for console 1 and a console not running.
+bool app_second_take_stream(App* app, uint32_t console, uint64_t* serial, AppConsoleStream* out);
+// Whether its run keeps its sound for app_second_take_stream (only while a
+// device streams it: otherwise it stays muted and costs nothing).
+void app_second_set_stream_sound(App* app, uint32_t console, bool keep);
 
 // The piccolo port (0-based) whose controls play console `console` (2 up), as
 // its port 1. A port can play one console only: moving it here takes it from
