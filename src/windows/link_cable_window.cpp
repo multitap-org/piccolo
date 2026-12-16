@@ -379,7 +379,7 @@ void link_cable_window_draw(const LinkCableWindowState* state, LinkCableWindowMe
             action->copy = !state->copy;
         }
         char note[256] = {};
-        if (state->copy && own_save_note(state, note, sizeof(note)))
+        if (own_save_note(state, note, sizeof(note)))   // (ticked or not: the mockup warns before)
         {
             retro_ui_layer_text(x, y + copy_height + NOTE_GAP * block, note, retro_ui_section_color());
         }
