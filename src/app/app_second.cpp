@@ -11,6 +11,8 @@
 #include "app_game.h"
 #include "app_views.h"
 #include "host_fs.h"
+#include "libretro_host.h"
+#include "link_saves.h"
 #include "platform.h"
 
 // A cable that didn't say how many consoles it joins: two, as every cable does.
@@ -95,6 +97,7 @@ static void console_run(void* user)
     config.system_directory = one->system_directory.c_str();
     config.saves_directory = one->saves_directory.c_str();
     config.states_directory = one->states_directory.c_str();
+    config.files_core_name = one->files_core_name.c_str();
     if (!libretro_host_load_core(host, one->core_copy.c_str(), &config))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: could not load the core copy %s",
@@ -196,6 +199,58 @@ static bool copy_core(App* app, AppConsole* one)
     return true;
 }
 
+// A game as the saves compare it: the file's resolved path (symlinks, "..")
+// and, for an archive, "#member" after it. A path that can't be resolved is
+// kept as given.
+static std::string game_key(const std::string* path)
+{
+    std::string file = *path;
+    std::string member;
+    size_t hash = file.find('#');
+    if (hash != std::string::npos)
+    {
+        member = file.substr(hash);
+        file.resize(hash);
+    }
+    char resolved[LIBRETRO_PATH_MAX] = {};
+    if (host_fs_canonical(file.c_str(), resolved, sizeof(resolved)))
+    {
+        file = resolved;
+    }
+    return file + member;
+}
+
+// Its SRAM's folder (link_saves.h): its own for the same game, the game's
+// normal save for a different one unless another running console keeps it.
+static void choose_saves(App* app, uint32_t console, AppConsole* one)
+{
+    std::string first_path = app->session.host->content_path;
+    std::string first = game_key(&first_path);
+    one->game_key = game_key(&one->game_path);
+    std::vector<std::string> taken;
+    for (uint32_t other = 2; other <= APP_LINK_CONSOLES_MAX; other++)
+    {
+        const AppConsole* that = follower_const(app, other);
+        if (other != console && that != nullptr && that->running && that->game_saves)
+        {
+            taken.push_back(that->game_key);
+        }
+    }
+    LinkSaves saves = link_saves_choose(app->session.saves_directory, console, &one->game_key, &first, &taken);
+    one->saves_directory = saves.saves_directory;
+    one->game_saves = saves.kind == LinkSavesKind::game;
+    if (saves.kind == LinkSavesKind::own_shared)
+    {
+        SDL_Log("Link console %u: another console keeps %s's save: this one keeps its own in %s", console,
+                one->game_path.c_str(), one->saves_directory.c_str());
+    }
+    else
+    {
+        SDL_Log("Link console %u: its save in %s (%s)", console, one->saves_directory.c_str(),
+                one->game_saves ? "the game's own" : "the same game as console 1");
+    }
+}
+
 // A start that failed before the thread: the console shows `failed`.
 // A console's texture after this loop's draw list may already hold it (a
 // stop from a window, a texture outgrown in upload_one): it is destroyed at
@@ -272,10 +327,13 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
         libretro_link_session_finish_console(&second->session, one->link_console);   // frees it
         return start_failed(one, AppConsoleError::core_copy);
     }
-    // Its own files: console 1's are never shared.
-    std::string folder = "console " + std::to_string(console);
-    one->saves_directory = std::string(app->session.saves_directory) + "/" + folder;
-    one->states_directory = std::string(app->session.states_directory) + "/" + folder;
+    // Its files: console 1's are never shared. Named after the game's core,
+    // not the copy's file ("2-mgba_libretro.so").
+    char core_name[256] = {};
+    libretro_core_short_name(app->session.host->core_path, core_name, sizeof(core_name));
+    one->files_core_name = core_name;
+    choose_saves(app, console, one);
+    one->states_directory = link_saves_own_directory(app->session.states_directory, console);
     one->system_directory = app->session.system_directory;
     one->language = app->session.language;
     one->options_version = app->session.options_version;

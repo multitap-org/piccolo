@@ -115,8 +115,11 @@ struct AppConsole
     uint32_t      port = 0;            // the piccolo port (0-based) that plays it: console N's is port N at first
     std::string   core_copy;           // the copy of the core it loaded (deleted at stop)
     std::string   game_path;
-    std::string   saves_directory;     // its own: <saves>/console N
+    std::string   saves_directory;     // <saves>/console N, or <saves> for a different game's own save (link_saves.h)
     std::string   states_directory;    // its own: <states>/console N
+    std::string   files_core_name;     // the game's core's short name: its files' <core> (not the copy's)
+    std::string   game_key;            // its game, resolved (archive#member): to compare with the others'
+    bool          game_saves = false;  // it keeps its game's normal save (saves_directory is <saves>)
     std::string   system_directory;    // the game's (BIOS files are shared)
     uint32_t      language = 0;
     uint32_t      options_version = 2;
