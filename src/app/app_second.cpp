@@ -728,7 +728,7 @@ static void follow_away(App* app, uint64_t now_ms)
                 second->signal_start_ms[console] = now_ms;
                 second->signal_test[console] = false;
             }
-            else if (ms >= SCREEN_EFFECTS_CONNECTING_MS)
+            else if (ms >= SCREEN_EFFECT_CONNECTING_MS)
             {
                 move_away(app, console, true);
                 *signal = AppConsoleSignal::none;
@@ -746,8 +746,8 @@ static void follow_away(App* app, uint64_t now_ms)
         // Staying where it is: a CONNECTING called off ends (MENU > DEBUG's
         // plays on), and each ends in its time.
         bool called_off = *signal == AppConsoleSignal::connecting && !second->signal_test[console];
-        bool over = (*signal == AppConsoleSignal::connecting && ms >= SCREEN_EFFECTS_CONNECTING_MS) ||
-                    (*signal == AppConsoleSignal::tuning && ms >= SCREEN_EFFECTS_TUNING_MS);
+        bool over = (*signal == AppConsoleSignal::connecting && ms >= SCREEN_EFFECT_CONNECTING_MS) ||
+                    (*signal == AppConsoleSignal::tuning && ms >= SCREEN_EFFECT_TUNING_MS);
         if (called_off || over)
         {
             *signal = AppConsoleSignal::none;
@@ -984,14 +984,14 @@ void app_second_views(App* app)
         {
             uint32_t console = i + 1;
             uint64_t ms = now_ms - app->second.signal_start_ms[console];
-            ScreenEffectsCaption caption = {};
+            ScreenEffectCaption caption = {};
             if (app->second.signal[console] == AppConsoleSignal::connecting)
             {
-                screen_effects_connecting_at(ms, &sources[i].effect, &caption);
+                screen_effect_connecting_at(ms, &sources[i].effect, &caption);
             }
             else if (app->second.signal[console] == AppConsoleSignal::tuning)
             {
-                screen_effects_tuning_at(ms, &sources[i].effect);
+                screen_effect_tuning_at(ms, &sources[i].effect);
             }
             sources[i].caption_y = caption.y;
             sources[i].caption_alpha = caption.alpha;

@@ -270,7 +270,7 @@ void prepare_game_picture(App* app, UiView* view)
         // MENU > DEBUG's CONNECTING on the whole picture: its caption.
         ScreenLabelsView* labels = &view->view_labels;
         *labels = {};
-        const ScreenEffectsCaption* caption = &app->screenshots.screen_effects.caption;
+        const ScreenEffectCaption* caption = &app->screenshots.screen_effects.caption;
         if (view->game_shown && caption->alpha > 0.0f)
         {
             labels->count = 1;

@@ -16,6 +16,8 @@
 //            console leaves the screen after it. 2.4 s.
 //   TUNING   a link console comes back from a device away: it rolls like an
 //            analog TV finding the signal, then settles. 1.8 s.
+//            (Their curves are frontends-common's screen_effect_signal.h,
+//            shared with piccoletto.)
 //
 // SETTINGS > INTERFACE > EFFECTS turns them all off, or each one (CONNECTING
 // and TUNING only with all of them: they have no switch of their own). Pure CPU, no clock of
@@ -24,21 +26,12 @@
 #include <cstdint>
 
 #include "screen_effect_params.h"
+#include "screen_effect_signal.h"   // CONNECTING, TUNING
 
 constexpr uint64_t SCREEN_EFFECTS_SNAP_MS = 400;
 constexpr uint64_t SCREEN_EFFECTS_SNAP_FLASH_MS = 150;
 constexpr uint64_t SCREEN_EFFECTS_SHUTTER_CLOSE_MS = 70;
 constexpr uint64_t SCREEN_EFFECTS_SHUTTER_OPEN_MS = 180;
-constexpr uint64_t SCREEN_EFFECTS_CONNECTING_MS = 2400;
-constexpr uint64_t SCREEN_EFFECTS_TUNING_MS = 1800;
-
-// A signal effect's caption (CONNECTING on the tracking bar): where its
-// middle goes, 0..1 of the picture's height from the top, and its opacity.
-struct ScreenEffectsCaption
-{
-    float y     = 0.5f;
-    float alpha = 0.0f;
-};
 
 struct ScreenEffects
 {
@@ -57,7 +50,7 @@ struct ScreenEffects
     uint64_t connecting_start_ms = 0;
     bool     tuning           = false;
     uint64_t tuning_start_ms  = 0;
-    ScreenEffectsCaption caption = {};
+    ScreenEffectCaption caption = {};
 };
 
 // Starts SHUTTER (a screenshot was taken).
@@ -79,5 +72,4 @@ void screen_effects_update(ScreenEffects* effects, uint64_t played_from_ms, uint
 // stronger value of each knob wins). False once the effect has finished.
 bool screen_effects_snap_at(uint64_t ms, ScreenEffectParams* params);
 bool screen_effects_shutter_at(uint64_t ms, ScreenEffectParams* params);
-bool screen_effects_connecting_at(uint64_t ms, ScreenEffectParams* params, ScreenEffectsCaption* caption);
-bool screen_effects_tuning_at(uint64_t ms, ScreenEffectParams* params);
+

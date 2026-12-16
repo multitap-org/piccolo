@@ -59,64 +59,6 @@ bool screen_effects_shutter_at(uint64_t ms, ScreenEffectParams* params)
     return true;
 }
 
-// 0..1 of the way from `from_ms` to `to_ms` (straight).
-static float between(uint64_t ms, uint64_t from_ms, uint64_t to_ms)
-{
-    if (ms <= from_ms)
-    {
-        return 0.0f;
-    }
-    if (ms >= to_ms)
-    {
-        return 1.0f;
-    }
-    return static_cast<float>(ms - from_ms) / static_cast<float>(to_ms - from_ms);
-}
-
-// The noise's pattern: a new one every 33 ms (about 30 a second, as on a TV).
-static float noise_seed(uint64_t ms)
-{
-    return static_cast<float>((ms / 33) % 256);
-}
-
-constexpr uint64_t CONNECTING_IN_MS = 300;      // the noise and the bar come in
-constexpr uint64_t CONNECTING_FILLED_MS = 1700; // the bar is full
-constexpr uint64_t CONNECTING_OUT_MS = 1900;    // the bar starts going down and off, the noise fades
-constexpr float    CONNECTING_NOISE = 0.4f;
-constexpr float    CONNECTING_BAR_HEIGHT = 0.18f;
-
-bool screen_effects_connecting_at(uint64_t ms, ScreenEffectParams* params, ScreenEffectsCaption* caption)
-{
-    *caption = ScreenEffectsCaption{};
-    if (ms >= SCREEN_EFFECTS_CONNECTING_MS)
-    {
-        return false;
-    }
-    float in = between(ms, 0, CONNECTING_IN_MS);
-    float out = between(ms, CONNECTING_OUT_MS, SCREEN_EFFECTS_CONNECTING_MS);
-    params->noise = max_of(params->noise, CONNECTING_NOISE * in * (1.0f - out));
-    params->seed = noise_seed(ms);
-    params->tracking_height = CONNECTING_BAR_HEIGHT * ease_out(ms, CONNECTING_IN_MS);
-    params->tracking_y = 0.5f + 0.8f * out * out;   // speeding up as it goes
-    params->tracking_fill = between(ms, CONNECTING_IN_MS, CONNECTING_FILLED_MS);
-    caption->y = params->tracking_y;
-    caption->alpha = in * (1.0f - out);
-    return true;
-}
-
-bool screen_effects_tuning_at(uint64_t ms, ScreenEffectParams* params)
-{
-    if (ms >= SCREEN_EFFECTS_TUNING_MS)
-    {
-        return false;
-    }
-    // Two whole rolls, fast first and settling: it ends on a whole number, still.
-    params->roll = 2.0f * ease_out(ms, SCREEN_EFFECTS_TUNING_MS);
-    params->noise = max_of(params->noise, 0.25f * (1.0f - between(ms, 0, SCREEN_EFFECTS_TUNING_MS)));
-    params->seed = noise_seed(ms);
-    return true;
-}
-
 void screen_effects_shutter(ScreenEffects* effects, uint64_t now_ms)
 {
     if (!effects->shutter_on)
@@ -155,7 +97,7 @@ void screen_effects_update(ScreenEffects* effects, uint64_t played_from_ms, uint
                            ScreenEffectParams* params)
 {
     *params = ScreenEffectParams{};
-    effects->caption = ScreenEffectsCaption{};
+    effects->caption = ScreenEffectCaption{};
     if (played_from_ms != effects->played_from_seen)
     {
         effects->played_from_seen = played_from_ms;
@@ -176,12 +118,12 @@ void screen_effects_update(ScreenEffects* effects, uint64_t played_from_ms, uint
     if (effects->connecting)
     {
         uint64_t ms = now_ms >= effects->connecting_start_ms ? now_ms - effects->connecting_start_ms : 0;
-        effects->connecting = screen_effects_connecting_at(ms, params, &effects->caption);
+        effects->connecting = screen_effect_connecting_at(ms, params, &effects->caption);
     }
     if (effects->tuning)
     {
         uint64_t ms = now_ms >= effects->tuning_start_ms ? now_ms - effects->tuning_start_ms : 0;
-        effects->tuning = screen_effects_tuning_at(ms, params);
+        effects->tuning = screen_effect_tuning_at(ms, params);
     }
     if (effects->snap)
     {
