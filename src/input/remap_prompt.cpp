@@ -189,7 +189,9 @@ RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, b
     for (size_t i = prompt->cards.size(); i > 0; i--)
     {
         RemapCard* card = &prompt->cards[i - 1];
-        bool held = in_game && input_controller_action_held(input, card->controller, InputAction::hotkey_remap);
+        // REMAP's button, or a finger (the mouse) on the card: the same hold.
+        bool finger = prompt->finger_card == static_cast<int32_t>(i - 1);
+        bool held = in_game && (finger || input_controller_action_held(input, card->controller, InputAction::hotkey_remap));
         if (input_hold_update(&card->hold, held, now_ms, REMAP_PROMPT_HOLD_MS) && !result.open_remap)
         {
             result.open_remap = true;

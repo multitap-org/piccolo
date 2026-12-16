@@ -161,6 +161,34 @@ static void test_hold_opens_remap()
     rig_destroy(&rig);
 }
 
+// A finger (or the mouse) held on the card holds it as REMAP's button does;
+// lifted early, nothing opens.
+static void test_finger_opens_remap()
+{
+    Rig rig;
+    rig_create(&rig);
+    step(&rig, 1000, true);
+    rig.prompt.finger_card = 0;
+    RemapPromptResult result = {};
+    for (uint64_t t = 1050; t <= 1500; t += 50)
+    {
+        result = step(&rig, t, true);
+    }
+    rig.prompt.finger_card = -1;   // lifted before the ring closed
+    result = step(&rig, 1550, true);
+    check(!result.open_remap && rig.prompt.cards.size() == 1, "finger: lifted early, nothing opens");
+    rig.prompt.finger_card = 0;
+    uint64_t t = 1550;
+    while (t < 1600 + REMAP_PROMPT_HOLD_MS + 100 && !result.open_remap)
+    {
+        t += 50;
+        result = step(&rig, t, true);
+    }
+    check(result.open_remap && result.controller == rig.controller && t >= 1600 + REMAP_PROMPT_HOLD_MS,
+          "finger: held on the card for the hold time opens the remap");
+    rig_destroy(&rig);
+}
+
 static void test_keep_retropad()
 {
     Rig rig;
@@ -334,6 +362,7 @@ int main()
     test_countdown();
     test_held_stops_countdown();
     test_hold_opens_remap();
+    test_finger_opens_remap();
     test_keep_retropad();
     test_decided_not_asked();
     test_rescan();

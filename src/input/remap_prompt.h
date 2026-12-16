@@ -11,7 +11,7 @@
 //     (not designed yet); headless: no cards (nobody sees them).
 //   - No pause, input untouched (a HUD): the game sees the button too.
 //   - REMAP (a hotkey binding the router never fires, START by default)
-//     held 1 s by that controller opens the remapper's wizard for that port
+//     held 1 s by that controller (or a finger, the mouse, on its card) opens the remapper's wizard for that port
 //     and controller (remap_wizard.h; Andrés, 2026-12-02).
 //   - 5 s without it: the RetroPad is kept and remembered as decided.
 //     The countdown runs only in GAME (elsewhere the button is the UI's) and
@@ -49,6 +49,7 @@ struct RemapPrompt
     uint64_t summary = 0;              // who plays where, as last scanned
     bool     scan = true;              // scan again on the next update
     uint64_t last_ms = 0;
+    int32_t  finger_card = -1;         // the card a finger or the mouse holds (the frontend's, each frame); -1: none
 };
 
 // What the update decided for the frontend to do.

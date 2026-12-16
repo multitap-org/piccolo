@@ -4,7 +4,7 @@
 // Andrés, 2026-12-16; mockup piccolo-agents docs/mockups/link-request):
 //
 //   +-[GBA 1] REQUESTING LINK CABLE ------ 8-+    a HUD card, bottom right,
-//   | HOLD [START] TO ACCEPT                 |    as HOLD START TO REMAP's
+//   | [START]o ACCEPT                        |    as HOLD START TO REMAP's
 //   +=================-----------------------+
 //
 // The game tried the link cable and nobody is on it (the core says so:

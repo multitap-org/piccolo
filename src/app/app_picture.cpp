@@ -36,6 +36,7 @@
 #include "viewport.h"
 
 #include "app_files.h"
+#include "app_input.h"   // app_hud_touch
 #include "app_game.h"
 #include "app_pair.h"
 #include "app_shaders.h"
@@ -486,10 +487,12 @@ void hud_fill(App* app, UiView* view)
     state_widget_add_hud(&app->picture.state_icons, &facts, &app->picture.hud, now_ms);
     dvr_widget_add_hud(&app->game.dvr, &app->picture.hud, now_ms);
     state_widget_add_measure_card(&app->strings, measure_left, REWIND_MEASURE_MS, &app->picture.hud);
-    remap_widget_add_hud(&app->input_state.remap_prompt, &app->input, &app->input_state.input_sdl, &app->files.layouts, &app->strings, &app->picture.hud, now_ms);
+    remap_widget_add_hud(&app->input_state.remap_prompt, &app->input, &app->input_state.input_sdl, &app->files.layouts, &app->strings,
+                         app_hud_touch(app), &app->picture.hud, now_ms);
     app_link_ui_add_hud(app, &app->picture.hud, now_ms);
     guest_window_add_hud(&app->guest.session, &app->strings, &app->picture.hud, now_ms);
-    pair_window_add_hud(&app->share.pair_window, &app->share.pairing, &app->strings, pair_request_in_game(app), &app->picture.hud, now_ms);
+    pair_window_add_hud(&app->share.pair_window, &app->share.pairing, &app->strings, pair_request_in_game(app), app_hud_touch(app),
+                        &app->picture.hud, now_ms);
     debug_preview_add_hud(&app->debug.debug_previews, &app->strings, &app->picture.hud, now_ms);
     // VOLUME and ZOOM show when they change, whoever changed them; a game
     // starting or ending brings its own settings in, which isn't a change.
@@ -543,6 +546,7 @@ void hud_fill(App* app, UiView* view)
     }
     view->hud = &app->picture.hud;
     view->hud_area = area;
+    app->picture.hud_area = area;
     view->hud_now_ms = now_ms;
 }
 

@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "hud_action.h"
 #include "hud_view.h"
 #include "net_access.h"
 #include "net_window.h"
@@ -886,7 +887,7 @@ static void add_notice_card(const Pairing* pairing, const Localization* strings,
 }
 
 void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const Localization* strings, bool in_game,
-                         HudStack* stack, uint64_t now_ms)
+                         bool touch, HudStack* stack, uint64_t now_ms)
 {
     add_notice_card(pairing, strings, stack, now_ms);
     const NetPairOffer* offer = &pairing->offer;
@@ -894,7 +895,7 @@ void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const
     {
         return;
     }
-    // <NAME> WANTS TO PAIR / HOLD [START] TO ACCEPT, the key lit as it's held.
+    // <NAME> WANTS TO PAIR / [START]o ACCEPT, the ring filling as it's held (hud_action.h).
     HudCard card = {};
     // (A long name is cut: the card clips its title at its edge anyway.)
     int written = std::snprintf(card.title, sizeof(card.title), "%s %s", offer->request_info.name,
@@ -903,15 +904,14 @@ void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const
     {
         card.title[0] = '\0';
     }
-    std::snprintf(card.before, sizeof(card.before), "%s", piccolo_text(strings, Str::remap_card_hold));
-    std::snprintf(card.key, sizeof(card.key), "%s", piccolo_text(strings, Str::input_action_pad_start));
-    std::snprintf(card.after, sizeof(card.after), "%s", piccolo_text(strings, Str::pair_card_accept));
     const InputHold* hold = &window->accept_hold;
+    float fill = 0.0f;
     if (hold->since_ms != 0 && now_ms >= hold->since_ms)
     {
-        float fill = static_cast<float>(now_ms - hold->since_ms) / static_cast<float>(REMAP_PROMPT_HOLD_MS);
-        card.key_fill = fill > 1.0f ? 1.0f : fill;
+        fill = static_cast<float>(now_ms - hold->since_ms) / static_cast<float>(REMAP_PROMPT_HOLD_MS);
     }
+    hud_action_line(&card, strings, HudAction::accept, piccolo_text(strings, Str::input_action_pad_start), touch, fill,
+                    HUD_PRESS_PAIR);
     uint64_t since_ms = static_cast<uint64_t>(std::llround(offer->request_since * 1000.0));   // (the library's clock is seconds)
     card.since_ms = since_ms != 0 ? since_ms : now_ms;
     hud_view_add_card(stack, &card);

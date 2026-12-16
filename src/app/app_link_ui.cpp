@@ -10,7 +10,9 @@
 #include "app_game.h"
 #include "app_ui_modes.h"
 #include "debug_preview.h"
+#include "app_input.h"
 #include "host_fs.h"
+#include "hud_action.h"
 #include "hud_view.h"
 #include "input_window.h"
 #include "link_saves.h"
@@ -21,6 +23,7 @@
 #include "link_names.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "ports_view.h"
 #include "ui.h"
 
@@ -349,7 +352,8 @@ void app_link_ui_follow(App* app)
             char name[64] = {};
             app_link_ui_console_name(app, console, false, name, sizeof(name));
             char line[256] = {};
-            std::snprintf(line, sizeof(line), "%s %s", piccolo_text(&app->strings, Str::link_hold_to_stop), name);
+            // GBA 2: STOP o (held, as the card's STOP; no "HOLD" words, Andrés 2026-12-16).
+            std::snprintf(line, sizeof(line), "%s: %s %s", name, piccolo_text(&app->strings, Str::ports_stop), PIXEL_FONT_UTF8_HOLD_RING);
             set_status(app, line);
         }
     }
@@ -580,7 +584,7 @@ void app_link_ui_request(App* app)
                     !ui->open && ui->picking_console == 0 && !app->remote.headless.on;
     input.in_game = game_running(app) && ui_top(&app->ui) == UiLayer::none;
     input.blocked = !app->input_state.remap_prompt.cards.empty();
-    input.start_held = p1_start(app) >= 0;
+    input.start_held = p1_start(app) >= 0 || app->input_state.hud_finger == HUD_PRESS_LINK;   // or a finger on the card
     input.now_ms = SDL_GetTicks();
     bool debug = ui->request.debug;
     LinkRequestResult result = link_request_update(&ui->request, &input);
@@ -618,19 +622,20 @@ void app_link_ui_add_hud(App* app, HudStack* stack, uint64_t now_ms)
     std::snprintf(card.chip, sizeof(card.chip), "%s", name);
     std::snprintf(card.title, sizeof(card.title), "%s", piccolo_text(&app->strings, Str::link_card_title));
     std::snprintf(card.corner, sizeof(card.corner), "%u", link_request_seconds_left(request));
-    std::snprintf(card.before, sizeof(card.before), "%s", piccolo_text(&app->strings, Str::remap_card_hold));
+    char key[sizeof(HudCard::key)] = {};
     int32_t controller = app->input.ports[0].empty() ? -1 : static_cast<int32_t>(app->input.ports[0][0]);
     if (controller >= 0)
     {
         input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, static_cast<uint32_t>(controller),
-                                  InputAction::pad_start, card.key, sizeof(card.key));
+                                  InputAction::pad_start, key, sizeof(key));
     }
-    if (card.key[0] == '\0')
+    if (key[0] == '\0')
     {
-        std::snprintf(card.key, sizeof(card.key), "%s", "START");
+        std::snprintf(key, sizeof(key), "%s", "START");
     }
-    std::snprintf(card.after, sizeof(card.after), "%s", piccolo_text(&app->strings, Str::link_card_accept));
-    card.key_fill = link_request_hold_fill(request, now_ms);
+    // [START]o ACCEPT, or TAP AND HOLD HERE TO ACCEPT o (hud_action.h).
+    hud_action_line(&card, &app->strings, HudAction::accept, key, app_hud_touch(app), link_request_hold_fill(request, now_ms),
+                    HUD_PRESS_LINK);
     card.bar = link_request_bar(request);
     card.since_ms = request->card_since_ms;
     hud_view_add_card(stack, &card);

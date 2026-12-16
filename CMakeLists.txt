@@ -250,6 +250,7 @@ set(PICCOLO_SOURCES
     src/widgets/quick_menu_pages.cpp
     src/widgets/quick_menu_remote.cpp
     src/widgets/quick_menu_window.cpp
+    src/widgets/hud_action.cpp
     src/widgets/remap_widget.cpp
     src/widgets/remapper_widget.cpp
     src/widgets/state_widget.cpp
@@ -783,6 +784,10 @@ if(MULTITAP_BUILD_TESTS)
     # PORT MANAGER's MULTIPORT rules (link, unlink, skip, cycle, ADD MAPPING), no window.
     piccolo_add_test(ports_widget SOURCES tests/ports_widget_test.cpp src/widgets/ports_widget.cpp src/ui/button_names.cpp
                      LIBS piccolo_logic frontend_net retroui PASS "ports widget: all checks passed")
+
+    # Every HUD card with an action: [KEY]o VERB or the finger's words, fitting the card in every language.
+    piccolo_add_test(hud_action SOURCES tests/hud_action_test.cpp src/widgets/hud_action.cpp LIBS piccolo_logic retroui
+                     ARGS "${CMAKE_CURRENT_SOURCE_DIR}/lang" PASS "hud action: all checks passed")
 
     piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap prompt: all checks passed")

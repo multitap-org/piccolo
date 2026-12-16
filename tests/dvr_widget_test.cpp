@@ -342,7 +342,7 @@ static void test_names(LibretroHost* host, const Localization* strings)
           "names: by touch, arrows and steps without keys");
     for (uint32_t i = 0; i < DVR_VIEW_HOLDS; i++)
     {
-        check(std::strcmp(view->legend_holds[i].key, "Hold") == 0 && view->legend_holds[i].hold, "names: by touch, Hold alone");
+        check(view->legend_holds[i].key[0] == '\0' && view->legend_holds[i].hold, "names: by touch, no key: the label and its ring");
     }
     dvr_widget_prepare(widget, &rewind, strings, true, true, 1010);
     check(!view->touch && !view->legend_touch, "names: a gamepad drives, keys on a touch screen too");

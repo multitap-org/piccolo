@@ -52,7 +52,7 @@
 //
 //   +--------------------------------+
 //   | <NAME> WANTS TO PAIR           |
-//   | HOLD [START] TO ACCEPT         |
+//   | [START]o ACCEPT                |
 //   +--------------------------------+
 //
 // START held (as HOLD START TO REMAP's) opens the window on it, and the game
@@ -222,5 +222,5 @@ void pair_window_expire(PairWindow* window, Pairing* pairing, NetShareLink* link
 bool pair_window_hold_accept(PairWindow* window, Pairing* pairing, bool in_game, bool held, uint64_t now_ms);
 // Its notification cards: the request in the game (`in_game`), and the
 // notice (PAIRING TIMED OUT, a refusal, ...) for a few seconds.
-void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const Localization* strings, bool in_game,
+void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const Localization* strings, bool in_game, bool touch,
                          HudStack* stack, uint64_t now_ms);

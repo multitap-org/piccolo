@@ -330,10 +330,6 @@ msgctxt "continue_why_newer_save"
 msgid "IN-GAME SAVE DATA IS NEWER THAN THIS RESUME POINT. RESUMING WILL USUALLY OVERWRITE THE IN-GAME SAVE."
 msgstr "LA PARTIDA DEL JUEGO ES MÁS NUEVA QUE ESTE PUNTO. CONTINUAR SUELE SOBRESCRIBIRLA."
 
-msgctxt "continue_hold_to_resume"
-msgid "HOLD TO RESUME."
-msgstr "MANTÉN PARA CONTINUAR."
-
 msgctxt "picker_title"
 msgid "LOAD GAME"
 msgstr "CARGAR JUEGO"
@@ -2711,8 +2707,8 @@ msgid "LIGHTGUN"
 msgstr "PISTOLA"
 
 msgctxt "remap_back_help"
-msgid "Back to the ports. The remap is kept, and HOLD START TO REMAP won't ask about it again."
-msgstr "Vuelve a los puertos. El remapeo se guarda, y HOLD START TO REMAP no vuelve a preguntar por él."
+msgid "Back to the ports. The remap is kept, and the REMAP card won't ask about it again."
+msgstr "Vuelve a los puertos. El remapeo se guarda, y la tarjeta de REMAPEAR no vuelve a preguntar por él."
 
 msgctxt "remap_cursor"
 msgid "MOUSE / POINTER / LIGHTGUN"
@@ -4918,8 +4914,8 @@ msgid "CURRENT ▼"
 msgstr "ACTUAL ▼"
 
 msgctxt "dvr_hint_play"
-msgid "DIRECTION · HOLD 2X"
-msgstr "DIRECCIÓN · MANTÉN 2X"
+msgid "DIRECTION · 2X"
+msgstr "DIRECCIÓN · 2X"
 
 msgctxt "dvr_hint_snapshot"
 msgid "SNAPSHOT"
@@ -4973,10 +4969,6 @@ msgctxt "dvr_legend"
 msgid "Legend"
 msgstr "Leyenda"
 
-msgctxt "dvr_legend_hold"
-msgid "Hold"
-msgstr "Mantén"
-
 msgctxt "dvr_legend_direction"
 msgid "Direction"
 msgstr "Dirección"
@@ -5013,13 +5005,25 @@ msgctxt "remap_card_port"
 msgid "PORT %u"
 msgstr "PUERTO %u"
 
-msgctxt "remap_card_hold"
-msgid "HOLD"
-msgstr "MANTÉN"
+msgctxt "remap_card_title"
+msgid "NEW: %s"
+msgstr "NUEVO: %s"
 
-msgctxt "remap_card_to_remap"
-msgid "TO REMAP"
-msgstr "PARA REMAPEAR"
+msgctxt "hud_action_accept"
+msgid "ACCEPT"
+msgstr "ACEPTAR"
+
+msgctxt "hud_action_remap"
+msgid "REMAP"
+msgstr "REMAPEAR"
+
+msgctxt "hud_touch_accept"
+msgid "TAP AND HOLD HERE TO ACCEPT"
+msgstr "MANTÉN AQUÍ PARA ACEPTAR"
+
+msgctxt "hud_touch_remap"
+msgid "TAP AND HOLD HERE TO REMAP"
+msgstr "MANTÉN AQUÍ PARA REMAPEAR"
 
 
 msgctxt "remapper_title"
@@ -5508,14 +5512,6 @@ msgctxt "link_card_title"
 msgid "REQUESTING LINK CABLE"
 msgstr "PIDE CABLE LINK"
 
-msgctxt "link_card_accept"
-msgid "TO ACCEPT"
-msgstr "PARA ACEPTAR"
-
-msgctxt "link_hold_to_stop"
-msgid "HOLD TO STOP"
-msgstr "MANTÉN PARA PARAR"
-
 msgctxt "link_stopped"
 msgid "STOPPED"
 msgstr "DETENIDA"
@@ -5759,10 +5755,6 @@ msgstr "CÓDIGO NUEVO"
 msgctxt "pair_cancel"
 msgid "CANCEL"
 msgstr "CANCELAR"
-
-msgctxt "pair_card_accept"
-msgid "TO ACCEPT"
-msgstr "PARA ACEPTAR"
 
 msgctxt "net_pair_timed_out"
 msgid "PAIRING TIMED OUT"
@@ -6434,16 +6426,16 @@ msgid "PRESS %s TO PLAY"
 msgstr "PULSA %s PARA JUGAR"
 
 msgctxt "guide_resume_both"
-msgid "PRESS %s OR HOLD %s TO RESUME"
-msgstr "PULSA %s O MANTÉN %s PARA CONTINUAR"
+msgid "PRESS %s OR %s %s TO RESUME"
+msgstr "PULSA %s O %s %s PARA CONTINUAR"
 
 msgctxt "guide_resume"
 msgid "PRESS %s TO RESUME"
 msgstr "PULSA %s PARA CONTINUAR"
 
 msgctxt "guide_resume_hold"
-msgid "HOLD %s TO RESUME"
-msgstr "MANTÉN %s PARA CONTINUAR"
+msgid "%s %s TO RESUME"
+msgstr "%s %s PARA CONTINUAR"
 
 msgctxt "picker_browse_archive"
 msgid "BROWSE ARCHIVE"

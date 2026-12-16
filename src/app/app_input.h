@@ -90,6 +90,7 @@ struct AppInputState
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
     RotateWidget rotate_widget;        // ROTATE during play on the phone UI, a few seconds after a turn (rotate_widget.h)
     RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
+    uint32_t    hud_finger = 0;        // the HUD card a finger or the mouse holds this frame (hud_action.h's press ids; 0: none)
     // The remapper widget (remapper.h): its flow, and the CONTROLS instance its
     // EDIT MAPPING and creators run on (open on that controller's remap), with
     // its own SET and macro recorder.
@@ -120,3 +121,7 @@ void app_input_driver_key_name(const App* app, InputAction action, char* out, si
 
 // Events
 void app_handle_events(App* app);
+
+// The HUD cards' action lines say what a finger does (TAP AND HOLD HERE...)
+// rather than a button: a touch screen, and no pad or keyboard drives the menus.
+bool app_hud_touch(const App* app);

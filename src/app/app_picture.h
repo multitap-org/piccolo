@@ -47,6 +47,7 @@ struct AppPicture
     bool      snow_sleigh_day = false;
     uint64_t  snow_date_checked_ms = 0;
     HudStack    hud;                   // what the HUD widgets show this frame (retroui's hud_view)
+    HudArea     hud_area;              // where it was drawn (a finger on a card: hud_view_finger_hold)
     StateWidget state_icons;           // PAUSED, REWINDING, PLAY, FAST FORWARD in the top right (state_widget.h)
     LevelWidget levels;                // VOLUME and ZOOM as they change (level_widget.h)
     bool        levels_game = false;   // a game ran last frame: when that changes the levels aren't the player's

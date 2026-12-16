@@ -18,6 +18,7 @@
 #include "input_window.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "retro_ui_controls.h"
 #include "settings.h"
 #include "ui_toolkit.h"
@@ -1181,8 +1182,11 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     }
     else
     {
+        // DIRECTION · 2X o: held, it plays at 2x (the hold's ring, no "HOLD" word).
+        std::snprintf(widget->play_hint, sizeof(widget->play_hint), "%s %s", piccolo_text(strings, Str::dvr_hint_play),
+                      PIXEL_FONT_UTF8_HOLD_RING);
         add_hint(view, 0, {.key = "\xE2\x97\x80\xE2\x96\xB6",   // ◀▶
-                           .label = piccolo_text(strings, scrub ? Str::dvr_hint_play : Str::dvr_hint_snapshot)});
+                           .label = scrub ? widget->play_hint : piccolo_text(strings, Str::dvr_hint_snapshot)});
         if (scrub)   // (in SNAPSHOTS L / R do what LEFT / RIGHT do)
         {
             add_hint(view, 0, {.key = named(widget->key_pages, "L R"), .label = jump_label});
@@ -1234,17 +1238,16 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
             add_move(view, {.label = switch_label, .action = DvrViewAction::switch_timeline});
         }
     }
-    const char* hold_word = piccolo_text(strings, Str::dvr_legend_hold);
-    const char* watch_touch = is_moving ? "" : hold_word;   // PAUSE is pressed
-    view->legend_holds[0] = {.key = by_buttons ? widget->watch_key : watch_touch,
+    // By touch no key: the label and its hold ring (no "Hold" word; Andrés, 2026-12-16).
+    view->legend_holds[0] = {.key = by_buttons ? widget->watch_key : "",
                              .face = by_buttons ? widget->face_watch : DvrViewFace::none,
                              .label = watch_words, .hold = !is_moving && !pad_plays,
                              .fill = watch_fill, .action = watch_action};
-    view->legend_holds[1] = {.key = by_buttons ? widget->fork_key : hold_word,
+    view->legend_holds[1] = {.key = by_buttons ? widget->fork_key : "",
                              .face = by_buttons ? widget->face_accept : DvrViewFace::none,
                              .label = piccolo_text(strings, Str::dvr_fork_here),
                              .hold = true, .fill = view->fork_fill, .action = DvrViewAction::fork_here};
-    view->legend_holds[2] = {.key = by_buttons ? widget->resume_key : hold_word,
+    view->legend_holds[2] = {.key = by_buttons ? widget->resume_key : "",
                              .face = by_buttons ? widget->face_back : DvrViewFace::none,
                              .label = piccolo_text(strings, Str::dvr_resume_game), .hold = true,
                              .fill = view->resume_fill, .action = DvrViewAction::resume_game};

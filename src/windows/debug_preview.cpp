@@ -1184,11 +1184,10 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
         dvr->legend_moves[4].label = piccolo_text(strings, Str::dvr_to_previous);
         dvr->legend_moves[4].action = DvrViewAction::switch_timeline;
         dvr->legend_move_count = 5;
-        const char* hold_word = piccolo_text(strings, Str::dvr_legend_hold);
-        dvr->legend_holds[0] = {.key = hold_word, .label = piccolo_text(strings, Str::dvr_watch), .hold = true, .action = DvrViewAction::watch};
-        dvr->legend_holds[1] = {.key = hold_word, .label = piccolo_text(strings, Str::dvr_fork_here), .hold = true,
+        dvr->legend_holds[0] = {.key = "", .label = piccolo_text(strings, Str::dvr_watch), .hold = true, .action = DvrViewAction::watch};
+        dvr->legend_holds[1] = {.key = "", .label = piccolo_text(strings, Str::dvr_fork_here), .hold = true,
                                 .fill = dvr->fork_fill, .action = DvrViewAction::fork_here};
-        dvr->legend_holds[2] = {.key = hold_word, .label = piccolo_text(strings, Str::dvr_resume_game), .hold = true,
+        dvr->legend_holds[2] = {.key = "", .label = piccolo_text(strings, Str::dvr_resume_game), .hold = true,
                                 .action = DvrViewAction::resume_game};
     }
     if (is_phone(previews->shown))
@@ -1214,9 +1213,8 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
             card->reason = start ? piccolo_text(strings, Str::continue_why_off) : "";
             if (newer)
             {
-                std::snprintf(view->phone_reason, sizeof(view->phone_reason), "%s %s",
-                              piccolo_text(strings, Str::continue_why_newer_save),
-                              piccolo_text(strings, Str::continue_hold_to_resume));
+                std::snprintf(view->phone_reason, sizeof(view->phone_reason), "%s",
+                              piccolo_text(strings, Str::continue_why_newer_save));   // (RESUME's ring says it's held)
                 card->reason = view->phone_reason;
             }
             card->first_hold_seconds = newer ? static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f : 0.0f;
@@ -1317,7 +1315,7 @@ void debug_preview_add_hud(const DebugPreviews* previews, const Localization* st
                            uint64_t now_ms)
 {
     guest_window_add_hud(&previews->card_guest, strings, stack, now_ms);
-    pair_window_add_hud(&previews->card_pair, &previews->card_pairing, strings, true, stack, now_ms);
+    pair_window_add_hud(&previews->card_pair, &previews->card_pairing, strings, true, false, stack, now_ms);
 }
 
 // ---------------------------------------------------------------------------

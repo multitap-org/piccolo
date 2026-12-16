@@ -257,17 +257,21 @@ static void draw_play(const ButtonGuideBarState* state, float left, float right,
     bool keyboard = state->play_keyboard[0] != '\0';
     bool gamepad = state->play_gamepad[0] != '\0';
     bool fits = false;
-    // RESUME: the keyboard's key is pressed, the gamepad's back held (as the line's GAME).
+    // RESUME: the keyboard's key is pressed, the gamepad's back held (as the line's GAME): "B o", its
+    // hold ring after it, filling while held (no "HOLD" word; Andrés, 2026-12-16). Formats without
+    // the ring's %s leave it out.
+    char ring[4] = {};
+    pixel_font_imgui_hold_ring(state->held, ring);
     Str both = state->resume ? Str::guide_resume_both : Str::guide_play_both;
     if (keyboard && gamepad)
     {
-        std::snprintf(text, sizeof(text), piccolo_text(state->strings, both), state->play_keyboard, state->play_gamepad);
+        std::snprintf(text, sizeof(text), piccolo_text(state->strings, both), state->play_keyboard, state->play_gamepad, ring);
         fits = text_width(text, block) + 2.0f * SIDE_GAP <= right - left;
     }
     if (!fits && state->resume)
     {
         std::snprintf(text, sizeof(text), piccolo_text(state->strings, gamepad ? Str::guide_resume_hold : Str::guide_resume),
-                      gamepad ? state->play_gamepad : state->play_keyboard);
+                      gamepad ? state->play_gamepad : state->play_keyboard, ring);
     }
     else if (!fits)
     {

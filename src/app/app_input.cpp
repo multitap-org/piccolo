@@ -19,6 +19,8 @@
 #include "debug_preview.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
+#include "hud_action.h"
+#include "hud_view.h"
 #include "input_devices.h"
 #include "libretro_input.h"
 #include "net_access.h"
@@ -1257,6 +1259,17 @@ void app_update_input(App* app)
     OnscreenPadShow show = static_cast<OnscreenPadShow>(piccolo_settings_touch_pad(&app->settings));
     // The browser's page pad (web_pad.h) takes its place while it shows.
     bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !web_pad_active();
+    // A finger or the mouse held on a HUD card with an action holds it as its
+    // button would (hud_action.h), in GAME; the card takes that finger before the pad.
+    app->input_state.hud_finger = 0;
+    if (ui_top(&app->ui) == UiLayer::none)
+    {
+        float block = static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);
+        app->input_state.hud_finger = hud_view_finger_hold(&app->picture.hud, &app->picture.hud_area,
+                                                           &app->input_state.onscreen_pad.fingers, block);
+    }
+    uint32_t remap_finger = app->input_state.hud_finger - HUD_PRESS_REMAP;
+    app->input_state.remap_prompt.finger_card = app->input_state.hud_finger >= HUD_PRESS_REMAP ? static_cast<int32_t>(remap_finger) : -1;
     onscreen_pad_update(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->input, onscreen_on, show,
                         app->ui_derived.overlay_active);
     // MAP CONTROLLER holds one controller: the others drive its buttons.
@@ -1406,12 +1419,14 @@ void app_update_input(App* app)
     }
     // A pairing request's card (in GAME): START held opens its window (the
     // game pauses then, as for a request that opens it by itself).
-    if (pair_window_hold_accept(&app->share.pair_window, &app->share.pairing, pair_request_in_game(app), pair_accept_held(app), SDL_GetTicks()))
+    if (pair_window_hold_accept(&app->share.pair_window, &app->share.pairing, pair_request_in_game(app),
+                                pair_accept_held(app) || app->input_state.hud_finger == HUD_PRESS_PAIR, SDL_GetTicks()))
     {
         SDL_Log("Network: pairing request accepted from the game: its window opens");
     }
     // The debug window's fake request card: the same hold, nothing accepted.
-    debug_preview_hold_request(&app->debug.debug_previews, game_has_keyboard(app), pair_accept_held(app), SDL_GetTicks());
+    debug_preview_hold_request(&app->debug.debug_previews, game_has_keyboard(app),
+                               pair_accept_held(app) || app->input_state.hud_finger == HUD_PRESS_PAIR, SDL_GetTicks());
     update_port_pings(app);
     // The DVR reads its buttons itself (before the hotkeys: the one that
     // opens it doesn't act in it the same frame).
@@ -1470,6 +1485,12 @@ void app_update_input(App* app)
 }
 
 // --- Events -----------------------------------------------------------------
+
+bool app_hud_touch(const App* app)
+{
+    ButtonGuideDriver driver = app->input_state.button_guide.driver;
+    return app->input_state.onscreen_pad.touch_screen && driver != ButtonGuideDriver::gamepad && driver != ButtonGuideDriver::keyboard;
+}
 
 void app_handle_events(App* app)
 {

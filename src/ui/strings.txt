@@ -52,7 +52,7 @@ about_title = ABOUT
 about_version = VERSION
 about_line = A SMALL LIBRETRO FRONTEND FOR PLAYING GAMES, PART OF THE MULTITAP PROJECT.
 second_no_time_travel = DISABLED WITH CORE LINKING
-# The link cable's consoles (PORT MANAGER's console cards, the LINK CABLE widget, the HOLD START card)
+# The link cable's consoles (PORT MANAGER's console cards, the LINK CABLE widget, the link request card)
 ports_start = START
 ports_stop = STOP
 link_cable_title = LINK CABLE
@@ -80,8 +80,6 @@ link_cable_cancel = CANCEL
 link_cable_cancel_help = NOTHING STARTS.
 link_cable_cancel_help_asked = NOTHING STARTS, AND THE GAME DOESN'T ASK AGAIN UNTIL ANOTHER GAME RUNS.
 link_card_title = REQUESTING LINK CABLE
-link_card_accept = TO ACCEPT
-link_hold_to_stop = HOLD TO STOP
 link_stopped = STOPPED
 link_failed_core_copy = COULD NOT START: THE CORE COULDN'T BE COPIED (IS THE DISK FULL?)
 link_failed_no_console = COULD NOT START: THE CABLE HAS NO CONSOLE LEFT (RESTART PICCOLO)
@@ -146,7 +144,6 @@ continue_why_off = SAVE STATE ON EXIT IS OFF: THE GAME STARTS FROM THE BEGINNING
 continue_why_missing = ITS AUTOMATIC STATE IS GONE: THE GAME STARTS FROM THE BEGINNING.
 continue_why_no_record = NO SAVED STATE: THE GAME STARTS FROM THE BEGINNING.
 continue_why_newer_save = IN-GAME SAVE DATA IS NEWER THAN THIS RESUME POINT. RESUMING WILL USUALLY OVERWRITE THE IN-GAME SAVE.
-continue_hold_to_resume = HOLD TO RESUME.
 
 # LOAD GAME window
 picker_title = LOAD GAME
@@ -960,7 +957,7 @@ input_action_gun_select = LIGHTGUN SELECT
 remap_mapping = MAPPING
 remap_mouse = MOUSE
 remap_lightgun = LIGHTGUN
-remap_back_help = Back to the ports. The remap is kept, and HOLD START TO REMAP won't ask about it again.
+remap_back_help = Back to the ports. The remap is kept, and the REMAP card won't ask about it again.
 remap_cursor = MOUSE / POINTER / LIGHTGUN
 remap_cursor_help = The port's cursor: whatever the core asks for (a mouse, a touch pointer or a lightgun) comes from it. A mouse moves it; these move it with a stick and press its buttons. The lightgun's other buttons are the RetroPad's (A, B, Y, START, SELECT, D-PAD).
 remap_turbo = TURBO
@@ -1510,7 +1507,7 @@ dvr_current = CURRENT
 dvr_previous = PREVIOUS
 dvr_tag_previous = PREVIOUS ▲
 dvr_tag_current = CURRENT ▼
-dvr_hint_play = DIRECTION · HOLD 2X
+dvr_hint_play = DIRECTION · 2X
 dvr_hint_snapshot = SNAPSHOT
 dvr_hint_jump = ±5 S
 dvr_fork_here = FORK FROM HERE
@@ -1524,7 +1521,6 @@ dvr_replace_title = PREVIOUS WILL BE LOST
 dvr_replace_text = What comes after this moment becomes PREVIOUS. The PREVIOUS there is now will be lost.
 dvr_replace_no = CANCEL
 dvr_legend = Legend
-dvr_legend_hold = Hold
 dvr_legend_direction = Direction
 dvr_legend_speed = 2x speed
 dvr_jump_back = -5 S
@@ -1551,8 +1547,12 @@ level_volume = VOLUME
 level_mute = MUTE
 level_zoom = ZOOM
 remap_card_port = PORT %u
-remap_card_hold = HOLD
-remap_card_to_remap = TO REMAP
+remap_card_title = NEW: %s
+# A HUD card's action line (hud_action.h): [KEY]o ACCEPT; on touch the words and the ring
+hud_action_accept = ACCEPT
+hud_action_remap = REMAP
+hud_touch_accept = TAP AND HOLD HERE TO ACCEPT
+hud_touch_remap = TAP AND HOLD HERE TO REMAP
 remapper_title = REMAP
 remapper_heading = INPUT REMAPPING - %s
 remapper_heading_creator = %s - %s
@@ -1639,7 +1639,6 @@ pair_done_button = DONE
 pair_cancel = CANCEL
 pair_new_code = NEW CODE
 pair_close = CLOSE
-pair_card_accept = TO ACCEPT
 net_pair_timed_out = PAIRING TIMED OUT
 net_pair_failed = PAIRING FAILED
 net_pair_remove_first = REMOVE THIS DEVICE ON IT FIRST
@@ -1734,9 +1733,9 @@ guide_map_note = HOLD EACH BUTTON UNTIL THE RING CLOSES
 guide_play_both = PRESS %s OR %s TO PLAY
 guide_play = PRESS %s TO PLAY
 # A game under the menu bar: the keyboard's menu key, the gamepad's back held.
-guide_resume_both = PRESS %s OR HOLD %s TO RESUME
+guide_resume_both = PRESS %s OR %s %s TO RESUME
 guide_resume = PRESS %s TO RESUME
-guide_resume_hold = HOLD %s TO RESUME
+guide_resume_hold = %s %s TO RESUME
 
 # Full screen modals, MAP CONTROLLER and LOAD GAME on phones and consoles
 picker_browse_archive = BROWSE ARCHIVE

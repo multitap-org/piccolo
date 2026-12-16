@@ -176,6 +176,8 @@ struct DvrWidget
     char     hud[96] = {};
     uint64_t hud_since_ms = 0;
 
+    char     play_hint[64] = {};   // the strip's "DIRECTION · 2X" and its hold ring (dvr_widget_prepare)
+
     // The phone's strip held by a finger (dvr_view_draw_phone): CONTINUOUS moves
     // faster the further it is from where it went down; SNAPSHOTS moves a
     // snapshot per picture it slides.
