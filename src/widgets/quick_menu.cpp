@@ -728,7 +728,9 @@ static float draw_options(const TouchUi* ui, QuickMenu* menu, CoreOptionsUi* opt
     return y;
 }
 
-// CONTROLS: each port's core device (the ports whose core offers more than one).
+// CONTROLS: each port's core device, a choice where the core offers more
+// than one, else greyed (nothing to choose, but what's plugged in shows);
+// then PORT MANAGER, as GAME's (Andrés, 2026-12-16).
 static float draw_controls(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* quick, SidePanelFrame* frame, float x,
                            float width, float y, QuickMenuAction* action)
 {
@@ -761,20 +763,47 @@ static float draw_controls(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     bool first = true;
     for (uint32_t p = 0; p < ports; p++)
     {
-        if (host->input_info.ports[p].count < 2)
-        {
-            continue;   // nothing to choose
-        }
         char* label = quick_frame_text(menu);
         std::snprintf(label, QUICK_MENU_TEXT_MAX, "%s %u", piccolo_text(strings, Str::quick_menu_device), p + 1);
         const char* current = libretro_input_controller_name(&host->input_info, p, host->port_devices[p]);
-        y = choice_row(ui, menu, frame, QuickMenuPicker::device, p, label, current != nullptr ? current : "?",
-                       piccolo_text(strings, Str::quick_menu_device_help), first, x, width, y);
+        if (host->input_info.ports[p].count >= 2)
+        {
+            y = choice_row(ui, menu, frame, QuickMenuPicker::device, p, label, current != nullptr ? current : "?",
+                           piccolo_text(strings, Str::quick_menu_device_help), first, x, width, y);
+        }
+        else
+        {
+            char id[24];
+            std::snprintf(id, sizeof(id), "##device%u", p);
+            SidePanelItem entry;   // as a choice row, greyed: it takes the focus, its help says why
+            entry.label = label;
+            entry.value = current != nullptr ? current : "?";
+            entry.help = piccolo_text(strings, Str::quick_menu_device_only);
+            entry.enabled = false;
+            entry.focus_now = first && menu->back_to == QuickMenuPicker::none && menu->sub_from == QuickMenuSub::none;
+            side_panel_item(ui, &menu->panel, frame, id, x, y, width, SIDE_PANEL_VALUE_ROW, &entry);
+            y += SIDE_PANEL_VALUE_ROW + SIDE_PANEL_GAP;
+        }
         first = false;
     }
     if (first)
     {
         y = note(ui, piccolo_text(strings, Str::quick_menu_controls_none), x, width, y);
+    }
+    if (quick->ports)
+    {
+        // Under a line, as GAME's widgets.
+        touch_ui_rect(ui, x, y, width, 1.0f, ui->palette.panel_light);
+        y += 1.0f + SIDE_PANEL_GAP;
+        SidePanelItem manager;
+        manager.label = piccolo_text(strings, Str::ports_title);
+        manager.help = piccolo_text(strings, Str::quick_menu_port_manager_help);
+        manager.focus_now = first;
+        if (quick_item(ui, menu, frame, "##controls_port_manager", x, y, width, &manager))
+        {
+            action->press = QuickMenuPress::port_manager;
+        }
+        y += SIDE_PANEL_ROW + SIDE_PANEL_GAP;
     }
     return y;
 }

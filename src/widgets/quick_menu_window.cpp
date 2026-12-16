@@ -46,11 +46,11 @@
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_ui.h"
+#include "side_panel.h"   // the panel's measures (pair_fits)
 #include "ui_toolkit.h"
 
-// The window, in retro pixels (no bigger than the screen).
+// The window's width, in retro pixels (no wider than the screen); its height is GAME's.
 constexpr float WINDOW_WIDTH = 460.0f;
-constexpr float WINDOW_HEIGHT = 290.0f;
 constexpr uint32_t SLOT_UNREADABLE_FACE = 0xFF5A2424u;   // an unreadable slot's number (as the panel's)
 constexpr float HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
 
@@ -62,11 +62,15 @@ static void help(const char* name, const char* text)
     retro_ui_item_help(name, text);
 }
 
-// A button across `width` (0: as wide as its label), greyed when not `enabled`.
+// Every action is an item, as the panel's (Andrés, 2026-12-16: the panel "se
+// ve mucho mejor"): its label at the left, as tall and as far apart as the
+// panel's (retro_ui_begin_items around each section).
+
+// An item across `width` (0: the rest of the line), greyed when not `enabled`.
 static bool button(const char* label, const char* help_text, bool enabled, float width)
 {
     retro_ui_begin_disabled(!enabled);
-    bool pressed = retro_ui_button_sized(label, width, 0.0f);
+    bool pressed = retro_ui_item_button(label, width, false);
     retro_ui_end_disabled();
     if (enabled)
     {
@@ -87,7 +91,7 @@ static bool hold_button(QuickMenu* menu, QuickMenuHold which, const char* label,
     retro_ui_hold_label(label, menu->holds[static_cast<uint32_t>(which)], shown, sizeof(shown));
     char id[QUICK_MENU_TEXT_MAX + 16];
     std::snprintf(id, sizeof(id), "%s###hold%u", shown, static_cast<uint32_t>(which));   // (the id stays while the ring turns)
-    retro_ui_button_sized(id, width, 0.0f);
+    retro_ui_item_button(id, width, false);
     help(label, help_text);
     bool done = false;
     menu->holds[static_cast<uint32_t>(which)] = retro_ui_item_hold(HOLD_SECONDS, &done);
@@ -110,30 +114,72 @@ static void row_label(const char* label, const char* help_text, float label_widt
 
 // --- GAME -------------------------------------------------------------------
 
+// Two items share a row when both labels fit in half of it with the inset at
+// either side (the panel's rule, quick_pair_fits); else they stack.
+static bool pair_fits(const char* first, const char* second, float half)
+{
+    float block = retro_ui_item_height() / SIDE_PANEL_ROW;   // a retro pixel
+    float widest = retro_ui_text_width(first);
+    float other = retro_ui_text_width(second);
+    widest = other > widest ? other : widest;
+    return widest + 2.0f * SIDE_PANEL_TEXT_INSET * block <= half;
+}
+
+// HARD RESET's label as shown, with its ring (what must fit).
+static void hard_reset_shown(const Localization* strings, char* out, size_t out_size)
+{
+    retro_ui_hold_label(piccolo_text(strings, Str::quick_menu_hard_reset), 0.0f, out, out_size);
+}
+
+// GAME's height for a section `width` across: its items (`step`: one with the
+// gap under it) and its line (`line`). The window is as tall as it, so no
+// room is left empty under it.
+static float game_height(const QuickMenuState* state, float width, float step, float line)
+{
+    const Localization* strings = state->strings;
+    float half = std::floor((width - step + retro_ui_item_height()) * 0.5f);   // (step - height: the gap)
+    char hard[QUICK_MENU_TEXT_MAX];
+    hard_reset_shown(strings, hard, sizeof(hard));
+    uint32_t rows = 4;   // RESUME, SCREENSHOT, CLOSE GAME, GAME DVR
+    rows += pair_fits(piccolo_text(strings, Str::quick_menu_reset), hard, half) ? 1u : 2u;
+    if (QUICK_MENU_QUICK_SLOTS_ON_LIST)
+    {
+        rows += pair_fits(piccolo_text(strings, Str::quick_menu_quick_save), piccolo_text(strings, Str::quick_menu_quick_load),
+                          half) ? 1u : 2u;
+    }
+    rows += state->ports ? 1u : 0u;
+    rows += state->views ? 1u : 0u;
+    return static_cast<float>(rows) * step + line;
+}
+
 static void draw_game(QuickMenu* menu, const QuickMenuState* state, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
     float width = retro_ui_width_left();
-    if (retro_ui_primary_button_sized(piccolo_text(strings, Str::quick_menu_resume), width, 0.0f))
+    float half = half_width();
+    if (retro_ui_item_button(piccolo_text(strings, Str::quick_menu_resume), width, true))
     {
         action->press = QuickMenuPress::resume;
     }
     help(piccolo_text(strings, Str::quick_menu_resume), piccolo_text(strings, Str::quick_menu_resume_help));
     if (QUICK_MENU_QUICK_SLOTS_ON_LIST)
     {
-        float half = half_width();
-        if (button(piccolo_text(strings, Str::quick_menu_quick_save), piccolo_text(strings, Str::quick_menu_quick_save_help),
-                   true, half))
+        const char* save = piccolo_text(strings, Str::quick_menu_quick_save);
+        const char* load = piccolo_text(strings, Str::quick_menu_quick_load);
+        bool beside = pair_fits(save, load, half);
+        if (button(save, piccolo_text(strings, Str::quick_menu_quick_save_help), true, beside ? half : width))
         {
             action->press = QuickMenuPress::quick_save;
         }
-        retro_ui_same_line();
+        if (beside)
+        {
+            retro_ui_same_line();
+        }
         bool can_load = menu->slots[QUICK_SLOT].used;
         Str load_help = can_load                             ? Str::quick_menu_quick_load_help
                         : menu->slots[QUICK_SLOT].unreadable ? Str::quick_menu_load_unreadable
                                                              : Str::quick_menu_quick_load_empty;
-        if (button(piccolo_text(strings, Str::quick_menu_quick_load), piccolo_text(strings, load_help), can_load,
-                   retro_ui_width_left()))
+        if (button(load, piccolo_text(strings, load_help), can_load, 0.0f))
         {
             action->press = QuickMenuPress::quick_load;
         }
@@ -143,25 +189,30 @@ static void draw_game(QuickMenu* menu, const QuickMenuState* state, QuickMenuAct
     {
         action->press = QuickMenuPress::screenshot;
     }
-    float half = half_width();
-    if (button(piccolo_text(strings, Str::quick_menu_reset), piccolo_text(strings, Str::quick_menu_reset_help), true, half))
+    const char* reset = piccolo_text(strings, Str::quick_menu_reset);
+    char hard[QUICK_MENU_TEXT_MAX];
+    hard_reset_shown(strings, hard, sizeof(hard));
+    bool beside = pair_fits(reset, hard, half);
+    if (button(reset, piccolo_text(strings, Str::quick_menu_reset_help), true, beside ? half : width))
     {
         action->press = QuickMenuPress::soft_reset;
     }
-    retro_ui_same_line();
+    if (beside)
+    {
+        retro_ui_same_line();
+    }
     if (hold_button(menu, QuickMenuHold::hard_reset, piccolo_text(strings, Str::quick_menu_hard_reset),
                     piccolo_text(strings, Str::quick_menu_hard_reset_help), retro_ui_width_left()))
     {
         action->press = QuickMenuPress::hard_reset;
     }
-    retro_ui_spacing();
     if (hold_button(menu, QuickMenuHold::close_game, piccolo_text(strings, Str::quick_menu_close_game),
                     piccolo_text(strings, Str::quick_menu_close_game_help), width))
     {
         action->press = QuickMenuPress::close_game;
     }
-    // The in-game widgets (the panel's): each opens over QUICK MENU, as its hotkey.
-    retro_ui_separator();
+    // The in-game widgets, under the panel's line: each opens over QUICK MENU, as its hotkey.
+    retro_ui_item_separator();
     if (state->ports &&
         button(piccolo_text(strings, Str::ports_title), piccolo_text(strings, Str::quick_menu_port_manager_help), true, width))
     {
@@ -250,14 +301,13 @@ static void draw_states(QuickMenu* menu, const QuickMenuState* state, float bloc
     const Localization* strings = state->strings;
     float width = retro_ui_width_left();
     // The picture takes the height the rest leaves (the numbers and two rows of buttons).
-    float rest = 3.0f * retro_ui_line_step() + retro_ui_line_step();
+    float rest = 4.0f * retro_ui_item_step();
     float room = retro_ui_height_left() - rest;
     float least = 40.0f * block;
     draw_picture(menu, state, width, room > least ? room : least);
 
     float gap = retro_ui_item_spacing();
-    float slot_width = std::floor((width - gap * static_cast<float>(QUICK_MENU_SLOT_LAST - QUICK_MENU_SLOT_FIRST)) /
-                                  static_cast<float>(QUICK_MENU_SLOT_LAST - QUICK_MENU_SLOT_FIRST + 1));
+    const float slot_count = static_cast<float>(QUICK_MENU_SLOT_LAST - QUICK_MENU_SLOT_FIRST + 1);
     const char* slot_help = piccolo_text(strings, Str::quick_menu_slot_help);
     for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
@@ -266,9 +316,14 @@ static void draw_states(QuickMenu* menu, const QuickMenuState* state, float bloc
             retro_ui_same_line();
         }
         const StateSlotInfo* info = &menu->slots[slot];
+        // Whole pixels, the leftover ones spread over the row (the panel's rule):
+        // the last one ends where SAVE / LOAD's row ends.
+        float index = static_cast<float>(slot - QUICK_MENU_SLOT_FIRST);
+        float left = std::floor(index * (width + gap) / slot_count);
+        float right = std::floor((index + 1.0f) * (width + gap) / slot_count) - gap;
         RetroUiTile tile = {};
-        tile.width = slot_width;
-        tile.height = retro_ui_line_height();
+        tile.width = right - left;
+        tile.height = retro_ui_item_height();
         tile.chosen = slot == menu->slot;
         tile.edge = block;
         tile.focus = focus && slot == menu->slot;
@@ -335,17 +390,19 @@ static void draw_pairing(const QuickMenuState* state, QuickMenuAction* action)
     const Localization* strings = state->strings;
     retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_pairing_help), 0.0f);
     // The two ways to pair, then the devices already paired (the panel's order).
-    RetroUiRowButton pairing[2];
-    pairing[0].id = "pair_code";
-    pairing[0].label = piccolo_text(strings, Str::pair_mode_code);
-    pairing[1].id = "pair_device";
-    pairing[1].label = piccolo_text(strings, Str::pair_mode_device);
-    int32_t pressed = retro_ui_equal_buttons(pairing, 2, retro_ui_width_left());
-    if (pressed == 0)
+    const char* code = piccolo_text(strings, Str::pair_mode_code);
+    const char* by_device = piccolo_text(strings, Str::pair_mode_device);
+    float half = half_width();
+    bool beside = pair_fits(code, by_device, half);
+    if (retro_ui_item_button(code, beside ? half : 0.0f, false))
     {
         action->press = QuickMenuPress::pair_code;
     }
-    else if (pressed == 1)
+    if (beside)
+    {
+        retro_ui_same_line();
+    }
+    if (retro_ui_item_button(by_device, 0.0f, false))
     {
         action->press = QuickMenuPress::pair_device;
     }
@@ -398,7 +455,9 @@ static void draw_remote(QuickMenu* menu, const QuickMenuState* state, bool selec
 
 // --- CONTROLS ---------------------------------------------------------------
 
-// Each port's core device (the ports whose core offers more than one).
+// Each port's core device: a choice where the core offers more than one,
+// else greyed (there's nothing to choose, but what's plugged in shows);
+// then PORT MANAGER, as GAME's (the panel's rule, Andrés, 2026-12-16).
 static void draw_controls(const QuickMenuState* quick, float label_width, QuickMenuAction* action)
 {
     const Localization* strings = quick->strings;
@@ -406,18 +465,15 @@ static void draw_controls(const QuickMenuState* quick, float label_width, QuickM
     const LibretroHost* host = state != nullptr && state->game_loaded ? state->host : nullptr;
     uint32_t ports = host != nullptr ? state->ports : 0;
     ports = host != nullptr && ports > host->input_info.port_count ? host->input_info.port_count : ports;
-    bool any = false;
     for (uint32_t p = 0; p < ports; p++)
     {
         const LibretroPortControllers* types = &host->input_info.ports[p];
-        if (types->count < 2)
-        {
-            continue;   // nothing to choose
-        }
-        any = true;
+        bool choice = types->count >= 2;
+        const char* row_help = piccolo_text(strings, choice ? Str::quick_menu_device_help : Str::quick_menu_device_only);
         char label[QUICK_MENU_TEXT_MAX];
         std::snprintf(label, sizeof(label), "%s %u", piccolo_text(strings, Str::quick_menu_device), p + 1);
-        row_label(label, piccolo_text(strings, Str::quick_menu_device_help), label_width);
+        retro_ui_begin_disabled(!choice);
+        row_label(label, row_help, label_width);
         const char* current = libretro_input_controller_name(&host->input_info, p, host->port_devices[p]);
         retro_ui_push_index(p);
         retro_ui_next_width(retro_ui_width_left());
@@ -434,11 +490,24 @@ static void draw_controls(const QuickMenuState* quick, float label_width, QuickM
             }
             retro_ui_end_choice();
         }
+        retro_ui_end_disabled();
+        if (!choice)
+        {
+            retro_ui_disabled_item_tooltip(row_help);
+        }
         retro_ui_pop_id();
     }
-    if (!any)
+    if (ports == 0)
     {
         retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_controls_none), 0.0f);
+    }
+    if (quick->ports)
+    {
+        retro_ui_item_separator();
+        if (button(piccolo_text(strings, Str::ports_title), piccolo_text(strings, Str::quick_menu_port_manager_help), true, 0.0f))
+        {
+            action->press = QuickMenuPress::port_manager;
+        }
     }
 }
 
@@ -660,24 +729,33 @@ static uint32_t usable_sections(QuickMenuPage* pages)
     return count;
 }
 
-// The list of sections at the left, the open one at the right. `select`: it
-// just opened or changed section.
+// The list of sections' width: its longest name's.
+static float list_width_of(const Localization* strings, const QuickMenuPage* pages, uint32_t count)
+{
+    float list_width = 0.0f;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        float name = retro_ui_text_width(piccolo_text(strings, quick_tab_info(pages[i]).name));
+        list_width = name > list_width ? name : list_width;
+    }
+    return list_width + 2.0f * retro_ui_font_size();
+}
+
+// The list of sections at the left, the open one at the right, both
+// `height` tall. `select`: it just opened or changed section.
 static void draw_sections(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, bool select, float block,
-                          QuickMenuAction* action)
+                          float height, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
     QuickMenuPage pages[static_cast<uint32_t>(QuickMenuPage::count)] = {};
     uint32_t count = usable_sections(pages);
     // PAGE LEFT / RIGHT: the next or previous section, the focus into it.
     int current = 0;
-    float list_width = 0.0f;
     for (uint32_t i = 0; i < count; i++)
     {
         current = pages[i] == menu->page ? static_cast<int>(i) : current;
-        float name = retro_ui_text_width(piccolo_text(strings, quick_tab_info(pages[i]).name));
-        list_width = name > list_width ? name : list_width;
     }
-    list_width += 2.0f * retro_ui_font_size();
+    float list_width = list_width_of(strings, pages, count);
     int next = retro_ui_tab_switch(current, static_cast<int>(count));
     if (next >= 0)
     {
@@ -691,7 +769,7 @@ static void draw_sections(QuickMenu* menu, CoreOptionsUi* options_ui, const Quic
         menu->section_picked = false;
     }
 
-    retro_ui_begin_list("sections", list_width, 0.0f);
+    retro_ui_begin_list("sections", list_width, height);
     for (uint32_t i = 0; i < count; i++)
     {
         QuickTabInfo info = quick_tab_info(pages[i]);
@@ -708,11 +786,17 @@ static void draw_sections(QuickMenu* menu, CoreOptionsUi* options_ui, const Quic
     retro_ui_focus_past_here();   // it opens on RESUME, not on the list
     retro_ui_same_line();
 
-    retro_ui_begin_scroll_area("content", 0.0f, 0.0f);
+    retro_ui_begin_scroll_area("content", 0.0f, height);
     retro_ui_push_index(static_cast<uint32_t>(menu->page));   // each section's own ids
     if (into && menu->page != QuickMenuPage::states)
     {
         retro_ui_focus_next();
+    }
+    // The panel's spacing in every section but CORE OPTIONS (CORE CONFIGURATION's own rows).
+    bool items = menu->page != QuickMenuPage::options;
+    if (items)
+    {
+        retro_ui_begin_items();
     }
     switch (menu->page)
     {
@@ -740,6 +824,10 @@ static void draw_sections(QuickMenu* menu, CoreOptionsUi* options_ui, const Quic
     case QuickMenuPage::count:
         draw_game(menu, state, action);
         break;
+    }
+    if (items)
+    {
+        retro_ui_end_items();
     }
     retro_ui_pop_id();
     retro_ui_end_scroll_area();
@@ -771,9 +859,23 @@ void quick_menu_window_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const Qu
     ui_toolkit_screen_size(&screen_width, &screen_height);
     retro_ui_push_theme(pixel_font, scale);
     float width = WINDOW_WIDTH * block;
-    float height = WINDOW_HEIGHT * block;
     width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-    height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
+    // As tall as GAME, its longest fixed section (the list of sections, if
+    // that's taller): no room left empty under it; the others fit in it or
+    // scroll. Around the sections: the title bar, the padding (4 retro pixels,
+    // the theme's), the line with the game's name.
+    QuickMenuPage pages[static_cast<uint32_t>(QuickMenuPage::count)] = {};
+    uint32_t count = usable_sections(pages);
+    float padding = 4.0f * block;
+    float content_width = width - 2.0f * padding - list_width_of(strings, pages, count) - retro_ui_item_spacing();
+    float gap = SIDE_PANEL_GAP * block;
+    float sections = game_height(state, content_width, retro_ui_item_height() + gap, block + gap);
+    float list = retro_ui_list_height(count);
+    sections = list > sections ? list : sections;
+    float around = retro_ui_line_height() + 2.0f * padding + retro_ui_text_line_step();
+    float room = screen_height - 24.0f * block - around;
+    sections = sections < room ? sections : room;
+    float height = around + sections;
     RetroUiWindow frame = {};
     frame.id = "quick_menu_window";
     frame.title = piccolo_text(strings, Str::quick_menu_title);
@@ -792,7 +894,7 @@ void quick_menu_window_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const Qu
         char running[600] = {};
         quick_running_text(state, running, sizeof(running));
         retro_ui_dim_text(running, nullptr);
-        draw_sections(menu, options_ui, state, select, block, action);
+        draw_sections(menu, options_ui, state, select, block, sections, action);
     }
     retro_ui_window_end();
     retro_ui_pop_theme();

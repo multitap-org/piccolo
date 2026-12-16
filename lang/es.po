@@ -6097,9 +6097,13 @@ msgctxt "quick_menu_device_help"
 msgid "THE CONTROLLER THE CORE SEES ON THIS PORT."
 msgstr "EL MANDO QUE EL CORE VE EN ESTE PUERTO."
 
+msgctxt "quick_menu_device_only"
+msgid "THE ONLY DEVICE THE CORE OFFERS ON THIS PORT."
+msgstr "EL ÚNICO DISPOSITIVO QUE EL CORE OFRECE EN ESTE PUERTO."
+
 msgctxt "quick_menu_controls_none"
-msgid "NOTHING TO CHOOSE FOR THIS CORE. BUTTONS: PORT MANAGER."
-msgstr "NADA QUE ELEGIR EN ESTE CORE. BOTONES: ADMINISTRADOR DE PUERTOS."
+msgid "THIS CORE HAS NO PORTS."
+msgstr "ESTE CORE NO TIENE PUERTOS."
 
 msgctxt "quick_menu_enabled"
 msgid "Enabled"
