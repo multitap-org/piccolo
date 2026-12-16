@@ -5352,6 +5352,10 @@ msgctxt "second_no_time_travel"
 msgid "DISABLED WITH CORE LINKING"
 msgstr "DESACTIVADO AL ENLAZAR NÚCLEOS"
 
+msgctxt "ports_start"
+msgid "START"
+msgstr "EMPEZAR"
+
 msgctxt "ports_stop"
 msgid "STOP"
 msgstr "PARAR"

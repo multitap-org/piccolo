@@ -362,7 +362,7 @@ static bool cursor_free_on(const Rig* rig, int32_t port)
 
 // The grid's cursor (Andrés, 2026-12-16): LEFT / RIGHT between the columns
 // (DISABLED and the empty ones too), UP / DOWN in a column and onto its
-// console button; A grabs, LEFT / RIGHT carry, A or B drops (B's ring then
+// console card; A grabs, LEFT / RIGHT carry, A or B drops (B's ring then
 // closes nothing). Nothing moves without a grab.
 static void test_cursor()
 {
@@ -457,12 +457,15 @@ static void test_cursor()
     step(&rig);
     check(ports_of(&rig, rig.pad_b) == 4u && rig.widget.view.cursor_free, "outside GUI: pad B moves itself, the cursor stays");
 
-    // A console button (the link cable): DOWN from a column's last chip reaches it, A presses it.
+    // A console card (the link cable): UP from a column's first chip reaches
+    // it, A presses its START; DOWN comes back. DOWN past the last chip stays.
     ports_widget_set_console(&rig.widget, 2, PortsViewConsole::start, "GBC 3");
     tap(&rig, InputAction::ui_down);
     check(rig.widget.view.picked == rig.pad_b && pick_column(&rig) == 2, "console: DOWN to port 3's chip");
     tap(&rig, InputAction::ui_down);
-    check(rig.widget.view.console_focus && cursor_free_on(&rig, 2), "console: DOWN again, on its button");
+    check(rig.widget.view.picked == rig.pad_b && !rig.widget.view.console_focus, "console: DOWN past the last chip stays");
+    tap(&rig, InputAction::ui_up);
+    check(rig.widget.view.console_focus && cursor_free_on(&rig, 2), "console: UP from the first chip, on its card");
     press(&rig, InputAction::ui_accept, true);
     rig.now_ms += 50;
     ports_widget_board_update(&rig.widget, rig.input, rig.now_ms, 1000);
@@ -471,8 +474,22 @@ static void test_cursor()
           "console: A starts it, with the port's pad");
     press(&rig, InputAction::ui_accept, false);
     step(&rig);
+    // Dimmed START (the console before it isn't running): A presses nothing.
+    rig.widget.console_start_port = -1;
+    ports_widget_set_console(&rig.widget, 2, PortsViewConsole::waiting, "GBC 3");
+    tap(&rig, InputAction::ui_accept);
+    check(rig.widget.console_start_port == -1 && !rig.widget.view.grabbed && rig.widget.view.console_focus,
+          "console: a dimmed START presses nothing");
+    ports_widget_set_console(&rig.widget, 2, PortsViewConsole::start, "GBC 3");
+    tap(&rig, InputAction::ui_down);
+    check(rig.widget.view.picked == rig.pad_b && !rig.widget.view.console_focus, "console: DOWN back to the chip");
+    // Carrying a grabbed chip, UP does nothing (no card, no GUI toggle on a tap).
+    tap(&rig, InputAction::ui_accept);
+    check(rig.widget.view.grabbed, "console: A grabs the chip");
     tap(&rig, InputAction::ui_up);
-    check(rig.widget.view.picked == rig.pad_b && !rig.widget.view.console_focus, "console: UP back to the chip");
+    check(rig.widget.view.grabbed && !rig.widget.view.console_focus && rig.widget.view.picked == rig.pad_b,
+          "console: carrying, UP stays on the chip");
+    tap(&rig, InputAction::ui_accept);
     rig_destroy(&rig);
 }
 

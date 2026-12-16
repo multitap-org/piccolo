@@ -111,6 +111,17 @@ static void test_items()
           "ports: CANCEL held closes");
     check(items[2].word == ButtonGuideWord::remap && items[2].hold && std::strcmp(items[2].keys[0], "START") == 0,
           "ports: REMAP's button held: REMAP (HOLD)");
+    // The cursor on a console card (Andrés, 2026-12-16): A START, or A held STOP.
+    ButtonGuideFacts ports_card;
+    ports_card.console_start = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_card, items);
+    check(count == 2 && items[0].word == ButtonGuideWord::start_console && !items[0].hold &&
+              std::strcmp(items[0].keys[0], "A") == 0,
+          "ports: on a console card: A START");
+    ports_card.console_start = false;
+    ports_card.console_stop = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_card, items);
+    check(count == 2 && items[0].word == ButtonGuideWord::stop_console && items[0].hold, "ports: on a running one: A held STOP");
     // Carrying (Andrés, 2026-12-16): only ◀▶ MOVE and A DROP.
     ButtonGuideFacts ports_carry = ports_game;
     ports_carry.carrying = true;

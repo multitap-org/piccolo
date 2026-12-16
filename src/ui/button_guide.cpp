@@ -221,6 +221,16 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         {
             add_key(items, &count, names->accept, ButtonGuideWord::grab, false);
         }
+        // The link cable's console cards (Andrés, 2026-12-16): the cursor
+        // on one, ACCEPT presses its chip (STOP held).
+        if (facts->console_start)
+        {
+            add_key(items, &count, names->accept, ButtonGuideWord::start_console, false);
+        }
+        if (facts->console_stop)
+        {
+            add_key(items, &count, names->accept, ButtonGuideWord::stop_console, true);
+        }
         // MULTIPORT (Andrés, 2026-12-08): Y (ALTERNATE) a tap, the pick's next
         // copy; held, LINK (the keyboard: SPLIT).
         if (facts->linked)

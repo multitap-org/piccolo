@@ -107,7 +107,7 @@ struct App
     AppNet           net;
     AppRemote        remote;
     AppSecond        second;          // the link cable's consoles (app_second.h)
-    AppLinkUi        link_ui;         // ...their UI: PORT MANAGER's console button, the choice
+    AppLinkUi        link_ui;         // ...their UI: PORT MANAGER's console card, the choice
 };
 
 // What the frame's UI phases decided that its apply needs too: the clocks

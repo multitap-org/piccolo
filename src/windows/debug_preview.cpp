@@ -106,8 +106,10 @@ static bool is_devices(DebugPreview which)
            which == DebugPreview::devices_link_running;
 }
 
-// The link cable on DEVICES: the SN30 PRO alone on PORT 2, which offers ▶ GBA 2
-// (`running`: GBA 2 runs there, STOP half held).
+// The link cable on DEVICES, its console cards' row: GBA 1 over PORT 1 (no
+// chip), START over PORT 2 (`running`: GBA 2 runs there, STOP half held, and
+// GBA 3 offers START over PORT 3; else GBA 3's START is dimmed), nothing over
+// PORT 4 (DISABLED). The cursor on GBA 2's card.
 static void show_devices_link(DebugPreviews* previews, bool running)
 {
     PortsWidget* widget = &previews->devices;
@@ -119,11 +121,15 @@ static void show_devices_link(DebugPreviews* previews, bool running)
     keyboard.adds = true;
     view->ports[0].chips.push_back(keyboard);
     view->ports[1].chips.push_back(preview_chip(3, "SN30 PRO", false));
+    view->ports[2].chips.push_back(preview_chip(4, "DUALSENSE", false));
+    ports_widget_set_console(widget, 0, PortsViewConsole::main, "GBA 1");
     ports_widget_set_console(widget, 1, running ? PortsViewConsole::owned : PortsViewConsole::start, "GBA 2");
+    ports_widget_set_console(widget, 2, running ? PortsViewConsole::start : PortsViewConsole::waiting, "GBA 3");
     widget->console_held[1] = running ? 0.5f : 0.0f;
     widget->open = true;
     ports_view_open_board(view);
     ports_view_pick(view, 3, 1);
+    ports_view_cursor_updown(view, -1);   // (UP from the chip: GBA 2's card)
 }
 
 static bool is_replace(DebugPreview which)

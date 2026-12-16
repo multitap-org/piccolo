@@ -909,6 +909,12 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         // The grid's cursor: A grabs the chip under it; carrying, A drops it.
         state->facts.carrying = ports_view->grabbed;
         state->facts.grab = ports_view->has_pick && !ports_view->done_focus && !ports_view->grabbed;
+        // The cursor on a console card: its chip's word (a dimmed START says nothing).
+        bool on_card = ports_view->cursor_free && ports_view->console_focus && !ports_view->done_focus &&
+                       ports_view->cursor_port >= 0 && ports_view->cursor_port < static_cast<int32_t>(PORTS_VIEW_MAX_PORTS);
+        PortsViewConsole card = on_card ? ports_view->ports[ports_view->cursor_port].console : PortsViewConsole::none;
+        state->facts.console_start = card == PortsViewConsole::start;
+        state->facts.console_stop = card == PortsViewConsole::owned;
         // GUI: UP held on the pick, where it can change (never the last one out).
         state->facts.gui = !ports_view->done_focus && ports_widget_gui_can_toggle(&app->input_state.ports_widget, &app->input);
         // The keyboard's hold is always SPLIT for itself, whatever is picked
@@ -1317,7 +1323,7 @@ void app_update_input(App* app)
     // The ports' tabs and DEVICES: its moves first (each controller reads
     // its own buttons), then who is where.
     bool board_was_open = ui_top(&app->ui) == UiLayer::ports;
-    app_link_ui_ports(app);   // each port's console button (the link cable), before the board reads the pads
+    app_link_ui_ports(app);   // each port's console card (the link cable), before the board reads the pads
     if (board_was_open)
     {
         ports_widget_board_update(&app->input_state.ports_widget, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
@@ -1336,7 +1342,7 @@ void app_update_input(App* app)
     // (While the remapper is open, other controllers' joins and leaves show no card.)
     bool quiet = remapper_open_now(&app->input_state.remapper);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());
-    app_link_ui_follow(app);   // a console button pressed: the choice, STOP
+    app_link_ui_follow(app);   // a console card pressed: the choice, STOP
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
     // opens the remapper widget for that controller (Andrés, 2026-12-02).
     RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),

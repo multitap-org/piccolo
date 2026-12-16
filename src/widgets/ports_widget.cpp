@@ -417,6 +417,7 @@ static PortsViewText view_text(const Localization* strings)
     text.unlink = piccolo_text(strings, Str::ports_unlink);
     text.add_mapping = piccolo_text(strings, Str::ports_split);   // (retroui's name for SPLIT's label)
     text.move_here = piccolo_text(strings, Str::ports_move_here);
+    text.start = piccolo_text(strings, Str::ports_start);
     text.stop = piccolo_text(strings, Str::ports_stop);
     text.gui = piccolo_text(strings, Str::ports_gui);
     return text;
@@ -1020,15 +1021,16 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         {
             toggle_gui(widget, input);
         }
-        // The link cable: ACCEPT on a console button. Who leads presses the
-        // one its cursor is on (its A grabs chips); another pad its own
-        // port's.
+        // The link cable: ACCEPT on a console card's chip. Who leads presses
+        // the one its cursor is on (its A grabs chips); another pad its own
+        // port's. A dimmed START and the game's own card press nothing.
         int32_t own = leads ? (view->cursor_free && view->console_focus ? view->cursor_port : INPUT_NO_PORT)
                             : ports_widget_port_of(widget, input, controller);
         PortsViewConsole button = own >= 0 && own < static_cast<int32_t>(INPUT_PORT_COUNT)
                                       ? widget->console_button[own]
                                       : PortsViewConsole::none;
-        bool on_button = button != PortsViewConsole::none && !(leads && view->done_focus);
+        bool pressable = button == PortsViewConsole::start || button == PortsViewConsole::owned;
+        bool on_button = pressable && !(leads && view->done_focus);
         bool accept_held = on_button && (bits & HELD_ACCEPT) != 0;
         InputTapHoldEvent accept = input_tap_hold_update(&widget->console_accepts[c], accept_held, now_ms, INPUT_LONG_PRESS_MS);
         if (button == PortsViewConsole::start && on_button && (pressed & HELD_ACCEPT) != 0)
@@ -1119,7 +1121,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
                 move_by(widget, input, controller, first_port(router_ports(input, controller)), direction);
             }
             // A pad not in GUI pressing a menu button: it can't pick; one
-            // line says how to get in (its own console button's ACCEPT aside).
+            // line says how to get in (its own console card's ACCEPT aside).
             uint8_t menu = static_cast<uint8_t>(HELD_UP | HELD_DOWN | HELD_BACK | (on_button ? 0u : HELD_ACCEPT));
             if ((pressed & menu) != 0)
             {
@@ -1177,7 +1179,7 @@ void ports_widget_apply(PortsWidget* widget, const PortsWidgetAction* action, In
             widget->wizard_port = port;
         }
     }
-    // The link cable's console button under a finger / the mouse: START at
+    // The link cable's console card under a finger / the mouse: START at
     // once; STOP held (a tap only says HOLD TO STOP).
     int32_t console_port = action->port;
     bool valid_port = console_port >= 0 && console_port < static_cast<int32_t>(INPUT_PORT_COUNT);

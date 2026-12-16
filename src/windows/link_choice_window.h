@@ -1,6 +1,6 @@
 #pragma once
 
-// The link cable's console button (PORT MANAGER's ▶ GBA 2) asks which game
+// The link cable's console card (PORT MANAGER's GBA 2 START) asks which game
 // the new console plays (Andrés, 2026-12-08):
 //
 //   +- GAME BOY ADVANCE 2 -------------------------+

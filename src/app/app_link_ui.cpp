@@ -26,7 +26,7 @@ void app_link_ui_console_name(const App* app, uint32_t console, bool long_form, 
     link_names_console(&names, console, long_form, out, out_size);
 }
 
-// The console whose button sits on `port` (0-based): the one that port plays,
+// The console whose card sits over `port` (0-based): the one that port plays,
 // else the one it would start (console N on port N). 0: none.
 static uint32_t console_on_port(const App* app, uint32_t port)
 {
@@ -70,30 +70,46 @@ static bool console_may_start(const App* app, uint32_t port, uint32_t console)
 
 void app_link_ui_ports(App* app)
 {
+    // The console cards over the ports (Andrés, 2026-12-16): over port 1 the
+    // game's own console (its name, no chip); over port N the console it
+    // plays or would start: STOP once it runs, START (dimmed until it can
+    // start: the console before it runs). None over a port nobody is on
+    // (DISABLED), nor past the cable's consoles; no cable, no cards.
     PortsWidget* widget = &app->input_state.ports_widget;
     uint32_t max = app_second_max_consoles(app);   // 0: not supported (EXPERIMENTAL FEATURES off, no cable)
     for (uint32_t port = 0; port < INPUT_PORT_COUNT; port++)
     {
-        PortsViewConsole button = PortsViewConsole::none;
-        uint32_t console = max >= 2 && port >= 1 && port < widget->port_count ? console_on_port(app, port) : 0;
-        char name[64] = {};
-        if (console != 0)
+        PortsViewConsole card = PortsViewConsole::none;
+        bool someone = port < PORTS_VIEW_MAX_PORTS && port < widget->port_count && !widget->view.ports[port].chips.empty();
+        uint32_t console = 0;
+        if (max >= 2 && port == 0 && someone)
+        {
+            console = 1;
+            card = PortsViewConsole::main;
+        }
+        else if (max >= 2 && port >= 1 && port < widget->port_count)
+        {
+            console = console_on_port(app, port);
+        }
+        if (console >= 2)
         {
             AppConsoleState state = app_second_state(app, console);
             bool runs = state == AppConsoleState::running || state == AppConsoleState::starting;
-            // START on a port someone is on (as the board shows it).
-            bool someone = port < PORTS_VIEW_MAX_PORTS && !widget->view.ports[port].chips.empty();
             if (runs)
             {
-                button = PortsViewConsole::owned;
+                card = PortsViewConsole::owned;
             }
-            else if (someone && console_may_start(app, port, console))
+            else if (someone)
             {
-                button = PortsViewConsole::start;
+                card = console_may_start(app, port, console) ? PortsViewConsole::start : PortsViewConsole::waiting;
             }
+        }
+        char name[64] = {};
+        if (card != PortsViewConsole::none)
+        {
             app_link_ui_console_name(app, console, false, name, sizeof(name));
         }
-        ports_widget_set_console(widget, port, button, button == PortsViewConsole::none ? "" : name);
+        ports_widget_set_console(widget, port, card, name);
     }
 }
 

@@ -212,7 +212,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_end_disabled();
     // The link cable's UI (EXPERIMENTAL FEATURES), with fake consoles.
     retro_ui_text("LINK CABLE");
-    preview_button(action, "PORT MANAGER: \xE2\x96\xB6 GBA 2", DebugPreview::devices_link_start, false);
+    preview_button(action, "PORT MANAGER: GBA 2 START", DebugPreview::devices_link_start, false);
     preview_button(action, "PORT MANAGER: GBA 2 RUNS", DebugPreview::devices_link_running, true);
     retro_ui_begin_disabled(state->link_choice_open);
     preview_button(action, "START THE SAME / A DIFFERENT GAME", DebugPreview::link_choice, true);

@@ -147,6 +147,8 @@ enum class ButtonGuideWord
     quick_switch,        // SCREEN MANAGER: the page buttons change the primary view
     grab,                // PORT MANAGER: ACCEPT grabs the chip under the cursor
     drop,                // ...ACCEPT drops the one carried
+    start_console,       // ...ACCEPT on a console card: START
+    stop_console,        // ...ACCEPT held on a console card: STOP
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -170,6 +172,8 @@ struct ButtonGuideFacts
     bool gui = false;       // ...UP held puts the pick in or out of GUI (it can change: never the last one out)
     bool grab = false;      // ...the cursor is on a chip: ACCEPT grabs it
     bool carrying = false;  // ...a chip is grabbed: LEFT / RIGHT carry it, ACCEPT drops it (nothing else)
+    bool console_start = false;  // ...the cursor on a console card that can start: ACCEPT STARTs it
+    bool console_stop = false;   // ...on one that runs: ACCEPT held STOPs it
     bool remapped = false;  // remapper_step: the pad being remapped drives (its buttons are answers)
     bool rows = false;      // screen_manager: its cards one under the other (upright): UP / DOWN move
 };

@@ -68,8 +68,8 @@ enum class DebugPreview
     dvr_replace,               // FORK FROM HERE's question: it would lose PREVIOUS
     phone_dvr_held,            // ... FORK FROM HERE half held
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
-    devices_link_start,        // ...the link cable: PORT 2 offers ▶ GBA 2
-    devices_link_running,      // ...GBA 2 runs on PORT 2: its name and STOP, half held (the ring)
+    devices_link_start,        // ...the link cable's console cards: GBA 2 START, GBA 3 dimmed
+    devices_link_running,      // ...GBA 2 runs on PORT 2: STOP, half held (the ring); GBA 3 START
     link_choice,               // the link cable's START THE SAME GAME / A DIFFERENT GAME (link_choice_window.h)
     screen_manager,            // SCREEN MANAGER over two fake DS screens: the tiles move them (screen_manager_window.h)
     screen_labels,             // the views' labels: TOP / BOTTOM and TOUCH over two fake DS screens
