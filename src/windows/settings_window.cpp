@@ -23,30 +23,17 @@
 
 void settings_window_open(SettingsWindow* window, SettingsPage page)
 {
-    if (!window->open)
-    {
-        window->choose_scope = true;   // needs the settings: done on the next update
-    }
     window->open = true;
     window->page = page;
     window->page_requested = true;
 }
 
-void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
-                            const char* game_name)
+void settings_window_update(SettingsWindow* window)
 {
     if (!window->image_open)
     {
         window->image = AdjustPanel{};
-        window->image_quick = false;
     }
-    if (!window->open && !window->image_open)
-    {
-        return;   // IMAGE SETTINGS is its own window and uses the scope too
-    }
-    bool has_core = core_name[0] != '\0';
-    bool has_game = has_core && game_name[0] != '\0';
-    settings_view_scope(settings, has_core, has_game, &window->scope, &window->choose_scope);
 }
 
 // A boolean setting as it resolves at `scope` ("true").
@@ -56,13 +43,14 @@ static bool true_at_scope(const Settings* settings, SettingLayer scope, const ch
     return value != nullptr && std::strcmp(value, "true") == 0;
 }
 
-void settings_window_state(SettingsWindowState* state, const SettingsWindow* window, const Settings* settings,
+void settings_window_state(SettingsWindowState* state, SettingLayer* scope_now, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
                            const std::vector<PiccoloThemeFile>* themes,
                            const NetWindowState* network)
 {
-    SettingLayer scope = window->scope;
+    SettingLayer scope = *scope_now;
+    state->scope = scope_now;
     state->settings = settings;
     state->strings = strings;
     state->core_name = core_name;
@@ -98,10 +86,8 @@ void settings_window_state(SettingsWindowState* state, const SettingsWindow* win
     state->rate_control = true_at_scope(settings, scope, PICCOLO_AUDIO_RATE_CONTROL);
     state->themes = themes;
     bool has_core = core_name[0] != '\0';
-    SettingLayer image_scope = window->image_quick ? window->image_quick_scope : scope;
-    image_window_state(&state->image, settings, strings, image_scope, has_core, has_core && game_name[0] != '\0');
+    image_window_state(&state->image, settings, strings, scope, has_core, has_core && game_name[0] != '\0');
     state->image.has_folder = !settings->folder_section.empty();
-    state->image.game_scopes = window->image_quick;
     state->network = network;
 }
 
@@ -260,7 +246,6 @@ static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, co
     if (retro_ui_id_button("image", piccolo_text(ui->strings, Str::image_settings_button)))
     {
         window->image_open = true;
-        window->image_quick = false;
     }
     if (state->core_name[0] == '\0')
     {
@@ -835,12 +820,6 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
 
 // --- Drawing: the window and its pages --------------------------------------
 
-// GLOBAL / THIS CORE / THIS GAME (settings_ui_scope).
-static void draw_scope(SettingsWindow* window, const SettingsWindowState* state)
-{
-    settings_ui_scope(state->settings, state->strings, state->core_name, state->game_name, &window->scope,
-                      &window->choose_scope);
-}
 
 static const char* page_ids(SettingsPage page)
 {
@@ -923,11 +902,11 @@ static uint32_t page_group(SettingsPage page, const SettingsWindowState* state, 
 static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                                  SettingsWindowAction* action)
 {
-    draw_scope(window, state);
+    settings_ui_scope(state->settings, state->strings, state->scope);
     SettingsUiContext ui = {};
     ui.settings = state->settings;
     ui.strings = state->strings;
-    ui.scope = window->scope;
+    ui.scope = *state->scope;
     ui.label_width = settings_ui_label_width(state->settings, state->strings);
     ui.edit = &action->setting;
     draw_page(window, network_window, &ui, state, action);
@@ -1031,12 +1010,11 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
 
     if (window->image_open)
     {
-        action->image_scope = window->image_quick ? window->image_quick_scope : window->scope;
+        action->image_scope = *state->scope;
         image_window_draw(&window->image_open, &window->image, &state->image, pixel_font, scale, &action->image);
-        // (The scope is SETTINGS' own, or the QUICK MENU's, which takes it back: app_ui.cpp.)
         if (action->image.panel.set_scope)
         {
-            *(window->image_quick ? &window->image_quick_scope : &window->scope) = action->image.panel.scope;
+            *state->scope = action->image.panel.scope;   // the app's one SCOPE
         }
     }
 }

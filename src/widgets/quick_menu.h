@@ -38,8 +38,8 @@
 //
 // No window opens from CORE OPTIONS or CONTROLS (Andrés, 2026-12-02): CORE
 // OPTIONS has every option, CONTROLS each port's core device. PICTURE
-// (2026-12-03): SCOPE (CORE, FOLDER or GAME; shared by all that opens from the
-// tab), and two sublists (2026-12-04), SETTINGS (FILTER, SCALING, ADVANCED:
+// (2026-12-03): SCOPE (the app's one, 2026-12-15: GLOBAL, CORE, FOLDER or
+// GAME, as in every window), and two sublists (2026-12-04), SETTINGS (FILTER, SCALING, ADVANCED:
 // IMAGE SETTINGS) and SHADERS (PRESET, PARAMETERS, GEOMETRY SETTINGS and COLOR
 // SETTINGS, each ENABLED or DISABLED). RESET on PRESET leaves the scope
 // without shaders. A row's values are a list in its
@@ -243,9 +243,8 @@ struct QuickMenu
     uint32_t        back_to_index = 0;
     QuickMenuSub    sub = QuickMenuSub::none;
     QuickMenuSub    sub_from = QuickMenuSub::none;   // the one left: the focus goes back to its row
-    // PICTURE: where changes go, and the presets to choose from (read when the tab opens).
-    SettingLayer  shader_scope = SettingLayer::core;
-    bool          shader_choose_scope = true;
+    // PICTURE: the presets to choose from (read when the tab opens). Its rows edit at the
+    // app's one SCOPE (CoreConfigWindowState::scope).
     std::vector<QuickMenuPreset> presets;
     // The UI actions this frame (app_input.cpp, before the drawing; Andrés, 2026-12-04):
     bool          reset_row = false;     // RESET tapped: the focused row resets (PRESET: NONE)
@@ -331,8 +330,6 @@ void quick_menu_refresh(QuickMenu* menu);
 void quick_menu_update(QuickMenu* menu, const CoreSession* session);
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
                       const char* game_name, bool touch, bool undo_load);
-// PICTURE's scope (its tab up), before the state.
-void quick_menu_update_shader(QuickMenu* menu, const Settings* settings);
 // SHADER's presets: the user's and the shipped ones (shader_presets.h), ending in `extension`.
 void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension);
 // Draws the panel while open.

@@ -15,14 +15,14 @@
 //                 remap of one port's controller (the advanced mode: SET,
 //                 BIND ALL, combos, macros, turbo, mouse / lightgun)
 //   SHADER        the preset (CHOOSE: piccolo opens the shader picker) and
-//                 FILTER, with their scope (GLOBAL / THIS CORE / THIS GAME)
+//                 FILTER, at the app's one SCOPE (GLOBAL / CORE / FOLDER / GAME)
 //
 // PAGE LEFT / RIGHT switch tabs. Core options and remaps are saved when it
 // closes (app_files.cpp), so an option that crashes the core at once isn't kept.
 //
 // Split like every window: core_config_window_update runs the SET / BIND ALL
 // and the macro recording in progress (bind_capture.h, macro_recorder.h: the
-// window keeps the target and what is written) and picks SHADER's scope (no GUI),
+// window keeps the target and what is written) (no GUI),
 // core_config_window_state fills what the window shows,
 // core_config_window_draw draws it and records what was pressed, and
 // core_config_window_apply changes the ports, the remaps, the combos and
@@ -93,12 +93,6 @@ struct CoreConfigWindow
     int32_t       macro_change_steps = 3;     // CHANGE STEPS TO
     int32_t       macro_change_pauses = 3;    // CHANGE PAUSES TO
     bool          input_dirty = false;
-    // SHADER: the settings scope it edits (GLOBAL / THIS CORE / THIS GAME,
-    // GLOBAL when the window opens). Its CHOOSE is
-    // answered by piccolo (CoreConfigRequest::choose_shader), which opens the
-    // shader picker for that scope.
-    SettingLayer  shader_scope = SettingLayer::global;
-    bool          shader_choose_scope = true;   // pick the scope on the next update (just opened)
 };
 
 // What the window shows from the rest of piccolo, read only. The drawing
@@ -116,6 +110,8 @@ struct CoreConfigWindowState
     const InputSystem*   input = nullptr;        // CONTROLS: who plays on which port (nullptr: no CONTROLS)
     const LibretroHost*  host = nullptr;         // CONTROLS: the core's devices per port, and the one plugged in
     const Settings*      settings = nullptr;     // SHADER's rows (nullptr: no SHADER)
+    SettingLayer*        scope = nullptr;        // the app's one SCOPE (SettingsScope): SHADER's rows edit
+                                                 // there, its SCOPE row picks it (the QUICK MENU's PICTURE too)
     const InputSdl*      sdl = nullptr;          // CONTROLS: button names
     const InputLayouts*  layouts = nullptr;      // CONTROLS: the controllers' button names
     bool                 game_loaded = false;    // a core with a game: CORE DEVICE, REMAP
@@ -190,7 +186,7 @@ struct CoreConfigWindowAction
 enum class CoreConfigRequest
 {
     none,
-    choose_shader,   // open the shader picker for shader_scope
+    choose_shader,   // open the shader picker for the SCOPE
     remap_wizard,    // BIND ALL: open the remapper's wizard on remap_port / remap_controller
 };
 
@@ -217,13 +213,10 @@ bool core_config_window_sub_view(const CoreConfigWindow* config, const BindCaptu
 // BACK out of the remap view.
 void core_config_window_close_sub_view(CoreConfigWindow* config);
 
-// Every frame, before the state: SHADER's scope (just opened: the most
-// specific layer in use; the core or game gone: GLOBAL), a remap whose
-// controller or core is gone closes, and a SET / BIND ALL or a macro
-// recording in progress runs.
+// Every frame, before the state: a remap whose controller or core is gone
+// closes, and a SET / BIND ALL or a macro recording in progress runs.
 void core_config_window_update(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
-                               InputSystem* input, const LibretroHost* host, const Settings* settings,
-                               const char* core_name, const char* game_name, uint64_t now_ms);
+                               InputSystem* input, const LibretroHost* host, uint64_t now_ms);
 
 void core_config_window_state(CoreConfigWindowState* state, const CoreConfigWindow* config,
                               const Localization* strings, const CoreOptionsUiState* options, const InputSystem* input,

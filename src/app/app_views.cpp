@@ -434,10 +434,9 @@ void app_views_screen_manager(App* app)
     app_toggle_widget(app, UiLayer::screen_manager);
 }
 
-void app_views_open_manager_at(App* app, SettingLayer scope)
+void app_views_open_manager_at(App* app)
 {
     app->views.manager_scoped = true;
-    app->views.manager_layer = scope;
     app_open_widget(app, UiLayer::screen_manager);
 }
 
@@ -486,7 +485,7 @@ void app_views_set_layout(App* app, ScreenLayoutMode mode)
     SettingLayer layer = source == SettingLayer::game || source == SettingLayer::folder ? source : SettingLayer::core;
     if (app->views.manager_scoped)
     {
-        layer = app->views.manager_layer;   // opened from PICTURE: its row's SCOPE, as the rows around it
+        layer = app->settings_state.scope.layer;   // opened from PICTURE: the SCOPE, as the rows around it
     }
     settings_set(&app->settings, layer, PICCOLO_SCREEN_LAYOUT, piccolo_settings_screen_layout_value(mode));
     app->views.manager_changed = true;

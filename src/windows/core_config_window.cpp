@@ -12,7 +12,6 @@
 void core_config_window_open(CoreConfigWindow* config)
 {
     config->select_tab = true;   // back on the tab it was closed on
-    config->shader_choose_scope = true;
     config->remap = false;
     // A SET / BIND ALL waiting stays: it is not ours to clear here (the input
     // capture would stay on and pause every controller). The remap view is
@@ -61,19 +60,11 @@ void core_config_window_close_sub_view(CoreConfigWindow* config)
 // --- Every frame: update and state ------------------------------------------
 
 void core_config_window_update(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
-                               InputSystem* input, const LibretroHost* host, const Settings* settings,
-                               const char* core_name, const char* game_name, uint64_t now_ms)
+                               InputSystem* input, const LibretroHost* host, uint64_t now_ms)
 {
     if (!config->open)
     {
         return;   // (a SET or a recording left is dropped by core_config_window_apply)
-    }
-    // SHADER's scope, as its SCOPE row did while drawn.
-    if (config->tab == CoreConfigTab::shader && settings != nullptr)
-    {
-        bool has_core = core_name[0] != '\0';
-        bool has_game = has_core && game_name[0] != '\0';
-        settings_view_scope(settings, has_core, has_game, &config->shader_scope, &config->shader_choose_scope);
     }
     // The rest only while the remap view shows (as when its drawing ran them).
     if (config->tab != CoreConfigTab::controls || !config->remap || input == nullptr)
@@ -159,16 +150,15 @@ void core_config_window_state(CoreConfigWindowState* state, const CoreConfigWind
 // through piccolo) and FILTER, which applies when there's no preset. The
 // same rows as SETTINGS > PICTURE, for changing the look without leaving the
 // game.
-static void draw_shader_tab(CoreConfigWindow* config, const CoreConfigWindowState* state, CoreConfigWindowAction* action)
+static void draw_shader_tab(const CoreConfigWindowState* state, CoreConfigWindowAction* action)
 {
-    settings_ui_scope(state->settings, state->strings, state->core_name, state->game_name, &config->shader_scope,
-                      &config->shader_choose_scope);
+    settings_ui_scope(state->settings, state->strings, state->scope);
     retro_ui_spacing();
     SettingsUiContext ui = {};
     ui.settings = state->settings;
     ui.edit = &action->setting;
     ui.strings = state->strings;
-    ui.scope = config->shader_scope;
+    ui.scope = *state->scope;
     ui.label_width = settings_ui_label_width(state->settings, state->strings);
     bool choose = false;
     settings_ui_path_row_with_button(&ui, PICCOLO_VIDEO_SHADER_PRESET, piccolo_text(state->strings, Str::shader_preset_none),
@@ -458,7 +448,7 @@ void core_config_window_draw(CoreConfigWindow* config, const BindCapture* captur
             {
                 if (state->settings != nullptr)
                 {
-                    draw_shader_tab(config, state, action);
+                    draw_shader_tab(state, action);
                 }
                 end_tab();
             }

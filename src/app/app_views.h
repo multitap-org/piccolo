@@ -68,8 +68,7 @@ struct AppViews
     bool     manager_open = false;
     bool     manager_opening = false;   // its first frame: the focus goes to the layout in use
     bool     manager_changed = false;   // a layout was chosen in it: saved when it closes
-    bool     manager_scoped = false;    // opened from QUICK MENU > PICTURE: it writes at `manager_layer`
-    SettingLayer manager_layer = SettingLayer::core;   // ...the row's SCOPE
+    bool     manager_scoped = false;    // opened from QUICK MENU > PICTURE: it writes at the app's one SCOPE
     bool             was_shown = false;
     ScreenLayoutMode last_mode = ScreenLayoutMode::automatic;
     uint32_t         last_primary = 0;    // the chosen primary (QUICK SWITCH; the first with a picture if it has none), for the card
@@ -119,7 +118,7 @@ void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms);
 // SCREEN MANAGER's hotkey (F7): opens it, or closes it when it's up.
 void app_views_screen_manager(App* app);
 // QUICK MENU > PICTURE > SCREEN LAYOUT: opens it, writing at the row's SCOPE.
-void app_views_open_manager_at(App* app, SettingLayer scope);
+void app_views_open_manager_at(App* app);
 // Opens SCREEN MANAGER's state (app_open_widget): false (and a card saying
 // so) when fewer than two views have a picture.
 bool app_views_manager_open(App* app);

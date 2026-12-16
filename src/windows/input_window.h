@@ -47,8 +47,6 @@ struct InputWindow
     bool         open = false;
     int          tab = 0;                    // 0 GENERAL .. 4 OVERLAY (for PAGE LEFT / RIGHT)
     int          open_tab = -1;              // shown on the next draw (-1: as it was)
-    SettingLayer scope = SettingLayer::global;
-    bool         choose_scope = false;       // pick the scope on the next draw (just opened)
     uint32_t     mapping = UINT32_MAX;       // the controller mapped in RETROPAD / INTERFACE / HOTKEYS (UINT32_MAX: port 1's)
     bool         mapping_picked = false;     // picked in its list: stays; else it follows port 1 (who joins it)
 
@@ -77,6 +75,7 @@ struct InputWindowState
     const Settings*     settings = nullptr;  // the rows read it (settings_ui)
     const char*         core_name = "";      // "" = no core running (SCOPE)
     const char*         game_name = "";
+    SettingLayer*       scope = nullptr;     // the app's one SCOPE (SettingsScope): the rows edit there, SCOPE picks it
     const InputLayouts* layouts = nullptr;   // the controllers' button names
     uint64_t            now_ms = 0;
     // A SET / BIND ALL in progress: the control being held, and how far.

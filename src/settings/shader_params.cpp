@@ -106,6 +106,15 @@ void shader_params_reset(Settings* settings, SettingLayer scope, const std::stri
     }
 }
 
+void shader_params_reset_every_scope(Settings* settings, const std::string& shader, const ShaderParam* param)
+{
+    const SettingLayer layers[] = {SettingLayer::global, SettingLayer::core, SettingLayer::folder, SettingLayer::game};
+    for (size_t i = 0; i < sizeof(layers) / sizeof(layers[0]); i++)
+    {
+        shader_params_reset(settings, layers[i], shader, param);
+    }
+}
+
 float shader_params_round(const ShaderParam* param, float value)
 {
     if (param->step > 0.0f)

@@ -447,13 +447,13 @@ static void draw_controls(const QuickMenuState* quick, float label_width, QuickM
 
 // --- PICTURE ----------------------------------------------------------------
 
-// GEOMETRY SETTINGS or COLOR SETTINGS: ENABLED or DISABLED at PICTURE's scope,
-// RESET at its end while the scope has its own.
-static void picture_switch(const QuickMenu* menu, const Settings* settings, const Localization* strings, const char* key,
-                           Str title, Str help_id, float label_width, QuickMenuAction* action)
+// GEOMETRY SETTINGS or COLOR SETTINGS: ENABLED or DISABLED at the SCOPE,
+// RESET at its end while the scope has its own (held: off every scope).
+static void picture_switch(const QuickMenu* menu, const Settings* settings, SettingLayer scope, const Localization* strings,
+                           const char* key, Str title, Str help_id, float label_width, QuickMenuAction* action)
 {
     SettingRowState row = {};
-    if (!settings_view_row(settings, strings, menu->shader_scope, key, &row))
+    if (!settings_view_row(settings, strings, scope, key, &row))
     {
         return;
     }
@@ -465,6 +465,7 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, cons
     line.end_button = piccolo_text(strings, Str::reset);
     line.end_button_hidden = !row.can_reset;
     line.end_button_help = piccolo_text(strings, Str::reset_help_override);
+    line.end_button_hold = SETTINGS_UI_RESET_HOLD_SECONDS;
     retro_ui_row_begin(&line);
     if (retro_ui_begin_choice("value", quick_switch_value(strings, row.checked)))
     {
@@ -477,7 +478,7 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, cons
                 change = SettingRowAction{};
                 change.edit = SettingRowEdit::set_bool;
                 change.boolean = enabled;
-                quick_edit_setting(menu, key, &change, action);
+                quick_edit_setting(scope, key, &change, action);
             }
         }
         retro_ui_end_choice();
@@ -485,14 +486,18 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, cons
     bool reset = retro_ui_row_end(&line);
     if ((reset || (menu->reset_row && retro_ui_row_focused())) && row.can_reset)
     {
-        quick_reset_setting(menu, key, action);
+        quick_reset_setting(scope, SettingRowEdit::reset, key, action);
+    }
+    if (retro_ui_row_end_held())
+    {
+        quick_reset_setting(scope, SettingRowEdit::reset_every_scope, key, action);
     }
 }
 
 // PRESET: NONE, one from another folder, the presets; RESET at its end (the
 // wider scope's applies again); RESET (the UI action) on it: NONE at the scope.
-static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, const SettingRowState* preset, float label_width,
-                        QuickMenuAction* action)
+static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLayer scope, const SettingRowState* preset,
+                        float label_width, QuickMenuAction* action)
 {
     const Localization* strings = quick->strings;
     std::string current = preset->value != nullptr ? preset->value : "";
@@ -507,12 +512,13 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, const Sett
     line.end_button = piccolo_text(strings, Str::reset);
     line.end_button_hidden = !preset->can_reset;
     line.end_button_help = piccolo_text(strings, Str::reset_help_override);
+    line.end_button_hold = SETTINGS_UI_RESET_HOLD_SECONDS;
     retro_ui_row_begin(&line);
     if (retro_ui_begin_choice("value", name.c_str()))
     {
         if (retro_ui_choice_item(0, piccolo_text(strings, Str::shader_preset_none), !on))
         {
-            quick_set_preset(menu, SettingRowEdit::set_empty, "", action);
+            quick_set_preset(scope, SettingRowEdit::set_empty, "", action);
         }
         bool listed = !on;
         for (size_t i = 0; i < menu->presets.size(); i++)
@@ -527,18 +533,22 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, const Sett
         {
             if (retro_ui_choice_item(static_cast<uint32_t>(i) + 2, menu->presets[i].label.c_str(), menu->presets[i].path == current))
             {
-                quick_set_preset(menu, SettingRowEdit::set_text, menu->presets[i].path.c_str(), action);
+                quick_set_preset(scope, SettingRowEdit::set_text, menu->presets[i].path.c_str(), action);
             }
         }
         retro_ui_end_choice();
     }
     if (retro_ui_row_end(&line) && preset->can_reset)
     {
-        quick_set_preset(menu, SettingRowEdit::reset, "", action);
+        quick_set_preset(scope, SettingRowEdit::reset, "", action);
+    }
+    else if (retro_ui_row_end_held())
+    {
+        quick_set_preset(scope, SettingRowEdit::reset_every_scope, "", action);
     }
     else if (menu->reset_row && retro_ui_row_focused() && on)
     {
-        quick_set_preset(menu, SettingRowEdit::set_empty, "", action);   // RESET on PRESET: NONE at the scope (Andrés, 2026-12-04)
+        quick_set_preset(scope, SettingRowEdit::set_empty, "", action);   // RESET on PRESET: NONE at the scope (Andrés, 2026-12-04)
     }
 }
 
@@ -555,10 +565,10 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     }
     if (menu->reset_all)
     {
-        quick_picture_reset_all(menu, quick, action);   // RESET held, anywhere in the tab
+        quick_picture_reset_all(quick, action);   // RESET held, anywhere in the tab
     }
-    settings_ui_scope(state->settings, strings, quick->core_name, quick->game_name, &menu->shader_scope,
-                      &menu->shader_choose_scope);
+    settings_ui_scope(state->settings, strings, state->scope);
+    SettingLayer scope = *state->scope;
     static const char* const KEYS[] = {PICCOLO_VIDEO_FILTER, PICCOLO_VIDEO_SCALING};
     float label_width = settings_ui_label_width_of(state->settings, strings, KEYS, 2);
     float own = retro_ui_label_column_width(retro_ui_text_width(piccolo_text(strings, Str::quick_menu_geometry)));
@@ -569,13 +579,13 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     ui.settings = state->settings;
     ui.edit = &action->config.setting;
     ui.strings = strings;
-    ui.scope = menu->shader_scope;
+    ui.scope = scope;
     ui.label_width = label_width;
 
     // SCREEN LAYOUT (it opens SCREEN MANAGER) and SCREEN GAP: only while the game's views are laid out;
     // right under SCOPE, as on the panel.
     SettingRowState layout = {};
-    if (quick->views && settings_view_row(state->settings, strings, menu->shader_scope, PICCOLO_SCREEN_LAYOUT, &layout))
+    if (quick->views && settings_view_row(state->settings, strings, scope, PICCOLO_SCREEN_LAYOUT, &layout))
     {
         char shown[96] = {};
         std::snprintf(shown, sizeof(shown), "%s: %s", layout.label,
@@ -606,9 +616,9 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
         retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::shader_unavailable), 0.0f);
     }
     SettingRowState preset = {};
-    if (settings_view_row(state->settings, strings, menu->shader_scope, PICCOLO_VIDEO_SHADER_PRESET, &preset))
+    if (settings_view_row(state->settings, strings, scope, PICCOLO_VIDEO_SHADER_PRESET, &preset))
     {
-        draw_preset(menu, quick, &preset, label_width, action);
+        draw_preset(menu, quick, scope, &preset, label_width, action);
     }
     bool params = quick->params != nullptr;
     if (button(piccolo_text(strings, Str::quick_menu_params),
@@ -617,9 +627,9 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     {
         action->press = QuickMenuPress::shader_params;
     }
-    picture_switch(menu, state->settings, strings, PICCOLO_VIDEO_GEOMETRY, Str::quick_menu_geometry, Str::quick_menu_geometry_help,
+    picture_switch(menu, state->settings, scope, strings, PICCOLO_VIDEO_GEOMETRY, Str::quick_menu_geometry, Str::quick_menu_geometry_help,
                    label_width, action);
-    picture_switch(menu, state->settings, strings, PICCOLO_IMAGE_COLOR, Str::quick_menu_color, Str::quick_menu_color_help,
+    picture_switch(menu, state->settings, scope, strings, PICCOLO_IMAGE_COLOR, Str::quick_menu_color, Str::quick_menu_color_help,
                    label_width, action);
 }
 

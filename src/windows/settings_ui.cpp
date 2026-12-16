@@ -139,6 +139,7 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
         row.end_button_hidden = !state->can_reset;
         Str help = context->scope == SettingLayer::global ? Str::reset_help_global : Str::reset_help_override;
         row.end_button_help = piccolo_text(context->strings, help);
+        row.end_button_hold = SETTINGS_UI_RESET_HOLD_SECONDS;   // held: off every scope
     }
     return row;
 }
@@ -309,6 +310,10 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     {
         action->edit = SettingRowEdit::reset;
     }
+    if (retro_ui_row_end_held())
+    {
+        action->edit = SettingRowEdit::reset_every_scope;
+    }
     // RESET (the UI action): the row with the focus; held, every row (finish_row).
     if (g_reset_row && state->can_reset && state->enabled && retro_ui_row_focused())
     {
@@ -398,7 +403,8 @@ static void reset_all_row(const SettingsUiContext* context, const SettingRowStat
     }
 }
 
-// The row's end: its RESET button, or RESET (the UI action) on it; held, RESET ALL.
+// The row's end: its RESET button (held: off every scope), or RESET (the UI
+// action) on it; the UI action held, RESET ALL.
 static void end_row(const SettingsUiContext* context, const RetroUiRow* row, const SettingRowState* state, const char* key,
                     SettingRowAction* action)
 {
@@ -406,6 +412,10 @@ static void end_row(const SettingsUiContext* context, const RetroUiRow* row, con
     if (pressed || (g_reset_row && state->can_reset && state->enabled && retro_ui_row_focused()))
     {
         action->edit = SettingRowEdit::reset;
+    }
+    if (retro_ui_row_end_held())
+    {
+        action->edit = SettingRowEdit::reset_every_scope;
     }
     reset_all_row(context, state, key);
 }
@@ -523,13 +533,9 @@ bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* k
     return finish_row(context, key, &action);
 }
 
-void settings_ui_scope(const Settings* settings, const Localization* strings, const char* core_name, const char* game_name,
-                       SettingLayer* scope, bool* choose_scope)
+void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope)
 {
-    bool has_core = core_name[0] != '\0';
-    bool has_game = has_core && game_name[0] != '\0';
-    settings_view_scope(settings, has_core, has_game, scope, choose_scope);
-    if (!has_core)
+    if (settings->core_section.empty())
     {
         char text[300] = {};
         std::snprintf(text, sizeof(text), "%s: %s", piccolo_text(strings, Str::scope),
@@ -538,16 +544,17 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, co
         return;
     }
 
-    char labels[3][600] = {};
-    std::snprintf(labels[0], sizeof(labels[0]), "%s", piccolo_text(strings, Str::scope_global));
-    std::snprintf(labels[1], sizeof(labels[1]), "%s", piccolo_text(strings, Str::scope_core));
-    std::snprintf(labels[2], sizeof(labels[2]), "%s", piccolo_text(strings, Str::scope_game));
-    const SettingLayer layers[3] = {SettingLayer::global, SettingLayer::core, SettingLayer::game};
-    uint32_t count = has_game ? 3 : 2;
+    SettingLayer layers[SETTINGS_SCOPES] = {};
+    uint32_t count = 0;
     uint32_t current = 0;
-    for (uint32_t i = 0; i < count; i++)
+    for (uint32_t i = 0; i < SETTINGS_SCOPES; i++)
     {
-        current = layers[i] == *scope ? i : current;
+        if (settings_view_scope_exists_now(settings, SETTINGS_SCOPE_LAYERS[i]))
+        {
+            current = SETTINGS_SCOPE_LAYERS[i] == *scope ? count : current;
+            layers[count] = SETTINGS_SCOPE_LAYERS[i];
+            count++;
+        }
     }
 
     RetroUiRow row = {};
@@ -556,11 +563,11 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, co
     row.label = piccolo_text(strings, Str::scope);
     row.help = piccolo_text(strings, Str::scope_help);
     retro_ui_row_begin(&row);
-    if (retro_ui_begin_choice("value", labels[current]))
+    if (retro_ui_begin_choice("value", settings_ui_scope_name(strings, layers[current])))
     {
         for (uint32_t i = 0; i < count; i++)
         {
-            if (retro_ui_choice_item(i, labels[i], i == current))
+            if (retro_ui_choice_item(i, settings_ui_scope_name(strings, layers[i]), i == current))
             {
                 *scope = layers[i];
             }

@@ -464,7 +464,6 @@ static void show_quick(DebugPreviews* previews, DebugPreview which)
     else if (which == DebugPreview::quick_menu_picture)
     {
         menu->page = QuickMenuPage::picture;
-        menu->shader_scope = SettingLayer::game;
     }
 }
 
@@ -517,7 +516,9 @@ static void preview_quick_options(DebugPreviewView* view)
         settings_set_context(&settings, PREVIEW_CORE, PREVIEW_GAME, "Super Nintendo");
         settings_set(&settings, SettingLayer::game, PICCOLO_VIDEO_SHADER_PRESET, "crt/crt-easymode.slangp");
     }
+    static SettingLayer scope = SettingLayer::game;   // the preview's own SCOPE (the app's isn't touched)
     view->quick_config.settings = &settings;
+    view->quick_config.scope = &scope;
     view->quick_config.core_name = PREVIEW_CORE;
     view->quick_config.game_name = PREVIEW_GAME;
     view->quick_config.shaders_available = true;
@@ -538,7 +539,7 @@ static void preview_quick_options(DebugPreviewView* view)
     view->params.strings = view->quick.strings;
     view->params.params = &params;
     view->params.shader = &shader;
-    view->params.scope = SettingLayer::game;
+    view->params.scope = scope;
     view->params.has_core = true;
     view->params.has_folder = true;
     view->params.has_game = true;

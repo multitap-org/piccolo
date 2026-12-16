@@ -25,6 +25,8 @@ bool  shader_params_set_here(const Settings* settings, SettingLayer scope, const
 // the value below applies again.
 void shader_params_set(Settings* settings, SettingLayer scope, const std::string& shader, const ShaderParam* param, float value);
 void shader_params_reset(Settings* settings, SettingLayer scope, const std::string& shader, const ShaderParam* param);
+// RESET held: dropped at every scope (GLOBAL and this game's), the preset's value applies again.
+void shader_params_reset_every_scope(Settings* settings, const std::string& shader, const ShaderParam* param);
 
 float shader_params_round(const ShaderParam* param, float value);   // the nearest step within the limits
 bool  shader_params_usable(const ShaderParam* param);               // a range to move in (else it's only a title)

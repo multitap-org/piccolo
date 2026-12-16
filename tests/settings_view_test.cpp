@@ -1,7 +1,7 @@
 // Checks the settings rows as plain data (src/settings/settings_view.h) with no
 // window: what a row shows at each scope (greyed out, C / G marker, RESET)
 // and how an action lands in the model (clamping, rounding, empty text,
-// reset), and which scope a settings screen opens on.
+// reset, RESET held), and the app's one SCOPE.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -157,72 +157,74 @@ static void test_real_steps()
     check(std::fabs(settings_get_real(&settings, "hold") - 1.2) < 1e-6, "0.1 steps counted from the minimum 0.1");
 }
 
+// The app's one SCOPE: CORE when a game starts, GLOBAL without one, a layer
+// that's gone falls back to the nearest wider one.
 static void test_scope()
 {
     Settings settings;
-    make_settings(&settings);
-    SettingLayer scope = SettingLayer::core;
-    bool choose = true;
+    check(settings_init(&settings, DESCRIPTORS, DESCRIPTOR_COUNT), "the test table is valid");
+    SettingsScope scope;
 
-    settings_view_scope(&settings, true, true, &scope, &choose);
-    check(scope == SettingLayer::global && !choose, "opened, nothing overridden: GLOBAL");
+    settings_view_scope(&settings, &scope);
+    check(scope.layer == SettingLayer::global, "no game: GLOBAL");
 
-    settings_set_int(&settings, SettingLayer::core, "volume", 70);
-    choose = true;
-    settings_view_scope(&settings, true, true, &scope, &choose);
-    check(scope == SettingLayer::global, "opened, the core has values: still GLOBAL");
+    settings_set_context(&settings, "core", "game", "folder");
+    settings_view_scope(&settings, &scope);
+    check(scope.layer == SettingLayer::core, "a game starts: CORE");
+    scope.layer = SettingLayer::folder;
+    settings_view_scope(&settings, &scope);
+    check(scope.layer == SettingLayer::folder, "the one picked stays (FOLDER, the game has one)");
+    scope.layer = SettingLayer::game;
+    settings_view_scope(&settings, &scope);
+    check(scope.layer == SettingLayer::game, "GAME stays");
 
-    settings_set_int(&settings, SettingLayer::game, "volume", 90);
-    choose = true;
-    settings_view_scope(&settings, true, true, &scope, &choose);
-    check(scope == SettingLayer::global, "opened, the game has values: still GLOBAL");
-    scope = SettingLayer::game;
-    settings_view_scope(&settings, true, true, &scope, &choose);
-    check(scope == SettingLayer::game, "open, the one picked stays");
+    settings_set_context(&settings, "core", "other");
+    settings_view_scope(&settings, &scope);
+    check(scope.layer == SettingLayer::core, "another game: CORE again");
+    scope.layer = SettingLayer::folder;
+    settings_view_scope(&settings, &scope);
+    check(scope.layer == SettingLayer::core, "no folder now: the wider CORE");
 
-    settings_view_scope(&settings, true, false, &scope, &choose);
-    check(scope == SettingLayer::global, "the game stopped: back to GLOBAL");
-    scope = SettingLayer::game;
-    settings_view_scope(&settings, false, true, &scope, &choose);
-    check(scope == SettingLayer::global, "a game needs a core");
+    settings_set_context(&settings, "", "");
+    settings_view_scope(&settings, &scope);
+    check(scope.layer == SettingLayer::global, "the game closed: GLOBAL");
+
+    check(!settings_view_scope_exists(SettingLayer::folder, true, false, true) &&
+              settings_view_scope_exists(SettingLayer::folder, true, true, true),
+          "FOLDER only with one");
+    settings_set_context(&settings, "core", "game", "folder");
+    check(settings_view_scope_exists_now(&settings, SettingLayer::folder), "FOLDER while the game has one");
+    SettingRowState row = {};
+    settings_set_int(&settings, SettingLayer::folder, "volume", 20);
+    settings_view_row(&settings, nullptr, SettingLayer::global, "volume", &row);
+    check(row.override_layer == SettingLayer::folder, "set for the folder: its marker, seen from GLOBAL");
 }
 
-// The QUICK MENU's SCOPE: CORE, FOLDER or GAME, never GLOBAL.
-static void test_game_scope()
+// RESET held: the setting off every scope, back to its default; a tap only
+// the scope being edited.
+static void test_reset_every_scope()
 {
     Settings settings;
     make_settings(&settings);
     settings_set_context(&settings, "core", "game", "folder");
-    SettingLayer scope = SettingLayer::global;
-    bool choose = false;
-    settings_view_game_scope(&settings, &scope, &choose);
-    check(scope == SettingLayer::core, "never GLOBAL");
-    choose = true;
     settings_set_int(&settings, SettingLayer::global, "volume", 10);
-    settings_view_game_scope(&settings, &scope, &choose);
-    check(scope == SettingLayer::core && !choose, "opened, only global values: CORE");
-    settings_set_int(&settings, SettingLayer::folder, "volume", 20);
-    choose = true;
-    settings_view_game_scope(&settings, &scope, &choose);
-    check(scope == SettingLayer::core, "opened, the folder has values: still CORE");
-    scope = SettingLayer::folder;
-    SettingRowState row = {};
-    settings_view_row(&settings, nullptr, SettingLayer::global, "volume", &row);
-    check(row.override_layer == SettingLayer::folder, "set for the folder: its marker");
-    settings_set_int(&settings, SettingLayer::game, "volume", 30);
-    choose = true;
-    settings_view_game_scope(&settings, &scope, &choose);
-    check(scope == SettingLayer::core, "opened, the game has values: still CORE");
-    scope = SettingLayer::core;
-    settings_view_game_scope(&settings, &scope, &choose);
-    check(scope == SettingLayer::core, "open, the one picked stays");
-    settings_set_context(&settings, "core", "");
-    scope = SettingLayer::folder;
-    settings_view_game_scope(&settings, &scope, &choose);
-    check(scope == SettingLayer::core, "no folder now: CORE");
-    check(!settings_view_scope_exists(SettingLayer::folder, true, false, true) &&
-              settings_view_scope_exists(SettingLayer::folder, true, true, true),
-          "FOLDER only with one");
+    settings_set_int(&settings, SettingLayer::core, "volume", 20);
+    settings_set_int(&settings, SettingLayer::folder, "volume", 30);
+    settings_set_int(&settings, SettingLayer::game, "volume", 40);
+    settings_set_bool(&settings, SettingLayer::game, "vsync", false);
+    SettingRowAction action = {};
+    action.edit = SettingRowEdit::reset;
+    check(settings_view_apply(&settings, SettingLayer::game, "volume", &action), "a tap: changed");
+    check(settings_get_int(&settings, "volume") == 30, "a tap: off GAME only, FOLDER's applies");
+    action.edit = SettingRowEdit::reset_every_scope;
+    check(settings_view_apply(&settings, SettingLayer::core, "volume", &action), "held: changed");
+    SettingLayer source = SettingLayer::game;
+    settings_get(&settings, "volume", &source);
+    check(settings_get_int(&settings, "volume") == 50 && source == SettingLayer::defaults,
+          "held: off every scope (GLOBAL too), the default");
+    settings_get(&settings, "vsync", &source);
+    check(source == SettingLayer::game, "held: only that setting");
+    check(!settings_view_apply(&settings, SettingLayer::core, "volume", &action), "held again: nothing to change");
 }
 
 // PRESET's NONE: a text left empty at a layer wins over the one below.
@@ -247,7 +249,7 @@ int main()
     test_apply();
     test_real_steps();
     test_scope();
-    test_game_scope();
+    test_reset_every_scope();
     test_set_empty();
     if (g_failures == 0)
     {

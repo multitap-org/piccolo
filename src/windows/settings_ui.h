@@ -12,7 +12,8 @@
 //   widget shows the value as it resolves at the scope being edited, and a
 //          change goes to that scope.
 //   RESET  shown when the scope being edited defines the value; removes it
-//          from that scope (back to the layer below).
+//          from that scope (back to the layer below). Held: from every
+//          scope (back to the default).
 // Global-only settings are greyed out while a core or game scope is edited.
 //
 // Only the choice of controls is here. What a row shows (value, greyed out,
@@ -20,6 +21,7 @@
 // controls and the row's layout are retroui's (retro_ui_controls.h), so this
 // file makes no toolkit calls. Another GUI toolkit reimplements retroui.
 
+#include "input_hold.h"   // INPUT_LONG_PRESS_MS
 #include "localization.h"
 #include "settings.h"
 #include "settings_view.h"
@@ -31,7 +33,11 @@ constexpr uint32_t SETTINGS_UI_KEY_MAX = 128;
 // (an integer's +, a slider) that changes its own value at once.
 constexpr uint32_t SETTINGS_UI_EDITS_MAX = 2;
 
-// RESET held is RESET ALL (Andrés, 2026-12-04): every row of what's shown, in one frame.
+// The row's RESET button held this long: the setting off every scope, back to
+// its default (a tap: off the scope being edited). As long as every hold.
+constexpr float SETTINGS_UI_RESET_HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
+
+// RESET (the UI action) held is RESET ALL (Andrés, 2026-12-04): every row of what's shown, in one frame.
 constexpr uint32_t SETTINGS_UI_RESETS_MAX = 64;
 
 struct SettingsUiEditEntry
@@ -117,7 +123,7 @@ bool settings_ui_path_row_with_button(const SettingsUiContext* context, const ch
 bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* key, const char* const* choices,
                                  uint32_t choice_count, const char* empty_label, const char* missing_label);
 
-// "GLOBAL", "THIS CORE", "THIS GAME" in the current language.
+// "GLOBAL", "CORE", "FOLDER", "GAME" in the current language: every SCOPE row's names.
 const char* settings_ui_scope_name(const Localization* strings, SettingLayer scope);
 
 // The label column's width: the widest label of the rows that have one.
@@ -136,8 +142,7 @@ float settings_ui_label_width_of(const Settings* settings, const Localization* s
 // stays while the label changes (the language, the detail).
 bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first);
 
-// The SCOPE selector: GLOBAL / THIS CORE (name) / THIS GAME (name), only the
-// ones that exist now. With *choose_scope set (just opened) it picks GLOBAL
-// and clears it.
-void settings_ui_scope(const Settings* settings, const Localization* strings, const char* core_name, const char* game_name,
-                       SettingLayer* scope, bool* choose_scope);
+// The SCOPE row: GLOBAL / CORE / FOLDER / GAME, the ones there are now
+// (settings_view_scope_exists_now). *scope is the app's one SCOPE
+// (SettingsScope::layer): a pick changes it for every window.
+void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope);

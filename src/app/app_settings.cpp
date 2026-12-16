@@ -354,7 +354,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         view->network.devices.push_back(fake);
         view->network.devices_known = true;
     }
-    settings_window_state(&view->settings, &app->settings_state.settings_window, &app->settings, &app->strings, &app->paths,
+    settings_window_state(&view->settings, &app->settings_state.scope.layer, &app->settings, &app->strings, &app->paths,
                           app->game.core_name, app->game.game_name, &notes, &app->files.themes, &view->network);
     view->settings.ui_size = &app->ui_size_labels;
     view->settings.display_listed = display_page_listed(app->window.panel_differs);

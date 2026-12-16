@@ -10,6 +10,7 @@
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "settings_ui.h"   // settings_ui_scope_name
 #include "settings_view.h"
 #include "touch_ui.h"
 #include "ui_toolkit.h"
@@ -55,21 +56,17 @@ void adjust_panel_back()
 // ---------------------------------------------------------------------------
 // SCOPE
 
-constexpr uint32_t SCOPES = 4;
+constexpr uint32_t SCOPES = SETTINGS_SCOPES;
 
-// Those there are, in order.
-static uint32_t list_scopes(const AdjustPanelState* state, SettingLayer layers[SCOPES], Str names[SCOPES])
+// Those there are, in order: GLOBAL, CORE, FOLDER, GAME (as every SCOPE row).
+static uint32_t list_scopes(const AdjustPanelState* state, SettingLayer layers[SCOPES])
 {
-    const SettingLayer all[SCOPES] = {SettingLayer::global, SettingLayer::core, SettingLayer::folder, SettingLayer::game};
-    const Str all_names[SCOPES] = {Str::image_scope_global, Str::image_scope_core, Str::image_scope_folder, Str::image_scope_game};
     uint32_t count = 0;
     for (uint32_t i = 0; i < SCOPES; i++)
     {
-        bool other = state->game_scopes ? all[i] == SettingLayer::global : all[i] == SettingLayer::folder;
-        if (!other && settings_view_scope_exists(all[i], state->has_core, state->has_folder, state->has_game))
+        if (settings_view_scope_exists(SETTINGS_SCOPE_LAYERS[i], state->has_core, state->has_folder, state->has_game))
         {
-            layers[count] = all[i];
-            names[count] = all_names[i];
+            layers[count] = SETTINGS_SCOPE_LAYERS[i];
             count++;
         }
     }
@@ -80,13 +77,12 @@ static uint32_t list_scopes(const AdjustPanelState* state, SettingLayer layers[S
 static float scope_widths(const AdjustPanelState* state, float* title, float widths[SCOPES], uint32_t* count)
 {
     SettingLayer layers[SCOPES] = {};
-    Str names[SCOPES] = {};
-    *count = list_scopes(state, layers, names);
+    *count = list_scopes(state, layers);
     *title = touch_ui_text_width(&g_ui, piccolo_text(state->strings, Str::scope), TouchText::normal) + SCOPE_PADDING;
     float width = *title;
     for (uint32_t i = 0; i < *count; i++)
     {
-        widths[i] = touch_ui_text_width(&g_ui, piccolo_text(state->strings, names[i]), TouchText::normal) + 2.0f * SCOPE_PADDING;
+        widths[i] = touch_ui_text_width(&g_ui, settings_ui_scope_name(state->strings, layers[i]), TouchText::normal) + 2.0f * SCOPE_PADDING;
         width += widths[i] + 1.0f;
     }
     return width;
@@ -96,8 +92,7 @@ static float scope_widths(const AdjustPanelState* state, float* title, float wid
 static void draw_scope(const AdjustPanelState* state, float x, float y, float room, AdjustPanelAction* action)
 {
     SettingLayer layers[SCOPES] = {};
-    Str names[SCOPES] = {};
-    list_scopes(state, layers, names);
+    list_scopes(state, layers);
     const char* title = piccolo_text(state->strings, Str::scope);
     float title_width = 0.0f;
     float widths[SCOPES] = {};
@@ -112,13 +107,13 @@ static void draw_scope(const AdjustPanelState* state, float x, float y, float ro
         TouchButton style = layers[i] == state->scope ? TouchButton::primary : TouchButton::normal;
         char id[24];
         std::snprintf(id, sizeof(id), "##scope%u", static_cast<unsigned>(i));
-        if (touch_ui_button(&g_ui, id, x, y, widths[i] + more, SCOPE_HEIGHT, piccolo_text(state->strings, names[i]), style,
+        if (touch_ui_button(&g_ui, id, x, y, widths[i] + more, SCOPE_HEIGHT, settings_ui_scope_name(state->strings, layers[i]), style,
                             TouchText::normal))
         {
             action->set_scope = true;
             action->scope = layers[i];
         }
-        retro_ui_item_help(title, piccolo_text(state->strings, state->game_scopes ? Str::quick_menu_scope_help : Str::scope_help));
+        retro_ui_item_help(title, piccolo_text(state->strings, Str::scope_help));
         x += widths[i] + more + 1.0f;
     }
 }

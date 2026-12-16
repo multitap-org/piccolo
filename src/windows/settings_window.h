@@ -13,10 +13,11 @@
 // One page per entry of the SETTINGS menu (no tabs: the menu is the way
 // between them); another entry changes the page.
 //
-// The scope says which layer changes go to: GLOBAL, THIS CORE or THIS GAME
-// (plan-settings: avoids "which layer did my change go to"). When the window
-// opens it starts at GLOBAL, so an override is only made on purpose (Andrés,
-// 2026-12-05; it used to open on the most specific layer in use).
+// The scope says which layer changes go to: GLOBAL, CORE, FOLDER or GAME
+// (plan-settings: avoids "which layer did my change go to"). It is the app's
+// one SCOPE (settings_view.h, SettingsScope), shared with every other
+// settings view: CORE while a game runs unless another is picked, GLOBAL
+// without one (Andrés, 2026-12-15).
 
 #include <cstdint>
 #include <string>
@@ -49,12 +50,8 @@ struct SettingsWindow
     bool         open        = false;
     bool         image_open  = false;   // IMAGE SETTINGS
     AdjustPanel  image;                 // ... what it keeps
-    bool         image_quick = false;   // ... opened from the QUICK MENU, at its scope
-    SettingLayer image_quick_scope = SettingLayer::core;
     SettingsPage page        = SettingsPage::general;
     bool         page_requested = false;   // `page` was asked for (a menu): its tab comes up
-    SettingLayer scope       = SettingLayer::global;
-    bool         choose_scope = false;  // pick the scope on the next update (just opened)
     bool         save_theme_open = false;      // the SAVE THEME popup (asks for the name)
     std::string  save_theme_target;            // the custom theme SAVE replaces; "" = NEW (asks for a name)
     char         save_theme_name[48] = {};
@@ -89,6 +86,9 @@ struct SettingsWindowState
     const Localization* strings = nullptr;    // UI text (piccolo_text.h)
     const char*         core_name = "";       // "" = no core running
     const char*         game_name = "";       // "" = no game (or running without content)
+    // The app's one SCOPE (settings_view.h, SettingsScope): the rows edit
+    // there, the SCOPE row (and IMAGE SETTINGS') picks it.
+    SettingLayer*       scope = nullptr;
     SettingsWindowNotes notes;
     // FOLDERS: the default folders, shown in empty fields (in the order above).
     const char*         folder_hints[SETTINGS_FOLDER_COUNT] = {};
@@ -140,13 +140,12 @@ struct SettingsWindowAction
 
 void settings_window_open(SettingsWindow* window, SettingsPage page);
 
-// Before the state: GLOBAL when just opened, or back to GLOBAL when the core or game it edited has gone.
-void settings_window_update(SettingsWindow* window, const Settings* settings, const char* core_name,
-                            const char* game_name);
+// Before the state: IMAGE SETTINGS closed forgets what it kept.
+void settings_window_update(SettingsWindow* window);
 
-// Fills *state. `network` nullptr: no
+// Fills *state. `scope`: the app's one SCOPE. `network` nullptr: no
 // NETWORK tab.
-void settings_window_state(SettingsWindowState* state, const SettingsWindow* window, const Settings* settings,
+void settings_window_state(SettingsWindowState* state, SettingLayer* scope, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
                            const std::vector<PiccoloThemeFile>* themes,

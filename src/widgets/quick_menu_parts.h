@@ -24,11 +24,11 @@ void quick_running_text(const QuickMenuState* state, char* out, size_t out_size)
 // SAVE STATES' picture: the aspect it's drawn at, and its size in `width` x `room_height`.
 float quick_picture_aspect(const QuickMenu* menu);
 void  quick_fit_picture(float width, float room_height, float aspect, float* out_width, float* out_height);
-// PICTURE: a change goes to its scope, through the settings' own edit.
-void quick_edit_setting(const QuickMenu* menu, const char* key, const SettingRowAction* change, QuickMenuAction* action);
-void quick_set_preset(const QuickMenu* menu, SettingRowEdit what, const char* path, QuickMenuAction* action);
-void quick_reset_setting(const QuickMenu* menu, const char* key, QuickMenuAction* action);
-void quick_picture_reset_all(const QuickMenu* menu, const QuickMenuState* quick, QuickMenuAction* action);   // RESET held on the tab
+// PICTURE: a change goes to `scope` (the app's one SCOPE), through the settings' own edit.
+void quick_edit_setting(SettingLayer scope, const char* key, const SettingRowAction* change, QuickMenuAction* action);
+void quick_set_preset(SettingLayer scope, SettingRowEdit what, const char* path, QuickMenuAction* action);
+void quick_reset_setting(SettingLayer scope, SettingRowEdit what, const char* key, QuickMenuAction* action);   // reset or reset_every_scope
+void quick_picture_reset_all(const QuickMenuState* quick, QuickMenuAction* action);   // RESET held on the tab
 const char* quick_enum_label(const Localization* strings, const SettingEnumValue* value);
 std::string quick_preset_label(const std::string& path);   // its file name without folder and extension
 const char* quick_scope_name(const Localization* strings, SettingLayer layer);

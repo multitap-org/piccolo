@@ -435,8 +435,8 @@ msgid "SCOPE"
 msgstr "ALCANCE"
 
 msgctxt "scope_help"
-msgid "WHERE CHANGES GO. A CORE OR GAME SETTING WINS OVER THE GLOBAL ONE."
-msgstr "DÓNDE VAN LOS CAMBIOS. UN AJUSTE DEL CORE O DEL JUEGO GANA SOBRE EL GLOBAL."
+msgid "WHERE CHANGES GO, IN EVERY WINDOW. A CORE SETTING WINS OVER THE GLOBAL ONE, A FOLDER'S OVER THE CORE'S, A GAME'S OVER ALL."
+msgstr "DÓNDE VAN LOS CAMBIOS, EN TODAS LAS VENTANAS. UN AJUSTE DEL CORE GANA SOBRE EL GLOBAL, EL DE LA CARPETA SOBRE EL DEL CORE, EL DEL JUEGO SOBRE TODOS."
 
 msgctxt "scope_start_game_help"
 msgid "START A GAME TO CHANGE SETTINGS FOR ONE CORE OR ONE GAME"
@@ -467,12 +467,12 @@ msgid "RESET"
 msgstr "RESTABLECER"
 
 msgctxt "reset_help_global"
-msgid "BACK TO THE DEFAULT"
-msgstr "VOLVER AL VALOR POR DEFECTO"
+msgid "BACK TO THE DEFAULT. HELD: OFF EVERY SCOPE, CORE, FOLDER AND GAME TOO."
+msgstr "VOLVER AL VALOR POR DEFECTO. MANTENIDO: FUERA DE TODOS LOS ALCANCES, TAMBIÉN CORE, CARPETA Y JUEGO."
 
 msgctxt "reset_help_override"
-msgid "BACK TO THE VALUE BELOW (STOP OVERRIDING)"
-msgstr "VOLVER AL VALOR DE ABAJO (DEJAR DE SOBRESCRIBIR)"
+msgid "BACK TO THE VALUE BELOW (STOP OVERRIDING). HELD: OFF EVERY SCOPE, BACK TO THE DEFAULT."
+msgstr "VOLVER AL VALOR DE ABAJO (DEJAR DE SOBRESCRIBIR). MANTENIDO: FUERA DE TODOS LOS ALCANCES, AL VALOR POR DEFECTO."
 
 msgctxt "global_only_help"
 msgid "GLOBAL ONLY: SWITCH THE SCOPE TO GLOBAL TO CHANGE IT"
@@ -549,18 +549,6 @@ msgstr "ESTA GPU: SIN ESPERA DE PRESENTACIÓN, ESPERA A LA GPU"
 msgctxt "image_title"
 msgid "IMAGE SETTINGS"
 msgstr "AJUSTES DE IMAGEN"
-
-msgctxt "image_scope_core"
-msgid "CORE"
-msgstr "CORE"
-
-msgctxt "image_scope_game"
-msgid "GAME"
-msgstr "JUEGO"
-
-msgctxt "image_scope_global"
-msgid "GLOBAL"
-msgstr "GLOBAL"
 
 msgctxt "image_original"
 msgid "ORIGINAL"
@@ -6149,14 +6137,6 @@ msgctxt "quick_menu_params_reset_help"
 msgid "THE SHADER'S OWN VALUES, OR THE WIDER SCOPE'S."
 msgstr "LOS VALORES DEL SHADER, O LOS DEL ALCANCE MAYOR."
 
-msgctxt "quick_menu_scope_core"
-msgid "CORE"
-msgstr "CORE"
-
-msgctxt "quick_menu_scope_game"
-msgid "GAME"
-msgstr "JUEGO"
-
 msgctxt "quick_menu_image_settings_help"
 msgid "BRIGHTNESS, COLORS AND THE CROP, OVER THE GAME."
 msgstr "BRILLO, COLORES Y RECORTE, SOBRE EL JUEGO."
@@ -6409,21 +6389,9 @@ msgctxt "marker_folder_help"
 msgid "Set for this folder"
 msgstr "Definido para esta carpeta"
 
-msgctxt "image_scope_folder"
-msgid "Folder"
-msgstr "Carpeta"
-
 msgctxt "guide_no_shader"
 msgid "No shader"
 msgstr "Sin shader"
-
-msgctxt "quick_menu_scope_folder"
-msgid "Folder"
-msgstr "Carpeta"
-
-msgctxt "quick_menu_scope_help"
-msgid "Where changes go. A folder's wins over the core's, a game's over both."
-msgstr "A dónde van los cambios. Los de la carpeta ganan a los del core, y los del juego a ambos."
 
 msgctxt "quick_menu_picture_settings"
 msgid "Settings"

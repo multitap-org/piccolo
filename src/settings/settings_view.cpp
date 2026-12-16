@@ -117,23 +117,39 @@ bool settings_view_apply(Settings* settings, SettingLayer scope, const char* key
         return settings_set(settings, scope, key, "");
     case SettingRowEdit::reset:
         return settings_reset(settings, scope, key);
+    case SettingRowEdit::reset_every_scope:
+    {
+        bool changed = false;
+        for (uint32_t i = 0; i < SETTINGS_SCOPES; i++)
+        {
+            changed = settings_reset(settings, SETTINGS_SCOPE_LAYERS[i], key) || changed;
+        }
+        return changed;
+    }
     }
     return false;
 }
 
-void settings_view_scope(const Settings* settings, bool has_core, bool has_game, SettingLayer* scope,
-                         bool* choose_scope)
+void settings_view_scope(const Settings* settings, SettingsScope* scope)
 {
-    (void)settings;   // (the layers in use no longer pick the scope)
-    has_game = has_game && has_core;
-    if (*choose_scope)
+    std::string game = settings->core_section + "\n" + settings->game_section;
+    if (game != scope->picked_for)
     {
-        *choose_scope = false;
-        *scope = SettingLayer::global;
+        scope->picked_for = game;
+        scope->layer = settings->core_section.empty() ? SettingLayer::global : SettingLayer::core;
     }
-    if ((*scope == SettingLayer::core && !has_core) || (*scope == SettingLayer::game && !has_game))
+    // Wider each step: GAME, FOLDER, CORE, GLOBAL (GLOBAL is always there).
+    if (scope->layer == SettingLayer::game && !settings_view_scope_exists_now(settings, SettingLayer::game))
     {
-        *scope = SettingLayer::global;   // the game stopped
+        scope->layer = SettingLayer::folder;
+    }
+    if (scope->layer == SettingLayer::folder && !settings_view_scope_exists_now(settings, SettingLayer::folder))
+    {
+        scope->layer = SettingLayer::core;
+    }
+    if (scope->layer != SettingLayer::global && !settings_view_scope_exists_now(settings, scope->layer))
+    {
+        scope->layer = SettingLayer::global;
     }
 }
 
@@ -155,15 +171,8 @@ bool settings_view_scope_exists(SettingLayer layer, bool has_core, bool has_fold
     return false;
 }
 
-void settings_view_game_scope(const Settings* settings, SettingLayer* scope, bool* choose_scope)
+bool settings_view_scope_exists_now(const Settings* settings, SettingLayer layer)
 {
-    bool has_folder = !settings->folder_section.empty();
-    bool has_game = !settings->game_section.empty();
-    if (*choose_scope)
-    {
-        *choose_scope = false;
-        *scope = SettingLayer::core;
-    }
-    bool there = *scope != SettingLayer::global && settings_view_scope_exists(*scope, true, has_folder, has_game);
-    *scope = there ? *scope : SettingLayer::core;
+    return settings_view_scope_exists(layer, !settings->core_section.empty(), !settings->folder_section.empty(),
+                                      !settings->game_section.empty());
 }

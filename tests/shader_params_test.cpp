@@ -93,6 +93,12 @@ static void test_values(const std::string& folder)
     check(near(shader_params_value(&settings, game, a, &param), 4.0f) && near(shader_params_value(&settings, dir, a, &param), 3.0f),
           "the game's over both");
     shader_params_reset(&settings, core, a, &param);
+    // RESET held: off every scope, the shader's own value again.
+    shader_params_set(&settings, global, a, &param, 2.5f);
+    shader_params_reset_every_scope(&settings, a, &param);
+    check(near(shader_params_value(&settings, game, a, &param), 2.0f) && !shader_params_set_here(&settings, dir, a, &param) &&
+              !shader_params_set_here(&settings, global, a, &param),
+          "reset held: every scope, the shader's own");
 
     settings_set_context(&settings, "", "");
     shader_params_set(&settings, game, a, &param, 1.0f);

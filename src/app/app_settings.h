@@ -21,6 +21,7 @@ struct AppUiFrame;
 struct AppSettingsState
 {
     SettingsWindow settings_window = {};
+    SettingsScope  scope;   // the one SCOPE every settings view edits (settings_view.h)
     const char*    choose_folder_key = nullptr;   // the folder setting CHOOSE FOLDER sets
     bool           settings_window_was_open = false;
     FilePicker  picker  = {};

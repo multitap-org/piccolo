@@ -234,7 +234,6 @@ const char* input_window_hotkey_mode_label(const Localization* strings, InputHot
 void input_window_open(InputWindow* window)
 {
     window->open = true;
-    window->choose_scope = true;
     window->mapping = UINT32_MAX;   // port 1's controller comes up
     window->mapping_picked = false;
 }
@@ -352,14 +351,13 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
 // The rows hand their edit out (input_window_apply). One SCOPE at the top of
 // each tab with settings (it was drawn once per group, two controls with one
 // id); both tabs share it.
-static SettingsUiContext settings_context(InputWindow* window, const InputWindowState* state, InputWindowAction* action)
+static SettingsUiContext settings_context(const InputWindowState* state, InputWindowAction* action)
 {
-    settings_ui_scope(state->settings, state->strings, state->core_name, state->game_name, &window->scope,
-                      &window->choose_scope);
+    settings_ui_scope(state->settings, state->strings, state->scope);
     SettingsUiContext ui = {};
     ui.settings = state->settings;
     ui.strings = state->strings;
-    ui.scope = window->scope;
+    ui.scope = *state->scope;
     ui.label_width = settings_ui_label_width(state->settings, state->strings);
     ui.edit = &action->setting;
     return ui;
@@ -369,9 +367,9 @@ static SettingsUiContext settings_context(InputWindow* window, const InputWindow
 // testing round 2: no section of their own), then TIMERS, which folds away,
 // last (Andrés, 2026-12-15: few people change them). The on-screen gamepad
 // is OVERLAY's.
-static void draw_settings(InputWindow* window, const InputWindowState* state, InputWindowAction* action)
+static void draw_settings(const InputWindowState* state, InputWindowAction* action)
 {
-    SettingsUiContext ui = settings_context(window, state, action);
+    SettingsUiContext ui = settings_context(state, action);
     static const char* const KEYS[] = {PICCOLO_INPUT_SHARE_PORT1, PICCOLO_INPUT_PORTS, PICCOLO_INPUT_OSK};
     for (uint32_t k = 0; k < sizeof(KEYS) / sizeof(KEYS[0]); k++)
     {
@@ -392,9 +390,9 @@ static void draw_settings(InputWindow* window, const InputWindowState* state, In
 // OVERLAY (Andrés, 2026-12-15): what is drawn on the screen to touch. For now
 // the ON-SCREEN GAMEPAD (onscreen_pad.h): its settings and EDIT LAYOUT; an
 // on-screen keyboard of piccolo's own would come here too.
-static void draw_overlay(InputWindow* window, const InputWindowState* state, InputWindowAction* action)
+static void draw_overlay(const InputWindowState* state, InputWindowAction* action)
 {
-    SettingsUiContext ui = settings_context(window, state, action);
+    SettingsUiContext ui = settings_context(state, action);
     retro_ui_separator_text(piccolo_text(state->strings, Str::input_section_touch_pad));
     static const char* const TOUCH_KEYS[] = {PICCOLO_TOUCH_PAD, PICCOLO_TOUCH_PAD_OPACITY, PICCOLO_TOUCH_PAD_BORDER_OPACITY,
                                              PICCOLO_TOUCH_PAD_LABEL_OPACITY, PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY,
@@ -1275,7 +1273,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             {
                 window->tab = 0;
                 begin_content();
-                draw_settings(window, state, action);
+                draw_settings(state, action);
                 end_content();
                 retro_ui_end_tab();
             }
@@ -1305,7 +1303,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             {
                 window->tab = 4;
                 begin_content();
-                draw_overlay(window, state, action);
+                draw_overlay(state, action);
                 end_content();
                 retro_ui_end_tab();
             }

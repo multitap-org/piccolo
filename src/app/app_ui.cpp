@@ -159,14 +159,15 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
         frame->hosts_known = true;
     }
-    settings_window_update(&app->settings_state.settings_window, &app->settings, app->game.core_name, app->game.game_name);
+    // The one SCOPE of every settings view: picked again when a game starts or ends.
+    settings_view_scope(&app->settings, &app->settings_state.scope);
+    settings_window_update(&app->settings_state.settings_window);
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
     // The desktop's window or the panel (quick_menu.h), for the real one and MENU > DEBUG's.
     bool quick_window = quick_menu_window_style(app->phone_ui, ui_toolkit_console(), app->debug.quick_menu_panel);
     app->modes.quick_menu.window = quick_window;
     app->debug.debug_previews.quick.window = quick_window;
     quick_menu_update(&app->modes.quick_menu, &app->session);
-    quick_menu_update_shader(&app->modes.quick_menu, &app->settings);
     if (quick_menu_up(app))
     {
         app->modes.quick_menu_presets = app->modes.quick_menu.page == QuickMenuPage::picture && app->modes.quick_menu_presets;
@@ -181,19 +182,14 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         app->modes.core_config.open = false;   // the core it configured is gone
     }
     frame->config_now = SDL_GetTicks();
-    // One shader SCOPE for CORE SETTINGS > SHADER and the QUICK MENU: the
-    // same setting shown in two places (Andrés, 2026-12-15).
-    app->modes.core_config.shader_scope = app->modes.quick_menu.shader_scope;
-    app->modes.core_config.shader_choose_scope = false;
     core_config_window_update(&app->modes.core_config, &app->modes.remap_capture, &app->modes.macro_recorder, &app->input,
-                              app->session.host, &app->settings, app->game.core_name, app->game.game_name, frame->config_now);
+                              app->session.host, frame->config_now);
     // The remapper's CONTROLS instance (EDIT MAPPING's SET, a creator's RECORD).
     RemapperPage remapper_page = app->input_state.remapper.page;
     if (remapper_page == RemapperPage::edit || remapper_page == RemapperPage::combo || remapper_page == RemapperPage::macro)
     {
         core_config_window_update(&app->input_state.remapper_config, &app->input_state.remapper_capture,
-                                  &app->input_state.remapper_recorder, &app->input, app->session.host, &app->settings,
-                                  app->game.core_name, app->game.game_name, frame->config_now);
+                                  &app->input_state.remapper_recorder, &app->input, app->session.host, frame->config_now);
     }
     file_picker_update(&app->shaders.picker, &app->game.catalog);
     frame->dvr_now = SDL_GetTicks();
@@ -265,7 +261,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
 // The remapper widget: the controller and the core's device on the port
 // (their names and drawings), who drives the menus, SCOPE and CORE DEVICE,
 // REMAP ALL's answers, and CONTROLS' state for EDIT MAPPING and the creators.
-static void remapper_view(const App* app, UiView* view)
+static void remapper_view(App* app, UiView* view)
 {
     RemapperWidgetState* state = &view->remapper;
     *state = RemapperWidgetState{};
@@ -362,6 +358,7 @@ static void remapper_view(const App* app, UiView* view)
         core_config_window_state(&view->remapper_config, &app->input_state.remapper_config, &app->strings, &none, input, host,
                                  &app->settings, sdl, &app->files.layouts, app->game.core_name, app->game.game_name,
                                  app->shaders.library.loaded, now_ms);
+        view->remapper_config.scope = &app->settings_state.scope.layer;
         state->config_state = &view->remapper_config;
     }
 }
@@ -463,7 +460,7 @@ static void params_window_state(const App* app, ParamsWindowState* state)
     state->strings = &app->strings;
     state->params = shader_preset_params(app);
     state->shader = &app->shaders.params_shader;
-    state->scope = app->modes.quick_menu.shader_scope;
+    state->scope = app->settings_state.scope.layer;
     state->has_core = app->game.core_name[0] != '\0';
     state->has_folder = !app->settings.folder_section.empty();
     state->has_game = state->has_core && app->game.game_name[0] != '\0';
@@ -478,7 +475,7 @@ static void params_window_changes(App* app, const ParamsWindowState* state, cons
     }
     if (action->panel.set_scope)
     {
-        app->modes.quick_menu.shader_scope = action->panel.scope;
+        app->settings_state.scope.layer = action->panel.scope;   // the app's one SCOPE
     }
 }
 
@@ -643,6 +640,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     core_config_window_state(&view->config, &app->modes.core_config, &app->strings, &view->config_options, &app->input,
                              app->session.host, &app->settings, &app->input_state.input_sdl, &app->files.layouts, app->game.core_name,
                              app->game.game_name, app->shaders.library.loaded, frame->config_now);
+    view->config.scope = &app->settings_state.scope.layer;
     view->quick.config = &view->config;
     file_picker_state(&view->shader_picker, &app->shaders.picker, &app->game.catalog, &app->strings);
     // A phone held upright: DEVICES has a row per port (five columns don't fit).
@@ -718,6 +716,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     }
     input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
                        app->game.game_name, &app->files.layouts, frame->input_now);
+    view->input.scope = &app->settings_state.scope.layer;
     frame->input_was_open = app->input_state.input_window.open;
     map_window_state(&view->map, &app->input_state.map_window, &app->strings, &app->files.layouts, frame->map_now);
 
@@ -932,11 +931,6 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             app->game.has_pending_start = true;   // see pending_start
         }
     }
-    if (app->settings_state.settings_window.image_quick)
-    {
-        // One SCOPE for the PICTURE tab and what it opens, at any depth.
-        app->modes.quick_menu.shader_scope = app->settings_state.settings_window.image_quick_scope;
-    }
     params_window_changes(app, &view->params, &actions->params);
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
     if (view->quick_shown && app->modes.quick_menu.page == QuickMenuPage::remote)
@@ -952,10 +946,6 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
                                                                 &app->modes.macro_recorder, &actions->config, &app->input,
                                                                 app->session.host, &app->settings, frame->config_now);
     core_options_ui_apply(&app->settings_state.core_options_ui, &actions->config.options, &app->session);
-    if (app->modes.core_config.open)
-    {
-        app->modes.quick_menu.shader_scope = app->modes.core_config.shader_scope;   // its SCOPE row, as the QUICK MENU's
-    }
     bool shader_picker_same = shader_picker_drawn;
     if (config_request == CoreConfigRequest::remap_wizard)
     {
@@ -964,7 +954,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (config_request == CoreConfigRequest::choose_shader)
     {
         shader_picker_same = false;   // opened again: this frame's clicks were in the old one
-        open_shader_picker(app, app->modes.core_config.shader_scope);
+        open_shader_picker(app, app->settings_state.scope.layer);
     }
     if (shader_picker_same)
     {
@@ -1052,15 +1042,13 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_enter_game(app);
         break;
     case QuickMenuPress::image_settings:
-        app->settings_state.settings_window.image_quick = true;
-        app->settings_state.settings_window.image_quick_scope = app->modes.quick_menu.shader_scope;
         app->settings_state.settings_window.image_open = true;
         break;
     case QuickMenuPress::shader_params:
         app->modes.params.open = true;
         break;
     case QuickMenuPress::screen_manager:
-        app_views_open_manager_at(app, app->modes.quick_menu.shader_scope);
+        app_views_open_manager_at(app);
         break;
     // GAME's in-game widgets: the same ways in as their hotkeys (over QUICK MENU).
     case QuickMenuPress::port_manager:

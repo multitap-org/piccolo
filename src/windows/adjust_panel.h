@@ -58,7 +58,6 @@ struct AdjustPanelState
     bool         has_core = false;      // the scopes to choose from
     bool         has_folder = false;
     bool         has_game = false;
-    bool         game_scopes = false;   // opened from the QUICK MENU: CORE, FOLDER and GAME, never GLOBAL
     bool         has_help = true;       // the rows have help: false, no bar for it
     bool         has_original = false;  // HOLD: ORIGINAL is there
     const char*  reset_all_help = "";
