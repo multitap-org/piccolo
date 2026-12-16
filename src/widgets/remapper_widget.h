@@ -16,7 +16,7 @@
 //
 //   MENU     the two pads at the left (where there's room), SCOPE and CORE
 //            DEVICE, the four buttons and what the focused one does. The
-//            hints (A OK, B BACK, B CLOSE (HOLD), Y RESET ALL (HOLD), X
+//            hints (A OK, B BACK, B CLOSE and Y RESET ALL with the hold ring, X
 //            RESTART) are the button guide's; with the mouse or touch a
 //            CLOSE button.
 //   WIZARD   INTRO (STARTING IN 3, its ring) and the steps: the core's pad

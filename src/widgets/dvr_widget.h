@@ -181,16 +181,9 @@ struct DvrWidget
     char readout[16] = {};
     char recorded[48] = {};
     char mode[48]     = {};
-    char resume_key[48] = {};    // "HOLD A"
-    char fork_key[48]   = {};    // "HOLD B"
-    char hold_fork[96]   = {};   // the strip's touch buttons: "HOLD: FORK FROM HERE"
-    char hold_resume[96] = {};
-    char hold_watch[96]  = {};
-    char watch_key[48]   = {};   // "HOLD X"
-    char speed_key[48]   = {};   // "HOLD ◀ ▶" (the LEGEND)
-    // The LEGEND's keys with "(HOLD)" split off: the chip's text, then the
-    // note after it (dvr_widget_fill, split_note). Speed, watch, fork, resume.
-    char legend_keys[4][48] = {};
+    char resume_key[48] = {};    // the keys' names: "A"
+    char fork_key[48]   = {};    // "B"
+    char watch_key[48]   = {};   // "X"
 };
 
 // Opens the GUI. False (and the HUD says why) if there's nothing to go back to.

@@ -238,10 +238,6 @@ msgctxt "continue_hint_enter"
 msgid "A / ENTER:"
 msgstr "A / ENTER:"
 
-msgctxt "continue_hint_hold"
-msgid "(HOLD)"
-msgstr "(MANTENER)"
-
 msgctxt "continue_hint_games"
 msgid "▼: OTHER GAMES"
 msgstr "▼: OTROS JUEGOS"
@@ -553,10 +549,6 @@ msgstr "AJUSTES DE IMAGEN"
 msgctxt "image_original"
 msgid "ORIGINAL"
 msgstr "ORIGINAL"
-
-msgctxt "image_hold_original"
-msgid "ORIGINAL (HOLD)"
-msgstr "ORIGINAL (MANTENER)"
 
 msgctxt "image_hold_original_help"
 msgid "While it is held, the picture shows without these settings."
@@ -4710,8 +4702,8 @@ msgid "GAME DVR"
 msgstr "GAME DVR"
 
 msgctxt "input_action_hotkey_rewind"
-msgid "REWIND (HOLD)"
-msgstr "REBOBINAR (MANTENER)"
+msgid "REWIND"
+msgstr "REBOBINAR"
 
 msgctxt "section_rewind"
 msgid "REWIND"
@@ -4909,10 +4901,6 @@ msgctxt "dvr_to_current"
 msgid "SWITCH TO CURRENT"
 msgstr "IR AL ACTUAL"
 
-msgctxt "dvr_hold_key"
-msgid "%s (HOLD)"
-msgstr "%s (MANTENER)"
-
 msgctxt "dvr_replace_title"
 msgid "PREVIOUS WILL BE LOST"
 msgstr "SE PIERDE EL ANTERIOR"
@@ -4924,10 +4912,6 @@ msgstr "Lo que viene después de este momento pasa a ser ANTERIOR. El ANTERIOR q
 msgctxt "dvr_replace_no"
 msgid "CANCEL"
 msgstr "CANCELAR"
-
-msgctxt "dvr_hold_button"
-msgid "%s (HOLD)"
-msgstr "%s (MANTENER)"
 
 msgctxt "dvr_legend"
 msgid "Legend"
@@ -4966,8 +4950,8 @@ msgid "REWIND IS OFF (SETTINGS > GENERAL > REWIND)"
 msgstr "EL REBOBINADO ESTÁ APAGADO (AJUSTES > GENERAL > REBOBINAR)"
 
 msgctxt "input_action_hotkey_remap"
-msgid "REMAP (HOLD)"
-msgstr "REMAPEAR (MANTENER)"
+msgid "REMAP"
+msgstr "REMAPEAR"
 
 msgctxt "remap_card_port"
 msgid "PORT %u"
@@ -6228,14 +6212,6 @@ msgstr "ELEGIR"
 msgctxt "guide_scroll"
 msgid "SCROLL"
 msgstr "DESPLAZAR"
-
-msgctxt "guide_hold"
-msgid "(HOLD)"
-msgstr "(MANTENER)"
-
-msgctxt "hold_label"
-msgid "%s (HOLD)"
-msgstr "%s (MANTENER)"
 
 msgctxt "guide_retropad"
 msgid "(RetroPad layout)"

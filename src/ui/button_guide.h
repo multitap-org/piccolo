@@ -1,8 +1,8 @@
 #pragma once
 
 // The button guide (B6): one line with what the buttons do now, named as on
-// the controller that drives the menus (on an Xbox pad "A OK  B BACK  B CLOSE
-// (HOLD)  LB RB TABS": the pad's own labels, never the code's words for them). No SDL and no GUI here (tests/button_guide_test.cpp): the app says
+// the controller that drives the menus (on an Xbox pad "A OK  B BACK  B CLOSE ◌
+// LB RB TABS", ◌ the hold ring: the pad's own labels, never the code's words for them). No SDL and no GUI here (tests/button_guide_test.cpp): the app says
 // who pressed what and what is up, widgets/button_guide_bar draws the items.
 //
 // It shows who can drive the menus, not who pressed last: a pad that isn't on
@@ -183,7 +183,7 @@ struct ButtonGuideItem
     ButtonGuideFace faces[2] = {ButtonGuideFace::none, ButtonGuideFace::none};   // each key's face button
     uint32_t    key_count = 0;
     ButtonGuideWord word = ButtonGuideWord::ok;
-    bool        hold = false;       // (HOLD) after it: it acts when held
+    bool        hold = false;       // the hold ring after it: it acts when held
     bool        extra = false;      // goes first when the line doesn't fit
 };
 

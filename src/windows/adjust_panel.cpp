@@ -7,6 +7,7 @@
 #include <cstdio>
 
 #include "piccolo_text.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_ui.h"   // settings_ui_scope_name
@@ -133,8 +134,11 @@ static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state)
     {
         return;
     }
-    touch_ui_button(&g_ui, "##original", g_buttons.x, g_buttons.y, g_buttons.width, BUTTON,
-                    piccolo_text(state->strings, Str::image_hold_original), TouchButton::normal, TouchText::smaller);
+    // Held: the original while it is; the hold's ring after it, as every held action's.
+    char original[160] = {};
+    std::snprintf(original, sizeof(original), "%s %s", piccolo_text(state->strings, Str::image_original), PIXEL_FONT_UTF8_HOLD_RING);
+    touch_ui_button(&g_ui, "##original", g_buttons.x, g_buttons.y, g_buttons.width, BUTTON, original, TouchButton::normal,
+                    TouchText::smaller);
     panel->original = retro_ui_item_held();
     retro_ui_item_help(piccolo_text(state->strings, Str::image_original), piccolo_text(state->strings, Str::image_hold_original_help));
 }

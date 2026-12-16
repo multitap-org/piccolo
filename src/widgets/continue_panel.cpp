@@ -7,6 +7,7 @@
 #include "app_shell.h"
 #include "host_fs.h"
 #include "piccolo_text.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 
 // Room for any picture as saved (a core's cropped frame).
 constexpr uint32_t PICTURE_CAPACITY = 2048;
@@ -783,11 +784,11 @@ static void hint_text(ContinuePanelView* view, const ContinuePanel* panel, const
     const char* games = piccolo_text(strings, list ? Str::continue_hint_games_list : Str::continue_hint_games);
     const char* back = piccolo_text(strings, list ? Str::continue_hint_back_list : Str::continue_hint_back);
     const char* enter = piccolo_text(strings, Str::continue_hint_enter);
-    // A held action says so after it: "RESUME (HOLD)" (Andrés, 2026-12-04).
+    // A held action has the hold's ring after it, as everywhere (Andrés, 2026-12-16; it was "(HOLD)").
     char held[160] = {};
     if (continue_panel_focused_holds(panel))
     {
-        std::snprintf(held, sizeof(held), " %s", piccolo_text(strings, Str::continue_hint_hold));
+        std::snprintf(held, sizeof(held), " %s", PIXEL_FONT_UTF8_HOLD_RING);
     }
     if (panel->focus_tile >= 0)
     {

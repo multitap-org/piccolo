@@ -11,6 +11,7 @@
 #include "pad_picture.h"
 #include "piccolo_text.h"
 #include "pixel_font.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "piccolo_settings.h"
 #include "platform.h"
 #include "retro_ui.h"
@@ -49,6 +50,19 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
 };
 
 // --- Names of sources, actions and controllers; a controller's defaults -----
+
+// An action's label; one that acts when held (REWIND, REMAP) has the hold's
+// ring after it, as every held action (Andrés, 2026-12-16; it was "(HOLD)").
+static const char* action_label(const Localization* strings, uint32_t index, char* out, size_t out_size)
+{
+    const char* name = piccolo_text(strings, ACTION_LABELS[index]);
+    if (index != static_cast<uint32_t>(InputAction::hotkey_rewind) && index != static_cast<uint32_t>(InputAction::hotkey_remap))
+    {
+        return name;
+    }
+    std::snprintf(out, out_size, "%s %s", name, PIXEL_FONT_UTF8_HOLD_RING);
+    return out;
+}
 
 static ButtonFaceLabel face_label(SDL_Gamepad* gamepad, InputButton button)
 {
@@ -558,6 +572,9 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
     float first_buttons = row_buttons + retro_ui_button_width(add) + spacing +
                           (changed ? retro_ui_button_width(reset) + spacing : 0.0f);
 
+    char own[160] = {};
+    char other[160] = {};
+    const char* label = action_label(strings, index, own, sizeof(own));
     retro_ui_push_index(index);
     for (uint32_t r = 0; r < rows; r++)
     {
@@ -567,27 +584,27 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
             if (waiting)
             {
                 retro_ui_push_section_text();   // the one being bound stands out
-                retro_ui_label(piccolo_text(strings, ACTION_LABELS[index]));
+                retro_ui_label(label);
                 retro_ui_pop_section_text();
             }
             else if (clash != InputAction::count)
             {
                 // Shares a control with an action that fires with it
                 // (input_binding_conflicts): red, and the other one named.
-                retro_ui_label_colored(CLASH_RED, piccolo_text(strings, ACTION_LABELS[index]));
+                retro_ui_label_colored(CLASH_RED, label);
                 char also[160] = {};
                 std::snprintf(also, sizeof(also), piccolo_text(strings, Str::input_conflict_also),
-                              piccolo_text(strings, ACTION_LABELS[static_cast<uint32_t>(clash)]));
+                              action_label(strings, static_cast<uint32_t>(clash), other, sizeof(other)));
                 retro_ui_item_tooltip(also);
             }
             else if (changed)
             {
                 // Changed from the defaults: highlighted, like an override.
-                retro_ui_label_colored(retro_ui_palette()->highlight, piccolo_text(strings, ACTION_LABELS[index]));
+                retro_ui_label_colored(retro_ui_palette()->highlight, label);
             }
             else
             {
-                retro_ui_label(piccolo_text(strings, ACTION_LABELS[index]));
+                retro_ui_label(label);
             }
         }
         else

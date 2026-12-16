@@ -14,6 +14,7 @@
 #include "host_fs.h"
 #include "libretro_host.h"
 #include "piccolo_settings.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "settings_view.h"
 #include "shader_presets.h"
 #include "state_undo.h"
@@ -286,15 +287,14 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     soft.label = piccolo_text(strings, Str::quick_menu_reset);
     soft.help = piccolo_text(strings, Str::quick_menu_reset_help);
     SidePanelItem hard;
-    char* hard_label = quick_frame_text(menu);
-    std::snprintf(hard_label, QUICK_MENU_TEXT_MAX, piccolo_text(strings, Str::hold_label),
-                  piccolo_text(strings, Str::quick_menu_hard_reset));
-    hard.label = hard_label;
+    hard.label = piccolo_text(strings, Str::quick_menu_hard_reset);   // the hold's ring after it (side_panel)
     hard.help = piccolo_text(strings, Str::quick_menu_hard_reset_help);
     hard.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);   // a 1 s hold, a tap does nothing
     hard.hold_pointer = true;
     // Every GAME button has its label at the left, pairs too (Andrés, 2026-12-04).
-    bool resets_side_by_side = quick_pair_fits(ui, soft.label, hard.label, half);
+    char hard_shown[QUICK_MENU_TEXT_MAX];   // as side_panel draws it: with its ring
+    std::snprintf(hard_shown, sizeof(hard_shown), "%s %s", hard.label, PIXEL_FONT_UTF8_HOLD_RING);
+    bool resets_side_by_side = quick_pair_fits(ui, soft.label, hard_shown, half);
     float resets_width = resets_side_by_side ? half : width;
     if (quick_item(ui, menu, frame, "##soft_reset", x, y, resets_width, &soft))
     {
@@ -312,10 +312,7 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     y += step;
 
     SidePanelItem close;
-    char* close_label = quick_frame_text(menu);
-    std::snprintf(close_label, QUICK_MENU_TEXT_MAX, piccolo_text(strings, Str::hold_label),
-                  piccolo_text(strings, Str::quick_menu_close_game));
-    close.label = close_label;
+    close.label = piccolo_text(strings, Str::quick_menu_close_game);
     close.help = piccolo_text(strings, Str::quick_menu_close_game_help);
     close.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);   // a 1 s hold, a tap does nothing (Andrés, 2026-12-04)
     close.hold_pointer = true;
@@ -1354,6 +1351,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
         entry.first_tap_acts = true;
         entry.focus_now = slot == menu->slot;
         entry.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);   // (keys and gamepads only)
+        entry.hold_ring = false;   // no room by a number: its help says so, the bar under it fills
         entry.face = info->used ? 0u : info->unreadable ? SLOT_UNREADABLE_FACE : ui->palette.field_face;
         // Whole pixels, the first at the picture's left edge and the last at its right.
         float index = static_cast<float>(slot - QUICK_MENU_SLOT_FIRST);
@@ -1375,10 +1373,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     const StateSlotInfo* info = &menu->slots[menu->slot];
     // SAVE over a slot that is used: a 1 s hold (Andrés, 2026-12-04); an empty one at once.
     SidePanelItem save;
-    char* save_label = quick_frame_text(menu);
-    std::snprintf(save_label, QUICK_MENU_TEXT_MAX, info->used ? piccolo_text(strings, Str::hold_label) : "%s",
-                  piccolo_text(strings, Str::quick_menu_save));
-    save.label = save_label;
+    save.label = piccolo_text(strings, Str::quick_menu_save);   // over a used slot, with the hold's ring
     save.help = piccolo_text(strings, Str::quick_menu_save_help);
     save.hold_ms = info->used ? static_cast<uint32_t>(INPUT_LONG_PRESS_MS) : 0u;
     save.hold_pointer = info->used;

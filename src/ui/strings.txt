@@ -101,7 +101,6 @@ continue_window_cancel = CANCEL
 continue_short_today = TODAY
 continue_short_yesterday = YESTERDAY
 continue_hint_enter = A / ENTER:
-continue_hint_hold = (HOLD)
 continue_hint_games = ▼: OTHER GAMES
 continue_hint_show = SHOW
 continue_hint_here = HERE
@@ -416,7 +415,6 @@ status_no_core_for_file = NO CORE FOUND FOR THIS FILE TYPE
 # IMAGE SETTINGS window
 image_title = IMAGE SETTINGS
 image_original = ORIGINAL
-image_hold_original = ORIGINAL (HOLD)
 image_hold_original_help = While it is held, the picture shows without these settings.
 image_section_crop = OVERSCAN CROP
 image_section_profile = COLOR PROFILE
@@ -1434,7 +1432,7 @@ setting_ui_pad_background_help = How solid PAD BACKGROUND is over the empty spac
 
 # Rewind / DVR
 input_action_hotkey_dvr = GAME DVR
-input_action_hotkey_rewind = REWIND (HOLD)
+input_action_hotkey_rewind = REWIND
 section_rewind = REWIND
 setting_rewind = REWIND MODE
 setting_rewind_help = How the recent past is kept, for REWIND (hold its hotkey) and the GAME DVR. CONTINUOUS: a state every frame. SNAPSHOTS: one every few seconds. AUTO: measures the core and picks.
@@ -1484,11 +1482,9 @@ dvr_play = PLAY
 dvr_resume_game = RESUME GAME
 dvr_to_previous = SWITCH TO PREVIOUS
 dvr_to_current = SWITCH TO CURRENT
-dvr_hold_key = %s (HOLD)
 dvr_replace_title = PREVIOUS WILL BE LOST
 dvr_replace_text = What comes after this moment becomes PREVIOUS. The PREVIOUS there is now will be lost.
 dvr_replace_no = CANCEL
-dvr_hold_button = %s (HOLD)
 dvr_legend = Legend
 dvr_legend_hold = Hold
 dvr_legend_direction = Direction
@@ -1500,7 +1496,7 @@ dvr_hud_unsupported = REWIND: THIS CORE HAS NO SAVESTATES
 dvr_hud_off = REWIND IS OFF (SETTINGS > GENERAL > REWIND)
 
 # Widgets
-input_action_hotkey_remap = REMAP (HOLD)
+input_action_hotkey_remap = REMAP
 input_action_hotkey_screenshot = SCREENSHOT
 input_action_hotkey_reset = RESET
 input_action_hotkey_undo_save_state = UNDO SAVE STATE
@@ -1679,8 +1675,6 @@ guide_game = GAME
 guide_tabs = TABS
 guide_select = SELECT
 guide_scroll = SCROLL
-guide_hold = (HOLD)
-hold_label = %s (HOLD)
 guide_retropad = (RetroPad layout)
 guide_original = ORIGINAL
 guide_no_shader = No shader

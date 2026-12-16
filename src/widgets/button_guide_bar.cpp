@@ -8,6 +8,7 @@
 
 #include "piccolo_text.h"
 #include "pixel_font.h"
+#include "pixel_font_imgui.h"   // the hold ring
 #include "retro_ui.h"
 #include "side_panel.h"   // SIDE_PANEL_GUIDE: the line's height everywhere
 
@@ -78,18 +79,6 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     return "";
 }
 
-// The ring that fills while BACK is held (the pixel font's spinner, UTF-8).
-static void spinner_text(float held, char out[4])
-{
-    uint32_t last = PIXEL_FONT_SPINNER_FRAMES - 1;
-    uint32_t frame = static_cast<uint32_t>(held * static_cast<float>(last));
-    uint32_t code = PIXEL_FONT_SPINNER_FIRST + (frame < last ? frame : last);
-    out[0] = static_cast<char>(0xE0u | (code >> 12));
-    out[1] = static_cast<char>(0x80u | ((code >> 6) & 0x3Fu));
-    out[2] = static_cast<char>(0x80u | (code & 0x3Fu));
-    out[3] = '\0';
-}
-
 static float text_width(const char* text, float block)
 {
     return retro_ui_layer_text_width(text) / block;
@@ -129,14 +118,10 @@ static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem*
     {
         width += chip_width(item->keys[k], block) + KEY_GAP;
     }
-    if (item_held(state, item) > 0.0f)
-    {
-        width += text_width("\xEE\x80\x80", block) + KEY_GAP;   // the ring
-    }
     width += text_width(word_text(state->strings, item->word), block);
     if (item->hold)
     {
-        width += KEY_GAP + text_width(piccolo_text(state->strings, Str::guide_hold), block);   // "CLOSE (HOLD)"
+        width += KEY_GAP + text_width(PIXEL_FONT_UTF8_HOLD_RING, block);   // "CLOSE" and its ring
     }
     return width;
 }
@@ -313,13 +298,6 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
             draw_chip(item->keys[k], item->faces[k], lit, x, chip_y, chip, block);
             x += chip + KEY_GAP;
         }
-        if (lit)
-        {
-            char ring[4] = {};
-            spinner_text(held, ring);
-            retro_ui_layer_text(x * block, text_y, ring, palette->check);
-            x += text_width(ring, block) + KEY_GAP;
-        }
         const char* word = word_text(state->strings, item->word);
         // White on a dark band, dark on a light one (r2a069): the band is panel_dark in every theme.
         uint32_t on_band = retro_ui_color_on(palette->panel_dark);
@@ -327,11 +305,13 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
         x += text_width(word, block);
         if (item->hold)
         {
-            // After the action: "CLOSE (HOLD)", never "HOLD: CLOSE" (Andrés, 2026-12-04).
-            const char* hold = piccolo_text(state->strings, Str::guide_hold);
+            // After the action, the ring every held action has (Andrés, 2026-12-16: no "(HOLD)"
+            // words); at rest dimmer, still readable; filling, lit, while held.
+            char ring[4] = {};
+            pixel_font_imgui_hold_ring(held, ring);
             x += KEY_GAP;
-            retro_ui_layer_text(x * block, text_y, hold, retro_ui_color_with_alpha(on_band, 0.6f));   // dimmer, still readable
-            x += text_width(hold, block);
+            retro_ui_layer_text(x * block, text_y, ring, lit ? palette->check : retro_ui_color_with_alpha(on_band, 0.6f));
+            x += text_width(ring, block);
         }
     }
     if (retropad && state->retropad)

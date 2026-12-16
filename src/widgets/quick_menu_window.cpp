@@ -80,18 +80,15 @@ static bool button(const char* label, const char* help_text, bool enabled, float
 }
 
 // A button held 1 s to act (HARD RESET, CLOSE GAME, SAVE over a used slot):
-// its label says (HOLD), with a ring while it's held. True once when done.
-static bool hold_button(QuickMenu* menu, QuickMenuHold which, const char* label, const char* help_text, float width,
-                        const Localization* strings)
+// its label has the hold's ring after it, filling while it's held. True once when done.
+static bool hold_button(QuickMenu* menu, QuickMenuHold which, const char* label, const char* help_text, float width)
 {
-    char held[QUICK_MENU_TEXT_MAX];
-    std::snprintf(held, sizeof(held), piccolo_text(strings, Str::hold_label), label);
     char shown[QUICK_MENU_TEXT_MAX];
-    retro_ui_hold_label(held, menu->holds[static_cast<uint32_t>(which)], shown, sizeof(shown));
+    retro_ui_hold_label(label, menu->holds[static_cast<uint32_t>(which)], shown, sizeof(shown));
     char id[QUICK_MENU_TEXT_MAX + 16];
     std::snprintf(id, sizeof(id), "%s###hold%u", shown, static_cast<uint32_t>(which));   // (the id stays while the ring turns)
     retro_ui_button_sized(id, width, 0.0f);
-    help(held, help_text);
+    help(label, help_text);
     bool done = false;
     menu->holds[static_cast<uint32_t>(which)] = retro_ui_item_hold(HOLD_SECONDS, &done);
     return done;
@@ -153,13 +150,13 @@ static void draw_game(QuickMenu* menu, const QuickMenuState* state, QuickMenuAct
     }
     retro_ui_same_line();
     if (hold_button(menu, QuickMenuHold::hard_reset, piccolo_text(strings, Str::quick_menu_hard_reset),
-                    piccolo_text(strings, Str::quick_menu_hard_reset_help), retro_ui_width_left(), strings))
+                    piccolo_text(strings, Str::quick_menu_hard_reset_help), retro_ui_width_left()))
     {
         action->press = QuickMenuPress::hard_reset;
     }
     retro_ui_spacing();
     if (hold_button(menu, QuickMenuHold::close_game, piccolo_text(strings, Str::quick_menu_close_game),
-                    piccolo_text(strings, Str::quick_menu_close_game_help), width, strings))
+                    piccolo_text(strings, Str::quick_menu_close_game_help), width))
     {
         action->press = QuickMenuPress::close_game;
     }
@@ -299,7 +296,7 @@ static void draw_states(QuickMenu* menu, const QuickMenuState* state, float bloc
     const char* save_help = piccolo_text(strings, Str::quick_menu_save_help);
     if (info->used)
     {
-        if (hold_button(menu, QuickMenuHold::save, save, save_help, half, strings))
+        if (hold_button(menu, QuickMenuHold::save, save, save_help, half))
         {
             action->press = QuickMenuPress::save;
         }
