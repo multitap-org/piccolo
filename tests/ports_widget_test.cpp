@@ -138,7 +138,7 @@ static void test_names_and_link()
     step(&rig);
     check(input_controller_label(rig.input, rig.pad_a) == "Pad 1" && input_controller_label(rig.input, rig.pad_b) == "Pad 2",
           "names: Pad 1 and Pad 2");
-    ports_widget_open(&rig.widget, rig.input);
+    ports_widget_open(&rig.widget, rig.input, -1);
     step(&rig);
     check(rig.widget.view.picked == rig.pad_a && pick_column(&rig) == 0, "open: port 1's pad picked");
 
@@ -194,7 +194,7 @@ static void test_keyboard_split()
     Rig rig;
     rig_create(&rig);
     step(&rig);
-    ports_widget_open(&rig.widget, rig.input);
+    ports_widget_open(&rig.widget, rig.input, -1);
     step(&rig);
     check(rig.widget.view.picked == rig.pad_a, "keyboard split: pad A picked");
     press_on(&rig, rig.keyboard, rig.keyboard_device, InputAction::ui_alternate, true);
@@ -228,10 +228,12 @@ static void test_pad()
     input_port_add(rig.input, 1, rig.pad_a);   // pad A on ports 1 and 2
     step(&rig);
     check(rig.widget.view.ports[0].chips[0].linked, "pad: a device on two ports is underlined outside DEVICES too");
-    ports_widget_open(&rig.widget, rig.input);
+    ports_widget_open(&rig.widget, rig.input, -1);
     step(&rig);
     check(pick_column(&rig) == 0, "pad: port 1's copy picked");
-    // RIGHT: port 2 has it, skipped: port 3.
+    // A grabs it; RIGHT: port 2 has it, skipped: port 3.
+    tap(&rig, InputAction::ui_accept);
+    check(rig.widget.view.grabbed, "pad: A grabs the chip under the cursor");
     tap(&rig, InputAction::ui_right);
     check(pick_column(&rig) == 2 && rig.widget.view.ports[2].chips.size() == 1 && rig.widget.view.ports[0].chips.size() == 1,
           "pad: a move skips the port that has it");
@@ -290,17 +292,20 @@ static void test_gui()
     check(pad_flag && keyboard_dim, "gui: pad A's flag, the keyboard's dimmed");
     check(!rig.widget.view.ports[1].chips[0].gui, "gui: pad B has none");
 
-    ports_widget_open(&rig.widget, rig.input);
+    ports_widget_open(&rig.widget, rig.input, -1);
     step(&rig);
     check(rig.widget.view.picked == rig.pad_a, "gui: open picks the GUI pad");
     check(!ports_widget_gui_can_toggle(&rig.widget, rig.input), "gui: the only GUI pad picked can't leave");
-    // Pad A moves itself to port 2 (RIGHT): at once, and it keeps GUI.
+    // Pad A carries itself to port 2 (A, RIGHT): at once, and it keeps GUI.
+    tap(&rig, InputAction::ui_accept);
     tap(&rig, InputAction::ui_right);
     check(ports_of(&rig, rig.pad_a) == (1u << 1) && input_controller_in_gui(rig.input, rig.pad_a), "gui: moved at once, still in GUI");
     check(rig.widget.view.ports[1].chips.size() == 2, "gui: the board shows it there");
     // Pad A back to port 1, at once (it still leads: GUI, not port 1).
     tap(&rig, InputAction::ui_left);
     check(ports_of(&rig, rig.pad_a) == 1u, "gui: back to port 1 at once");
+    tap(&rig, InputAction::ui_accept);
+    check(!rig.widget.view.grabbed, "gui: A drops it");
 
     // Pad B (not in GUI) presses UP: nothing picked, its line.
     uint32_t before = rig.widget.view.picked;
@@ -333,7 +338,7 @@ static void test_gui()
     check(rig.widget.view.picked == rig.pad_b, "gui: UP picks on its release, not its press");
     press_on(&rig, rig.pad_b, rig.pad_b_device, InputAction::ui_up, false);
     step(&rig);
-    check(rig.widget.view.picked != rig.pad_b || pick_column(&rig) != 1, "gui: a tap of UP picks the one before");
+    check(rig.widget.view.picked == rig.pad_b && pick_column(&rig) == 1, "gui: a tap of UP at a column's top: the cursor stays");
 
     // Touch's GUI button: pad A back in; DISABLED takes it out again.
     ports_view_pick(&rig.widget.view, rig.pad_a, 0);
@@ -350,12 +355,134 @@ static void test_gui()
     rig_destroy(&rig);
 }
 
+static bool cursor_free_on(const Rig* rig, int32_t port)
+{
+    return !rig->widget.view.has_pick && rig->widget.view.cursor_free && rig->widget.view.cursor_port == port;
+}
+
+// The grid's cursor (Andrés, 2026-12-16): LEFT / RIGHT between the columns
+// (DISABLED and the empty ones too), UP / DOWN in a column and onto its
+// console button; A grabs, LEFT / RIGHT carry, A or B drops (B's ring then
+// closes nothing). Nothing moves without a grab.
+static void test_cursor()
+{
+    Rig rig;
+    rig_create(&rig);
+    step(&rig);
+    ports_widget_open(&rig.widget, rig.input, static_cast<int32_t>(rig.pad_b));
+    step(&rig);
+    check(rig.widget.view.picked == rig.pad_b && pick_column(&rig) == 1, "cursor: starts on the opener's own chip");
+    ports_widget_close(&rig.widget, rig.input);
+    ports_widget_open(&rig.widget, rig.input, static_cast<int32_t>(rig.pad_a));
+    step(&rig);
+    check(rig.widget.view.picked == rig.pad_a && pick_column(&rig) == 0, "cursor: pad A's chip");
+    // Port 1 holds the keyboard, then pad A: DOWN at the bottom stays, UP goes to the keyboard.
+    tap(&rig, InputAction::ui_down);
+    check(rig.widget.view.picked == rig.pad_a, "cursor: DOWN at a column's bottom stays");
+    tap(&rig, InputAction::ui_up);
+    check(rig.widget.view.picked == rig.keyboard && pick_column(&rig) == 0, "cursor: UP to the chip above");
+    // Across: port 2 (pad B), port 3 and 4 (empty), then the end.
+    tap(&rig, InputAction::ui_right);
+    check(rig.widget.view.picked == rig.pad_b && pick_column(&rig) == 1, "cursor: RIGHT to port 2's chip");
+    tap(&rig, InputAction::ui_right);
+    check(cursor_free_on(&rig, 2), "cursor: an empty column holds it");
+    tap(&rig, InputAction::ui_right);
+    tap(&rig, InputAction::ui_right);
+    check(cursor_free_on(&rig, 3), "cursor: it stops at the last column");
+    for (int i = 0; i < 4; i++)
+    {
+        tap(&rig, InputAction::ui_left);
+    }
+    check(cursor_free_on(&rig, -1), "cursor: LEFT reaches DISABLED");
+    tap(&rig, InputAction::ui_left);
+    check(cursor_free_on(&rig, -1), "cursor: it stops at DISABLED");
+    check(ports_of(&rig, rig.pad_a) == 1u && ports_of(&rig, rig.pad_b) == 2u && ports_of(&rig, rig.keyboard) == 1u,
+          "cursor: nothing moved");
+    // A on an empty column grabs nothing.
+    tap(&rig, InputAction::ui_accept);
+    check(!rig.widget.view.grabbed, "cursor: A on an empty column grabs nothing");
+
+    // Grab pad A (port 1, second row), carry it to port 3, drop it.
+    tap(&rig, InputAction::ui_right);
+    tap(&rig, InputAction::ui_down);
+    check(rig.widget.view.picked == rig.pad_a, "grab: the cursor on pad A");
+    tap(&rig, InputAction::ui_accept);
+    check(rig.widget.view.grabbed, "grab: A grabs it");
+    tap(&rig, InputAction::ui_down);
+    check(rig.widget.view.picked == rig.pad_a && rig.widget.view.grabbed, "grab: UP / DOWN don't leave it");
+    tap(&rig, InputAction::ui_right);
+    check(ports_of(&rig, rig.pad_a) == 2u && pick_column(&rig) == 1, "grab: RIGHT carries it to port 2 at once");
+    tap(&rig, InputAction::ui_right);
+    check(ports_of(&rig, rig.pad_a) == 4u && pick_column(&rig) == 2, "grab: and on to port 3");
+    tap(&rig, InputAction::ui_accept);
+    check(!rig.widget.view.grabbed && rig.widget.open, "grab: A drops it");
+    tap(&rig, InputAction::ui_right);
+    check(cursor_free_on(&rig, 3) && ports_of(&rig, rig.pad_a) == 4u, "grab: dropped, RIGHT moves the cursor only");
+
+    // B drops too, and that B closes nothing while it's held.
+    tap(&rig, InputAction::ui_left);
+    tap(&rig, InputAction::ui_accept);
+    tap(&rig, InputAction::ui_left);
+    check(ports_of(&rig, rig.pad_a) == 2u && rig.widget.view.grabbed, "grab: carried back to port 2");
+    press(&rig, InputAction::ui_back, true);
+    for (int i = 0; i < 30; i++)
+    {
+        step(&rig);
+    }
+    check(!rig.widget.view.grabbed && rig.widget.open && rig.widget.back_since_ms == 0, "grab: B drops it, its hold closes nothing");
+    press(&rig, InputAction::ui_back, false);
+    step(&rig);
+
+    // The keyboard: the same cursor with its arrows; its Escape drops before it closes.
+    press_on(&rig, rig.keyboard, rig.keyboard_device, InputAction::ui_accept, true);
+    step(&rig);
+    press_on(&rig, rig.keyboard, rig.keyboard_device, InputAction::ui_accept, false);
+    step(&rig);
+    check(rig.widget.view.grabbed, "keyboard: its A grabs");
+    press_on(&rig, rig.keyboard, rig.keyboard_device, InputAction::ui_back, true);
+    step(&rig);
+    press_on(&rig, rig.keyboard, rig.keyboard_device, InputAction::ui_back, false);
+    step(&rig);
+    check(!rig.widget.view.grabbed && rig.widget.open, "keyboard: Escape drops first");
+    press_on(&rig, rig.keyboard, rig.keyboard_device, InputAction::ui_right, true);
+    step(&rig);
+    press_on(&rig, rig.keyboard, rig.keyboard_device, InputAction::ui_right, false);
+    step(&rig);
+    check(cursor_free_on(&rig, 2), "keyboard: its arrows move the cursor");
+
+    // A pad outside GUI still moves itself with LEFT / RIGHT; the cursor stays.
+    press_on(&rig, rig.pad_b, rig.pad_b_device, InputAction::ui_right, true);
+    step(&rig);
+    press_on(&rig, rig.pad_b, rig.pad_b_device, InputAction::ui_right, false);
+    step(&rig);
+    check(ports_of(&rig, rig.pad_b) == 4u && rig.widget.view.cursor_free, "outside GUI: pad B moves itself, the cursor stays");
+
+    // A console button (the link cable): DOWN from a column's last chip reaches it, A presses it.
+    ports_widget_set_console(&rig.widget, 2, PortsViewConsole::start, "GBC 3");
+    tap(&rig, InputAction::ui_down);
+    check(rig.widget.view.picked == rig.pad_b && pick_column(&rig) == 2, "console: DOWN to port 3's chip");
+    tap(&rig, InputAction::ui_down);
+    check(rig.widget.view.console_focus && cursor_free_on(&rig, 2), "console: DOWN again, on its button");
+    press(&rig, InputAction::ui_accept, true);
+    rig.now_ms += 50;
+    ports_widget_board_update(&rig.widget, rig.input, rig.now_ms, 1000);
+    check(rig.widget.console_start_port == 2 && rig.widget.console_start_controller == static_cast<int32_t>(rig.pad_b) &&
+              !rig.widget.view.grabbed,
+          "console: A starts it, with the port's pad");
+    press(&rig, InputAction::ui_accept, false);
+    step(&rig);
+    tap(&rig, InputAction::ui_up);
+    check(rig.widget.view.picked == rig.pad_b && !rig.widget.view.console_focus, "console: UP back to the chip");
+    rig_destroy(&rig);
+}
+
 int main()
 {
     test_names_and_link();
     test_keyboard_split();
     test_pad();
     test_gui();
+    test_cursor();
     if (g_failures == 0)
     {
         std::printf("ports widget: all checks passed\n");

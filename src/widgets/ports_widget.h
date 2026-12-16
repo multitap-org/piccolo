@@ -8,19 +8,24 @@
 //     compared every frame, nothing allocated otherwise); a change makes the
 //     tabs rise, the changed ports whole; a controller whose device went away
 //     is greyed on the port it left.
-//   - DEVICES (hotkey.ports) over the paused game: every controller moves
-//     itself with LEFT / RIGHT (its own interface bindings, read here: the
-//     router lets only GUI drive the UI); the controllers that drive the UI
-//     (GUI's, the keyboard) also pick any controller with UP / DOWN and move
-//     that one, and close it with BACK. A mouse picks and moves (ports_view).
+//   - DEVICES (hotkey.ports) over the paused game: a controller outside GUI
+//     moves itself with LEFT / RIGHT (its own interface bindings, read here:
+//     the router lets only GUI drive the UI). The controllers that drive the
+//     UI (GUI's, the keyboard) move a cursor over the grid instead (Andrés,
+//     2026-12-16; ports_view's cursor): LEFT / RIGHT between the columns
+//     (DISABLED too), UP / DOWN between a column's chips and onto its console
+//     button; it starts on the opening pad's own chip. A grabs the chip under
+//     it (drawn lifted), LEFT / RIGHT carry it port to port, A or B drops
+//     it; B with nothing grabbed, held, closes. A mouse picks and moves
+//     (ports_view).
 //     Remote (game_only) pads move from their own device. Every move, LINK,
 //     UNLINK and SPLIT happens at once (Andrés, 2026-12-16: GUI doesn't hang
 //     on port 1, so nothing needs to wait until it closes).
 //   - GUI (Andrés, 2026-12-15/16): who drives the UI (input_gui_*), a flag
 //     on its chips (dimmed on the keyboard, which always does). A tap of UP
-//     picks; UP held toggles GUI for the pick's device (never the last one
-//     out); touch / the mouse have the bar's GUI button. Moving a pad to
-//     DISABLED takes it out of GUI too (unless it's the last). A pad not in
+//     moves the cursor; UP held toggles GUI for the device under it (never
+//     the last one out); touch / the mouse have the bar's GUI button. Moving
+//     a pad to DISABLED takes it out of GUI too (unless it's the last). A pad not in
 //     GUI pressing UP, DOWN, ACCEPT or BACK gets one line in the theme's lit
 //     color saying how to get in.
 //   - MULTIPORT (Andrés, 2026-12-08): a controller can be on several ports
@@ -67,6 +72,7 @@ struct PortsWidget
     uint64_t  board_summary[INPUT_PORT_COUNT] = {};   // the router as the board last drew it
     uint64_t  board_out_summary = 0;
     uint64_t  back_since_ms = 0;   // a GUI pad holds CANCEL since (0: not held): held, DEVICES closes
+    bool      back_dropped = false;   // that CANCEL dropped a grabbed chip: it closes nothing until let go
     // UP of a controller that drives the UI: a tap picks the one before,
     // held it's GUI in / out for the pick (per controller).
     std::vector<InputTapHold> gui_buttons;
@@ -163,8 +169,9 @@ void ports_widget_state(PortsWidgetState* state, const Localization* strings, bo
 // The tabs, behind every window (`front`: over them).
 void ports_widget_draw_tabs(PortsWidget* widget, const PortsWidgetState* state, RetroUiFont* pixel_font, int32_t scale);
 
-// DEVICES: open (what's held now is ignored until let go), close.
-void ports_widget_open(PortsWidget* widget, const InputSystem* input);
+// DEVICES: open (what's held now is ignored until let go), close. `opener`:
+// the controller that opened it (its chip gets the cursor), -1: unknown.
+void ports_widget_open(PortsWidget* widget, const InputSystem* input, int32_t opener);
 void ports_widget_close(PortsWidget* widget, InputSystem* input);
 
 // Every frame while open, after input_update: the pads' moves (and a GUI

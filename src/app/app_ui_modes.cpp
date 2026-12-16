@@ -495,7 +495,10 @@ void app_open_widget(App* app, UiLayer layer)
     }
     if (layer == UiLayer::ports && !app->input_state.ports_widget.open)
     {
-        ports_widget_open(&app->input_state.ports_widget, &app->input);
+        // The cursor starts on the chip of the pad that drives the menus (the one that opened it).
+        const ButtonGuide* guide = &app->input_state.button_guide;
+        int32_t opener = guide->driver == ButtonGuideDriver::gamepad ? guide->gamepad : -1;
+        ports_widget_open(&app->input_state.ports_widget, &app->input, opener);
     }
     if (layer == UiLayer::quick_menu && !app->modes.quick_menu.open)
     {

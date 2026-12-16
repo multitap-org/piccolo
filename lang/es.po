@@ -5123,8 +5123,8 @@ msgid "SKIP"
 msgstr "SALTAR"
 
 msgctxt "guide_move_port"
-msgid "MOVE TO ANOTHER PORT"
-msgstr "MOVER A OTRO PUERTO"
+msgid "MOVE"
+msgstr "MOVER"
 
 msgctxt "guide_link"
 msgid "LINK"
@@ -5141,6 +5141,14 @@ msgstr "DIVIDIR"
 msgctxt "guide_gui"
 msgid "GUI"
 msgstr "GUI"
+
+msgctxt "guide_grab"
+msgid "GRAB"
+msgstr "TOMAR"
+
+msgctxt "guide_drop"
+msgid "DROP"
+msgstr "SOLTAR"
 
 msgctxt "theme_next_status"
 msgid "THEME: %s"

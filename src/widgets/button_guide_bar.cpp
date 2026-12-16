@@ -76,6 +76,8 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::cycle_linked_port: return piccolo_text(strings, Str::guide_cycle_linked_port);
     case ButtonGuideWord::split: return piccolo_text(strings, Str::guide_split);
     case ButtonGuideWord::gui:   return piccolo_text(strings, Str::guide_gui);
+    case ButtonGuideWord::grab:  return piccolo_text(strings, Str::guide_grab);
+    case ButtonGuideWord::drop:  return piccolo_text(strings, Str::guide_drop);
     }
     return "";
 }

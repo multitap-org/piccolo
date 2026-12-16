@@ -906,6 +906,9 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                 }
             }
         }
+        // The grid's cursor: A grabs the chip under it; carrying, A drops it.
+        state->facts.carrying = ports_view->grabbed;
+        state->facts.grab = ports_view->has_pick && !ports_view->done_focus && !ports_view->grabbed;
         // GUI: UP held on the pick, where it can change (never the last one out).
         state->facts.gui = !ports_view->done_focus && ports_widget_gui_can_toggle(&app->input_state.ports_widget, &app->input);
         // The keyboard's hold is always SPLIT for itself, whatever is picked

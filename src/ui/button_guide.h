@@ -139,12 +139,14 @@ enum class ButtonGuideWord
     start_now,  // REMAP ALL's INTRO
     skip,       // a step: UNCHANGED, on
     restore,    // a step: the button's default (DEFAULT)
-    move_port,  // PORT MANAGER: LEFT / RIGHT move the controller to another port
+    move_port,  // PORT MANAGER: LEFT / RIGHT carry the grabbed controller to another port (MOVE)
     link,       // ...ALTERNATE held: a copy of it on another port (MULTIPORT)
     cycle_linked_port,   // ...ALTERNATE, a tap: the pick's next copy
     split,               // ...the keyboard's LINK: one more player on it
     gui,                 // ...UP held: the pick in or out of GUI (who drives the menus)
     quick_switch,        // SCREEN MANAGER: the page buttons change the primary view
+    grab,                // PORT MANAGER: ACCEPT grabs the chip under the cursor
+    drop,                // ...ACCEPT drops the one carried
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -166,6 +168,8 @@ struct ButtonGuideFacts
     bool adds = false;      // ...SPLIT instead (the keyboard drives, or the pick is the keyboard)
     bool linked = false;    // ...that pick has copies: a tap of ALTERNATE is CYCLE LINKED PORT
     bool gui = false;       // ...UP held puts the pick in or out of GUI (it can change: never the last one out)
+    bool grab = false;      // ...the cursor is on a chip: ACCEPT grabs it
+    bool carrying = false;  // ...a chip is grabbed: LEFT / RIGHT carry it, ACCEPT drops it (nothing else)
     bool remapped = false;  // remapper_step: the pad being remapped drives (its buttons are answers)
     bool rows = false;      // screen_manager: its cards one under the other (upright): UP / DOWN move
 };

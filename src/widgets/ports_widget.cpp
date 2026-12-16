@@ -498,6 +498,10 @@ void ports_widget_set_console(PortsWidget* widget, uint32_t port, PortsViewConso
         return;
     }
     widget->console_button[port] = button;
+    if (port < PORTS_VIEW_MAX_PORTS)
+    {
+        widget->view.ports[port].console = button;   // (the cursor's stops, before the board draws it)
+    }
     if (widget->console_name[port] != name)
     {
         widget->console_name[port] = name;   // (the same name every frame: no allocation)
@@ -803,7 +807,7 @@ static void buttons_fit(PortsWidget* widget, const InputSystem* input)
     }
 }
 
-void ports_widget_open(PortsWidget* widget, const InputSystem* input)
+void ports_widget_open(PortsWidget* widget, const InputSystem* input, int32_t opener)
 {
     PortsView* view = &widget->view;
     widget->open = true;
@@ -817,6 +821,7 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input)
     widget->wizard_port = -1;
     widget->split = false;
     widget->gui_note_ms = 0;
+    widget->back_dropped = false;
     widget->console_touch = InputTapHold{};
     widget->console_touch_port = -1;
     widget->console_start_port = -1;
@@ -829,9 +834,16 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input)
     }
     widget->board_out_summary = 0;   // (unlike any: the next update rebuilds the columns with the pings)
     rebuild_board(widget, input, nullptr);
-    // The first GUI gamepad picked (else port 1's first gamepad, else
-    // whoever is first there).
+    // The cursor on the opening pad's own chip (Andrés, 2026-12-16), else
+    // the first GUI gamepad's (else port 1's first gamepad, else whoever is
+    // first there).
     view->has_pick = false;
+    view->grabbed = false;
+    if (opener >= 0 && shown_device(input, static_cast<uint32_t>(opener)) != nullptr)
+    {
+        uint32_t controller = static_cast<uint32_t>(opener);
+        ports_view_pick(view, controller, first_port(router_ports(input, controller)));
+    }
     for (size_t c = 0; c < input->controllers.size() && !view->has_pick; c++)
     {
         uint32_t controller = static_cast<uint32_t>(c);
@@ -860,6 +872,7 @@ void ports_widget_close(PortsWidget* widget, InputSystem* input)
 {
     (void)input;
     widget->open = false;
+    widget->view.grabbed = false;
     widget->gui_note_ms = 0;
 }
 
@@ -889,6 +902,21 @@ static void set_activity(PortsView* view, const InputSystem* input, uint64_t now
     set_activity_in(&view->out, input, now_ms);
 }
 
+// The first controller on a port as the board shows it (-1: nobody): who a
+// console started from the cursor plays with.
+static int32_t first_on_port(const PortsWidget* widget, int32_t port)
+{
+    const std::vector<PortsViewChip>* chips = &widget->view.ports[port].chips;
+    for (size_t i = 0; i < chips->size(); i++)
+    {
+        if (!(*chips)[i].gone)
+        {
+            return static_cast<int32_t>((*chips)[i].key);
+        }
+    }
+    return -1;
+}
+
 void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms)
 {
     if (!widget->open)
@@ -913,6 +941,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
     {
         view->has_pick = false;
     }
+    view->grabbed = view->grabbed && view->has_pick && !view->done_focus;   // (a grabbed chip that went away: nothing carried)
     bool leader_back = false;   // a GUI pad holds CANCEL
     for (size_t c = 0; c < count && widget->open; c++)
     {
@@ -979,21 +1008,23 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
                 }
             }
         }
-        // UP, for who leads: a tap picks the one before; held, GUI in / out
-        // for the pick (Andrés, 2026-12-16). (Not on DONE.)
+        // UP, for who leads: a tap moves the cursor up; held, GUI in / out
+        // for the chip under it (Andrés, 2026-12-16). (Not on DONE.)
         bool up_held = leads && (bits & HELD_UP) != 0;
         InputTapHoldEvent up = input_tap_hold_update(&widget->gui_buttons[c], up_held, now_ms, INPUT_LONG_PRESS_MS);
-        if (up == InputTapHoldEvent::tap)
+        if (up == InputTapHoldEvent::tap && !view->grabbed)
         {
-            ports_view_pick_next(view, -1);
+            ports_view_cursor_updown(view, -1);
         }
         else if (up == InputTapHoldEvent::hold && !view->done_focus)
         {
             toggle_gui(widget, input);
         }
-        // The link cable: ACCEPT on its own port's console button. (A
-        // leader's A on DONE stays DONE's.)
-        int32_t own = ports_widget_port_of(widget, input, controller);
+        // The link cable: ACCEPT on a console button. Who leads presses the
+        // one its cursor is on (its A grabs chips); another pad its own
+        // port's.
+        int32_t own = leads ? (view->cursor_free && view->console_focus ? view->cursor_port : INPUT_NO_PORT)
+                            : ports_widget_port_of(widget, input, controller);
         PortsViewConsole button = own >= 0 && own < static_cast<int32_t>(INPUT_PORT_COUNT)
                                       ? widget->console_button[own]
                                       : PortsViewConsole::none;
@@ -1003,7 +1034,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         if (button == PortsViewConsole::start && on_button && (pressed & HELD_ACCEPT) != 0)
         {
             widget->console_start_port = own;
-            widget->console_start_controller = static_cast<int32_t>(controller);
+            widget->console_start_controller = leads ? first_on_port(widget, own) : static_cast<int32_t>(controller);
         }
         else if (button == PortsViewConsole::owned && on_button)
         {
@@ -1022,19 +1053,30 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         {
             continue;
         }
-        // The keyboard can always close it (Escape), like it always drives the UI.
+        // The keyboard can always close it (Escape), like it always drives
+        // the UI; carrying a chip, it drops it first.
         if ((pressed & HELD_BACK) != 0 && device->kind == InputDeviceKind::keyboard)
         {
+            if (view->grabbed)
+            {
+                view->grabbed = false;
+                continue;
+            }
             ports_widget_close(widget, input);
             break;
         }
         int32_t direction = (pressed & HELD_LEFT) != 0 ? -1 : ((pressed & HELD_RIGHT) != 0 ? 1 : 0);
         if (leads)
         {
-            // Picks anyone (UP: above, a tap), moves the pick; CANCEL held closes (below).
-            if ((pressed & HELD_DOWN) != 0)
+            // The grid's cursor (Andrés, 2026-12-16): the D-pad moves it (UP:
+            // above, a tap); A grabs the chip under it, LEFT / RIGHT carry
+            // that one port to port (at once), A or B drops it. CANCEL held
+            // closes (below), not while it drops.
+            int32_t from = INPUT_NO_PORT;
+            bool carrying = view->grabbed && ports_view_picked_column(view, &from);
+            if ((pressed & HELD_DOWN) != 0 && !carrying)
             {
-                ports_view_pick_next(view, 1);
+                ports_view_cursor_updown(view, 1);
             }
             if (view->done_focus)
             {
@@ -1045,15 +1087,28 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
                     break;
                 }
             }
-            else if (direction != 0)
+            else if (carrying)
             {
-                int32_t from = INPUT_NO_PORT;
-                if (!view->has_pick || !ports_view_picked_column(view, &from))
+                if (direction != 0)
                 {
-                    from = first_port(router_ports(input, controller));
-                    pick_copy(widget, controller, from);
+                    pick_copy(widget, view->picked, move_by(widget, input, view->picked, from, direction));
                 }
-                pick_copy(widget, view->picked, move_by(widget, input, view->picked, from, direction));
+                if ((pressed & (HELD_ACCEPT | HELD_BACK)) != 0)
+                {
+                    view->grabbed = false;
+                    widget->back_dropped = (pressed & HELD_BACK) != 0;
+                }
+            }
+            else
+            {
+                if (direction != 0)
+                {
+                    ports_view_cursor_across(view, direction);
+                }
+                if ((pressed & HELD_ACCEPT) != 0 && view->has_pick && !view->console_focus)
+                {
+                    view->grabbed = true;
+                }
             }
         }
         else
@@ -1077,7 +1132,9 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
     uint32_t picked = 0;
     view->gui_lit = live_pick(widget, input, &picked) && input_controller_drives_ui(input, picked);
     view->gui_usable = ports_widget_gui_can_toggle(widget, input);
-    if (!widget->open || !leader_back)
+    // The B that dropped a chip closes nothing, until it's let go.
+    widget->back_dropped = widget->back_dropped && leader_back;
+    if (!widget->open || !leader_back || widget->back_dropped)
     {
         widget->back_since_ms = 0;
     }

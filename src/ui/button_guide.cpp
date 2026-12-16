@@ -209,7 +209,18 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         // PORT MANAGER: a pad's CANCEL held closes it (Escape at once), and
         // REMAP's button held opens the remapper's wizard for that controller
         // (Andrés, 2026-12-04: the same line on every platform).
-        add_key(items, &count, BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::move_port, false);   // (r2a045)
+        // The grid's cursor (Andrés, 2026-12-16): carrying a chip, only
+        // what moves and drops it.
+        if (facts->carrying)
+        {
+            add_key(items, &count, BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::move_port, false);   // (r2a045)
+            add_key(items, &count, names->accept, ButtonGuideWord::drop, false);
+            break;
+        }
+        if (facts->grab)
+        {
+            add_key(items, &count, names->accept, ButtonGuideWord::grab, false);
+        }
         // MULTIPORT (Andrés, 2026-12-08): Y (ALTERNATE) a tap, the pick's next
         // copy; held, LINK (the keyboard: SPLIT).
         if (facts->linked)

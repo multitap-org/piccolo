@@ -103,12 +103,21 @@ static void test_items()
     ButtonGuideFacts ports_game;
     ports_game.remap = true;
     count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_game, items);
-    check(count == 3 && items[0].word == ButtonGuideWord::move_port && std::strcmp(items[0].keys[0], BUTTON_GUIDE_LEFT_RIGHT) == 0,
-          "ports: LEFT / RIGHT: MOVE TO ANOTHER PORT first");
+    ports_game.grab = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_game, items);
+    check(count == 3 && items[0].word == ButtonGuideWord::grab && std::strcmp(items[0].keys[0], "A") == 0,
+          "ports: the cursor on a chip: A GRAB first");
     check(items[1].word == ButtonGuideWord::close && items[1].hold && std::strcmp(items[1].keys[0], "B") == 0,
           "ports: CANCEL held closes");
     check(items[2].word == ButtonGuideWord::remap && items[2].hold && std::strcmp(items[2].keys[0], "START") == 0,
           "ports: REMAP's button held: REMAP (HOLD)");
+    // Carrying (Andrés, 2026-12-16): only ◀▶ MOVE and A DROP.
+    ButtonGuideFacts ports_carry = ports_game;
+    ports_carry.carrying = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_carry, items);
+    check(count == 2 && items[0].word == ButtonGuideWord::move_port && std::strcmp(items[0].keys[0], BUTTON_GUIDE_LEFT_RIGHT) == 0 &&
+              items[1].word == ButtonGuideWord::drop && std::strcmp(items[1].keys[0], "A") == 0,
+          "ports: carrying: MOVE, DROP");
     // GUI (Andrés, 2026-12-16): ▲ GUI held, before CLOSE, when the pick can change.
     ButtonGuideFacts ports_gui = ports_game;
     ports_gui.gui = true;
@@ -118,10 +127,10 @@ static void test_items()
           "ports: UP held: GUI (HOLD), before CLOSE");
     ButtonGuideFacts ports_menu;
     count = button_guide_items(ButtonGuideDriver::gamepad, &ports_names, ButtonGuidePlace::ports, &ports_menu, items);
-    check(count == 2, "ports: no game, no REMAP");
+    check(count == 1, "ports: no chip under the cursor, no game: only CLOSE");
     ButtonGuideNames esc = names("ENTER", "ESC", "PG UP", "PG DN");
     count = button_guide_items(ButtonGuideDriver::keyboard, &esc, ButtonGuidePlace::ports, &ports_game, items);
-    check(count == 2 && !items[1].hold, "ports: the keyboard: MOVE, ESC closes at once, no REMAP key");
+    check(count == 2 && !items[1].hold, "ports: the keyboard: GRAB, ESC closes at once, no REMAP key");
     count = button_guide_items(ButtonGuideDriver::mouse, &esc, ButtonGuidePlace::ports, &ports_game, items);
     check(count == 0, "ports: a finger or the mouse: no items (the note says where to tap)");
     // SCREEN MANAGER (Andrés, 2026-12-16): PORT MANAGER's line, its arrows SELECT,
