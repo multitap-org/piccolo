@@ -20,8 +20,10 @@
 //     that has it already: skipped); HOLD Y (ALTERNATE) is LINK, a copy on
 //     the next empty port (none empty: the next port without it); a tap of Y
 //     picks the next copy (CYCLE LINKED PORT); OUT (DISABLED) or UNLINK takes
-//     one copy off. The keyboard has no LINK: there it's ADD MAPPING, one
-//     more player on it, as INPUT > DEVICES' ADD (the app opens INPUT).
+//     one copy off. The keyboard has no LINK: there it's SPLIT, one more
+//     player on it, as INPUT > DEVICES' SPLIT, put on the next empty port
+//     (no window opens; REMAP gives it keys). A keyboard's own hold is
+//     always SPLIT for itself, whatever is picked (Andrés, 2026-12-16).
 //
 // Mice aren't shown (one would always sit on port 1).
 //
@@ -69,10 +71,11 @@ struct PortsWidget
     int32_t   wizard_port = -1;           // ...on this port (the picked copy's)
     // Y: a tap picks the next copy, held it's LINK (per controller).
     std::vector<InputTapHold> link_buttons;
-    // ADD MAPPING (the keyboard's LINK): the app opens INPUT with one more
-    // player on this device, and puts `add_mapping` back to false.
-    bool      add_mapping = false;
-    uint32_t  add_mapping_device = 0;
+    // SPLIT (the keyboard's LINK): the app makes one more player on this
+    // keyboard, calls ports_widget_place_split and puts `split` back to false.
+    bool      split = false;
+    uint32_t  split_device = 0;
+    bool      split_picks = false;   // ...the pick goes to the new player
     // The link cable's consoles (app_link_ui.h): each port's console button,
     // set by the app every frame (ports_widget_set_console). ACCEPT by that
     // port's own controller presses it: START at once; STOP held
@@ -128,7 +131,7 @@ struct PortsWidgetState
 struct PortsWidgetAction
 {
     bool     move = false;   // move `key`'s copy on `from` to `port` (-1 = OUT), staged until DEVICES closes
-    bool     link = false;   // LINK `key` (from its copy on `from`); ADD MAPPING on the keyboard
+    bool     link = false;   // LINK `key` (from its copy on `from`); SPLIT on the keyboard
     bool     unlink = false; // UNLINK `key`'s copy on `from`
     uint32_t key = 0;
     int32_t  port = -1;
@@ -157,6 +160,11 @@ void ports_widget_close(PortsWidget* widget, InputSystem* input);
 // A tap of a pad's CANCEL does nothing there; held `close_ms` it closes
 // (Andrés, 2026-12-04). The keyboard's Escape closes it at once.
 void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms);
+
+// SPLIT's new player (`controller`, just made by the app): staged on the next
+// empty port after its keyboard's, as LINK does, so the board shows it at
+// once (it gets there when DEVICES closes); picked if `split_picks`.
+void ports_widget_place_split(PortsWidget* widget, const InputSystem* input, uint32_t controller);
 
 // The port a controller is on as the board shows it (a move staged there
 // counts): the picked copy's when it's the pick, else its first; -1: OUT.

@@ -1,8 +1,8 @@
 // PORT MANAGER's MULTIPORT rules (ports_widget.h), with no window: LINK puts
 // a copy on the next empty port, then on the next port without it; UNLINK
 // and OUT take one copy off; a move onto a port that has it skips ahead; a
-// tap of Y picks the next copy, held it's LINK; the keyboard's LINK is ADD
-// MAPPING; copies come first in a port, underlined; two pads of a name are
+// tap of Y picks the next copy, held it's LINK; the keyboard's LINK is SPLIT,
+// and a keyboard's own hold is SPLIT whatever is picked; copies come first in a port, underlined; two pads of a name are
 // "Pad 1" and "Pad 2"; the moves happen when DEVICES closes. The input devices
 // are fed as remap_prompt_test.cpp feeds them.
 //
@@ -77,12 +77,18 @@ static void step(Rig* rig)
     input_devices_end_frame(&rig->input->devices);
 }
 
-// Pad A's binding for an interface action, down or up.
-static void press(Rig* rig, InputAction action, bool down)
+// A controller's binding for an interface action, down or up.
+static void press_on(Rig* rig, uint32_t controller, uint32_t device, InputAction action, bool down)
 {
     InputSource source = {};
-    check(button_names_first_source(&rig->input->controllers[rig->pad_a].bindings, action, &source), "rig: the action is bound");
-    input_devices_set_code(&rig->input->devices, rig->pad_a_device, source.code, down);
+    check(button_names_first_source(&rig->input->controllers[controller].bindings, action, &source), "rig: the action is bound");
+    input_devices_set_code(&rig->input->devices, device, source.code, down);
+}
+
+// Pad A's.
+static void press(Rig* rig, InputAction action, bool down)
+{
+    press_on(rig, rig->pad_a, rig->pad_a_device, action, down);
 }
 
 static void tap(Rig* rig, InputAction action)
@@ -161,10 +167,11 @@ static void test_names_and_link()
     act(&rig, false, false, true, rig.pad_a, 1, -1);
     check(pick_column(&rig) == 0 && rig.widget.view.out.chips.empty(), "move OUT: only that copy off");
 
-    // The keyboard's LINK: ADD MAPPING (the app's to do), no copy.
+    // The keyboard's LINK: SPLIT (the app's to do), no copy.
     act(&rig, true, false, false, rig.keyboard, 0, -1);
-    check(rig.widget.add_mapping && rig.widget.add_mapping_device == rig.keyboard_device, "keyboard: LINK is ADD MAPPING");
+    check(rig.widget.split && rig.widget.split_device == rig.keyboard_device, "keyboard: LINK is SPLIT");
     check(rig.widget.view.ports[1].chips.size() == 1, "keyboard: no copy");
+    rig.widget.split = false;
 
     // DONE: the moves happen.
     PortsWidgetAction done;
@@ -172,6 +179,41 @@ static void test_names_and_link()
     ports_widget_apply(&rig.widget, &done, rig.input);
     check(ports_of(&rig, rig.pad_a) == ((1u << 0) | (1u << 2)), "close: pad A on ports 1 and 3");
     check(ports_of(&rig, rig.pad_b) == (1u << 1), "close: pad B where it was");
+    rig_destroy(&rig);
+}
+
+// The keyboard holding its Y with pad A picked: SPLIT for the keyboard, never
+// LINK for the pad (Andrés, 2026-12-16). The new player (made by the app)
+// goes to the next empty port and is picked; no window.
+static void test_keyboard_split()
+{
+    Rig rig;
+    rig_create(&rig);
+    step(&rig);
+    ports_widget_open(&rig.widget, rig.input);
+    step(&rig);
+    check(rig.widget.view.picked == rig.pad_a, "keyboard split: pad A picked");
+    press_on(&rig, rig.keyboard, rig.keyboard_device, InputAction::ui_alternate, true);
+    for (int i = 0; i < 22; i++)
+    {
+        step(&rig);
+    }
+    press_on(&rig, rig.keyboard, rig.keyboard_device, InputAction::ui_alternate, false);
+    step(&rig);
+    check(rig.widget.split && rig.widget.split_device == rig.keyboard_device, "keyboard split: SPLIT for the keyboard");
+    check(rig.widget.view.ports[2].chips.empty() && rig.widget.view.ports[3].chips.empty(), "keyboard split: pad A not linked");
+    // What the app does: one more keyboard player, placed on the board.
+    rig.widget.split = false;
+    InputBindingSet empty = {};
+    uint32_t second = input_add_controller(rig.input, rig.keyboard_device, "Keyboard 2", &empty);
+    ports_widget_place_split(&rig.widget, rig.input, second);
+    step(&rig);
+    check(rig.widget.view.picked == second && pick_column(&rig) == 2, "keyboard split: the new player on port 3, picked");
+    check(ports_of(&rig, second) == 0, "keyboard split: it gets there when DEVICES closes");
+    PortsWidgetAction done;
+    done.done = true;
+    ports_widget_apply(&rig.widget, &done, rig.input);
+    check(ports_of(&rig, second) == (1u << 2) && ports_of(&rig, rig.pad_a) == 1u, "keyboard split: closed, on port 3; pad A as it was");
     rig_destroy(&rig);
 }
 
@@ -217,6 +259,7 @@ static void test_pad()
 int main()
 {
     test_names_and_link();
+    test_keyboard_split();
     test_pad();
     if (g_failures == 0)
     {

@@ -48,7 +48,7 @@ static bool is_phone(DebugPreview preview)
 
 // PORT MANAGER (fake): nobody OUT; MULTIPORT's linked copies (the DualSense
 // on ports 1 and 3, the SN30 Pro on 3 and 4: underlined, first, in
-// alphabetical order), the keyboard (ADD MAPPING), a second DualSense, and a
+// alphabetical order), the keyboard (SPLIT), a second DualSense, and a
 // phone over the network on port 2; the DualSense's copy on port 3 picked.
 static PortsViewChip preview_chip(uint32_t key, const char* label, bool linked)
 {

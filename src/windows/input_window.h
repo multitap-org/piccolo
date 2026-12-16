@@ -140,9 +140,11 @@ enum class InputWindowRequest
 
 void input_window_open(InputWindow* window);
 
-// Opens on DEVICES with one more player on that keyboard, as its ADD does
-// (PORT MANAGER's ADD MAPPING, Andrés 2026-12-08).
-void input_window_add_player(InputWindow* window, InputSystem* input, uint32_t device_id);
+// SPLIT: one more player on keyboard `device_id`, with no keys yet (REMAP
+// gives them), named after the first ("KEYBOARD 2"). INPUT > DEVICES' SPLIT
+// and PORT MANAGER's (which opens no window, Andrés 2026-12-16). Returns the
+// new controller, or UINT32_MAX when there's no such device.
+uint32_t input_window_split(InputSystem* input, uint32_t device_id);
 
 // Every frame, before the state: runs the SET / BIND ALL in `capture` and
 // writes the control it takes. (The app ends a capture whose window closed:

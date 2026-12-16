@@ -141,7 +141,7 @@ enum class ButtonGuideWord
     move_port,  // PORT MANAGER: LEFT / RIGHT move the controller to another port
     link,       // ...ALTERNATE held: a copy of it on another port (MULTIPORT)
     cycle_linked_port,   // ...ALTERNATE, a tap: the pick's next copy
-    add_mapping,         // ...the keyboard's LINK: one more player on it
+    split,               // ...the keyboard's LINK: one more player on it
     quick_switch,        // SCREEN MANAGER: the page buttons change the primary view
 };
 
@@ -162,7 +162,7 @@ struct ButtonGuideFacts
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
     bool remap = false;     // ports: holding REMAP opens the remapper's wizard (a game runs)
     bool link = false;      // ports: ALTERNATE held is LINK (a pick on a port)
-    bool adds = false;      // ...that pick is the keyboard: ADD MAPPING instead
+    bool adds = false;      // ...SPLIT instead (the keyboard drives, or the pick is the keyboard)
     bool linked = false;    // ...that pick has copies: a tap of ALTERNATE is CYCLE LINKED PORT
     bool remapped = false;  // remapper_step: the pad being remapped drives (its buttons are answers)
 };

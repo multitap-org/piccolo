@@ -1316,14 +1316,12 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
 
 // --- Apply ------------------------------------------------------------------
 
-// The keyboard's ADD: one more player on it, with no keys yet, named after
-// the first ("Keyboard 2"), and picked in MAPPING, ready to map.
-static void add_player(InputWindow* window, InputSystem* input, uint32_t device_id)
+uint32_t input_window_split(InputSystem* input, uint32_t device_id)
 {
     const InputDevice* device = input_devices_find_const(&input->devices, device_id);
     if (device == nullptr)
     {
-        return;
+        return UINT32_MAX;
     }
     int32_t first = input_first_controller(input, device_id);
     uint32_t number = 0;
@@ -1335,16 +1333,19 @@ static void add_player(InputWindow* window, InputSystem* input, uint32_t device_
     const char* base = first >= 0 ? input->controllers[static_cast<size_t>(first)].name.c_str() : device->name.c_str();
     std::snprintf(name, sizeof(name), "%s %u", base, static_cast<unsigned>(number + 1));
     InputBindingSet empty = {};
-    window->mapping = input_add_controller(input, device_id, name, &empty);   // ready to map
-    window->mapping_picked = true;
+    return input_add_controller(input, device_id, name, &empty);
 }
 
-void input_window_add_player(InputWindow* window, InputSystem* input, uint32_t device_id)
+// The keyboard's SPLIT in INPUT: the new player is picked in MAPPING, ready to map.
+static void add_player(InputWindow* window, InputSystem* input, uint32_t device_id)
 {
-    input_window_open(window);
-    window->open_tab = 3;   // DEVICES
-    add_player(window, input, device_id);
-    window->dirty = true;
+    uint32_t controller = input_window_split(input, device_id);
+    if (controller == UINT32_MAX)
+    {
+        return;
+    }
+    window->mapping = controller;
+    window->mapping_picked = true;
 }
 
 // Stops a waiting SET / BIND ALL and puts the controller's bindings back as

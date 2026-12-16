@@ -909,6 +909,13 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                 }
             }
         }
+        // The keyboard's hold is always SPLIT for itself, whatever is picked
+        // (ports_widget_board_update): the word says what the press does.
+        if (state->driver == ButtonGuideDriver::keyboard && !ports_view->done_focus)
+        {
+            state->facts.link = true;
+            state->facts.adds = true;
+        }
         // A finger or the mouse: where to tap (r2a046).
         bool picked = app->input_state.ports_widget.view.has_pick;
         std::snprintf(state->note, sizeof(state->note), "%s",
@@ -974,7 +981,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->link_held = 0.0f;
     if (top == UiLayer::ports)
     {
-        // LINK's button (Y; the keyboard's ADD MAPPING) held: its own ring.
+        // LINK's button (Y; the keyboard's SPLIT) held: its own ring.
         for (const InputTapHold& link : app->input_state.ports_widget.link_buttons)
         {
             if (link.down && !link.hold.fired && link.hold.since_ms != 0 && SDL_GetTicks() >= link.hold.since_ms)
@@ -1328,12 +1335,21 @@ void app_update_input(App* app)
             app_open_remapper(app, static_cast<uint32_t>(port), controller, false);
         }
     }
-    // PORT MANAGER's ADD MAPPING (the keyboard's LINK): INPUT opens over it on
-    // DEVICES with one more player on that keyboard, as its ADD does.
-    if (app->input_state.ports_widget.add_mapping)
+    // PORT MANAGER's SPLIT (the keyboard's LINK): one more player on that
+    // keyboard, on the next empty port; no window opens (REMAP gives it
+    // keys, Andrés 2026-12-16).
+    if (app->input_state.ports_widget.split)
     {
-        app->input_state.ports_widget.add_mapping = false;
-        input_window_add_player(&app->input_state.input_window, &app->input, app->input_state.ports_widget.add_mapping_device);
+        app->input_state.ports_widget.split = false;
+        uint32_t controller = input_window_split(&app->input, app->input_state.ports_widget.split_device);
+        if (controller != UINT32_MAX)
+        {
+            ports_widget_place_split(&app->input_state.ports_widget, &app->input, controller);
+            if (!app->files.input_config_path.empty())
+            {
+                save_input_config(app);
+            }
+        }
     }
     // The remapper widget: REMAP ALL reads its controllers itself (the
     // listening, the UI actions), so the pads don't drive the menus then; its

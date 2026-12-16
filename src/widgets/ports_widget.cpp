@@ -164,7 +164,7 @@ static void add_chip(PortsViewColumn* column, const std::vector<PortsViewChip>* 
     chip.key = controller;
     chip.label = input_controller_label(input, controller);
     chip.linked = count_ports(ports) > 1;
-    chip.adds = device->kind == InputDeviceKind::keyboard;   // no LINK: ADD MAPPING
+    chip.adds = device->kind == InputDeviceKind::keyboard;   // no LINK: SPLIT
     chip.shows_activity = true;   // lit while used (set_activity), as in INPUT's lists
     uint32_t peer = 0;
     chip.has_ping = remote_peer(net, device->id, &peer);
@@ -395,7 +395,7 @@ static PortsViewText view_text(const Localization* strings)
     text.remap = piccolo_text(strings, Str::ports_remap);
     text.link = piccolo_text(strings, Str::ports_link);
     text.unlink = piccolo_text(strings, Str::ports_unlink);
-    text.add_mapping = piccolo_text(strings, Str::ports_add_mapping);
+    text.add_mapping = piccolo_text(strings, Str::ports_split);   // (retroui's name for SPLIT's label)
     text.move_here = piccolo_text(strings, Str::ports_move_here);
     text.stop = piccolo_text(strings, Str::ports_stop);
     return text;
@@ -640,9 +640,18 @@ static int32_t stage_unlink(PortsWidget* widget, const InputSystem* input, uint3
     return first_port(next);
 }
 
-// LINK on a controller (the keyboard's: ADD MAPPING, the app's to do).
+// SPLIT: one more player on keyboard `device_id`, the app's to do (it makes
+// it and calls ports_widget_place_split). `picks`: the pick goes to it.
+static void ask_split(PortsWidget* widget, uint32_t device_id, bool picks)
+{
+    widget->split = true;
+    widget->split_device = device_id;
+    widget->split_picks = picks;
+}
+
+// LINK on a controller (the keyboard's: SPLIT, the app's to do).
 // Returns the column the pick goes to.
-static int32_t link_or_add(PortsWidget* widget, const InputSystem* input, uint32_t controller, int32_t from)
+static int32_t link_or_split(PortsWidget* widget, const InputSystem* input, uint32_t controller, int32_t from, bool picks)
 {
     const InputDevice* device = shown_device(input, controller);
     if (device == nullptr || device->game_only)
@@ -651,8 +660,7 @@ static int32_t link_or_add(PortsWidget* widget, const InputSystem* input, uint32
     }
     if (device->kind == InputDeviceKind::keyboard)
     {
-        widget->add_mapping = true;
-        widget->add_mapping_device = device->id;
+        ask_split(widget, device->id, picks);
         return from;
     }
     int32_t port = stage_link(widget, input, controller, from);
@@ -703,6 +711,27 @@ static void rebuild_staged(PortsWidget* widget, const InputSystem* input, const 
     }
 }
 
+void ports_widget_place_split(PortsWidget* widget, const InputSystem* input, uint32_t controller)
+{
+    if (!widget->open || controller >= input->controllers.size())
+    {
+        return;
+    }
+    staged_fit(widget, input);
+    // After its keyboard's first player's port, as LINK goes after the copy.
+    int32_t first = input_first_controller(input, input->controllers[controller].device_id);
+    int32_t from = first >= 0 ? first_port(staged_ports(widget, input, static_cast<uint32_t>(first))) : INPUT_NO_PORT;
+    int32_t port = stage_link(widget, input, controller, from);
+    // Its chip at once, so the pick holds (the next update redraws the
+    // columns with the pings).
+    rebuild_staged(widget, input, nullptr);
+    widget->staged_dirty = true;
+    if (widget->split_picks)
+    {
+        ports_view_pick(&widget->view, controller, port);
+    }
+}
+
 void ports_widget_open(PortsWidget* widget, const InputSystem* input)
 {
     PortsView* view = &widget->view;
@@ -739,7 +768,7 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input)
     }
     widget->wizard_controller = -1;
     widget->wizard_port = -1;
-    widget->add_mapping = false;
+    widget->split = false;
     // An ACCEPT held as it opens is neither a press nor a hold until let go.
     widget->console_accepts.assign(input->controllers.size(), InputTapHold{});
     for (size_t c = 0; c < input->controllers.size(); c++)
@@ -908,20 +937,29 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
         }
         else if (y == InputTapHoldEvent::hold && !view->done_focus)
         {
-            int32_t from = INPUT_NO_PORT;
-            uint32_t who = controller;
-            if (leads && view->has_pick && ports_view_picked_column(view, &from))
+            // The keyboard's hold is always SPLIT for itself, whatever is
+            // picked: it never LINKs a pad (Andrés, 2026-12-16).
+            if (device->kind == InputDeviceKind::keyboard)
             {
-                who = view->picked;
+                ask_split(widget, device->id, leads);
             }
             else
             {
-                from = first_port(staged_ports(widget, input, controller));
-            }
-            int32_t to = link_or_add(widget, input, who, from);
-            if (leads)
-            {
-                pick_copy(widget, who, to);
+                int32_t from = INPUT_NO_PORT;
+                uint32_t who = controller;
+                if (leads && view->has_pick && ports_view_picked_column(view, &from))
+                {
+                    who = view->picked;
+                }
+                else
+                {
+                    from = first_port(staged_ports(widget, input, controller));
+                }
+                int32_t to = link_or_split(widget, input, who, from, leads);
+                if (leads)
+                {
+                    pick_copy(widget, who, to);
+                }
             }
         }
         // The link cable: ACCEPT on its own port's console button. (Port 1's
@@ -1027,7 +1065,7 @@ void ports_widget_apply(PortsWidget* widget, const PortsWidgetAction* action, In
     }
     if (action->link && known)
     {
-        pick_copy(widget, action->key, link_or_add(widget, input, action->key, action->from));
+        pick_copy(widget, action->key, link_or_split(widget, input, action->key, action->from, true));
     }
     if (action->unlink && known)
     {

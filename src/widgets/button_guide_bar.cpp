@@ -73,7 +73,7 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::quick_switch: return piccolo_text(strings, Str::input_action_hotkey_quick_switch_next);
     case ButtonGuideWord::link:       return piccolo_text(strings, Str::guide_link);
     case ButtonGuideWord::cycle_linked_port: return piccolo_text(strings, Str::guide_cycle_linked_port);
-    case ButtonGuideWord::add_mapping: return piccolo_text(strings, Str::guide_add_mapping);
+    case ButtonGuideWord::split: return piccolo_text(strings, Str::guide_split);
     }
     return "";
 }
@@ -106,7 +106,7 @@ static float chip_width(const char* key, float block)
 // own holds, the others BACK's (never a compare: it acts while held).
 static float item_held(const ButtonGuideBarState* state, const ButtonGuideItem* item)
 {
-    if (item->hold && (item->word == ButtonGuideWord::link || item->word == ButtonGuideWord::add_mapping))
+    if (item->hold && (item->word == ButtonGuideWord::link || item->word == ButtonGuideWord::split))
     {
         return state->link_held;
     }
