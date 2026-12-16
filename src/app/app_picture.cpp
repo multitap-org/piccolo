@@ -162,6 +162,7 @@ void prepare_game_picture(App* app, UiView* view)
     app->picture.shown_aspect = 0.0;
     if (!game_running(app) || !session->texture.has_content || session->texture.ui_texture == 0)
     {
+        video_output_free_views(&app->picture.video, &app->shaders.library, &app->shell, 0);
         return;
     }
     float screen_width = 0.0f;
@@ -199,8 +200,11 @@ void prepare_game_picture(App* app, UiView* view)
         input.anchor = ViewportAnchor::top;
     }
 
-    // A game whose views piccolo lays out (a DS's screens): drawn plain, one image per view;
-    // the cursors live on the whole area and find their view (app_views_cursor).
+    // The stages first: the single picture and each view use them.
+    update_shader_stages(app, input.filter, false);
+
+    // A game whose views piccolo lays out (a DS's screens): one image per view, each through its
+    // own chain; the cursors live on the whole area and find their view (app_views_cursor).
     app_second_views(app);   // the link cable's consoles, when they show
     if (app_views_prepare(app, &input, view))
     {
@@ -214,7 +218,6 @@ void prepare_game_picture(App* app, UiView* view)
         return;
     }
 
-    update_shader_stages(app, input.filter, false);
     // ALTERNATE held (or ORIGINAL's button) in IMAGE SETTINGS or PARAMETERS:
     // the left half before the changes (Andrés, 2026-12-04): IMAGE SETTINGS'
     // the plain game, PARAMETERS' the preset at its own values. PARAMETERS

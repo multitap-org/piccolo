@@ -698,6 +698,7 @@ void app_second_views(App* app)
     {
         AppViewSource* game = &sources[0];
         game->ui_texture = texture->ui_texture;
+        game->texture = &app->session.texture;
         game->u_max = static_cast<float>(texture->content_width) / static_cast<float>(texture->capacity_width);
         game->v_max = static_cast<float>(texture->content_height) / static_cast<float>(texture->capacity_height);
         game->aspect = app->session.host->av_info.geometry.aspect_ratio;
@@ -719,6 +720,7 @@ void app_second_views(App* app)
             if (app_second_picture(app, console, &picture) && picture.aspect > 0.0f)
             {
                 source->ui_texture = picture.texture;
+                source->texture = &follower(app, console)->texture;   // (there: app_second_picture found it)
                 source->u_max = picture.u_max;
                 source->v_max = picture.v_max;
                 source->aspect = picture.aspect;

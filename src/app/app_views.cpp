@@ -12,6 +12,8 @@
 #include "hud_view.h"
 #include "piccolo_text.h"
 #include "ui.h"
+#include "video_output.h"
+#include "video_texture.h"
 #include "viewport.h"
 
 // The PRIMARY peek stays this long after the last move or touch (Andrés: "a
@@ -34,9 +36,9 @@ void app_views_update_status(App* app)
     {
         return;
     }
-    // A shader preset runs on one picture: with one on, the core keeps its own layout.
-    const char* preset = settings_get_text(&app->settings, PICCOLO_VIDEO_SHADER_PRESET);
-    app->session.host->views_presented = preset[0] == '\0';
+    // Piccolo lays the views out, a shader preset or not: each view goes
+    // through the stages on its own (shaded_view).
+    app->session.host->views_presented = true;
 }
 
 // The views of this frame, if the core sent a map piccolo lays out.
@@ -161,6 +163,67 @@ static void update_peek(App* app, ScreenLayoutMode mode, uint64_t now_ms)
     }
 }
 
+static bool has_size(const ScreenRect* rect)
+{
+    return rect->width >= 1.0f && rect->height >= 1.0f;
+}
+
+// View `index` through its own shader chain (video_output_prepare_view), as
+// the single picture goes through the stages. Its output is made at the size
+// the view settles at (the reflow's target; one going away, the size it
+// leaves from) and drawn over the rectangle it has now: while views slide, it
+// is scaled for a moment instead of remaking the chain's images every frame.
+// False: drawn plain.
+static bool shaded_view(App* app, const ViewportInput* input, uint32_t index, ShownImage* image)
+{
+    AppViews* views = &app->views;
+    bool external = views->external_count >= 2;
+    VideoTexture* texture = external ? views->external[index].texture : &app->session.texture;
+    if (texture == nullptr || !texture->has_content)
+    {
+        return false;
+    }
+    const ScreenRect* now = &views->places.rect[index];
+    const ScreenRect* settled = now;
+    if (index < views->reflow.view_count)
+    {
+        const ScreenReflowView* moving = &views->reflow.view[index];
+        settled = has_size(&moving->to) ? &moving->to : (has_size(&moving->from) ? &moving->from : now);
+    }
+    ViewportResult viewport = {};
+    viewport.x = static_cast<int32_t>(std::lround(now->x));
+    viewport.y = static_cast<int32_t>(std::lround(now->y));
+    viewport.width = static_cast<uint32_t>(std::lround(settled->width));
+    viewport.height = static_cast<uint32_t>(std::lround(settled->height));
+    if (external)
+    {
+        viewport.source_width = texture->content_width;   // a console's whole frame
+        viewport.source_height = texture->content_height;
+    }
+    else
+    {
+        viewport.source_x = views->source[index][0];
+        viewport.source_y = views->source[index][1];
+        viewport.source_width = views->source[index][2];
+        viewport.source_height = views->source[index][3];
+    }
+    viewport.filter = input->filter;
+    if (!video_output_prepare_view(&app->picture.video, &app->shaders.library, &app->shell, index, texture, &viewport) ||
+        !video_output_view_image(&app->picture.video, index, image))
+    {
+        return false;
+    }
+    // 1:1 (nearest) once settled; scaled smoothly while it moves.
+    bool scaled = std::fabs(now->width - static_cast<float>(viewport.width)) > 0.5f ||
+                  std::fabs(now->height - static_cast<float>(viewport.height)) > 0.5f;
+    image->x = now->x;
+    image->y = now->y;
+    image->width = now->width;
+    image->height = now->height;
+    image->filter = scaled ? ShownImageFilter::linear : ShownImageFilter::nearest;
+    return true;
+}
+
 bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
 {
     AppViews* views = &app->views;
@@ -169,6 +232,7 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
     {
         views->was_shown = false;
         views->reflow = {};   // the next map starts with a cut
+        video_output_free_views(&app->picture.video, &app->shaders.library, &app->shell, 0);
         return false;
     }
     uint64_t now_ms = SDL_GetTicks();
@@ -224,7 +288,8 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
     views->last_primary = primary;
     views->drawn_primary = result.primary;
 
-    // One image per view, from the core's frame as it was uploaded (plain: FILTER's nearest or linear).
+    // One image per view: through its own shader chain (shaded_view), else
+    // plain from the frame as it was uploaded (FILTER's nearest or linear).
     const VideoTexture* texture = &app->session.texture;
     float capacity_width = static_cast<float>(texture->capacity_width);
     float capacity_height = static_cast<float>(texture->capacity_height);
@@ -258,8 +323,15 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
         }
         image->filter = input->filter == ViewportFilter::nearest ? ShownImageFilter::nearest : ShownImageFilter::linear;
         image->alpha = views->places.alpha[i];
+        ShownImage shaded = {};
+        if (shaded_view(app, input, i, &shaded))
+        {
+            shaded.alpha = image->alpha;
+            *image = shaded;
+        }
         view->view_count++;
     }
+    video_output_free_views(&app->picture.video, &app->shaders.library, &app->shell, views->count);   // views that went
     view->game_shown = view->view_count > 0;
     views->shown = view->game_shown;
 
@@ -496,7 +568,7 @@ void app_views_view(App* app, UiView* view)
     AppViews* views = &app->views;
     if (views->manager_open && !app_views_relevant(app))
     {
-        app_close(app, UiLayer::screen_manager);   // the views went (the game ended, a preset came on, a console stopped)
+        app_close(app, UiLayer::screen_manager);   // the views went (the game ended, a console stopped)
     }
     // Under anything else (the menu over it): out of sight, as the other widgets.
     view->screen_manager_shown = views->manager_open && ui_top(&app->ui) == UiLayer::screen_manager;

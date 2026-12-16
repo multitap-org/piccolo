@@ -5,10 +5,11 @@
 // maps the mouse / touch back into the core's frame, and moves the views with
 // QUICK SWITCH and the PRIMARY peek. Mockup: docs/mockups/ds-viewports.
 //
-// While the views are laid out, the picture is drawn plain (FILTER: nearest or
-// bilinear, no shader preset, no screen effect): a preset runs on one picture,
-// not per view (not built yet). A game with a shader preset on keeps the
-// core's own packed frame (piccolo doesn't say it presents views).
+// While the views are laid out, each view goes through the shader stages on
+// its own (pass 0 and the preset, or the final scale), each with its own
+// chain at that view's size (video_output_prepare_view; Andrés, 2026-12-16:
+// the applied preset runs on every view). Where the stages can't run, a view
+// is drawn plain (FILTER: nearest or bilinear). No screen effect on views.
 
 #include <cstdint>
 
@@ -20,6 +21,7 @@ struct App;
 struct HudStack;
 struct UiActions;
 struct UiView;
+struct VideoTexture;
 struct ViewportInput;
 
 // A view that isn't part of the core's frame: one console of the link cable,
@@ -27,6 +29,7 @@ struct ViewportInput;
 struct AppViewSource
 {
     uint64_t ui_texture = 0;   // the GUI's handle (ui_texture.h)
+    VideoTexture* texture = nullptr;   // the picture itself, for its shader chain (video_output_prepare_view)
     float    u_min = 0.0f;
     float    v_min = 0.0f;
     float    u_max = 1.0f;
