@@ -74,8 +74,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->game.dvr.open;
         case UiLayer::remapper:
             return remapper_open_now(&app->input_state.remapper);
-        case UiLayer::link_choice:
-            return app->link_ui.choice_console != 0;
+        case UiLayer::link_cable:
+            return app_link_ui_open(app);
         case UiLayer::screen_manager:
             return app->views.manager_open;
         case UiLayer::choose_shader:
@@ -163,8 +163,8 @@ static void layer_close(App* app, UiLayer layer)
         case UiLayer::remapper:
             close_remapper(app);   // (what was done stays)
             break;
-        case UiLayer::link_choice:
-            app->link_ui.choice_console = 0;   // as its CANCEL
+        case UiLayer::link_cable:
+            app_link_ui_cancel(app);   // as its CANCEL (from the card: not again this game)
             break;
         case UiLayer::screen_manager:
             app_views_manager_closed(app);   // the layout chosen stays (and is saved)

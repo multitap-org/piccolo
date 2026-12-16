@@ -1,0 +1,142 @@
+// The link request card (link_request.h): it shows after the game keeps
+// trying the cable, P1's START held accepts, it times out, asks again at
+// most once a minute, and CANCEL silences it until the game changes.
+
+#include <cstdio>
+
+#include "link_request.h"
+
+static int failures = 0;
+
+static void check(bool ok, const char* what)
+{
+    if (!ok)
+    {
+        std::printf("FAIL: %s\n", what);
+        failures++;
+    }
+}
+
+// Runs frames of 16 ms from `*now` for `ms`, the game trying every frame when
+// `trying`, P1's START held when `held`; true if a frame accepted.
+static bool run(LinkRequest* request, LinkRequestInput* input, uint64_t* now, uint64_t ms, bool trying, bool held)
+{
+    bool accepted = false;
+    for (uint64_t t = 0; t < ms; t += 16)
+    {
+        *now += 16;
+        input->now_ms = *now;
+        input->wanted += trying ? 1 : 0;
+        input->start_held = held;
+        accepted = link_request_update(request, input).accepted || accepted;
+    }
+    return accepted;
+}
+
+int main()
+{
+    LinkRequest request = {};
+    LinkRequestInput input = {};
+    input.wanted = 40;   // tries before this game: the first read is only a baseline
+    input.may_ask = true;
+    input.in_game = true;
+    uint64_t now = 1000;
+
+    // One read: nothing (the count it found isn't a try).
+    run(&request, &input, &now, 16, false, false);
+    check(!request.card, "baseline: no card");
+
+    // Trying under 3 s: no card yet; from 3 s on: the card.
+    run(&request, &input, &now, 2900, true, false);
+    check(!request.card, "2.9 s of tries: no card");
+    run(&request, &input, &now, 200, true, false);
+    check(request.card, "3 s of tries: the card");
+    check(link_request_seconds_left(&request) == 10, "the card starts at 10 s");
+
+    // START held under 1 s: nothing; the countdown stops while it's held.
+    uint64_t counted = request.counted_ms;
+    run(&request, &input, &now, 500, true, true);
+    check(request.card && request.counted_ms == counted, "START held: the countdown stops");
+    run(&request, &input, &now, 16, true, false);   // let go early: nothing happens
+
+    // Held 1 s: accepted, the card goes.
+    bool accepted = run(&request, &input, &now, 1100, true, true);
+    check(accepted && !request.card, "START held 1 s: accepted");
+    run(&request, &input, &now, 16, true, false);
+
+    // Left alone it times out; it asks again only after a minute.
+    LinkRequest timed = {};
+    LinkRequestInput timed_input = input;
+    uint64_t t_now = 1000;
+    run(&timed, &timed_input, &t_now, 16, false, false);
+    run(&timed, &timed_input, &t_now, 3100, true, false);
+    check(timed.card, "second game: the card");
+    run(&timed, &timed_input, &t_now, 10100, true, false);
+    check(!timed.card, "10 s: the card goes");
+    run(&timed, &timed_input, &t_now, 30000, true, false);
+    check(!timed.card, "30 s later: not again yet");
+    run(&timed, &timed_input, &t_now, 31000, true, false);
+    check(timed.card, "a minute later, still trying: again");
+
+    // The countdown runs only in GAME.
+    uint64_t before = timed.counted_ms;
+    timed_input.in_game = false;
+    run(&timed, &timed_input, &t_now, 2000, true, false);
+    check(timed.card && timed.counted_ms == before, "a menu up: the countdown waits");
+    timed_input.in_game = true;
+
+    // CANCEL: never again this game; a new game asks again.
+    link_request_silence(&timed);
+    run(&timed, &timed_input, &t_now, 70000, true, false);
+    check(!timed.card, "silenced: no card");
+    link_request_game_changed(&timed);
+    run(&timed, &timed_input, &t_now, 3100, true, false);
+    check(timed.card, "another game: it asks again");
+
+    // A stray try doesn't ask; a pause longer than 2 s starts the 3 s over.
+    LinkRequest stray = {};
+    LinkRequestInput stray_input = input;
+    uint64_t s_now = 1000;
+    run(&stray, &stray_input, &s_now, 16, false, false);
+    run(&stray, &stray_input, &s_now, 2000, true, false);
+    run(&stray, &stray_input, &s_now, 2500, false, false);
+    run(&stray, &stray_input, &s_now, 2000, true, false);
+    check(!stray.card, "tries broken by a 2.5 s pause: no card");
+
+    // Not when it may not ask (a console runs), nor over a remap card.
+    LinkRequest blocked = {};
+    LinkRequestInput blocked_input = input;
+    blocked_input.blocked = true;
+    uint64_t b_now = 1000;
+    run(&blocked, &blocked_input, &b_now, 4000, true, false);
+    check(!blocked.card, "a remap card up: no card");
+    blocked_input.blocked = false;
+    blocked_input.may_ask = false;
+    run(&blocked, &blocked_input, &b_now, 4000, true, false);
+    check(!blocked.card, "may not ask: no card");
+
+    // START already down when the card shows isn't a hold of it.
+    LinkRequest down = {};
+    LinkRequestInput down_input = input;
+    uint64_t d_now = 1000;
+    run(&down, &down_input, &d_now, 16, false, false);
+    bool early = run(&down, &down_input, &d_now, 5000, true, true);
+    check(down.card && !early, "START held from before the card: not accepted");
+
+    // DEBUG's card: no game needed, it counts down on its own.
+    LinkRequest debug = {};
+    LinkRequestInput debug_input = {};
+    uint64_t g_now = 1000;
+    link_request_debug_card(&debug, g_now);
+    run(&debug, &debug_input, &g_now, 5000, false, false);
+    check(debug.card, "debug card: up without a game");
+    run(&debug, &debug_input, &g_now, 5100, false, false);
+    check(!debug.card, "debug card: gone after 10 s");
+
+    if (failures == 0)
+    {
+        std::printf("link request: all checks passed\n");
+        return 0;
+    }
+    return 1;
+}

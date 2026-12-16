@@ -907,6 +907,13 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
         previews->screen_mode = ScreenLayoutMode::automatic;
         previews->screen_opening = true;
     }
+    else if (which == DebugPreview::link_cable)
+    {
+        previews->link_opening = true;
+        previews->link_count = 2;
+        previews->link_game = 0;
+        previews->link_copy = false;
+    }
     else if (is_quick(which))
     {
         show_quick(previews, which);
@@ -976,11 +983,11 @@ bool debug_preview_covers_screen(const DebugPreviews* previews)
 
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
                           bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open,
-                          bool file_manager_open, bool link_choice_open, bool screen_manager_open)
+                          bool file_manager_open, bool link_cable_open, bool screen_manager_open)
 {
     DebugPreview shown = previews->shown;
     if ((pair_open && is_pair(shown)) || (about_open && shown == DebugPreview::about) ||
-        (link_choice_open && shown == DebugPreview::link_choice) ||
+        (link_cable_open && shown == DebugPreview::link_cable) ||
         (screen_manager_open && shown == DebugPreview::screen_manager) ||
         (file_manager_open && is_file_manager(shown)) ||
         (guest_open && is_guest(shown)) || (quick_open && is_quick(shown)) ||
@@ -1081,6 +1088,33 @@ static void preview_screens(DebugPreviewView* view, const DebugPreviews* preview
     std::snprintf(state->switch_keys, sizeof(state->switch_keys), "PG UP / PG DN");
     state->now_ms = SDL_GetTicks();
     view->screen_opening = previews->screen_opening;
+}
+
+// LINK CABLE with fake data (the mockup's first widget): a GBA game, 2
+// picked, GBA 1 has a save and GBA 2 one of its own (COPY's warning).
+static void preview_link_cable(DebugPreviewView* view, const DebugPreviews* previews, const Localization* strings)
+{
+    LinkCableWindowState* state = &view->link_cable;
+    *state = {};
+    state->strings = strings;
+    std::snprintf(state->long_name, sizeof(state->long_name), "GAME BOY ADVANCE");
+    for (uint32_t n = 1; n <= LINK_CABLE_CONSOLES; n++)
+    {
+        std::snprintf(state->names[n], sizeof(state->names[n]), "GBA %u", n);
+    }
+    std::snprintf(state->game_name, sizeof(state->game_name), "PICCOBOTS");
+    std::snprintf(state->lead, sizeof(state->lead), "%s", piccolo_text(strings, Str::link_cable_lead));
+    state->running = 1;
+    state->most = 4;
+    state->copy_offered = true;
+    state->own_save[2] = true;
+    state->asked = true;
+    state->count = previews->link_count;
+    state->game = previews->link_game;
+    state->copy = previews->link_copy;
+    state->preview = true;
+    state->now_ms = SDL_GetTicks();
+    view->link_opening = previews->link_opening;
 }
 
 // The fake screens: black, a grey band across each, and their labels.
@@ -1216,9 +1250,9 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         about_window_state(&view->about, strings, version);
     }
-    else if (previews->shown == DebugPreview::link_choice)
+    else if (previews->shown == DebugPreview::link_cable)
     {
-        link_choice_window_state(&view->link_choice, strings, "GAME BOY ADVANCE 2", "SN30 PRO");
+        preview_link_cable(view, previews, strings);
     }
     else if (previews->shown == DebugPreview::screen_manager || previews->shown == DebugPreview::screen_labels)
     {
@@ -1389,9 +1423,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         actions->pad_menu = onscreen_pad_menu_preview(&view->pad_menu, pixel_font);
     }
-    else if (view->shown == DebugPreview::link_choice)
+    else if (view->shown == DebugPreview::link_cable)
     {
-        link_choice_window_draw(&view->link_choice, pixel_font, scale, &actions->link_choice);
+        link_cable_window_draw(&view->link_cable, &previews->link_memory, pixel_font, scale, view->link_opening, &actions->link_cable);
+        previews->link_opening = false;
     }
     else if (view->shown == DebugPreview::screen_manager || view->shown == DebugPreview::screen_labels)
     {
@@ -1505,8 +1540,14 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (previews->shown == DebugPreview::loading && actions->loading_tapped);
     // DEVICES: DONE ends it; a move is ignored (the pick still shows).
     closed = closed || (is_devices(previews->shown) && actions->devices.done);
-    // The link cable's choice: any answer ends it (nothing starts).
-    closed = closed || (previews->shown == DebugPreview::link_choice && actions->link_choice.choice != LinkChoice::none);
+    // LINK CABLE: the picks stay in it; START or CANCEL ends it (nothing starts).
+    if (previews->shown == DebugPreview::link_cable)
+    {
+        previews->link_count = actions->link_cable.count;
+        previews->link_game = actions->link_cable.game;
+        previews->link_copy = actions->link_cable.copy;
+    }
+    closed = closed || (previews->shown == DebugPreview::link_cable && (actions->link_cable.start || actions->link_cable.cancel));
     // SCREEN MANAGER: the focus picks the layout (the fake screens move); ACCEPT or X ends it. The labels: a tap.
     if (previews->shown == DebugPreview::screen_manager && actions->screen_manager.focused)
     {

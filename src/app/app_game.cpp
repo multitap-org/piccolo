@@ -195,6 +195,7 @@ bool start_game(App* app, const FilePickerChoice* choice)
     {
         rewind_setup_start(&app->game.rewind, &app->session, &app->settings);   // the game's REWIND settings
         remap_prompt_game_started(&app->input_state.remap_prompt);   // nothing asked yet for this game
+        app_link_ui_game_changed(app);   // the link cable's card asks again
         // The emulated device on each port, as kept for this core (or game).
         for (unsigned port = 0; port < LIBRETRO_MAX_PORTS; port++)
         {

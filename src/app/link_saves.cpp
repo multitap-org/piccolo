@@ -29,3 +29,20 @@ LinkSaves link_saves_choose(const char* saves_directory, uint32_t console, const
     saves.saves_directory = saves_directory;
     return saves;
 }
+
+std::string link_saves_copy_path(const char* saves_directory, uint32_t console, const std::string* path)
+{
+    std::string directory = saves_directory;
+    while (directory.size() > 1 && (directory.back() == '/' || directory.back() == '\\'))
+    {
+        directory.pop_back();
+    }
+    bool inside = !directory.empty() && path->size() > directory.size() + 1 &&
+                  path->compare(0, directory.size(), directory) == 0 &&
+                  ((*path)[directory.size()] == '/' || (*path)[directory.size()] == '\\');
+    if (!inside)
+    {
+        return std::string();
+    }
+    return link_saves_own_directory(directory.c_str(), console) + path->substr(directory.size());
+}

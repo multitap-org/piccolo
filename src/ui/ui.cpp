@@ -268,9 +268,11 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
         text_input_window_draw(windows->text_input, &view->text_input, pixel_font, scale, &actions->text_input);
     }
     about_window_draw(windows->about, &view->about, pixel_font, scale, &actions->about);
-    if (view->link_choice_shown)
+    if (view->link_cable_shown)
     {
-        link_choice_window_draw(&view->link_choice, pixel_font, scale, &actions->link_choice);
+        link_cable_window_draw(&view->link_cable, windows->link_cable, pixel_font, scale, view->link_cable_opening,
+                               &actions->link_cable);
+        actions->link_cable_drawn = true;
     }
     if (view->screen_manager_shown)
     {

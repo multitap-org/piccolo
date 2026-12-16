@@ -9,6 +9,12 @@
 #include "app.h"
 #include "app_game.h"
 #include "app_ui_modes.h"
+#include "debug_preview.h"
+#include "host_fs.h"
+#include "hud_view.h"
+#include "input_window.h"
+#include "link_saves.h"
+#include "remap_prompt.h"
 #include "core_catalog.h"
 #include "file_picker.h"
 #include "input_bindings.h"
@@ -113,6 +119,139 @@ void app_link_ui_ports(App* app)
     }
 }
 
+// The highest console running or starting past the game (1: the game alone).
+static uint32_t highest_running(const App* app)
+{
+    uint32_t highest = 1;
+    for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
+    {
+        AppConsoleState state = app_second_state(app, console);
+        if (state == AppConsoleState::running || state == AppConsoleState::starting)
+        {
+            highest = console;
+        }
+    }
+    return highest;
+}
+
+// The most consoles LINK CABLE offers: the cable's, at most its four.
+static uint32_t most_consoles(const App* app)
+{
+    uint32_t most = app_second_max_consoles(app);
+    return most < LINK_CABLE_CONSOLES ? most : LINK_CABLE_CONSOLES;
+}
+
+// Console 1's save files (SRAM, RTC) as the host keeps them.
+static bool is_save_file(const LibretroMemoryFile* file)
+{
+    return file->type == RETRO_MEMORY_SAVE_RAM || file->type == RETRO_MEMORY_RTC;
+}
+
+// GBA 1's save, written now (the game stands between frames), and which
+// consoles have one of their own: COPY's row and its warning.
+static void read_saves(App* app)
+{
+    AppLinkUi* ui = &app->link_ui;
+    LibretroHost* host = app->session.host;
+    libretro_host_save_memory(host);
+    ui->copy_offered = false;
+    for (uint32_t n = 0; n <= LINK_CABLE_CONSOLES; n++)
+    {
+        ui->own_save[n] = false;
+    }
+    for (size_t f = 0; f < host->memory_files.size(); f++)
+    {
+        const LibretroMemoryFile* file = &host->memory_files[f];
+        if (file->type != RETRO_MEMORY_SAVE_RAM || !host_fs_exists(file->path))
+        {
+            continue;
+        }
+        ui->copy_offered = true;
+        std::string path = file->path;
+        for (uint32_t n = 2; n <= LINK_CABLE_CONSOLES; n++)
+        {
+            std::string copy = link_saves_copy_path(app->session.saves_directory, n, &path);
+            ui->own_save[n] = ui->own_save[n] || (!copy.empty() && host_fs_exists(copy.c_str()));
+        }
+    }
+}
+
+// COPY GBA 1'S SAVE TO THE OTHERS: console 1's save files into console
+// `console`'s own folder (it starts the same game), replacing its own.
+static void copy_save(App* app, uint32_t console)
+{
+    LibretroHost* host = app->session.host;
+    libretro_host_save_memory(host);
+    for (size_t f = 0; f < host->memory_files.size(); f++)
+    {
+        const LibretroMemoryFile* file = &host->memory_files[f];
+        if (!is_save_file(file) || !host_fs_exists(file->path))
+        {
+            continue;
+        }
+        std::string from = file->path;
+        std::string to = link_saves_copy_path(app->session.saves_directory, console, &from);
+        size_t slash = to.find_last_of("/\\");
+        if (to.empty() || slash == std::string::npos)
+        {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: %s isn't in the saves folder: not copied", console, file->path);
+            continue;
+        }
+        if (!host_fs_make_directories(to.substr(0, slash).c_str()) || !host_fs_copy(from.c_str(), to.c_str()))
+        {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: could not copy %s to %s", console, from.c_str(), to.c_str());
+            continue;
+        }
+        SDL_Log("Link console %u: %s copied from console 1 (%s)", console, file->label, to.c_str());
+    }
+}
+
+// The game's own name on its tile: its file's, upper-cased (the font's).
+static void game_name(const App* app, char* out, size_t out_size)
+{
+    std::snprintf(out, out_size, "%s", app->session.host->game_name);
+    for (size_t i = 0; out[i] != '\0'; i++)
+    {
+        if (out[i] >= 'a' && out[i] <= 'z')
+        {
+            out[i] = static_cast<char>(out[i] - 'a' + 'A');
+        }
+    }
+}
+
+// LINK CABLE opens with `count` picked: from the card (`asked`), or START on
+// `port` (0-based; -1: none) by `controller` (-1: touch, the mouse).
+static void open_link_cable(App* app, uint32_t count, bool asked, int32_t port, int32_t controller)
+{
+    AppLinkUi* ui = &app->link_ui;
+    uint32_t running = highest_running(app);
+    uint32_t most = most_consoles(app);
+    if (!app_second_supported(app) || running + 1 > most)
+    {
+        return;   // (no cable, or every console it takes runs)
+    }
+    ui->running = running;
+    ui->count = count < running + 1 ? running + 1 : (count > most ? most : count);
+    ui->game = 0;
+    ui->copy = false;
+    ui->asked = asked;
+    read_saves(app);
+    const char* lead = piccolo_text(&app->strings, Str::link_cable_lead);
+    if (!asked && port >= 0 && controller >= 0 && static_cast<size_t>(controller) < app->input.controllers.size())
+    {
+        std::string device = input_controller_label(&app->input, static_cast<uint32_t>(controller));
+        std::snprintf(ui->lead, sizeof(ui->lead), "%s %s %d.", device.c_str(),
+                      piccolo_text(&app->strings, Str::link_cable_lead_pressed), port + 1);
+    }
+    else
+    {
+        std::snprintf(ui->lead, sizeof(ui->lead), "%s", asked ? lead : piccolo_text(&app->strings, Str::link_cable_lead_manual));
+    }
+    ui->open = true;
+    ui->opening = true;
+    SDL_Log("Link: LINK CABLE opens (count %u, %u running, %s)", ui->count, running, asked ? "the card" : "START");
+}
+
 void app_link_ui_start(App* app, InputFrame* frame, bool ui_up)
 {
     AppLinkUi* ui = &app->link_ui;
@@ -125,7 +264,7 @@ void app_link_ui_start(App* app, InputFrame* frame, bool ui_up)
         offers[port] = console != 0 && console_may_start(app, port, console);
         consoles[port] = console;
     }
-    bool may_open = game_running(app) && !ui_up && ui_top(&app->ui) == UiLayer::none && ui->choice_console == 0 &&
+    bool may_open = game_running(app) && !ui_up && ui_top(&app->ui) == UiLayer::none && !ui->open &&
                     ui->picking_console == 0;
     int32_t opened = link_start_update(&ui->start, frame->pad_buttons, INPUT_PORT_COUNT, offers, frame->joined_port, may_open);
     if (opened < 0)
@@ -144,11 +283,9 @@ void app_link_ui_start(App* app, InputFrame* frame, bool ui_up)
             controller = static_cast<int32_t>(index);
         }
     }
-    ui->choice_console = consoles[port];
-    ui->choice_port = port;
-    ui->choice_controller = controller;
-    input_hold_until_released(&app->input);   // the START that opened it doesn't press the choice
-    SDL_Log("Link: START on port %u opens console %u's choice", port + 1, consoles[port]);
+    input_hold_until_released(&app->input);   // the START that opened it doesn't press it
+    SDL_Log("Link: START on port %u opens LINK CABLE (count %u)", port + 1, consoles[port]);
+    open_link_cable(app, consoles[port], false, static_cast<int32_t>(port), controller);
 }
 
 // "GBA 2 <text>" as a HUD card.
@@ -178,6 +315,8 @@ static Str error_text(AppConsoleError error)
     return Str::link_failed_game_load;
 }
 
+static void open_load_game(App* app, uint32_t console);
+
 void app_link_ui_follow(App* app)
 {
     AppLinkUi* ui = &app->link_ui;
@@ -189,10 +328,8 @@ void app_link_ui_follow(App* app)
         uint32_t console = supported ? console_on_port(app, port) : 0;
         if (console != 0 && app_second_state(app, console) == AppConsoleState::stopped)
         {
-            ui->choice_console = console;
-            ui->choice_port = port;
-            ui->choice_controller = widget->console_start_controller;
-            app_close(app, UiLayer::ports);   // the choice takes the screen (its moves happen now)
+            app_close(app, UiLayer::ports);   // LINK CABLE takes the screen (PORT MANAGER's moves happened already)
+            open_link_cable(app, console, false, static_cast<int32_t>(port), widget->console_start_controller);
         }
     }
     if (widget->console_stop_port >= 0)
@@ -221,15 +358,22 @@ void app_link_ui_follow(App* app)
     widget->console_stop_port = -1;
     widget->console_hint_port = -1;
 
-    // The choice and LOAD GAME go with the cable (EXPERIMENTAL FEATURES off,
-    // the game ended); LOAD GAME closed without a pick.
+    // LINK CABLE and LOAD GAME go with the cable (EXPERIMENTAL FEATURES off,
+    // the game ended); LOAD GAME closed without a pick ends its round.
     if (!supported)
     {
-        ui->choice_console = 0;
+        ui->open = false;
+        ui->pick_next = false;
     }
-    if (ui->picking_console != 0 && (!supported || !app->settings_state.picker.open))
+    if (ui->pick_next && supported)
+    {
+        ui->pick_next = false;
+        open_load_game(app, ui->picking_console);
+    }
+    else if (ui->picking_console != 0 && (!supported || !app->settings_state.picker.open))
     {
         ui->picking_console = 0;
+        ui->picking_last = 0;
     }
     // A console that couldn't start: why, once, and it's cleared.
     for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
@@ -245,22 +389,58 @@ void app_link_ui_follow(App* app)
     }
 }
 
+// The state LINK CABLE draws: the app's or DEBUG's.
+static void fill_state(App* app, LinkCableWindowState* state)
+{
+    AppLinkUi* ui = &app->link_ui;
+    *state = {};
+    state->strings = &app->strings;
+    const char* game = app->session.host->content_path;
+    char fallback[64] = {};
+    LinkNames names = link_names_for(app_second_protocol(app), game, app_second_core_name(app), fallback, sizeof(fallback));
+    std::snprintf(state->long_name, sizeof(state->long_name), "%s", names.long_name);
+    for (uint32_t n = 1; n <= LINK_CABLE_CONSOLES; n++)
+    {
+        link_names_console(&names, n, false, state->names[n], sizeof(state->names[n]));
+        state->own_save[n] = ui->own_save[n];
+    }
+    game_name(app, state->game_name, sizeof(state->game_name));
+    std::snprintf(state->lead, sizeof(state->lead), "%s", ui->lead);
+    state->running = ui->running;
+    state->most = most_consoles(app);
+    state->copy_offered = ui->copy_offered;
+    state->asked = ui->asked;
+    state->count = ui->count;
+    state->game = ui->game;
+    state->copy = ui->copy;
+    state->now_ms = SDL_GetTicks();
+}
+
 void app_link_ui_view(App* app, UiView* view)
 {
     AppLinkUi* ui = &app->link_ui;
-    view->link_choice_shown = ui->choice_console != 0;
-    if (!view->link_choice_shown)
+    view->link_cable_shown = ui->open && ui_top(&app->ui) == UiLayer::link_cable;
+    view->link_cable_opening = ui->opening && view->link_cable_shown;
+    if (view->link_cable_shown)
     {
-        return;
+        ui->opening = false;
+        fill_state(app, &view->link_cable);
     }
-    char title[64] = {};
-    app_link_ui_console_name(app, ui->choice_console, true, title, sizeof(title));
-    std::string device;
-    if (ui->choice_controller >= 0 && static_cast<size_t>(ui->choice_controller) < app->input.controllers.size())
+}
+
+bool app_link_ui_open(const App* app)
+{
+    return app->link_ui.open;
+}
+
+void app_link_ui_cancel(App* app)
+{
+    AppLinkUi* ui = &app->link_ui;
+    if (ui->open && ui->asked)
     {
-        device = input_controller_label(&app->input, static_cast<uint32_t>(ui->choice_controller));
+        link_request_silence(&ui->request);   // not again this game
     }
-    link_choice_window_state(&view->link_choice, &app->strings, title, device.c_str());
+    ui->open = false;
 }
 
 // Console 1's game folder (an archive's: the folder it's in).
@@ -276,8 +456,8 @@ static std::string game_folder(const App* app)
     return slash == std::string::npos ? std::string() : path.substr(0, slash);
 }
 
-// START A DIFFERENT GAME: LOAD GAME for the console, its CORE the game's.
-static void open_load_game(App* app, uint32_t console, uint32_t port)
+// LOAD A DIFFERENT GAME: LOAD GAME for the console, its CORE the game's.
+static void open_load_game(App* app, uint32_t console)
 {
     FilePicker* picker = &app->settings_state.picker;
     core_catalog_scan(&app->game.catalog, app->session.host);
@@ -297,31 +477,51 @@ static void open_load_game(App* app, uint32_t console, uint32_t port)
     {
         picker->open = false;
         say(app, console, Str::link_failed_core_load);
+        app->link_ui.picking_console = 0;
+        app->link_ui.picking_last = 0;
         return;
     }
     app->link_ui.picking_console = console;
-    app->link_ui.picking_port = port;
 }
 
 void app_link_ui_apply(App* app, const UiActions* actions)
 {
     AppLinkUi* ui = &app->link_ui;
-    LinkChoice choice = actions->link_choice.choice;
-    if (ui->choice_console == 0 || choice == LinkChoice::none)
+    const LinkCableWindowAction* action = &actions->link_cable;
+    if (!ui->open || !actions->link_cable_drawn)
     {
         return;
     }
-    uint32_t console = ui->choice_console;
-    uint32_t port = ui->choice_port;
-    ui->choice_console = 0;   // answered: it closes
-    if (choice == LinkChoice::same)
+    ui->count = action->count;
+    ui->game = action->game;
+    ui->copy = action->copy;
+    if (action->cancel)
     {
-        app_second_set_port(app, console, port);
-        app_second_start(app, console, nullptr);
+        app_close(app, UiLayer::link_cable);   // (its close is app_link_ui_cancel)
+        return;
     }
-    else if (choice == LinkChoice::different)
+    if (!action->start)
     {
-        open_load_game(app, console, port);
+        return;
+    }
+    ui->open = false;   // answered: it closes
+    uint32_t first = ui->running + 1;
+    if (ui->game == 1)
+    {
+        // LOAD GAME for each console, the first now.
+        ui->picking_console = first;
+        ui->picking_last = ui->count;
+        open_load_game(app, first);
+        return;
+    }
+    for (uint32_t console = first; console <= ui->count; console++)
+    {
+        if (ui->copy && ui->copy_offered)
+        {
+            copy_save(app, console);
+        }
+        app_second_set_port(app, console, console - 1);
+        app_second_start(app, console, nullptr);
     }
 }
 
@@ -333,12 +533,115 @@ bool app_link_ui_picked(App* app, const FilePickerChoice* picked)
         return false;
     }
     uint32_t console = ui->picking_console;
-    ui->picking_console = 0;
     if (picked->content_path[0] == '\0' || !app_second_supported(app))
     {
-        return true;   // (no game for it: nothing starts, the game stays)
+        ui->picking_console = 0;
+        ui->picking_last = 0;
+        return true;   // (no game for it: nothing more starts, the game stays)
     }
-    app_second_set_port(app, console, ui->picking_port);
+    app_second_set_port(app, console, console - 1);
     app_second_start(app, console, picked->content_path);
+    if (console < ui->picking_last)
+    {
+        ui->picking_console = console + 1;
+        ui->pick_next = true;   // the next console's LOAD GAME, next loop (this one is closing)
+    }
+    else
+    {
+        ui->picking_console = 0;
+        ui->picking_last = 0;
+    }
     return true;
+}
+
+// --- The HOLD START card ------------------------------------------------------
+
+// P1's START: a controller on port 1 holding it.
+static int32_t p1_start(const App* app)
+{
+    uint32_t start = static_cast<uint32_t>(InputAction::pad_start);
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        uint32_t index = static_cast<uint32_t>(c);
+        if (input_port_has(&app->input, 0, index) && app->input.controllers[c].held_last[start])
+        {
+            return static_cast<int32_t>(index);
+        }
+    }
+    return -1;
+}
+
+void app_link_ui_request(App* app)
+{
+    AppLinkUi* ui = &app->link_ui;
+    LinkRequestInput input = {};
+    input.wanted = app->second.session_made ? libretro_link_session_wanted(&app->second.session) : 0;
+    input.may_ask = game_running(app) && app_second_supported(app) && most_consoles(app) >= 2 && highest_running(app) == 1 &&
+                    !ui->open && ui->picking_console == 0 && !app->remote.headless.on;
+    input.in_game = game_running(app) && ui_top(&app->ui) == UiLayer::none;
+    input.blocked = !app->input_state.remap_prompt.cards.empty();
+    input.start_held = p1_start(app) >= 0;
+    input.now_ms = SDL_GetTicks();
+    bool debug = ui->request.debug;
+    LinkRequestResult result = link_request_update(&ui->request, &input);
+    if (!result.accepted)
+    {
+        return;
+    }
+    input_hold_until_released(&app->input);   // the START that accepted doesn't reach the game
+    if (debug)
+    {
+        debug_preview_show(&app->debug.debug_previews, DebugPreview::link_cable);
+        return;
+    }
+    SDL_Log("Link: P1 held START on the card");
+    open_link_cable(app, 2, true, -1, -1);
+}
+
+void app_link_ui_add_hud(App* app, HudStack* stack, uint64_t now_ms)
+{
+    const LinkRequest* request = &app->link_ui.request;
+    if (!request->card)
+    {
+        return;
+    }
+    HudCard card = {};
+    char name[32] = {};
+    if (request->debug && !game_running(app))
+    {
+        std::snprintf(name, sizeof(name), "%s", "GBA 1");
+    }
+    else
+    {
+        app_link_ui_console_name(app, 1, false, name, sizeof(name));
+    }
+    std::snprintf(card.chip, sizeof(card.chip), "%s", name);
+    std::snprintf(card.title, sizeof(card.title), "%s", piccolo_text(&app->strings, Str::link_card_title));
+    std::snprintf(card.corner, sizeof(card.corner), "%u", link_request_seconds_left(request));
+    std::snprintf(card.before, sizeof(card.before), "%s", piccolo_text(&app->strings, Str::remap_card_hold));
+    int32_t controller = app->input.ports[0].empty() ? -1 : static_cast<int32_t>(app->input.ports[0][0]);
+    if (controller >= 0)
+    {
+        input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, static_cast<uint32_t>(controller),
+                                  InputAction::pad_start, card.key, sizeof(card.key));
+    }
+    if (card.key[0] == '\0')
+    {
+        std::snprintf(card.key, sizeof(card.key), "%s", "START");
+    }
+    std::snprintf(card.after, sizeof(card.after), "%s", piccolo_text(&app->strings, Str::link_card_accept));
+    card.key_fill = link_request_hold_fill(request, now_ms);
+    card.bar = link_request_bar(request);
+    card.since_ms = request->card_since_ms;
+    hud_view_add_card(stack, &card);
+}
+
+void app_link_ui_game_changed(App* app)
+{
+    link_request_game_changed(&app->link_ui.request);
+}
+
+void app_link_ui_debug_card(App* app)
+{
+    link_request_debug_card(&app->link_ui.request, SDL_GetTicks());
 }

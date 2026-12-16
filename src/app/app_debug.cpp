@@ -129,7 +129,7 @@ void debug_window_state(App* app, DebugWindowState* state)
     state->identity_unreadable = app->debug.debug_previews.identity_unreadable;
     state->device_beacon = app->debug.debug_previews.device_beacon;
     state->about_open = app->debug.about_window.open;
-    state->link_choice_open = app->link_ui.choice_console != 0;
+    state->link_cable_open = app_link_ui_open(app);
     state->screen_manager_open = app->views.manager_open;
     state->settings_error_open = app->files.settings_error_open;
     state->file_manager_open = app->share.file_manager_window.open;
@@ -211,6 +211,9 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     switch (action->press)
     {
     case DebugWindowPress::none:
+        break;
+    case DebugWindowPress::link_card:
+        app_link_ui_debug_card(app);   // (holding START opens LINK CABLE's preview)
         break;
     case DebugWindowPress::remap_card:
         if (!remap_prompt_debug_card(&app->input_state.remap_prompt, &app->input, now_ms))

@@ -46,6 +46,7 @@ static void draw_hud_widgets(DebugWindowAction* action)
     static const char* const ICON_IDS[DEBUG_WINDOW_ICON_COUNT] = {"pause", "rewind", "play", "fast_forward", "no_input"};
 
     press(action, retro_ui_button("Remap card: port 1's first controller"), DebugWindowPress::remap_card);
+    press(action, retro_ui_button("Link cable card: HOLD START TO ACCEPT"), DebugWindowPress::link_card);
     for (uint32_t i = 0; i < DEBUG_WINDOW_ICON_COUNT; i++)
     {
         if (i % 2 == 1)
@@ -214,8 +215,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_text("LINK CABLE");
     preview_button(action, "PORT MANAGER: GBA 2 START", DebugPreview::devices_link_start, false);
     preview_button(action, "PORT MANAGER: GBA 2 RUNS", DebugPreview::devices_link_running, true);
-    retro_ui_begin_disabled(state->link_choice_open);
-    preview_button(action, "START THE SAME / A DIFFERENT GAME", DebugPreview::link_choice, true);
+    retro_ui_begin_disabled(state->link_cable_open);
+    preview_button(action, "LINK CABLE", DebugPreview::link_cable, true);
     retro_ui_end_disabled();
     preview_button(action, "LOAD GAME \xC2\xB7 GAME BOY ADVANCE 2", DebugPreview::load_game_locked, true);
     // A game's views (a DS's two screens), with fake screens.

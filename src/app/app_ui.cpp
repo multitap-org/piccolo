@@ -252,7 +252,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
                          app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open,
                          app->settings_state.cores_window.open, app->share.file_manager_window.open,
-                         app->link_ui.choice_console != 0, app->views.manager_open);
+                         app_link_ui_open(app), app->views.manager_open);
     frame->input_now = SDL_GetTicks();
     input_window_update(&app->input_state.input_window, &app->input_state.bind_capture, &app->input, frame->input_now);
     frame->map_now = SDL_GetTicks();
@@ -836,6 +836,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->about = &app->debug.about_window;
     windows->continue_window = &app->continue_window;
     windows->screen_sheet = &app->views.manager_sheet;
+    windows->link_cable = &app->link_ui.memory;
     windows->previews = &app->debug.debug_previews;
 }
 

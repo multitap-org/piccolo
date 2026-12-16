@@ -1355,6 +1355,8 @@ void app_update_input(App* app)
     {
         app_open_remapper(app, remap.port, remap.controller, false);
     }
+    // The link cable's HOLD START card: P1 holding START opens LINK CABLE.
+    app_link_ui_request(app);
     // PORT MANAGER: a controller holding START opens the remapper for itself.
     if (app->input_state.ports_widget.wizard_controller >= 0)
     {

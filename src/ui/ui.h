@@ -46,7 +46,7 @@
 #include "retro_ui.h"
 #include "retro_ui_font.h"
 #include "safe_start_window.h"
-#include "link_choice_window.h"
+#include "link_cable_window.h"
 #include "screen_manager_window.h"
 #include "settings_error_window.h"
 #include "settings_window.h"
@@ -160,8 +160,9 @@ struct UiView
     DebugWindowState        debug = {};
     DebugPreviewView        preview = {};   // the debug window's preview of a window, if any
     AboutWindowState        about = {};
-    bool                    link_choice_shown = false;   // START THE SAME / A DIFFERENT GAME (the link cable)
-    LinkChoiceWindowState   link_choice = {};
+    bool                    link_cable_shown = false;     // LINK CABLE (the link cable's consoles)
+    bool                    link_cable_opening = false;   // its first frame
+    LinkCableWindowState    link_cable = {};
     bool                    screen_manager_shown = false;   // SCREEN MANAGER (F7)
     bool                    screen_manager_opening = false; // its first frame: the focus on the layout in use
     ScreenManagerWindowState screen_manager = {};
@@ -209,6 +210,7 @@ struct UiWindows
     AboutWindow*       about = nullptr;
     ContinueWindow*    continue_window = nullptr;
     BottomSheet*       screen_sheet = nullptr;   // SCREEN MANAGER's sheet
+    LinkCableWindowMemory* link_cable = nullptr;   // LINK CABLE's sheet and focus
     DebugPreviews*     previews = nullptr;   // the debug window's fake windows
 };
 
@@ -246,7 +248,8 @@ struct UiActions
     DebugWindowAction        debug = {};
     DebugPreviewActions      preview = {};
     AboutWindowAction        about = {};
-    LinkChoiceWindowAction   link_choice = {};
+    LinkCableWindowAction    link_cable = {};
+    bool                     link_cable_drawn = false;   // LINK CABLE was drawn this frame (its action is an answer)
     ScreenManagerWindowAction screen_manager = {};
     ContinueWindowAction     continue_window = {};
 };

@@ -20,7 +20,7 @@
 #include <cstdint>
 
 #include "about_window.h"
-#include "link_choice_window.h"
+#include "link_cable_window.h"
 #include "screen_manager_window.h"
 #include "core_updater.h"
 #include "core_options_ui.h"
@@ -71,6 +71,12 @@ struct DebugPreviews
     ScreenLayoutMode screen_mode = ScreenLayoutMode::automatic;
     bool        screen_opening = false;
     BottomSheet screen_sheet;   // ...its sheet (it slides up)
+    // LINK CABLE's preview: its sheet and focus, the choices made in it.
+    LinkCableWindowMemory link_memory;
+    bool        link_opening = false;
+    uint32_t    link_count = 2;
+    uint32_t    link_game = 0;
+    bool        link_copy = false;
     // The cards, each from a window's own state that only they use.
     GuestSession card_guest;           // LINK COPIED: its copied_ms
     PairWindow  card_pair;             // PAIRING TIMED OUT / FAILED, and a request in the game
@@ -123,7 +129,8 @@ struct DebugPreviewView
     DebugPreview     shown = DebugPreview::none;
     PairWindowState  pair = {};
     AboutWindowState about = {};
-    LinkChoiceWindowState link_choice = {};
+    LinkCableWindowState link_cable = {};
+    bool             link_opening = false;
     ScreenManagerWindowState screen_manager = {};
     ScreenLabelsView screen_labels = {};
     ScreenRect       screen_rects[2] = {};   // the fake DS screens, where they're drawn
@@ -160,7 +167,7 @@ struct DebugPreviewActions
 {
     PairWindowAction  pair = {};
     AboutWindowAction about = {};
-    LinkChoiceWindowAction link_choice = {};
+    LinkCableWindowAction link_cable = {};
     ScreenManagerWindowAction screen_manager = {};
     bool              screen_labels_tapped = false;
     GuestWindowAction guest = {};
@@ -196,11 +203,11 @@ bool debug_preview_shows_panel(const DebugPreviews* previews);   // ... or PARAM
 bool debug_preview_covers_screen(const DebugPreviews* previews);
 // Before the view, every frame: the real window open ends its preview
 // (`devices_open`: the ports widget's DEVICES board; `dvr_open`: the DVR;
-// `cores_open`: CORE MANAGER; `link_choice_open`: the link cable's choice,
+// `cores_open`: CORE MANAGER; `link_cable_open`: LINK CABLE,
 // whose window shares its preview's ImGui id).
 void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_open, bool guest_open, bool quick_open,
                           bool settings_error_open, bool devices_open, bool dvr_open, bool cores_open,
-                          bool file_manager_open, bool link_choice_open, bool screen_manager_open);
+                          bool file_manager_open, bool link_cable_open, bool screen_manager_open);
 // `version`: ABOUT's (PICCOLO_VERSION). `menus`: the menu bar's, for the
 // phone's ☰ (the real items; only the games and the paused game are fake).
 // `phone_ui`: the phone UI (DEVICES' touch help), `phone_upright`: held upright

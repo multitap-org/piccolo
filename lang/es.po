@@ -5408,25 +5408,109 @@ msgctxt "ports_stop"
 msgid "STOP"
 msgstr "PARAR"
 
-msgctxt "link_choice_plays_on"
-msgid "PLAYS ON IT."
-msgstr "JUEGA EN ELLA."
+msgctxt "link_cable_title"
+msgid "LINK CABLE"
+msgstr "CABLE LINK"
 
-msgctxt "link_choice_question"
+msgctxt "link_cable_lead"
+msgid "THE GAME IS TRYING TO START A LINK CABLE SESSION."
+msgstr "EL JUEGO INTENTA INICIAR UNA SESIÓN POR CABLE LINK."
+
+msgctxt "link_cable_lead_pressed"
+msgid "PRESSED START ON PORT"
+msgstr "PULSÓ START EN EL PUERTO"
+
+msgctxt "link_cable_lead_manual"
+msgid "MORE CONSOLES ON THE LINK CABLE."
+msgstr "MÁS CONSOLAS EN EL CABLE LINK."
+
+msgctxt "link_cable_count"
+msgid "HOW MANY PLAYERS WILL JOIN?"
+msgstr "¿CUÁNTOS JUGADORES SE UNEN?"
+
+msgctxt "link_cable_game"
 msgid "WHICH GAME?"
 msgstr "¿QUÉ JUEGO?"
 
-msgctxt "link_choice_same"
-msgid "START THE SAME GAME"
-msgstr "INICIAR EL MISMO JUEGO"
+msgctxt "link_cable_different"
+msgid "LOAD A DIFFERENT GAME"
+msgstr "CARGAR OTRO JUEGO"
 
-msgctxt "link_choice_different"
-msgid "START A DIFFERENT GAME"
-msgstr "INICIAR OTRO JUEGO"
+msgctxt "link_cable_copy_before"
+msgid "COPY"
+msgstr "COPIAR LA PARTIDA DE"
 
-msgctxt "link_choice_cancel"
+msgctxt "link_cable_copy_after"
+msgid "'S SAVE TO THE OTHERS"
+msgstr "A LAS DEMÁS"
+
+msgctxt "link_cable_copy_name"
+msgid "COPY"
+msgstr "COPIAR"
+
+msgctxt "link_cable_copy_help"
+msgid "ON: THE NEW CONSOLES START FROM THIS CONSOLE'S PROGRESS. OFF: EACH KEEPS ITS OWN SAVE."
+msgstr "SÍ: LAS CONSOLAS NUEVAS EMPIEZAN CON EL PROGRESO DE ESTA. NO: CADA UNA CONSERVA SU PARTIDA."
+
+msgctxt "link_cable_own_save_one"
+msgid "HAS ITS OWN SAVE: COPYING REPLACES IT."
+msgstr "TIENE SU PROPIA PARTIDA: COPIAR LA REEMPLAZA."
+
+msgctxt "link_cable_own_save_many"
+msgid "HAVE THEIR OWN SAVES: COPYING REPLACES THEM."
+msgstr "TIENEN SU PROPIA PARTIDA: COPIAR LAS REEMPLAZA."
+
+msgctxt "link_cable_and"
+msgid "AND"
+msgstr "Y"
+
+msgctxt "link_cable_starts_one"
+msgid "STARTS WITH"
+msgstr "EMPIEZA CON"
+
+msgctxt "link_cable_starts_many"
+msgid "START WITH"
+msgstr "EMPIEZAN CON"
+
+msgctxt "link_cable_start_copied"
+msgid "THE SAVE IS A COPY OF THIS CONSOLE'S."
+msgstr "LA PARTIDA ES UNA COPIA DE LA DE ESTA CONSOLA."
+
+msgctxt "link_cable_load_for"
+msgid "START OPENS LOAD GAME FOR"
+msgstr "START ABRE CARGAR JUEGO PARA"
+
+msgctxt "link_cable_keeps_one"
+msgid "KEEPS PLAYING."
+msgstr "SIGUE JUGANDO."
+
+msgctxt "link_cable_keeps_many"
+msgid "KEEP PLAYING."
+msgstr "SIGUEN JUGANDO."
+
+msgctxt "link_cable_start"
+msgid "START"
+msgstr "INICIAR"
+
+msgctxt "link_cable_cancel"
 msgid "CANCEL"
 msgstr "CANCELAR"
+
+msgctxt "link_cable_cancel_help"
+msgid "NOTHING STARTS."
+msgstr "NO SE INICIA NADA."
+
+msgctxt "link_cable_cancel_help_asked"
+msgid "NOTHING STARTS, AND THE GAME DOESN'T ASK AGAIN UNTIL ANOTHER GAME RUNS."
+msgstr "NO SE INICIA NADA, Y NO VUELVE A PREGUNTAR HASTA QUE CORRA OTRO JUEGO."
+
+msgctxt "link_card_title"
+msgid "REQUESTING LINK CABLE"
+msgstr "PIDE CABLE LINK"
+
+msgctxt "link_card_accept"
+msgid "TO ACCEPT"
+msgstr "PARA ACEPTAR"
 
 msgctxt "link_hold_to_stop"
 msgid "HOLD TO STOP"

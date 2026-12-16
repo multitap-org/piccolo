@@ -70,7 +70,7 @@ enum class DebugPreview
     devices,                   // DEVICES (ports_view's board): fake controllers on four ports; rows upright on a phone
     devices_link_start,        // ...the link cable's console cards: GBA 2 START, GBA 3 dimmed
     devices_link_running,      // ...GBA 2 runs on PORT 2: STOP, half held (the ring); GBA 3 START
-    link_choice,               // the link cable's START THE SAME GAME / A DIFFERENT GAME (link_choice_window.h)
+    link_cable,                // LINK CABLE: the link cable's consoles to add (link_cable_window.h)
     screen_manager,            // SCREEN MANAGER over two fake DS screens: the tiles move them (screen_manager_window.h)
     screen_labels,             // the views' labels: TOP / BOTTOM and TOUCH over two fake DS screens
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
@@ -156,7 +156,7 @@ struct DebugWindowState
     bool identity_unreadable = false; // the fake "network identity couldn't be read" is on
     bool device_beacon = false;       // the fake paired device with its own beacon is in SETTINGS > NETWORK > DEVICES
     bool about_open = false;          // the real ABOUT
-    bool link_choice_open = false;    // the real START THE SAME / A DIFFERENT GAME (one ImGui id with its preview)
+    bool link_cable_open = false;     // the real LINK CABLE (one ImGui id with its preview)
     bool screen_manager_open = false; // the real SCREEN MANAGER (no preview of it meanwhile)
     bool settings_error_open = false; // the real SETTINGS COULD NOT BE READ dialog
     bool file_manager_open = false;   // the real FILE MANAGER (no preview of it meanwhile)
@@ -181,6 +181,7 @@ enum class DebugWindowPress
 {
     none,
     remap_card,       // a remap card for port 1's first controller
+    link_card,        // the link cable's HOLD START card (holding START opens LINK CABLE's preview)
     play_from_here,   // the PLAY icon as after FORK FROM HERE
     dvr_card_off,
     dvr_card_unsupported,

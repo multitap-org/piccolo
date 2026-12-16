@@ -40,3 +40,9 @@ LinkSaves link_saves_choose(const char* saves_directory, uint32_t console, const
 
 // <saves>/console N.
 std::string link_saves_own_directory(const char* directory, uint32_t console);
+
+// COPY GBA 1'S SAVE TO THE OTHERS (the LINK CABLE widget; Andrés,
+// 2026-12-16): where console `console`, on the same game, keeps its copy of
+// console 1's save file `path` (<saves>/<core>/<game>.srm becomes
+// <saves>/console N/<core>/<game>.srm). "" when `path` isn't in <saves>.
+std::string link_saves_copy_path(const char* saves_directory, uint32_t console, const std::string* path);
