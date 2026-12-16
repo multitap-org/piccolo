@@ -224,7 +224,7 @@ RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, b
     return result;
 }
 
-bool remap_prompt_debug_card(RemapPrompt* prompt, const InputSystem* input, uint64_t now_ms)
+bool remap_prompt_debug_card(RemapPrompt* prompt, const InputSystem* input, const char* label, uint64_t now_ms)
 {
     if (input->ports[0].empty() || prompt->cards.size() >= MAX_CARDS)
     {
@@ -235,7 +235,14 @@ bool remap_prompt_debug_card(RemapPrompt* prompt, const InputSystem* input, uint
     card.port = 0;
     card.since_ms = now_ms;
     card.debug = true;
-    std::snprintf(card.label, sizeof(card.label), "%s", input_controller_label(input, card.controller).c_str());
+    if (label != nullptr)
+    {
+        std::snprintf(card.label, sizeof(card.label), "%s", label);
+    }
+    else
+    {
+        std::snprintf(card.label, sizeof(card.label), "%s", input_controller_label(input, card.controller).c_str());
+    }
     prompt->cards.push_back(card);
     return true;
 }

@@ -46,6 +46,7 @@ static void draw_hud_widgets(DebugWindowAction* action)
     static const char* const ICON_IDS[DEBUG_WINDOW_ICON_COUNT] = {"pause", "rewind", "play", "fast_forward", "no_input"};
 
     press(action, retro_ui_button("Remap card: port 1's first controller"), DebugWindowPress::remap_card);
+    press(action, retro_ui_button("Remap card: a long name (the title wraps)"), DebugWindowPress::remap_card_long);
     press(action, retro_ui_button("Link cable card: [START] ACCEPT"), DebugWindowPress::link_card);
     for (uint32_t i = 0; i < DEBUG_WINDOW_ICON_COUNT; i++)
     {

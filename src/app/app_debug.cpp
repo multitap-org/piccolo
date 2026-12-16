@@ -216,7 +216,14 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
         app_link_ui_debug_card(app);   // (holding START opens LINK CABLE's preview)
         break;
     case DebugWindowPress::remap_card:
-        if (!remap_prompt_debug_card(&app->input_state.remap_prompt, &app->input, now_ms))
+        if (!remap_prompt_debug_card(&app->input_state.remap_prompt, &app->input, nullptr, now_ms))
+        {
+            SDL_Log("Debug: no controller on port 1 for a remap card");
+        }
+        break;
+    case DebugWindowPress::remap_card_long:
+        if (!remap_prompt_debug_card(&app->input_state.remap_prompt, &app->input, "8BITDO ULTIMATE WIRELESS CONTROLLER",
+                                     now_ms))
         {
             SDL_Log("Debug: no controller on port 1 for a remap card");
         }

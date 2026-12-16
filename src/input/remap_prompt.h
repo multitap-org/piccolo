@@ -33,7 +33,7 @@ constexpr uint64_t REMAP_PROMPT_HOLD_MS = INPUT_LONG_PRESS_MS;   // REMAP held t
 
 struct RemapCard
 {
-    char      label[32] = {};   // the controller's name, taken when the card appeared
+    char      label[64] = {};   // the controller's name, taken when the card appeared (a long one wraps on the card)
     uint32_t  controller = 0;
     uint32_t  port = 0;
     uint64_t  since_ms = 0;     // when it appeared
@@ -75,6 +75,7 @@ RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, b
                                       bool headless, uint64_t now_ms);
 
 // The debug window's WIDGETS: a card for port 1's first controller whatever
-// its remap (holding REMAP opens it; the countdown remembers nothing). False
-// when no controller is on port 1.
-bool remap_prompt_debug_card(RemapPrompt* prompt, const InputSystem* input, uint64_t now_ms);
+// its remap (holding REMAP opens it; the countdown remembers nothing), named
+// `label` when not null (a long name: the card's title wraps). False when no
+// controller is on port 1.
+bool remap_prompt_debug_card(RemapPrompt* prompt, const InputSystem* input, const char* label, uint64_t now_ms);

@@ -53,12 +53,22 @@ static void check_language(const Localization* strings, const char* language)
     std::snprintf(link.corner, sizeof(link.corner), "%s", "10");
     check_card(link, strings, HudAction::accept, "link", language);
 
-    // HOLD START TO REMAP's: [PORT 4] NEW: SN30 PRO  5 (a short pad name; long ones clip).
+    // HOLD START TO REMAP's: [PORT 4] NEW: SN30 PRO  5 (a short pad name; long ones wrap, below).
     HudCard remap = {};
     std::snprintf(remap.chip, sizeof(remap.chip), piccolo_text(strings, Str::remap_card_port), 4u);
     std::snprintf(remap.title, sizeof(remap.title), piccolo_text(strings, Str::remap_card_title), "SN30 PRO");
     std::snprintf(remap.corner, sizeof(remap.corner), "%s", "5");
     check_card(remap, strings, HudAction::remap, "remap", language);
+
+    // A long pad name wraps onto a second title line; the action below it.
+    HudCard remap_long = remap;
+    std::snprintf(remap_long.title, sizeof(remap_long.title), piccolo_text(strings, Str::remap_card_title),
+                  "8BITDO ULTIMATE WIRELESS CONTROLLER");
+    check_card(remap_long, strings, HudAction::remap, "remap, long name", language);
+    char first[sizeof(HudCard::title)] = {};
+    char second[sizeof(HudCard::title) + 4] = {};
+    check(hud_view_card_title_lines(&remap_long, first, sizeof(first), second, sizeof(second)) == 2,
+          "remap, long name: the title on two lines", language);
 
     // A pairing request's: <DEVICE> WANTS TO PAIR.
     HudCard pair = {};

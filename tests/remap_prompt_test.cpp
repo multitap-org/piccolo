@@ -312,7 +312,7 @@ static void test_debug_card()
     input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller))->decided = true;
     step(&rig, 1000, true);
     check(rig.prompt.cards.empty(), "debug: no card of its own");
-    check(remap_prompt_debug_card(&rig.prompt, rig.input, 1000) && rig.prompt.cards.size() == 1 && rig.prompt.cards[0].debug,
+    check(remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 1000) && rig.prompt.cards.size() == 1 && rig.prompt.cards[0].debug,
           "debug: forced for port 1's first controller");
     rig.prompt.scan = true;
     step(&rig, 1050, true);
@@ -325,7 +325,7 @@ static void test_debug_card()
           "debug: the countdown ends it");
     InputCoreProfile* profile = input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller));
     profile->decided = false;
-    remap_prompt_debug_card(&rig.prompt, rig.input, 8000);
+    remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 8000);
     hold(&rig, true);
     RemapPromptResult result = {};
     for (uint64_t t = 8050; t <= 9500 && !result.open_remap; t += 50)
@@ -338,11 +338,11 @@ static void test_debug_card()
 
     rig_create(&rig);
     rig.input->ports[0].clear();
-    check(!remap_prompt_debug_card(&rig.prompt, rig.input, 0), "debug: no controller on port 1, no card");
+    check(!remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 0), "debug: no controller on port 1, no card");
     rig_destroy(&rig);
     // No game (S20): the preview stays, counts down at once, remembers nothing.
     rig_create(&rig);
-    check(remap_prompt_debug_card(&rig.prompt, rig.input, 1000), "debug, no game: the card is made");
+    check(remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 1000), "debug, no game: the card is made");
     remap_prompt_update(&rig.prompt, rig.input, false, false, false, 1000);
     remap_prompt_update(&rig.prompt, rig.input, false, false, false, 1050);
     check(rig.prompt.cards.size() == 1, "debug, no game: the card stays");
@@ -351,7 +351,7 @@ static void test_debug_card()
         remap_prompt_update(&rig.prompt, rig.input, false, false, false, t);
     }
     check(rig.prompt.cards.empty() && core_profile(&rig, "") == nullptr, "debug, no game: the countdown ends it, nothing kept");
-    remap_prompt_debug_card(&rig.prompt, rig.input, 8000);
+    remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 8000);
     remap_prompt_update(&rig.prompt, rig.input, false, false, true, 8050);
     check(rig.prompt.cards.empty(), "debug, headless: no card");
     rig_destroy(&rig);
