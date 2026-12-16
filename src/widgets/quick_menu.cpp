@@ -317,7 +317,6 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
                   piccolo_text(strings, Str::quick_menu_close_game));
     close.label = close_label;
     close.help = piccolo_text(strings, Str::quick_menu_close_game_help);
-    close.style = TouchButton::ghost;
     close.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);   // a 1 s hold, a tap does nothing (Andrés, 2026-12-04)
     close.hold_pointer = true;
     quick_item(ui, menu, frame, "##close_game", x, y, width, &close);
