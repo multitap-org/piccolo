@@ -4236,6 +4236,38 @@ msgctxt "share_done_same"
 msgid "ALREADY THERE, SAME FILE"
 msgstr "YA ESTÁ AHÍ, EL MISMO ARCHIVO"
 
+msgctxt "share_reason_other"
+msgid "A REASON THIS VERSION DOESN'T KNOW"
+msgstr "UN MOTIVO QUE ESTA VERSIÓN NO CONOCE"
+
+msgctxt "share_reason_read_failed"
+msgid "THE FILE COULDN'T BE READ"
+msgstr "NO SE PUDO LEER EL ARCHIVO"
+
+msgctxt "share_reason_write_failed"
+msgid "THE FILE COULDN'T BE WRITTEN"
+msgstr "NO SE PUDO ESCRIBIR EL ARCHIVO"
+
+msgctxt "share_reason_changed"
+msgid "THE FILE CHANGED WHILE IT WAS SENT"
+msgstr "EL ARCHIVO CAMBIÓ MIENTRAS SE ENVIABA"
+
+msgctxt "share_reason_damaged"
+msgid "IT ARRIVED DAMAGED"
+msgstr "LLEGÓ DAÑADO"
+
+msgctxt "share_reason_protocol"
+msgid "THE OTHER SIDE SENT SOMETHING OUT OF ORDER"
+msgstr "EL OTRO LADO ENVIÓ ALGO FUERA DE ORDEN"
+
+msgctxt "share_reason_stalled"
+msgid "NO DATA FOR A MINUTE"
+msgstr "SIN DATOS DURANTE UN MINUTO"
+
+msgctxt "share_reason_stopped"
+msgid "STOPPED"
+msgstr "DETENIDA"
+
 msgctxt "share_done_timed_out"
 msgid "THE COPY STOPPED: NO DATA FOR A MINUTE. TRY AGAIN TO RESUME."
 msgstr "LA COPIA SE DETUVO: SIN DATOS DURANTE UN MINUTO. INTÉNTALO DE NUEVO PARA CONTINUARLA."

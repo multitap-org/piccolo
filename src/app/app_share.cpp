@@ -157,7 +157,29 @@ static Str share_done_text(NetShareStatus status)
     }
 }
 
-static std::string done_message(const App* app, NetShareStatus status, bool remove, const std::string* path)
+// Why a copy stopped, as either side said it (multitap-net's `why`);
+// Str::count: nothing to add (none, or what the status already says).
+static Str share_reason_text(NetShareReason reason, NetShareStatus status)
+{
+    switch (reason)
+    {
+        case NetShareReason::none:         return Str::count;
+        case NetShareReason::other:        return Str::share_reason_other;
+        case NetShareReason::read_failed:  return Str::share_reason_read_failed;
+        case NetShareReason::write_failed: return Str::share_reason_write_failed;
+        case NetShareReason::changed:      return Str::share_reason_changed;
+        case NetShareReason::damaged:
+            return status == NetShareStatus::mismatch ? Str::count : Str::share_reason_damaged;
+        case NetShareReason::protocol:     return Str::share_reason_protocol;
+        case NetShareReason::stalled:
+            return status == NetShareStatus::timed_out ? Str::count : Str::share_reason_stalled;
+        case NetShareReason::stopped:      return Str::share_reason_stopped;
+    }
+    return Str::share_reason_other;
+}
+
+static std::string done_message(const App* app, NetShareStatus status, bool remove, const std::string* path,
+                                NetShareReason reason = NetShareReason::none)
 {
     Str text = share_done_text(status);
     if (remove && status == NetShareStatus::refused)
@@ -168,7 +190,14 @@ static std::string done_message(const App* app, NetShareStatus status, bool remo
     {
         text = Str::fm_done_busy;
     }
-    return std::string(piccolo_text(&app->strings, text)) + ": " + *path;
+    std::string message = std::string(piccolo_text(&app->strings, text)) + ": " + *path;
+    Str why = share_reason_text(reason, status);
+    if (why != Str::count)
+    {
+        message += " \xE2\x80\x94 ";   // " — "
+        message += piccolo_text(&app->strings, why);
+    }
+    return message;
 }
 
 // SETTINGS changed the shared folders while FILE MANAGER is open: everyone
@@ -193,7 +222,7 @@ static void follow_folders(App* app)
 // piccolo): the panes, a conflict to ask about, a MOVE's original to delete,
 // or what went wrong.
 static void copy_ended(App* app, bool to_remote, bool here, const std::string* from, const std::string* to,
-                       uint64_t size, uint64_t mtime, NetShareStatus status)
+                       uint64_t size, uint64_t mtime, NetShareStatus status, NetShareReason reason)
 {
     ShareBrowser* browser = &app->share.browser;
     bool move = share_browser_is_move(browser, to_remote, from, to);
@@ -221,7 +250,7 @@ static void copy_ended(App* app, bool to_remote, bool here, const std::string* f
         share_browser_add_conflict(browser, &conflict);
         return;
     }
-    std::string message = done_message(app, status, false, to_remote ? from : to);
+    std::string message = done_message(app, status, false, to_remote ? from : to, reason);
     share_browser_set_message(browser, &message);
 }
 
@@ -271,7 +300,7 @@ static void follow_local_ops(App* app)
         {
             uint64_t size = 0;
             uint64_t mtime = 0;
-            copy_ended(app, to_remote, true, &op->path, &op->to, size, mtime, done->status);
+            copy_ended(app, to_remote, true, &op->path, &op->to, size, mtime, done->status, NetShareReason::none);
             continue;
         }
         std::string message = done_message(app, done->status, op->kind == LocalOpKind::remove, &op->path);
@@ -369,7 +398,8 @@ void share_update(App* app, ShareTransferLine* line)
         const NetShareClientCopy* copy = &app->share.done[i].copy;
         const std::string* from = copy->to_remote ? &copy->local : &copy->remote;
         const std::string* to = copy->to_remote ? &copy->remote : &copy->local;
-        copy_ended(app, copy->to_remote, false, from, to, copy->size, copy->mtime, app->share.done[i].status);
+        copy_ended(app, copy->to_remote, false, from, to, copy->size, copy->mtime, app->share.done[i].status,
+                   app->share.done[i].reason);
     }
     net_share_link_take_ops_done(link, &app->share.ops_done);
     for (size_t i = 0; i < app->share.ops_done.size(); i++)
