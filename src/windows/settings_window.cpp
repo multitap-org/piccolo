@@ -12,6 +12,7 @@
 
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "piccolo_window.h"   // piccolo_window_kms_drm
 #include "platform.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
@@ -826,7 +827,10 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     settings_ui_row(ui, PICCOLO_UI_HD_FONT, nullptr);
     settings_ui_row(ui, PICCOLO_UI_CORNER_RADIUS, nullptr);
     settings_ui_row(ui, PICCOLO_BUTTON_GUIDE, nullptr);
-    settings_ui_row(ui, PICCOLO_UI_THEME_CURSOR, nullptr);
+    if (!piccolo_window_kms_drm())   // KMS/DRM: always the theme's cursor (main.cpp)
+    {
+        settings_ui_row(ui, PICCOLO_UI_THEME_CURSOR, nullptr);
+    }
     settings_ui_row(ui, PICCOLO_UI_BACKGROUND_TRANSPARENCY, nullptr);
     // COLORS, then EFFECTS (Andrés, testing round 1). COLORS is a long list
     // THEME already sets: folded at first. EFFECTS is one row: open.

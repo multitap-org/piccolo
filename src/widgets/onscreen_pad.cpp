@@ -38,11 +38,16 @@ void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir)
     }
     haptics_open(&pad->haptics);
     // A touch screen (AUTO): asked once here (SDL allocates the list); a
-    // finger later says so too.
+    // finger later says so too. Only screens (DIRECT): SDL lists touchpads
+    // as touch devices too (a DualSense's, a laptop's; on KMS/DRM, evdev).
     int count = 0;
     SDL_TouchID* touches = SDL_GetTouchDevices(&count);
+    pad->touch_screen = false;
+    for (int i = 0; i < count; i++)
+    {
+        pad->touch_screen = pad->touch_screen || SDL_GetTouchDeviceType(touches[i]) == SDL_TOUCH_DEVICE_DIRECT;
+    }
     SDL_free(touches);
-    pad->touch_screen = count > 0;
 }
 
 void onscreen_pad_shutdown(OnscreenPad* pad)
@@ -52,6 +57,14 @@ void onscreen_pad_shutdown(OnscreenPad* pad)
 
 void onscreen_pad_event(OnscreenPad* pad, const SDL_Event* event, float display_width, float display_height)
 {
+    // A touchpad's fingers (SDL lists those as touch devices too) aren't on
+    // the screen: they neither show the pad (AUTO) nor press it.
+    bool finger = event->type == SDL_EVENT_FINGER_DOWN || event->type == SDL_EVENT_FINGER_MOTION ||
+                  event->type == SDL_EVENT_FINGER_UP || event->type == SDL_EVENT_FINGER_CANCELED;
+    if (finger && SDL_GetTouchDeviceType(event->tfinger.touchID) != SDL_TOUCH_DEVICE_DIRECT)
+    {
+        return;
+    }
     if (event->type == SDL_EVENT_FINGER_DOWN)
     {
         pad->touch_screen = true;

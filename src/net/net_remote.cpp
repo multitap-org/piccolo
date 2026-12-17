@@ -57,7 +57,10 @@ static void build_layout(std::vector<LayoutRow>* rows)
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_HD_FONT);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_CORNER_RADIUS);
     add_row(rows, Str::tab_interface, none, none, PICCOLO_BUTTON_GUIDE);
-    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_THEME_CURSOR);
+    if (!piccolo_window_kms_drm())   // KMS/DRM: always the theme's cursor (main.cpp)
+    {
+        add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_THEME_CURSOR);
+    }
     add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_BACKGROUND_TRANSPARENCY);
     for (uint32_t i = 0; i < piccolo_settings_ui_color_count(); i++)
     {

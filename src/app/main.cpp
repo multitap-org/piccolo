@@ -221,6 +221,13 @@ static bool app_frame(App* app)
     update_language(app);
     RetroUiPalette palette = {};
     piccolo_settings_palette(&app->settings, &palette);   // the Interface settings, live
+    if (piccolo_window_kms_drm())
+    {
+        // KMS/DRM: the system's cursor needs a hardware cursor plane (many
+        // ARM boards have none) and isn't there at all with Vulkan, so
+        // the theme's cursor, always (Andrés, 2026-12-17).
+        palette.theme_cursor = true;
+    }
     ui_toolkit_set_palette(&palette);
     {
         // The browser's page wears the theme too (a no-op elsewhere).
