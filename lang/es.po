@@ -6784,3 +6784,19 @@ msgstr "RATÓN: UN VISTAZO A LA SIGUIENTE"
 msgctxt "screen_manager_one_screen"
 msgid "ONE SCREEN: NOTHING TO ARRANGE"
 msgstr "UNA SOLA PANTALLA: NADA QUE ORGANIZAR"
+
+msgctxt "quick_menu_widgets"
+msgid "WIDGETS"
+msgstr "WIDGETS"
+
+msgctxt "quick_menu_quick_slot"
+msgid "QUICK SLOT"
+msgstr "RANURA RÁPIDA"
+
+msgctxt "quick_menu_slot_help_keys"
+msgid "A PRESS LOADS IT, HOLDING SAVES OVER IT."
+msgstr "PULSAR LA CARGA, MANTENER GUARDA ENCIMA."
+
+msgctxt "quick_menu_slot_help_empty"
+msgid "A PRESS SAVES INTO IT."
+msgstr "PULSAR GUARDA EN ELLA."

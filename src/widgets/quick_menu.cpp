@@ -1726,7 +1726,7 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
     if (menu->open)
     {
         // The pictures this frame asks for, uploaded later in the frame.
-        for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
+        for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)   // the quick slot's too (GAME's picture)
         {
             load_thumbnail(menu, slot);
         }
@@ -1740,7 +1740,7 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
 void quick_menu_upload(QuickMenu* menu, AppShell* shell)
 {
     bool pending = menu->preview.upload_pending;
-    for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
+    for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
         pending = pending || menu->thumbs[slot].upload_pending;
     }
@@ -1748,7 +1748,7 @@ void quick_menu_upload(QuickMenu* menu, AppShell* shell)
     {
         return;
     }
-    for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
+    for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
         ui_picture_prepare(&menu->thumbs[slot], shell);
     }
@@ -1757,7 +1757,7 @@ void quick_menu_upload(QuickMenu* menu, AppShell* shell)
     {
         return;   // try on the next frame
     }
-    for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
+    for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
         ui_picture_upload(&menu->thumbs[slot], shell);
     }
