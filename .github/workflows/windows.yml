@@ -169,6 +169,23 @@ jobs:
             exit 1
           fi
 
+      # A GUI program (no console window on a double click) whose text still
+      # reaches a terminal: piped here, as MSYS2's mintty does (app_console.h).
+      - name: Check GUI subsystem and command line
+        run: |
+          objdump=$(command -v objdump || command -v llvm-objdump)
+          "$objdump" -p dist/piccolo/piccolo.exe | grep -i '^Subsystem' | tee subsystem.txt
+          grep -qiE '00000002|GUI' subsystem.txt || { echo "piccolo.exe isn't a GUI program"; exit 1; }
+          version=$(dist/piccolo/piccolo.exe --version | cat)
+          echo "$version"
+          case "$version" in piccolo\ *) ;; *) echo "--version printed nothing"; exit 1 ;; esac
+          dist/piccolo/piccolo.exe --help | grep -q -- '--game CORE CONTENT' || { echo "--help printed nothing"; exit 1; }
+          set +e
+          dist/piccolo/piccolo.exe --no-such-option 2>&1 | cat
+          code=${PIPESTATUS[0]}
+          set -e
+          [ "$code" = 2 ] || { echo "an unknown option exited $code, not 2"; exit 1; }
+
       - uses: actions/upload-artifact@v4
         with:
           name: piccolo-windows-${{ matrix.arch }}

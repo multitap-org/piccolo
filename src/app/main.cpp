@@ -29,6 +29,7 @@
 #include "app_input.h"
 #include "app_links.h"
 #include "app_args.h"
+#include "app_console.h"
 #include "app_loop.h"
 #include "app_menus.h"
 #include "app_net.h"
@@ -1136,6 +1137,7 @@ static void app_shutdown(App* app)
 
 int main(int argc, char** argv)
 {
+    app_console_attach();   // Windows: a GUI program; the terminal that started it, if any
     // --help, --version and a wrong option end here, before anything starts.
     AppOptions options;
     int exit_code = parse_options(argc, argv, &options);

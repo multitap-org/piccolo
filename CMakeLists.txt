@@ -476,6 +476,9 @@ endif()
 # Windows: the .exe's icon, as a resource (assets/windows/piccolo.ico, made by
 # hosts-common's tools/make_app_icon.py from the same PNGs as the window icon).
 if(WIN32)
+    # A GUI program: no console window on a double click. From a terminal,
+    # app_console_attach (frontends-common) shows its text there.
+    set_target_properties(piccolo PROPERTIES WIN32_EXECUTABLE ON)
     enable_language(RC)
     set(PICCOLO_ICO "${CMAKE_CURRENT_SOURCE_DIR}/assets/windows/piccolo.ico")
     configure_file(src/piccolo.rc.in "${PICCOLO_GENERATED}/piccolo.rc" @ONLY)
