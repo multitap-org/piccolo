@@ -465,6 +465,7 @@ static void net_update_locked(App* app)
     net_follow_game_state(app);
     net_follow_remote(app);
     net_follow_join(app);
+    net_follow_silence(app);
     net_follow_stream_sources(app);
     net_follow_console_offers(app);
     net_speed_update(app);

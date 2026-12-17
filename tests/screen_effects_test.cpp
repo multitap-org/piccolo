@@ -92,6 +92,33 @@ static void test_connecting()
     check(screen_effect_params_at_rest(&params) && caption.alpha == 0.0f, "CONNECTING over: at rest");
 }
 
+// CONNECTING held (frontends-common's screen_effect_signal.h; Andrés,
+// 2026-12-17): a silent session's wait, the bar running down as its
+// countdown, then let go as CONNECTING's own end.
+static void test_connecting_held()
+{
+    ScreenEffectParams params = {};
+    ScreenEffectCaption caption = {};
+    screen_effect_connecting_held_at(1000, 59000, &params, &caption);
+    check(params.noise > 0.3f && params.tracking_y == 0.5f && params.tracking_height > 0.1f && caption.alpha == 1.0f,
+          "CONNECTING held: the noise, the bar in the middle, the caption on it");
+    check(params.tracking_fill > 0.95f, "CONNECTING held 1 s: the bar nearly full");
+    params = {};
+    screen_effect_connecting_held_at(40000, 59000, &params, &caption);
+    check(params.noise > 0.3f && params.tracking_fill > 0.3f && params.tracking_fill < 0.35f,
+          "CONNECTING held 40 s of 59: still there, the bar a third full");
+    check(screen_effect_seconds_left(1000, 60000) == 59 && screen_effect_seconds_left(59001, 60000) == 1 &&
+              screen_effect_seconds_left(60000, 60000) == 0,
+          "the countdown's seconds, rounded up");
+    params = {};
+    check(screen_effect_connecting_release_at(0, 0.5f, &params, &caption) && params.tracking_fill == 0.5f &&
+              params.tracking_y == 0.5f,
+          "CONNECTING let go: the bar as it was");
+    params = {};
+    check(!screen_effect_connecting_release_at(SCREEN_EFFECT_CONNECTING_MS, 0.5f, &params, &caption),
+          "CONNECTING let go: over");
+}
+
 static void test_tuning()
 {
     ScreenEffectParams params = {};
@@ -113,6 +140,7 @@ int main()
     test_shutter();
     test_switch();
     test_connecting();
+    test_connecting_held();
     test_tuning();
     if (g_failures == 0)
     {

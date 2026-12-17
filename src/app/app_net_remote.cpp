@@ -917,6 +917,17 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
 // on port 1, takes the first free port (Q11), as invited guests do: port 1
 // too when nobody plays there (Andrés, 2026-12-17; the keyboard, mouse and
 // touch pad seated there by themselves don't count).
+void net_follow_silence(App* app)
+{
+    const NetAccess* access = &app->net_service.access;
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        // 0 for anything but a real session or a guest (a link, a peer gone).
+        bool silent = net_access_peer_silent_ms(access, peer) >= NET_SESSION_SILENT_MS;
+        input_net_set_silent(&app->net.input_net, &app->input, peer, silent);
+    }
+}
+
 void net_follow_join(App* app)
 {
     const NetAccess* access = &app->net_service.access;

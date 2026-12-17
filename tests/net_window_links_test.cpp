@@ -112,7 +112,7 @@ int main(int argc, char** argv)
         net_trust_save(&phone_list, phone_trust[i].c_str());
         check(net_client_create(&loop->links[i], &loop->phone_keys[i], &phone_info, phone_trust[i].c_str()),
               "a phone's link client");
-        net_client_set_timeout(&loop->links[i], NET_PAIRED_LINK_PING_MS, NET_PAIRED_LINK_TIMEOUT_MS);
+        net_client_set_timeout(&loop->links[i], NET_LINK_PING_MS, NET_LINK_TIMEOUT_MS);
         net_client_set_link(&loop->links[i], true);   // as NetPairedLinks makes them
     }
     net_trust_save(&host_list, host_trust.c_str());

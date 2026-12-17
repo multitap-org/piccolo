@@ -96,6 +96,11 @@ void net_speed_update(App* app);
 void net_follow_stream_tuning(App* app);
 void net_stream_message(App* app, const NetAccessEvent* event, const char* device);
 void net_follow_join(App* app);
+// A device silent for NET_SESSION_SILENT_MS (multitap-net's net_timing.h;
+// Andrés, 2026-12-17) keeps its session, pads and ports up to
+// NET_SESSION_HOLD_MS; meanwhile its pads give neutral input. Each frame,
+// under the service's lock.
+void net_follow_silence(App* app);
 void net_follow_stream_sources(App* app);
 // Each streaming device's ▶ GBA N: the console it may start on its port (console_offer).
 void net_follow_console_offers(App* app);
