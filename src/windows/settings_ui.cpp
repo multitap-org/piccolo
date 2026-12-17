@@ -78,20 +78,28 @@ float settings_ui_label_width_of(const Settings* settings, const Localization* s
     return retro_ui_label_column_width(widest);
 }
 
-bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first)
-{
-    if (detail == nullptr || detail[0] == '\0')
-    {
-        return retro_ui_section_header(id, label, open_at_first);
-    }
-    char text[300] = {};
-    std::snprintf(text, sizeof(text), "%s: %s", label, detail);
-    return retro_ui_section_header(id, text, open_at_first);
-}
-
 // RESET this frame (settings_ui_set_reset): tapped on the focused row, or RESET ALL.
 static bool g_reset_row = false;
 static bool g_reset_all = false;
+// RESET ALL's frame, in a folded section: its rows only reset, nothing drawn.
+static bool g_unseen = false;
+
+bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first)
+{
+    bool open = false;
+    if (detail == nullptr || detail[0] == '\0')
+    {
+        open = retro_ui_section_header(id, label, open_at_first);
+    }
+    else
+    {
+        char text[300] = {};
+        std::snprintf(text, sizeof(text), "%s: %s", label, detail);
+        open = retro_ui_section_header(id, text, open_at_first);
+    }
+    g_unseen = !open && g_reset_all;
+    return open || g_unseen;
+}
 
 // RESET (the UI action) on the focused row, or RESET ALL on every row: off the
 // scope being edited.
@@ -336,6 +344,7 @@ void settings_ui_set_reset(bool tap, bool held)
 {
     g_reset_row = tap;
     g_reset_all = held;
+    g_unseen = false;
 }
 
 bool settings_ui_reset_on_row()
@@ -348,15 +357,25 @@ bool settings_ui_reset_all()
     return g_reset_all;
 }
 
-bool settings_ui_edit_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key)
+void settings_ui_edit_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key)
 {
-    if (edit->reset_count == SETTINGS_UI_RESETS_MAX)
+    edit->resets.push_back({scope, key});
+}
+
+// A row of a folded section on RESET ALL's frame: reset, not drawn. True
+// when the row is unseen (the caller draws nothing).
+static bool unseen_row(const SettingsUiContext* context, const char* key)
+{
+    if (!g_unseen)
     {
         return false;
     }
-    edit->reset_scopes[edit->reset_count] = scope;
-    std::snprintf(edit->resets[edit->reset_count], SETTINGS_UI_KEY_MAX, "%s", key);
-    edit->reset_count++;
+    SettingRowState state = {};
+    if (context->edit != nullptr && settings_view_row(context->settings, context->strings, context->scope, key, &state) &&
+        state.can_reset && state.enabled)
+    {
+        settings_ui_edit_reset(context->edit, context->scope, key);
+    }
     return true;
 }
 
@@ -404,14 +423,14 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)
     edit->count = 0;
     SettingRowAction reset;
     reset.edit = SettingRowEdit::reset;
-    for (uint32_t i = 0; i < edit->reset_count; i++)
+    for (const SettingsUiReset& entry : edit->resets)
     {
-        if (settings_view_apply(settings, edit->reset_scopes[i], edit->resets[i], &reset))
+        if (settings_view_apply(settings, entry.scope, entry.key.c_str(), &reset))
         {
             changed = true;
         }
     }
-    edit->reset_count = 0;
+    edit->resets.clear();
     return changed;
 }
 
@@ -431,6 +450,10 @@ static void end_row(const RetroUiRow* row, const SettingRowState* state, Setting
 
 static bool row_with(const SettingsUiContext* context, const char* key, const char* hint, const char* note, const char* note_help)
 {
+    if (unseen_row(context, key))
+    {
+        return false;
+    }
     SettingRowState state = {};
     if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
     {
@@ -453,6 +476,10 @@ bool settings_ui_row_with_note(const SettingsUiContext* context, const char* key
 
 bool settings_ui_folder_row(const SettingsUiContext* context, const char* key, const char* hint)
 {
+    if (unseen_row(context, key))
+    {
+        return false;
+    }
     SettingRowState state = {};
     if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
     {
@@ -474,6 +501,10 @@ bool settings_ui_path_row_with_button(const SettingsUiContext* context, const ch
                                       const char* button, bool* button_clicked)
 {
     *button_clicked = false;
+    if (unseen_row(context, key))
+    {
+        return false;
+    }
     SettingRowState state = {};
     if (!settings_view_row(context->settings, context->strings, context->scope, key, &state) ||
         state.descriptor->type != SettingType::path || !state.descriptor->overridable)
@@ -493,6 +524,10 @@ bool settings_ui_path_row_with_button(const SettingsUiContext* context, const ch
 bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* key, const char* const* choices,
                                  uint32_t choice_count, const char* empty_label, const char* missing_label)
 {
+    if (unseen_row(context, key))
+    {
+        return false;
+    }
     SettingRowState state = {};
     if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
     {
@@ -541,8 +576,8 @@ bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* k
     return finish_row(context, key, &action);
 }
 
-// The SCOPE row's end: RESET ALL, held (Andrés, 2026-12-17): every row drawn
-// after it this frame off the scope being edited.
+// The SCOPE row's end: RESET ALL, held (Andrés, 2026-12-17): every row of the
+// page (the tab shown, its folded sections too) off the scope being edited.
 static void reset_all_end(RetroUiRow* row, const Localization* strings, SettingLayer scope)
 {
     row->end_button = piccolo_text(strings, Str::reset_all);
@@ -557,6 +592,7 @@ static void reset_all_end(RetroUiRow* row, const Localization* strings, SettingL
 
 void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu)
 {
+    g_unseen = false;   // a new page: no section folded yet
     RetroUiRow row = {};
     row.id = "scope";
     row.marker_column = false;

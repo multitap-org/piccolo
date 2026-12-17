@@ -26,6 +26,9 @@
 #include "settings.h"
 #include "settings_view.h"
 
+#include <string>
+#include <vector>
+
 constexpr uint32_t SETTINGS_UI_KEY_MAX = 128;
 
 // Two edits a frame at most: a text field reports its change when it loses
@@ -37,8 +40,12 @@ constexpr uint32_t SETTINGS_UI_EDITS_MAX = 2;
 // (Andrés, 2026-12-17). As long as every hold.
 constexpr float SETTINGS_UI_RESET_HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
 
-// RESET ALL: a page's rows reset in one frame (their keys only, not whole edits).
-constexpr uint32_t SETTINGS_UI_RESETS_MAX = 48;
+// A row reset this frame (a RESET, or one of RESET ALL's), off its scope.
+struct SettingsUiReset
+{
+    SettingLayer scope = SettingLayer::global;
+    std::string  key;
+};
 
 struct SettingsUiEditEntry
 {
@@ -54,14 +61,13 @@ struct SettingsUiEdit
 {
     uint32_t            count = 0;
     SettingsUiEditEntry entries[SETTINGS_UI_EDITS_MAX] = {};
-    // The rows reset this frame (a RESET, or each of RESET ALL's), each off its scope.
-    uint32_t            reset_count = 0;
-    SettingLayer        reset_scopes[SETTINGS_UI_RESETS_MAX] = {};
-    char                resets[SETTINGS_UI_RESETS_MAX][SETTINGS_UI_KEY_MAX] = {};
+    // The rows reset this frame (a RESET, or each of RESET ALL's), each off its
+    // scope: as many as the page has, its folded sections too.
+    std::vector<SettingsUiReset> resets;
 };
 
-// A row's key reset off `scope` (RESET, or one of RESET ALL's). False when full.
-bool settings_ui_edit_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key);
+// A row's key reset off `scope` (RESET, or one of RESET ALL's).
+void settings_ui_edit_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key);
 
 // Which layer edits go to: SettingLayer::global, ::core or ::game.
 struct SettingsUiContext
@@ -145,6 +151,8 @@ float settings_ui_label_width_of(const Settings* settings, const Localization* s
 // its rows then). `open_at_first`: open the first time it's drawn; after
 // that the toolkit keeps what the user chose, while piccolo runs. The id
 // stays while the label changes (the language, the detail).
+// RESET ALL reaches a folded section too: on its frame a closed section returns
+// true, and its rows reset without being drawn (up to the next section).
 bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first);
 
 // The SCOPE row: GLOBAL / CORE / FOLDER / GAME, the ones there are now

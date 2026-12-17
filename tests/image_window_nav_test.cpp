@@ -465,6 +465,48 @@ static void test_params(const char* screen, float width, float height, int32_t s
     check(!g_params.open, "a shader with none closes it");
 }
 
+// RESET ALL reaches a folded section's rows too, without drawing them; the
+// section stays folded (piccolo-review, 2026-12-17).
+static void test_folded_reset()
+{
+    g_screen = "folded section";
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, "8");
+    settings_set(&g_settings, SettingLayer::core, PICCOLO_VIDEO_CROP_TOP, "4");
+    for (int i = 0; i < 3; i++)
+    {
+        bool held = i == 1;
+        SettingsUiEdit edit;
+        SettingsUiContext ui;
+        ui.settings = &g_settings;
+        ui.strings = &g_strings;
+        ui.scope = SettingLayer::global;
+        ui.edit = &edit;
+        ImGui::GetIO().DeltaTime = 0.016f;
+        ImGui::NewFrame();
+        settings_ui_set_reset(false, held);
+        ImGui::Begin("folded");
+        settings_ui_row(&ui, PICCOLO_IMAGE_BRIGHTNESS, nullptr);
+        bool open = settings_ui_section("folded", "FOLDED", nullptr, false);
+        if (open)
+        {
+            settings_ui_row(&ui, PICCOLO_VIDEO_CROP_TOP, nullptr);
+        }
+        check(open == held, held ? "RESET ALL: the folded section's rows run" : "folded: nothing in it");
+        ImGui::End();
+        settings_ui_set_reset(false, false);
+        ImGui::Render();
+        settings_ui_apply_edit(&g_settings, &edit);
+    }
+    check(brightness_from(SettingLayer::global) == SettingLayer::defaults, "RESET ALL: the open row off GLOBAL");
+    SettingLayer source = SettingLayer::global;
+    settings_get_at(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, &source);
+    check(source == SettingLayer::defaults, "... and the folded one");
+    settings_get_at(&g_settings, SettingLayer::core, PICCOLO_VIDEO_CROP_TOP, &source);
+    check(source == SettingLayer::core, "... CORE's kept");
+    settings_reset(&g_settings, SettingLayer::core, PICCOLO_VIDEO_CROP_TOP);
+}
+
 int main()
 {
     ImGui::CreateContext();
@@ -481,6 +523,9 @@ int main()
     check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
     open_window("desktop", 1280.0f, 720.0f, 2, false, false);
     walk_buttons(19, false);
+    g_open = false;
+    frames(4);
+    test_folded_reset();
     g_open = false;
     frames(4);
     open_window("console, a list over it, keyboard", 1920.0f, 1080.0f, 5, true, true);
