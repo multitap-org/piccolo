@@ -431,9 +431,9 @@ static float draw_discover(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     for (size_t i = 0; i < pair->link->found.size(); i++)
     {
         const NetShareLinkFound* found = &pair->link->found[i];
-        if (found->offers_known && (found->offers & pair->uses) == 0)
+        if (!pair_window_lists(pair, found))
         {
-            continue;   // nothing we use
+            continue;   // nothing we use, nor uses what we offer
         }
         char id[24];
         std::snprintf(id, sizeof(id), "##found%u", static_cast<uint32_t>(i));

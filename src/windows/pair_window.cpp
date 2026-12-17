@@ -221,6 +221,18 @@ static void draw_heading(const char* text)
     retro_ui_pop_section_text();
 }
 
+// PAIR A DEVICE's list (this window and the quick menu's): devices with
+// something we use (an old one, offers unknown, too), or that use something
+// we offer by their kind: a piccoletto offers nothing, but is paired from
+// here too (Andrés, 2026-12-17: every flow works both ways; it pops its code
+// up for us to type, and we tick what it may use here).
+bool pair_window_lists(const PairWindowState* state, const NetFoundDevice* found)
+{
+    bool offers_ours = !found->offers_known || (found->offers & state->uses) != 0;
+    bool uses_ours = (net_app_kind_uses(found->kind) & state->offers) != 0;
+    return offers_ours || uses_ours;
+}
+
 // The device's chips after its name line: its kind, UNSIGNED BUILD.
 static void draw_chips(const Localization* strings, NetAppKind kind, bool signed_build)
 {
@@ -274,8 +286,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
         for (size_t i = 0; i < link->found.size(); i++)
         {
             const NetShareLinkFound* found = &link->found[i];
-            // Only devices with something we use (an old one, offers unknown, shows).
-            if (found->offers_known && (found->offers & state->uses) == 0)
+            if (!pair_window_lists(state, found))
             {
                 continue;
             }

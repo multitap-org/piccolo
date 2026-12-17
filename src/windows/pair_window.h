@@ -190,6 +190,11 @@ void pair_window_state(PairWindowState* state, const Localization* strings, cons
                        bool network, bool network_enabled, uint16_t port, bool internet, bool devices_unreadable);
 // Draws from the Pairing without writing it: ticks changed in the window
 // come back in `action`.
+// A device found on this network is in PAIR A DEVICE's list (the window's
+// and the quick menu's): it offers something we use, or uses something we
+// offer (a piccoletto).
+bool pair_window_lists(const PairWindowState* state, const NetFoundDevice* found);
+
 void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWindowState* state,
                       RetroUiFont* pixel_font, int32_t scale, PairWindowAction* action);
 // PAIR A DEVICE's presses, on FILE TRANSFER's connection (`link` not started:
