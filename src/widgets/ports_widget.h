@@ -179,6 +179,10 @@ void ports_widget_close(PortsWidget* widget, InputSystem* input);
 // pad's BACK, which closes it).
 // A tap of a pad's CANCEL does nothing there; held `close_ms` it closes
 // (Andrés, 2026-12-04). The keyboard's Escape closes it at once.
+// While something covers the board (the remapper over it): its buttons' state
+// kept current, so a key still down when it's on top again (Escape that closed
+// the remapper) isn't a new press for it.
+void ports_widget_follow_buttons(PortsWidget* widget, const InputSystem* input);
 void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms);
 
 // SPLIT's new player (`controller`, just made by the app): on the next empty

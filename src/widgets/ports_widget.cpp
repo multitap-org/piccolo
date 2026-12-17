@@ -918,6 +918,15 @@ static int32_t first_on_port(const PortsWidget* widget, int32_t port)
     return -1;
 }
 
+void ports_widget_follow_buttons(PortsWidget* widget, const InputSystem* input)
+{
+    size_t count = input->controllers.size() < widget->held.size() ? input->controllers.size() : widget->held.size();
+    for (size_t c = 0; c < count; c++)
+    {
+        widget->held[c] = held_bits(input, static_cast<uint32_t>(c));
+    }
+}
+
 void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t now_ms, uint64_t close_ms)
 {
     if (!widget->open)

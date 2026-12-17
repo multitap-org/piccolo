@@ -1359,6 +1359,10 @@ void app_update_input(App* app)
     {
         ports_widget_board_update(&app->input_state.ports_widget, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
     }
+    else if (app->input_state.ports_widget.open)
+    {
+        ports_widget_follow_buttons(&app->input_state.ports_widget, &app->input);   // covered (the remapper over it)
+    }
     // Without a game, the PORTS setting's: a pad joining at the menu (START)
     // makes the tabs rise too, as in a game (Andrés: that's what shows a join).
     uint32_t shown_ports = game_running(app) ? piccolo_settings_ports(&app->settings, app->session.host->input_info.port_count)
