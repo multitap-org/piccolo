@@ -296,6 +296,21 @@ static void net_update_locked(App* app)
             // First: a lost `closed` must not leave the previous device's state to this one.
             net_peer_forget(app, event.peer);
             net_service_set_stream(&app->net_service, event.peer, 0);
+            if (event.replaced < NET_MAX_PEERS)
+            {
+                // The same device is back before its older session went
+                // (that one is closed, no `closed` follows): its pads keep
+                // their ports, on this peer now; the rest of it ends as a
+                // close would (a GO HEADLESS it had stops, paused).
+                if (app->remote.headless.on && app->remote.headless.peer == event.replaced)
+                {
+                    headless_back(app, true);
+                    headless_tell(app);
+                }
+                net_service_set_stream(&app->net_service, event.replaced, 0);
+                input_net_move(&app->net.input_net, &app->input, event.replaced, event.peer);
+                net_peer_forget(app, event.replaced);
+            }
             SDL_Log("Network: \"%s\" connected from %s", device, address);
             net_send_game_state(app, event.peer);   // what runs, from the start
             net_send_actions(app, event.peer, 0);
