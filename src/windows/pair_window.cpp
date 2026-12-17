@@ -300,9 +300,13 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
             retro_ui_dim_text(piccolo_text(strings, Str::pair_no_local_devices), nullptr);
         }
         // Last: ENTER A CODE (a device elsewhere shows one: GENERATE PAIRING CODE).
+        // Picking it (mouse, touch, pad, keyboard) opens the code entry at
+        // once, as PAIR would: there is nothing else to choose first (bug 10;
+        // the QUICK MENU's row and piccoletto's do the same).
         if (retro_ui_list_item(row, piccolo_text(strings, Str::pair_enter_code), window->enter_selected, nullptr))
         {
             window->enter_selected = true;
+            action->press = PairWindowPress::pair;
         }
         // A device we're already paired with is listed (PAIRED) but not
         // paired again: its PAIR is greyed, ALREADY PAIRED in its tooltip.
