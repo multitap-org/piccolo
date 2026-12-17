@@ -11,9 +11,9 @@
 // RETRO_ENVIRONMENT_EXT_LINK_WANTED, host-libretro's
 // libretro_link_session_wanted counts it). Decided here, no GUI:
 //
-//   - The game has to keep trying for LINK_REQUEST_TRYING_MS (a try at least
-//     every LINK_REQUEST_GAP_MS) before the card shows: one stray transfer
-//     doesn't ask.
+//   - The game's first try shows the card: a game may try only once and
+//     then wait for the other end (Super Mario Bros. Deluxe's VS GAME clocks
+//     one byte), so there is no span of tries to wait for.
 //   - P1 (port 1's controllers) holding START LINK_REQUEST_HOLD_MS accepts:
 //     the LINK CABLE widget opens. Other ports' START does nothing here.
 //   - Left alone, the card goes when its LINK_REQUEST_CARD_MS end (counted
@@ -28,8 +28,6 @@
 
 #include "input_hold.h"
 
-constexpr uint64_t LINK_REQUEST_TRYING_MS = 3000;    // the game tries this long: the card shows
-constexpr uint64_t LINK_REQUEST_GAP_MS = 2000;       // no try this long: it stopped trying
 constexpr uint64_t LINK_REQUEST_CARD_MS = 10000;     // the card's countdown
 constexpr uint64_t LINK_REQUEST_AGAIN_MS = 60000;    // at most one card a minute
 constexpr uint64_t LINK_REQUEST_HOLD_MS = INPUT_LONG_PRESS_MS;   // START held this long accepts
@@ -38,8 +36,6 @@ struct LinkRequest
 {
     uint64_t  seen = 0;            // the session's count as last read
     bool      seen_any = false;    // `seen` was read once (the first read is a baseline)
-    uint64_t  trying_since_ms = 0; // the game started trying (0: it isn't)
-    uint64_t  last_try_ms = 0;
     bool      card = false;        // the card is up
     uint64_t  card_since_ms = 0;
     uint64_t  counted_ms = 0;      // of LINK_REQUEST_CARD_MS

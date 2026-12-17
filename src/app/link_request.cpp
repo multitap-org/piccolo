@@ -18,7 +18,6 @@ void link_request_silence(LinkRequest* request)
 {
     request->silenced = true;
     request->card = false;
-    request->trying_since_ms = 0;
 }
 
 void link_request_debug_card(LinkRequest* request, uint64_t now_ms)
@@ -35,7 +34,6 @@ static void card_gone(LinkRequest* request, uint64_t now_ms)
     request->card = false;
     request->debug = false;
     request->card_gone_ms = now_ms;
-    request->trying_since_ms = 0;
     input_hold_reset(&request->hold);
 }
 
@@ -51,18 +49,6 @@ LinkRequestResult link_request_update(LinkRequest* request, const LinkRequestInp
     bool tried = request->seen_any && input->wanted != request->seen;
     request->seen = input->wanted;
     request->seen_any = true;
-    if (tried)
-    {
-        if (request->trying_since_ms == 0 || now - request->last_try_ms > LINK_REQUEST_GAP_MS)
-        {
-            request->trying_since_ms = now;
-        }
-        request->last_try_ms = now;
-    }
-    else if (request->trying_since_ms != 0 && now - request->last_try_ms > LINK_REQUEST_GAP_MS)
-    {
-        request->trying_since_ms = 0;   // it stopped trying
-    }
 
     if (request->card)
     {
@@ -92,10 +78,8 @@ LinkRequestResult link_request_update(LinkRequest* request, const LinkRequestInp
     }
 
     bool again = request->card_gone_ms == 0 || now - request->card_gone_ms >= LINK_REQUEST_AGAIN_MS;
-    // Tries spanning 3 s, the last one just now (not a pause after them).
-    bool trying = request->trying_since_ms != 0 && request->last_try_ms == now &&
-                  request->last_try_ms - request->trying_since_ms >= LINK_REQUEST_TRYING_MS;
-    if (trying && again && !request->silenced && input->may_ask && input->in_game && !input->blocked)
+    // A try now (the game's first one asks: see link_request.h).
+    if (tried && again && !request->silenced && input->may_ask && input->in_game && !input->blocked)
     {
         request->card = true;
         request->card_since_ms = now;
