@@ -23,10 +23,9 @@
 // the same QuickMenu; what an item does is quick_menu_parts.h's, app_ui.cpp's
 // and quick_menu_apply's. The window has the room, so no sublists or lists of
 // values: PICTURE shows SETTINGS and SHADERS as parts, a row's values are a
-// combo. REMOTE PLAY has PAIRING and INVITE as tabs: INVITE's rows are TOOLS >
-// REMOTE PLAY's (guest_window_draw_invite); PAIRING lists the paired devices,
-// and its processes (GENERATE PAIRING CODE, PAIR A DEVICE) open TOOLS > PAIR
-// over this one.
+// combo. REMOTE PLAY has INVITE and PAIRED DEVICES as sections: INVITE's rows are TOOLS >
+// REMOTE PLAY's (guest_window_draw_invite); PAIRED DEVICES lists the paired devices
+// (pairing is TOOLS > PAIR's).
 //
 // The UI actions: ACCEPT and the arrows are the toolkit's (the d-pad's left
 // reaches the list), CANCEL closes it (Escape at once), PAGE LEFT / RIGHT
@@ -47,7 +46,6 @@
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_ui.h"
-#include "side_panel.h"   // the panel's measures (pair_fits)
 #include "ui_toolkit.h"
 
 // The window's width, in retro pixels (no wider than the screen), and its
@@ -99,23 +97,6 @@ static bool hold_button(QuickMenu* menu, QuickMenuHold which, const char* label,
     bool done = false;
     menu->holds[static_cast<uint32_t>(which)] = retro_ui_item_hold(HOLD_SECONDS, &done);
     return done;
-}
-
-// Two buttons' width across the line.
-static float half_width()
-{
-    return std::floor((retro_ui_width_left() - retro_ui_item_spacing()) * 0.5f);
-}
-
-// Two items share a row when both labels fit in half of it with the inset at
-// either side (the panel's rule, quick_pair_fits); else they stack.
-static bool pair_fits(const char* first, const char* second, float half)
-{
-    float block = retro_ui_item_height() / SIDE_PANEL_ROW;   // a retro pixel
-    float widest = retro_ui_text_width(first);
-    float other = retro_ui_text_width(second);
-    widest = other > widest ? other : widest;
-    return widest + 2.0f * SIDE_PANEL_TEXT_INSET * block <= half;
 }
 
 // A row: its label in the column, then its combo.
@@ -521,28 +502,12 @@ static void draw_states(QuickMenu* menu, const QuickMenuState* state, float bloc
 
 // --- REMOTE PLAY ------------------------------------------------------------
 
-// PAIRING: the paired devices, and the process in TOOLS > PAIR.
-static void draw_pairing(const QuickMenuState* state, QuickMenuAction* action)
+// PAIRED DEVICES: the devices already paired, online or not. Pairing itself is
+// TOOLS > PAIR's, not the QUICK MENU's (Andrés, 2026-12-17).
+static void draw_paired(const QuickMenuState* state)
 {
     const Localization* strings = state->strings;
     retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_pairing_help), 0.0f);
-    // The two ways to pair, then the devices already paired (the panel's order).
-    const char* code = piccolo_text(strings, Str::pair_mode_code);
-    const char* by_device = piccolo_text(strings, Str::pair_mode_device);
-    float half = half_width();
-    bool beside = pair_fits(code, by_device, half);
-    if (retro_ui_item_button(code, beside ? half : 0.0f, false))
-    {
-        action->press = QuickMenuPress::pair_code;
-    }
-    if (beside)
-    {
-        retro_ui_same_line();
-    }
-    if (retro_ui_item_button(by_device, 0.0f, false))
-    {
-        action->press = QuickMenuPress::pair_device;
-    }
     if (state->net == nullptr || !state->net->devices_known)
     {
         return;
@@ -559,35 +524,28 @@ static void draw_pairing(const QuickMenuState* state, QuickMenuAction* action)
     }
 }
 
-// PAIRING and INVITE, as tabs (`select`: the section just opened, on the one up last).
+// INVITE, then PAIRED DEVICES: sections that fold, both open at first (Andrés,
+// 2026-12-17: INVITE first, sections rather than tabs). `select`: it just opened.
 static void draw_remote(QuickMenu* menu, const QuickMenuState* state, bool select, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
-    if (!retro_ui_begin_tabs("remote"))
+    if (select || !menu->invite_tab)
     {
-        return;
+        action->press = QuickMenuPress::invite;   // the session's title and picture (guest_prepare)
     }
-    if (retro_ui_begin_tab("pairing", piccolo_text(strings, Str::quick_menu_pairing), select && !menu->invite_tab))
+    menu->invite_tab = true;
+    if (retro_ui_section_header("invite", piccolo_text(strings, Str::quick_menu_invite), true))
     {
-        menu->invite_tab = false;
-        draw_pairing(state, action);
-        retro_ui_end_tab();
-    }
-    if (retro_ui_begin_tab("invite", piccolo_text(strings, Str::quick_menu_invite), select && menu->invite_tab))
-    {
-        if (!menu->invite_tab || select)
-        {
-            action->press = QuickMenuPress::invite;   // the session's title and picture (guest_prepare)
-        }
-        menu->invite_tab = true;
         retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_invite_help), 0.0f);
         if (state->session != nullptr)
         {
             guest_window_draw_invite(state->session, &state->guest, &action->guest);
         }
-        retro_ui_end_tab();
     }
-    retro_ui_end_tabs();
+    if (retro_ui_section_header("paired", piccolo_text(strings, Str::net_section_devices), true))
+    {
+        draw_paired(state);
+    }
 }
 
 // --- CONTROLS ---------------------------------------------------------------
@@ -748,8 +706,8 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLay
     }
 }
 
-// PICTURE: SCOPE, then SETTINGS (FILTER, SCALING, ADVANCED: IMAGE SETTINGS)
-// and SHADERS (PRESET, PARAMETERS, GEOMETRY and COLOR SETTINGS).
+// PICTURE: SCOPE, then SETTINGS (FILTER, SCALING, GEOMETRY, COLOR, COLOR PROFILE,
+// ADVANCED: IMAGE SETTINGS) and SHADERS (PRESET, PARAMETERS).
 static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, QuickMenuAction* action)
 {
     const Localization* strings = quick->strings;
@@ -761,8 +719,8 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     }
     settings_ui_scope(state->settings, strings, state->scope, true);   // no GLOBAL in the QUICK MENU
     SettingLayer scope = *state->scope;
-    static const char* const KEYS[] = {PICCOLO_VIDEO_FILTER, PICCOLO_VIDEO_SCALING};
-    float label_width = settings_ui_label_width_of(state->settings, strings, KEYS, 2);
+    static const char* const KEYS[] = {PICCOLO_VIDEO_FILTER, PICCOLO_VIDEO_SCALING, PICCOLO_IMAGE_COLOR_PROFILE};
+    float label_width = settings_ui_label_width_of(state->settings, strings, KEYS, 3);
     float own = retro_ui_label_column_width(retro_ui_text_width(piccolo_text(strings, Str::quick_menu_geometry)));
     label_width = own > label_width ? own : label_width;
     own = retro_ui_label_column_width(retro_ui_text_width(piccolo_text(strings, Str::quick_menu_color)));
@@ -795,6 +753,17 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     retro_ui_separator_text(piccolo_text(strings, Str::quick_menu_picture_settings));
     settings_ui_row(&ui, PICCOLO_VIDEO_FILTER, nullptr);
     settings_ui_row(&ui, PICCOLO_VIDEO_SCALING, nullptr);
+    // GEOMETRY and COLOR SETTINGS, and COLOR PROFILE, here too (Andrés, 2026-12-17): the same
+    // settings as in IMAGE SETTINGS, where they stay; the profile greyed while COLOR is off.
+    picture_switch(menu, state->settings, scope, strings, PICCOLO_VIDEO_GEOMETRY, Str::quick_menu_geometry, Str::quick_menu_geometry_help,
+                   label_width, action);
+    picture_switch(menu, state->settings, scope, strings, PICCOLO_IMAGE_COLOR, Str::quick_menu_color, Str::quick_menu_color_help,
+                   label_width, action);
+    SettingRowState color = {};
+    bool color_on = settings_view_row(state->settings, strings, scope, PICCOLO_IMAGE_COLOR, &color) && color.checked;
+    retro_ui_begin_disabled(!color_on);
+    settings_ui_row(&ui, PICCOLO_IMAGE_COLOR_PROFILE, nullptr);
+    retro_ui_end_disabled();
     if (button(piccolo_text(strings, Str::quick_menu_advanced), piccolo_text(strings, Str::quick_menu_image_settings_help), true,
                retro_ui_width_left()))
     {
@@ -819,10 +788,6 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     {
         action->press = QuickMenuPress::shader_params;
     }
-    picture_switch(menu, state->settings, scope, strings, PICCOLO_VIDEO_GEOMETRY, Str::quick_menu_geometry, Str::quick_menu_geometry_help,
-                   label_width, action);
-    picture_switch(menu, state->settings, scope, strings, PICCOLO_IMAGE_COLOR, Str::quick_menu_color, Str::quick_menu_color_help,
-                   label_width, action);
 }
 
 // --- CORE OPTIONS -----------------------------------------------------------

@@ -68,7 +68,7 @@ void quick_menu_update(QuickMenu* menu, const CoreSession* session)
         return;
     }
     menu->refresh = false;
-    for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
+    for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)   // the quick slot too (QUICK SAVE)
     {
         core_session_slot_info(session, slot, &menu->slots[slot]);
         char path[LIBRETRO_PATH_MAX] = {};
@@ -98,9 +98,9 @@ void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Locali
         std::snprintf(state->slot_names[slot], sizeof(state->slot_names[slot]), "%s %u",
                       piccolo_text(strings, Str::quick_menu_slot), slot);
     }
-    // The slot saved last: SAVE STATES opens on it, and says so.
+    // The slot saved last, the quick slot too: marked LATEST.
     state->latest = QUICK_MENU_SLOTS;
-    for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
+    for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
         const StateSlotInfo* info = &menu->slots[slot];
         if (info->used && (state->latest == QUICK_MENU_SLOTS || info->modified > menu->slots[state->latest].modified))
@@ -1619,7 +1619,8 @@ void quick_menu_open(QuickMenu* menu, uint32_t slot)
     menu->sub = QuickMenuSub::none;
     menu->sub_from = QuickMenuSub::none;
     menu->config_used = false;
-    menu->page = QuickMenuPage::list;
+    // The page it was on when it closed stays (Andrés, 2026-12-17: after a
+    // LOAD, SAVE STATES again); the first time, the list.
     menu->section_picked = false;
     menu->invite_tab = false;
     menu->slot = slot >= QUICK_MENU_SLOT_FIRST && slot <= QUICK_MENU_SLOT_LAST ? slot : QUICK_MENU_SLOT_FIRST;
@@ -1695,7 +1696,7 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
     quick_menu_apply_page(menu, action);
     const CoreConfigWindowAction* config = &action->config;
     menu->config_used = menu->config_used || config->options.set || config->options.reset ||
-                        config->setting.count > 0 || config->press != CoreConfigPress::none;
+                        config->setting.count > 0 || !config->setting.resets.empty() || config->press != CoreConfigPress::none;
     if (menu->pick_latest && !menu->refresh)
     {
         // SAVE STATES opens on the slot saved last (none saved: the one selected).

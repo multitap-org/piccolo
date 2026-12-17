@@ -134,7 +134,7 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
     }
     else if (state->override_layer == SettingLayer::folder)
     {
-        row.marker = "D";
+        row.marker = "F";   // FOLDER (Andrés, 2026-12-17)
         row.marker_color = MARKER_FOLDER;
         row.marker_help = piccolo_text(context->strings, Str::marker_folder_help);
     }

@@ -255,8 +255,11 @@ static void draw_internet(const NetWindowState* state, const SettingsUiContext* 
     retro_ui_end_disabled();
     retro_ui_begin_disabled(!state->internet);
     settings_ui_row(rows, PICCOLO_NET_BEACON, nullptr);
-    draw_device_id(state, rows->label_width);
-    draw_beacon_status(state, rows->label_width);
+    if (!settings_ui_unseen())   // (RESET ALL with the section folded: its rows only)
+    {
+        draw_device_id(state, rows->label_width);
+        draw_beacon_status(state, rows->label_width);
+    }
     retro_ui_end_disabled();
 }
 
@@ -555,12 +558,15 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
         NetCaps value = record->grants & choices;
         NetCaps asked = 0;
         retro_ui_push_index(index);
+        retro_ui_set_cursor_x(x);
+        retro_ui_begin_group();   // every row of checkboxes at the card's left, not only the first
         if (net_caps_ui_checkboxes("grants", strings, choices, record->signed_build, &value, &asked))
         {
             action->set_grants = true;
             action->grants = value;   // every granted bit is among the choices: nothing is hidden
             std::memcpy(action->key, record->key, NET_KEY_SIZE);
         }
+        retro_ui_end_group();
         retro_ui_pop_id();
         if (asked != 0)
         {
@@ -695,7 +701,8 @@ static void draw_paired(NetWindow* window, const DeviceColumns* columns, const N
 static void draw_devices(NetWindow* window, const NetWindowState* state, NetWindowAction* action)
 {
     const Localization* strings = state->strings;
-    if (!settings_ui_section("devices", piccolo_text(strings, Str::net_section_network_devices), nullptr, false))
+    if (!settings_ui_section("devices", piccolo_text(strings, Str::net_section_network_devices), nullptr, false) ||
+        settings_ui_unseen())   // (no rows: nothing for RESET ALL)
     {
         return;
     }

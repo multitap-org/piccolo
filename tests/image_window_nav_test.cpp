@@ -161,6 +161,8 @@ static SettingLayer brightness_from(SettingLayer layer)
 // (Andrés, 2026-12-17: "Solo el scope actual").
 static void pad_reset_row()
 {
+    press(ImGuiKey_DownArrow);   // from COLOR SETTINGS, past GEOMETRY, to BRIGHTNESS
+    press(ImGuiKey_DownArrow);
     settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
     settings_set(&g_settings, SettingLayer::core, PICCOLO_IMAGE_BRIGHTNESS, "0.25");
     settings_set(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, "8");
@@ -179,6 +181,8 @@ static void pad_reset_row()
     check(brightness_from(SettingLayer::core) == SettingLayer::core, "... only GLOBAL: CORE's kept");
     settings_reset(&g_settings, SettingLayer::core, PICCOLO_IMAGE_BRIGHTNESS);
     check(ImGui::GetCurrentContext()->OpenPopupStack.Size == 0, "no question");
+    press(ImGuiKey_UpArrow);   // back on the first row
+    press(ImGuiKey_UpArrow);
 }
 
 // The whole list, from its first row: down to its last and back up, always seen.
@@ -214,7 +218,7 @@ static void walk_list(int rows)
 // From the list's first row (BRIGHTNESS) to COLOR PROFILE's.
 static void to_profile()
 {
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < 7; i++)   // (COLOR and GEOMETRY SETTINGS first)
     {
         press(ImGuiKey_DownArrow);
     }
@@ -315,17 +319,30 @@ static void walk_buttons(int rows, bool upright)
     check_panel(upright);
     check(opens_on_first_row(), "it opens on the list's first row");
     walk_list(rows);
-    // The first row is BRIGHTNESS, a slider.
-    press(ImGuiKey_Space);   // (a gamepad's A; the keyboard's Enter types a number)
-    check(g_window.value_taken, "A takes the first row's slider");
-    press(ImGuiKey_RightArrow);
-    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) > 0.0, "... BRIGHTNESS: right raises it");
-    press(ImGuiKey_Space);
-    settings_reset(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS);
-    frames(3);
+    // The first row is COLOR SETTINGS, a checkbox: left goes nowhere.
     ImGuiID first = focused();
     press(ImGuiKey_LeftArrow);
     check(focused() == first, "left: there is nothing there");
+    // Two down, BRIGHTNESS, a slider: the arrows slide it with the focus on it
+    // (Andrés, 2026-12-17), A takes it as before.
+    press(ImGuiKey_DownArrow);
+    press(ImGuiKey_DownArrow);
+    ImGuiID brightness = focused();
+    press(ImGuiKey_RightArrow);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) > 0.0 && focused() == brightness,
+          "BRIGHTNESS: right raises it, the focus stays");
+    press(ImGuiKey_LeftArrow);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) < 0.001, "... left lowers it back");
+    press(ImGuiKey_Space);   // (a gamepad's A; the keyboard's Enter types a number)
+    check(g_window.value_taken, "A takes the slider");
+    press(ImGuiKey_RightArrow);
+    check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) > 0.0, "... right raises it");
+    press(ImGuiKey_Space);
+    settings_reset(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS);
+    frames(3);
+    press(ImGuiKey_UpArrow);
+    press(ImGuiKey_UpArrow);
+    check(focused() == first, "back up to the first row");
     press(ImGuiKey_UpArrow);
     check(on_scopes(), "up from the first row: the scopes");
     press(ImGuiKey_DownArrow);
@@ -334,7 +351,7 @@ static void walk_buttons(int rows, bool upright)
     {
         press(ImGuiKey_DownArrow);
     }
-    check(on_buttons(), "down past the last row: HOLD: ORIGINAL under it");
+    check(on_buttons(), "down past the last row: HOLD: HIDE under it");
     press(ImGuiKey_UpArrow);
     check(in_list(), "and back up");
     for (int i = 0; i < rows - 1; i++)
@@ -529,7 +546,7 @@ int main()
     settings_set_context(&g_settings, "core", "game");
     check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
     open_window("desktop", 1280.0f, 720.0f, 2, false, false);
-    walk_buttons(19, false);
+    walk_buttons(21, false);
     g_open = false;
     frames(4);
     test_folded_reset();
@@ -548,23 +565,23 @@ int main()
     g_open = false;
     frames(4);
     open_window("console", 1920.0f, 1080.0f, 5, true, true);
-    walk_console(19);
+    walk_console(21);
     g_open = false;
     frames(4);
     open_window("console, scale 4", 1440.0f, 810.0f, 4, true, true);
-    walk_console(19);
+    walk_console(21);
     g_open = false;
     frames(4);
     open_window("console, 1280 x 720", 1280.0f, 720.0f, 3, true, true);
-    walk_console(19);
+    walk_console(21);
     g_open = false;
     frames(4);
     open_window("phone sideways", 2160.0f, 1080.0f, 5, true, false);
-    walk_buttons(19, false);
+    walk_buttons(21, false);
     g_open = false;
     frames(4);
     open_window("phone upright", 1080.0f, 2340.0f, 5, true, false);
-    walk_buttons(19, true);
+    walk_buttons(21, true);
     test_game_area();
     test_params("PARAMETERS, console", 1920.0f, 1080.0f, 5, true, true);
     test_params("PARAMETERS, desktop", 1280.0f, 720.0f, 2, false, false);

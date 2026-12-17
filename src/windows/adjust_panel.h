@@ -49,6 +49,7 @@ struct AdjustPanel
     // the pad's RESET held or its button (held at the end of the last frame: `reset_all_pending`).
     bool reset_all = false;
     bool reset_all_pending = false;
+    float reset_all_progress = 0.0f;   // RESET ALL's ring, while it's held
 };
 
 // What it shows, read only.
@@ -63,7 +64,7 @@ struct AdjustPanelState
     bool         has_game = false;
     bool         quick_menu = false;    // opened from the QUICK MENU: no GLOBAL (settings_view_scope_offered)
     bool         has_help = true;       // the rows have help: false, no bar for it
-    bool         has_original = false;  // HOLD: ORIGINAL is there
+    bool         has_original = false;  // HOLD: HIDE is there (the panel away while held)
     bool         has_reset_all = true;  // RESET ALL is there (held)
     float        game_width = 0.0f;     // the game's room (adjust_panel_game_area), window pixels; 0: no game,
     float        game_height = 0.0f;    // the panel has the whole screen
@@ -97,6 +98,10 @@ void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state);
 
 // Around a row; `value_width`: its longest value's (0: not a list). Begin is true
 // when the name goes over the control.
+// HIDE held (its button or the pad's ALTERNATE): the panel not drawn, the game on the whole screen.
+bool adjust_panel_hidden(const AdjustPanel* panel);
+constexpr float ADJUST_PANEL_ALPHA = 0.9f;   // a little see-through over the game
+
 bool adjust_panel_row_begin(AdjustPanel* panel, float name_width, float value_width);
 void adjust_panel_row_end(AdjustPanel* panel);
 

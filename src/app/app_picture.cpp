@@ -132,9 +132,10 @@ static bool beside_panel(const App* app, float screen_width, float screen_height
     if (!app->phone_ui || !dvr_widget_phone_game_area(&app->game.dvr, &app->game.rewind, screen_width, screen_height, app->ui_scale,
                                                       aspect, &width, &height))
     {
-        if (!adjust_panel_room(app, &width, &height))
+        const AdjustPanel* panel = adjust_panel_shown(app);
+        if (!adjust_panel_room(app, &width, &height) || adjust_panel_hidden(panel))
         {
-            return false;
+            return false;   // (HIDE held: the whole screen, the split in its middle)
         }
         same_size = !adjust_panel_is_image(app);
         if (screen_width >= screen_height)
@@ -225,10 +226,11 @@ void prepare_game_picture(App* app, UiView* view)
     // keeps its second chain while it's open (the next hold starts at once).
     const AdjustPanel* panel = adjust_panel_shown(app);
     bool image = panel != nullptr && adjust_panel_is_image(app);
+    // Always while it's open (Andrés, 2026-12-17); HIDE held only takes the panel away.
     VideoCompare compare = VideoCompare::none;
-    if (panel != nullptr && (panel->original || panel->pad_compare))
+    if (panel != nullptr)
     {
-        compare = image ? VideoCompare::plain : VideoCompare::defaults;
+        compare = image ? VideoCompare::preset : VideoCompare::defaults;   // IMAGE SETTINGS: the shader still on
     }
     video_output_set_compare(&app->picture.video, &app->shaders.library, &app->shell, compare, panel != nullptr && !image);
 

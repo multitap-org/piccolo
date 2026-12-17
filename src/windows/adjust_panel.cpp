@@ -3,6 +3,8 @@
 
 #include "adjust_panel.h"
 
+#include "imgui.h"   // the panel's alpha
+
 #include <cmath>
 #include <cstdio>
 
@@ -139,7 +141,7 @@ static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state)
     }
     if (state->has_original)
     {
-        // Held: the original while it is; the hold's ring after it, as every held action's.
+        // HIDE, held: the panel away while it is; the hold's ring after it, as every held action's.
         char original[160] = {};
         std::snprintf(original, sizeof(original), "%s %s", piccolo_text(state->strings, Str::image_original), PIXEL_FONT_UTF8_HOLD_RING);
         touch_ui_button(&g_ui, "##original", x, g_buttons.y, width, BUTTON, original, TouchButton::normal, TouchText::smaller);
@@ -149,11 +151,12 @@ static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state)
     }
     if (state->has_reset_all)
     {
+        // The ring fills while it's held (last frame's progress: the label is drawn first).
         char reset_all[160] = {};
-        std::snprintf(reset_all, sizeof(reset_all), "%s %s", piccolo_text(state->strings, Str::reset_all), PIXEL_FONT_UTF8_HOLD_RING);
+        retro_ui_hold_label(piccolo_text(state->strings, Str::reset_all), panel->reset_all_progress, reset_all, sizeof(reset_all));
         touch_ui_button(&g_ui, "##reset_all", x, g_buttons.y, width, BUTTON, reset_all, TouchButton::normal, TouchText::smaller);
         bool done = false;
-        retro_ui_item_hold(SETTINGS_UI_RESET_HOLD_SECONDS, &done);
+        panel->reset_all_progress = retro_ui_item_hold(SETTINGS_UI_RESET_HOLD_SECONDS, &done);
         panel->reset_all_pending = panel->reset_all_pending || done;
         retro_ui_item_help(piccolo_text(state->strings, Str::reset_all),
                            piccolo_text(state->strings, state->scope == SettingLayer::global ? Str::reset_all_help_global
@@ -163,6 +166,11 @@ static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state)
 
 // ---------------------------------------------------------------------------
 // The rows
+
+bool adjust_panel_hidden(const AdjustPanel* panel)
+{
+    return panel != nullptr && (panel->original || panel->pad_compare);
+}
 
 bool adjust_panel_row_begin(AdjustPanel* panel, float name_width, float value_width)
 {
@@ -341,6 +349,8 @@ void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, Retro
     frame.no_help_bar = !state->has_help;
     place(state, &frame);
     panel->panel_left = frame.page_left;
+    // A little see-through over the game (Andrés, 2026-12-17); HIDE held: not seen at all.
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, adjust_panel_hidden(panel) ? 0.0f : ADJUST_PANEL_ALPHA);
     g_open = retro_ui_window_begin(&frame, scale, &action->closed);
     if (g_open)
     {
@@ -368,6 +378,7 @@ void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state)
         panel->was_open = true;
     }
     retro_ui_window_end();
+    ImGui::PopStyleVar();
     panel->pad_reset = false;
     panel->pad_reset_held = false;
 }

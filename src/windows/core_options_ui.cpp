@@ -196,7 +196,7 @@ static void set_marker(const CoreOptionsUiState* state, const char* key, RetroUi
     {
         return;
     }
-    row->marker = source == CoreOptionLayer::game ? "G" : (source == CoreOptionLayer::directory ? "D" : "C");
+    row->marker = source == CoreOptionLayer::game ? "G" : (source == CoreOptionLayer::directory ? "F" : "C");
     row->marker_color = source == CoreOptionLayer::game ? MARKER_GAME
                         : (source == CoreOptionLayer::directory ? MARKER_FOLDER : MARKER_CORE);
     Str help = source == CoreOptionLayer::game ? Str::core_options_marker_game_help
@@ -243,7 +243,7 @@ const char* core_options_ui_marker(const CoreOptionsUiState* state, const char* 
     {
         return "";
     }
-    return source == CoreOptionLayer::game ? "G" : (source == CoreOptionLayer::directory ? "D" : "C");
+    return source == CoreOptionLayer::game ? "G" : (source == CoreOptionLayer::directory ? "F" : "C");
 }
 
 static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option,

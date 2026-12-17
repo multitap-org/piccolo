@@ -90,10 +90,32 @@ static void draw_row(AdjustPanel* panel, const ImageWindowState* state, const Se
     }
 }
 
+// COLOR SETTINGS or GEOMETRY SETTINGS: never greyed (it's what turns the others
+// on), the same setting as PICTURE's (Andrés, 2026-12-17).
+static void draw_switch_row(AdjustPanel* panel, const ImageWindowState* state, const SettingsUiContext* rows, const char* key)
+{
+    SettingRowState setting = {};
+    if (!settings_view_row(state->settings, state->strings, state->scope, key, &setting))
+    {
+        return;
+    }
+    adjust_panel_row_begin(panel, retro_ui_text_width(setting.label), 0.0f);
+    settings_ui_row(rows, key, nullptr);
+    adjust_panel_row_end(panel);
+    if (setting.can_reset && (panel->reset_all || (panel->pad_reset && retro_ui_row_focused())))
+    {
+        SettingRowAction action = {};
+        action.edit = SettingRowEdit::reset;
+        settings_ui_add_edit(rows, key, &action);
+    }
+}
+
 // Each group a section that folds.
 static void draw_rows(AdjustPanel* panel, const ImageWindowState* state, const SettingsUiContext* rows)
 {
     const Localization* strings = state->strings;
+    draw_switch_row(panel, state, rows, PICCOLO_IMAGE_COLOR);
+    draw_switch_row(panel, state, rows, PICCOLO_VIDEO_GEOMETRY);
     for (int32_t i = 0; i < FIRST_COUNT; i++)
     {
         draw_row(panel, state, rows, FIRST_KEYS[i]);
@@ -131,8 +153,10 @@ static void draw_rows(AdjustPanel* panel, const ImageWindowState* state, const S
 // The width of the rows' names (on a console, of those that keep one line).
 static float names_width(const ImageWindowState* state, float block)
 {
-    const char* keys[CROP_KEY_COUNT + 2 + PICCOLO_PASS0_CONTROL_COUNT] = {};
+    const char* keys[CROP_KEY_COUNT + 4 + PICCOLO_PASS0_CONTROL_COUNT] = {};
     uint32_t count = 0;
+    keys[count++] = PICCOLO_IMAGE_COLOR;
+    keys[count++] = PICCOLO_VIDEO_GEOMETRY;
     for (int32_t i = 0; i < CROP_KEY_COUNT; i++)
     {
         keys[count] = CROP_KEYS[i];

@@ -441,8 +441,8 @@ status_no_core_for_file = NO CORE FOUND FOR THIS FILE TYPE
 
 # IMAGE SETTINGS window
 image_title = IMAGE SETTINGS
-image_original = ORIGINAL
-image_hold_original_help = While it is held, the picture shows without these settings.
+image_original = HIDE
+image_hold_original_help = While it is held, the panel hides and the game fills the screen, the original still on the left half.
 image_section_crop = OVERSCAN CROP
 image_section_profile = COLOR PROFILE
 image_section_controls = PICTURE CONTROLS
@@ -1724,7 +1724,7 @@ guide_tabs = TABS
 guide_select = SELECT
 guide_scroll = SCROLL
 guide_retropad = (RetroPad layout)
-guide_original = ORIGINAL
+guide_original = HIDE
 guide_no_shader = No shader
 guide_reset = RESET
 guide_defaults = DEFAULTS

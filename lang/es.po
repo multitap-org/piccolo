@@ -555,12 +555,12 @@ msgid "IMAGE SETTINGS"
 msgstr "AJUSTES DE IMAGEN"
 
 msgctxt "image_original"
-msgid "ORIGINAL"
-msgstr "ORIGINAL"
+msgid "HIDE"
+msgstr "OCULTAR"
 
 msgctxt "image_hold_original_help"
-msgid "While it is held, the picture shows without these settings."
-msgstr "Mientras se mantiene, la imagen se ve sin estos ajustes."
+msgid "While it is held, the panel hides and the game fills the screen, the original still on the left half."
+msgstr "Mientras se mantiene, el panel se oculta y el juego llena la pantalla, con el original en la mitad izquierda."
 
 msgctxt "image_section_crop"
 msgid "OVERSCAN CROP"
@@ -6382,8 +6382,8 @@ msgid "(RetroPad layout)"
 msgstr "(distribución RetroPad)"
 
 msgctxt "guide_original"
-msgid "ORIGINAL"
-msgstr "ORIGINAL"
+msgid "HIDE"
+msgstr "OCULTAR"
 
 msgctxt "guide_reset"
 msgid "RESET"

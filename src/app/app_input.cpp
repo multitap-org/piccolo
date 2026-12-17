@@ -964,8 +964,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     else if (adjust_panel_up(app))
     {
         state->place = ButtonGuidePlace::adjust_panel;
-        state->facts.original = true;   // ALTERNATE held compares
-        state->facts.defaults = !adjust_panel_is_image(app);
+        state->facts.original = true;   // ALTERNATE held: HIDE, the panel away (the split always shows)
     }
     else if (top == UiLayer::main_menu)
     {

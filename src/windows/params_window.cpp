@@ -95,6 +95,7 @@ void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, Re
     frame.has_game = state->has_game;
     frame.quick_menu = true;  // (opened from QUICK MENU > PICTURE only)
     frame.has_help = false;   // (a shader gives none)
+    frame.has_original = true;   // HIDE: the split always shows, held the panel goes away (Andrés, 2026-12-17)
     frame.game_width = state->game_width;
     frame.game_height = state->game_height;
     for (size_t i = 0; i < state->params->size(); i++)
