@@ -273,19 +273,17 @@ static void test_there()
     check(!button_guide_there(true, false, false), "a phone with only touch: no line");
     check(button_guide_there(true, true, false), "a phone with a gamepad");
     check(button_guide_there(true, false, true), "a phone with a keyboard");
-    // (now, last input, game running, menu bar, control there, nobody joined)
-    check(button_guide_hint(14999, 0, false, false, true, false) == ButtonGuideHint::none, "not yet");
-    check(button_guide_hint(15000, 0, false, false, true, false) == ButtonGuideHint::play, "15 seconds: PRESS START TO PLAY");
-    check(button_guide_hint(20000, 10000, false, false, true, false) == ButtonGuideHint::none, "input brings the line back");
-    check(button_guide_hint(90000, 0, true, false, true, false) == ButtonGuideHint::none, "not over a running game's windows");
-    check(button_guide_hint(90000, 0, false, false, false, false) == ButtonGuideHint::none, "nothing to press");
-    check(button_guide_hint(0, 0, false, false, true, true) == ButtonGuideHint::play, "at the start, nobody joined: PRESS START TO PLAY");
-    check(button_guide_hint(20000, 10000, false, false, true, true) == ButtonGuideHint::play, "until someone joins, input or not");
-    check(button_guide_hint(0, 0, false, false, false, true) == ButtonGuideHint::none, "nobody joined, nothing to press");
-    check(button_guide_hint(0, 0, true, true, true, true) == ButtonGuideHint::resume, "a game under the menu bar: PRESS ESC TO RESUME");
-    check(button_guide_hint(0, 0, true, false, true, true) == ButtonGuideHint::none, "a game under a window: no PLAY");
-    check(button_guide_hint(15000, 0, true, true, true, false) == ButtonGuideHint::resume, "the menu bar left alone over a game");
-    check(button_guide_hint(14999, 0, true, true, true, false) == ButtonGuideHint::none, "...not yet");
+    // (now, last input, game running, menu bar, control there, nobody joined, a pad waiting)
+    check(button_guide_hint(0, 0, false, false, true, true, true) == ButtonGuideHint::play, "a pad not joined yet: PRESS START TO PLAY");
+    check(button_guide_hint(0, 0, false, false, true, true, false) == ButtonGuideHint::none, "only a keyboard: no hint");
+    check(button_guide_hint(90000, 0, false, false, true, false, false) == ButtonGuideHint::none, "the pad joined: no hint, however long");
+    check(button_guide_hint(90000, 0, false, false, true, false, true) == ButtonGuideHint::play, "another pad waiting: the hint");
+    check(button_guide_hint(0, 0, true, false, true, true, true) == ButtonGuideHint::none, "a game under a window: no PLAY");
+    check(button_guide_hint(0, 0, true, true, true, true, false) == ButtonGuideHint::resume, "a game under the menu bar: PRESS ESC TO RESUME");
+    check(button_guide_hint(90000, 0, true, false, true, false, false) == ButtonGuideHint::none, "not over a running game's windows");
+    check(button_guide_hint(0, 0, true, true, false, true, false) == ButtonGuideHint::none, "a game, nothing to press");
+    check(button_guide_hint(15000, 0, true, true, true, false, false) == ButtonGuideHint::resume, "the menu bar left alone over a game");
+    check(button_guide_hint(14999, 0, true, true, true, false, false) == ButtonGuideHint::none, "...not yet");
 }
 
 int main()

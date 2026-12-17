@@ -43,13 +43,15 @@ void button_guide_follow(ButtonGuide* guide, const ButtonGuideUse* use);
 // desktop; on the phone UI with a gamepad connected or a real keyboard.
 bool button_guide_there(bool phone_ui, bool gamepad, bool keyboard);
 
-// The hint in the line's place, after this long without input or from the
-// start until the first controller joins a port (a gamepad nobody joined
-// gives no input until START; Andrés, 2026-12-04). With no game: PRESS ENTER
-// OR START TO PLAY. Over a game it would be wrong (Andrés, 2026-12-15: that
-// one is for when nobody plays yet): on the menu bar it says how to go back,
-// PRESS ESC TO RESUME (the menu key) or HOLD B (the pad's back held, as the
-// line's GAME); elsewhere over a game, none.
+// The hint in the line's place. With no game: PRESS START TO PLAY, only while
+// a connected gamepad is not on a port yet, with that pad's button (a pad
+// gives no input until START joins it; the keyboard needs no hint: Andrés,
+// 2026-12-16). It goes when the pad joins. Over a game it would be wrong
+// (Andrés, 2026-12-15: that one is for when nobody plays yet): on the menu
+// bar, after this long without input or from the start until the first
+// controller joins, it says how to go back, PRESS ESC TO RESUME (the menu key)
+// or HOLD B (the pad's back held, as the line's GAME); elsewhere over a game,
+// none.
 constexpr uint64_t BUTTON_GUIDE_PLAY_MS = 15000;
 enum class ButtonGuideHint
 {
@@ -58,7 +60,7 @@ enum class ButtonGuideHint
     resume,
 };
 ButtonGuideHint button_guide_hint(uint64_t now_ms, uint64_t last_input_ms, bool game_running, bool menu_bar, bool control_there,
-                                  bool nobody_joined);
+                                  bool nobody_joined, bool pad_waiting);
 
 // The driver's controls, by name ("" : none bound).
 constexpr size_t BUTTON_GUIDE_NAME_MAX = 32;

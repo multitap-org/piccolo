@@ -62,7 +62,8 @@ void debug_guide_preview(const App* app, ButtonGuideBarState* state)
     state->resume = preview == ButtonGuidePreview::resume;
     if (state->play)
     {
-        std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "%s", state->resume ? "ESC" : "ENTER");
+        // PLAY: the pad's START only (the keyboard needs no hint).
+        std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "%s", state->resume ? "ESC" : "");
         std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "%s", state->resume ? "B" : "START");
     }
     const char* const* names = NAMES[static_cast<uint32_t>(preview)];

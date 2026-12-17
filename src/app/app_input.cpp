@@ -637,6 +637,23 @@ static int32_t physical_gamepad(const App* app)
     return -1;
 }
 
+// A connected gamepad not on a port yet (it gives no input until START joins
+// it), or -1: what PRESS START TO PLAY is for.
+static int32_t waiting_gamepad(const App* app)
+{
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+        if (device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad && !device->game_only &&
+            !device->retropad && !input_devices_ignored(device) &&
+            input_controller_port(&app->input, static_cast<uint32_t>(c)) == INPUT_NO_PORT)
+        {
+            return static_cast<int32_t>(c);
+        }
+    }
+    return -1;
+}
+
 // PRESS ENTER OR START TO PLAY's names. (His words where a control has none.)
 static void guide_play_names(const App* app, bool keyboard, int32_t gamepad, ButtonGuideBarState* state)
 {
@@ -824,15 +841,17 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         pad = shown_pad;   // a pad that drives the menus counts too, whatever it looks like
     }
+    int32_t waiting = waiting_gamepad(app);
     ButtonGuideHint hint = button_guide_hint(SDL_GetTicks(), app->input_state.last_input_ms, game_running(app),
-                                             top == UiLayer::main_menu, keyboard_there || pad >= 0, !app->input_state.someone_joined);
+                                             top == UiLayer::main_menu, keyboard_there || pad >= 0, !app->input_state.someone_joined,
+                                             waiting >= 0);
     state->play = hint != ButtonGuideHint::none;
     state->resume = hint == ButtonGuideHint::resume;
     state->play_keyboard[0] = '\0';
     state->play_gamepad[0] = '\0';
     if (hint == ButtonGuideHint::play)
     {
-        guide_play_names(app, keyboard_there, pad, state);
+        guide_play_names(app, false, waiting, state);   // the pad's START only: the keyboard needs no hint
     }
     else if (hint == ButtonGuideHint::resume)
     {
