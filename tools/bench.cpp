@@ -91,6 +91,7 @@ struct Options
     bool     matrix = false;
     uint32_t matrix_run_ahead = 1;
     bool     link = false;
+    bool     link_alone = false;   // --link-alone: the game alone in a link session, its tries of the cable logged
     bool     paced = false;
     bool     quiet = false;
 };
@@ -100,7 +101,7 @@ void usage()
     std::fprintf(stderr,
                  "usage: piccolo_bench [--script FILE|-] [-e COMMANDS]... [--json FILE|-] [--run-ahead N]\n"
                  "                     [--rewind off|auto|scrub|snapshots] [--matrix] [--matrix-run-ahead N]\n"
-                 "                     [--link] [--paced] [--option KEY=VALUE]... [--system DIR] [--scratch DIR]\n"
+                 "                     [--link | --link-alone] [--paced] [--option KEY=VALUE]... [--system DIR] [--scratch DIR]\n"
                  "                     [--quiet] <core> <game or zip>\n"
                  "the script: tools/bench_script.h\n");
 }
@@ -223,6 +224,10 @@ bool parse_options(int argc, char** argv, Options* options)
         else if (std::strcmp(arg, "--matrix-run-ahead") == 0 && has_value)
         {
             options->matrix_run_ahead = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
+        }
+        else if (std::strcmp(arg, "--link-alone") == 0)
+        {
+            options->link_alone = true;
         }
         else if (std::strcmp(arg, "--link") == 0)
         {
@@ -436,6 +441,7 @@ struct Run
     const Options*     options = nullptr;
     const BenchScript* script = nullptr;
     BenchConfig        config;
+    uint64_t           wanted_seen = 0;   // --link-alone: the tries counted so far
     std::string        content;
     std::string        core_copy;   // the second console's copy of the core
     ConsoleRun         consoles[BENCH_CONSOLES];
@@ -656,6 +662,17 @@ void play(Run* run, ConsoleRun* console)
             console_error(console, "the core stopped at frame %llu", static_cast<unsigned long long>(frame));
             break;
         }
+        if (run->options->link_alone && leader)
+        {
+            // EXT_LINK_WANTED: the frames where the game tried the cable.
+            uint64_t wanted = libretro_link_session_wanted(run->link);
+            if (wanted != run->wanted_seen)
+            {
+                std::fprintf(stderr, "link wanted: frame %llu, %llu tries (%llu in all)\n", static_cast<unsigned long long>(frame),
+                             static_cast<unsigned long long>(wanted - run->wanted_seen), static_cast<unsigned long long>(wanted));
+                run->wanted_seen = wanted;
+            }
+        }
         console->frame_ns.push_back(end - start);
         console->audio_frames.push_back(static_cast<uint32_t>(host->audio.frames));
         console->new_picture.push_back(host->video.serial != last_serial ? 1 : 0);
@@ -731,6 +748,13 @@ void run_once(Run* run)
             console_error(leader, "couldn't make the link session");
             return;
         }
+        leader->host->link = run->link;
+        leader->host->link_console = 0;
+    }
+    if (options->link_alone)
+    {
+        run->link = new LibretroLinkSession{};
+        libretro_link_session_create(run->link);
         leader->host->link = run->link;
         leader->host->link_console = 0;
     }

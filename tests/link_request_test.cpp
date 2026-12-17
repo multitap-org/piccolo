@@ -46,11 +46,12 @@ int main()
     run(&request, &input, &now, 16, false, false);
     check(!request.card, "baseline: no card");
 
-    // Trying under 3 s: no card yet; from 3 s on: the card.
-    run(&request, &input, &now, 2900, true, false);
-    check(!request.card, "2.9 s of tries: no card");
-    run(&request, &input, &now, 200, true, false);
-    check(request.card, "3 s of tries: the card");
+    // Nothing tried: no card. The first try: the card (Super Mario Bros.
+    // Deluxe's VS GAME clocks one byte and waits).
+    run(&request, &input, &now, 3000, false, false);
+    check(!request.card, "no tries: no card");
+    run(&request, &input, &now, 16, true, false);
+    check(request.card, "one try: the card");
     check(link_request_seconds_left(&request) == 10, "the card starts at 10 s");
 
     // START held under 1 s: nothing; the countdown stops while it's held.
@@ -93,15 +94,16 @@ int main()
     run(&timed, &timed_input, &t_now, 3100, true, false);
     check(timed.card, "another game: it asks again");
 
-    // A stray try doesn't ask; a pause longer than 2 s starts the 3 s over.
-    LinkRequest stray = {};
-    LinkRequestInput stray_input = input;
-    uint64_t s_now = 1000;
-    run(&stray, &stray_input, &s_now, 16, false, false);
-    run(&stray, &stray_input, &s_now, 2000, true, false);
-    run(&stray, &stray_input, &s_now, 2500, false, false);
-    run(&stray, &stray_input, &s_now, 2000, true, false);
-    check(!stray.card, "tries broken by a 2.5 s pause: no card");
+    // A lone try, the game then waiting: the card stays its 10 s.
+    LinkRequest lone = {};
+    LinkRequestInput lone_input = input;
+    uint64_t l_now = 1000;
+    run(&lone, &lone_input, &l_now, 16, false, false);
+    run(&lone, &lone_input, &l_now, 16, true, false);
+    run(&lone, &lone_input, &l_now, 9000, false, false);
+    check(lone.card, "one try, then waiting: the card stays");
+    run(&lone, &lone_input, &l_now, 1100, false, false);
+    check(!lone.card, "one try, then waiting: gone after 10 s");
 
     // Not when it may not ask (a console runs), nor over a remap card.
     LinkRequest blocked = {};
