@@ -343,8 +343,8 @@ void piccolo_color_profile_params(const Settings* settings, bool original, float
 // do not depend on the net library, so the number is kept here.
 constexpr size_t PICCOLO_DEVICE_NAME_SIZE = 64;
 
-// Makes `name` (frontends-common's net_device_default_name_here: "KITCHEN
-// (piccolo)") the default of the NAME setting (a non-empty name; "" leaves it
+// Makes `name` (frontends-common's net_device_default_name_here: "KITCHEN")
+// the default of the NAME setting (a non-empty name; "" leaves it
 // as it was, PICCOLO at first). Call it before settings_init: nothing is
 // written to piccolo.cfg for it, so a saved name always wins.
 void piccolo_settings_set_default_name(const char* name);

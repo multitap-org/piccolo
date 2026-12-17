@@ -295,7 +295,7 @@ constexpr uint32_t TIMING_COUNT = sizeof(TIMING_VALUES) / sizeof(TIMING_VALUES[0
 constexpr int32_t CROP_MAX = 128;   // core pixels per edge
 
 // The device name's default (NET > NAME). It starts as PICCOLO and app startup
-// replaces it with "HOSTNAME (piccolo)" before the settings are created, so the
+// replaces it with "HOSTNAME" before the settings are created, so the
 // table can point at it: settings_get returns this pointer for a name nobody
 // saved. Room for the longest device name the network carries.
 static char g_default_net_name[PICCOLO_DEVICE_NAME_SIZE] = "PICCOLO";

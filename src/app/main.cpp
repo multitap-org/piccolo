@@ -429,14 +429,14 @@ static bool app_frame_callback(void* data)
 
 // --- Start and quit ---------------------------------------------------------
 
-// The device name other devices see starts as "HOSTNAME (piccolo)" when this
+// The device name other devices see starts as "HOSTNAME" when this
 // machine has a name; settings_init and every later read must come after it.
 static_assert(PICCOLO_DEVICE_NAME_SIZE == NET_DEVICE_NAME_MAX + 1, "the default name fits what the network carries");
 
 static void app_name_this_device()
 {
     char name[PICCOLO_DEVICE_NAME_SIZE];
-    if (net_device_default_name_here(NetAppKind::piccolo, name, sizeof(name)))
+    if (net_device_default_name_here(name, sizeof(name)))
     {
         piccolo_settings_set_default_name(name);
     }

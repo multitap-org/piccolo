@@ -292,8 +292,8 @@ int main(int argc, char** argv)
         check(std::strcmp(settings_get_text(&names, PICCOLO_NET_NAME), "PICCOLO") == 0, "names: PICCOLO until told otherwise");
         piccolo_settings_set_default_name("");
         check(std::strcmp(settings_get_text(&names, PICCOLO_NET_NAME), "PICCOLO") == 0, "names: an empty name leaves it");
-        piccolo_settings_set_default_name("KITCHEN (piccolo)");
-        check(std::strcmp(settings_get_text(&names, PICCOLO_NET_NAME), "KITCHEN (piccolo)") == 0,
+        piccolo_settings_set_default_name("KITCHEN");
+        check(std::strcmp(settings_get_text(&names, PICCOLO_NET_NAME), "KITCHEN") == 0,
               "names: the default is the host's");
         check(settings_init(&names, piccolo_settings_table(), piccolo_settings_count()), "names: still valid");
     }
