@@ -309,6 +309,16 @@ static void remapper_view(App* app, UiView* view)
     }
     state->has_game = !input->game_name.empty();
     state->game_scope = remapper_game_scope(remapper, input);
+    // The C / G boxes (Andrés, 2026-12-17): a remap of the core's that changes
+    // something, and this game's own.
+    if (remapper->controller < input->controllers.size() && remapper->port < INPUT_PORT_COUNT)
+    {
+        std::string profile_id = input_controller_profile_id(input, remapper->controller);
+        const InputCoreProfile* core =
+            input_core_profile(input, input->core_name.c_str(), "", input->port_devices[remapper->port], profile_id);
+        state->core_remap = core != nullptr && (core->custom || !core->overrides.empty() || !core->combos.empty());
+    }
+    state->game_remap = state->game_scope;
     uint32_t namer = controller;
     state->driver = app_remapper_driver(app, &namer);
     const InputSdl* sdl = &app->input_state.input_sdl;

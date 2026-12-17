@@ -71,6 +71,8 @@ struct RemapperWidgetState
     // MENU
     bool                has_game = false;                     // GAME scope possible
     bool                game_scope = false;
+    bool                core_remap = false;    // the core's remap differs from the defaults (its C box lit)
+    bool                game_remap = false;    // this game has its own remap (its G box lit)
     const LibretroPortControllers* devices = nullptr;         // CORE DEVICE's list (nullptr / none: its name only)
     unsigned            device_id = 0;
     // WIZARD

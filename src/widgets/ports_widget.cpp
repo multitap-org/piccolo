@@ -960,10 +960,18 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
                           input_controller_action_held(input, controller, InputAction::hotkey_remap);
         if (input_hold_update(&widget->remap_holds[c], remap_held, now_ms, INPUT_LONG_PRESS_MS))
         {
-            int32_t port = ports_widget_port_of(widget, input, controller);
+            // Who leads the board remaps the chip it has selected (the
+            // keyboard's, say); any other controller, itself (Andrés, 2026-12-17).
+            uint32_t target = controller;
+            if (leads && view->has_pick && !view->done_focus && view->picked < count &&
+                shown_device(input, view->picked) != nullptr)
+            {
+                target = view->picked;
+            }
+            int32_t port = ports_widget_port_of(widget, input, target);
             if (port != INPUT_NO_PORT)
             {
-                widget->wizard_controller = static_cast<int32_t>(controller);
+                widget->wizard_controller = static_cast<int32_t>(target);
                 widget->wizard_port = port;
             }
         }

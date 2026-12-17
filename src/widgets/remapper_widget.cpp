@@ -362,6 +362,29 @@ static float small_width(const Screen* s, const char* label)
 // column `label_w` wide, the row SELECTOR tall; left / right while focused,
 // or a tap on an arrow, step it (a tap in the middle: the next one). Returns
 // -1, +1 or 0.
+// SCOPE's C and G boxes, left of the row (as the settings' C F G; a remap has
+// no folder's): a letter where that remap exists (Andrés, 2026-12-17).
+static void remap_boxes(const Screen* s, const RemapperWidgetState* state, float right, float y)
+{
+    const RetroUiPalette* p = &s->ui.palette;
+    const char* letters[2] = {"C", "G"};
+    bool lit[2] = {state->core_remap, state->game_remap};
+    uint32_t colors[2] = {0xFFF0C040u, 0xFF60E080u};   // the settings' MARKER_CORE / MARKER_GAME
+    float box = text_width(s, "W") + 4.0f;
+    float top = y + std::floor((SELECTOR - box) * 0.5f);
+    for (int i = 0; i < 2; i++)
+    {
+        float bx = right - static_cast<float>(2 - i) * (box + 2.0f);
+        rect(s, bx, top, box, box, p->field_face);
+        outline_square(s, bx, top, box, box, p->text_disabled);
+        if (lit[i])
+        {
+            float tx = bx + std::floor((box - text_width(s, letters[i])) * 0.5f);
+            text_in(s, tx, top, box, box, letters[i], colors[i]);
+        }
+    }
+}
+
 static int32_t selector_row(const Screen* s, const char* id, const char* label, float label_w, float x, float y, float w,
                             const char* value, bool can_step, const char* help)
 {
@@ -531,6 +554,7 @@ static void draw_menu(Remapper* remapper, const Screen* s, const RemapperWidgetS
     float sel_w = s->split ? w + 40.0f : w;
     int32_t step = selector_row(s, "scope", piccolo_text(strings, Str::remapper_scope), label_w, sel_x, y, sel_w,
                                 state->game_scope ? game : core, state->has_game, piccolo_text(strings, Str::remap_scope_help));
+    remap_boxes(s, state, sel_x - 6.0f, y);
     if (step != 0)
     {
         action->set_scope = true;
@@ -1296,6 +1320,21 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
             pad_set_at(s, state->picture_kind, state->emulated, &emulated, px, y, PAD);
             y += pad_height(PAD) + 8.0f;
         }
+        // SCOPE, the menu's own (one scope, drawn in both; Andrés, 2026-12-17).
+        float box = text_width(s, "W") + 4.0f;
+        float row_x = px + 2.0f * (box + 2.0f) + 4.0f;
+        float row_w = page_x(s) - 8.0f - row_x;
+        const char* scope = piccolo_text(strings, state->game_scope ? Str::remapper_scope_game : Str::remapper_scope_core);
+        float label_w = text_width(s, piccolo_text(strings, Str::remapper_scope)) + 6.0f;
+        int32_t step = selector_row(s, "edit_scope", piccolo_text(strings, Str::remapper_scope), label_w, row_x, y, row_w, scope,
+                                    state->has_game, piccolo_text(strings, Str::remap_scope_help));
+        remap_boxes(s, state, row_x - 4.0f, y);
+        if (step != 0)
+        {
+            action->set_scope = true;
+            action->scope_game = !state->game_scope;
+        }
+        y += SELECTOR + 8.0f;
         help_y = y;
         x = page_x(s);
     }
@@ -1843,17 +1882,29 @@ static void draw_creator(Remapper* remapper, const RemapperWidgetParts* parts, c
 // --- The widget ----------------------------------------------------------------
 
 // The title (r2a051): INPUT REMAPPING - <the controller> (menu, REMAP ALL,
-// EDIT MAPPING); a creator's name and the core's device. No port.
+// EDIT MAPPING); a creator's name and the core's device. No port. A creator
+// (no SCOPE row of its own) has the scope being edited at its end (Andrés, 2026-12-17).
 static void title_of(const Remapper* remapper, const RemapperWidgetState* state, char* out, size_t size)
 {
     const Localization* strings = state->strings;
+    char base[160] = {};
     if (remapper->page == RemapperPage::combo || remapper->page == RemapperPage::macro)
     {
         Str name = remapper->page == RemapperPage::combo ? Str::remapper_combo_creator : Str::remapper_macro_creator;
-        std::snprintf(out, size, piccolo_text(strings, Str::remapper_heading_creator), piccolo_text(strings, name), state->device);
+        std::snprintf(base, sizeof(base), piccolo_text(strings, Str::remapper_heading_creator), piccolo_text(strings, name),
+                      state->device);
+    }
+    else
+    {
+        std::snprintf(base, sizeof(base), piccolo_text(strings, Str::remapper_heading), state->controller);
+    }
+    if (remapper->page == RemapperPage::menu || remapper->page == RemapperPage::edit)
+    {
+        std::snprintf(out, size, "%s", base);   // (SCOPE is on the page)
         return;
     }
-    std::snprintf(out, size, piccolo_text(strings, Str::remapper_heading), state->controller);
+    const char* scope = piccolo_text(strings, state->game_scope ? Str::remapper_scope_game : Str::remapper_scope_core);
+    std::snprintf(out, size, "%s - %s", base, scope);
 }
 
 // The page (and EDIT MAPPING's tab, a creator's list or editor) drawn last
