@@ -729,8 +729,7 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
         retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::shader_unavailable), 0.0f);
         return;
     }
-    settings_ui_scope(state->settings, strings, state->scope, true);   // no GLOBAL in the QUICK MENU
-    SettingLayer scope = *state->scope;
+    SettingLayer scope = settings_ui_scope(state->settings, strings, state->scope, true);   // no GLOBAL in the QUICK MENU
     static const char* const KEYS[] = {PICCOLO_VIDEO_FILTER, PICCOLO_VIDEO_SCALING, PICCOLO_IMAGE_COLOR_PROFILE};
     float label_width = settings_ui_label_width_of(state->settings, strings, KEYS, 3);
     float own = retro_ui_label_column_width(retro_ui_text_width(piccolo_text(strings, Str::quick_menu_geometry)));

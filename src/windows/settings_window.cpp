@@ -237,7 +237,7 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
 
 // --- Drawing: VIDEO ---------------------------------------------------------
 
-static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, const SettingsWindowState* state)
+static void draw_picture(const SettingsUiContext* ui)
 {
     settings_ui_row(ui, PICCOLO_VIDEO_ASPECT, nullptr);
     settings_ui_row(ui, PICCOLO_VIDEO_SCALING, nullptr);
@@ -246,24 +246,8 @@ static void draw_picture(SettingsWindow* window, const SettingsUiContext* ui, co
     // The shader preset is in CORE CONFIGURATION (SHADER), next to the game.
     settings_ui_row(ui, PICCOLO_VIDEO_POSITION, nullptr);
 
-    // The crop (and more image settings later) live in their own window.
-    char crop[200] = {};
-    // The crop at the scope being edited, as IMAGE SETTINGS reads it: top, bottom, left, right.
-    const float* at_scope = state->image.crop;
-    std::snprintf(crop, sizeof(crop), "%s: %d, %d, %d, %d", piccolo_text(ui->strings, Str::crop_summary),
-                  static_cast<int32_t>(at_scope[0]), static_cast<int32_t>(at_scope[1]),
-                  static_cast<int32_t>(at_scope[2]), static_cast<int32_t>(at_scope[3]));
-    retro_ui_spacing();
-    if (retro_ui_id_button("image", piccolo_text(ui->strings, Str::image_settings_button)))
-    {
-        window->image_open = true;
-        window->image_in_quick_menu = false;   // SETTINGS' own: GLOBAL too
-    }
-    if (state->core_name[0] == '\0')
-    {
-        retro_ui_item_tooltip(piccolo_text(ui->strings, Str::image_settings_button_help));
-    }
-    retro_ui_dim_text(crop, nullptr);
+    // PICTURE SETTINGS (the crop, the color, the geometry) opens from QUICK MENU >
+    // PICTURE only, with the game on screen (Andrés, 2026-12-17).
 }
 
 static void draw_display(const SettingsUiContext* ui, const SettingsWindowState* state)
@@ -909,7 +893,7 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
             draw_interface(window, ui, state, action);
             break;
         case SettingsPage::picture:
-            draw_picture(window, ui, state);
+            draw_picture(ui);
             break;
         case SettingsPage::display:
             draw_display(ui, state);
@@ -953,11 +937,11 @@ static uint32_t page_group(SettingsPage page, const SettingsWindowState* state, 
 static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                                  SettingsWindowAction* action)
 {
-    settings_ui_scope(state->settings, state->strings, state->scope, false);
+    SettingLayer scope = settings_ui_scope(state->settings, state->strings, state->scope, false);
     SettingsUiContext ui = {};
     ui.settings = state->settings;
     ui.strings = state->strings;
-    ui.scope = *state->scope;
+    ui.scope = scope;
     ui.label_width = settings_ui_label_width(state->settings, state->strings);
     ui.edit = &action->setting;
     draw_page(window, network_window, &ui, state, action);

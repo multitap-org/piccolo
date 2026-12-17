@@ -53,6 +53,7 @@ constexpr size_t UI_KEY_COUNT = sizeof(UI_KEYS) / sizeof(UI_KEYS[0]);
 // Input: what app_input.cpp keeps between frames (app->input_state).
 struct AppInputState
 {
+    bool        pad_edit_from_input = false;   // EDIT LAYOUT opened from INPUT > OVERLAY: closed, back there
     InputSdl    input_sdl = {};   // the keyboard and gamepads, from SDL
     bool        ui_keys_down[UI_KEY_COUNT] = {};   // gamepad interface actions given to the toolkit as keys (drive_ui_with_gamepads)
     bool        ui_back_down = false;

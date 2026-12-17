@@ -196,6 +196,7 @@ static void set_marker(const CoreOptionsUiState* state, const char* key, RetroUi
     static const Str HELPS[3] = {Str::core_options_marker_core_help, Str::core_options_marker_folder_help,
                                  Str::core_options_marker_game_help};
     row->marker_boxes = true;
+    settings_ui_note_overridable(true);   // a core option: SCOPE stays
     for (int i = 0; i < 3; i++)
     {
         bool stored = core_options_store_get_layer(state->store, LAYERS[i], key) != nullptr;

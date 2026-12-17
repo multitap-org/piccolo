@@ -863,6 +863,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (actions->pad.edit_layout)
     {
         onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);   // the burger menu's EDIT LAYOUT
+        app->input_state.pad_edit_from_input = false;
     }
     continue_card_press(app, actions->continue_pressed);
     if (actions->continue_tile >= 0)
@@ -1140,6 +1141,15 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         // EDIT LAYOUT: INPUT closes, the touch gamepad's editor takes the screen.
         app->input_state.input_window.open = false;
         onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);
+        app->input_state.pad_edit_from_input = true;
+    }
+    // Its editor closed (DONE, or BACK): INPUT > OVERLAY again, where it was
+    // opened from (Andrés, 2026-12-17); from the pad's own menu, the game.
+    if (app->input_state.pad_edit_from_input && !app->input_state.onscreen_pad.editor.active)
+    {
+        app->input_state.pad_edit_from_input = false;
+        input_window_open(&app->input_state.input_window);
+        app->input_state.input_window.open_tab = 4;   // OVERLAY
     }
     if (frame->input_was_open && !app->input_state.input_window.open)
     {

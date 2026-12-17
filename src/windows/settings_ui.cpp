@@ -5,7 +5,8 @@
 
 #include "settings_ui.h"
 
-#include "imgui_internal.h"   // the window's id
+#include "imgui.h"
+
 
 #include <cstdio>
 #include <unordered_map>
@@ -87,45 +88,8 @@ static bool g_reset_all = false;
 // RESET ALL's frame, in a folded section: its rows only reset, nothing drawn.
 static bool g_unseen = false;
 
-// The C F G column only in a group of rows (a section, or a window's rows above
-// its first) where one of them can be overridden (Andrés, 2026-12-17). Known
-// from the last frame's rows, so the column is the same on every row.
-struct BoxGroup
-{
-    int  frame = -1;
-    bool now = false;    // a row this frame could be overridden
-    bool last = false;   // ... last frame
-};
-static std::unordered_map<ImGuiID, BoxGroup> g_box_groups;
-static ImGuiID g_box_group = 0;
-static ImGuiID g_box_window = 0;
-static int g_box_frame = -1;
-
-static bool box_column(bool overridable)
-{
-    ImGuiID window = ImGui::GetCurrentWindow()->ID;
-    int frame = ImGui::GetFrameCount();
-    if (window != g_box_window || frame != g_box_frame)
-    {
-        g_box_window = window;
-        g_box_frame = frame;
-        g_box_group = window;   // the rows above the first section
-    }
-    BoxGroup* group = &g_box_groups[g_box_group];
-    if (group->frame != frame)
-    {
-        group->last = group->frame == frame - 1 && group->now;
-        group->now = false;
-        group->frame = frame;
-    }
-    group->now = group->now || overridable;
-    return group->last || overridable;
-}
-
 bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first)
 {
-    box_column(false);   // (the window's group, if the section comes first)
-    g_box_group = ImGui::GetID(id);
     bool open = false;
     if (detail == nullptr || detail[0] == '\0')
     {
@@ -152,8 +116,33 @@ static SettingRowEdit pad_reset(const SettingRowState* state)
     return g_reset_all || (g_reset_row && retro_ui_row_focused()) ? SettingRowEdit::reset : SettingRowEdit::none;
 }
 
+// A page whose rows no scope overrides keeps SCOPE, greyed at GLOBAL (Andrés,
+// 2026-12-17). Known from the page's rows last frame (a page seen first: SCOPE as is).
+struct ScopePage
+{
+    int  frame = -1;
+    bool now = false;
+    bool last = true;
+};
+static std::unordered_map<ImGuiID, ScopePage> g_scope_pages;
+static ImGuiID g_scope_page = 0;
+
+void settings_ui_note_overridable(bool overridable)
+{
+    if (!overridable || g_scope_page == 0)
+    {
+        return;
+    }
+    ScopePage* page = &g_scope_pages[g_scope_page];
+    if (page->frame == ImGui::GetFrameCount())
+    {
+        page->now = true;
+    }
+}
+
 void settings_ui_marker_boxes(const Localization* strings, const SettingRowState* state, RetroUiRow* row)
 {
+    settings_ui_note_overridable(state->overridable);
     // The C F G boxes (Andres, 2026-12-17): every layer that holds a value shows its letter.
     row->marker_boxes = state->overridable;
     static const char* const LETTERS[3] = {"C", "F", "G"};
@@ -182,7 +171,7 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
     RetroUiRow row = {};
     row.id = state->key;
     settings_ui_marker_boxes(context->strings, state, &row);
-    row.marker_column = box_column(state->overridable);
+    row.marker_column = state->overridable;   // a row no scope overrides: no boxes, at the left (Andrés, 2026-12-17)
     if (label)
     {
         row.label = state->label;
@@ -333,7 +322,26 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
         row.help = help.c_str();
     }
     retro_ui_row_begin(&row);
-    if (note[0] != '\0' && !checkbox)
+    // A choice the note would cut (REWIND MODE: AUTO · CONTINUOUS): the note on
+    // its own line under the row instead (Andrés, 2026-12-17).
+    bool note_below = false;
+    if (note[0] != '\0' && state->descriptor->type == SettingType::enumeration)
+    {
+        float widest = 0.0f;
+        for (uint32_t v = 0; v < state->descriptor->value_count; v++)
+        {
+            float width = retro_ui_text_width(value_label(context, state->descriptor, v));
+            widest = width > widest ? width : widest;
+        }
+        float combo = widest + ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().FramePadding.x;
+        float room = retro_ui_width_left() - retro_ui_item_spacing() - retro_ui_button_width(note);
+        if (row.end_button != nullptr)
+        {
+            room -= retro_ui_button_width(row.end_button) + retro_ui_item_spacing();
+        }
+        note_below = room < combo;
+    }
+    if (note[0] != '\0' && !checkbox && !note_below)
     {
         retro_ui_reserve_button(note);   // the note's room after the control (a check box takes only its own)
     }
@@ -359,13 +367,17 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
         draw_color(state, action);
         break;
     }
-    if (note[0] != '\0')
+    if (note[0] != '\0' && !note_below)
     {
         draw_note(state, note, note_help);
     }
     if (retro_ui_row_end(&row))
     {
         action->edit = SettingRowEdit::reset;
+    }
+    if (note_below && !settings_ui_unseen())
+    {
+        retro_ui_dim_label(note, note_help);
     }
     SettingRowEdit pad = pad_reset(state);
     if (pad != SettingRowEdit::none)
@@ -658,9 +670,18 @@ static void reset_all_end(RetroUiRow* row)
     }
 }
 
-void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu)
+SettingLayer settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu)
 {
     g_unseen = false;   // a new page: no section folded yet
+    g_scope_page = ImGui::GetID("scope_page");
+    ScopePage* page = &g_scope_pages[g_scope_page];
+    int frame = ImGui::GetFrameCount();
+    if (page->frame != frame)
+    {
+        page->last = page->frame == frame - 1 ? page->now : true;
+        page->now = false;
+        page->frame = frame;
+    }
     RetroUiRow row = {};
     row.id = "scope";
     row.marker_column = false;
@@ -672,7 +693,22 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, Se
         retro_ui_row_begin(&row);
         retro_ui_dim_text(piccolo_text(strings, Str::scope_global), piccolo_text(strings, Str::scope_start_game_help));
         reset_all_end(&row);
-        return;
+        return SettingLayer::global;
+    }
+    if (!page->last)
+    {
+        // Nothing on the page overrides: GLOBAL, greyed (the choice kept for SCOPE's place).
+        reset_all_button(&row, strings, SettingLayer::global);
+        retro_ui_row_begin(&row);
+        retro_ui_begin_disabled(true);
+        if (retro_ui_begin_choice("value", settings_ui_scope_name(strings, SettingLayer::global)))
+        {
+            retro_ui_end_choice();
+        }
+        retro_ui_end_disabled();
+        retro_ui_item_tooltip(piccolo_text(strings, Str::global_only_help));
+        reset_all_end(&row);
+        return SettingLayer::global;
     }
 
     SettingLayer layers[SETTINGS_SCOPES] = {};
@@ -702,4 +738,5 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, Se
         retro_ui_end_choice();
     }
     reset_all_end(&row);
+    return *scope;
 }

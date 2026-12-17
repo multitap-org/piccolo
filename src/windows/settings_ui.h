@@ -171,4 +171,8 @@ void settings_ui_marker_boxes(const Localization* strings, const SettingRowState
 // (settings_view_scope_exists_now); in the QUICK MENU (`quick_menu`) no GLOBAL
 // (settings_view_scope_offered). *scope is the app's one SCOPE
 // (SettingsScope::layer): a pick changes it for every window.
-void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu);
+// Returns the scope the page's rows edit: GLOBAL on a page nothing overrides
+// (SCOPE greyed there), else *scope.
+SettingLayer settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu);
+// A row the page's SCOPE could override (rows drawn by hand call it; the C F G boxes do).
+void settings_ui_note_overridable(bool overridable);
