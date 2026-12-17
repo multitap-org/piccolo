@@ -765,11 +765,11 @@ static const SettingDescriptor SETTINGS[] = {
     // milestone 2); the device and the advanced ones are global.
     {.key = PICCOLO_AUDIO_DEVICE, .type = SettingType::text, .default_value = "",
      .label = text_id(Str::setting_audio_device), .help = text_id(Str::setting_audio_device_help)},
-    {.key = PICCOLO_AUDIO_VOLUME, .type = SettingType::integer, .default_value = "100", .overridable = true,
+    {.key = PICCOLO_AUDIO_VOLUME, .type = SettingType::integer, .default_value = "100",
      .min = 0, .max = 100, .step = 5, .label = text_id(Str::setting_volume), .help = text_id(Str::setting_volume_help)},
     {.key = PICCOLO_AUDIO_MUTE, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_mute), .help = text_id(Str::setting_mute_help)},
-    {.key = PICCOLO_AUDIO_LATENCY, .type = SettingType::enumeration, .default_value = "auto", .overridable = true,
+    {.key = PICCOLO_AUDIO_LATENCY, .type = SettingType::enumeration, .default_value = "auto",
      .values = LATENCY_VALUES, .value_count = LATENCY_COUNT, .label = text_id(Str::setting_audio_latency),
      .help = text_id(Str::setting_audio_latency_help)},
     {.key = PICCOLO_AUDIO_RATE_CONTROL, .type = SettingType::boolean, .default_value = "true",
