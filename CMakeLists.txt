@@ -726,6 +726,16 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS frontend_net host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/share_browser_test"
                      PASS "share browser: all checks passed")
 
+    # A phone's paired link is invisible in piccolo: DEVICES lists only real
+    # sessions, nothing is sent to a link (over loopback, files in the scratch folder).
+    piccolo_add_test(net_window_links
+                     SOURCES tests/net_window_links_test.cpp src/windows/net_window.cpp src/windows/net_caps_ui.cpp
+                             src/windows/settings_ui.cpp src/net/speed_summary.cpp src/ui/ui_toolkit_imgui.cpp
+                             src/settings/settings_view.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic retroui frontend_net host_common SDL3::SDL3 imgui
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/net_window_links_test"
+                     PASS "net window links: all checks passed")
+
     # The pick in FILE TRANSFER's and PAIR's device lists, held by address or key while the lists move,
     # and a paired device known not to give us FILE TRANSFER; no GUI, no network.
     piccolo_add_test(device_pick
