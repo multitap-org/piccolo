@@ -130,6 +130,53 @@ static void step_zoom(App* app, int32_t direction)
 // without Shift in MAIN MENU).
 static void guide_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out);
 
+// To the game and back (Andrés, 2026-12-17): REMAP held (a pad's START, the
+// keyboard's F9) by who drives the UI, on the remapper's pages that don't read
+// the buttons themselves, closes everything to try it; F9 held in the game
+// opens it again where it was. (A pad's START in the game is the game's.)
+static void remap_trip(App* app, bool remapper_top)
+{
+    Remapper* remapper = &app->input_state.remapper;
+    InputHold* hold = &app->input_state.remap_trip_hold;
+    uint64_t now = SDL_GetTicks();
+    bool ui_up = ui_top(&app->ui) != UiLayer::none;
+    bool listening = remapper->page == RemapperPage::wizard || app->input_state.remapper_capture.active ||
+                     app->input_state.remapper_recorder.state != MacroRecording::off;
+    bool held = false;
+    for (uint32_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+        if (device == nullptr || !device->connected)
+        {
+            continue;
+        }
+        bool keyboard = device->kind == InputDeviceKind::keyboard;
+        bool may = remapper_top ? input_controller_drives_ui(&app->input, c) : (keyboard && !ui_up);
+        held = held || (may && input_controller_action_held(&app->input, c, InputAction::hotkey_remap));
+    }
+    if (remapper_top && !listening)
+    {
+        if (input_hold_update(hold, held, now, INPUT_LONG_PRESS_MS))
+        {
+            app->input_state.remap_trip = true;
+            app_enter_game(app);   // (the remapper keeps its place)
+        }
+        return;
+    }
+    if (!ui_up && app->input_state.remap_trip && game_running(app) && !game_has_keyboard(app))
+    {
+        if (input_hold_update(hold, held, now, INPUT_LONG_PRESS_MS))
+        {
+            app->input_state.remap_trip = false;
+            app_open_remapper(app, remapper->port, remapper->controller, false);
+        }
+        return;
+    }
+    // Watching nothing: what is down now (the START that opened it) isn't a hold.
+    *hold = InputHold{};
+    hold->fired = held;
+}
+
 static void app_handle_hotkeys(App* app, const InputFrame* frame)
 {
     handle_rewind(app, frame);
@@ -1430,6 +1477,7 @@ void app_update_input(App* app)
     {
         remapper_update(remapper, &app->input, SDL_GetTicks(), piccolo_settings_close_ms(&app->settings));
     }
+    remap_trip(app, remapper_top);
     if (remapper->dirty || app->input_state.remapper_config.input_dirty)
     {
         remapper->dirty = false;

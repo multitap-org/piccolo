@@ -99,6 +99,10 @@ struct AppInputState
     CoreConfigWindow remapper_config;
     BindCapture      remapper_capture;
     MacroRecorder    remapper_recorder;
+    // REMAP held in the remapper: to the game to try it; held again in the
+    // game (the keyboard's F9), back where it was (Andrés, 2026-12-17).
+    InputHold        remap_trip_hold;
+    bool             remap_trip = false;   // left that way: the way back is open
 };
 
 // The controllers, once per loop
