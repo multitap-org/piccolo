@@ -77,7 +77,14 @@ LinkRequestResult link_request_update(LinkRequest* request, const LinkRequestInp
         return result;
     }
 
-    bool again = request->card_gone_ms == 0 || now - request->card_gone_ms >= LINK_REQUEST_AGAIN_MS;
+    // After a card: a new ask, the game quiet LINK_REQUEST_QUIET_MS first; a
+    // try sooner starts the quiet over (see link_request.h).
+    bool again = request->card_gone_ms == 0 || now - request->card_gone_ms >= LINK_REQUEST_QUIET_MS;
+    if (tried && !again)
+    {
+        request->card_gone_ms = now;
+        return result;
+    }
     // A try now (the game's first one asks: see link_request.h).
     if (tried && again && !request->silenced && input->may_ask && input->in_game && !input->blocked)
     {

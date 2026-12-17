@@ -65,7 +65,8 @@ int main()
     check(accepted && !request.card, "START held 1 s: accepted");
     run(&request, &input, &now, 16, true, false);
 
-    // Left alone it times out; it asks again only after a minute.
+    // Left alone it times out. A game that keeps trying gets no second card;
+    // quiet 3 s, then a try: the card again (no minute to wait).
     LinkRequest timed = {};
     LinkRequestInput timed_input = input;
     uint64_t t_now = 1000;
@@ -75,9 +76,13 @@ int main()
     run(&timed, &timed_input, &t_now, 10100, true, false);
     check(!timed.card, "10 s: the card goes");
     run(&timed, &timed_input, &t_now, 30000, true, false);
-    check(!timed.card, "30 s later: not again yet");
-    run(&timed, &timed_input, &t_now, 31000, true, false);
-    check(timed.card, "a minute later, still trying: again");
+    check(!timed.card, "still trying every frame: no second card");
+    run(&timed, &timed_input, &t_now, 2000, false, false);
+    run(&timed, &timed_input, &t_now, 16, true, false);
+    check(!timed.card, "quiet 2 s, then a try: not yet");
+    run(&timed, &timed_input, &t_now, 3100, false, false);
+    run(&timed, &timed_input, &t_now, 16, true, false);
+    check(timed.card, "quiet 3 s, then a try: the card again");
 
     // The countdown runs only in GAME.
     uint64_t before = timed.counted_ms;
@@ -88,6 +93,7 @@ int main()
 
     // CANCEL: never again this game; a new game asks again.
     link_request_silence(&timed);
+    run(&timed, &timed_input, &t_now, 5000, false, false);
     run(&timed, &timed_input, &t_now, 70000, true, false);
     check(!timed.card, "silenced: no card");
     link_request_game_changed(&timed);
@@ -104,6 +110,23 @@ int main()
     check(lone.card, "one try, then waiting: the card stays");
     run(&lone, &lone_input, &l_now, 1100, false, false);
     check(!lone.card, "one try, then waiting: gone after 10 s");
+    // The game asks again (VS GAME pressed again, PLEASE WAIT entered again).
+    run(&lone, &lone_input, &l_now, 3000, false, false);
+    run(&lone, &lone_input, &l_now, 16, true, false);
+    check(lone.card, "asked again after the card went: the card again");
+
+    // ACCEPT, then the consoles stop: the next ask shows it again.
+    LinkRequest acc = {};
+    LinkRequestInput acc_input = input;
+    uint64_t a_now = 1000;
+    run(&acc, &acc_input, &a_now, 16, false, false);
+    run(&acc, &acc_input, &a_now, 16, true, false);
+    bool acc_ok = run(&acc, &acc_input, &a_now, 1100, false, true);
+    acc_input.may_ask = false;   // the consoles run
+    run(&acc, &acc_input, &a_now, 20000, false, false);
+    acc_input.may_ask = true;    // one stopped: the cable is free again
+    run(&acc, &acc_input, &a_now, 16, true, false);
+    check(acc_ok && acc.card, "accepted, consoles stopped, the game asks: the card again");
 
     // Not when it may not ask (a console runs), nor over a remap card.
     LinkRequest blocked = {};

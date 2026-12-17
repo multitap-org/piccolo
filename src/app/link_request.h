@@ -17,8 +17,13 @@
 //   - P1 (port 1's controllers) holding START LINK_REQUEST_HOLD_MS accepts:
 //     the LINK CABLE widget opens. Other ports' START does nothing here.
 //   - Left alone, the card goes when its LINK_REQUEST_CARD_MS end (counted
-//     in GAME, not while START is held) and the game plays on. It asks again
-//     the next time the game tries, at most once a LINK_REQUEST_AGAIN_MS.
+//     in GAME, not while START is held) and the game plays on.
+//   - Once a card has gone (its time ran out, or ACCEPT and the consoles
+//     later stopped), the next time the game asks shows it again (Andrés,
+//     2026-12-17: Four Swords' PLEASE WAIT entered again). Only a new ask:
+//     the game quiet for LINK_REQUEST_QUIET_MS since the card went, then a
+//     try. A try sooner starts the quiet over, so a game that keeps polling
+//     the cable gets one card, not one every few seconds.
 //   - CANCEL in the widget it opened: never again until the game changes.
 //   - Only while the cable takes more consoles and none runs besides the
 //     game (`may_ask`), in GAME, and not over a HOLD START TO REMAP card
@@ -29,7 +34,7 @@
 #include "input_hold.h"
 
 constexpr uint64_t LINK_REQUEST_CARD_MS = 10000;     // the card's countdown
-constexpr uint64_t LINK_REQUEST_AGAIN_MS = 60000;    // at most one card a minute
+constexpr uint64_t LINK_REQUEST_QUIET_MS = 3000;     // no try this long after a card: the next try asks again
 constexpr uint64_t LINK_REQUEST_HOLD_MS = INPUT_LONG_PRESS_MS;   // START held this long accepts
 
 struct LinkRequest
@@ -39,7 +44,7 @@ struct LinkRequest
     bool      card = false;        // the card is up
     uint64_t  card_since_ms = 0;
     uint64_t  counted_ms = 0;      // of LINK_REQUEST_CARD_MS
-    uint64_t  card_gone_ms = 0;    // when the last card went (0: none yet)
+    uint64_t  card_gone_ms = 0;    // when the last card went, or the last try since (0: none yet)
     bool      silenced = false;    // CANCEL: not again this game
     InputHold hold;
     bool      debug = false;       // MENU > DEBUG's card: no game needed, accepting opens the preview
