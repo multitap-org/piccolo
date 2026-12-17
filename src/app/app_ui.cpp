@@ -433,6 +433,10 @@ static void remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_
         remapper->page = RemapperPage::menu;   // (with a list, the editor closes to it)
     }
     app_remapper_keep_draft(app);   // (however it closes, the creators' work is kept)
+    if (action->back)
+    {
+        ui_top_page_up(app);   // as the pad's CANCEL: EDIT MAPPING / a creator back to the menu (or the list)
+    }
     if (action->close)
     {
         app_close(app, UiLayer::remapper);

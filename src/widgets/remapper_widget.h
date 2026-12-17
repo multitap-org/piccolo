@@ -100,6 +100,7 @@ struct RemapperWidgetAction
     unsigned         device = 0;
     RemapWizardPress wizard = RemapWizardPress::none;   // INTRO's START NOW / BACK (mouse, touch)
     bool             close = false;                     // CLOSE (mouse, touch)
+    bool             back = false;                      // BACK: up a page, as the pad's CANCEL (mouse, touch)
     CoreConfigWindowAction config;                      // EDIT MAPPING's and the creators' (core_config_window_apply)
 };
 

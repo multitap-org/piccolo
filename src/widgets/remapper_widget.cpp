@@ -1911,6 +1911,21 @@ void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, 
         case RemapperPage::closed:
             break;
     }
+    // EDIT MAPPING and the creators: BACK in the title with the mouse or a finger,
+    // where the menu has CLOSE (a pad's CANCEL is in the button guide) (Andrés, 2026-12-17).
+    bool sub_page = remapper->page == RemapperPage::edit || remapper->page == RemapperPage::combo ||
+                    remapper->page == RemapperPage::macro;
+    if (sub_page && state->driver == RemapperDriver::pointer)
+    {
+        float bw = 0.0f;
+        const char* back = piccolo_text(state->strings, Str::remap_wizard_back);
+        if (small_button(&s, "##page_back", s.width - SIDE - small_width(&s, back), (TITLE - SMALL) * 0.5f, back, true, &bw,
+                         nullptr)
+                .tapped)
+        {
+            action->back = true;
+        }
+    }
     touch_ui_end_screen();
     retro_ui_pop_theme();
 }
