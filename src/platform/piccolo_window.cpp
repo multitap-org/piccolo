@@ -95,7 +95,7 @@ static bool saved_rect_on_display(const PiccoloWindow* state, SDL_Rect* usable)
 // is the whole screen anyway, and SDL sets the display to the mode closest
 // to the window's size, so the window modes would keep changing the
 // screen's resolution (a new size for every game).
-static bool kms_drm()
+bool piccolo_window_kms_drm()
 {
     const char* driver = SDL_GetCurrentVideoDriver();
     return driver != nullptr && SDL_strcmp(driver, "kmsdrm") == 0;
@@ -103,7 +103,7 @@ static bool kms_drm()
 
 void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Settings* settings)
 {
-    if (state->phone_window || kms_drm() || !state->has_saved || !settings_get_bool(settings, PICCOLO_WINDOW_REMEMBER))
+    if (state->phone_window || piccolo_window_kms_drm() || !state->has_saved || !settings_get_bool(settings, PICCOLO_WINDOW_REMEMBER))
     {
         return;   // the first piccolo_window_apply() sets the mode's size (KMS/DRM: full screen)
     }
@@ -218,8 +218,8 @@ void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settin
     }
     native_panel(state, window, settings);
     // A phone is always full screen, borderless (PICCOLO_MOBILE).
-    // KMS/DRM too, at the display's mode (kms_drm), whatever the setting says.
-    bool always_fullscreen = PICCOLO_MOBILE || kms_drm();
+    // KMS/DRM too, at the display's mode (piccolo_window_kms_drm), whatever the setting says.
+    bool always_fullscreen = PICCOLO_MOBILE || piccolo_window_kms_drm();
     bool fullscreen = always_fullscreen || settings_get_bool(settings, PICCOLO_DISPLAY_FULLSCREEN);
     uint32_t fullscreen_type =
         always_fullscreen ? PICCOLO_FULLSCREEN_BORDERLESS : settings_get_enum(settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE);   // (Android's values: native_panel above)

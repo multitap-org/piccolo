@@ -38,10 +38,11 @@
 // VIDEO > DISPLAY is listed (the menu, and the VIDEO window's tabs). The
 // browser's page owns the window. A phone is always full screen: DISPLAY has
 // only FULLSCREEN TYPE there, a choice only when the panel's size and
-// Android's differ (NATIVE PANEL), else it's hidden.
+// Android's differ (NATIVE PANEL), else it's hidden. KMS/DRM is always full
+// screen at the display's mode: nothing to choose (piccolo_window_kms_drm).
 bool display_page_listed(bool panel_differs)
 {
-    return !PICCOLO_BROWSER && (!PICCOLO_MOBILE || panel_differs);
+    return !PICCOLO_BROWSER && (!PICCOLO_MOBILE || panel_differs) && !piccolo_window_kms_drm();
 }
 
 // `panel_differs`: Android lays out at another size than the panel's

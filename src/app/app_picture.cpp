@@ -46,9 +46,14 @@
 
 // --- The window and the picture ---------------------------------------------
 
-// F11 / Alt+Enter: the global fullscreen setting, saved on exit.
+// F11 / Alt+Enter: the global fullscreen setting, saved on exit. Not on
+// KMS/DRM: always full screen there (piccolo_window_kms_drm).
 void toggle_fullscreen(App* app)
 {
+    if (piccolo_window_kms_drm())
+    {
+        return;
+    }
     bool fullscreen = settings_get_bool(&app->settings, PICCOLO_DISPLAY_FULLSCREEN);
     settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_DISPLAY_FULLSCREEN, !fullscreen);
 }

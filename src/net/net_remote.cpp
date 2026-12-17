@@ -6,6 +6,7 @@
 #include "net_link.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "piccolo_window.h"
 
 // ---------------------------------------------------------------------------
 // Layout: SETTINGS' pages and sections, in its order
@@ -83,15 +84,19 @@ static void build_layout(std::vector<LayoutRow>* rows)
     add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_LEFT);
     add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_RIGHT);
 
-    uint32_t display = text_id(Str::tab_display);
-    uint32_t window = text_id(Str::section_window);
-    add_row(rows, Str::tab_video, display, none, PICCOLO_DISPLAY_FULLSCREEN);
-    add_row(rows, Str::tab_video, display, none, PICCOLO_DISPLAY_FULLSCREEN_TYPE);
-    add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_MODE);
-    add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_ASPECT);
-    add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_HEIGHT);
-    add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_SCALE);
-    add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_REMEMBER);
+    // DISPLAY: not on KMS/DRM, always full screen at the display's mode there.
+    if (!piccolo_window_kms_drm())
+    {
+        uint32_t display = text_id(Str::tab_display);
+        uint32_t window = text_id(Str::section_window);
+        add_row(rows, Str::tab_video, display, none, PICCOLO_DISPLAY_FULLSCREEN);
+        add_row(rows, Str::tab_video, display, none, PICCOLO_DISPLAY_FULLSCREEN_TYPE);
+        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_MODE);
+        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_ASPECT);
+        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_HEIGHT);
+        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_SCALE);
+        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_REMEMBER);
+    }
 
     uint32_t sync = text_id(Str::tab_sync);
     uint32_t latency = text_id(Str::section_latency);

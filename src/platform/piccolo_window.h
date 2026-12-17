@@ -55,6 +55,11 @@ struct PiccoloWindow
     int32_t panel_checked_height = 0;
 };
 
+// SDL's kmsdrm driver (no X11 or Wayland, straight on the console): the
+// window is always full screen at the display's mode, so DISPLAY (fullscreen,
+// the window modes) is hidden and F11 / Alt+Enter do nothing. After SDL_Init.
+bool piccolo_window_kms_drm();
+
 // At startup, after the window exists and the settings are loaded: the
 // remembered size and position, if that setting is on.
 void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Settings* settings);
