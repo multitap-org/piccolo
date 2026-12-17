@@ -609,6 +609,7 @@ if(MULTITAP_BUILD_TESTS)
 
     # The UI modes' pure core (ui_mode.h): modes, windows and widgets opening and closing, no GUI.
     piccolo_add_test(ui_mode SOURCES tests/ui_mode_test.cpp LIBS piccolo_logic)
+    piccolo_add_test(idle_pace SOURCES tests/idle_pace_test.cpp PASS "idle pace: all checks passed")
 
     # The link cable's console names (link_names.h): GBA 2, GAME BOY ADVANCE 2.
     piccolo_add_test(link_names SOURCES tests/link_names_test.cpp src/ui/link_names.cpp PASS "link names: all checks passed")

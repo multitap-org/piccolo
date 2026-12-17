@@ -23,6 +23,7 @@
 #include "app_debug.h"
 #include "app_files.h"
 #include "app_game.h"
+#include "idle_pace.h"
 #include "app_guest.h"
 #include "app_icon.h"
 #include "app_input.h"
@@ -131,14 +132,10 @@ static void app_save_on_leave(void* data, bool unloading)
 // False when piccolo should end (QUIT, or a fatal rendering error). Called
 // by app_loop_run: a plain loop on desktop, the browser's animation frames
 // in the web build (app_loop.h).
-// A loop with no game frame to make (no game, paused, minimized) never runs
-// faster than the display. Vsync's present should already hold it there, but
-// a driver whose present doesn't wait (seen on Windows: the start screen at
-// 2000 FPS and coil whine, Andrés 2026-12-16) would spin the GPU. A game's
-// own frames are paced by its timing (vsync or EXACT), untouched here.
+// A loop with no game frame to make never runs faster than the display
+// (idle_pace.h). A game's own frames keep their timing (vsync or EXACT).
 static void idle_pace(App* app, bool idle)
 {
-    uint64_t now = SDL_GetTicksNS();
     bool paused_or_none = !game_running(app) || app->session.paused ||
                           (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_MINIMIZED) != 0;
     if (!idle || !paused_or_none)
@@ -146,17 +143,12 @@ static void idle_pace(App* app, bool idle)
         app->idle_loop_end_ns = 0;
         return;
     }
-    double hz = app_shell_display_refresh_hz(&app->shell);
-    hz = hz >= 24.0 && hz <= 500.0 ? hz : 60.0;
-    // A tenth short of the refresh: when vsync does hold the loop, this never
-    // sleeps, so it can't push a present past its refresh.
-    uint64_t period = static_cast<uint64_t>(0.9e9 / hz);
-    if (app->idle_loop_end_ns != 0 && now < app->idle_loop_end_ns + period)
+    uint64_t sleep = idle_pace_sleep_ns(app->idle_loop_end_ns, SDL_GetTicksNS(), app_shell_display_refresh_hz(&app->shell));
+    if (sleep > 0)
     {
-        SDL_DelayNS(app->idle_loop_end_ns + period - now);
-        now = SDL_GetTicksNS();
+        SDL_DelayNS(sleep);
     }
-    app->idle_loop_end_ns = now;
+    app->idle_loop_end_ns = SDL_GetTicksNS();
 }
 
 static bool app_frame(App* app)
