@@ -102,12 +102,13 @@ jobs:
           "$HOME/emsdk/emsdk" install "$EMSDK_VERSION"
           "$HOME/emsdk/emsdk" activate "$EMSDK_VERSION"
 
-      # piccoletto (its own repository), in the same zip as piccoletto/: built
-      # from its main once that has a browser build (web/build.sh).
+      # piccoletto (its own repository), in the same zip as piccoletto/: a
+      # release (a tag) takes its main, everything else (Play's DEV) its dev,
+      # so DEV tries piccoletto's current work against piccolo's.
       - uses: actions/checkout@v4
         with:
           repository: multitap-org/piccoletto
-          ref: main
+          ref: ${{ github.ref_type == 'tag' && 'main' || 'dev' }}
           path: piccoletto-src
           submodules: recursive
 
@@ -122,7 +123,7 @@ jobs:
             piccoletto-src/web/build.sh
             export PICCOLETTO="$PWD/piccoletto-src"
           else
-            echo "piccoletto's main has no browser build yet: the zip has none"
+            echo "piccoletto has no browser build: the zip has none"
           fi
           # The channel the pages say: stable for a release tag, dev otherwise.
           if [ "${{ github.ref_type }}" = tag ]; then export PICCOLO_WEB_CHANNEL=stable; else export PICCOLO_WEB_CHANNEL=dev; fi

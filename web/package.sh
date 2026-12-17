@@ -164,6 +164,9 @@ if [ -n "$PICCOLETTO" ]; then
         cp "$PICCOLETTO/assets/branding/png/piccoletto-icon-$size.png" "$dist/piccoletto/icon-$size.png"
     done
     cp "$PICCOLETTO/LICENSE" "$dist/LICENSES/piccoletto.txt"
+    # Its page says the channel and piccoletto's own commit (its DEV pill), not piccolo's.
+    piccoletto_commit=$(git -C "$PICCOLETTO" rev-parse --short HEAD 2>/dev/null || echo unknown)
+    sed -i "s/@CHANNEL@/$channel/g; s/@COMMIT@/$piccoletto_commit/g" "$dist/piccoletto/index.html"
 fi
 
 (cd "$build/dist" && zip -qr9 "$name.zip" "$name")
