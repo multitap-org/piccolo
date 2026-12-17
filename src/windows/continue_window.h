@@ -43,6 +43,7 @@ struct ContinueWindow
 {
     bool  open = false;
     float hold = 0.0f;   // how much of the first button's hold is done (0..1), last frame
+    bool  focus_first = false;   // a tile went to the card: the keys' focus to its first button
 };
 
 struct ContinueWindowState

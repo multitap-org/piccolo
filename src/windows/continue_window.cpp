@@ -68,6 +68,10 @@ static void draw_words(const ContinueWindow* window, const ContinueWindowState* 
     {
         std::snprintf(first, sizeof(first), "%s", card->first_label);
     }
+    if (window->focus_first)
+    {
+        retro_ui_focus_next();   // the game just chosen: RESUME (or START) at once
+    }
     bool pressed = retro_ui_id_button("continue_first", first);
     if (card->first_hold_seconds > 0.0f)
     {
@@ -139,6 +143,9 @@ static void draw_shelf(const ContinueWindowState* state, float block, ContinueWi
         shown.u_max = tile->u_max;
         shown.v_max = tile->v_max;
         shown.empty = tile->core;
+        // A click or A moves it to the card (and the shelf around): the focus
+        // only browses, or the tile under it would be chosen again each frame.
+        shown.pick_on_focus = false;
         char id[24] = {};
         std::snprintf(id, sizeof(id), "continue_tile%u", i);
         char label[LABEL_MAX] = {};
@@ -212,6 +219,7 @@ void continue_window_close(ContinueWindow* window)
 void continue_window_apply(ContinueWindow* window, const ContinueWindowAction* action)
 {
     window->hold = action->hold;
+    window->focus_first = action->tile_chosen >= 0;
     if (action->closed)
     {
         continue_window_close(window);
