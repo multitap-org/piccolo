@@ -1060,10 +1060,18 @@ void net_follow_stream_sources(App* app)
     }
     // A console a device streams leaves piccolo's screen, unless a gamepad
     // here plays it too; only while the link cable runs consoles (a game
-    // alone always stays).
+    // alone always stays). And only while a gamepad here plays at all: with
+    // nobody here playing, piccolo's screen shows every console (Andrés,
+    // 2026-12-17: "solo cuando soy player activo me muestra solo la mía").
+    bool playing_here = false;
     for (uint32_t console = 1; console <= APP_LINK_CONSOLES_MAX; console++)
     {
-        bool away = app_second_linked(app) && watched[console - 1] && !local_pad_on_port(app, console_port(app, console));
+        playing_here = playing_here || local_pad_on_port(app, console_port(app, console));
+    }
+    for (uint32_t console = 1; console <= APP_LINK_CONSOLES_MAX; console++)
+    {
+        bool away = app_second_linked(app) && playing_here && watched[console - 1] &&
+                    !local_pad_on_port(app, console_port(app, console));
         app_second_set_away(app, console, away);
     }
 }

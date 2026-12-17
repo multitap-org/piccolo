@@ -58,7 +58,7 @@ static void draw_words(const ContinueWindow* window, const ContinueWindowState* 
         retro_ui_dim_text_wrapped_at(card->reason, 0.0f);
     }
     retro_ui_spacing();
-    // The first button, held when the card says so (RESUME over a newer save): its ring after it.
+    // The first button, held when the card says so (RESUME over a newer save): its ring before it.
     char first[LABEL_MAX] = {};
     if (card->first_hold_seconds > 0.0f)
     {

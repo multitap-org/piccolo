@@ -895,7 +895,7 @@ void pair_window_add_hud(const PairWindow* window, const Pairing* pairing, const
     {
         return;
     }
-    // <NAME> WANTS TO PAIR / [START]o ACCEPT, the ring filling as it's held (hud_action.h).
+    // <NAME> WANTS TO PAIR / o [START] ACCEPT, the ring filling as it's held (hud_action.h).
     HudCard card = {};
     // (A long name is cut: the card clips its title at its edge anyway.)
     int written = std::snprintf(card.title, sizeof(card.title), "%s %s", offer->request_info.name,

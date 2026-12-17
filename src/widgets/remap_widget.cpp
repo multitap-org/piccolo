@@ -15,7 +15,7 @@ void remap_widget_add_hud(const RemapPrompt* prompt, const InputSystem* input, c
         const RemapCard* card = &prompt->cards[i];
         HudCard hud = {};
         std::snprintf(hud.chip, sizeof(hud.chip), piccolo_text(strings, Str::remap_card_port), card->port + 1);
-        // NEW: SN30 PRO / [START]o REMAP (Andrés, 2026-12-16: what happened, then the action).
+        // NEW: SN30 PRO / o [START] REMAP (Andrés, 2026-12-16: what happened, then the action).
         std::snprintf(hud.title, sizeof(hud.title), piccolo_text(strings, Str::remap_card_title), card->label);
         uint64_t left_ms = REMAP_PROMPT_ASK_MS - (card->counted_ms < REMAP_PROMPT_ASK_MS ? card->counted_ms : REMAP_PROMPT_ASK_MS);
         std::snprintf(hud.corner, sizeof(hud.corner), "%u", static_cast<unsigned>((left_ms + 999) / 1000));

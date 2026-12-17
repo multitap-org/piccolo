@@ -35,7 +35,7 @@ void state_widget_add_hud(const StateWidget* widget, const StateFacts* facts, Hu
     if (shown(widget, StateIcon::test, facts->test_key != nullptr))
     {
         char label[16] = {};
-        std::snprintf(label, sizeof(label), "%s\xEE\x80\x8C", facts->test_key != nullptr ? facts->test_key : "START");   // + the hold ring
+        std::snprintf(label, sizeof(label), "\xEE\x80\x8C%s", facts->test_key != nullptr ? facts->test_key : "START");   // the hold ring first
         hud_view_add_icon(stack, HudIcon::gamepad, label);
     }
     if (shown(widget, StateIcon::no_input, facts->no_input_ms > 0))

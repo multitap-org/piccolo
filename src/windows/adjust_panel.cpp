@@ -141,9 +141,9 @@ static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state)
     }
     if (state->has_original)
     {
-        // HIDE, held: the panel away while it is; the hold's ring after it, as every held action's.
+        // HIDE, held: the panel away while it is; the hold's ring before it, as every held action's.
         char original[160] = {};
-        std::snprintf(original, sizeof(original), "%s %s", piccolo_text(state->strings, Str::image_original), PIXEL_FONT_UTF8_HOLD_RING);
+        std::snprintf(original, sizeof(original), "%s %s", PIXEL_FONT_UTF8_HOLD_RING, piccolo_text(state->strings, Str::image_original));
         touch_ui_button(&g_ui, "##original", x, g_buttons.y, width, BUTTON, original, TouchButton::normal, TouchText::smaller);
         panel->original = retro_ui_item_held();
         retro_ui_item_help(piccolo_text(state->strings, Str::image_original), piccolo_text(state->strings, Str::image_hold_original_help));

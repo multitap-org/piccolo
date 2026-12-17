@@ -1744,7 +1744,7 @@ guide_map_note = HOLD EACH BUTTON UNTIL THE RING CLOSES
 # Nothing pressed for a while: the keyboard's and the gamepad's START.
 guide_play_both = PRESS %s OR %s TO PLAY
 guide_play = PRESS %s TO PLAY
-# A game under the menu bar: the keyboard's menu key, the gamepad's back held.
+# A game under the menu bar: the keyboard's menu key, the hold ring and the gamepad's back held.
 guide_resume_both = PRESS %s OR %s %s TO RESUME
 guide_resume = PRESS %s TO RESUME
 guide_resume_hold = %s %s TO RESUME

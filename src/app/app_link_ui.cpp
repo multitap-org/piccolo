@@ -352,8 +352,8 @@ void app_link_ui_follow(App* app)
             char name[64] = {};
             app_link_ui_console_name(app, console, false, name, sizeof(name));
             char line[256] = {};
-            // GBA 2: STOP o (held, as the card's STOP; no "HOLD" words, Andrés 2026-12-16).
-            std::snprintf(line, sizeof(line), "%s: %s %s", name, piccolo_text(&app->strings, Str::ports_stop), PIXEL_FONT_UTF8_HOLD_RING);
+            // GBA 2: o STOP (held, as the card's STOP; no "HOLD" words, Andrés 2026-12-16; the ring before, 2026-12-17).
+            std::snprintf(line, sizeof(line), "%s: %s %s", name, PIXEL_FONT_UTF8_HOLD_RING, piccolo_text(&app->strings, Str::ports_stop));
             set_status(app, line);
         }
     }
@@ -633,7 +633,7 @@ void app_link_ui_add_hud(App* app, HudStack* stack, uint64_t now_ms)
     {
         std::snprintf(key, sizeof(key), "%s", "START");
     }
-    // [START]o ACCEPT, or TAP AND HOLD HERE TO ACCEPT o (hud_action.h).
+    // o [START] ACCEPT, or o TAP AND HOLD HERE TO ACCEPT (hud_action.h).
     hud_action_line(&card, &app->strings, HudAction::accept, key, app_hud_touch(app), link_request_hold_fill(request, now_ms),
                     HUD_PRESS_LINK);
     card.bar = link_request_bar(request);

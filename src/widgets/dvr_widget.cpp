@@ -1152,7 +1152,7 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     view->fork_fill = hold_fill(widget, DvrViewAction::fork_here, now_ms);
     view->resume_fill = hold_fill(widget, DvrViewAction::resume_game, now_ms);
     // The controls' names (dvr_widget_name_keys), or the RetroPad's. What is
-    // held says so with the ring after its words (DvrViewHint::hold), as every
+    // held says so with the ring before its key (DvrViewHint::hold), as every
     // held action (Andrés, 2026-12-16).
     std::snprintf(widget->fork_key, sizeof(widget->fork_key), "%s", named(widget->key_accept, "B"));
     std::snprintf(widget->resume_key, sizeof(widget->resume_key), "%s", named(widget->key_back, "A"));
@@ -1182,9 +1182,9 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     }
     else
     {
-        // DIRECTION · 2X o: held, it plays at 2x (the hold's ring, no "HOLD" word).
-        std::snprintf(widget->play_hint, sizeof(widget->play_hint), "%s %s", piccolo_text(strings, Str::dvr_hint_play),
-                      PIXEL_FONT_UTF8_HOLD_RING);
+        // DIRECTION · o 2X: held, it plays at 2x (the hold's ring before it, no "HOLD" word).
+        std::snprintf(widget->play_hint, sizeof(widget->play_hint), "%s %s", PIXEL_FONT_UTF8_HOLD_RING,
+                      piccolo_text(strings, Str::dvr_hint_play));
         add_hint(view, 0, {.key = "\xE2\x97\x80\xE2\x96\xB6",   // ◀▶
                            .label = scrub ? widget->play_hint : piccolo_text(strings, Str::dvr_hint_snapshot)});
         if (scrub)   // (in SNAPSHOTS L / R do what LEFT / RIGHT do)

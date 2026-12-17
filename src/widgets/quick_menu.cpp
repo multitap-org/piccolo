@@ -287,13 +287,13 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     soft.label = piccolo_text(strings, Str::quick_menu_reset);
     soft.help = piccolo_text(strings, Str::quick_menu_reset_help);
     SidePanelItem hard;
-    hard.label = piccolo_text(strings, Str::quick_menu_hard_reset);   // the hold's ring after it (side_panel)
+    hard.label = piccolo_text(strings, Str::quick_menu_hard_reset);   // the hold's ring before it (side_panel)
     hard.help = piccolo_text(strings, Str::quick_menu_hard_reset_help);
     hard.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);   // a 1 s hold, a tap does nothing
     hard.hold_pointer = true;
     // Every GAME button has its label at the left, pairs too (Andrés, 2026-12-04).
     char hard_shown[QUICK_MENU_TEXT_MAX];   // as side_panel draws it: with its ring
-    std::snprintf(hard_shown, sizeof(hard_shown), "%s %s", hard.label, PIXEL_FONT_UTF8_HOLD_RING);
+    std::snprintf(hard_shown, sizeof(hard_shown), "%s %s", PIXEL_FONT_UTF8_HOLD_RING, hard.label);
     bool resets_side_by_side = quick_pair_fits(ui, soft.label, hard_shown, half);
     float resets_width = resets_side_by_side ? half : width;
     if (quick_item(ui, menu, frame, "##soft_reset", x, y, resets_width, &soft))

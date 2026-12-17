@@ -119,6 +119,10 @@ static float item_held(const ButtonGuideBarState* state, const ButtonGuideItem* 
 static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem* item, float block)
 {
     float width = 0.0f;
+    if (item->hold)
+    {
+        width += text_width(PIXEL_FONT_UTF8_HOLD_RING, block) + KEY_GAP;   // the ring before its keys
+    }
     if (item->glyph != ButtonGuideGlyph::none)
     {
         width += GLYPH_WIDTH + KEY_GAP;
@@ -128,10 +132,6 @@ static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem*
         width += chip_width(item->keys[k], block) + KEY_GAP;
     }
     width += text_width(word_text(state->strings, item->word), block);
-    if (item->hold)
-    {
-        width += KEY_GAP + text_width(PIXEL_FONT_UTF8_HOLD_RING, block);   // "CLOSE" and its ring
-    }
     return width;
 }
 
@@ -257,21 +257,34 @@ static void draw_play(const ButtonGuideBarState* state, float left, float right,
     bool keyboard = state->play_keyboard[0] != '\0';
     bool gamepad = state->play_gamepad[0] != '\0';
     bool fits = false;
-    // RESUME: the keyboard's key is pressed, the gamepad's back held (as the line's GAME): "B o", its
-    // hold ring after it, filling while held (no "HOLD" word; Andrés, 2026-12-16). Formats without
-    // the ring's %s leave it out.
+    // RESUME: the keyboard's key is pressed, the gamepad's back held (as the line's GAME): "o B", its
+    // hold ring before it, filling while held (no "HOLD" word; Andrés, 2026-12-16; before, 2026-12-17).
+    // Formats without the ring's %s leave it out.
     char ring[4] = {};
     pixel_font_imgui_hold_ring(state->held, ring);
     Str both = state->resume ? Str::guide_resume_both : Str::guide_play_both;
     if (keyboard && gamepad)
     {
-        std::snprintf(text, sizeof(text), piccolo_text(state->strings, both), state->play_keyboard, state->play_gamepad, ring);
+        if (state->resume)
+        {
+            std::snprintf(text, sizeof(text), piccolo_text(state->strings, both), state->play_keyboard, ring, state->play_gamepad);
+        }
+        else
+        {
+            std::snprintf(text, sizeof(text), piccolo_text(state->strings, both), state->play_keyboard, state->play_gamepad);
+        }
         fits = text_width(text, block) + 2.0f * SIDE_GAP <= right - left;
     }
     if (!fits && state->resume)
     {
-        std::snprintf(text, sizeof(text), piccolo_text(state->strings, gamepad ? Str::guide_resume_hold : Str::guide_resume),
-                      gamepad ? state->play_gamepad : state->play_keyboard, ring);
+        if (gamepad)
+        {
+            std::snprintf(text, sizeof(text), piccolo_text(state->strings, Str::guide_resume_hold), ring, state->play_gamepad);
+        }
+        else
+        {
+            std::snprintf(text, sizeof(text), piccolo_text(state->strings, Str::guide_resume), state->play_keyboard);
+        }
     }
     else if (!fits)
     {
@@ -300,6 +313,15 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
         float held = item_held(state, item);
         bool lit = held > 0.0f;
         x += i > 0 ? ITEM_GAP : 0.0f;
+        if (item->hold)
+        {
+            // Before the keys, the ring every held action has (Andrés, 2026-12-16: no "(HOLD)" words;
+            // 2026-12-17: before, in the accent color, at rest and filling while held).
+            char ring[4] = {};
+            pixel_font_imgui_hold_ring(held, ring);
+            retro_ui_layer_text(x * block, text_y, ring, palette->check);
+            x += text_width(ring, block) + KEY_GAP;
+        }
         if (item->glyph != ButtonGuideGlyph::none)
         {
             draw_mouse(item->glyph, x, chip_y, block);
@@ -316,16 +338,6 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
         uint32_t on_band = retro_ui_color_on(palette->panel_dark);
         retro_ui_layer_text(x * block, text_y, word, on_band);
         x += text_width(word, block);
-        if (item->hold)
-        {
-            // After the action, the ring every held action has (Andrés, 2026-12-16: no "(HOLD)"
-            // words); at rest dimmer, still readable; filling, lit, while held.
-            char ring[4] = {};
-            pixel_font_imgui_hold_ring(held, ring);
-            x += KEY_GAP;
-            retro_ui_layer_text(x * block, text_y, ring, lit ? palette->check : on_band);
-            x += text_width(ring, block);
-        }
     }
     if (retropad && state->retropad)
     {

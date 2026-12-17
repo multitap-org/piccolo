@@ -52,7 +52,7 @@
 //
 //   +--------------------------------+
 //   | <NAME> WANTS TO PAIR           |
-//   | [START]o ACCEPT                |
+//   | o [START] ACCEPT               |
 //   +--------------------------------+
 //
 // START held (as HOLD START TO REMAP's) opens the window on it, and the game

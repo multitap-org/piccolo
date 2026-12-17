@@ -1,5 +1,5 @@
 // Every HUD card with an action (hud_action.h), in every language: the title
-// line says what happened, the second line the action ("[START]o ACCEPT",
+// line says what happened, the second line the action ("o [START] ACCEPT",
 // on touch "TAP AND HOLD HERE TO ACCEPT o"), and both fit the card's width
 // unclipped with the longest keys a keyboard names (RETURN). Also the line's
 // parts: the ring and the press id on every one.
@@ -93,7 +93,7 @@ int main(int argc, char** argv)
     HudCard card = {};
     hud_action_line(&card, &strings, HudAction::accept, "START", false, 0.5f, HUD_PRESS_LINK);
     check(std::strcmp(card.key, "START") == 0 && std::strcmp(card.after, "ACCEPT") == 0 && card.before[0] == '\0',
-          "buttons: [START]o ACCEPT", "en");
+          "buttons: o [START] ACCEPT", "en");
     check(card.hold && card.key_fill == 0.5f && card.press_id == HUD_PRESS_LINK, "buttons: the ring, its fill, the press id", "en");
     hud_action_line(&card, &strings, HudAction::remap, "START", true, 2.0f, HUD_PRESS_REMAP);
     check(std::strcmp(card.before, "TAP AND HOLD HERE TO REMAP") == 0 && card.key[0] == '\0' && card.after[0] == '\0',

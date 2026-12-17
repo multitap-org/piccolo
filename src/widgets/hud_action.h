@@ -5,12 +5,13 @@
 // hold does there.
 //
 //   +-[GBA 1] REQUESTING LINK CABLE ----- 8-+
-//   | [START]o ACCEPT                       |    buttons: the key, its hold ring, the verb
+//   | o [START] ACCEPT                      |    buttons: its hold ring, the key, the verb
 //   +=================----------------------+
-//   | TAP AND HOLD HERE TO ACCEPT o         |    touch: the words, the ring
+//   | o TAP AND HOLD HERE TO ACCEPT         |    touch: the ring, the words
 //
-// The ring is retroui's hold ring (an outline at rest, filling while held),
-// as on every held action; no "HOLD" words. A finger or the mouse held on
+// The ring is retroui's hold ring (before the key or the words, in the
+// accent color; solid at rest, filling while held), as on every held action;
+// no "HOLD" words. A finger or the mouse held on
 // the card holds it too, on every device (hud_view_finger_hold): the press
 // ids below say which card it is.
 

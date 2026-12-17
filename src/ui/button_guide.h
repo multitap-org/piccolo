@@ -197,7 +197,7 @@ struct ButtonGuideItem
     ButtonGuideFace faces[2] = {ButtonGuideFace::none, ButtonGuideFace::none};   // each key's face button
     uint32_t    key_count = 0;
     ButtonGuideWord word = ButtonGuideWord::ok;
-    bool        hold = false;       // the hold ring after it: it acts when held
+    bool        hold = false;       // the hold ring before its keys: it acts when held
     bool        extra = false;      // goes first when the line doesn't fit
 };
 

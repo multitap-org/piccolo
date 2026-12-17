@@ -85,7 +85,7 @@ static bool button(const char* label, const char* help_text, bool enabled, float
 }
 
 // A button held 1 s to act (HARD RESET, CLOSE GAME, SAVE over a used slot):
-// its label has the hold's ring after it, filling while it's held. True once when done.
+// its label has the hold's ring before it, filling while it's held. True once when done.
 static bool hold_button(QuickMenu* menu, QuickMenuHold which, const char* label, const char* help_text, float width)
 {
     char shown[QUICK_MENU_TEXT_MAX];

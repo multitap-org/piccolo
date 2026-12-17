@@ -52,7 +52,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
 // --- Names of sources, actions and controllers; a controller's defaults -----
 
 // An action's label; one that acts when held (REWIND, REMAP) has the hold's
-// ring after it, as every held action (Andrés, 2026-12-16; it was "(HOLD)").
+// ring before it, as every held action (Andrés, 2026-12-16; it was "(HOLD)").
 static const char* action_label(const Localization* strings, uint32_t index, char* out, size_t out_size)
 {
     const char* name = piccolo_text(strings, ACTION_LABELS[index]);
@@ -60,7 +60,7 @@ static const char* action_label(const Localization* strings, uint32_t index, cha
     {
         return name;
     }
-    std::snprintf(out, out_size, "%s %s", name, PIXEL_FONT_UTF8_HOLD_RING);
+    std::snprintf(out, out_size, "%s %s", PIXEL_FONT_UTF8_HOLD_RING, name);
     return out;
 }
 

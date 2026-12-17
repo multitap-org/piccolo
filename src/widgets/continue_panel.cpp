@@ -784,25 +784,26 @@ static void hint_text(ContinuePanelView* view, const ContinuePanel* panel, const
     const char* games = piccolo_text(strings, list ? Str::continue_hint_games_list : Str::continue_hint_games);
     const char* back = piccolo_text(strings, list ? Str::continue_hint_back_list : Str::continue_hint_back);
     const char* enter = piccolo_text(strings, Str::continue_hint_enter);
-    // A held action has the hold's ring after it, as everywhere (Andrés, 2026-12-16; it was "(HOLD)").
+    // A held action has the hold's ring before it, as everywhere (Andrés, 2026-12-16; it was "(HOLD)";
+    // before, 2026-12-17).
     char held[160] = {};
     if (continue_panel_focused_holds(panel))
     {
-        std::snprintf(held, sizeof(held), " %s", PIXEL_FONT_UTF8_HOLD_RING);
+        std::snprintf(held, sizeof(held), "%s ", PIXEL_FONT_UTF8_HOLD_RING);
     }
     if (panel->focus_tile >= 0)
     {
-        std::snprintf(view->hint, sizeof(view->hint), "%s %s %s %s%s · %s", enter,
+        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s %s %s · %s", enter, held,
                       piccolo_text(strings, Str::continue_hint_show), focused_name,
-                      piccolo_text(strings, Str::continue_hint_here), held, back);
+                      piccolo_text(strings, Str::continue_hint_here), back);
     }
     else if (view->card.shelf.tile_count > 0)
     {
-        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s · %s", enter, focused_label, held, games);
+        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s · %s", enter, held, focused_label, games);
     }
     else
     {
-        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s", enter, focused_label, held);
+        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s", enter, held, focused_label);
     }
     view->card.hint = view->hint;
 }

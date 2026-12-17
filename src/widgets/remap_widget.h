@@ -5,7 +5,7 @@
 // docs/mockups/widgets/remap-*.png):
 //
 //   +-[PORT 1] NEW: SN30 PRO --- 4-+     a notification card, bottom right,
-//   | [START]o REMAP                |     one per controller whose remap for
+//   | o [START] REMAP               |     one per controller whose remap for
 //   +=========-------------------- -+     the running core isn't decided
 //
 // Which controllers are asked, the countdown and the hold are the prompt's
