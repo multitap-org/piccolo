@@ -25,10 +25,21 @@ void params_window_update(ParamsWindow* window, const ParamsWindowState* state, 
     }
     window->values.clear();
     window->here.clear();
+    window->layers.clear();
     for (size_t i = 0; i < params->size(); i++)
     {
         window->values.push_back(shader_params_value(settings, state->scope, *state->shader, &(*params)[i]));
         window->here.push_back(shader_params_set_here(settings, state->scope, *state->shader, &(*params)[i]));
+        static const SettingLayer LAYERS[3] = {SettingLayer::core, SettingLayer::folder, SettingLayer::game};
+        uint8_t bits = 0;
+        for (int l = 0; l < 3; l++)
+        {
+            if (shader_params_set_here(settings, LAYERS[l], *state->shader, &(*params)[i]))
+            {
+                bits = static_cast<uint8_t>(bits | (1u << l));
+            }
+        }
+        window->layers.push_back(bits);
     }
     window->revision = settings->revision;
     window->scope = state->scope;
@@ -46,6 +57,14 @@ static void draw_param(ParamsWindow* window, const ParamsWindowState* state, siz
     row.id = id;
     row.label = name;
     row.label_width = window->panel.label_width;
+    // The C F G boxes, as every setting's row (Andrés, 2026-12-17).
+    SettingRowState layers = {};
+    layers.overridable = true;
+    for (int l = 0; l < 3; l++)
+    {
+        layers.layer_set[l] = (window->layers[i] & (1u << l)) != 0;
+    }
+    settings_ui_marker_boxes(state->strings, &layers, &row);
     if (!retro_ui_console())
     {
         row.end_button = piccolo_text(state->strings, Str::reset);

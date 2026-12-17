@@ -112,6 +112,21 @@ static SettingRowEdit pad_reset(const SettingRowState* state)
     return g_reset_all || (g_reset_row && retro_ui_row_focused()) ? SettingRowEdit::reset : SettingRowEdit::none;
 }
 
+void settings_ui_marker_boxes(const Localization* strings, const SettingRowState* state, RetroUiRow* row)
+{
+    // The C F G boxes (Andres, 2026-12-17): every layer that holds a value shows its letter.
+    row->marker_boxes = state->overridable;
+    static const char* const LETTERS[3] = {"C", "F", "G"};
+    static const uint32_t COLORS[3] = {MARKER_CORE, MARKER_FOLDER, MARKER_GAME};
+    static const Str HELPS[3] = {Str::marker_core_help, Str::marker_folder_help, Str::marker_game_help};
+    for (int i = 0; i < 3; i++)
+    {
+        row->box_letter[i] = state->layer_set[i] ? LETTERS[i] : nullptr;
+        row->box_color[i] = COLORS[i];
+        row->box_help[i] = piccolo_text(strings, HELPS[i]);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // One row: its SettingRowState as a retroui row, the control for its type.
 // Nothing here reads or changes the settings: what the user did goes into a
@@ -126,24 +141,7 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
 {
     RetroUiRow row = {};
     row.id = state->key;
-    if (state->override_layer == SettingLayer::core)
-    {
-        row.marker = "C";
-        row.marker_color = MARKER_CORE;
-        row.marker_help = piccolo_text(context->strings, Str::marker_core_help);
-    }
-    else if (state->override_layer == SettingLayer::folder)
-    {
-        row.marker = "F";   // FOLDER (Andrés, 2026-12-17)
-        row.marker_color = MARKER_FOLDER;
-        row.marker_help = piccolo_text(context->strings, Str::marker_folder_help);
-    }
-    else if (state->override_layer == SettingLayer::game)
-    {
-        row.marker = "G";
-        row.marker_color = MARKER_GAME;
-        row.marker_help = piccolo_text(context->strings, Str::marker_game_help);
-    }
+    settings_ui_marker_boxes(context->strings, state, &row);
     if (label)
     {
         row.label = state->label;
@@ -583,11 +581,17 @@ bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* k
 
 // The SCOPE row's end: RESET ALL, held (Andrés, 2026-12-17): every row of the
 // page (the tab shown, its folded sections too) off the scope being edited.
-static void reset_all_end(RetroUiRow* row, const Localization* strings, SettingLayer scope)
+// Its fields go in before retro_ui_row_begin (reset_all_button): the row keeps
+// its room then, else SCOPE's list runs under it and takes its clicks.
+static void reset_all_button(RetroUiRow* row, const Localization* strings, SettingLayer scope)
 {
     row->end_button = piccolo_text(strings, Str::reset_all);
     row->end_button_help = piccolo_text(strings, scope == SettingLayer::global ? Str::reset_all_help_global : Str::reset_all_help_override);
     row->end_button_hold = SETTINGS_UI_RESET_HOLD_SECONDS;
+}
+
+static void reset_all_end(RetroUiRow* row)
+{
     retro_ui_row_end(row);
     if (retro_ui_row_end_held())
     {
@@ -605,9 +609,10 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, Se
     row.help = piccolo_text(strings, Str::scope_help);
     if (settings->core_section.empty())
     {
+        reset_all_button(&row, strings, SettingLayer::global);
         retro_ui_row_begin(&row);
         retro_ui_dim_text(piccolo_text(strings, Str::scope_global), piccolo_text(strings, Str::scope_start_game_help));
-        reset_all_end(&row, strings, SettingLayer::global);
+        reset_all_end(&row);
         return;
     }
 
@@ -624,6 +629,7 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, Se
             count++;
         }
     }
+    reset_all_button(&row, strings, *scope);
     retro_ui_row_begin(&row);
     if (retro_ui_begin_choice("value", settings_ui_scope_name(strings, layers[current])))
     {
@@ -636,5 +642,5 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, Se
         }
         retro_ui_end_choice();
     }
-    reset_all_end(&row, strings, *scope);
+    reset_all_end(&row);
 }

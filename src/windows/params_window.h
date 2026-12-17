@@ -21,6 +21,7 @@ struct ParamsWindow
     // The values at SCOPE, read again after a change of them.
     std::vector<float> values;
     std::vector<bool>  here;             // set at SCOPE itself
+    std::vector<uint8_t> layers;         // its C F G boxes: bit 0 core, 1 folder, 2 game hold a value
     uint32_t     revision = 0;           // the settings, the scope and the shader they were read from
     SettingLayer scope = SettingLayer::global;
     std::string  shader;

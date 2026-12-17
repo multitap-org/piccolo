@@ -186,23 +186,23 @@ static void draw_layer_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state,
     retro_ui_row_end(&row);
 }
 
-// C / D / G in front of an option that a layer stores for what runs, with
-// its tooltip, in the row's marker (none: its space is kept).
+// The C F G boxes in front of an option (Andres, 2026-12-17): each layer that
+// stores a value for it shows its letter, with its tooltip.
 static void set_marker(const CoreOptionsUiState* state, const char* key, RetroUiRow* row)
 {
-    CoreOptionLayer source = CoreOptionLayer::core;
-    const char* stored = core_options_store_get(state->store, key, &source);
-    if (stored == nullptr)
+    static const CoreOptionLayer LAYERS[3] = {CoreOptionLayer::core, CoreOptionLayer::directory, CoreOptionLayer::game};
+    static const char* const LETTERS[3] = {"C", "F", "G"};
+    static const uint32_t COLORS[3] = {MARKER_CORE, MARKER_FOLDER, MARKER_GAME};
+    static const Str HELPS[3] = {Str::core_options_marker_core_help, Str::core_options_marker_folder_help,
+                                 Str::core_options_marker_game_help};
+    row->marker_boxes = true;
+    for (int i = 0; i < 3; i++)
     {
-        return;
+        bool stored = core_options_store_get_layer(state->store, LAYERS[i], key) != nullptr;
+        row->box_letter[i] = stored ? LETTERS[i] : nullptr;
+        row->box_color[i] = COLORS[i];
+        row->box_help[i] = piccolo_text(state->strings, HELPS[i]);
     }
-    row->marker = source == CoreOptionLayer::game ? "G" : (source == CoreOptionLayer::directory ? "F" : "C");
-    row->marker_color = source == CoreOptionLayer::game ? MARKER_GAME
-                        : (source == CoreOptionLayer::directory ? MARKER_FOLDER : MARKER_CORE);
-    Str help = source == CoreOptionLayer::game ? Str::core_options_marker_game_help
-               : (source == CoreOptionLayer::directory ? Str::core_options_marker_folder_help
-                                                       : Str::core_options_marker_core_help);
-    row->marker_help = piccolo_text(state->strings, help);
 }
 
 const char* core_options_ui_value_label(const LibretroOption* option, uint32_t index)

@@ -82,6 +82,12 @@ bool settings_view_row(const Settings* settings, const Localization* strings, Se
     row->override_layer = source == SettingLayer::core || source == SettingLayer::folder || source == SettingLayer::game
                               ? source
                               : SettingLayer::defaults;
+    row->overridable = descriptor->overridable;
+    static const SettingLayer LAYERS[3] = {SettingLayer::core, SettingLayer::folder, SettingLayer::game};
+    for (int i = 0; i < 3; i++)
+    {
+        row->layer_set[i] = descriptor->overridable && settings_get_layer(settings, LAYERS[i], key) != nullptr;
+    }
     row->can_reset = row->enabled && settings_get_layer(settings, scope, key) != nullptr;
     return true;
 }

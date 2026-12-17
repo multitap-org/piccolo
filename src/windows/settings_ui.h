@@ -29,6 +29,8 @@
 #include <string>
 #include <vector>
 
+struct RetroUiRow;
+
 constexpr uint32_t SETTINGS_UI_KEY_MAX = 128;
 
 // Two edits a frame at most: a text field reports its change when it loses
@@ -159,6 +161,9 @@ bool settings_ui_section(const char* id, const char* label, const char* detail, 
 
 // True inside a folded section on RESET ALL's frame: only its rows' resets run, nothing is drawn.
 bool settings_ui_unseen();
+// The C F G override boxes of a setting's row (its layers that hold a value), for
+// rows a window builds itself (PICTURE's PRESET, GEOMETRY, COLOR).
+void settings_ui_marker_boxes(const Localization* strings, const SettingRowState* state, RetroUiRow* row);
 
 // The SCOPE row: GLOBAL / CORE / FOLDER / GAME, the ones there are now
 // (settings_view_scope_exists_now); in the QUICK MENU (`quick_menu`) no GLOBAL

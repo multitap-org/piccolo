@@ -350,7 +350,8 @@ void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, Retro
     place(state, &frame);
     panel->panel_left = frame.page_left;
     // A little see-through over the game (Andrés, 2026-12-17); HIDE held: not seen at all.
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, adjust_panel_hidden(panel) ? 0.0f : ADJUST_PANEL_ALPHA);
+    // (Not 0: ImGui skips a window begun at 0, the held HIDE with it, and the hold ends.)
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, adjust_panel_hidden(panel) ? 0.001f : ADJUST_PANEL_ALPHA);
     g_open = retro_ui_window_begin(&frame, scale, &action->closed);
     if (g_open)
     {

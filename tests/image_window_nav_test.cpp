@@ -484,6 +484,56 @@ static void test_params(const char* screen, float width, float height, int32_t s
 
 // RESET ALL reaches a folded section's rows too, without drawing them; the
 // section stays folded (piccolo-review, 2026-12-17).
+// SCOPE's RESET ALL held with the mouse, as PICTURE's in the QUICK MENU: the
+// rows under it off the scope (GAME here), the end button's hold going off.
+static void test_scope_reset_all()
+{
+    g_screen = "SCOPE's RESET ALL";
+    settings_set_context(&g_settings, "Core", "Game", "Folder");
+    settings_set(&g_settings, SettingLayer::game, PICCOLO_VIDEO_FILTER, "nearest");
+    SettingLayer scope = SettingLayer::game;
+    ImVec2 button = {};
+    bool held_once = false;
+    for (int i = 0; i < 200; i++)
+    {
+        SettingsUiEdit edit;
+        SettingsUiContext ui;
+        ui.settings = &g_settings;
+        ui.strings = &g_strings;
+        ui.scope = scope;
+        ui.edit = &edit;
+        ImGuiIO& io = ImGui::GetIO();
+        io.DeltaTime = 0.016f;
+        if (i == 2)
+        {
+            io.AddMousePosEvent(button.x, button.y);
+        }
+        if (i == 3)
+        {
+            io.AddMouseButtonEvent(0, true);
+        }
+        ImGui::NewFrame();
+        settings_ui_set_reset(false, false);
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(900.0f, 400.0f));
+        ImGui::Begin("scope reset");
+        settings_ui_scope(&g_settings, &g_strings, &scope, true);
+        ImVec2 min = ImGui::GetItemRectMin();
+        ImVec2 max = ImGui::GetItemRectMax();
+        button = ImVec2((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
+        held_once = held_once || settings_ui_reset_all();
+        settings_ui_row(&ui, PICCOLO_VIDEO_FILTER, nullptr);
+        ImGui::End();
+        ImGui::Render();
+        settings_ui_apply_edit(&g_settings, &edit);
+    }
+    ImGui::GetIO().AddMouseButtonEvent(0, false);
+    frames(2);
+    check(held_once, "held: RESET ALL goes off");
+    check(settings_get_layer(&g_settings, SettingLayer::game, PICCOLO_VIDEO_FILTER) == nullptr, "... FILTER off GAME");
+    settings_set_context(&g_settings, "", "", "");
+}
+
 static void test_folded_reset()
 {
     g_screen = "folded section";
@@ -586,6 +636,7 @@ int main()
     test_params("PARAMETERS, console", 1920.0f, 1080.0f, 5, true, true);
     test_params("PARAMETERS, desktop", 1280.0f, 720.0f, 2, false, false);
     test_params("PARAMETERS, phone upright", 1080.0f, 2340.0f, 5, true, false);
+    test_scope_reset_all();
     if (g_failures == 0)
     {
         std::printf("image window arrows: all checks passed\n");

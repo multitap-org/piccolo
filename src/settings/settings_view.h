@@ -36,7 +36,9 @@ struct SettingRowState
     float    real       = 0.0f;    // real
     uint32_t color      = 0xFF000000u;   // color, 0xFFRRGGBB
     bool enabled = true;           // false: a global-only setting while a core or game scope is edited
-    SettingLayer override_layer = SettingLayer::defaults;   // core, folder or game: draw C, D or G; anything else: nothing
+    SettingLayer override_layer = SettingLayer::defaults;   // core, folder or game: where the value in effect comes from
+    bool overridable = false;      // a core, folder or game can set it: the C F G boxes show
+    bool layer_set[3] = {};        // core, folder, game: that layer holds a value (its box's letter)
     bool can_reset = false;        // the scope being edited defines the value (RESET shows)
 };
 

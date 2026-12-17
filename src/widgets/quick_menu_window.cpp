@@ -620,6 +620,7 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, Sett
     }
     RetroUiRow line = {};
     line.id = key;
+    settings_ui_marker_boxes(strings, &row, &line);   // C F G, as every setting's row
     line.label = piccolo_text(strings, title);
     line.help = piccolo_text(strings, help_id);
     line.label_width = label_width;
@@ -664,6 +665,7 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLay
     const char* preset_help = quick_preset_help(menu, strings);
     RetroUiRow line = {};
     line.id = "preset";
+    settings_ui_marker_boxes(strings, preset, &line);   // C F G, as every setting's row
     line.label = piccolo_text(strings, Str::quick_menu_shader_preset);
     line.help = preset_help;
     line.label_width = label_width;
