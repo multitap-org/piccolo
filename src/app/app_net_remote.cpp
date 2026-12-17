@@ -914,7 +914,9 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
 // paired one) goes on port 1 beside whoever plays there and may drive the
 // interface (Q10: "como entra al slot uno le damos permiso de interfaz");
 // only one at a time: another paired device of the owner, with one already
-// on port 1, takes the first free port from 2 (Q11), as invited guests do.
+// on port 1, takes the first free port (Q11), as invited guests do: port 1
+// too when nobody plays there (Andrés, 2026-12-17; the keyboard, mouse and
+// touch pad seated there by themselves don't count).
 void net_follow_join(App* app)
 {
     const NetAccess* access = &app->net_service.access;
@@ -935,7 +937,7 @@ void net_follow_join(App* app)
             }
         }
         InputNetJoin join;
-        join.from = owner_first ? 0 : 1;
+        join.from = 0;   // the first free port, port 1 too when nobody plays there (Andrés, 2026-12-17)
         join.beside = owner_first;
         join.interface = owner_first;
         input_net_set_join(&app->net.input_net, &app->input, peer, &join);
