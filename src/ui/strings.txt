@@ -1475,7 +1475,7 @@ setting_ui_pad_background_help = How solid PAD BACKGROUND is over the empty spac
 # Rewind / DVR
 input_action_hotkey_dvr = GAME DVR
 input_action_hotkey_rewind = REWIND
-section_rewind = REWIND
+section_rewind = SAVE STATES
 section_logging = LOGGING
 setting_rewind = REWIND MODE
 setting_rewind_help = How the recent past is kept, for REWIND (hold its hotkey) and the GAME DVR. CONTINUOUS: a state every frame. SNAPSHOTS: one every few seconds. AUTO: measures the core and picks.

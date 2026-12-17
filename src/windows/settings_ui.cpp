@@ -5,7 +5,10 @@
 
 #include "settings_ui.h"
 
+#include "imgui_internal.h"   // the window's id
+
 #include <cstdio>
+#include <unordered_map>
 #include <cstring>
 #include <string>
 
@@ -84,8 +87,45 @@ static bool g_reset_all = false;
 // RESET ALL's frame, in a folded section: its rows only reset, nothing drawn.
 static bool g_unseen = false;
 
+// The C F G column only in a group of rows (a section, or a window's rows above
+// its first) where one of them can be overridden (Andrés, 2026-12-17). Known
+// from the last frame's rows, so the column is the same on every row.
+struct BoxGroup
+{
+    int  frame = -1;
+    bool now = false;    // a row this frame could be overridden
+    bool last = false;   // ... last frame
+};
+static std::unordered_map<ImGuiID, BoxGroup> g_box_groups;
+static ImGuiID g_box_group = 0;
+static ImGuiID g_box_window = 0;
+static int g_box_frame = -1;
+
+static bool box_column(bool overridable)
+{
+    ImGuiID window = ImGui::GetCurrentWindow()->ID;
+    int frame = ImGui::GetFrameCount();
+    if (window != g_box_window || frame != g_box_frame)
+    {
+        g_box_window = window;
+        g_box_frame = frame;
+        g_box_group = window;   // the rows above the first section
+    }
+    BoxGroup* group = &g_box_groups[g_box_group];
+    if (group->frame != frame)
+    {
+        group->last = group->frame == frame - 1 && group->now;
+        group->now = false;
+        group->frame = frame;
+    }
+    group->now = group->now || overridable;
+    return group->last || overridable;
+}
+
 bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first)
 {
+    box_column(false);   // (the window's group, if the section comes first)
+    g_box_group = ImGui::GetID(id);
     bool open = false;
     if (detail == nullptr || detail[0] == '\0')
     {
@@ -142,6 +182,7 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
     RetroUiRow row = {};
     row.id = state->key;
     settings_ui_marker_boxes(context->strings, state, &row);
+    row.marker_column = box_column(state->overridable);
     if (label)
     {
         row.label = state->label;
@@ -382,9 +423,27 @@ static bool unseen_row(const SettingsUiContext* context, const char* key)
     return true;
 }
 
+bool settings_ui_box_cleared(SettingLayer* layer)
+{
+    static const SettingLayer LAYERS[3] = {SettingLayer::core, SettingLayer::folder, SettingLayer::game};
+    int box = retro_ui_row_box_clicked();
+    if (box < 0)
+    {
+        return false;
+    }
+    *layer = LAYERS[box];
+    return true;
+}
+
 // Hands a row's action out. True when the user changed something.
 static bool finish_row(const SettingsUiContext* context, const char* key, const SettingRowAction* action)
 {
+    SettingLayer cleared = SettingLayer::defaults;
+    if (context->edit != nullptr && settings_ui_box_cleared(&cleared))
+    {
+        settings_ui_edit_reset(context->edit, cleared, key);   // a C F G box clicked: off that layer
+        return true;
+    }
     if (context->edit == nullptr || action->edit == SettingRowEdit::none)
     {
         return false;

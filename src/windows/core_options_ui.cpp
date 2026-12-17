@@ -266,6 +266,12 @@ static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state
     row.end_button_hidden = !stored_here;
     row.end_button_help = piccolo_text(state->strings, Str::reset_help_override);
     retro_ui_row_begin(&row);
+    int box = retro_ui_row_box_clicked();
+    if (box >= 0)
+    {
+        action->clear = box;   // a C F G box: off that layer
+        action->key = option->key;
+    }
 
     uint32_t current = core_options_ui_current(ui, state, option);
     if (retro_ui_begin_choice("value", core_options_ui_value_label(option, current)))
@@ -697,6 +703,11 @@ void core_options_ui_apply(const CoreOptionsUi* ui, const CoreOptionsUiAction* a
     if (action->reset)
     {
         core_session_reset_option(session, ui->layer, action->key);
+    }
+    if (action->clear >= 0)
+    {
+        static const CoreOptionLayer LAYERS[3] = {CoreOptionLayer::core, CoreOptionLayer::directory, CoreOptionLayer::game};
+        core_session_reset_option(session, LAYERS[action->clear], action->key);
     }
 }
 

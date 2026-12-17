@@ -80,6 +80,12 @@ static void draw_param(ParamsWindow* window, const ParamsWindowState* state, siz
     char text[48];
     shader_params_text(param, value, text, sizeof(text));
     retro_ui_row_begin(&row);
+    int box = retro_ui_row_box_clicked();
+    if (box >= 0)
+    {
+        action->clear = box;   // a C F G box: off that layer
+        action->param = i;
+    }
     if (retro_ui_slider_steps("value", &value, param->minimum, param->maximum, param->step, text))
     {
         action->set = true;
@@ -149,14 +155,19 @@ void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, Re
 
 bool params_window_apply(const ParamsWindowAction* action, const ParamsWindowState* state, Settings* settings)
 {
-    if ((!action->set && !action->reset && !action->reset_all) || state->params == nullptr)
+    if ((!action->set && !action->reset && !action->reset_all && action->clear < 0) || state->params == nullptr)
     {
         return false;
     }
     for (size_t i = 0; i < state->params->size(); i++)
     {
         const ShaderParam* param = &(*state->params)[i];
-        if (action->reset_all || (action->reset && action->param == i))
+        if (action->clear >= 0 && action->param == i)
+        {
+            static const SettingLayer LAYERS[3] = {SettingLayer::core, SettingLayer::folder, SettingLayer::game};
+            shader_params_reset(settings, LAYERS[action->clear], *state->shader, param);
+        }
+        else if (action->reset_all || (action->reset && action->param == i))
         {
             shader_params_reset(settings, state->scope, *state->shader, param);
         }

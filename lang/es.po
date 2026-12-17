@@ -4770,8 +4770,8 @@ msgid "REWIND"
 msgstr "REBOBINAR"
 
 msgctxt "section_rewind"
-msgid "REWIND"
-msgstr "REBOBINAR"
+msgid "SAVE STATES"
+msgstr "SAVESTATES"
 
 msgctxt "setting_rewind"
 msgid "REWIND MODE"

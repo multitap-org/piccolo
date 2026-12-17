@@ -78,6 +78,7 @@ struct CoreOptionsUiAction
 {
     bool        set = false;      // `key` = `value` at the edited layer
     bool        reset = false;    // RESET: `key` leaves the edited layer
+    int         clear = -1;       // its C F G box clicked: `key` leaves that layer (0 core, 1 folder, 2 game)
     const char* key = nullptr;    // the running core's (LibretroOption)
     const char* value = nullptr;
 };

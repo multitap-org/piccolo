@@ -3,6 +3,7 @@
 // no window or GPU). Console (1920 x 1080), desktop, and a phone
 // both ways. And PARAMETERS, in the same frame.
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -534,6 +535,57 @@ static void test_scope_reset_all()
     settings_set_context(&g_settings, "", "", "");
 }
 
+// A click on a row's lit G box: its value off GAME, the other layers kept.
+static void test_box_click()
+{
+    g_screen = "C F G box";
+    settings_set_context(&g_settings, "Core", "Game", "Folder");
+    settings_set(&g_settings, SettingLayer::game, PICCOLO_VIDEO_FILTER, "nearest");
+    settings_set(&g_settings, SettingLayer::core, PICCOLO_VIDEO_FILTER, "nearest");
+    ImVec2 corner = {};
+    for (int i = 0; i < 6; i++)
+    {
+        SettingsUiEdit edit;
+        SettingsUiContext ui;
+        ui.settings = &g_settings;
+        ui.strings = &g_strings;
+        ui.scope = SettingLayer::global;
+        ui.edit = &edit;
+        ImGuiIO& io = ImGui::GetIO();
+        io.DeltaTime = 0.016f;
+        float text = 8.0f;   // set below, from the frame's font
+        if (i == 2)
+        {
+            io.AddMousePosEvent(corner.x, corner.y);
+        }
+        if (i == 3)
+        {
+            io.AddMouseButtonEvent(0, true);
+        }
+        if (i == 4)
+        {
+            io.AddMouseButtonEvent(0, false);
+        }
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(900.0f, 400.0f));
+        ImGui::Begin("box click");
+        text = ImGui::GetTextLineHeight();
+        float pixel = std::floor(text / 8.0f) > 1.0f ? std::floor(text / 8.0f) : 1.0f;
+        float box = ImGui::CalcTextSize("W").x + 2.0f * pixel;
+        ImVec2 at = ImGui::GetCursorScreenPos();
+        corner = ImVec2(at.x + 2.0f * (box + pixel) + box * 0.5f, at.y + ImGui::GetFrameHeight() * 0.5f);   // G
+        settings_ui_row(&ui, PICCOLO_VIDEO_FILTER, nullptr);
+        ImGui::End();
+        ImGui::Render();
+        settings_ui_apply_edit(&g_settings, &edit);
+    }
+    check(settings_get_layer(&g_settings, SettingLayer::game, PICCOLO_VIDEO_FILTER) == nullptr, "clicked: off GAME");
+    check(settings_get_layer(&g_settings, SettingLayer::core, PICCOLO_VIDEO_FILTER) != nullptr, "... CORE's kept");
+    settings_reset(&g_settings, SettingLayer::core, PICCOLO_VIDEO_FILTER);
+    settings_set_context(&g_settings, "", "", "");
+}
+
 static void test_folded_reset()
 {
     g_screen = "folded section";
@@ -637,6 +689,7 @@ int main()
     test_params("PARAMETERS, desktop", 1280.0f, 720.0f, 2, false, false);
     test_params("PARAMETERS, phone upright", 1080.0f, 2340.0f, 5, true, false);
     test_scope_reset_all();
+    test_box_click();
     if (g_failures == 0)
     {
         std::printf("image window arrows: all checks passed\n");

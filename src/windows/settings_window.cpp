@@ -152,14 +152,16 @@ static void draw_game_folders(const SettingsUiContext* ui, const SettingsWindowS
     }
 }
 
-// REWIND, folded at first. Its header is just REWIND (testing round 3); what
-// runs now is the note on REWIND's own line (Andrés, 2026-12-02).
+// SAVE STATES, folded at first (was REWIND): SAVE STATE ON EXIT, then REWIND;
+// what's built next for states and rewind goes here too (Andrés, 2026-12-17).
+// What runs now is the note on REWIND's own line (Andrés, 2026-12-02).
 static void draw_rewind(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
 {
     if (!settings_ui_section("rewind", piccolo_text(ui->strings, Str::section_rewind), nullptr, false))
     {
         return;
     }
+    settings_ui_row(ui, PICCOLO_SAVESTATE_ON_EXIT, nullptr);
     settings_ui_row_with_note(ui, PICCOLO_REWIND, state->notes.rewind_note, piccolo_text(ui->strings, Str::rewind_note_help));
     settings_ui_row(ui, PICCOLO_REWIND_LENGTH, nullptr);
     settings_ui_row(ui, PICCOLO_REWIND_SNAPSHOT_FREQUENCY, nullptr);
@@ -181,7 +183,6 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
     settings_ui_row(ui, PICCOLO_PAUSE_ON_FOCUS_LOSS, nullptr);
     settings_ui_row(ui, PICCOLO_PAUSE_ON_DISCONNECT, nullptr);
     settings_ui_row(ui, PICCOLO_SCREENSAVER_WHEN_PAUSED, nullptr);
-    settings_ui_row(ui, PICCOLO_SAVESTATE_ON_EXIT, nullptr);
     if (state->game_mode_supported)   // Linux only: nothing to turn on elsewhere
     {
         settings_ui_row_with_note(ui, PICCOLO_GAME_MODE, state->notes.game_mode, nullptr);
@@ -310,7 +311,30 @@ static void draw_latency_preset(const SettingsUiContext* ui, const SettingsWindo
     row.label = piccolo_text(ui->strings, Str::latency_preset);
     row.help = piccolo_text(ui->strings, Str::latency_preset_help);
     row.label_width = ui->label_width;
+    // Its C F G boxes: a layer's letter when it holds any of the three; a click
+    // clears the three there (Andrés, 2026-12-17).
+    static const char* const KEYS[3] = {PICCOLO_LATENCY_FRAMES_IN_FLIGHT, PICCOLO_LATENCY_WAIT_FOR_PRESENT,
+                                        PICCOLO_LATENCY_FRAME_DELAY};
+    static const SettingLayer LAYERS[3] = {SettingLayer::core, SettingLayer::folder, SettingLayer::game};
+    SettingRowState layers = {};
+    layers.overridable = true;
+    for (int l = 0; l < 3; l++)
+    {
+        for (int k = 0; k < 3; k++)
+        {
+            layers.layer_set[l] = layers.layer_set[l] || settings_get_layer(ui->settings, LAYERS[l], KEYS[k]) != nullptr;
+        }
+    }
+    settings_ui_marker_boxes(ui->strings, &layers, &row);
     retro_ui_row_begin(&row);
+    SettingLayer cleared = SettingLayer::defaults;
+    if (settings_ui_box_cleared(&cleared) && ui->edit != nullptr)
+    {
+        for (int k = 0; k < 3; k++)
+        {
+            settings_ui_edit_reset(ui->edit, cleared, KEYS[k]);
+        }
+    }
     if (retro_ui_begin_choice("preset", piccolo_text(ui->strings, piccolo_settings_latency_preset_name(current))))
     {
         for (uint32_t i = 0; i < PICCOLO_LATENCY_PRESET_COUNT; i++)

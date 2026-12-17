@@ -163,6 +163,8 @@ bool settings_ui_section(const char* id, const char* label, const char* detail, 
 bool settings_ui_unseen();
 // The C F G override boxes of a setting's row (its layers that hold a value), for
 // rows a window builds itself (PICTURE's PRESET, GEOMETRY, COLOR).
+// The layer whose box a click on the row just begun cleared (once); false: none.
+bool settings_ui_box_cleared(SettingLayer* layer);
 void settings_ui_marker_boxes(const Localization* strings, const SettingRowState* state, RetroUiRow* row);
 
 // The SCOPE row: GLOBAL / CORE / FOLDER / GAME, the ones there are now

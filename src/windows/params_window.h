@@ -47,6 +47,7 @@ struct ParamsWindowAction
     bool   set = false;     // `param` to `value`
     bool   reset = false;   // ... or back (off SCOPE: the wider one's applies)
     bool   reset_all = false;   // RESET ALL: every parameter back (off SCOPE)
+    int    clear = -1;          // `param`'s C F G box clicked: off that layer (0 core, 1 folder, 2 game)
     size_t param = 0;
     float  value = 0.0f;
 };

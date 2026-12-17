@@ -1695,7 +1695,7 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
     }
     quick_menu_apply_page(menu, action);
     const CoreConfigWindowAction* config = &action->config;
-    menu->config_used = menu->config_used || config->options.set || config->options.reset ||
+    menu->config_used = menu->config_used || config->options.set || config->options.reset || config->options.clear >= 0 ||
                         config->setting.count > 0 || !config->setting.resets.empty() || config->press != CoreConfigPress::none;
     if (menu->pick_latest && !menu->refresh)
     {

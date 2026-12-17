@@ -328,7 +328,8 @@ static void begin_contents(AdjustPanel* panel, const AdjustPanelState* state, Ad
     action->rows = g_visible;
 }
 
-static bool g_open = false;   // the window began visible
+static bool g_open = false;      // the window began visible
+static bool g_skipped = false;   // HIDE held: not begun at all this frame
 
 void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, RetroUiFont* pixel_font, int32_t scale,
                         AdjustPanelAction* action)
@@ -349,9 +350,23 @@ void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, Retro
     frame.no_help_bar = !state->has_help;
     place(state, &frame);
     panel->panel_left = frame.page_left;
-    // A little see-through over the game (Andrés, 2026-12-17); HIDE held: not seen at all.
-    // (Not 0: ImGui skips a window begun at 0, the held HIDE with it, and the hold ends.)
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, adjust_panel_hidden(panel) ? 0.001f : ADJUST_PANEL_ALPHA);
+    // HIDE held (Andrés, 2026-12-17): nothing of the panel drawn, not even what it
+    // paints in its own colors; it stays away until the press that held it ends
+    // (its button isn't there to stay held).
+    if (panel->original)
+    {
+        const ImGuiIO& io = ImGui::GetIO();
+        panel->original = io.MouseDown[0] || ImGui::IsKeyDown(ImGuiKey_Space) || ImGui::IsKeyDown(ImGuiKey_Enter) ||
+                          ImGui::IsKeyDown(ImGuiKey_KeypadEnter) || ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown);
+    }
+    g_skipped = adjust_panel_hidden(panel);
+    if (g_skipped)
+    {
+        g_open = false;
+        return;
+    }
+    // A little see-through over the game (Andrés, 2026-12-17).
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ADJUST_PANEL_ALPHA);
     g_open = retro_ui_window_begin(&frame, scale, &action->closed);
     if (g_open)
     {
@@ -361,6 +376,13 @@ void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, Retro
 
 void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state)
 {
+    if (g_skipped)
+    {
+        g_skipped = false;
+        panel->pad_reset = false;
+        panel->pad_reset_held = false;
+        return;
+    }
     if (g_open)
     {
         bool console = retro_ui_console();
