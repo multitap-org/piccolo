@@ -45,6 +45,7 @@ enum class DebugPreview
     pair_code_request,         // a device asking: its code and permissions
     pair_code_unsigned,        // the red UNSIGNED BUILD question (FILE TRANSFER ticked)
     pair_code_done,            // paired: permissions granted here and there
+    pair_code_done_piccoletto, // paired with a piccoletto: granted here only (it grants nothing back)
     about,                     // MISC > ABOUT (about_window.h)
     // REMOTE PLAY (guest_window.h).
     remote_network_off,        // networking off: ENABLE NETWORK

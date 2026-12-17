@@ -28,7 +28,8 @@
 //      internet, the other device's GENERATE PAIRING CODE); the boxes typed
 //      into; PAIR / CANCEL. A wrong code: WRONG CODE, the device shows a new one.
 //   3  PAIRED WITH <DEVICE>, PERMISSIONS GRANTED HERE (ticks), PERMISSIONS
-//      GRANTED ON <DEVICE> (what it gave us); DONE sends the ticks.
+//      GRANTED ON <DEVICE> (what it gave us; not for a piccoletto, which
+//      grants nothing back); DONE sends the ticks.
 //
 // GENERATE PAIRING CODE (a device comes to this one; the NetAccess):
 //   the code    our code in three boxes, PERMISSIONS (whoever types it gets
@@ -42,7 +43,8 @@
 //               opens the window on this mode by itself (in the game, a card
 //               first: below), the game paused.
 //   paired      PAIRED WITH <DEVICE>, PERMISSIONS GRANTED HERE, PERMISSIONS
-//               GRANTED ON <DEVICE> (WAITING FOR <DEVICE> until it says); CLOSE.
+//               GRANTED ON <DEVICE> (WAITING FOR <DEVICE> until it says; not
+//               for a piccoletto, which grants nothing back); CLOSE.
 //
 // Ticking FILE TRANSFER or SETTINGS for an unsigned build asks first, in a red
 // window (net_caps_ui.h). While a step of one mode is in progress the other

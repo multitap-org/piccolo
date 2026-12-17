@@ -232,9 +232,23 @@ static void draw_chips(const Localization* strings, NetAppKind kind, bool signed
     }
 }
 
-// PERMISSIONS GRANTED ON <NAME>: a list (or WAITING FOR <NAME> until it says).
-static void draw_granted_there(const Localization* strings, const char* name, NetCaps caps, bool known)
+// The device just paired grants us something back. A piccoletto offers
+// nothing and never sends `granted` (Andrés, 2026-12-17, bug 11): no
+// PERMISSIONS GRANTED ON <it> at all, in every flow. Between two piccolos (or
+// with a piccolino) it shows.
+static bool grants_back(NetAppKind kind)
 {
+    return kind != NetAppKind::piccoletto;
+}
+
+// PERMISSIONS GRANTED ON <NAME>: a list (or WAITING FOR <NAME> until it says).
+// Nothing for a device that grants nothing back.
+static void draw_granted_there(const Localization* strings, const char* name, NetAppKind kind, NetCaps caps, bool known)
+{
+    if (!grants_back(kind))
+    {
+        return;
+    }
     draw_prefixed(piccolo_text(strings, Str::pair_granted_on), name);
     if (!known)
     {
@@ -377,7 +391,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
             std::memcpy(window->ask.key, attempt->host_key, NET_KEY_SIZE);
         }
     }
-    draw_granted_there(strings, attempt->host.name, attempt->caps, true);
+    draw_granted_there(strings, attempt->host.name, attempt->host.kind, attempt->caps, true);
     add_button(buttons, "done", piccolo_text(strings, Str::pair_done_button), PairWindowPress::done, true, nullptr);
 }
 
@@ -446,12 +460,15 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
     if (offer->done)
     {
         draw_prefixed(piccolo_text(strings, Str::pair_done), pairing->done_name.c_str());
-        draw_chips(strings, offer->done_info.kind, true);
+        // Its build proof as the NetAccess checked it (PAIR A DEVICE's PAIRED
+        // shows the same chip: one device, one answer).
+        draw_chips(strings, offer->done_info.kind, offer->done_signed);
         draw_heading(piccolo_text(strings, Str::pair_granted_here));
         char list[256];
         net_caps_ui_list(strings, offer->done_here, list, sizeof(list));
         retro_ui_text_fit(list, retro_ui_width_left());
-        draw_granted_there(strings, pairing->done_name.c_str(), offer->done_there, offer->done_there_known);
+        draw_granted_there(strings, pairing->done_name.c_str(), offer->done_info.kind, offer->done_there,
+                           offer->done_there_known);
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
     }
