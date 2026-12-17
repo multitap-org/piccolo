@@ -256,6 +256,7 @@ struct QuickMenu
     bool          preset_focused = false;   // the focus was on PRESET at the last draw
     bool          config_used = false;   // something was changed: saved when it closes
     float         holds[static_cast<uint32_t>(QuickMenuHold::count)] = {};   // the window's holds, 0..1 at the last draw
+    float         tile_hold = 0.0f;   // the window's picked slot held, 0..1 at the last draw (-1: it saved, until let go)
     char          texts[QUICK_MENU_TEXTS][QUICK_MENU_TEXT_MAX] = {};
     uint32_t      text_count = 0;
 
