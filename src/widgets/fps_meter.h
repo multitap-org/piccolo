@@ -60,6 +60,7 @@ void fps_meter_reset(FpsMeter* meter);
 // screen's rate with no core).
 void fps_meter_format(const FpsMeter* meter, FpsMeterLevel level, double target_fps, char* out, uint32_t out_size);
 
-// Draws the chip in `corner` of a `display_width` x `display_height` screen.
+// Draws the chip in `corner` of a `display_width` x `display_height` screen;
+// `top`: the height taken at the top (the menu bar), the top corners go under it.
 void fps_meter_draw(const FpsMeter* meter, FpsMeterLevel level, FpsMeterCorner corner, double target_fps,
-                    RetroUiFont* pixel_font, int32_t scale, float display_width, float display_height);
+                    RetroUiFont* pixel_font, int32_t scale, float display_width, float display_height, float top);

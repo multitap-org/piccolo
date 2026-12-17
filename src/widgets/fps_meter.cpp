@@ -71,7 +71,7 @@ void fps_meter_format(const FpsMeter* meter, FpsMeterLevel level, double target_
 }
 
 void fps_meter_draw(const FpsMeter* meter, FpsMeterLevel level, FpsMeterCorner corner, double target_fps,
-                    RetroUiFont* pixel_font, int32_t scale, float display_width, float display_height)
+                    RetroUiFont* pixel_font, int32_t scale, float display_width, float display_height, float top)
 {
     char text[96];
     fps_meter_format(meter, level, target_fps, text, sizeof(text));
@@ -82,8 +82,9 @@ void fps_meter_draw(const FpsMeter* meter, FpsMeterLevel level, FpsMeterCorner c
     bool left = corner == FpsMeterCorner::top_left || corner == FpsMeterCorner::bottom_left;
     bool bottom = corner == FpsMeterCorner::bottom_left || corner == FpsMeterCorner::bottom_right;
     float x = left ? MARGIN * block : display_width - MARGIN * block - w;
-    // (Bottom corners: above the button guide's line.)
-    float y = bottom ? display_height - retro_ui_bottom_reserved() - (MARGIN + CHIP) * block : MARGIN * block;
+    // (Bottom corners: above the button guide's line. Top corners: under the
+    // menu bar when it shows.)
+    float y = bottom ? display_height - retro_ui_bottom_reserved() - (MARGIN + CHIP) * block : top + MARGIN * block;
     retro_ui_layer_rect(x, y, w, CHIP * block, retro_ui_color_set_alpha(palette->panel_dark, CARD_ALPHA));
     retro_ui_layer_text(x + CHIP_PAD * block, y + 2.0f * block, text, retro_ui_color_set_alpha(palette->section, 0xFF000000u));
     retro_ui_end_layer();

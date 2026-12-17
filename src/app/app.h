@@ -57,6 +57,7 @@ struct App
     bool     testing = false;            // --testing: the testing aids are on (F12: the next theme)
     uint64_t startup_began_ns = 0;       // app_startup's start, for the log's "Start: first frame"
     bool     first_frame_logged = false;
+    uint64_t idle_loop_end_ns = 0;     // the end of the last loop that ran no core frame (main.cpp: idle_pace)
     PiccoloWindow window = {};   // Display settings applied to the window
     bool window_focused     = true;
     RetroUiFont* pixel_font = nullptr;   // piccolo's pixel font, as the GUI toolkit holds it (ui_toolkit_start)

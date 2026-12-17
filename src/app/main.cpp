@@ -131,6 +131,34 @@ static void app_save_on_leave(void* data, bool unloading)
 // False when piccolo should end (QUIT, or a fatal rendering error). Called
 // by app_loop_run: a plain loop on desktop, the browser's animation frames
 // in the web build (app_loop.h).
+// A loop with no game frame to make (no game, paused, minimized) never runs
+// faster than the display. Vsync's present should already hold it there, but
+// a driver whose present doesn't wait (seen on Windows: the start screen at
+// 2000 FPS and coil whine, Andrés 2026-12-16) would spin the GPU. A game's
+// own frames are paced by its timing (vsync or EXACT), untouched here.
+static void idle_pace(App* app, bool idle)
+{
+    uint64_t now = SDL_GetTicksNS();
+    bool paused_or_none = !game_running(app) || app->session.paused ||
+                          (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_MINIMIZED) != 0;
+    if (!idle || !paused_or_none)
+    {
+        app->idle_loop_end_ns = 0;
+        return;
+    }
+    double hz = app_shell_display_refresh_hz(&app->shell);
+    hz = hz >= 24.0 && hz <= 500.0 ? hz : 60.0;
+    // A tenth short of the refresh: when vsync does hold the loop, this never
+    // sleeps, so it can't push a present past its refresh.
+    uint64_t period = static_cast<uint64_t>(0.9e9 / hz);
+    if (app->idle_loop_end_ns != 0 && now < app->idle_loop_end_ns + period)
+    {
+        SDL_DelayNS(app->idle_loop_end_ns + period - now);
+        now = SDL_GetTicksNS();
+    }
+    app->idle_loop_end_ns = now;
+}
+
 static bool app_frame(App* app)
 {
     uint64_t loop_start_ns = SDL_GetTicksNS();   // SHOW FPS: the loop's own work
@@ -385,6 +413,7 @@ static bool app_frame(App* app)
         if (app_loop_can_wait())
         {
             frame_delay(app);
+            idle_pace(app, ran != CoreSessionFrame::ran);
         }
     }
     if (app_loop_can_wait())

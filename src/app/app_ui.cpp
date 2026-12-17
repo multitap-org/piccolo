@@ -787,7 +787,10 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         view->preview.image.controls_available = true;
     }
     uint32_t statistics = piccolo_settings_statistics(&app->settings);
-    view->fps_shown = app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF;
+    // Only over a game (Andrés, 2026-12-16): the start screen and the menus
+    // without one have no frame rate worth showing. Link consoles run beside
+    // console 1's game, so this covers them.
+    view->fps_shown = game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF);
     if (view->fps_shown)
     {
         view->fps_level = statistics == PICCOLO_STATISTICS_FPS ? FpsMeterLevel::fps : FpsMeterLevel::detailed;
@@ -795,7 +798,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
                                                  FpsMeterCorner::bottom_left, FpsMeterCorner::bottom_right};
         view->fps_corner = CORNERS[piccolo_settings_statistics_position(&app->settings)];
         view->fps_meter = &app->picture.fps_meter;
-        view->fps_target = game_running(app) ? app->session.host->av_info.timing.fps : 0.0;
+        view->fps_target = app->session.host->av_info.timing.fps;
     }
     view->cursor_shown = ui_is_up(app);
 }

@@ -301,7 +301,8 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     if (view->fps_shown)
     {
         fps_meter_draw(view->fps_meter, view->fps_level, view->fps_corner, view->fps_target, pixel_font, scale,
-                       view->screen_width, view->screen_height);
+                       view->screen_width, view->screen_height,
+                       view->menu_shown ? retro_ui_menu_bar_height(scale) : 0.0f);
     }
     draw_button_guide(view, windows, pixel_font, scale);
     retro_ui_raise_popups();   // the temporary popups over the guide; full widgets stay under it
