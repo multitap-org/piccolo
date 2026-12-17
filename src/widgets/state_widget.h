@@ -11,6 +11,7 @@
 //   [ >]   PLAY: the game plays on after the DVR's FORK FROM HERE (2.5 s),
 //          or after the player's pause is lifted (1 s; testing round 3)
 //   [>>]   FAST FORWARD
+//   [pad START o]  TEST: trying a remap; its key held goes back to the remapper
 //
 // REC comes later, with gameplay recording (Andrés: not the rewind history,
 // which records whenever REWIND is on).
@@ -30,6 +31,7 @@ enum class StateIcon
     play,
     fast_forward,
     no_input,
+    test,          // a pad and its key held: trying a remap (the remapper's TEST)
     count,
 };
 
@@ -44,6 +46,7 @@ struct StateFacts
     bool     fast_forwarding = false;
     uint64_t played_from_ms = 0;       // the DVR's last FORK FROM HERE (0 = none)
     uint64_t resumed_ms = 0;           // the player's pause last lifted (0 = never)
+    const char* test_key = nullptr;    // the remapper's TEST: the key held to go back (nullptr = not testing)
 };
 
 struct StateWidget

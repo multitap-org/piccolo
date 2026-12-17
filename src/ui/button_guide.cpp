@@ -305,6 +305,10 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         break;
     }
+    if (facts->test)
+    {
+        add_key(items, &count, names->remap, ButtonGuideWord::test, true);
+    }
     // Each key's face button, by which name it is.
     for (uint32_t i = 0; i < count; i++)
     {

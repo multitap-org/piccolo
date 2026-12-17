@@ -32,6 +32,12 @@ void state_widget_add_hud(const StateWidget* widget, const StateFacts* facts, Hu
     {
         hud_view_add_icon(stack, HudIcon::fast_forward, "");
     }
+    if (shown(widget, StateIcon::test, facts->test_key != nullptr))
+    {
+        char label[16] = {};
+        std::snprintf(label, sizeof(label), "%s\xEE\x80\x8C", facts->test_key != nullptr ? facts->test_key : "START");   // + the hold ring
+        hud_view_add_icon(stack, HudIcon::gamepad, label);
+    }
     if (shown(widget, StateIcon::no_input, facts->no_input_ms > 0))
     {
         uint64_t left = facts->no_input_ms > 0 ? facts->no_input_ms : 10000;   // (the debug window's: any number)

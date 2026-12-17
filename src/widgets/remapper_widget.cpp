@@ -533,6 +533,8 @@ static const Str ITEM_HELP[static_cast<uint32_t>(RemapperItem::count)] = {
     Str::remapper_remap_all_help, Str::remapper_edit_mapping_help, Str::remapper_combo_creator_help,
     Str::remapper_macro_creator_help};
 
+static void test_button(const Screen* s, const RemapperWidgetState* state, float right, RemapperWidgetAction* action);
+
 static void draw_menu(Remapper* remapper, const Screen* s, const RemapperWidgetState* state, bool appeared,
                       RemapperWidgetAction* action)
 {
@@ -546,12 +548,19 @@ static void draw_menu(Remapper* remapper, const Screen* s, const RemapperWidgetS
     float label_w = text_width(s, piccolo_text(strings, Str::quick_menu_device)) + 6.0f;
     float scope_w = text_width(s, piccolo_text(strings, Str::remapper_scope)) + 6.0f;
     label_w = label_w > scope_w ? label_w : scope_w;
+    float controller_w = text_width(s, piccolo_text(strings, Str::remapper_controller)) + 6.0f;
+    label_w = label_w > controller_w ? label_w : controller_w;
     label_w = label_w > LABEL ? label_w : LABEL;
     const char* core = piccolo_text(strings, Str::remapper_scope_core);
     const char* game = piccolo_text(strings, Str::remapper_scope_game);
     // (The rows reach further left than the buttons: room for the values.)
     float sel_x = s->split ? x - 40.0f : x;
     float sel_w = s->split ? w + 40.0f : w;
+    // CONTROLLER: the one mapped, another if it was opened for the wrong one (Andrés, 2026-12-17).
+    action->controller_step = selector_row(s, "controller", piccolo_text(strings, Str::remapper_controller), label_w, sel_x, y,
+                                           sel_w, state->controller, state->other_controllers,
+                                           piccolo_text(strings, Str::remap_controller_help));
+    y += SELECTOR + 4.0f;
     int32_t step = selector_row(s, "scope", piccolo_text(strings, Str::remapper_scope), label_w, sel_x, y, sel_w,
                                 state->game_scope ? game : core, state->has_game, piccolo_text(strings, Str::remap_scope_help));
     remap_boxes(s, state, sel_x - 6.0f, y);
@@ -617,6 +626,20 @@ static void draw_menu(Remapper* remapper, const Screen* s, const RemapperWidgetS
         {
             action->close = true;
         }
+        test_button(s, state, s->width - SIDE - small_width(s, close), action);
+    }
+}
+
+// TEST, left of CLOSE / BACK (ending at `right`): to the game to try the
+// remap; back with REMAP held (Andrés, 2026-12-17).
+static void test_button(const Screen* s, const RemapperWidgetState* state, float right, RemapperWidgetAction* action)
+{
+    float bw = 0.0f;
+    const char* test = piccolo_text(state->strings, Str::remapper_test);
+    float x = right - 4.0f - small_width(s, test);
+    if (small_button(s, "##test", x, (TITLE - SMALL) * 0.5f, test, true, &bw, nullptr).tapped)
+    {
+        action->test = true;
     }
 }
 
@@ -1976,6 +1999,7 @@ void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, 
         {
             action->back = true;
         }
+        test_button(&s, state, s.width - SIDE - small_width(&s, back), action);
     }
     touch_ui_end_screen();
     retro_ui_pop_theme();

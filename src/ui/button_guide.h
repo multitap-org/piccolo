@@ -150,6 +150,7 @@ enum class ButtonGuideWord
     drop,                // ...ACCEPT drops the one carried
     start_console,       // ...ACCEPT on a console card: START
     stop_console,        // ...ACCEPT held on a console card: STOP
+    test,                // the remapper: REMAP held goes to the game to try it (and back)
 };
 
 // What back and the page buttons do there (window, quick_menu).
@@ -167,6 +168,7 @@ struct ButtonGuideFacts
     ButtonGuideWord alternate_word = ButtonGuideWord::ok;
     bool over = false;      // QUICK MENU over something: it closes to that, not to the game
     bool remap = false;     // ports: holding REMAP opens the remapper's wizard (a game runs)
+    bool test = false;      // the remapper (not while it listens): REMAP held is TEST (Andrés, 2026-12-17)
     bool link = false;      // ports: ALTERNATE held is LINK (a pick on a port)
     bool adds = false;      // ...SPLIT instead (the keyboard drives, or the pick is the keyboard)
     bool linked = false;    // ...that pick has copies: a tap of ALTERNATE is CYCLE LINKED PORT

@@ -265,6 +265,22 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
 // The remapper widget: the controller and the core's device on the port
 // (their names and drawings), who drives the menus, SCOPE and CORE DEVICE,
 // REMAP ALL's answers, and CONTROLS' state for EDIT MAPPING and the creators.
+// The remapper's CONTROLLER choices: the controllers connected that have
+// buttons (no mouse, none ignored) (Andrés, 2026-12-17).
+static std::vector<uint32_t> remappable_controllers(const InputSystem* input)
+{
+    std::vector<uint32_t> list;
+    for (uint32_t c = 0; c < input->controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[c].device_id);
+        if (device != nullptr && device->connected && device->kind != InputDeviceKind::mouse && !input_devices_ignored(device))
+        {
+            list.push_back(c);
+        }
+    }
+    return list;
+}
+
 static void remapper_view(App* app, UiView* view)
 {
     RemapperWidgetState* state = &view->remapper;
@@ -282,6 +298,7 @@ static void remapper_view(App* app, UiView* view)
     uint32_t port = remapper->port;
     std::string id = input_controller_profile_id(input, controller);
     std::snprintf(state->controller, sizeof(state->controller), "%s", input_controller_label(input, controller).c_str());
+    state->other_controllers = remappable_controllers(input).size() >= 2;
     const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
     state->physical = input_window_layout(input, &app->files.layouts, device);
     state->physical_pad = device != nullptr && device->kind == InputDeviceKind::gamepad;
@@ -446,6 +463,33 @@ static void remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_
     if (action->back)
     {
         ui_top_page_up(app);   // as the pad's CANCEL: EDIT MAPPING / a creator back to the menu (or the list)
+    }
+    if (action->controller_step != 0)
+    {
+        // CONTROLLER: the next one, on its own port (else this one's), where it was.
+        std::vector<uint32_t> list = remappable_controllers(&app->input);
+        size_t at = 0;
+        for (size_t i = 0; i < list.size(); i++)
+        {
+            at = list[i] == remapper->controller ? i : at;
+        }
+        if (list.size() >= 2)
+        {
+            size_t next = action->controller_step > 0 ? (at + 1) % list.size() : (at + list.size() - 1) % list.size();
+            uint32_t controller = list[next];
+            int32_t port = ports_widget_port_of(&app->input_state.ports_widget, &app->input, controller);
+            uint32_t on = port != INPUT_NO_PORT ? static_cast<uint32_t>(port) : remapper->port;
+            remapper_close(remapper, &app->input);
+            app_open_remapper(app, on, controller, false);
+        }
+        return;
+    }
+    if (action->test)
+    {
+        // TEST: to the game to try it; REMAP held there comes back (Andrés, 2026-12-17).
+        app->input_state.remap_trip = true;
+        app_enter_game(app);
+        return;
     }
     if (action->close)
     {

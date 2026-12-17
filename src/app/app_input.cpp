@@ -151,8 +151,15 @@ static void remap_trip(App* app, bool remapper_top)
             continue;
         }
         bool keyboard = device->kind == InputDeviceKind::keyboard;
-        bool may = remapper_top ? input_controller_drives_ui(&app->input, c) : (keyboard && !ui_up);
+        // In the game: the keyboard (F9), a pad driving the UI or the one being
+        // remapped (its START: the game gets it too, fine; Andrés, 2026-12-17).
+        bool may = remapper_top ? input_controller_drives_ui(&app->input, c)
+                                : (!ui_up && (keyboard || input_controller_drives_ui(&app->input, c) || c == remapper->controller));
         held = held || (may && input_controller_action_held(&app->input, c, InputAction::hotkey_remap));
+    }
+    if (remapper_top)
+    {
+        app->input_state.remap_trip = false;   // (back in it, however)
     }
     if (remapper_top && !listening)
     {
@@ -163,7 +170,7 @@ static void remap_trip(App* app, bool remapper_top)
         }
         return;
     }
-    if (!ui_up && app->input_state.remap_trip && game_running(app) && !game_has_keyboard(app))
+    if (!ui_up && app->input_state.remap_trip && game_running(app))
     {
         if (input_hold_update(hold, held, now, INPUT_LONG_PRESS_MS))
         {
@@ -1063,6 +1070,10 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     }
     // PORT MANAGER: REMAP's button (START) held, its own ring (not BACK's).
     state->remap_held = 0.0f;
+    // TEST: REMAP held, to the game and back (not while the remapper listens).
+    state->facts.test = top == UiLayer::remapper && remapper->page != RemapperPage::wizard &&
+                        !app->input_state.remapper_capture.active &&
+                        app->input_state.remapper_recorder.state == MacroRecording::off;
     state->link_held = 0.0f;
     state->gui_held = 0.0f;
     if (top == UiLayer::ports)

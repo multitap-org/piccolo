@@ -21,7 +21,7 @@
 
 // The state icons the window can force on (StateIcon order: pause, rewind,
 // play, fast forward).
-constexpr uint32_t DEBUG_WINDOW_ICON_COUNT = 5;
+constexpr uint32_t DEBUG_WINDOW_ICON_COUNT = 6;
 
 // The windows the debug window shows as previews (debug_preview.h), one at a
 // time: drawn by their own draw functions with fake state, what's pressed in

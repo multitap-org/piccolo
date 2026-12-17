@@ -2,6 +2,7 @@
 // delay, and what is drawn behind the windows (background, HUD, snow).
 
 #include "app_picture.h"
+#include "input_window.h"
 
 #include "app.h"
 
@@ -499,6 +500,14 @@ void hud_fill(App* app, UiView* view)
     facts.fast_forwarding = game_running(app) && core_session_fast_forwarding(&app->session);
     facts.played_from_ms = app->game.played_from_ms;
     facts.resumed_ms = app->game.resumed_ms;
+    // TEST: trying a remap; its key held (the ring) goes back (Andrés, 2026-12-17).
+    char test_key[12] = {};
+    if (app->input_state.remap_trip && game_running(app) && ui_top(&app->ui) == UiLayer::none)
+    {
+        input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, app->input_state.remapper.controller,
+                                  InputAction::hotkey_remap, test_key, sizeof(test_key));
+        facts.test_key = test_key[0] != '\0' ? test_key : "START";
+    }
     state_widget_add_hud(&app->picture.state_icons, &facts, &app->picture.hud, now_ms);
     dvr_widget_add_hud(&app->game.dvr, &app->picture.hud, now_ms);
     state_widget_add_measure_card(&app->strings, measure_left, REWIND_MEASURE_MS, &app->picture.hud);

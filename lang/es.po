@@ -3022,6 +3022,14 @@ msgctxt "remap_scope_help"
 msgid "WHOSE REMAP THIS IS: THE CORE'S (EVERY GAME OF IT) OR THIS GAME'S OWN. THIS GAME STARTS AS A COPY OF THE CORE'S; BACK TO THIS CORE DROPS IT."
 msgstr "DE QUIÉN ES ESTE REMAPEO: DEL CORE (TODOS SUS JUEGOS) O PROPIO DE ESTE JUEGO. ESTE JUEGO EMPIEZA COMO COPIA DEL DEL CORE; VOLVER A ESTE CORE LO DESCARTA."
 
+msgctxt "remap_controller_help"
+msgid "THE CONTROLLER IN YOUR HANDS WHOSE BUTTONS ARE MAPPED: ANOTHER ONE IF YOU OPENED THE WRONG ONE."
+msgstr "EL CONTROL EN TUS MANOS CUYOS BOTONES SE MAPEAN: OTRO SI ABRISTE EL QUE NO ERA."
+
+msgctxt "remapper_controller"
+msgid "CONTROLLER"
+msgstr "CONTROL"
+
 msgctxt "remap_device_help"
 msgid "THE DEVICE THE CORE SEES ON THIS PORT (QUICK MENU > CONTROLLERS): ITS BUTTONS ARE THE ONES MAPPED."
 msgstr "EL DISPOSITIVO QUE EL CORE VE EN ESTE PUERTO (MENÚ RÁPIDO > CONTROLES): SUS BOTONES SON LOS QUE SE MAPEAN."
@@ -5174,6 +5182,10 @@ msgctxt "guide_restart"
 msgid "RESTART"
 msgstr "REINICIAR"
 
+msgctxt "guide_test"
+msgid "TEST"
+msgstr "PROBAR"
+
 msgctxt "guide_reset_all"
 msgid "RESET ALL"
 msgstr "RESTABLECER TODO"
@@ -5268,6 +5280,14 @@ msgstr "SIN CAMBIO"
 msgctxt "remap_wizard_back"
 msgid "BACK"
 msgstr "ATRÁS"
+
+msgctxt "remapper_test"
+msgid "TEST"
+msgstr "PROBAR"
+
+msgctxt "remapper_test_chip"
+msgid "TEST %s"
+msgstr "PROBAR %s"
 
 msgctxt "remap_wizard_close"
 msgid "CLOSE"
