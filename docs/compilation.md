@@ -68,7 +68,7 @@ the packages.
 
 ```sh
 sudo apt-get install --no-install-recommends git build-essential pkg-config cmake ninja-build \
-    libvulkan-dev libssl-dev \
+    libvulkan-dev libssl-dev libcurl4-openssl-dev \
     libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
     libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev \
     libegl-dev libgl-dev libgles-dev libdrm-dev libgbm-dev \
@@ -82,6 +82,7 @@ sudo apt-get install --no-install-recommends git build-essential pkg-config cmak
 | `build-essential`, `cmake`, `ninja-build`, `pkg-config` | the build (CMake 3.25 or newer) |
 | `libvulkan-dev` | the Vulkan headers and loader to link against |
 | `libssl-dev`   | TLS / DTLS for WebRTC (`deps/libdatachannel`) |
+| `libcurl4-openssl-dev` | HTTPS for the core downloader; without it the configure stops (or pass `-DMULTITAP_CORE_UPDATER=OFF`) |
 | `libx11-dev` ... `libibus-1.0-dev` | SDL's X11, Wayland, OpenGL, audio and input backends |
 | `cargo`        | only for `librashader.so` (shader presets, step 5); optional |
 

@@ -53,7 +53,7 @@ if [ "$install_deps" = 1 ]; then
         exit 1
     fi
     packages="git build-essential pkg-config cmake ninja-build
-        libvulkan-dev libssl-dev
+        libvulkan-dev libssl-dev libcurl4-openssl-dev
         libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev
         libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev
         libegl-dev libgl-dev libgles-dev libdrm-dev libgbm-dev
