@@ -164,7 +164,7 @@ static void draw_rewind(const SettingsUiContext* ui, const SettingsWindowState* 
     settings_ui_row(ui, PICCOLO_REWIND_LENGTH, nullptr);
     settings_ui_row(ui, PICCOLO_REWIND_SNAPSHOT_FREQUENCY, nullptr);
     settings_ui_row_with_note(ui, PICCOLO_REWIND_MEMORY, state->notes.rewind_memory, nullptr);   // what AUTO is
-    if (state->notes.rewind_can_measure)
+    if (state->notes.rewind_can_measure && !settings_ui_unseen())
     {
         if (retro_ui_button(piccolo_text(ui->strings, Str::rewind_measure_again)))
         {
@@ -219,8 +219,11 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
                 action->choose_folder = keys[i];
             }
         }
-        draw_game_folders(ui, state, action);
-        retro_ui_dim_text(piccolo_text(ui->strings, Str::folders_next_game), nullptr);
+        if (!settings_ui_unseen())   // global only, no RESET: nothing for RESET ALL
+        {
+            draw_game_folders(ui, state, action);
+            retro_ui_dim_text(piccolo_text(ui->strings, Str::folders_next_game), nullptr);
+        }
     }
     // LOGGING (Andrés, 2026-12-16): closed until opened, at the end.
     if (settings_ui_section("logging", piccolo_text(ui->strings, Str::section_logging), nullptr, false))
@@ -289,7 +292,10 @@ static void draw_display(const SettingsUiContext* ui, const SettingsWindowState*
     {
         settings_ui_row(ui, PICCOLO_WINDOW_SCALE, nullptr);
     }
-    retro_ui_dim_text(state->notes.window_size, nullptr);
+    if (!settings_ui_unseen())
+    {
+        retro_ui_dim_text(state->notes.window_size, nullptr);
+    }
     settings_ui_row(ui, PICCOLO_WINDOW_REMEMBER, nullptr);
 }
 
@@ -332,15 +338,22 @@ static void draw_sync(const SettingsUiContext* ui, const SettingsWindowState* st
     {
         return;
     }
+    bool seen = !settings_ui_unseen();   // RESET ALL in it folded: its rows only
     if (PICCOLO_BROWSER)
     {
         // The browser paces presents itself and never waits: frames in
         // flight, waiting for present and frame delay mean nothing there.
         settings_ui_row(ui, PICCOLO_LATENCY_RUN_AHEAD, nullptr);
-        retro_ui_dim_text(state->notes.run_ahead, nullptr);
+        if (seen)
+        {
+            retro_ui_dim_text(state->notes.run_ahead, nullptr);
+        }
         return;
     }
-    draw_latency_preset(ui, state, action);
+    if (seen)
+    {
+        draw_latency_preset(ui, state, action);
+    }
     settings_ui_row(ui, PICCOLO_LATENCY_FRAMES_IN_FLIGHT, nullptr);
     settings_ui_row(ui, PICCOLO_LATENCY_WAIT_FOR_PRESENT, nullptr);
 
@@ -353,13 +366,13 @@ static void draw_sync(const SettingsUiContext* ui, const SettingsWindowState* st
     retro_ui_begin_disabled(is_automatic);
     settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY, nullptr);
     retro_ui_end_disabled();
-    if (!usable)
+    if (!usable && seen)
     {
         retro_ui_disabled_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_needs_wait));
     }
     settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY_AUTO, nullptr);
     retro_ui_end_disabled();
-    if (usable && is_automatic)
+    if (usable && is_automatic && seen)
     {
         retro_ui_dim_text(state->notes.frame_delay, nullptr);
         if (state->notes.frame_delay_found)
@@ -371,9 +384,15 @@ static void draw_sync(const SettingsUiContext* ui, const SettingsWindowState* st
             retro_ui_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_search_again_help));
         }
     }
-    retro_ui_dim_text(state->notes.present_wait, nullptr);
+    if (seen)
+    {
+        retro_ui_dim_text(state->notes.present_wait, nullptr);
+    }
     settings_ui_row(ui, PICCOLO_LATENCY_RUN_AHEAD, nullptr);
-    retro_ui_dim_text(state->notes.run_ahead, nullptr);
+    if (seen)
+    {
+        retro_ui_dim_text(state->notes.run_ahead, nullptr);
+    }
 }
 
 // --- Drawing: SOUND ---------------------------------------------------------

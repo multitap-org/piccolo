@@ -152,8 +152,13 @@ float settings_ui_label_width_of(const Settings* settings, const Localization* s
 // that the toolkit keeps what the user chose, while piccolo runs. The id
 // stays while the label changes (the language, the detail).
 // RESET ALL reaches a folded section too: on its frame a closed section returns
-// true, and its rows reset without being drawn (up to the next section).
+// true, and its rows reset without being drawn (up to the next section). What
+// else the section holds (notes, buttons, rows of its own) is skipped while
+// settings_ui_unseen() says so.
 bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first);
+
+// True inside a folded section on RESET ALL's frame: only its rows' resets run, nothing is drawn.
+bool settings_ui_unseen();
 
 // The SCOPE row: GLOBAL / CORE / FOLDER / GAME, the ones there are now
 // (settings_view_scope_exists_now); in the QUICK MENU (`quick_menu`) no GLOBAL

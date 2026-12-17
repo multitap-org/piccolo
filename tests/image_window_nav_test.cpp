@@ -490,7 +490,14 @@ static void test_folded_reset()
         bool open = settings_ui_section("folded", "FOLDED", nullptr, false);
         if (open)
         {
+            float before = ImGui::GetCursorPosY();
+            uint32_t vertices = static_cast<uint32_t>(ImGui::GetWindowDrawList()->VtxBuffer.Size);
             settings_ui_row(&ui, PICCOLO_VIDEO_CROP_TOP, nullptr);
+            bool pressed = !settings_ui_unseen() && ImGui::Button("MEASURE");   // a section's own button, as REWIND's
+            check(ImGui::GetCursorPosY() == before &&
+                      static_cast<uint32_t>(ImGui::GetWindowDrawList()->VtxBuffer.Size) == vertices,
+                  "... nothing in it drawn or laid out");
+            check(!pressed, "... no button in it");
         }
         check(open == held, held ? "RESET ALL: the folded section's rows run" : "folded: nothing in it");
         ImGui::End();

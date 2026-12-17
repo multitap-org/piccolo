@@ -340,6 +340,11 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
 // action handed to the window (context->edit), which applies it after
 // drawing with settings_ui_apply_edit.
 
+bool settings_ui_unseen()
+{
+    return g_unseen;
+}
+
 void settings_ui_set_reset(bool tap, bool held)
 {
     g_reset_row = tap;
