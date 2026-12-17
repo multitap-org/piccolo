@@ -191,7 +191,7 @@ reset_all_help_override = HELD: EVERY SETTING OF THIS TAB OFF THIS SCOPE, FOLDED
 global_only_help = GLOBAL ONLY: SWITCH THE SCOPE TO GLOBAL TO CHANGE IT
 section_folders = FOLDERS
 folders_next_game = FOLDER CHANGES APPLY TO THE NEXT GAME
-image_settings_button = IMAGE SETTINGS...
+image_settings_button = PICTURE SETTINGS...
 image_settings_button_help = BEST WITH A GAME RUNNING: IT SHOWS THE PICTURE
 crop_summary = CROP (TOP, BOTTOM, LEFT, RIGHT)
 section_window = WINDOW
@@ -425,7 +425,7 @@ quick_menu_params = PARAMETERS
 quick_menu_params_help = THE SHADER'S OWN CONTROLS.
 quick_menu_params_none = THIS SHADER HAS NO CONTROLS OF ITS OWN.
 quick_menu_picture_settings = Settings
-quick_menu_picture_settings_help = Filter, scaling and the advanced image settings.
+quick_menu_picture_settings_help = Filter, scaling and the advanced picture settings.
 quick_menu_advanced = Advanced
 quick_menu_shaders = Shaders
 quick_menu_shaders_help = The shader preset and its parameters.
@@ -439,8 +439,8 @@ quick_menu_color_help = piccolo's color controls. Some shaders have their own: d
 quick_menu_image_settings_help = BRIGHTNESS, COLORS AND THE CROP, OVER THE GAME.
 status_no_core_for_file = NO CORE FOUND FOR THIS FILE TYPE
 
-# IMAGE SETTINGS window
-image_title = IMAGE SETTINGS
+# PICTURE SETTINGS window (was IMAGE SETTINGS; Andrés, 2026-12-17)
+image_title = PICTURE SETTINGS
 image_original = HIDE
 image_hold_original_help = While it is held, the panel hides and the game fills the screen, the original still on the left half.
 image_section_crop = OVERSCAN CROP

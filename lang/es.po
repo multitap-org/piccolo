@@ -491,7 +491,7 @@ msgid "FOLDER CHANGES APPLY TO THE NEXT GAME"
 msgstr "LOS CAMBIOS DE CARPETA SE APLICAN AL PRÓXIMO JUEGO"
 
 msgctxt "image_settings_button"
-msgid "IMAGE SETTINGS..."
+msgid "PICTURE SETTINGS..."
 msgstr "AJUSTES DE IMAGEN..."
 
 msgctxt "image_settings_button_help"
@@ -551,7 +551,7 @@ msgid "THIS GPU: NO PRESENT WAIT, WAITS FOR THE GPU INSTEAD"
 msgstr "ESTA GPU: SIN ESPERA DE PRESENTACIÓN, ESPERA A LA GPU"
 
 msgctxt "image_title"
-msgid "IMAGE SETTINGS"
+msgid "PICTURE SETTINGS"
 msgstr "AJUSTES DE IMAGEN"
 
 msgctxt "image_original"
@@ -6526,7 +6526,7 @@ msgid "Settings"
 msgstr "Ajustes"
 
 msgctxt "quick_menu_picture_settings_help"
-msgid "Filter, scaling and the advanced image settings."
+msgid "Filter, scaling and the advanced picture settings."
 msgstr "Filtro, escalado y los ajustes de imagen avanzados."
 
 msgctxt "quick_menu_advanced"
