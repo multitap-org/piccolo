@@ -28,8 +28,12 @@ const char* net_caps_ui_kind(const Localization* strings, NetAppKind kind);
 // returned). Ticking FILE TRANSFER or SETTINGS for an unsigned device
 // (`signed_build` false) doesn't: `*asked` gets that bit, for the caller to
 // ask with net_caps_ui_unsigned (and tick it only on GRANT ANYWAY).
+// `shown` (0: `choices`): every one drawn; those outside `choices` greyed,
+// with `greyed_help` as their tooltip (why they can't be ticked: SETTINGS >
+// NETWORK > DEVICES shows all four, Andrés 2026-12-17: "no se ven todos los
+// settings posibles").
 bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps choices, bool signed_build,
-                            NetCaps* value, NetCaps* asked);
+                            NetCaps* value, NetCaps* asked, NetCaps shown = 0, const char* greyed_help = nullptr);
 
 // The red question (retro_ui_danger_palette): UNSIGNED BUILD, "<NAME> RUNS AN
 // UNSIGNED BUILD.", what `cap` allows, ONLY GRANT THIS PERMISSION TO PEOPLE

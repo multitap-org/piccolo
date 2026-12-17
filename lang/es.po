@@ -5885,8 +5885,16 @@ msgid "FILE TRANSFER"
 msgstr "TRANSFERIR ARCHIVOS"
 
 msgctxt "cap_none"
-msgid "-"
-msgstr "-"
+msgid "NONE"
+msgstr "NINGUNO"
+
+msgctxt "net_cap_not_used"
+msgid "A %s DOESN'T USE THIS PERMISSION, OR THIS PICCOLO DOESN'T OFFER IT"
+msgstr "UN %s NO USA ESTE PERMISO, O ESTE PICCOLO NO LO OFRECE"
+
+msgctxt "net_granted_unknown"
+msgid "NONE, OR NOT TOLD YET"
+msgstr "NINGUNO, O AÚN NO LO HA DICHO"
 
 msgctxt "kind_piccolo"
 msgid "PICCOLO"

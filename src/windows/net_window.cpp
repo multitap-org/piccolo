@@ -523,7 +523,9 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     draw_card_name(light, record->name.c_str(), name_width);
     char fingerprint[32];
     net_key_fingerprint(record->key, fingerprint, sizeof(fingerprint));
-    retro_ui_item_tooltip(fingerprint);
+    // The whole name (cut above when long), then its key's fingerprint.
+    std::string name_help = record->name + "\n" + fingerprint;
+    retro_ui_item_tooltip(name_help.c_str());
     retro_ui_same_line();
     retro_ui_dim_text(kind, nullptr);
     if (!record->signed_build)
@@ -546,21 +548,19 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     // hand-edited file, an older version) can always be seen and unticked.
     draw_card_heading(piccolo_text(strings, Str::pair_granted_here), width);
     retro_ui_item_tooltip(piccolo_text(strings, Str::net_device_grants_help));
+    // Every capability is drawn; those this kind of device doesn't use (or
+    // this piccolo doesn't offer) greyed, the reason in their tooltip.
     NetCaps choices = (net_app_kind_uses(record->kind) & state->offers) | record->grants;
-    if (choices == 0)
-    {
-        retro_ui_text(piccolo_text(strings, Str::cap_none));
-        retro_ui_set_cursor_x(x);
-        retro_ui_space(1.0f, retro_ui_line_step());   // the second row's room
-    }
-    else
+    char greyed_help[160];
+    std::snprintf(greyed_help, sizeof(greyed_help), piccolo_text(strings, Str::net_cap_not_used), kind);
     {
         NetCaps value = record->grants & choices;
         NetCaps asked = 0;
         retro_ui_push_index(index);
         retro_ui_set_cursor_x(x);
         retro_ui_begin_group();   // every row of checkboxes at the card's left, not only the first
-        if (net_caps_ui_checkboxes("grants", strings, choices, record->signed_build, &value, &asked))
+        if (net_caps_ui_checkboxes("grants", strings, choices, record->signed_build, &value, &asked, NET_CAPS_ALL,
+                                   greyed_help))
         {
             action->set_grants = true;
             action->grants = value;   // every granted bit is among the choices: nothing is hidden
@@ -582,11 +582,18 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     char heading[256];
     std::snprintf(heading, sizeof(heading), "%s %s", piccolo_text(strings, Str::pair_granted_on), record->name.c_str());
     draw_card_heading(heading, width);
-    retro_ui_item_tooltip(piccolo_text(strings, Str::net_device_granted_help));
+    // The heading may be cut: the whole name in its tooltip.
+    std::string granted_help = std::string(heading) + "\n" + piccolo_text(strings, Str::net_device_granted_help);
+    retro_ui_item_tooltip(granted_help.c_str());
     char list[200];
     net_caps_ui_list(strings, record->granted, list, sizeof(list));
     char granted[256];
-    if (device->connected || record->granted == 0)
+    if (record->granted == 0)
+    {
+        // Nothing, or never told (an older build, never connected since).
+        std::snprintf(granted, sizeof(granted), "%s", piccolo_text(strings, Str::net_granted_unknown));
+    }
+    else if (device->connected)
     {
         std::snprintf(granted, sizeof(granted), "%s", list);
     }

@@ -609,6 +609,15 @@ static void preview_quick_remote(DebugPreviewView* view, const DebugPreviews* pr
         device.connected = false;
         device.online = 0;
         net.devices.push_back(device);
+        // A piccolo with a long old name ("(piccolo)" kept), granted only
+        // SETTINGS here and nothing known there: all four boxes, two greyed.
+        device.record.name = "PC-ANDRES3 (piccolo)";
+        device.record.kind = NetAppKind::piccolo;
+        device.record.key[0] = 2;
+        device.record.signed_build = false;
+        device.record.grants = NET_CAP_SETTINGS;
+        device.record.granted = 0;
+        net.devices.push_back(device);
     }
     net.offers = NET_CAPS_ALL;
     state->net = &net;

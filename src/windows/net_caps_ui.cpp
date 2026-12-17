@@ -58,8 +58,12 @@ const char* net_caps_ui_kind(const Localization* strings, NetAppKind kind)
 }
 
 bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps choices, bool signed_build,
-                            NetCaps* value, NetCaps* asked)
+                            NetCaps* value, NetCaps* asked, NetCaps shown_caps, const char* greyed_help)
 {
+    if (shown_caps == 0)
+    {
+        shown_caps = choices;
+    }
     bool changed = false;
     retro_ui_push_id(id);
     float left = retro_ui_cursor_x();
@@ -68,17 +72,25 @@ bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps
     for (uint32_t i = 0; i < NET_CAP_COUNT; i++)
     {
         NetCaps bit = 1u << i;
-        if ((choices & bit) == 0)
+        if ((shown_caps & bit) == 0)
         {
             continue;
         }
+        bool greyed = (choices & bit) == 0;
         if (shown % 2 == 1)
         {
             retro_ui_same_line_at(left + half + retro_ui_item_spacing());
         }
         bool ticked = (*value & bit) != 0;
         retro_ui_push_index(i);
-        if (retro_ui_check("cap", piccolo_text(strings, CAP_LABELS[i]), &ticked))
+        retro_ui_begin_disabled(greyed);
+        bool pressed = retro_ui_check("cap", piccolo_text(strings, CAP_LABELS[i]), &ticked);
+        retro_ui_end_disabled();
+        if (greyed && greyed_help != nullptr)
+        {
+            retro_ui_disabled_item_tooltip(greyed_help);
+        }
+        if (pressed && !greyed)
         {
             if (!ticked)
             {
