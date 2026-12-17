@@ -486,6 +486,18 @@ msgctxt "section_folders"
 msgid "FOLDERS"
 msgstr "CARPETAS"
 
+msgctxt "section_game_folders"
+msgid "GAME FOLDERS"
+msgstr "CARPETAS DE JUEGOS"
+
+msgctxt "game_folders_none"
+msgid "NO GAME FOLDERS YET"
+msgstr "AÚN NO HAY CARPETAS DE JUEGOS"
+
+msgctxt "game_folder_add"
+msgid "+ ADD GAME FOLDER"
+msgstr "+ AGREGAR CARPETA DE JUEGOS"
+
 msgctxt "folders_next_game"
 msgid "FOLDER CHANGES APPLY TO THE NEXT GAME"
 msgstr "LOS CAMBIOS DE CARPETA SE APLICAN AL PRÓXIMO JUEGO"

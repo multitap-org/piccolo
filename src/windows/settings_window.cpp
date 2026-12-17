@@ -134,12 +134,18 @@ static void draw_game_folders(const SettingsUiContext* ui, const SettingsWindowS
         action->remove_game_folder = true;
         action->game_folder = static_cast<uint32_t>(remove);
     }
-    // "+" in the label column, after the marker's room.
+    // An empty list says so, and the button says what it adds (Andrés,
+    // 2026-12-17: "si game folders esta vacio no puedes ni saber que puedes
+    // agregar carpetas").
+    if (set == 0)
+    {
+        retro_ui_dim_text(piccolo_text(ui->strings, Str::game_folders_none), nullptr);
+    }
     RetroUiRow add = {};
     add.id = "add_game_folder";
     retro_ui_row_begin(&add);
     retro_ui_begin_disabled(set >= PICCOLO_GAME_FOLDER_MAX);
-    if (retro_ui_button("+"))
+    if (retro_ui_button(piccolo_text(ui->strings, Str::game_folder_add)))
     {
         action->choose_folder = PICCOLO_PATH_GAMES[state->game_folder_free];
     }
@@ -197,7 +203,7 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
     draw_rewind(ui, state, action);
     // FOLDERS: rarely changed, closed until opened. A click on a field
     // opens CHOOSE FOLDER (piccolo); RESET goes back to the default shown.
-    // The game folders come after the others, in the same section.
+    // GAME FOLDERS: their own section after it, its title says what's there.
     if (settings_ui_section("folders", piccolo_text(ui->strings, Str::section_folders), nullptr, false))
     {
         const char* keys[SETTINGS_FOLDER_COUNT] = {PICCOLO_PATH_CORES, PICCOLO_PATH_SYSTEM, PICCOLO_PATH_SAVES,
@@ -221,6 +227,11 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
                 action->choose_folder = keys[i];
             }
         }
+        retro_ui_dim_text(piccolo_text(ui->strings, Str::folders_next_game), nullptr);
+    }
+    if (settings_ui_section("game_folders", piccolo_text(ui->strings, Str::section_game_folders), nullptr,
+                            state->game_folder_count == 0))
+    {
         if (!settings_ui_unseen())   // global only, no RESET: nothing for RESET ALL
         {
             draw_game_folders(ui, state, action);
