@@ -28,6 +28,7 @@
 #include "app_icon.h"
 #include "app_input.h"
 #include "app_links.h"
+#include "app_args.h"
 #include "app_loop.h"
 #include "app_menus.h"
 #include "app_net.h"
@@ -468,65 +469,83 @@ struct AppOptions
     int32_t     phone_height = 0;             // shape at 2 per retro pixel), to try UI SIZE at a TV's or a phone's
 };
 
-// Reads the arguments (pointers into argv: they last as long as the program).
-static void parse_options(int argc, char** argv, AppOptions* options)
+// The options, for app_args (and its --help): one line each, in APP_OPTIONS's order.
+enum class AppOption : uint32_t
 {
-    options->link = app_links_from_args(argc, argv, "piccolo");
-    for (int i = 1; i < argc; i++)
+    game,
+    console,
+    mobile,
+    landscape,
+    phone_menu,
+    phone_size,
+    menu,
+    continue_preview,
+    debug_preview,
+    testing,
+};
+
+static const AppArgOption APP_OPTIONS[] = {
+    {"--game", "CORE CONTENT", 2, "start CONTENT with the core at CORE (a path to its library)"},
+    {"--console", nullptr, 0, "as on a console: nothing behind a full screen window's title"},
+    {"--mobile", nullptr, 0, "the phone UI in a phone-shaped window (HOME, the menu, pages)"},
+    {"--landscape", nullptr, 0, "with --mobile: the phone on its side"},
+    {"--phone-menu", nullptr, 0, "with --mobile: open the menu at start"},
+    {"--phone-size", "WxH", 1, "with --mobile: the window's size in pixels (as 1080x1920)"},
+    {"--menu", "NAME", 1, "run a menu item at start, by its log name (SOUND, LOAD_GAME...)"},
+    {"--continue-preview", "CASE", 1, "show DEBUG's CONTINUE card (resume, no_states, newer_save, vertical)"},
+    {"--debug-preview", "NAME", 1, "open a MENU > DEBUG preview at start"},
+    {"--testing", nullptr, 0, "the testing aids (F12 cycles the themes)"},
+};
+
+// Reads the arguments (pointers into argv: they last as long as the program).
+// -1: run on; otherwise the exit code (--help, --version, a wrong option).
+static int parse_options(int argc, char** argv, AppOptions* options)
+{
+    AppArgsSpec spec;
+    spec.program = "piccolo";
+    spec.version = PICCOLO_VERSION;
+    spec.scheme = "piccolo";
+    spec.summary = "Plays games with libretro cores, alone or with others over the network.";
+    spec.options = APP_OPTIONS;
+    spec.option_count = static_cast<uint32_t>(sizeof(APP_OPTIONS) / sizeof(APP_OPTIONS[0]));
+    AppArgs args;
+    app_args_parse(argc, argv, &spec, &args);
+    int exit_code = app_args_finish(&args);
+    if (exit_code >= 0)
     {
-        if (std::strcmp(argv[i], "--mobile") == 0)
+        return exit_code;
+    }
+    options->link = args.link;
+    for (const AppArgFound& found : args.found)
+    {
+        switch (static_cast<AppOption>(found.option))
         {
-            options->mobile = true;
-        }
-        else if (std::strcmp(argv[i], "--landscape") == 0)
-        {
-            options->landscape = true;
-        }
-        else if (std::strcmp(argv[i], "--phone-menu") == 0)
-        {
-            options->phone_menu = true;
-        }
-        else if (std::strcmp(argv[i], "--menu") == 0 && i + 1 < argc)
-        {
-            options->start_menu = argv[i + 1];
-            i++;
-        }
-        else if (std::strcmp(argv[i], "--continue-preview") == 0 && i + 1 < argc)
-        {
-            options->continue_preview = argv[i + 1];
-            i++;
-        }
-        else if (std::strcmp(argv[i], "--console") == 0)
-        {
-            options->console = true;
-        }
-        else if (std::strcmp(argv[i], "--testing") == 0)
-        {
-            options->testing = true;   // the switch for every testing aid
-        }
-        else if (std::strcmp(argv[i], "--game") == 0 && i + 2 < argc)
-        {
-            options->game_core = argv[i + 1];
-            options->game_content = argv[i + 2];
-            i += 2;
-        }
-        else if (std::strcmp(argv[i], "--debug-preview") == 0 && i + 1 < argc)
-        {
-            options->debug_preview = argv[i + 1];
-            i++;
-        }
-        else if (std::strcmp(argv[i], "--phone-size") == 0 && i + 1 < argc)
-        {
-            int width = 0;
-            int height = 0;
-            if (std::sscanf(argv[i + 1], "%dx%d", &width, &height) == 2 && width > 0 && height > 0)
+            case AppOption::mobile:           options->mobile = true; break;
+            case AppOption::landscape:        options->landscape = true; break;
+            case AppOption::phone_menu:       options->phone_menu = true; break;
+            case AppOption::menu:             options->start_menu = found.values[0]; break;
+            case AppOption::continue_preview: options->continue_preview = found.values[0]; break;
+            case AppOption::console:          options->console = true; break;
+            case AppOption::testing:          options->testing = true; break;   // the switch for every testing aid
+            case AppOption::debug_preview:    options->debug_preview = found.values[0]; break;
+            case AppOption::game:
+                options->game_core = found.values[0];
+                options->game_content = found.values[1];
+                break;
+            case AppOption::phone_size:
             {
-                options->phone_width = width;
-                options->phone_height = height;
+                int width = 0;
+                int height = 0;
+                if (std::sscanf(found.values[0], "%dx%d", &width, &height) == 2 && width > 0 && height > 0)
+                {
+                    options->phone_width = width;
+                    options->phone_height = height;
+                }
+                break;
             }
-            i++;
         }
     }
+    return -1;
 }
 
 // --debug-preview remapper_combos / _macros: a combo (Y + B) and a macro of
@@ -1117,13 +1136,18 @@ static void app_shutdown(App* app)
 
 int main(int argc, char** argv)
 {
+    // --help, --version and a wrong option end here, before anything starts.
+    AppOptions options;
+    int exit_code = parse_options(argc, argv, &options);
+    if (exit_code >= 0)
+    {
+        return exit_code;
+    }
     SDL_Log("piccolo %s, host-libretro %s", PICCOLO_VERSION, HOST_LIBRETRO_VERSION);
     app_storage_init(bundled_files_folder_name());   // the browser: piccolo's folder on OPFS
 
     // The session, catalog and file picker are large (paths, file lists): off the stack.
     App* app = new App{};
-    AppOptions options;
-    parse_options(argc, argv, &options);
     bool started = app_startup(app, &options);
     if (started)
     {
