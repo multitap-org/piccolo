@@ -514,7 +514,7 @@ static void draw_controls(const QuickMenuState* quick, float label_width, QuickM
 // --- PICTURE ----------------------------------------------------------------
 
 // GEOMETRY SETTINGS or COLOR SETTINGS: ENABLED or DISABLED at the SCOPE,
-// RESET at its end while the scope has its own (held: off every scope).
+// RESET at its end while the scope has its own (RESET ALL: every row's).
 static void picture_switch(const QuickMenu* menu, const Settings* settings, SettingLayer scope, const Localization* strings,
                            const char* key, Str title, Str help_id, float label_width, QuickMenuAction* action)
 {
@@ -531,7 +531,6 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, Sett
     line.end_button = piccolo_text(strings, Str::reset);
     line.end_button_hidden = !row.can_reset;
     line.end_button_help = piccolo_text(strings, Str::reset_help_override);
-    line.end_button_hold = SETTINGS_UI_RESET_HOLD_SECONDS;
     retro_ui_row_begin(&line);
     if (retro_ui_begin_choice("value", quick_switch_value(strings, row.checked)))
     {
@@ -551,13 +550,10 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, Sett
     }
     bool reset = retro_ui_row_end(&line);
     bool focused = retro_ui_row_focused();
-    if ((reset || (menu->reset_row && focused)) && row.can_reset)
+    bool all = menu->reset_held || settings_ui_reset_all();   // RESET ALL: the pad's RESET held, or SCOPE's button
+    if ((reset || (menu->reset_row && focused) || all) && row.can_reset)
     {
         quick_reset_setting(scope, SettingRowEdit::reset, key, action);
-    }
-    if (retro_ui_row_end_held() || (menu->reset_held && focused && row.can_reset))   // its RESET or the pad's, held
-    {
-        quick_reset_setting(scope, SettingRowEdit::reset_every_scope, key, action);
     }
 }
 
@@ -579,7 +575,6 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLay
     line.end_button = piccolo_text(strings, Str::reset);
     line.end_button_hidden = !preset->can_reset;
     line.end_button_help = piccolo_text(strings, Str::reset_help_override);
-    line.end_button_hold = SETTINGS_UI_RESET_HOLD_SECONDS;
     retro_ui_row_begin(&line);
     if (retro_ui_begin_choice("value", name.c_str()))
     {
@@ -605,13 +600,10 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLay
         }
         retro_ui_end_choice();
     }
-    if (retro_ui_row_end(&line) && preset->can_reset)
+    bool all = menu->reset_held || settings_ui_reset_all();   // RESET ALL
+    if ((retro_ui_row_end(&line) || all) && preset->can_reset)
     {
         quick_set_preset(scope, SettingRowEdit::reset, "", action);
-    }
-    else if (retro_ui_row_end_held() || (menu->reset_held && retro_ui_row_focused() && preset->can_reset))
-    {
-        quick_set_preset(scope, SettingRowEdit::reset_every_scope, "", action);   // its RESET or the pad's, held
     }
     else if (menu->reset_row && retro_ui_row_focused() && on)
     {

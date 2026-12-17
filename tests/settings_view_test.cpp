@@ -220,9 +220,9 @@ static void test_scope_quick_menu()
     check(scope.layer == SettingLayer::game, "... any other stays");
 }
 
-// RESET held: the setting off every scope, back to its default; a tap only
-// the scope being edited.
-static void test_reset_every_scope()
+// RESET (a row's, or each of RESET ALL's): only the scope being edited
+// (Andrés, 2026-12-17: "Solo el scope actual").
+static void test_reset_scope()
 {
     Settings settings;
     make_settings(&settings);
@@ -236,15 +236,7 @@ static void test_reset_every_scope()
     action.edit = SettingRowEdit::reset;
     check(settings_view_apply(&settings, SettingLayer::game, "volume", &action), "a tap: changed");
     check(settings_get_int(&settings, "volume") == 30, "a tap: off GAME only, FOLDER's applies");
-    action.edit = SettingRowEdit::reset_every_scope;
-    check(settings_view_apply(&settings, SettingLayer::core, "volume", &action), "held: changed");
-    SettingLayer source = SettingLayer::game;
-    settings_get(&settings, "volume", &source);
-    check(settings_get_int(&settings, "volume") == 50 && source == SettingLayer::defaults,
-          "held: off every scope (GLOBAL too), the default");
-    settings_get(&settings, "vsync", &source);
-    check(source == SettingLayer::game, "held: only that setting");
-    check(!settings_view_apply(&settings, SettingLayer::core, "volume", &action), "held again: nothing to change");
+    check(!settings_view_apply(&settings, SettingLayer::game, "volume", &action), "again: nothing to change");
 }
 
 // PRESET's NONE: a text left empty at a layer wins over the one below.
@@ -270,7 +262,7 @@ int main()
     test_real_steps();
     test_scope();
     test_scope_quick_menu();
-    test_reset_every_scope();
+    test_reset_scope();
     test_set_empty();
     if (g_failures == 0)
     {

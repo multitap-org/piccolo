@@ -117,15 +117,6 @@ bool settings_view_apply(Settings* settings, SettingLayer scope, const char* key
         return settings_set(settings, scope, key, "");
     case SettingRowEdit::reset:
         return settings_reset(settings, scope, key);
-    case SettingRowEdit::reset_every_scope:
-    {
-        bool changed = false;
-        for (uint32_t i = 0; i < SETTINGS_SCOPES; i++)
-        {
-            changed = settings_reset(settings, SETTINGS_SCOPE_LAYERS[i], key) || changed;
-        }
-        return changed;
-    }
     }
     return false;
 }

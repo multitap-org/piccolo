@@ -44,7 +44,11 @@ struct AdjustPanel
     // The UI actions (app_input.cpp, before the drawing; Andrés, 2026-12-04):
     bool pad_compare = false;      // ALTERNATE held: the picture before the changes (IMAGE: the original; PARAMETERS: the defaults)
     bool pad_reset = false;        // RESET tapped: the focused row off SCOPE, the wider one's applies (this frame)
-    bool pad_reset_held = false;   // RESET held: the focused row off every scope, as its RESET button held
+    bool pad_reset_held = false;   // RESET held: RESET ALL
+    // RESET ALL this frame: every row off SCOPE (Andrés, 2026-12-17: "Solo el scope actual"), from
+    // the pad's RESET held or its button (held at the end of the last frame: `reset_all_pending`).
+    bool reset_all = false;
+    bool reset_all_pending = false;
 };
 
 // What it shows, read only.
@@ -60,6 +64,7 @@ struct AdjustPanelState
     bool         quick_menu = false;    // opened from the QUICK MENU: no GLOBAL (settings_view_scope_offered)
     bool         has_help = true;       // the rows have help: false, no bar for it
     bool         has_original = false;  // HOLD: ORIGINAL is there
+    bool         has_reset_all = true;  // RESET ALL is there (held)
     float        game_width = 0.0f;     // the game's room (adjust_panel_game_area), window pixels; 0: no game,
     float        game_height = 0.0f;    // the panel has the whole screen
     // The rows, measured in the theme (window pixels): the names' column, and the

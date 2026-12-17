@@ -65,7 +65,7 @@ static float value_width(const ImageWindowState* state, const char* key)
     return widest + around;
 }
 
-// One of the rows; RESET puts it back when it has the focus (held: off every scope).
+// One of the rows; RESET puts it back when it has the focus, RESET ALL always.
 static void draw_row(AdjustPanel* panel, const ImageWindowState* state, const SettingsUiContext* rows, const char* key)
 {
     bool on = image_window_setting_on(state, key);
@@ -82,10 +82,10 @@ static void draw_row(AdjustPanel* panel, const ImageWindowState* state, const Se
     {
         retro_ui_end_disabled();
     }
-    if ((panel->pad_reset || panel->pad_reset_held) && on && retro_ui_row_focused())
+    if (on && setting.can_reset && (panel->reset_all || (panel->pad_reset && retro_ui_row_focused())))
     {
         SettingRowAction action = {};
-        action.edit = panel->pad_reset_held ? SettingRowEdit::reset_every_scope : SettingRowEdit::reset;
+        action.edit = SettingRowEdit::reset;
         settings_ui_add_edit(rows, key, &action);
     }
 }

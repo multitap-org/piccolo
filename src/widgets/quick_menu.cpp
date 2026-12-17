@@ -558,25 +558,21 @@ static float note(const TouchUi* ui, const char* text, float x, float width, flo
     return quick_text(ui, text, ui->palette.text_disabled, x, width, y);
 }
 
-// RESET, the list's last item: the value below applies again (reset). With
-// `hold`, held as long as every hold: the default at every scope
-// (reset_every_scope; a setting's, not a core option's).
+// RESET, the list's last item: the value below applies again (reset), a press
+// (Andrés, 2026-12-17: RESET ALL is the one held).
 static SettingRowEdit reset_item(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, const Localization* strings,
-                                 bool hold, float x, float width, float* y)
+                                 float x, float width, float* y)
 {
     SidePanelItem entry;
     entry.label = piccolo_text(strings, Str::reset);
     entry.help = piccolo_text(strings, Str::reset_help_override);
     entry.style = TouchButton::ghost;
-    entry.hold_ms = hold ? static_cast<uint32_t>(INPUT_LONG_PRESS_MS) : 0u;
-    entry.hold_pointer = hold;   // a finger or the mouse too
     bool pressed = quick_item(ui, menu, frame, "##value_reset", x, *y, width, &entry);
-    bool held = hold && side_panel_last_held(frame);
     *y += SIDE_PANEL_ROW + SIDE_PANEL_GAP;
-    return held ? SettingRowEdit::reset_every_scope : pressed ? SettingRowEdit::reset : SettingRowEdit::none;
+    return pressed ? SettingRowEdit::reset : SettingRowEdit::none;
 }
 
-// A list's RESET: its item, or RESET (the UI action); either held: every scope. Only while the scope has a value.
+// A list's RESET: its item, or RESET (the UI action). Only while the scope has a value.
 static SettingRowEdit list_reset(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, const Localization* strings,
                                  bool can_reset, float x, float width, float* y)
 {
@@ -584,11 +580,7 @@ static SettingRowEdit list_reset(const TouchUi* ui, QuickMenu* menu, SidePanelFr
     {
         return SettingRowEdit::none;
     }
-    SettingRowEdit edit = reset_item(ui, menu, frame, strings, true, x, width, y);
-    if (edit == SettingRowEdit::none && menu->reset_held)
-    {
-        return SettingRowEdit::reset_every_scope;
-    }
+    SettingRowEdit edit = reset_item(ui, menu, frame, strings, x, width, y);
     return edit == SettingRowEdit::none && menu->reset_row ? SettingRowEdit::reset : edit;
 }
 
@@ -661,7 +653,7 @@ static float draw_options_picker(const TouchUi* ui, QuickMenu* menu, CoreOptions
         }
     }
     if (core_options_ui_stored_here(options_ui, state, option) &&
-        (reset_item(ui, menu, frame, strings, false, x, width, &y) != SettingRowEdit::none || menu->reset_row || menu->reset_held))
+        (reset_item(ui, menu, frame, strings, x, width, &y) != SettingRowEdit::none || menu->reset_row))
     {
         action->config.options.reset = true;
         action->config.options.key = option->key;
@@ -718,8 +710,9 @@ static float draw_options(const TouchUi* ui, QuickMenu* menu, CoreOptionsUi* opt
                       core_options_ui_value_label(option, core_options_ui_current(options_ui, state, option)));
         y = choice_row(ui, menu, frame, QuickMenuPicker::option, i, core_options_ui_option_label(option, categorized), value,
                        option->info != nullptr ? option->info : "", false, x, width, y);
-        // RESET on the row, tapped or held: it leaves SAVE TO's layer (a core option has that one).
-        if ((menu->reset_row || menu->reset_held) && frame->item_focused && core_options_ui_stored_here(options_ui, state, option))
+        // RESET on the row: it leaves SAVE TO's layer (a core option has that one; CORE
+        // SETTINGS' own RESET ALL asks first, in OPTIONS MANAGER).
+        if (menu->reset_row && frame->item_focused && core_options_ui_stored_here(options_ui, state, option))
         {
             action->config.options.reset = true;
             action->config.options.key = option->key;
@@ -812,7 +805,11 @@ static float draw_controls(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
 void quick_edit_setting(SettingLayer scope, const char* key, const SettingRowAction* change, QuickMenuAction* action)
 {
     SettingsUiEdit* edit = &action->config.setting;
-    if (edit->count < SETTINGS_UI_EDITS_MAX)
+    if (change->edit == SettingRowEdit::reset)
+    {
+        settings_ui_edit_reset(edit, scope, key);   // RESET ALL resets every row at once
+    }
+    else if (edit->count < SETTINGS_UI_EDITS_MAX)
     {
         SettingsUiEditEntry* entry = &edit->entries[edit->count];
         edit->count++;
@@ -852,19 +849,14 @@ const char* quick_scope_name(const Localization* strings, SettingLayer layer)
 
 // Upright: a choice's value under its name. Else on one line, so the whole tab fits.
 // RESET (the UI action) on the row just drawn (Andrés, 2026-12-04): tapped,
-// off the SCOPE (reset); held, off every scope (reset_every_scope), as a RESET
-// button held. No RESET ALL of the tab (Andrés, 2026-12-16).
+// the focused row off the SCOPE; held, RESET ALL: every row of the tab off the
+// SCOPE, as its RESET ALL item held (Andrés, 2026-12-17).
 static SettingRowEdit row_reset(const QuickMenu* menu, const SidePanelFrame* frame)
 {
-    if (!frame->item_focused)
-    {
-        return SettingRowEdit::none;
-    }
-    return menu->reset_held ? SettingRowEdit::reset_every_scope : menu->reset_row ? SettingRowEdit::reset : SettingRowEdit::none;
+    return menu->reset_held || (menu->reset_row && frame->item_focused) ? SettingRowEdit::reset : SettingRowEdit::none;
 }
 
-// A setting of PICTURE's back to the layer below, at its scope (`what`:
-// reset), or off every scope (reset_every_scope).
+// A setting of PICTURE's back to the layer below, at its scope.
 void quick_reset_setting(SettingLayer scope, SettingRowEdit what, const char* key, QuickMenuAction* action)
 {
     static SettingRowAction change;
@@ -1039,15 +1031,10 @@ static float draw_preset_list(const TouchUi* ui, QuickMenu* menu, const Localiza
             quick_menu_close_picker(menu);
         }
     }
-    SettingRowEdit reset = preset->can_reset ? reset_item(ui, menu, frame, strings, true, x, width, &y) : SettingRowEdit::none;
+    SettingRowEdit reset = preset->can_reset ? reset_item(ui, menu, frame, strings, x, width, &y) : SettingRowEdit::none;
     if (reset != SettingRowEdit::none)
     {
-        quick_set_preset(scope, reset, "", action);   // (held: off every scope)
-        quick_menu_close_picker(menu);
-    }
-    else if (menu->reset_held && preset->can_reset)
-    {
-        quick_set_preset(scope, SettingRowEdit::reset_every_scope, "", action);   // RESET held: as on its row
+        quick_set_preset(scope, reset, "", action);
         quick_menu_close_picker(menu);
     }
     else if (menu->reset_row)
@@ -1172,15 +1159,14 @@ static float draw_shaders(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
                     quick_preset_help(menu, strings), true, x, width, y);
     menu->preset_focused = frame->item_focused;
     // RESET on PRESET: NONE at the scope, whatever the wider ones have (Andrés, 2026-12-04);
-    // held, off every scope, as its RESET held.
-    SettingRowEdit preset_reset = row_reset(menu, frame);
-    if (preset_reset == SettingRowEdit::reset && on)
+    // RESET ALL: off the scope, as every row.
+    if (menu->reset_held && preset.can_reset)
+    {
+        quick_set_preset(scope, SettingRowEdit::reset, "", action);
+    }
+    else if (row_reset(menu, frame) == SettingRowEdit::reset && on)
     {
         quick_set_preset(scope, SettingRowEdit::set_empty, "", action);
-    }
-    else if (preset_reset == SettingRowEdit::reset_every_scope && preset.can_reset)
-    {
-        quick_set_preset(scope, SettingRowEdit::reset_every_scope, "", action);
     }
     SidePanelItem params;
     params.label = piccolo_text(strings, Str::quick_menu_params);
@@ -1228,6 +1214,19 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
     }
     y = picture_row(ui, menu, frame, QuickMenuPicker::scope, piccolo_text(strings, Str::scope),
                     quick_scope_name(strings, scope), piccolo_text(strings, Str::scope_help), true, x, width, y);
+    // RESET ALL, held (Andrés, 2026-12-17): every row of the tab off SCOPE, as the pad's RESET held.
+    SidePanelItem reset_all;
+    reset_all.label = piccolo_text(strings, Str::reset_all);
+    reset_all.help = piccolo_text(strings, Str::reset_all_help_override);
+    reset_all.style = TouchButton::ghost;
+    reset_all.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);
+    reset_all.hold_pointer = true;   // a finger or the mouse too
+    quick_item(ui, menu, frame, "##reset_all", x, y, width, &reset_all);
+    y += SIDE_PANEL_ROW + SIDE_PANEL_GAP;
+    if (side_panel_last_held(frame))
+    {
+        menu->reset_held = true;   // the rows after it this frame
+    }
     // SCREEN LAYOUT (it opens SCREEN MANAGER) and SCREEN GAP: only while the game's views are laid out.
     SettingRowState layout = {};
     if (quick->views && settings_view_row(state->settings, strings, scope, PICCOLO_SCREEN_LAYOUT, &layout))

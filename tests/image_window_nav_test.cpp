@@ -157,7 +157,8 @@ static SettingLayer brightness_from(SettingLayer layer)
 }
 
 // RESET (the UI action) on the focused row, BRIGHTNESS: a tap off the scope
-// edited (GLOBAL here), held off every scope (no RESET ALL; Andrés, 2026-12-16).
+// edited (GLOBAL here); held, RESET ALL: every row off that scope only
+// (Andrés, 2026-12-17: "Solo el scope actual").
 static void pad_reset_row()
 {
     settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
@@ -167,12 +168,16 @@ static void pad_reset_row()
     frames(2);
     check(brightness_from(SettingLayer::global) == SettingLayer::defaults && brightness_from(SettingLayer::core) == SettingLayer::core,
           "RESET tapped: the focused row off GLOBAL only");
+    check(settings_get_int(&g_settings, PICCOLO_VIDEO_CROP_TOP) == 8, "... only that row");
     settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
     g_window.pad_reset_held = true;
     frames(2);
-    check(brightness_from(SettingLayer::core) == SettingLayer::defaults, "RESET held: the focused row off every scope");
-    check(settings_get_int(&g_settings, PICCOLO_VIDEO_CROP_TOP) == 8, "... only that row");
-    settings_reset(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP);
+    SettingLayer crop = SettingLayer::global;
+    settings_get_at(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, &crop);
+    check(brightness_from(SettingLayer::global) == SettingLayer::defaults && crop == SettingLayer::defaults,
+          "RESET held: RESET ALL, every row off GLOBAL");
+    check(brightness_from(SettingLayer::core) == SettingLayer::core, "... only GLOBAL: CORE's kept");
+    settings_reset(&g_settings, SettingLayer::core, PICCOLO_IMAGE_BRIGHTNESS);
     check(ImGui::GetCurrentContext()->OpenPopupStack.Size == 0, "no question");
 }
 
@@ -417,11 +422,12 @@ static void test_params(const char* screen, float width, float height, int32_t s
     check(g_params.values.size() == 4 && g_params.values[1] == 0.5f, "the preset's own values");
     check(opens_on_first_row(), "PARAMETERS opens on its first slider");
     {
-        // No band for help, no buttons (no ORIGINAL, no RESET ALL): the list goes down to the window's end.
+        // No band for help; under the list only RESET ALL's button (none on a console: RESET held).
         const ImGuiWindow* list = ImGui::GetCurrentContext()->NavWindow;
         float bottom = list->Pos.y + list->Size.y;
         float end = list->RootWindow->Pos.y + list->RootWindow->Size.y;
-        check(end - bottom < 14.0f * static_cast<float>(scale), "no empty band under it");
+        bool band = end - bottom >= 14.0f * static_cast<float>(scale);
+        check(console ? !band : band, console ? "no empty band under it" : "RESET ALL's button under it");
     }
     params_press(&params, ImGuiKey_Space, 2);
     check(g_params.panel.value_taken, "A takes it");
@@ -448,8 +454,8 @@ static void test_params(const char* screen, float width, float height, int32_t s
     g_params.panel.pad_reset_held = true;
     params_frame(&params);
     params_frame(&params);
-    check(!g_params.here[2] && near(g_params.values[2], 2.0f), "the gamepad's reset held: the one with the focus, off every scope");
-    check(g_params.here[1], "... only that one");
+    check(!g_params.here[2] && near(g_params.values[2], 2.0f) && !g_params.here[1],
+          "the gamepad's reset held: RESET ALL, every parameter off the scope");
     params_press(&params, ImGuiKey_UpArrow, 1);
     g_params.panel.pad_reset_held = true;
     params_frame(&params);

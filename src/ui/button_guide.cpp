@@ -177,13 +177,13 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         {
             add_key(items, &count, names->original, facts->defaults ? ButtonGuideWord::defaults : ButtonGuideWord::original, true);
         }
-        // RESET on the focused row: a tap off SCOPE, held off every scope (no RESET ALL; Andrés, 2026-12-16).
+        // RESET on the focused row: a tap off SCOPE; held, RESET ALL: every row off SCOPE (Andrés, 2026-12-17).
         add_key(items, &count, names->reset, ButtonGuideWord::reset, false);
-        add_key(items, &count, names->reset, ButtonGuideWord::reset_every_scope, true);
+        add_key(items, &count, names->reset, ButtonGuideWord::reset_all, true);
         for (uint32_t i = 1; i < count; i++)
         {
             items[i].extra = items[i].word == ButtonGuideWord::original || items[i].word == ButtonGuideWord::defaults ||
-                             items[i].word == ButtonGuideWord::reset || items[i].word == ButtonGuideWord::reset_every_scope;
+                             items[i].word == ButtonGuideWord::reset || items[i].word == ButtonGuideWord::reset_all;
         }
         if (held || !facts->page_up)
         {

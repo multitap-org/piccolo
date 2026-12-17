@@ -45,7 +45,7 @@ struct ParamsWindowAction
     AdjustPanelAction panel;
     bool   set = false;     // `param` to `value`
     bool   reset = false;   // ... or back (off SCOPE: the wider one's applies)
-    bool   reset_every_scope = false;   // ... or its RESET held: off every scope (the shader's own value)
+    bool   reset_all = false;   // RESET ALL: every parameter back (off SCOPE)
     size_t param = 0;
     float  value = 0.0f;
 };

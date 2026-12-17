@@ -51,7 +51,6 @@ enum class SettingRowEdit
     set_text,   // an empty text means "back to the default" (reset)
     set_empty,  // ... this one keeps it, over the layers below (PRESET: NONE)
     reset,      // RESET tapped: off the scope being edited, the layer below applies
-    reset_every_scope,   // RESET held: off every scope (GLOBAL and this game's), the default applies
 };
 
 // What the user did to a row, as plain data. Only the field of `edit` counts.

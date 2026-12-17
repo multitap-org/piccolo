@@ -121,26 +121,44 @@ static void draw_scope(const AdjustPanelState* state, float x, float y, float ro
 }
 
 // ---------------------------------------------------------------------------
-// HOLD: ORIGINAL (no RESET ALL: RESET on a row, held off every scope; Andrés, 2026-12-16)
+// HOLD: ORIGINAL and RESET ALL (Andrés, 2026-12-17: one RESET ALL with the
+// ring, every row off SCOPE; a row's RESET is a press)
 
 static float buttons_height(const AdjustPanelState* state)
 {
-    return state->has_original ? BUTTON : 0.0f;
+    return state->has_original || state->has_reset_all ? BUTTON : 0.0f;
 }
 
 static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state)
 {
-    if (!state->has_original)
+    float x = g_buttons.x;
+    float width = g_buttons.width;
+    if (state->has_original && state->has_reset_all)
     {
-        return;
+        width = std::floor((g_buttons.width - 2.0f) * 0.5f);
     }
-    // Held: the original while it is; the hold's ring after it, as every held action's.
-    char original[160] = {};
-    std::snprintf(original, sizeof(original), "%s %s", piccolo_text(state->strings, Str::image_original), PIXEL_FONT_UTF8_HOLD_RING);
-    touch_ui_button(&g_ui, "##original", g_buttons.x, g_buttons.y, g_buttons.width, BUTTON, original, TouchButton::normal,
-                    TouchText::smaller);
-    panel->original = retro_ui_item_held();
-    retro_ui_item_help(piccolo_text(state->strings, Str::image_original), piccolo_text(state->strings, Str::image_hold_original_help));
+    if (state->has_original)
+    {
+        // Held: the original while it is; the hold's ring after it, as every held action's.
+        char original[160] = {};
+        std::snprintf(original, sizeof(original), "%s %s", piccolo_text(state->strings, Str::image_original), PIXEL_FONT_UTF8_HOLD_RING);
+        touch_ui_button(&g_ui, "##original", x, g_buttons.y, width, BUTTON, original, TouchButton::normal, TouchText::smaller);
+        panel->original = retro_ui_item_held();
+        retro_ui_item_help(piccolo_text(state->strings, Str::image_original), piccolo_text(state->strings, Str::image_hold_original_help));
+        x = g_buttons.x + g_buttons.width - width;
+    }
+    if (state->has_reset_all)
+    {
+        char reset_all[160] = {};
+        std::snprintf(reset_all, sizeof(reset_all), "%s %s", piccolo_text(state->strings, Str::reset_all), PIXEL_FONT_UTF8_HOLD_RING);
+        touch_ui_button(&g_ui, "##reset_all", x, g_buttons.y, width, BUTTON, reset_all, TouchButton::normal, TouchText::smaller);
+        bool done = false;
+        retro_ui_item_hold(SETTINGS_UI_RESET_HOLD_SECONDS, &done);
+        panel->reset_all_pending = panel->reset_all_pending || done;
+        retro_ui_item_help(piccolo_text(state->strings, Str::reset_all),
+                           piccolo_text(state->strings, state->scope == SettingLayer::global ? Str::reset_all_help_global
+                                                                                           : Str::reset_all_help_override));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -308,6 +326,8 @@ void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, Retro
                         AdjustPanelAction* action)
 {
     *action = AdjustPanelAction{};
+    panel->reset_all = panel->reset_all_pending || panel->pad_reset_held;
+    panel->reset_all_pending = false;
     g_ui = TouchUi{};
     g_ui.font = pixel_font;
     g_ui.scale = scale;

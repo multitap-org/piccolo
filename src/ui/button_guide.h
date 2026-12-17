@@ -127,7 +127,6 @@ enum class ButtonGuideWord
     original,
     no_shader,
     reset,
-    reset_every_scope,   // RESET held on a row: that setting off every scope (as its RESET button held)
     defaults,   // PARAMETERS compared
     share,      // INVITE's link (Android)
     copy,       // ...elsewhere

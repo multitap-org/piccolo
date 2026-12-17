@@ -50,7 +50,6 @@ static void draw_param(ParamsWindow* window, const ParamsWindowState* state, siz
     {
         row.end_button = piccolo_text(state->strings, Str::reset);
         row.end_button_hidden = !window->here[i];
-        row.end_button_hold = SETTINGS_UI_RESET_HOLD_SECONDS;   // held: off every scope
     }
     bool over = adjust_panel_row_begin(&window->panel, name_width, 0.0f);
     if (over && name_width > retro_ui_width_left() - retro_ui_line_height())
@@ -73,11 +72,6 @@ static void draw_param(ParamsWindow* window, const ParamsWindowState* state, siz
     if (reset || (window->panel.pad_reset && focused))
     {
         action->reset = true;
-        action->param = i;
-    }
-    if (retro_ui_row_end_held() || (window->panel.pad_reset_held && focused))   // RESET held, its button's or the pad's
-    {
-        action->reset_every_scope = true;
         action->param = i;
     }
     adjust_panel_row_end(&window->panel);
@@ -112,6 +106,7 @@ void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, Re
     }
     frame.names_width += retro_ui_item_spacing();
     adjust_panel_begin(&window->panel, &frame, pixel_font, scale, &action->panel);
+    action->reset_all = window->panel.reset_all;
     for (size_t i = 0; action->panel.rows && i < state->params->size(); i++)
     {
         const ShaderParam* param = &(*state->params)[i];
@@ -134,18 +129,14 @@ void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, Re
 
 bool params_window_apply(const ParamsWindowAction* action, const ParamsWindowState* state, Settings* settings)
 {
-    if ((!action->set && !action->reset && !action->reset_every_scope) || state->params == nullptr)
+    if ((!action->set && !action->reset && !action->reset_all) || state->params == nullptr)
     {
         return false;
     }
     for (size_t i = 0; i < state->params->size(); i++)
     {
         const ShaderParam* param = &(*state->params)[i];
-        if (action->reset_every_scope && action->param == i)
-        {
-            shader_params_reset_every_scope(settings, *state->shader, param);
-        }
-        else if (action->reset && action->param == i)
+        if (action->reset_all || (action->reset && action->param == i))
         {
             shader_params_reset(settings, state->scope, *state->shader, param);
         }

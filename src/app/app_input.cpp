@@ -285,8 +285,8 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // RESET and ALTERNATE (input_bindings.h; Andrés, 2026-12-04), from any
     // controller in the interface; the keyboard's not while text is typed (its
     // keys are the text's then). RESET: a tap resets the focused row at the
-    // SCOPE, held off every scope, as the row's RESET button held (no page-wide
-    // RESET ALL, Andrés 2026-12-16). ALTERNATE: the screen's secondary action.
+    // SCOPE; held, RESET ALL: every row of the page off the SCOPE (Andrés,
+    // 2026-12-17). ALTERNATE: the screen's secondary action.
     bool typing = ui_toolkit_wants_text();
     uint32_t reset_index = static_cast<uint32_t>(InputAction::ui_reset);
     uint32_t alternate_index = static_cast<uint32_t>(InputAction::ui_alternate);
@@ -327,7 +327,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         picker->focus_filter = true;
     }
     // IMAGE SETTINGS and PARAMETERS on top: ALTERNATE held shows the picture
-    // before the changes; RESET puts the focused row back, held off every scope.
+    // before the changes; RESET puts the focused row back, held every row (RESET ALL).
     bool panel_up = ui_up && !ui_toolkit_has_popup();
     bool image_up = panel_up && ui_top(&app->ui) == UiLayer::image_settings;
     bool params_up = panel_up && ui_top(&app->ui) == UiLayer::shader_params;

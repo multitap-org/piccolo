@@ -33,9 +33,12 @@ constexpr uint32_t SETTINGS_UI_KEY_MAX = 128;
 // (an integer's +, a slider) that changes its own value at once.
 constexpr uint32_t SETTINGS_UI_EDITS_MAX = 2;
 
-// The row's RESET button held this long: the setting off every scope, back to
-// its default (a tap: off the scope being edited). As long as every hold.
+// RESET ALL held this long: every row of the page off the scope being edited
+// (Andrés, 2026-12-17). As long as every hold.
 constexpr float SETTINGS_UI_RESET_HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
+
+// RESET ALL: a page's rows reset in one frame (their keys only, not whole edits).
+constexpr uint32_t SETTINGS_UI_RESETS_MAX = 48;
 
 struct SettingsUiEditEntry
 {
@@ -51,7 +54,14 @@ struct SettingsUiEdit
 {
     uint32_t            count = 0;
     SettingsUiEditEntry entries[SETTINGS_UI_EDITS_MAX] = {};
+    // The rows reset this frame (a RESET, or each of RESET ALL's), each off its scope.
+    uint32_t            reset_count = 0;
+    SettingLayer        reset_scopes[SETTINGS_UI_RESETS_MAX] = {};
+    char                resets[SETTINGS_UI_RESETS_MAX][SETTINGS_UI_KEY_MAX] = {};
 };
+
+// A row's key reset off `scope` (RESET, or one of RESET ALL's). False when full.
+bool settings_ui_edit_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key);
 
 // Which layer edits go to: SettingLayer::global, ::core or ::game.
 struct SettingsUiContext
@@ -79,14 +89,17 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit);
 // Adds an edit made by something other than a row (a button).
 void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action);
 
-// The UI action RESET on the focused row, for this frame's rows, in the window
-// that has the keys' focus (app_input.cpp sets it each frame): a tap, off the
-// scope being edited; held, off every scope, as the row's RESET button held.
-// No page-wide RESET ALL (Andrés, 2026-12-16).
+// The UI action RESET for this frame's rows, in the window that has the keys'
+// focus (app_input.cpp sets it each frame): a tap, the focused row off the
+// scope being edited; held, RESET ALL: every row of the page off that scope,
+// as the SCOPE row's RESET ALL held (Andrés, 2026-12-17: "Solo el scope actual").
 void settings_ui_set_reset(bool tap, bool held);
-// RESET was tapped or held this frame and the row just ended has the focus (a
-// row drawn elsewhere: CORE OPTIONS', which have one layer to leave, SAVE TO's).
+// RESET was tapped this frame and the row just ended has the focus (a row
+// drawn elsewhere: CORE OPTIONS', which have one layer to leave, SAVE TO's).
 bool settings_ui_reset_on_row();
+// RESET ALL this frame: the pad's RESET held, or the SCOPE row's RESET ALL (the
+// rows drawn after it).
+bool settings_ui_reset_all();
 
 // One setting's row. `hint` is shown in an empty path field (e.g. the
 // default folder); may be nullptr. Returns true if the user changed the

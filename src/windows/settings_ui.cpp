@@ -89,19 +89,19 @@ bool settings_ui_section(const char* id, const char* label, const char* detail, 
     return retro_ui_section_header(id, text, open_at_first);
 }
 
-// RESET this frame (settings_ui_set_reset): tapped, or held.
+// RESET this frame (settings_ui_set_reset): tapped on the focused row, or RESET ALL.
 static bool g_reset_row = false;
-static bool g_reset_held = false;
+static bool g_reset_all = false;
 
-// RESET (the UI action) on the focused row: a tap off the scope being edited,
-// held off every scope (as the row's RESET button held).
+// RESET (the UI action) on the focused row, or RESET ALL on every row: off the
+// scope being edited.
 static SettingRowEdit pad_reset(const SettingRowState* state)
 {
-    if (!state->can_reset || !state->enabled || !retro_ui_row_focused())
+    if (!state->can_reset || !state->enabled)
     {
         return SettingRowEdit::none;
     }
-    return g_reset_held ? SettingRowEdit::reset_every_scope : g_reset_row ? SettingRowEdit::reset : SettingRowEdit::none;
+    return g_reset_all || (g_reset_row && retro_ui_row_focused()) ? SettingRowEdit::reset : SettingRowEdit::none;
 }
 
 // ---------------------------------------------------------------------------
@@ -150,7 +150,6 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
         row.end_button_hidden = !state->can_reset;
         Str help = context->scope == SettingLayer::global ? Str::reset_help_global : Str::reset_help_override;
         row.end_button_help = piccolo_text(context->strings, help);
-        row.end_button_hold = SETTINGS_UI_RESET_HOLD_SECONDS;   // held: off every scope
     }
     return row;
 }
@@ -321,10 +320,6 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     {
         action->edit = SettingRowEdit::reset;
     }
-    if (retro_ui_row_end_held())
-    {
-        action->edit = SettingRowEdit::reset_every_scope;
-    }
     SettingRowEdit pad = pad_reset(state);
     if (pad != SettingRowEdit::none)
     {
@@ -340,12 +335,29 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
 void settings_ui_set_reset(bool tap, bool held)
 {
     g_reset_row = tap;
-    g_reset_held = held;
+    g_reset_all = held;
 }
 
 bool settings_ui_reset_on_row()
 {
-    return (g_reset_row || g_reset_held) && retro_ui_row_focused();
+    return g_reset_row && retro_ui_row_focused();
+}
+
+bool settings_ui_reset_all()
+{
+    return g_reset_all;
+}
+
+bool settings_ui_edit_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key)
+{
+    if (edit->reset_count == SETTINGS_UI_RESETS_MAX)
+    {
+        return false;
+    }
+    edit->reset_scopes[edit->reset_count] = scope;
+    std::snprintf(edit->resets[edit->reset_count], SETTINGS_UI_KEY_MAX, "%s", key);
+    edit->reset_count++;
+    return true;
 }
 
 // Hands a row's action out. True when the user changed something.
@@ -356,6 +368,11 @@ static bool finish_row(const SettingsUiContext* context, const char* key, const 
         return false;
     }
     SettingsUiEdit* edit = context->edit;
+    if (action->edit == SettingRowEdit::reset)
+    {
+        settings_ui_edit_reset(edit, context->scope, key);   // RESET ALL resets every row at once
+        return true;
+    }
     if (edit->count == SETTINGS_UI_EDITS_MAX)
     {
         return true;   // a third change in one frame doesn't happen (SETTINGS_UI_EDITS_MAX); the first ones win
@@ -385,20 +402,25 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)
         }
     }
     edit->count = 0;
+    SettingRowAction reset;
+    reset.edit = SettingRowEdit::reset;
+    for (uint32_t i = 0; i < edit->reset_count; i++)
+    {
+        if (settings_view_apply(settings, edit->reset_scopes[i], edit->resets[i], &reset))
+        {
+            changed = true;
+        }
+    }
+    edit->reset_count = 0;
     return changed;
 }
 
-// The row's end: its RESET button, or RESET (the UI action) on it; either
-// held: off every scope.
+// The row's end: its RESET button, RESET (the UI action) on it, or RESET ALL.
 static void end_row(const RetroUiRow* row, const SettingRowState* state, SettingRowAction* action)
 {
     if (retro_ui_row_end(row))
     {
         action->edit = SettingRowEdit::reset;
-    }
-    if (retro_ui_row_end_held())
-    {
-        action->edit = SettingRowEdit::reset_every_scope;
     }
     SettingRowEdit pad = pad_reset(state);
     if (pad != SettingRowEdit::none)
@@ -519,14 +541,32 @@ bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* k
     return finish_row(context, key, &action);
 }
 
+// The SCOPE row's end: RESET ALL, held (Andrés, 2026-12-17): every row drawn
+// after it this frame off the scope being edited.
+static void reset_all_end(RetroUiRow* row, const Localization* strings, SettingLayer scope)
+{
+    row->end_button = piccolo_text(strings, Str::reset_all);
+    row->end_button_help = piccolo_text(strings, scope == SettingLayer::global ? Str::reset_all_help_global : Str::reset_all_help_override);
+    row->end_button_hold = SETTINGS_UI_RESET_HOLD_SECONDS;
+    retro_ui_row_end(row);
+    if (retro_ui_row_end_held())
+    {
+        g_reset_all = true;
+    }
+}
+
 void settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu)
 {
+    RetroUiRow row = {};
+    row.id = "scope";
+    row.marker_column = false;
+    row.label = piccolo_text(strings, Str::scope);
+    row.help = piccolo_text(strings, Str::scope_help);
     if (settings->core_section.empty())
     {
-        char text[300] = {};
-        std::snprintf(text, sizeof(text), "%s: %s", piccolo_text(strings, Str::scope),
-                      piccolo_text(strings, Str::scope_global));
-        retro_ui_dim_text(text, piccolo_text(strings, Str::scope_start_game_help));
+        retro_ui_row_begin(&row);
+        retro_ui_dim_text(piccolo_text(strings, Str::scope_global), piccolo_text(strings, Str::scope_start_game_help));
+        reset_all_end(&row, strings, SettingLayer::global);
         return;
     }
 
@@ -543,12 +583,6 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, Se
             count++;
         }
     }
-
-    RetroUiRow row = {};
-    row.id = "scope";
-    row.marker_column = false;
-    row.label = piccolo_text(strings, Str::scope);
-    row.help = piccolo_text(strings, Str::scope_help);
     retro_ui_row_begin(&row);
     if (retro_ui_begin_choice("value", settings_ui_scope_name(strings, layers[current])))
     {
@@ -561,5 +595,5 @@ void settings_ui_scope(const Settings* settings, const Localization* strings, Se
         }
         retro_ui_end_choice();
     }
-    retro_ui_row_end(&row);
+    reset_all_end(&row, strings, *scope);
 }
