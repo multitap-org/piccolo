@@ -216,6 +216,9 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::link_card:
         app_link_ui_debug_card(app);   // (holding START opens LINK CABLE's preview)
         break;
+    case DebugWindowPress::ring_cards:
+        app->debug.debug_previews.ring_cards_since_ms = now_ms;
+        break;
     case DebugWindowPress::remap_card:
         if (!remap_prompt_debug_card(&app->input_state.remap_prompt, &app->input, nullptr, now_ms))
         {

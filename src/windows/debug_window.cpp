@@ -48,6 +48,8 @@ static void draw_hud_widgets(DebugWindowAction* action)
     press(action, retro_ui_button("Remap card: port 1's first controller"), DebugWindowPress::remap_card);
     press(action, retro_ui_button("Remap card: a long name (the title wraps)"), DebugWindowPress::remap_card_long);
     press(action, retro_ui_button("Link cable card: [START] ACCEPT"), DebugWindowPress::link_card);
+    retro_ui_same_line();
+    press(action, retro_ui_button("Hold ring: at rest and filling"), DebugWindowPress::ring_cards);
     for (uint32_t i = 0; i < DEBUG_WINDOW_ICON_COUNT; i++)
     {
         if (i % 2 == 1)

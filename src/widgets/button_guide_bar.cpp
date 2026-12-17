@@ -116,6 +116,21 @@ static float item_held(const ButtonGuideBarState* state, const ButtonGuideItem* 
     return item->word == ButtonGuideWord::remap ? state->remap_held : state->held;
 }
 
+// A held item's last key chip holds its ring, right after the key (Andrés,
+// 2026-12-16: "el ring puede ir dentro del chip"): "[B o] CLOSE". An item with
+// no key chip has it after its word.
+static const char* key_text(const ButtonGuideItem* item, uint32_t k, float held, char* out, size_t out_size)
+{
+    if (!item->hold || k + 1 != item->key_count)
+    {
+        return item->keys[k];
+    }
+    char ring[4] = {};
+    pixel_font_imgui_hold_ring(held, ring);
+    std::snprintf(out, out_size, "%s%s", item->keys[k], ring);
+    return out;
+}
+
 static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem* item, float block)
 {
     float width = 0.0f;
@@ -125,12 +140,13 @@ static float item_width(const ButtonGuideBarState* state, const ButtonGuideItem*
     }
     for (uint32_t k = 0; k < item->key_count; k++)
     {
-        width += chip_width(item->keys[k], block) + KEY_GAP;
+        char key[48] = {};
+        width += chip_width(key_text(item, k, 0.0f, key, sizeof(key)), block) + KEY_GAP;
     }
     width += text_width(word_text(state->strings, item->word), block);
-    if (item->hold)
+    if (item->hold && item->key_count == 0)
     {
-        width += KEY_GAP + text_width(PIXEL_FONT_UTF8_HOLD_RING, block);   // "CLOSE" and its ring
+        width += KEY_GAP + text_width(PIXEL_FONT_UTF8_HOLD_RING, block);   // no chip: after the word
     }
     return width;
 }
@@ -307,8 +323,10 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
         }
         for (uint32_t k = 0; k < item->key_count; k++)
         {
-            float chip = chip_width(item->keys[k], block);
-            draw_chip(item->keys[k], item->faces[k], lit, x, chip_y, chip, block);
+            char key[48] = {};
+            const char* label = key_text(item, k, held, key, sizeof(key));   // (a held item's ring inside)
+            float chip = chip_width(label, block);
+            draw_chip(label, item->faces[k], lit, x, chip_y, chip, block);
             x += chip + KEY_GAP;
         }
         const char* word = word_text(state->strings, item->word);
@@ -316,10 +334,10 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
         uint32_t on_band = retro_ui_color_on(palette->panel_dark);
         retro_ui_layer_text(x * block, text_y, word, on_band);
         x += text_width(word, block);
-        if (item->hold)
+        if (item->hold && item->key_count == 0)
         {
-            // After the action, the ring every held action has (Andrés, 2026-12-16: no "(HOLD)"
-            // words); at rest dimmer, still readable; filling, lit, while held.
+            // No key chip: after the action, the ring every held action has (Andrés, 2026-12-16:
+            // no "(HOLD)" words); filling, lit, while held.
             char ring[4] = {};
             pixel_font_imgui_hold_ring(held, ring);
             x += KEY_GAP;

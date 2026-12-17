@@ -67,6 +67,8 @@ enum class DebugCard
 
 struct DebugPreviews
 {
+    // The hold ring's cards (MENU > DEBUG): one at rest, one filling by itself, for 12 s.
+    uint64_t ring_cards_since_ms = 0;
     // SCREEN MANAGER's preview: the layout its focus picked, the fake screens' primary.
     ScreenLayoutMode screen_mode = ScreenLayoutMode::automatic;
     bool        screen_opening = false;

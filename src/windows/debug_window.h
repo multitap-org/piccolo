@@ -183,6 +183,7 @@ enum class DebugWindowPress
     remap_card,       // a remap card for port 1's first controller
     remap_card_long,  // the same with a long name: its title wraps onto a second line
     link_card,        // the link cable's request card (holding START opens LINK CABLE's preview)
+    ring_cards,       // the hold ring in a card's key chip: at rest, and filling by itself
     play_from_here,   // the PLAY icon as after FORK FROM HERE
     dvr_card_off,
     dvr_card_unsupported,

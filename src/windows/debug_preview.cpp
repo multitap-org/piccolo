@@ -1316,6 +1316,25 @@ void debug_preview_add_hud(const DebugPreviews* previews, const Localization* st
 {
     guest_window_add_hud(&previews->card_guest, strings, stack, now_ms);
     pair_window_add_hud(&previews->card_pair, &previews->card_pairing, strings, true, false, stack, now_ms);
+    // The hold ring inside the key's chip: at rest, and filling by itself every 2 s.
+    constexpr uint64_t RING_CARDS_MS = 12000;
+    constexpr uint64_t RING_FILL_MS = 2000;
+    if (previews->ring_cards_since_ms != 0 && now_ms - previews->ring_cards_since_ms < RING_CARDS_MS)
+    {
+        uint64_t since = previews->ring_cards_since_ms;
+        for (uint32_t i = 0; i < 2; i++)
+        {
+            HudCard card = {};
+            std::snprintf(card.chip, sizeof(card.chip), "%s", "GBA 1");
+            std::snprintf(card.title, sizeof(card.title), "%s", i == 0 ? "HOLD RING: AT REST" : "HOLD RING: HELD");
+            std::snprintf(card.key, sizeof(card.key), "%s", "START");
+            std::snprintf(card.after, sizeof(card.after), "%s", "ACCEPT");
+            card.hold = true;
+            card.key_fill = i == 0 ? 0.0f : static_cast<float>((now_ms - since) % RING_FILL_MS) / static_cast<float>(RING_FILL_MS);
+            card.since_ms = since + i;
+            hud_view_add_card(stack, &card);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

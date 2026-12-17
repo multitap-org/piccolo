@@ -1182,11 +1182,11 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     }
     else
     {
-        // DIRECTION · 2X o: held, it plays at 2x (the hold's ring, no "HOLD" word).
-        std::snprintf(widget->play_hint, sizeof(widget->play_hint), "%s %s", piccolo_text(strings, Str::dvr_hint_play),
-                      PIXEL_FONT_UTF8_HOLD_RING);
-        add_hint(view, 0, {.key = "\xE2\x97\x80\xE2\x96\xB6",   // ◀▶
-                           .label = scrub ? widget->play_hint : piccolo_text(strings, Str::dvr_hint_snapshot)});
+        // [◀▶ o] DIRECTION · 2X: held, it plays at 2x (the hold's ring inside the key's chip, as
+        // every held action's; no "HOLD" word).
+        std::snprintf(widget->play_hint, sizeof(widget->play_hint), "\xE2\x97\x80\xE2\x96\xB6%s", PIXEL_FONT_UTF8_HOLD_RING);
+        add_hint(view, 0, {.key = scrub ? widget->play_hint : "\xE2\x97\x80\xE2\x96\xB6",   // ◀▶
+                           .label = piccolo_text(strings, scrub ? Str::dvr_hint_play : Str::dvr_hint_snapshot)});
         if (scrub)   // (in SNAPSHOTS L / R do what LEFT / RIGHT do)
         {
             add_hint(view, 0, {.key = named(widget->key_pages, "L R"), .label = jump_label});
