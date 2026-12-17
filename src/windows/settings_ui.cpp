@@ -280,10 +280,12 @@ static void draw_color(const SettingRowState* state, SettingRowAction* action)
     }
 }
 
-// Empty text: back to the default (settings_view_apply).
+// Empty text: back to the default (settings_view_apply). The descriptor's
+// `max`: the most characters typed (DEVICE NAME's NET_DEVICE_NAME_TYPED_MAX).
 static void draw_text(const SettingRowState* state, const char* hint, SettingRowAction* action)
 {
-    if (retro_ui_text_field("value", hint, state->value, action->text, sizeof(action->text)))
+    uint32_t max_characters = state->descriptor->max > 0 ? static_cast<uint32_t>(state->descriptor->max) : 0;
+    if (retro_ui_text_field_max("value", hint, state->value, action->text, sizeof(action->text), max_characters))
     {
         action->edit = SettingRowEdit::set_text;
     }

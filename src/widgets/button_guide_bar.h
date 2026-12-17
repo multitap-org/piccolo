@@ -1,7 +1,8 @@
 #pragma once
 
-// The button guide's line (ui/button_guide.h), drawn: at the bottom right,
-// after the ports' tabs, or as the QUICK MENU panel's last row. Takes no input.
+// The button guide's line (ui/button_guide.h), drawn by retroui's guide bar
+// (guide_bar.h, shared with piccoletto): at the bottom right, after the
+// ports' tabs, or as the QUICK MENU panel's last row. Takes no input.
 
 #include <cstdint>
 

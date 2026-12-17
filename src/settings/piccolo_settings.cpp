@@ -2,6 +2,7 @@
 #include "platform.h"
 
 #include "host_fs.h"
+#include "device_name.h"   // NET_DEVICE_NAME_TYPED_MAX
 #include "piccolo_text.h"
 #include "retro_ui_theme.h"
 
@@ -406,6 +407,7 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_NET_PORT, .type = SettingType::integer, .default_value = "25601", .min = 1024, .max = 65535,
      .label = text_id(Str::setting_net_port), .help = text_id(Str::setting_net_port_help)},
     {.key = PICCOLO_NET_NAME, .type = SettingType::text, .default_value = g_default_net_name,
+     .max = static_cast<int32_t>(NET_DEVICE_NAME_TYPED_MAX),   // typed names' limit, as piccoletto's
      .label = text_id(Str::setting_net_name), .help = text_id(Str::setting_net_name_help)},
     // Off by default: on, piccolo tells the beacon server it's here (Andrés
     // decides the default). beacon.get-piccolo.app = NET_BEACON_DEFAULT_SERVER.
