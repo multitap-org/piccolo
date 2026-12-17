@@ -323,7 +323,7 @@ static void draw_items(const ButtonGuideBarState* state, const ButtonGuideItem* 
             char ring[4] = {};
             pixel_font_imgui_hold_ring(held, ring);
             x += KEY_GAP;
-            retro_ui_layer_text(x * block, text_y, ring, lit ? palette->check : retro_ui_color_with_alpha(on_band, 0.6f));
+            retro_ui_layer_text(x * block, text_y, ring, lit ? palette->check : on_band);
             x += text_width(ring, block);
         }
     }
