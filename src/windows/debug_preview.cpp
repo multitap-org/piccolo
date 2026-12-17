@@ -30,7 +30,7 @@ static const char PREVIEW_LINK[] = "https://beacon.get-piccolo.app/join/k3x9q2#p
 
 static bool is_pair(DebugPreview preview)
 {
-    return preview >= DebugPreview::pair_device_list && preview <= DebugPreview::pair_code_done;
+    return preview >= DebugPreview::pair_device_list && preview <= DebugPreview::pair_code_done_piccoletto;
 }
 
 // The phone's HOME: a few recent games (fake).
@@ -402,9 +402,18 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
         offer->done = true;
         pairing->done_name = PREVIEW_DEVICE;
         offer->done_info.kind = NetAppKind::piccolo;
+        offer->done_signed = true;
         offer->done_here = NET_CAP_SHARE | NET_CAP_SETTINGS;
         offer->done_there = NET_CAP_SHARE;
         offer->done_there_known = true;
+        break;
+    case DebugPreview::pair_code_done_piccoletto:
+        offer->done = true;
+        pairing->done_name = PREVIEW_DEVICE_PAIRED;
+        offer->done_info.kind = NetAppKind::piccoletto;
+        offer->done_signed = false;   // its UNSIGNED BUILD chip, as PAIR A DEVICE's PAIRED screen shows it
+        offer->done_here = NET_CAP_GAMEPAD | NET_CAP_STREAM;
+        offer->done_there_known = false;   // a piccoletto never says: no PERMISSIONS GRANTED ON at all
         break;
     default:
         break;

@@ -189,6 +189,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "A request", DebugPreview::pair_code_request, true);
     preview_button(action, "Unsigned build", DebugPreview::pair_code_unsigned, true);
     preview_button(action, "Paired", DebugPreview::pair_code_done, true);
+    preview_button(action, "Paired: piccoletto", DebugPreview::pair_code_done_piccoletto, true);
     retro_ui_end_disabled();
     if (state->pair_open)
     {

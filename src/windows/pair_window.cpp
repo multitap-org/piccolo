@@ -221,6 +221,18 @@ static void draw_heading(const char* text)
     retro_ui_pop_section_text();
 }
 
+// PAIR A DEVICE's list (this window and the quick menu's): devices with
+// something we use (an old one, offers unknown, too), or that use something
+// we offer by their kind: a piccoletto offers nothing, but is paired from
+// here too (Andrés, 2026-12-17: every flow works both ways; it pops its code
+// up for us to type, and we tick what it may use here).
+bool pair_window_lists(const PairWindowState* state, const NetFoundDevice* found)
+{
+    bool offers_ours = !found->offers_known || (found->offers & state->uses) != 0;
+    bool uses_ours = (net_app_kind_uses(found->kind) & state->offers) != 0;
+    return offers_ours || uses_ours;
+}
+
 // The device's chips after its name line: its kind, UNSIGNED BUILD.
 static void draw_chips(const Localization* strings, NetAppKind kind, bool signed_build)
 {
@@ -232,9 +244,23 @@ static void draw_chips(const Localization* strings, NetAppKind kind, bool signed
     }
 }
 
-// PERMISSIONS GRANTED ON <NAME>: a list (or WAITING FOR <NAME> until it says).
-static void draw_granted_there(const Localization* strings, const char* name, NetCaps caps, bool known)
+// The device just paired grants us something back. A piccoletto offers
+// nothing and never sends `granted` (Andrés, 2026-12-17, bug 11): no
+// PERMISSIONS GRANTED ON <it> at all, in every flow. Between two piccolos (or
+// with a piccolino) it shows.
+static bool grants_back(NetAppKind kind)
 {
+    return kind != NetAppKind::piccoletto;
+}
+
+// PERMISSIONS GRANTED ON <NAME>: a list (or WAITING FOR <NAME> until it says).
+// Nothing for a device that grants nothing back.
+static void draw_granted_there(const Localization* strings, const char* name, NetAppKind kind, NetCaps caps, bool known)
+{
+    if (!grants_back(kind))
+    {
+        return;
+    }
     draw_prefixed(piccolo_text(strings, Str::pair_granted_on), name);
     if (!known)
     {
@@ -274,8 +300,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
         for (size_t i = 0; i < link->found.size(); i++)
         {
             const NetShareLinkFound* found = &link->found[i];
-            // Only devices with something we use (an old one, offers unknown, shows).
-            if (found->offers_known && (found->offers & state->uses) == 0)
+            if (!pair_window_lists(state, found))
             {
                 continue;
             }
@@ -300,9 +325,13 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
             retro_ui_dim_text(piccolo_text(strings, Str::pair_no_local_devices), nullptr);
         }
         // Last: ENTER A CODE (a device elsewhere shows one: GENERATE PAIRING CODE).
+        // Picking it (mouse, touch, pad, keyboard) opens the code entry at
+        // once, as PAIR would: there is nothing else to choose first (bug 10;
+        // the QUICK MENU's row and piccoletto's do the same).
         if (retro_ui_list_item(row, piccolo_text(strings, Str::pair_enter_code), window->enter_selected, nullptr))
         {
             window->enter_selected = true;
+            action->press = PairWindowPress::pair;
         }
         // A device we're already paired with is listed (PAIRED) but not
         // paired again: its PAIR is greyed, ALREADY PAIRED in its tooltip.
@@ -373,7 +402,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
             std::memcpy(window->ask.key, attempt->host_key, NET_KEY_SIZE);
         }
     }
-    draw_granted_there(strings, attempt->host.name, attempt->caps, true);
+    draw_granted_there(strings, attempt->host.name, attempt->host.kind, attempt->caps, true);
     add_button(buttons, "done", piccolo_text(strings, Str::pair_done_button), PairWindowPress::done, true, nullptr);
 }
 
@@ -442,12 +471,15 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
     if (offer->done)
     {
         draw_prefixed(piccolo_text(strings, Str::pair_done), pairing->done_name.c_str());
-        draw_chips(strings, offer->done_info.kind, true);
+        // Its build proof as the NetAccess checked it (PAIR A DEVICE's PAIRED
+        // shows the same chip: one device, one answer).
+        draw_chips(strings, offer->done_info.kind, offer->done_signed);
         draw_heading(piccolo_text(strings, Str::pair_granted_here));
         char list[256];
         net_caps_ui_list(strings, offer->done_here, list, sizeof(list));
         retro_ui_text_fit(list, retro_ui_width_left());
-        draw_granted_there(strings, pairing->done_name.c_str(), offer->done_there, offer->done_there_known);
+        draw_granted_there(strings, pairing->done_name.c_str(), offer->done_info.kind, offer->done_there,
+                           offer->done_there_known);
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
     }

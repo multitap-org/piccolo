@@ -359,6 +359,11 @@ static float draw_generate(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     if (offer->done)
     {
         y = prefixed(ui, menu, piccolo_text(strings, Str::pair_done), state->pairing->done_name.c_str(), x, width, y);
+        // UNSIGNED BUILD as draw_paired says it: one device, one answer in every flow.
+        if (!offer->done_signed)
+        {
+            y = quick_text(ui, piccolo_text(strings, Str::unsigned_build), UNSIGNED_TEXT, x, width, y);
+        }
         y = dim(ui, piccolo_text(strings, Str::pair_granted_here), x, width, y);
         char* here = quick_frame_text(menu);
         net_caps_ui_list(strings, offer->done_here, here, QUICK_MENU_TEXT_MAX);
@@ -431,9 +436,9 @@ static float draw_discover(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     for (size_t i = 0; i < pair->link->found.size(); i++)
     {
         const NetShareLinkFound* found = &pair->link->found[i];
-        if (found->offers_known && (found->offers & pair->uses) == 0)
+        if (!pair_window_lists(pair, found))
         {
-            continue;   // nothing we use
+            continue;   // nothing we use, nor uses what we offer
         }
         char id[24];
         std::snprintf(id, sizeof(id), "##found%u", static_cast<uint32_t>(i));
