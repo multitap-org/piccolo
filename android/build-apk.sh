@@ -227,7 +227,11 @@ echo "== package"
 # Assets: on Android SDL's base path is the APK's assets, so piccolo finds
 # lang/ there like next to the program; layouts/ and themes/ are copied out at
 # start (src/platform/bundled_files_android.cpp).
-cp -r "$root/lang" "$root/layouts" "$root/themes" "$root/shaders" "$apk_dir/assets/"
+cp -r "$root/lang" "$root/layouts" "$root/themes" "$apk_dir/assets/"
+# Pass 0 and the final scale (frontends-common's, shared with piccoletto) in
+# shaders/, where the desktop build puts them.
+mkdir -p "$apk_dir/assets/shaders"
+cp -r "$root/deps/common/frontends-common/shaders/picture/." "$apk_dir/assets/shaders/"
 # The curated shader presets (deps/piccolo-shaders, optional), where the
 # desktop build puts them: shaders/presets. Copied out at start like the rest.
 if [ -e "$root/deps/piccolo-shaders/LICENSES" ]; then

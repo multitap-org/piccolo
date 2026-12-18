@@ -84,9 +84,9 @@ static void test_picture_switches()
     settings_set(&settings, global, PICCOLO_IMAGE_COLOR_PROFILE, "gba");
     settings_set(&settings, global, PICCOLO_VIDEO_CROP_TOP, "8");
     settings_set(&settings, global, PICCOLO_VIDEO_CROP_LEFT, "4");
-    float on[PICCOLO_PROFILE_PARAM_COUNT] = {};
+    float on[PICTURE_PROFILE_PARAM_COUNT] = {};
     piccolo_color_profile_params(&settings, false, on);
-    float original[PICCOLO_PROFILE_PARAM_COUNT] = {};
+    float original[PICTURE_PROFILE_PARAM_COUNT] = {};
     piccolo_color_profile_params(&settings, true, original);
     check(on[0] != original[0] && original[4] == 1.0f && original[5] == 0.0f, "the original: no profile");
     ViewportInput input = {};
@@ -96,7 +96,7 @@ static void test_picture_switches()
     // Off for this game only.
     settings_set_context(&settings, "mgba", "A GAME");
     settings_set(&settings, SettingLayer::game, PICCOLO_IMAGE_COLOR, "false");
-    float off[PICCOLO_PROFILE_PARAM_COUNT] = {};
+    float off[PICTURE_PROFILE_PARAM_COUNT] = {};
     piccolo_color_profile_params(&settings, false, off);
     check(on[0] != off[0] && off[0] == 1.0f && off[4] == 1.0f && off[5] == 0.0f && off[8] == 1.0f && off[12] == 1.0f,
           "color off: no profile");

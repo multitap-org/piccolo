@@ -15,6 +15,7 @@
 #include "frame_timing.h"
 #include "host_fs.h"
 #include "shader_params.h"
+#include "picture_settings.h"
 #include "shader_presets.h"
 #include "video_output.h"
 
@@ -203,13 +204,13 @@ void update_shader_stages(App* app, ViewportFilter filter, bool original)
             app->shaders.pass0_applied[i] = value;
         }
     }
-    float profile[PICCOLO_PROFILE_PARAM_COUNT] = {};
+    float profile[PICTURE_PROFILE_PARAM_COUNT] = {};
     piccolo_color_profile_params(&app->settings, original, profile);
-    for (uint32_t i = 0; i < PICCOLO_PROFILE_PARAM_COUNT; i++)
+    for (uint32_t i = 0; i < PICTURE_PROFILE_PARAM_COUNT; i++)
     {
         if (app->shaders.pass0_stale || profile[i] != app->shaders.profile_applied[i])
         {
-            video_output_set_param(&app->picture.video, &app->shaders.library, &app->shell, 0, PICCOLO_PROFILE_PARAM_NAMES[i], profile[i]);
+            video_output_set_param(&app->picture.video, &app->shaders.library, &app->shell, 0, PICTURE_PROFILE_PARAM_NAMES[i], profile[i]);
             app->shaders.profile_applied[i] = profile[i];
         }
     }

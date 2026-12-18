@@ -57,6 +57,7 @@
 #include "core_rewind.h"
 #include "core_session.h"
 #include "core_updater.h"
+#include "picture_settings.h"
 #include "dvr_widget.h"
 #include "fps_meter.h"
 #include "frame_timing.h"
@@ -777,11 +778,12 @@ static bool app_startup(App* app, const AppOptions* options)
         std::string user_folder = app->paths.root.empty() ? std::string() : app->paths.root + "/" + subfolder;
         std::string bundled_folder = program_folder + subfolder;
         host_fs_forward_slashes(bundled_folder.data());
-        const char* vulkan_names[4] = {"pass0.slangp", "scale-nearest.slangp", "scale-bilinear.slangp",
-                                       "scale-sharp-bilinear.slangp"};
-        const char* gl_names[4] = {"pass0.glpreset", "scale-nearest.glpreset", "scale-bilinear.glpreset",
-                                   "scale-sharp-bilinear.glpreset"};
-        const char* const* names = app->shell.api == GpuApi::gl ? gl_names : vulkan_names;
+        // Pass 0 and the final scales are frontends-common's (picture_settings.h; the
+        // build copies its shaders/picture here).
+        bool gl = app->shell.api == GpuApi::gl;
+        const char* names[4] = {picture_pass0_preset(gl), picture_scale_preset(ViewportFilter::nearest, gl),
+                                picture_scale_preset(ViewportFilter::bilinear, gl),
+                                picture_scale_preset(ViewportFilter::sharp_bilinear, gl)};
         std::string* targets[4] = {&app->shaders.pass0_path, &app->shaders.scale_paths[0], &app->shaders.scale_paths[1],
                                    &app->shaders.scale_paths[2]};
         for (uint32_t i = 0; i < 4; i++)

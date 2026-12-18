@@ -404,14 +404,15 @@ if(_piccolo_install)
         VERBATIM)
 endif()
 
-# piccolo's own shader presets (shaders/: pass 0 and the final scale) next to
-# the program and in piccolo's folder, like the themes.
+# piccolo's own shader presets (pass 0 and the final scale, shared with
+# piccoletto: frontends-common's shaders/picture) in shaders/ next to the
+# program and in piccolo's folder, like the themes.
 add_custom_command(TARGET piccolo POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "$<TARGET_FILE_DIR:piccolo>/shaders"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${FRONTENDS_COMMON_PICTURE_SHADERS}" "$<TARGET_FILE_DIR:piccolo>/shaders"
     VERBATIM)
 if(_piccolo_install)
     add_custom_target(copy_piccolo_shaders ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "${_piccolo_install}/shaders"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${FRONTENDS_COMMON_PICTURE_SHADERS}" "${_piccolo_install}/shaders"
         DEPENDS piccolo
         COMMENT "Copying piccolo's shader presets to ${_piccolo_install}/shaders"
         VERBATIM)
@@ -520,7 +521,7 @@ if(EMSCRIPTEN)
         -sWASMFS -sPTHREAD_POOL_SIZE=4
         # The files piccolo ships next to its program (bundled_files_web.cpp:
         # the root of the virtual filesystem), packed into piccolo.data.
-        "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/shaders/gl@/shaders/gl"
+        "--preload-file=${FRONTENDS_COMMON_PICTURE_SHADERS}/gl@/shaders/gl"
         # The OpenGL ES presets (deps/piccolo-shaders-legacy) where the
         # desktop build copies them, without the submodule's .git file.
         "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy@/shaders/gl/presets"
@@ -585,17 +586,17 @@ if(MULTITAP_BUILD_TESTS)
     set_tests_properties(piccolo_strings PROPERTIES
         FAIL_REGULAR_EXPRESSION "some keys are unknown|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
-    # The OpenGL ES presets (shaders/gl/: pass 0 and the scale presets, and
+    # The OpenGL ES presets (frontends-common's shaders/picture/gl: pass 0 and the scale presets, and
     # deps/piccolo-shaders-legacy when checked out) compile and run (needs a
     # display; skipped without).
     add_executable(piccolo_gl_presets_check tools/gl_presets_check.cpp)
     target_link_libraries(piccolo_gl_presets_check PRIVATE frontend_common)
     multitap_set_project_flags(piccolo_gl_presets_check)
     if(EXISTS "${PICCOLO_GL_PRESETS_DIR}/LICENSE")
-        add_test(NAME piccolo_gl_presets COMMAND piccolo_gl_presets_check "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gl"
+        add_test(NAME piccolo_gl_presets COMMAND piccolo_gl_presets_check "${FRONTENDS_COMMON_PICTURE_SHADERS}/gl"
                                                  "${PICCOLO_GL_PRESETS_DIR}")
     else()
-        add_test(NAME piccolo_gl_presets COMMAND piccolo_gl_presets_check "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gl")
+        add_test(NAME piccolo_gl_presets COMMAND piccolo_gl_presets_check "${FRONTENDS_COMMON_PICTURE_SHADERS}/gl")
     endif()
     set_tests_properties(piccolo_gl_presets PROPERTIES
                          SKIP_RETURN_CODE 77

@@ -13,6 +13,7 @@
 #include "file_picker.h"
 #include "libretro.h"
 #include "piccolo_settings.h"
+#include "picture_settings.h"
 #include "settings.h"
 #include "vk_shader_chain.h"
 #include "shader_check.h"
@@ -48,7 +49,7 @@ struct AppShaders
     std::string   revert_value[SHADER_LAYER_COUNT];
     bool          reverted = false;            // the next change is REVERT's: not checked
     float         pass0_applied[PICCOLO_PASS0_CONTROL_COUNT] = {};   // what pass 0's parameters hold
-    float         profile_applied[PICCOLO_PROFILE_PARAM_COUNT] = {};  // the same for the color profile's
+    float         profile_applied[PICTURE_PROFILE_PARAM_COUNT] = {};  // the same for the color profile's
     std::vector<float> params_applied;        // what the preset's own parameters hold
     uint32_t      params_revision = 0;        // the settings they were read from
     bool          params_stale = true;        // set them all (the preset was just loaded)
