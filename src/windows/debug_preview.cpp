@@ -420,14 +420,14 @@ static void show_pair(DebugPreviews* previews, DebugPreview which)
     }
 }
 
-// REMOTE PLAY for a game, PLAYER the role, two seats; the link (or not).
+// REMOTE PLAY for a game, one PLAYER seat and two SPECTATOR seats; the link (or not).
 static void show_guest(DebugPreviews* previews, DebugPreview which)
 {
     previews->guest.open = true;
     GuestSession* session = &previews->guest_session;
     std::snprintf(session->title, sizeof(session->title), "%s (JAPAN, USA)", PREVIEW_GAME);
-    session->seats = 2;
-    session->level = static_cast<uint32_t>(NetGuestLevel::play);
+    session->players = 1;
+    session->spectators = 2;
     session->live = which != DebugPreview::remote_no_link && which != DebugPreview::remote_network_off &&
                     which != DebugPreview::remote_no_internet;
     if (session->live)

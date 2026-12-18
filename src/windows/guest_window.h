@@ -105,10 +105,9 @@ struct GuestWindowState
 struct GuestWindowAction
 {
     GuestWindowPress press = GuestWindowPress::none;
-    bool     seats_changed = false;              // GUESTS changed: `seats` is the session's now (a live link takes it)
-    int32_t  seats = 0;
-    bool     level_changed = false;              // ROLE changed: `level` is the session's now (a live link takes it)
-    uint32_t level = 0;                          // NetGuestLevel
+    bool     seats_changed = false;              // PLAYERS or SPECTATORS changed (a live link takes them at once)
+    int32_t  players = 0;
+    int32_t  spectators = 0;
     bool     copy_link = false;                  // the link field was clicked: it goes to the clipboard
     bool     share_link = false;                 // QUICK MENU's QR: Android's share sheet, else the clipboard
     bool     kick = false;                       // KICK on `kick_peer`, if it's still `kick_key`

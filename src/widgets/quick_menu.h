@@ -164,8 +164,8 @@ enum class QuickMenuPicker
     geometry,  // PICTURE > SHADERS: GEOMETRY SETTINGS, ENABLED or DISABLED
     color,     // ... COLOR SETTINGS
     screen_gap,   // PICTURE: SCREEN GAP
-    seats,     // INVITE: GUESTS
-    role,
+    players,      // INVITE: PLAYERS
+    spectators,   // INVITE: SPECTATORS
 };
 
 // A tab's sublist (BACK goes up).

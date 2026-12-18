@@ -105,8 +105,8 @@ static void test_preparing_and_refresh()
     GuestSession session;
     guest_session_title("Sonic (USA)", "Genesis Plus GX", session.title);
     check(std::strcmp(session.title, "Sonic") == 0, "the title for the link");
-    session.seats = 3;
-    session.level = static_cast<uint32_t>(NetGuestLevel::watch);
+    session.players = 1;
+    session.spectators = 2;
     check(!guest_session_wants_frame(&session, &g_access, NOW), "no link: no frame wanted");
     check(guest_session_update(&session, &g_access, "beacon.example.org", NOW) == GuestSessionUpdate::idle,
           "no link: nothing to do");
@@ -116,8 +116,8 @@ static void test_preparing_and_refresh()
     check(session.live && session.preparing && !session.prepare_sent, "the new link is preparing");
     check(session.prepare_started_ms == NOW, "preparing started now");
     check(session.core_path == "/cores/a.so" && session.content_path == "/games/x.bin", "the session belongs to the game");
-    check(g_access.guest_open && g_access.guest_seats == 3 && g_access.guest_level == NetGuestLevel::watch,
-          "the NetAccess has the link with the seats and the level");
+    check(g_access.guest_open && g_access.guest_players == 1 && g_access.guest_spectators == 2,
+          "the NetAccess has the link with PLAYERS and SPECTATORS");
     check(std::strstr(session.link_text, "beacon.example.org") != nullptr, "the link names the beacon");
 
     // Its room is never joined here: only the time-out gets it going.
@@ -185,35 +185,33 @@ static void test_end()
     std::snprintf(session.link_text, sizeof(session.link_text), "%s", "https://beacon/j/abc");
     session.told[1] = true;
     session.told[3] = true;
-    session.seats = 4;
+    session.players = 4;
     guest_session_end(&session, nullptr);   // the network is stopped
     check(!session.live && !session.preparing && !session.prepare_sent && !session.copy_when_ready, "end with no network: flags cleared");
     check(session.link_text[0] == '\0', "end with no network: no link text");
     check(!session.told[1] && !session.told[3], "end: every guest is to be told again");
-    check(session.seats == 4, "end keeps GUESTS for the next link");
+    check(session.players == 4 && session.spectators == 0, "end keeps PLAYERS and SPECTATORS for the next link");
 }
 
-static void test_guests_and_role_without_link()
+static void test_seats_without_link()
 {
     g_access = NetAccess();
-    g_access.guest_seats = 7;
-    g_access.guest_level = NetGuestLevel::play;
+    g_access.guest_players = 7;
+    g_access.guest_spectators = 1;
     GuestSession session;
-    guest_session_set_seats(&session, &g_access, 3);
-    check(session.seats == 3, "GUESTS before the link is kept");
-    check(g_access.guest_seats == 7, "GUESTS before the link: the NetAccess is not touched");
-    guest_session_set_level(&session, &g_access, static_cast<uint32_t>(NetGuestLevel::watch));
-    check(session.level == static_cast<uint32_t>(NetGuestLevel::watch), "ROLE before the link is kept");
-    check(g_access.guest_level == NetGuestLevel::play, "ROLE before the link: the NetAccess is not touched");
-    guest_session_set_seats(&session, nullptr, 2);
-    guest_session_set_level(&session, nullptr, static_cast<uint32_t>(NetGuestLevel::play));
-    check(session.seats == 2 && session.level == static_cast<uint32_t>(NetGuestLevel::play), "no network: kept");
+    guest_session_set_seats(&session, &g_access, 3, 2);
+    check(session.players == 3 && session.spectators == 2, "PLAYERS and SPECTATORS before the link are kept");
+    check(g_access.guest_players == 7 && g_access.guest_spectators == 1, "before the link: the NetAccess is not touched");
+    guest_session_set_seats(&session, nullptr, 6, 5);
+    check(session.players == 6 && session.spectators == 2, "eight seats at most: spectators give way");
+    guest_session_set_seats(&session, nullptr, 0, 0);
+    check(session.players == 1 && session.spectators == 0, "at least one seat: a player");
+    guest_session_set_seats(&session, nullptr, 0, 3);
+    check(session.players == 0 && session.spectators == 3, "spectators only is fine");
 
     session.live = true;
-    guest_session_set_seats(&session, &g_access, 4);
-    check(session.seats == 4 && g_access.guest_seats == 4, "GUESTS with a link applies at once");
-    guest_session_set_level(&session, &g_access, static_cast<uint32_t>(NetGuestLevel::watch));
-    check(g_access.guest_level == NetGuestLevel::watch, "ROLE with a link applies at once");
+    guest_session_set_seats(&session, &g_access, 2, 1);
+    check(g_access.guest_players == 2 && g_access.guest_spectators == 1, "with a link they apply at once");
 
     uint8_t key[NET_KEY_SIZE] = {};
     guest_session_kick(&g_access, 0, key);   // nobody there: nothing happens
@@ -290,7 +288,7 @@ int main()
     test_same_game();
     test_preparing_and_refresh();
     test_end();
-    test_guests_and_role_without_link();
+    test_seats_without_link();
     test_kick_and_ban();
     if (g_failures == 0)
     {

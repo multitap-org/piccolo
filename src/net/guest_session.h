@@ -41,8 +41,8 @@ struct GuestSession
 {
     bool     live = false;                       // a link is open on the NetAccess
     char     title[NET_GUEST_MAX_TITLE + 1] = {};
-    int32_t  seats = 2;                          // GUESTS
-    uint32_t level = 1;                          // ROLE (NetGuestLevel): PLAYER by default
+    int32_t  players = 2;                        // PLAYERS: guests that play (Andrés, 2026-12-18)
+    int32_t  spectators = 0;                     // SPECTATORS: guests that only watch
     char     link_text[NET_GUEST_MAX_LINK] = {};
     NetGuestLink link;
     std::string core_path;                       // the game the session belongs to (a hard reset
@@ -89,7 +89,7 @@ void guest_session_title(const char* game_name, const char* core_name, char* tit
 std::string guest_session_beacon_host(const char* setting_text);
 
 // CREATE LINK (or REFRESH LINK), under the network lock: opens a link on
-// `access` with the session's seats and level, and starts preparing it. The
+// `access` with the session's PLAYERS and SPECTATORS, and starts preparing it. The
 // session belongs to `core_path` / `content_path` when it wasn't live. False
 // when no link could be made (no randomness).
 bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
@@ -132,8 +132,10 @@ void guest_session_tell_ports(GuestSession* session, NetAccess* access, const In
 // GUESTS and ROLE: before the link they're kept for CREATE LINK; with it
 // they apply at once (fewer seats never drop anyone). `access` nullptr: the
 // network is off.
-void guest_session_set_seats(GuestSession* session, NetAccess* access, int32_t seats);
-void guest_session_set_level(GuestSession* session, NetAccess* access, uint32_t level);
+// PLAYERS and SPECTATORS: together at most NET_GUEST_MAX_SEATS (spectators
+// give way) and at least one seat. Kept for CREATE LINK, applied at once to a
+// live link (fewer seats never drop anyone or change a guest's role).
+void guest_session_set_seats(GuestSession* session, NetAccess* access, int32_t players, int32_t spectators);
 
 // KICK: only the guest on `peer` that still has `key` (the network lock was
 // let go while drawing: another may have taken its place). `access` nullptr:

@@ -187,18 +187,6 @@ void guest_apply(App* app, const GuestWindowAction* action)
     {
         guest_end(app, access);
     }
-    if (access != nullptr && action->level_changed && access->guest_level == NetGuestLevel::watch)
-    {
-        // Now WATCH: net_access drops the guests' input, so no release would
-        // ever come; their pads are unplugged here.
-        for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
-        {
-            if (access->peers[i].state == NetAccessPeerState::guest)
-            {
-                input_net_peer_gone(&app->net.input_net, &app->input, i);
-            }
-        }
-    }
     if (access != nullptr)
     {
         net_service_unlock(&app->net_service);

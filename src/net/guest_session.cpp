@@ -60,8 +60,8 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
         SDL_Log("Guest link: no randomness for a link");
         return false;
     }
-    net_access_guest_open(access, &link, static_cast<uint32_t>(session->seats),
-                          static_cast<NetGuestLevel>(session->level));
+    net_access_guest_open(access, &link, static_cast<uint32_t>(session->players),
+                          static_cast<uint32_t>(session->spectators));
     session->link = link;
     net_guest_link_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
     net_guest_link_wipe(&link);
@@ -71,8 +71,8 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
         session->content_path = content_path;
     }
     session->live = true;
-    SDL_Log("Guest link: open for \"%s\", %d seats, %s", session->title, session->seats,
-            session->level == static_cast<uint32_t>(NetGuestLevel::play) ? "watch + play" : "watch");
+    SDL_Log("Guest link: open for \"%s\", %d players, %d spectators", session->title, session->players,
+            session->spectators);
     // The link shows once its room is on the beacon and its card is sent
     // (guest_session_update): pasted anywhere, it has its card at once.
     session->preparing = true;
@@ -214,21 +214,24 @@ void guest_session_tell_ports(GuestSession* session, NetAccess* access, const In
     }
 }
 
-void guest_session_set_seats(GuestSession* session, NetAccess* access, int32_t seats)
+void guest_session_set_seats(GuestSession* session, NetAccess* access, int32_t players, int32_t spectators)
 {
-    session->seats = seats;
-    if (session->live && access != nullptr)
+    int32_t most = static_cast<int32_t>(NET_GUEST_MAX_SEATS);
+    players = players < 0 ? 0 : (players > most ? most : players);
+    spectators = spectators < 0 ? 0 : spectators;
+    if (players + spectators > most)
     {
-        net_access_guest_set_seats(access, static_cast<uint32_t>(session->seats));
+        spectators = most - players;
     }
-}
-
-void guest_session_set_level(GuestSession* session, NetAccess* access, uint32_t level)
-{
-    session->level = level;
+    if (players + spectators == 0)
+    {
+        players = 1;
+    }
+    session->players = players;
+    session->spectators = spectators;
     if (session->live && access != nullptr)
     {
-        net_access_guest_set_level(access, static_cast<NetGuestLevel>(session->level));
+        net_access_guest_set_seats(access, static_cast<uint32_t>(players), static_cast<uint32_t>(spectators));
     }
 }
 

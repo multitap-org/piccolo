@@ -101,10 +101,10 @@ struct GuestGrid
 {
     float left = 0.0f;       // the grid's left edge, in the group it's drawn in (0)
     float width = 0.0f;      // from there to the window's right edge
-    float label = 0.0f;      // LINK / GUESTS, and the gap after them
-    float number = 0.0f;     // GUESTS' field
-    float role = 0.0f;       // ROLE's label
-    float button = 0.0f;     // the link's button, SPECTATOR, PLAYER
+    float label = 0.0f;      // LINK / PLAYERS, and the gap after them
+    float number = 0.0f;     // PLAYERS' and SPECTATORS' fields
+    float role = 0.0f;       // SPECTATORS' label
+    float button = 0.0f;     // the link's button
 };
 
 static float wider(float a, float b)
@@ -125,14 +125,13 @@ static GuestGrid grid_columns(const Localization* strings)
     float gap = retro_ui_item_spacing();
     GuestGrid grid;
     grid.label = wider(retro_ui_text_width(piccolo_text(strings, Str::guests_link)),
-                       retro_ui_text_width(piccolo_text(strings, Str::guests_count))) + font;
+                       retro_ui_text_width(piccolo_text(strings, Str::guests_players))) + font;
     grid.number = font * 7.0f;
-    grid.role = retro_ui_text_width(piccolo_text(strings, Str::guests_role));
-    grid.button = wider(wider(retro_ui_button_width(piccolo_text(strings, Str::guests_make)),
-                              retro_ui_button_width(piccolo_text(strings, Str::guests_new))),
-                        wider(retro_ui_button_width(piccolo_text(strings, Str::guests_watch)),
-                              retro_ui_button_width(piccolo_text(strings, Str::guests_play))));
-    float needed = grid.label + grid.number + gap + grid.role + gap + grid.button * 2.0f + gap;
+    grid.role = retro_ui_text_width(piccolo_text(strings, Str::guests_spectators));
+    grid.button = wider(retro_ui_button_width(piccolo_text(strings, Str::guests_make)),
+                        retro_ui_button_width(piccolo_text(strings, Str::guests_new)));
+    float needed = wider(grid.label + grid.button * 2.0f + gap,
+                         grid.label + grid.number + gap * 2.0f + grid.role + gap + grid.number);
     grid.width = wider(needed, font * 30.0f);
     return grid;
 }
@@ -210,42 +209,29 @@ static void draw_link_row(const GuestSession* session, const GuestWindowState* s
     retro_ui_end_disabled();
 }
 
-// GUESTS and ROLE: before the link they're kept for CREATE LINK; with it
-// they apply at once (guest_window_apply). `seats` and `level` start as the
-// session's and are the new ones when a press changes them (`action`).
-static void draw_guests_row(int32_t* seats, uint32_t* level, const Localization* strings, const GuestGrid* grid,
-                            GuestWindowAction* action)
+// PLAYERS and SPECTATORS (Andrés, 2026-12-18): before the link they're kept
+// for CREATE LINK; with it they apply at once (guest_window_apply).
+// `players` and `spectators` start as the session's and are the new ones when
+// a press changes them (`action`).
+static void draw_seats_row(int32_t* players, int32_t* spectators, const Localization* strings, const GuestGrid* grid,
+                           GuestWindowAction* action)
 {
-    float gap = retro_ui_item_spacing();
-    retro_ui_label(piccolo_text(strings, Str::guests_count));
+    retro_ui_label(piccolo_text(strings, Str::guests_players));
     retro_ui_same_line_at(grid->left + grid->label);
     retro_ui_next_width(grid->number);
-    action->seats_changed = retro_ui_number_field_steps("guest_seats", seats, 1, 1);
-    if (*seats < 1)
-    {
-        *seats = 1;
-    }
-    if (*seats > static_cast<int32_t>(NET_GUEST_MAX_SEATS))
-    {
-        *seats = static_cast<int32_t>(NET_GUEST_MAX_SEATS);
-    }
-    action->seats = *seats;
-    float choices = grid->button * 2.0f + gap;
-    retro_ui_same_line_at(grid->left + grid->width - choices - gap - grid->role);
-    retro_ui_label(piccolo_text(strings, Str::guests_role));
-    retro_ui_same_line_at(grid->left + grid->width - choices);
-    const char* labels[2] = {piccolo_text(strings, Str::guests_watch), piccolo_text(strings, Str::guests_play)};
-    uint32_t before = *level;
-    retro_ui_choice_buttons_equal("##guest_role", labels, 2, level, choices);
-    action->level = *level;
-    if (*level != before)
-    {
-        action->level_changed = true;
-    }
+    bool changed = retro_ui_number_field_steps("guest_players", players, 1, 1);
+    retro_ui_same_line_at(grid->left + grid->width - grid->number - retro_ui_item_spacing() - grid->role);
+    retro_ui_label(piccolo_text(strings, Str::guests_spectators));
+    retro_ui_same_line_at(grid->left + grid->width - grid->number);
+    retro_ui_next_width(grid->number);
+    changed = retro_ui_number_field_steps("guest_spectators", spectators, 1, 1) || changed;
+    action->seats_changed = changed;
+    action->players = *players;
+    action->spectators = *spectators;
 }
 
 // The guests in, a line each: the name, its role, the ping, KICK and BAN.
-static void draw_guests(int32_t seats, uint32_t level, const GuestWindowState* state, GuestWindowAction* action)
+static void draw_guests(int32_t seats, const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
     uint32_t rows = seats > 3 ? static_cast<uint32_t>(seats) : 3u;
@@ -266,11 +252,10 @@ static void draw_guests(int32_t seats, uint32_t level, const GuestWindowState* s
         retro_ui_push_index(peer);
         retro_ui_label(guest->name[0] != '\0' ? guest->name : "?");
         retro_ui_same_line_at(retro_ui_font_size() * 14.0f);
-        // PLAYER with its port; SPECTATOR when it watches (the role, or no
+        // PLAYER with its port; SPECTATOR when it watches (its seat, or no
         // free port).
         int32_t port = guest->port;
-        bool plays = level == static_cast<uint32_t>(NetGuestLevel::play) && port != INPUT_NO_PORT;
-        if (plays)
+        if (port != INPUT_NO_PORT)
         {
             retro_ui_text_format("%s %d", piccolo_text(strings, Str::guests_player_port), port + 1);
         }
@@ -366,11 +351,11 @@ void guest_window_draw_invite(const GuestSession* session, const GuestWindowStat
     GuestGrid grid = grid_columns(state->strings);
     grid.left = 0.0f;
     grid.width = wider(grid.width, retro_ui_width_left());
-    int32_t seats = session->seats;
-    uint32_t level = session->level;
+    int32_t players = session->players;
+    int32_t spectators = session->spectators;
     draw_link_row(session, state, &grid, action);
-    draw_guests_row(&seats, &level, state->strings, &grid, action);
-    draw_guests(seats, level, state, action);
+    draw_seats_row(&players, &spectators, state->strings, &grid, action);
+    draw_guests(players + spectators, state, action);
     draw_link_qr(session);
     RetroUiRowButton stop;
     GuestWindowPress press = stop_button(session, state, &stop);
@@ -416,12 +401,12 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
         // preview again pushed LINK and ROLE past the window's right edge).
         grid.left = 0.0f;
         retro_ui_begin_group();
-        int32_t seats = session->seats;
-        uint32_t level = session->level;
+        int32_t players = session->players;
+        int32_t spectators = session->spectators;
         draw_link_row(session, state, &grid, action);
-        draw_guests_row(&seats, &level, strings, &grid, action);
+        draw_seats_row(&players, &spectators, strings, &grid, action);
         retro_ui_end_group();
-        draw_guests(seats, level, state, action);
+        draw_guests(players + spectators, state, action);
         draw_link_qr(session);
         // STOP REMOTE PLAY (or ENABLE NETWORK...) and CLOSE, splitting the full width.
         RetroUiRowButton buttons[2];
@@ -463,15 +448,11 @@ GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowActi
         // clipboard: the text card shows it instead (text_card_window.h).
         session->copy_failed = !guest_session_copy_link(session, now_ms);
     }
-    // GUESTS and ROLE: before the link they're kept for CREATE LINK; with it
-    // they apply at once (fewer seats never drop anyone).
+    // PLAYERS and SPECTATORS: before the link they're kept for CREATE LINK;
+    // with it they apply at once (fewer seats never drop anyone).
     if (action->seats_changed)
     {
-        guest_session_set_seats(session, access, action->seats);
-    }
-    if (action->level_changed)
-    {
-        guest_session_set_level(session, access, action->level);
+        guest_session_set_seats(session, access, action->players, action->spectators);
     }
     // The network lock was let go while drawing: the guest on that peer may
     // have left and another taken its place. Kick only the one that was shown.
