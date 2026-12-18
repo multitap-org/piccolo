@@ -2,13 +2,12 @@
 
 // COPY where there's no clipboard (Andrés, 2026-12-17: piccolo under KMSDRM,
 // no desktop): every COPY tries the clipboard first; when that fails, this
-// card shows the text instead, whole and selectable, with its QR code to scan
-// with a phone. One rule for every COPY (today: the invite link, from REMOTE
-// PLAY and QUICK MENU).
+// card shows its QR code to scan with a phone. Only the QR: a link's text is
+// never shown ("deberia solo mostrar el QR"). One rule for every COPY (today:
+// the invite link, from REMOTE PLAY and QUICK MENU).
 //
 //   +- INVITE LINK ---------------------------------------+
-//   | THIS DEVICE HAS NO CLIPBOARD: SCAN IT, OR TYPE IT.   |
-//   | [piccolo://join/...                               ]  |
+//   | NO CLIPBOARD HERE: SCAN THE QR WITH A PHONE.         |
 //   |                 [QR]                                 |
 //   |                                         [CLOSE]      |
 //   +------------------------------------------------------+

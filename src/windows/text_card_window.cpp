@@ -1,7 +1,5 @@
 #include "text_card_window.h"
 
-#include <cstring>
-#include <string>
 
 #include "piccolo_text.h"
 #include "retro_ui.h"
@@ -35,12 +33,8 @@ void text_card_window_draw(const TextCardWindowState* state, RetroUiFont* pixel_
     window.modal = true;
     if (retro_ui_window_begin(&window, scale, nullptr))
     {
+        // Only the QR (Andrés, 2026-12-17): a link's text is never shown.
         retro_ui_text_wrapped(piccolo_text(strings, Str::text_card_no_clipboard));
-        // The whole text, selectable (a keyboard's own copy may still work).
-        std::string text = state->text;
-        RetroUiEditField field = {};
-        field.read_only = true;
-        retro_ui_edit_field("text", text.data(), text.size() + 1, &field);
         if (state->qr != nullptr && state->qr->ok)
         {
             retro_ui_spacing();

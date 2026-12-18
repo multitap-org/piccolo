@@ -5653,8 +5653,12 @@ msgid "LINK"
 msgstr "ENLACE"
 
 msgctxt "guests_link_tip"
-msgid "CLICK TO COPY IT."
-msgstr "HAZ CLIC PARA COPIARLO."
+msgid "COPIES THE INVITE LINK, TO SEND IT. A PHONE CAN SCAN THE QR BELOW INSTEAD."
+msgstr "COPIA EL ENLACE DE INVITACIÓN PARA ENVIARLO. UN TELÉFONO PUEDE ESCANEAR EL QR DE ABAJO."
+
+msgctxt "guests_copy_link"
+msgid "COPY LINK"
+msgstr "COPIAR ENLACE"
 
 msgctxt "guests_no_link"
 msgid "NO LINK YET"
@@ -5857,8 +5861,8 @@ msgid "CLOSE"
 msgstr "CERRAR"
 
 msgctxt "text_card_no_clipboard"
-msgid "THIS DEVICE HAS NO CLIPBOARD: SCAN IT WITH A PHONE, OR TYPE IT."
-msgstr "ESTE DISPOSITIVO NO TIENE PORTAPAPELES: ESCANÉALO CON UN TELÉFONO, O ESCRÍBELO."
+msgid "NO CLIPBOARD HERE: SCAN THE QR WITH A PHONE."
+msgstr "AQUÍ NO HAY PORTAPAPELES: ESCANEA EL QR CON UN TELÉFONO."
 
 msgctxt "invite_link_title"
 msgid "INVITE LINK"

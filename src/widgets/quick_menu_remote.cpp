@@ -744,12 +744,7 @@ static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* s
             }
         }
     }
-    size_t length = std::strlen(link_text);
-    const size_t end = 18;
-    char* shown = quick_frame_text(menu);
-    std::snprintf(shown, QUICK_MENU_TEXT_MAX, "%s%s", length > end ? "..." : "", length > end ? link_text + length - end : link_text);
-    touch_ui_text_fit(ui, x + SIDE_PANEL_MARGIN, y + row - text_height - 2.0f, width - 2.0f * SIDE_PANEL_MARGIN, shown,
-                      ui->palette.text_highlight, TouchText::normal);
+    // No link text under it (Andrés, 2026-12-17): the QR, or a press to copy.
     return y + row + SIDE_PANEL_GAP;
 }
 

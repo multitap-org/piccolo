@@ -1,5 +1,7 @@
 #include "guest_window.h"
 
+#include "qr_view.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -155,7 +157,9 @@ const char* guest_window_create_blocked(const GuestSession* session, const Guest
 }
 
 // LINK and its button: NO LINK YET and CREATE LINK, PREPARING THE LINK...
-// while it's made, then the link (whole in its tooltip) and REFRESH LINK.
+// while it's made, then COPY LINK and REFRESH LINK. The link's text is never
+// shown (Andrés, 2026-12-17: "deberia solo mostrar el QR, el link se copia a
+// nadie le sirve verlo"): it's copied, or scanned from its QR (draw_link_qr).
 static void draw_link_row(const GuestSession* session, const GuestWindowState* state, const GuestGrid* grid,
                           GuestWindowAction* action)
 {
@@ -169,19 +173,15 @@ static void draw_link_row(const GuestSession* session, const GuestWindowState* s
     link_field.read_only = true;
     if (shown)
     {
-        // (The field is read-only: the toolkit takes a writable buffer, never changed.)
-        char text[NET_GUEST_MAX_LINK] = {};
-        std::snprintf(text, sizeof(text), "%s", session->link_text);
-        retro_ui_edit_field("guest_link", text, sizeof(text), &link_field);
-        // A click copies it: the browser allows a copy only right after
+        // A press copies it: the browser allows a copy only right after
         // one, which CREATE LINK's (up to GUEST_PREPARE_MS later) isn't.
-        if (retro_ui_item_clicked())
+        // No clipboard: the QR card instead (text_card_window.h).
+        if (retro_ui_button_sized(piccolo_text(strings, Str::guests_copy_link),
+                                  grid->width - grid->label - gap - grid->button, 0.0f))
         {
             action->copy_link = true;
         }
-        char tip[NET_GUEST_MAX_LINK + 160];
-        std::snprintf(tip, sizeof(tip), "%s\n%s", session->link_text, piccolo_text(strings, Str::guests_link_tip));
-        retro_ui_item_tooltip(tip);
+        retro_ui_item_tooltip(piccolo_text(strings, Str::guests_link_tip));
     }
     else
     {
@@ -345,6 +345,22 @@ static GuestWindowPress stop_button(const GuestSession* session, const GuestWind
     return GuestWindowPress::end;
 }
 
+// The link as a QR code, for a phone to scan, centered on its own line.
+static void draw_link_qr(const GuestSession* session)
+{
+    if (!session->live || session->preparing)
+    {
+        return;
+    }
+    static QrView qr;
+    if (!qr_view_set_text(&qr, session->link_text))
+    {
+        return;
+    }
+    retro_ui_spacing();
+    qr_view_draw(&qr);
+}
+
 void guest_window_draw_invite(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
 {
     GuestGrid grid = grid_columns(state->strings);
@@ -355,6 +371,7 @@ void guest_window_draw_invite(const GuestSession* session, const GuestWindowStat
     draw_link_row(session, state, &grid, action);
     draw_guests_row(&seats, &level, state->strings, &grid, action);
     draw_guests(seats, level, state, action);
+    draw_link_qr(session);
     RetroUiRowButton stop;
     GuestWindowPress press = stop_button(session, state, &stop);
     if (retro_ui_equal_buttons(&stop, 1, 0.0f) == 0)
@@ -405,6 +422,7 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
         draw_guests_row(&seats, &level, strings, &grid, action);
         retro_ui_end_group();
         draw_guests(seats, level, state, action);
+        draw_link_qr(session);
         // STOP REMOTE PLAY (or ENABLE NETWORK...) and CLOSE, splitting the full width.
         RetroUiRowButton buttons[2];
         GuestWindowPress first = stop_button(session, state, &buttons[0]);
