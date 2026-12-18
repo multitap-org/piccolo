@@ -112,6 +112,7 @@ enum class AppConsoleSignal
     none,
     connecting,   // going: it leaves piccolo's screen when this ends
     tuning,       // back: rolling in
+    noise,        // a burst of white noise (STATIC): a device joined a console that stays here
 };
 
 // One more console.
@@ -184,6 +185,9 @@ struct AppSecond
     AppConsoleSignal signal[APP_LINK_CONSOLES_MAX + 1] = {};
     uint64_t     signal_start_ms[APP_LINK_CONSOLES_MAX + 1] = {};
     bool         signal_test[APP_LINK_CONSOLES_MAX + 1] = {};   // MENU > DEBUG's: no away behind it
+    // A device joined or left a console that stays on piccolo's screen
+    // (app_second_pulse): its animation plays with no away behind it.
+    bool         signal_pulse[APP_LINK_CONSOLES_MAX + 1] = {};
     AppLinkAudio audio = AppLinkAudio::focus_only;
 
 };
@@ -277,6 +281,9 @@ uint32_t app_second_port(const App* app, uint32_t console);
 // (Andrés, 2026-12-08); coming back, the others reflow at once and it rolls
 // in with TUNING. With EFFECTS off it goes and comes at once.
 void app_second_set_away(App* app, uint32_t console, bool away);
+// A device joined (white noise) or left (the vertical roll) a console that
+// stays on piccolo's screen: the animation plays on its view all the same.
+void app_second_pulse(App* app, uint32_t console, AppConsoleSignal signal);
 bool app_second_away(const App* app, uint32_t console);
 // MENU > DEBUG: console `console` plays CONNECTING or TUNING on its view
 // now, without going anywhere.

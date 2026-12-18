@@ -1064,6 +1064,13 @@ void net_follow_stream_sources(App* app)
         net_service_set_stream_source(&app->net_service, peer, source);
         watched[source] = true;
     }
+    bool joined[NET_SERVICE_MAX_SOURCES] = {};
+    bool left[NET_SERVICE_MAX_SOURCES] = {};
+    for (uint32_t source = 0; source < NET_SERVICE_MAX_SOURCES; source++)
+    {
+        joined[source] = watched[source] && !app->remote.source_watched[source];
+        left[source] = !watched[source] && app->remote.source_watched[source];
+    }
     for (uint32_t source = 0; source < NET_SERVICE_MAX_SOURCES; source++)
     {
         uint32_t console = source + 1;
@@ -1103,6 +1110,22 @@ void net_follow_stream_sources(App* app)
         bool away = app_second_linked(app) && playing_here && watched[console - 1] &&
                     !local_pad_on_port(app, console_port(app, console));
         app_second_set_away(app, console, away);
+        // A console that stays on piccolo's screen still shows a device
+        // joining or leaving it (Andrés, 2026-12-18: "cuando no estoy
+        // jugando y estoy dejando todos los slots libres igual quiero que en
+        // los cuadros que alguien se conecta/desconecta salga la animación").
+        uint32_t source = console - 1;
+        if (app_second_linked(app) && !away && source < NET_SERVICE_MAX_SOURCES)
+        {
+            if (joined[source])
+            {
+                app_second_pulse(app, console, AppConsoleSignal::noise);
+            }
+            else if (left[source])
+            {
+                app_second_pulse(app, console, AppConsoleSignal::tuning);
+            }
+        }
     }
 }
 

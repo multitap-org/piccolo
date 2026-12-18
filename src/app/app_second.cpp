@@ -672,6 +672,23 @@ void app_second_set_away(App* app, uint32_t console, bool away)
     }
 }
 
+void app_second_pulse(App* app, uint32_t console, AppConsoleSignal signal)
+{
+    if (console < 1 || console > APP_LINK_CONSOLES_MAX || !settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS))
+    {
+        return;
+    }
+    AppSecond* second = &app->second;
+    if (second->away[console] || second->away_wanted[console])
+    {
+        return;   // going or gone: follow_away plays its own
+    }
+    second->signal[console] = signal;
+    second->signal_start_ms[console] = SDL_GetTicks();
+    second->signal_test[console] = false;
+    second->signal_pulse[console] = true;
+}
+
 void app_second_test_signal(App* app, uint32_t console, AppConsoleSignal signal)
 {
     if (console >= 1 && console <= APP_LINK_CONSOLES_MAX)
@@ -722,8 +739,9 @@ static void follow_away(App* app, uint64_t now_ms)
                 move_away(app, console, true);
                 *signal = AppConsoleSignal::none;
             }
-            else if (*signal != AppConsoleSignal::connecting || second->signal_test[console])
+            else if (*signal != AppConsoleSignal::connecting || second->signal_test[console] || second->signal_pulse[console])
             {
+                second->signal_pulse[console] = false;
                 *signal = AppConsoleSignal::connecting;
                 second->signal_start_ms[console] = now_ms;
                 second->signal_test[console] = false;
@@ -741,17 +759,21 @@ static void follow_away(App* app, uint64_t now_ms)
             *signal = effects ? AppConsoleSignal::tuning : AppConsoleSignal::none;
             second->signal_start_ms[console] = now_ms;
             second->signal_test[console] = false;
+            second->signal_pulse[console] = false;
             continue;
         }
         // Staying where it is: a CONNECTING called off ends (MENU > DEBUG's
         // plays on), and each ends in its time.
-        bool called_off = *signal == AppConsoleSignal::connecting && !second->signal_test[console];
+        bool called_off = *signal == AppConsoleSignal::connecting && !second->signal_test[console] &&
+                          !second->signal_pulse[console];
         bool over = (*signal == AppConsoleSignal::connecting && ms >= SCREEN_EFFECT_CONNECTING_MS) ||
-                    (*signal == AppConsoleSignal::tuning && ms >= SCREEN_EFFECT_TUNING_MS);
+                    (*signal == AppConsoleSignal::tuning && ms >= SCREEN_EFFECT_TUNING_MS) ||
+                    (*signal == AppConsoleSignal::noise && ms >= SCREEN_EFFECT_STATIC_MS);
         if (called_off || over)
         {
             *signal = AppConsoleSignal::none;
             second->signal_test[console] = false;
+            second->signal_pulse[console] = false;
         }
     }
 }
@@ -979,7 +1001,7 @@ void app_second_views(App* app)
         {
             sources[0].excluded = true;
         }
-        // Each one's CONNECTING or TUNING.
+        // Each one's CONNECTING, TUNING or STATIC.
         for (uint32_t i = 0; i < count; i++)
         {
             uint32_t console = i + 1;
@@ -992,6 +1014,10 @@ void app_second_views(App* app)
             else if (app->second.signal[console] == AppConsoleSignal::tuning)
             {
                 screen_effect_tuning_at(ms, &sources[i].effect);
+            }
+            else if (app->second.signal[console] == AppConsoleSignal::noise)
+            {
+                screen_effect_static_at(ms, &sources[i].effect);
             }
             sources[i].caption_y = caption.y;
             sources[i].caption_alpha = caption.alpha;
