@@ -57,6 +57,28 @@
   #files-path { display: flex; flex-wrap: wrap; color: var(--muted); text-transform: none; min-height: 0; }
   #files-path button { min-height: 0; padding: 0 1px; text-transform: none; letter-spacing: 0; background: transparent; border: 1px solid transparent; color: inherit; font: inherit; cursor: pointer; }
   #files-path button:hover { border-color: var(--accent); }
+  /* Its SETTINGS (piccolo-settings.js): a page's name, and a setting with its
+     C F G boxes under the label. */
+  #sidebar .page { cursor: pointer; min-height: 38px; }
+  #sidebar .page:hover { background: var(--grid); }
+  #sidebar .page button { flex: 1; display: flex; padding: 0; background: transparent; color: inherit; border: 0; font: inherit;
+                          text-align: left; text-transform: uppercase; cursor: pointer; }
+  #sidebar .setting { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 8px; border-bottom: 0; padding: 6px 8px; }
+  #sidebar .setting > .full { grid-column: 1 / -1; }
+  #sidebar .setting label { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+  #sidebar .setting .marks { display: flex; gap: 3px; margin-top: 3px; }
+  #sidebar .setting .marks[hidden] { display: none; }
+  #sidebar .setting .mark { width: 20px; height: 18px; padding: 0; background: transparent; color: var(--muted); border: 1px solid var(--edge);
+                            font: inherit; font-size: 10px; opacity: 0.45; }
+  #sidebar .setting .mark.set { background: var(--accent); color: var(--on-accent); border-color: var(--accent); opacity: 1; cursor: pointer; }
+  #sidebar .setting .slide { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  #sidebar .setting .slide input { flex: 1; min-width: 0; accent-color: var(--accent); }
+  #sidebar .setting .slide span { flex: none; min-width: 3em; text-align: right; font-size: 11px; }
+  #sidebar .setting input[type="color"] { width: 100%; height: 30px; padding: 2px; background: var(--bg); border: 2px solid var(--edge); }
+  #sidebar .setting .small { justify-self: start; }
+  #sidebar .setting .hint:empty { display: none; }
+  #sidebar .setting :disabled { opacity: 0.45; cursor: default; }
+  #sidebar .setting input.field { text-transform: none; }
   /* A phone's strip has room for the short name only. */
   @media (max-width: 640px) {
     #strip .wide { display: none; }
@@ -133,6 +155,7 @@
 <script src="../multitap-storage.js"></script>
 <script src="../multitap-page.js"></script>
 <script src="../piccolo-files.js"></script>
+<script src="../piccolo-settings.js"></script>
 <script src="../piccolo-page.js"></script>
 <script>piccolo_page_theme_apply_stored();</script>   <!-- the theme from the last visit, before the module and the pad -->
 <script src="../multitap-pad.js"></script>
@@ -144,7 +167,8 @@
                        menu: { container: 'pad-menu', button: 'ms-game-menu', items: [
                          [function () { return piccolo_web_text('web_pad_main_menu'); }, 17],
                          [function () { return piccolo_web_text('web_pad_quick_menu'); }, 16],
-                         [function () { return piccolo_web_text('web_files'); }, function () { piccolo_files_set_open(true); }],
+                         [function () { return piccolo_web_text('web_files'); }, function () { piccolo_settings_open('files'); }],
+                         [function () { return piccolo_settings_available() ? piccolo_web_text('web_settings') : null; }, function () { piccolo_settings_open('settings'); }],
                          [function () { return piccolo_web_text('web_pad_game_dvr'); }, 18],
                          [function () { return piccolo_web_text('web_pad_controllers'); }, 19] ] },
                        observe: ['main', 'pad-left', 'pad-right', 'pad-meta'] });

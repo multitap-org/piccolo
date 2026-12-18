@@ -264,8 +264,15 @@ function piccolo_files_draw(entries) {
 }
 
 function piccolo_files_show() {
-  multitap_sidebar_show({ title: 'piccolo', back: false, action: { label: piccolo_web_text('web_open_game'), act: 'open' },
-                          html: null, footer: piccolo_files.footer });
+  if (!piccolo_files_shown()) {
+    return;   // (the space used comes later: another tab may be there by then)
+  }
+  piccolo_settings_show_tab('files', piccolo_files.footer);
+}
+
+// The sidebar is open on FILES (its other tab is SETTINGS, piccolo-settings.js).
+function piccolo_files_shown() {
+  return multitap_sidebar.open && piccolo_settings.tab === 'files';
 }
 
 async function piccolo_files_draw_usage() {
@@ -290,7 +297,7 @@ async function piccolo_files_draw_usage() {
 
 // Redraws when what's in the folder changed (or always, after an action).
 function piccolo_files_refresh(always) {
-  if (!multitap_sidebar.open) {
+  if (!piccolo_files_shown()) {
     return;
   }
   let entries;
@@ -322,6 +329,7 @@ function piccolo_files_set_open(open) {
   }
   if (open) {
     piccolo_files_refresh(true);
+    piccolo_settings_refresh(true);
   }
 }
 

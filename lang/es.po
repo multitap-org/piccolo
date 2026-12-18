@@ -6197,6 +6197,26 @@ msgctxt "web_menu"
 msgid "Menu"
 msgstr "Menú"
 
+msgctxt "web_settings"
+msgid "Settings"
+msgstr "Ajustes"
+
+msgctxt "web_settings_kept"
+msgid "Settings stored in this browser"
+msgstr "Ajustes guardados en este navegador"
+
+msgctxt "web_settings_reset_all_question"
+msgid "Reset every setting of {page} for {scope}?"
+msgstr "¿Restablecer todos los ajustes de {page} para {scope}?"
+
+msgctxt "web_on"
+msgid "On"
+msgstr "Sí"
+
+msgctxt "web_off"
+msgid "Off"
+msgstr "No"
+
 msgctxt "quick_menu_resume_help"
 msgid "BACK TO THE GAME, WHERE IT WAS."
 msgstr "VUELVE AL JUEGO, DONDE ESTABA."

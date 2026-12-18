@@ -1733,6 +1733,11 @@ web_files_kept = Files stored in this browser
 web_files_used = Used: {size}
 web_files_no_room = {name} does not fit in the space this browser gives piccolo.
 web_menu = Menu
+web_settings = Settings
+web_settings_kept = Settings stored in this browser
+web_settings_reset_all_question = Reset every setting of {page} for {scope}?
+web_on = On
+web_off = Off
 
 # The button guide's words (the line at the bottom of menus and windows)
 guide_ok = OK

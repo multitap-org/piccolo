@@ -10,6 +10,8 @@ SHARED_KEYS = {
     "cores_show", "cores_non_free", "cores_show_non_free_help", "cores_non_free_confirm_text",
     "cores_show_legacy", "cores_show_legacy_help", "cores_show_experimental", "cores_show_experimental_help",
     "cores_non_free_note",
+    # SETTINGS in the page's sidebar: the words of piccolo's own rows.
+    "scope", "scope_help", "reset", "reset_help_global", "reset_help_override", "reset_all",
 }
 
 

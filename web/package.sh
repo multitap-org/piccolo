@@ -29,7 +29,7 @@
 #   wasm.sha256                every core's piccolo.wasm and its hash (the build proof's program)
 #   piccoletto/                piccoletto (PICCOLETTO=...): index.html, piccoletto-page.js,
 #                              manifest.webmanifest, icons, piccoletto.js/.wasm
-#   piccolo-page.js            the page's scripts, with piccolo-files.js (the sidebar's FILES)
+#   piccolo-page.js            the page's scripts, with piccolo-files.js and piccolo-settings.js (the sidebar's FILES and SETTINGS)
 #   piccolo-text.js            page localization, with piccolo-web-strings.js from Piccolo's catalogs
 #   multitap-page.js multitap-storage.js   frontends-common's web/: the start, the folder on OPFS
 #   multitap-pad.js .css, multitap-sidebar.js .css   frontends-common's too: the touch pad, the sidebar
@@ -61,7 +61,7 @@ dist="$build/dist/$name"
 rm -rf "$dist" "$build/dist/$name.zip"
 mkdir -p "$dist/LICENSES"
 
-cp "$here/page/index.html" "$here/page/piccolo-page.js" "$here/page/piccolo-files.js" "$here/page/piccolo-gl-state.js" \
+cp "$here/page/index.html" "$here/page/piccolo-page.js" "$here/page/piccolo-files.js" "$here/page/piccolo-settings.js" "$here/page/piccolo-gl-state.js" \
    "$here/page/piccolo-text.js" \
    "$here/page/manifest.webmanifest" \
    "$here/page/.htaccess" "$here/page/_headers" "$here/page/nginx.conf.example" "$here/page/README.txt" "$dist/"

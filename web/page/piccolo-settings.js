@@ -1,0 +1,488 @@
+// SETTINGS in piccolo's sidebar (docs/wasm.md): piccolo's own settings, drawn
+// by the page. The page knows none of them: piccolo says which pages, rows,
+// values and rules there are (its "schema" and "values" documents, in its own
+// language), and the page sends back what was pressed. Without them (an older
+// piccolo.wasm) the sidebar has FILES alone.
+
+'use strict';
+
+const PICCOLO_WEB_DOCUMENT = { schema: 0, values: 1 };
+const PICCOLO_WEB_COMMAND = { set: 0, reset: 1, reset_page: 2, set_scope: 3, run: 4 };
+const PICCOLO_WEB_SCOPE = { global: 0, core: 1, folder: 2, game: 3 };
+const PICCOLO_WEB_MARKS = { core: 'C', folder: 'F', game: 'G' };   // as the native rows' boxes
+const PICCOLO_SETTINGS_POLL_MS = 100;   // and no more sets than this from a slider
+
+const piccolo_settings = {
+  tab: 'files',       // the sidebar's: 'files' or 'settings'
+  page: '',           // the settings page open ('': their list)
+  schema: null,
+  values: null,
+  schema_rev: 0,
+  values_rev: 0,
+  rows: [],           // the page's, as drawn: { row, update }
+  scope_rows: [],     // what else follows the values: functions
+};
+
+function piccolo_settings_revision(which) {
+  if (typeof Module === 'undefined' || !Module.ccall || typeof Module._piccolo_web_revision !== 'function') {
+    return 0;
+  }
+  return Module.ccall('piccolo_web_revision', 'number', ['number'], [PICCOLO_WEB_DOCUMENT[which]]);
+}
+
+function piccolo_settings_available() {
+  return piccolo_settings_revision('schema') > 0 && piccolo_settings_revision('values') > 0;
+}
+
+// Reads a document again if it changed. True when it did.
+function piccolo_settings_read(which) {
+  const rev = piccolo_settings_revision(which);
+  if (rev === 0 || rev === piccolo_settings[which + '_rev']) {
+    return false;
+  }
+  try {
+    piccolo_settings[which] = JSON.parse(Module.ccall('piccolo_web_document', 'string', ['number'], [PICCOLO_WEB_DOCUMENT[which]]));
+  } catch (error) {
+    console.log('Settings: can\'t read the ' + which + ': ' + error.message);
+    return false;
+  }
+  piccolo_settings[which + '_rev'] = rev;
+  return true;
+}
+
+function piccolo_settings_send(command, a, key, text) {
+  const taken = Module.ccall('piccolo_web_command', 'number', ['number', 'number', 'number', 'string', 'string'],
+                             [PICCOLO_WEB_COMMAND[command], a, 0, key, text]);
+  if (taken === 0) {
+    piccolo_settings_update();   // refused: the row goes back to what piccolo has
+  }
+}
+
+function piccolo_settings_scope() {
+  return PICCOLO_WEB_SCOPE[piccolo_settings.values.scope];
+}
+
+function piccolo_settings_scope_label() {
+  for (const scope of piccolo_settings.values.scopes) {
+    if (scope.id === piccolo_settings.values.scope) {
+      return scope.label;
+    }
+  }
+  return '';
+}
+
+function piccolo_settings_set(row, value) {
+  piccolo_settings_send('set', piccolo_settings_scope(), row.key, String(value));
+}
+
+// --- a row --------------------------------------------------------------------
+
+function piccolo_settings_element(tag, name, text) {
+  const element = document.createElement(tag);
+  if (name !== '') {
+    element.className = name;
+  }
+  if (text !== undefined) {
+    element.textContent = text;
+  }
+  return element;
+}
+
+function piccolo_settings_press(name, text, act) {
+  const button = piccolo_settings_element('button', name, text);
+  button.type = 'button';
+  button.addEventListener('click', act);
+  return button;
+}
+
+// What piccolo shows for the value: its own text, else the value.
+function piccolo_settings_text(value) {
+  return value.text !== undefined ? value.text : value.value;
+}
+
+// Each control: { element, input (what is greyed out), update(value) }.
+
+function piccolo_settings_list_control(row, options) {
+  const select = piccolo_settings_element('select', 'field');
+  for (const option of options) {
+    const item = piccolo_settings_element('option', '', option.label);
+    item.value = option.value;
+    select.appendChild(item);
+  }
+  select.addEventListener('change', function () { piccolo_settings_set(row, select.value); });
+  return {
+    element: select, input: select,
+    update: function (value) {
+      const other = select.querySelector('.other');
+      if (other !== null) {
+        other.remove();
+      }
+      select.value = value.value;
+      if (select.selectedIndex === -1) {   // a value that isn't offered (an old file, a device unplugged)
+        const item = piccolo_settings_element('option', 'other', piccolo_settings_text(value));
+        item.value = value.value;
+        select.appendChild(item);
+        select.value = value.value;
+      }
+    },
+  };
+}
+
+function piccolo_settings_slider(row) {
+  const box = piccolo_settings_element('div', 'slide');
+  const input = document.createElement('input');
+  const text = piccolo_settings_element('span', '');
+  input.type = 'range';
+  input.min = row.min;
+  input.max = row.max;
+  input.step = row.step > 0 ? row.step : 'any';
+  box.appendChild(input);
+  box.appendChild(text);
+  let dragging = false;
+  let timer = 0;
+  input.addEventListener('input', function () {
+    dragging = true;
+    if (timer === 0) {
+      timer = setTimeout(function () {
+        timer = 0;
+        piccolo_settings_set(row, input.value);
+      }, PICCOLO_SETTINGS_POLL_MS);
+    }
+  });
+  input.addEventListener('change', function () {
+    clearTimeout(timer);
+    timer = 0;
+    dragging = false;
+    piccolo_settings_set(row, input.value);
+  });
+  return {
+    element: box, input: input,
+    update: function (value) {
+      if (!dragging) {
+        input.value = value.value;   // (not under the finger)
+      }
+      text.textContent = piccolo_settings_text(value);
+    },
+  };
+}
+
+function piccolo_settings_field(row) {
+  const input = piccolo_settings_element('input', 'field');
+  input.type = 'text';
+  input.autocomplete = 'off';
+  if (row.type !== 'text') {
+    input.inputMode = 'decimal';   // a number without limits
+  } else if (row.max_length > 0) {
+    input.maxLength = row.max_length;
+  }
+  input.addEventListener('change', function () { piccolo_settings_set(row, input.value); });
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      input.blur();   // done: that is its change
+    }
+  });
+  return {
+    element: input, input: input,
+    update: function (value) {
+      if (document.activeElement !== input) {
+        input.value = value.value;
+      }
+    },
+  };
+}
+
+function piccolo_settings_color(row) {
+  const input = document.createElement('input');
+  input.type = 'color';
+  input.addEventListener('change', function () { piccolo_settings_set(row, input.value.toUpperCase()); });
+  return { element: input, input: input, update: function (value) { input.value = value.value.toLowerCase(); } };
+}
+
+function piccolo_settings_control(row) {
+  if (row.type === 'bool') {
+    return piccolo_settings_list_control(row, [{ value: 'true', label: piccolo_web_text('web_on') },
+                                               { value: 'false', label: piccolo_web_text('web_off') }]);
+  }
+  if (row.type === 'enum') {
+    return piccolo_settings_list_control(row, row.options);
+  }
+  if ((row.type === 'int' || row.type === 'real') && row.max > row.min) {
+    return piccolo_settings_slider(row);
+  }
+  if (row.type === 'color') {
+    return piccolo_settings_color(row);
+  }
+  return piccolo_settings_field(row);
+}
+
+// An action: a button, with piccolo's own question first when it has one.
+function piccolo_settings_draw_action(row) {
+  const item = piccolo_settings_element('li', 'block');
+  const button = piccolo_settings_press('field', row.label, function () {
+    if (row.confirm !== undefined && !window.confirm(row.confirm)) {
+      return;
+    }
+    piccolo_settings_send('run', 0, row.key, '');
+    if (row.native === true) {   // it opens in the picture
+      piccolo_files_set_open(false);
+      document.getElementById('canvas').focus();
+    }
+  });
+  button.title = row.help !== undefined ? row.help : '';
+  item.appendChild(button);
+  piccolo_settings.rows.push({ row: row, update: function (value) { button.disabled = value.enabled === false; } });
+  return item;
+}
+
+// The C F G boxes, one for each layer there is now, lit when it holds a value
+// (a press takes it off there); RESET is for the scope being edited.
+function piccolo_settings_draw_marks(row, marks, value) {
+  marks.textContent = '';
+  if (row.overridable === true) {
+    for (const scope of piccolo_settings.values.scopes) {
+      const letter = PICCOLO_WEB_MARKS[scope.id];
+      if (letter === undefined) {
+        continue;   // GLOBAL has no box
+      }
+      const set = value.set_in !== undefined && value.set_in.includes(scope.id);
+      const mark = piccolo_settings_press(set ? 'mark set' : 'mark', letter, function () {
+        piccolo_settings_send('reset', PICCOLO_WEB_SCOPE[scope.id], row.key, '');
+      });
+      mark.title = set ? scope.label + '. ' + piccolo_web_text('reset_help_override') : scope.label;
+      mark.disabled = !set;
+      marks.appendChild(mark);
+    }
+  }
+  marks.hidden = marks.children.length === 0;
+}
+
+function piccolo_settings_draw_row(row) {
+  if (row.type === 'action') {
+    return piccolo_settings_draw_action(row);
+  }
+  const item = piccolo_settings_element('li', 'setting');
+  const side = document.createElement('div');
+  const label = piccolo_settings_element('label', '', row.label);
+  const marks = piccolo_settings_element('div', 'marks');
+  side.appendChild(label);
+  side.appendChild(marks);
+  item.appendChild(side);
+  const control = piccolo_settings_control(row);
+  control.input.id = 'setting-' + row.key;
+  label.htmlFor = control.input.id;
+  if (row.help !== undefined) {
+    label.title = row.help;
+    control.input.title = row.help;
+  }
+  const value_side = document.createElement('div');
+  value_side.appendChild(control.element);
+  const reset = piccolo_settings_press('small', piccolo_web_text('reset'), function () {
+    piccolo_settings_send('reset', piccolo_settings_scope(), row.key, '');
+  });
+  value_side.appendChild(reset);
+  item.appendChild(value_side);
+  const note = piccolo_settings_element('div', 'hint full');
+  item.appendChild(note);
+  let drawn = '';
+  piccolo_settings.rows.push({
+    row: row,
+    update: function (value) {
+      control.update(value);
+      control.input.disabled = value.enabled === false;
+      reset.hidden = value.can_reset !== true;
+      reset.title = piccolo_web_text(piccolo_settings.values.scope === 'global' ? 'reset_help_global' : 'reset_help_override');
+      note.textContent = value.note !== undefined ? value.note : '';
+      const signature = JSON.stringify([piccolo_settings.values.scopes, value.set_in]);
+      if (signature !== drawn) {
+        drawn = signature;
+        piccolo_settings_draw_marks(row, marks, value);
+      }
+    },
+  });
+  return item;
+}
+
+// --- the pages ------------------------------------------------------------------
+
+function piccolo_settings_draw_head(text) {
+  const head = piccolo_settings_element('li', 'head');
+  head.appendChild(piccolo_settings_element('span', 'name', text));
+  return head;
+}
+
+function piccolo_settings_draw_list(list) {
+  for (const page of piccolo_settings.schema.pages) {
+    const item = piccolo_settings_element('li', 'page');
+    const button = piccolo_settings_press('', '', function () { piccolo_settings_go(page.id); });
+    button.appendChild(piccolo_settings_element('span', 'name', page.label));
+    button.appendChild(piccolo_settings_element('span', '', '\u203a'));
+    item.appendChild(button);
+    list.appendChild(item);
+  }
+}
+
+// Where the changes go: piccolo's one SCOPE, the native windows' too. A page
+// where nothing can be overridden keeps it, greyed at GLOBAL.
+function piccolo_settings_draw_scope(list, overridable) {
+  const head = piccolo_settings_draw_head(piccolo_web_text('scope'));
+  head.title = piccolo_web_text('scope_help');
+  list.appendChild(head);
+  const item = piccolo_settings_element('li', 'wrap');
+  const row = piccolo_settings_element('div', 'pair');
+  item.appendChild(row);
+  list.appendChild(item);
+  let drawn = '';
+  piccolo_settings.scope_rows.push(function () {
+    const shown = overridable ? piccolo_settings.values.scope : 'global';
+    const signature = JSON.stringify([piccolo_settings.values.scopes, shown]);
+    if (signature === drawn) {
+      return;
+    }
+    drawn = signature;
+    row.textContent = '';
+    for (const scope of piccolo_settings.values.scopes) {
+      const button = piccolo_settings_press(scope.id === shown ? 'small go' : 'small', scope.label, function () {
+        piccolo_settings_send('set_scope', PICCOLO_WEB_SCOPE[scope.id], '', '');
+      });
+      button.setAttribute('aria-pressed', scope.id === shown ? 'true' : 'false');
+      button.disabled = !overridable;
+      row.appendChild(button);
+    }
+  });
+}
+
+function piccolo_settings_draw_page(list, page) {
+  let overridable = false;
+  for (const section of page.sections) {
+    for (const row of section.rows) {
+      overridable = overridable || row.overridable === true;
+    }
+  }
+  piccolo_settings_draw_scope(list, overridable);
+  for (const section of page.sections) {
+    list.appendChild(piccolo_settings_draw_head(section.label !== '' ? section.label : page.label));
+    for (const row of section.rows) {
+      list.appendChild(piccolo_settings_draw_row(row));
+    }
+  }
+  const all = piccolo_settings_element('li', 'block');
+  all.appendChild(piccolo_settings_press('field', piccolo_web_text('reset_all'), function () {
+    const question = { page: page.label, scope: piccolo_settings_scope_label() };
+    if (window.confirm(piccolo_web_text('web_settings_reset_all_question', question))) {
+      piccolo_settings_send('reset_page', piccolo_settings_scope(), page.id, '');
+    }
+  }));
+  list.appendChild(all);
+}
+
+// The page open, or null: the list (also when the page is gone from the schema).
+function piccolo_settings_open_page() {
+  for (const page of piccolo_settings.schema.pages) {
+    if (page.id === piccolo_settings.page) {
+      return page;
+    }
+  }
+  piccolo_settings.page = '';
+  return null;
+}
+
+function piccolo_settings_draw() {
+  const page = piccolo_settings_open_page();
+  if (page === null) {
+    piccolo_settings_show_tab('settings', piccolo_web_text('web_settings_kept'));
+  } else {
+    multitap_sidebar_show({ title: page.label, back: true, action: null, html: null, footer: piccolo_web_text('web_settings_kept') });
+  }
+  const list = document.querySelector('#sidebar .ms-list');
+  const scroll = list.scrollTop;
+  list.textContent = '';
+  piccolo_settings.rows = [];
+  piccolo_settings.scope_rows = [];
+  if (page === null) {
+    piccolo_settings_draw_list(list);
+  } else {
+    piccolo_settings_draw_page(list, page);
+    piccolo_settings_update();
+  }
+  list.scrollTop = scroll;
+}
+
+// The values in the rows there are: nothing is made again, so a field being
+// typed in and an open list stay as they are.
+function piccolo_settings_update() {
+  for (const update of piccolo_settings.scope_rows) {
+    update();
+  }
+  for (const item of piccolo_settings.rows) {
+    const value = piccolo_settings.values.values[item.row.key];
+    if (value !== undefined) {
+      item.update(value);
+    }
+  }
+}
+
+// --- the sidebar ------------------------------------------------------------------
+
+// The sidebar's first level: OPEN GAME and the two tabs.
+function piccolo_settings_show_tab(tab, footer) {
+  const tabs = piccolo_settings_available() ? [{ id: 'files', label: piccolo_web_text('web_files') },
+                                               { id: 'settings', label: piccolo_web_text('web_settings') }] : [];
+  multitap_sidebar_show({ title: 'piccolo', back: false, action: { label: piccolo_web_text('web_open_game'), act: 'open' },
+                          tabs: tabs, tab: tab, html: null, footer: footer });
+}
+
+// What changed in piccolo since the last time (or all of it, `always`).
+function piccolo_settings_refresh(always) {
+  if (!multitap_sidebar.open || piccolo_settings.tab !== 'settings' || !piccolo_settings_available()) {
+    return;
+  }
+  const schema = piccolo_settings_read('schema');
+  const values = piccolo_settings_read('values');
+  if (piccolo_settings.schema === null || piccolo_settings.values === null) {
+    return;
+  }
+  if (schema || always) {
+    piccolo_settings_draw();
+  } else if (values) {
+    piccolo_settings_update();
+  }
+}
+
+function piccolo_settings_go(page) {
+  piccolo_settings.page = page;
+  document.querySelector('#sidebar .ms-list').scrollTop = 0;
+  piccolo_settings_refresh(true);
+}
+
+function piccolo_settings_back() {
+  piccolo_settings_go('');
+}
+
+function piccolo_settings_open(tab) {
+  piccolo_settings.tab = tab;
+  piccolo_settings.page = '';
+  piccolo_files_set_open(true);
+}
+
+// From Module.onRuntimeInitialized, before FILES's start.
+function piccolo_settings_start() {
+  const sidebar = document.getElementById('sidebar');
+  sidebar.querySelector('.ms-tabs').addEventListener('click', function (event) {
+    if (event.target.dataset.tab !== undefined) {
+      piccolo_settings_open(event.target.dataset.tab);
+    }
+  });
+  // The keys pressed in the sidebar are its own: SDL listens on the window.
+  for (const type of ['keydown', 'keyup', 'keypress']) {
+    sidebar.addEventListener(type, function (event) { event.stopPropagation(); });
+  }
+  window.addEventListener('piccolo-language-change', function () { piccolo_settings_refresh(true); });
+  let offered = false;
+  setInterval(function () {
+    if (!offered && piccolo_settings_available()) {
+      offered = true;   // piccolo has its settings ready: SETTINGS joins FILES
+      piccolo_files_show();
+    }
+    piccolo_settings_refresh(false);
+  }, PICCOLO_SETTINGS_POLL_MS);
+}

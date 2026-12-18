@@ -1,7 +1,8 @@
 // piccolo's page in the browser (docs/wasm.md): what's only piccolo's. The
 // start (threads, its folder on OPFS, the module) is frontends-common's
 // web/multitap-page.js and multitap-storage.js, the sidebar its
-// multitap-sidebar.js, with the FILES of piccolo-files.js. This adds
+// multitap-sidebar.js, with the FILES of piccolo-files.js
+// and the SETTINGS of piccolo-settings.js. This adds
 // opening games (OPEN GAME, drag and drop).
 
 'use strict';
@@ -45,7 +46,7 @@ function piccolo_page_files() {
       return;
     }
     // On the sidebar's FILES: into the folder it shows. Elsewhere: play it.
-    if (document.getElementById('sidebar').contains(event.target)) {
+    if (piccolo_files_shown() && document.getElementById('sidebar').contains(event.target)) {
       piccolo_files_upload(Array.from(event.dataTransfer.files));
     } else {
       multitap_page_open(event.dataTransfer.files[0]);
@@ -55,14 +56,14 @@ function piccolo_page_files() {
 
 // The sidebar behind the bar's "\u2630", and the icons (frontends-common's
 // multitap-sidebar.js). During a game, "\u2630" opens the small menu with
-// piccolo's menus and FILES (multitap_pad_start's option menu).
+// piccolo's menus, FILES and SETTINGS (multitap_pad_start's option menu).
 function piccolo_page_sidebar_start() {
   multitap_sidebar_start({
     icons: 'strip-icons', game_icons: 'game-icons', stage: 'stage', sidebar: 'sidebar',
     observe: ['main', 'stage', 'pad-left', 'pad-right', 'pad-meta'],
     on_open: function () { piccolo_files_set_open(true); },
     on_close: function () { piccolo_files_set_open(false); },
-    on_back: function () {},
+    on_back: piccolo_settings_back,
     on_menu: function () { multitap_pad_menu_toggle(); },
   });
   document.getElementById('ms-open').hidden = true;   // until there are files (piccolo_files_start)
@@ -105,6 +106,7 @@ function piccolo_page_start() {
     build_list: '../wasm.sha256',
     started: function () {
       piccolo_page_files();
+      piccolo_settings_start();
       piccolo_files_start();
     },
   });
