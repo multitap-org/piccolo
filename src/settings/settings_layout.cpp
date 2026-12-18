@@ -1,0 +1,168 @@
+#include "settings_layout.h"
+
+#include <cstring>
+
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+
+// Where the rows being added go.
+struct LayoutPlace
+{
+    std::vector<SettingsLayoutRow>* rows = nullptr;
+    SettingsLayoutRow               at;
+};
+
+static void begin_page(LayoutPlace* place, const char* page, Str title, uint32_t group_title)
+{
+    place->at = SettingsLayoutRow{};
+    place->at.page = page;
+    place->at.page_title = text_id(title);
+    place->at.group_title = group_title;
+}
+
+static void begin_section(LayoutPlace* place, const char* section, Str title)
+{
+    place->at.section = section;
+    place->at.section_title = text_id(title);
+}
+
+static void add_row(LayoutPlace* place, const char* key)
+{
+    place->at.key = key;
+    place->rows->push_back(place->at);
+}
+
+static void add_general(LayoutPlace* place, const SettingsLayoutSystem* system)
+{
+    begin_page(place, "general", Str::tab_general, SETTING_NO_TEXT);
+    add_row(place, PICCOLO_LANGUAGE);
+    add_row(place, PICCOLO_PAUSE_IN_MENU);
+    add_row(place, PICCOLO_PAUSE_ON_FOCUS_LOSS);
+    add_row(place, PICCOLO_PAUSE_ON_DISCONNECT);
+    add_row(place, PICCOLO_SCREENSAVER_WHEN_PAUSED);
+    if (system->game_mode)
+    {
+        add_row(place, PICCOLO_GAME_MODE);
+    }
+    add_row(place, PICCOLO_STATISTICS);
+    add_row(place, PICCOLO_STATISTICS_POSITION);
+    add_row(place, PICCOLO_SCREENSHOT_MODE);
+    begin_section(place, "rewind", Str::section_rewind);
+    add_row(place, PICCOLO_SAVESTATE_ON_EXIT);
+    add_row(place, PICCOLO_REWIND);
+    add_row(place, PICCOLO_REWIND_LENGTH);
+    add_row(place, PICCOLO_REWIND_SNAPSHOT_FREQUENCY);
+    add_row(place, PICCOLO_REWIND_MEMORY);
+    begin_section(place, "logging", Str::section_logging);
+    add_row(place, PICCOLO_LOG_LEVEL);
+    add_row(place, PICCOLO_CORE_LOG_LEVEL);
+    add_row(place, PICCOLO_LOG_TO_FILE);
+}
+
+static void add_interface(LayoutPlace* place, const SettingsLayoutSystem* system)
+{
+    begin_page(place, "interface", Str::tab_interface, SETTING_NO_TEXT);
+    add_row(place, PICCOLO_INTERFACE_SIZE);
+    add_row(place, PICCOLO_HELP_TEXT_SIZE);
+    add_row(place, PICCOLO_UI_MENU_BOXES);
+    add_row(place, PICCOLO_UI_SHADOWS);
+    add_row(place, PICCOLO_UI_HD_FONT);
+    add_row(place, PICCOLO_UI_CORNER_RADIUS);
+    add_row(place, PICCOLO_BUTTON_GUIDE);
+    if (!system->kms_drm)   // KMS/DRM: always the theme's cursor (main.cpp)
+    {
+        add_row(place, PICCOLO_UI_THEME_CURSOR);
+    }
+    add_row(place, PICCOLO_UI_BACKGROUND_TRANSPARENCY);
+    begin_section(place, "colors", Str::section_colors);
+    for (uint32_t i = 0; i < piccolo_settings_ui_color_count(); i++)
+    {
+        add_row(place, piccolo_settings_ui_color_key(i));
+    }
+    add_row(place, PICCOLO_UI_PAD_FILL);
+    add_row(place, PICCOLO_UI_PAD_BORDER);
+    add_row(place, PICCOLO_UI_PAD_LABELS);
+    add_row(place, PICCOLO_UI_PAD_BACKGROUND);
+    begin_section(place, "effects", Str::section_effects);
+    add_row(place, PICCOLO_SCREEN_EFFECTS);
+    add_row(place, PICCOLO_SCREEN_EFFECT_REWIND);
+    add_row(place, PICCOLO_SCREEN_EFFECT_SCREENSHOT);
+}
+
+static void add_video(LayoutPlace* place, const SettingsLayoutSystem* system)
+{
+    uint32_t video = text_id(Str::tab_video);
+    begin_page(place, "picture", Str::tab_picture, video);
+    add_row(place, PICCOLO_VIDEO_ASPECT);
+    add_row(place, PICCOLO_VIDEO_SCALING);
+    add_row(place, PICCOLO_VIDEO_MAX_OFFSCREEN);
+    add_row(place, PICCOLO_VIDEO_FILTER);
+    add_row(place, PICCOLO_VIDEO_POSITION);
+    begin_section(place, "crop", Str::crop_summary);   // PICTURE SETTINGS' crop
+    add_row(place, PICCOLO_VIDEO_GEOMETRY);
+    add_row(place, PICCOLO_VIDEO_CROP_TOP);
+    add_row(place, PICCOLO_VIDEO_CROP_BOTTOM);
+    add_row(place, PICCOLO_VIDEO_CROP_LEFT);
+    add_row(place, PICCOLO_VIDEO_CROP_RIGHT);
+
+    // DISPLAY: not in the browser, nor on KMS/DRM (always full screen at the
+    // display's mode there).
+    if (!system->browser && !system->kms_drm)
+    {
+        begin_page(place, "display", Str::tab_display, video);
+        add_row(place, PICCOLO_DISPLAY_FULLSCREEN);
+        add_row(place, PICCOLO_DISPLAY_FULLSCREEN_TYPE);
+        begin_section(place, "window", Str::section_window);
+        add_row(place, PICCOLO_WINDOW_MODE);
+        add_row(place, PICCOLO_WINDOW_ASPECT);
+        add_row(place, PICCOLO_WINDOW_HEIGHT);
+        add_row(place, PICCOLO_WINDOW_SCALE);
+        add_row(place, PICCOLO_WINDOW_REMEMBER);
+    }
+
+    begin_page(place, "sync", Str::tab_sync, video);
+    add_row(place, PICCOLO_VIDEO_TIMING);
+    add_row(place, PICCOLO_VIDEO_CATCH_UP);
+    begin_section(place, "latency", Str::section_latency);
+    if (!system->browser)   // it paces the presents itself: these mean nothing there
+    {
+        add_row(place, PICCOLO_LATENCY_FRAMES_IN_FLIGHT);
+        add_row(place, PICCOLO_LATENCY_WAIT_FOR_PRESENT);
+        add_row(place, PICCOLO_LATENCY_FRAME_DELAY);
+        add_row(place, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
+    }
+    add_row(place, PICCOLO_LATENCY_RUN_AHEAD);
+}
+
+static void add_sound(LayoutPlace* place)
+{
+    begin_page(place, "sound", Str::tab_sound, SETTING_NO_TEXT);
+    add_row(place, PICCOLO_AUDIO_DEVICE);
+    add_row(place, PICCOLO_AUDIO_VOLUME);
+    add_row(place, PICCOLO_AUDIO_MUTE);
+    add_row(place, PICCOLO_AUDIO_LATENCY);
+    begin_section(place, "advanced", Str::section_advanced);
+    add_row(place, PICCOLO_AUDIO_RATE_CONTROL);
+    add_row(place, PICCOLO_AUDIO_MAX_DEVIATION);
+    add_row(place, PICCOLO_AUDIO_QUALITY);
+}
+
+void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLayoutRow>* rows)
+{
+    rows->clear();
+    LayoutPlace place;
+    place.rows = rows;
+    add_general(&place, system);
+    add_interface(&place, system);
+    add_video(&place, system);
+    add_sound(&place);
+}
+
+bool settings_layout_shown(const Settings* settings, const char* key)
+{
+    if (std::strcmp(key, PICCOLO_STATISTICS_POSITION) == 0)
+    {
+        return piccolo_settings_statistics(settings) != PICCOLO_STATISTICS_OFF;
+    }
+    return true;
+}

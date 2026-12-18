@@ -1,0 +1,37 @@
+#pragma once
+
+// SETTINGS' pages, sections and rows as a list, in the window's order, for who
+// shows piccolo's settings without drawing the window: the web page
+// (web_shell.h) and a paired device (net_remote.h).
+//
+// Keep in step with settings_window.cpp (what each page draws). FOLDERS, GAME
+// FOLDERS and NETWORK aren't here: they aren't changed from outside.
+
+#include <cstdint>
+#include <vector>
+
+#include "settings.h"
+
+struct SettingsLayoutRow
+{
+    const char* page = "";                       // stable, never translated: "general"
+    uint32_t    page_title = SETTING_NO_TEXT;    // string IDs (text_id)
+    uint32_t    group_title = SETTING_NO_TEXT;   // the page's group (VIDEO), if it is in one
+    const char* section = "";                    // "": the rows before any section
+    uint32_t    section_title = SETTING_NO_TEXT;
+    const char* key = nullptr;
+};
+
+// What this system has, as the window looks at it.
+struct SettingsLayoutSystem
+{
+    bool browser = false;     // the page owns the window, and paces the presents
+    bool game_mode = false;   // game_mode_supported
+    bool kms_drm = false;     // piccolo_window_kms_drm
+};
+
+void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLayoutRow>* rows);
+
+// Does the window show the row now? (STATISTICS POSITION: only while there
+// are statistics to place.)
+bool settings_layout_shown(const Settings* settings, const char* key);

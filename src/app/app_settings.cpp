@@ -164,6 +164,44 @@ void image_settings_place(const App* app, ImageWindowState* state)
     }
 }
 
+// What the rewind does now, beside REWIND and MEMORY (SETTINGS > GENERAL, the
+// window and the web page): settings_state.rewind_note and rewind_memory.
+void settings_rewind_notes(App* app)
+{
+    dvr_widget_note(&app->game.rewind, &app->strings, app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note));
+    const char* memory = settings_get(&app->settings, PICCOLO_REWIND_MEMORY, nullptr);
+    app->settings_state.rewind_memory[0] = '\0';
+    if (memory != nullptr && std::strcmp(memory, "auto") == 0)
+    {
+        std::snprintf(app->settings_state.rewind_memory, sizeof(app->settings_state.rewind_memory), "%llu MB",
+                      static_cast<unsigned long long>(rewind_setup_memory_megabytes(0, SDL_GetSystemRAM())));
+    }
+    // The mode the running game records in now: "CONTINUOUS",
+    // on REWIND's own line (Andrés, 2026-12-02). Measuring or
+    // no savestates: that note instead.
+    if (game_running(app) && (app->game.rewind.state == CoreRewindState::off ||
+                              app->game.rewind.state == CoreRewindState::scrub ||
+                              app->game.rewind.state == CoreRewindState::snapshots))
+    {
+        Str mode = Str::value_rewind_off;
+        if (app->game.rewind.state == CoreRewindState::scrub)
+        {
+            mode = Str::value_rewind_scrub;
+        }
+        else if (app->game.rewind.state == CoreRewindState::snapshots)
+        {
+            mode = Str::value_rewind_snapshots;
+        }
+        std::snprintf(app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note), "%s", piccolo_text(&app->strings, mode));
+    }
+    // (Only AUTO needs it: the other values say the mode themselves.)
+    const char* rewind_value = settings_get(&app->settings, PICCOLO_REWIND, nullptr);
+    if (rewind_value == nullptr || std::strcmp(rewind_value, "auto") != 0)
+    {
+        app->settings_state.rewind_note[0] = '\0';
+    }
+}
+
 // SETTINGS' state: its notes as text, IMAGE SETTINGS' picture, and the
 // NETWORK tab (read under the network lock).
 void settings_view(App* app, UiView* view, const AppUiFrame* frame)
@@ -220,42 +258,11 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
                       audio->rate.floor_ms);
     }
     notes.audio_latency = audio_latency;
-    dvr_widget_note(&app->game.rewind, &app->strings, app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note));
+    settings_rewind_notes(app);
     notes.rewind_note = app->settings_state.rewind_note;
+    notes.rewind_memory = app->settings_state.rewind_memory;
     // MEASURE AGAIN: while AUTO decides for the running game.
     notes.rewind_can_measure = rewind_measure_possible(app);
-    const char* memory = settings_get(&app->settings, PICCOLO_REWIND_MEMORY, nullptr);
-    app->settings_state.rewind_memory[0] = '\0';
-    if (memory != nullptr && std::strcmp(memory, "auto") == 0)
-    {
-        std::snprintf(app->settings_state.rewind_memory, sizeof(app->settings_state.rewind_memory), "%llu MB",
-                      static_cast<unsigned long long>(rewind_setup_memory_megabytes(0, SDL_GetSystemRAM())));
-    }
-    notes.rewind_memory = app->settings_state.rewind_memory;
-    // The mode the running game records in now: "CONTINUOUS",
-    // on REWIND's own line (Andrés, 2026-12-02). Measuring or
-    // no savestates: that note instead.
-    if (game_running(app) && (app->game.rewind.state == CoreRewindState::off ||
-                              app->game.rewind.state == CoreRewindState::scrub ||
-                              app->game.rewind.state == CoreRewindState::snapshots))
-    {
-        Str mode = Str::value_rewind_off;
-        if (app->game.rewind.state == CoreRewindState::scrub)
-        {
-            mode = Str::value_rewind_scrub;
-        }
-        else if (app->game.rewind.state == CoreRewindState::snapshots)
-        {
-            mode = Str::value_rewind_snapshots;
-        }
-        std::snprintf(app->settings_state.rewind_note, sizeof(app->settings_state.rewind_note), "%s", piccolo_text(&app->strings, mode));
-    }
-    // (Only AUTO needs it: the other values say the mode themselves.)
-    const char* rewind_value = settings_get(&app->settings, PICCOLO_REWIND, nullptr);
-    if (rewind_value == nullptr || std::strcmp(rewind_value, "auto") != 0)
-    {
-        app->settings_state.rewind_note[0] = '\0';
-    }
     Str game_mode = Str::game_mode_off;
     switch (app->game.game_mode.state)
     {

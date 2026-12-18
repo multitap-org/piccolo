@@ -860,6 +860,7 @@ static bool app_startup(App* app, const AppOptions* options)
     input_sdl_init(&app->input_state.input_sdl, &app->input, database_path.empty() ? nullptr : database_path.c_str());
     onscreen_pad_init(&app->input_state.onscreen_pad, app->paths.settings.c_str());
     web_pad_attach(&app->input);   // the browser: the page's gamepad goes into this router
+    app_web_start(app);            // ... and SETTINGS can be in the page
     const char* show_fps = SDL_getenv("PICCOLO_SHOW_FPS");
     app->picture.fps_from_env = show_fps != nullptr && show_fps[0] == '1';
     update_language(app);
