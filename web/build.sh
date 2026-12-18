@@ -54,8 +54,10 @@ fi
 # The strings generator, built for this machine. SDL_UNIX_CONSOLE_BUILD:
 # nothing here opens a window, so SDL needn't find X11 / Wayland development
 # packages on the build machine (CI runners; same as android/build-apk.sh).
+# No core downloader: the generator needs none, and frontend-libretro stops
+# configuring when it's asked for without libcurl's headers (5b7f1e4).
 cmake -S "$root" -B "$host_build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DMULTITAP_BUILD_TESTS=OFF \
-    -DMULTITAP_GPU_VULKAN=OFF -DMULTITAP_PICCOLO_DIR= -DSDL_UNIX_CONSOLE_BUILD=ON >/dev/null
+    -DMULTITAP_GPU_VULKAN=OFF -DMULTITAP_PICCOLO_DIR= -DSDL_UNIX_CONSOLE_BUILD=ON -DMULTITAP_CORE_UPDATER=OFF >/dev/null
 cmake --build "$host_build" --target multitap_strings_generator
 generator=$(find "$host_build" -type f -name multitap_strings_generator | head -n 1)
 
