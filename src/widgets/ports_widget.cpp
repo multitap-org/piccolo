@@ -559,6 +559,7 @@ static void set_ports(InputSystem* input, uint32_t controller, uint32_t ports)
     if (ports == 0)
     {
         input_gui_set(input, controller, false);   // (refused for the last one)
+        input_controller_disable(input, controller);   // DISABLED: its START doesn't join it again
     }
 }
 
