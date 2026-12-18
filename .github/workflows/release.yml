@@ -160,6 +160,8 @@ jobs:
           # exe_hash TARGET FILE: the program's own hash, for exe_sha256.
           : > exe_hashes
           exe_hash() {
+            # A missing program would leave the record out (an UNSIGNED BUILD): stop instead.
+            [ -f "$2" ] || { echo "no program at $2 for $1"; exit 1; }
             echo "$1 $(sha256sum "$2" | cut -d ' ' -f 1)" >> exe_hashes
           }
           # flatpak_exe_hash TARGET BUNDLE PATH: the same for a file inside a Flatpak bundle.
