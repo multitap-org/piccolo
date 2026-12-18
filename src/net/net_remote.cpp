@@ -7,118 +7,16 @@
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_window.h"
+#include "settings_layout.h"
 
-// ---------------------------------------------------------------------------
-// Layout: SETTINGS' pages and sections, in its order
-// ---------------------------------------------------------------------------
-
-struct LayoutRow
+// SETTINGS' rows here, in its order.
+static void layout_rows(std::vector<SettingsLayoutRow>* rows)
 {
-    uint32_t    page = SETTING_NO_TEXT;      // string IDs (text_id)
-    uint32_t    subpage = SETTING_NO_TEXT;
-    uint32_t    section = SETTING_NO_TEXT;
-    const char* key = nullptr;
-};
-
-static void add_row(std::vector<LayoutRow>* rows, Str page, uint32_t subpage, uint32_t section, const char* key)
-{
-    LayoutRow row;
-    row.page = text_id(page);
-    row.subpage = subpage;
-    row.section = section;
-    row.key = key;
-    rows->push_back(row);
-}
-
-// Keep in step with settings_window.cpp (what each tab draws).
-static void build_layout(std::vector<LayoutRow>* rows)
-{
-    const uint32_t none = SETTING_NO_TEXT;
-    rows->clear();
-    add_row(rows, Str::tab_general, none, none, PICCOLO_LANGUAGE);
-    add_row(rows, Str::tab_general, none, none, PICCOLO_PAUSE_IN_MENU);
-    add_row(rows, Str::tab_general, none, none, PICCOLO_PAUSE_ON_FOCUS_LOSS);
-    add_row(rows, Str::tab_general, none, none, PICCOLO_PAUSE_ON_DISCONNECT);
-    add_row(rows, Str::tab_general, none, none, PICCOLO_SCREENSAVER_WHEN_PAUSED);
-    add_row(rows, Str::tab_general, none, none, PICCOLO_SAVESTATE_ON_EXIT);
-    if (game_mode_supported())
-    {
-        add_row(rows, Str::tab_general, none, none, PICCOLO_GAME_MODE);
-    }
-    add_row(rows, Str::tab_general, none, text_id(Str::section_rewind), PICCOLO_REWIND);
-    add_row(rows, Str::tab_general, none, text_id(Str::section_rewind), PICCOLO_REWIND_LENGTH);
-    add_row(rows, Str::tab_general, none, text_id(Str::section_rewind), PICCOLO_REWIND_SNAPSHOT_FREQUENCY);
-    add_row(rows, Str::tab_general, none, text_id(Str::section_rewind), PICCOLO_REWIND_MEMORY);
-
-    add_row(rows, Str::tab_interface, none, none, PICCOLO_INTERFACE_SIZE);
-    add_row(rows, Str::tab_interface, none, none, PICCOLO_HELP_TEXT_SIZE);
-    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_MENU_BOXES);
-    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_SHADOWS);
-    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_HD_FONT);
-    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_CORNER_RADIUS);
-    add_row(rows, Str::tab_interface, none, none, PICCOLO_BUTTON_GUIDE);
-    if (!piccolo_window_kms_drm())   // KMS/DRM: always the theme's cursor (main.cpp)
-    {
-        add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_THEME_CURSOR);
-    }
-    add_row(rows, Str::tab_interface, none, none, PICCOLO_UI_BACKGROUND_TRANSPARENCY);
-    for (uint32_t i = 0; i < piccolo_settings_ui_color_count(); i++)
-    {
-        add_row(rows, Str::tab_interface, none, text_id(Str::section_colors), piccolo_settings_ui_color_key(i));
-    }
-    add_row(rows, Str::tab_interface, none, text_id(Str::section_colors), PICCOLO_UI_PAD_FILL);
-    add_row(rows, Str::tab_interface, none, text_id(Str::section_colors), PICCOLO_UI_PAD_BORDER);
-    add_row(rows, Str::tab_interface, none, text_id(Str::section_colors), PICCOLO_UI_PAD_LABELS);
-    add_row(rows, Str::tab_interface, none, text_id(Str::section_colors), PICCOLO_UI_PAD_BACKGROUND);
-    add_row(rows, Str::tab_interface, none, text_id(Str::section_effects), PICCOLO_SCREEN_EFFECTS);
-    add_row(rows, Str::tab_interface, none, text_id(Str::section_effects), PICCOLO_SCREEN_EFFECT_REWIND);
-    add_row(rows, Str::tab_interface, none, text_id(Str::section_effects), PICCOLO_SCREEN_EFFECT_SCREENSHOT);
-
-    uint32_t picture = text_id(Str::tab_picture);
-    add_row(rows, Str::tab_video, picture, none, PICCOLO_VIDEO_ASPECT);
-    add_row(rows, Str::tab_video, picture, none, PICCOLO_VIDEO_SCALING);
-    add_row(rows, Str::tab_video, picture, none, PICCOLO_VIDEO_MAX_OFFSCREEN);
-    add_row(rows, Str::tab_video, picture, none, PICCOLO_VIDEO_FILTER);
-    add_row(rows, Str::tab_video, picture, none, PICCOLO_VIDEO_POSITION);
-    uint32_t crop = text_id(Str::crop_summary);   // IMAGE SETTINGS' crop
-    add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_GEOMETRY);
-    add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_TOP);
-    add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_BOTTOM);
-    add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_LEFT);
-    add_row(rows, Str::tab_video, picture, crop, PICCOLO_VIDEO_CROP_RIGHT);
-
-    // DISPLAY: not on KMS/DRM, always full screen at the display's mode there.
-    if (!piccolo_window_kms_drm())
-    {
-        uint32_t display = text_id(Str::tab_display);
-        uint32_t window = text_id(Str::section_window);
-        add_row(rows, Str::tab_video, display, none, PICCOLO_DISPLAY_FULLSCREEN);
-        add_row(rows, Str::tab_video, display, none, PICCOLO_DISPLAY_FULLSCREEN_TYPE);
-        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_MODE);
-        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_ASPECT);
-        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_HEIGHT);
-        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_SCALE);
-        add_row(rows, Str::tab_video, display, window, PICCOLO_WINDOW_REMEMBER);
-    }
-
-    uint32_t sync = text_id(Str::tab_sync);
-    uint32_t latency = text_id(Str::section_latency);
-    add_row(rows, Str::tab_video, sync, none, PICCOLO_VIDEO_TIMING);
-    add_row(rows, Str::tab_video, sync, none, PICCOLO_VIDEO_CATCH_UP);
-    add_row(rows, Str::tab_video, sync, latency, PICCOLO_LATENCY_FRAMES_IN_FLIGHT);
-    add_row(rows, Str::tab_video, sync, latency, PICCOLO_LATENCY_WAIT_FOR_PRESENT);
-    add_row(rows, Str::tab_video, sync, latency, PICCOLO_LATENCY_FRAME_DELAY);
-    add_row(rows, Str::tab_video, sync, latency, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
-    add_row(rows, Str::tab_video, sync, latency, PICCOLO_LATENCY_RUN_AHEAD);
-
-    uint32_t advanced = text_id(Str::section_advanced);
-    add_row(rows, Str::tab_sound, none, none, PICCOLO_AUDIO_DEVICE);
-    add_row(rows, Str::tab_sound, none, none, PICCOLO_AUDIO_VOLUME);
-    add_row(rows, Str::tab_sound, none, none, PICCOLO_AUDIO_MUTE);
-    add_row(rows, Str::tab_sound, none, none, PICCOLO_AUDIO_LATENCY);
-    add_row(rows, Str::tab_sound, none, advanced, PICCOLO_AUDIO_RATE_CONTROL);
-    add_row(rows, Str::tab_sound, none, advanced, PICCOLO_AUDIO_MAX_DEVIATION);
-    add_row(rows, Str::tab_sound, none, advanced, PICCOLO_AUDIO_QUALITY);
+    SettingsLayoutSystem system;
+    system.browser = PICCOLO_BROWSER;
+    system.game_mode = game_mode_supported();
+    system.kms_drm = piccolo_window_kms_drm();
+    settings_layout(&system, rows);
 }
 
 static bool offered(const NetRemote* remote, const char* key)
@@ -150,8 +48,8 @@ bool net_remote_init(NetRemote* remote, const Settings* settings)
         remote->language_loaded[i] = false;
     }
     remote->reply.resize(NET_LINK_MAX_PAYLOAD);
-    std::vector<LayoutRow> rows;
-    build_layout(&rows);
+    std::vector<SettingsLayoutRow> rows;
+    layout_rows(&rows);
     remote->sent.clear();
     for (size_t i = 0; i < rows.size(); i++)
     {
@@ -194,8 +92,8 @@ static const char* layout_text(const NetRemote* remote, uint32_t id)
 
 static void describe_all(NetRemote* remote, const Settings* settings, const std::vector<std::string>* audio_devices)
 {
-    std::vector<LayoutRow> rows;
-    build_layout(&rows);
+    std::vector<SettingsLayoutRow> rows;
+    layout_rows(&rows);
     remote->settings.clear();
     for (size_t i = 0; i < rows.size(); i++)
     {
@@ -204,9 +102,11 @@ static void describe_all(NetRemote* remote, const Settings* settings, const std:
         {
             continue;
         }
-        setting.page = layout_text(remote, rows[i].page);
-        setting.subpage = layout_text(remote, rows[i].subpage);
-        setting.section = layout_text(remote, rows[i].section);
+        // The protocol's page is the group (VIDEO), with the page under it.
+        bool grouped = rows[i].group_title != SETTING_NO_TEXT;
+        setting.page = layout_text(remote, grouped ? rows[i].group_title : rows[i].page_title);
+        setting.subpage = layout_text(remote, grouped ? rows[i].page_title : SETTING_NO_TEXT);
+        setting.section = layout_text(remote, rows[i].section_title);
         if (std::strcmp(rows[i].key, PICCOLO_AUDIO_DEVICE) == 0)
         {
             // As SOUND's list: the system default, then what's connected.

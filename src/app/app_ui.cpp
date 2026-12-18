@@ -78,6 +78,7 @@
 #include "app_picture.h"
 #include "app_screenshots.h"
 #include "app_settings.h"
+#include "app_web.h"
 #include "app_shaders.h"
 #include "app_share.h"
 #include "app_states.h"
@@ -161,6 +162,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     // The one SCOPE of every settings view: picked again when a game starts or ends.
     settings_view_scope(&app->settings, &app->settings_state.scope);
+    app_web_update(app);   // the browser: SETTINGS in the page
     if (quick_menu_up(app))
     {
         settings_view_scope_quick_menu(&app->settings, &app->settings_state.scope);   // it never offers GLOBAL

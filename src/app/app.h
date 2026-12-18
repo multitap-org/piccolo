@@ -44,6 +44,7 @@
 #include "app_states.h"
 #include "app_ui_modes.h"
 #include "app_views.h"
+#include "app_web.h"
 
 struct App
 {
@@ -111,6 +112,7 @@ struct App
     AppSecond        second;          // the link cable's consoles (app_second.h)
     AppLinkUi        link_ui;         // ...their UI: PORT MANAGER's console card, the choice
     AppLog           log;             // SETTINGS > GENERAL > LOGGING (app_log.h)
+    AppWeb           web;             // SETTINGS in the browser's page (app_web.h)
 };
 
 // What the frame's UI phases decided that its apply needs too: the clocks

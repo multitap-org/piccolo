@@ -1,0 +1,222 @@
+// Checks SETTINGS in the browser's page (src/ui/web_shell.h) with no browser:
+// what the documents say at each SCOPE, when their revisions go up, and that
+// the page's commands change the settings by the window's rules.
+//
+// Exit code 0 = all checks passed. Each failure is printed.
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "web_shell.h"
+
+static int g_failures = 0;
+
+static void check(bool condition, const char* what)
+{
+    if (!condition)
+    {
+        std::printf("FAIL %s\n", what);
+        g_failures++;
+    }
+}
+
+constexpr int32_t SCHEMA = static_cast<int32_t>(WebShellDocument::schema);
+constexpr int32_t VALUES = static_cast<int32_t>(WebShellDocument::values);
+constexpr int32_t LIVE = static_cast<int32_t>(WebShellDocument::live);
+constexpr int32_t GLOBAL = 0;
+constexpr int32_t CORE = 1;
+
+struct Page
+{
+    Settings      settings;
+    Localization  strings;
+    SettingsScope scope;
+    WebShell      shell;
+    WebShellView  view;
+    uint64_t      now = 1000;
+};
+
+static void page_open(Page* page, const char* core, const char* game)
+{
+    check(settings_init(&page->settings, piccolo_settings_table(), piccolo_settings_count()), "piccolo's settings");
+    check(localization_init(&page->strings, piccolo_strings_table(), text_id(Str::count)), "piccolo's texts");
+    settings_set_context(&page->settings, core, game);
+    settings_view_scope(&page->settings, &page->scope);
+    SettingsLayoutSystem system;
+    system.browser = true;
+    web_shell_init(&page->shell, &system);
+    page->view.settings = &page->settings;
+    page->view.strings = &page->strings;
+    page->view.scope = &page->scope;
+    page->view.core_name = core;
+    page->view.game_name = game;
+}
+
+static WebShellAction frame(Page* page)
+{
+    WebShellAction action;
+    web_shell_run(&page->shell, &page->view, &page->settings, &page->scope, &action);
+    web_shell_write(&page->shell, &page->view, page->now);
+    page->now += 16;
+    return action;
+}
+
+static void send(Page* page, WebShellCommand command, int32_t scope, const char* key, const char* text)
+{
+    check(web_shell_command(&page->shell, static_cast<int32_t>(command), scope, 0, key, text), "the command is queued");
+}
+
+static bool says(const Page* page, int32_t document, const char* text)
+{
+    return std::strstr(web_shell_document(&page->shell, document), text) != nullptr;
+}
+
+// A key's object in the values document.
+static std::string value_of(const Page* page, const char* key)
+{
+    std::string text = web_shell_document(&page->shell, VALUES);
+    std::string start = std::string("\"") + key + "\":{";
+    size_t at = text.find(start);
+    return at == std::string::npos ? std::string() : text.substr(at, text.find('}', at) - at + 1);
+}
+
+static void test_documents()
+{
+    Page page;
+    page_open(&page, "", "");
+    frame(&page);
+    check(web_shell_document(&page.shell, SCHEMA)[0] == '\0', "nothing is written before the page asks");
+    check(web_shell_revision(&page.shell, SCHEMA) == 0, "no revision before the first document");
+    check(web_shell_revision(&page.shell, 99) == 0 && web_shell_document(&page.shell, -1)[0] == '\0', "no such document");
+    frame(&page);
+    check(web_shell_revision(&page.shell, SCHEMA) == 1 && web_shell_revision(&page.shell, VALUES) == 1 &&
+              web_shell_revision(&page.shell, LIVE) == 1,
+          "the three documents, once asked for");
+    check(says(&page, SCHEMA, "{\"rev\":1,\"pages\":[{\"id\":\"general\",\"label\":\"GENERAL\",\"sections\":["), "GENERAL first");
+    check(says(&page, SCHEMA, "\"id\":\"rewind\",\"label\":\"SAVE STATES\""), "its SAVE STATES section");
+    check(says(&page, SCHEMA, "\"key\":\"" ) && !says(&page, SCHEMA, "\"key\":\"rewind_measure_again\""),
+          "rows, and no MEASURE AGAIN without a game");
+    check(!says(&page, SCHEMA, PICCOLO_GAME_MODE), "no GAME MODE where the system has none");
+    check(!says(&page, SCHEMA, PICCOLO_STATISTICS_POSITION), "no STATISTICS POSITION while they are off");
+    check(says(&page, VALUES, "\"scope\":\"global\",\"scopes\":[{\"id\":\"global\",\"label\":\"GLOBAL\"}]"),
+          "no game: GLOBAL only");
+
+    page.now += WEB_SHELL_INTERVAL_MS;
+    frame(&page);
+    check(web_shell_revision(&page.shell, SCHEMA) == 1 && web_shell_revision(&page.shell, VALUES) == 1,
+          "nothing changed: the same revisions");
+
+    page.view.rewind_memory = "64 MB";
+    page.view.rewind_can_measure = true;
+    page.now += WEB_SHELL_INTERVAL_MS;
+    frame(&page);
+    check(value_of(&page, PICCOLO_REWIND_MEMORY).find("\"note\":\"64 MB\"") != std::string::npos, "MEMORY's note");
+    check(web_shell_revision(&page.shell, SCHEMA) == 2 && says(&page, SCHEMA, "\"key\":\"rewind_measure_again\",\"type\":\"action\""),
+          "MEASURE AGAIN is there: another schema");
+    send(&page, WebShellCommand::run, 0, "rewind_measure_again", nullptr);
+    check(frame(&page).rewind_measure_again, "MEASURE AGAIN runs");
+}
+
+static void test_commands()
+{
+    Page page;
+    page_open(&page, "", "");
+    web_shell_revision(&page.shell, SCHEMA);
+    frame(&page);
+
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_PAUSE_IN_MENU, "false");
+    check(frame(&page).changed && !settings_get_bool(&page.settings, PICCOLO_PAUSE_IN_MENU), "a switch is set");
+    check(value_of(&page, PICCOLO_PAUSE_IN_MENU).find("\"value\":\"false\"") != std::string::npos, "and the page reads it");
+
+    int32_t revision = web_shell_revision(&page.shell, VALUES);
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_PAUSE_IN_MENU, "maybe");
+    check(!frame(&page).changed && web_shell_revision(&page.shell, VALUES) == revision + 1,
+          "a refused value changes nothing, and the page reads the real one again");
+
+    const SettingDescriptor* length = settings_find(&page.settings, PICCOLO_REWIND_LENGTH);
+    check(length != nullptr && length->type == SettingType::integer, "REWIND LENGTH is a number");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_REWIND_LENGTH, "100000");
+    frame(&page);
+    check(settings_get_int(&page.settings, PICCOLO_REWIND_LENGTH) == length->max, "a number out of range is clamped");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_REWIND_LENGTH, "12abc");
+    check(!frame(&page).changed, "half a number isn't one");
+
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_STATISTICS, "detailed");
+    frame(&page);
+    check(says(&page, SCHEMA, PICCOLO_STATISTICS_POSITION), "statistics on: their POSITION shows");
+
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_PATH_SAVES, "/tmp");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_NET_ENABLED, "true");
+    send(&page, WebShellCommand::set, CORE, PICCOLO_PAUSE_IN_MENU, "true");
+    check(!frame(&page).changed, "refused: a folder, a setting not in the schema, a scope that isn't there");
+
+    send(&page, WebShellCommand::reset_page, GLOBAL, "general", nullptr);
+    check(frame(&page).changed && settings_get_bool(&page.settings, PICCOLO_PAUSE_IN_MENU) &&
+              settings_get_layer(&page.settings, SettingLayer::global, PICCOLO_REWIND_LENGTH) == nullptr,
+          "RESET ALL: the page's rows are back at their defaults");
+}
+
+static void test_scopes()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    web_shell_revision(&page.shell, SCHEMA);
+    frame(&page);
+    check(says(&page, VALUES, "\"scope\":\"core\""), "a game runs: SCOPE at CORE");
+    check(says(&page, LIVE, "\"core\":\"core\",\"game\":\"game\""), "what runs");
+    check(value_of(&page, PICCOLO_LOG_LEVEL).find("\"enabled\":false") != std::string::npos,
+          "only GLOBAL sets LOG LEVEL");
+    send(&page, WebShellCommand::set, CORE, PICCOLO_LOG_LEVEL, "debug");
+    check(!frame(&page).changed, "... and CORE can't");
+
+    // One of GENERAL's that a core can have.
+    const char* key = nullptr;
+    for (size_t i = 0; i < page.shell.rows.size(); i++)
+    {
+        const SettingDescriptor* row = settings_find(&page.settings, page.shell.rows[i].key);
+        if (row->overridable && row->type == SettingType::enumeration && row->value_count > 1)
+        {
+            key = page.shell.rows[i].key;
+        }
+    }
+    check(key != nullptr, "GENERAL has an overridable choice");
+    if (key == nullptr)
+    {
+        return;
+    }
+    const SettingDescriptor* descriptor = settings_find(&page.settings, key);
+    const char* other = std::strcmp(descriptor->default_value, descriptor->values[0].key) == 0 ? descriptor->values[1].key
+                                                                                               : descriptor->values[0].key;
+    send(&page, WebShellCommand::set, CORE, key, other);
+    check(frame(&page).changed, "set for the core");
+    std::string value = value_of(&page, key);
+    check(value.find("\"set_in\":[\"core\"]") != std::string::npos && value.find("\"can_reset\":true") != std::string::npos,
+          "the C box");
+    check(value.find(std::string("\"value\":\"") + other + "\"") != std::string::npos, "the core's value at CORE");
+
+    send(&page, WebShellCommand::set_scope, GLOBAL, nullptr, nullptr);
+    frame(&page);
+    value = value_of(&page, key);
+    check(page.scope.layer == SettingLayer::global && says(&page, VALUES, "\"scope\":\"global\""), "the app's SCOPE moves");
+    check(value.find(std::string("\"value\":\"") + descriptor->default_value + "\"") != std::string::npos &&
+              value.find("\"set_in\":[\"core\"]") != std::string::npos,
+          "at GLOBAL: the global value, with the C box");
+
+    send(&page, WebShellCommand::reset, CORE, key, nullptr);
+    check(frame(&page).changed && value_of(&page, key).find("\"set_in\":[]") != std::string::npos, "a click on the box clears it");
+}
+
+int main()
+{
+    test_documents();
+    test_commands();
+    test_scopes();
+    if (g_failures == 0)
+    {
+        std::printf("web shell: all checks passed\n");
+    }
+    return g_failures == 0 ? 0 : 1;
+}
