@@ -62,9 +62,9 @@ function piccolo_settings_scope() {
   return PICCOLO_WEB_SCOPE[piccolo_settings.values.scope];
 }
 
-function piccolo_settings_scope_label() {
+function piccolo_settings_scope_label(id) {
   for (const scope of piccolo_settings.values.scopes) {
-    if (scope.id === piccolo_settings.values.scope) {
+    if (scope.id === id) {
       return scope.label;
     }
   }
@@ -234,6 +234,17 @@ function piccolo_settings_draw_action(row) {
   return item;
 }
 
+// A line that is only read (this device's ID, the beacon's status).
+function piccolo_settings_draw_info(row) {
+  const item = piccolo_settings_element('li', 'setting');
+  const text = piccolo_settings_element('span', 'info');
+  item.appendChild(piccolo_settings_element('label', '', row.label));
+  item.appendChild(text);
+  item.title = row.help !== undefined ? row.help : '';
+  piccolo_settings.rows.push({ row: row, update: function (value) { text.textContent = piccolo_settings_text(value); } });
+  return item;
+}
+
 // The C F G boxes, one for each layer there is now, lit when it holds a value
 // (a press takes it off there); RESET is for the scope being edited.
 function piccolo_settings_draw_marks(row, marks, value) {
@@ -259,6 +270,9 @@ function piccolo_settings_draw_marks(row, marks, value) {
 function piccolo_settings_draw_row(row) {
   if (row.type === 'action') {
     return piccolo_settings_draw_action(row);
+  }
+  if (row.type === 'info') {
+    return piccolo_settings_draw_info(row);
   }
   const item = piccolo_settings_element('li', 'setting');
   const side = document.createElement('div');
@@ -367,7 +381,8 @@ function piccolo_settings_draw_page(list, page) {
   }
   const all = piccolo_settings_element('li', 'block');
   all.appendChild(piccolo_settings_press('field', piccolo_web_text('reset_all'), function () {
-    const question = { page: page.label, scope: piccolo_settings_scope_label() };
+    const scope = overridable ? piccolo_settings.values.scope : 'global';   // (as its SCOPE row shows)
+    const question = { page: page.label, scope: piccolo_settings_scope_label(scope) };
     if (window.confirm(piccolo_web_text('web_settings_reset_all_question', question))) {
       piccolo_settings_send('reset_page', piccolo_settings_scope(), page.id, '');
     }
