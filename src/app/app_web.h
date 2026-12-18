@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "net_access.h"
 #include "web_shell.h"
 
 struct App;
@@ -12,6 +13,7 @@ struct App;
 struct AppWeb
 {
     WebShell shell;
+    NetBeaconStatus beacon = NetBeaconStatus::off;   // NETWORK's STATUS, as last looked at
     uint64_t save_ms = 0;   // when the page's changes are saved (0: nothing to save)
 };
 

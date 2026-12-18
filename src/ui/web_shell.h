@@ -73,6 +73,8 @@ struct WebShellView
     const char*          rewind_note = "";     // beside REWIND and MEMORY, as in the window
     const char*          rewind_memory = "";
     bool                 rewind_can_measure = false;   // MEASURE AGAIN is there
+    const char*          device_id = "";       // NETWORK's two lines that are only read, as in the window
+    const char*          beacon_status = "";
 };
 
 // What the commands asked for beyond the settings.

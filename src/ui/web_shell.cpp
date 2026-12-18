@@ -19,6 +19,10 @@ static const char* const SCOPE_IDS[SETTINGS_SCOPES] = {"global", "core", "folder
 // GENERAL's MEASURE AGAIN, an action row.
 static const char* const ACTION_MEASURE_AGAIN = "rewind_measure_again";
 
+// NETWORK's two lines that are only read.
+static const char* const INFO_DEVICE_ID = "net_device_id";
+static const char* const INFO_BEACON_STATUS = "net_beacon_status";
+
 static WebShell* g_attached = nullptr;   // the exported functions carry no state of their own
 
 void web_shell_attach(WebShell* shell)
@@ -45,11 +49,26 @@ void web_shell_init(WebShell* shell, const SettingsLayoutSystem* system)
     shell->rows.clear();
     for (size_t i = 0; i < all.size(); i++)
     {
-        if (std::strcmp(all[i].page, "general") == 0)
+        if (std::strcmp(all[i].page, "general") == 0 || std::strcmp(all[i].page, "network") == 0)
         {
             shell->rows.push_back(all[i]);
         }
     }
+}
+
+// The layer a page's rows are at: the app's SCOPE, or GLOBAL on a page where
+// nothing can be overridden, whatever the SCOPE (the window's rule too).
+static SettingLayer page_layer(const WebShell* shell, const Settings* settings, const char* page, SettingLayer scope)
+{
+    for (size_t i = 0; i < shell->rows.size(); i++)
+    {
+        const SettingDescriptor* descriptor = settings_find(settings, shell->rows[i].key);
+        if (std::strcmp(shell->rows[i].page, page) == 0 && descriptor != nullptr && descriptor->overridable)
+        {
+            return scope;
+        }
+    }
+    return SettingLayer::global;
 }
 
 // --- The schema -------------------------------------------------------------
@@ -114,7 +133,18 @@ static void write_schema_row(WebDocument* document, const Localization* strings,
     web_document_close(document, '}');
 }
 
-// A section's end: MEASURE AGAIN closes GENERAL's SAVE STATES, as in the window.
+static void write_info_row(WebDocument* document, const char* key, const char* label, const char* help)
+{
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "key", key);
+    web_document_string(document, "type", "info");
+    web_document_string(document, "label", label);
+    web_document_string(document, "help", help);
+    web_document_close(document, '}');
+}
+
+// A section's end, as in the window: MEASURE AGAIN closes GENERAL's SAVE
+// STATES, DEVICE ID and STATUS NETWORK's INTERNET.
 static void end_section(WebDocument* document, const WebShellView* view, const char* section)
 {
     if (std::strcmp(section, "rewind") == 0 && view->rewind_can_measure)
@@ -125,6 +155,13 @@ static void end_section(WebDocument* document, const WebShellView* view, const c
         web_document_string(document, "label", piccolo_text(view->strings, Str::rewind_measure_again));
         web_document_string(document, "help", piccolo_text(view->strings, Str::rewind_measure_again_help));
         web_document_close(document, '}');
+    }
+    if (std::strcmp(section, "internet") == 0)
+    {
+        write_info_row(document, INFO_DEVICE_ID, piccolo_text(view->strings, Str::net_this_device),
+                       piccolo_text(view->strings, Str::net_this_device_help));
+        write_info_row(document, INFO_BEACON_STATUS, piccolo_text(view->strings, Str::net_beacon_status),
+                       piccolo_text(view->strings, Str::net_beacon_status_help));
     }
     web_document_close(document, ']');
     web_document_close(document, '}');
@@ -242,6 +279,14 @@ static void write_value(WebDocument* document, const WebShellView* view, const S
     web_document_close(document, '}');
 }
 
+static void write_info(WebDocument* document, const char* key, const char* value)
+{
+    web_document_open(document, key, '{');
+    web_document_string(document, "value", value);
+    web_document_bool(document, "enabled", false);   // only read
+    web_document_close(document, '}');
+}
+
 static void write_values(const WebShell* shell, WebDocument* document, const WebShellView* view)
 {
     const char* scope = SCOPE_IDS[0];
@@ -265,13 +310,16 @@ static void write_values(const WebShell* shell, WebDocument* document, const Web
     web_document_open(document, "values", '{');
     for (size_t i = 0; i < shell->rows.size(); i++)
     {
+        SettingLayer layer = page_layer(shell, view->settings, shell->rows[i].page, view->scope->layer);
         SettingRowState row = {};
         if (settings_layout_shown(view->settings, shell->rows[i].key) &&
-            settings_view_row(view->settings, view->strings, view->scope->layer, shell->rows[i].key, &row))
+            settings_view_row(view->settings, view->strings, layer, shell->rows[i].key, &row))
         {
             write_value(document, view, &row);
         }
     }
+    write_info(document, INFO_DEVICE_ID, view->device_id);
+    write_info(document, INFO_BEACON_STATUS, view->beacon_status);
     web_document_close(document, '}');
 }
 
@@ -423,16 +471,17 @@ static bool action_from_text(const SettingDescriptor* descriptor, const char* te
     return false;
 }
 
-static bool row_in_schema(const WebShell* shell, const Settings* settings, const char* key)
+// The row of `key` the page has now, or nullptr.
+static const SettingsLayoutRow* row_in_schema(const WebShell* shell, const Settings* settings, const char* key)
 {
     for (size_t i = 0; i < shell->rows.size(); i++)
     {
         if (std::strcmp(shell->rows[i].key, key) == 0)
         {
-            return settings_layout_shown(settings, key);
+            return settings_layout_shown(settings, key) ? &shell->rows[i] : nullptr;
         }
     }
-    return false;
+    return nullptr;
 }
 
 // One row's edit, by the same rules as the window's row: a setting only GLOBAL
@@ -469,20 +518,26 @@ static void run_command(WebShell* shell, const WebCommandEntry* entry, const Web
     case WebShellCommand::set:
     {
         const SettingDescriptor* descriptor = settings_find(settings, entry->key);
-        if (descriptor != nullptr && row_in_schema(shell, settings, entry->key) &&
-            action_from_text(descriptor, entry->text, &edit))
+        const SettingsLayoutRow* row = row_in_schema(shell, settings, entry->key);
+        if (descriptor != nullptr && row != nullptr && action_from_text(descriptor, entry->text, &edit))
         {
+            layer = page_layer(shell, settings, row->page, layer);
             action->changed = apply_row(settings, view->strings, layer, entry->key, &edit) || action->changed;
         }
         break;
     }
     case WebShellCommand::reset:
-        if (row_in_schema(shell, settings, entry->key))
+    {
+        const SettingsLayoutRow* row = row_in_schema(shell, settings, entry->key);
+        if (row != nullptr)
         {
+            layer = page_layer(shell, settings, row->page, layer);
             action->changed = apply_row(settings, view->strings, layer, entry->key, &edit) || action->changed;
         }
         break;
+    }
     case WebShellCommand::reset_page:
+        layer = page_layer(shell, settings, entry->key, layer);
         for (size_t i = 0; i < shell->rows.size(); i++)
         {
             if (std::strcmp(shell->rows[i].page, entry->key) == 0)

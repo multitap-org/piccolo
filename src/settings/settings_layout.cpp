@@ -147,6 +147,24 @@ static void add_sound(LayoutPlace* place)
     add_row(place, PICCOLO_AUDIO_QUALITY);
 }
 
+// Its DEVICES stay in the window.
+static void add_network(LayoutPlace* place, const SettingsLayoutSystem* system)
+{
+    begin_page(place, "network", Str::net_title, SETTING_NO_TEXT);
+    add_row(place, PICCOLO_NET_ENABLED);
+    add_row(place, PICCOLO_NET_NAME);
+    if (!system->browser)   // it has no UDP to listen with
+    {
+        add_row(place, PICCOLO_NET_PORT);
+    }
+    begin_section(place, "internet", Str::net_section_internet);
+    if (!system->browser)   // always on there: the beacon is its only way
+    {
+        add_row(place, PICCOLO_NET_INTERNET);
+    }
+    add_row(place, PICCOLO_NET_BEACON);
+}
+
 void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLayoutRow>* rows)
 {
     rows->clear();
@@ -156,6 +174,10 @@ void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLay
     add_interface(&place, system);
     add_video(&place, system);
     add_sound(&place);
+    if (system->network)
+    {
+        add_network(&place, system);
+    }
 }
 
 bool settings_layout_shown(const Settings* settings, const char* key)
