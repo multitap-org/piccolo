@@ -184,7 +184,12 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
     ui_toolkit_screen_size(&screen_width, &screen_height);
     // Upright (a phone held so): a row per layout, as PORT MANAGER's ports there.
     bool rows = screen_height > screen_width;
-    uint32_t cards = piccolo_settings_screen_layout_count();
+    uint32_t layouts = state->layouts ? piccolo_settings_screen_layout_count() : 0;
+    uint32_t cards = layouts + (state->headless ? 1u : 0u);
+    if (cards == 0)
+    {
+        return;
+    }
     float pad = BOTTOM_SHEET_CARD_PADDING;
     float content = rows ? static_cast<float>(cards) * ROW + static_cast<float>(cards - 1) * BOTTOM_SHEET_GAP
                          : 2.0f * pad + 2.0f * LINE + LINE_GAP + BOTTOM_SHEET_GAP + MIN_PICTURE;
@@ -206,7 +211,8 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
     bool two_lines = false;
     for (uint32_t c = 0; c < cards && !rows; c++)
     {
-        const char* label = piccolo_text(state->strings, piccolo_settings_screen_layout_label(piccolo_settings_screen_layout_at(c)));
+        const char* label = c < layouts ? piccolo_text(state->strings, piccolo_settings_screen_layout_label(piccolo_settings_screen_layout_at(c)))
+                                        : piccolo_text(state->strings, Str::screen_manager_headless);
         char first[64] = {};
         char second[64] = {};
         two_lines = two_lines || split_label(label, card_width - 2.0f * padding, first, second, sizeof(first));
@@ -215,12 +221,18 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
     retro_ui_layer_clip(place.margin, place.content_y, place.inner_width, place.content_height);
     for (uint32_t c = 0; c < cards; c++)
     {
-        ScreenLayoutMode mode = piccolo_settings_screen_layout_at(c);
+        bool headless = c >= layouts;   // the last card: HEADLESS
+        ScreenLayoutMode mode = headless ? state->mode : piccolo_settings_screen_layout_at(c);
+        // HEADLESS's mini: the screen with nothing on it.
+        ScreenManagerWindowState empty = *state;
+        empty.view_count = 0;
+        const ScreenManagerWindowState* mini = headless ? &empty : state;
         float x = rows ? place.margin : place.margin + static_cast<float>(c) * (card_width + gap);
         float y = rows ? place.content_y + static_cast<float>(c) * (card_height + gap) : place.content_y;
-        bool picked = mode == state->mode;
+        bool picked = !headless && state->layouts && mode == state->mode;
         bottom_sheet_draw_card(x, y, card_width, card_height, picked, block);
-        const char* label = piccolo_text(state->strings, piccolo_settings_screen_layout_label(mode));
+        const char* label = headless ? piccolo_text(state->strings, Str::screen_manager_headless)
+                                     : piccolo_text(state->strings, piccolo_settings_screen_layout_label(mode));
         uint32_t text_color = picked ? palette->text_highlight : palette->text;
         retro_ui_layer_clip(x, y, card_width, card_height);   // (a narrow card cuts its own text, never the next one's)
         if (rows)
@@ -228,7 +240,7 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
             // The mini at the left, 16:9 of the row's height; the label after it.
             float mini_height = card_height - 2.0f * padding;
             float mini_width = std::floor(mini_height * 16.0f / 9.0f);
-            draw_mini(state, mode, x + padding, y + padding, mini_width, mini_height, block);
+            draw_mini(mini, mode, x + padding, y + padding, mini_width, mini_height, block);
             retro_ui_layer_text(x + padding + mini_width + ROW_TEXT * block, y + std::floor((card_height - line) * 0.5f), label,
                                 text_color);
         }
@@ -249,20 +261,33 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
                               text_color);
             }
             float mini_y = label_y + label_height + gap;
-            draw_mini(state, mode, x + padding, mini_y, inner, y + card_height - padding - mini_y, block);
+            draw_mini(mini, mode, x + padding, mini_y, inner, y + card_height - padding - mini_y, block);
         }
         retro_ui_layer_unclip();
         // The focus (the keys, a pad) and the clicks: reaching a card applies its
         // layout; ACCEPT, a click or a tap on it keeps it and closes.
         retro_ui_push_index(c);
         BottomSheetCardInput input;
-        bottom_sheet_card("##card", x, y, card_width, card_height, opening && picked, &input);
+        bottom_sheet_card("##card", x, y, card_width, card_height, opening && (picked || (headless && layouts == 0)), &input);
         // Its help, as every widget's (Andrés, 2026-12-16: "por uniformidad"): the
         // mouse's tooltip; a pad's or the keys' help line, above the button guide.
         char help[256] = {};
-        card_help(state, mode, help, sizeof(help));
+        if (headless)
+        {
+            std::snprintf(help, sizeof(help), "%s", piccolo_text(state->strings, Str::screen_manager_help_headless));
+        }
+        else
+        {
+            card_help(state, mode, help, sizeof(help));
+        }
         retro_ui_item_help(label, help);
         retro_ui_pop_id();
+        if (headless)
+        {
+            action->headless = action->headless || input.pressed;   // reaching it does nothing
+            action->close = action->close || input.pressed;
+            continue;
+        }
         if (input.focused || input.pressed)
         {
             action->focused = true;

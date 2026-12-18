@@ -164,6 +164,19 @@ void headless_back(App* app, bool pause)
     SDL_Log("Headless: back on the window%s", pause ? " (paused)" : "");
 }
 
+void headless_go_local(App* app)
+{
+    if (app->remote.headless.on || !game_running(app) || !app->net.running)
+    {
+        return;
+    }
+    headless_enter(&app->remote.headless, app->shell.window, NET_NO_PEER, &app_icon_images[2],
+                   piccolo_text(&app->strings, Str::headless_tooltip), piccolo_text(&app->strings, Str::headless_show),
+                   piccolo_text(&app->strings, Str::headless_play_here));
+    headless_tell(app);
+    SDL_Log("Headless: started here (SCREEN MANAGER)");
+}
+
 // --- Actions ----------------------------------------------------------------
 
 // The actions one authorized peer may trigger (`id` 0: sent unasked), or
@@ -876,7 +889,8 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
                            piccolo_text(&app->strings, Str::headless_play_here));
             SDL_Log("Headless: %s took the game", device);
         }
-        else if (!headless_on && app->remote.headless.on && app->remote.headless.peer == event->peer)
+        else if (!headless_on && app->remote.headless.on &&
+                 (app->remote.headless.peer == event->peer || (app->remote.headless.peer == NET_NO_PEER && owner)))
         {
             headless_back(app, false);
         }

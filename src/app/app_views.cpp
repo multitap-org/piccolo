@@ -9,6 +9,7 @@
 #include "app.h"
 #include "app_game.h"
 #include "app_input.h"
+#include "app_net_remote.h"
 #include "hud_view.h"
 #include "piccolo_text.h"
 #include "ui.h"
@@ -653,10 +654,17 @@ bool app_views_relevant(const App* app)
     return app->views.shown && app->views.visible >= 2;
 }
 
+// SCREEN MANAGER's HEADLESS card: EXPERIMENTAL FEATURES, a game, networking on.
+static bool headless_offered(const App* app)
+{
+    return settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES) && game_running(app) && app->net.running &&
+           !app->remote.headless.on;
+}
+
 bool app_views_manager_open(App* app)
 {
     AppViews* views = &app->views;
-    if (!app_views_relevant(app))
+    if (!app_views_relevant(app) && !headless_offered(app))
     {
         set_status(app, piccolo_text(&app->strings, Str::screen_manager_one_screen));
         return false;
@@ -701,7 +709,7 @@ void app_views_set_layout(App* app, ScreenLayoutMode mode)
 void app_views_view(App* app, UiView* view)
 {
     AppViews* views = &app->views;
-    if (views->manager_open && !app_views_relevant(app))
+    if (views->manager_open && !app_views_relevant(app) && !headless_offered(app))
     {
         app_close(app, UiLayer::screen_manager);   // the views went (the game ended, a console stopped)
     }
@@ -740,6 +748,8 @@ void app_views_view(App* app, UiView* view)
     {
         std::snprintf(state->switch_keys, sizeof(state->switch_keys), "%s / %s", back, next);
     }
+    state->layouts = app_views_relevant(app);
+    state->headless = headless_offered(app);
     state->now_ms = SDL_GetTicks();
 }
 
@@ -757,5 +767,9 @@ void app_views_apply(App* app, const UiActions* actions)
     if (action->close)
     {
         app_close(app, UiLayer::screen_manager);
+    }
+    if (action->headless)
+    {
+        headless_go_local(app);
     }
 }

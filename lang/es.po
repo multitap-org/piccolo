@@ -3973,8 +3973,8 @@ msgid "EXPERIMENTAL FEATURES"
 msgstr "FUNCIONES EXPERIMENTALES"
 
 msgctxt "experimental_features_help"
-msgid "Turns on features that aren't finished yet: the LINK CABLE (a second console of the same game, joined by cable). Off: none of their buttons or rows show, and a second console that runs stops."
-msgstr "Activa funciones que todavía no están terminadas: el CABLE LINK (una segunda consola del mismo juego, unida por cable). Apagado: ninguno de sus botones ni filas se muestra, y una segunda consola en marcha se detiene."
+msgid "Turns on features that aren't finished yet: the LINK CABLE (a second console of the same game, joined by cable), and HEADLESS in SCREEN MANAGER (piccolo's window hidden, the game running on for remote play). Off: none of their buttons or rows show, and a second console that runs stops."
+msgstr "Activa funciones que todavía no están terminadas: el CABLE LINK (una segunda consola del mismo juego, unida por cable) y HEADLESS en SCREEN MANAGER (la ventana de piccolo oculta, el juego sigue para el juego remoto). Apagado: ninguno de sus botones ni filas se muestra, y una segunda consola en marcha se detiene."
 
 msgctxt "cores_legacy_note"
 msgid "AN OLDER VERSION OF A CORE: FOR WEAK DEVICES OR OLD GAME SETS."
@@ -6820,6 +6820,14 @@ msgstr "DS"
 msgctxt "screen_manager_title"
 msgid "SCREEN MANAGER"
 msgstr "ADMINISTRADOR DE PANTALLAS"
+
+msgctxt "screen_manager_headless"
+msgid "HEADLESS"
+msgstr "HEADLESS"
+
+msgctxt "screen_manager_help_headless"
+msgid "EXPERIMENTAL. HIDES PICCOLO'S WINDOW: THE GAME RUNS ON FOR REMOTE PLAY, WITH NO PICTURE OR SOUND HERE. THE TRAY ICON (OR THE TASKBAR) OR A PAIRED DEVICE BRINGS IT BACK."
+msgstr "EXPERIMENTAL. OCULTA LA VENTANA DE PICCOLO: EL JUEGO SIGUE PARA EL JUEGO REMOTO, SIN IMAGEN NI SONIDO AQUÍ. EL ICONO DE LA BANDEJA (O LA BARRA DE TAREAS) O UN DISPOSITIVO EMPAREJADO LA TRAE DE VUELTA."
 
 msgctxt "screen_manager_tap"
 msgid "TAP A LAYOUT TO USE IT"

@@ -1104,6 +1104,7 @@ static void preview_screens(DebugPreviewView* view, const DebugPreviews* preview
     state->aspect[1] = 4.0f / 3.0f;
     state->screen_aspect = io.DisplaySize.y > 0.0f ? io.DisplaySize.x / io.DisplaySize.y : 16.0f / 9.0f;
     std::snprintf(state->switch_keys, sizeof(state->switch_keys), "PG UP / PG DN");
+    state->headless = true;   // EXPERIMENTAL FEATURES' HEADLESS card (pressing it here does nothing)
     state->now_ms = SDL_GetTicks();
     view->screen_opening = previews->screen_opening;
 }

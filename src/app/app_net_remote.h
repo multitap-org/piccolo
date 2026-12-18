@@ -76,6 +76,12 @@ void net_follow_game_state(App* app);
 // GO HEADLESS
 void headless_tell(App* app);
 void headless_back(App* app, bool pause);
+// SCREEN MANAGER's HEADLESS (EXPERIMENTAL FEATURES, Andrés 2026-12-17): the
+// same as a device's GO HEADLESS, started here, so held by no device
+// (peer NET_NO_PEER): no device leaving pauses it. Back from the tray (or
+// the taskbar), when the game ends or networking stops, or when any paired
+// device that streams gives it back (its PLAY HERE AGAIN).
+void headless_go_local(App* app);
 
 // Actions
 void net_send_actions(App* app, uint32_t peer, uint32_t id);
