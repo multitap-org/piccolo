@@ -50,6 +50,7 @@
 #include "rotate_widget.h"
 #include "safe_start_window.h"
 #include "settings_error_window.h"
+#include "text_card_window.h"
 #include "shader_check_view.h"
 
 #include "retro_ui_font.h"
@@ -147,6 +148,7 @@ struct DebugPreviewView
     char             dvr_words[4][64] = {};   // the words of it made here
     PortsWidgetState devices = {};
     SettingsErrorWindowState settings_error = {};
+    TextCardWindowState      text_card = {};
     SafeStartWindowState safe_start = {};
     ShaderCheckText  shader_text;
     uint64_t         now_ms = 0;
@@ -178,6 +180,7 @@ struct DebugPreviewActions
     RetroUiAnswer     question_answer = RetroUiAnswer::none;   // RESET ALL's or FORGET's question
     PortsWidgetAction devices = {};
     SettingsErrorWindowAction settings_error = {};
+    TextCardWindowAction      text_card = {};
     SafeStartWindowAction safe_start = {};
     ShaderCheckChoice shader_check = ShaderCheckChoice::none;
     MapWindowAction   map = {};

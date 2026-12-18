@@ -58,6 +58,7 @@ struct GuestSession
     bool     prepare_sent = false;               // the card for this link is on its way
     uint64_t prepare_started_ms = 0;
     bool     copy_when_ready = false;            // CREATE / REFRESH LINK: copied once it shows
+    bool     copy_failed = false;                // a COPY asked for found no clipboard: the text card shows it
     uint64_t copied_ms = 0;                      // when it was copied (the notification card), 0: never
     // The port each guest was last told (NET_GUEST_PORT_MESSAGE), per peer.
     uint8_t  told_port[NET_MAX_PEERS] = {};
@@ -121,7 +122,8 @@ void guest_session_link_ready(GuestSession* session, uint64_t now_ms);
 
 // The link field was clicked: the link goes to the clipboard (the card says
 // so from `now_ms` if it got there).
-void guest_session_copy_link(GuestSession* session, uint64_t now_ms);
+// False when the clipboard refused it (none there: KMSDRM, a console).
+bool guest_session_copy_link(GuestSession* session, uint64_t now_ms);
 
 // Tells each guest its port when it changed (once a frame, under the lock).
 void guest_session_tell_ports(GuestSession* session, NetAccess* access, const InputNet* input_net,

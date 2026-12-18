@@ -82,6 +82,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->shaders.picker.open;
         case UiLayer::settings_error:
             return app->files.settings_error_open;
+        case UiLayer::text_card:
+            return app->guest.text_card_open;
         case UiLayer::guest:
             return app->guest.guest_window.open;
         case UiLayer::pair:
@@ -174,6 +176,9 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::settings_error:
             app->files.settings_error_open = false;   // only informs: nothing else waits for it
+            break;
+        case UiLayer::text_card:
+            app->guest.text_card_open = false;
             break;
         case UiLayer::guest:
             app->guest.guest_window.open = false;   // (its link stays)

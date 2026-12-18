@@ -441,7 +441,9 @@ GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowActi
 {
     if (action->copy_link || (action->share_link && !piccolo_window_share_text(session->link_text)))
     {
-        guest_session_copy_link(session, now_ms);   // the link field clicked (it shows only once the link is ready)
+        // The link field clicked (it shows only once the link is ready). No
+        // clipboard: the text card shows it instead (text_card_window.h).
+        session->copy_failed = !guest_session_copy_link(session, now_ms);
     }
     // GUESTS and ROLE: before the link they're kept for CREATE LINK; with it
     // they apply at once (fewer seats never drop anyone).

@@ -788,6 +788,14 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         safe_start_window_state(&view->safe_start, &app->strings, app->files.crashed_core.c_str(),
                                 app->files.crashed_after_options);
     }
+    view->text_card_shown = app->guest.text_card_open;
+    if (view->text_card_shown)
+    {
+        view->text_card.strings = &app->strings;
+        view->text_card.title = piccolo_text(&app->strings, Str::invite_link_title);
+        view->text_card.text = app->guest.text_card_text.c_str();
+        view->text_card.qr = &app->guest.text_card_qr;
+    }
     view->settings_error_shown = app->files.settings_error_open;
     if (view->settings_error_shown)
     {
@@ -1241,6 +1249,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             app->files.safe_start_open = false;
             net_answer_load_refused(app);
         }
+    }
+    if (view->text_card_shown && text_card_window_apply(&actions->text_card))
+    {
+        app->guest.text_card_open = false;
     }
     if (view->settings_error_shown && settings_error_window_apply(&actions->settings_error))
     {

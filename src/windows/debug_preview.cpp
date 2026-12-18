@@ -1274,6 +1274,14 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         preview_screens(view, previews, strings);
     }
+    else if (previews->shown == DebugPreview::text_card)
+    {
+        static QrView qr;
+        view->text_card.strings = strings;
+        view->text_card.title = piccolo_text(strings, Str::invite_link_title);
+        view->text_card.text = "piccolo://join/beacon.get-piccolo.app/K7QX-2M9P-WD4T";   // a fake link
+        view->text_card.qr = &qr;
+    }
     else if (previews->shown == DebugPreview::settings_error)
     {
         settings_error_window_state(&view->settings_error, strings);
@@ -1368,6 +1376,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
                 ? core_options_reset_all_question(view->strings, "debug_core_options_reset_all", "snes9x", true)
                 : net_window_forget_question(view->strings, "debug_net_forget", "KITCHEN PC", true);
         retro_ui_pop_theme();
+    }
+    else if (view->shown == DebugPreview::text_card)
+    {
+        text_card_window_draw(&view->text_card, pixel_font, scale, &actions->text_card);
     }
     else if (view->shown == DebugPreview::settings_error)
     {
@@ -1517,6 +1529,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (is_replace(previews->shown) && actions->dvr_answer != RetroUiAnswer::none);
     // RESET ALL / FORGET: NO or YES ends it (nothing is deleted or unpaired).
     closed = closed || (is_question(previews->shown) && actions->question_answer != RetroUiAnswer::none);
+    closed = closed || (previews->shown == DebugPreview::text_card && text_card_window_apply(&actions->text_card));
     closed = closed || (previews->shown == DebugPreview::settings_error &&
                         settings_error_window_apply(&actions->settings_error));
     closed = closed || (previews->shown == DebugPreview::safe_start && actions->safe_start.choice != SafeStartChoice::none);

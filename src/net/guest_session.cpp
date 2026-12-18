@@ -160,12 +160,14 @@ GuestSessionUpdate guest_session_update(GuestSession* session, const NetAccess* 
 
 // The link to the clipboard; the notification card only when it got there
 // (a browser refuses a copy that isn't right after a click).
-void guest_session_copy_link(GuestSession* session, uint64_t now_ms)
+bool guest_session_copy_link(GuestSession* session, uint64_t now_ms)
 {
     if (clipboard_set_text(session->link_text))
     {
         session->copied_ms = now_ms > 0 ? now_ms : 1;
+        return true;
     }
+    return false;
 }
 
 void guest_session_link_ready(GuestSession* session, uint64_t now_ms)

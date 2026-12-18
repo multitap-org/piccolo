@@ -49,6 +49,7 @@
 #include "link_cable_window.h"
 #include "screen_manager_window.h"
 #include "settings_error_window.h"
+#include "text_card_window.h"
 #include "settings_window.h"
 #include "shader_check_view.h"
 #include "share_browser.h"
@@ -147,6 +148,8 @@ struct UiView
     SafeStartWindowState    safe_start = {};
     bool                    settings_error_shown = false;   // piccolo.cfg could not be read, not answered yet
     SettingsErrorWindowState settings_error = {};
+    bool                    text_card_shown = false;   // a COPY found no clipboard
+    TextCardWindowState     text_card = {};
     bool                    shader_check_shown = false;
     ShaderCheckText         shader_check_text;
     std::string             shader_check_preset;   // the preset's file name, no folder or extension
@@ -243,6 +246,7 @@ struct UiActions
     MapWindowAction          map = {};
     SafeStartWindowAction    safe_start = {};
     SettingsErrorWindowAction settings_error = {};
+    TextCardWindowAction    text_card = {};
     ShaderCheckChoice        shader_check = ShaderCheckChoice::none;
     TextInputWindowAction    text_input = {};
     DebugWindowAction        debug = {};

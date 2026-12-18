@@ -267,6 +267,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->settings_error_open);
     preview_button(action, "SETTINGS COULD NOT BE READ", DebugPreview::settings_error, false);
     retro_ui_end_disabled();
+    preview_button(action, "NO CLIPBOARD: THE TEXT AND ITS QR", DebugPreview::text_card, false);
     retro_ui_text("FULL SCREEN MODALS (on the phone UI)");
     preview_button(action, "SAFE START", DebugPreview::safe_start, false);
     preview_button(action, "SHADER TOO SLOW", DebugPreview::shader_check, true);
