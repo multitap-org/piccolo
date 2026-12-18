@@ -80,6 +80,35 @@
   #sidebar .setting .hint:empty { display: none; }
   #sidebar .setting :disabled { opacity: 0.45; cursor: default; }
   #sidebar .setting input.field { text-transform: none; }
+  /* The QUICK MENU (piccolo-quick.js): over the picture from the right, its
+     tabs down its left side, as piccoletto's page has its own. */
+  #quick-menu { position: absolute; inset: 0; z-index: 6; }
+  #quick-menu[hidden] { display: none; }
+  #quick-menu .dim { position: absolute; inset: 0; background: rgba(16, 24, 40, 0.6); }
+  #quick-menu .panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(420px, 94%); display: flex; background: var(--band); box-shadow: none;
+                       border: 0; border-left: 2px solid var(--shadow); padding: 0; text-transform: uppercase; font-size: 12px; }
+  #quick-menu .tabs { flex: none; width: 92px; display: flex; flex-direction: column; overflow-y: auto; background: var(--bg); border-right: 2px solid var(--shadow); }
+  #quick-menu .tabs button { flex: none; min-height: 44px; padding: 6px 4px; background: transparent; color: var(--text); border: 0; border-bottom: 1px solid var(--shadow);
+                             font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+  #quick-menu .tabs button[aria-selected="true"] { background: var(--band); color: var(--heading-accent); box-shadow: inset 4px 0 0 var(--accent); }
+  #quick-menu .tabs .space { flex: 1; }
+  #quick-menu .tabs .space ~ button { border-top: 1px solid var(--shadow); border-bottom: 0; }
+  #quick-menu .body { flex: 1; min-width: 0; overflow-y: auto; }
+  #quick-menu h3 { margin: 0; padding: 10px 12px 4px; font: 600 18px/1.1 var(--font-heading); text-transform: none; color: var(--text); }
+  #quick-menu .sub { padding: 0 12px 8px; color: var(--muted); font-size: 10px; letter-spacing: 0.08em; overflow-wrap: anywhere; }
+  #quick-menu .items { display: flex; flex-direction: column; gap: 8px; padding: 6px 12px 14px; }
+  #quick-menu .item { min-height: 44px; padding: 6px 10px; background: var(--bg); color: var(--text); border: 2px solid var(--edge); font-weight: 700; font-size: 12px;
+                      letter-spacing: 0.08em; text-align: left; text-transform: uppercase; cursor: pointer; }
+  #quick-menu .item:hover { border-color: var(--accent); }
+  #quick-menu .item.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  #quick-menu .item:disabled { opacity: 0.45; border-color: var(--edge); cursor: default; }
+  #quick-menu .label { padding-top: 4px; color: var(--muted); font-size: 10px; letter-spacing: 0.12em; }
+  #quick-menu .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #quick-menu .slot { position: relative; aspect-ratio: 4 / 3; padding: 0; background: var(--bg); color: var(--text); border: 2px solid var(--edge); overflow: hidden; cursor: pointer; }
+  #quick-menu .slot.on { border-color: var(--accent); }
+  #quick-menu .slot b { position: absolute; left: 0; top: 0; padding: 0 5px; background: var(--bg); font-size: 11px; }
+  #quick-menu .preview { aspect-ratio: 4 / 3; background: #000; }
+  #quick-menu .slot img, #quick-menu .preview img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
   /* A phone's strip has room for the short name only. */
   @media (max-width: 640px) {
     #strip .wide { display: none; }
@@ -145,6 +174,7 @@
     <div class="pad" id="pad-meta"></div>
     <aside id="sidebar" class="closed"></aside>
     <div class="ms-shade"></div>
+    <div id="quick-menu" hidden></div>
   </div>
 </div>
 <div id="overlay"><div class="box"><div id="message" data-i18n="web_loading"></div><progress id="progress" max="1" value="0"></progress></div></div>
@@ -157,6 +187,7 @@
 <script src="../multitap-page.js"></script>
 <script src="../piccolo-files.js"></script>
 <script src="../piccolo-settings.js"></script>
+<script src="../piccolo-quick.js"></script>
 <script src="../piccolo-page.js"></script>
 <script>piccolo_page_theme_apply_stored();</script>   <!-- the theme from the last visit, before the module and the pad -->
 <script src="../multitap-pad.js"></script>

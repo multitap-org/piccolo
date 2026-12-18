@@ -471,6 +471,21 @@ bool quick_menu_up(const App* app)
     return ui_top(&app->ui) == UiLayer::quick_menu;
 }
 
+bool quick_menu_drawn_here(const App* app)
+{
+    return quick_menu_up(app) && !app->modes.quick_menu.page_draws;
+}
+
+void app_quick_menu_state(const App* app, QuickMenuState* state)
+{
+    quick_menu_state(state, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
+                     app->savestates.undo_load_size > 0);
+    // PICTURE's SCREEN LAYOUT and SCREEN GAP: only while the game's views are laid out.
+    state->views = app_views_relevant(app);
+    state->views_apart = state->views && piccolo_settings_screen_layout(&app->settings) != ScreenLayoutMode::primary;
+    state->ports = app->input_state.ports_widget.port_count > 0;   // as PORT MANAGER's hotkey
+}
+
 // What needs a game (ui_layer_needs_game), opened by the player. QUICK MENU
 // already open under something: it comes back as it was.
 void app_open_widget(App* app, UiLayer layer)

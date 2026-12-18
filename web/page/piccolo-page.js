@@ -55,16 +55,24 @@ function piccolo_page_files() {
 }
 
 // The sidebar behind the bar's "\u2630", and the icons (frontends-common's
-// multitap-sidebar.js). During a game, "\u2630" opens the small menu with
+// multitap-sidebar.js). During a game, "\u2630" opens the quick menu
+// (piccolo-quick.js), or with an older piccolo.wasm the small menu with
 // piccolo's menus, FILES and SETTINGS (multitap_pad_start's option menu).
 function piccolo_page_sidebar_start() {
   multitap_sidebar_start({
     icons: 'strip-icons', game_icons: 'game-icons', stage: 'stage', sidebar: 'sidebar',
     observe: ['main', 'stage', 'pad-left', 'pad-right', 'pad-meta'],
     on_open: function () { piccolo_files_set_open(true); },
-    on_close: function () { piccolo_files_set_open(false); },
+    on_close: function () {
+      piccolo_files_set_open(false);
+      piccolo_quick_sidebar_closed();
+    },
     on_back: piccolo_settings_back,
-    on_menu: function () { multitap_pad_menu_toggle(); },
+    on_menu: function () {
+      if (!piccolo_quick_open()) {
+        multitap_pad_menu_toggle();
+      }
+    },
   });
   document.getElementById('ms-open').hidden = true;   // until there are files (piccolo_files_start)
   const titles = [['#ms-pad', 'web_pad_title'], ['#ms-game-pad', 'web_pad_title'], ['#ms-full', 'web_fullscreen_title'],
@@ -107,6 +115,7 @@ function piccolo_page_start() {
     started: function () {
       piccolo_page_files();
       piccolo_settings_start();
+      piccolo_quick_start();
       piccolo_files_start();
     },
   });

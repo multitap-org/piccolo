@@ -38,6 +38,8 @@ void app_enter_game(App* app);
 void app_leave_main_menu(App* app);
 void app_enter_main_menu(App* app);
 bool quick_menu_up(const App* app);
+bool quick_menu_drawn_here(const App* app);   // ... and piccolo draws it, not the browser's page
+void app_quick_menu_state(const App* app, QuickMenuState* state);   // what it shows of the game (the web page's too)
 void app_open_widget(App* app, UiLayer layer);
 void app_close(App* app, UiLayer layer);
 void app_toggle_main_menu(App* app);

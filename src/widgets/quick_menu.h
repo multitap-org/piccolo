@@ -209,6 +209,7 @@ struct QuickMenu
 {
     bool          open = false;
     bool          window = false;    // drawn as the desktop window (quick_menu_window_style), not the panel
+    bool          page_draws = false;   // the browser's page opened it and draws it (web_quick.h), not piccolo
     bool          covered = false;   // something was over it: back, the focus is where it was
     bool          opening = false;   // opened since the last draw: the panel slides in, the focus on RESUME
     QuickMenuPage page = QuickMenuPage::list;

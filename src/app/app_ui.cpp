@@ -162,8 +162,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     // The one SCOPE of every settings view: picked again when a game starts or ends.
     settings_view_scope(&app->settings, &app->settings_state.scope);
-    app_web_update(app);   // the browser: SETTINGS in the page
-    if (quick_menu_up(app))
+    app_web_update(app);   // the browser: SETTINGS and the QUICK MENU in the page
+    if (quick_menu_drawn_here(app))   // (the page's has GLOBAL too: SETTINGS opens from it)
     {
         settings_view_scope_quick_menu(&app->settings, &app->settings_state.scope);   // it never offers GLOBAL
     }
@@ -668,7 +668,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     float game_height = 0.0f;
     view->menu_shown = main_menu && !app->phone_ui && !adjust_panel_room(app, &game_width, &game_height);
     // These take the controllers themselves: out of sight under anything else.
-    view->quick_shown = ui_top(&app->ui) == UiLayer::quick_menu;
+    view->quick_shown = quick_menu_drawn_here(app);
     view->ports_shown = ui_top(&app->ui) == UiLayer::ports;
     view->dvr_shown = ui_top(&app->ui) == UiLayer::dvr;
     view->remapper_shown = ui_top(&app->ui) == UiLayer::remapper;
@@ -690,13 +690,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
 
     settings_view(app, view, frame);
     file_picker_state(&view->picker, &app->settings_state.picker, &app->game.catalog, &app->strings);
-    quick_menu_state(&view->quick, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
-                     app->savestates.undo_load_size > 0);
+    app_quick_menu_state(app, &view->quick);
     view->quick.params = shader_preset_params(app);
-    // PICTURE's SCREEN LAYOUT and SCREEN GAP: only while the game's views are laid out.
-    view->quick.views = app_views_relevant(app);
-    view->quick.views_apart = view->quick.views && piccolo_settings_screen_layout(&app->settings) != ScreenLayoutMode::primary;
-    view->quick.ports = app->input_state.ports_widget.port_count > 0;   // as PORT MANAGER's hotkey
     params_window_state(app, &view->params);
     params_window_update(&app->modes.params, &view->params, &app->settings);
     quick_remote_view(app, view);
@@ -1010,6 +1005,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
     }
     params_window_changes(app, &view->params, &actions->params);
+    app_web_press(app, &actions->quick);   // what was pressed in the page's
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
     if (view->quick_shown && app->modes.quick_menu.page == QuickMenuPage::remote)
     {

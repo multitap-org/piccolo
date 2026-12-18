@@ -1613,6 +1613,7 @@ void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenu
 void quick_menu_open(QuickMenu* menu, uint32_t slot)
 {
     menu->open = true;
+    menu->page_draws = false;
     menu->opening = true;
     menu->picker = QuickMenuPicker::none;
     menu->back_to = QuickMenuPicker::none;
@@ -1723,7 +1724,7 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
         // nothing: they stay on the quick slot until a slot is picked or used.
         session->state_slot = menu->slot;
     }
-    if (menu->open)
+    if (menu->open && !menu->page_draws)   // (the page reads the files itself)
     {
         // The pictures this frame asks for, uploaded later in the frame.
         for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)   // the quick slot's too (GAME's picture)

@@ -24,6 +24,7 @@
 #include "settings_view.h"
 #include "ui_size_labels.h"
 #include "ui_themes.h"
+#include "web_quick.h"
 #include "web_commands.h"
 #include "web_document.h"
 
@@ -61,8 +62,10 @@ struct WebShell
     bool              overflowed[WEB_SHELL_DOCUMENTS] = {};  // logged already
     WebCommandQueue   commands;
     std::vector<SettingsLayoutRow> rows;   // the pages the web page has so far
-    bool              asked = false;       // the page read a revision since the last frame
-    uint64_t          asked_until_ms = 0;  // written until then: nothing is before the page asks
+    // Since the last frame, the page read a revision of each; written until
+    // then. During a game it only asks for `live`: the settings cost nothing.
+    bool              asked[WEB_SHELL_DOCUMENTS] = {};
+    uint64_t          asked_until_ms[WEB_SHELL_DOCUMENTS] = {};
     bool              answer = false;      // a command ran: the values' revision goes up, changed or not
     uint32_t          settings_revision = 0;   // Settings::revision when last written
     uint64_t          next_ms = 0;
@@ -85,6 +88,7 @@ struct WebShellView
     const std::vector<std::string>*      audio_devices = nullptr;   // the ones connected now
     const std::vector<PiccoloThemeFile>* themes = nullptr;          // themes/*.cfg
     UiThemePick*         theme = nullptr;              // the window's too: a theme picked here is kept there
+    const WebQuickView*  quick = nullptr;      // the QUICK MENU (nullptr: not there)
     const char*          device_id = "";       // NETWORK's two lines that are only read, as in the window
     const char*          beacon_status = "";
 };
@@ -94,6 +98,7 @@ struct WebShellAction
 {
     bool changed = false;                // a setting did
     bool rewind_measure_again = false;
+    WebQuickAction quick;
     std::string save_theme_name;         // SAVE THEME with this name ("": not asked)
 };
 

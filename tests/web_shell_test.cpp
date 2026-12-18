@@ -41,6 +41,9 @@ struct Page
     std::vector<PiccoloThemeFile> themes;
     std::vector<std::string>      devices;
     UiSizeLabels  sizes;
+    QuickMenu      menu;
+    QuickMenuState quick_state;
+    WebQuickView   quick;
     uint64_t      now = 1000;
 };
 
@@ -64,12 +67,25 @@ static void page_open(Page* page, const char* core, const char* game)
     page->view.themes = &page->themes;
     page->view.audio_devices = &page->devices;
     page->view.ui_size = &page->sizes;
+    page->quick_state.strings = page->view.strings;
+    page->quick_state.core_name = core;
+    page->quick_state.game_name = game;
+    page->quick.menu = &page->menu;
+    page->quick.state = &page->quick_state;
+    page->quick.running = game[0] != '\0';
+    page->view.quick = &page->quick;
     const int32_t scales[UI_SIZE_STEPS] = {1, 1, 1, 1, 2, 3, 4, 5};   // the smaller ones are all 1X
     ui_size_labels_make(scales, "AUTO (%dX)", "%dX", &page->sizes);
 }
 
 static WebShellAction frame(Page* page)
 {
+    // The page asks for all of them while its sidebar is open.
+    bool asked = page->shell.asked[SCHEMA] || page->shell.asked[VALUES] || page->shell.asked[LIVE];
+    for (int32_t i = 0; asked && i < WEB_SHELL_DOCUMENTS; i++)
+    {
+        web_shell_revision(&page->shell, i);
+    }
     WebShellAction action;
     web_shell_run(&page->shell, &page->view, &page->settings, &page->scope, &action);
     web_shell_write(&page->shell, &page->view, page->now);
@@ -179,7 +195,7 @@ static void test_scopes()
     web_shell_revision(&page.shell, SCHEMA);
     frame(&page);
     check(says(&page, VALUES, "\"scope\":\"core\""), "a game runs: SCOPE at CORE");
-    check(says(&page, LIVE, "\"core\":\"core\",\"game\":\"game\""), "what runs");
+    check(says(&page, LIVE, "\"game\":\"game\",\"core\":\"core\""), "what runs");
     check(value_of(&page, PICCOLO_LOG_LEVEL).find("\"enabled\":false") != std::string::npos,
           "only GLOBAL sets LOG LEVEL");
     send(&page, WebShellCommand::set, CORE, PICCOLO_LOG_LEVEL, "debug");
@@ -345,6 +361,61 @@ static void test_other_pages()
     std::printf("the schema: %zu bytes in English\n", std::strlen(web_shell_document(&page.shell, SCHEMA)));
 }
 
+// The QUICK MENU: what the page is told and what it may press.
+static void test_quick_menu()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    page.quick_state.ports = true;
+    web_shell_revision(&page.shell, SCHEMA);
+    web_shell_revision(&page.shell, VALUES);
+    web_shell_revision(&page.shell, LIVE);
+    frame(&page);
+    check(says(&page, SCHEMA, "\"quick\":[{\"id\":\"game\"") && says(&page, SCHEMA, "{\"id\":\"picture\",\"label\":\"PICTURE\",\"native\":true}"),
+          "the tabs, the ones not drawn yet marked");
+    check(says(&page, SCHEMA, "quick:ports") && !says(&page, SCHEMA, "quick:screen_manager"), "only the widgets that open");
+    check(has(row_of(&page, "quick:close_game"), "\"confirm\":"), "CLOSE GAME asks first");
+    check(says(&page, LIVE, "\"running\":true") && says(&page, LIVE, "\"open\":false"), "a game, and the menu closed");
+    send(&page, WebShellCommand::run, 0, "quick:save", nullptr);
+    check(frame(&page).quick.press == QuickMenuPress::none, "closed: nothing can be pressed");
+    send(&page, WebShellCommand::run, 0, "quick:open", nullptr);
+    check(frame(&page).quick.open, "the page opens it");
+
+    page.menu.open = true;
+    page.menu.page_draws = true;
+    page.quick.on_top = true;
+    page.menu.slots[2].used = true;
+    std::snprintf(page.quick_state.labels[2], QUICK_MENU_LABEL_MAX, "2 at 10:30");
+    page.now += WEB_SHELL_INTERVAL_MS;
+    web_shell_revision(&page.shell, LIVE);
+    web_shell_revision(&page.shell, VALUES);
+    frame(&page);
+    check(says(&page, LIVE, "\"open\":true") && says(&page, LIVE, "{\"id\":2,\"label\":\"2 at 10:30\",\"used\":true"), "the slots");
+    check(has(value_of(&page, "state:load"), "\"enabled\":false"), "slot 1 is empty: no LOAD");
+    send(&page, WebShellCommand::run, 1, "state:load", "");
+    check(frame(&page).quick.press == QuickMenuPress::none, "... and it is refused");
+    send(&page, WebShellCommand::run, 2, "state:load", "2 at 09:00");
+    check(frame(&page).quick.press == QuickMenuPress::none, "another state there by now: refused");
+    send(&page, WebShellCommand::run, 2, "state:load", "2 at 10:30");
+    WebShellAction loaded = frame(&page);
+    check(loaded.quick.press == QuickMenuPress::load && loaded.quick.slot_picked && loaded.quick.slot == 2, "LOAD slot 2");
+    send(&page, WebShellCommand::run, 12, "state:pick", "");
+    check(!frame(&page).quick.slot_picked, "there is no slot 12");
+    send(&page, WebShellCommand::run, 0, "quick:tab", "picture");
+    WebShellAction tab = frame(&page);
+    check(tab.quick.native_tab && tab.quick.page == QuickMenuPage::picture, "a tab of piccolo's own menu");
+    page.quick.on_top = false;
+    send(&page, WebShellCommand::run, 0, "quick:close_game", nullptr);
+    check(frame(&page).quick.press == QuickMenuPress::none, "covered by a widget: nothing can be pressed");
+
+    page.quick.running = false;
+    page.now += WEB_SHELL_INTERVAL_MS;
+    web_shell_revision(&page.shell, SCHEMA);
+    web_shell_revision(&page.shell, LIVE);
+    frame(&page);
+    check(says(&page, SCHEMA, "\"quick\":[]") && says(&page, LIVE, "\"running\":false}"), "no game, no menu");
+}
+
 // The sidebar closed: nothing is written, and what was sent still runs.
 static void test_closed()
 {
@@ -403,6 +474,7 @@ int main()
     test_network();
     test_interface();
     test_other_pages();
+    test_quick_menu();
     test_closed();
     test_documents();
     test_commands();

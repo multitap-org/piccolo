@@ -10,6 +10,7 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_settings.h"
+#include "app_ui_modes.h"
 #include "game_mode.h"
 #include "net_service.h"
 #include "net_window.h"
@@ -35,6 +36,44 @@ void app_web_start(App* app)
     system.input = true;
     web_shell_init(&app->web.shell, &system);
     web_shell_attach(&app->web.shell);
+}
+
+// The page's QUICK MENU opens and closes as the native one, the same layer.
+static void follow_quick_menu(App* app, const WebQuickAction* action)
+{
+    QuickMenu* menu = &app->modes.quick_menu;
+    if (action->open)
+    {
+        app_open_quick_menu(app);
+        menu->page_draws = quick_menu_up(app);
+        menu->pick_latest = menu->page_draws;   // as SAVE STATES opened there
+    }
+    if (action->close)
+    {
+        app_enter_game(app);
+    }
+    if (action->native_tab)
+    {
+        menu->page_draws = false;
+        menu->opening = true;
+        menu->page = action->page;
+        menu->page_changed = true;
+    }
+    if (action->slot_picked)
+    {
+        menu->slot = action->slot;
+    }
+}
+
+void app_web_press(App* app, QuickMenuAction* action)
+{
+    const WebQuickAction* web = &app->web.quick;
+    if (app->modes.quick_menu.page_draws && (web->press != QuickMenuPress::none || web->slot_picked))
+    {
+        action->press = web->press;
+        action->slot_picked = web->slot_picked;
+    }
+    app->web.quick = WebQuickAction{};
 }
 
 void app_web_update(App* app)
@@ -79,8 +118,24 @@ void app_web_update(App* app)
     view.device_id = app->net.fingerprint[0] != '\0' ? app->net.fingerprint : "-";
     view.beacon_status = piccolo_text(&app->strings, net_window_beacon_text(app->web.beacon));
 
+    QuickMenuState quick_state;
+    WebQuickView quick;
+    quick.menu = &app->modes.quick_menu;
+    quick.state = &quick_state;
+    quick.running = game_running(app);
+    quick.on_top = quick_menu_up(app);
+    if (quick.running)
+    {
+        app_quick_menu_state(app, &quick_state);
+    }
+    quick_state.strings = &app->strings;
+    view.quick = &quick;
+
     WebShellAction action;
     web_shell_run(&app->web.shell, &view, &app->settings, &app->settings_state.scope, &action);
+    follow_quick_menu(app, &action.quick);
+    quick.on_top = quick_menu_up(app);
+    app->web.quick = action.quick;
     if (action.rewind_measure_again)
     {
         rewind_measure_start(app);

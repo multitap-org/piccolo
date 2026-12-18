@@ -403,7 +403,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     }
     // QUICK MENU: RESET on its rows (PRESET: NONE), ALTERNATE on INVITE's link.
     QuickMenu* quick = &app->modes.quick_menu;
-    bool quick_up = ui_up && quick_menu_up(app);
+    bool quick_up = ui_up && quick_menu_drawn_here(app);
     quick->reset_row = quick_up && reset_tap;
     quick->reset_held = quick_up && reset_held;
     quick->pad_alternate = quick_up && alternate_pressed;
@@ -949,7 +949,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::list_open;
     }
-    else if (quick_menu_up(app) || debug_preview_shows_quick(&app->debug.debug_previews))
+    else if (quick_menu_drawn_here(app) || debug_preview_shows_quick(&app->debug.debug_previews))
     {
         state->place = ButtonGuidePlace::quick_menu;
     }
@@ -1048,7 +1048,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     }
     state->facts.home = app->phone_ui;
     state->facts.row = app->phone_ui && app->input_state.mobile_home.row_focused;
-    state->facts.no_shader = state->place == ButtonGuidePlace::quick_menu && quick_menu_up(app) &&
+    state->facts.no_shader = state->place == ButtonGuidePlace::quick_menu && quick_menu_drawn_here(app) &&
                              app->modes.quick_menu.preset_focused;
     state->facts.page_up = ui_top_has_page(app);
     state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;

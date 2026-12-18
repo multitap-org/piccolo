@@ -299,6 +299,7 @@ set(PICCOLO_SOURCES
     src/ui/ui.cpp
     src/ui/ui_picture.cpp
     src/ui/ui_toolkit_imgui.cpp
+    src/ui/web_quick.cpp
     src/ui/web_shell.cpp
     # platform/: what differs by platform (the per-platform files are added below)
     src/platform/piccolo_window.cpp
@@ -637,10 +638,10 @@ if(MULTITAP_BUILD_TESTS)
 
     # SETTINGS in the browser's page (web_shell.h): the documents, their revisions, and the page's commands.
     piccolo_add_test(web_shell
-                     SOURCES tests/web_shell_test.cpp src/ui/web_shell.cpp src/settings/settings_layout.cpp
+                     SOURCES tests/web_shell_test.cpp src/ui/web_quick.cpp src/ui/web_shell.cpp src/settings/settings_layout.cpp
                              src/settings/piccolo_settings.cpp src/settings/ui_size_labels.cpp src/settings/ui_themes.cpp
                              src/platform/platform.cpp
-                     LIBS piccolo_logic frontend_common_core retroui host_common SDL3::SDL3
+                     LIBS piccolo_logic frontend_common_core retroui host_common SDL3::SDL3 frontend_net frontend_libretro
                      PASS "web shell: all checks passed")
 
     # How piccolo.cfg keeps the interface theme (ui_theme names it; the colors are never saved).

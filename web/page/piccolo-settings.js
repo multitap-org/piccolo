@@ -6,7 +6,7 @@
 
 'use strict';
 
-const PICCOLO_WEB_DOCUMENT = { schema: 0, values: 1 };
+const PICCOLO_WEB_DOCUMENT = { schema: 0, values: 1, live: 2 };
 const PICCOLO_WEB_COMMAND = { set: 0, reset: 1, reset_page: 2, set_scope: 3, run: 4 };
 const PICCOLO_WEB_SCOPE = { global: 0, core: 1, folder: 2, game: 3 };
 const PICCOLO_WEB_MARKS = { core: 'C', folder: 'F', game: 'G' };   // as the native rows' boxes
@@ -19,6 +19,10 @@ const piccolo_settings = {
   values: null,
   schema_rev: 0,
   values_rev: 0,
+  live: null,         // what the game is doing (piccolo-quick.js)
+  live_rev: 0,
+  drawn_schema: 0,    // the revisions the sidebar shows (the quick menu reads them too)
+  drawn_values: 0,
   rows: [],           // the page's, as drawn: { row, update }
   scope_rows: [],     // what else follows the values: functions
 };
@@ -461,7 +465,7 @@ function piccolo_settings_update() {
 function piccolo_settings_show_tab(tab, footer) {
   const tabs = piccolo_settings_available() ? [{ id: 'files', label: piccolo_web_text('web_files') },
                                                { id: 'settings', label: piccolo_web_text('web_settings') }] : [];
-  multitap_sidebar_show({ title: 'piccolo', back: false, action: { label: piccolo_web_text('web_open_game'), act: 'open' },
+  multitap_sidebar_show({ title: 'piccolo', back: piccolo_quick.settings, action: { label: piccolo_web_text('web_open_game'), act: 'open' },
                           tabs: tabs, tab: tab, html: null, footer: footer });
 }
 
@@ -470,11 +474,15 @@ function piccolo_settings_refresh(always) {
   if (!multitap_sidebar.open || piccolo_settings.tab !== 'settings' || !piccolo_settings_available()) {
     return;
   }
-  const schema = piccolo_settings_read('schema');
-  const values = piccolo_settings_read('values');
+  piccolo_settings_read('schema');
+  piccolo_settings_read('values');
   if (piccolo_settings.schema === null || piccolo_settings.values === null) {
     return;
   }
+  const schema = piccolo_settings.schema_rev !== piccolo_settings.drawn_schema;
+  const values = piccolo_settings.values_rev !== piccolo_settings.drawn_values;
+  piccolo_settings.drawn_schema = piccolo_settings.schema_rev;
+  piccolo_settings.drawn_values = piccolo_settings.values_rev;
   if (schema || always) {
     piccolo_settings_draw();
   } else if (values) {
@@ -489,6 +497,9 @@ function piccolo_settings_go(page) {
 }
 
 function piccolo_settings_back() {
+  if (piccolo_settings.page === '' && piccolo_quick_back()) {
+    return;   // it was opened from the quick menu
+  }
   piccolo_settings_go('');
 }
 
@@ -518,5 +529,6 @@ function piccolo_settings_start() {
       piccolo_files_show();
     }
     piccolo_settings_refresh(false);
+    piccolo_quick_refresh();
   }, PICCOLO_SETTINGS_POLL_MS);
 }

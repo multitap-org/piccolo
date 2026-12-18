@@ -374,6 +374,10 @@ static void write_schema(const WebShell* shell, WebDocument* document, const Web
         end_page(document);
     }
     web_document_close(document, ']');
+    if (view->quick != nullptr)
+    {
+        web_quick_schema(document, view->quick);
+    }
 }
 
 // --- The values -------------------------------------------------------------
@@ -527,6 +531,10 @@ static void write_values(const WebShell* shell, WebDocument* document, const Web
     }
     write_info(document, INFO_DEVICE_ID, view->device_id);
     write_info(document, INFO_BEACON_STATUS, view->beacon_status);
+    if (view->quick != nullptr)
+    {
+        web_quick_values(document, view->quick);
+    }
     web_document_close(document, '}');
 }
 
@@ -546,8 +554,10 @@ static void write_whole(const WebShell* shell, WebShellDocument which, WebDocume
         write_values(shell, document, view);
         break;
     case WebShellDocument::live:
-        web_document_string(document, "core", view->core_name);
-        web_document_string(document, "game", view->game_name);
+        if (view->quick != nullptr)
+        {
+            web_quick_live(document, view->quick);
+        }
         break;
     }
 }
@@ -584,27 +594,38 @@ static void update_document(WebShell* shell, WebShellDocument which, const WebSh
 
 bool web_shell_busy(const WebShell* shell, uint64_t now_ms)
 {
-    return shell->asked || shell->commands.count > 0 || now_ms < shell->asked_until_ms;
+    bool asked = false;
+    for (int32_t i = 0; i < WEB_SHELL_DOCUMENTS; i++)
+    {
+        asked = asked || shell->asked[i] || now_ms < shell->asked_until_ms[i];
+    }
+    return asked || shell->commands.count > 0;
 }
 
 void web_shell_write(WebShell* shell, const WebShellView* view, uint64_t now_ms)
 {
-    if (shell->asked)
+    bool first = false;   // asked for after a while: at once
+    for (int32_t i = 0; i < WEB_SHELL_DOCUMENTS; i++)
     {
-        shell->asked = false;
-        shell->asked_until_ms = now_ms + WEB_SHELL_ASKED_MS;
+        if (shell->asked[i])
+        {
+            first = first || now_ms >= shell->asked_until_ms[i];
+            shell->asked[i] = false;
+            shell->asked_until_ms[i] = now_ms + WEB_SHELL_ASKED_MS;
+        }
     }
-    if (now_ms >= shell->asked_until_ms)
+    if (!first && !shell->answer && shell->settings_revision == view->settings->revision && now_ms < shell->next_ms)
     {
         return;
     }
-    if (!shell->answer && shell->settings_revision == view->settings->revision && now_ms < shell->next_ms)
+    for (int32_t i = 0; i < WEB_SHELL_DOCUMENTS; i++)
     {
-        return;
+        if (now_ms < shell->asked_until_ms[i])
+        {
+            WebShellDocument which = static_cast<WebShellDocument>(i);
+            update_document(shell, which, view, which == WebShellDocument::values && shell->answer);
+        }
     }
-    update_document(shell, WebShellDocument::schema, view, false);
-    update_document(shell, WebShellDocument::values, view, shell->answer);
-    update_document(shell, WebShellDocument::live, view, false);
     shell->answer = false;
     shell->settings_revision = view->settings->revision;
     shell->next_ms = now_ms + WEB_SHELL_INTERVAL_MS;
@@ -618,7 +639,7 @@ int32_t web_shell_revision(WebShell* shell, int32_t document)
     {
         return 0;
     }
-    shell->asked = true;
+    shell->asked[document] = true;
     return shell->revisions[document];
 }
 
@@ -795,6 +816,10 @@ static void run_command(WebShell* shell, const WebCommandEntry* entry, const Web
         else if (std::strcmp(entry->key, ACTION_SAVE_THEME) == 0 && view->theme != nullptr)
         {
             action->save_theme_name = theme_name(entry->text);
+        }
+        else if (view->quick != nullptr)
+        {
+            web_quick_run(view->quick, entry->key, entry->a, entry->text, &action->quick);
         }
         return;
     }
