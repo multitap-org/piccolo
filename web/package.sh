@@ -45,7 +45,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 build="$here/build"
 cores=$("$here/web-cores.sh")   # index.html gets a card for each one
-first_core=$(echo "$cores" | head -n 1)
 
 for core in $cores; do
     if [ ! -f "$build/wasm/$core/piccolo.wasm" ]; then
@@ -53,7 +52,7 @@ for core in $cores; do
         exit 1
     fi
 done
-version_header="$build/wasm/$first_core/generated/piccolo_version.h"
+version_header="$build/piccolo/generated/piccolo_version.h"
 version=$(sed -n 's/.*PICCOLO_VERSION "\(.*\)".*/\1/p' "$version_header")
 name="piccolo-$version-web"
 dist="$build/dist/$name"

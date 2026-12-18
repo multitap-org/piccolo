@@ -6,8 +6,10 @@
 #   web/build.sh [core]        -> web/build/wasm/<core>/piccolo.{js,wasm,data}, the core linked in
 #
 # core: sameboy (the default) or another of web/web-cores.sh's (core.cfg web=
-# in the cores repository). Each core is its own build
-# folder (the same piccolo, a different core linked in).
+# in the cores repository). Every core uses one build
+# folder (web/build/piccolo): piccolo compiles once, and each further core only
+# compiles the file with the core's name and links again. The result is copied
+# to the core's own folder.
 #
 # Needs Emscripten in the environment (emcc on PATH), the version CI pins:
 #   git clone https://github.com/emscripten-core/emsdk ~/emsdk
@@ -34,7 +36,8 @@ root=$(cd "$here/.." && pwd)
 build="$here/build"
 core=${1:-sameboy}
 host_build="$build/host"
-wasm_build="$build/wasm/$core"
+wasm_build="$build/piccolo"   # shared by every core (see the top)
+wasm_out="$build/wasm/$core"
 BUILD_TYPE=${BUILD_TYPE:-Release}
 CORE_ARCHIVE=${CORE_ARCHIVE:-$build/cores/${core}_libretro_emscripten.a}
 if [ -z "${CORE_FILE:-}" ]; then
@@ -86,4 +89,7 @@ emcmake cmake -S "$root" -B "$wasm_build" -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TY
     -DPICCOLO_LINKED_CORE="$CORE_ARCHIVE" -DPICCOLO_LINKED_CORE_FILE="$CORE_FILE"
 cmake --build "$wasm_build" --target piccolo
 
-echo "web/build.sh: $wasm_build/piccolo.js + piccolo.wasm"
+mkdir -p "$wasm_out"
+cp "$wasm_build/piccolo.js" "$wasm_build/piccolo.wasm" "$wasm_build/piccolo.data" "$wasm_out/"
+
+echo "web/build.sh: $wasm_out/piccolo.js + piccolo.wasm"
