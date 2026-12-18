@@ -11,8 +11,10 @@
 # files replace those of one rolling prerelease, tag `snapshot`, with a
 # snapshot.cfg instead of manifest.cfg (same format, tag=snapshot, plus
 # commit). publish-apps.sh signs each one with the snapshot key, serves it as
-# latest and keeps the last one of each day. Every push to dev is the same
-# with the tag dev (Andrés, 2026-12-18): the rolling prerelease `dev`, dev.cfg
+# latest and keeps the last one of each day. dev is built the same way once a
+# day, not on each push (Andrés, 2026-12-18: "dev una vez al día"): dev-daily.yml
+# runs this workflow on dev when dev has moved since the last build, and a
+# manual run on dev publishes too. Its tag is dev: the rolling prerelease `dev`, dev.cfg
 # (tag=dev); publish-apps.sh mirrors it to
 # releases.get-piccolo.app/piccolo/dev/<target>/. Its version keeps
 # "-snapshot." so the snapshot key's proof holds (net_build_proof): the
@@ -40,7 +42,7 @@ name: Release
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -91,7 +93,8 @@ jobs:
             if [ "${{ github.ref }}" = refs/heads/dev ]; then
               channel=dev
             fi
-            if [ "${{ github.event_name }}" = push ] && { [ "${{ github.ref }}" = refs/heads/main ] || [ "${{ github.ref }}" = refs/heads/dev ]; }; then
+            # A push to main, or a run on dev (dev-daily.yml or by hand).
+            if { [ "${{ github.event_name }}" = push ] && [ "${{ github.ref }}" = refs/heads/main ]; } || { [ "${{ github.event_name }}" = workflow_dispatch ] && [ "${{ github.ref }}" = refs/heads/dev ]; }; then
               publish=true
               if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASS" ]; then
                 echo "no Android release key in the secrets: this snapshot is built, not published"

@@ -196,7 +196,9 @@ jobs:
       # (pushes through release.yml) don't publish it: they would put main
       # under DEV.
       - name: Publish the image (GHCR)
-        if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
+        # github.workflow is the caller's name: dev's daily Release run comes
+        # through here as a workflow_dispatch on dev too, and must not publish.
+        if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && github.workflow == 'Web')
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -227,7 +229,7 @@ jobs:
   # come through release.yml without secrets, so they don't redeploy.
   deploy:
     needs: web
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && github.workflow == 'Web'
     runs-on: ubuntu-24.04
     permissions: {}
     steps:

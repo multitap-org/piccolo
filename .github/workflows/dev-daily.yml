@@ -1,0 +1,41 @@
+# dev's daily build (Andrés, 2026-12-18: "dev una vez al día"). Once a day it
+# runs release.yml on dev, which builds every platform and replaces the rolling
+# prerelease `dev` (releases.get-piccolo.app/piccolo/dev/), but only when dev
+# has moved since the last build: the tag dev points at the commit that was
+# built. A manual run of this workflow builds even when dev hasn't moved; a
+# manual run of Release on dev does the same. Pushes to dev run no CI.
+#
+# GitHub reads schedules from the default branch (main) only, so the daily run
+# starts once this file is on main.
+name: Dev build
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: dev-daily
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Run Release on dev if dev moved
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write   # gh workflow run
+      contents: read
+    steps:
+      - name: Compare dev with the last build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          head=$(gh api "repos/$REPO/commits/dev" --jq .sha)
+          built=$(gh api "repos/$REPO/git/ref/tags/dev" --jq .object.sha 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = schedule ] && [ "$head" = "$built" ]; then
+            echo "dev is still at $head, the last build: nothing to do"
+            exit 0
+          fi
+          echo "dev is at $head, the last build at ${built:-none}: running Release on dev"
+          gh workflow run release.yml --repo "$REPO" --ref dev
