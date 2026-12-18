@@ -11,8 +11,11 @@
 # files replace those of one rolling prerelease, tag `snapshot`, with a
 # snapshot.cfg instead of manifest.cfg (same format, tag=snapshot, plus
 # commit). publish-apps.sh signs each one with the snapshot key, serves it as
-# latest and keeps the last one of each day. A manual run on another branch
-# builds the same way and publishes nothing.
+# latest and keeps the last one of each day. Every push to dev is the same
+# with the word dev (Andrés, 2026-12-18): version <base>-dev.<date>.<commit>,
+# the rolling prerelease tag `dev`, dev.cfg (tag=dev); publish-apps.sh
+# mirrors it to releases.get-piccolo.app/piccolo/dev/<target>/. A manual run
+# on another branch builds the same way and publishes nothing.
 #
 # It builds through the usual workflows (workflow_call), so a release is
 # exactly what CI builds on main. Assets, piccolo-<version>-<target>.<ext>:
@@ -35,7 +38,7 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ['v*']
   workflow_dispatch:
 
@@ -52,6 +55,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
+      channel: ${{ steps.version.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
       - name: Version and release key
@@ -81,7 +85,11 @@ jobs:
             # The same suffix the build jobs write (their "Snapshot version" step).
             version="$base-$(tools/snapshot-suffix.sh)"
             publish=false
-            if [ "${{ github.event_name }}" = push ] && [ "${{ github.ref }}" = refs/heads/main ]; then
+            channel=snapshot
+            if [ "${{ github.ref }}" = refs/heads/dev ]; then
+              channel=dev
+            fi
+            if [ "${{ github.event_name }}" = push ] && { [ "${{ github.ref }}" = refs/heads/main ] || [ "${{ github.ref }}" = refs/heads/dev ]; }; then
               publish=true
               if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASS" ]; then
                 echo "no Android release key in the secrets: this snapshot is built, not published"
@@ -92,6 +100,7 @@ jobs:
           echo "version $version, publish $publish"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "channel=${channel:-}" >> "$GITHUB_OUTPUT"
 
   android:
     needs: check
@@ -205,12 +214,13 @@ jobs:
               echo "tag=${{ github.ref_name }}"
             } > "$manifest"
           else
-            manifest=release/snapshot.cfg
+            channel="${{ needs.check.outputs.channel }}"
+            manifest="release/$channel.cfg"
             {
-              echo "# piccolo snapshot $version: main's build (release.yml)"
+              echo "# piccolo $channel $version: ${{ github.ref_name }}'s build (release.yml)"
               echo "app=piccolo"
               echo "version=$version"
-              echo "tag=snapshot"
+              echo "tag=$channel"
               echo "commit=${{ github.sha }}"
             } > "$manifest"
           fi
@@ -248,30 +258,32 @@ jobs:
       # get-piccolo.app/play/ shows the latest release beside main's build
       # (web.yml, web/channels.sh): a Web run on main takes this release's
       # web.zip and redeploys. Not for a beta: it isn't the latest release.
-      # The rolling `snapshot` prerelease: the tag moves to this commit, the
-      # new files go up first, snapshot.cfg (what publish-apps.sh reads) next,
-      # and the previous snapshot's files go last. Never marked latest.
-      - name: Replace the snapshot
+      # The rolling prerelease of main (`snapshot`) or dev (`dev`): the tag
+      # moves to this commit, the new files go up first, its .cfg (what
+      # publish-apps.sh reads) next, and the previous build's files go last.
+      # Never marked latest.
+      - name: Replace the rolling prerelease
         if: github.ref_type == 'branch' && needs.check.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          CHANNEL: ${{ needs.check.outputs.channel }}
         run: |
-          if gh api "repos/$REPO/git/refs/tags/snapshot" > /dev/null 2>&1; then
-            gh api -X PATCH "repos/$REPO/git/refs/tags/snapshot" -f sha="${{ github.sha }}" -F force=true > /dev/null
+          if gh api "repos/$REPO/git/refs/tags/$CHANNEL" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$REPO/git/refs/tags/$CHANNEL" -f sha="${{ github.sha }}" -F force=true > /dev/null
           else
-            gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/snapshot -f sha="${{ github.sha }}" > /dev/null
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$CHANNEL" -f sha="${{ github.sha }}" > /dev/null
           fi
-          notes="main's latest build, ${{ needs.check.outputs.version }} (${{ github.sha }}). Replaced by every push to main; releases.get-piccolo.app signs and keeps them."
-          if ! gh release view snapshot --repo "$REPO" > /dev/null 2>&1; then
-            gh release create snapshot --repo "$REPO" --title "piccolo snapshot" --notes "$notes" --prerelease --latest=false
+          notes="${{ github.ref_name }}'s latest build, ${{ needs.check.outputs.version }} (${{ github.sha }}). Replaced by every push to ${{ github.ref_name }}; releases.get-piccolo.app signs and keeps them."
+          if ! gh release view "$CHANNEL" --repo "$REPO" > /dev/null 2>&1; then
+            gh release create "$CHANNEL" --repo "$REPO" --title "piccolo $CHANNEL" --notes "$notes" --prerelease --latest=false
           fi
-          old=$(gh release view snapshot --repo "$REPO" --json assets --jq '.assets[].name')
-          gh release upload snapshot --repo "$REPO" --clobber $(ls release/piccolo-*)
-          gh release upload snapshot --repo "$REPO" --clobber release/snapshot.cfg
-          gh release edit snapshot --repo "$REPO" --title "piccolo snapshot" --notes "$notes" --prerelease --latest=false
+          old=$(gh release view "$CHANNEL" --repo "$REPO" --json assets --jq '.assets[].name')
+          gh release upload "$CHANNEL" --repo "$REPO" --clobber $(ls release/piccolo-*)
+          gh release upload "$CHANNEL" --repo "$REPO" --clobber "release/$CHANNEL.cfg"
+          gh release edit "$CHANNEL" --repo "$REPO" --title "piccolo $CHANNEL" --notes "$notes" --prerelease --latest=false
           for name in $old; do
-            [ -f "release/$name" ] || gh release delete-asset snapshot "$name" --repo "$REPO" --yes
+            [ -f "release/$name" ] || gh release delete-asset "$CHANNEL" "$name" --repo "$REPO" --yes
           done
 
       - name: Rebuild play/ with this release
