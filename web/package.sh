@@ -32,6 +32,7 @@
 #   piccolo-page.js            the page's scripts, with piccolo-files.js (the FILES panel)
 #   piccolo-text.js            page localization, with piccolo-web-strings.js from Piccolo's catalogs
 #   multitap-page.js multitap-storage.js   frontends-common's web/: the start, the folder on OPFS
+#   multitap-pad.js .css, multitap-sidebar.js .css   frontends-common's too: the touch pad, the sidebar (piccoletto's page)
 #   sw.js                      the service worker (frontends-common's: COOP/COEP where the server
 #                              can't send them, offline cache)
 #   manifest.webmanifest icon-*.png   installable (PWA)
@@ -66,9 +67,8 @@ cp "$here/page/index.html" "$here/page/piccolo-page.js" "$here/page/piccolo-file
    "$here/page/.htaccess" "$here/page/_headers" "$here/page/nginx.conf.example" "$here/page/README.txt" "$dist/"
 python3 "$here/make-strings.py" > "$dist/piccolo-web-strings.js"
 # The page's shared half (frontends-common's web/: the start, the folder on
-# OPFS, the service worker), shared with piccoletto's page.
-cp "$root/deps/common/frontends-common/web/multitap-page.js" "$root/deps/common/frontends-common/web/multitap-storage.js" \
-   "$root/deps/common/frontends-common/web/multitap-pad.js" \
+# OPFS, the touch pad, the sidebar, the service worker), shared with piccoletto's page.
+cp "$root"/deps/common/frontends-common/web/multitap-*.js "$root"/deps/common/frontends-common/web/multitap-*.css \
    "$root/deps/common/frontends-common/web/sw.js" "$dist/"
 for size in 32 128 512; do
     cp "$root/assets/branding/png/piccolo-icon-$size.png" "$dist/icon-$size.png"
