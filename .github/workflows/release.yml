@@ -12,9 +12,11 @@
 # snapshot.cfg instead of manifest.cfg (same format, tag=snapshot, plus
 # commit). publish-apps.sh signs each one with the snapshot key, serves it as
 # latest and keeps the last one of each day. Every push to dev is the same
-# with the word dev (Andrés, 2026-12-18): version <base>-dev.<date>.<commit>,
-# the rolling prerelease tag `dev`, dev.cfg (tag=dev); publish-apps.sh
-# mirrors it to releases.get-piccolo.app/piccolo/dev/<target>/. A manual run
+# with the tag dev (Andrés, 2026-12-18): the rolling prerelease `dev`, dev.cfg
+# (tag=dev); publish-apps.sh mirrors it to
+# releases.get-piccolo.app/piccolo/dev/<target>/. Its version keeps
+# "-snapshot." so the snapshot key's proof holds (net_build_proof): the
+# channels differ by tag, not by version. A manual run
 # on another branch builds the same way and publishes nothing.
 #
 # It builds through the usual workflows (workflow_call), so a release is
