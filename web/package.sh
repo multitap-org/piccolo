@@ -29,10 +29,10 @@
 #   wasm.sha256                every core's piccolo.wasm and its hash (the build proof's program)
 #   piccoletto/                piccoletto (PICCOLETTO=...): index.html, piccoletto-page.js,
 #                              manifest.webmanifest, icons, piccoletto.js/.wasm
-#   piccolo-page.js            the page's scripts, with piccolo-files.js (the FILES panel)
+#   piccolo-page.js            the page's scripts, with piccolo-files.js (the sidebar's FILES)
 #   piccolo-text.js            page localization, with piccolo-web-strings.js from Piccolo's catalogs
 #   multitap-page.js multitap-storage.js   frontends-common's web/: the start, the folder on OPFS
-#   multitap-pad.js .css, multitap-sidebar.js .css   frontends-common's too: the touch pad, the sidebar (piccoletto's page)
+#   multitap-pad.js .css, multitap-sidebar.js .css   frontends-common's too: the touch pad, the sidebar
 #   sw.js                      the service worker (frontends-common's: COOP/COEP where the server
 #                              can't send them, offline cache)
 #   manifest.webmanifest icon-*.png   installable (PWA)

@@ -172,7 +172,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
 {
     retro_ui_dim_text("Fake state: presses do nothing; X, CLOSE or Escape ends a preview.", nullptr);
     retro_ui_begin_disabled(state->pair_open);
-    retro_ui_text("PAIR A DEVICE");
+    retro_ui_text("ENTER A CODE");
     preview_button(action, "Devices", DebugPreview::pair_device_list, false);
     preview_button(action, "Paired one picked", DebugPreview::pair_device_paired, true);
     preview_button(action, "None found", DebugPreview::pair_device_empty, true);
@@ -181,7 +181,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "Code: this network", DebugPreview::pair_device_type, true);
     preview_button(action, "Enter a code", DebugPreview::pair_device_internet, true);
     preview_button(action, "Paired", DebugPreview::pair_device_done, true);
-    retro_ui_text("GENERATE PAIRING CODE");
+    retro_ui_text("GENERATE A CODE");
     preview_button(action, "Our code", DebugPreview::pair_code_shown, false);
     preview_button(action, "Timed out", DebugPreview::pair_code_timed_out, true);
     preview_button(action, "Network off", DebugPreview::pair_code_network_off, true);

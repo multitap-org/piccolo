@@ -1,17 +1,22 @@
 // piccolo's page in the browser (docs/wasm.md): what's only piccolo's. The
 // start (threads, its folder on OPFS, the module) is frontends-common's
-// web/multitap-page.js and multitap-storage.js; the FILES panel is
-// piccolo-files.js. This adds opening games (OPEN GAME, drag and drop).
+// web/multitap-page.js and multitap-storage.js, the sidebar its
+// multitap-sidebar.js, with the FILES of piccolo-files.js. This adds
+// opening games (OPEN GAME, drag and drop).
 
 'use strict';
 
 function piccolo_page_files() {
-  const button = document.getElementById('open');
   const input = document.getElementById('file');
-  button.hidden = false;
-  button.addEventListener('click', function () { input.click(); });
+  // OPEN GAME, the sidebar's main button.
+  document.getElementById('sidebar').addEventListener('click', function (event) {
+    if (event.target.closest('[data-act="open"]') !== null) {
+      input.click();
+    }
+  });
   input.addEventListener('change', function () {
     if (input.files.length > 0) {
+      piccolo_files_out_of_the_way();
       multitap_page_open(input.files[0]);
     }
     input.value = '';
@@ -39,8 +44,8 @@ function piccolo_page_files() {
     if (event.dataTransfer.files.length === 0) {
       return;
     }
-    // On the FILES panel: into the folder it shows. Elsewhere: play it.
-    if (document.getElementById('files').contains(event.target)) {
+    // On the sidebar's FILES: into the folder it shows. Elsewhere: play it.
+    if (document.getElementById('sidebar').contains(event.target)) {
       piccolo_files_upload(Array.from(event.dataTransfer.files));
     } else {
       multitap_page_open(event.dataTransfer.files[0]);
@@ -48,28 +53,29 @@ function piccolo_page_files() {
   }, true);
 }
 
-// FULL SCREEN: the whole page on the screen, the same layout with the touch
-// pad (it steps aside by itself while a gamepad is in use, multitap-pad.js);
-// the strip hides while a game is played anyway. The browser's Esc (or
-// back) leaves it.
-function piccolo_page_fullscreen() {
-  const button = document.getElementById('fullscreen');
-  const page = document.documentElement;
-  if (!page.requestFullscreen) {
-    button.hidden = true;
-    return;
-  }
-  button.addEventListener('click', function () {
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else {
-      page.requestFullscreen({ navigationUI: 'hide' }).catch(function (error) { console.log('Full screen: ' + error.message); });
+// The sidebar behind the bar's "\u2630", and the icons (frontends-common's
+// multitap-sidebar.js). During a game, "\u2630" opens the small menu with
+// piccolo's menus and FILES (multitap_pad_start's option menu).
+function piccolo_page_sidebar_start() {
+  multitap_sidebar_start({
+    icons: 'strip-icons', game_icons: 'game-icons', stage: 'stage', sidebar: 'sidebar',
+    observe: ['main', 'stage', 'pad-left', 'pad-right', 'pad-meta'],
+    on_open: function () { piccolo_files_set_open(true); },
+    on_close: function () { piccolo_files_set_open(false); },
+    on_back: function () {},
+    on_menu: function () { multitap_pad_menu_toggle(); },
+  });
+  document.getElementById('ms-open').hidden = true;   // until there are files (piccolo_files_start)
+  const titles = [['#ms-pad', 'web_pad_title'], ['#ms-game-pad', 'web_pad_title'], ['#ms-full', 'web_fullscreen_title'],
+                  ['#ms-game-full', 'web_fullscreen_title'], ['#ms-open', 'web_files_title'], ['#ms-game-menu', 'web_menu'],
+                  ['#sidebar .close', 'web_files_close']];
+  for (const [selector, key] of titles) {
+    const element = document.querySelector(selector);
+    if (element !== null) {   // (no full screen on an iPhone)
+      element.dataset.i18nTitle = key;
     }
-    document.getElementById('canvas').focus();
-  });
-  document.addEventListener('fullscreenchange', function () {
-    button.classList.toggle('active', document.fullscreenElement === page);
-  });
+  }
+  piccolo_web_apply_language(piccolo_web_language);
 }
 
 // The page as before, kept for scripts that call it (tests).
@@ -84,7 +90,6 @@ function piccolo_page_start() {
   if (dev) {
     document.getElementById('channel').hidden = false;
   }
-  piccolo_page_fullscreen();
   multitap_page_start({
     name: 'piccolo',
     title: 'PICCOLO',
@@ -103,16 +108,6 @@ function piccolo_page_start() {
       piccolo_files_start();
     },
   });
-}
-
-// The touch pad shown or hidden (multitap-pad.js's on_shown): upright, it
-// takes the place under the game where FILES was open.
-function piccolo_page_pad_shown(shown) {
-  const files = document.getElementById('files');
-  if (shown && window.matchMedia('(orientation: portrait)').matches && files !== null &&
-      !files.classList.contains('closed') && typeof piccolo_files_set_open === 'function') {
-    piccolo_files_set_open(false);
-  }
 }
 
 // ---- The theme: piccolo's own (the one chosen in its settings) on the page ----

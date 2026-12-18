@@ -11,6 +11,8 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icon-32.png">
 <link rel="stylesheet" href="../_site/v1/site.css">
+<link rel="stylesheet" href="../multitap-sidebar.css">
+<link rel="stylesheet" href="../multitap-pad.css">
 <style>
   /* The look is piccolo's websites' (_site/v1/site.css: tokens, fonts), but
      no sites bar: the game owns the screen. A thin strip on top instead. */
@@ -25,17 +27,12 @@
   #strip a.home { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none;
                   font: 600 17px/1 var(--font-heading); white-space: nowrap; }
   #strip a.home img { width: 22px; height: 22px; }
-  #strip a.home span { font: 400 13px/1 var(--font-text); color: var(--muted); }
-  #strip .channel { padding: 1px 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 11px; letter-spacing: 0.08em; }
+  #strip a.home small { font: 400 13px/1 var(--font-text); color: var(--muted); }
+  #strip .channel { padding: 1px 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
+                    white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #strip .space { flex: 1; }
-  #strip button { min-height: 26px; padding: 2px 10px; background: var(--bg); color: var(--text); border: 2px solid var(--edge);
-                  font-weight: 700; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
-  #strip button:hover, #strip button.active { border-color: var(--accent); }
-  #strip button.active { background: var(--accent); color: var(--on-accent); }
-  #strip button[hidden] { display: none; }
-  #strip button { white-space: nowrap; }
-  #strip .short { display: none; }
-  #main { flex: 1; min-height: 0; display: flex; }
+  #strip .narrow { display: none; }
+  #main { flex: 1; min-height: 0; display: flex; position: relative; }
   /* The canvas fills its stage; SDL takes the window's size from the canvas's
      CSS size (multitap-page.js sends a resize event when the stage changes),
      and piccolo places and scales the picture inside it. */
@@ -46,7 +43,6 @@
   /* While a game is played (piccolo says so: multitap_page_game), the strip
      steps aside; the menu (MENU, Esc) brings it back. */
   body.playing #strip { display: none; }
-  body.playing #files { top: 0; }
   #overlay { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
              background: var(--bg); text-transform: uppercase; letter-spacing: 1px; text-align: center; padding: 16px; }
   #overlay.gone { display: none; }
@@ -57,109 +53,22 @@
                          color: var(--text); background: rgba(16, 24, 40, 0.75); letter-spacing: 2px; pointer-events: none;
                          text-align: center; padding: 16px; }
 
-  /* FILES: the session's filesystem (piccolo-files.js). */
-  #files { width: 320px; flex: none; display: flex; flex-direction: column; background: var(--band);
-           border-left: 2px solid var(--shadow); font-size: 12px; text-transform: uppercase; }
-  #files.closed { display: none; }
-  #files header { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--bg);
-                  border-bottom: 2px solid var(--shadow); font-weight: 700; letter-spacing: 0.08em; }
-  #files header .title { flex: 1; }
-  #files button { background: transparent; color: var(--text); border: 1px solid transparent; padding: 1px 5px;
-                  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
-  #files button:hover { border-color: var(--accent); }
-  #files-path { display: flex; flex-wrap: wrap; padding: 4px 6px; border-bottom: 1px solid var(--shadow); color: var(--muted);
-                text-transform: none; }
-  #files-path button { padding: 0 1px; color: var(--muted); text-transform: none; letter-spacing: 0; }
-  #files-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; text-transform: none; }
-  #files-list li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-bottom: 1px solid var(--shadow); }
-  #files-list li:hover { background: var(--grid); }
-  #files-list li.folder { cursor: pointer; color: var(--link); font-weight: 700; }
-  #files-list li.empty { color: var(--muted); justify-content: center; padding: 12px; text-transform: uppercase; }
-  #files-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #files-list .size { color: var(--muted); font-size: 11px; white-space: nowrap; }
-  #files-list .actions { display: flex; gap: 2px; visibility: hidden; }
-  #files-list li:hover .actions { visibility: visible; }
-  #files-list .actions button { padding: 0 4px; font-size: 10px; border-color: var(--edge); }
-  #files footer { padding: 4px 6px; border-top: 1px solid var(--shadow); color: var(--muted); font-size: 10px; letter-spacing: 0.08em; }
-  /* Touch screens have no hover: the actions always show. */
-  @media (hover: none) { #files-list .actions { visibility: visible; } }
-  /* Narrow screens: the panel goes over the game instead of beside it; the
-     strip keeps only the buttons. */
+  /* The sidebar's FILES (piccolo-files.js): its folder, over the list. */
+  #files-path { display: flex; flex-wrap: wrap; color: var(--muted); text-transform: none; min-height: 0; }
+  #files-path button { min-height: 0; padding: 0 1px; text-transform: none; letter-spacing: 0; background: transparent; border: 1px solid transparent; color: inherit; font: inherit; cursor: pointer; }
+  #files-path button:hover { border-color: var(--accent); }
+  /* A phone's strip has room for the short name only. */
   @media (max-width: 640px) {
-    #files { position: fixed; inset: 38px 0 0 auto; width: min(100%, 360px); z-index: 4; }
-    /* The strip on a phone: the icon, then the buttons sharing the rest in
-       equal parts, short labels, never wrapping. */
-    #strip { gap: 6px; padding: 0 6px; }
-    #strip a.home { font-size: 0; gap: 0; }
-    #strip a.home span, #strip .space { display: none; }
-    #strip .channel { font-size: 10px; padding: 1px 4px; }
-    #strip button { flex: 1 1 0; min-width: 0; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis; }
-    #strip .long { display: none; }
-    #strip .short { display: inline; }
-  }
-  /* A phone upright: like a Game Boy, the game on top and FILES under it,
-     open from the start (piccolo-files.js); closed, the game has it all. */
-  @media (max-width: 640px) and (orientation: portrait) {
-    #main { flex-direction: column; }
-    #files { position: static; inset: auto; width: auto; height: 42%; z-index: auto;
-             border-left: 0; border-top: 2px solid var(--shadow); }
+    #strip .wide { display: none; }
+    #strip .narrow { display: inline; }
   }
 
-  /* The touch gamepad (frontends-common's multitap-pad.js), when shown (body.has-pad): beside
-     the picture, or under it on an upright screen; FILES goes over the game. */
-  .pad { display: none; }
-  body.has-pad #main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto;
-                       grid-template-areas: "padl stage padr" "padm padm padm"; }
-  body.has-pad #stage { grid-area: stage; }
-  body.has-pad #pad-left { grid-area: padl; }
-  body.has-pad #pad-right { grid-area: padr; }
-  body.has-pad .pad { display: flex; flex-direction: column; align-items: center; justify-content: space-around; gap: 3vmin;
-                      padding: 3vmin; background: color-mix(in srgb, var(--pad-background, var(--band)) var(--pad-bg-opacity, 100%), #000); touch-action: none; user-select: none; -webkit-user-select: none;
-                      -webkit-touch-callout: none; --unit: min(15vh, 9vw, 72px); }
-  /* START and the menu button under the d-pad, SELECT under the buttons
-     (multitap-pad.js, option burger): the middle row is left empty. */
-  body.has-pad #pad-meta { display: flex; grid-area: padm; flex-direction: row; justify-content: center; gap: 3vmin; padding: 1.5vmin 3vmin; }
-  body.has-pad #pad-meta:empty { display: none; }
-  .pad-row { display: flex; align-items: center; gap: 3vmin; }
-  body.has-pad #files { position: fixed; inset: 38px 0 0 auto; width: min(100%, 360px); height: auto; z-index: 4;
-                        border-top: 0; border-left: 2px solid var(--shadow); }
+  /* The touch pad (multitap-pad.css), here: its background, the same down
+     from the picture; before a game, piccolo has all the room above it. */
+  body.has-pad #main { background: color-mix(in srgb, var(--pad-background, var(--band)) var(--pad-bg-opacity, 100%), #000); }
   @media (orientation: portrait) {
-    /* Like a Game Boy: the picture on top, as tall as its shape needs once a
-       game is running (piccolo tells its aspect: --picture-aspect), the pad
-       takes all the rest. */
-    body.has-pad #main { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto auto;
-                         grid-template-areas: "stage stage" "padl padr" "padm padm"; }
-    body.has-pad.has-picture #main { grid-template-rows: min(calc(100vw / var(--picture-aspect)), 62%) minmax(0, 1fr) auto; }
-    /* (Two halves of 2.6 units: all of it fits 100vw.) */
-    body.has-pad .pad { --unit: min(13vw, 72px); padding: 4vw 3vw; border-top: 2px solid var(--shadow); }
-    body.has-pad #pad-meta { gap: 5vw; padding: 2vw 3vw 7vw; border-top: 0; }
+    body.has-pad:not(.has-picture) #stage { aspect-ratio: auto; max-height: none; grid-row: 1 / 3; }
   }
-  .pad-button { display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--text);
-                border: 2px solid var(--edge); font-weight: 700; letter-spacing: 0.06em; }
-  .pad-button.held, .dpad span.held { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .pad-button.round { width: var(--unit); height: var(--unit); border-radius: 50%; font-size: calc(var(--unit) * 0.38); }
-  .pad-button.shoulder { width: calc(var(--unit) * 2.4); height: calc(var(--unit) * 0.7); border-radius: 10px 10px 4px 4px;
-                         font-size: calc(var(--unit) * 0.3); }
-  .pad-button.meta { width: calc(var(--unit) * 1.6); height: calc(var(--unit) * 0.5); border-radius: 999px; font-size: 10px; }
-  .dpad { position: relative; width: calc(var(--unit) * 2.6); height: calc(var(--unit) * 2.6); }
-  .dpad span { position: absolute; width: calc(var(--unit) * 0.9); height: calc(var(--unit) * 0.9); background: var(--bg);
-               border: 2px solid var(--edge); }
-  .dpad .up { left: calc(var(--unit) * 0.85); top: 0; }
-  .dpad .down { left: calc(var(--unit) * 0.85); bottom: 0; }
-  .dpad .left { left: 0; top: calc(var(--unit) * 0.85); }
-  .dpad .right { right: 0; top: calc(var(--unit) * 0.85); }
-  .face { position: relative; width: calc(var(--unit) * 2.6); height: calc(var(--unit) * 2.6); }
-  .face .pad-button { position: absolute; }
-  .face.four .x { left: calc(var(--unit) * 0.8); top: 0; }
-  .face.four .y { left: 0; top: calc(var(--unit) * 0.8); }
-  .face.four .a { right: 0; top: calc(var(--unit) * 0.8); }
-  .face.four .b { left: calc(var(--unit) * 0.8); bottom: 0; }
-  /* A and B close together, on a slant (as on a Game Boy). */
-  /* (As tall as the d-pad, so both halves line up.) */
-  .face.two { width: calc(var(--unit) * 2.15); }
-  .face.two .b { left: 0; bottom: calc(var(--unit) * 0.35); }
-  .face.two .a { right: 0; top: calc(var(--unit) * 0.35); }
-  .pad-button.burger { width: calc(var(--unit) * 0.9); font-size: 16px; }
 
   /* The pad's theme (piccolo_page_theme in piccolo-page.js sets --pad-*; with
      none set, the fallbacks are the site tokens above: BLUE looks as it
@@ -183,8 +92,8 @@
   .pad-button.held, .dpad span.held { background: var(--h); border-color: var(--h); }
   .pad-button.held { color: var(--ht); }
 
-  /* The menu button's menu (multitap-pad.js, option burger): over the picture, in the center colors. */
-  #pad-menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; display: flex;
+  /* The small menu of the game's menu button (multitap-pad.js, option menu): over the picture, in the center colors. */
+  #pad-menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; display: flex;
               flex-direction: column; gap: 6px; width: min(260px, 80%); }
   #pad-menu[hidden] { display: none; }
   #pad-menu button { min-height: 40px; background: var(--pad-center, var(--bg)); color: var(--pad-center-text, var(--text));
@@ -197,39 +106,27 @@
 <body data-channel="@CHANNEL@" data-pad="@PAD@" data-drop-hint="">
 <div id="app">
   <div id="strip">
-    <a class="home" href="../" data-i18n-title="web_choose_emulator"><img src="../icon-32.png" alt="">piccolo <span><span data-i18n="web_play"></span> / @CORE_NAME@</span></a>
+    <a class="home" href="../" data-i18n-title="web_choose_emulator"><img src="../icon-32.png" alt=""><span class="wide">piccolo <small><span data-i18n="web_play"></span> / @CORE_NAME@</small></span><span class="narrow">piccolo</span></a>
     <span class="channel" id="channel" hidden>DEV @COMMIT@</span>
     <span class="space"></span>
-    <button id="open" hidden data-i18n-title="web_open_game_title"><span class="long" data-i18n="web_open_game"></span><span class="short" data-i18n="web_open"></span></button>
-    <button id="files-toggle" hidden data-i18n-title="web_files_title" data-i18n="web_files"></button>
-    <button id="pad-toggle" data-i18n-title="web_pad_title" data-i18n="web_pad"></button>
-    <button id="fullscreen" data-i18n-title="web_fullscreen_title"><span class="long" data-i18n="web_fullscreen"></span><span class="short" data-i18n="web_fullscreen_short"></span></button>
+    <div id="strip-icons"></div>
   </div>
   <div id="main">
     <div class="pad" id="pad-left"></div>
     <div id="stage">
       <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
       <div id="pad-menu" hidden></div>
+      <div id="game-icons" hidden></div>
     </div>
     <div class="pad" id="pad-right"></div>
     <div class="pad" id="pad-meta"></div>
-    <aside id="files" class="closed">
-      <header>
-        <span class="title" data-i18n="web_files"></span>
-        <button id="files-home" data-i18n-title="web_home_title" data-i18n="web_home"></button>
-        <button id="files-upload" data-i18n-title="web_files_add_title" data-i18n="web_files_add"></button>
-        <button id="files-refresh" data-i18n-title="web_files_reload_title" data-i18n="web_files_reload"></button>
-        <button id="files-close" data-i18n-title="web_files_close" aria-label="Hide the panel">&times;</button>
-      </header>
-      <div id="files-path"></div>
-      <ul id="files-list"></ul>
-      <footer id="files-usage"></footer>
-      <input id="files-input" type="file" multiple hidden>
-    </aside>
+    <aside id="sidebar" class="closed"></aside>
+    <div class="ms-shade"></div>
   </div>
 </div>
 <div id="overlay"><div class="box"><div id="message" data-i18n="web_loading"></div><progress id="progress" max="1" value="0"></progress></div></div>
 <input id="file" type="file" hidden>
+<input id="files-input" type="file" multiple hidden>
 <script src="../piccolo-web-strings.js"></script>
 <script src="../piccolo-text.js"></script>
 <script src="../piccolo-gl-state.js"></script>   <!-- before piccolo makes its WebGL context -->
@@ -239,15 +136,18 @@
 <script src="../piccolo-page.js"></script>
 <script>piccolo_page_theme_apply_stored();</script>   <!-- the theme from the last visit, before the module and the pad -->
 <script src="../multitap-pad.js"></script>
+<script src="../multitap-sidebar.js"></script>
 <script>
+  piccolo_page_sidebar_start();
   multitap_pad_start({ root: '#main', kind: document.body.dataset.pad === 'snes' ? 'snes' : 'gb', state: 'piccolo_web_pad_state',
-                       show: 'piccolo_web_pad_show', toggle: 'pad-toggle', storage_key: 'piccolo-pad-shown', burger: true, mobile_default: true,
-                       menu: { container: 'pad-menu', items: [
+                       show: 'piccolo_web_pad_show', toggle: ['ms-pad', 'ms-game-pad'], storage_key: 'piccolo-pad-shown', mobile_default: true,
+                       menu: { container: 'pad-menu', button: 'ms-game-menu', items: [
                          [function () { return piccolo_web_text('web_pad_main_menu'); }, 17],
                          [function () { return piccolo_web_text('web_pad_quick_menu'); }, 16],
+                         [function () { return piccolo_web_text('web_files'); }, function () { piccolo_files_set_open(true); }],
                          [function () { return piccolo_web_text('web_pad_game_dvr'); }, 18],
                          [function () { return piccolo_web_text('web_pad_controllers'); }, 19] ] },
-                       on_shown: piccolo_page_pad_shown, observe: ['main', 'pad-left', 'pad-right', 'pad-meta'] });
+                       observe: ['main', 'pad-left', 'pad-right', 'pad-meta'] });
 </script>
 <script>piccolo_page_start();</script>
 </body>

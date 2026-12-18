@@ -1326,7 +1326,7 @@ share_connecting = CONNECTING...
 share_internet = PAIRED, ACROSS THE INTERNET
 share_internet_help = Through the beacon (SETTINGS > NETWORK > BEACON SERVER). The other piccolo needs INTERNET on.
 share_pair_internet = A PICCOLO ON ANOTHER NETWORK (NOT PAIRED YET)
-share_pair_internet_help = PAIR opens ENTER A CODE: type the code the other piccolo shows in TOOLS > PAIR A DEVICE > GENERATE PAIRING CODE. Both need the same BEACON SERVER.
+share_pair_internet_help = PAIR opens ENTER A CODE: type the code the other piccolo shows in TOOLS > PAIR A DEVICE > GENERATE A CODE. Both need the same BEACON SERVER.
 net_refused_host_offline = IT ISN'T ONLINE (INTERNET ON THERE?).
 net_refused_no_route = THE NETWORKS DIDN'T LET US THROUGH.
 net_refused_beacon_unreachable = NO ANSWER FROM THE BEACON SERVER.
@@ -1641,10 +1641,10 @@ remapper_test = TEST
 remapper_test_chip = TEST %s
 input_conflict_also = ALSO %s: both fire together. Bind one of them elsewhere.
 
-# TOOLS > PAIR A DEVICE... (one window, both ways: pair_window.cpp; labels as Andrés set them, 2026-11-25)
+# TOOLS > PAIR A DEVICE... (one window, both ways: pair_window.cpp; labels as Andrés set them, 2026-12-18)
 pair_title = PAIR
-pair_mode_device = PAIR A DEVICE
-pair_mode_code = GENERATE PAIRING CODE
+pair_mode_device = ENTER A CODE
+pair_mode_code = GENERATE A CODE
 pair_discover = DISCOVER DEVICES
 pair_select_help = SELECT A DEVICE TO PAIR WITH
 pair_paired = PAIRED
@@ -1698,17 +1698,13 @@ web_play_controls = Keyboard and gamepads (press a button first) work. Sound sta
 web_licenses = piccolo uses the MIT license, and each core has its own license
 web_choose_emulator = Choose another emulator
 web_open_game = Open game
-web_open_game_title = Open a game file (or drop it on the page)
 web_files = Files
 web_files_title = This session's files: saves, states, settings, games
-web_pad = Pad
 web_pad_title = Buttons on the screen, beside or under the game
 web_pad_main_menu = Main menu
 web_pad_quick_menu = Quick menu
 web_pad_game_dvr = Game DVR
 web_pad_controllers = Devices
-web_fullscreen = Full screen
-web_fullscreen_short = Full
 web_fullscreen_title = Show the game in full screen (Esc to exit)
 web_drop_hint = Drop a game here, or drop a file on the Files panel to add it to that folder.
 web_home = Home
@@ -1733,8 +1729,10 @@ web_files_delete_short = Del
 web_files_delete = Delete
 web_files_empty = Empty
 web_files_not_kept = Files aren't saved: this browser has no OPFS
-web_files_kept = Kept in this browser (OPFS)
-web_files_storage_usage = {storage} ({size} used)
+web_files_kept = Files stored in this browser
+web_files_used = Used: {size}
+web_files_no_room = {name} does not fit in the space this browser gives piccolo.
+web_menu = Menu
 
 # The button guide's words (the line at the bottom of menus and windows)
 guide_ok = OK

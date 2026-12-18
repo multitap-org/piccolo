@@ -1,5 +1,5 @@
-// The FILES panel next to piccolo (docs/wasm.md): the session's filesystem,
-// what piccolo sees, starting in its folder (saves, states, settings, games).
+// FILES in piccolo's sidebar (docs/wasm.md; the sidebar is frontends-common's
+// multitap-sidebar.js): the session's filesystem, what piccolo sees, starting in its folder (saves, states, settings, games).
 // Download, upload, delete, and open a file in piccolo. Changes inside
 // piccolo's folder reach OPFS with the next storage sync (multitap-storage.js, from frontends-common).
 
@@ -9,35 +9,29 @@ const piccolo_files = {
   folder: '',          // the folder shown
   signature: '',       // what was drawn last (redrawn only when it changes)
   timer: 0,
+  footer: '',          // the line under the list: where the files are, and the space they use
 };
 
 const PICCOLO_FILES_OPEN_KEY = 'piccolo-files-open';
-// A phone upright has the panel under the game (core.html), open unless it
-// was closed there: its own remembered state, apart from the side panel's.
-const PICCOLO_FILES_OPEN_PORTRAIT_KEY = 'piccolo-files-open-portrait';
-const PICCOLO_FILES_PORTRAIT = '(max-width: 640px) and (orientation: portrait)';
 
-function piccolo_files_portrait() {
-  return window.matchMedia(PICCOLO_FILES_PORTRAIT).matches;
-}
-
-function piccolo_files_open_key() {
-  return piccolo_files_portrait() ? PICCOLO_FILES_OPEN_PORTRAIT_KEY : PICCOLO_FILES_OPEN_KEY;
-}
-
-// What the panel starts as: what was left last time in this layout; never
-// set, open under the game on an upright phone (unless the touch gamepad
-// has that place: multitap-pad.js), closed beside it elsewhere.
+// Open beside the picture as it was left; over it (a phone, or the touch pad
+// is shown) it never starts open.
 function piccolo_files_remembered_open() {
-  try {
-    const value = localStorage.getItem(piccolo_files_open_key());
-    if (value !== null) {
-      return value === '1';
-    }
-  } catch (error) {
-    // No storage: the default.
+  if (multitap_sidebar_is_over()) {
+    return false;
   }
-  return piccolo_files_portrait() && !document.body.classList.contains('has-pad');
+  try {
+    return localStorage.getItem(PICCOLO_FILES_OPEN_KEY) === '1';
+  } catch (error) {
+    return false;
+  }
+}
+
+// Over the picture, a game that opens closes it.
+function piccolo_files_out_of_the_way() {
+  if (multitap_sidebar_is_over()) {
+    piccolo_files_set_open(false);
+  }
 }
 
 function piccolo_files_element(id) {
@@ -88,6 +82,8 @@ function piccolo_files_list(folder) {
 
 function piccolo_files_button(text, title, action) {
   const button = document.createElement('button');
+  button.className = 'small';
+  button.type = 'button';
   button.textContent = text;
   button.title = title;
   button.addEventListener('click', function (event) {
@@ -139,13 +135,32 @@ function piccolo_files_delete(path, folder) {
 }
 
 function piccolo_files_open_in_piccolo(path) {
+  piccolo_files_out_of_the_way();
   Module.ccall('multitap_web_open', null, ['string'], [path]);
   piccolo_files_element('canvas').focus();
+}
+
+// Whether `bytes` more fit in what this browser gives the page (true when it
+// doesn't say).
+async function piccolo_files_fits(bytes) {
+  if (multitap_storage.root === null || !navigator.storage || !navigator.storage.estimate) {
+    return true;
+  }
+  try {
+    const estimate = await navigator.storage.estimate();
+    return !estimate.quota || (estimate.usage || 0) + bytes <= estimate.quota;
+  } catch (error) {
+    return true;
+  }
 }
 
 async function piccolo_files_upload(files) {
   const folder = piccolo_files.folder;
   for (const file of files) {
+    if (!(await piccolo_files_fits(file.size))) {
+      window.alert(piccolo_web_text('web_files_no_room', { name: file.name }));
+      continue;
+    }
     const name = file.name.replace(/[\/\\]/g, '_');
     const path = piccolo_files_join(folder, name);
     try {
@@ -172,9 +187,7 @@ function piccolo_files_go(folder) {
   piccolo_files_refresh(true);
 }
 
-function piccolo_files_draw_path() {
-  const path = piccolo_files_element('files-path');
-  path.textContent = '';
+function piccolo_files_draw_path(path) {
   const parts = piccolo_files.folder.split('/').filter(function (part) { return part !== ''; });
   let target = '';
   const root = piccolo_files_button('/', piccolo_web_text('web_files_root'), function () { piccolo_files_go('/'); });
@@ -186,10 +199,28 @@ function piccolo_files_draw_path() {
   }
 }
 
+// The list: FILES with its buttons, the folder, then what is in it.
 function piccolo_files_draw(entries) {
-  piccolo_files_draw_path();
-  const list = piccolo_files_element('files-list');
+  const list = document.querySelector('#sidebar .ms-list');
+  const scroll = list.scrollTop;
   list.textContent = '';
+  const head = document.createElement('li');
+  head.className = 'head';
+  const title = document.createElement('span');
+  title.className = 'name';
+  title.textContent = piccolo_web_text('web_files');
+  head.appendChild(title);
+  for (const [text, hint, action] of [
+    ['web_home', 'web_home_title', function () { piccolo_files_go(multitap_storage.folder); }],
+    ['web_files_add', 'web_files_add_title', function () { piccolo_files_element('files-input').click(); }],
+    ['web_files_reload', 'web_files_reload_title', function () { piccolo_files_refresh(true); }]]) {
+    head.appendChild(piccolo_files_button(piccolo_web_text(text), piccolo_web_text(hint), action));
+  }
+  list.appendChild(head);
+  const path = document.createElement('li');
+  path.id = 'files-path';
+  piccolo_files_draw_path(path);
+  list.appendChild(path);
   if (piccolo_files.folder !== '/') {
     const up = document.createElement('li');
     up.className = 'folder';
@@ -210,34 +241,37 @@ function piccolo_files_draw(entries) {
     size.className = 'size';
     size.textContent = entry.folder ? '' : piccolo_files_size(entry.size);
     row.appendChild(size);
-    const actions = document.createElement('span');
-    actions.className = 'actions';
     if (entry.folder) {
       row.addEventListener('click', function () { piccolo_files_go(path); });
     } else {
-      actions.appendChild(piccolo_files_button(piccolo_web_text('web_play'), piccolo_web_text('web_files_open_title'),
+      row.appendChild(piccolo_files_button(piccolo_web_text('web_play'), piccolo_web_text('web_files_open_title'),
                                               function () { piccolo_files_open_in_piccolo(path); }));
-      actions.appendChild(piccolo_files_button(piccolo_web_text('web_files_download_short'), piccolo_web_text('web_files_download'),
+      row.appendChild(piccolo_files_button(piccolo_web_text('web_files_download_short'), piccolo_web_text('web_files_download'),
                                               function () { piccolo_files_download(path); }));
       row.addEventListener('dblclick', function () { piccolo_files_open_in_piccolo(path); });
     }
-    actions.appendChild(piccolo_files_button(piccolo_web_text('web_files_delete_short'), piccolo_web_text('web_files_delete'),
+    row.appendChild(piccolo_files_button(piccolo_web_text('web_files_delete_short'), piccolo_web_text('web_files_delete'),
                                             function () { piccolo_files_delete(path, entry.folder); }));
-    row.appendChild(actions);
     list.appendChild(row);
   }
   if (entries.length === 0) {
     const empty = document.createElement('li');
-    empty.className = 'empty';
+    empty.className = 'size';
     empty.textContent = piccolo_web_text('web_files_empty');
     list.appendChild(empty);
   }
+  list.scrollTop = scroll;
+}
+
+function piccolo_files_show() {
+  multitap_sidebar_show({ title: 'piccolo', back: false, action: { label: piccolo_web_text('web_open_game'), act: 'open' },
+                          html: null, footer: piccolo_files.footer });
 }
 
 async function piccolo_files_draw_usage() {
-  const usage = piccolo_files_element('files-usage');
   if (multitap_storage.root === null) {
-    usage.textContent = piccolo_web_text('web_files_not_kept');
+    piccolo_files.footer = piccolo_web_text('web_files_not_kept');
+    piccolo_files_show();
     return;
   }
   let size;
@@ -250,12 +284,13 @@ async function piccolo_files_draw_usage() {
     }
   }
   const storage = piccolo_web_text('web_files_kept');
-  usage.textContent = size ? piccolo_web_text('web_files_storage_usage', { storage, size }) : storage;
+  piccolo_files.footer = size ? storage + '\n' + piccolo_web_text('web_files_used', { size }) : storage;
+  piccolo_files_show();
 }
 
 // Redraws when what's in the folder changed (or always, after an action).
 function piccolo_files_refresh(always) {
-  if (piccolo_files_element('files').classList.contains('closed')) {
+  if (!multitap_sidebar.open) {
     return;
   }
   let entries;
@@ -271,17 +306,19 @@ function piccolo_files_refresh(always) {
     return;
   }
   piccolo_files.signature = signature;
+  piccolo_files_show();
   piccolo_files_draw(entries);
   piccolo_files_draw_usage();
 }
 
 function piccolo_files_set_open(open) {
-  piccolo_files_element('files').classList.toggle('closed', !open);
-  piccolo_files_element('files-toggle').classList.toggle('active', open);
-  try {
-    localStorage.setItem(piccolo_files_open_key(), open ? '1' : '0');
-  } catch (error) {
-    // Not remembered: fine.
+  multitap_sidebar_set_open(open);
+  if (!multitap_sidebar_is_over()) {
+    try {
+      localStorage.setItem(PICCOLO_FILES_OPEN_KEY, open ? '1' : '0');
+    } catch (error) {
+      // Not remembered: fine.
+    }
   }
   if (open) {
     piccolo_files_refresh(true);
@@ -291,33 +328,18 @@ function piccolo_files_set_open(open) {
 // From Module.onRuntimeInitialized (the filesystem exists).
 function piccolo_files_start() {
   piccolo_files.folder = multitap_storage.folder;
-  const toggle = piccolo_files_element('files-toggle');
-  toggle.hidden = false;
-  toggle.addEventListener('click', function () {
-    piccolo_files_set_open(piccolo_files_element('files').classList.contains('closed'));
-  });
-  piccolo_files_element('files-close').addEventListener('click', function () { piccolo_files_set_open(false); });
-  piccolo_files_element('files-home').addEventListener('click', function () { piccolo_files_go(multitap_storage.folder); });
-  piccolo_files_element('files-refresh').addEventListener('click', function () { piccolo_files_refresh(true); });
+  piccolo_files_element('ms-open').hidden = false;
   const input = piccolo_files_element('files-input');
-  piccolo_files_element('files-upload').addEventListener('click', function () { input.click(); });
   input.addEventListener('change', function () {
     if (input.files.length > 0) {
       piccolo_files_upload(Array.from(input.files));
     }
     input.value = '';
   });
-  piccolo_files_set_open(piccolo_files_remembered_open());
+  if (piccolo_files_remembered_open()) {
+    piccolo_files_set_open(true);
+  }
   window.addEventListener('piccolo-language-change', function () { piccolo_files_refresh(true); });
-  // Turning the phone (or resizing across the line): that layout's own state.
-  window.matchMedia(PICCOLO_FILES_PORTRAIT).addEventListener('change', function () {
-    const open = piccolo_files_remembered_open();
-    piccolo_files_element('files').classList.toggle('closed', !open);
-    piccolo_files_element('files-toggle').classList.toggle('active', open);
-    if (open) {
-      piccolo_files_refresh(true);
-    }
-  });
   // piccolo writes files as it plays (saves, states): keep the list current.
   piccolo_files.timer = setInterval(function () { piccolo_files_refresh(false); }, 2000);
 }

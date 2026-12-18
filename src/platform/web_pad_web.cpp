@@ -24,7 +24,7 @@ struct WebPad
     InputSystem* input   = nullptr;
     bool         plugged = false;
     uint32_t     device  = 0;   // in the router while plugged
-    uint32_t     menus_held    = 0;   // the page's burger menu's picks (their bits)
+    uint32_t     menus_held    = 0;   // the page's small menu's picks (their bits)
     uint32_t     menus_pressed = 0;   // went down since taken
     bool         told         = false;   // the page has heard once
     bool         told_playing = false;
@@ -101,14 +101,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_pad_show(int32_t on)
 
 extern "C" EMSCRIPTEN_KEEPALIVE void piccolo_web_pad_state(int32_t buttons)
 {
-    if (!g_pad.plugged)
-    {
-        return;
-    }
+    // (The menus' picks count with the pad hidden too: the page's menu button is always there in a game.)
     uint32_t menus = static_cast<uint32_t>(buttons) & ((1u << WEB_PAD_QUICK_MENU_BIT) | (1u << WEB_PAD_MAIN_MENU_BIT) |
                                                        (1u << WEB_PAD_GAME_DVR_BIT) | (1u << WEB_PAD_CONTROLLERS_BIT));
     g_pad.menus_pressed |= menus & ~g_pad.menus_held;
     g_pad.menus_held = menus;
+    if (!g_pad.plugged)
+    {
+        return;
+    }
     const int16_t centered[2][2] = {};
     input_devices_set_retropad(&g_pad.input->devices, g_pad.device, static_cast<uint16_t>(buttons & 0xffff), centered);
 }

@@ -12,7 +12,7 @@
 // The page calls the exported piccolo_web_pad_show(on) when it shows or hides
 // the pad (it answers 0 until main() attached the router: the page retries)
 // and piccolo_web_pad_state(buttons) with the RetroPad buttons held
-// (RETRO_DEVICE_ID_JOYPAD bits) plus the bits of its burger menu's picks
+// (RETRO_DEVICE_ID_JOYPAD bits) plus the bits of its small menu's picks
 // (QUICK MENU, MAIN MENU, GAME DVR, CONTROLLERS), on the main thread between
 // frames. While it shows, the on-screen pad drawn in
 // the canvas stays off.
@@ -28,7 +28,7 @@
 
 struct InputSystem;
 
-// The page's burger menu's picks, above the RetroPad's 16 buttons (never sent to a core).
+// The page's small menu's picks, above the RetroPad's 16 buttons (never sent to a core).
 constexpr int32_t WEB_PAD_QUICK_MENU_BIT  = 16;
 constexpr int32_t WEB_PAD_MAIN_MENU_BIT   = 17;
 constexpr int32_t WEB_PAD_GAME_DVR_BIT    = 18;
@@ -40,7 +40,7 @@ void web_pad_attach(InputSystem* input);
 // The page shows its pad (the in-canvas one stays off then).
 bool web_pad_active();
 
-// The burger menu's QUICK MENU / MAIN MENU / GAME DVR / CONTROLLERS was
+// The small menu's QUICK MENU / MAIN MENU / GAME DVR / CONTROLLERS was
 // picked on the page's pad since the last call.
 bool web_pad_take_quick_menu();
 bool web_pad_take_main_menu();
