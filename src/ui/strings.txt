@@ -1343,6 +1343,7 @@ share_done_mismatch = ARRIVED DAMAGED, THROWN AWAY
 share_done_refused = NOT ALLOWED
 share_done_busy = THE OTHER PICCOLO IS BUSY, TRY AGAIN
 share_done_failed = FAILED
+fm_filter_help = Shows only the names with this text in them, any case. Ctrl+F puts the cursor here; Escape empties it.
 share_done_same = ALREADY THERE, SAME FILE
 share_reason_other = A REASON THIS VERSION DOESN'T KNOW
 share_reason_read_failed = THE FILE COULDN'T BE READ

@@ -1,4 +1,5 @@
 #include "file_manager_window.h"
+#include "file_picker.h"
 
 #include "file_manager_layout.h"
 #include "net_window.h"
@@ -145,12 +146,42 @@ static void pad_mark(const SharePane* pane, size_t index, bool mark_first, FileM
     }
 }
 
+// The pane's FILTER line (FileManagerFilter): emptied in another folder;
+// Ctrl+F puts the cursor in it, Escape there empties it.
+static void draw_filter(FileManagerFilter* filter, const SharePane* pane, const Localization* strings)
+{
+    if (filter->path != pane->path)
+    {
+        filter->text[0] = '\0';
+        filter->path = pane->path;
+    }
+    const char* label = piccolo_text(strings, Str::picker_filter);
+    RetroUiRow row = {};
+    row.id = "filter";
+    row.marker_column = false;
+    row.label = label;
+    row.label_width = retro_ui_text_width(label) + retro_ui_item_spacing();
+    retro_ui_row_begin(&row);
+    RetroUiEditField field = {};
+    field.focus = filter->focus;
+    filter->focus = false;
+    retro_ui_edit_field("field", filter->text, sizeof(filter->text), &field);
+    if (retro_ui_item_focused() && filter->text[0] != '\0' && retro_ui_key_pressed(RetroUiKey::escape, false))
+    {
+        filter->text[0] = '\0';
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_filter_help));
+    retro_ui_row_end(&row);
+}
+
 // `mark_first`: ALTERNATE, nothing marked (pad_mark); `toggle`: a click on a
 // file marks or unmarks it (a gamepad or the keyboard drives: ACCEPT marks).
 static void draw_pane_lists(const SharePane* pane, const std::vector<NetShareEntry>* roots, const PaneLayout* layout,
-                            bool mark_first, bool toggle, const Localization* strings, FileManagerWindowPaneAction* action)
+                            bool mark_first, bool toggle, FileManagerFilter* filter, const Localization* strings,
+                            FileManagerWindowPaneAction* action)
 {
     retro_ui_dim_text(pane->path.empty() ? " " : pane->path.c_str(), nullptr);
+    draw_filter(filter, pane, strings);
     bool listed = !pane->waiting && pane->status == NetShareStatus::ok;
 
     // Folders (at the top: the shared folders themselves). A click opens one;
@@ -172,7 +203,8 @@ static void draw_pane_lists(const SharePane* pane, const std::vector<NetShareEnt
         }
         for (size_t i = 0; listed && i < pane->entries.size(); i++)
         {
-            if (!share_browser_is_folder(pane->entries[i].kind))
+            if (!share_browser_is_folder(pane->entries[i].kind) ||
+                !file_name_matches(pane->entries[i].name.c_str(), filter->text))
             {
                 continue;
             }
@@ -206,7 +238,7 @@ static void draw_pane_lists(const SharePane* pane, const std::vector<NetShareEnt
     for (size_t i = 0; listed && i < pane->entries.size(); i++)
     {
         const NetShareEntry* entry = &pane->entries[i];
-        if (entry->kind != NetShareKind::file)
+        if (entry->kind != NetShareKind::file || !file_name_matches(entry->name.c_str(), filter->text))
         {
             continue;
         }
@@ -1047,10 +1079,13 @@ static void draw_side_switch(const ShareBrowser* browser, const std::string* oth
 // marks it or unmarks it (Shift + click a range), on a folder it opens it
 // (Ctrl + click marks a folder, as on the desktop).
 static void draw_one_list(const SharePane* pane, const std::vector<NetShareEntry>* roots, float height,
-                          bool mark_first, float block, const Localization* strings, FileManagerWindowPaneAction* action)
+                          bool mark_first, float block, FileManagerFilter* filter, const Localization* strings,
+                          FileManagerWindowPaneAction* action)
 {
     retro_ui_dim_text(pane->path.empty() ? piccolo_text(strings, Str::share_shared_folders) : pane->path.c_str(),
                       nullptr);
+    draw_filter(filter, pane, strings);
+    height -= retro_ui_line_step();
     bool listed = !pane->waiting && pane->status == NetShareStatus::ok;
     bool by_date = share_browser_root_kind(roots, &pane->path) != NetShareKind::games;
     float row = FILE_MANAGER_ROW * block;
@@ -1077,7 +1112,8 @@ static void draw_one_list(const SharePane* pane, const std::vector<NetShareEntry
             {
                 const NetShareEntry* entry = &pane->entries[i];
                 bool folder = share_browser_is_folder(entry->kind);
-                if (folder != (pass == 0) || (!folder && entry->kind != NetShareKind::file))
+                if (folder != (pass == 0) || (!folder && entry->kind != NetShareKind::file) ||
+                    !file_name_matches(entry->name.c_str(), filter->text))
                 {
                     continue;
                 }
@@ -1218,6 +1254,12 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
         {
             keep_open = false;
         }
+        // Ctrl+F: the FILTER of the pane with the focus.
+        if (!modal_open && retro_ui_window_focused() && retro_ui_ctrl_held() &&
+            retro_ui_key_pressed(RetroUiKey::f, false))
+        {
+            (browser->focus_remote ? window->filter_remote : window->filter_local).focus = true;
+        }
         if (one_list)
         {
             // The switch, then the side shown: its device (the other side), its list or how it connects.
@@ -1233,13 +1275,14 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
             if (!remote)
             {
                 retro_ui_push_id("local");
-                draw_one_list(&browser->local, &browser->local_roots, list, mark_local, block, strings, &action->local);
+                draw_one_list(&browser->local, &browser->local_roots, list, mark_local, block, &window->filter_local, strings,
+                              &action->local);
                 retro_ui_pop_id();
             }
             else if (right_shown)
             {
                 retro_ui_push_id("remote");
-                draw_one_list(&browser->remote, &browser->remote_roots, list, mark_remote, block, strings,
+                draw_one_list(&browser->remote, &browser->remote_roots, list, mark_remote, block, &window->filter_remote, strings,
                               &action->remote);
                 retro_ui_pop_id();
             }
@@ -1263,7 +1306,8 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
             layout.width = static_cast<float>(static_cast<int32_t>((retro_ui_width_left() - gap - spacing) * 0.5f));
             // (header: name, combos, path; below: WITH ITS SAVE..., the buttons,
             // MIRROR FOLDER STRUCTURE, the copy line)
-            float lists = retro_ui_height_left() - retro_ui_line_step() * 2.0f - retro_ui_text_line_step() * 2.0f -
+            // (and FILTER under the path)
+            float lists = retro_ui_height_left() - retro_ui_line_step() * 3.0f - retro_ui_text_line_step() * 2.0f -
                           retro_ui_line_step() * 4.0f;
             layout.folders_height = static_cast<float>(static_cast<int32_t>(lists * 0.38f));
             layout.files_height = static_cast<float>(static_cast<int32_t>(lists - layout.folders_height));
@@ -1273,8 +1317,8 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
             retro_ui_push_id("local");
             draw_pane_name(piccolo_text(strings, Str::share_this_piccolo), !browser->focus_remote);
             draw_root_combo(&browser->local, &browser->local_roots, layout.width, strings, &action->local);
-            draw_pane_lists(&browser->local, &browser->local_roots, &layout, mark_local, state->by_keys, strings,
-                            &action->local);
+            draw_pane_lists(&browser->local, &browser->local_roots, &layout, mark_local, state->by_keys,
+                            &window->filter_local, strings, &action->local);
             retro_ui_pop_id();
             retro_ui_end_group();
             // The right pane: its device, then its folders or how it connects.
@@ -1293,7 +1337,7 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
                 draw_root_combo(&browser->remote, &browser->remote_roots, layout.width - half - spacing, strings,
                                 &action->remote);
                 draw_pane_lists(&browser->remote, &browser->remote_roots, &layout, mark_remote, state->by_keys,
-                                strings, &action->remote);
+                                &window->filter_remote, strings, &action->remote);
             }
             else
             {

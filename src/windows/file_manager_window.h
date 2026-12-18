@@ -108,9 +108,22 @@ enum class FileManagerNameMode
 
 constexpr size_t FILE_MANAGER_NAME_SIZE = SHARE_NAME_MAX * 2;   // bytes typed (a name over 255 is refused, not cut)
 
+// A pane's FILTER (Andrés, 2026-12-17: "agrega filter a las dos columnas del
+// file manager"): the rows narrowed to the names with this text in them, any
+// case (".." stays). Emptied when the pane goes to another folder. On the
+// other piccolo it narrows the list that came (one listing has it all).
+struct FileManagerFilter
+{
+    char        text[64] = {};
+    std::string path;            // the folder it was typed in
+    bool        focus = false;   // Ctrl+F: the cursor goes to it on the next draw
+};
+
 struct FileManagerWindow
 {
     bool      open = false;
+    FileManagerFilter filter_local;
+    FileManagerFilter filter_remote;
 
     // The right pane's device when it isn't THIS PICCOLO (browser->right_here):
     // a piccolo on this network, a paired one across the internet, or ENTER A

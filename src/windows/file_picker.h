@@ -192,6 +192,9 @@ void file_picker_open_shader(FilePicker* picker, const char* directory, const ch
 
 // FILTER is on screen: in the window always; on a page, in the files' list (not FOLDER's or the cores').
 bool file_picker_shows_filter(const FilePicker* picker);
+// FILTER's rule (LOAD GAME, FILE MANAGER): `name` has `filter` in it, any
+// case; an empty filter matches everything.
+bool file_name_matches(const char* name, const char* filter);
 
 // Every frame before file_picker_state: the folder listed again when the
 // folder, the core or SHOW ALL FILES changed.

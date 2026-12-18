@@ -468,7 +468,7 @@ static bool listed_file(const FilePicker* picker, const CoreCatalog* catalog, co
 
 // FILTER: `name` has `filter` in it, any case (ASCII letters; other
 // characters as they are). An empty filter matches everything.
-static bool name_matches(const char* name, const char* filter)
+bool file_name_matches(const char* name, const char* filter)
 {
     if (filter[0] == '\0')
     {
@@ -499,7 +499,7 @@ static void apply_filter(FilePicker* picker)
     picker->shown_files.clear();
     for (size_t i = 0; i < picker->folders.size(); i++)
     {
-        if (name_matches(picker->folders[i].c_str(), picker->filter))
+        if (file_name_matches(picker->folders[i].c_str(), picker->filter))
         {
             picker->shown_folders.push_back(static_cast<uint32_t>(i));
         }
@@ -507,7 +507,7 @@ static void apply_filter(FilePicker* picker)
     bool selected_shown = false;
     for (size_t i = 0; i < picker->files.size(); i++)
     {
-        if (name_matches(picker->files[i].c_str(), picker->filter))
+        if (file_name_matches(picker->files[i].c_str(), picker->filter))
         {
             picker->shown_files.push_back(static_cast<uint32_t>(i));
             selected_shown = selected_shown || static_cast<int32_t>(i) == picker->selected_file;

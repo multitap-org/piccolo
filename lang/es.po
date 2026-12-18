@@ -4228,6 +4228,10 @@ msgctxt "share_done_busy"
 msgid "THE OTHER PICCOLO IS BUSY, TRY AGAIN"
 msgstr "EL OTRO PICCOLO ESTÁ OCUPADO, INTÉNTALO DE NUEVO"
 
+msgctxt "fm_filter_help"
+msgid "Shows only the names with this text in them, any case. Ctrl+F puts the cursor here; Escape empties it."
+msgstr "Muestra solo los nombres que contienen este texto, sin importar mayúsculas. Ctrl+F pone el cursor aquí; Escape lo vacía."
+
 msgctxt "share_done_failed"
 msgid "FAILED"
 msgstr "FALLÓ"
