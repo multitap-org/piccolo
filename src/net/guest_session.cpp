@@ -96,6 +96,8 @@ void guest_session_end(GuestSession* session, NetAccess* access)
     session->live = false;
     session->preparing = false;
     session->prepare_sent = false;
+    session->seats_sent = NetGuestSeats{};
+    session->next_seats_ms = 0;
     session->copy_when_ready = false;
     session->link_text[0] = '\0';
     net_guest_link_wipe(&session->link);
@@ -145,6 +147,19 @@ GuestSessionUpdate guest_session_update(GuestSession* session, const NetAccess* 
             return GuestSessionUpdate::link_ready;
         }
         return GuestSessionUpdate::preparing;
+    }
+    // How many are in, for the join page (PLAYERS and SPECTATORS, as the
+    // access counts them): when it changes, and every GUEST_SEATS_REFRESH_MS.
+    if (session->live && guest_seats_state(&session->seats_upload) != GuestCardState::sending)
+    {
+        NetGuestSeats seats = net_access_guest_seats(access);   // the join page's line
+        bool changed = std::memcmp(&seats, &session->seats_sent, sizeof(seats)) != 0;
+        if (changed || now_ms >= session->next_seats_ms)
+        {
+            guest_seats_send(&session->seats_upload, beacon_host, &session->link, &seats);
+            session->seats_sent = seats;
+            session->next_seats_ms = now_ms + GUEST_SEATS_REFRESH_MS;
+        }
     }
     // A live link's picture follows the game (Andrés): taken again and sent
     // every GUEST_CARD_REFRESH_MS, unless the last send is still going.

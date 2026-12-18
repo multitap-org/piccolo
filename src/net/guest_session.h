@@ -50,6 +50,11 @@ struct GuestSession
     GuestCardFrame frame;                        // the frame for the card's picture (a copy, taken when the window
                                                  // opened or a refresh is due; handed to the upload thread when sent)
     GuestCardUpload card;
+    // The seats on the join page: sent when they change and every
+    // GUEST_SEATS_REFRESH_MS (the beacon forgets nothing else about them).
+    GuestSeatsUpload seats_upload;
+    NetGuestSeats    seats_sent = {};
+    uint64_t         next_seats_ms = 0;
     uint64_t next_refresh_ms = 0;                // a live link takes the picture again then (GUEST_CARD_REFRESH_MS)
     // CREATE LINK / REFRESH LINK: the link shows only once it's ready (Andrés): its room
     // on the beacon joined, and the card sent (or given up on), so a link

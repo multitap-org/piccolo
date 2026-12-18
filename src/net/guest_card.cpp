@@ -243,3 +243,63 @@ GuestCardState guest_card_state(GuestCardUpload* upload)
 {
     return static_cast<GuestCardState>(SDL_GetAtomicInt(&upload->state));
 }
+
+// --- The seats --------------------------------------------------------------
+
+static int seats_thread(void* user)
+{
+    GuestSeatsUpload* upload = static_cast<GuestSeatsUpload*>(user);
+    bool sent = false;
+#if defined(PICCOLO_GUEST_CARD)
+    upload->status = 0;
+    bool answered = net_http_post(upload->url.c_str(), "application/octet-stream", upload->body.data(),
+                                  upload->body.size(), &upload->status, upload->error, sizeof(upload->error));
+    sent = answered && upload->status == 204;
+    uint32_t status = answered ? upload->status : 1;
+    if (!sent && status != upload->last_status)
+    {
+        // Each new trouble once (every few seconds otherwise): a 404 is an
+        // older beacon, or the room not there yet.
+        host_log(LogLevel::info, "Guest link: the seats weren't sent (%s)",
+                 answered ? (upload->status == 404 ? "the beacon doesn't take them, or the room isn't there" : "the beacon refused them")
+                          : upload->error);
+    }
+    upload->last_status = sent ? 0 : status;
+#endif
+    SDL_SetAtomicInt(&upload->state, static_cast<int>(sent ? GuestCardState::sent : GuestCardState::failed));
+    return 0;
+}
+
+bool guest_seats_send(GuestSeatsUpload* upload, const char* beacon, const NetGuestLink* link, const NetGuestSeats* seats)
+{
+    guest_seats_finish(upload);
+    upload->error[0] = '\0';
+    if (!net_guest_seats_body(link, seats, &upload->body))
+    {
+        SDL_SetAtomicInt(&upload->state, static_cast<int>(GuestCardState::failed));
+        return false;
+    }
+    upload->url = std::string("https://") + beacon + "/join/" + link->room + "/seats";
+    SDL_SetAtomicInt(&upload->state, static_cast<int>(GuestCardState::sending));
+    upload->thread = SDL_CreateThread(seats_thread, "guest seats", upload);
+    if (upload->thread == nullptr)
+    {
+        SDL_SetAtomicInt(&upload->state, static_cast<int>(GuestCardState::failed));
+        return false;
+    }
+    return true;
+}
+
+GuestCardState guest_seats_state(GuestSeatsUpload* upload)
+{
+    return static_cast<GuestCardState>(SDL_GetAtomicInt(&upload->state));
+}
+
+void guest_seats_finish(GuestSeatsUpload* upload)
+{
+    if (upload->thread != nullptr)
+    {
+        SDL_WaitThread(upload->thread, nullptr);
+        upload->thread = nullptr;
+    }
+}

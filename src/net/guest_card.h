@@ -31,6 +31,7 @@
 #include "net_guest.h"
 
 constexpr uint64_t GUEST_CARD_REFRESH_MS = 60000;
+constexpr uint64_t GUEST_SEATS_REFRESH_MS = 20000;   // the seats again even if unchanged (the room's keepalive pace)
 constexpr uint64_t GUEST_PREPARE_MS = 15000;       // a new link waits this long for its room at most
 constexpr uint32_t GUEST_CARD_TRIES = 8;           // 404 / no answer: tried again, a second apart
 
@@ -96,3 +97,22 @@ bool guest_card_send(GuestCardUpload* upload, const char* beacon, const NetGuest
 GuestCardState guest_card_state(GuestCardUpload* upload);
 // Waits for the thread (at the end of a session, or quitting).
 void guest_card_finish(GuestCardUpload* upload);
+
+// How many are in the session, for the join page (Andrés, 2026-12-18:
+// numbers only, never names): POST https://<beacon>/join/<room>/seats, one
+// try on its own thread (it goes again every few seconds anyway). An older
+// beacon answers 404: said once in the log, then quietly.
+struct GuestSeatsUpload
+{
+    SDL_Thread*   thread = nullptr;
+    SDL_AtomicInt state = {};         // GuestCardState
+    std::string   url;
+    std::vector<uint8_t> body;        // the thread's (filled before it starts)
+    uint32_t      status = 0;
+    char          error[256] = {};
+    uint32_t      last_status = 0;    // the last answer logged (a new one is logged again)
+};
+
+bool guest_seats_send(GuestSeatsUpload* upload, const char* beacon, const NetGuestLink* link, const NetGuestSeats* seats);
+GuestCardState guest_seats_state(GuestSeatsUpload* upload);
+void guest_seats_finish(GuestSeatsUpload* upload);

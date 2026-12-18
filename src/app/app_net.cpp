@@ -162,6 +162,7 @@ void net_shutdown_all(App* app)
     net_share_link_stop(&app->share.link);
     net_stop(app);
     guest_card_finish(&app->guest.session.card);
+    guest_seats_finish(&app->guest.session.seats_upload);
     net_keypair_wipe(&app->net.identity);
     if (app->net.ready)
     {
