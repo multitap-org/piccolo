@@ -4,8 +4,8 @@
 // shows piccolo's settings without drawing the window: the web page
 // (web_shell.h) and a paired device (net_remote.h).
 //
-// Keep in step with settings_window.cpp (what each page draws). FOLDERS, GAME
-// FOLDERS and NETWORK aren't here: they aren't changed from outside.
+// Keep in step with settings_window.cpp (what each page draws). FOLDERS and
+// GAME FOLDERS aren't here: a folder is chosen in piccolo.
 
 #include <cstdint>
 #include <vector>
@@ -28,6 +28,7 @@ struct SettingsLayoutSystem
     bool browser = false;     // the page owns the window, and paces the presents
     bool game_mode = false;   // game_mode_supported
     bool kms_drm = false;     // piccolo_window_kms_drm
+    bool network = false;     // NETWORK too: never for a paired device, which would change who gets in
 };
 
 void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLayoutRow>* rows);

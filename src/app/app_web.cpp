@@ -11,6 +11,9 @@
 #include "app_game.h"
 #include "app_settings.h"
 #include "game_mode.h"
+#include "net_service.h"
+#include "net_window.h"
+#include "piccolo_text.h"
 #include "piccolo_window.h"
 #include "platform.h"
 
@@ -28,6 +31,7 @@ void app_web_start(App* app)
     system.browser = PICCOLO_BROWSER;
     system.game_mode = game_mode_supported();
     system.kms_drm = piccolo_window_kms_drm();
+    system.network = true;
     web_shell_init(&app->web.shell, &system);
     web_shell_attach(&app->web.shell);
 }
@@ -40,6 +44,18 @@ void app_web_update(App* app)
     }
     uint64_t now = SDL_GetTicks();
     settings_rewind_notes(app);
+    // The beacon's word is under the network lock: asked only when the
+    // documents are about to be written again.
+    if (now >= app->web.shell.next_ms)
+    {
+        app->web.beacon = NetBeaconStatus::off;
+        if (app->net.running)
+        {
+            net_service_lock(&app->net_service);
+            app->web.beacon = net_access_internet_status(&app->net_service.access);
+            net_service_unlock(&app->net_service);
+        }
+    }
     WebShellView view;
     view.settings = &app->settings;
     view.strings = &app->strings;
@@ -49,6 +65,8 @@ void app_web_update(App* app)
     view.rewind_note = app->settings_state.rewind_note;
     view.rewind_memory = app->settings_state.rewind_memory;
     view.rewind_can_measure = rewind_measure_possible(app);
+    view.device_id = app->net.fingerprint[0] != '\0' ? app->net.fingerprint : "-";
+    view.beacon_status = piccolo_text(&app->strings, net_window_beacon_text(app->web.beacon));
 
     WebShellAction action;
     web_shell_run(&app->web.shell, &view, &app->settings, &app->settings_state.scope, &action);

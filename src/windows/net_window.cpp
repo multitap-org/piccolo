@@ -185,35 +185,43 @@ static void draw_device_id(const NetWindowState* state, float label_width)
     retro_ui_row_end(&row);
 }
 
+Str net_window_beacon_text(NetBeaconStatus status)
+{
+    switch (status)
+    {
+    case NetBeaconStatus::off:           return Str::net_beacon_off;
+    case NetBeaconStatus::waiting:       return Str::net_beacon_waiting;
+    case NetBeaconStatus::registered:    return Str::net_beacon_registered;
+    case NetBeaconStatus::symmetric_nat: return Str::net_beacon_symmetric;
+    case NetBeaconStatus::unreachable:   return Str::net_beacon_unreachable;
+    }
+    return Str::net_beacon_off;
+}
+
 // STATUS: what the beacon says (net_window_state), with a light. SYMMETRIC
 // NAT, the why of "this network may block connections", is its tooltip.
 static void draw_beacon_status(const NetWindowState* state, float label_width)
 {
     const Localization* strings = state->strings;
-    Str text = Str::net_beacon_off;
+    Str text = net_window_beacon_text(state->beacon);
     uint32_t light = LIGHT_OFF;
     const char* help = nullptr;
     switch (state->beacon)
     {
     case NetBeaconStatus::off:
-        text = Str::net_beacon_off;
         light = LIGHT_OFF;
         break;
     case NetBeaconStatus::waiting:
-        text = Str::net_beacon_waiting;
         light = LIGHT_WAIT;
         break;
     case NetBeaconStatus::registered:
-        text = Str::net_beacon_registered;
         light = LIGHT_GOOD;
         break;
     case NetBeaconStatus::symmetric_nat:
-        text = Str::net_beacon_symmetric;
         light = LIGHT_WAIT;
         help = piccolo_text(strings, Str::net_beacon_symmetric_help);
         break;
     case NetBeaconStatus::unreachable:
-        text = Str::net_beacon_unreachable;
         light = LIGHT_BAD;
         break;
     }

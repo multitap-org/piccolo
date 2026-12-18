@@ -48,6 +48,7 @@
 #include "net_access.h"
 #include "net_caps_ui.h"
 #include "net_share_link.h"
+#include "piccolo_text.h"
 #include "settings.h"
 #include "settings_ui.h"
 #include "speed_summary.h"
@@ -141,6 +142,9 @@ void net_window_off_text(const Localization* strings, bool enabled, uint16_t por
 // Call it every frame.
 RetroUiAnswer net_window_forget_question(const Localization* strings, const char* id, const char* device,
                                          bool asking);
+
+// INTERNET's STATUS line, in words (the window and the web page).
+Str net_window_beacon_text(NetBeaconStatus status);
 
 // The tab's state. `access` nullptr while networking is off; `link`
 // FILE TRANSFER's connection's status, nullptr when it doesn't run; `speed`:

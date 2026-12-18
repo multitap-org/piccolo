@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
@@ -47,6 +48,7 @@ static void page_open(Page* page, const char* core, const char* game)
     settings_view_scope(&page->settings, &page->scope);
     SettingsLayoutSystem system;
     system.browser = true;
+    system.network = true;
     web_shell_init(&page->shell, &system);
     page->view.settings = &page->settings;
     page->view.strings = &page->strings;
@@ -149,7 +151,7 @@ static void test_commands()
     check(says(&page, SCHEMA, PICCOLO_STATISTICS_POSITION), "statistics on: their POSITION shows");
 
     send(&page, WebShellCommand::set, GLOBAL, PICCOLO_PATH_SAVES, "/tmp");
-    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_NET_ENABLED, "true");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_NET_PORT, "3000");
     send(&page, WebShellCommand::set, CORE, PICCOLO_PAUSE_IN_MENU, "true");
     check(!frame(&page).changed, "refused: a folder, a setting not in the schema, a scope that isn't there");
 
@@ -209,8 +211,45 @@ static void test_scopes()
     check(frame(&page).changed && value_of(&page, key).find("\"set_in\":[]") != std::string::npos, "a click on the box clears it");
 }
 
+// NETWORK: nothing in it can be overridden, so it is at GLOBAL during a game too.
+static void test_network()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    page.view.device_id = "AB12";
+    page.view.beacon_status = "READY";
+    web_shell_revision(&page.shell, SCHEMA);
+    frame(&page);
+    check(says(&page, SCHEMA, "\"id\":\"network\"") && says(&page, SCHEMA, PICCOLO_NET_BEACON), "the NETWORK page");
+    check(!says(&page, SCHEMA, PICCOLO_NET_PORT) && !says(&page, SCHEMA, "\"net_internet\""),
+          "the browser: no port, and no switch for the internet");
+    check(says(&page, SCHEMA, "\"key\":\"net_device_id\",\"type\":\"info\"") &&
+              value_of(&page, "net_device_id").find("AB12") != std::string::npos &&
+              value_of(&page, "net_beacon_status").find("READY") != std::string::npos,
+          "DEVICE ID and STATUS");
+    check(value_of(&page, PICCOLO_NET_NAME).find("\"enabled\":true") != std::string::npos, "changed during a game too");
+    send(&page, WebShellCommand::set, CORE, PICCOLO_NET_NAME, "KITCHEN");
+    check(frame(&page).changed && settings_get_layer(&page.settings, SettingLayer::global, PICCOLO_NET_NAME) != nullptr &&
+              settings_get_layer(&page.settings, SettingLayer::core, PICCOLO_NET_NAME) == nullptr,
+          "set at GLOBAL, whatever the SCOPE");
+    send(&page, WebShellCommand::reset_page, CORE, "network", nullptr);
+    check(frame(&page).changed && settings_get_layer(&page.settings, SettingLayer::global, PICCOLO_NET_NAME) == nullptr,
+          "RESET ALL at GLOBAL");
+
+    std::vector<SettingsLayoutRow> remote;
+    SettingsLayoutSystem system;
+    settings_layout(&system, &remote);
+    bool listed = false;
+    for (size_t i = 0; i < remote.size(); i++)
+    {
+        listed = listed || std::strcmp(remote[i].page, "network") == 0;
+    }
+    check(!listed, "a paired device never gets NETWORK");
+}
+
 int main()
 {
+    test_network();
     test_documents();
     test_commands();
     test_scopes();
