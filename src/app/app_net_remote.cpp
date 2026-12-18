@@ -995,10 +995,12 @@ static uint32_t net_peer_console(const App* app, uint32_t peer)
     return 1;
 }
 
-// Whether a gamepad of this machine's own plays on `port`: the host mapped
-// it there (Q2: a console a device streams stays on piccolo's screen only
-// then). The keyboard, the mouse and the touch pad are seated on port 1 by
-// themselves, so they don't count; nor do the network's pads.
+// Whether a gamepad or the keyboard of this machine's own plays on `port`
+// (Q2: a console a device streams stays on piccolo's screen only then). The
+// keyboard counts too, seated on port 1 by itself or not (Andrés, 2026-12-17:
+// "solo funciona cuando tengo un gamepad conectado, con teclado no"); to
+// watch every console, it goes to DISABLED in PORT MANAGER. The mouse and
+// the touch pad don't count, nor do the network's pads.
 static bool local_pad_on_port(const App* app, uint32_t port)
 {
     if (port >= INPUT_PORT_COUNT)
@@ -1015,7 +1017,8 @@ static bool local_pad_on_port(const App* app, uint32_t port)
         }
         uint32_t device_id = app->input.controllers[controller].device_id;
         const InputDevice* device = input_devices_find_const(&app->input.devices, device_id);
-        if (device == nullptr || !device->connected || device->kind != InputDeviceKind::gamepad || device->shares_port1)
+        if (device == nullptr || !device->connected ||
+            (device->kind != InputDeviceKind::gamepad && device->kind != InputDeviceKind::keyboard))
         {
             continue;
         }
