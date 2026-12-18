@@ -37,6 +37,10 @@ struct Page
     SettingsScope scope;
     WebShell      shell;
     WebShellView  view;
+    UiThemePick   theme;
+    std::vector<PiccoloThemeFile> themes;
+    std::vector<std::string>      devices;
+    UiSizeLabels  sizes;
     uint64_t      now = 1000;
 };
 
@@ -49,12 +53,19 @@ static void page_open(Page* page, const char* core, const char* game)
     SettingsLayoutSystem system;
     system.browser = true;
     system.network = true;
+    system.input = true;
     web_shell_init(&page->shell, &system);
     page->view.settings = &page->settings;
     page->view.strings = &page->strings;
     page->view.scope = &page->scope;
     page->view.core_name = core;
     page->view.game_name = game;
+    page->view.theme = &page->theme;
+    page->view.themes = &page->themes;
+    page->view.audio_devices = &page->devices;
+    page->view.ui_size = &page->sizes;
+    const int32_t scales[UI_SIZE_STEPS] = {1, 1, 1, 1, 2, 3, 4, 5};   // the smaller ones are all 1X
+    ui_size_labels_make(scales, "AUTO (%dX)", "%dX", &page->sizes);
 }
 
 static WebShellAction frame(Page* page)
@@ -211,6 +222,146 @@ static void test_scopes()
     check(frame(&page).changed && value_of(&page, key).find("\"set_in\":[]") != std::string::npos, "a click on the box clears it");
 }
 
+// A key's row in the schema document.
+static std::string row_of(const Page* page, const char* key)
+{
+    std::string text = web_shell_document(&page->shell, SCHEMA);
+    size_t at = text.find(std::string("{\"key\":\"") + key + "\"");
+    if (at == std::string::npos)
+    {
+        return "";
+    }
+    size_t end = text.find("{\"key\":", at + 1);
+    return text.substr(at, end == std::string::npos ? std::string::npos : end - at);
+}
+
+static bool has(const std::string& text, const char* part)
+{
+    return text.find(part) != std::string::npos;
+}
+
+// INTERFACE: UI SIZE's sizes, the themes, SAVE THEME. All of it is GLOBAL.
+static void test_interface()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    PiccoloThemeFile mine;
+    mine.name = "MINE";
+    mine.file = "mine-custom.cfg";
+    mine.custom = true;
+    mine.palette = *retro_ui_theme_palette(RetroUiTheme::purple);
+    mine.palette.background = 0xFF123456u;
+    mine.palette.hd_font = false;   // (else its name is listed with "(HD)")
+    page.themes.push_back(mine);
+    web_shell_revision(&page.shell, SCHEMA);
+    frame(&page);
+    check(says(&page, SCHEMA, "\"id\":\"interface\""), "the INTERFACE page");
+    std::string size = row_of(&page, PICCOLO_INTERFACE_SIZE);
+    check(has(size, "\"label\":\"AUTO (3X)\"") && has(size, "\"label\":\"5X\"") &&
+              size.find("\"label\":\"1X\"") == size.rfind("\"label\":\"1X\""),
+          "UI SIZE: each size once, by its scale");
+
+    std::string theme = row_of(&page, "interface:theme");
+    check(has(theme, "\"type\":\"enum\"") && has(theme, "{\"value\":\"custom\",\"label\":\"CUSTOM\"}]") && !has(theme, "MINE"),
+          "THEME: the shipped ones, then CUSTOM");
+    check(has(row_of(&page, "interface:custom_theme"), "\"label\":\"MINE\""), "CUSTOM THEME: the user's own");
+
+    std::string purple = piccolo_ui_theme_id(RetroUiTheme::purple);
+    send(&page, WebShellCommand::set, CORE, "interface:theme", purple.c_str());
+    check(frame(&page).changed && piccolo_settings_ui_theme(&page.settings) == RetroUiTheme::purple &&
+              purple == settings_get_text(&page.settings, PICCOLO_UI_THEME),
+          "THEME sets its colors, and piccolo.cfg's theme");
+    check(has(value_of(&page, "interface:theme"), ("\"value\":\"" + purple + "\"").c_str()), "... and shows it");
+    check(has(value_of(&page, "interface:custom_theme"), "\"enabled\":false"), "CUSTOM THEME is grey while THEME isn't CUSTOM");
+
+    std::string own = piccolo_ui_theme_file_id(&page.themes[0]);
+    send(&page, WebShellCommand::set, GLOBAL, "interface:custom_theme", own.c_str());
+    check(!frame(&page).changed, "CUSTOM THEME refuses while THEME isn't CUSTOM");
+    send(&page, WebShellCommand::set, GLOBAL, "interface:theme", "custom");
+    check(!frame(&page).changed && has(value_of(&page, "interface:theme"), "\"value\":\"custom\"") &&
+              has(value_of(&page, "interface:custom_theme"), "\"text\":\"UNSAVED\",\"enabled\":true"),
+          "THEME at CUSTOM: the colors stay");
+    send(&page, WebShellCommand::set, GLOBAL, "interface:custom_theme", own.c_str());
+    check(frame(&page).changed && page.theme.name == "MINE" &&
+              has(value_of(&page, "interface:custom_theme"), "\"text\":\"MINE\""),
+          "a theme of the user's own");
+    check(has(row_of(&page, "interface:save_theme"), "\"ask\":{\"label\":\"NAME\",\"value\":\"MINE\",\"max_length\":47,\"taken\":[\"MINE\"]"),
+          "SAVE THEME asks for a name, starting on the theme in use");
+    send(&page, WebShellCommand::run, 0, "interface:save_theme", "  night owl ");
+    check(frame(&page).save_theme_name == "NIGHT OWL", "the name in capitals, without spaces around it");
+    send(&page, WebShellCommand::run, 0, "interface:save_theme", "   ");
+    check(frame(&page).save_theme_name.empty(), "no name: nothing is saved");
+
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_SCREEN_EFFECTS, "false");
+    frame(&page);
+    check(has(value_of(&page, PICCOLO_SCREEN_EFFECT_REWIND), "\"enabled\":false"), "effects off: each one is grey");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_SCREEN_EFFECT_REWIND, "true");
+    check(!frame(&page).changed, "... and refused");
+}
+
+// VIDEO's two pages, SOUND and INPUT.
+static void test_other_pages()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    page.devices.push_back("SPEAKERS");
+    page.view.run_ahead_note = "RUN-AHEAD IN USE: 1";
+    page.view.audio_latency_note = "TARGET NOW: 64 MS";
+    web_shell_revision(&page.shell, SCHEMA);
+    frame(&page);
+    check(says(&page, SCHEMA, "\"id\":\"picture\",\"label\":\"PICTURE\",\"group\":\"VIDEO\"") &&
+              says(&page, SCHEMA, PICCOLO_VIDEO_SCALING) && !says(&page, SCHEMA, PICCOLO_VIDEO_CROP_TOP),
+          "PICTURE, without the crop (QUICK MENU > PICTURE has it)");
+    check(!says(&page, SCHEMA, "\"id\":\"display\""), "no DISPLAY in the browser");
+    check(says(&page, SCHEMA, "\"id\":\"sync\"") && !says(&page, SCHEMA, PICCOLO_LATENCY_WAIT_FOR_PRESENT) &&
+              has(value_of(&page, PICCOLO_LATENCY_RUN_AHEAD), "\"note\":\"RUN-AHEAD IN USE: 1\""),
+          "SYNC: RUN-AHEAD and what the core does with it");
+
+    check(has(row_of(&page, PICCOLO_AUDIO_DEVICE), "\"type\":\"enum\"") &&
+              has(row_of(&page, PICCOLO_AUDIO_DEVICE), "{\"value\":\"SPEAKERS\",\"label\":\"SPEAKERS\"}]"),
+          "SOUND: the devices connected now");
+    check(has(value_of(&page, PICCOLO_AUDIO_LATENCY), "\"note\":\"TARGET NOW: 64 MS\""), "AUDIO LATENCY's note");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_AUDIO_DEVICE, "HEADPHONES");
+    check(!frame(&page).changed, "a device that isn't there is refused");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_AUDIO_DEVICE, "SPEAKERS");
+    check(frame(&page).changed, "one that is there is set");
+    page.devices.clear();
+    page.now += WEB_SHELL_INTERVAL_MS;
+    web_shell_revision(&page.shell, VALUES);
+    send(&page, WebShellCommand::set_scope, GLOBAL, nullptr, nullptr);
+    frame(&page);
+    check(has(value_of(&page, PICCOLO_AUDIO_DEVICE), "\"text\":\"SPEAKERS ("), "unplugged: its name, and that it's missing");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_AUDIO_RATE_CONTROL, "false");
+    frame(&page);
+    check(has(value_of(&page, PICCOLO_AUDIO_MAX_DEVIATION), "\"enabled\":false"), "no rate control: MAX DEVIATION is grey");
+
+    check(says(&page, SCHEMA, "\"id\":\"input\",\"label\":\"INPUT\"") && says(&page, SCHEMA, PICCOLO_INPUT_HOLD_TIME) &&
+              !says(&page, SCHEMA, PICCOLO_TOUCH_PAD_SLIDE_GRACE),
+          "INPUT, with what the page's touch pad has");
+    check(!settings_get_bool(&page.settings, PICCOLO_TOUCH_PAD_LOOK_SET), "the theme's pad at first");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_TOUCH_PAD_OPACITY, "20");
+    check(frame(&page).changed && settings_get_bool(&page.settings, PICCOLO_TOUCH_PAD_LOOK_SET),
+          "an opacity changed wins over the theme's");
+    std::printf("the schema: %zu bytes in English\n", std::strlen(web_shell_document(&page.shell, SCHEMA)));
+}
+
+// The sidebar closed: nothing is written, and what was sent still runs.
+static void test_closed()
+{
+    Page page;
+    page_open(&page, "", "");
+    web_shell_revision(&page.shell, SCHEMA);
+    frame(&page);
+    page.now += WEB_SHELL_ASKED_MS + WEB_SHELL_INTERVAL_MS;
+    check(!web_shell_busy(&page.shell, page.now), "not asked any more: nothing to do");
+    send(&page, WebShellCommand::set, GLOBAL, PICCOLO_PAUSE_IN_MENU, "false");
+    check(web_shell_busy(&page.shell, page.now) && frame(&page).changed, "a command runs anyway");
+    check(has(value_of(&page, PICCOLO_PAUSE_IN_MENU), "\"value\":\"true\""), "... but nothing is written");
+    web_shell_revision(&page.shell, VALUES);
+    frame(&page);
+    check(has(value_of(&page, PICCOLO_PAUSE_IN_MENU), "\"value\":\"false\""), "asked again: written again");
+}
+
 // NETWORK: nothing in it can be overridden, so it is at GLOBAL during a game too.
 static void test_network()
 {
@@ -250,6 +401,9 @@ static void test_network()
 int main()
 {
     test_network();
+    test_interface();
+    test_other_pages();
+    test_closed();
     test_documents();
     test_commands();
     test_scopes();

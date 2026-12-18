@@ -287,6 +287,7 @@ set(PICCOLO_SOURCES
     src/settings/piccolo_settings.cpp
     src/settings/settings_layout.cpp
     src/settings/ui_size_labels.cpp
+    src/settings/ui_themes.cpp
     src/settings/recent_games.cpp
     src/settings/rewind_setup.cpp
     src/settings/shader_params.cpp
@@ -637,7 +638,8 @@ if(MULTITAP_BUILD_TESTS)
     # SETTINGS in the browser's page (web_shell.h): the documents, their revisions, and the page's commands.
     piccolo_add_test(web_shell
                      SOURCES tests/web_shell_test.cpp src/ui/web_shell.cpp src/settings/settings_layout.cpp
-                             src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                             src/settings/piccolo_settings.cpp src/settings/ui_size_labels.cpp src/settings/ui_themes.cpp
+                             src/platform/platform.cpp
                      LIBS piccolo_logic frontend_common_core retroui host_common SDL3::SDL3
                      PASS "web shell: all checks passed")
 

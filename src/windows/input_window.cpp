@@ -1386,11 +1386,7 @@ InputWindowRequest input_window_apply(InputWindow* window, BindCapture* capture,
     bool look_edited = false;
     for (uint32_t e = 0; e < edit.count; e++)
     {
-        const char* key = edit.entries[e].key;
-        look_edited = look_edited || std::strcmp(key, PICCOLO_TOUCH_PAD_OPACITY) == 0 ||
-                      std::strcmp(key, PICCOLO_TOUCH_PAD_BORDER_OPACITY) == 0 ||
-                      std::strcmp(key, PICCOLO_TOUCH_PAD_LABEL_OPACITY) == 0 ||
-                      std::strcmp(key, PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY) == 0;
+        look_edited = look_edited || piccolo_settings_touch_pad_look_key(edit.entries[e].key);
     }
     settings_ui_apply_edit(settings, &edit);   // piccolo saves the settings when the window closes
     if (look_edited)

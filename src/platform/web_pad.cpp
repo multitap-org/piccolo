@@ -7,11 +7,6 @@ void web_pad_attach(InputSystem* input)
     (void)input;
 }
 
-bool web_pad_active()
-{
-    return false;
-}
-
 bool web_pad_take_quick_menu()
 {
     return false;

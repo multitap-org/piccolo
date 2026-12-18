@@ -202,6 +202,42 @@ void settings_rewind_notes(App* app)
     }
 }
 
+// The latency in use, below AUDIO LATENCY (SETTINGS > SOUND, the window and the
+// web page). Text with numbers: the translated part, then the numbers.
+void settings_audio_latency_note(const App* app, char* text, size_t size)
+{
+    const AudioOutput* audio = &app->session.audio;
+    if (audio->stream == nullptr)
+    {
+        std::snprintf(text, size, "%s", piccolo_text(&app->strings, Str::audio_latency_no_game));
+        return;
+    }
+    std::snprintf(text, size, "%s: %.0f MS%s, %s: %u MS", piccolo_text(&app->strings, Str::audio_latency_now),
+                  audio->rate.target_ms, audio->rate.automatic ? " (AUTO)" : "",
+                  piccolo_text(&app->strings, Str::audio_latency_minimum), audio->rate.floor_ms);
+}
+
+// What the running core does with RUN-AHEAD, below it (SETTINGS > SYNC, the
+// window and the web page).
+void settings_run_ahead_note(const App* app, char* text, size_t size)
+{
+    const LibretroHost* host = app->session.host;
+    if (!game_running(app))
+    {
+        std::snprintf(text, size, "%s", piccolo_text(&app->strings, Str::run_ahead_no_game));
+    }
+    else if (host->core_run_ahead_max == 0)
+    {
+        std::snprintf(text, size, "%s", piccolo_text(&app->strings, Str::run_ahead_none));
+    }
+    else
+    {
+        std::snprintf(text, size, "%s: %u (%s %u)", piccolo_text(&app->strings, Str::run_ahead_in_use),
+                      libretro_host_run_ahead_applied(host), piccolo_text(&app->strings, Str::run_ahead_most),
+                      host->core_run_ahead_max);
+    }
+}
+
 // SETTINGS' state: its notes as text, IMAGE SETTINGS' picture, and the
 // NETWORK tab (read under the network lock).
 void settings_view(App* app, UiView* view, const AppUiFrame* frame)
@@ -242,22 +278,8 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
                                                          : Str::present_wait_gpu);
     notes.audio_devices = app->audio_device_pointers.data();
     notes.audio_device_count = static_cast<uint32_t>(app->audio_device_pointers.size());
-    char* audio_latency = view->settings_text.audio_latency;
-    size_t audio_latency_max = sizeof(view->settings_text.audio_latency);
-    const AudioOutput* audio = &app->session.audio;
-    if (audio->stream == nullptr)
-    {
-        std::snprintf(audio_latency, audio_latency_max, "%s",
-                      piccolo_text(&app->strings, Str::audio_latency_no_game));
-    }
-    else
-    {
-        std::snprintf(audio_latency, audio_latency_max, "%s: %.0f MS%s, %s: %u MS",
-                      piccolo_text(&app->strings, Str::audio_latency_now), audio->rate.target_ms,
-                      audio->rate.automatic ? " (AUTO)" : "", piccolo_text(&app->strings, Str::audio_latency_minimum),
-                      audio->rate.floor_ms);
-    }
-    notes.audio_latency = audio_latency;
+    settings_audio_latency_note(app, view->settings_text.audio_latency, sizeof(view->settings_text.audio_latency));
+    notes.audio_latency = view->settings_text.audio_latency;
     settings_rewind_notes(app);
     notes.rewind_note = app->settings_state.rewind_note;
     notes.rewind_memory = app->settings_state.rewind_memory;
@@ -309,25 +331,8 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
                       auto_frame_delay_seconds_to_lock(auto_delay));
     }
     notes.frame_delay = frame_delay_text;
-    // RUN-AHEAD: what the running core does with it.
-    char* run_ahead_text = view->settings_text.run_ahead;
-    size_t run_ahead_max = sizeof(view->settings_text.run_ahead);
-    const LibretroHost* run_ahead_host = app->session.host;
-    if (!game_running(app))
-    {
-        std::snprintf(run_ahead_text, run_ahead_max, "%s", piccolo_text(&app->strings, Str::run_ahead_no_game));
-    }
-    else if (run_ahead_host->core_run_ahead_max == 0)
-    {
-        std::snprintf(run_ahead_text, run_ahead_max, "%s", piccolo_text(&app->strings, Str::run_ahead_none));
-    }
-    else
-    {
-        std::snprintf(run_ahead_text, run_ahead_max, "%s: %u (%s %u)",
-                      piccolo_text(&app->strings, Str::run_ahead_in_use), libretro_host_run_ahead_applied(run_ahead_host),
-                      piccolo_text(&app->strings, Str::run_ahead_most), run_ahead_host->core_run_ahead_max);
-    }
-    notes.run_ahead = run_ahead_text;
+    settings_run_ahead_note(app, view->settings_text.run_ahead, sizeof(view->settings_text.run_ahead));
+    notes.run_ahead = view->settings_text.run_ahead;
     notes.frame_delay_found = game_running(app) && auto_delay->locked;
     // The NETWORK tab reads the NetAccess: the network thread waits
     // meanwhile. The paired devices are copied (it's drawn without the lock).
@@ -367,6 +372,29 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     view->settings.display_listed = display_page_listed(app->window.panel_differs);
     image_settings_place(app, &view->settings.image);
     view->settings.image.quick_menu = app->settings_state.settings_window.image_in_quick_menu;
+}
+
+// SAVE THEME: into themes/ in piccolo's folder, then listed in CUSTOM THEME
+// and piccolo's theme from now on.
+void settings_save_theme(App* app, const char* name)
+{
+    if (app->paths.root.empty() ||
+        !piccolo_themes_save(&app->settings, name, (app->paths.root + "/themes").c_str(), &app->files.themes))
+    {
+        set_status(app, piccolo_text(&app->strings, Str::ui_theme_save_failed));
+        return;
+    }
+    app->settings_state.settings_window.theme.name = name;
+    app->settings_state.settings_window.theme.custom = true;
+    for (size_t i = 0; i < app->files.themes.size(); i++)
+    {
+        if (app->files.themes[i].custom && app->files.themes[i].name == name)
+        {
+            settings_set(&app->settings, SettingLayer::global, PICCOLO_UI_THEME,
+                         piccolo_ui_theme_file_id(&app->files.themes[i]).c_str());
+        }
+    }
+    save_settings(app);
 }
 
 // What was done in SETTINGS (its NETWORK tab under the network lock: it
@@ -426,30 +454,9 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     {
         rewind_measure_start(app);
     }
-    // SAVE THEME: into themes/ in piccolo's folder, then listed in THEME.
     if (action->save_theme)
     {
-        std::string name = action->save_theme_name;
-        if (app->paths.root.empty() ||
-            !piccolo_themes_save(&app->settings, name.c_str(), (app->paths.root + "/themes").c_str(), &app->files.themes))
-        {
-            set_status(app, piccolo_text(&app->strings, Str::ui_theme_save_failed));
-        }
-        else
-        {
-            app->settings_state.settings_window.theme_choice = name;   // CUSTOM THEME shows the saved theme
-            app->settings_state.settings_window.theme_custom = true;
-            for (size_t i = 0; i < app->files.themes.size(); i++)
-            {
-                if (app->files.themes[i].custom && app->files.themes[i].name == name)
-                {
-                    // The saved theme is piccolo's theme from now on.
-                    settings_set(&app->settings, SettingLayer::global, PICCOLO_UI_THEME,
-                                 piccolo_ui_theme_file_id(&app->files.themes[i]).c_str());
-                }
-            }
-            save_settings(app);
-        }
+        settings_save_theme(app, action->save_theme_name.c_str());
     }
 
     // Closed (by its button or Esc): apply the folders and save.
@@ -499,8 +506,8 @@ void open_cores_window(App* app)
 void app_next_theme(App* app)
 {
     RetroUiTheme theme = piccolo_settings_next_ui_theme(&app->settings);
-    app->settings_state.settings_window.theme_choice = piccolo_ui_theme_id(theme);
-    app->settings_state.settings_window.theme_custom = false;
+    app->settings_state.settings_window.theme.name = piccolo_ui_theme_id(theme);
+    app->settings_state.settings_window.theme.custom = false;
     save_settings(app);
     char text[96] = {};
     std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::theme_next_status),

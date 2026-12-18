@@ -165,6 +165,27 @@ static void add_network(LayoutPlace* place, const SettingsLayoutSystem* system)
     add_row(place, PICCOLO_NET_BEACON);
 }
 
+// INPUT's GENERAL and OVERLAY tabs as one page; its devices and bindings stay
+// in the window. The touch gamepad is the page's own (web_pad.h): piccolo's
+// SHOW, SLIDE GRACE, STYLE and EDIT LAYOUT aren't for it.
+static void add_input(LayoutPlace* place)
+{
+    begin_page(place, "input", Str::input_title, SETTING_NO_TEXT);
+    add_row(place, PICCOLO_INPUT_SHARE_PORT1);
+    add_row(place, PICCOLO_INPUT_PORTS);
+    add_row(place, PICCOLO_INPUT_OSK);
+    begin_section(place, "touch_pad", Str::input_section_touch_pad);
+    add_row(place, PICCOLO_TOUCH_PAD_OPACITY);
+    add_row(place, PICCOLO_TOUCH_PAD_BORDER_OPACITY);
+    add_row(place, PICCOLO_TOUCH_PAD_LABEL_OPACITY);
+    add_row(place, PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY);
+    add_row(place, PICCOLO_TOUCH_PAD_VIBRATE);
+    begin_section(place, "timers", Str::input_section_timers);
+    add_row(place, PICCOLO_INPUT_HOLD_TIME);
+    add_row(place, PICCOLO_INPUT_PRESS_TIME);
+    add_row(place, PICCOLO_INPUT_CLOSE_TIME);
+}
+
 void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLayoutRow>* rows)
 {
     rows->clear();
@@ -174,10 +195,33 @@ void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLay
     add_interface(&place, system);
     add_video(&place, system);
     add_sound(&place);
+    if (system->input)
+    {
+        add_input(&place);
+    }
     if (system->network)
     {
         add_network(&place, system);
     }
+}
+
+bool settings_layout_usable(const Settings* settings, SettingLayer layer, const char* key)
+{
+    const char* needs = nullptr;   // the switch it works under
+    if (std::strcmp(key, PICCOLO_AUDIO_MAX_DEVIATION) == 0)
+    {
+        needs = PICCOLO_AUDIO_RATE_CONTROL;
+    }
+    else if (std::strcmp(key, PICCOLO_SCREEN_EFFECT_REWIND) == 0 || std::strcmp(key, PICCOLO_SCREEN_EFFECT_SCREENSHOT) == 0)
+    {
+        needs = PICCOLO_SCREEN_EFFECTS;
+    }
+    if (needs == nullptr)
+    {
+        return true;
+    }
+    const char* value = settings_get_at(settings, layer, needs, nullptr);
+    return value != nullptr && std::strcmp(value, "true") == 0;
 }
 
 bool settings_layout_shown(const Settings* settings, const char* key)

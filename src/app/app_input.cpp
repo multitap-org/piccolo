@@ -30,11 +30,11 @@
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_window.h"
+#include "platform.h"
 #include "settings_ui.h"
 #include "settings.h"
 #include "text_input.h"
 #include "ui_mode.h"
-#include "web_pad.h"
 
 #include "app_continue.h"
 #include "app_debug.h"
@@ -1333,8 +1333,8 @@ void app_update_input(App* app)
     // The touch gamepad: a controller while SHOW allows it; what its parts
     // hold (played in onscreen_pad_update) goes to the router while a game plays.
     OnscreenPadShow show = static_cast<OnscreenPadShow>(piccolo_settings_touch_pad(&app->settings));
-    // The browser's page pad (web_pad.h) takes its place while it shows.
-    bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !web_pad_active();
+    // Never in the browser: the page has its own (web_pad.h), with a button of its own to show it.
+    bool onscreen_on = onscreen_pad_enabled(&app->input_state.onscreen_pad, show) && !PICCOLO_BROWSER;
     // A finger or the mouse held on a HUD card with an action holds it as its
     // button would (hud_action.h), in GAME; the card takes that finger before the pad.
     app->input_state.hud_finger = 0;

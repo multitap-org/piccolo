@@ -507,6 +507,10 @@ bool piccolo_settings_save(Settings* settings, const char* path);
 uint32_t piccolo_settings_ui_color_count();
 const char* piccolo_settings_ui_color_key(uint32_t index);
 
+// One of the touch gamepad's four opacities: who changes it also sets
+// touch_pad_look_set, so it wins over the theme's.
+bool piccolo_settings_touch_pad_look_key(const char* key);
+
 // The Input settings (SETTINGS > INPUT) as the input layer's.
 void piccolo_settings_input(const Settings* settings, InputSettings* input);
 

@@ -22,6 +22,8 @@
 #include "settings.h"
 #include "settings_layout.h"
 #include "settings_view.h"
+#include "ui_size_labels.h"
+#include "ui_themes.h"
 #include "web_commands.h"
 #include "web_document.h"
 
@@ -47,6 +49,9 @@ enum class WebShellCommand : int32_t
 // How often the documents are written again while no setting changed (the
 // notes follow the game).
 constexpr uint64_t WEB_SHELL_INTERVAL_MS = 250;
+// The page asks while its sidebar shows them. This long after the last time,
+// nothing is written any more.
+constexpr uint64_t WEB_SHELL_ASKED_MS = 1000;
 
 struct WebShell
 {
@@ -56,7 +61,8 @@ struct WebShell
     bool              overflowed[WEB_SHELL_DOCUMENTS] = {};  // logged already
     WebCommandQueue   commands;
     std::vector<SettingsLayoutRow> rows;   // the pages the web page has so far
-    bool              asked = false;       // the page reads them: nothing is written before
+    bool              asked = false;       // the page read a revision since the last frame
+    uint64_t          asked_until_ms = 0;  // written until then: nothing is before the page asks
     bool              answer = false;      // a command ran: the values' revision goes up, changed or not
     uint32_t          settings_revision = 0;   // Settings::revision when last written
     uint64_t          next_ms = 0;
@@ -73,6 +79,12 @@ struct WebShellView
     const char*          rewind_note = "";     // beside REWIND and MEMORY, as in the window
     const char*          rewind_memory = "";
     bool                 rewind_can_measure = false;   // MEASURE AGAIN is there
+    const char*          run_ahead_note = "";          // below RUN-AHEAD and AUDIO LATENCY
+    const char*          audio_latency_note = "";
+    const UiSizeLabels*  ui_size = nullptr;            // UI SIZE's choices by the scale each gives now
+    const std::vector<std::string>*      audio_devices = nullptr;   // the ones connected now
+    const std::vector<PiccoloThemeFile>* themes = nullptr;          // themes/*.cfg
+    UiThemePick*         theme = nullptr;              // the window's too: a theme picked here is kept there
     const char*          device_id = "";       // NETWORK's two lines that are only read, as in the window
     const char*          beacon_status = "";
 };
@@ -82,6 +94,7 @@ struct WebShellAction
 {
     bool changed = false;                // a setting did
     bool rewind_measure_again = false;
+    std::string save_theme_name;         // SAVE THEME with this name ("": not asked)
 };
 
 // `system`: which rows there are. Allocates the documents.
@@ -91,6 +104,8 @@ void web_shell_init(WebShell* shell, const SettingsLayoutSystem* system);
 void web_shell_run(WebShell* shell, const WebShellView* view, Settings* settings, SettingsScope* scope,
                    WebShellAction* action);
 void web_shell_write(WebShell* shell, const WebShellView* view, uint64_t now_ms);
+// Is there anything for them to do this frame?
+bool web_shell_busy(const WebShell* shell, uint64_t now_ms);
 
 // The page's side. The revision: 0 until the document exists.
 int32_t web_shell_revision(WebShell* shell, int32_t document);

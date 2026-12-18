@@ -1292,6 +1292,13 @@ uint32_t piccolo_settings_ports(const Settings* settings, uint32_t core_ports)
     return ports;
 }
 
+bool piccolo_settings_touch_pad_look_key(const char* key)
+{
+    return std::strcmp(key, PICCOLO_TOUCH_PAD_OPACITY) == 0 || std::strcmp(key, PICCOLO_TOUCH_PAD_BORDER_OPACITY) == 0 ||
+           std::strcmp(key, PICCOLO_TOUCH_PAD_LABEL_OPACITY) == 0 ||
+           std::strcmp(key, PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY) == 0;
+}
+
 uint32_t piccolo_settings_touch_pad(const Settings* settings)
 {
     uint32_t value = settings_get_enum(settings, PICCOLO_TOUCH_PAD);   // TOUCH_PAD_VALUES: auto, on, off

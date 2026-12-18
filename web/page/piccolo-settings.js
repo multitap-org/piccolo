@@ -215,6 +215,21 @@ function piccolo_settings_control(row) {
   return piccolo_settings_field(row);
 }
 
+// The text an action asks for first (SAVE THEME's name), or null: not now. A
+// name already taken replaces what has it, so that is asked too.
+function piccolo_settings_ask(ask) {
+  const answer = window.prompt(ask.label, ask.value);
+  if (answer === null || answer.trim() === '') {
+    return null;
+  }
+  const text = answer.trim().slice(0, ask.max_length);
+  const same = ask.taken.find(function (name) { return name.toUpperCase() === text.toUpperCase(); });
+  if (same !== undefined && !window.confirm(same + '\n' + ask.taken_text)) {
+    return null;
+  }
+  return text;
+}
+
 // An action: a button, with piccolo's own question first when it has one.
 function piccolo_settings_draw_action(row) {
   const item = piccolo_settings_element('li', 'block');
@@ -222,7 +237,11 @@ function piccolo_settings_draw_action(row) {
     if (row.confirm !== undefined && !window.confirm(row.confirm)) {
       return;
     }
-    piccolo_settings_send('run', 0, row.key, '');
+    const text = row.ask !== undefined ? piccolo_settings_ask(row.ask) : '';
+    if (text === null) {
+      return;
+    }
+    piccolo_settings_send('run', 0, row.key, text);
     if (row.native === true) {   // it opens in the picture
       piccolo_files_set_open(false);
       document.getElementById('canvas').focus();

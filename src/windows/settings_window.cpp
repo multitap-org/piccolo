@@ -16,6 +16,7 @@
 #include "platform.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "settings_layout.h"
 #include "settings_ui.h"
 #include "settings_view.h"
 #include "ui_toolkit.h"
@@ -84,7 +85,6 @@ void settings_window_state(SettingsWindowState* state, SettingLayer* scope_now, 
     state->latency_preset = piccolo_settings_latency_preset(settings, scope);
     state->frame_delay_usable = true_at_scope(settings, scope, PICCOLO_LATENCY_WAIT_FOR_PRESENT);
     state->frame_delay_auto = true_at_scope(settings, scope, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
-    state->rate_control = true_at_scope(settings, scope, PICCOLO_AUDIO_RATE_CONTROL);
     state->themes = themes;
     bool has_core = core_name[0] != '\0';
     image_window_state(&state->image, settings, strings, scope, has_core, has_core && game_name[0] != '\0');
@@ -434,62 +434,13 @@ static void draw_sound(const SettingsUiContext* ui, const SettingsWindowState* s
     }
     settings_ui_row(ui, PICCOLO_AUDIO_RATE_CONTROL, nullptr);
     // The limit only matters with rate control on: greyed out without it, the stored value kept.
-    retro_ui_begin_disabled(!state->rate_control);
+    retro_ui_begin_disabled(!settings_layout_usable(ui->settings, ui->scope, PICCOLO_AUDIO_MAX_DEVIATION));
     settings_ui_row(ui, PICCOLO_AUDIO_MAX_DEVIATION, nullptr);
     retro_ui_end_disabled();
     settings_ui_row(ui, PICCOLO_AUDIO_QUALITY, nullptr);
 }
 
 // --- Drawing: the themes ----------------------------------------------------
-
-// One entry of THEME's or CUSTOM THEME's list.
-struct ThemeChoice
-{
-    std::string           label;     // its name (what theme_choice keeps)
-    std::string           shown;     // ... as listed: "(HD)" after an HD theme's (theme_shown_name)
-    std::string           id;        // ui_theme's value (never changes with the name shown)
-    const RetroUiPalette* palette = nullptr;
-};
-
-// An HD theme (its palette has the HD font) says so in every list of themes
-// (Andrés, 2026-12-15): "DOLPHIN WHITE (HD)".
-static std::string theme_shown_name(const std::string& name, const RetroUiPalette* palette, const Localization* strings)
-{
-    if (palette == nullptr || !palette->hd_font)
-    {
-        return name;
-    }
-    return name + " " + piccolo_text(strings, Str::ui_theme_hd_suffix);
-}
-
-static bool theme_choice_before(const ThemeChoice& a, const ThemeChoice& b)
-{
-    return a.label < b.label;
-}
-
-// The theme in `choices` the colors match: `preferred` (the one last picked
-// or saved) when it does, since two themes may have the same colors, else
-// the first. -1 if none.
-static int32_t matching_theme(const Settings* settings, const std::vector<ThemeChoice>& choices, const std::string& preferred)
-{
-    int32_t found = -1;
-    for (size_t i = 0; i < choices.size(); i++)
-    {
-        if (!piccolo_settings_ui_palette_is(settings, choices[i].palette))
-        {
-            continue;
-        }
-        if (choices[i].label == preferred)
-        {
-            return static_cast<int32_t>(i);
-        }
-        if (found < 0)
-        {
-            found = static_cast<int32_t>(i);
-        }
-    }
-    return found;
-}
 
 // A theme row: its label lined up with the setting rows, its list after it.
 static RetroUiRow theme_row(const SettingsUiContext* ui, const char* id, Str label, Str help)
@@ -510,54 +461,14 @@ static void theme_swatches(const RetroUiPalette* palette)
     retro_ui_next_choice_swatches(colors, RETRO_UI_SWATCHES);
 }
 
-// THEME and CUSTOM THEME: they set every interface color. Not settings
-// themselves: they show the theme the colors match.
-//   THEME          the built-in themes and the ones that ship in themes/,
-//                  sorted by name, then CUSTOM: CUSTOM when picked, or when
-//                  the colors match none of them.
-//   CUSTOM THEME   the user's own (themes/*-custom.cfg, SAVE THEME), only
-//                  while THEME is CUSTOM: the one the colors match, or
-//                  UNSAVED.
-// The interface is global only.
+// THEME and CUSTOM THEME (ui_themes.h). The interface is global only.
 static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* ui,
                               const std::vector<PiccoloThemeFile>* files, SettingsWindowAction* action)
 {
     const Localization* strings = ui->strings;
-    std::vector<ThemeChoice> shipped;
-    std::vector<ThemeChoice> custom;
-    for (uint32_t i = 0; i < static_cast<uint32_t>(RetroUiTheme::count); i++)
-    {
-        ThemeChoice choice = {};
-        choice.label = piccolo_text(strings, piccolo_settings_ui_theme_name(static_cast<RetroUiTheme>(i)));
-        choice.id = piccolo_ui_theme_id(static_cast<RetroUiTheme>(i));
-        choice.palette = retro_ui_theme_palette(static_cast<RetroUiTheme>(i));
-        choice.shown = theme_shown_name(choice.label, choice.palette, strings);
-        shipped.push_back(choice);
-    }
-    for (size_t i = 0; files != nullptr && i < files->size(); i++)
-    {
-        ThemeChoice choice = {};
-        choice.label = (*files)[i].name;
-        choice.id = piccolo_ui_theme_file_id(&(*files)[i]);
-        choice.palette = &(*files)[i].palette;
-        choice.shown = theme_shown_name(choice.label, choice.palette, strings);
-        if ((*files)[i].custom)
-        {
-            custom.push_back(choice);
-        }
-        else
-        {
-            shipped.push_back(choice);
-        }
-    }
-    std::stable_sort(shipped.begin(), shipped.end(), theme_choice_before);
-    std::stable_sort(custom.begin(), custom.end(), theme_choice_before);
-
-    int32_t shipped_current = matching_theme(ui->settings, shipped, window->theme_choice);
-    int32_t custom_current = matching_theme(ui->settings, custom, window->theme_choice);
-    bool on_custom = window->theme_custom || shipped_current < 0;
+    UiThemeLists lists;
+    ui_themes_list(ui->settings, strings, files, &window->theme, &lists);
     const char* custom_label = piccolo_text(strings, Str::preset_custom);
-
     bool global = ui->scope == SettingLayer::global;
     retro_ui_push_id("ui_theme");
     retro_ui_begin_disabled(!global);
@@ -565,25 +476,24 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
     // A theme picked again applies its colors again (they may have been changed since).
     RetroUiRow row = theme_row(ui, "theme", Str::ui_theme, Str::ui_theme_help);
     retro_ui_row_begin(&row);
-    const char* theme_label = on_custom ? custom_label : shipped[static_cast<size_t>(shipped_current)].shown.c_str();
-    if (retro_ui_begin_choice("theme", theme_label))
+    if (retro_ui_begin_choice("theme", lists.theme_shown))
     {
-        for (size_t i = 0; i < shipped.size(); i++)
+        for (size_t i = 0; i < lists.shipped.size(); i++)
         {
-            theme_swatches(shipped[i].palette);
-            if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), shipped[i].shown.c_str(),
-                                            !on_custom && static_cast<int32_t>(i) == shipped_current))
+            theme_swatches(lists.shipped[i].palette);
+            if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), lists.shipped[i].shown.c_str(),
+                                            !lists.on_custom && static_cast<int32_t>(i) == lists.shipped_current))
             {
                 action->set_palette = true;
-                action->palette = *shipped[i].palette;
-                action->theme_id = shipped[i].id;
-                window->theme_choice = shipped[i].label;
-                window->theme_custom = false;
+                action->palette = *lists.shipped[i].palette;
+                action->theme_id = lists.shipped[i].id;
+                window->theme.name = lists.shipped[i].name;
+                window->theme.custom = false;
             }
         }
-        if (retro_ui_choice_item_repick(static_cast<uint32_t>(shipped.size()), custom_label, on_custom))
+        if (retro_ui_choice_item_repick(static_cast<uint32_t>(lists.shipped.size()), custom_label, lists.on_custom))
         {
-            window->theme_custom = true;   // the colors stay; CUSTOM THEME picks one
+            window->theme.custom = true;   // the colors stay; CUSTOM THEME picks one
         }
         retro_ui_end_choice();
     }
@@ -591,27 +501,20 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
 
     row = theme_row(ui, "custom_theme", Str::ui_custom_theme, Str::ui_custom_theme_help);
     retro_ui_row_begin(&row);
-    const char* custom_theme_label = "-";
-    if (on_custom)
+    retro_ui_begin_disabled(!lists.on_custom || lists.custom.empty());
+    if (retro_ui_begin_choice("custom_theme", lists.custom_shown))
     {
-        custom_theme_label = custom_current >= 0 ? custom[static_cast<size_t>(custom_current)].shown.c_str()
-                             : custom.empty()    ? piccolo_text(strings, Str::ui_custom_theme_none)
-                                                 : piccolo_text(strings, Str::ui_custom_theme_unsaved);
-    }
-    retro_ui_begin_disabled(!on_custom || custom.empty());
-    if (retro_ui_begin_choice("custom_theme", custom_theme_label))
-    {
-        for (size_t i = 0; i < custom.size(); i++)
+        for (size_t i = 0; i < lists.custom.size(); i++)
         {
-            theme_swatches(custom[i].palette);
-            if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), custom[i].shown.c_str(),
-                                            static_cast<int32_t>(i) == custom_current))
+            theme_swatches(lists.custom[i].palette);
+            if (retro_ui_choice_item_repick(static_cast<uint32_t>(i), lists.custom[i].shown.c_str(),
+                                            static_cast<int32_t>(i) == lists.custom_current))
             {
                 action->set_palette = true;
-                action->palette = *custom[i].palette;
-                action->theme_id = custom[i].id;
-                window->theme_choice = custom[i].label;
-                window->theme_custom = true;
+                action->palette = *lists.custom[i].palette;
+                action->theme_id = lists.custom[i].id;
+                window->theme.name = lists.custom[i].name;
+                window->theme.custom = true;
             }
         }
         retro_ui_end_choice();
@@ -669,9 +572,9 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
         window->save_theme_name[0] = '\0';
         // Start on the custom theme in use, else NEW.
         window->save_theme_target.clear();
-        for (size_t i = 0; window->theme_custom && i < custom.size(); i++)
+        for (size_t i = 0; window->theme.custom && i < custom.size(); i++)
         {
-            if (custom[i] == window->theme_choice)
+            if (custom[i] == window->theme.name)
             {
                 window->save_theme_target = custom[i];
             }
@@ -861,7 +764,7 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     {
         settings_ui_row(ui, PICCOLO_SCREEN_EFFECTS, nullptr);
         // Each effect, under the switch for all of them (greyed out while it's off).
-        retro_ui_begin_disabled(!settings_get_bool(ui->settings, PICCOLO_SCREEN_EFFECTS));
+        retro_ui_begin_disabled(!settings_layout_usable(ui->settings, ui->scope, PICCOLO_SCREEN_EFFECT_REWIND));
         settings_ui_row(ui, PICCOLO_SCREEN_EFFECT_REWIND, nullptr);
         settings_ui_row(ui, PICCOLO_SCREEN_EFFECT_SCREENSHOT, nullptr);
         retro_ui_end_disabled();
@@ -1085,14 +988,9 @@ bool settings_window_apply(const SettingsWindowAction* action, Settings* setting
         changed = piccolo_settings_apply_latency_preset(settings, action->latency_scope, action->latency_preset) ||
                   changed;
     }
-    // A theme picked again applies its colors again (they may have been changed since).
     if (action->set_palette)
     {
-        changed = piccolo_settings_apply_ui_palette(settings, &action->palette) || changed;
-        if (!action->theme_id.empty())
-        {
-            changed = settings_set(settings, SettingLayer::global, PICCOLO_UI_THEME, action->theme_id.c_str()) || changed;
-        }
+        changed = ui_themes_apply(settings, &action->palette, action->theme_id.c_str()) || changed;
     }
     return changed;
 }

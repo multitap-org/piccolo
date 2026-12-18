@@ -72,11 +72,6 @@ void web_pad_attach(InputSystem* input)
     g_pad.input = input;
 }
 
-bool web_pad_active()
-{
-    return g_pad.plugged;
-}
-
 // 1 when done; 0 before main() attached the router (the page tries again).
 extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_pad_show(int32_t on)
 {

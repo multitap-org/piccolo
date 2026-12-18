@@ -29,6 +29,7 @@
 #include "net_window.h"
 #include "piccolo_settings.h"
 #include "ui_size_labels.h"
+#include "ui_themes.h"
 #include "settings.h"
 
 #include "retro_ui_font.h"
@@ -56,8 +57,7 @@ struct SettingsWindow
     bool         save_theme_open = false;      // the SAVE THEME popup (asks for the name)
     std::string  save_theme_target;            // the custom theme SAVE replaces; "" = NEW (asks for a name)
     char         save_theme_name[48] = {};
-    std::string  theme_choice;                 // the theme last picked or saved: the lists show it first when several match
-    bool         theme_custom = false;         // THEME was set to CUSTOM (else CUSTOM only when no shipped theme matches)
+    UiThemePick  theme;                        // THEME and CUSTOM THEME: what was picked last
 };
 
 // What piccolo says about itself this frame, as text for the tabs (app_settings.cpp
@@ -107,7 +107,6 @@ struct SettingsWindowState
     uint32_t            latency_preset = 0;        // the PRESET the latency values match (or CUSTOM)
     bool                frame_delay_usable = false;   // WAIT FOR PRESENT is on
     bool                frame_delay_auto = false;     // FRAME DELAY AUTO is on
-    bool                rate_control = false;         // RATE CONTROL is on (MAX DEVIATION usable)
     const std::vector<PiccoloThemeFile>* themes = nullptr;   // themes/*.cfg, for THEME
     ImageWindowState    image;                   // IMAGE SETTINGS (and the crop shown under its button)
     const NetWindowState* network = nullptr;     // the NETWORK tab; nullptr: no tab

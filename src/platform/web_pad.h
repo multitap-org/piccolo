@@ -14,8 +14,7 @@
 // and piccolo_web_pad_state(buttons) with the RetroPad buttons held
 // (RETRO_DEVICE_ID_JOYPAD bits) plus the bits of its small menu's picks
 // (QUICK MENU, MAIN MENU, GAME DVR, CONTROLLERS), on the main thread between
-// frames. While it shows, the on-screen pad drawn in
-// the canvas stays off.
+// frames. The on-screen pad drawn in the canvas is never on in the browser.
 //
 // The other way, piccolo tells the page whether a game is being played (GAME
 // mode: the page hides its strip) and the picture's shape (an upright phone
@@ -36,9 +35,6 @@ constexpr int32_t WEB_PAD_CONTROLLERS_BIT = 19;
 
 // Once the router exists: where the device goes.
 void web_pad_attach(InputSystem* input);
-
-// The page shows its pad (the in-canvas one stays off then).
-bool web_pad_active();
 
 // The small menu's QUICK MENU / MAIN MENU / GAME DVR / CONTROLLERS was
 // picked on the page's pad since the last call.

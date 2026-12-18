@@ -46,6 +46,9 @@ void choose_folder_done(App* app, const FilePickerChoice* picked);
 // SETTINGS
 void refresh_audio_devices(App* app);
 void settings_rewind_notes(App* app);
+void settings_audio_latency_note(const App* app, char* text, size_t size);
+void settings_run_ahead_note(const App* app, char* text, size_t size);
+void settings_save_theme(App* app, const char* name);
 void settings_view(App* app, UiView* view, const AppUiFrame* frame);
 void image_settings_place(const App* app, ImageWindowState* state);
 void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* action);

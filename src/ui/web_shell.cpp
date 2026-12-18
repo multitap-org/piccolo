@@ -10,7 +10,7 @@
 #include "piccolo_text.h"
 
 // The schema has every text in the app's language, the help too.
-static const size_t DOCUMENT_SIZES[WEB_SHELL_DOCUMENTS] = {128 * 1024, 64 * 1024, 16 * 1024};
+static const size_t DOCUMENT_SIZES[WEB_SHELL_DOCUMENTS] = {256 * 1024, 64 * 1024, 16 * 1024};
 static const char* const DOCUMENT_NAMES[WEB_SHELL_DOCUMENTS] = {"schema", "values", "live"};
 
 // In SETTINGS_SCOPE_LAYERS' order, which is the commands' numbers.
@@ -22,6 +22,13 @@ static const char* const ACTION_MEASURE_AGAIN = "rewind_measure_again";
 // NETWORK's two lines that are only read.
 static const char* const INFO_DEVICE_ID = "net_device_id";
 static const char* const INFO_BEACON_STATUS = "net_beacon_status";
+
+// INTERFACE's themes, which aren't settings themselves (ui_themes.h).
+static const char* const ROW_THEME = "interface:theme";
+static const char* const ROW_CUSTOM_THEME = "interface:custom_theme";
+static const char* const ACTION_SAVE_THEME = "interface:save_theme";
+static const char* const THEME_CUSTOM = "custom";   // THEME's last choice (a theme's id is never this word)
+constexpr int32_t THEME_NAME_MAX = 47;              // as the window's field
 
 static WebShell* g_attached = nullptr;   // the exported functions carry no state of their own
 
@@ -43,17 +50,79 @@ void web_shell_init(WebShell* shell, const SettingsLayoutSystem* system)
         web_document_init(&shell->documents[i], shell->buffers[i].data(), shell->buffers[i].data() + DOCUMENT_SIZES[i],
                           DOCUMENT_SIZES[i]);
     }
-    // Page by page (Andrés): the others join as their special rows are written too.
+    // PICTURE SETTINGS (the crop) opens from QUICK MENU > PICTURE only, with
+    // the game on screen (Andrés, 2026-12-17): not in SETTINGS.
     std::vector<SettingsLayoutRow> all;
     settings_layout(system, &all);
     shell->rows.clear();
     for (size_t i = 0; i < all.size(); i++)
     {
-        if (std::strcmp(all[i].page, "general") == 0 || std::strcmp(all[i].page, "network") == 0)
+        if (std::strcmp(all[i].section, "crop") != 0)
         {
             shell->rows.push_back(all[i]);
         }
     }
+}
+
+// --- The lists the program fills --------------------------------------------
+
+struct RowOption
+{
+    std::string value;
+    std::string label;
+};
+
+// The choices of a row whose list isn't the setting's own: UI SIZE by the
+// scale each gives now, the audio devices connected now. False: not one.
+static bool row_options(const WebShellView* view, const SettingDescriptor* descriptor, std::vector<RowOption>* options)
+{
+    options->clear();
+    if (std::strcmp(descriptor->key, PICCOLO_INTERFACE_SIZE) == 0 && view->ui_size != nullptr)
+    {
+        for (uint32_t i = 0; i < descriptor->value_count && i < UI_SIZE_STEPS; i++)
+        {
+            if (ui_size_listed(view->ui_size, i))
+            {
+                options->push_back(RowOption{descriptor->values[i].key, view->ui_size->text[i]});
+            }
+        }
+        return true;
+    }
+    if (std::strcmp(descriptor->key, PICCOLO_AUDIO_DEVICE) == 0)
+    {
+        options->push_back(RowOption{"", piccolo_text(view->strings, Str::audio_device_default)});
+        for (size_t i = 0; view->audio_devices != nullptr && i < view->audio_devices->size(); i++)
+        {
+            options->push_back(RowOption{(*view->audio_devices)[i], (*view->audio_devices)[i]});
+        }
+        return true;
+    }
+    return false;
+}
+
+static bool offers(const std::vector<RowOption>* options, const char* value)
+{
+    for (size_t i = 0; i < options->size(); i++)
+    {
+        if ((*options)[i].value == value)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void write_options(WebDocument* document, const std::vector<RowOption>* options)
+{
+    web_document_open(document, "options", '[');
+    for (size_t i = 0; i < options->size(); i++)
+    {
+        web_document_open(document, nullptr, '{');
+        web_document_string(document, "value", (*options)[i].value.c_str());
+        web_document_string(document, "label", (*options)[i].label.c_str());
+        web_document_close(document, '}');
+    }
+    web_document_close(document, ']');
 }
 
 // The layer a page's rows are at: the app's SCOPE, or GLOBAL on a page where
@@ -88,15 +157,24 @@ static const char* type_name(SettingType type)
     return "text";
 }
 
-static void write_schema_row(WebDocument* document, const Localization* strings, const SettingRowState* row)
+static void write_schema_row(WebDocument* document, const WebShellView* view, const SettingRowState* row)
 {
+    const Localization* strings = view->strings;
     const SettingDescriptor* descriptor = row->descriptor;
+    std::vector<RowOption> options;
+    bool listed = row_options(view, descriptor, &options);
     web_document_open(document, nullptr, '{');
     web_document_string(document, "key", row->key);
-    web_document_string(document, "type", type_name(descriptor->type));
+    web_document_string(document, "type", listed ? "enum" : type_name(descriptor->type));
     web_document_string(document, "label", row->label);
     web_document_string(document, "help", row->help);
     web_document_bool(document, "overridable", descriptor->overridable);
+    if (listed)
+    {
+        write_options(document, &options);
+        web_document_close(document, '}');
+        return;
+    }
     switch (descriptor->type)
     {
     case SettingType::integer:
@@ -141,6 +219,77 @@ static void write_info_row(WebDocument* document, const char* key, const char* l
     web_document_string(document, "label", label);
     web_document_string(document, "help", help);
     web_document_close(document, '}');
+}
+
+static void write_theme_row(WebDocument* document, const WebShellView* view, const char* key, Str label, Str help,
+                            const std::vector<UiThemeChoice>* themes, bool custom)
+{
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "key", key);
+    web_document_string(document, "type", "enum");
+    web_document_string(document, "label", piccolo_text(view->strings, label));
+    web_document_string(document, "help", piccolo_text(view->strings, help));
+    web_document_bool(document, "overridable", false);
+    std::vector<RowOption> options;
+    for (size_t i = 0; i < themes->size(); i++)
+    {
+        options.push_back(RowOption{(*themes)[i].id, (*themes)[i].shown});
+    }
+    if (custom)
+    {
+        options.push_back(RowOption{THEME_CUSTOM, piccolo_text(view->strings, Str::preset_custom)});
+    }
+    write_options(document, &options);
+    web_document_close(document, '}');
+}
+
+// SAVE THEME... asks for the name, starting on the custom theme in use: the
+// same name replaces that theme, as the window's list does.
+static void write_save_theme(WebDocument* document, const WebShellView* view, const UiThemeLists* lists)
+{
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "key", ACTION_SAVE_THEME);
+    web_document_string(document, "type", "action");
+    web_document_string(document, "label", piccolo_text(view->strings, Str::ui_theme_save));
+    web_document_string(document, "help", piccolo_text(view->strings, Str::ui_theme_save_help));
+    web_document_open(document, "ask", '{');
+    web_document_string(document, "label", piccolo_text(view->strings, Str::ui_theme_save_name));
+    const char* name = "";
+    for (size_t i = 0; view->theme->custom && i < lists->custom.size(); i++)
+    {
+        name = lists->custom[i].name == view->theme->name ? lists->custom[i].name.c_str() : name;
+    }
+    web_document_string(document, "value", name);
+    web_document_int(document, "max_length", THEME_NAME_MAX);
+    web_document_open(document, "taken", '[');
+    for (size_t i = 0; i < lists->custom.size(); i++)
+    {
+        web_document_string(document, nullptr, lists->custom[i].name.c_str());
+    }
+    web_document_close(document, ']');
+    web_document_string(document, "taken_text", piccolo_text(view->strings, Str::ui_theme_save_replaces));
+    web_document_close(document, '}');
+    web_document_close(document, '}');
+}
+
+static bool has_themes(const WebShellView* view, const char* key)
+{
+    return std::strcmp(key, PICCOLO_HELP_TEXT_SIZE) == 0 && view->theme != nullptr;
+}
+
+// What the window draws after a row that isn't a setting: INTERFACE's themes,
+// after HELP TEXT SIZE.
+static void write_schema_after(WebDocument* document, const WebShellView* view, const char* key)
+{
+    if (!has_themes(view, key))
+    {
+        return;
+    }
+    UiThemeLists lists;
+    ui_themes_list(view->settings, view->strings, view->themes, view->theme, &lists);
+    write_theme_row(document, view, ROW_THEME, Str::ui_theme, Str::ui_theme_help, &lists.shipped, true);
+    write_theme_row(document, view, ROW_CUSTOM_THEME, Str::ui_custom_theme, Str::ui_custom_theme_help, &lists.custom, false);
+    write_save_theme(document, view, &lists);
 }
 
 // A section's end, as in the window: MEASURE AGAIN closes GENERAL's SAVE
@@ -215,7 +364,8 @@ static void write_schema(const WebShell* shell, WebDocument* document, const Web
                                                        ? "" : piccolo_text_id(view->strings, row->section_title));
             web_document_open(document, "rows", '[');
         }
-        write_schema_row(document, view->strings, &state);
+        write_schema_row(document, view, &state);
+        write_schema_after(document, view, row->key);
         before = row;
     }
     if (before != nullptr)
@@ -241,10 +391,44 @@ static Str scope_label(SettingLayer layer)
     return Str::scope_global;
 }
 
-static void write_value(WebDocument* document, const WebShellView* view, const SettingRowState* row)
+static const char* row_note(const WebShellView* view, const char* key)
 {
+    if (std::strcmp(key, PICCOLO_REWIND) == 0)
+    {
+        return view->rewind_note;
+    }
+    if (std::strcmp(key, PICCOLO_REWIND_MEMORY) == 0)
+    {
+        return view->rewind_memory;
+    }
+    if (std::strcmp(key, PICCOLO_LATENCY_RUN_AHEAD) == 0)
+    {
+        return view->run_ahead_note;
+    }
+    if (std::strcmp(key, PICCOLO_AUDIO_LATENCY) == 0)
+    {
+        return view->audio_latency_note;
+    }
+    return "";
+}
+
+static void write_value(WebDocument* document, const WebShellView* view, SettingLayer layer, const SettingRowState* row)
+{
+    const char* value = row->value;
+    if (std::strcmp(row->key, PICCOLO_INTERFACE_SIZE) == 0 && view->ui_size != nullptr)
+    {
+        value = row->descriptor->values[view->ui_size->as[row->enum_index]].key;   // a repeated size, as listed
+    }
     web_document_open(document, row->key, '{');
-    web_document_string(document, "value", row->value);
+    web_document_string(document, "value", value);
+    std::vector<RowOption> options;
+    if (row->descriptor->type == SettingType::text && row_options(view, row->descriptor, &options) &&
+        !offers(&options, value))
+    {
+        // An audio device that isn't connected now.
+        std::string text = std::string(value) + " (" + piccolo_text(view->strings, Str::audio_device_missing) + ")";
+        web_document_string(document, "text", text.c_str());
+    }
     // The unit, as the window's field shows it ("10 MIN").
     if (row->descriptor->type == SettingType::integer && row->descriptor->integer_format != nullptr)
     {
@@ -252,20 +436,12 @@ static void write_value(WebDocument* document, const WebShellView* view, const S
         std::snprintf(text, sizeof(text), row->descriptor->integer_format, row->integer);
         web_document_string(document, "text", text);
     }
-    const char* note = "";
-    if (std::strcmp(row->key, PICCOLO_REWIND) == 0)
-    {
-        note = view->rewind_note;
-    }
-    else if (std::strcmp(row->key, PICCOLO_REWIND_MEMORY) == 0)
-    {
-        note = view->rewind_memory;
-    }
+    const char* note = row_note(view, row->key);
     if (note[0] != '\0')
     {
         web_document_string(document, "note", note);
     }
-    web_document_bool(document, "enabled", row->enabled);
+    web_document_bool(document, "enabled", row->enabled && settings_layout_usable(view->settings, layer, row->key));
     web_document_open(document, "set_in", '[');
     for (int i = 0; i < 3; i++)
     {
@@ -284,6 +460,36 @@ static void write_info(WebDocument* document, const char* key, const char* value
     web_document_open(document, key, '{');
     web_document_string(document, "value", value);
     web_document_bool(document, "enabled", false);   // only read
+    web_document_close(document, '}');
+}
+
+static void write_theme_value(WebDocument* document, const char* key, const char* value, const char* text, bool enabled)
+{
+    web_document_open(document, key, '{');
+    web_document_string(document, "value", value);
+    web_document_string(document, "text", text);
+    web_document_bool(document, "enabled", enabled);
+    web_document_close(document, '}');
+}
+
+static void write_values_after(WebDocument* document, const WebShellView* view, const char* key)
+{
+    if (!has_themes(view, key))
+    {
+        return;
+    }
+    UiThemeLists lists;
+    ui_themes_list(view->settings, view->strings, view->themes, view->theme, &lists);
+    write_theme_value(document, ROW_THEME,
+                      lists.on_custom ? THEME_CUSTOM : lists.shipped[static_cast<size_t>(lists.shipped_current)].id.c_str(),
+                      lists.theme_shown, true);
+    // ("": none of them, the text says why.)
+    bool matches = lists.on_custom && lists.custom_current >= 0;
+    write_theme_value(document, ROW_CUSTOM_THEME,
+                      matches ? lists.custom[static_cast<size_t>(lists.custom_current)].id.c_str() : "", lists.custom_shown,
+                      lists.on_custom && !lists.custom.empty());
+    web_document_open(document, ACTION_SAVE_THEME, '{');
+    web_document_bool(document, "enabled", true);
     web_document_close(document, '}');
 }
 
@@ -315,7 +521,8 @@ static void write_values(const WebShell* shell, WebDocument* document, const Web
         if (settings_layout_shown(view->settings, shell->rows[i].key) &&
             settings_view_row(view->settings, view->strings, layer, shell->rows[i].key, &row))
         {
-            write_value(document, view, &row);
+            write_value(document, view, layer, &row);
+            write_values_after(document, view, shell->rows[i].key);
         }
     }
     write_info(document, INFO_DEVICE_ID, view->device_id);
@@ -375,9 +582,19 @@ static void update_document(WebShell* shell, WebShellDocument which, const WebSh
     }
 }
 
+bool web_shell_busy(const WebShell* shell, uint64_t now_ms)
+{
+    return shell->asked || shell->commands.count > 0 || now_ms < shell->asked_until_ms;
+}
+
 void web_shell_write(WebShell* shell, const WebShellView* view, uint64_t now_ms)
 {
-    if (!shell->asked)
+    if (shell->asked)
+    {
+        shell->asked = false;
+        shell->asked_until_ms = now_ms + WEB_SHELL_ASKED_MS;
+    }
+    if (now_ms >= shell->asked_until_ms)
     {
         return;
     }
@@ -490,8 +707,80 @@ static bool apply_row(Settings* settings, const Localization* strings, SettingLa
                       const SettingRowAction* action)
 {
     SettingRowState row = {};
-    return settings_view_row(settings, strings, layer, key, &row) && row.enabled &&
-           settings_view_apply(settings, layer, key, action);
+    if (!settings_view_row(settings, strings, layer, key, &row) || !row.enabled ||
+        !settings_view_apply(settings, layer, key, action))
+    {
+        return false;
+    }
+    if (piccolo_settings_touch_pad_look_key(key))
+    {
+        settings_set_bool(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_LOOK_SET, true);
+    }
+    return true;
+}
+
+// THEME or CUSTOM THEME picked: its colors, kept as the window's pick.
+static bool pick_theme(const WebShellView* view, Settings* settings, const char* key, const char* id)
+{
+    bool custom = std::strcmp(key, ROW_CUSTOM_THEME) == 0;
+    if (!custom && std::strcmp(id, THEME_CUSTOM) == 0)
+    {
+        view->theme->custom = true;   // the colors stay; CUSTOM THEME picks one
+        return false;
+    }
+    UiThemeLists lists;
+    ui_themes_list(settings, view->strings, view->themes, view->theme, &lists);
+    if (custom && !lists.on_custom)
+    {
+        return false;
+    }
+    const std::vector<UiThemeChoice>* themes = custom ? &lists.custom : &lists.shipped;
+    for (size_t i = 0; i < themes->size(); i++)
+    {
+        if ((*themes)[i].id == id)
+        {
+            view->theme->name = (*themes)[i].name;
+            view->theme->custom = custom;
+            return ui_themes_apply(settings, (*themes)[i].palette, id);
+        }
+    }
+    return false;
+}
+
+// SAVE THEME's name as the window's field leaves it: in capitals, without the
+// spaces around it. "" when it is too long.
+static std::string theme_name(const char* text)
+{
+    std::string name = text;
+    size_t first = name.find_first_not_of(' ');
+    size_t last = name.find_last_not_of(' ');
+    if (first == std::string::npos || last - first + 1 > static_cast<size_t>(THEME_NAME_MAX))
+    {
+        return "";
+    }
+    name = name.substr(first, last - first + 1);
+    for (size_t i = 0; i < name.size(); i++)
+    {
+        if (name[i] >= 'a' && name[i] <= 'z')
+        {
+            name[i] = static_cast<char>(name[i] - 'a' + 'A');
+        }
+    }
+    return name;
+}
+
+// A row's `set`: the value checked against its own list, if the program fills it.
+static bool set_row(const WebShellView* view, Settings* settings, SettingLayer layer, const SettingDescriptor* descriptor,
+                    const char* text)
+{
+    SettingRowAction edit;
+    std::vector<RowOption> options;
+    if ((row_options(view, descriptor, &options) && !offers(&options, text)) ||
+        !settings_layout_usable(settings, layer, descriptor->key) || !action_from_text(descriptor, text, &edit))
+    {
+        return false;
+    }
+    return apply_row(settings, view->strings, layer, descriptor->key, &edit);
 }
 
 static void run_command(WebShell* shell, const WebCommandEntry* entry, const WebShellView* view, Settings* settings,
@@ -503,6 +792,16 @@ static void run_command(WebShell* shell, const WebCommandEntry* entry, const Web
         {
             action->rewind_measure_again = view->rewind_can_measure;
         }
+        else if (std::strcmp(entry->key, ACTION_SAVE_THEME) == 0 && view->theme != nullptr)
+        {
+            action->save_theme_name = theme_name(entry->text);
+        }
+        return;
+    }
+    if (entry->command == static_cast<int32_t>(WebShellCommand::set) && view->theme != nullptr &&
+        (std::strcmp(entry->key, ROW_THEME) == 0 || std::strcmp(entry->key, ROW_CUSTOM_THEME) == 0))
+    {
+        action->changed = pick_theme(view, settings, entry->key, entry->text) || action->changed;
         return;
     }
     if (entry->a < 0 || entry->a >= static_cast<int32_t>(SETTINGS_SCOPES) ||
@@ -519,10 +818,10 @@ static void run_command(WebShell* shell, const WebCommandEntry* entry, const Web
     {
         const SettingDescriptor* descriptor = settings_find(settings, entry->key);
         const SettingsLayoutRow* row = row_in_schema(shell, settings, entry->key);
-        if (descriptor != nullptr && row != nullptr && action_from_text(descriptor, entry->text, &edit))
+        if (descriptor != nullptr && row != nullptr)
         {
             layer = page_layer(shell, settings, row->page, layer);
-            action->changed = apply_row(settings, view->strings, layer, entry->key, &edit) || action->changed;
+            action->changed = set_row(view, settings, layer, descriptor, entry->text) || action->changed;
         }
         break;
     }

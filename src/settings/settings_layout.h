@@ -4,7 +4,8 @@
 // shows piccolo's settings without drawing the window: the web page
 // (web_shell.h) and a paired device (net_remote.h).
 //
-// Keep in step with settings_window.cpp (what each page draws). FOLDERS and
+// Keep in step with settings_window.cpp and input_window.cpp (what each page
+// draws). FOLDERS and
 // GAME FOLDERS aren't here: a folder is chosen in piccolo.
 
 #include <cstdint>
@@ -29,9 +30,14 @@ struct SettingsLayoutSystem
     bool game_mode = false;   // game_mode_supported
     bool kms_drm = false;     // piccolo_window_kms_drm
     bool network = false;     // NETWORK too: never for a paired device, which would change who gets in
+    bool input = false;       // INPUT too: the browser's page, whose touch pad these are for
 };
 
 void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLayoutRow>* rows);
+
+// Does the row do anything now, with the settings as they are at `layer`? The
+// window greys it out when it doesn't, and its value is kept.
+bool settings_layout_usable(const Settings* settings, SettingLayer layer, const char* key);
 
 // Does the window show the row now? (STATISTICS POSITION: only while there
 // are statistics to place.)
