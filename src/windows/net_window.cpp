@@ -786,7 +786,7 @@ static void draw_devices(NetWindow* window, const NetWindowState* state, NetWind
     retro_ui_begin_group();
     draw_paired(window, &columns, state, action);
     retro_ui_end_group();
-    // (No PAIR under them: TOOLS > PAIR A DEVICE, Andrés 2026-12-15.)
+    // (No PAIR under them: TOOLS > PAIR, Andrés 2026-12-15.)
     retro_ui_down_to(columns.top + columns.height + columns.gap);
 }
 

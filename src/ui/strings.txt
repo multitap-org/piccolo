@@ -40,7 +40,7 @@ menu_sound = SOUND...
 menu_cores = CORE MANAGER...
 menu_options_manager = CORE SETTINGS MANAGER...
 menu_share = FILE MANAGER...
-menu_pair = PAIR A DEVICE...
+menu_pair = PAIR...
 menu_guests = REMOTE PLAY...
 menu_game_dvr = GAME DVR...
 menu_start_core = START CORE...
@@ -1315,8 +1315,8 @@ share_receiving = RECEIVING
 share_paused = PAUSED: REMOTE PLAY
 share_cancel = CANCEL
 share_network_off = THE NETWORK COULDN'T START (SEE THE LOG).
-share_needs_owner = CONNECTED, BUT THAT PICCOLO DIDN'T GIVE US FILE TRANSFER. IT CAN GRANT IT IN TOOLS > PAIR A DEVICE.
-share_not_granted = THAT PICCOLO DIDN'T GIVE US FILE TRANSFER. IT CAN GRANT IT IN TOOLS > PAIR A DEVICE.
+share_needs_owner = CONNECTED, BUT THAT PICCOLO DIDN'T GIVE US FILE TRANSFER. IT CAN GRANT IT IN TOOLS > PAIR.
+share_not_granted = THAT PICCOLO DIDN'T GIVE US FILE TRANSFER. IT CAN GRANT IT IN TOOLS > PAIR.
 share_disconnect = DISCONNECT
 share_found = PICCOLOS ON THIS NETWORK
 share_found_none = LOOKING... (THE OTHER PICCOLO NEEDS NETWORK ON IN SETTINGS > NETWORK)
@@ -1326,7 +1326,7 @@ share_connecting = CONNECTING...
 share_internet = PAIRED, ACROSS THE INTERNET
 share_internet_help = Through the beacon (SETTINGS > NETWORK > BEACON SERVER). The other piccolo needs INTERNET on.
 share_pair_internet = A PICCOLO ON ANOTHER NETWORK (NOT PAIRED YET)
-share_pair_internet_help = PAIR opens ENTER A CODE: type the code the other piccolo shows in TOOLS > PAIR A DEVICE > GENERATE A CODE. Both need the same BEACON SERVER.
+share_pair_internet_help = PAIR opens ENTER A CODE: type the code the other piccolo shows in TOOLS > PAIR > GENERATE A CODE. Both need the same BEACON SERVER.
 net_refused_host_offline = IT ISN'T ONLINE (INTERNET ON THERE?).
 net_refused_no_route = THE NETWORKS DIDN'T LET US THROUGH.
 net_refused_beacon_unreachable = NO ANSWER FROM THE BEACON SERVER.
@@ -1641,7 +1641,7 @@ remapper_test = TEST
 remapper_test_chip = TEST %s
 input_conflict_also = ALSO %s: both fire together. Bind one of them elsewhere.
 
-# TOOLS > PAIR A DEVICE... (one window, both ways: pair_window.cpp; labels as Andrés set them, 2026-12-18)
+# TOOLS > PAIR... (one window, both ways: pair_window.cpp; labels as Andrés set them, 2026-12-18)
 pair_title = PAIR
 pair_mode_device = ENTER A CODE
 pair_mode_code = GENERATE A CODE

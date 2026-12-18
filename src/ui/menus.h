@@ -16,7 +16,7 @@
 //   TOOLS             PORT MANAGER, SCREEN MANAGER, GAME DVR (the game's
 //                     widgets, greyed when they don't apply: the QUICK MENU's
 //                     rules), ---, CORE MANAGER, CORE SETTINGS MANAGER, FILE
-//                     MANAGER, ---, PAIR A DEVICE, REMOTE PLAY
+//                     MANAGER, ---, PAIR, REMOTE PLAY
 //   MISC              DEBUG, ABOUT
 //
 // A --- is a line between items.
@@ -61,7 +61,7 @@ enum class MenuAction
     options_manager,   // TOOLS > CORE SETTINGS MANAGER (stored core options)
     cores,         // TOOLS > CORE MANAGER (the core downloader)
     share,         // TOOLS > FILE TRANSFER (files with another piccolo)
-    pair,          // TOOLS > PAIR A DEVICE... (both ways: with a host, with a client)
+    pair,          // TOOLS > PAIR... (both ways: with a host, with a client)
     guests,        // TOOLS > REMOTE PLAY (a guest link for the running game)
     network,       // CONFIG > NETWORK (listener, pairing, paired devices)
     core_config,   // GAME > CORE SETTINGS (the running core's options, controls, shader)
