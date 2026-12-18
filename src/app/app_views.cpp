@@ -770,6 +770,6 @@ void app_views_apply(App* app, const UiActions* actions)
     }
     if (action->headless)
     {
-        headless_go_local(app);
+        app->remote.headless_local_asked = true;   // entered between frames (headless_go_local)
     }
 }

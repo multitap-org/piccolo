@@ -43,6 +43,7 @@ struct AppRemote
     bool            stream_tuning_told[NET_MAX_PEERS] = {};
     uint32_t   stream_loop = 0;          // the loop number the stream carries
     uint64_t   stream_serial = 0;        // the core frame last handed over (a repeat isn't sent again)
+    bool       headless_local_asked = false;   // SCREEN MANAGER's HEADLESS: entered at the next loop's start (net_update)
     bool       stream_frame_owed = false;   // a stream started or asked for a keyframe: the shown frame goes again
                                             // even if no core frame runs (paused), or that device gets nothing
     // Each device streams the console of its port (net_follow_stream_sources,
@@ -80,7 +81,10 @@ void headless_back(App* app, bool pause);
 // same as a device's GO HEADLESS, started here, so held by no device
 // (peer NET_NO_PEER): no device leaving pauses it. Back from the tray (or
 // the taskbar), when the game ends or networking stops, or when any paired
-// device that streams gives it back (its PLAY HERE AGAIN).
+// device that streams gives it back (its PLAY HERE AGAIN). Asked from the
+// UI (`headless_local_asked`), entered at the next loop's start, between
+// frames as a device's is: hiding the window in the middle of a frame left
+// that frame to present on a hidden window, and coming back crashed.
 void headless_go_local(App* app);
 
 // Actions

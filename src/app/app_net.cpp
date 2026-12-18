@@ -254,6 +254,11 @@ static bool pair_window_shown_for_net(const App* app)
 static void net_update_locked(App* app)
 {
     guest_update_locked(app);
+    if (app->remote.headless_local_asked)
+    {
+        app->remote.headless_local_asked = false;
+        headless_go_local(app);
+    }
     // GO HEADLESS ends from the tray, or when no game runs any more.
     // (Without a tray the taskbar restoring the window asks as well.)
     if (app->remote.headless.on &&
