@@ -241,7 +241,7 @@
 <script src="../multitap-pad.js"></script>
 <script>
   multitap_pad_start({ root: '#main', kind: document.body.dataset.pad === 'snes' ? 'snes' : 'gb', state: 'piccolo_web_pad_state',
-                       show: 'piccolo_web_pad_show', toggle: 'pad-toggle', storage_key: 'piccolo-pad-shown', burger: true,
+                       show: 'piccolo_web_pad_show', toggle: 'pad-toggle', storage_key: 'piccolo-pad-shown', burger: true, mobile_default: true,
                        menu: { container: 'pad-menu', items: [
                          [function () { return piccolo_web_text('web_pad_main_menu'); }, 17],
                          [function () { return piccolo_web_text('web_pad_quick_menu'); }, 16],
