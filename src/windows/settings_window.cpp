@@ -296,7 +296,7 @@ static void draw_display(const SettingsUiContext* ui, const SettingsWindowState*
     settings_ui_row(ui, PICCOLO_WINDOW_REMEMBER, nullptr);
 }
 
-// PRESET: sets the three latency settings below at the edited scope. Not a
+// PRESET: sets the four latency settings below at the edited scope. Not a
 // setting itself: it shows the preset the values match, or CUSTOM.
 static void draw_latency_preset(const SettingsUiContext* ui, const SettingsWindowState* state,
                                 SettingsWindowAction* action)
@@ -307,16 +307,17 @@ static void draw_latency_preset(const SettingsUiContext* ui, const SettingsWindo
     row.label = piccolo_text(ui->strings, Str::latency_preset);
     row.help = piccolo_text(ui->strings, Str::latency_preset_help);
     row.label_width = ui->label_width;
-    // Its C F G boxes: a layer's letter when it holds any of the three; a click
-    // clears the three there (Andrés, 2026-12-17).
-    static const char* const KEYS[3] = {PICCOLO_LATENCY_FRAMES_IN_FLIGHT, PICCOLO_LATENCY_WAIT_FOR_PRESENT,
-                                        PICCOLO_LATENCY_FRAME_DELAY};
+    // Its C F G boxes: a layer's letter when it holds any of the four; a click
+    // clears the four there (Andrés, 2026-12-17).
+    constexpr int KEY_COUNT = 4;
+    static const char* const KEYS[KEY_COUNT] = {PICCOLO_LATENCY_FRAMES_IN_FLIGHT, PICCOLO_LATENCY_WAIT_FOR_PRESENT,
+                                                PICCOLO_LATENCY_FRAME_DELAY, PICCOLO_LATENCY_FRAME_DELAY_AUTO};
     static const SettingLayer LAYERS[3] = {SettingLayer::core, SettingLayer::folder, SettingLayer::game};
     SettingRowState layers = {};
     layers.overridable = true;
     for (int l = 0; l < 3; l++)
     {
-        for (int k = 0; k < 3; k++)
+        for (int k = 0; k < KEY_COUNT; k++)
         {
             layers.layer_set[l] = layers.layer_set[l] || settings_get_layer(ui->settings, LAYERS[l], KEYS[k]) != nullptr;
         }
@@ -326,7 +327,7 @@ static void draw_latency_preset(const SettingsUiContext* ui, const SettingsWindo
     SettingLayer cleared = SettingLayer::defaults;
     if (settings_ui_box_cleared(&cleared) && ui->edit != nullptr)
     {
-        for (int k = 0; k < 3; k++)
+        for (int k = 0; k < KEY_COUNT; k++)
         {
             settings_ui_edit_reset(ui->edit, cleared, KEYS[k]);
         }
@@ -406,7 +407,10 @@ static void draw_sync(const SettingsUiContext* ui, const SettingsWindowState* st
         }
         retro_ui_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_search_again_help));
         retro_ui_end_disabled();
-        retro_ui_dim_text_wrapped_at(state->notes.present_wait, 0.0f);
+        if (usable)   // (it says how WAIT FOR PRESENT waits)
+        {
+            retro_ui_dim_text_wrapped_at(state->notes.present_wait, 0.0f);
+        }
     }
     settings_ui_row(ui, PICCOLO_LATENCY_RUN_AHEAD, nullptr);
     if (seen)

@@ -33,6 +33,37 @@ static bool load(Settings* settings, const std::string& path, const char* text)
     return settings_load(settings, path.c_str());
 }
 
+static const char* preset_at(const Settings* settings, SettingLayer layer)
+{
+    static const Str NAMES[] = {Str::preset_default, Str::preset_off, Str::preset_low, Str::preset_lowest};
+    static const char* const TEXTS[] = {"default", "off", "low", "lowest"};
+    Str name = piccolo_settings_latency_preset_name(piccolo_settings_latency_preset(settings, layer));
+    for (uint32_t i = 0; i < 4; i++)
+    {
+        if (NAMES[i] == name)
+        {
+            return TEXTS[i];
+        }
+    }
+    return "custom";
+}
+
+// LATENCY's presets: with nothing set it's DEFAULT (RESET ALL said CUSTOM), and each one is itself once applied.
+static void test_latency_presets(const std::string& path)
+{
+    Settings settings;
+    check(load(&settings, path, ""), "an empty file loads");
+    check(std::strcmp(preset_at(&settings, SettingLayer::global), "default") == 0, "nothing set: DEFAULT");
+    for (uint32_t i = 0; i < PICCOLO_LATENCY_PRESET_COUNT; i++)
+    {
+        check(piccolo_settings_apply_latency_preset(&settings, SettingLayer::global, i), "a preset is applied");
+        check(piccolo_settings_latency_preset(&settings, SettingLayer::global) == i, "and it's the one shown");
+    }
+    check(settings_get_bool(&settings, PICCOLO_LATENCY_FRAME_DELAY_AUTO), "LOWEST has AUTO find the delay");
+    settings_set_bool(&settings, SettingLayer::global, PICCOLO_LATENCY_WAIT_FOR_PRESENT, false);
+    check(std::strcmp(preset_at(&settings, SettingLayer::global), "custom") == 0, "one changed: CUSTOM");
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -43,6 +74,8 @@ int main(int argc, char** argv)
     std::string scratch = argv[1];
     host_fs_make_directories(scratch.c_str());
     std::string path = scratch + "/piccolo.cfg";
+
+    test_latency_presets(path);
 
     Settings settings;
     check(load(&settings, path, "display_native_panel = true\n"), "a file with the old key loads");

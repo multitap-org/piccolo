@@ -577,7 +577,7 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
         cursor->off_screen = frame->cursor_off[p] || app->input.view_width <= 0.0f || !on_view;
         cursor->mouse_dx = frame->mouse_dx[p];
         cursor->mouse_dy = frame->mouse_dy[p];
-        cursor->buttons = frame->mouse_buttons[p];   // (the same bits: left, right, middle, wheel, reload, the lightgun's)
+        cursor->buttons = app->picture.fps_button_held ? 0 : frame->mouse_buttons[p];   // (the same bits: left, right, middle, wheel, reload, the lightgun's)
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)])
     {
@@ -1338,11 +1338,13 @@ void app_update_input(App* app)
     // A finger or the mouse held on a HUD card with an action holds it as its
     // button would (hud_action.h), in GAME; the card takes that finger before the pad.
     app->input_state.hud_finger = 0;
+    app->picture.fps_button_held = false;
     if (ui_top(&app->ui) == UiLayer::none)
     {
         float block = static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);
         app->input_state.hud_finger = hud_view_finger_hold(&app->picture.hud, &app->picture.hud_area,
                                                            &app->input_state.onscreen_pad.fingers, block);
+        statistics_button_update(app);
     }
     uint32_t remap_finger = app->input_state.hud_finger - HUD_PRESS_REMAP;
     app->input_state.remap_prompt.finger_card = app->input_state.hud_finger >= HUD_PRESS_REMAP ? static_cast<int32_t>(remap_finger) : -1;

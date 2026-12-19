@@ -669,6 +669,7 @@ static void statistics_preview(bool late, FpsMeter* meter, FpsMeterFacts* facts)
     facts->frame_delay_ms = late ? 0 : 4;
     facts->frame_delay_automatic = true;
     facts->frame_delay_searching = late;
+    facts->frame_delay_can_search = true;
 }
 
 bool app_statistics_preview(const App* app)
@@ -688,12 +689,19 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     words.audio = piccolo_text(&app->strings, Str::hud_audio);
     words.frame_delay = piccolo_text(&app->strings, Str::hud_frame_delay);
     words.searching = piccolo_text(&app->strings, Str::hud_searching);
+    words.latency = piccolo_text(&app->strings, Str::hud_latency);
+    words.search_again = piccolo_text(&app->strings, Str::frame_delay_search_again);
     words.caught_up = piccolo_text(&app->strings, Str::hud_caught_up);
     words.missed = piccolo_text(&app->strings, Str::hud_missed);
     words.underruns = piccolo_text(&app->strings, Str::hud_underruns);
     words.automatic = piccolo_text(&app->strings, Str::value_latency_auto);
     FpsMeterFacts facts = {};
     facts.renderer = app->shell.api == GpuApi::vulkan ? "VULKAN" : (PICCOLO_BROWSER ? "WEBGL" : "OPENGL ES");   // (names: not translated)
+    if (!PICCOLO_BROWSER)   // (the browser waits for the screen its own way: no LATENCY settings there)
+    {
+        uint32_t preset = piccolo_settings_latency_preset(&app->settings, SettingLayer::game);
+        facts.latency_preset = piccolo_text(&app->strings, piccolo_settings_latency_preset_name(preset));
+    }
     if (preview)
     {
         FpsMeter meter;
@@ -704,15 +712,14 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     const CoreSession* session = &app->session;
     facts.target_fps = session->host->av_info.timing.fps;
     facts.period_ms = session->timing.display_hz > 1.0 ? 1000.0 / session->timing.display_hz : 0.0;
-    facts.audio_queued_ms = audio_output_queued_ms(&session->audio);
+    facts.audio_queued_ms = audio_output_level_ms(&session->audio);
     facts.audio_target_ms = static_cast<uint32_t>(session->audio.rate.target_ms);
     facts.audio_automatic = session->audio.rate.automatic;
     facts.frame_delay_ms = app->picture.frame_delay_ms;
     facts.frame_delay_automatic = settings_get_bool(&app->settings, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
     const AutoFrameDelay* auto_delay = &app->picture.auto_delay;
-    facts.frame_delay_searching = auto_delay->started && !auto_delay->locked && !stream_delay_overrides(app) &&
-                                  settings_get_bool(&app->settings, PICCOLO_LATENCY_WAIT_FOR_PRESENT) &&
-                                  app->session.timing.effective == TimingMode::vsync;
+    facts.frame_delay_can_search = frame_delay_can_search(app);
+    facts.frame_delay_searching = facts.frame_delay_can_search && auto_delay->started && !auto_delay->locked;
     FpsMeterLevel level = FpsMeterLevel::detailed;
     if (statistics == PICCOLO_STATISTICS_FPS)
     {
@@ -949,6 +956,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
                                                  FpsMeterCorner::bottom_left, FpsMeterCorner::bottom_right};
         view->fps_corner = CORNERS[piccolo_settings_statistics_position(&app->settings)];
         app_statistics_card(app, preview, statistics, &view->fps_card);
+        view->fps_card.button_held = app->picture.fps_button_held;
     }
     view->cursor_shown = ui_is_up(app);
 }
@@ -1015,6 +1023,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);   // the burger menu's EDIT LAYOUT
         app->input_state.pad_edit_from_input = false;
     }
+    app->picture.fps_button = actions->fps_button;
     continue_card_press(app, actions->continue_pressed);
     if (actions->continue_tile >= 0)
     {

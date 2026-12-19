@@ -77,7 +77,8 @@ struct FpsMeterLoop
 {
     uint64_t now_ns      = 0;   // SDL_GetTicksNS(), at the end of the loop's work
     uint32_t core_frames = 0;   // run in it (more than one when a late loop caught up)
-    uint64_t work_ns     = 0;   // the loop's own work
+    uint64_t work_ns     = 0;   // the loop so far, its own work...
+    uint64_t wait_ns     = 0;   // ... but for this: waiting for the display
     // Totals since the game started.
     uint64_t caught_up = 0;
     uint64_t missed    = 0;
@@ -103,6 +104,8 @@ struct FpsMeterWords
     const char* underruns   = "UNDERRUNS";
     const char* automatic   = "AUTO";
     const char* searching   = "SEARCHING";
+    const char* latency     = "LATENCY";
+    const char* search_again = "SEARCH AGAIN";
 };
 
 // What the meter doesn't count itself.
@@ -116,6 +119,8 @@ struct FpsMeterFacts
     bool     audio_automatic = false;
     uint32_t frame_delay_ms  = 0;
     bool     frame_delay_automatic = false;
+    const char* latency_preset = nullptr;     // LATENCY's preset in use; null: no line
+    bool     frame_delay_can_search = false;  // the card has SEARCH AGAIN's button
     bool     frame_delay_searching = false;   // AUTO hasn't found it yet: said in AUTO's place
 };
 
@@ -126,7 +131,7 @@ enum class FpsMeterTone
     bad,
 };
 
-constexpr uint32_t FPS_METER_LINES = 9;
+constexpr uint32_t FPS_METER_LINES = 10;
 constexpr uint32_t FPS_METER_COLUMNS = 60;   // the graph's
 
 struct FpsMeterLine
@@ -148,6 +153,17 @@ struct FpsMeterCard
     double       period_ms   = 0.0;
     const char*  graph_label = "";
     bool         trouble     = false;   // a line isn't normal: the edge turns amber
+    const char*  button      = nullptr; // a button under the lines (the mouse and fingers only); null: none
+    bool         button_held = false;
+};
+
+// Where the card's button was drawn (window pixels); no width: it wasn't.
+struct FpsMeterButton
+{
+    float x      = 0.0f;
+    float y      = 0.0f;
+    float width  = 0.0f;
+    float height = 0.0f;
 };
 
 void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFacts* facts, const FpsMeterWords* words,
@@ -159,5 +175,6 @@ FpsMeterTone fps_meter_frame_tone(float ms, double period_ms);
 // Draws the card in `corner` of a `display_width` x `display_height` screen;
 // `top`: the height taken at the top (the menu bar), the top corners go under
 // it. `front`: over the windows (else behind them, and behind the touch pad).
+// `button`: where the card's button went; whoever has the fingers presses it.
 void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont* pixel_font, int32_t scale,
-                    float display_width, float display_height, float top, bool front);
+                    float display_width, float display_height, float top, bool front, FpsMeterButton* button);

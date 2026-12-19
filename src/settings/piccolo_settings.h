@@ -416,10 +416,11 @@ bool piccolo_settings_help_text_smaller(const Settings* settings);
 // Low latency: frames in flight (1 or 2).
 uint32_t piccolo_settings_frames_in_flight(const Settings* settings);
 
-// The low latency presets: they set the three latency settings at once.
-// Index 0..2 = OFF, LOW, LOWEST; piccolo_settings_latency_preset() gives the
-// one the current values (at `layer`) match, or 3 (CUSTOM).
-constexpr uint32_t PICCOLO_LATENCY_PRESET_COUNT = 3;
+// The low latency presets: they set the four latency settings at once.
+// Index 0..3 = DEFAULT (what RESET ALL leaves), OFF, LOW, LOWEST;
+// piccolo_settings_latency_preset() gives the one the current values (at
+// `layer`) match, or 4 (CUSTOM).
+constexpr uint32_t PICCOLO_LATENCY_PRESET_COUNT = 4;
 Str piccolo_settings_latency_preset_name(uint32_t preset);
 uint32_t piccolo_settings_latency_preset(const Settings* settings, SettingLayer layer);
 bool piccolo_settings_apply_latency_preset(Settings* settings, SettingLayer layer, uint32_t preset);

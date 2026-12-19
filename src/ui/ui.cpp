@@ -322,7 +322,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         // (Under the touch gamepad's buttons, which keep working.)
         fps_meter_draw(&view->fps_card, view->fps_corner, pixel_font, scale, view->screen_width, view->screen_height,
-                       view->menu_shown ? retro_ui_menu_bar_height(scale) : 0.0f, !windows->pad->shown);
+                       view->menu_shown ? retro_ui_menu_bar_height(scale) : 0.0f, !windows->pad->shown, &actions->fps_button);
     }
     draw_button_guide(view, windows, pixel_font, scale);
     retro_ui_raise_popups();   // the temporary popups over the guide; full widgets stay under it

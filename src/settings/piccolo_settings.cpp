@@ -1021,12 +1021,14 @@ struct LatencyPreset
     uint32_t    frames_in_flight_index;
     bool        wait_for_present;
     int32_t     frame_delay;
+    bool        frame_delay_auto;   // (frame_delay isn't used then)
 };
 
 static const LatencyPreset LATENCY_PRESETS[PICCOLO_LATENCY_PRESET_COUNT] = {
-    {Str::preset_off, 0, false, 0},
-    {Str::preset_low, 1, true, 0},
-    {Str::preset_lowest, 1, true, 4},
+    {Str::preset_default, 0, true, 0, true},
+    {Str::preset_off, 0, false, 0, false},
+    {Str::preset_low, 1, true, 0, false},
+    {Str::preset_lowest, 1, true, 0, true},
 };
 
 Str piccolo_settings_latency_preset_name(uint32_t preset)
@@ -1039,14 +1041,16 @@ uint32_t piccolo_settings_latency_preset(const Settings* settings, SettingLayer 
     const char* frames = settings_get_at(settings, layer, PICCOLO_LATENCY_FRAMES_IN_FLIGHT, nullptr);
     const char* wait = settings_get_at(settings, layer, PICCOLO_LATENCY_WAIT_FOR_PRESENT, nullptr);
     const char* delay = settings_get_at(settings, layer, PICCOLO_LATENCY_FRAME_DELAY, nullptr);
+    const char* automatic = settings_get_at(settings, layer, PICCOLO_LATENCY_FRAME_DELAY_AUTO, nullptr);
     uint32_t frames_index = frames != nullptr && std::strcmp(frames, "1") == 0 ? 1u : 0u;
     bool waits = wait != nullptr && std::strcmp(wait, "true") == 0;
+    bool finds = automatic != nullptr && std::strcmp(automatic, "true") == 0;
     int32_t delay_ms = delay != nullptr ? static_cast<int32_t>(std::strtol(delay, nullptr, 10)) : 0;
     for (uint32_t i = 0; i < PICCOLO_LATENCY_PRESET_COUNT; i++)
     {
         const LatencyPreset* preset = &LATENCY_PRESETS[i];
         if (preset->frames_in_flight_index == frames_index && preset->wait_for_present == waits &&
-            preset->frame_delay == delay_ms)
+            preset->frame_delay_auto == finds && (finds || preset->frame_delay == delay_ms))
         {
             return i;
         }
@@ -1063,7 +1067,8 @@ bool piccolo_settings_apply_latency_preset(Settings* settings, SettingLayer laye
     const LatencyPreset* values = &LATENCY_PRESETS[preset];
     return settings_set_enum(settings, layer, PICCOLO_LATENCY_FRAMES_IN_FLIGHT, values->frames_in_flight_index) &&
            settings_set_bool(settings, layer, PICCOLO_LATENCY_WAIT_FOR_PRESENT, values->wait_for_present) &&
-           settings_set_int(settings, layer, PICCOLO_LATENCY_FRAME_DELAY, values->frame_delay);
+           settings_set_int(settings, layer, PICCOLO_LATENCY_FRAME_DELAY, values->frame_delay) &&
+           settings_set_bool(settings, layer, PICCOLO_LATENCY_FRAME_DELAY_AUTO, values->frame_delay_auto);
 }
 
 void piccolo_settings_audio(const Settings* settings, AudioOutputConfig* config)

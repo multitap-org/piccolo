@@ -10,6 +10,7 @@
 constexpr float MARGIN       = 4.0f;    // from the screen's edges
 constexpr float LINE         = 7.0f;    // a line's letters (they start one under its y)
 constexpr float LABEL_GAP    = 8.0f;    // between the labels and their values
+constexpr float BUTTON       = 13.0f;   // its height
 constexpr float GRAPH_WIDTH  = 90.0f;
 constexpr float GRAPH_HEIGHT = 18.0f;   // three periods
 constexpr float GRAPH_PERIODS = 3.0f;
@@ -19,6 +20,8 @@ constexpr uint32_t GRAPH_BAR  = 0xFF7F96C8u;
 constexpr uint32_t GRAPH_WARN = 0xFFF0B840u;
 constexpr uint32_t GRAPH_BAD  = 0xFFF06060u;
 constexpr uint32_t GRAPH_LINE = 0x99C8D4ECu;
+constexpr uint32_t BUTTON_FACE = 0xFF344A72u;
+constexpr uint32_t BUTTON_HELD = STATS_HUD_CARD_EDGE;
 constexpr uint32_t GRAPH_BASE = 0xFF3A4868u;
 
 constexpr uint64_t NS_PER_SECOND = 1000000000u;
@@ -71,7 +74,7 @@ void fps_meter_loop(FpsMeter* meter, const FpsMeterLoop* loop)
     }
     meter->loops++;
     meter->core_frames += loop->core_frames;
-    meter->work_ns += loop->work_ns;
+    meter->work_ns += loop->work_ns > loop->wait_ns ? loop->work_ns - loop->wait_ns : 0;
     uint64_t elapsed = loop->now_ns - meter->second_start_ns;
     if (elapsed < NS_PER_SECOND)
     {
@@ -186,6 +189,12 @@ void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFa
     // shrank with it (Andrés, 2026-12-19).
     std::snprintf(line->room, sizeof(line->room), "000 MS \xC2\xB7 %s%s000", facts->audio_automatic ? words->automatic : "",
                   facts->audio_automatic ? " " : "");
+    if (facts->latency_preset != nullptr)
+    {
+        line = add_line(card, words->latency, FpsMeterTone::normal);
+        std::snprintf(line->text, sizeof(line->text), "%s", facts->latency_preset);
+    }
+    card->button = facts->frame_delay_can_search ? words->search_again : nullptr;
     line = add_line(card, words->frame_delay, FpsMeterTone::normal);
     std::snprintf(line->text, sizeof(line->text), "%u MS%s%s", static_cast<unsigned>(facts->frame_delay_ms),
                   facts->frame_delay_automatic ? " \xC2\xB7 " : "",
@@ -249,8 +258,9 @@ static void draw_graph(const FpsMeterCard* card, float x, float y, float width, 
 }
 
 void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont* pixel_font, int32_t scale,
-                    float display_width, float display_height, float top, bool front)
+                    float display_width, float display_height, float top, bool front, FpsMeterButton* button)
 {
+    *button = FpsMeterButton{};
     float block = static_cast<float>(scale > 0 ? scale : 1);
     retro_ui_begin_layer("##fps_meter", pixel_font, scale, front);
     // As wide as the usual numbers at least, so it doesn't change size all the time.
@@ -269,11 +279,16 @@ void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont
                       std::ceil(retro_ui_layer_text_width("- - 00.0 MS"));
         width = std::fmax(width, std::fmax(GRAPH_WIDTH * block, under));
     }
+    if (card->button != nullptr)
+    {
+        width = std::fmax(width, std::ceil(retro_ui_layer_text_width(card->button)) + 2.0f * LABEL_GAP * block);
+    }
     float step = (LINE + STATS_HUD_CARD_LINE_GAP) * block;
     float graph = card->columns > 0 ? (GRAPH_HEIGHT + 2.0f) * block + step : 0.0f;
     float pad = STATS_HUD_CARD_PAD * block;
     float card_width = width + 2.0f * pad;
-    float card_height = LINE * block + static_cast<float>(card->line_count) * step + graph + 2.0f * pad;
+    float card_height = LINE * block + static_cast<float>(card->line_count) * step + graph + 2.0f * pad +
+                        (card->button != nullptr ? (STATS_HUD_CARD_LINE_GAP + BUTTON) * block : 0.0f);
 
     bool left = corner == FpsMeterCorner::top_left || corner == FpsMeterCorner::bottom_left;
     bool bottom = corner == FpsMeterCorner::bottom_left || corner == FpsMeterCorner::bottom_right;
@@ -305,6 +320,16 @@ void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont
                                 tone_color(line->tone, STATS_HUD_CARD_TEXT, STATS_HUD_CARD_WARN, STATS_HUD_CARD_BAD));
             text_y += step;
         }
+    }
+    if (card->button != nullptr)
+    {
+        button->x = text_x;
+        button->y = y + card_height - pad - BUTTON * block;
+        button->width = width;
+        button->height = BUTTON * block;
+        retro_ui_layer_rect(button->x, button->y, button->width, button->height, card->button_held ? BUTTON_HELD : BUTTON_FACE);
+        float label_x = std::floor(button->x + (width - retro_ui_layer_text_width(card->button)) / 2.0f);
+        retro_ui_layer_text(label_x, button->y + (BUTTON - LINE) / 2.0f * block - block, card->button, STATS_HUD_CARD_TEXT);
     }
     retro_ui_end_layer();
 }

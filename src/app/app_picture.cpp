@@ -320,6 +320,46 @@ bool stream_delay_overrides(const App* app)
     return app->remote.stream_tuning_on && app->remote.stream_tuning.delay != NetStreamDelay::host;
 }
 
+// AUTO FRAME DELAY searches, or has found, this game's delay: SEARCH AGAIN does something.
+bool frame_delay_can_search(const App* app)
+{
+    return game_running(app) && settings_get_bool(&app->settings, PICCOLO_LATENCY_FRAME_DELAY_AUTO) &&
+           settings_get_bool(&app->settings, PICCOLO_LATENCY_WAIT_FOR_PRESENT) &&
+           app->session.timing.effective == TimingMode::vsync && !stream_delay_overrides(app);
+}
+
+// STATISTICS' SEARCH AGAIN, for the mouse and fingers only (Andrés, 2026-12-19): no button of a controller gets to
+// it. Over the game, before the touch pad sees the fingers; pressed when the finger comes up still on it.
+void statistics_button_update(App* app)
+{
+    static const char* const OWNER = "statistics";
+    const FpsMeterButton* button = &app->picture.fps_button;
+    TouchFingers* fingers = &app->input_state.onscreen_pad.fingers;
+    app->picture.fps_button_held = false;
+    for (int32_t i = 0; i < fingers->count; i++)
+    {
+        TouchFinger* finger = &fingers->fingers[i];
+        bool on_it = finger->x >= button->x && finger->x < button->x + button->width && finger->y >= button->y &&
+                     finger->y < button->y + button->height;
+        if (finger->began && finger->owner == nullptr && on_it)
+        {
+            finger->owner = OWNER;
+        }
+        if (finger->owner != OWNER || !on_it)
+        {
+            continue;
+        }
+        if (!finger->lifted)
+        {
+            app->picture.fps_button_held = true;
+        }
+        else if (frame_delay_can_search(app))
+        {
+            search_frame_delay_again(app);
+        }
+    }
+}
+
 // The frame delay a streaming device asked for (stream_tuning): OFF, N ms or
 // AUTO with its own search. Only in memory: nothing is saved, and the game's
 // local AUTO isn't fed (its step starts over, as for a pause).

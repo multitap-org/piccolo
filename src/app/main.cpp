@@ -400,6 +400,8 @@ static bool app_frame(App* app)
         loop.now_ns = now_ns;
         loop.core_frames = core_frames;
         loop.work_ns = now_ns - loop_start_ns;
+        // (The core's picture may already have acquired: without WAIT FOR PRESENT that's where Vulkan waits.)
+        loop.wait_ns = app->shell.acquire_wait_ns;
         loop.caught_up = app->session.timing.caught_up_total;
         loop.missed = app->session.timing.missed_total;
         loop.underruns = app->session.audio.underruns;

@@ -329,7 +329,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     notes.frame_delay = frame_delay_text;
     settings_run_ahead_note(app, view->settings_text.run_ahead, sizeof(view->settings_text.run_ahead));
     notes.run_ahead = view->settings_text.run_ahead;
-    notes.frame_delay_can_search = game_running(app) && app->session.timing.effective == TimingMode::vsync;
+    notes.frame_delay_can_search = game_running(app) && app->session.timing.effective == TimingMode::vsync && !stream_delay_overrides(app);
     // The NETWORK tab reads the NetAccess: the network thread waits
     // meanwhile. The paired devices are copied (it's drawn without the lock).
     bool network_locked = app->net.running;

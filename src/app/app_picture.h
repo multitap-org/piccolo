@@ -31,6 +31,8 @@ struct AppPicture
     uint32_t           view_frame[2] = {};       // the frame's width, height
     double             shown_aspect = 0.0;       // the picture's width / height on screen (0: none)
     FpsMeter           fps_meter = {};           // SHOW FPS (fps_meter.h)
+    FpsMeterButton     fps_button = {};          // where its SEARCH AGAIN was drawn last
+    bool               fps_button_held = false;  // a finger or the mouse is on it
     bool               fps_from_env = false;     // PICCOLO_SHOW_FPS=1 (the page's DEV channel)
     // AUTO FRAME DELAY (frame_delay.h): the delay it found, for this game.
     AutoFrameDelay auto_delay = {};
@@ -62,6 +64,8 @@ void prepare_game_picture(App* app, UiView* view);
 // Frame delay
 void search_frame_delay_again(App* app);
 bool stream_delay_overrides(const App* app);
+bool frame_delay_can_search(const App* app);
+void statistics_button_update(App* app);
 void frame_delay(App* app);
 
 // Behind the windows: background, HUD, snow
