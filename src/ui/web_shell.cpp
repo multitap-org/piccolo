@@ -9,8 +9,9 @@
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 
-// The schema has every text in the app's language, the help too.
-static const size_t DOCUMENT_SIZES[WEB_SHELL_DOCUMENTS] = {256 * 1024, 64 * 1024, 16 * 1024};
+// The schema has every text in the app's language, the help too, and one
+// section of the core's options (some cores have hundreds of values).
+static const size_t DOCUMENT_SIZES[WEB_SHELL_DOCUMENTS] = {512 * 1024, 64 * 1024, 16 * 1024};
 static const char* const DOCUMENT_NAMES[WEB_SHELL_DOCUMENTS] = {"schema", "values", "live"};
 
 // In SETTINGS_SCOPE_LAYERS' order, which is the commands' numbers.
@@ -491,6 +492,7 @@ static void open_quick_page(WebDocument* document, const char* id, const char* l
     web_document_open(document, nullptr, '{');
     web_document_string(document, "id", id);
     web_document_string(document, "label", label);
+    web_document_bool(document, "form", true);
     web_document_string(document, "reset", reset);
 }
 
@@ -1082,6 +1084,16 @@ static void run_command(WebShell* shell, const WebCommandEntry* entry, const Web
         (std::strcmp(entry->key, ROW_THEME) == 0 || std::strcmp(entry->key, ROW_CUSTOM_THEME) == 0))
     {
         action->changed = pick_theme(view, settings, entry->key, entry->text) || action->changed;
+        return;
+    }
+    if (view->quick != nullptr && entry->command == static_cast<int32_t>(WebShellCommand::set) &&
+        web_quick_set(view->quick, entry->key, entry->text, &action->quick))
+    {
+        return;
+    }
+    if (view->quick != nullptr && entry->command == static_cast<int32_t>(WebShellCommand::reset) &&
+        web_quick_reset(view->quick, entry->key, entry->a, &action->quick))
+    {
         return;
     }
     if (entry->a < 0 || entry->a >= static_cast<int32_t>(SETTINGS_SCOPES) ||

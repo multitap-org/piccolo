@@ -373,7 +373,7 @@ static void test_quick_menu()
     web_shell_revision(&page.shell, VALUES);
     web_shell_revision(&page.shell, LIVE);
     frame(&page);
-    check(says(&page, SCHEMA, "\"quick\":[{\"id\":\"game\"") && says(&page, SCHEMA, "{\"id\":\"options\",\"label\":\"CORE SETTINGS\",\"native\":true}"),
+    check(says(&page, SCHEMA, "\"quick\":[{\"id\":\"game\"") && says(&page, SCHEMA, "{\"id\":\"remote\",\"label\":\"Remote play\",\"native\":true}"),
           "the tabs, the ones not drawn yet marked");
     check(says(&page, SCHEMA, "quick:ports") && !says(&page, SCHEMA, "quick:screen_manager"), "only the widgets that open");
     check(has(row_of(&page, "quick:close_game"), "\"confirm\":"), "CLOSE GAME asks first");
@@ -403,9 +403,9 @@ static void test_quick_menu()
     check(loaded.quick.press == QuickMenuPress::load && loaded.quick.slot_picked && loaded.quick.slot == 2, "LOAD slot 2");
     send(&page, WebShellCommand::run, 12, "state:pick", "");
     check(!frame(&page).quick.slot_picked, "there is no slot 12");
-    send(&page, WebShellCommand::run, 0, "quick:tab", "options");
+    send(&page, WebShellCommand::run, 0, "quick:tab", "remote");
     WebShellAction tab = frame(&page);
-    check(tab.quick.tab && tab.quick.native_tab && tab.quick.page == QuickMenuPage::options, "a tab of piccolo's own menu");
+    check(tab.quick.tab && tab.quick.native_tab && tab.quick.page == QuickMenuPage::remote, "a tab of piccolo's own menu");
     send(&page, WebShellCommand::run, 0, "quick:tab", "picture");
     tab = frame(&page);
     check(tab.quick.tab && !tab.quick.native_tab && tab.quick.page == QuickMenuPage::picture, "a tab of the page's");
@@ -483,6 +483,76 @@ static void test_quick_picture()
     check(!frame(&page).changed, "no game, no PICTURE");
 }
 
+// CORE SETTINGS and CONTROLS: the core's own options and devices.
+static void test_quick_core()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    static LibretroHost host;   // (big)
+    const retro_variable variables[] = {{"core_region", "Region; Auto|NTSC|PAL"}, {"core_speed", "Speed; 1|2"}, {nullptr, nullptr}};
+    check(libretro_options_register_v0(&host.options, variables), "the core's options");
+    host.game_loaded = true;
+    host.input_info.port_count = 2;
+    host.input_info.ports[0].count = 2;
+    host.input_info.ports[0].types[0].id = 1;
+    host.input_info.ports[0].types[1].id = 2;
+    std::snprintf(host.input_info.ports[0].types[0].description, LIBRETRO_INPUT_TEXT_MAX, "PAD");
+    std::snprintf(host.input_info.ports[0].types[1].description, LIBRETRO_INPUT_TEXT_MAX, "MOUSE");
+    host.port_devices[0] = 1;
+    CoreOptionsStore store;
+    core_options_store_set_context(&store, "core", "", "game");
+    core_options_store_set(&store, CoreOptionLayer::game, "core_region", "PAL", "Auto");
+    CoreOptionsUi options_ui;
+    CoreOptionsUiState options;
+    options.strings = page.view.strings;
+    options.store = &store;
+    options.options = &host.options;
+    options.has_game = true;
+    page.quick.options_ui = &options_ui;
+    page.quick.options = &options;
+    page.quick.host = &host;
+    page.quick.ports = 2;
+    page.quick.on_top = true;
+    page.menu.open = true;
+    page.menu.page_draws = true;
+    page.menu.page = QuickMenuPage::options;
+    for (int32_t i = 0; i < WEB_SHELL_DOCUMENTS; i++)
+    {
+        web_shell_revision(&page.shell, i);
+    }
+    frame(&page);
+    check(has(row_of(&page, "option:core_region"), "\"layer\":\"options:save_to\""), "an option goes to SAVE TO's layer");
+    check(has(value_of(&page, "option:core_region"), "\"value\":\"Auto\",\"set_in\":[\"game\"],\"can_reset\":false"),
+          "at the core: its default, and the game has its own");
+    send(&page, WebShellCommand::set, 1, "option:core_region", "NTSC");
+    WebShellAction action = frame(&page);
+    check(action.quick.option.set && std::strcmp(action.quick.option.value, "NTSC") == 0, "an option set");
+    check(!action.changed, "... which is no setting");
+    send(&page, WebShellCommand::set, 1, "option:core_region", "MOON");
+    check(!frame(&page).quick.option.set, "a value it doesn't have");
+    send(&page, WebShellCommand::reset, 3, "option:core_region", nullptr);
+    check(frame(&page).quick.option.clear == 2, "its G box: off the game");
+    send(&page, WebShellCommand::set, 0, "options:save_to", "folder");
+    frame(&page);
+    check(options_ui.layer == CoreOptionLayer::core, "no folder to save to");
+    send(&page, WebShellCommand::set, 0, "options:save_to", "game");
+    frame(&page);
+    check(has(value_of(&page, "option:core_region"), "\"value\":\"PAL\""), "SAVE TO the game: its value");
+
+    page.menu.page = QuickMenuPage::controls;
+    page.now += WEB_SHELL_INTERVAL_MS;
+    frame(&page);
+    check(!says(&page, SCHEMA, "option:core_region"), "the options only while their tab is up");
+    check(has(value_of(&page, "controls:device:0"), "\"value\":\"1\",\"text\":\"PAD\",\"enabled\":true"), "a port's device");
+    check(has(value_of(&page, "controls:device:1"), "\"enabled\":false"), "a port with nothing to choose");
+    send(&page, WebShellCommand::set, 0, "controls:device:0", "2");
+    action = frame(&page);
+    check(action.quick.device_picked && action.quick.port == 0 && action.quick.device == 2, "the mouse on port 1");
+    send(&page, WebShellCommand::set, 0, "controls:device:0", "9");
+    check(!frame(&page).quick.device_picked, "a device it doesn't have");
+    libretro_options_free(&host.options);
+}
+
 // The sidebar closed: nothing is written, and what was sent still runs.
 static void test_closed()
 {
@@ -543,6 +613,7 @@ int main()
     test_other_pages();
     test_quick_menu();
     test_quick_picture();
+    test_quick_core();
     test_closed();
     test_documents();
     test_commands();

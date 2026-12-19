@@ -94,10 +94,10 @@ function piccolo_quick_slots() {
   return html + '</div>';
 }
 
-// A tab of settings (PICTURE): its rows are SETTINGS' own, made again only when
+// A tab of rows with values (PICTURE, CORE SETTINGS, CONTROLS): drawn as SETTINGS', made again only when
 // the rows there are change, so a list that is open stays open.
 function piccolo_quick_is_form(page) {
-  return page.reset !== undefined;
+  return page.form === true;
 }
 
 function piccolo_quick_draw_form(menu, page) {

@@ -75,8 +75,14 @@ function piccolo_settings_scope_label(id) {
   return '';
 }
 
+// Where a row's changes go: SCOPE, or the row it names (a core option's SAVE TO).
+function piccolo_settings_row_scope(row) {
+  const layer = row.layer !== undefined ? piccolo_settings.values.values[row.layer] : undefined;
+  return layer !== undefined ? PICCOLO_WEB_SCOPE[layer.value] : piccolo_settings_scope();
+}
+
 function piccolo_settings_set(row, value) {
-  piccolo_settings_send('set', piccolo_settings_scope(), row.key, String(value));
+  piccolo_settings_send('set', piccolo_settings_row_scope(row), row.key, String(value));
 }
 
 // --- a row --------------------------------------------------------------------
@@ -317,7 +323,7 @@ function piccolo_settings_draw_row(row) {
   const value_side = document.createElement('div');
   value_side.appendChild(control.element);
   const reset = piccolo_settings_press('small', piccolo_web_text('reset'), function () {
-    piccolo_settings_send('reset', piccolo_settings_scope(), row.key, '');
+    piccolo_settings_send('reset', piccolo_settings_row_scope(row), row.key, '');
   });
   value_side.appendChild(reset);
   item.appendChild(value_side);
@@ -330,7 +336,7 @@ function piccolo_settings_draw_row(row) {
       control.update(value);
       control.input.disabled = value.enabled === false;
       reset.hidden = value.can_reset !== true;
-      reset.title = piccolo_web_text(piccolo_settings.values.scope === 'global' ? 'reset_help_global' : 'reset_help_override');
+      reset.title = piccolo_web_text(piccolo_settings_row_scope(row) === PICCOLO_WEB_SCOPE.global ? 'reset_help_global' : 'reset_help_override');
       note.textContent = value.note !== undefined ? value.note : '';
       const signature = JSON.stringify([piccolo_settings.values.scopes, value.set_in]);
       if (signature !== drawn) {
@@ -402,16 +408,29 @@ function piccolo_settings_draw_page(list, page) {
       overridable = overridable || row.overridable === true;
     }
   }
-  const quick = page.reset !== undefined;   // the QUICK MENU's (piccolo-quick.js)
-  piccolo_settings_draw_scope(list, overridable, !quick);
+  const quick = page.form === true;   // the QUICK MENU's (piccolo-quick.js)
+  const plain = quick && page.reset === undefined;   // no settings in it: no SCOPE, no RESET ALL
+  if (!plain) {
+    piccolo_settings_draw_scope(list, overridable, !quick);
+  }
+  if (page.note !== undefined) {
+    const item = piccolo_settings_element('li', 'block');
+    item.appendChild(piccolo_settings_element('div', 'hint', page.note));
+    list.appendChild(item);
+  }
   for (const section of page.sections) {
     if (section.rows.length === 0) {
       continue;
     }
-    list.appendChild(piccolo_settings_draw_head(section.label !== '' ? section.label : page.label));
+    if (section.label !== '' || !plain) {
+      list.appendChild(piccolo_settings_draw_head(section.label !== '' ? section.label : page.label));
+    }
     for (const row of section.rows) {
       list.appendChild(piccolo_settings_draw_row(row));
     }
+  }
+  if (plain) {
+    return;
   }
   const all = piccolo_settings_element('li', 'block');
   all.appendChild(piccolo_settings_press('field', piccolo_web_text('reset_all'), function () {

@@ -209,6 +209,7 @@ set(PICCOLO_SOURCES
     src/windows/core_config_remap.cpp
     src/windows/core_config_window.cpp
     src/windows/core_options_ui.cpp
+    src/windows/core_options_ui_state.cpp
     src/windows/cores_window.cpp
     src/windows/debug_preview.cpp
     src/windows/debug_window.cpp
@@ -639,6 +640,7 @@ if(MULTITAP_BUILD_TESTS)
     # SETTINGS in the browser's page (web_shell.h): the documents, their revisions, and the page's commands.
     piccolo_add_test(web_shell
                      SOURCES tests/web_shell_test.cpp src/ui/web_quick.cpp src/ui/web_shell.cpp src/widgets/quick_menu_pages.cpp
+                             src/windows/core_options_ui_state.cpp
                              src/settings/settings_layout.cpp
                              src/settings/piccolo_settings.cpp src/settings/ui_size_labels.cpp src/settings/ui_themes.cpp
                              src/platform/platform.cpp

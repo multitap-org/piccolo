@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "piccolo_text.h"
+#include "web_commands.h"
 
 // One button of a tab. The ones the native menu wants held for a second ask
 // first here: `confirms`.
@@ -55,9 +56,9 @@ static const QuickTab TABS[] = {
     {"game", QuickMenuPage::list, Str::quick_menu_tab_game, false},
     {"states", QuickMenuPage::states, Str::quick_menu_tab_states, false},
     {"remote", QuickMenuPage::remote, Str::quick_menu_remote, true},
-    {"controls", QuickMenuPage::controls, Str::quick_menu_tab_controls, true},
+    {"controls", QuickMenuPage::controls, Str::quick_menu_tab_controls, false},
     {"picture", QuickMenuPage::picture, Str::quick_menu_tab_picture, false},
-    {"options", QuickMenuPage::options, Str::quick_menu_tab_core_options, true},
+    {"options", QuickMenuPage::options, Str::quick_menu_tab_core_options, false},
 };
 constexpr uint32_t TAB_COUNT = sizeof(TABS) / sizeof(TABS[0]);
 
@@ -187,6 +188,263 @@ static void write_sections(WebDocument* document, const WebQuickView* view, cons
     web_document_close(document, ']');
 }
 
+// --- CORE SETTINGS ------------------------------------------------------------
+
+static const char* const ROW_SAVE_TO = "options:save_to";
+static const char* const ROW_SECTION = "options:section";
+static const char* const OPTION = "option:";   // ... and the core's own key
+static const char* const DEVICE = "controls:device:";   // ... and the port
+
+constexpr uint32_t LAYERS = 3;
+static const CoreOptionLayer OPTION_LAYERS[LAYERS] = {CoreOptionLayer::core, CoreOptionLayer::directory, CoreOptionLayer::game};
+static const char* const LAYER_IDS[LAYERS] = {"core", "folder", "game"};   // as the settings' scopes
+
+// The running core's options while their tab is up, or nullptr.
+static const LibretroOptions* options_up(const WebQuickView* view)
+{
+    bool up = view->running && view->menu->open && view->menu->page == QuickMenuPage::options;
+    const LibretroOptions* options = up && view->options_ui != nullptr && view->options != nullptr ? view->options->options : nullptr;
+    return options != nullptr && options->count > 0 && view->options->store != nullptr ? options : nullptr;
+}
+
+static bool layer_there(const CoreOptionsUiState* state, uint32_t layer)
+{
+    return layer == 0 || (layer == 1 && state->has_folder) || (layer == 2 && state->has_game);
+}
+
+static bool option_listed(const WebQuickView* view, const LibretroOptions* options, const LibretroOption* option)
+{
+    return option->visible && core_options_ui_in_section(options, option, view->options_ui->section);
+}
+
+static void open_choice(WebDocument* document, const char* key, const char* label, const char* help)
+{
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "key", key);
+    web_document_string(document, "type", "enum");
+    web_document_string(document, "label", label);
+    web_document_string(document, "help", help);
+}
+
+static void write_choice(WebDocument* document, const char* value, const char* label)
+{
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "value", value);
+    web_document_string(document, "label", label);
+    web_document_close(document, '}');
+}
+
+static void close_choice(WebDocument* document)
+{
+    web_document_close(document, ']');
+    web_document_close(document, '}');
+}
+
+static void write_section_start(WebDocument* document, const char* id, const char* label)
+{
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "id", id);
+    web_document_string(document, "label", label);
+    web_document_open(document, "rows", '[');
+}
+
+static void write_section_end(WebDocument* document)
+{
+    web_document_close(document, ']');
+    web_document_close(document, '}');
+}
+
+static void write_options_tab(WebDocument* document, const WebQuickView* view)
+{
+    const Localization* strings = view->state->strings;
+    const LibretroOptions* options = options_up(view);
+    web_document_bool(document, "form", true);
+    if (options == nullptr)
+    {
+        web_document_string(document, "note", piccolo_text(strings, Str::core_options_none));
+        web_document_open(document, "sections", '[');
+        web_document_close(document, ']');
+        return;
+    }
+    core_options_ui_fix_layer(view->options_ui, view->options);
+    bool general = core_options_ui_fix_section(view->options_ui, options);
+    web_document_open(document, "sections", '[');
+    write_section_start(document, "", "");
+    open_choice(document, ROW_SAVE_TO, piccolo_text(strings, Str::core_options_save_to),
+                piccolo_text(strings, Str::core_options_save_to_help));
+    web_document_open(document, "options", '[');
+    for (uint32_t i = 0; i < LAYERS; i++)
+    {
+        char name[64];
+        if (layer_there(view->options, i))
+        {
+            write_choice(document, LAYER_IDS[i], core_options_ui_layer_name(view->options, OPTION_LAYERS[i], name, sizeof(name)));
+        }
+    }
+    close_choice(document);
+    const char* section = piccolo_text(strings, Str::core_options_general);
+    if (options->category_count > 0)
+    {
+        open_choice(document, ROW_SECTION, piccolo_text(strings, Str::core_options_section),
+                    piccolo_text(strings, Str::quick_menu_section_help));
+        web_document_open(document, "options", '[');
+        if (general)
+        {
+            write_choice(document, "", section);
+        }
+        for (uint32_t c = 0; c < options->category_count; c++)
+        {
+            const LibretroOptionCategory* category = &options->categories[c];
+            write_choice(document, category->key, category->label);
+            section = view->options_ui->section == category->key ? category->label : section;
+        }
+        close_choice(document);
+    }
+    write_section_end(document);
+    write_section_start(document, "options", section);
+    for (uint32_t i = 0; i < options->count; i++)
+    {
+        const LibretroOption* option = &options->options[i];
+        if (!option_listed(view, options, option))
+        {
+            continue;
+        }
+        char key[WEB_COMMAND_KEY_SIZE];
+        std::snprintf(key, sizeof(key), "%s%s", OPTION, option->key);
+        open_choice(document, key, core_options_ui_option_label(option, !view->options_ui->section.empty()),
+                    option->info != nullptr ? option->info : "");
+        web_document_bool(document, "overridable", true);
+        web_document_string(document, "layer", ROW_SAVE_TO);   // where it goes, in place of SCOPE
+        web_document_open(document, "options", '[');
+        for (uint32_t v = 0; v < option->value_count; v++)
+        {
+            write_choice(document, option->values[v], core_options_ui_value_label(option, v));
+        }
+        close_choice(document);
+    }
+    write_section_end(document);
+    web_document_close(document, ']');
+}
+
+static void write_option_values(WebDocument* document, const WebQuickView* view)
+{
+    const LibretroOptions* options = options_up(view);
+    if (options == nullptr)
+    {
+        return;
+    }
+    for (uint32_t i = 0; i < LAYERS; i++)
+    {
+        if (view->options_ui->layer == OPTION_LAYERS[i])
+        {
+            web_document_open(document, ROW_SAVE_TO, '{');
+            web_document_string(document, "value", LAYER_IDS[i]);
+            web_document_close(document, '}');
+        }
+    }
+    web_document_open(document, ROW_SECTION, '{');
+    web_document_string(document, "value", view->options_ui->section.c_str());
+    web_document_close(document, '}');
+    for (uint32_t i = 0; i < options->count; i++)
+    {
+        const LibretroOption* option = &options->options[i];
+        if (!option_listed(view, options, option))
+        {
+            continue;
+        }
+        char key[WEB_COMMAND_KEY_SIZE];
+        std::snprintf(key, sizeof(key), "%s%s", OPTION, option->key);
+        web_document_open(document, key, '{');
+        web_document_string(document, "value", option->values[core_options_ui_current(view->options_ui, view->options, option)]);
+        web_document_open(document, "set_in", '[');
+        for (uint32_t l = 0; l < LAYERS; l++)
+        {
+            if (core_options_store_get_layer(view->options->store, OPTION_LAYERS[l], option->key) != nullptr)
+            {
+                web_document_string(document, nullptr, LAYER_IDS[l]);
+            }
+        }
+        web_document_close(document, ']');
+        web_document_bool(document, "can_reset", core_options_ui_stored_here(view->options_ui, view->options, option));
+        web_document_close(document, '}');
+    }
+}
+
+static const LibretroOption* option_of(const WebQuickView* view, const char* key)
+{
+    const LibretroOptions* options = options_up(view);
+    for (uint32_t i = 0; options != nullptr && i < options->count; i++)
+    {
+        const LibretroOption* option = &options->options[i];
+        if (std::strcmp(option->key, key) == 0 && option_listed(view, options, option))
+        {
+            return option;
+        }
+    }
+    return nullptr;
+}
+
+// --- CONTROLS -----------------------------------------------------------------
+
+static uint32_t device_ports(const WebQuickView* view)
+{
+    uint32_t ports = view->running && view->host != nullptr && view->host->game_loaded ? view->ports : 0;
+    return ports > 0 && ports > view->host->input_info.port_count ? view->host->input_info.port_count : ports;
+}
+
+static void write_controls_tab(WebDocument* document, const WebQuickView* view)
+{
+    const Localization* strings = view->state->strings;
+    uint32_t ports = device_ports(view);
+    web_document_bool(document, "form", true);
+    if (ports == 0)
+    {
+        web_document_string(document, "note", piccolo_text(strings, Str::quick_menu_controls_none));
+    }
+    web_document_open(document, "sections", '[');
+    write_section_start(document, "", "");
+    for (uint32_t p = 0; p < ports; p++)
+    {
+        const LibretroPortControllers* types = &view->host->input_info.ports[p];
+        char key[32];
+        char label[QUICK_MENU_TEXT_MAX];
+        std::snprintf(key, sizeof(key), "%s%u", DEVICE, p);
+        std::snprintf(label, sizeof(label), "%s %u", piccolo_text(strings, Str::quick_menu_device), p + 1);
+        open_choice(document, key, label,
+                    piccolo_text(strings, types->count >= 2 ? Str::quick_menu_device_help : Str::quick_menu_device_only));
+        web_document_open(document, "options", '[');
+        for (uint32_t t = 0; t < types->count; t++)
+        {
+            char id[16];
+            std::snprintf(id, sizeof(id), "%u", types->types[t].id);
+            write_choice(document, id, types->types[t].description);
+        }
+        close_choice(document);
+    }
+    web_quick_button(document, view, "quick:ports", nullptr, nullptr);
+    write_section_end(document);
+    web_document_close(document, ']');
+}
+
+static void write_device_values(WebDocument* document, const WebQuickView* view)
+{
+    uint32_t ports = device_ports(view);
+    for (uint32_t p = 0; p < ports; p++)
+    {
+        unsigned device = view->host->port_devices[p];
+        const char* name = libretro_input_controller_name(&view->host->input_info, p, device);
+        char key[32];
+        char id[16];
+        std::snprintf(key, sizeof(key), "%s%u", DEVICE, p);
+        std::snprintf(id, sizeof(id), "%u", device);
+        web_document_open(document, key, '{');
+        web_document_string(document, "value", id);
+        web_document_string(document, "text", name != nullptr ? name : "?");
+        web_document_bool(document, "enabled", view->host->input_info.ports[p].count >= 2);
+        web_document_close(document, '}');
+    }
+}
+
 void web_quick_tab(WebDocument* document, const WebQuickView* view, uint32_t index)
 {
     const QuickTab* tab = &TABS[index];
@@ -197,6 +455,14 @@ void web_quick_tab(WebDocument* document, const WebQuickView* view, uint32_t ind
     {
         web_document_bool(document, "native", true);
     }
+    else if (tab->page == QuickMenuPage::options)
+    {
+        write_options_tab(document, view);
+    }
+    else if (tab->page == QuickMenuPage::controls)
+    {
+        write_controls_tab(document, view);
+    }
     else
     {
         write_sections(document, view, tab->id);
@@ -206,6 +472,8 @@ void web_quick_tab(WebDocument* document, const WebQuickView* view, uint32_t ind
 
 void web_quick_values(WebDocument* document, const WebQuickView* view)
 {
+    write_option_values(document, view);
+    write_device_values(document, view);
     for (size_t i = 0; i < BUTTON_COUNT; i++)
     {
         const QuickButton* button = &BUTTONS[i];
@@ -264,6 +532,114 @@ void web_quick_live(WebDocument* document, const WebQuickView* view)
     web_document_close(document, ']');
 }
 
+// Is the menu up in the page, with nothing over it? Else the press was for what was there.
+static bool menu_there(const WebQuickView* view)
+{
+    return view->running && view->menu->open && view->menu->page_draws && view->on_top;
+}
+
+static bool set_device(const WebQuickView* view, const char* port_text, const char* text, WebQuickAction* action)
+{
+    uint32_t ports = device_ports(view);
+    for (uint32_t p = 0; p < ports; p++)
+    {
+        const LibretroPortControllers* types = &view->host->input_info.ports[p];
+        char port[16];
+        std::snprintf(port, sizeof(port), "%u", p);
+        for (uint32_t t = 0; std::strcmp(port, port_text) == 0 && t < types->count; t++)
+        {
+            char id[16];
+            std::snprintf(id, sizeof(id), "%u", types->types[t].id);
+            if (std::strcmp(id, text) == 0)
+            {
+                action->device_picked = true;
+                action->port = p;
+                action->device = types->types[t].id;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static void pick_layer(const WebQuickView* view, const char* id)
+{
+    for (uint32_t i = 0; i < LAYERS; i++)
+    {
+        if (std::strcmp(LAYER_IDS[i], id) == 0 && layer_there(view->options, i))
+        {
+            view->options_ui->layer = OPTION_LAYERS[i];
+        }
+    }
+}
+
+static bool starts_with(const char* text, const char* start)
+{
+    return std::strncmp(text, start, std::strlen(start)) == 0;
+}
+
+bool web_quick_set(const WebQuickView* view, const char* key, const char* text, WebQuickAction* action)
+{
+    bool layer = std::strcmp(key, ROW_SAVE_TO) == 0;
+    bool section = std::strcmp(key, ROW_SECTION) == 0;
+    if (!layer && !section && !starts_with(key, OPTION) && !starts_with(key, DEVICE))
+    {
+        return false;
+    }
+    if (!menu_there(view))
+    {
+        return true;
+    }
+    if (starts_with(key, DEVICE))
+    {
+        set_device(view, key + std::strlen(DEVICE), text, action);
+    }
+    else if (options_up(view) == nullptr)
+    {
+        return true;
+    }
+    else if (layer)
+    {
+        pick_layer(view, text);
+    }
+    else if (section)
+    {
+        view->options_ui->section = text;
+        core_options_ui_fix_section(view->options_ui, options_up(view));   // (one it doesn't have: the first)
+    }
+    else
+    {
+        const LibretroOption* option = option_of(view, key + std::strlen(OPTION));
+        for (uint32_t v = 0; option != nullptr && v < option->value_count; v++)
+        {
+            if (std::strcmp(option->values[v], text) == 0)
+            {
+                action->option = CoreOptionsUiAction{};
+                action->option.set = true;
+                action->option.key = option->key;
+                action->option.value = option->values[v];
+            }
+        }
+    }
+    return true;
+}
+
+bool web_quick_reset(const WebQuickView* view, const char* key, int32_t layer, WebQuickAction* action)
+{
+    if (!starts_with(key, OPTION))
+    {
+        return false;
+    }
+    const LibretroOption* option = menu_there(view) ? option_of(view, key + std::strlen(OPTION)) : nullptr;
+    if (option != nullptr && layer >= 1 && layer <= static_cast<int32_t>(LAYERS))
+    {
+        action->option = CoreOptionsUiAction{};
+        action->option.clear = layer - 1;
+        action->option.key = option->key;
+    }
+    return true;
+}
+
 bool web_quick_run(const WebQuickView* view, const char* key, int32_t argument, const char* name, WebQuickAction* action)
 {
     if (std::strncmp(key, "quick:", 6) != 0 && std::strncmp(key, "state:", 6) != 0 && std::strncmp(key, "picture:", 8) != 0)
@@ -279,9 +655,9 @@ bool web_quick_run(const WebQuickView* view, const char* key, int32_t argument, 
         action->open = true;
         return true;
     }
-    if (!view->menu->open || !view->menu->page_draws || !view->on_top)
+    if (!menu_there(view))
     {
-        return true;   // closed or covered meanwhile: the press was for what was there
+        return true;   // closed or covered meanwhile
     }
     if (std::strcmp(key, "quick:closed") == 0)
     {
