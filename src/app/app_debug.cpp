@@ -236,6 +236,11 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::effect_shutter:
         screen_effects_test_shutter(&app->screenshots.screen_effects, SDL_GetTicks());
         break;
+    case DebugWindowPress::statistics_well:
+    case DebugWindowPress::statistics_late:
+        app->debug.statistics_test = action->press == DebugWindowPress::statistics_well ? 1 : 2;
+        app->debug.statistics_test_ms = now_ms;
+        break;
     case DebugWindowPress::vhs_connecting:
     case DebugWindowPress::vhs_signal_back:
     {

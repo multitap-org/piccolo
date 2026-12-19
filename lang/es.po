@@ -1319,8 +1319,8 @@ msgid "STATISTICS"
 msgstr "ESTADÍSTICAS"
 
 msgctxt "setting_statistics_help"
-msgid "Numbers in a corner of the screen to judge speed. FPS: the core's frames per second. DETAILED: the core's frames against its own rate, the screen's rate and each frame's work (MS)."
-msgstr "Números en una esquina de la pantalla para juzgar la velocidad. FPS: los cuadros por segundo del núcleo. DETALLADO: los cuadros del núcleo frente a su ritmo propio, el ritmo de la pantalla y el trabajo de cada cuadro (MS)."
+msgid "A card in a corner of the screen with numbers to judge speed. FPS shows the core's frames per second. DETAILED adds the core's own rate, the screen's rate and how long the work of each frame takes. TIMING adds a graph of the last second's frames, the sound's delay and the frame delay, and it says when frames were late or the sound ran out."
+msgstr "Una tarjeta en una esquina de la pantalla con números para juzgar la velocidad. FPS muestra los cuadros por segundo del núcleo. DETALLADO agrega el ritmo propio del núcleo, el de la pantalla y cuánto tarda el trabajo de cada cuadro. TIEMPOS agrega un gráfico de los cuadros del último segundo, el retraso del sonido y el de los cuadros, y dice cuándo hubo cuadros tarde o se acabó el sonido."
 
 msgctxt "setting_log_level"
 msgid "LOG LEVEL"
@@ -1381,6 +1381,46 @@ msgstr "FPS"
 msgctxt "value_statistics_detailed"
 msgid "DETAILED"
 msgstr "DETALLADO"
+
+msgctxt "value_statistics_timing"
+msgid "TIMING"
+msgstr "TIEMPOS"
+
+msgctxt "hud_core"
+msgid "CORE"
+msgstr "NÚCLEO"
+
+msgctxt "hud_screen"
+msgid "SCREEN"
+msgstr "PANTALLA"
+
+msgctxt "hud_work"
+msgid "WORK"
+msgstr "TRABAJO"
+
+msgctxt "hud_last_second"
+msgid "THE LAST SECOND"
+msgstr "EL ÚLTIMO SEGUNDO"
+
+msgctxt "hud_audio"
+msgid "AUDIO"
+msgstr "AUDIO"
+
+msgctxt "hud_frame_delay"
+msgid "FRAME DELAY"
+msgstr "RETRASO"
+
+msgctxt "hud_caught_up"
+msgid "CAUGHT UP"
+msgstr "RECUPERADOS"
+
+msgctxt "hud_missed"
+msgid "MISSED"
+msgstr "PERDIDOS"
+
+msgctxt "hud_underruns"
+msgid "UNDERRUNS"
+msgstr "CORTES"
 
 msgctxt "setting_statistics_position"
 msgid "POSITION"

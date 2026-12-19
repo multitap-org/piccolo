@@ -639,6 +639,77 @@ static void quick_pairing_follow(App* app)
     }
 }
 
+constexpr uint64_t STATISTICS_TEST_MS = 8000;
+
+// MENU > DEBUG's card: made-up numbers, all well or with late frames.
+static void statistics_preview(bool late, FpsMeter* meter, FpsMeterFacts* facts)
+{
+    constexpr float PERIOD_MS = 1000.0f / 60.0f;
+    meter->has_numbers = true;
+    meter->core_fps = late ? 57.2 : 60.0;
+    meter->screen_hz = 60.0;
+    meter->work_ms = late ? 14.9 : 6.1;
+    for (uint32_t i = 0; i < 60; i++)
+    {
+        float late_ms = i % 23 == 5 ? 2.0f * PERIOD_MS : (i == 40 ? 3.0f * PERIOD_MS : PERIOD_MS);
+        meter->times_ms[i] = late ? late_ms : PERIOD_MS;
+    }
+    meter->times_next = 60;
+    meter->times_count = 60;
+    meter->caught_up = late ? 3 : 0;
+    meter->missed = late ? 4 : 0;
+    meter->underruns = late ? 1 : 0;
+    facts->target_fps = 60.0;
+    facts->period_ms = static_cast<double>(PERIOD_MS);
+    facts->audio_queued_ms = late ? 96 : 64;
+    facts->audio_target_ms = 64;
+    facts->audio_automatic = true;
+    facts->frame_delay_ms = late ? 0 : 4;
+    facts->frame_delay_automatic = true;
+}
+
+// STATISTICS' card (fps_meter.h): the meter's numbers, the timing's and the sound's.
+static void statistics_card(const App* app, bool preview, uint32_t statistics, FpsMeterCard* card)
+{
+    FpsMeterWords words = {};
+    words.core = piccolo_text(&app->strings, Str::hud_core);
+    words.screen = piccolo_text(&app->strings, Str::hud_screen);
+    words.work = piccolo_text(&app->strings, Str::hud_work);
+    words.last_second = piccolo_text(&app->strings, Str::hud_last_second);
+    words.audio = piccolo_text(&app->strings, Str::hud_audio);
+    words.frame_delay = piccolo_text(&app->strings, Str::hud_frame_delay);
+    words.caught_up = piccolo_text(&app->strings, Str::hud_caught_up);
+    words.missed = piccolo_text(&app->strings, Str::hud_missed);
+    words.underruns = piccolo_text(&app->strings, Str::hud_underruns);
+    words.automatic = piccolo_text(&app->strings, Str::value_latency_auto);
+    FpsMeterFacts facts = {};
+    if (preview)
+    {
+        FpsMeter meter;
+        statistics_preview(app->debug.statistics_test == 2, &meter, &facts);
+        fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, card);
+        return;
+    }
+    const CoreSession* session = &app->session;
+    facts.target_fps = session->host->av_info.timing.fps;
+    facts.period_ms = session->timing.display_hz > 1.0 ? 1000.0 / session->timing.display_hz : 0.0;
+    facts.audio_queued_ms = audio_output_queued_ms(&session->audio);
+    facts.audio_target_ms = static_cast<uint32_t>(session->audio.rate.target_ms);
+    facts.audio_automatic = session->audio.rate.automatic;
+    facts.frame_delay_ms = app->picture.frame_delay_ms;
+    facts.frame_delay_automatic = settings_get_bool(&app->settings, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
+    FpsMeterLevel level = FpsMeterLevel::detailed;
+    if (statistics == PICCOLO_STATISTICS_FPS)
+    {
+        level = FpsMeterLevel::fps;
+    }
+    else if (statistics == PICCOLO_STATISTICS_TIMING)
+    {
+        level = FpsMeterLevel::timing;
+    }
+    fps_meter_card(&app->picture.fps_meter, level, &facts, &words, card);
+}
+
 // Everything the frame shows, as plain data (ui.h), after the updates: no
 // GUI calls, nothing changes but what the states themselves fill in.
 void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
@@ -853,15 +924,15 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     // Only over a game (Andrés, 2026-12-16): the start screen and the menus
     // without one have no frame rate worth showing. Link consoles run beside
     // console 1's game, so this covers them.
-    view->fps_shown = game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF);
+    uint64_t preview_ms = SDL_GetTicks() - app->debug.statistics_test_ms;
+    bool preview = app->debug.statistics_test != 0 && preview_ms < STATISTICS_TEST_MS;
+    view->fps_shown = preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF));
     if (view->fps_shown)
     {
-        view->fps_level = statistics == PICCOLO_STATISTICS_FPS ? FpsMeterLevel::fps : FpsMeterLevel::detailed;
         static const FpsMeterCorner CORNERS[] = {FpsMeterCorner::top_left, FpsMeterCorner::top_right,
                                                  FpsMeterCorner::bottom_left, FpsMeterCorner::bottom_right};
         view->fps_corner = CORNERS[piccolo_settings_statistics_position(&app->settings)];
-        view->fps_meter = &app->picture.fps_meter;
-        view->fps_target = app->session.host->av_info.timing.fps;
+        statistics_card(app, preview, statistics, &view->fps_card);
     }
     view->cursor_shown = ui_is_up(app);
 }

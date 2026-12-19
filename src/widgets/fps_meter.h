@@ -1,29 +1,39 @@
 #pragma once
 
-// STATISTICS: a small chip in a corner (POSITION) with what a second of play
+// STATISTICS: a card in a corner (POSITION) with what the last second of play
 // looked like, so speed can be judged without guessing (Andrés, 2026-11-21,
-// first test on a phone's browser; a combo since 2026-12-15). FPS shows the
-// core's frames per second alone ("FPS 59.7"); DETAILED three numbers:
+// first test on a phone's browser; in levels since 2026-12-15; piccoletto's HUD
+// card since 2026-12-18, piccolo-agents docs/mockups/piccoletto-hud, 16 to 21).
+// It stays in its corner: only the web page's is dragged.
 //
-//   CORE 59.7/59.7   core frames run in the last second / the core's own rate
-//   SCREEN 120       loops (frames presented) in the last second
-//   9.4 MS           the loop's own work per loop, on average (input, core,
-//                    drawing; not the time spent waiting for the display)
+//   FPS       59.7 FPS          core frames run in the last second
+//   DETAILED  CORE 59.7 / 60.0  the same, against the core's own rate
+//             SCREEN 120 HZ     loops (frames presented) in the last second
+//             WORK 9.4 MS       the loop's own work per loop, on average
+//                               (input, core, drawing; not the time spent
+//                               waiting for the display)
+//   TIMING    a graph of the last second's frame times, AUDIO (queued sound
+//             and its target), FRAME DELAY, and what went wrong in the last
+//             second, only when it did: CAUGHT UP, MISSED, UNDERRUNS
 //
-// A slow core frame shows as CORE under its rate with MS near or over the
-// screen's period; a pacing problem shows as CORE under its rate with MS low.
+// A slow core frame shows as CORE under its rate with WORK near or over the
+// screen's period; a pacing problem shows as CORE under its rate with WORK low.
 // Shown when the setting isn't OFF, or (DETAILED) with PICCOLO_SHOW_FPS=1 in
 // the environment (the browser page's DEV channel sets it).
+//
+// fps_meter_card turns the numbers into the card's lines; fps_meter_draw draws
+// them, and the web page gets the same lines (web_quick.cpp).
 
 #include <cstdint>
 
 #include "retro_ui_font.h"
 
-// What the chip shows (PICCOLO_STATISTICS_FPS / _DETAILED) and where.
+// What the card shows (PICCOLO_STATISTICS_FPS / _DETAILED / _TIMING) and where.
 enum class FpsMeterLevel
 {
     fps,
     detailed,
+    timing,
 };
 
 enum class FpsMeterCorner
@@ -33,6 +43,8 @@ enum class FpsMeterCorner
     bottom_left,
     bottom_right,
 };
+
+constexpr uint32_t FPS_METER_TIMES = 256;   // frame times kept: the last second's, up to 240 Hz
 
 struct FpsMeter
 {
@@ -44,23 +56,102 @@ struct FpsMeter
     double   core_fps    = 0.0;
     double   screen_hz   = 0.0;
     double   work_ms     = 0.0;
+    uint32_t caught_up   = 0;
+    uint32_t missed      = 0;
+    uint32_t underruns   = 0;
     bool     has_numbers = false;
+    // The totals where the current second began.
+    uint64_t caught_up_from = 0;
+    uint64_t missed_from    = 0;
+    uint64_t underruns_from = 0;
+    // From one loop's start to the next, a ring (times_next: the oldest once full).
+    uint64_t loop_start_ns = 0;
+    float    times_ms[FPS_METER_TIMES] = {};
+    uint32_t times_next  = 0;
+    uint32_t times_count = 0;
 };
 
-// One loop of the frontend: `core_frames` = core frames run in it (more than
-// one when a late loop caught up), `work_ns` = the loop's own work. `now_ns`
-// from SDL_GetTicksNS().
-void fps_meter_loop(FpsMeter* meter, uint64_t now_ns, uint32_t core_frames, uint64_t work_ns);
+// One loop of the frontend.
+struct FpsMeterLoop
+{
+    uint64_t now_ns      = 0;   // SDL_GetTicksNS(), at the end of the loop's work
+    uint32_t core_frames = 0;   // run in it (more than one when a late loop caught up)
+    uint64_t work_ns     = 0;   // the loop's own work
+    // Totals since the game started.
+    uint64_t caught_up = 0;
+    uint64_t missed    = 0;
+    uint64_t underruns = 0;
+};
+void fps_meter_loop(FpsMeter* meter, const FpsMeterLoop* loop);
 
 // Forgets what was counted (a game started or stopped, the meter was shown).
 void fps_meter_reset(FpsMeter* meter);
 
-// The chip's text: DETAILED "CORE 59.7/59.7  SCREEN 120  9.4 MS"
-// (`target_fps` 0: no core running, CORE is left out); FPS "FPS 59.7" (the
-// screen's rate with no core).
-void fps_meter_format(const FpsMeter* meter, FpsMeterLevel level, double target_fps, char* out, uint32_t out_size);
+// The words, in the app's language.
+struct FpsMeterWords
+{
+    const char* core        = "CORE";
+    const char* screen      = "SCREEN";
+    const char* work        = "WORK";
+    const char* last_second = "THE LAST SECOND";
+    const char* audio       = "AUDIO";
+    const char* frame_delay = "FRAME DELAY";
+    const char* caught_up   = "CAUGHT UP";
+    const char* missed      = "MISSED";
+    const char* underruns   = "UNDERRUNS";
+    const char* automatic   = "AUTO";
+};
 
-// Draws the chip in `corner` of a `display_width` x `display_height` screen;
-// `top`: the height taken at the top (the menu bar), the top corners go under it.
-void fps_meter_draw(const FpsMeter* meter, FpsMeterLevel level, FpsMeterCorner corner, double target_fps,
-                    RetroUiFont* pixel_font, int32_t scale, float display_width, float display_height, float top);
+// What the meter doesn't count itself.
+struct FpsMeterFacts
+{
+    double   target_fps      = 0.0;     // the core's own rate
+    double   period_ms       = 0.0;     // one refresh of the screen; 0: unknown
+    uint32_t audio_queued_ms = 0;
+    uint32_t audio_target_ms = 0;
+    bool     audio_automatic = false;
+    uint32_t frame_delay_ms  = 0;
+    bool     frame_delay_automatic = false;
+};
+
+enum class FpsMeterTone
+{
+    normal,
+    warning,
+    bad,
+};
+
+constexpr uint32_t FPS_METER_LINES = 8;
+constexpr uint32_t FPS_METER_COLUMNS = 60;   // the graph's
+
+struct FpsMeterLine
+{
+    const char*  label = "";
+    char         text[32] = {};
+    FpsMeterTone tone = FpsMeterTone::normal;
+};
+
+struct FpsMeterCard
+{
+    char         title[24] = {};   // "59.7 FPS"
+    FpsMeterLine lines[FPS_METER_LINES];
+    uint32_t     line_count  = 0;
+    uint32_t     graph_after = 0;   // the graph goes after this many lines
+    uint32_t     columns     = 0;   // 0: no graph
+    float        column_ms[FPS_METER_COLUMNS] = {};   // oldest first, each the longest frame in its part of the second
+    double       period_ms   = 0.0;
+    const char*  graph_label = "";
+    bool         trouble     = false;   // a line isn't normal: the edge turns amber
+};
+
+void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFacts* facts, const FpsMeterWords* words,
+                    FpsMeterCard* card);
+
+// A frame of `ms`, against the screen's period: amber past 1.3 times, red past 2.5.
+FpsMeterTone fps_meter_frame_tone(float ms, double period_ms);
+
+// Draws the card in `corner` of a `display_width` x `display_height` screen;
+// `top`: the height taken at the top (the menu bar), the top corners go under
+// it. `front`: over the windows (else behind them, and behind the touch pad).
+void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont* pixel_font, int32_t scale,
+                    float display_width, float display_height, float top, bool front);

@@ -29,6 +29,8 @@ enum class ButtonGuidePreview
 
 struct AppDebug
 {
+    uint32_t statistics_test = 0;      // STATISTICS' card with made-up numbers: 1 all well, 2 late frames
+    uint64_t statistics_test_ms = 0;   // since when (a few seconds)
     bool     show_debug_window = false;
     bool     quick_menu_panel = false;   // QUICK MENU STYLE: PANEL on the desktop too (memory only, never saved)
     DebugPreviews    debug_previews;          // the debug window's fake cards and windows (debug_preview.h)

@@ -396,7 +396,14 @@ static bool app_frame(App* app)
         // said 60 while fast forwarding).
         uint64_t frames_run = app->session.stats.frames >= frames_before ? app->session.stats.frames - frames_before : 0;
         uint32_t core_frames = ran == CoreSessionFrame::ran ? static_cast<uint32_t>(frames_run) : 0;
-        fps_meter_loop(&app->picture.fps_meter, now_ns, core_frames, now_ns - loop_start_ns);
+        FpsMeterLoop loop = {};
+        loop.now_ns = now_ns;
+        loop.core_frames = core_frames;
+        loop.work_ns = now_ns - loop_start_ns;
+        loop.caught_up = app->session.timing.caught_up_total;
+        loop.missed = app->session.timing.missed_total;
+        loop.underruns = app->session.audio.underruns;
+        fps_meter_loop(&app->picture.fps_meter, &loop);
         if (app_shell_acquire(&app->shell))
         {
             video_output_record(&app->picture.video, &app->shaders.library, &app->shell, &app->session.texture);

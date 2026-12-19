@@ -101,6 +101,7 @@ static const SettingEnumValue STATISTICS_VALUES[] = {
     {"off", text_id(Str::value_statistics_off)},
     {"fps", text_id(Str::value_statistics_fps)},
     {"detailed", text_id(Str::value_statistics_detailed)},
+    {"timing", text_id(Str::value_statistics_timing)},
 };
 constexpr uint32_t STATISTICS_COUNT = sizeof(STATISTICS_VALUES) / sizeof(STATISTICS_VALUES[0]);
 

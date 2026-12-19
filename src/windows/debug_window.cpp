@@ -233,6 +233,9 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     // A game's views (a DS's two screens), with fake screens.
     retro_ui_text("SCREENS");
     retro_ui_begin_disabled(state->screen_manager_open);
+    press(action, retro_ui_button("STATISTICS"), DebugWindowPress::statistics_well);
+    retro_ui_same_line();
+    press(action, retro_ui_button("...LATE FRAMES"), DebugWindowPress::statistics_late);
     preview_button(action, "SCREEN MANAGER", DebugPreview::screen_manager, false);
     retro_ui_end_disabled();
     preview_button(action, "TOP / BOTTOM / TOUCH", DebugPreview::screen_labels, true);

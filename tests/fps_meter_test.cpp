@@ -1,0 +1,126 @@
+// STATISTICS' numbers and its card (fps_meter.h): what a second counts, what
+// each level says, when a line turns amber or red. No window.
+
+#include "fps_meter.h"
+
+#include <cstdio>
+#include <cstring>
+
+static int failures = 0;
+
+static void check(bool ok, const char* what)
+{
+    if (!ok)
+    {
+        std::printf("FAILED: %s\n", what);
+        failures++;
+    }
+}
+
+constexpr uint64_t FRAME_NS = 16666667;
+
+// A second and a bit at 60 Hz, 6 ms of work each; `late`: one frame of 50 ms in it.
+static void play(FpsMeter* meter, bool late)
+{
+    FpsMeterLoop loop = {};
+    loop.now_ns = 1000000000;
+    loop.work_ns = 6000000;
+    loop.core_frames = 1;
+    loop.caught_up = 100;   // from before: not this second's
+    for (uint32_t i = 0; i < 62; i++)
+    {
+        fps_meter_loop(meter, &loop);
+        bool slow = late && i == 30;
+        loop.now_ns += slow ? 3 * FRAME_NS : FRAME_NS;
+        loop.caught_up += slow ? 2 : 0;
+        loop.missed += slow ? 2 : 0;
+    }
+}
+
+static const FpsMeterLine* line_of(const FpsMeterCard* card, const char* label)
+{
+    for (uint32_t i = 0; i < card->line_count; i++)
+    {
+        if (std::strcmp(card->lines[i].label, label) == 0)
+        {
+            return &card->lines[i];
+        }
+    }
+    return nullptr;
+}
+
+static bool says(const FpsMeterCard* card, const char* label, const char* text)
+{
+    const FpsMeterLine* line = line_of(card, label);
+    return line != nullptr && std::strcmp(line->text, text) == 0;
+}
+
+static void test_levels()
+{
+    FpsMeterFacts facts = {};
+    facts.target_fps = 60.0;
+    facts.period_ms = 1000.0 / 60.0;
+    facts.audio_queued_ms = 62;
+    facts.audio_target_ms = 64;
+    facts.audio_automatic = true;
+    facts.frame_delay_ms = 4;
+    FpsMeterWords words = {};
+    FpsMeterCard card;
+    FpsMeter meter;
+    fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
+    check(std::strcmp(card.title, "... FPS") == 0 && card.line_count == 0 && card.columns == 0, "nothing counted yet");
+
+    play(&meter, false);
+    fps_meter_card(&meter, FpsMeterLevel::fps, &facts, &words, &card);
+    check(std::strcmp(card.title, "60.0 FPS") == 0 && card.line_count == 0, "FPS is one number");
+    fps_meter_card(&meter, FpsMeterLevel::detailed, &facts, &words, &card);
+    check(card.line_count == 3 && card.columns == 0 && says(&card, "CORE", "60.0 / 60.0") && says(&card, "SCREEN", "60 HZ") &&
+              says(&card, "WORK", "6.0 MS"), "DETAILED adds three");
+    fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
+    check(card.graph_after == 3 && card.columns == FPS_METER_COLUMNS && says(&card, "AUDIO", "62 MS \xC2\xB7 AUTO 64") &&
+              says(&card, "FRAME DELAY", "4 MS"), "TIMING adds the graph, the sound and the delay");
+    check(card.line_count == 5 && !card.trouble, "nothing went wrong: no more lines");
+    bool flat = true;
+    for (uint32_t i = 0; i < card.columns; i++)
+    {
+        flat = flat && fps_meter_frame_tone(card.column_ms[i], facts.period_ms) == FpsMeterTone::normal && card.column_ms[i] > 16.0f;
+    }
+    check(flat, "the graph is flat");
+}
+
+static void test_trouble()
+{
+    FpsMeterFacts facts = {};
+    facts.target_fps = 60.0;
+    facts.period_ms = 1000.0 / 60.0;
+    FpsMeterWords words = {};
+    FpsMeterCard card;
+    FpsMeter meter;
+    play(&meter, true);
+    fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
+    check(card.trouble && says(&card, "CAUGHT UP", "2") && says(&card, "MISSED", "2"), "the last second's, not the totals");
+    check(line_of(&card, "UNDERRUNS") == nullptr, "and only what happened");
+    uint32_t red = 0;
+    for (uint32_t i = 0; i < card.columns; i++)
+    {
+        red += fps_meter_frame_tone(card.column_ms[i], facts.period_ms) == FpsMeterTone::bad ? 1u : 0u;
+    }
+    check(red >= 2 && red <= 4, "the late frame is red for as long as it lasted");
+    facts.target_fps = 70.0;
+    fps_meter_card(&meter, FpsMeterLevel::detailed, &facts, &words, &card);
+    check(line_of(&card, "CORE")->tone == FpsMeterTone::warning, "a slow core is amber");
+    facts.period_ms = 0.0;
+    check(fps_meter_frame_tone(100.0f, facts.period_ms) == FpsMeterTone::normal, "no period known: no judgement");
+}
+
+int main()
+{
+    test_levels();
+    test_trouble();
+    if (failures > 0)
+    {
+        return 1;
+    }
+    std::printf("fps meter: all checks passed\n");
+    return 0;
+}

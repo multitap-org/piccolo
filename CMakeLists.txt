@@ -687,6 +687,9 @@ if(MULTITAP_BUILD_TESTS)
     # The screen effects (screen_effects.h): when SNAP and SHUTTER start and end, their curves, EFFECTS. No window.
     piccolo_add_test(screen_effects SOURCES tests/screen_effects_test.cpp LIBS piccolo_logic
                      PASS "screen effects: all checks passed")
+    # STATISTICS' numbers and card (fps_meter.h): its levels, what turns amber or red. No window.
+    piccolo_add_test(fps_meter SOURCES tests/fps_meter_test.cpp src/widgets/fps_meter.cpp LIBS piccolo_logic retroui imgui
+                     PASS "fps meter: all checks passed")
     piccolo_add_test(screen_layout SOURCES tests/screen_layout_test.cpp LIBS piccolo_logic
                      PASS "screen layout: all checks passed")
 

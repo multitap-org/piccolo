@@ -175,10 +175,8 @@ struct UiView
     ScreenManagerWindowState screen_manager = {};
     ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
     bool                    fps_shown = false;          // STATISTICS isn't OFF
-    FpsMeterLevel           fps_level = FpsMeterLevel::detailed;
     FpsMeterCorner          fps_corner = FpsMeterCorner::top_right;
-    const FpsMeter*         fps_meter = nullptr;
-    double                  fps_target = 0.0;
+    FpsMeterCard            fps_card = {};              // what it says
     ButtonGuideBarState     guide;                  // the line with what the buttons do
     bool                    cursor_shown = false;   // the theme's cursor (a menu or window is up)
 };

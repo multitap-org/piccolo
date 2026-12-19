@@ -317,6 +317,7 @@ constexpr uint32_t PICCOLO_WINDOW_DYNAMIC = 1;
 constexpr uint32_t PICCOLO_STATISTICS_OFF = 0;
 constexpr uint32_t PICCOLO_STATISTICS_FPS = 1;
 constexpr uint32_t PICCOLO_STATISTICS_DETAILED = 2;
+constexpr uint32_t PICCOLO_STATISTICS_TIMING = 3;
 constexpr uint32_t PICCOLO_STATISTICS_TOP_LEFT = 0;   // STATISTICS POSITION: the four corners
 constexpr uint32_t PICCOLO_STATISTICS_TOP_RIGHT = 1;
 constexpr uint32_t PICCOLO_STATISTICS_BOTTOM_LEFT = 2;

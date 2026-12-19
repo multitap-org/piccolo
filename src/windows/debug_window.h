@@ -217,6 +217,8 @@ enum class DebugWindowPress
     vhs_reconnecting,     // the rest of the VHS look, on the game picture with made-up numbers
     vhs_rewind,
     vhs_fast_forward,
+    statistics_well,      // STATISTICS' card at TIMING with made-up numbers: all well
+    statistics_late,      // ... and late frames, an underrun
     sleigh_now,           // the December 25 sleigh crosses now (the snow must be falling)
     guide_next,           // the button guide as the next controller's (then the real one)
     snow_restart,         // the snow starts again from the sky
