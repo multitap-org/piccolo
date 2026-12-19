@@ -38,6 +38,13 @@
     original[name] = proto[name];
   }
 
+  // What is bound, as getParameter gives it: the program's object 0 reaches the
+  // setters as undefined, and the browser answers null for none (Emscripten
+  // takes an undefined answer for an invalid name).
+  function bound(object) {
+    return object === undefined ? null : object;
+  }
+
   // The active unit (ACTIVE_TEXTURE), asked once.
   function unit(gl, s) {
     if (s.unit === null) {
@@ -128,41 +135,41 @@
     original.bindTexture.call(this, target, texture);
     if (target === GL.TEXTURE_2D) {
       const s = state(this);
-      s.textures.set(unit(this, s), texture);
+      s.textures.set(unit(this, s), bound(texture));
     }
   };
   proto.bindSampler = function (u, sampler) {
     original.bindSampler.call(this, u, sampler);
-    state(this).samplers.set(GL.TEXTURE0 + u, sampler);
+    state(this).samplers.set(GL.TEXTURE0 + u, bound(sampler));
   };
   proto.bindVertexArray = function (array) {
     original.bindVertexArray.call(this, array);
-    state(this).values.set(GL.VERTEX_ARRAY_BINDING, array);
+    state(this).values.set(GL.VERTEX_ARRAY_BINDING, bound(array));
   };
   proto.bindBuffer = function (target, buffer) {
     original.bindBuffer.call(this, target, buffer);
     if (target === GL.ARRAY_BUFFER) {
-      state(this).values.set(GL.ARRAY_BUFFER_BINDING, buffer);
+      state(this).values.set(GL.ARRAY_BUFFER_BINDING, bound(buffer));
     }
   };
   proto.useProgram = function (program) {
     original.useProgram.call(this, program);
-    state(this).values.set(GL.CURRENT_PROGRAM, program);
+    state(this).values.set(GL.CURRENT_PROGRAM, bound(program));
   };
 
   // A deleted object stops being bound (a deleted program stays current, as in GL).
   proto.deleteTexture = function (texture) {
     original.deleteTexture.call(this, texture);
     const s = state(this);
-    for (const [u, bound] of s.textures) {
-      if (bound === texture) s.textures.set(u, null);
+    for (const [u, object] of s.textures) {
+      if (object === texture) s.textures.set(u, null);
     }
   };
   proto.deleteSampler = function (sampler) {
     original.deleteSampler.call(this, sampler);
     const s = state(this);
-    for (const [u, bound] of s.samplers) {
-      if (bound === sampler) s.samplers.set(u, null);
+    for (const [u, object] of s.samplers) {
+      if (object === sampler) s.samplers.set(u, null);
     }
   };
   proto.deleteVertexArray = function (array) {
