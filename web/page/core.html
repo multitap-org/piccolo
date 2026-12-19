@@ -86,6 +86,7 @@
   #quick-menu { position: absolute; inset: 0; z-index: 6; }
   #quick-menu[hidden] { display: none; }
   #quick-menu .dim { position: absolute; inset: 0; background: rgba(16, 24, 40, 0.6); }
+  #quick-menu .clear { position: absolute; inset: 0; }   /* IMAGE SETTINGS: the picture as it is, beside its rows */
   #quick-menu .panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(420px, 94%); display: flex; background: var(--band); box-shadow: none;
                        border: 0; border-left: 2px solid var(--shadow); padding: 0; text-transform: uppercase; font-size: 12px; }
   #quick-menu .tabs { flex: none; width: 92px; display: flex; flex-direction: column; overflow-y: auto; background: var(--bg); border-right: 2px solid var(--shadow); }
@@ -96,6 +97,11 @@
   #quick-menu .tabs .space ~ button { border-top: 1px solid var(--shadow); border-bottom: 0; }
   #quick-menu .body { flex: 1; min-width: 0; overflow-y: auto; }
   #quick-menu h3 { margin: 0; padding: 10px 12px 4px; font: 600 18px/1.1 var(--font-heading); text-transform: none; color: var(--text); }
+  #quick-menu .back { min-width: 32px; min-height: 32px; margin: -6px 6px -6px -6px; background: transparent; color: inherit; border: 0; font: inherit; cursor: pointer; }
+  @media (orientation: portrait) {
+    #quick-menu .beside { width: 100%; top: 45%; border-left: 0; border-top: 2px solid var(--shadow); }
+    #quick-menu .beside .tabs { display: none; }
+  }
   #quick-menu .sub { padding: 0 12px 8px; color: var(--muted); font-size: 10px; letter-spacing: 0.08em; overflow-wrap: anywhere; }
   #quick-menu .items { display: flex; flex-direction: column; gap: 8px; padding: 6px 12px 14px; }
   #quick-menu .item { min-height: 44px; padding: 6px 10px; background: var(--bg); color: var(--text); border: 2px solid var(--edge); font-weight: 700; font-size: 12px;

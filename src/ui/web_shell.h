@@ -62,7 +62,7 @@ struct WebShell
     bool              overflowed[WEB_SHELL_DOCUMENTS] = {};  // logged already
     WebCommandQueue   commands;
     std::vector<SettingsLayoutRow> rows;   // the pages the web page has so far
-    std::vector<SettingsLayoutRow> picture;   // the QUICK MENU's PICTURE, its settings
+    std::vector<SettingsLayoutRow> picture;   // the QUICK MENU's PICTURE and IMAGE SETTINGS
     // Since the last frame, the page read a revision of each; written until
     // then. During a game it only asks for `live`: the settings cost nothing.
     bool              asked[WEB_SHELL_DOCUMENTS] = {};

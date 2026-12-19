@@ -205,9 +205,32 @@ void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLay
     }
 }
 
+// IMAGE SETTINGS' rows work under COLOR, its crop under GEOMETRY.
+static const char* image_switch(const char* key)
+{
+    static const char* const CROP_KEYS[] = {PICCOLO_VIDEO_CROP_TOP, PICCOLO_VIDEO_CROP_BOTTOM, PICCOLO_VIDEO_CROP_LEFT,
+                                            PICCOLO_VIDEO_CROP_RIGHT};
+    for (size_t i = 0; i < sizeof(CROP_KEYS) / sizeof(CROP_KEYS[0]); i++)
+    {
+        if (std::strcmp(CROP_KEYS[i], key) == 0)
+        {
+            return PICCOLO_VIDEO_GEOMETRY;
+        }
+    }
+    for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
+    {
+        if (std::strcmp(PICCOLO_PASS0_CONTROLS[i].key, key) == 0)
+        {
+            return PICCOLO_IMAGE_COLOR;
+        }
+    }
+    bool profile = std::strcmp(key, PICCOLO_IMAGE_COLOR_PROFILE) == 0 || std::strcmp(key, PICCOLO_IMAGE_PROFILE_STRENGTH) == 0;
+    return profile ? PICCOLO_IMAGE_COLOR : nullptr;
+}
+
 bool settings_layout_usable(const Settings* settings, SettingLayer layer, const char* key)
 {
-    const char* needs = nullptr;   // the switch it works under
+    const char* needs = image_switch(key);   // the switch it works under
     if (std::strcmp(key, PICCOLO_AUDIO_MAX_DEVIATION) == 0)
     {
         needs = PICCOLO_AUDIO_RATE_CONTROL;
@@ -215,10 +238,6 @@ bool settings_layout_usable(const Settings* settings, SettingLayer layer, const 
     else if (std::strcmp(key, PICCOLO_SCREEN_EFFECT_REWIND) == 0 || std::strcmp(key, PICCOLO_SCREEN_EFFECT_SCREENSHOT) == 0)
     {
         needs = PICCOLO_SCREEN_EFFECTS;
-    }
-    else if (std::strcmp(key, PICCOLO_IMAGE_COLOR_PROFILE) == 0)
-    {
-        needs = PICCOLO_IMAGE_COLOR;
     }
     if (needs == nullptr)
     {

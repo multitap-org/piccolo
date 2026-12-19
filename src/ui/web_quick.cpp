@@ -34,7 +34,8 @@ static const QuickButton BUTTONS[] = {
     {"state:undo_save", "states", QuickMenuPress::undo_save, Str::quick_menu_undo_save, Str::quick_menu_undo_save_help, false, false},
     {"state:undo_load", "states", QuickMenuPress::undo_load, Str::quick_menu_undo_load, Str::quick_menu_undo_load_help, false, false},
     {"picture:screen_layout", "picture", QuickMenuPress::screen_manager, Str::screen_manager_title, Str::quick_menu_screen_manager_help, false, true},
-    {"picture:advanced", "picture", QuickMenuPress::image_settings, Str::quick_menu_advanced, Str::quick_menu_image_settings_help, false, true},
+    // (The page has it as a page of its own, web_shell.cpp: it goes there.)
+    {"picture:advanced", "picture", QuickMenuPress::image_settings, Str::quick_menu_advanced, Str::quick_menu_image_settings_help, false, false},
     {"picture:params", "picture", QuickMenuPress::shader_params, Str::quick_menu_params, Str::quick_menu_params_help, false, true},
 };
 

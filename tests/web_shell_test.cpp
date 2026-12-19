@@ -326,7 +326,9 @@ static void test_other_pages()
     web_shell_revision(&page.shell, SCHEMA);
     frame(&page);
     check(says(&page, SCHEMA, "\"id\":\"picture\",\"label\":\"PICTURE\",\"group\":\"VIDEO\"") &&
-              says(&page, SCHEMA, PICCOLO_VIDEO_SCALING) && !says(&page, SCHEMA, PICCOLO_VIDEO_CROP_TOP),
+              says(&page, SCHEMA, PICCOLO_VIDEO_SCALING) &&
+              std::strstr(std::strstr(web_shell_document(&page.shell, SCHEMA), "\"quick\":["), PICCOLO_VIDEO_CROP_TOP) ==
+                  std::strstr(web_shell_document(&page.shell, SCHEMA), PICCOLO_VIDEO_CROP_TOP),
           "PICTURE, without the crop (QUICK MENU > PICTURE has it)");
     check(!says(&page, SCHEMA, "\"id\":\"display\""), "no DISPLAY in the browser");
     check(says(&page, SCHEMA, "\"id\":\"sync\"") && !says(&page, SCHEMA, PICCOLO_LATENCY_WAIT_FOR_PRESENT) &&
@@ -461,6 +463,21 @@ static void test_quick_picture()
     check(settings_get_layer(&page.settings, SettingLayer::core, PICCOLO_VIDEO_SHADER_PRESET) == nullptr &&
               settings_get_layer(&page.settings, SettingLayer::core, PICCOLO_IMAGE_COLOR) == nullptr,
           "RESET ALL: off the core");
+
+    // ADVANCED: IMAGE SETTINGS, a page under it.
+    check(says(&page, SCHEMA, "\"reset\":\"quick:image\",\"parent\":\"picture\",\"opens\":\"picture:advanced\""), "ADVANCED's page");
+    check(!row_of(&page, PICCOLO_IMAGE_BRIGHTNESS).empty() && !row_of(&page, PICCOLO_VIDEO_CROP_TOP).empty(), "its rows");
+    send(&page, WebShellCommand::set, 1, PICCOLO_VIDEO_CROP_TOP, "8");
+    check(frame(&page).changed, "a crop");
+    send(&page, WebShellCommand::set, 1, PICCOLO_VIDEO_GEOMETRY, "false");
+    frame(&page);
+    check(has(value_of(&page, PICCOLO_VIDEO_CROP_TOP), "\"enabled\":false"), "GEOMETRY off: no crop");
+    send(&page, WebShellCommand::reset_page, 1, "quick:image", nullptr);
+    frame(&page);
+    check(settings_get_layer(&page.settings, SettingLayer::core, PICCOLO_VIDEO_GEOMETRY) == nullptr &&
+              settings_get_layer(&page.settings, SettingLayer::core, PICCOLO_VIDEO_CROP_TOP) != nullptr,
+          "RESET ALL: a greyed row is kept");
+
     page.quick.running = false;
     send(&page, WebShellCommand::set, 0, PICCOLO_VIDEO_SHADER_PRESET, "crt/easy.glslp");
     check(!frame(&page).changed, "no game, no PICTURE");

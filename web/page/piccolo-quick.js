@@ -8,6 +8,7 @@
 
 const piccolo_quick = {
   live: null,
+  page: '',           // a page under the tab (IMAGE SETTINGS), "": the tab itself
   settings: false,    // the sidebar is open from here: "\u2039" comes back
   html: '',           // as last drawn
   values_rev: 0,      // the values PICTURE's rows show
@@ -108,7 +109,8 @@ function piccolo_quick_draw_form(menu, page) {
 }
 
 function piccolo_quick_body(page) {
-  let html = '<h3>' + piccolo_quick_escape(page.label) + '</h3><div class="sub">' + piccolo_quick_escape(piccolo_quick.live.game || piccolo_quick.live.core) +
+  const back = page.parent !== undefined ? '<button type="button" class="back" data-act="back" aria-label="' + piccolo_quick_escape(piccolo_settings.schema.quick.find(function (p) { return p.id === page.parent; }).label) + '">\u2039</button>' : '';
+  let html = '<h3>' + back + piccolo_quick_escape(page.label) + '</h3><div class="sub">' + piccolo_quick_escape(piccolo_quick.live.game || piccolo_quick.live.core) +
              '</div>';
   if (piccolo_quick_is_form(page)) {
     return html + '<div class="form" data-schema="' + piccolo_settings.schema_rev + '"></div>';
@@ -135,6 +137,11 @@ function piccolo_quick_tab_button(attribute, label, selected) {
 
 function piccolo_quick_page() {
   for (const page of piccolo_settings.schema.quick) {
+    if (page.id === piccolo_quick.page && page.parent === piccolo_quick.live.tab) {
+      return page;
+    }
+  }
+  for (const page of piccolo_settings.schema.quick) {
     if (page.id === piccolo_quick.live.tab && page.native !== true) {
       return page;
     }
@@ -149,9 +156,12 @@ function piccolo_quick_draw() {
   let html = '';
   if (shown) {
     const open = piccolo_quick_page();
-    html = '<div class="dim" data-act="close"></div><div class="panel"><nav class="tabs" role="tablist">';
+    html = '<div class="' + (open.parent !== undefined ? 'clear' : 'dim') + '" data-act="close"></div><div class="panel' +
+           (open.parent !== undefined ? ' beside' : '') + '"><nav class="tabs" role="tablist">';
     for (const page of piccolo_settings.schema.quick) {
-      html += piccolo_quick_tab_button('data-tab="' + piccolo_quick_escape(page.id) + '"', page.label, page === open);
+      if (page.parent === undefined) {
+        html += piccolo_quick_tab_button('data-tab="' + piccolo_quick_escape(page.id) + '"', page.label, page === open || page.id === open.parent);
+      }
     }
     html += '<span class="space"></span>' + piccolo_quick_tab_button('data-act="main"', piccolo_web_text('web_pad_main_menu'), null) +
             piccolo_quick_tab_button('data-act="settings"', piccolo_web_text('web_settings'), null) +
@@ -208,6 +218,18 @@ function piccolo_quick_press(key) {
   piccolo_settings_send('run', slot.id, key, slot.label);
 }
 
+// Does the row open a page under its tab? Then it is there.
+function piccolo_quick_open_page(key) {
+  const quick = piccolo_settings.schema.quick;
+  const page = Array.isArray(quick) ? quick.find(function (p) { return p.opens === key; }) : undefined;
+  if (page === undefined) {
+    return false;
+  }
+  piccolo_quick.page = page.id;
+  piccolo_quick_draw();
+  return true;
+}
+
 function piccolo_quick_tab(id) {
   const page = piccolo_settings.schema.quick.find(function (p) { return p.id === id; });
   piccolo_settings_send('run', 0, 'quick:tab', id);
@@ -226,7 +248,12 @@ function piccolo_quick_click(event) {
   } else if (button.dataset.slot !== undefined) {
     piccolo_settings_send('run', Number(button.dataset.slot), 'state:pick', '');
   } else if (button.dataset.tab !== undefined) {
+    piccolo_quick.page = '';
     piccolo_quick_tab(button.dataset.tab);
+    piccolo_quick_draw();
+  } else if (button.dataset.act === 'back') {
+    piccolo_quick.page = '';
+    piccolo_quick_draw();
   } else if (button.dataset.act === 'settings') {
     piccolo_quick.settings = true;
     piccolo_settings_open('settings');
@@ -265,6 +292,7 @@ function piccolo_quick_refresh() {
     piccolo_quick.live = piccolo_settings.live;
   }
   const open = piccolo_quick_is_open();
+  piccolo_quick.page = open ? piccolo_quick.page : '';
   if (was_open && !open && piccolo_quick.settings) {   // closed there (the game ended): SETTINGS goes too
     piccolo_quick.settings = false;
     piccolo_files_set_open(false);

@@ -238,6 +238,9 @@ function piccolo_settings_ask(ask) {
 function piccolo_settings_draw_action(row) {
   const item = piccolo_settings_element('li', 'block');
   const button = piccolo_settings_press('field', row.label, function () {
+    if (piccolo_quick_open_page(row.key)) {
+      return;   // a page of the QUICK MENU's, not an action
+    }
     if (row.confirm !== undefined && !window.confirm(row.confirm)) {
       return;
     }

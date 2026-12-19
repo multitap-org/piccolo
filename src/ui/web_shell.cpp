@@ -33,6 +33,8 @@ constexpr int32_t THEME_NAME_MAX = 47;              // as the window's field
 // The QUICK MENU's PICTURE, as quick_menu_window.cpp draws it. Its page's name
 // in `reset_page`, apart from SETTINGS' PICTURE.
 static const char* const QUICK_PICTURE = "quick:picture";
+// Its ADVANCED: IMAGE SETTINGS, as image_window.cpp draws it.
+static const char* const QUICK_IMAGE = "quick:image";
 
 struct PictureRow
 {
@@ -65,6 +67,44 @@ WebShell* web_shell_attached()
     return g_attached;
 }
 
+static void add_image_row(std::vector<SettingsLayoutRow>* rows, const char* section, const char* key)
+{
+    SettingsLayoutRow row;
+    row.page = QUICK_IMAGE;
+    row.section = section;
+    row.key = key;
+    rows->push_back(row);
+}
+
+static void add_image_rows(std::vector<SettingsLayoutRow>* rows)
+{
+    static const char* const FIRST[] = {PICCOLO_IMAGE_COLOR, PICCOLO_VIDEO_GEOMETRY, PICCOLO_IMAGE_BRIGHTNESS,
+                                        PICCOLO_IMAGE_CONTRAST, PICCOLO_IMAGE_SATURATION, PICCOLO_IMAGE_HUE};
+    constexpr size_t FIRST_COUNT = sizeof(FIRST) / sizeof(FIRST[0]);
+    for (size_t i = 0; i < FIRST_COUNT; i++)
+    {
+        add_image_row(rows, "", FIRST[i]);
+    }
+    add_image_row(rows, "profile", PICCOLO_IMAGE_COLOR_PROFILE);
+    add_image_row(rows, "profile", PICCOLO_IMAGE_PROFILE_STRENGTH);
+    for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
+    {
+        bool first = false;
+        for (size_t j = 0; j < FIRST_COUNT; j++)
+        {
+            first = first || std::strcmp(FIRST[j], PICCOLO_PASS0_CONTROLS[i].key) == 0;
+        }
+        if (!first)
+        {
+            add_image_row(rows, "controls", PICCOLO_PASS0_CONTROLS[i].key);
+        }
+    }
+    add_image_row(rows, "crop", PICCOLO_VIDEO_CROP_TOP);
+    add_image_row(rows, "crop", PICCOLO_VIDEO_CROP_BOTTOM);
+    add_image_row(rows, "crop", PICCOLO_VIDEO_CROP_LEFT);
+    add_image_row(rows, "crop", PICCOLO_VIDEO_CROP_RIGHT);
+}
+
 void web_shell_init(WebShell* shell, const SettingsLayoutSystem* system)
 {
     for (int32_t i = 0; i < WEB_SHELL_DOCUMENTS; i++)
@@ -94,6 +134,7 @@ void web_shell_init(WebShell* shell, const SettingsLayoutSystem* system)
         row.key = PICTURE_ROWS[i].key;
         shell->picture.push_back(row);
     }
+    add_image_rows(&shell->picture);
 }
 
 // --- The lists the program fills --------------------------------------------
@@ -172,7 +213,7 @@ static void write_options(WebDocument* document, const std::vector<RowOption>* o
 // nothing can be overridden, whatever the SCOPE (the window's rule too).
 static SettingLayer page_layer(const WebShell* shell, const Settings* settings, const char* page, SettingLayer scope)
 {
-    if (std::strcmp(page, QUICK_PICTURE) == 0)
+    if (std::strcmp(page, QUICK_PICTURE) == 0 || std::strcmp(page, QUICK_IMAGE) == 0)
     {
         return scope;
     }
@@ -394,39 +435,77 @@ static void write_screen_layout(WebDocument* document, const WebShellView* view)
     web_quick_button(document, view->quick, "picture:screen_layout", text, layout.help);
 }
 
-static void write_picture_section(const WebShell* shell, WebDocument* document, const WebShellView* view, const char* section,
-                                  const char* label)
+// The name and help the menu gives a row of PICTURE, where it has its own.
+static void picture_names(const WebShellView* view, const SettingsLayoutRow* row, SettingRowState* state)
+{
+    for (size_t i = 0; std::strcmp(row->page, QUICK_PICTURE) == 0 && i < PICTURE_ROW_COUNT; i++)
+    {
+        const PictureRow* named = &PICTURE_ROWS[i];
+        if (std::strcmp(named->key, row->key) == 0 && named->label != Str::count)
+        {
+            state->label = piccolo_text(view->strings, named->label);
+            state->help = piccolo_text(view->strings, named->help);
+        }
+    }
+}
+
+static void write_picture_section(const WebShell* shell, WebDocument* document, const WebShellView* view, const char* page,
+                                  const char* section, const char* label)
 {
     web_document_open(document, nullptr, '{');
     web_document_string(document, "id", section);
     web_document_string(document, "label", label);
     web_document_open(document, "rows", '[');
-    if (section[0] == '\0')
+    bool tab = std::strcmp(page, QUICK_PICTURE) == 0;   // its buttons
+    if (tab && section[0] == '\0')
     {
         write_screen_layout(document, view);
     }
     for (size_t i = 0; i < shell->picture.size(); i++)
     {
-        const PictureRow* row = &PICTURE_ROWS[i];
+        const SettingsLayoutRow* row = &shell->picture[i];
         SettingRowState state = {};
-        if (std::strcmp(row->section, section) != 0 || !picture_shown(view, row->key) ||
+        if (std::strcmp(row->page, page) != 0 || std::strcmp(row->section, section) != 0 || !picture_shown(view, row->key) ||
             !settings_view_row(view->settings, view->strings, view->scope->layer, row->key, &state))
         {
             continue;
         }
-        state.label = row->label != Str::count ? piccolo_text(view->strings, row->label) : state.label;
-        state.help = row->help != Str::count ? piccolo_text(view->strings, row->help) : state.help;
+        picture_names(view, row, &state);
         write_schema_row(document, view, &state);
     }
-    if (std::strcmp(section, "settings") == 0)
+    if (tab && std::strcmp(section, "settings") == 0)
     {
         web_quick_button(document, view->quick, "picture:advanced", nullptr, nullptr);
     }
-    if (std::strcmp(section, "shaders") == 0)
+    if (tab && std::strcmp(section, "shaders") == 0)
     {
         web_quick_button(document, view->quick, "picture:params", nullptr,
                          view->quick->state->params == nullptr ? piccolo_text(view->strings, Str::quick_menu_params_none) : nullptr);
     }
+    web_document_close(document, ']');
+    web_document_close(document, '}');
+}
+
+static void open_quick_page(WebDocument* document, const char* id, const char* label, const char* reset)
+{
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "id", id);
+    web_document_string(document, "label", label);
+    web_document_string(document, "reset", reset);
+}
+
+// Not a tab: PICTURE's ADVANCED opens it (`opens`), and it goes back there (`parent`).
+static void write_image_page(const WebShell* shell, WebDocument* document, const WebShellView* view)
+{
+    const Localization* strings = view->strings;
+    open_quick_page(document, "image", piccolo_text(strings, Str::image_title), QUICK_IMAGE);
+    web_document_string(document, "parent", "picture");
+    web_document_string(document, "opens", "picture:advanced");
+    web_document_open(document, "sections", '[');
+    write_picture_section(shell, document, view, QUICK_IMAGE, "", "");
+    write_picture_section(shell, document, view, QUICK_IMAGE, "profile", piccolo_text(strings, Str::image_section_profile));
+    write_picture_section(shell, document, view, QUICK_IMAGE, "controls", piccolo_text(strings, Str::image_section_controls));
+    write_picture_section(shell, document, view, QUICK_IMAGE, "crop", piccolo_text(strings, Str::image_section_crop));
     web_document_close(document, ']');
     web_document_close(document, '}');
 }
@@ -441,17 +520,16 @@ static void write_quick(const WebShell* shell, WebDocument* document, const WebS
             web_quick_tab(document, view->quick, i);
             continue;
         }
-        web_document_open(document, nullptr, '{');
-        web_document_string(document, "id", "picture");
-        web_document_string(document, "label", piccolo_text(view->strings, Str::quick_menu_tab_picture));
-        web_document_string(document, "reset", QUICK_PICTURE);
+        open_quick_page(document, "picture", piccolo_text(view->strings, Str::quick_menu_tab_picture), QUICK_PICTURE);
         web_document_open(document, "sections", '[');
-        write_picture_section(shell, document, view, "", "");
-        write_picture_section(shell, document, view, "settings",
+        write_picture_section(shell, document, view, QUICK_PICTURE, "", "");
+        write_picture_section(shell, document, view, QUICK_PICTURE, "settings",
                               piccolo_text(view->strings, Str::quick_menu_picture_settings));
-        write_picture_section(shell, document, view, "shaders", piccolo_text(view->strings, Str::quick_menu_shaders));
+        write_picture_section(shell, document, view, QUICK_PICTURE, "shaders",
+                              piccolo_text(view->strings, Str::quick_menu_shaders));
         web_document_close(document, ']');
         web_document_close(document, '}');
+        write_image_page(shell, document, view);
     }
     web_document_close(document, ']');
 }
@@ -640,9 +718,10 @@ static void write_values_after(WebDocument* document, const WebShellView* view, 
     web_document_close(document, '}');
 }
 
-static bool has_row(const std::vector<SettingsLayoutRow>* rows, const char* key)
+// Is `key` one of the first `count` rows?
+static bool has_row(const std::vector<SettingsLayoutRow>* rows, size_t count, const char* key)
 {
-    for (size_t i = 0; i < rows->size(); i++)
+    for (size_t i = 0; i < count; i++)
     {
         if (std::strcmp((*rows)[i].key, key) == 0)
         {
@@ -688,7 +767,8 @@ static void write_values(const WebShell* shell, WebDocument* document, const Web
     {
         const char* key = shell->picture[i].key;
         SettingRowState row = {};
-        if (picture_shown(view, key) && !has_row(&shell->rows, key) &&   // (SETTINGS' PICTURE has some of them)
+        // Some are SETTINGS' too, or on both pages: each once.
+        if (picture_shown(view, key) && !has_row(&shell->rows, shell->rows.size(), key) && !has_row(&shell->picture, i, key) &&
             settings_view_row(view->settings, view->strings, view->scope->layer, key, &row))
         {
             write_value(document, view, view->scope->layer, &row);
@@ -1044,11 +1124,14 @@ static void run_command(WebShell* shell, const WebCommandEntry* entry, const Web
                 action->changed = apply_row(settings, view->strings, layer, shell->rows[i].key, &edit) || action->changed;
             }
         }
-        for (size_t i = 0; std::strcmp(entry->key, QUICK_PICTURE) == 0 && i < shell->picture.size(); i++)
+        // The greyed ones stay, as in the native menu. From the last: each before the switch it works under.
+        for (size_t i = shell->picture.size(); i > 0; i--)
         {
-            if (picture_shown(view, shell->picture[i].key))
+            const SettingsLayoutRow* row = &shell->picture[i - 1];
+            if (std::strcmp(row->page, entry->key) == 0 && picture_shown(view, row->key) &&
+                settings_layout_usable(settings, layer, row->key))
             {
-                action->changed = apply_row(settings, view->strings, layer, shell->picture[i].key, &edit) || action->changed;
+                action->changed = apply_row(settings, view->strings, layer, row->key, &edit) || action->changed;
             }
         }
         break;
