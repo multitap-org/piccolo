@@ -127,7 +127,7 @@ function piccolo_quick_shown() {
   return multitap_sidebar.open && piccolo_settings.tab === 'quick';
 }
 
-// A tab, or the page under one (PICTURE SETTINGS, with the picture in view).
+// A tab, or the page under one (PICTURE SETTINGS).
 function piccolo_quick_show(page, html) {
   const under = page.parent !== undefined;
   const tabs = [];
@@ -137,7 +137,8 @@ function piccolo_quick_show(page, html) {
     }
   }
   multitap_sidebar_show({
-    title: page.label, sub: piccolo_quick.live.game || piccolo_quick.live.core, back: under, action: null, side: !under, clear: under,
+    title: page.label, sub: piccolo_quick.live.game || piccolo_quick.live.core, back: under, action: null, side: !under,
+    clear: under || page.id === 'picture',   // the picture in view while it changes, as in piccoletto
     tabs: tabs, tab: page.id, html: html, footer: '',
     links: [{ label: piccolo_web_text('web_pad_main_menu'), act: 'main' }, { label: piccolo_web_text('web_settings'), act: 'settings' },
             { label: piccolo_web_text('web_close'), act: 'close' }],
