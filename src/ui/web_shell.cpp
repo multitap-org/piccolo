@@ -121,7 +121,8 @@ void web_shell_init(WebShell* shell, const SettingsLayoutSystem* system)
     shell->rows.clear();
     for (size_t i = 0; i < all.size(); i++)
     {
-        if (std::strcmp(all[i].section, "crop") != 0)
+        // (STATISTICS' POSITION neither: the page's card is dragged.)
+        if (std::strcmp(all[i].section, "crop") != 0 && std::strcmp(all[i].key, PICCOLO_STATISTICS_POSITION) != 0)
         {
             shell->rows.push_back(all[i]);
         }

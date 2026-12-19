@@ -61,8 +61,13 @@ function piccolo_page_files() {
 function piccolo_page_sidebar_start() {
   multitap_sidebar_start({
     icons: 'strip-icons', game_icons: 'game-icons', stage: 'stage', sidebar: 'sidebar',
-    observe: ['main', 'stage', 'pad-left', 'pad-right', 'pad-meta'],
-    on_open: function () { piccolo_files_set_open(true); },
+    on_open: function () {
+      if (piccolo_quick_is_open()) {   // one panel at a time: "\u2630" closes the one that is up
+        piccolo_quick_close();
+      } else {
+        piccolo_files_set_open(true);
+      }
+    },
     on_close: function () {
       piccolo_files_set_open(false);
       piccolo_quick_sidebar_closed();
@@ -74,6 +79,7 @@ function piccolo_page_sidebar_start() {
       }
     },
   });
+  multitap_hud_start({ title: '', storage_key: 'piccolo-hud-place-', on_toggle: piccolo_hud_toggle });
   document.getElementById('ms-open').hidden = true;   // until there are files (piccolo_files_start)
   const titles = [['#ms-pad', 'web_pad_title'], ['#ms-game-pad', 'web_pad_title'], ['#ms-full', 'web_fullscreen_title'],
                   ['#ms-game-full', 'web_fullscreen_title'], ['#ms-open', 'web_files_title'], ['#ms-game-menu', 'web_menu'],
@@ -93,8 +99,7 @@ function piccolo_page_open(file) {
 }
 
 function piccolo_page_start() {
-  // The dev channel (every push to main) says so, with its commit, and shows
-  // piccolo's fps meter (SHOW FPS); a release says nothing.
+  // The dev channel says so, with its commit; a release says nothing.
   const dev = document.body.dataset.channel === 'dev';
   if (dev) {
     document.getElementById('channel').hidden = false;

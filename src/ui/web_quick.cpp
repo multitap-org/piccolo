@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "web_commands.h"
 
@@ -483,6 +484,57 @@ void web_quick_values(WebDocument* document, const WebQuickView* view)
     }
 }
 
+// The HUD's bars: how much of its own rate the core reaches, 4 all of it.
+static int32_t speed_bars(const WebQuickHud* hud)
+{
+    if (!hud->meter->has_numbers || hud->target_fps <= 0.0 || hud->meter->core_fps <= 0.0)
+    {
+        return 0;   // not counted yet, or paused
+    }
+    double share = hud->meter->core_fps / hud->target_fps;
+    if (share >= 0.97)
+    {
+        return 4;
+    }
+    return share >= 0.9 ? 3 : (share >= 0.75 ? 2 : 1);
+}
+
+static void write_hud_line(WebDocument* document, const char* label, const char* text)
+{
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "label", label);
+    web_document_string(document, "text", text);
+    web_document_close(document, '}');
+}
+
+// The same numbers as fps_meter_format, on their own lines (mockup:
+// piccolo-agents docs/mockups/piccoletto-hud, 16 and 17).
+static void write_hud(WebDocument* document, const Localization* strings, const WebQuickHud* hud)
+{
+    static const char* const LEVELS[] = {"off", "fps", "detailed"};
+    const FpsMeter* meter = hud->meter;
+    bool detailed = hud->statistics == PICCOLO_STATISTICS_DETAILED;
+    char text[32];
+    web_document_open(document, "hud", '{');
+    web_document_string(document, "level", hud->statistics <= PICCOLO_STATISTICS_DETAILED ? LEVELS[hud->statistics] : LEVELS[0]);
+    web_document_string(document, "name", piccolo_text(strings, Str::setting_statistics));
+    web_document_int(document, "bars", speed_bars(hud));
+    std::snprintf(text, sizeof(text), "%.1f FPS", meter->core_fps);
+    web_document_string(document, "title", meter->has_numbers ? text : "... FPS");
+    web_document_open(document, "lines", '[');
+    if (detailed && meter->has_numbers)
+    {
+        std::snprintf(text, sizeof(text), "%.1f / %.1f", meter->core_fps, hud->target_fps);
+        write_hud_line(document, "CORE", text);
+        std::snprintf(text, sizeof(text), "%.0f HZ", meter->screen_hz);
+        write_hud_line(document, "SCREEN", text);
+        std::snprintf(text, sizeof(text), "%.1f MS", meter->work_ms);
+        write_hud_line(document, "WORK", text);
+    }
+    web_document_close(document, ']');
+    web_document_close(document, '}');
+}
+
 void web_quick_live(WebDocument* document, const WebQuickView* view)
 {
     web_document_bool(document, "running", view->running);
@@ -495,6 +547,10 @@ void web_quick_live(WebDocument* document, const WebQuickView* view)
     web_document_string(document, "core", view->state->core_name);
     web_document_bool(document, "open", view->menu->open && view->menu->page_draws);
     web_document_bool(document, "on_top", view->on_top);
+    if (view->hud.meter != nullptr)
+    {
+        write_hud(document, strings, &view->hud);
+    }
     if (!view->menu->open)
     {
         return;   // the slots are read while it is open

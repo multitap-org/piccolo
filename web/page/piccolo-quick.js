@@ -165,7 +165,9 @@ function piccolo_quick_draw() {
     }
     html += '<span class="space"></span>' + piccolo_quick_tab_button('data-act="main"', piccolo_web_text('web_pad_main_menu'), null) +
             piccolo_quick_tab_button('data-act="settings"', piccolo_web_text('web_settings'), null) +
-            piccolo_quick_tab_button('data-act="close"', piccolo_web_text('web_close'), null) + '</nav><div class="body">' + piccolo_quick_body(open) + '</div></div>';
+            piccolo_quick_tab_button('data-act="close"', piccolo_web_text('web_close'), null) + '</nav><div class="body">' + piccolo_quick_body(open) + '</div>' +
+            '<button type="button" class="ms-icon menu" data-act="close" aria-expanded="true" aria-label="' + piccolo_quick_escape(piccolo_web_text('web_close')) + '">' +
+            MULTITAP_SIDEBAR_MENU_ICON + '</button></div>';
   }
   if (html !== piccolo_quick.html) {
     const body = menu.querySelector('.body');

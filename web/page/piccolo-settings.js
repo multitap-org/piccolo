@@ -620,5 +620,6 @@ function piccolo_settings_start() {
     }
     piccolo_settings_refresh(false);
     piccolo_quick_refresh();
+    piccolo_hud_refresh();
   }, PICCOLO_SETTINGS_POLL_MS);
 }

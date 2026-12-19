@@ -11,6 +11,7 @@
 
 #include <cstdint>
 
+#include "fps_meter.h"
 #include "core_options_ui.h"
 #include "libretro_host.h"
 #include "quick_menu.h"
@@ -27,8 +28,17 @@ struct WebQuickRemote
     const NetWindowState*   net = nullptr;       // the paired devices
 };
 
+// The HUD: STATISTICS' numbers, drawn by the page (fps_meter.h's on the others).
+struct WebQuickHud
+{
+    const FpsMeter* meter = nullptr;        // nullptr: not there
+    double          target_fps = 0.0;       // the core's own rate
+    uint32_t        statistics = 0;         // PICCOLO_STATISTICS_OFF...
+};
+
 struct WebQuickView
 {
+    WebQuickHud           hud;
     WebQuickRemote        remote;
     const QuickMenu*      menu = nullptr;
     const QuickMenuState* state = nullptr;

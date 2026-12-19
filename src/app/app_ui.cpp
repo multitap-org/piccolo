@@ -107,8 +107,10 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     prepare_game_picture(app, view);   // background, behind everything
     continue_card_update(app, view);
     // The browser's page: its strip hides while a game is played, and an
-    // upright phone gives the picture only the height its shape needs.
-    web_pad_tell_page(game_has_keyboard(app), app->picture.shown_aspect);
+    // upright phone gives the picture only the height its shape needs. The
+    // page's own QUICK MENU is over the game: nothing moves under it.
+    bool page_menu = quick_menu_up(app) && app->modes.quick_menu.page_draws;
+    web_pad_tell_page(game_has_keyboard(app) || page_menu, app->picture.shown_aspect);
     web_pad_set_vibrate(settings_get_bool(&app->settings, PICCOLO_TOUCH_PAD_VIBRATE));
     // The touch gamepad over the game, a GAME-mode device (it takes touches
     // only in GAME), or its EDIT LAYOUT (MAIN MENU's top window, drawn by
@@ -924,9 +926,11 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     // Only over a game (Andrés, 2026-12-16): the start screen and the menus
     // without one have no frame rate worth showing. Link consoles run beside
     // console 1's game, so this covers them.
+    // In the browser the page draws it (web_quick.h, WebQuickHud).
     uint64_t preview_ms = SDL_GetTicks() - app->debug.statistics_test_ms;
     bool preview = app->debug.statistics_test != 0 && preview_ms < STATISTICS_TEST_MS;
-    view->fps_shown = preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF));
+    view->fps_shown =
+        !PICCOLO_BROWSER && (preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF)));
     if (view->fps_shown)
     {
         static const FpsMeterCorner CORNERS[] = {FpsMeterCorner::top_left, FpsMeterCorner::top_right,

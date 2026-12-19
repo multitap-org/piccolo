@@ -129,7 +129,7 @@ static void test_documents()
     check(says(&page, SCHEMA, "\"key\":\"" ) && !says(&page, SCHEMA, "\"key\":\"rewind_measure_again\""),
           "rows, and no MEASURE AGAIN without a game");
     check(!says(&page, SCHEMA, PICCOLO_GAME_MODE), "no GAME MODE where the system has none");
-    check(!says(&page, SCHEMA, PICCOLO_STATISTICS_POSITION), "no STATISTICS POSITION while they are off");
+    check(!says(&page, SCHEMA, PICCOLO_STATISTICS_POSITION), "no STATISTICS POSITION: the page's card is dragged");
     check(says(&page, VALUES, "\"scope\":\"global\",\"scopes\":[{\"id\":\"global\",\"label\":\"GLOBAL\"}]"),
           "no game: GLOBAL only");
 
@@ -175,7 +175,7 @@ static void test_commands()
 
     send(&page, WebShellCommand::set, GLOBAL, PICCOLO_STATISTICS, "detailed");
     frame(&page);
-    check(says(&page, SCHEMA, PICCOLO_STATISTICS_POSITION), "statistics on: their POSITION shows");
+    check(!says(&page, SCHEMA, PICCOLO_STATISTICS_POSITION), "statistics on: still no POSITION");
 
     send(&page, WebShellCommand::set, GLOBAL, PICCOLO_PATH_SAVES, "/tmp");
     send(&page, WebShellCommand::set, GLOBAL, PICCOLO_NET_PORT, "3000");
@@ -553,6 +553,36 @@ static void test_quick_core()
     libretro_options_free(&host.options);
 }
 
+// The HUD: STATISTICS' numbers, for the page's card.
+static void test_hud()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    FpsMeter meter;
+    meter.has_numbers = true;
+    meter.core_fps = 59.7;
+    meter.screen_hz = 120.0;
+    meter.work_ms = 6.14;
+    page.quick.hud.meter = &meter;
+    page.quick.hud.target_fps = 59.73;
+    page.quick.hud.statistics = PICCOLO_STATISTICS_DETAILED;
+    web_shell_revision(&page.shell, LIVE);
+    web_shell_revision(&page.shell, SCHEMA);
+    frame(&page);
+    check(says(&page, LIVE, "\"level\":\"detailed\"") && says(&page, LIVE, "\"bars\":4") && says(&page, LIVE, "\"title\":\"59.7 FPS\""), "at full speed");
+    check(says(&page, LIVE, "{\"label\":\"WORK\",\"text\":\"6.1 MS\"}"), "DETAILED has the three numbers");
+    check(!says(&page, SCHEMA, PICCOLO_STATISTICS_POSITION), "its card is dragged: no POSITION");
+    page.quick.hud.statistics = PICCOLO_STATISTICS_OFF;
+    meter.core_fps = 40.0;
+    page.now += WEB_SHELL_INTERVAL_MS;
+    web_shell_revision(&page.shell, LIVE);
+    frame(&page);
+    check(says(&page, LIVE, "\"level\":\"off\"") && says(&page, LIVE, "\"bars\":1") && says(&page, LIVE, "\"lines\":[]"), "OFF: the square's bars alone, and a slow game");
+    send(&page, WebShellCommand::set, 0, PICCOLO_STATISTICS, "fps");
+    frame(&page);
+    check(piccolo_settings_statistics(&page.settings) == PICCOLO_STATISTICS_FPS, "the square is STATISTICS' switch");
+}
+
 // REMOTE PLAY: the link, its seats and the guests.
 static void test_quick_remote()
 {
@@ -679,6 +709,7 @@ int main()
     test_quick_picture();
     test_quick_core();
     test_quick_remote();
+    test_hud();
     test_closed();
     test_documents();
     test_commands();

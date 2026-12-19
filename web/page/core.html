@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="../_site/v1/site.css">
 <link rel="stylesheet" href="../multitap-sidebar.css">
 <link rel="stylesheet" href="../multitap-pad.css">
+<link rel="stylesheet" href="../multitap-hud.css">
 <style>
   /* The look is piccolo's websites' (_site/v1/site.css: tokens, fonts), but
      no sites bar: the game owns the screen. A thin strip on top instead. */
@@ -105,6 +106,11 @@
     #quick-menu .beside { width: 100%; top: 45%; border-left: 0; border-top: 2px solid var(--shadow); }
     #quick-menu .beside .tabs { display: none; }
   }
+  /* Its own "☰", where the game's is: the same press closes it. */
+  #quick-menu .menu { position: absolute; top: 8px; right: 8px; z-index: 1; width: 40px; height: 34px; }
+  #quick-menu h3 { padding-right: 56px; }
+  /* SETTINGS from it take its place, as a page of the same panel ("‹" goes back). */
+  body.playing .ms-sidebar { width: min(420px, 94%); }
   #quick-menu .sub { padding: 0 12px 8px; color: var(--muted); font-size: 10px; letter-spacing: 0.08em; overflow-wrap: anywhere; }
   #quick-menu .items { display: flex; flex-direction: column; gap: 8px; padding: 6px 12px 14px; }
   #quick-menu .item { min-height: 44px; padding: 6px 10px; background: var(--bg); color: var(--text); border: 2px solid var(--edge); font-weight: 700; font-size: 12px;
@@ -183,6 +189,7 @@
     </div>
     <div class="pad" id="pad-right"></div>
     <div class="pad" id="pad-meta"></div>
+    <div id="hud" hidden></div>
     <aside id="sidebar" class="closed"></aside>
     <div class="ms-shade"></div>
     <div id="quick-menu" hidden></div>
@@ -199,10 +206,12 @@
 <script src="../piccolo-files.js"></script>
 <script src="../piccolo-settings.js"></script>
 <script src="../piccolo-quick.js"></script>
+<script src="../piccolo-hud.js"></script>
 <script src="../piccolo-page.js"></script>
 <script>piccolo_page_theme_apply_stored();</script>   <!-- the theme from the last visit, before the module and the pad -->
 <script src="../multitap-pad.js"></script>
 <script src="../multitap-sidebar.js"></script>
+<script src="../multitap-hud.js"></script>
 <script>
   piccolo_page_sidebar_start();
   multitap_pad_start({ root: '#main', kind: document.body.dataset.pad === 'snes' ? 'snes' : 'gb', state: 'piccolo_web_pad_state',
