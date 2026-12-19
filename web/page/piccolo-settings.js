@@ -13,7 +13,7 @@ const PICCOLO_WEB_MARKS = { core: 'C', folder: 'F', game: 'G' };   // as the nat
 const PICCOLO_SETTINGS_POLL_MS = 100;   // and no more sets than this from a slider
 
 const piccolo_settings = {
-  tab: 'files',       // the sidebar's: 'files' or 'settings'
+  tab: 'files',       // what the sidebar is on: 'files', 'settings', or 'quick' (piccolo-quick.js)
   page: '',           // the settings page open ('': their list)
   schema: null,
   values: null,
@@ -587,8 +587,8 @@ function piccolo_settings_go(page) {
 }
 
 function piccolo_settings_back() {
-  if (piccolo_settings.page === '' && piccolo_quick_back()) {
-    return;   // it was opened from the quick menu
+  if ((piccolo_settings.page === '' || piccolo_settings.tab === 'quick') && piccolo_quick_back()) {
+    return;   // the quick menu's, or opened from it
   }
   piccolo_settings_go('');
 }
@@ -603,7 +603,7 @@ function piccolo_settings_open(tab) {
 function piccolo_settings_start() {
   const sidebar = document.getElementById('sidebar');
   sidebar.querySelector('.ms-tabs').addEventListener('click', function (event) {
-    if (event.target.dataset.tab !== undefined) {
+    if (event.target.dataset.tab !== undefined && piccolo_settings.tab !== 'quick') {
       piccolo_settings_open(event.target.dataset.tab);
     }
   });

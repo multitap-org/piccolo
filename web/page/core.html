@@ -11,44 +11,14 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icon-32.png">
 <link rel="stylesheet" href="../_site/v1/site.css">
+<link rel="stylesheet" href="../multitap-page.css">
 <link rel="stylesheet" href="../multitap-sidebar.css">
 <link rel="stylesheet" href="../multitap-pad.css">
 <link rel="stylesheet" href="../multitap-hud.css">
 <style>
-  /* The look is piccolo's websites' (_site/v1/site.css: tokens, fonts), but
-     no sites bar: the game owns the screen. A thin strip on top instead. */
+  /* What is only piccolo's; the rest is in frontends-common's multitap-*.css. */
   /* No drop shadows anywhere on the page (Andrés, 2026-11-27). */
   h1, h2 { text-shadow: none; }
-  html, body { height: 100%; overflow: hidden; }
-  body { font-size: 13px; line-height: 1.4; }
-  button { font: inherit; }
-  #app { display: flex; flex-direction: column; height: 100%; }
-  #strip { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; background: var(--band);
-           border-bottom: 2px solid var(--shadow); }
-  #strip a.home { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none;
-                  font: 600 17px/1 var(--font-heading); white-space: nowrap; }
-  #strip a.home img { width: 22px; height: 22px; }
-  #strip a.home small { font: 400 13px/1 var(--font-text); color: var(--muted); }
-  #strip .channel { padding: 1px 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
-                    white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  #strip .space { flex: 1; }
-  #strip .narrow { display: none; }
-  #main { flex: 1; min-height: 0; display: flex; position: relative; }
-  /* The canvas fills its stage; SDL takes the window's size from the canvas's
-     CSS size (multitap-page.js sends a resize event when the stage changes),
-     and piccolo places and scales the picture inside it. */
-  /* (The empty space around the picture: the theme's pad background at its
-     opacity over black, --stage, set by piccolo_page_theme; black without.) */
-  #stage { position: relative; flex: 1; min-width: 0; background: var(--stage, #000); display: flex; align-items: center; justify-content: center; }
-  canvas { display: block; width: 100%; height: 100%; outline: none; flex: none; }
-  /* While a game is played (piccolo says so: multitap_page_game), the strip
-     steps aside; the menu (MENU, Esc) brings it back. */
-  body.playing #strip { display: none; }
-  #overlay { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
-             background: var(--bg); text-transform: uppercase; letter-spacing: 1px; text-align: center; padding: 16px; }
-  #overlay.gone { display: none; }
-  #overlay .box { max-width: 36em; }
-  #overlay progress { width: 16em; height: 6px; margin-top: 12px; accent-color: var(--accent); }
   body.dragging::after { content: attr(data-drop-hint); position: fixed; inset: 12px;
                          z-index: 6; border: 2px dashed var(--accent); display: flex; align-items: center; justify-content: center;
                          color: var(--text); background: rgba(16, 24, 40, 0.75); letter-spacing: 2px; pointer-events: none;
@@ -64,73 +34,20 @@
   #sidebar .page:hover { background: var(--grid); }
   #sidebar .page button { flex: 1; display: flex; padding: 0; background: transparent; color: inherit; border: 0; font: inherit;
                           text-align: left; text-transform: uppercase; cursor: pointer; }
-  #main .setting { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 8px; border-bottom: 0; padding: 6px 8px; }
-  #main .setting > .full { grid-column: 1 / -1; }
-  #main .setting label { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-  #main .setting .info { font-size: 11px; text-transform: none; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-  #main .setting .buttons { display: flex; gap: 6px; }
-  #main .qr:empty { display: none; }
-  #main .qr svg { display: block; width: min(200px, 100%); margin: 0 auto; }
-  #main .setting .marks { display: flex; gap: 3px; margin-top: 3px; }
-  #main .setting .marks[hidden] { display: none; }
-  #main .setting .mark { width: 20px; height: 18px; padding: 0; background: transparent; color: var(--muted); border: 1px solid var(--edge);
+  #sidebar .qr:empty { display: none; }
+  #sidebar .qr svg { display: block; width: min(200px, 100%); margin: 0 auto; }
+  #sidebar .setting .marks { display: flex; gap: 3px; margin-top: 3px; }
+  #sidebar .setting .marks[hidden] { display: none; }
+  #sidebar .setting .mark { width: 20px; height: 18px; padding: 0; background: transparent; color: var(--muted); border: 1px solid var(--edge);
                             font: inherit; font-size: 10px; opacity: 0.45; }
-  #main .setting .mark.set { background: var(--accent); color: var(--on-accent); border-color: var(--accent); opacity: 1; cursor: pointer; }
-  #main .setting .slide { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  #main .setting .slide input { flex: 1; min-width: 0; accent-color: var(--accent); }
-  #main .setting .slide span { flex: none; min-width: 3em; text-align: right; font-size: 11px; }
-  #main .setting input[type="color"] { width: 100%; height: 30px; padding: 2px; background: var(--bg); border: 2px solid var(--edge); }
-  #main .setting .small { justify-self: start; }
-  #main .setting .hint:empty { display: none; }
-  #main .ms-list .block .field:disabled { opacity: 0.45; cursor: default; }
-  #main .setting :disabled { opacity: 0.45; cursor: default; }
-  #main .setting input.field { text-transform: none; }
-  /* The QUICK MENU (piccolo-quick.js): over the picture from the right, its
-     tabs down its left side, as piccoletto's page has its own. */
-  #quick-menu { position: absolute; inset: 0; z-index: 6; }
-  #quick-menu[hidden] { display: none; }
-  #quick-menu .dim { position: absolute; inset: 0; background: rgba(16, 24, 40, 0.6); }
-  #quick-menu .clear { position: absolute; inset: 0; }   /* IMAGE SETTINGS: the picture as it is, beside its rows */
-  #quick-menu .panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(420px, 94%); display: flex; background: var(--band); box-shadow: none;
-                       border: 0; border-left: 2px solid var(--shadow); padding: 0; text-transform: uppercase; font-size: 12px; }
-  #quick-menu .tabs { flex: none; width: 92px; display: flex; flex-direction: column; overflow-y: auto; background: var(--bg); border-right: 2px solid var(--shadow); }
-  #quick-menu .tabs button { flex: none; min-height: 44px; padding: 6px 4px; background: transparent; color: var(--text); border: 0; border-bottom: 1px solid var(--shadow);
-                             font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
-  #quick-menu .tabs button[aria-selected="true"] { background: var(--band); color: var(--heading-accent); box-shadow: inset 4px 0 0 var(--accent); }
-  #quick-menu .tabs .space { flex: 1; }
-  #quick-menu .tabs .space ~ button { border-top: 1px solid var(--shadow); border-bottom: 0; }
-  #quick-menu .body { flex: 1; min-width: 0; overflow-y: auto; }
-  #quick-menu h3 { margin: 0; padding: 10px 12px 4px; font: 600 18px/1.1 var(--font-heading); text-transform: none; color: var(--text); }
-  #quick-menu .back { min-width: 32px; min-height: 32px; margin: -6px 6px -6px -6px; background: transparent; color: inherit; border: 0; font: inherit; cursor: pointer; }
-  @media (orientation: portrait) {
-    #quick-menu .beside { width: 100%; top: 45%; border-left: 0; border-top: 2px solid var(--shadow); }
-    #quick-menu .beside .tabs { display: none; }
-  }
-  /* Its own "☰", where the game's is: the same press closes it. */
-  #quick-menu .menu { position: absolute; top: 8px; right: 8px; z-index: 1; width: 40px; height: 34px; }
-  #quick-menu h3 { padding-right: 56px; }
-  /* SETTINGS from it take its place, as a page of the same panel ("‹" goes back). */
-  body.playing .ms-sidebar { width: min(420px, 94%); }
-  #quick-menu .sub { padding: 0 12px 8px; color: var(--muted); font-size: 10px; letter-spacing: 0.08em; overflow-wrap: anywhere; }
-  #quick-menu .items { display: flex; flex-direction: column; gap: 8px; padding: 6px 12px 14px; }
-  #quick-menu .item { min-height: 44px; padding: 6px 10px; background: var(--bg); color: var(--text); border: 2px solid var(--edge); font-weight: 700; font-size: 12px;
-                      letter-spacing: 0.08em; text-align: left; text-transform: uppercase; cursor: pointer; }
-  #quick-menu .item:hover { border-color: var(--accent); }
-  #quick-menu .item.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  #quick-menu .item:disabled { opacity: 0.45; border-color: var(--edge); cursor: default; }
-  #quick-menu .form .ms-list { margin: 0; padding: 0; overflow: visible; }
-  #quick-menu .label { padding-top: 4px; color: var(--muted); font-size: 10px; letter-spacing: 0.12em; }
-  #quick-menu .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  #quick-menu .slot { position: relative; aspect-ratio: 4 / 3; padding: 0; background: var(--bg); color: var(--text); border: 2px solid var(--edge); overflow: hidden; cursor: pointer; }
-  #quick-menu .slot.on { border-color: var(--accent); }
-  #quick-menu .slot b { position: absolute; left: 0; top: 0; padding: 0 5px; background: var(--bg); font-size: 11px; }
-  #quick-menu .preview { aspect-ratio: 4 / 3; background: #000; }
-  #quick-menu .slot img, #quick-menu .preview img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-  /* A phone's strip has room for the short name only. */
-  @media (max-width: 640px) {
-    #strip .wide { display: none; }
-    #strip .narrow { display: inline; }
-  }
+  #sidebar .setting .mark.set { background: var(--accent); color: var(--on-accent); border-color: var(--accent); opacity: 1; cursor: pointer; }
+  /* The QUICK MENU's save states (piccolo-quick.js). */
+  #sidebar .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #sidebar .slot { position: relative; aspect-ratio: 4 / 3; padding: 0; background: var(--bg); color: var(--text); border: 2px solid var(--edge); overflow: hidden; cursor: pointer; }
+  #sidebar .slot.on { border-color: var(--accent); }
+  #sidebar .slot b { position: absolute; left: 0; top: 0; padding: 0 5px; background: var(--bg); font-size: 11px; }
+  #sidebar .preview { aspect-ratio: 4 / 3; background: #000; }
+  #sidebar .slot img, #sidebar .preview img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 
   /* The touch pad (multitap-pad.css), here: its background, the same down
      from the picture; before a game, piccolo has all the room above it. */
@@ -192,7 +109,6 @@
     <div id="hud" hidden></div>
     <aside id="sidebar" class="closed"></aside>
     <div class="ms-shade"></div>
-    <div id="quick-menu" hidden></div>
   </div>
 </div>
 <div id="overlay"><div class="box"><div id="message" data-i18n="web_loading"></div><progress id="progress" max="1" value="0"></progress></div></div>

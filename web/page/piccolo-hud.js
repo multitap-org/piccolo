@@ -34,9 +34,9 @@ function piccolo_hud_refresh() {
     return;
   }
   document.getElementById('hud-open').title = live.hud.name;
-  let html = '<span class="who">' + piccolo_quick_escape(live.hud.title) + '</span>';
+  let html = '<span class="who">' + multitap_sidebar_escape(live.hud.title) + '</span>';
   for (const line of live.hud.lines) {
-    html += '<span class="ln"><span>' + piccolo_quick_escape(line.label) + '</span>' + piccolo_quick_escape(line.text) + '</span>';
+    html += '<span class="ln pair"><span>' + multitap_sidebar_escape(line.label) + '</span>' + multitap_sidebar_escape(line.text) + '</span>';
   }
   multitap_hud_show({ bars: live.hud.bars, shown: live.hud.level !== 'off', html: html });
 }

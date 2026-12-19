@@ -31,7 +31,7 @@
 #                              manifest.webmanifest, icons, piccoletto.js/.wasm
 #   piccolo-page.js            the page's scripts, with piccolo-files.js and piccolo-settings.js (the sidebar's FILES and SETTINGS) piccolo-quick.js (the QUICK MENU) and piccolo-hud.js (the HUD)
 #   piccolo-text.js            page localization, with piccolo-web-strings.js from Piccolo's catalogs
-#   multitap-page.js multitap-storage.js   frontends-common's web/: the start, the folder on OPFS
+#   multitap-page.js .css multitap-storage.js   frontends-common's web/: the start and the base look, the folder on OPFS
 #   multitap-pad.js .css, multitap-sidebar.js .css, multitap-hud.js .css   frontends-common's too: the touch pad, the sidebar, the HUD
 #   sw.js                      the service worker (frontends-common's: COOP/COEP where the server
 #                              can't send them, offline cache)

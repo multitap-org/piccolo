@@ -1,4 +1,4 @@
-// piccolo's QUICK MENU as a web menu over the picture (docs/wasm.md): the game's
+// piccolo's QUICK MENU, the sidebar's first page during a game (docs/wasm.md): the game's
 // "\u2630" opens it. piccolo says which tabs and buttons there are (its
 // "schema" and "values" documents, as for SETTINGS) and what the game and its
 // save states are (its "live" one). The menu is piccolo's own, with only the
@@ -10,14 +10,10 @@ const piccolo_quick = {
   live: null,
   page: '',           // a page under the tab (IMAGE SETTINGS), "": the tab itself
   settings: false,    // the sidebar is open from here: "\u2039" comes back
-  html: '',           // as last drawn
-  values_rev: 0,      // the values PICTURE's rows show
+  form: '',           // the page of rows drawn, and the schema it is from
+  values_rev: 0,      // the values its rows show
   pictures: {},       // a slot's: { modified, url }
 };
-
-function piccolo_quick_escape(text) {
-  return String(text).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
-}
 
 function piccolo_quick_is_open() {
   return piccolo_quick.live !== null && piccolo_quick.live.running === true && piccolo_quick.live.open === true;
@@ -64,8 +60,8 @@ function piccolo_quick_picture(slot) {
 function piccolo_quick_button(row, label) {
   const value = piccolo_settings.values.values[row.key];
   const off = value !== undefined && value.enabled === false;
-  return '<button type="button" class="item' + (row.key === 'quick:resume' ? ' primary' : '') + '" data-key="' + piccolo_quick_escape(row.key) + '" title="' +
-         piccolo_quick_escape(row.help) + '"' + (off ? ' disabled' : '') + '>' + piccolo_quick_escape(label) + '</button>';
+  return '<button type="button" class="item' + (row.key === 'quick:resume' ? ' primary' : '') + '" data-key="' + multitap_sidebar_escape(row.key) + '" title="' +
+         multitap_sidebar_escape(row.help) + '"' + (off ? ' disabled' : '') + '>' + multitap_sidebar_escape(label) + '</button>';
 }
 
 function piccolo_quick_slots() {
@@ -76,46 +72,27 @@ function piccolo_quick_slots() {
     const url = piccolo_quick_picture(slot);
     shown = slot.id === live.slot ? slot : shown;
     html += '<button type="button" class="slot' + (slot.id === live.slot ? ' on' : '') + '" data-slot="' + slot.id + '" aria-pressed="' + (slot.id === live.slot) +
-            '" title="' + piccolo_quick_escape(slot.label) + '">' + (url !== '' ? '<img src="' + url + '" alt="">' : '') + '<b>' + slot.id + '</b></button>';
+            '" title="' + multitap_sidebar_escape(slot.label) + '">' + (url !== '' ? '<img src="' + url + '" alt="">' : '') + '<b>' + slot.id + '</b></button>';
   }
   html += '</div>';
   if (shown === null) {
     return html;
   }
   const url = piccolo_quick_picture(shown);
-  html += '<div class="preview">' + (url !== '' ? '<img src="' + url + '" alt="">' : '') + '</div><div class="label">' + piccolo_quick_escape(shown.label);
+  html += '<div class="preview">' + (url !== '' ? '<img src="' + url + '" alt="">' : '') + '</div><div class="label">' + multitap_sidebar_escape(shown.label);
   if (shown.error !== undefined) {
-    html += ' \u00b7 ' + piccolo_quick_escape(shown.error);
+    html += ' \u00b7 ' + multitap_sidebar_escape(shown.error);
   } else if (!shown.used) {
-    html += ' \u00b7 ' + piccolo_quick_escape(live.empty);
+    html += ' \u00b7 ' + multitap_sidebar_escape(live.empty);
   } else if (shown.latest) {
-    html += ' \u00b7 ' + piccolo_quick_escape(live.latest);
+    html += ' \u00b7 ' + multitap_sidebar_escape(live.latest);
   }
   return html + '</div>';
 }
 
-// A tab of rows with values (PICTURE, CORE SETTINGS, CONTROLS): drawn as SETTINGS', made again only when
-// the rows there are change, so a list that is open stays open.
-function piccolo_quick_is_form(page) {
-  return page.form === true;
-}
-
-function piccolo_quick_draw_form(menu, page) {
-  const list = piccolo_settings_element('ul', 'ms-list');
-  piccolo_settings.rows = [];
-  piccolo_settings.scope_rows = [];
-  piccolo_settings_draw_page(list, page);
-  menu.querySelector('.form').appendChild(list);
-}
-
-function piccolo_quick_body(page) {
-  const back = page.parent !== undefined ? '<button type="button" class="back" data-act="back" aria-label="' + piccolo_quick_escape(piccolo_settings.schema.quick.find(function (p) { return p.id === page.parent; }).label) + '">\u2039</button>' : '';
-  let html = '<h3>' + back + piccolo_quick_escape(page.label) + '</h3><div class="sub">' + piccolo_quick_escape(piccolo_quick.live.game || piccolo_quick.live.core) +
-             '</div>';
-  if (piccolo_quick_is_form(page)) {
-    return html + '<div class="form" data-schema="' + piccolo_settings.schema_rev + '"></div>';
-  }
-  html += '<div class="items">';
+// A tab of buttons: GAME, SAVE STATES.
+function piccolo_quick_items(page) {
+  let html = '<li class="block">';
   if (page.id === 'states') {
     html += piccolo_quick_slots();
   }
@@ -123,16 +100,12 @@ function piccolo_quick_body(page) {
     if (section.rows.length === 0) {
       continue;
     }
-    html += section.label !== '' ? '<div class="label">' + piccolo_quick_escape(section.label) + '</div>' : '';
+    html += section.label !== '' ? '<div class="label">' + multitap_sidebar_escape(section.label) + '</div>' : '';
     for (const row of section.rows) {
       html += piccolo_quick_button(row, row.label);
     }
   }
-  return html + '</div>';
-}
-
-function piccolo_quick_tab_button(attribute, label, selected) {
-  return '<button type="button" ' + attribute + (selected !== null ? ' role="tab" aria-selected="' + selected + '"' : '') + '>' + piccolo_quick_escape(label) + '</button>';
+  return html + '</li>';
 }
 
 function piccolo_quick_page() {
@@ -149,44 +122,73 @@ function piccolo_quick_page() {
   return piccolo_settings.schema.quick[0];
 }
 
-function piccolo_quick_draw() {
-  const menu = document.getElementById('quick-menu');
-  const shown = piccolo_quick_is_open() && piccolo_quick.live.on_top === true && !piccolo_quick.settings && piccolo_settings.schema !== null &&
-                piccolo_settings.values !== null && Array.isArray(piccolo_settings.schema.quick) && piccolo_settings.schema.quick.length > 0;
-  let html = '';
-  if (shown) {
-    const open = piccolo_quick_page();
-    html = '<div class="' + (open.parent !== undefined ? 'clear' : 'dim') + '" data-act="close"></div><div class="panel' +
-           (open.parent !== undefined ? ' beside' : '') + '"><nav class="tabs" role="tablist">';
-    for (const page of piccolo_settings.schema.quick) {
-      if (page.parent === undefined) {
-        html += piccolo_quick_tab_button('data-tab="' + piccolo_quick_escape(page.id) + '"', page.label, page === open || page.id === open.parent);
-      }
-    }
-    html += '<span class="space"></span>' + piccolo_quick_tab_button('data-act="main"', piccolo_web_text('web_pad_main_menu'), null) +
-            piccolo_quick_tab_button('data-act="settings"', piccolo_web_text('web_settings'), null) +
-            piccolo_quick_tab_button('data-act="close"', piccolo_web_text('web_close'), null) + '</nav><div class="body">' + piccolo_quick_body(open) + '</div>' +
-            '<button type="button" class="ms-icon menu" data-act="close" aria-expanded="true" aria-label="' + piccolo_quick_escape(piccolo_web_text('web_close')) + '">' +
-            MULTITAP_SIDEBAR_MENU_ICON + '</button></div>';
-  }
-  if (html !== piccolo_quick.html) {
-    const body = menu.querySelector('.body');
-    const scroll = body !== null ? body.scrollTop : 0;
-    piccolo_quick.html = html;
-    menu.innerHTML = html;
-    if (shown) {
-      if (piccolo_quick_is_form(piccolo_quick_page())) {
-        piccolo_quick_draw_form(menu, piccolo_quick_page());
-        piccolo_quick.values_rev = 0;
-      }
-      menu.querySelector('.body').scrollTop = scroll;
+// The sidebar is on the menu (its other pages are FILES and SETTINGS).
+function piccolo_quick_shown() {
+  return multitap_sidebar.open && piccolo_settings.tab === 'quick';
+}
+
+// A tab, or the page under one (PICTURE SETTINGS, with the picture in view).
+function piccolo_quick_show(page, html) {
+  const under = page.parent !== undefined;
+  const tabs = [];
+  for (const tab of piccolo_settings.schema.quick) {
+    if (!under && tab.parent === undefined) {
+      tabs.push({ id: tab.id, label: tab.label });
     }
   }
-  if (shown && piccolo_quick_is_form(piccolo_quick_page()) && piccolo_quick.values_rev !== piccolo_settings.values_rev) {
+  multitap_sidebar_show({
+    title: page.label, sub: piccolo_quick.live.game || piccolo_quick.live.core, back: under, action: null, side: !under, clear: under,
+    tabs: tabs, tab: page.id, html: html, footer: '',
+    links: [{ label: piccolo_web_text('web_pad_main_menu'), act: 'main' }, { label: piccolo_web_text('web_settings'), act: 'settings' },
+            { label: piccolo_web_text('web_close'), act: 'close' }],
+  });
+}
+
+// Rows with values (PICTURE, CORE SETTINGS, CONTROLS): SETTINGS' own. Made
+// again only when the rows there are change, so a list that is open stays open.
+function piccolo_quick_draw_form(page) {
+  const form = page.id + '|' + piccolo_settings.schema_rev;
+  piccolo_quick_show(page, null);
+  if (form !== piccolo_quick.form) {
+    const list = document.querySelector('#sidebar .ms-list');
+    const scroll = page.id === piccolo_quick.form.split('|')[0] ? list.scrollTop : 0;
+    piccolo_quick.form = form;
+    piccolo_quick.values_rev = 0;
+    list.textContent = '';
+    piccolo_settings.rows = [];
+    piccolo_settings.scope_rows = [];
+    piccolo_settings_draw_page(list, page);
+    list.scrollTop = scroll;
+  }
+  if (piccolo_quick.values_rev !== piccolo_settings.values_rev) {
     piccolo_quick.values_rev = piccolo_settings.values_rev;
     piccolo_settings_update();
   }
-  menu.hidden = !shown;
+}
+
+function piccolo_quick_draw() {
+  const there = piccolo_quick_is_open() && piccolo_quick.live.on_top === true && !piccolo_quick.settings && piccolo_settings.schema !== null &&
+                piccolo_settings.values !== null && Array.isArray(piccolo_settings.schema.quick) && piccolo_settings.schema.quick.length > 0;
+  if (!there) {
+    if (piccolo_quick_shown()) {
+      multitap_sidebar_set_open(false);
+      piccolo_settings.tab = 'files';
+    }
+    return;
+  }
+  if (!piccolo_quick_shown()) {
+    piccolo_settings.tab = 'quick';
+    piccolo_quick.form = '';
+    multitap_sidebar_forget();
+    multitap_sidebar_set_open(true);
+  }
+  const page = piccolo_quick_page();
+  if (page.form === true) {
+    piccolo_quick_draw_form(page);
+  } else {
+    piccolo_quick.form = '';
+    piccolo_quick_show(page, piccolo_quick_items(page));
+  }
 }
 
 // --- what a press does -----------------------------------------------------------
@@ -238,7 +240,7 @@ function piccolo_quick_tab(id) {
 
 function piccolo_quick_click(event) {
   const button = event.target.closest('[data-key], [data-slot], [data-tab], [data-act]');
-  if (button === null) {
+  if (button === null || !piccolo_quick_shown()) {
     return;
   }
   if (button.dataset.key !== undefined) {
@@ -249,9 +251,6 @@ function piccolo_quick_click(event) {
     piccolo_quick.page = '';
     piccolo_quick_tab(button.dataset.tab);
     piccolo_quick_draw();
-  } else if (button.dataset.act === 'back') {
-    piccolo_quick.page = '';
-    piccolo_quick_draw();
   } else if (button.dataset.act === 'settings') {
     piccolo_quick.settings = true;
     piccolo_settings_open('settings');
@@ -259,28 +258,40 @@ function piccolo_quick_click(event) {
   } else if (button.dataset.act === 'main') {
     piccolo_quick_close();
     multitap_pad_press(17);
-  } else {
+  } else if (button.dataset.act === 'close') {
     piccolo_quick_close();
   }
 }
 
-// SETTINGS opened from here: "\u2039" on its first level comes back, "\u00d7" goes to the game.
+// "\u2039": the page under a tab goes back to it, and SETTINGS opened from here
+// comes back from its first level.
 function piccolo_quick_back() {
+  if (piccolo_quick_shown()) {
+    piccolo_quick.page = '';
+    piccolo_quick_draw();
+    return true;
+  }
   if (!piccolo_quick.settings) {
     return false;
   }
   piccolo_quick.settings = false;
-  piccolo_files_set_open(false);
   piccolo_quick_tab(piccolo_quick.live.tab);   // (SETTINGS may have left SCOPE on GLOBAL, which isn't there)
   piccolo_quick_draw();
   return true;
 }
 
-function piccolo_quick_sidebar_closed() {
+// The sidebar's "\u2630" or its shade: from the menu, or SETTINGS opened from it,
+// back to the game. False: neither was there.
+function piccolo_quick_sidebar_close() {
+  if (!piccolo_quick_shown() && !piccolo_quick.settings) {
+    return false;
+  }
   if (piccolo_quick.settings) {
     piccolo_quick.settings = false;
-    piccolo_quick_close();
+    piccolo_files_set_open(false);
   }
+  piccolo_quick_close();
+  return true;
 }
 
 // Every poll: what piccolo says now.
@@ -305,16 +316,12 @@ function piccolo_quick_refresh() {
 }
 
 function piccolo_quick_start() {
-  const menu = document.getElementById('quick-menu');
-  menu.addEventListener('click', piccolo_quick_click);
-  // The keys pressed in it are its own (SDL listens on the window); Escape goes back to the game.
-  for (const type of ['keydown', 'keyup', 'keypress']) {
-    menu.addEventListener(type, function (event) {
-      event.stopPropagation();
-      if (type === 'keydown' && event.key === 'Escape') {
-        piccolo_quick_close();
-      }
-    });
-  }
+  const sidebar = document.getElementById('sidebar');
+  sidebar.addEventListener('click', piccolo_quick_click);
+  sidebar.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      piccolo_quick_sidebar_close();
+    }
+  });
   window.addEventListener('piccolo-language-change', piccolo_quick_draw);
 }

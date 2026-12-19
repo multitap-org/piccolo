@@ -62,15 +62,16 @@ function piccolo_page_sidebar_start() {
   multitap_sidebar_start({
     icons: 'strip-icons', game_icons: 'game-icons', stage: 'stage', sidebar: 'sidebar',
     on_open: function () {
-      if (piccolo_quick_is_open()) {   // one panel at a time: "\u2630" closes the one that is up
+      if (piccolo_quick_is_open()) {   // under a widget of piccolo's: back to the game
         piccolo_quick_close();
       } else {
         piccolo_files_set_open(true);
       }
     },
     on_close: function () {
-      piccolo_files_set_open(false);
-      piccolo_quick_sidebar_closed();
+      if (!piccolo_quick_sidebar_close()) {
+        piccolo_files_set_open(false);
+      }
     },
     on_back: piccolo_settings_back,
     on_menu: function () {
