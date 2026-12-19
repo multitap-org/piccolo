@@ -52,6 +52,7 @@
 #include "libretro_host.h"
 #include "libretro_link_session.h"
 #include "video_texture.h"
+#include "vhs_effect.h"
 
 struct App;
 struct AppSecond;
@@ -106,13 +107,12 @@ struct AppConsolePicture
 constexpr uint32_t APP_CONSOLE_RETIRED_MAX = 2;
 
 // The animation a console plays while it goes to a device away or comes
-// back (screen_effects.h's CONNECTING and TUNING).
+// back (the VHS look, vhs_effect.h).
 enum class AppConsoleSignal
 {
     none,
     connecting,   // going: it leaves piccolo's screen when this ends
-    tuning,       // back: rolling in
-    noise,        // a burst of white noise (STATIC): a device joined a console that stays here
+    back,         // SIGNAL BACK: the device left, or it's on piccolo's screen again
 };
 
 // One more console.
@@ -184,6 +184,7 @@ struct AppSecond
     bool         away_wanted[APP_LINK_CONSOLES_MAX + 1] = {};
     AppConsoleSignal signal[APP_LINK_CONSOLES_MAX + 1] = {};
     uint64_t     signal_start_ms[APP_LINK_CONSOLES_MAX + 1] = {};
+    VhsEffect    vhs[APP_LINK_CONSOLES_MAX + 1] = {};   // how it looks, following `signal`
     bool         signal_test[APP_LINK_CONSOLES_MAX + 1] = {};   // MENU > DEBUG's: no away behind it
     // A device joined or left a console that stays on piccolo's screen
     // (app_second_pulse): its animation plays with no away behind it.
@@ -278,14 +279,14 @@ uint32_t app_second_port(const App* app, uint32_t console);
 // empty. Focus on a console that goes away returns to the first one still
 // here. The network decides which (net_follow_stream_sources), every loop.
 // Going, it first plays CONNECTING on its view and leaves when that ends
-// (Andrés, 2026-12-08); coming back, the others reflow at once and it rolls
-// in with TUNING. With EFFECTS off it goes and comes at once.
+// (Andrés, 2026-12-08); coming back, the others reflow at once and it
+// plays SIGNAL BACK. With EFFECTS off it goes and comes at once.
 void app_second_set_away(App* app, uint32_t console, bool away);
-// A device joined (white noise) or left (the vertical roll) a console that
+// A device joined (CONNECTING) or left (SIGNAL BACK) a console that
 // stays on piccolo's screen: the animation plays on its view all the same.
 void app_second_pulse(App* app, uint32_t console, AppConsoleSignal signal);
 bool app_second_away(const App* app, uint32_t console);
-// MENU > DEBUG: console `console` plays CONNECTING or TUNING on its view
+// MENU > DEBUG: console `console` plays CONNECTING or SIGNAL BACK on its view
 // now, without going anywhere.
 void app_second_test_signal(App* app, uint32_t console, AppConsoleSignal signal);
 

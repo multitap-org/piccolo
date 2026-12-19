@@ -29,6 +29,7 @@
 #include "retro_ui.h"   // retro_ui_bottom_reserved
 #include "screen_effect_params.h"
 #include "screen_effects.h"
+#include "app_vhs.h"
 #include "settings.h"
 #include "side_panel.h"   // SIDE_PANEL_GUIDE
 #include "settings_file.h"
@@ -166,6 +167,7 @@ void prepare_game_picture(App* app, UiView* view)
     video_output_skip(&app->picture.video);
     app->input.view_width = 0.0f;   // (until it is drawn)
     view->view_count = 0;
+    view->vhs_words_count = 0;
     app_views_update_status(app);
     app->picture.shown_aspect = 0.0;
     if (!game_running(app) || !session->texture.has_content || session->texture.ui_texture == 0)
@@ -213,6 +215,7 @@ void prepare_game_picture(App* app, UiView* view)
 
     // A game whose views piccolo lays out (a DS's screens): one image per view, each through its
     // own chain; the cursors live on the whole area and find their view (app_views_cursor).
+    app_vhs_update(app, SDL_GetTicks());   // REWIND, FAST FORWARD: on the picture or on every view
     app_second_views(app);   // the link cable's consoles, when they show
     if (app_views_prepare(app, &input, view))
     {
@@ -223,6 +226,7 @@ void prepare_game_picture(App* app, UiView* view)
         app->picture.view_frame[0] = input.frame_width;
         app->picture.view_frame[1] = input.frame_height;
         app->picture.shown_aspect = static_cast<double>(input.window_width) / static_cast<double>(input.window_height);
+        app_vhs_fill_words(app, view);
         return;
     }
 
@@ -247,6 +251,7 @@ void prepare_game_picture(App* app, UiView* view)
     screen_effects_update(&app->screenshots.screen_effects, app->game.played_from_ms, SDL_GetTicks(),
                           settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS), &effect);
     video_output_set_effect(&app->picture.video, &effect);
+    video_output_set_vhs(&app->picture.video, &app->vhs.params);
 
     ViewportResult viewport = {};
     bool shown = false;
@@ -275,19 +280,7 @@ void prepare_game_picture(App* app, UiView* view)
         view->game_shown = video_output_shown_image(&app->picture.video, &session->texture, 0.0f, 0.0f, &view->game_image);
         view->compare_shown =
             video_output_compare_image(&app->picture.video, &session->texture, 0.0f, 0.0f, &view->compare_image);
-        // MENU > DEBUG's CONNECTING on the whole picture: its caption.
-        ScreenLabelsView* labels = &view->view_labels;
-        *labels = {};
-        const ScreenEffectCaption* caption = &app->screenshots.screen_effects.caption;
-        if (view->game_shown && caption->alpha > 0.0f)
-        {
-            labels->count = 1;
-            labels->rect[0] = { view->game_image.x, view->game_image.y, view->game_image.width, view->game_image.height };
-            labels->view_alpha[0] = 1.0f;
-            labels->caption_y[0] = caption->y;
-            labels->caption_alpha[0] = caption->alpha;
-            std::snprintf(labels->caption, sizeof(labels->caption), "%s", piccolo_text(&app->strings, Str::view_connecting));
-        }
+        app_vhs_fill_words(app, view);
     }
 }
 
@@ -495,14 +488,16 @@ void hud_fill(App* app, UiView* view)
     hud_view_clear(&app->picture.hud);
     StateFacts facts = {};
     facts.paused = game_running(app) && app->session.paused;
-    facts.rewinding = app->game.dvr.rewinding;   // (not the DVR: its strip says it)
+    // (REWIND and FAST FORWARD: the VHS look's words say it, when they show.)
+    bool words = app->vhs.effect.mode != VhsMode::none && app->vhs.test == VhsMode::none;
+    facts.rewinding = app->game.dvr.rewinding && !words;   // (not the DVR: its strip says it)
     uint64_t measure_left = 0;
     if (app->game.measure_until_ms > now_ms)
     {
         measure_left = app->game.measure_until_ms - now_ms;
     }
     facts.no_input_ms = measure_left;
-    facts.fast_forwarding = game_running(app) && core_session_fast_forwarding(&app->session);
+    facts.fast_forwarding = game_running(app) && core_session_fast_forwarding(&app->session) && !words;
     facts.played_from_ms = app->game.played_from_ms;
     facts.resumed_ms = app->game.resumed_ms;
     // TEST: trying a remap; its key held (the ring) goes back (Andrés, 2026-12-17).

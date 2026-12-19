@@ -212,8 +212,11 @@ enum class DebugWindowPress
     card_state_unreadable,   // THAT STATE COULDN'T BE READ (a load)
     effect_snap,          // the REWIND screen effect (SNAP), as after FORK FROM HERE
     effect_shutter,       // the SCREENSHOT screen effect (SHUTTER), without a screenshot
-    effect_connecting,    // a link console's CONNECTING: on console 2 when it runs, else on the game picture
-    effect_tuning,        // a link console's TUNING: the same
+    vhs_connecting,       // a link console's CONNECTING: on console 2 when it runs, else on the game picture
+    vhs_signal_back,      // its SIGNAL BACK: the same
+    vhs_reconnecting,     // the rest of the VHS look, on the game picture with made-up numbers
+    vhs_rewind,
+    vhs_fast_forward,
     sleigh_now,           // the December 25 sleigh crosses now (the snow must be falling)
     guide_next,           // the button guide as the next controller's (then the real one)
     snow_restart,         // the snow starts again from the sky

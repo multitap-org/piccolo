@@ -766,6 +766,7 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
         // Each effect, under the switch for all of them (greyed out while it's off).
         retro_ui_begin_disabled(!settings_layout_usable(ui->settings, ui->scope, PICCOLO_SCREEN_EFFECT_REWIND));
         settings_ui_row(ui, PICCOLO_SCREEN_EFFECT_REWIND, nullptr);
+        settings_ui_row(ui, PICCOLO_SCREEN_EFFECT_FAST_FORWARD, nullptr);
         settings_ui_row(ui, PICCOLO_SCREEN_EFFECT_SCREENSHOT, nullptr);
         retro_ui_end_disabled();
     }

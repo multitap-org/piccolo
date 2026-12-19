@@ -162,7 +162,7 @@ int main(int argc, char** argv)
                   gl_shader_chain_prepare(&chain, &shell.gl, &texture.gl, texture.has_content, &viewport);
             if (ran)
             {
-                gl_shader_chain_record(&chain, &shell.gl, &texture.gl);
+                gl_shader_chain_record(&chain, &shell.gl, &texture.gl, nullptr);
                 if (timed_frames == 0)
                 {
                     even = output_is_even(&chain, &shell.gl, 6, presets[i].c_str());
@@ -184,7 +184,7 @@ int main(int argc, char** argv)
                 }
                 video_texture_upload(&texture, &shell, pixels.data(), viewport.source_width, viewport.source_height);
                 gl_shader_chain_prepare(&chain, &shell.gl, &texture.gl, texture.has_content, &viewport);
-                gl_shader_chain_record(&chain, &shell.gl, &texture.gl);
+                gl_shader_chain_record(&chain, &shell.gl, &texture.gl, nullptr);
                 app_shell_present(&shell, ClearColor{ 0.0f, 0.0f, 0.0f, 1.0f });
                 shell.gl.gl.Finish();
             }

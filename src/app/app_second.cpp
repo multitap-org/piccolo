@@ -15,7 +15,7 @@
 #include "link_saves.h"
 #include "platform.h"
 #include "piccolo_settings.h"
-#include "screen_effects.h"
+#include "app_vhs.h"
 
 // A cable that didn't say how many consoles it joins: two, as every cable does.
 constexpr uint32_t LINK_CONSOLES_UNSAID = 2;
@@ -746,7 +746,7 @@ static void follow_away(App* app, uint64_t now_ms)
                 second->signal_start_ms[console] = now_ms;
                 second->signal_test[console] = false;
             }
-            else if (ms >= SCREEN_EFFECT_CONNECTING_MS)
+            else if (ms >= VHS_CONNECTING_MS)
             {
                 move_away(app, console, true);
                 *signal = AppConsoleSignal::none;
@@ -756,7 +756,7 @@ static void follow_away(App* app, uint64_t now_ms)
         if (!wanted && second->away[console])
         {
             move_away(app, console, false);
-            *signal = effects ? AppConsoleSignal::tuning : AppConsoleSignal::none;
+            *signal = effects ? AppConsoleSignal::back : AppConsoleSignal::none;
             second->signal_start_ms[console] = now_ms;
             second->signal_test[console] = false;
             second->signal_pulse[console] = false;
@@ -766,9 +766,7 @@ static void follow_away(App* app, uint64_t now_ms)
         // plays on), and each ends in its time.
         bool called_off = *signal == AppConsoleSignal::connecting && !second->signal_test[console] &&
                           !second->signal_pulse[console];
-        bool over = (*signal == AppConsoleSignal::connecting && ms >= SCREEN_EFFECT_CONNECTING_MS) ||
-                    (*signal == AppConsoleSignal::tuning && ms >= SCREEN_EFFECT_TUNING_MS) ||
-                    (*signal == AppConsoleSignal::noise && ms >= SCREEN_EFFECT_STATIC_MS);
+        bool over = *signal != AppConsoleSignal::none && ms >= VHS_CONNECTING_MS;   // (both last the same)
         if (called_off || over)
         {
             *signal = AppConsoleSignal::none;
@@ -933,6 +931,26 @@ void app_second_upload(App* app)
 // ---------------------------------------------------------------------------
 // The consoles on screen
 
+// Console `console`'s CONNECTING or SIGNAL BACK this frame, following its signal.
+static void update_signal(App* app, uint32_t console, uint64_t now_ms, AppViewSource* source)
+{
+    AppSecond* second = &app->second;
+    VhsEffect* vhs = &second->vhs[console];
+    if (second->signal[console] == AppConsoleSignal::none)
+    {
+        vhs_effect_stop(vhs);
+        return;
+    }
+    VhsMode mode = second->signal[console] == AppConsoleSignal::connecting ? VhsMode::connecting : VhsMode::signal_back;
+    if (vhs->mode != mode || vhs->start_ms != second->signal_start_ms[console])
+    {
+        vhs_effect_start(vhs, mode, second->signal_start_ms[console]);
+    }
+    vhs_effect_update(vhs, now_ms, &source->vhs);
+    VhsOsdFacts facts = {};
+    app_vhs_words(app, vhs, &facts, &source->words);
+}
+
 void app_second_views(App* app)
 {
     // View N - 1 is console N, always (app_views takes a view's place as its
@@ -1001,26 +1019,10 @@ void app_second_views(App* app)
         {
             sources[0].excluded = true;
         }
-        // Each one's CONNECTING, TUNING or STATIC.
+        // Each one's CONNECTING or SIGNAL BACK.
         for (uint32_t i = 0; i < count; i++)
         {
-            uint32_t console = i + 1;
-            uint64_t ms = now_ms - app->second.signal_start_ms[console];
-            ScreenEffectCaption caption = {};
-            if (app->second.signal[console] == AppConsoleSignal::connecting)
-            {
-                screen_effect_connecting_at(ms, &sources[i].effect, &caption);
-            }
-            else if (app->second.signal[console] == AppConsoleSignal::tuning)
-            {
-                screen_effect_tuning_at(ms, &sources[i].effect);
-            }
-            else if (app->second.signal[console] == AppConsoleSignal::noise)
-            {
-                screen_effect_static_at(ms, &sources[i].effect);
-            }
-            sources[i].caption_y = caption.y;
-            sources[i].caption_alpha = caption.alpha;
+            update_signal(app, i + 1, now_ms, &sources[i]);
         }
         // Places left by stopped consoles below the last one: left out too.
         for (uint32_t i = 1; i < count; i++)

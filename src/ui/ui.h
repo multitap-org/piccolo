@@ -48,6 +48,7 @@
 #include "safe_start_window.h"
 #include "link_cable_window.h"
 #include "screen_manager_window.h"
+#include "vhs_osd.h"
 #include "settings_error_window.h"
 #include "text_card_window.h"
 #include "settings_window.h"
@@ -85,6 +86,9 @@ struct UiView
     uint32_t   view_count = 0;
     ShownImage view_images[SCREEN_LAYOUT_MAX_VIEWS] = {};
     ScreenLabelsView view_labels = {};   // their names and TOUCH, for a moment
+    // The VHS look's words over the pictures (app_vhs.h, a link console's CONNECTING).
+    uint32_t   vhs_words_count = 0;
+    VhsOsd     vhs_words[SCREEN_LAYOUT_MAX_VIEWS] = {};
 
     // The menu snow over it (behind every window and the menu bar), when it falls.
     const SnowView* snow = nullptr;

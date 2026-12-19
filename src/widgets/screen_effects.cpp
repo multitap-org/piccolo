@@ -81,23 +81,10 @@ void screen_effects_test_shutter(ScreenEffects* effects, uint64_t now_ms)
     effects->shutter_start_ms = now_ms;
 }
 
-void screen_effects_test_connecting(ScreenEffects* effects, uint64_t now_ms)
-{
-    effects->connecting = true;
-    effects->connecting_start_ms = now_ms;
-}
-
-void screen_effects_test_tuning(ScreenEffects* effects, uint64_t now_ms)
-{
-    effects->tuning = true;
-    effects->tuning_start_ms = now_ms;
-}
-
 void screen_effects_update(ScreenEffects* effects, uint64_t played_from_ms, uint64_t now_ms, bool enabled,
                            ScreenEffectParams* params)
 {
     *params = ScreenEffectParams{};
-    effects->caption = ScreenEffectCaption{};
     if (played_from_ms != effects->played_from_seen)
     {
         effects->played_from_seen = played_from_ms;
@@ -111,19 +98,7 @@ void screen_effects_update(ScreenEffects* effects, uint64_t played_from_ms, uint
     {
         effects->snap = false;
         effects->shutter = false;
-        effects->connecting = false;
-        effects->tuning = false;
         return;
-    }
-    if (effects->connecting)
-    {
-        uint64_t ms = now_ms >= effects->connecting_start_ms ? now_ms - effects->connecting_start_ms : 0;
-        effects->connecting = screen_effect_connecting_at(ms, params, &effects->caption);
-    }
-    if (effects->tuning)
-    {
-        uint64_t ms = now_ms >= effects->tuning_start_ms ? now_ms - effects->tuning_start_ms : 0;
-        effects->tuning = screen_effect_tuning_at(ms, params);
     }
     if (effects->snap)
     {

@@ -2015,16 +2015,24 @@ msgid "SCREEN EFFECTS"
 msgstr "EFECTOS EN PANTALLA"
 
 msgctxt "setting_screen_effects_help"
-msgid "Short effects on the game picture: a camera snap when the game is rewound or forked from the DVR, a shutter when a screenshot is taken."
-msgstr "Efectos breves sobre la imagen del juego: un disparo de cámara cuando se rebobina el juego o se bifurca desde el DVR, un obturador al sacar una captura."
+msgid "The game picture looks like a video tape while the game rewinds or fast forwards, loses its signal for a moment when a device connects or leaves, and closes like a shutter when a screenshot is taken. Some of these effects flash."
+msgstr "La imagen del juego parece una cinta de video mientras el juego retrocede o avanza rápido, pierde la señal un momento cuando un dispositivo se conecta o se va, y se cierra como un obturador al sacar una captura. Algunos de estos efectos parpadean."
 
 msgctxt "setting_screen_effect_rewind"
 msgid "REWIND"
 msgstr "REBOBINAR"
 
 msgctxt "setting_screen_effect_rewind_help"
-msgid "When the game is rewound or forked from the DVR: the picture starts grey and a little zoomed in, with a faint flash, and settles back."
-msgstr "Cuando se rebobina el juego o se bifurca desde el DVR: la imagen empieza gris y un poco ampliada, con un destello suave, y vuelve a su sitio."
+msgid "The picture looks like a worn video tape while the game rewinds. When play goes on, also after FORK FROM HERE in the DVR, it starts grey and a little zoomed in and settles back."
+msgstr "La imagen parece una cinta de video gastada mientras el juego retrocede. Al seguir jugando, también después de bifurcar desde el DVR, empieza gris y un poco ampliada y vuelve a su sitio."
+
+msgctxt "setting_screen_effect_fast_forward"
+msgid "FAST FORWARD"
+msgstr "AVANCE RÁPIDO"
+
+msgctxt "setting_screen_effect_fast_forward_help"
+msgid "The picture looks like a video tape, softer than with REWIND, for as long as the game fast forwards."
+msgstr "La imagen parece una cinta de video, más suave que con REBOBINAR, mientras el juego avanza rápido."
 
 msgctxt "setting_screen_effect_screenshot"
 msgid "SCREENSHOT"
@@ -6872,6 +6880,38 @@ msgstr "TÁCTIL"
 msgctxt "view_connecting"
 msgid "CONNECTING"
 msgstr "CONECTANDO"
+
+msgctxt "vhs_signal_back"
+msgid "SIGNAL BACK"
+msgstr "SEÑAL DE VUELTA"
+
+msgctxt "vhs_reconnecting"
+msgid "RECONNECTING"
+msgstr "RECONECTANDO"
+
+msgctxt "vhs_weak_signal"
+msgid "SIGNAL [WEAK]"
+msgstr "SEÑAL [DÉBIL]"
+
+msgctxt "vhs_ping"
+msgid "PING"
+msgstr "PING"
+
+msgctxt "vhs_play"
+msgid "PLAY"
+msgstr "PLAY"
+
+msgctxt "vhs_pause"
+msgid "PAUSE"
+msgstr "PAUSA"
+
+msgctxt "vhs_rewind"
+msgid "REWIND"
+msgstr "REBOBINAR"
+
+msgctxt "vhs_fast_forward"
+msgid "FAST FORWARD"
+msgstr "AVANCE RÁPIDO"
 
 msgctxt "input_action_hotkey_screen_manager"
 msgid "SCREEN MANAGER"

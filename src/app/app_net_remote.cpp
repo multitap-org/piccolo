@@ -1119,11 +1119,11 @@ void net_follow_stream_sources(App* app)
         {
             if (joined[source])
             {
-                app_second_pulse(app, console, AppConsoleSignal::noise);
+                app_second_pulse(app, console, AppConsoleSignal::connecting);
             }
             else if (left[source])
             {
-                app_second_pulse(app, console, AppConsoleSignal::tuning);
+                app_second_pulse(app, console, AppConsoleSignal::back);
             }
         }
     }

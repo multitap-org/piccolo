@@ -201,6 +201,7 @@ set(PICCOLO_SOURCES
     src/app/app_states.cpp
     src/app/app_ui.cpp
     src/app/app_ui_modes.cpp
+    src/app/app_vhs.cpp
     src/app/app_views.cpp
     # windows/: the windows and what only they use
     src/windows/about_window.cpp

@@ -203,6 +203,9 @@ constexpr const char* PICCOLO_SCREEN_EFFECTS = "screen_effects";
 // round 3): REWIND (SNAP) and SCREENSHOT (SHUTTER). On by default.
 constexpr const char* PICCOLO_SCREEN_EFFECT_REWIND = "screen_effect_rewind";
 constexpr const char* PICCOLO_SCREEN_EFFECT_SCREENSHOT = "screen_effect_screenshot";
+// FAST FORWARD's VHS look (Andrés, 2026-12-18): a switch of its own because it
+// can stay on for minutes. REWIND's tape goes with REWIND's switch.
+constexpr const char* PICCOLO_SCREEN_EFFECT_FAST_FORWARD = "screen_effect_fast_forward";
 // INTERFACE > UI SIZE: AUTO (the scale that fits the window,
 // retro_ui_scale_for_window), or a step smaller or bigger (-1, +1, +2; never
 // below 1). Global only; the ZOOM IN / OUT / AUTO hotkeys change it too. Not part of

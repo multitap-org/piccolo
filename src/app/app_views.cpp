@@ -241,14 +241,17 @@ static void view_image_at(const ScreenRect* now, const ViewportResult* viewport,
     }
 }
 
-// A link console's screen effect, for the prepare that follows (each prepare
-// takes it once).
-static void set_view_effect(App* app, uint32_t index)
+// The VHS look for the prepare that follows (each prepare takes it once): a
+// link console's own, else the game's REWIND or FAST FORWARD, on every view.
+static void set_view_vhs(App* app, uint32_t index)
 {
-    if (app->views.external_count >= 2 && index < app->views.external_count)
+    const VhsParams* params = &app->vhs.params;
+    if (app->views.external_count >= 2 && index < app->views.external_count &&
+        !vhs_params_at_rest(&app->views.external[index].vhs))
     {
-        video_output_set_view_effect(&app->picture.video, index, &app->views.external[index].effect);
+        params = &app->views.external[index].vhs;
     }
+    video_output_set_view_vhs(&app->picture.video, index, params);
 }
 
 // View `index` through its own shader chain (video_output_prepare_view), as
@@ -263,7 +266,7 @@ static bool shaded_view(App* app, const ViewportInput* input, uint32_t index, Sh
     ViewportResult viewport = {};
     view_viewport(app, texture, index, input->filter, &viewport);
     app->views.chained[index] = true;
-    set_view_effect(app, index);
+    set_view_vhs(app, index);
     if (!video_output_prepare_view(&app->picture.video, &app->shaders.library, &app->shell, index, texture, &viewport) ||
         !video_output_view_image(&app->picture.video, index, image))
     {
@@ -285,7 +288,7 @@ static bool plain_view(App* app, uint32_t index, ViewportFilter filter, ShownIma
     }
     ViewportResult viewport = {};
     view_viewport(app, texture, index, filter, &viewport);
-    set_view_effect(app, index);
+    set_view_vhs(app, index);
     if (!video_output_prepare_view_plain(&app->picture.video, &app->shell, index, texture, &viewport) ||
         !video_output_view_image(&app->picture.video, index, image))
     {
@@ -485,21 +488,23 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
             labels->touch_alpha = alpha;
         }
     }
-    // A link console's CONNECTING, on its tracking bar (drawn even where
-    // the effect can't run: then the caption alone tells it).
+    // A link console's CONNECTING or SIGNAL BACK: its words (drawn even where
+    // the pass can't run: then they alone tell it).
     for (uint32_t i = 0; views->shown && external && i < views->count; i++)
     {
-        const AppViewSource* source = &views->external[i];
-        if (source->caption_alpha <= 0.0f)
+        const VhsOsd* words = &views->external[i].words;
+        if (words->alpha <= 0.0f || view->vhs_words_count >= SCREEN_LAYOUT_MAX_VIEWS)
         {
             continue;
         }
-        labels->count = views->count;
-        labels->rect[i] = views->places.rect[i];
-        labels->view_alpha[i] = views->places.alpha[i];
-        labels->caption_y[i] = source->caption_y;
-        labels->caption_alpha[i] = source->caption_alpha;
-        std::snprintf(labels->caption, sizeof(labels->caption), "%s", piccolo_text(&app->strings, Str::view_connecting));
+        VhsOsd* osd = &view->vhs_words[view->vhs_words_count];
+        *osd = *words;
+        osd->x = views->places.rect[i].x;
+        osd->y = views->places.rect[i].y;
+        osd->width = views->places.rect[i].width;
+        osd->height = views->places.rect[i].height;
+        osd->alpha *= views->places.alpha[i];
+        view->vhs_words_count++;
     }
     return views->shown;
 }

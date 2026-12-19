@@ -301,12 +301,7 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
 
 void screen_labels_draw(const ScreenLabelsView* labels, RetroUiFont* pixel_font, int32_t scale)
 {
-    bool captions = false;
-    for (uint32_t i = 0; i < labels->count; i++)
-    {
-        captions = captions || labels->caption_alpha[i] > 0.0f;
-    }
-    if (labels->count == 0 || (labels->alpha <= 0.0f && labels->touch_alpha <= 0.0f && !captions))
+    if (labels->count == 0 || (labels->alpha <= 0.0f && labels->touch_alpha <= 0.0f))
     {
         return;
     }
@@ -341,15 +336,6 @@ void screen_labels_draw(const ScreenLabelsView* labels, RetroUiFont* pixel_font,
             float y = rect->y + 3.0f * block;
             retro_ui_layer_face(x, y, width, line + 2.0f * pad, retro_ui_color_with_alpha(palette->panel_face, alpha));
             retro_ui_layer_text(x + pad, y + pad, labels->name[i], retro_ui_color_with_alpha(palette->text, alpha));
-        }
-        // CONNECTING, centered on the tracking bar (it leaves with the bar, below the view).
-        float caption_y = rect->y + labels->caption_y[i] * rect->height - 0.5f * line;
-        if (labels->caption_alpha[i] > 0.0f && labels->caption[0] != '\0' && caption_y + line <= rect->y + rect->height)
-        {
-            float alpha = labels->caption_alpha[i] * shown;
-            float width = retro_ui_layer_text_width(labels->caption);
-            retro_ui_layer_text(std::floor(rect->x + (rect->width - width) * 0.5f), std::floor(caption_y), labels->caption,
-                                retro_ui_color_with_alpha(palette->text_highlight, alpha));
         }
     }
     retro_ui_end_layer();

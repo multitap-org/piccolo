@@ -23,6 +23,7 @@
 #include "ports_view.h"
 #include "remap_prompt.h"
 #include "screen_effects.h"
+#include "app_vhs.h"
 #include "shader_check.h"
 #include "snow_view.h"
 #include "state_widget.h"
@@ -235,24 +236,29 @@ void debug_window_apply(App* app, const DebugWindowAction* action)
     case DebugWindowPress::effect_shutter:
         screen_effects_test_shutter(&app->screenshots.screen_effects, SDL_GetTicks());
         break;
-    case DebugWindowPress::effect_connecting:
-    case DebugWindowPress::effect_tuning:
+    case DebugWindowPress::vhs_connecting:
+    case DebugWindowPress::vhs_signal_back:
     {
-        bool connecting = action->press == DebugWindowPress::effect_connecting;
+        bool connecting = action->press == DebugWindowPress::vhs_connecting;
         if (app_second_state(app, 2) == AppConsoleState::running)
         {
-            app_second_test_signal(app, 2, connecting ? AppConsoleSignal::connecting : AppConsoleSignal::tuning);
-        }
-        else if (connecting)
-        {
-            screen_effects_test_connecting(&app->screenshots.screen_effects, SDL_GetTicks());
+            app_second_test_signal(app, 2, connecting ? AppConsoleSignal::connecting : AppConsoleSignal::back);
         }
         else
         {
-            screen_effects_test_tuning(&app->screenshots.screen_effects, SDL_GetTicks());
+            app_vhs_test(app, connecting ? VhsMode::connecting : VhsMode::signal_back, now_ms);
         }
         break;
     }
+    case DebugWindowPress::vhs_reconnecting:
+        app_vhs_test(app, VhsMode::reconnecting, now_ms);
+        break;
+    case DebugWindowPress::vhs_rewind:
+        app_vhs_test(app, VhsMode::rewind, now_ms);
+        break;
+    case DebugWindowPress::vhs_fast_forward:
+        app_vhs_test(app, VhsMode::fast_forward, now_ms);
+        break;
     case DebugWindowPress::play_from_here:
         app->game.played_from_ms = now_ms;
         break;

@@ -43,6 +43,7 @@
 #include "app_share.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
+#include "app_vhs.h"
 #include "app_views.h"
 #include "app_web.h"
 
@@ -102,6 +103,7 @@ struct App
     AppShare         share;
     AppPicture       picture;
     AppViews         views;   // a game's several screens laid out (app_views.h)
+    AppVhs           vhs;     // REWIND's and FAST FORWARD's tape (app_vhs.h)
     AppShaders       shaders;
     AppModes         modes;
     AppInputState    input_state;

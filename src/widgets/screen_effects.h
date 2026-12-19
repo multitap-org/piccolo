@@ -10,23 +10,14 @@
 //   SHUTTER  a screenshot: black closes from the top and the bottom in
 //            70 ms and opens in 180 ms.
 //
-//   CONNECTING  a link console starts playing on a device away (Andrés,
-//            2026-12-08): white noise over it (the game still shows) and a
-//            VHS tracking bar that fills up, CONNECTING on it, then goes; the
-//            console leaves the screen after it. 2.4 s.
-//   TUNING   a link console comes back from a device away: it rolls like an
-//            analog TV finding the signal, then settles. 1.8 s.
-//            (Their curves are frontends-common's screen_effect_signal.h,
-//            shared with piccoletto.)
+// The VHS look (CONNECTING, REWIND...) is app_vhs.h's.
 //
-// SETTINGS > INTERFACE > EFFECTS turns them all off, or each one (CONNECTING
-// and TUNING only with all of them: they have no switch of their own). Pure CPU, no clock of
+// SETTINGS > INTERFACE > EFFECTS turns them all off, or each one. Pure CPU, no clock of
 // its own: the caller passes the time (tests/screen_effects_test.cpp).
 
 #include <cstdint>
 
 #include "screen_effect_params.h"
-#include "screen_effect_signal.h"   // CONNECTING, TUNING
 
 constexpr uint64_t SCREEN_EFFECTS_SNAP_MS = 400;
 constexpr uint64_t SCREEN_EFFECTS_SNAP_FLASH_MS = 150;
@@ -44,13 +35,6 @@ struct ScreenEffects
     // doesn't start. The caller sets them before each update.
     bool     snap_on          = true;
     bool     shutter_on       = true;
-    // The debug window's CONNECTING / TUNING on the whole picture, and its
-    // caption this frame (screen_effects_update sets it: 0 = none).
-    bool     connecting       = false;
-    uint64_t connecting_start_ms = 0;
-    bool     tuning           = false;
-    uint64_t tuning_start_ms  = 0;
-    ScreenEffectCaption caption = {};
 };
 
 // Starts SHUTTER (a screenshot was taken).
@@ -59,8 +43,6 @@ void screen_effects_shutter(ScreenEffects* effects, uint64_t now_ms);
 // The debug window's tests: SNAP / SHUTTER now, whatever each one's switch.
 void screen_effects_test_snap(ScreenEffects* effects, uint64_t now_ms);
 void screen_effects_test_shutter(ScreenEffects* effects, uint64_t now_ms);
-void screen_effects_test_connecting(ScreenEffects* effects, uint64_t now_ms);
-void screen_effects_test_tuning(ScreenEffects* effects, uint64_t now_ms);
 
 // This frame's knobs. `played_from_ms` = AppGame::played_from_ms (a new
 // value starts SNAP); `enabled` = the EFFECTS setting (off: everything at

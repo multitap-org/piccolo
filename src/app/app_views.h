@@ -14,12 +14,13 @@
 // the stages can't run, a view is drawn plain with FILTER. Integer VIDEO
 // SCALING sizes the primary (screen_layout.h). A view's screen effect comes
 // with its source (AppViewSource::effect: a link console's CONNECTING and
-// TUNING); the picture's own effects (SNAP, SHUTTER) aren't drawn on views.
+// SIGNAL BACK); the picture's own effects (SNAP, SHUTTER) aren't drawn on views.
 
 #include <cstdint>
 
 #include "bottom_sheet.h"
-#include "screen_effect_params.h"
+#include "vhs_osd.h"
+#include "vhs_params.h"
 #include "screen_layout.h"
 #include "settings.h"
 
@@ -42,9 +43,8 @@ struct AppViewSource
     float    v_max = 1.0f;
     float    aspect = 0.0f;    // display aspect (width / height), > 0
     bool     excluded = false; // not drawn here: a console with no picture (starting, or stopped between others)
-    ScreenEffectParams effect = {};   // its screen effect this frame (at rest: none)
-    float    caption_y = 0.5f;        // CONNECTING over it: its middle, 0..1 of the view's height
-    float    caption_alpha = 0.0f;    // 0 = no caption
+    VhsParams vhs = {};        // its CONNECTING or SIGNAL BACK this frame (at rest: none)
+    VhsOsd    words = {};      // and their words (alpha 0: none)
 };
 
 struct AppViews

@@ -129,11 +129,16 @@ static void draw_screen_effects(const DebugWindowState* state, DebugWindowAction
     press(action, retro_ui_button("REWIND (SNAP)"), DebugWindowPress::effect_snap);
     retro_ui_same_line();
     press(action, retro_ui_button("SCREENSHOT (SHUTTER)"), DebugWindowPress::effect_shutter);
-    press(action, retro_ui_button("LINK: CONNECTING"), DebugWindowPress::effect_connecting);
+    press(action, retro_ui_button("CONNECTING"), DebugWindowPress::vhs_connecting);
     retro_ui_same_line();
-    press(action, retro_ui_button("LINK: TUNING"), DebugWindowPress::effect_tuning);
+    press(action, retro_ui_button("SIGNAL BACK"), DebugWindowPress::vhs_signal_back);
+    retro_ui_same_line();
+    press(action, retro_ui_button("RECONNECTING"), DebugWindowPress::vhs_reconnecting);
+    press(action, retro_ui_button("REWIND"), DebugWindowPress::vhs_rewind);
+    retro_ui_same_line();
+    press(action, retro_ui_button("FAST FORWARD"), DebugWindowPress::vhs_fast_forward);
     retro_ui_end_disabled();
-    retro_ui_dim_text("LINK plays on console 2 when it runs, else on the game picture.", nullptr);
+    retro_ui_dim_text("CONNECTING and SIGNAL BACK play on console 2 when it runs, else on the game picture. The numbers are made up.", nullptr);
 }
 
 // The CONTINUE card (continue_panel.h), fake, on the empty screen behind

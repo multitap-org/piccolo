@@ -12,6 +12,21 @@
 // ---------------------------------------------------------------------------
 // Drawing helpers
 
+// The VHS look's words, over the game and behind every window.
+static void draw_vhs_words(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
+{
+    if (view->vhs_words_count == 0)
+    {
+        return;
+    }
+    retro_ui_begin_layer("##vhs_words", pixel_font, scale, false);
+    for (uint32_t i = 0; i < view->vhs_words_count; i++)
+    {
+        vhs_osd_draw(&view->vhs_words[i], pixel_font);
+    }
+    retro_ui_end_layer();
+}
+
 // The game view widget: behind every window, menu bar included.
 static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
 {
@@ -25,6 +40,7 @@ static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale
             }
         }
         screen_labels_draw(&view->view_labels, pixel_font, scale);
+        draw_vhs_words(view, pixel_font, scale);
         return;
     }
     if (view->game_shown)
@@ -39,7 +55,7 @@ static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale
     }
     if (view->game_shown)
     {
-        screen_labels_draw(&view->view_labels, pixel_font, scale);   // (MENU > DEBUG's CONNECTING)
+        draw_vhs_words(view, pixel_font, scale);
     }
 }
 
