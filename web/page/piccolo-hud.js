@@ -34,9 +34,16 @@ function piccolo_hud_refresh() {
     return;
   }
   document.getElementById('hud-open').title = live.hud.name;
-  let html = '<span class="who">' + multitap_sidebar_escape(live.hud.title) + '</span>';
-  for (const line of live.hud.lines) {
-    html += '<span class="ln pair"><span>' + multitap_sidebar_escape(line.label) + '</span>' + multitap_sidebar_escape(line.text) + '</span>';
+  if (live.hud.level === 'off') {
+    multitap_hud_show({ bars: live.hud.bars, shown: false, html: '' });
+    return;
   }
-  multitap_hud_show({ bars: live.hud.bars, shown: live.hud.level !== 'off', html: html });
+  const graph = live.hud.graph;   // TIMING's
+  let html = '<span class="who">' + multitap_sidebar_escape(live.hud.title) + '</span>';
+  for (let i = 0; i < live.hud.lines.length; i++) {
+    const line = live.hud.lines[i];
+    html += graph !== undefined && graph.after === i ? multitap_hud_graph(graph) : '';
+    html += '<span class="ln pair' + ['', ' warn', ' bad'][line.tone] + '"><span>' + multitap_sidebar_escape(line.label) + '</span>' + multitap_sidebar_escape(line.text) + '</span>';
+  }
+  multitap_hud_show({ bars: live.hud.bars, shown: true, trouble: live.hud.trouble, html: html });
 }

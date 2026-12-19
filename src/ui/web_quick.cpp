@@ -499,39 +499,76 @@ static int32_t speed_bars(const WebQuickHud* hud)
     return share >= 0.9 ? 3 : (share >= 0.75 ? 2 : 1);
 }
 
-static void write_hud_line(WebDocument* document, const char* label, const char* text)
+static int32_t tone_number(FpsMeterTone tone)
 {
-    web_document_open(document, nullptr, '{');
-    web_document_string(document, "label", label);
-    web_document_string(document, "text", text);
+    switch (tone)
+    {
+    case FpsMeterTone::normal:
+        return 0;
+    case FpsMeterTone::warning:
+        return 1;
+    case FpsMeterTone::bad:
+        return 2;
+    }
+    return 0;
+}
+
+// TIMING's graph: each column's height as a share (%) of three periods, the
+// native card's, and its tone.
+static void write_hud_graph(WebDocument* document, const FpsMeterCard* card)
+{
+    constexpr double PERIODS = 3.0;
+    double period_ms = card->period_ms > 0.0 ? card->period_ms : 1000.0 / 60.0;
+    char period[24] = {};
+    if (card->period_ms > 0.0)
+    {
+        std::snprintf(period, sizeof(period), "%.1f MS", card->period_ms);
+    }
+    web_document_open(document, "graph", '{');
+    web_document_int(document, "after", card->graph_after);
+    web_document_string(document, "label", card->graph_label);
+    web_document_string(document, "period", period);
+    web_document_open(document, "columns", '[');
+    for (uint32_t i = 0; i < card->columns; i++)
+    {
+        double share = static_cast<double>(card->column_ms[i]) / (PERIODS * period_ms);
+        web_document_open(document, nullptr, '{');
+        web_document_int(document, "height", static_cast<int32_t>(100.0 * (share < 1.0 ? share : 1.0) + 0.5));
+        web_document_int(document, "tone", tone_number(fps_meter_frame_tone(card->column_ms[i], card->period_ms)));
+        web_document_close(document, '}');
+    }
+    web_document_close(document, ']');
     web_document_close(document, '}');
 }
 
-// The same numbers as fps_meter_format, on their own lines (mockup:
-// piccolo-agents docs/mockups/piccoletto-hud, 16 and 17).
+// The lines are the native card's; only the bars are the page's.
 static void write_hud(WebDocument* document, const Localization* strings, const WebQuickHud* hud)
 {
-    static const char* const LEVELS[] = {"off", "fps", "detailed"};
-    const FpsMeter* meter = hud->meter;
-    bool detailed = hud->statistics == PICCOLO_STATISTICS_DETAILED;
-    char text[32];
+    static const char* const LEVELS[] = {"off", "fps", "detailed", "timing"};
+    const FpsMeterCard* card = hud->card;
     web_document_open(document, "hud", '{');
-    web_document_string(document, "level", hud->statistics <= PICCOLO_STATISTICS_DETAILED ? LEVELS[hud->statistics] : LEVELS[0]);
+    web_document_string(document, "level", card != nullptr && hud->statistics <= PICCOLO_STATISTICS_TIMING ? LEVELS[hud->statistics] : LEVELS[0]);
     web_document_string(document, "name", piccolo_text(strings, Str::setting_statistics));
     web_document_int(document, "bars", speed_bars(hud));
-    std::snprintf(text, sizeof(text), "%.1f FPS", meter->core_fps);
-    web_document_string(document, "title", meter->has_numbers ? text : "... FPS");
-    web_document_open(document, "lines", '[');
-    if (detailed && meter->has_numbers)
+    if (card != nullptr)
     {
-        std::snprintf(text, sizeof(text), "%.1f / %.1f", meter->core_fps, hud->target_fps);
-        write_hud_line(document, "CORE", text);
-        std::snprintf(text, sizeof(text), "%.0f HZ", meter->screen_hz);
-        write_hud_line(document, "SCREEN", text);
-        std::snprintf(text, sizeof(text), "%.1f MS", meter->work_ms);
-        write_hud_line(document, "WORK", text);
+        web_document_string(document, "title", card->title);
+        web_document_bool(document, "trouble", card->trouble);
+        web_document_open(document, "lines", '[');
+        for (uint32_t i = 0; i < card->line_count; i++)
+        {
+            web_document_open(document, nullptr, '{');
+            web_document_string(document, "label", card->lines[i].label);
+            web_document_string(document, "text", card->lines[i].text);
+            web_document_int(document, "tone", tone_number(card->lines[i].tone));
+            web_document_close(document, '}');
+        }
+        web_document_close(document, ']');
+        if (card->columns > 0)
+        {
+            write_hud_graph(document, card);
+        }
     }
-    web_document_close(document, ']');
     web_document_close(document, '}');
 }
 

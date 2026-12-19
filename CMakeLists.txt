@@ -642,11 +642,11 @@ if(MULTITAP_BUILD_TESTS)
     # SETTINGS in the browser's page (web_shell.h): the documents, their revisions, and the page's commands.
     piccolo_add_test(web_shell
                      SOURCES tests/web_shell_test.cpp src/ui/web_quick.cpp src/ui/web_quick_remote.cpp src/ui/web_shell.cpp src/widgets/quick_menu_pages.cpp
-                             src/windows/core_options_ui_state.cpp
+                             src/widgets/fps_meter.cpp src/windows/core_options_ui_state.cpp
                              src/settings/settings_layout.cpp
                              src/settings/piccolo_settings.cpp src/settings/ui_size_labels.cpp src/settings/ui_themes.cpp
                              src/platform/platform.cpp
-                     LIBS piccolo_logic frontend_common_core retroui host_common SDL3::SDL3 frontend_net frontend_libretro
+                     LIBS piccolo_logic frontend_common_core retroui imgui host_common SDL3::SDL3 frontend_net frontend_libretro
                      PASS "web shell: all checks passed")
 
     # How piccolo.cfg keeps the interface theme (ui_theme names it; the colors are never saved).

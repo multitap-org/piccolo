@@ -28,12 +28,13 @@ struct WebQuickRemote
     const NetWindowState*   net = nullptr;       // the paired devices
 };
 
-// The HUD: STATISTICS' numbers, drawn by the page (fps_meter.h's on the others).
+// The HUD: STATISTICS' card (fps_meter_card), drawn by the page.
 struct WebQuickHud
 {
     const FpsMeter* meter = nullptr;        // nullptr: not there
     double          target_fps = 0.0;       // the core's own rate
     uint32_t        statistics = 0;         // PICCOLO_STATISTICS_OFF...
+    const FpsMeterCard* card = nullptr;     // nullptr: OFF
 };
 
 struct WebQuickView

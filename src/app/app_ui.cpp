@@ -670,8 +670,13 @@ static void statistics_preview(bool late, FpsMeter* meter, FpsMeterFacts* facts)
     facts->frame_delay_automatic = true;
 }
 
+bool app_statistics_preview(const App* app)
+{
+    return app->debug.statistics_test != 0 && SDL_GetTicks() - app->debug.statistics_test_ms < STATISTICS_TEST_MS;
+}
+
 // STATISTICS' card (fps_meter.h): the meter's numbers, the timing's and the sound's.
-static void statistics_card(const App* app, bool preview, uint32_t statistics, FpsMeterCard* card)
+void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsMeterCard* card)
 {
     FpsMeterWords words = {};
     words.core = piccolo_text(&app->strings, Str::hud_core);
@@ -927,8 +932,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     // without one have no frame rate worth showing. Link consoles run beside
     // console 1's game, so this covers them.
     // In the browser the page draws it (web_quick.h, WebQuickHud).
-    uint64_t preview_ms = SDL_GetTicks() - app->debug.statistics_test_ms;
-    bool preview = app->debug.statistics_test != 0 && preview_ms < STATISTICS_TEST_MS;
+    bool preview = app_statistics_preview(app);
     view->fps_shown =
         !PICCOLO_BROWSER && (preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF)));
     if (view->fps_shown)
@@ -936,7 +940,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         static const FpsMeterCorner CORNERS[] = {FpsMeterCorner::top_left, FpsMeterCorner::top_right,
                                                  FpsMeterCorner::bottom_left, FpsMeterCorner::bottom_right};
         view->fps_corner = CORNERS[piccolo_settings_statistics_position(&app->settings)];
-        statistics_card(app, preview, statistics, &view->fps_card);
+        app_statistics_card(app, preview, statistics, &view->fps_card);
     }
     view->cursor_shown = ui_is_up(app);
 }
