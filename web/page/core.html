@@ -67,6 +67,9 @@
   #main .setting > .full { grid-column: 1 / -1; }
   #main .setting label { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
   #main .setting .info { font-size: 11px; text-transform: none; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  #main .setting .buttons { display: flex; gap: 6px; }
+  #main .qr:empty { display: none; }
+  #main .qr svg { display: block; width: min(200px, 100%); margin: 0 auto; }
   #main .setting .marks { display: flex; gap: 3px; margin-top: 3px; }
   #main .setting .marks[hidden] { display: none; }
   #main .setting .mark { width: 20px; height: 18px; padding: 0; background: transparent; color: var(--muted); border: 1px solid var(--edge);

@@ -9,6 +9,8 @@
 
 #include "app_files.h"
 #include "app_game.h"
+#include "app_guest.h"
+#include "app_net.h"
 #include "app_settings.h"
 #include "app_shaders.h"
 #include "app_ui_modes.h"
@@ -57,8 +59,6 @@ static void follow_quick_menu(App* app, const WebQuickAction* action)
     }
     if (action->tab)
     {
-        menu->page_draws = !action->native_tab;
-        menu->opening = action->native_tab;
         menu->page = action->page;
         menu->page_changed = true;
     }
@@ -70,6 +70,57 @@ static void follow_quick_menu(App* app, const WebQuickAction* action)
     {
         menu->slot = action->slot;
     }
+}
+
+// What REMOTE PLAY's tab shows; kept while the documents are written.
+struct RemoteShown
+{
+    GuestWindowState guest;
+    NetWindowState   net;
+    std::string      qr;
+};
+
+// The link's QR as text: the page draws it.
+static void link_qr(QrView* view, const GuestSession* session, std::string* out)
+{
+    if (!session->live || session->preparing || !qr_view_set_text(view, session->link_text))
+    {
+        return;
+    }
+    int32_t size = qr_view_size(view);
+    for (int32_t y = 0; y < size; y++)
+    {
+        *out += y > 0 ? "/" : "";
+        for (int32_t x = 0; x < size; x++)
+        {
+            *out += qr_view_dark(view, x, y) ? '1' : '0';
+        }
+    }
+}
+
+static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
+{
+    NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
+    const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
+    if (access != nullptr)
+    {
+        net_service_lock(&app->net_service);
+    }
+    guest_window_state(&shown->guest, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app),
+                       app->net.port, !app->net.beacon_applied.empty(), &app->strings);
+    net_window_state(&shown->net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
+                     net_discovery_failed_port(app), app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
+                     net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
+    if (access != nullptr)
+    {
+        net_service_unlock(&app->net_service);
+    }
+    link_qr(&app->modes.quick_menu.link_qr, &app->guest.session, &shown->qr);
+    remote->session = &app->guest.session;
+    remote->guest = &shown->guest;
+    remote->blocked = guest_window_create_blocked(&app->guest.session, &shown->guest);
+    remote->qr = shown->qr.c_str();
+    remote->net = &shown->net;
 }
 
 // CORE SETTINGS and CONTROLS: at once, so the documents written next have it.
@@ -170,10 +221,23 @@ void app_web_update(App* app)
     quick.ports = quick.host != nullptr ? piccolo_settings_ports(&app->settings, quick.host->input_info.port_count) : 0;
     view.quick = &quick;
 
+    RemoteShown remote;
+    const QuickMenu* menu = quick.menu;
+    if (quick.running && menu->open && menu->page_draws && menu->page == QuickMenuPage::remote)
+    {
+        remote_view(app, &remote, &quick.remote);
+    }
+
     WebShellAction action;
     web_shell_run(&app->web.shell, &view, &app->settings, &app->settings_state.scope, &action);
     follow_quick_menu(app, &action.quick);
     apply_core_rows(app, &action.quick, now);
+    if (quick.remote.session != nullptr)
+    {
+        guest_apply(app, &action.quick.guest);
+        // The page's COPY LINK copies it: from here a browser refuses, and the native card would open.
+        app->guest.session.copy_when_ready = false;
+    }
     quick.on_top = quick_menu_up(app);
     app->web.quick = action.quick;
     if (action.rewind_measure_again)

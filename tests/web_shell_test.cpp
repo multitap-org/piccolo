@@ -373,8 +373,8 @@ static void test_quick_menu()
     web_shell_revision(&page.shell, VALUES);
     web_shell_revision(&page.shell, LIVE);
     frame(&page);
-    check(says(&page, SCHEMA, "\"quick\":[{\"id\":\"game\"") && says(&page, SCHEMA, "{\"id\":\"remote\",\"label\":\"Remote play\",\"native\":true}"),
-          "the tabs, the ones not drawn yet marked");
+    check(says(&page, SCHEMA, "\"quick\":[{\"id\":\"game\"") && says(&page, SCHEMA, "{\"id\":\"options\",\"label\":\"CORE SETTINGS\""),
+          "the tabs");
     check(says(&page, SCHEMA, "quick:ports") && !says(&page, SCHEMA, "quick:screen_manager"), "only the widgets that open");
     check(has(row_of(&page, "quick:close_game"), "\"confirm\":"), "CLOSE GAME asks first");
     check(says(&page, LIVE, "\"running\":true") && says(&page, LIVE, "\"open\":false"), "a game, and the menu closed");
@@ -405,10 +405,10 @@ static void test_quick_menu()
     check(!frame(&page).quick.slot_picked, "there is no slot 12");
     send(&page, WebShellCommand::run, 0, "quick:tab", "remote");
     WebShellAction tab = frame(&page);
-    check(tab.quick.tab && tab.quick.native_tab && tab.quick.page == QuickMenuPage::remote, "a tab of piccolo's own menu");
+    check(tab.quick.tab && tab.quick.press == QuickMenuPress::invite, "REMOTE PLAY: the link's title and picture are asked for");
     send(&page, WebShellCommand::run, 0, "quick:tab", "picture");
     tab = frame(&page);
-    check(tab.quick.tab && !tab.quick.native_tab && tab.quick.page == QuickMenuPage::picture, "a tab of the page's");
+    check(tab.quick.tab && tab.quick.page == QuickMenuPage::picture, "a tab of the page's");
     page.quick.on_top = false;
     send(&page, WebShellCommand::run, 0, "quick:close_game", nullptr);
     check(frame(&page).quick.press == QuickMenuPress::none, "covered by a widget: nothing can be pressed");
@@ -553,6 +553,70 @@ static void test_quick_core()
     libretro_options_free(&host.options);
 }
 
+// REMOTE PLAY: the link, its seats and the guests.
+static void test_quick_remote()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    static GuestSession session;
+    static GuestWindowState guests;
+    static NetWindowState net;
+    guests.network = true;
+    guests.network_enabled = true;
+    guests.internet = true;
+    guests.game = true;
+    net.devices_known = true;
+    NetWindowDevice device;
+    device.record.name = "Pixel 8";
+    device.online = 1;
+    net.devices.push_back(device);
+    page.quick.remote.session = &session;
+    page.quick.remote.guest = &guests;
+    page.quick.remote.net = &net;
+    page.quick.on_top = true;
+    page.menu.open = true;
+    page.menu.page_draws = true;
+    page.menu.page = QuickMenuPage::remote;
+    for (int32_t i = 0; i < WEB_SHELL_DOCUMENTS; i++)
+    {
+        web_shell_revision(&page.shell, i);
+    }
+    frame(&page);
+    check(has(value_of(&page, "remote:link"), "NO LINK YET") && !says(&page, SCHEMA, "remote:copy"), "no link yet");
+    check(says(&page, SCHEMA, "\"label\":\"Pixel 8\"") && has(value_of(&page, "remote:device:0"), "ONLINE"), "a paired device");
+    send(&page, WebShellCommand::run, 0, "remote:create", nullptr);
+    check(frame(&page).quick.guest.press == GuestWindowPress::make_link, "CREATE LINK");
+    page.quick.remote.blocked = "NETWORKING IS OFF";
+    send(&page, WebShellCommand::run, 0, "remote:create", nullptr);
+    check(frame(&page).quick.guest.press == GuestWindowPress::none, "... not while something is missing");
+    check(has(value_of(&page, "remote:link"), "NETWORKING IS OFF"), "... which it says");
+    page.quick.remote.blocked = nullptr;
+
+    session.live = true;
+    std::snprintf(session.link_text, sizeof(session.link_text), "https://example.test/j/abc");
+    page.quick.remote.qr = "101/010/111";
+    guests.guests[1].present = true;
+    guests.guests[1].port = 1;
+    guests.guests[1].key[0] = 0xAB;
+    std::snprintf(guests.guests[1].name, sizeof(guests.guests[1].name), "Jolly");
+    page.now += WEB_SHELL_INTERVAL_MS;
+    frame(&page);
+    check(has(value_of(&page, "remote:copy"), "https://example.test/j/abc"), "the link, for the page to copy");
+    check(has(value_of(&page, "remote:guest:1"), "PLAYER, PORT 2"), "a guest and its port");
+    send(&page, WebShellCommand::set, 0, "remote:spectators", "3");
+    WebShellAction action = frame(&page);
+    check(action.quick.guest.seats_changed && action.quick.guest.players == 2 && action.quick.guest.spectators == 3, "the seats");
+    send(&page, WebShellCommand::set, 0, "remote:players", "999");
+    check(!frame(&page).quick.guest.seats_changed, "more seats than there are");
+    send(&page, WebShellCommand::run, 1, "remote:kick", "0000000000000000");
+    check(!frame(&page).quick.guest.kick, "another guest there by now: nobody is kicked");
+    send(&page, WebShellCommand::run, 1, "remote:kick", "ab00000000000000");
+    action = frame(&page);
+    check(action.quick.guest.kick && !action.quick.guest.ban && action.quick.guest.kick_peer == 1, "KICK");
+    send(&page, WebShellCommand::run, 0, "remote:stop", nullptr);
+    check(frame(&page).quick.guest.press == GuestWindowPress::end, "STOP REMOTE PLAY");
+}
+
 // The sidebar closed: nothing is written, and what was sent still runs.
 static void test_closed()
 {
@@ -614,6 +678,7 @@ int main()
     test_quick_menu();
     test_quick_picture();
     test_quick_core();
+    test_quick_remote();
     test_closed();
     test_documents();
     test_commands();

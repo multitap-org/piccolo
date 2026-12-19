@@ -273,7 +273,59 @@ function piccolo_settings_draw_info(row) {
   item.appendChild(piccolo_settings_element('label', '', row.label));
   item.appendChild(text);
   item.title = row.help !== undefined ? row.help : '';
+  if (Array.isArray(row.buttons)) {   // what can be done with it (a guest's KICK and BAN)
+    const side = piccolo_settings_element('div', 'full buttons');
+    for (const act of row.buttons) {
+      const button = piccolo_settings_press('small', act.label, function () { piccolo_settings_send('run', act.a, act.key, act.text); });
+      button.title = act.help;
+      side.appendChild(button);
+    }
+    item.appendChild(side);
+  }
   piccolo_settings.rows.push({ row: row, update: function (value) { text.textContent = piccolo_settings_text(value); } });
+  return item;
+}
+
+// A code of rows of 0 and 1, "/" between them, with the white around it scanners want.
+function piccolo_settings_qr(text) {
+  const rows = text.split('/');
+  const size = rows.length + 8;
+  let path = '';
+  rows.forEach(function (row, y) {
+    for (let x = 0; x < row.length; x++) {
+      path += row[x] === '1' ? 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z' : '';
+    }
+  });
+  return '<svg viewBox="0 0 ' + size + ' ' + size + '" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h' + size + 'v' + size + 'h-' + size +
+         'z"/><path fill="#000" d="' + path + '"/></svg>';
+}
+
+// A text to copy (a guest link): the press copies it, and a phone can scan its QR.
+function piccolo_settings_draw_copy(row) {
+  const item = piccolo_settings_element('li', 'block');
+  const code = piccolo_settings_element('div', 'qr');
+  let text = '';
+  let drawn = '';
+  const button = piccolo_settings_press('field', row.label, function () {
+    const copied = navigator.clipboard !== undefined ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'));
+    copied.then(function () {
+      button.textContent = row.copied;
+      setTimeout(function () { button.textContent = row.label; }, 2000);
+    }).catch(function () { window.prompt(row.label, text); });   // to copy by hand
+  });
+  button.title = row.help;
+  item.appendChild(button);
+  item.appendChild(code);
+  piccolo_settings.rows.push({
+    row: row,
+    update: function (value) {
+      text = value.value;
+      if (drawn !== value.qr) {
+        drawn = value.qr;
+        code.innerHTML = /^[01/]+$/.test(value.qr) ? piccolo_settings_qr(value.qr) : '';
+      }
+    },
+  });
   return item;
 }
 
@@ -302,6 +354,9 @@ function piccolo_settings_draw_marks(row, marks, value) {
 function piccolo_settings_draw_row(row) {
   if (row.type === 'action') {
     return piccolo_settings_draw_action(row);
+  }
+  if (row.type === 'copy') {
+    return piccolo_settings_draw_copy(row);
   }
   if (row.type === 'info') {
     return piccolo_settings_draw_info(row);
@@ -401,6 +456,14 @@ function piccolo_settings_draw_scope(list, overridable, global) {
   });
 }
 
+function piccolo_settings_draw_note(list, note) {
+  if (note !== undefined) {
+    const item = piccolo_settings_element('li', 'block');
+    item.appendChild(piccolo_settings_element('div', 'hint', note));
+    list.appendChild(item);
+  }
+}
+
 function piccolo_settings_draw_page(list, page) {
   let overridable = false;
   for (const section of page.sections) {
@@ -413,18 +476,15 @@ function piccolo_settings_draw_page(list, page) {
   if (!plain) {
     piccolo_settings_draw_scope(list, overridable, !quick);
   }
-  if (page.note !== undefined) {
-    const item = piccolo_settings_element('li', 'block');
-    item.appendChild(piccolo_settings_element('div', 'hint', page.note));
-    list.appendChild(item);
-  }
+  piccolo_settings_draw_note(list, page.note);
   for (const section of page.sections) {
-    if (section.rows.length === 0) {
+    if (section.rows.length === 0 && section.note === undefined) {
       continue;
     }
     if (section.label !== '' || !plain) {
       list.appendChild(piccolo_settings_draw_head(section.label !== '' ? section.label : page.label));
     }
+    piccolo_settings_draw_note(list, section.note);
     for (const row of section.rows) {
       list.appendChild(piccolo_settings_draw_row(row));
     }

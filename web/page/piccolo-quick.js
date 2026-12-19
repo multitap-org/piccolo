@@ -142,7 +142,7 @@ function piccolo_quick_page() {
     }
   }
   for (const page of piccolo_settings.schema.quick) {
-    if (page.id === piccolo_quick.live.tab && page.native !== true) {
+    if (page.id === piccolo_quick.live.tab) {
       return page;
     }
   }
@@ -231,11 +231,7 @@ function piccolo_quick_open_page(key) {
 }
 
 function piccolo_quick_tab(id) {
-  const page = piccolo_settings.schema.quick.find(function (p) { return p.id === id; });
   piccolo_settings_send('run', 0, 'quick:tab', id);
-  if (page !== undefined && page.native === true) {   // not here yet: piccolo's own menu, at that tab
-    document.getElementById('canvas').focus();
-  }
 }
 
 function piccolo_quick_click(event) {

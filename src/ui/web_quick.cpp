@@ -42,23 +42,20 @@ static const QuickButton BUTTONS[] = {
 
 constexpr size_t BUTTON_COUNT = sizeof(BUTTONS) / sizeof(BUTTONS[0]);
 
-// `native`: the page doesn't draw it yet. It lists it, and a press opens the
-// native menu there, so nothing is lost meanwhile.
 struct QuickTab
 {
     const char*   id;
     QuickMenuPage page;
     Str           label;
-    bool          native;
 };
 
 static const QuickTab TABS[] = {
-    {"game", QuickMenuPage::list, Str::quick_menu_tab_game, false},
-    {"states", QuickMenuPage::states, Str::quick_menu_tab_states, false},
-    {"remote", QuickMenuPage::remote, Str::quick_menu_remote, true},
-    {"controls", QuickMenuPage::controls, Str::quick_menu_tab_controls, false},
-    {"picture", QuickMenuPage::picture, Str::quick_menu_tab_picture, false},
-    {"options", QuickMenuPage::options, Str::quick_menu_tab_core_options, false},
+    {"game", QuickMenuPage::list, Str::quick_menu_tab_game},
+    {"states", QuickMenuPage::states, Str::quick_menu_tab_states},
+    {"remote", QuickMenuPage::remote, Str::quick_menu_remote},
+    {"controls", QuickMenuPage::controls, Str::quick_menu_tab_controls},
+    {"picture", QuickMenuPage::picture, Str::quick_menu_tab_picture},
+    {"options", QuickMenuPage::options, Str::quick_menu_tab_core_options},
 };
 constexpr uint32_t TAB_COUNT = sizeof(TABS) / sizeof(TABS[0]);
 
@@ -86,8 +83,7 @@ static const QuickTab* tab_of(QuickMenuPage page)
 
 bool web_quick_draws(QuickMenuPage page)
 {
-    const QuickTab* tab = tab_of(page);
-    return tab != nullptr && !tab->native;
+    return tab_of(page) != nullptr;
 }
 
 static bool uses_slot(QuickMenuPress press)
@@ -451,9 +447,9 @@ void web_quick_tab(WebDocument* document, const WebQuickView* view, uint32_t ind
     web_document_open(document, nullptr, '{');
     web_document_string(document, "id", tab->id);
     web_document_string(document, "label", piccolo_text(view->state->strings, tab->label));
-    if (tab->native)
+    if (tab->page == QuickMenuPage::remote)
     {
-        web_document_bool(document, "native", true);
+        web_quick_remote_schema(document, view->state->strings, &view->remote);
     }
     else if (tab->page == QuickMenuPage::options)
     {
@@ -474,6 +470,7 @@ void web_quick_values(WebDocument* document, const WebQuickView* view)
 {
     write_option_values(document, view);
     write_device_values(document, view);
+    web_quick_remote_values(document, view->state->strings, &view->remote);
     for (size_t i = 0; i < BUTTON_COUNT; i++)
     {
         const QuickButton* button = &BUTTONS[i];
@@ -582,7 +579,7 @@ bool web_quick_set(const WebQuickView* view, const char* key, const char* text, 
 {
     bool layer = std::strcmp(key, ROW_SAVE_TO) == 0;
     bool section = std::strcmp(key, ROW_SECTION) == 0;
-    if (!layer && !section && !starts_with(key, OPTION) && !starts_with(key, DEVICE))
+    if (!layer && !section && !starts_with(key, OPTION) && !starts_with(key, DEVICE) && !starts_with(key, "remote:"))
     {
         return false;
     }
@@ -590,7 +587,11 @@ bool web_quick_set(const WebQuickView* view, const char* key, const char* text, 
     {
         return true;
     }
-    if (starts_with(key, DEVICE))
+    if (starts_with(key, "remote:"))
+    {
+        web_quick_remote_set(&view->remote, key, text, &action->guest);
+    }
+    else if (starts_with(key, DEVICE))
     {
         set_device(view, key + std::strlen(DEVICE), text, action);
     }
@@ -642,7 +643,8 @@ bool web_quick_reset(const WebQuickView* view, const char* key, int32_t layer, W
 
 bool web_quick_run(const WebQuickView* view, const char* key, int32_t argument, const char* name, WebQuickAction* action)
 {
-    if (std::strncmp(key, "quick:", 6) != 0 && std::strncmp(key, "state:", 6) != 0 && std::strncmp(key, "picture:", 8) != 0)
+    if (std::strncmp(key, "quick:", 6) != 0 && std::strncmp(key, "state:", 6) != 0 && !starts_with(key, "picture:") &&
+        !starts_with(key, "remote:"))
     {
         return false;
     }
@@ -671,10 +673,16 @@ bool web_quick_run(const WebQuickView* view, const char* key, int32_t argument, 
             if (std::strcmp(TABS[i].id, name) == 0)
             {
                 action->tab = true;
-                action->native_tab = TABS[i].native;
                 action->page = TABS[i].page;
+                // (The link's title and picture, as the native tab asks for them.)
+                action->press = action->page == QuickMenuPage::remote ? QuickMenuPress::invite : action->press;
             }
         }
+        return true;
+    }
+    if (starts_with(key, "remote:"))
+    {
+        web_quick_remote_run(&view->remote, key, argument, name, &action->guest);
         return true;
     }
     bool slot_there = argument >= static_cast<int32_t>(QUICK_MENU_SLOT_FIRST) &&
