@@ -29,7 +29,6 @@ void quick_edit_setting(SettingLayer scope, const char* key, const SettingRowAct
 void quick_set_preset(SettingLayer scope, SettingRowEdit what, const char* path, QuickMenuAction* action);
 void quick_reset_setting(SettingLayer scope, SettingRowEdit what, const char* key, QuickMenuAction* action);
 const char* quick_enum_label(const Localization* strings, const SettingEnumValue* value);
-std::string quick_preset_label(const std::string& path);   // its file name without folder and extension
 const char* quick_scope_name(const Localization* strings, SettingLayer layer);
 const char* quick_switch_value(const Localization* strings, bool enabled);   // ENABLED / DISABLED
 const char* quick_preset_help(QuickMenu* menu, const Localization* strings);   // PRESET's, naming RESET's button

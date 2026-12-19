@@ -33,26 +33,60 @@ static const QuickButton BUTTONS[] = {
     {"state:load", "states", QuickMenuPress::load, Str::quick_menu_load, Str::quick_menu_load_help, false, false},
     {"state:undo_save", "states", QuickMenuPress::undo_save, Str::quick_menu_undo_save, Str::quick_menu_undo_save_help, false, false},
     {"state:undo_load", "states", QuickMenuPress::undo_load, Str::quick_menu_undo_load, Str::quick_menu_undo_load_help, false, false},
+    {"picture:screen_layout", "picture", QuickMenuPress::screen_manager, Str::screen_manager_title, Str::quick_menu_screen_manager_help, false, true},
+    {"picture:advanced", "picture", QuickMenuPress::image_settings, Str::quick_menu_advanced, Str::quick_menu_image_settings_help, false, true},
+    {"picture:params", "picture", QuickMenuPress::shader_params, Str::quick_menu_params, Str::quick_menu_params_help, false, true},
 };
 
 constexpr size_t BUTTON_COUNT = sizeof(BUTTONS) / sizeof(BUTTONS[0]);
 
-// The tabs the page doesn't draw yet: it lists them, and a press opens the
+// `native`: the page doesn't draw it yet. It lists it, and a press opens the
 // native menu there, so nothing is lost meanwhile.
 struct QuickTab
 {
     const char*   id;
     QuickMenuPage page;
     Str           label;
+    bool          native;
 };
 
-static const QuickTab NATIVE_TABS[] = {
-    {"remote", QuickMenuPage::remote, Str::quick_menu_remote},
-    {"controls", QuickMenuPage::controls, Str::quick_menu_tab_controls},
-    {"picture", QuickMenuPage::picture, Str::quick_menu_tab_picture},
-    {"options", QuickMenuPage::options, Str::quick_menu_tab_core_options},
+static const QuickTab TABS[] = {
+    {"game", QuickMenuPage::list, Str::quick_menu_tab_game, false},
+    {"states", QuickMenuPage::states, Str::quick_menu_tab_states, false},
+    {"remote", QuickMenuPage::remote, Str::quick_menu_remote, true},
+    {"controls", QuickMenuPage::controls, Str::quick_menu_tab_controls, true},
+    {"picture", QuickMenuPage::picture, Str::quick_menu_tab_picture, false},
+    {"options", QuickMenuPage::options, Str::quick_menu_tab_core_options, true},
 };
-constexpr size_t NATIVE_TAB_COUNT = sizeof(NATIVE_TABS) / sizeof(NATIVE_TABS[0]);
+constexpr uint32_t TAB_COUNT = sizeof(TABS) / sizeof(TABS[0]);
+
+uint32_t web_quick_tabs()
+{
+    return TAB_COUNT;
+}
+
+QuickMenuPage web_quick_tab_page(uint32_t index)
+{
+    return TABS[index].page;
+}
+
+static const QuickTab* tab_of(QuickMenuPage page)
+{
+    for (uint32_t i = 0; i < TAB_COUNT; i++)
+    {
+        if (TABS[i].page == page)
+        {
+            return &TABS[i];
+        }
+    }
+    return nullptr;
+}
+
+bool web_quick_draws(QuickMenuPage page)
+{
+    const QuickTab* tab = tab_of(page);
+    return tab != nullptr && !tab->native;
+}
 
 static bool uses_slot(QuickMenuPress press)
 {
@@ -66,7 +100,7 @@ static bool button_shown(const WebQuickView* view, const QuickButton* button)
     {
         return view->state->ports;
     }
-    if (button->press == QuickMenuPress::screen_manager_widget)
+    if (button->press == QuickMenuPress::screen_manager_widget || button->press == QuickMenuPress::screen_manager)
     {
         return view->state->views;
     }
@@ -86,74 +120,87 @@ static bool button_enabled(const WebQuickView* view, const QuickButton* button, 
         return view->menu->undo[slot];
     case QuickMenuPress::undo_load:
         return view->state->undo_load;
+    case QuickMenuPress::shader_params:
+        return view->state->params != nullptr;
     default:
         return true;
     }
 }
 
-static void write_page(WebDocument* document, const WebQuickView* view, const char* id, Str label)
+static void write_button(WebDocument* document, const WebQuickView* view, const QuickButton* button, const char* label,
+                         const char* help)
 {
     const Localization* strings = view->state->strings;
     web_document_open(document, nullptr, '{');
-    web_document_string(document, "id", id);
-    web_document_string(document, "label", piccolo_text(strings, label));
+    web_document_string(document, "key", button->key);
+    web_document_string(document, "type", "action");
+    web_document_string(document, "label", label != nullptr ? label : piccolo_text(strings, button->label));
+    web_document_string(document, "help", help != nullptr ? help : piccolo_text(strings, button->help));
+    if (button->confirms)
+    {
+        web_document_string(document, "confirm", piccolo_text(strings, button->press == QuickMenuPress::close_game
+                                                                           ? Str::web_quick_close_question
+                                                                           : Str::web_quick_reload_question));
+    }
+    if (button->native)
+    {
+        web_document_bool(document, "native", true);
+    }
+    web_document_close(document, '}');
+}
+
+void web_quick_button(WebDocument* document, const WebQuickView* view, const char* key, const char* label, const char* help)
+{
+    for (size_t i = 0; i < BUTTON_COUNT; i++)
+    {
+        if (std::strcmp(BUTTONS[i].key, key) == 0 && button_shown(view, &BUTTONS[i]))
+        {
+            write_button(document, view, &BUTTONS[i], label, help);
+        }
+    }
+}
+
+// A tab that is only buttons; GAME has its widgets under a line.
+static void write_sections(WebDocument* document, const WebQuickView* view, const char* id)
+{
     web_document_open(document, "sections", '[');
-    bool widgets = std::strcmp(id, "game") == 0;   // GAME has them under a line
+    bool widgets = std::strcmp(id, "game") == 0;
     for (uint32_t section = 0; section < (widgets ? 2u : 1u); section++)
     {
         const char* listed = section == 0 ? id : "widgets";
         web_document_open(document, nullptr, '{');
         web_document_string(document, "id", section == 0 ? "" : listed);
-        web_document_string(document, "label", section == 0 ? "" : piccolo_text(strings, Str::quick_menu_widgets));
+        web_document_string(document, "label",
+                            section == 0 ? "" : piccolo_text(view->state->strings, Str::quick_menu_widgets));
         web_document_open(document, "rows", '[');
         for (size_t i = 0; i < BUTTON_COUNT; i++)
         {
-            const QuickButton* button = &BUTTONS[i];
-            if (std::strcmp(button->page, listed) != 0 || !button_shown(view, button))
+            if (std::strcmp(BUTTONS[i].page, listed) == 0 && button_shown(view, &BUTTONS[i]))
             {
-                continue;
+                write_button(document, view, &BUTTONS[i], nullptr, nullptr);
             }
-            web_document_open(document, nullptr, '{');
-            web_document_string(document, "key", button->key);
-            web_document_string(document, "type", "action");
-            web_document_string(document, "label", piccolo_text(strings, button->label));
-            web_document_string(document, "help", piccolo_text(strings, button->help));
-            if (button->confirms)
-            {
-                web_document_string(document, "confirm", piccolo_text(strings, button->press == QuickMenuPress::close_game
-                                                                                   ? Str::web_quick_close_question
-                                                                                   : Str::web_quick_reload_question));
-            }
-            if (button->native)
-            {
-                web_document_bool(document, "native", true);
-            }
-            web_document_close(document, '}');
         }
         web_document_close(document, ']');
         web_document_close(document, '}');
     }
     web_document_close(document, ']');
-    web_document_close(document, '}');
 }
 
-void web_quick_schema(WebDocument* document, const WebQuickView* view)
+void web_quick_tab(WebDocument* document, const WebQuickView* view, uint32_t index)
 {
-    web_document_open(document, "quick", '[');
-    if (view->running)
+    const QuickTab* tab = &TABS[index];
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "id", tab->id);
+    web_document_string(document, "label", piccolo_text(view->state->strings, tab->label));
+    if (tab->native)
     {
-        write_page(document, view, "game", Str::quick_menu_tab_game);
-        write_page(document, view, "states", Str::quick_menu_tab_states);
-        for (size_t i = 0; i < NATIVE_TAB_COUNT; i++)
-        {
-            web_document_open(document, nullptr, '{');
-            web_document_string(document, "id", NATIVE_TABS[i].id);
-            web_document_string(document, "label", piccolo_text(view->state->strings, NATIVE_TABS[i].label));
-            web_document_bool(document, "native", true);
-            web_document_close(document, '}');
-        }
+        web_document_bool(document, "native", true);
     }
-    web_document_close(document, ']');
+    else
+    {
+        write_sections(document, view, tab->id);
+    }
+    web_document_close(document, '}');
 }
 
 void web_quick_values(WebDocument* document, const WebQuickView* view)
@@ -186,6 +233,7 @@ void web_quick_live(WebDocument* document, const WebQuickView* view)
     {
         return;   // the slots are read while it is open
     }
+    web_document_string(document, "tab", tab_of(view->menu->page) != nullptr ? tab_of(view->menu->page)->id : TABS[0].id);
     web_document_int(document, "slot", view->menu->slot);
     web_document_string(document, "replace", piccolo_text(strings, Str::web_quick_replace_question));
     web_document_string(document, "empty", piccolo_text(strings, Str::quick_menu_empty));
@@ -217,7 +265,7 @@ void web_quick_live(WebDocument* document, const WebQuickView* view)
 
 bool web_quick_run(const WebQuickView* view, const char* key, int32_t argument, const char* name, WebQuickAction* action)
 {
-    if (std::strncmp(key, "quick:", 6) != 0 && std::strncmp(key, "state:", 6) != 0)
+    if (std::strncmp(key, "quick:", 6) != 0 && std::strncmp(key, "state:", 6) != 0 && std::strncmp(key, "picture:", 8) != 0)
     {
         return false;
     }
@@ -241,12 +289,13 @@ bool web_quick_run(const WebQuickView* view, const char* key, int32_t argument, 
     }
     if (std::strcmp(key, "quick:tab") == 0)
     {
-        for (size_t i = 0; i < NATIVE_TAB_COUNT; i++)
+        for (uint32_t i = 0; i < TAB_COUNT; i++)
         {
-            if (std::strcmp(NATIVE_TABS[i].id, name) == 0)
+            if (std::strcmp(TABS[i].id, name) == 0)
             {
-                action->native_tab = true;
-                action->page = NATIVE_TABS[i].page;
+                action->tab = true;
+                action->native_tab = TABS[i].native;
+                action->page = TABS[i].page;
             }
         }
         return true;

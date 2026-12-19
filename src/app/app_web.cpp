@@ -10,6 +10,7 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_settings.h"
+#include "app_shaders.h"
 #include "app_ui_modes.h"
 #include "game_mode.h"
 #include "net_service.h"
@@ -47,17 +48,22 @@ static void follow_quick_menu(App* app, const WebQuickAction* action)
         app_open_quick_menu(app);
         menu->page_draws = quick_menu_up(app);
         menu->pick_latest = menu->page_draws;   // as SAVE STATES opened there
+        menu->page = menu->page_draws && !web_quick_draws(menu->page) ? QuickMenuPage::list : menu->page;
     }
     if (action->close)
     {
         app_enter_game(app);
     }
-    if (action->native_tab)
+    if (action->tab)
     {
-        menu->page_draws = false;
-        menu->opening = true;
+        menu->page_draws = !action->native_tab;
+        menu->opening = action->native_tab;
         menu->page = action->page;
         menu->page_changed = true;
+    }
+    if ((action->open || action->tab) && menu->page == QuickMenuPage::picture)
+    {
+        settings_view_scope_quick_menu(&app->settings, &app->settings_state.scope);   // as in the native one
     }
     if (action->slot_picked)
     {
@@ -112,6 +118,10 @@ void app_web_update(App* app)
     view.run_ahead_note = run_ahead;
     view.audio_latency_note = audio_latency;
     view.ui_size = &app->ui_size_labels;
+    if (app->shell.api == GpuApi::vulkan && !app->shaders.library.loaded)
+    {
+        view.shader_note = piccolo_text(&app->strings, Str::shader_unavailable);
+    }
     view.audio_devices = &app->audio_devices;
     view.themes = &app->files.themes;
     view.theme = &app->settings_state.settings_window.theme;
@@ -127,6 +137,7 @@ void app_web_update(App* app)
     if (quick.running)
     {
         app_quick_menu_state(app, &quick_state);
+        quick_state.params = shader_preset_params(app);
     }
     quick_state.strings = &app->strings;
     view.quick = &quick;

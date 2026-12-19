@@ -63,23 +63,24 @@
   #sidebar .page:hover { background: var(--grid); }
   #sidebar .page button { flex: 1; display: flex; padding: 0; background: transparent; color: inherit; border: 0; font: inherit;
                           text-align: left; text-transform: uppercase; cursor: pointer; }
-  #sidebar .setting { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 8px; border-bottom: 0; padding: 6px 8px; }
-  #sidebar .setting > .full { grid-column: 1 / -1; }
-  #sidebar .setting label { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-  #sidebar .setting .info { font-size: 11px; text-transform: none; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-  #sidebar .setting .marks { display: flex; gap: 3px; margin-top: 3px; }
-  #sidebar .setting .marks[hidden] { display: none; }
-  #sidebar .setting .mark { width: 20px; height: 18px; padding: 0; background: transparent; color: var(--muted); border: 1px solid var(--edge);
+  #main .setting { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 8px; border-bottom: 0; padding: 6px 8px; }
+  #main .setting > .full { grid-column: 1 / -1; }
+  #main .setting label { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+  #main .setting .info { font-size: 11px; text-transform: none; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  #main .setting .marks { display: flex; gap: 3px; margin-top: 3px; }
+  #main .setting .marks[hidden] { display: none; }
+  #main .setting .mark { width: 20px; height: 18px; padding: 0; background: transparent; color: var(--muted); border: 1px solid var(--edge);
                             font: inherit; font-size: 10px; opacity: 0.45; }
-  #sidebar .setting .mark.set { background: var(--accent); color: var(--on-accent); border-color: var(--accent); opacity: 1; cursor: pointer; }
-  #sidebar .setting .slide { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  #sidebar .setting .slide input { flex: 1; min-width: 0; accent-color: var(--accent); }
-  #sidebar .setting .slide span { flex: none; min-width: 3em; text-align: right; font-size: 11px; }
-  #sidebar .setting input[type="color"] { width: 100%; height: 30px; padding: 2px; background: var(--bg); border: 2px solid var(--edge); }
-  #sidebar .setting .small { justify-self: start; }
-  #sidebar .setting .hint:empty { display: none; }
-  #sidebar .setting :disabled { opacity: 0.45; cursor: default; }
-  #sidebar .setting input.field { text-transform: none; }
+  #main .setting .mark.set { background: var(--accent); color: var(--on-accent); border-color: var(--accent); opacity: 1; cursor: pointer; }
+  #main .setting .slide { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  #main .setting .slide input { flex: 1; min-width: 0; accent-color: var(--accent); }
+  #main .setting .slide span { flex: none; min-width: 3em; text-align: right; font-size: 11px; }
+  #main .setting input[type="color"] { width: 100%; height: 30px; padding: 2px; background: var(--bg); border: 2px solid var(--edge); }
+  #main .setting .small { justify-self: start; }
+  #main .setting .hint:empty { display: none; }
+  #main .ms-list .block .field:disabled { opacity: 0.45; cursor: default; }
+  #main .setting :disabled { opacity: 0.45; cursor: default; }
+  #main .setting input.field { text-transform: none; }
   /* The QUICK MENU (piccolo-quick.js): over the picture from the right, its
      tabs down its left side, as piccoletto's page has its own. */
   #quick-menu { position: absolute; inset: 0; z-index: 6; }
@@ -102,6 +103,7 @@
   #quick-menu .item:hover { border-color: var(--accent); }
   #quick-menu .item.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   #quick-menu .item:disabled { opacity: 0.45; border-color: var(--edge); cursor: default; }
+  #quick-menu .form .ms-list { margin: 0; padding: 0; overflow: visible; }
   #quick-menu .label { padding-top: 4px; color: var(--muted); font-size: 10px; letter-spacing: 0.12em; }
   #quick-menu .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   #quick-menu .slot { position: relative; aspect-ratio: 4 / 3; padding: 0; background: var(--bg); color: var(--text); border: 2px solid var(--edge); overflow: hidden; cursor: pointer; }

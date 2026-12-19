@@ -216,6 +216,10 @@ bool settings_layout_usable(const Settings* settings, SettingLayer layer, const 
     {
         needs = PICCOLO_SCREEN_EFFECTS;
     }
+    else if (std::strcmp(key, PICCOLO_IMAGE_COLOR_PROFILE) == 0)
+    {
+        needs = PICCOLO_IMAGE_COLOR;
+    }
     if (needs == nullptr)
     {
         return true;

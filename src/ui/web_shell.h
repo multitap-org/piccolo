@@ -62,6 +62,7 @@ struct WebShell
     bool              overflowed[WEB_SHELL_DOCUMENTS] = {};  // logged already
     WebCommandQueue   commands;
     std::vector<SettingsLayoutRow> rows;   // the pages the web page has so far
+    std::vector<SettingsLayoutRow> picture;   // the QUICK MENU's PICTURE, its settings
     // Since the last frame, the page read a revision of each; written until
     // then. During a game it only asks for `live`: the settings cost nothing.
     bool              asked[WEB_SHELL_DOCUMENTS] = {};
@@ -84,6 +85,7 @@ struct WebShellView
     bool                 rewind_can_measure = false;   // MEASURE AGAIN is there
     const char*          run_ahead_note = "";          // below RUN-AHEAD and AUDIO LATENCY
     const char*          audio_latency_note = "";
+    const char*          shader_note = "";             // below PRESET: why there are no shaders
     const UiSizeLabels*  ui_size = nullptr;            // UI SIZE's choices by the scale each gives now
     const std::vector<std::string>*      audio_devices = nullptr;   // the ones connected now
     const std::vector<PiccoloThemeFile>* themes = nullptr;          // themes/*.cfg

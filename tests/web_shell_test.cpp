@@ -371,7 +371,7 @@ static void test_quick_menu()
     web_shell_revision(&page.shell, VALUES);
     web_shell_revision(&page.shell, LIVE);
     frame(&page);
-    check(says(&page, SCHEMA, "\"quick\":[{\"id\":\"game\"") && says(&page, SCHEMA, "{\"id\":\"picture\",\"label\":\"PICTURE\",\"native\":true}"),
+    check(says(&page, SCHEMA, "\"quick\":[{\"id\":\"game\"") && says(&page, SCHEMA, "{\"id\":\"options\",\"label\":\"CORE SETTINGS\",\"native\":true}"),
           "the tabs, the ones not drawn yet marked");
     check(says(&page, SCHEMA, "quick:ports") && !says(&page, SCHEMA, "quick:screen_manager"), "only the widgets that open");
     check(has(row_of(&page, "quick:close_game"), "\"confirm\":"), "CLOSE GAME asks first");
@@ -401,9 +401,12 @@ static void test_quick_menu()
     check(loaded.quick.press == QuickMenuPress::load && loaded.quick.slot_picked && loaded.quick.slot == 2, "LOAD slot 2");
     send(&page, WebShellCommand::run, 12, "state:pick", "");
     check(!frame(&page).quick.slot_picked, "there is no slot 12");
-    send(&page, WebShellCommand::run, 0, "quick:tab", "picture");
+    send(&page, WebShellCommand::run, 0, "quick:tab", "options");
     WebShellAction tab = frame(&page);
-    check(tab.quick.native_tab && tab.quick.page == QuickMenuPage::picture, "a tab of piccolo's own menu");
+    check(tab.quick.tab && tab.quick.native_tab && tab.quick.page == QuickMenuPage::options, "a tab of piccolo's own menu");
+    send(&page, WebShellCommand::run, 0, "quick:tab", "picture");
+    tab = frame(&page);
+    check(tab.quick.tab && !tab.quick.native_tab && tab.quick.page == QuickMenuPage::picture, "a tab of the page's");
     page.quick.on_top = false;
     send(&page, WebShellCommand::run, 0, "quick:close_game", nullptr);
     check(frame(&page).quick.press == QuickMenuPress::none, "covered by a widget: nothing can be pressed");
@@ -414,6 +417,53 @@ static void test_quick_menu()
     web_shell_revision(&page.shell, LIVE);
     frame(&page);
     check(says(&page, SCHEMA, "\"quick\":[]") && says(&page, LIVE, "\"running\":false}"), "no game, no menu");
+}
+
+// The QUICK MENU's PICTURE: settings at SCOPE, under the menu's own names.
+static void test_quick_picture()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    page.menu.open = true;
+    page.menu.page_draws = true;
+    page.menu.page = QuickMenuPage::picture;
+    page.quick.on_top = true;
+    page.scope.layer = SettingLayer::core;
+    page.menu.presets.push_back(QuickMenuPreset{"crt/easy.glslp", "easy"});
+    web_shell_revision(&page.shell, SCHEMA);
+    web_shell_revision(&page.shell, VALUES);
+    web_shell_revision(&page.shell, LIVE);
+    frame(&page);
+    check(says(&page, LIVE, "\"tab\":\"picture\""), "the tab that is up");
+    check(says(&page, SCHEMA, "\"reset\":\"quick:picture\""), "its own RESET ALL");
+    check(says(&page, SCHEMA, "{\"value\":\"crt/easy.glslp\",\"label\":\"easy\"}"), "the presets");
+    check(has(row_of(&page, PICCOLO_VIDEO_GEOMETRY), "Geometry settings"), "the menu's name for it");
+    check(!says(&page, SCHEMA, "picture:screen_layout") && !says(&page, SCHEMA, PICCOLO_SCREEN_GAP), "one screen: no layout");
+    check(has(value_of(&page, "picture:params"), "\"enabled\":false"), "no shader: no PARAMETERS");
+
+    send(&page, WebShellCommand::set, 1, PICCOLO_VIDEO_SHADER_PRESET, "crt/easy.glslp");
+    check(frame(&page).changed, "a preset picked");
+    check(std::strcmp(settings_get_at(&page.settings, SettingLayer::core, PICCOLO_VIDEO_SHADER_PRESET, nullptr), "crt/easy.glslp") == 0,
+          "... at the core's scope");
+    send(&page, WebShellCommand::set, 1, PICCOLO_VIDEO_SHADER_PRESET, "/etc/passwd");
+    check(!frame(&page).changed, "a file that isn't listed is refused");
+    send(&page, WebShellCommand::set, 1, PICCOLO_IMAGE_COLOR, "false");
+    frame(&page);
+    check(has(value_of(&page, PICCOLO_IMAGE_COLOR_PROFILE), "\"enabled\":false"), "COLOR off: no profile");
+    send(&page, WebShellCommand::set, 1, PICCOLO_IMAGE_COLOR_PROFILE, "none");
+    check(!frame(&page).changed, "... nor from the page");
+    send(&page, WebShellCommand::set, 3, PICCOLO_VIDEO_SHADER_PRESET, "");
+    frame(&page);
+    const char* none = settings_get_layer(&page.settings, SettingLayer::game, PICCOLO_VIDEO_SHADER_PRESET);
+    check(none != nullptr && none[0] == '\0', "NONE is kept at the game, over the core's");
+    send(&page, WebShellCommand::reset_page, 1, "quick:picture", nullptr);
+    frame(&page);
+    check(settings_get_layer(&page.settings, SettingLayer::core, PICCOLO_VIDEO_SHADER_PRESET) == nullptr &&
+              settings_get_layer(&page.settings, SettingLayer::core, PICCOLO_IMAGE_COLOR) == nullptr,
+          "RESET ALL: off the core");
+    page.quick.running = false;
+    send(&page, WebShellCommand::set, 0, PICCOLO_VIDEO_SHADER_PRESET, "crt/easy.glslp");
+    check(!frame(&page).changed, "no game, no PICTURE");
 }
 
 // The sidebar closed: nothing is written, and what was sent still runs.
@@ -475,6 +525,7 @@ int main()
     test_interface();
     test_other_pages();
     test_quick_menu();
+    test_quick_picture();
     test_closed();
     test_documents();
     test_commands();

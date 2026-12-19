@@ -833,15 +833,6 @@ const char* quick_enum_label(const Localization* strings, const SettingEnumValue
     return value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(strings, value->label);
 }
 
-// A preset's file name without its folder and extension.
-std::string quick_preset_label(const std::string& path)
-{
-    size_t slash = path.find_last_of("/\\");
-    std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
-    size_t dot = name.find_last_of('.');
-    return dot == std::string::npos ? name : name.substr(0, dot);
-}
-
 const char* quick_scope_name(const Localization* strings, SettingLayer layer)
 {
     return settings_ui_scope_name(strings, layer);   // as every SCOPE row
@@ -1016,7 +1007,7 @@ static float draw_preset_list(const TouchUi* ui, QuickMenu* menu, const Localiza
     {
         // One from another folder (CORE CONFIGURATION > SHADER > CHOOSE).
         char* label = quick_frame_text(menu);
-        std::snprintf(label, QUICK_MENU_TEXT_MAX, "%s", quick_preset_label(current).c_str());
+        std::snprintf(label, QUICK_MENU_TEXT_MAX, "%s", quick_menu_preset_label(current).c_str());
         if (quick_choice_item(ui, menu, frame, 1, label, nullptr, true, x, width, &y))
         {
             quick_menu_close_picker(menu);
@@ -1154,7 +1145,7 @@ static float draw_shaders(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
     bool on = preset.value != nullptr && preset.value[0] != '\0';
     char* name = quick_frame_text(menu);
     std::snprintf(name, QUICK_MENU_TEXT_MAX, "%s",
-                  on ? quick_preset_label(preset.value).c_str() : piccolo_text(strings, Str::shader_preset_none));
+                  on ? quick_menu_preset_label(preset.value).c_str() : piccolo_text(strings, Str::shader_preset_none));
     y = picture_row(ui, menu, frame, QuickMenuPicker::preset, piccolo_text(strings, Str::quick_menu_shader_preset), name,
                     quick_preset_help(menu, strings), true, x, width, y);
     menu->preset_focused = frame->item_focused;
@@ -1452,7 +1443,7 @@ void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* fo
     {
         QuickMenuPreset preset;
         preset.path = files[i].path;
-        preset.label = quick_preset_label(preset.path);
+        preset.label = quick_menu_preset_label(preset.path);
         menu->presets.push_back(preset);
     }
 }

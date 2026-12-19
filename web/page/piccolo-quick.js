@@ -7,10 +7,10 @@
 'use strict';
 
 const piccolo_quick = {
-  tab: 'game',
   live: null,
   settings: false,    // the sidebar is open from here: "\u2039" comes back
   html: '',           // as last drawn
+  values_rev: 0,      // the values PICTURE's rows show
   pictures: {},       // a slot's: { modified, url }
 };
 
@@ -93,9 +93,27 @@ function piccolo_quick_slots() {
   return html + '</div>';
 }
 
+// A tab of settings (PICTURE): its rows are SETTINGS' own, made again only when
+// the rows there are change, so a list that is open stays open.
+function piccolo_quick_is_form(page) {
+  return page.reset !== undefined;
+}
+
+function piccolo_quick_draw_form(menu, page) {
+  const list = piccolo_settings_element('ul', 'ms-list');
+  piccolo_settings.rows = [];
+  piccolo_settings.scope_rows = [];
+  piccolo_settings_draw_page(list, page);
+  menu.querySelector('.form').appendChild(list);
+}
+
 function piccolo_quick_body(page) {
   let html = '<h3>' + piccolo_quick_escape(page.label) + '</h3><div class="sub">' + piccolo_quick_escape(piccolo_quick.live.game || piccolo_quick.live.core) +
-             '</div><div class="items">';
+             '</div>';
+  if (piccolo_quick_is_form(page)) {
+    return html + '<div class="form" data-schema="' + piccolo_settings.schema_rev + '"></div>';
+  }
+  html += '<div class="items">';
   if (page.id === 'states') {
     html += piccolo_quick_slots();
   }
@@ -117,7 +135,7 @@ function piccolo_quick_tab_button(attribute, label, selected) {
 
 function piccolo_quick_page() {
   for (const page of piccolo_settings.schema.quick) {
-    if (page.id === piccolo_quick.tab && page.native !== true) {
+    if (page.id === piccolo_quick.live.tab && page.native !== true) {
       return page;
     }
   }
@@ -145,8 +163,16 @@ function piccolo_quick_draw() {
     piccolo_quick.html = html;
     menu.innerHTML = html;
     if (shown) {
+      if (piccolo_quick_is_form(piccolo_quick_page())) {
+        piccolo_quick_draw_form(menu, piccolo_quick_page());
+        piccolo_quick.values_rev = 0;
+      }
       menu.querySelector('.body').scrollTop = scroll;
     }
+  }
+  if (shown && piccolo_quick_is_form(piccolo_quick_page()) && piccolo_quick.values_rev !== piccolo_settings.values_rev) {
+    piccolo_quick.values_rev = piccolo_settings.values_rev;
+    piccolo_settings_update();
   }
   menu.hidden = !shown;
 }
@@ -184,16 +210,10 @@ function piccolo_quick_press(key) {
 
 function piccolo_quick_tab(id) {
   const page = piccolo_settings.schema.quick.find(function (p) { return p.id === id; });
-  if (page === undefined) {
-    return;
-  }
-  if (page.native === true) {   // not here yet: piccolo's own menu, at that tab
-    piccolo_settings_send('run', 0, 'quick:tab', id);
+  piccolo_settings_send('run', 0, 'quick:tab', id);
+  if (page !== undefined && page.native === true) {   // not here yet: piccolo's own menu, at that tab
     document.getElementById('canvas').focus();
-    return;
   }
-  piccolo_quick.tab = id;
-  piccolo_quick_draw();
 }
 
 function piccolo_quick_click(event) {
@@ -226,6 +246,7 @@ function piccolo_quick_back() {
   }
   piccolo_quick.settings = false;
   piccolo_files_set_open(false);
+  piccolo_quick_tab(piccolo_quick.live.tab);   // (SETTINGS may have left SCOPE on GLOBAL, which isn't there)
   piccolo_quick_draw();
   return true;
 }

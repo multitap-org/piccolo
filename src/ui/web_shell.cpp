@@ -30,6 +30,29 @@ static const char* const ACTION_SAVE_THEME = "interface:save_theme";
 static const char* const THEME_CUSTOM = "custom";   // THEME's last choice (a theme's id is never this word)
 constexpr int32_t THEME_NAME_MAX = 47;              // as the window's field
 
+// The QUICK MENU's PICTURE, as quick_menu_window.cpp draws it. Its page's name
+// in `reset_page`, apart from SETTINGS' PICTURE.
+static const char* const QUICK_PICTURE = "quick:picture";
+
+struct PictureRow
+{
+    const char* section;
+    const char* key;
+    Str         label;   // the menu's own name for it (count: the setting's)
+    Str         help;
+};
+
+static const PictureRow PICTURE_ROWS[] = {
+    {"", PICCOLO_SCREEN_GAP, Str::count, Str::count},
+    {"settings", PICCOLO_VIDEO_FILTER, Str::count, Str::count},
+    {"settings", PICCOLO_VIDEO_SCALING, Str::count, Str::count},
+    {"settings", PICCOLO_VIDEO_GEOMETRY, Str::quick_menu_geometry, Str::quick_menu_geometry_help},
+    {"settings", PICCOLO_IMAGE_COLOR, Str::quick_menu_color, Str::quick_menu_color_help},
+    {"settings", PICCOLO_IMAGE_COLOR_PROFILE, Str::count, Str::count},
+    {"shaders", PICCOLO_VIDEO_SHADER_PRESET, Str::quick_menu_shader_preset, Str::quick_menu_shader_preset_help},
+};
+constexpr size_t PICTURE_ROW_COUNT = sizeof(PICTURE_ROWS) / sizeof(PICTURE_ROWS[0]);
+
 static WebShell* g_attached = nullptr;   // the exported functions carry no state of their own
 
 void web_shell_attach(WebShell* shell)
@@ -62,6 +85,15 @@ void web_shell_init(WebShell* shell, const SettingsLayoutSystem* system)
             shell->rows.push_back(all[i]);
         }
     }
+    shell->picture.clear();
+    for (size_t i = 0; i < PICTURE_ROW_COUNT; i++)
+    {
+        SettingsLayoutRow row;
+        row.page = QUICK_PICTURE;
+        row.section = PICTURE_ROWS[i].section;
+        row.key = PICTURE_ROWS[i].key;
+        shell->picture.push_back(row);
+    }
 }
 
 // --- The lists the program fills --------------------------------------------
@@ -73,7 +105,8 @@ struct RowOption
 };
 
 // The choices of a row whose list isn't the setting's own: UI SIZE by the
-// scale each gives now, the audio devices connected now. False: not one.
+// scale each gives now, the audio devices connected now, the shader presets
+// found. False: not one.
 static bool row_options(const WebShellView* view, const SettingDescriptor* descriptor, std::vector<RowOption>* options)
 {
     options->clear();
@@ -94,6 +127,16 @@ static bool row_options(const WebShellView* view, const SettingDescriptor* descr
         for (size_t i = 0; view->audio_devices != nullptr && i < view->audio_devices->size(); i++)
         {
             options->push_back(RowOption{(*view->audio_devices)[i], (*view->audio_devices)[i]});
+        }
+        return true;
+    }
+    if (std::strcmp(descriptor->key, PICCOLO_VIDEO_SHADER_PRESET) == 0 && view->quick != nullptr)
+    {
+        options->push_back(RowOption{"", piccolo_text(view->strings, Str::shader_preset_none)});
+        for (size_t i = 0; i < view->quick->menu->presets.size(); i++)
+        {
+            const QuickMenuPreset* preset = &view->quick->menu->presets[i];
+            options->push_back(RowOption{preset->path, preset->label});
         }
         return true;
     }
@@ -129,6 +172,10 @@ static void write_options(WebDocument* document, const std::vector<RowOption>* o
 // nothing can be overridden, whatever the SCOPE (the window's rule too).
 static SettingLayer page_layer(const WebShell* shell, const Settings* settings, const char* page, SettingLayer scope)
 {
+    if (std::strcmp(page, QUICK_PICTURE) == 0)
+    {
+        return scope;
+    }
     for (size_t i = 0; i < shell->rows.size(); i++)
     {
         const SettingDescriptor* descriptor = settings_find(settings, shell->rows[i].key);
@@ -322,6 +369,93 @@ static void end_page(WebDocument* document)
     web_document_close(document, '}');
 }
 
+// Is the QUICK MENU's PICTURE there, and this row of it?
+static bool picture_shown(const WebShellView* view, const char* key)
+{
+    if (view->quick == nullptr || !view->quick->running)
+    {
+        return false;
+    }
+    return std::strcmp(key, PICCOLO_SCREEN_GAP) != 0 || view->quick->state->views_apart;
+}
+
+// SCREEN LAYOUT says the one in use, and opens SCREEN MANAGER.
+static void write_screen_layout(WebDocument* document, const WebShellView* view)
+{
+    SettingRowState layout = {};
+    if (!settings_view_row(view->settings, view->strings, view->scope->layer, PICCOLO_SCREEN_LAYOUT, &layout))
+    {
+        return;
+    }
+    const SettingEnumValue* value = &layout.descriptor->values[layout.enum_index];
+    char text[96];
+    std::snprintf(text, sizeof(text), "%s: %s", layout.label,
+                  value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(view->strings, value->label));
+    web_quick_button(document, view->quick, "picture:screen_layout", text, layout.help);
+}
+
+static void write_picture_section(const WebShell* shell, WebDocument* document, const WebShellView* view, const char* section,
+                                  const char* label)
+{
+    web_document_open(document, nullptr, '{');
+    web_document_string(document, "id", section);
+    web_document_string(document, "label", label);
+    web_document_open(document, "rows", '[');
+    if (section[0] == '\0')
+    {
+        write_screen_layout(document, view);
+    }
+    for (size_t i = 0; i < shell->picture.size(); i++)
+    {
+        const PictureRow* row = &PICTURE_ROWS[i];
+        SettingRowState state = {};
+        if (std::strcmp(row->section, section) != 0 || !picture_shown(view, row->key) ||
+            !settings_view_row(view->settings, view->strings, view->scope->layer, row->key, &state))
+        {
+            continue;
+        }
+        state.label = row->label != Str::count ? piccolo_text(view->strings, row->label) : state.label;
+        state.help = row->help != Str::count ? piccolo_text(view->strings, row->help) : state.help;
+        write_schema_row(document, view, &state);
+    }
+    if (std::strcmp(section, "settings") == 0)
+    {
+        web_quick_button(document, view->quick, "picture:advanced", nullptr, nullptr);
+    }
+    if (std::strcmp(section, "shaders") == 0)
+    {
+        web_quick_button(document, view->quick, "picture:params", nullptr,
+                         view->quick->state->params == nullptr ? piccolo_text(view->strings, Str::quick_menu_params_none) : nullptr);
+    }
+    web_document_close(document, ']');
+    web_document_close(document, '}');
+}
+
+static void write_quick(const WebShell* shell, WebDocument* document, const WebShellView* view)
+{
+    web_document_open(document, "quick", '[');
+    for (uint32_t i = 0; view->quick->running && i < web_quick_tabs(); i++)
+    {
+        if (web_quick_tab_page(i) != QuickMenuPage::picture)
+        {
+            web_quick_tab(document, view->quick, i);
+            continue;
+        }
+        web_document_open(document, nullptr, '{');
+        web_document_string(document, "id", "picture");
+        web_document_string(document, "label", piccolo_text(view->strings, Str::quick_menu_tab_picture));
+        web_document_string(document, "reset", QUICK_PICTURE);
+        web_document_open(document, "sections", '[');
+        write_picture_section(shell, document, view, "", "");
+        write_picture_section(shell, document, view, "settings",
+                              piccolo_text(view->strings, Str::quick_menu_picture_settings));
+        write_picture_section(shell, document, view, "shaders", piccolo_text(view->strings, Str::quick_menu_shaders));
+        web_document_close(document, ']');
+        web_document_close(document, '}');
+    }
+    web_document_close(document, ']');
+}
+
 static void write_schema(const WebShell* shell, WebDocument* document, const WebShellView* view)
 {
     web_document_open(document, "pages", '[');
@@ -376,7 +510,7 @@ static void write_schema(const WebShell* shell, WebDocument* document, const Web
     web_document_close(document, ']');
     if (view->quick != nullptr)
     {
-        web_quick_schema(document, view->quick);
+        write_quick(shell, document, view);
     }
 }
 
@@ -413,6 +547,10 @@ static const char* row_note(const WebShellView* view, const char* key)
     {
         return view->audio_latency_note;
     }
+    if (std::strcmp(key, PICCOLO_VIDEO_SHADER_PRESET) == 0)
+    {
+        return view->shader_note;
+    }
     return "";
 }
 
@@ -432,6 +570,11 @@ static void write_value(WebDocument* document, const WebShellView* view, Setting
         // An audio device that isn't connected now.
         std::string text = std::string(value) + " (" + piccolo_text(view->strings, Str::audio_device_missing) + ")";
         web_document_string(document, "text", text.c_str());
+    }
+    if (row->descriptor->type == SettingType::path && row_options(view, row->descriptor, &options) &&
+        !offers(&options, value))
+    {
+        web_document_string(document, "text", quick_menu_preset_label(value).c_str());   // one from another folder
     }
     // The unit, as the window's field shows it ("10 MIN").
     if (row->descriptor->type == SettingType::integer && row->descriptor->integer_format != nullptr)
@@ -497,6 +640,18 @@ static void write_values_after(WebDocument* document, const WebShellView* view, 
     web_document_close(document, '}');
 }
 
+static bool has_row(const std::vector<SettingsLayoutRow>* rows, const char* key)
+{
+    for (size_t i = 0; i < rows->size(); i++)
+    {
+        if (std::strcmp((*rows)[i].key, key) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void write_values(const WebShell* shell, WebDocument* document, const WebShellView* view)
 {
     const char* scope = SCOPE_IDS[0];
@@ -527,6 +682,16 @@ static void write_values(const WebShell* shell, WebDocument* document, const Web
         {
             write_value(document, view, layer, &row);
             write_values_after(document, view, shell->rows[i].key);
+        }
+    }
+    for (size_t i = 0; i < shell->picture.size(); i++)
+    {
+        const char* key = shell->picture[i].key;
+        SettingRowState row = {};
+        if (picture_shown(view, key) && !has_row(&shell->rows, key) &&   // (SETTINGS' PICTURE has some of them)
+            settings_view_row(view->settings, view->strings, view->scope->layer, key, &row))
+        {
+            write_value(document, view, view->scope->layer, &row);
         }
     }
     write_info(document, INFO_DEVICE_ID, view->device_id);
@@ -704,19 +869,29 @@ static bool action_from_text(const SettingDescriptor* descriptor, const char* te
         std::snprintf(action->text, sizeof(action->text), "%s", text);
         return true;
     case SettingType::path:
-        return false;   // folders are chosen in piccolo
+        // A folder is chosen in piccolo; the shader preset has its list, and "" is none of them.
+        action->edit = text[0] == '\0' ? SettingRowEdit::set_empty : SettingRowEdit::set_text;
+        std::snprintf(action->text, sizeof(action->text), "%s", text);
+        return std::strcmp(descriptor->key, PICCOLO_VIDEO_SHADER_PRESET) == 0;
     }
     return false;
 }
 
 // The row of `key` the page has now, or nullptr.
-static const SettingsLayoutRow* row_in_schema(const WebShell* shell, const Settings* settings, const char* key)
+static const SettingsLayoutRow* row_in_schema(const WebShell* shell, const WebShellView* view, const char* key)
 {
     for (size_t i = 0; i < shell->rows.size(); i++)
     {
         if (std::strcmp(shell->rows[i].key, key) == 0)
         {
-            return settings_layout_shown(settings, key) ? &shell->rows[i] : nullptr;
+            return settings_layout_shown(view->settings, key) ? &shell->rows[i] : nullptr;
+        }
+    }
+    for (size_t i = 0; i < shell->picture.size(); i++)
+    {
+        if (std::strcmp(shell->picture[i].key, key) == 0 && picture_shown(view, key))
+        {
+            return &shell->picture[i];
         }
     }
     return nullptr;
@@ -842,7 +1017,7 @@ static void run_command(WebShell* shell, const WebCommandEntry* entry, const Web
     case WebShellCommand::set:
     {
         const SettingDescriptor* descriptor = settings_find(settings, entry->key);
-        const SettingsLayoutRow* row = row_in_schema(shell, settings, entry->key);
+        const SettingsLayoutRow* row = row_in_schema(shell, view, entry->key);
         if (descriptor != nullptr && row != nullptr)
         {
             layer = page_layer(shell, settings, row->page, layer);
@@ -852,7 +1027,7 @@ static void run_command(WebShell* shell, const WebCommandEntry* entry, const Web
     }
     case WebShellCommand::reset:
     {
-        const SettingsLayoutRow* row = row_in_schema(shell, settings, entry->key);
+        const SettingsLayoutRow* row = row_in_schema(shell, view, entry->key);
         if (row != nullptr)
         {
             layer = page_layer(shell, settings, row->page, layer);
@@ -867,6 +1042,13 @@ static void run_command(WebShell* shell, const WebCommandEntry* entry, const Web
             if (std::strcmp(shell->rows[i].page, entry->key) == 0)
             {
                 action->changed = apply_row(settings, view->strings, layer, shell->rows[i].key, &edit) || action->changed;
+            }
+        }
+        for (size_t i = 0; std::strcmp(entry->key, QUICK_PICTURE) == 0 && i < shell->picture.size(); i++)
+        {
+            if (picture_shown(view, shell->picture[i].key))
+            {
+                action->changed = apply_row(settings, view->strings, layer, shell->picture[i].key, &edit) || action->changed;
             }
         }
         break;

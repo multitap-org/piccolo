@@ -666,7 +666,7 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLay
     const Localization* strings = quick->strings;
     std::string current = preset->value != nullptr ? preset->value : "";
     bool on = !current.empty();
-    std::string name = on ? quick_preset_label(current) : piccolo_text(strings, Str::shader_preset_none);
+    std::string name = on ? quick_menu_preset_label(current) : piccolo_text(strings, Str::shader_preset_none);
     const char* preset_help = quick_preset_help(menu, strings);
     RetroUiRow line = {};
     line.id = "preset";

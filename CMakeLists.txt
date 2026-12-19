@@ -638,7 +638,8 @@ if(MULTITAP_BUILD_TESTS)
 
     # SETTINGS in the browser's page (web_shell.h): the documents, their revisions, and the page's commands.
     piccolo_add_test(web_shell
-                     SOURCES tests/web_shell_test.cpp src/ui/web_quick.cpp src/ui/web_shell.cpp src/settings/settings_layout.cpp
+                     SOURCES tests/web_shell_test.cpp src/ui/web_quick.cpp src/ui/web_shell.cpp src/widgets/quick_menu_pages.cpp
+                             src/settings/settings_layout.cpp
                              src/settings/piccolo_settings.cpp src/settings/ui_size_labels.cpp src/settings/ui_themes.cpp
                              src/platform/platform.cpp
                      LIBS piccolo_logic frontend_common_core retroui host_common SDL3::SDL3 frontend_net frontend_libretro

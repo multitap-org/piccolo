@@ -161,3 +161,12 @@ bool quick_menu_window_style(bool phone_ui, bool console, bool debug_panel)
 {
     return !phone_ui && !console && !debug_panel;
 }
+
+// A preset's file name without its folder and extension.
+std::string quick_menu_preset_label(const std::string& path)
+{
+    size_t slash = path.find_last_of("/\\");
+    std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+    size_t dot = name.find_last_of('.');
+    return dot == std::string::npos ? name : name.substr(0, dot);
+}

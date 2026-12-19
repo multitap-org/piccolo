@@ -360,7 +360,8 @@ function piccolo_settings_draw_list(list) {
 
 // Where the changes go: piccolo's one SCOPE, the native windows' too. A page
 // where nothing can be overridden keeps it, greyed at GLOBAL.
-function piccolo_settings_draw_scope(list, overridable) {
+// `global`: the QUICK MENU doesn't offer GLOBAL, as piccolo's own.
+function piccolo_settings_draw_scope(list, overridable, global) {
   const head = piccolo_settings_draw_head(piccolo_web_text('scope'));
   head.title = piccolo_web_text('scope_help');
   list.appendChild(head);
@@ -378,6 +379,9 @@ function piccolo_settings_draw_scope(list, overridable) {
     drawn = signature;
     row.textContent = '';
     for (const scope of piccolo_settings.values.scopes) {
+      if (scope.id === 'global' && !global) {
+        continue;
+      }
       const button = piccolo_settings_press(scope.id === shown ? 'small go' : 'small', scope.label, function () {
         piccolo_settings_send('set_scope', PICCOLO_WEB_SCOPE[scope.id], '', '');
       });
@@ -395,8 +399,12 @@ function piccolo_settings_draw_page(list, page) {
       overridable = overridable || row.overridable === true;
     }
   }
-  piccolo_settings_draw_scope(list, overridable);
+  const quick = page.reset !== undefined;   // the QUICK MENU's (piccolo-quick.js)
+  piccolo_settings_draw_scope(list, overridable, !quick);
   for (const section of page.sections) {
+    if (section.rows.length === 0) {
+      continue;
+    }
     list.appendChild(piccolo_settings_draw_head(section.label !== '' ? section.label : page.label));
     for (const row of section.rows) {
       list.appendChild(piccolo_settings_draw_row(row));
@@ -407,7 +415,7 @@ function piccolo_settings_draw_page(list, page) {
     const scope = overridable ? piccolo_settings.values.scope : 'global';   // (as its SCOPE row shows)
     const question = { page: page.label, scope: piccolo_settings_scope_label(scope) };
     if (window.confirm(piccolo_web_text('web_settings_reset_all_question', question))) {
-      piccolo_settings_send('reset_page', piccolo_settings_scope(), page.id, '');
+      piccolo_settings_send('reset_page', piccolo_settings_scope(), quick ? page.reset : page.id, '');
     }
   }));
   list.appendChild(all);
