@@ -795,7 +795,7 @@ void net_follow_stream_tuning(App* app)
                                   app->remote.stream_tuning_asked[from].delay_ms != app->remote.stream_tuning.delay_ms));
     if (changed)
     {
-        app->remote.stream_auto_delay = AutoFrameDelay{};   // a new request searches from the top
+        app->remote.stream_auto_delay = AutoFrameDelay{};   // a new request searches from 0
         app->remote.stream_delay_last_ns = 0;
     }
     app->remote.stream_tuning_from = from;

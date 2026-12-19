@@ -102,6 +102,7 @@ struct FpsMeterWords
     const char* missed      = "MISSED";
     const char* underruns   = "UNDERRUNS";
     const char* automatic   = "AUTO";
+    const char* searching   = "SEARCHING";
 };
 
 // What the meter doesn't count itself.
@@ -115,6 +116,7 @@ struct FpsMeterFacts
     bool     audio_automatic = false;
     uint32_t frame_delay_ms  = 0;
     bool     frame_delay_automatic = false;
+    bool     frame_delay_searching = false;   // AUTO hasn't found it yet: said in AUTO's place
 };
 
 enum class FpsMeterTone

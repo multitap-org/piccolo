@@ -392,21 +392,21 @@ static void draw_sync(const SettingsUiContext* ui, const SettingsWindowState* st
     }
     settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY_AUTO, nullptr);
     retro_ui_end_disabled();
-    if (usable && is_automatic && seen)
-    {
-        retro_ui_dim_text(state->notes.frame_delay, nullptr);
-        if (state->notes.frame_delay_found)
-        {
-            if (retro_ui_id_button("search_delay", piccolo_text(ui->strings, Str::frame_delay_search_again)))
-            {
-                action->search_frame_delay = true;
-            }
-            retro_ui_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_search_again_help));
-        }
-    }
     if (seen)
     {
-        retro_ui_dim_text(state->notes.present_wait, nullptr);
+        if (usable && is_automatic)
+        {
+            retro_ui_dim_text_wrapped_at(state->notes.frame_delay, 0.0f);
+        }
+        // Always there, greyed out while AUTO has nothing to search (Andrés, 2026-12-19).
+        retro_ui_begin_disabled(!usable || !is_automatic || !state->notes.frame_delay_can_search);
+        if (retro_ui_id_button("search_delay", piccolo_text(ui->strings, Str::frame_delay_search_again)))
+        {
+            action->search_frame_delay = true;
+        }
+        retro_ui_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_search_again_help));
+        retro_ui_end_disabled();
+        retro_ui_dim_text_wrapped_at(state->notes.present_wait, 0.0f);
     }
     settings_ui_row(ui, PICCOLO_LATENCY_RUN_AHEAD, nullptr);
     if (seen)

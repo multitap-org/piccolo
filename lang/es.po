@@ -555,12 +555,16 @@ msgid "CUSTOM"
 msgstr "PERSONALIZADO"
 
 msgctxt "present_wait_screen"
-msgid "THIS GPU: WAITS UNTIL THE PREVIOUS FRAME IS ON SCREEN"
-msgstr "ESTA GPU: ESPERA A QUE EL FRAME ANTERIOR ESTÉ EN PANTALLA"
+msgid "WITH VULKAN, PICCOLO WAITS UNTIL THE PREVIOUS FRAME IS ON SCREEN"
+msgstr "CON VULKAN, PICCOLO ESPERA A QUE EL FRAME ANTERIOR ESTÉ EN PANTALLA"
 
 msgctxt "present_wait_gpu"
-msgid "THIS GPU: NO PRESENT WAIT, WAITS FOR THE GPU INSTEAD"
-msgstr "ESTA GPU: SIN ESPERA DE PRESENTACIÓN, ESPERA A LA GPU"
+msgid "WITH VULKAN ON THIS GPU, PICCOLO WAITS UNTIL THE GPU FINISHES EACH FRAME"
+msgstr "CON VULKAN EN ESTA GPU, PICCOLO ESPERA A QUE LA GPU TERMINE CADA FRAME"
+
+msgctxt "present_wait_gl"
+msgid "WITH OPENGL ES, PICCOLO WAITS UNTIL THE GPU FINISHES EACH FRAME"
+msgstr "CON OPENGL ES, PICCOLO ESPERA A QUE LA GPU TERMINE CADA FRAME"
 
 msgctxt "image_title"
 msgid "PICTURE SETTINGS"
@@ -1414,6 +1418,10 @@ msgctxt "hud_frame_delay"
 msgid "FRAME DELAY"
 msgstr "RETRASO"
 
+msgctxt "hud_searching"
+msgid "SEARCHING"
+msgstr "BUSCANDO"
+
 msgctxt "hud_caught_up"
 msgid "CAUGHT UP"
 msgstr "RECUPERADOS"
@@ -1439,8 +1447,8 @@ msgid "While a game runs, ask GameMode (Linux) for full CPU speed, so the clock 
 msgstr "Mientras corre un juego, pedir a GameMode (Linux) la CPU a toda velocidad, para que el reloj no baje y el sonido no se corte. Necesita GameMode instalado."
 
 msgctxt "frame_delay_now"
-msgid "FRAME DELAY NOW"
-msgstr "FRAME DELAY AHORA"
+msgid "THE FRAME DELAY IS NOW"
+msgstr "EL FRAME DELAY ES AHORA DE"
 
 msgctxt "frame_delay_needs_game"
 msgid "START A GAME TO SEE THE DELAY IN USE"
@@ -1451,8 +1459,8 @@ msgid "AUTO FRAME DELAY"
 msgstr "FRAME DELAY AUTOMÁTICO"
 
 msgctxt "setting_frame_delay_auto_help"
-msgid "Ignores FRAME DELAY: each game starts at the longest delay the display allows and lowers it each time a frame is missed (the first 5 seconds don't count: games stall on their own while starting). After a minute of play in a row without a miss (pausing, the menu or another window start the minute over) it locks and is kept for that game. If the game later gets more demanding (a heavier scene), the locked delay may be too long: missed frames and sound cutting out; turn AUTO off or SEARCH AGAIN."
-msgstr "Ignora FRAME DELAY: cada juego empieza en el delay más largo que permite la pantalla y lo baja cada vez que se pierde un frame (los primeros 5 segundos no cuentan: los juegos se traban solos al arrancar). Tras un minuto seguido de juego sin perder ninguno (la pausa, el menú u otra ventana reinician el minuto) queda fijo y se guarda para ese juego. Si después el juego exige más (una escena más pesada), el delay fijo puede quedar largo: se pierden frames y el sonido puede cortarse; apaga el automático o usa BUSCAR DE NUEVO."
+msgid "Ignores FRAME DELAY and finds the longest delay each game can use. It starts at 0 and goes up 1 ms every few seconds while the game runs well. Frames missed now and then don't count. When several are missed close together it goes back, and it stays a little under the longest delay that worked. This takes about a minute of play (a pause, the menu or another window start the current step over), and the delay found is kept for that game. If the game later gets more demanding (a heavier scene), that delay may be too long, and then frames are missed and the sound cuts out. In that case turn AUTO off or use SEARCH AGAIN."
+msgstr "Ignora FRAME DELAY y busca el delay más largo que puede usar cada juego. Empieza en 0 y sube 1 ms cada pocos segundos mientras el juego va bien. Los frames que se pierden de vez en cuando no cuentan. Cuando se pierden varios seguidos retrocede, y se queda un poco por debajo del delay más largo que funcionó. Esto toma cerca de un minuto de juego (la pausa, el menú u otra ventana reinician el paso actual), y el delay encontrado se guarda para ese juego. Si después el juego exige más (una escena más pesada), ese delay puede quedar largo, y entonces se pierden frames y el sonido puede cortarse. En ese caso apaga el automático o usa BUSCAR DE NUEVO."
 
 msgctxt "setting_catch_up"
 msgid "CATCH UP MISSED FRAMES"
@@ -1467,20 +1475,20 @@ msgid "ONLY WITH VSYNC TIMING (THE GAME RUNS IN EXACT)"
 msgstr "SOLO CON TIMING VSYNC (EL JUEGO CORRE EN EXACT)"
 
 msgctxt "frame_delay_locked"
-msgid "LOCKED"
-msgstr "FIJO"
+msgid "AND IT IS KEPT FOR THIS GAME"
+msgstr "Y SE GUARDA PARA ESTE JUEGO"
 
 msgctxt "frame_delay_searching"
-msgid "SEARCHING, LOCKS AFTER"
-msgstr "BUSCANDO, QUEDA FIJO EN"
+msgid "AND AUTO IS STILL SEARCHING"
+msgstr "Y EL AUTOMÁTICO SIGUE BUSCANDO"
 
 msgctxt "frame_delay_search_again"
 msgid "SEARCH AGAIN"
 msgstr "BUSCAR DE NUEVO"
 
 msgctxt "frame_delay_search_again_help"
-msgid "Forget the delay found for this game and search again from the top (e.g. after changing hardware or settings)."
-msgstr "Olvidar el delay encontrado para este juego y buscar de nuevo desde arriba (por ejemplo, tras cambiar de hardware o de settings)."
+msgid "Forget the delay found for this game and search again from 0 (for example after changing hardware or settings)."
+msgstr "Olvidar el delay encontrado para este juego y buscar de nuevo desde 0 (por ejemplo, tras cambiar de hardware o de settings)."
 
 msgctxt "tab_core_options"
 msgid "CORE SETTINGS"

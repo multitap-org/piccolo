@@ -273,9 +273,12 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
                       app->window.target_height);
     }
     notes.window_size = window_size;
-    notes.present_wait = piccolo_text(&app->strings, app_shell_waits_for_screen(&app->shell)
-                                                         ? Str::present_wait_screen
-                                                         : Str::present_wait_gpu);
+    Str present_wait = Str::present_wait_gl;
+    if (app->shell.api == GpuApi::vulkan)
+    {
+        present_wait = app_shell_waits_for_screen(&app->shell) ? Str::present_wait_screen : Str::present_wait_gpu;
+    }
+    notes.present_wait = piccolo_text(&app->strings, present_wait);
     notes.audio_devices = app->audio_device_pointers.data();
     notes.audio_device_count = static_cast<uint32_t>(app->audio_device_pointers.size());
     settings_audio_latency_note(app, view->settings_text.audio_latency, sizeof(view->settings_text.audio_latency));
@@ -315,25 +318,18 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         std::snprintf(frame_delay_text, frame_delay_max, "%s",
                       piccolo_text(&app->strings, Str::frame_delay_needs_game));
     }
-    else if (auto_delay->locked)
+    else
     {
         // While paused (this window pauses the game) the delay isn't applied:
         // what's shown is what resuming uses.
-        std::snprintf(frame_delay_text, frame_delay_max, "%s: %u MS - %s",
-                      piccolo_text(&app->strings, Str::frame_delay_now), auto_delay->delay_ms,
-                      piccolo_text(&app->strings, Str::frame_delay_locked));
-    }
-    else
-    {
-        std::snprintf(frame_delay_text, frame_delay_max, "%s: %u MS - %s %.0f S",
-                      piccolo_text(&app->strings, Str::frame_delay_now), auto_delay->delay_ms,
-                      piccolo_text(&app->strings, Str::frame_delay_searching),
-                      auto_frame_delay_seconds_to_lock(auto_delay));
+        std::snprintf(frame_delay_text, frame_delay_max, "%s %u MS, %s", piccolo_text(&app->strings, Str::frame_delay_now),
+                      auto_delay->delay_ms,
+                      piccolo_text(&app->strings, auto_delay->locked ? Str::frame_delay_locked : Str::frame_delay_searching));
     }
     notes.frame_delay = frame_delay_text;
     settings_run_ahead_note(app, view->settings_text.run_ahead, sizeof(view->settings_text.run_ahead));
     notes.run_ahead = view->settings_text.run_ahead;
-    notes.frame_delay_found = game_running(app) && auto_delay->locked;
+    notes.frame_delay_can_search = game_running(app) && app->session.timing.effective == TimingMode::vsync;
     // The NETWORK tab reads the NetAccess: the network thread waits
     // meanwhile. The paired devices are copied (it's drawn without the lock).
     bool network_locked = app->net.running;

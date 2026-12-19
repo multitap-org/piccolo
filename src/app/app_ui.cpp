@@ -668,6 +668,7 @@ static void statistics_preview(bool late, FpsMeter* meter, FpsMeterFacts* facts)
     facts->audio_automatic = true;
     facts->frame_delay_ms = late ? 0 : 4;
     facts->frame_delay_automatic = true;
+    facts->frame_delay_searching = late;
 }
 
 bool app_statistics_preview(const App* app)
@@ -686,6 +687,7 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     words.last_second = piccolo_text(&app->strings, Str::hud_last_second);
     words.audio = piccolo_text(&app->strings, Str::hud_audio);
     words.frame_delay = piccolo_text(&app->strings, Str::hud_frame_delay);
+    words.searching = piccolo_text(&app->strings, Str::hud_searching);
     words.caught_up = piccolo_text(&app->strings, Str::hud_caught_up);
     words.missed = piccolo_text(&app->strings, Str::hud_missed);
     words.underruns = piccolo_text(&app->strings, Str::hud_underruns);
@@ -707,6 +709,10 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     facts.audio_automatic = session->audio.rate.automatic;
     facts.frame_delay_ms = app->picture.frame_delay_ms;
     facts.frame_delay_automatic = settings_get_bool(&app->settings, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
+    const AutoFrameDelay* auto_delay = &app->picture.auto_delay;
+    facts.frame_delay_searching = auto_delay->started && !auto_delay->locked && !stream_delay_overrides(app) &&
+                                  settings_get_bool(&app->settings, PICCOLO_LATENCY_WAIT_FOR_PRESENT) &&
+                                  app->session.timing.effective == TimingMode::vsync;
     FpsMeterLevel level = FpsMeterLevel::detailed;
     if (statistics == PICCOLO_STATISTICS_FPS)
     {

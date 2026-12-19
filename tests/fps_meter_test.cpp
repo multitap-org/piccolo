@@ -87,6 +87,15 @@ static void test_levels()
     fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
     check(std::strcmp(room, line_of(&card, "AUDIO")->room) == 0 && std::strlen(room) == std::strlen(line_of(&card, "AUDIO")->text),
           "AUDIO keeps the same room under and over 100 ms");
+    facts.frame_delay_automatic = true;
+    facts.frame_delay_searching = true;
+    fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
+    check(says(&card, "FRAME DELAY", "4 MS \xC2\xB7 SEARCHING"), "AUTO looking for the delay");
+    std::snprintf(room, sizeof(room), "%s", line_of(&card, "FRAME DELAY")->room);
+    facts.frame_delay_searching = false;
+    fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
+    check(says(&card, "FRAME DELAY", "4 MS \xC2\xB7 AUTO") && std::strcmp(room, line_of(&card, "FRAME DELAY")->room) == 0,
+          "AUTO once found, in the same room");
     bool flat = true;
     for (uint32_t i = 0; i < card.columns; i++)
     {

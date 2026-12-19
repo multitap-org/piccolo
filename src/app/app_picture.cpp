@@ -306,7 +306,7 @@ bool stream_delay_overrides(const App* app)
 
 // The frame delay a streaming device asked for (stream_tuning): OFF, N ms or
 // AUTO with its own search. Only in memory: nothing is saved, and the game's
-// local AUTO isn't fed (its minute starts over, as for a pause).
+// local AUTO isn't fed (its step starts over, as for a pause).
 static void stream_frame_delay(App* app)
 {
     auto_frame_delay_interrupt(&app->picture.auto_delay);
@@ -333,7 +333,7 @@ static void stream_frame_delay(App* app)
             app->remote.stream_delay_last_ns > 0 ? static_cast<double>(now - app->remote.stream_delay_last_ns) / 1e9 : 0.0;
         app->remote.stream_delay_last_ns = now;
         use = auto_frame_delay_update(&app->remote.stream_auto_delay, app->session.timing.missed, elapsed,
-                                      auto_frame_delay_start_ms(app->session.timing.display_hz));
+                                      auto_frame_delay_max_ms(app->session.timing.display_hz));
     }
     app->picture.frame_delay_ms = use;
     if (use > 0)
@@ -349,8 +349,8 @@ static void stream_frame_delay(App* app)
 // only adds latency (the setting is greyed out then).
 // FRAME DELAY, or with AUTO FRAME DELAY the delay it is finding or found for
 // this game (frame_delay.h). AUTO watches this loop's missed refresh
-// (frame_timing) and needs a minute of uninterrupted play to lock: the menu,
-// a pause, fast forward or another window having focus start that minute over.
+// (frame_timing) while nothing else is going on: the menu, a pause, fast
+// forward or another window having focus start its step over.
 void frame_delay(App* app)
 {
     if (stream_delay_overrides(app))
@@ -364,7 +364,7 @@ void frame_delay(App* app)
     app->picture.frame_delay_ms = 0;
     // Not while fast-forwarding: the delay would eat the time fast forward runs
     // extra frames in, and those loops say nothing about this game's pacing
-    // (AUTO's minute starts over, like a pause; the delay comes back after).
+    // (AUTO's step starts over, like a pause; the delay comes back after).
     bool applies = waits && game_running(app) && !app->session.paused &&
                    !core_session_fast_forwarding(&app->session) &&
                    app->session.timing.effective == TimingMode::vsync && (automatic || manual_ms > 0);
@@ -399,10 +399,10 @@ void frame_delay(App* app)
         uint32_t before = app->picture.auto_delay.delay_ms;
         bool was_locked = app->picture.auto_delay.locked;
         use = auto_frame_delay_update(&app->picture.auto_delay, app->session.timing.missed, elapsed,
-                                      auto_frame_delay_start_ms(app->session.timing.display_hz));
+                                      auto_frame_delay_max_ms(app->session.timing.display_hz));
         if (!started)
         {
-            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: starting at %u ms (automatic)", use);
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: searching from %u ms (automatic)", use);
         }
         else if (use != before)
         {

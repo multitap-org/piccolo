@@ -68,7 +68,7 @@ struct SettingsWindowNotes
     const char*        present_wait = "";  // how WAIT FOR PRESENT works on this GPU, for the Sync tab
     const char*        frame_delay = "";   // the frame delay in use (AUTO), for the Sync tab
     const char*        run_ahead = "";     // what the running core does with RUN-AHEAD, for the Sync tab
-    bool               frame_delay_found = false;   // this game has a locked AUTO delay (SEARCH AGAIN shown)
+    bool               frame_delay_can_search = false;   // a game runs where AUTO can search (SEARCH AGAIN not greyed out)
     const char* const* audio_devices = nullptr;   // playback devices connected now, for the Sound tab
     uint32_t           audio_device_count = 0;
     const char*        audio_latency = "";  // the latency in use, for the Sound tab

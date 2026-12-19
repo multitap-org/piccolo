@@ -188,7 +188,12 @@ void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFa
                   facts->audio_automatic ? " " : "");
     line = add_line(card, words->frame_delay, FpsMeterTone::normal);
     std::snprintf(line->text, sizeof(line->text), "%u MS%s%s", static_cast<unsigned>(facts->frame_delay_ms),
-                  facts->frame_delay_automatic ? " \xC2\xB7 " : "", facts->frame_delay_automatic ? words->automatic : "");
+                  facts->frame_delay_automatic ? " \xC2\xB7 " : "",
+                  facts->frame_delay_automatic ? (facts->frame_delay_searching ? words->searching : words->automatic) : "");
+    if (facts->frame_delay_automatic)
+    {
+        std::snprintf(line->room, sizeof(line->room), "00 MS \xC2\xB7 %s", words->searching);   // as wide once found
+    }
     // Only what happened in the last second.
     add_count(card, words->caught_up, meter->caught_up, FpsMeterTone::warning);
     add_count(card, words->missed, meter->missed, FpsMeterTone::bad);
