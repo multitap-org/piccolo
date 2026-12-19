@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #include <SDL3/SDL.h>
 
@@ -286,14 +287,29 @@ void prepare_game_picture(App* app, UiView* view)
 
 // --- Frame delay ------------------------------------------------------------
 
-// SEARCH AGAIN: forget this game's delay and start the search over.
-void search_frame_delay_again(App* app)
+static void forget_saved_delay(App* app)
 {
     if (app->game.core_name[0] != '\0' &&
         settings_file_remove(&app->files.frame_delay_saved, frame_delay_section(app).c_str(), "delay_ms"))
     {
         save_frame_delay_file(app);
     }
+}
+
+// What draws the picture now: the renderer and the shader preset. A delay found with another says little
+// about this one (Andrés, 2026-12-19). What else changes the load (the window's size, a heavier scene) AUTO
+// notices by itself when frames go missing.
+static void delay_drawn_with(const App* app, char* text, size_t size)
+{
+    const char* preset = settings_get_text(&app->settings, PICCOLO_VIDEO_SHADER_PRESET);
+    std::snprintf(text, size, "%s, %s", app->shell.api == GpuApi::vulkan ? "vulkan" : "gl",
+                  preset[0] != '\0' ? preset : "no shader");
+}
+
+// SEARCH AGAIN: forget this game's delay and start the search over.
+void search_frame_delay_again(App* app)
+{
+    forget_saved_delay(app);
     auto_frame_delay_reset(&app->picture.auto_delay);
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: searching again (automatic)");
 }
@@ -384,11 +400,24 @@ void frame_delay(App* app)
         uint64_t now = SDL_GetTicksNS();
         double elapsed = app->picture.delay_last_ns > 0 ? static_cast<double>(now - app->picture.delay_last_ns) / 1e9 : 0.0;
         app->picture.delay_last_ns = now;
+        char drawn_with[sizeof(app->picture.delay_found_with)] = {};
+        delay_drawn_with(app, drawn_with, sizeof(drawn_with));
+        if (app->picture.auto_delay.started && std::strcmp(drawn_with, app->picture.delay_found_with) != 0)
+        {
+            search_frame_delay_again(app);
+        }
+        if (!app->picture.auto_delay.started)
+        {
+            std::snprintf(app->picture.delay_found_with, sizeof(app->picture.delay_found_with), "%s", drawn_with);
+        }
         if (!app->picture.auto_delay.started && app->game.core_name[0] != '\0')
         {
-            // Found before for this game: locked at it from the start.
-            const char* saved = settings_file_get(&app->files.frame_delay_saved, frame_delay_section(app).c_str(), "delay_ms");
-            long ms = saved != nullptr ? std::strtol(saved, nullptr, 10) : -1;
+            // Found before for this game, drawn the same way: locked at it from the start.
+            std::string section = frame_delay_section(app);
+            const char* saved = settings_file_get(&app->files.frame_delay_saved, section.c_str(), "delay_ms");
+            const char* with = settings_file_get(&app->files.frame_delay_saved, section.c_str(), "found_with");
+            bool same = with != nullptr && std::strcmp(with, drawn_with) == 0;
+            long ms = saved != nullptr && same ? std::strtol(saved, nullptr, 10) : -1;
             if (ms >= 0 && ms <= 1000)
             {
                 auto_frame_delay_restore(&app->picture.auto_delay, static_cast<uint32_t>(ms));
@@ -408,6 +437,11 @@ void frame_delay(App* app)
         {
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: %u -> %u ms (automatic)", before, use);
         }
+        if (was_locked && !app->picture.auto_delay.locked)
+        {
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: frames keep going missing, searching again (automatic)");
+            forget_saved_delay(app);
+        }
         if (app->picture.auto_delay.locked && !was_locked)
         {
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: locked at %u ms", use);
@@ -415,7 +449,9 @@ void frame_delay(App* app)
             {
                 char number[16] = {};
                 std::snprintf(number, sizeof(number), "%u", use);
-                settings_file_set(&app->files.frame_delay_saved, frame_delay_section(app).c_str(), "delay_ms", number);
+                std::string section = frame_delay_section(app);
+                settings_file_set(&app->files.frame_delay_saved, section.c_str(), "delay_ms", number);
+                settings_file_set(&app->files.frame_delay_saved, section.c_str(), "found_with", drawn_with);
                 save_frame_delay_file(app);
             }
         }

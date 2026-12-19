@@ -34,6 +34,7 @@ struct AppPicture
     bool               fps_from_env = false;     // PICCOLO_SHOW_FPS=1 (the page's DEV channel)
     // AUTO FRAME DELAY (frame_delay.h): the delay it found, for this game.
     AutoFrameDelay auto_delay = {};
+    char           delay_found_with[512] = {};   // what drew the picture then (delay_drawn_with)
     uint64_t       delay_last_ns = 0;      // last loop it was fed (0 = not applying)
     uint32_t       frame_delay_ms = 0;     // the delay used last loop
     // The menu snow (retroui's snow_view), an easter egg with no setting
