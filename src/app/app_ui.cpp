@@ -682,6 +682,7 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     words.core = piccolo_text(&app->strings, Str::hud_core);
     words.screen = piccolo_text(&app->strings, Str::hud_screen);
     words.work = piccolo_text(&app->strings, Str::hud_work);
+    words.renderer = piccolo_text(&app->strings, Str::hud_renderer);
     words.last_second = piccolo_text(&app->strings, Str::hud_last_second);
     words.audio = piccolo_text(&app->strings, Str::hud_audio);
     words.frame_delay = piccolo_text(&app->strings, Str::hud_frame_delay);
@@ -690,6 +691,7 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     words.underruns = piccolo_text(&app->strings, Str::hud_underruns);
     words.automatic = piccolo_text(&app->strings, Str::value_latency_auto);
     FpsMeterFacts facts = {};
+    facts.renderer = app->shell.api == GpuApi::vulkan ? "VULKAN" : (PICCOLO_BROWSER ? "WEBGL" : "OPENGL ES");   // (names: not translated)
     if (preview)
     {
         FpsMeter meter;

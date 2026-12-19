@@ -165,6 +165,11 @@ void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFa
     bool long_work = facts->period_ms > 0.0 && meter->work_ms > LONG_WORK * facts->period_ms;
     line = add_line(card, words->work, long_work ? FpsMeterTone::warning : FpsMeterTone::normal);
     std::snprintf(line->text, sizeof(line->text), "%.1f MS", meter->work_ms);
+    if (facts->renderer != nullptr)
+    {
+        line = add_line(card, words->renderer, FpsMeterTone::normal);
+        std::snprintf(line->text, sizeof(line->text), "%s", facts->renderer);
+    }
     if (level != FpsMeterLevel::timing)
     {
         return;

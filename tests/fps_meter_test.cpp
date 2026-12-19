@@ -107,6 +107,10 @@ static void test_trouble()
     fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
     check(card.trouble && says(&card, "CAUGHT UP", "2") && says(&card, "MISSED", "2"), "the last second's, not the totals");
     check(line_of(&card, "UNDERRUNS") == nullptr, "and only what happened");
+    check(line_of(&card, "RENDERER") == nullptr && card.graph_after == 3, "no renderer known: no line");
+    facts.renderer = "VULKAN";
+    fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
+    check(says(&card, "RENDERER", "VULKAN") && card.graph_after == 4, "the renderer, over the graph");
     uint32_t red = 0;
     for (uint32_t i = 0; i < card.columns; i++)
     {

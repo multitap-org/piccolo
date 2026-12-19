@@ -12,6 +12,7 @@
 //             WORK 9.4 MS       the loop's own work per loop, on average
 //                               (input, core, drawing; not the time spent
 //                               waiting for the display)
+//             RENDERER VULKAN   what draws
 //   TIMING    a graph of the last second's frame times, AUDIO (queued sound
 //             and its target), FRAME DELAY, and what went wrong in the last
 //             second, only when it did: CAUGHT UP, MISSED, UNDERRUNS
@@ -93,6 +94,7 @@ struct FpsMeterWords
     const char* core        = "CORE";
     const char* screen      = "SCREEN";
     const char* work        = "WORK";
+    const char* renderer    = "RENDERER";
     const char* last_second = "THE LAST SECOND";
     const char* audio       = "AUDIO";
     const char* frame_delay = "FRAME DELAY";
@@ -106,6 +108,7 @@ struct FpsMeterWords
 struct FpsMeterFacts
 {
     double   target_fps      = 0.0;     // the core's own rate
+    const char* renderer     = nullptr; // what draws: "VULKAN", "OPENGL ES"...; null: no line
     double   period_ms       = 0.0;     // one refresh of the screen; 0: unknown
     uint32_t audio_queued_ms = 0;
     uint32_t audio_target_ms = 0;
@@ -121,7 +124,7 @@ enum class FpsMeterTone
     bad,
 };
 
-constexpr uint32_t FPS_METER_LINES = 8;
+constexpr uint32_t FPS_METER_LINES = 9;
 constexpr uint32_t FPS_METER_COLUMNS = 60;   // the graph's
 
 struct FpsMeterLine
