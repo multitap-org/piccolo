@@ -80,6 +80,13 @@ static void test_levels()
     check(card.graph_after == 3 && card.columns == FPS_METER_COLUMNS && says(&card, "AUDIO", "62 MS \xC2\xB7 AUTO 64") &&
               says(&card, "FRAME DELAY", "4 MS"), "TIMING adds the graph, the sound and the delay");
     check(card.line_count == 5 && !card.trouble, "nothing went wrong: no more lines");
+    char room[32] = {};
+    std::snprintf(room, sizeof(room), "%s", line_of(&card, "AUDIO")->room);
+    facts.audio_queued_ms = 169;
+    facts.audio_target_ms = 200;
+    fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
+    check(std::strcmp(room, line_of(&card, "AUDIO")->room) == 0 && std::strlen(room) == std::strlen(line_of(&card, "AUDIO")->text),
+          "AUDIO keeps the same room under and over 100 ms");
     bool flat = true;
     for (uint32_t i = 0; i < card.columns; i++)
     {

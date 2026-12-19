@@ -104,6 +104,7 @@ static FpsMeterLine* add_line(FpsMeterCard* card, const char* label, FpsMeterTon
     FpsMeterLine* line = &card->lines[card->line_count < FPS_METER_LINES ? card->line_count++ : FPS_METER_LINES - 1];
     line->label = label;
     line->text[0] = '\0';
+    line->room[0] = '\0';
     line->tone = tone;
     card->trouble = card->trouble || tone != FpsMeterTone::normal;
     return line;
@@ -176,6 +177,10 @@ void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFa
     std::snprintf(line->text, sizeof(line->text), "%u MS \xC2\xB7 %s%s%u", static_cast<unsigned>(facts->audio_queued_ms),
                   facts->audio_automatic ? words->automatic : "", facts->audio_automatic ? " " : "",
                   static_cast<unsigned>(facts->audio_target_ms));
+    // The queue goes over and under 100 ms all the time: the card grew and
+    // shrank with it (Andrés, 2026-12-19).
+    std::snprintf(line->room, sizeof(line->room), "000 MS \xC2\xB7 %s%s000", facts->audio_automatic ? words->automatic : "",
+                  facts->audio_automatic ? " " : "");
     line = add_line(card, words->frame_delay, FpsMeterTone::normal);
     std::snprintf(line->text, sizeof(line->text), "%u MS%s%s", static_cast<unsigned>(facts->frame_delay_ms),
                   facts->frame_delay_automatic ? " \xC2\xB7 " : "", facts->frame_delay_automatic ? words->automatic : "");
@@ -245,6 +250,7 @@ void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont
     {
         labels = wider(labels, card->lines[i].label);
         values = wider(values, card->lines[i].text);
+        values = wider(values, card->lines[i].room);
     }
     float width = std::fmax(wider(wider(0.0f, "00.0 FPS"), card->title), card->line_count > 0 ? labels + LABEL_GAP * block + values : 0.0f);
     if (card->columns > 0)

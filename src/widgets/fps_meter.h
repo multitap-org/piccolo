@@ -128,6 +128,7 @@ struct FpsMeterLine
 {
     const char*  label = "";
     char         text[32] = {};
+    char         room[32] = {};   // the widest text to keep room for, so the card doesn't change size; empty: none
     FpsMeterTone tone = FpsMeterTone::normal;
 };
 
