@@ -17,6 +17,8 @@
 #include <SDL3/SDL_time.h>
 
 #include "imgui.h"      // the display's size, for the phone previews' scale
+#include "menu_button.h"
+#include "stats_hud.h"
 #include "touch_ui.h"
 
 // The fake devices (the pixel font draws them in capitals) and code.
@@ -1157,9 +1159,9 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
                          const char* version, const RetroUiMenu* menus, int32_t menu_count, bool phone_ui,
                          bool phone_upright, const OnscreenPadState* pad)
 {
-    if (previews->shown == DebugPreview::pad_menu)
+    if (previews->shown == DebugPreview::menu_button)
     {
-        view->pad_menu = *pad;
+        view->pad_look = pad->look;
     }
     if (previews->shown == DebugPreview::loading)
     {
@@ -1448,9 +1450,20 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
         loading_screen_draw(&view->loading, pixel_font);
         actions->loading_tapped = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     }
-    else if (view->shown == DebugPreview::pad_menu)
+    else if (view->shown == DebugPreview::menu_button)
     {
-        actions->pad_menu = onscreen_pad_menu_preview(&view->pad_menu, pixel_font);
+        // At its corner (no pad here to step around); a tap on it ends it.
+        ImGuiIO& io = ImGui::GetIO();
+        float block = static_cast<float>(touch_ui_scale_for(io.DisplaySize.x, io.DisplaySize.y));
+        MenuButton menu_button = {};
+        menu_button.shown = true;
+        menu_button.size = STATS_HUD_SQUARE * block;
+        menu_button.x = io.DisplaySize.x - STATS_HUD_SQUARE_MARGIN * block - menu_button.size;
+        menu_button.y = STATS_HUD_SQUARE_MARGIN * block;
+        bool on_it = menu_button_has(&menu_button, io.MousePos.x, io.MousePos.y);
+        menu_button.held = on_it && ImGui::IsMouseDown(ImGuiMouseButton_Left);
+        actions->menu_button = on_it && ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+        menu_button_draw(&menu_button, &view->pad_look, pixel_font);
     }
     else if (view->shown == DebugPreview::link_cable)
     {
@@ -1564,8 +1577,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     {
         previews->shown = DebugPreview::phone_menu;
     }
-    // The burger menu: a tap outside ends it; a pick is ignored.
-    closed = closed || (previews->shown == DebugPreview::pad_menu && actions->pad_menu == OnscreenPadMenuPress::close);
+    closed = closed || (previews->shown == DebugPreview::menu_button && actions->menu_button);
     closed = closed || (previews->shown == DebugPreview::rotate && actions->rotate);
     closed = closed || (previews->shown == DebugPreview::loading && actions->loading_tapped);
     // DEVICES: DONE ends it; a move is ignored (the pick still shows).

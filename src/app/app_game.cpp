@@ -422,7 +422,7 @@ void open_game_dvr(App* app)
     app_open_widget(app, UiLayer::dvr);
 }
 
-// The burger menu's CONTROLLERS: the ports widget, as the DEVICES hotkey
+// The page pad's DEVICES: the ports widget, as the DEVICES hotkey
 // opens it (Andrés, 2026-11-27: the widget, not INPUT). Only with a game and
 // ports to show.
 void open_controllers(App* app)

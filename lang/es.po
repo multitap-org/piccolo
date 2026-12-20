@@ -4849,10 +4849,6 @@ msgctxt "touch_pad_style_missing"
 msgid "(GONE)"
 msgstr "(NO ESTÁ)"
 
-msgctxt "touch_pad_controllers"
-msgid "DEVICES"
-msgstr "DISPOSITIVOS"
-
 msgctxt "setting_ui_background_transparency"
 msgid "BACKGROUND TRANSPARENCY"
 msgstr "TRANSPARENCIA DEL FONDO"
@@ -6340,6 +6336,10 @@ msgstr "LA RANURA RÁPIDA ESTÁ VACÍA: NADA QUE CARGAR."
 msgctxt "quick_menu_states_help"
 msgid "NINE SLOTS: SAVE, LOAD AND UNDO."
 msgstr "NUEVE RANURAS: GUARDAR, CARGAR Y DESHACER."
+
+msgctxt "quick_menu_main_menu_help"
+msgid "LOAD ANOTHER GAME, OR OPEN THE SETTINGS."
+msgstr "CARGA OTRO JUEGO O ABRE LOS AJUSTES."
 
 msgctxt "quick_menu_dvr_help"
 msgid "GO BACK IN TIME AND PLAY FROM THERE."

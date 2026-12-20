@@ -157,7 +157,7 @@ struct DebugPreviewView
     ImageWindowState image = {};      // (app_ui.cpp: the real settings, read)
     ParamsWindowState params = {};    // (its game's room: app_ui.cpp)
     FileManagerWindowState file_manager = {};
-    OnscreenPadState pad_menu = {};   // the burger menu: its labels and the pad's look
+    PadLook          pad_look = {};   // the floating ☰'s opacities: the touch gamepad's
     HudChip          rotate = {};     // ROTATE during play: the chip, shown until tapped (no game behind it)
     uint64_t         rotate_now_ms = 0;
     CoresWindowState cores = {};
@@ -188,7 +188,7 @@ struct DebugPreviewActions
     ImageWindowAction image = {};     // ignored
     ParamsWindowAction params = {};   // ignored
     FileManagerWindowAction file_manager = {};
-    OnscreenPadMenuPress pad_menu = OnscreenPadMenuPress::none;   // a pick is ignored; a tap outside ends it
+    bool              menu_button = false;   // the floating ☰ tapped: it ends
     bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)
     CoresWindowAction cores = {};
     bool              loading_tapped = false;   // a tap or click on PREPARING FILES: it ends
@@ -215,7 +215,7 @@ void debug_preview_update(DebugPreviews* previews, bool pair_open, bool about_op
 // phone's ☰ (the real items; only the games and the paused game are fake).
 // `phone_ui`: the phone UI (DEVICES' touch help), `phone_upright`: held upright
 // (DEVICES' rows). `pad`: the touch gamepad's state (onscreen_pad_state), for
-// the burger menu's look.
+// the floating ☰'s look.
 void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, const Localization* strings,
                          const char* version, const RetroUiMenu* menus, int32_t menu_count, bool phone_ui,
                          bool phone_upright, const OnscreenPadState* pad);

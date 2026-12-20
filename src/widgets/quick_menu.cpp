@@ -356,6 +356,15 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         action->press = QuickMenuPress::dvr;
     }
     y += step;
+    // The way to LOAD GAME and SETTINGS with only a touch screen.
+    SidePanelItem main_menu;
+    main_menu.label = piccolo_text(strings, Str::map_role_menu);
+    main_menu.help = piccolo_text(strings, Str::quick_menu_main_menu_help);
+    if (quick_item(ui, menu, frame, "##main_menu", x, y, width, &main_menu))
+    {
+        action->press = QuickMenuPress::main_menu;
+    }
+    y += step;
     return y;
 }
 

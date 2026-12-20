@@ -1351,6 +1351,10 @@ void app_update_input(App* app)
         float block = static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);
         app->input_state.hud_finger = hud_view_finger_hold(&app->picture.hud, &app->picture.hud_area,
                                                            &app->input_state.onscreen_pad.fingers, block);
+        if (menu_button_update(&app->input_state.menu_button, &app->input_state.onscreen_pad))
+        {
+            app_open_quick_menu(app);
+        }
         statistics_fingers_update(app);
     }
     uint32_t remap_finger = app->input_state.hud_finger - HUD_PRESS_REMAP;

@@ -295,6 +295,11 @@ static void draw_game(QuickMenu* menu, const QuickMenuState* state, QuickMenuAct
     {
         action->press = QuickMenuPress::dvr;
     }
+    grid_place(index++);
+    if (button(piccolo_text(strings, Str::map_role_menu), piccolo_text(strings, Str::quick_menu_main_menu_help), true, cell))
+    {
+        action->press = QuickMenuPress::main_menu;
+    }
     retro_ui_end_group();
 
     if (quick)

@@ -103,6 +103,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
                                                  : 4.0f / 3.0f;
         onscreen_pad_place(&app->input_state.onscreen_pad, &app->input_state.touch_device, app->ui_derived.overlay_active, aspect,
                            view->screen_width, view->screen_height);
+        menu_button_place(&app->input_state.menu_button, &app->input_state.onscreen_pad,
+                          app->ui_derived.overlay_active && !PICCOLO_BROWSER, view->screen_width, view->screen_height);
     }
     prepare_game_picture(app, view);   // background, behind everything
     continue_card_update(app, view);
@@ -114,9 +116,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     web_pad_set_vibrate(settings_get_bool(&app->settings, PICCOLO_TOUCH_PAD_VIBRATE));
     // The touch gamepad over the game, a GAME-mode device (it takes touches
     // only in GAME), or its EDIT LAYOUT (MAIN MENU's top window, drawn by
-    // the overlay); its burger menu opens the MAIN MENU, the QUICK MENU, the
-    // GAME DVR, DEVICES and EDIT LAYOUT (as the web page's pad: without a
-    // keyboard they're the way to the menus).
+    // the overlay). The floating ☰ opens the QUICK MENU, with or without it.
     // STYLE (per core / game): made again only when it changes. AUTO ("",
     // the default) is the game's controller (auto_layout: NES / Game Boy,
     // SUPER NINTENDO in their MINIMAL arrangement), else the RetroPad.
@@ -265,7 +265,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
 
 // The phone's HOME and ☰ (mobile_home.h). HOME while no game runs; ☰ over
 // it when opened, or over a paused game whenever MAIN MENU has nothing open
-// (the pad's burger menu's MAIN MENU: Andrés, 2026-11-25, the way back to the game must show).
+// (the QUICK MENU's MAIN MENU: Andrés, 2026-11-25, the way back to the game must show).
 // The remapper widget: the controller and the core's device on the port
 // (their names and drawings), who drives the menus, SCOPE and CORE DEVICE,
 // REMAP ALL's answers, and CONTROLS' state for EDIT MAPPING and the creators.
@@ -743,6 +743,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
 {
     view->game_alone = rewind_measuring(app);
     onscreen_pad_state(&view->pad, &app->settings, &app->strings);
+    view->menu_button = app->input_state.menu_button;
     // ROTATE during play: gone once the time is up, the window matches the
     // device or play stops.
     {
@@ -752,13 +753,6 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         view->rotate = app->input_state.rotate_widget.chip;   // a tap hides the copy; actions->rotate the real one
         view->rotate_now_ms = now_ms;
     }
-    // Where the picture is (prepare_game_picture, a moment ago): the pad's
-    // burger menu opens over it.
-    view->pad.picture.shown = app->input.view_width > 0.0f;
-    view->pad.picture.x = app->input.view_x;
-    view->pad.picture.y = app->input.view_y;
-    view->pad.picture.width = app->input.view_width;
-    view->pad.picture.height = app->input.view_height;
     // (EDIT LAYOUT has the whole screen: no menu bar meanwhile.)
     bool main_menu = ui_menu_shown(&app->ui) && !app->input_state.onscreen_pad.editor.active;
     // The phone has HOME and ☰ instead of the bar.
@@ -1030,11 +1024,6 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     {
         save_settings(app);   // EDIT LAYOUT's FILL / BORDER / LABELS / BACKGROUND
     }
-    if (actions->pad.edit_layout)
-    {
-        onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);   // the burger menu's EDIT LAYOUT
-        app->input_state.pad_edit_from_input = false;
-    }
     app->picture.fps_places = actions->fps_places;
     continue_card_press(app, actions->continue_pressed);
     if (actions->continue_tile >= 0)
@@ -1042,28 +1031,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         continue_card_choose(app, static_cast<uint32_t>(actions->continue_tile));
     }
     continue_panel_page(&app->continue_panel, actions->continue_page);
-    // The burger menu's other picks (the pad shows in GAME mode, with a
-    // game, or in EDIT LAYOUT: there they have no use).
     if (actions->rotate && game_has_keyboard(app))
     {
         rotate_widget_hide(&app->input_state.rotate_widget);
         app_window_rotate(app->shell.window);   // the phone's ROTATE, as HOME's
-    }
-    if (actions->pad.main_menu && game_has_keyboard(app))
-    {
-        app_enter_main_menu(app);
-    }
-    if (actions->pad.quick_menu && game_has_keyboard(app))
-    {
-        app_open_quick_menu(app);
-    }
-    if (actions->pad.game_dvr && game_has_keyboard(app))
-    {
-        open_game_dvr(app);
-    }
-    if (actions->pad.controllers && game_has_keyboard(app))
-    {
-        open_controllers(app);
     }
 
     if (view->menu_shown)
@@ -1258,6 +1229,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     case QuickMenuPress::invite:
         guest_prepare(app);   // INVITE opened (the panel's page, the window's tab)
+        break;
+    case QuickMenuPress::main_menu:
+        app_close(app, UiLayer::quick_menu);
+        app_enter_main_menu(app);
         break;
     case QuickMenuPress::dvr:
         open_game_dvr(app);

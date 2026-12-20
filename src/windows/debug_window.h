@@ -95,7 +95,7 @@ enum class DebugPreview
     image_settings,            // IMAGE SETTINGS, no game
     image_settings_off,        // ... with COLOR and GEOMETRY off
     shader_params,             // PARAMETERS, crt-easymode's
-    pad_menu,                  // the touch gamepad's burger menu (onscreen_pad.h), over the screen
+    menu_button,               // the floating ☰ over the game (menu_button.h), over the screen
     rotate,                    // ROTATE during play (rotate_widget.h): the chip after the phone was turned
     loading,                   // PREPARING FILES (loading_screen.h): the first start after an install or update
     cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED

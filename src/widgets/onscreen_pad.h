@@ -18,10 +18,8 @@
 //     opacities are the theme's own (ui_pad_*) until the user sets theirs
 //     (EDIT LAYOUT's sliders, or SETTINGS > INPUT > ON-SCREEN GAMEPAD:
 //     touch_pad_look_set), then those win for every theme.
-//   - The middle row is SELECT, a menu button (the burger, U+2630) and START.
-//     Pressing the burger opens a pop-up over the picture: MAIN MENU, QUICK
-//     MENU, GAME DVR, DEVICES and EDIT LAYOUT, in the pad_center colors
-//     at the same opacities; a tap outside (or the burger again) closes it.
+//   - The middle row is SELECT and START. The menus open with the floating ☰
+//     (menu_button.h), which isn't a part of the pad (Andrés, 2026-12-18).
 //   - SHOW: AUTO (a touch screen: shown until a real gamepad plays, a tap
 //     brings it back), ON, OFF.
 //   - STYLE: AUTO (the default) looks like the game's controller, by its file
@@ -29,9 +27,8 @@
 //     GAME BOY pad, a Super Nintendo game the SUPER NINTENDO one, each in its
 //     MINIMAL arrangement (only its buttons, bigger: retroui PadMinimal), any
 //     other game the RetroPad (FULL). RETROPAD or a layout by name otherwise.
-//   - EDIT LAYOUT (SETTINGS > INPUT > OVERLAY, or the pad's burger
-//     menu): piccoletto's editor; saved in <settings>/touch_layouts.cfg, its
-//     sliders in the settings.
+//   - EDIT LAYOUT (SETTINGS > INPUT > OVERLAY): piccoletto's editor; saved in
+//     <settings>/touch_layouts.cfg, its sliders in the settings.
 //
 // Fingers come from SDL's finger events (touch_fingers); with the mouse on
 // a desktop (left button held), so it can be tried there too.
@@ -40,9 +37,8 @@
 // onscreen_pad_draw draws it and records what was pressed, and
 // onscreen_pad_apply acts on it (no GUI): EDIT LAYOUT's save and sliders, the
 // vibrations (a press, a slide onto another button, a button held, SLIDE GRACE's pulse:
-// retroui's pad_grace.h). The menus the burger menu names are app_ui.cpp's. The
-// fingers' RetroPad stays the pad's own state (the router gets it next
-// frame, in onscreen_pad_update).
+// retroui's pad_grace.h). The fingers' RetroPad stays the
+// pad's own state (the router gets it next frame, in onscreen_pad_update).
 
 #include <cstdint>
 #include <string>
@@ -94,13 +90,6 @@ struct OnscreenPad
     std::string  style_name;       // the setting's value it was made from (AUTO: with the layout it picked)
     PadMinimal   minimal = PadMinimal::none;   // the style's MINIMAL arrangement (its layout's touch =)
     PadLook      look;             // this frame's opacities (the theme's, the settings, or EDIT LAYOUT's sliders)
-    bool         menu_open = false;   // the burger menu's pop-up is up (drawn from the frame after the press)
-    // A finger that went down off the pop-up's items while it's up: its lift
-    // closes it. The finger that pressed the burger went down before, so
-    // lifting it leaves the pop-up open (on Android its release came to
-    // ImGui as a tap on the backdrop and closed it at once).
-    bool         menu_tap = false;
-    uint64_t     menu_tap_finger = 0;
     uint32_t     grace_ms = 0;     // SLIDE GRACE (touch_pad_slide_grace), from the last draw's state
 };
 
@@ -135,44 +124,20 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
 void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing, float aspect, float width, float height);
 
 // Whether a finger at (x, y), window pixels, is the pad's: on one of its
-// parts, or anywhere while its burger menu or EDIT LAYOUT is up. For what is
+// parts, or anywhere while EDIT LAYOUT is up. For what is
 // drawn under the pad (STATISTICS' buttons).
 bool onscreen_pad_has(OnscreenPad* pad, float x, float y);
 
-// Where the game's picture is this frame, window pixels (the toolkit's
-// units); `shown` false = none (the burger menu uses the whole screen).
-struct OnscreenPadPicture
-{
-    bool  shown = false;
-    float x = 0.0f;
-    float y = 0.0f;
-    float width = 0.0f;
-    float height = 0.0f;
-};
-
 struct OnscreenPadState
 {
-    const char* menu_label = "";           // the burger button's label
-    const char* main_menu_label = "";      // the burger menu's items
-    const char* quick_menu_label = "";
-    const char* game_dvr_label = "";
-    const char* controllers_label = "";
-    const char* edit_layout_label = "";
     PadEditorText editor_text;             // EDIT LAYOUT's words
     PadLook     look;                      // FILL / BORDER / LABEL / BACKGROUND OPACITY, 0..1
     bool        vibrate = false;           // a buzz on each press (and the slides' ticks, the grace's pulse)
     uint32_t    slide_grace_ms = 0;        // SLIDE GRACE: a button slid off stays held this long (0: off)
-    OnscreenPadPicture picture;            // set by app_ui.cpp (the pad doesn't place the picture)
 };
 
 struct OnscreenPadAction
 {
-    // The burger menu's picks (app_ui.cpp opens them).
-    bool main_menu = false;
-    bool quick_menu = false;
-    bool game_dvr = false;
-    bool controllers = false;
-    bool edit_layout = false;    // EDIT LAYOUT (app_ui.cpp starts it: onscreen_pad_edit)
     bool edit_done = false;      // EDIT LAYOUT's DONE
     bool look_changed = false;   // EDIT LAYOUT's sliders moved: `look` goes to the settings
     PadLook look;
@@ -183,18 +148,6 @@ struct OnscreenPadAction
     bool cross = false;
     bool grace_held = false;
     bool button_held = false;
-};
-
-// What the burger menu's pop-up returned: a pick, or a tap outside.
-enum class OnscreenPadMenuPress
-{
-    none,
-    close,
-    main_menu,
-    quick_menu,
-    game_dvr,
-    controllers,
-    edit_layout,
 };
 
 // The look in force (the theme's levels, or the settings' once the user set
@@ -209,8 +162,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
 
 // EDIT LAYOUT's DONE (saved), its sliders (into `settings`, global, and
 // touch_pad_look_set), the buzz; while the look is the theme's, the settings
-// rows are kept showing the theme's values. The burger menu's picks are
-// app_ui.cpp's.
+// rows are kept showing the theme's values.
 void onscreen_pad_apply(OnscreenPad* pad, const OnscreenPadAction* action, Settings* settings);
 
 // After the frame: the fingers' frame ends.
@@ -219,8 +171,3 @@ void onscreen_pad_end_frame(OnscreenPad* pad);
 // EDIT LAYOUT on (the layout shown now); saved when DONE. The pad shows even
 // if AUTO had hidden it.
 void onscreen_pad_edit(OnscreenPad* pad, TouchDevice* touch);
-
-// The burger menu's pop-up alone, over the whole screen, for MENU > DEBUG
-// (the caller ignores a pick; a tap outside returns `close`). `state` from
-// onscreen_pad_state.
-OnscreenPadMenuPress onscreen_pad_menu_preview(const OnscreenPadState* state, RetroUiFont* pixel_font);

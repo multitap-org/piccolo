@@ -36,6 +36,7 @@
 #include "net_share_link.h"
 #include "net_window.h"
 #include "onscreen_pad.h"
+#include "menu_button.h"
 #include "rotate_widget.h"
 #include "pair_window.h"
 #include "pairing.h"
@@ -95,6 +96,7 @@ struct UiView
 
     // The touch gamepad over the game, the ports' tabs, the HUD.
     OnscreenPadState pad = {};
+    MenuButton       menu_button = {};  // the floating ☰ over the game
     HudChip          rotate = {};       // ROTATE during play on the phone UI (over the pad): RotateWidget's chip
     uint64_t         rotate_now_ms = 0;
     PortsWidgetState ports_tabs = {};

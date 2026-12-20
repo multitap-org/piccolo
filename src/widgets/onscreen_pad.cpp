@@ -17,13 +17,6 @@
 
 constexpr float BELOW_GAP = 4.0f;   // retro pixels between the picture and the pad (pad_layouts_place)
 
-// The burger menu's pop-up (retro pixels): its items, stacked.
-constexpr float MENU_ITEM_WIDTH = 120.0f;
-constexpr float MENU_ITEM_HEIGHT = 28.0f;
-constexpr float MENU_ITEM_GAP = 4.0f;
-constexpr int32_t MENU_ITEM_COUNT = 5;
-constexpr float MENU_HELD_FILL_MIN = 0.5f;   // a held item shows at least this solid, as a held part does
-
 // ---------------------------------------------------------------------------
 // State
 
@@ -96,8 +89,7 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
     // The parts are played here, before touch_device_update reads pad->pad
     // (retroui's pad_layout_play): the pad never waits a frame for the
     // drawing, and a frame that isn't drawn lets go of what it held.
-    // onscreen_pad_draw only draws what this found. While the burger menu is
-    // up the parts take no finger (as in the drawing).
+    // onscreen_pad_draw only draws what this found.
     if (pad->shown && !pad->editor.active)
     {
         float screen_width = 0.0f;
@@ -105,7 +97,7 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
         ui_toolkit_screen_size(&screen_width, &screen_height);
         TouchUi ui;
         ui.scale = touch_ui_scale_for(screen_width, screen_height);
-        ui.fingers = pad->menu_open ? nullptr : &pad->fingers;
+        ui.fingers = &pad->fingers;
         ui.pad = &pad->pad;
         ui.pad_grace_ms = pad->grace_ms;
         ui.now_ms = SDL_GetTicks();
@@ -196,7 +188,7 @@ bool onscreen_pad_has(OnscreenPad* pad, float x, float y)
     {
         return false;
     }
-    if (pad->menu_open || pad->editor.active)
+    if (pad->editor.active)
     {
         return true;
     }
@@ -232,12 +224,6 @@ PadLook onscreen_pad_look(const Settings* settings)
 
 void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const Localization* strings)
 {
-    state->menu_label = PIXEL_FONT_UTF8_MENU;
-    state->main_menu_label = piccolo_text(strings, Str::map_role_menu);
-    state->quick_menu_label = piccolo_text(strings, Str::quick_menu_title);
-    state->game_dvr_label = piccolo_text(strings, Str::quick_menu_dvr);
-    state->controllers_label = piccolo_text(strings, Str::touch_pad_controllers);
-    state->edit_layout_label = piccolo_text(strings, Str::input_touch_pad_edit);
     PadEditorText* words = &state->editor_text;
     words->title = piccolo_text(strings, Str::input_touch_pad_edit);
     words->size = piccolo_text(strings, Str::pad_edit_size);
@@ -271,141 +257,6 @@ void onscreen_pad_end_frame(OnscreenPad* pad)
 // ---------------------------------------------------------------------------
 // Drawing
 
-// The burger menu's pop-up: centered over the picture (the screen without
-// one), the items stacked, in the pad_center colors at the look's opacities
-// (fill for the faces, labels for the text). A tap anywhere else closes it.
-// Where the pop-up's items go (retro pixels): the left, the top, the
-// height of the stack (MENU_ITEM_WIDTH wide).
-static void menu_box(const TouchUi* ui, const OnscreenPadState* state, float* x_out, float* y_out, float* total_out)
-{
-    float width = touch_ui_width(ui);
-    float height = touch_ui_height(ui);
-    float scale = static_cast<float>(ui->scale);
-    float area_x = 0.0f;
-    float area_y = 0.0f;
-    float area_width = width;
-    float area_height = height;
-    if (state->picture.shown)
-    {
-        area_x = state->picture.x / scale;
-        area_y = state->picture.y / scale;
-        area_width = state->picture.width / scale;
-        area_height = state->picture.height / scale;
-    }
-    float total = static_cast<float>(MENU_ITEM_COUNT) * MENU_ITEM_HEIGHT + static_cast<float>(MENU_ITEM_COUNT - 1) * MENU_ITEM_GAP;
-    float x = std::floor(area_x + (area_width - MENU_ITEM_WIDTH) * 0.5f);
-    float y = std::floor(area_y + (area_height - total) * 0.5f);
-    *x_out = std::fmax(0.0f, std::fmin(x, width - MENU_ITEM_WIDTH));
-    *y_out = std::fmax(0.0f, std::fmin(y, height - total));
-    *total_out = total;
-}
-
-// The pop-up: `outside_taps` = a tap on its backdrop (ImGui's) closes it
-// (the DEBUG preview; over the game the fingers do, menu_tapped_outside).
-static OnscreenPadMenuPress draw_menu(const TouchUi* ui, const OnscreenPadState* state, bool outside_taps)
-{
-    float width = touch_ui_width(ui);
-    float height = touch_ui_height(ui);
-    OnscreenPadMenuPress press = OnscreenPadMenuPress::none;
-    float x = 0.0f;
-    float y = 0.0f;
-    float total = 0.0f;
-    menu_box(ui, state, &x, &y, &total);
-    const char* labels[MENU_ITEM_COUNT] = {state->main_menu_label, state->quick_menu_label, state->game_dvr_label,
-                                           state->controllers_label, state->edit_layout_label};
-    const OnscreenPadMenuPress picks[MENU_ITEM_COUNT] = {
-        OnscreenPadMenuPress::main_menu, OnscreenPadMenuPress::quick_menu, OnscreenPadMenuPress::game_dvr,
-        OnscreenPadMenuPress::controllers, OnscreenPadMenuPress::edit_layout};
-    const RetroUiPalette* palette = &ui->palette;
-    for (int32_t i = 0; i < MENU_ITEM_COUNT; i++)
-    {
-        float item_y = y + static_cast<float>(i) * (MENU_ITEM_HEIGHT + MENU_ITEM_GAP);
-        char id[32];
-        std::snprintf(id, sizeof(id), "##pad_menu_%d", static_cast<int>(i));
-        bool item_held = false;
-        if (touch_ui_area(ui, id, x, item_y, MENU_ITEM_WIDTH, MENU_ITEM_HEIGHT, &item_held, TouchNav::reachable))
-        {
-            press = picks[i];
-        }
-        float fill = item_held && state->look.fill < MENU_HELD_FILL_MIN ? MENU_HELD_FILL_MIN : state->look.fill;
-        touch_ui_rect(ui, x, item_y, MENU_ITEM_WIDTH, MENU_ITEM_HEIGHT,
-                      retro_ui_color_with_alpha(item_held ? palette->pad_center_held : palette->pad_center, fill));
-        if (state->look.border > 0.0f)
-        {
-            touch_ui_outline(ui, x, item_y, MENU_ITEM_WIDTH, MENU_ITEM_HEIGHT, 1.0f,
-                             retro_ui_color_with_alpha(palette->pad_border, state->look.border));
-        }
-        float text_width = touch_ui_text_width(ui, labels[i], TouchText::normal);
-        touch_ui_text(ui, std::floor(x + (MENU_ITEM_WIDTH - text_width) * 0.5f),
-                      touch_ui_centered_text_y(ui, item_y, MENU_ITEM_HEIGHT, TouchText::normal), labels[i],
-                      retro_ui_color_with_alpha(palette->pad_center_text, item_held ? 1.0f : state->look.labels),
-                      TouchText::normal);
-    }
-    // The backdrop: submitted after the items. In ImGui the first item under
-    // the finger takes it (later ones overlapping it are not hovered), so
-    // with this one first every tap on an item closed the menu instead.
-    bool outside_held = false;
-    if (touch_ui_area(ui, "##pad_menu_outside", 0.0f, 0.0f, width, height, &outside_held, TouchNav::taps_only) &&
-        outside_taps && press == OnscreenPadMenuPress::none)
-    {
-        press = OnscreenPadMenuPress::close;
-    }
-    return press;
-}
-
-// Over the game: a finger that went down off the items since the pop-up
-// opened closes it when it lifts. Not ImGui's tap on the backdrop: SDL hands
-// ImGui a touch's move and press together and ImGui takes them a frame
-// apart, so the press of the finger still on the burger reached the
-// backdrop, and its release closed the pop-up (Andrés, 2026-11-27: on
-// Android it showed only while pressed).
-static bool menu_tapped_outside(OnscreenPad* pad, const TouchUi* ui, const OnscreenPadState* state)
-{
-    float x = 0.0f;
-    float y = 0.0f;
-    float total = 0.0f;
-    menu_box(ui, state, &x, &y, &total);
-    float scale = static_cast<float>(ui->scale);
-    for (int32_t i = 0; i < pad->fingers.count && i < TOUCH_MAX_FINGERS; i++)
-    {
-        const TouchFinger* finger = &pad->fingers.fingers[i];
-        if (!pad->menu_tap && finger->began)
-        {
-            float finger_x = finger->x / scale;
-            float finger_y = finger->y / scale;
-            bool on_items = finger_x >= x && finger_x < x + MENU_ITEM_WIDTH && finger_y >= y && finger_y < y + total;
-            if (!on_items)
-            {
-                pad->menu_tap = true;
-                pad->menu_tap_finger = finger->id;
-            }
-        }
-        if (pad->menu_tap && finger->id == pad->menu_tap_finger && finger->lifted)
-        {
-            pad->menu_tap = false;
-            return true;
-        }
-    }
-    return false;
-}
-
-OnscreenPadMenuPress onscreen_pad_menu_preview(const OnscreenPadState* state, RetroUiFont* pixel_font)
-{
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
-    TouchUi ui;
-    ui.font = pixel_font;
-    ui.scale = touch_ui_scale_for(screen_width, screen_height);
-    ui.palette = *retro_ui_palette();
-    OnscreenPadState whole_screen = *state;
-    whole_screen.picture = {};   // no game here: the screen's middle
-    touch_ui_begin_overlay(&ui, "##pad_menu_preview");
-    OnscreenPadMenuPress press = draw_menu(&ui, &whole_screen, true);
-    touch_ui_end_screen();
-    return press;
-}
-
 // Whether a finger is on a button, the d-pad's too: not a stick (it's held to
 // be moved), nor a button only SLIDE GRACE holds (it has its own pulse).
 static bool button_under_finger(const PadLayout* layout)
@@ -427,7 +278,6 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     *action = {};
     if (!pad->shown)
     {
-        pad->menu_open = false;
         return;
     }
     float screen_width = 0.0f;
@@ -437,11 +287,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     ui.font = pixel_font;
     ui.scale = touch_ui_scale_for(screen_width, screen_height);
     ui.palette = *retro_ui_palette();
-    // While the burger menu is up it takes the taps: the pad's parts take no
-    // finger (and so the burger itself closes it, as a tap outside, on its
-    // lift: the pad has it back once it's up).
-    pad->menu_open = pad->menu_open && !pad->editor.active;
-    ui.fingers = pad->menu_open ? nullptr : &pad->fingers;
+    ui.fingers = &pad->fingers;
     ui.pad = &pad->pad;
     pad->grace_ms = state->slide_grace_ms;   // for the next onscreen_pad_update
     // The same look in every layout, upright or sideways, under the picture
@@ -456,8 +302,8 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
         pad->layouts.layouts[i].style = pad->styled ? &pad->style : nullptr;
     }
     PadLayout* layout = pad_layouts_get(&pad->layouts, pad->layout);
-    layout->menu_label = state->menu_label;     // retroui's menu button: the burger
-    layout->action_label = nullptr;             // (its action button is piccoletto's HOTKEY)
+    layout->menu_label = nullptr;     // (no menu nor action button: the ☰ is menu_button.h's)
+    layout->action_label = nullptr;
     PadFrame frame = pad->placement.frame;
     // The overlay window takes the taps meanwhile (nothing under it reacts).
     touch_ui_begin_overlay(&ui, "##onscreen_pad");
@@ -465,7 +311,6 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     {
         retro_ui_bring_window_to_front();   // EDIT LAYOUT: above everything
     }
-    bool open_menu = false;
     if (pad->editor.active)
     {
         pad->editor.text = state->editor_text;
@@ -483,37 +328,12 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     else
     {
         pad_layout_draw(&ui, &frame, layout);
-        open_menu = !pad->menu_open && layout->menu_pressed;
         // A slide onto another button ticks instead of buzzing (its new
         // button counts as a press too).
         action->cross = state->vibrate && pad->fingers.crossings > 0;
         action->buzz = state->vibrate && pad->fingers.presses > 0 && !action->cross;
         action->grace_held = state->vibrate && layout->grace.graced != 0;
         action->button_held = state->vibrate && button_under_finger(layout);
-    }
-    if (pad->menu_open)
-    {
-        OnscreenPadMenuPress press = draw_menu(&ui, state, false);
-        if (press == OnscreenPadMenuPress::none && menu_tapped_outside(pad, &ui, state))
-        {
-            press = OnscreenPadMenuPress::close;
-        }
-        action->main_menu = press == OnscreenPadMenuPress::main_menu;
-        action->quick_menu = press == OnscreenPadMenuPress::quick_menu;
-        action->game_dvr = press == OnscreenPadMenuPress::game_dvr;
-        action->controllers = press == OnscreenPadMenuPress::controllers;
-        action->edit_layout = press == OnscreenPadMenuPress::edit_layout;
-        if (press != OnscreenPadMenuPress::none)
-        {
-            pad->menu_open = false;
-        }
-    }
-    // Opened last: the pop-up shows from the next frame, so the finger that
-    // pressed the burger (still down) isn't a tap on its backdrop.
-    if (open_menu)
-    {
-        pad->menu_open = true;
-        pad->menu_tap = false;
     }
     touch_ui_end_screen();
 }

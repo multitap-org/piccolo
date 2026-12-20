@@ -809,7 +809,7 @@ bool ui_is_up(const App* app)
 
 static bool list_open(const App* app)
 {
-    return app->input_state.onscreen_pad.menu_open || ui_toolkit_has_popup();
+    return ui_toolkit_has_popup();
 }
 
 // What the button guide says of the top (ButtonGuideFacts).
@@ -877,15 +877,8 @@ static bool do_back(App* app, UiBack back, bool close_only)
             cancel_grabs(app);
             return true;
         case UiBack::close_list:
-            if (app->input_state.onscreen_pad.menu_open)
-            {
-                app->input_state.onscreen_pad.menu_open = false;
-            }
-            else
-            {
-                ui_toolkit_nav_key(UiNavKey::back, true);   // the toolkit's own: it closes on Escape
-                ui_toolkit_nav_key(UiNavKey::back, false);
-            }
+            ui_toolkit_nav_key(UiNavKey::back, true);   // the toolkit's own: it closes on Escape
+            ui_toolkit_nav_key(UiNavKey::back, false);
             return true;
         case UiBack::top:
             return (!close_only && ui_top_page_up(app)) || close_top(app);

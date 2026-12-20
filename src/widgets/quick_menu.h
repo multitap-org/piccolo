@@ -118,6 +118,7 @@ enum class QuickMenuPress
     close_game,
     save,         // save to `slot`
     load,         // load `slot`
+    main_menu,    // GAME's widgets: the MAIN MENU (LOAD GAME, SETTINGS)
     dvr,          // GAME DVR: the rewind DVR (a window widget: its ways out go to the game)
     undo_save,    // UNDO SAVE: `slot` back as before its last save
     undo_load,    // UNDO LOAD: the game back as before the last state load

@@ -123,7 +123,7 @@ enum class UiBack
 {
     none,              // the game's own key
     cancel_grab,       // a control is being read: that's cancelled, nothing closes
-    close_list,        // an open list, popup or question, the touch pad's burger menu
+    close_list,        // an open list, popup or question
     top,               // the top of the stack: up a page, or it closes
     open_quick_menu,   // Android's back button in the game
 };

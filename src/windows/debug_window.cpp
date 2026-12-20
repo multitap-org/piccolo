@@ -323,9 +323,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_text("DVR");
     preview_button(action, "FORK: PREVIOUS WILL BE LOST", DebugPreview::dvr_replace, false);
     preview_button(action, "DEVICES", DebugPreview::devices, true);
-    // The touch gamepad's pop-up (the pad itself shows only in a game).
     retro_ui_text("TOUCH GAMEPAD");
-    preview_button(action, "BURGER MENU", DebugPreview::pad_menu, false);
+    preview_button(action, "MENU BUTTON", DebugPreview::menu_button, false);
     preview_button(action, "ROTATE (phone turned)", DebugPreview::rotate, true);
     retro_ui_text("START");
     preview_button(action, "PREPARING FILES", DebugPreview::loading, false);

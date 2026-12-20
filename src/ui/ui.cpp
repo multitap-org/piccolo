@@ -195,6 +195,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     // The touch gamepad over the game (or its EDIT LAYOUT).
     onscreen_pad_draw(windows->pad, &view->pad, pixel_font, &actions->pad);
+    menu_button_draw(&view->menu_button, &view->pad.look, pixel_font);
     // ROTATE for a few seconds after the phone was turned, over the pad.
     HudChip rotate = view->rotate;
     actions->rotate = rotate_widget_draw(&rotate, pixel_font, scale, "##rotate_widget", view->rotate_now_ms);
@@ -320,9 +321,14 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     if (view->fps_shown)
     {
-        // (Under the touch gamepad's buttons, which keep working.)
+        // (Under the touch gamepad's buttons, which keep working. At the top right it goes under the ☰.)
+        float top = view->menu_shown ? retro_ui_menu_bar_height(scale) : 0.0f;
+        if (view->menu_button.shown && view->fps_spot.y <= 0.0f && view->fps_spot.x > 0.5f)
+        {
+            top = view->menu_button.y + view->menu_button.size;
+        }
         fps_meter_draw(&view->fps_card, &view->fps_spot, pixel_font, scale, view->screen_width, view->screen_height,
-                       view->menu_shown ? retro_ui_menu_bar_height(scale) : 0.0f, !windows->pad->shown, &actions->fps_places);
+                       top, !windows->pad->shown, &actions->fps_places);
     }
     draw_button_guide(view, windows, pixel_font, scale);
     retro_ui_raise_popups();   // the temporary popups over the guide; full widgets stay under it
