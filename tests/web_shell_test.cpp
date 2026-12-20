@@ -418,7 +418,7 @@ static void test_quick_menu()
     web_shell_revision(&page.shell, SCHEMA);
     web_shell_revision(&page.shell, LIVE);
     frame(&page);
-    check(says(&page, SCHEMA, "\"quick\":[]") && says(&page, LIVE, "\"running\":false}"), "no game, no menu");
+    check(says(&page, SCHEMA, "\"quick\":[]") && says(&page, LIVE, "\"running\":false,"), "no game, no menu");
 }
 
 // The QUICK MENU's PICTURE: settings at SCOPE, under the menu's own names.
@@ -721,8 +721,316 @@ static void test_network()
     check(!listed, "a paired device never gets NETWORK");
 }
 
+// RECENT, FOLDERS, the CORE SETTINGS MANAGER and ABOUT.
+static void test_system()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    std::vector<std::string> recents = {"Sonic", "Mario"};
+    CoreOptionsStore store;
+    CoreOptionsCache cache;
+    core_options_store_set_context(&store, "core", "", "game");
+    core_options_store_set(&store, CoreOptionLayer::game, "core_region", "PAL", "Auto");
+    CoreOptionsUi options_ui;
+    CoreOptionsUiState options;
+    options.strings = page.view.strings;
+    options.store = &store;
+    options.cache = &cache;
+    options.running_core = "core";
+    WebSystemView system;
+    system.strings = page.view.strings;
+    system.settings = &page.settings;
+    system.recents = &recents;
+    system.saves_folder = "/piccolo/saves";
+    system.version = "1.2";
+    system.options_ui = &options_ui;
+    system.options = &options;
+    page.view.system = &system;
+    for (int32_t i = 0; i < WEB_SHELL_DOCUMENTS; i++)
+    {
+        web_shell_revision(&page.shell, i);
+    }
+    frame(&page);
+    check(has(row_of(&page, "recent:1"), "\"label\":\"Mario\"") && says(&page, SCHEMA, "\"tab\":true"), "RECENT's games");
+    send(&page, WebShellCommand::run, 1, "recent:1", "Mario");
+    check(frame(&page).system.recent == 1, "a game picked in RECENT");
+    send(&page, WebShellCommand::run, 0, "recent:0", "Mario");
+    check(frame(&page).system.recent == -1, "another game there by now: nothing starts");
+    send(&page, WebShellCommand::run, 0, "recents:clear", nullptr);
+    check(frame(&page).system.clear_recents, "CLEAR RECENT");
+
+    check(says(&page, SCHEMA, "\"parent\":\"general\""), "FOLDERS, from GENERAL");
+    check(has(value_of(&page, PICCOLO_PATH_SAVES), "\"value\":\"/piccolo/saves\""), "a folder's default");
+    send(&page, WebShellCommand::set, 0, PICCOLO_PATH_SAVES, "/piccolo/mine");
+    check(frame(&page).system.folders_changed && has(value_of(&page, PICCOLO_PATH_SAVES), "/piccolo/mine"), "a folder chosen");
+    send(&page, WebShellCommand::set, 0, PICCOLO_PATH_SAVES, "mine");
+    check(!frame(&page).system.folders_changed, "not a whole path");
+    send(&page, WebShellCommand::reset, 0, PICCOLO_PATH_SAVES, nullptr);
+    check(frame(&page).system.folders_changed && has(value_of(&page, PICCOLO_PATH_SAVES), "/piccolo/saves"), "its RESET");
+    send(&page, WebShellCommand::set, 0, "folders:add_game", "/piccolo/games/nes");
+    check(frame(&page).system.folders_changed && has(value_of(&page, PICCOLO_PATH_GAMES[0]), "/piccolo/games/nes"), "a game folder added");
+    send(&page, WebShellCommand::set, 0, "folders:add_game", "/piccolo/games/nes");
+    check(!frame(&page).system.folders_changed, "... not twice");
+    send(&page, WebShellCommand::run, 0, "folders:remove_game", "/piccolo/games/nes");
+    check(frame(&page).system.folders_changed && settings_get_text(&page.settings, PICCOLO_PATH_GAMES[0])[0] == '\0', "... and removed");
+
+    check(has(value_of(&page, "manager:core"), "\"value\":\"core\""), "the manager's core");
+    check(has(row_of(&page, "stored:0:0"), "core_region") && has(value_of(&page, "stored:0:0"), "PAL"), "a stored value");
+    std::vector<std::string> sections;
+    core_options_store_sections_of(&store, "core", &sections);
+    check(sections.size() == 1, "the game's section");
+    send(&page, WebShellCommand::run, 0, "manager:entry", (sections[0] + "\ncore_region").c_str());
+    WebShellAction action = frame(&page);
+    check(action.system.manager.press == CoreOptionsManagerPress::delete_entry && action.system.manager.section == sections[0] &&
+          action.system.manager.key == "core_region", "its RESET");
+    send(&page, WebShellCommand::run, 0, "stored_section:0", sections[0].c_str());
+    check(frame(&page).system.manager.press == CoreOptionsManagerPress::delete_section, "a section's RESET");
+    send(&page, WebShellCommand::run, 0, "manager:all", "other");
+    check(frame(&page).system.manager.press == CoreOptionsManagerPress::none, "RESET ALL of another core");
+    send(&page, WebShellCommand::run, 0, "manager:all", "core");
+    check(frame(&page).system.manager.press == CoreOptionsManagerPress::delete_all, "RESET ALL");
+    check(has(value_of(&page, "about:version"), "piccolo 1.2"), "ABOUT");
+}
+
+static void ask_all(Page* page)
+{
+    for (int32_t i = 0; i < WEB_SHELL_DOCUMENTS; i++)
+    {
+        web_shell_revision(&page->shell, i);
+    }
+}
+
+// The documents again, after what they tell changed.
+static void later(Page* page)
+{
+    page->now += WEB_SHELL_INTERVAL_MS;
+    frame(page);
+}
+
+static void run(Page* page, const char* key, int32_t a, const char* text)
+{
+    check(web_shell_command(&page->shell, static_cast<int32_t>(WebShellCommand::run), a, 0, key, text), "the press is queued");
+}
+
+// NETWORK's DEVICES.
+static void test_devices()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    static NetWindowState net;
+    net.devices_known = true;
+    net.link_known = true;
+    net.offers = NET_CAPS_ALL;
+    net.uses = NET_CAP_SHARE;
+    NetWindowDevice device;
+    device.record.name = "KITCHEN PC";
+    device.record.key[0] = 0xAB;
+    device.record.grants = NET_CAP_STREAM;
+    device.record.signed_build = false;
+    net.devices.push_back(device);
+    net.peers[2].connected = true;
+    net.peers[2].key[0] = 0xAB;
+    net.peers[2].name = "KITCHEN PC";
+    WebNetworkView network;
+    network.strings = page.view.strings;
+    page.view.network = &network;
+    ask_all(&page);
+    frame(&page);
+    check(says(&page, SCHEMA, "\"id\":\"network_devices\"") && !says(&page, SCHEMA, "KITCHEN PC"), "DEVICES is empty while it isn't up");
+    network.net = &net;
+    later(&page);
+    char id[32];
+    net_key_fingerprint(device.record.key, id, sizeof(id));
+    std::string key = std::string("device:") + id + ":";
+    check(has(row_of(&page, (key + "3").c_str()), "\"confirm\""), "FILE TRANSFER for an unsigned build asks first");
+    check(has(value_of(&page, (key + "1").c_str()), "\"value\":\"true\""), "what it is granted");
+    send(&page, WebShellCommand::set, 0, (key + "3").c_str(), "true");
+    WebShellAction action = frame(&page);
+    check(action.network.net.set_grants && action.network.net.grants == (NET_CAP_STREAM | NET_CAP_SHARE) && action.network.net.key[0] == 0xAB,
+          "a permission, beside the others");
+    check(!action.changed, "... which is no setting");
+    run(&page, (key + "forget").c_str(), 0, "");
+    check(frame(&page).network.net.forget, "FORGET");
+    run(&page, (key + "connect").c_str(), 0, "");
+    check(frame(&page).network.net.connect, "CONNECT");
+    run(&page, "device:other:forget", 0, "");
+    check(!frame(&page).network.net.forget, "a device that isn't there");
+    run(&page, "network:disconnect", 0, (std::string("2/") + id).c_str());
+    action = frame(&page);
+    check(action.network.net.disconnect && action.network.net.disconnect_peer == 2, "DISCONNECT");
+    run(&page, "network:disconnect", 0, (std::string("1/") + id).c_str());
+    check(!frame(&page).network.net.disconnect, "... not another connection");
+}
+
+// NETWORK's PAIR: its steps.
+static void test_pair()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    static PairWindow window;
+    static Pairing pairing;
+    static PairWindowState state;
+    static NetShareLinkStatus link;
+    state.strings = page.view.strings;
+    state.link = &link;
+    state.network = true;
+    window.panel = true;
+    WebNetworkView network;
+    network.strings = page.view.strings;
+    network.window = &window;
+    network.pairing = &pairing;
+    network.pair = &state;
+    page.view.network = &network;
+    ask_all(&page);
+    frame(&page);
+    run(&page, "pair:enter", 0, "");
+    WebShellAction action = frame(&page);
+    check(action.network.enter_code && action.network.pair.press == PairWindowPress::pair, "ENTER A CODE");
+    run(&page, "pair:submit", 0, "");
+    check(frame(&page).network.pair.press == PairWindowPress::none, "no code is asked for yet");
+    run(&page, "pair:generate", 0, "");
+    check(frame(&page).network.generate_code, "GENERATE A CODE");
+
+    pairing.try_.step = NetPairStep::typing;
+    pairing.try_.internet = true;
+    later(&page);
+    send(&page, WebShellCommand::set, 0, "pair:code", "123 456-789");
+    action = frame(&page);
+    check(action.network.typed && action.network.code == "123456789", "a code, as it was pasted");
+    run(&page, "pair:submit", 0, "");
+    check(frame(&page).network.pair.press == PairWindowPress::submit, "PAIR");
+
+    window.mode = PairMode::code;
+    pairing.offer.shown = true;
+    std::snprintf(pairing.offer.shown_code, sizeof(pairing.offer.shown_code), "123456789");
+    later(&page);
+    check(has(value_of(&page, "pair:shown_code"), "123 456 789"), "our code");
+    send(&page, WebShellCommand::set, 0, "pair:shown:0", "true");
+    action = frame(&page);
+    check(action.network.pair.shown_grants && action.network.pair.shown_grants_value == NET_CAP_GAMEPAD, "what it will be allowed");
+
+    pairing.offer.request = true;
+    pairing.offer.request_peer = 3;
+    pairing.offer.request_info.kind = NetAppKind::piccolo;
+    pairing.offer.request_info.uses = NET_CAPS_ALL;
+    std::snprintf(pairing.offer.request_info.name, sizeof(pairing.offer.request_info.name), "KITCHEN PC");
+    later(&page);
+    check(says(&page, SCHEMA, "KITCHEN PC"), "a device asks");
+    send(&page, WebShellCommand::set, 0, "pair:request:2:0", "true");
+    check(!frame(&page).network.pair.request_grants, "another request's permission");
+    send(&page, WebShellCommand::set, 0, "pair:request:3:0", "true");
+    action = frame(&page);
+    check(action.network.pair.request_grants && action.network.pair.on_request && action.network.pair.request_peer == 3, "its permission");
+    run(&page, "pair:cancel", 0, "");
+    action = frame(&page);
+    check(action.network.pair.press == PairWindowPress::cancel && action.network.pair.on_request, "CANCEL refuses it");
+}
+
+// INPUT's HOTKEYS and DEVICES, with a keyboard.
+static void test_input()
+{
+    Page page;
+    page_open(&page, "core", "game");
+    static InputSystem input;
+    static InputSdl sdl;
+    static InputLayouts layouts;
+    InputDevice keyboard;
+    keyboard.id = 7;
+    keyboard.kind = InputDeviceKind::keyboard;
+    keyboard.name = "KEYBOARD";
+    keyboard.connected = true;
+    input.devices.devices.push_back(keyboard);
+    InputBindingSet bindings = {};
+    check(input_add_controller(&input, 7, "KEYBOARD", &bindings) == 0, "a keyboard");
+    InputWindow window;
+    BindCapture capture;
+    InputWindowState state;
+    input_window_state(&state, &input, &sdl, page.view.strings, &page.settings, "core", "game", &layouts, 1000);
+    WebInputView view;
+    view.page = WEB_PAGE_INPUT_HOTKEYS;
+    view.state = &state;
+    view.window = &window;
+    view.capture = &capture;
+    page.view.input = &view;
+    ask_all(&page);
+    frame(&page);
+    const int32_t action_number = static_cast<int32_t>(InputAction::hotkey_rewind) * static_cast<int32_t>(INPUT_SOURCES_PER_ACTION);
+    std::string key = "bind:" + std::to_string(static_cast<uint32_t>(InputAction::hotkey_rewind)) + ":0";
+    check(has(value_of(&page, key.c_str()), "\"value\":\"NONE\""), "a hotkey with nothing");
+    check(!says(&page, SCHEMA, "input:hotkey_mode"), "no HOTKEY MODE for a keyboard");
+    run(&page, "input:set", action_number, "0/7");
+    WebShellAction action = frame(&page);
+    check(action.input.press == InputWindowPress::set && action.input.input_action == InputAction::hotkey_rewind && action.input.row == 0, "SET");
+    run(&page, "input:set", action_number, "0/8");
+    check(frame(&page).input.press == InputWindowPress::none, "another controller there by now");
+    run(&page, "input:set", 0, "0/7");
+    check(frame(&page).input.press == InputWindowPress::none, "an action of another page");
+    run(&page, "input:bind_all", 0, "0/7");
+    action = frame(&page);
+    check(action.input.press == InputWindowPress::bind_all && action.input.input_action == InputAction::hotkey_enable &&
+          action.input.last == InputAction::hotkey_statistics, "BIND ALL");
+    input_window_apply(&window, &capture, &action.input, &input, &page.settings, 1000);
+    later(&page);
+    check(capture.active && has(row_of(&page, "input:cancel"), "CANCEL"), "... under way");
+    run(&page, "input:defaults", 0, "0/7");
+    check(frame(&page).input.press == InputWindowPress::none, "nothing else meanwhile");
+    run(&page, "input:cancel", 0, "0/7");
+    action = frame(&page);
+    check(action.input.press == InputWindowPress::cancel, "CANCEL");
+    input_window_apply(&window, &capture, &action.input, &input, &page.settings, 1000);
+
+    view.page = WEB_PAGE_INPUT_DEVICES;
+    later(&page);
+    send(&page, WebShellCommand::set, 0, "input_name:0/7", "MY KEYS");
+    action = frame(&page);
+    check(action.input.rename && std::strcmp(action.input.name, "MY KEYS") == 0, "a controller's name");
+    run(&page, "input_device:7:split", 0, "");
+    action = frame(&page);
+    check(action.input.press == InputWindowPress::add_player && action.input.device_id == 7, "SPLIT");
+    input_window_apply(&window, &capture, &action.input, &input, &page.settings, 1000);
+    later(&page);
+    run(&page, "input_remove:1/7", 0, "1/7");
+    action = frame(&page);
+    check(action.input.press == InputWindowPress::remove_player && action.input.controller == 1, "... and that player removed");
+}
+
+// What piccolo asks by itself, and the page it wants seen.
+static void test_question()
+{
+    Page page;
+    page_open(&page, "", "");
+    WebQuestion question;
+    page.view.question = &question;
+    ask_all(&page);
+    frame(&page);
+    check(!says(&page, LIVE, "\"question\""), "nothing is asked");
+    question.id = "safe_start";
+    question.title = "SAFE START";
+    question.buttons = {"YES", "NO"};
+    question.closed = 1;
+    page.view.go = 1;
+    page.view.go_page = "pair";
+    later(&page);
+    check(says(&page, LIVE, "\"question\":{\"id\":\"safe_start\"") && says(&page, LIVE, "\"go\":1,\"go_page\":\"pair\""), "a question");
+    run(&page, "question:other", 0, "");
+    check(frame(&page).answer.id.empty(), "the answer to another one");
+    run(&page, "question:safe_start", 2, "");
+    check(frame(&page).answer.id.empty(), "an answer it hasn't got");
+    run(&page, "question:safe_start", 1, "text");
+    WebShellAction action = frame(&page);
+    check(action.answer.id == "safe_start" && action.answer.button == 1 && action.answer.text == "text", "its answer");
+    run(&page, "page", 0, "pair");
+    frame(&page);
+    check(std::strcmp(page.shell.page, "pair") == 0, "the page that is up");
+}
+
 int main()
 {
+    test_devices();
+    test_pair();
+    test_input();
+    test_question();
+    test_system();
     test_network();
     test_interface();
     test_other_pages();

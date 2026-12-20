@@ -168,6 +168,9 @@ function piccolo_quick_draw_form(page) {
 }
 
 function piccolo_quick_draw() {
+  if (piccolo_settings.question !== null) {
+    return;   // piccolo asks something: that is in the sidebar
+  }
   const there = piccolo_quick_is_open() && piccolo_quick.live.on_top === true && !piccolo_quick.settings && piccolo_settings.schema !== null &&
                 piccolo_settings.values !== null && Array.isArray(piccolo_settings.schema.quick) && piccolo_settings.schema.quick.length > 0;
   if (!there) {
@@ -284,6 +287,9 @@ function piccolo_quick_back() {
 // The sidebar's "\u2630" or its shade: from the menu, or SETTINGS opened from it,
 // back to the game. False: neither was there.
 function piccolo_quick_sidebar_close() {
+  if (piccolo_settings_ask_close()) {
+    return true;
+  }
   if (!piccolo_quick_shown() && !piccolo_quick.settings) {
     return false;
   }

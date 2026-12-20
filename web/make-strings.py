@@ -12,6 +12,7 @@ SHARED_KEYS = {
     "cores_non_free_note",
     # SETTINGS in the page's sidebar: the words of piccolo's own rows.
     "scope", "scope_help", "reset", "reset_help_global", "reset_help_override", "reset_all",
+    "continue_recent", "picker_folder_title", "picker_use_folder",
 }
 
 

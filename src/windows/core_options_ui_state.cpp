@@ -140,3 +140,59 @@ bool core_options_ui_fix_section(CoreOptionsUi* ui, const LibretroOptions* optio
     }
     return has_general;
 }
+
+// --- The manager's CORE ----------------------------------------------------
+
+static void add_unique(std::vector<std::string>* list, const std::string& name)
+{
+    for (size_t i = 0; i < list->size(); i++)
+    {
+        if ((*list)[i] == name)
+        {
+            return;
+        }
+    }
+    list->push_back(name);
+}
+
+// The running core first, then every core the cache or the store knows.
+static void core_list(const CoreOptionsUiState* state, std::vector<std::string>* cores)
+{
+    cores->clear();
+    if (state->running_core[0] != '\0')
+    {
+        cores->push_back(state->running_core);
+    }
+    std::vector<std::string> cached;
+    core_options_cache_cores(state->cache, &cached);
+    for (size_t i = 0; i < cached.size(); i++)
+    {
+        add_unique(cores, cached[i]);
+    }
+    const std::vector<SettingsFileSection>* sections = &state->store->file.sections;
+    for (size_t i = 0; i < sections->size(); i++)
+    {
+        const std::string& name = (*sections)[i].name;
+        if (name.empty() || (*sections)[i].entries.empty())
+        {
+            continue;
+        }
+        size_t slash = name.find('/');
+        add_unique(cores, slash == std::string::npos ? name : name.substr(0, slash));
+    }
+}
+
+const char* core_options_manager_cores(CoreOptionsUi* ui, const CoreOptionsUiState* state, std::vector<std::string>* cores)
+{
+    core_list(state, cores);
+    bool known = false;
+    for (size_t i = 0; i < cores->size(); i++)
+    {
+        known = known || (*cores)[i] == ui->selected_core;
+    }
+    if (!known)
+    {
+        ui->selected_core = cores->empty() ? "" : (*cores)[0];   // the running core, when there is one
+    }
+    return ui->selected_core.c_str();
+}

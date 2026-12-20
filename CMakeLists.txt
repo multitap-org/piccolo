@@ -304,9 +304,14 @@ set(PICCOLO_SOURCES
     src/ui/ui.cpp
     src/ui/ui_picture.cpp
     src/ui/ui_toolkit_imgui.cpp
+    src/ui/web_page.cpp
     src/ui/web_quick.cpp
     src/ui/web_quick_remote.cpp
     src/ui/web_shell.cpp
+    src/ui/web_input.cpp
+    src/ui/web_network.cpp
+    src/ui/web_question.cpp
+    src/ui/web_system.cpp
     # platform/: what differs by platform (the per-platform files are added below)
     src/platform/piccolo_window.cpp
     src/platform/platform.cpp
@@ -644,7 +649,12 @@ if(MULTITAP_BUILD_TESTS)
 
     # SETTINGS in the browser's page (web_shell.h): the documents, their revisions, and the page's commands.
     piccolo_add_test(web_shell
-                     SOURCES tests/web_shell_test.cpp src/ui/web_quick.cpp src/ui/web_quick_remote.cpp src/ui/web_shell.cpp src/widgets/quick_menu_pages.cpp
+                     SOURCES tests/web_shell_test.cpp src/ui/web_page.cpp src/ui/web_quick.cpp src/ui/web_quick_remote.cpp src/ui/web_shell.cpp
+                             src/ui/web_input.cpp src/ui/web_network.cpp src/ui/web_question.cpp
+                             src/ui/web_system.cpp src/widgets/quick_menu_pages.cpp
+                             src/windows/input_window.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
+                             src/windows/pair_window.cpp src/windows/settings_ui.cpp src/net/pairing.cpp src/net/speed_summary.cpp
+                             src/input/bind_capture.cpp src/ui/button_names.cpp src/widgets/hud_action.cpp src/ui/ui_toolkit_imgui.cpp
                              src/widgets/fps_meter.cpp src/windows/core_options_ui_state.cpp
                              src/settings/settings_layout.cpp
                              src/settings/piccolo_settings.cpp src/settings/ui_size_labels.cpp src/settings/ui_themes.cpp

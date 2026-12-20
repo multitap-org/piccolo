@@ -57,6 +57,7 @@ bool start_share_link(App* app);
 
 // FILE MANAGER
 void open_file_manager_window(App* app);
+void share_connect_paired(App* app, const uint8_t* key);   // FILE TRANSFER, connected to that device
 void stop_file_manager(App* app);
 void share_update(App* app, ShareTransferLine* line);
 void share_pair(App* app, bool internet);

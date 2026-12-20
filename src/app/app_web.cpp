@@ -5,13 +5,19 @@
 
 #include "app.h"
 
+#include <cstdio>
+#include <cstring>
+
 #include <SDL3/SDL_timer.h>
 
 #include "app_files.h"
 #include "app_game.h"
 #include "app_guest.h"
+#include "app_menus.h"
 #include "app_net.h"
+#include "app_pair.h"
 #include "app_settings.h"
+#include "app_share.h"
 #include "app_shaders.h"
 #include "app_ui.h"
 #include "app_ui_modes.h"
@@ -20,6 +26,7 @@
 #include "net_window.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "piccolo_version.h"
 #include "piccolo_window.h"
 #include "platform.h"
 
@@ -99,19 +106,24 @@ static void link_qr(QrView* view, const GuestSession* session, std::string* out)
     }
 }
 
+static void net_shown(App* app, NetAccess* access, NetWindowState* net)
+{
+    const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
+    net_window_state(net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
+                     net_discovery_failed_port(app), app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
+                     net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
+}
+
 static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
 {
     NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
-    const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
     if (access != nullptr)
     {
         net_service_lock(&app->net_service);
     }
     guest_window_state(&shown->guest, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app),
                        app->net.port, !app->net.beacon_applied.empty(), &app->strings);
-    net_window_state(&shown->net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
-                     net_discovery_failed_port(app), app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
-                     net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
+    net_shown(app, access, &shown->net);
     if (access != nullptr)
     {
         net_service_unlock(&app->net_service);
@@ -145,13 +157,358 @@ static void apply_core_rows(App* app, const WebQuickAction* action, uint64_t now
     }
 }
 
-void app_web_press(App* app, QuickMenuAction* action)
+// RECENT, FOLDERS and the CORE SETTINGS MANAGER, as their windows do it.
+static void apply_system(App* app, const WebSystemAction* action)
 {
+    if (action->recent >= 0)
+    {
+        apply_menu_pick(app, MENU_ID_RECENT + action->recent);
+    }
+    if (action->clear_recents)
+    {
+        handle_menu_action(app, MenuAction::clear_recents);
+    }
+    if (action->folders_changed)
+    {
+        apply_folders(app);
+        save_settings(app);
+    }
+    if (action->manager.press != CoreOptionsManagerPress::none)
+    {
+        core_options_manager_apply(&app->settings_state.core_options_ui, &action->manager, &app->files.option_store, &app->session,
+                                   game_running(app) ? app->game.core_name : "");
+        save_core_options(app);
+    }
+}
+
+// --- NETWORK's DEVICES and PAIR ---------------------------------------------------
+
+static bool page_is(const App* app, const char* page)
+{
+    return std::strcmp(app->web.shell.page, page) == 0;
+}
+
+static void go_to(App* app, const char* page)
+{
+    app->web.go_page = page;
+    app->web.go++;
+}
+
+// PAIR's page has the process while it is up; left, it ends as closing the window does.
+static void follow_pair_page(App* app)
+{
+    PairWindow* window = &app->share.pair_window;
+    bool up = page_is(app, WEB_PAGE_PAIR);
+    if (up && !window->panel)
+    {
+        pair_window_open_panel(window, &app->share.pairing, PairMode::device);
+    }
+    if (!up && app->web.pairing && window->panel)
+    {
+        PairWindowAction action;
+        pair_window_back_action(window, &app->share.pairing, &action);
+        pair_apply(app, &action);
+    }
+    app->web.pairing = up;
+}
+
+// What the two pages show; kept while the documents are written.
+struct NetworkShown
+{
+    NetWindowState  net;
+    PairWindowState pair;
+    char            off[160] = {};
+    char            pair_off[160] = {};
+};
+
+static void network_view(App* app, NetworkShown* shown, WebNetworkView* view)
+{
+    view->strings = &app->strings;
+    if (page_is(app, WEB_PAGE_DEVICES) && start_share_link(app))
+    {
+        net_share_link_status(&app->share.link, &app->share.status);
+        net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+    }
+    if (page_is(app, WEB_PAGE_DEVICES))
+    {
+        if (app->net.running)
+        {
+            net_service_lock(&app->net_service);
+        }
+        net_shown(app, app->net.running ? &app->net_service.access : nullptr, &shown->net);
+        if (app->net.running)
+        {
+            net_service_unlock(&app->net_service);
+        }
+        uint16_t port = net_listen_failed_port(app);
+        net_window_off_text(&app->strings, port != 0, port, shown->off, sizeof(shown->off));
+        view->net = &shown->net;
+        view->off = shown->off;
+    }
+    if (app->web.pairing && app->share.pair_window.panel)
+    {
+        const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
+        bool unreadable = link != nullptr && !link->trust_readable;
+        if (app->net.running)
+        {
+            net_service_lock(&app->net_service);
+            unreadable = !app->net_service.access.trust_readable;
+            net_service_unlock(&app->net_service);
+        }
+        pair_window_state(&shown->pair, &app->strings, link, app->net.running, net_enabled_now(app), app->net.port,
+                          net_internet_now(app), unreadable);
+        net_window_off_text(&app->strings, net_enabled_now(app), app->net.port, shown->pair_off, sizeof(shown->pair_off));
+        view->window = &app->share.pair_window;
+        view->pairing = &app->share.pairing;
+        view->pair = &shown->pair;
+        view->pair_off = shown->pair_off;
+    }
+}
+
+static void apply_devices(App* app, const NetWindowAction* action)
+{
+    if (!action->set_grants && !action->forget && !action->connect && !action->disconnect && !action->disconnect_link)
+    {
+        return;
+    }
+    NetShareLink* link = net_share_link_started(&app->share.link) ? &app->share.link : nullptr;
+    if (app->net.running)
+    {
+        net_service_lock(&app->net_service);
+    }
+    net_window_apply(action, &app->settings, app->net.running ? &app->net_service.access : nullptr, link, &app->share.status);
+    if (app->net.running)
+    {
+        net_service_unlock(&app->net_service);
+    }
+    if (action->connect && link != nullptr)
+    {
+        share_connect_paired(app, action->key);
+    }
+}
+
+static void apply_pair(App* app, WebNetworkAction* action)
+{
+    PairWindow* window = &app->share.pair_window;
+    Pairing* pairing = &app->share.pairing;
+    if (!app->web.pairing || !window->panel)
+    {
+        return;
+    }
+    if (action->generate_code)
+    {
+        window->mode = PairMode::code;
+    }
+    if (action->typed)
+    {
+        std::snprintf(window->typed, sizeof(window->typed), "%s", action->code.c_str());
+    }
+    if (action->pair.press == PairWindowPress::pair)
+    {
+        window->enter_selected = action->enter_code;
+    }
+    if (action->pair.press == PairWindowPress::submit && !net_pair_code_valid(window->typed))
+    {
+        action->pair.press = PairWindowPress::none;
+    }
+    const NetPairOffer* offer = &pairing->offer;
+    if (window->mode == PairMode::code && action->pair.press == PairWindowPress::none && app->net.running && !offer->request &&
+        !offer->done && !offer->shown && pairing->shown_gone == NetPairNotice::none)
+    {
+        action->pair.press = PairWindowPress::show;   // as the window does while it is on GENERATE A CODE
+    }
+    action->pair.mode = window->mode;
+    pair_apply(app, &action->pair);
+}
+
+// --- INPUT ------------------------------------------------------------------------
+
+bool app_web_input_up(const App* app)
+{
+    return page_is(app, WEB_PAGE_INPUT_INTERFACE) || page_is(app, WEB_PAGE_INPUT_HOTKEYS) || page_is(app, WEB_PAGE_INPUT_DEVICES);
+}
+
+static void save_input_changes(App* app)
+{
+    InputWindow* window = &app->input_state.input_window;
+    if (window->dirty && !window->open && !app->input_state.bind_capture.active && !app->files.input_config_path.empty())
+    {
+        save_input_config(app);
+        window->dirty = false;
+    }
+}
+
+// --- The windows the page has in their place --------------------------------------
+
+static const char* const SETTINGS_PAGE_IDS[] = {"general", "interface", "picture", "display", "sync", "latency", "sound", "network"};
+
+void app_web_take_windows(App* app)
+{
+    if (!PICCOLO_BROWSER || app->web.shell.revisions[0] == 0)   // (an older page never asks for them)
+    {
+        return;
+    }
+    SettingsWindow* settings = &app->settings_state.settings_window;
+    if (settings->open)
+    {
+        settings->open = false;
+        go_to(app, SETTINGS_PAGE_IDS[static_cast<size_t>(settings->page)]);
+    }
+    if (app->input_state.input_window.open)
+    {
+        // GENERAL and OVERLAY are one page there.
+        static const char* const INPUT_PAGE_IDS[INPUT_WINDOW_PAGES] = {"input", WEB_PAGE_INPUT_INTERFACE, WEB_PAGE_INPUT_HOTKEYS,
+                                                                       WEB_PAGE_INPUT_DEVICES, "input"};
+        int tab = app->input_state.input_window.open_tab;
+        app->input_state.input_window.open = false;
+        app->input_state.input_window.open_tab = -1;
+        go_to(app, INPUT_PAGE_IDS[tab >= 0 && tab < INPUT_WINDOW_PAGES ? tab : 0]);
+    }
+    if (app->settings_state.core_options_manager)
+    {
+        app->settings_state.core_options_manager = false;
+        go_to(app, "core_options");
+    }
+    if (app->debug.about_window.open)
+    {
+        app->debug.about_window.open = false;
+        go_to(app, "about");
+    }
+    // PAIR, from the menu or because a device asked. (While a request waits
+    // the process opens its window each frame: the page is asked once.)
+    PairWindow* pair = &app->share.pair_window;
+    if (pair->open)
+    {
+        pair->open = false;
+        pair->panel = true;
+        pair->raise = false;
+        if (!app->web.pairing || !page_is(app, WEB_PAGE_PAIR))
+        {
+            go_to(app, WEB_PAGE_PAIR);
+            std::snprintf(app->web.shell.page, sizeof(app->web.shell.page), "%s", WEB_PAGE_PAIR);   // until the page says so
+            app->web.pairing = true;
+        }
+    }
+}
+
+// --- The questions ----------------------------------------------------------------
+
+static const char* const ASK_SAFE_START = "safe_start";
+static const char* const ASK_SETTINGS = "settings_error";
+static const char* const ASK_SHADER = "shader_check";
+static const char* const ASK_TEXT = "text_input";
+
+static const SafeStartChoice SAFE_START_ANSWERS[] = {SafeStartChoice::stored, SafeStartChoice::defaults,
+                                                     SafeStartChoice::delete_stored, SafeStartChoice::cancel};
+
+// The one on top, with its window's words.
+void app_web_question(App* app, const UiView* view)
+{
+    if (!PICCOLO_BROWSER)
+    {
+        return;
+    }
+    const Localization* strings = &app->strings;
+    WebQuestion* question = &app->web.question;
+    *question = WebQuestion{};
+    if (view->text_input_shown)
+    {
+        question->id = std::string(ASK_TEXT) + std::to_string(view->text_input.serial);
+        question->title = piccolo_text(strings, Str::text_input_title);
+        question->text.push_back(view->text_input.prompt);
+        question->buttons.push_back(piccolo_text(strings, Str::text_input_ok));
+        question->buttons.push_back(piccolo_text(strings, Str::text_input_cancel));
+        question->closed = 1;
+        question->input = true;
+        question->digits = view->text_input.digits_only;
+        question->max_length = view->text_input.max_characters;
+        question->initial = view->text_input.initial;
+    }
+    else if (view->shader_check_shown)
+    {
+        question->id = ASK_SHADER;
+        question->title = view->shader_check_text.title;
+        char line[256] = {};
+        std::snprintf(line, sizeof(line), piccolo_text(strings, Str::shader_slow_text), view->shader_check_measured_fps,
+                      view->shader_check_target_fps);
+        question->text.push_back(view->shader_check_preset + " " + line);
+        question->text.push_back(view->shader_check_text.question);
+        uint64_t spent = view->shader_check_now_ms - view->shader_check_asked_ms;
+        uint64_t left = spent < SHADER_CHECK_ANSWER_MS ? (SHADER_CHECK_ANSWER_MS - spent + 999) / 1000 : 0;
+        std::snprintf(line, sizeof(line), piccolo_text(strings, Str::shader_slow_revert_n), static_cast<int>(left));
+        question->buttons.push_back(view->shader_check_text.keep);
+        question->buttons.push_back(line);
+        question->closed = 1;
+    }
+    else if (view->settings_error_shown)
+    {
+        question->id = ASK_SETTINGS;
+        question->title = piccolo_text(strings, Str::settings_error_title);
+        question->text.push_back(piccolo_text(strings, Str::settings_error_text));
+        question->text.push_back(view->settings_error.files);
+        question->text.push_back(piccolo_text(strings, Str::settings_error_defaults));
+        question->buttons.push_back(piccolo_text(strings, Str::settings_error_ok));
+    }
+    else if (view->safe_start_shown)
+    {
+        question->id = ASK_SAFE_START;
+        question->title = piccolo_text(strings, Str::safe_start_title);
+        question->text.push_back(std::string(view->safe_start.core) + " " + piccolo_text(strings, Str::safe_start_crashed));
+        if (view->safe_start.options_changed)
+        {
+            question->text.push_back(piccolo_text(strings, Str::safe_start_after_options));
+        }
+        question->text.push_back(piccolo_text(strings, Str::safe_start_question));
+        question->buttons.push_back(piccolo_text(strings, Str::safe_start_stored));
+        question->buttons.push_back(piccolo_text(strings, Str::safe_start_defaults));
+        question->buttons.push_back(piccolo_text(strings, Str::safe_start_delete));
+        question->buttons.push_back(piccolo_text(strings, Str::safe_start_cancel));
+        question->closed = 3;
+    }
+}
+
+// The answer, as its window would have given it (the window isn't drawn: ui_draw).
+static void answer_question(App* app, UiActions* actions)
+{
+    const WebAnswer* answer = &app->web.answer;
+    // (Its time is the window's to count.)
+    if (shader_check_asking(app) && SDL_GetTicks() - app->shaders.check_asked_ms >= SHADER_CHECK_ANSWER_MS)
+    {
+        actions->shader_check = ShaderCheckChoice::revert;
+    }
+    if (answer->id == ASK_SAFE_START)
+    {
+        actions->safe_start.choice = SAFE_START_ANSWERS[answer->button];
+    }
+    else if (answer->id == ASK_SETTINGS)
+    {
+        actions->settings_error.ok = true;
+    }
+    else if (answer->id == ASK_SHADER)
+    {
+        actions->shader_check = answer->button == 0 ? ShaderCheckChoice::keep : ShaderCheckChoice::revert;
+    }
+    else if (!answer->id.empty() && text_input_pending(app))
+    {
+        TextInputWindow* window = &app->game.text_input_window;
+        std::snprintf(window->buffer, sizeof(window->buffer), "%s", answer->text.c_str());
+        actions->text_input.choice = answer->button == 0 ? TextInputChoice::ok : TextInputChoice::cancel;
+    }
+    app->web.answer = WebAnswer{};
+}
+
+void app_web_press(App* app, UiActions* actions)
+{
+    if (!PICCOLO_BROWSER)
+    {
+        return;
+    }
+    answer_question(app, actions);
     const WebQuickAction* web = &app->web.quick;
     if (app->modes.quick_menu.page_draws && (web->press != QuickMenuPress::none || web->slot_picked))
     {
-        action->press = web->press;
-        action->slot_picked = web->slot_picked;
+        actions->quick.press = web->press;
+        actions->quick.slot_picked = web->slot_picked;
     }
     app->web.quick = WebQuickAction{};
 }
@@ -164,6 +521,7 @@ void app_web_update(App* app)
         return;
     }
     settings_rewind_notes(app);
+    follow_pair_page(app);
     // The beacon's word is under the network lock: asked only when the
     // documents are about to be written again.
     if (now >= app->web.shell.next_ms)
@@ -232,6 +590,35 @@ void app_web_update(App* app)
     }
     view.quick = &quick;
 
+    WebSystemView system;
+    system.strings = &app->strings;
+    system.settings = &app->settings;
+    system.recents = &app->menus.recent_labels;
+    system.saves_folder = app->paths.saves.c_str();
+    system.states_folder = app->paths.states.c_str();
+    system.screenshots_folder = app->paths.screenshots.c_str();
+    system.version = PICCOLO_VERSION;
+    system.options_ui = &app->settings_state.core_options_ui;
+    system.options = &options;
+    view.system = &system;
+
+    NetworkShown network_shown;
+    WebNetworkView network;
+    network_view(app, &network_shown, &network);
+    view.network = &network;
+    InputWindowState input_state;
+    input_window_state(&input_state, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
+                       app->game.game_name, &app->files.layouts, now);
+    WebInputView input;
+    input.page = app->web.shell.page;
+    input.state = &input_state;
+    input.window = &app->input_state.input_window;
+    input.capture = &app->input_state.bind_capture;
+    view.input = &input;
+    view.question = &app->web.question;
+    view.go = app->web.go;
+    view.go_page = app->web.go_page;
+
     RemoteShown remote;
     const QuickMenu* menu = quick.menu;
     if (quick.running && menu->open && menu->page_draws && menu->page == QuickMenuPage::remote)
@@ -239,10 +626,22 @@ void app_web_update(App* app)
         remote_view(app, &remote, &quick.remote);
     }
 
+    char page[sizeof(app->web.shell.page)] = {};
+    std::snprintf(page, sizeof(page), "%s", app->web.shell.page);
+    input.page = page;
     WebShellAction action;
     web_shell_run(&app->web.shell, &view, &app->settings, &app->settings_state.scope, &action);
     follow_quick_menu(app, &action.quick);
     apply_core_rows(app, &action.quick, now);
+    apply_system(app, &action.system);
+    apply_devices(app, &action.network.net);
+    apply_pair(app, &action.network);
+    input_window_apply(&app->input_state.input_window, &app->input_state.bind_capture, &action.input, &app->input, &app->settings, now);
+    save_input_changes(app);
+    if (!action.answer.id.empty())
+    {
+        app->web.answer = action.answer;
+    }
     if (quick.remote.session != nullptr)
     {
         guest_apply(app, &action.quick.guest);
@@ -268,5 +667,8 @@ void app_web_update(App* app)
         app->web.save_ms = 0;
         save_settings(app);
     }
-    web_shell_write(&app->web.shell, &view, now);
+    if (std::strcmp(page, app->web.shell.page) == 0)   // (another page: what it shows is looked up in the next frame)
+    {
+        web_shell_write(&app->web.shell, &view, now);
+    }
 }

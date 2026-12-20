@@ -114,6 +114,13 @@ bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps
     return changed;
 }
 
+void net_caps_ui_unsigned_text(const Localization* strings, const char* name, NetCaps cap, char* out, size_t size)
+{
+    std::snprintf(out, size, "%s %s\n\n%s\n\n%s", name, piccolo_text(strings, Str::unsigned_runs),
+                  piccolo_text(strings, cap == NET_CAP_SETTINGS ? Str::unsigned_settings : Str::unsigned_share),
+                  piccolo_text(strings, Str::unsigned_trust));
+}
+
 NetCaps net_caps_ui_unsigned(NetCapsUnsignedAsk* ask, const Localization* strings)
 {
     if (ask->cap == 0)
@@ -121,9 +128,7 @@ NetCaps net_caps_ui_unsigned(NetCapsUnsignedAsk* ask, const Localization* string
         return 0;
     }
     char text[1024];
-    std::snprintf(text, sizeof(text), "%s %s\n\n%s\n\n%s", ask->name.c_str(), piccolo_text(strings, Str::unsigned_runs),
-                  piccolo_text(strings, ask->cap == NET_CAP_SETTINGS ? Str::unsigned_settings : Str::unsigned_share),
-                  piccolo_text(strings, Str::unsigned_trust));
+    net_caps_ui_unsigned_text(strings, ask->name.c_str(), ask->cap, text, sizeof(text));
     float screen_width = 0.0f;
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);

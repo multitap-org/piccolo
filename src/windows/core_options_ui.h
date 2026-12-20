@@ -33,6 +33,7 @@
 // core_options_ui_apply / core_options_manager_apply act on it (no GUI).
 
 #include <string>
+#include <vector>
 
 #include "core_options_cache.h"
 #include "core_options_store.h"
@@ -140,6 +141,10 @@ RetroUiAnswer core_options_reset_all_question(const Localization* strings, const
 // its STORED VALUES, labels `label_width` wide. Inside a themed window.
 void core_options_ui_draw(CoreOptionsUi* ui, const CoreOptionsUiState* state, float label_width,
                           CoreOptionsManagerAction* action);
+
+// The manager's cores: the running one first, then any the cache or the store
+// knows. One of them is always picked (ui->selected_core, returned; "": none).
+const char* core_options_manager_cores(CoreOptionsUi* ui, const CoreOptionsUiState* state, std::vector<std::string>* cores);
 
 // The CORE OPTIONS MANAGER window. Opening it starts on the running core.
 void core_options_manager_open(bool* open, CoreOptionsUi* ui);

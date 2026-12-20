@@ -24,7 +24,12 @@
 #include "settings_view.h"
 #include "ui_size_labels.h"
 #include "ui_themes.h"
+#include "web_input.h"
+#include "web_network.h"
+#include "web_page.h"
+#include "web_question.h"
 #include "web_quick.h"
+#include "web_system.h"
 #include "web_commands.h"
 #include "web_document.h"
 
@@ -70,6 +75,7 @@ struct WebShell
     bool              answer = false;      // a command ran: the values' revision goes up, changed or not
     uint32_t          settings_revision = 0;   // Settings::revision when last written
     uint64_t          next_ms = 0;
+    char              page[32] = {};       // the page the sidebar is on ("": none, or the quick menu's)
 };
 
 // What the documents tell, this frame.
@@ -93,6 +99,12 @@ struct WebShellView
     const WebQuickView*  quick = nullptr;      // the QUICK MENU (nullptr: not there)
     const char*          device_id = "";       // NETWORK's two lines that are only read, as in the window
     const char*          beacon_status = "";
+    const WebSystemView* system = nullptr;     // RECENT, FOLDERS... (nullptr: not there)
+    const WebNetworkView* network = nullptr;   // NETWORK's DEVICES and PAIR
+    const WebInputView*  input = nullptr;      // INPUT's INTERFACE, HOTKEYS and DEVICES
+    const WebQuestion*   question = nullptr;   // what piccolo asks now
+    int32_t              go = 0;               // goes up when the page should show `go_page` (a device wants to pair)
+    const char*          go_page = "";
 };
 
 // What the commands asked for beyond the settings.
@@ -101,6 +113,10 @@ struct WebShellAction
     bool changed = false;                // a setting did
     bool rewind_measure_again = false;
     WebQuickAction quick;
+    WebSystemAction system;
+    WebNetworkAction network;
+    InputWindowAction input;
+    WebAnswer answer;
     std::string save_theme_name;         // SAVE THEME with this name ("": not asked)
 };
 

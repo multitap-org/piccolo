@@ -172,6 +172,26 @@ InputWindowRequest input_window_apply(InputWindow* window, BindCapture* capture,
 // when it has none (never mapped, declined, or a layout that's gone).
 const InputLayout* input_window_layout(const InputSystem* input, const InputLayouts* layouts, const InputDevice* device);
 
+// --- What the web page's rows (web_input.h) share with the window ---
+
+// An action's name; `out` is used when it needs the hold's ring before it.
+const char* input_window_action_title(const Localization* strings, uint32_t index, char* out, size_t out_size);
+// "XBOX PAD 2 (NOT CONNECTED)".
+void input_window_controller_title(const InputWindowState* state, uint32_t controller, char* out, size_t out_size);
+// MAPPING's controller: the one picked, else port 1's, else the keyboard.
+uint32_t input_window_mapped_controller(InputWindow* window, const InputSystem* input);
+// The same sources of one action, in any order.
+bool input_window_same_sources(const InputSource* a, const InputSource* b);
+constexpr uint32_t INPUT_WINDOW_EXTRA_BUTTONS = 11;
+struct InputWindowExtraButton
+{
+    uint16_t button = 0;
+    char     own[48] = {};                        // its own name
+    char     given[INPUT_WINDOW_LABEL_MAX] = {};  // the user's ("": none)
+};
+// EXTRA BUTTONS' row `e` of a controller. False: it has no such button.
+bool input_window_extra_button(const InputWindowState* state, uint32_t controller, uint32_t e, InputWindowExtraButton* out);
+
 // A source as the user sees it on that device: "RETURN", "A", "✕",
 // "D-PAD UP", "LEFT STICK RIGHT", "ZL"... A button the controller's profile
 // gave a name to has that name; the rest are named by its layout, without

@@ -11,7 +11,7 @@
 
 // The schema has every text in the app's language, the help too, and one
 // section of the core's options (some cores have hundreds of values).
-static const size_t DOCUMENT_SIZES[WEB_SHELL_DOCUMENTS] = {512 * 1024, 64 * 1024, 16 * 1024};
+static const size_t DOCUMENT_SIZES[WEB_SHELL_DOCUMENTS] = {640 * 1024, 128 * 1024, 16 * 1024};
 static const char* const DOCUMENT_NAMES[WEB_SHELL_DOCUMENTS] = {"schema", "values", "live"};
 
 // In SETTINGS_SCOPE_LAYERS' order, which is the commands' numbers.
@@ -27,6 +27,7 @@ static const char* const INFO_BEACON_STATUS = "net_beacon_status";
 // INTERFACE's themes, which aren't settings themselves (ui_themes.h).
 static const char* const ROW_THEME = "interface:theme";
 static const char* const ROW_CUSTOM_THEME = "interface:custom_theme";
+static const char* const ACTION_PAGE = "page";   // the page the sidebar is on now
 static const char* const ACTION_SAVE_THEME = "interface:save_theme";
 static const char* const THEME_CUSTOM = "custom";   // THEME's last choice (a theme's id is never this word)
 constexpr int32_t THEME_NAME_MAX = 47;              // as the window's field
@@ -537,6 +538,23 @@ static void write_quick(const WebShell* shell, WebDocument* document, const WebS
     web_document_close(document, ']');
 }
 
+// The pages that aren't settings, as they are now.
+static void make_pages(const WebShellView* view, std::vector<WebPage>* pages)
+{
+    if (view->system != nullptr)
+    {
+        web_system_pages(view->system, pages);
+    }
+    if (view->network != nullptr)
+    {
+        web_network_pages(view->network, pages);
+    }
+    if (view->input != nullptr)
+    {
+        web_input_pages(view->input, pages);
+    }
+}
+
 static void write_schema(const WebShell* shell, WebDocument* document, const WebShellView* view)
 {
     web_document_open(document, "pages", '[');
@@ -587,6 +605,12 @@ static void write_schema(const WebShell* shell, WebDocument* document, const Web
     {
         end_section(document, view, before->section);
         end_page(document);
+    }
+    std::vector<WebPage> pages;
+    make_pages(view, &pages);
+    for (size_t i = 0; i < pages.size(); i++)
+    {
+        web_page_write_schema(document, &pages[i]);
     }
     web_document_close(document, ']');
     if (view->quick != nullptr)
@@ -779,6 +803,12 @@ static void write_values(const WebShell* shell, WebDocument* document, const Web
     }
     write_info(document, INFO_DEVICE_ID, view->device_id);
     write_info(document, INFO_BEACON_STATUS, view->beacon_status);
+    std::vector<WebPage> pages;
+    make_pages(view, &pages);
+    for (size_t i = 0; i < pages.size(); i++)
+    {
+        web_page_write_values(document, &pages[i]);
+    }
     if (view->quick != nullptr)
     {
         web_quick_values(document, view->quick);
@@ -805,6 +835,12 @@ static void write_whole(const WebShell* shell, WebShellDocument which, WebDocume
         if (view->quick != nullptr)
         {
             web_quick_live(document, view->quick);
+        }
+        web_document_int(document, "go", view->go);
+        web_document_string(document, "go_page", view->go_page);
+        if (view->question != nullptr && !view->question->id.empty())
+        {
+            web_question_write(document, view->question);
         }
         break;
     }
@@ -1062,9 +1098,48 @@ static bool set_row(const WebShellView* view, Settings* settings, SettingLayer l
     return apply_row(settings, view->strings, layer, descriptor->key, &edit);
 }
 
+// About a page that isn't of settings? Then it is done here.
+static bool run_page_command(const WebCommandEntry* entry, const WebShellView* view, Settings* settings, WebShellAction* action)
+{
+    std::vector<WebPage> pages;
+    make_pages(view, &pages);
+    switch (static_cast<WebShellCommand>(entry->command))
+    {
+    case WebShellCommand::run:
+        return (view->question != nullptr && web_question_run(view->question, entry->key, entry->a, entry->text, &action->answer)) ||
+               (view->network != nullptr && web_network_run(view->network, &pages, entry->key, entry->text, &action->network)) ||
+               (view->input != nullptr && web_input_run(view->input, &pages, entry->key, entry->a, entry->text, &action->input)) ||
+               (view->system != nullptr && web_system_run(view->system, settings, entry->key, entry->a, entry->text, &action->system));
+    case WebShellCommand::set:
+        return (view->network != nullptr && web_network_set(view->network, &pages, entry->key, entry->text, &action->network)) ||
+               (view->input != nullptr && web_input_set(view->input, &pages, entry->key, entry->text, &action->input)) ||
+               (view->system != nullptr && web_system_set(view->system, &pages, settings, entry->key, entry->text, &action->system));
+    case WebShellCommand::reset:
+        return view->system != nullptr && web_system_reset(&pages, settings, entry->key, &action->system);
+    case WebShellCommand::reset_page:
+    case WebShellCommand::set_scope:
+        break;
+    }
+    return false;
+}
+
 static void run_command(WebShell* shell, const WebCommandEntry* entry, const WebShellView* view, Settings* settings,
                         SettingsScope* scope, WebShellAction* action)
 {
+    if (entry->command == static_cast<int32_t>(WebShellCommand::run) && std::strcmp(entry->key, ACTION_PAGE) == 0)
+    {
+        shell->page[0] = '\0';
+        if (std::strlen(entry->text) < sizeof(shell->page))   // (no page has a longer id)
+        {
+            std::memcpy(shell->page, entry->text, std::strlen(entry->text) + 1);
+        }
+        shell->next_ms = 0;   // its rows at once
+        return;
+    }
+    if (run_page_command(entry, view, settings, action))
+    {
+        return;
+    }
     if (entry->command == static_cast<int32_t>(WebShellCommand::run))
     {
         if (std::strcmp(entry->key, ACTION_MEASURE_AGAIN) == 0)

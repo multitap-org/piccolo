@@ -253,6 +253,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
                            pair_request_in_game(app), SDL_GetTicks());
         quick_menu_follow_pairing(&app->modes.quick_menu, &app->share.pair_window, &app->share.pairing);
     }
+    app_web_take_windows(app);   // the browser: those the page draws
     // The debug window's preview of a window ends when the real one opens.
     debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
                          app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open,
@@ -634,7 +635,7 @@ static void quick_pairing_follow(App* app)
 {
     QuickMenu* menu = &app->modes.quick_menu;
     PairWindow* window = &app->share.pair_window;
-    if (window->panel && !quick_menu_pair_process_up(menu))
+    if (window->panel && !app->web.pairing && !quick_menu_pair_process_up(menu))   // (the browser's page follows its own)
     {
         PairWindowAction action;
         pair_window_back_action(window, &app->share.pairing, &action);
@@ -963,6 +964,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         view->fps_card.level_held = app->picture.fps_level_held;
     }
     view->cursor_shown = ui_is_up(app);
+    app_web_question(app, view);
 }
 
 // The windows' own state, which the drawing may change (all the App's).
@@ -1083,7 +1085,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
     }
     params_window_changes(app, &view->params, &actions->params);
-    app_web_press(app, &actions->quick);   // what was pressed in the page's
+    app_web_press(app, actions);   // what was pressed in the page's
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
     if (view->quick_shown && app->modes.quick_menu.page == QuickMenuPage::remote)
     {

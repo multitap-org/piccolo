@@ -13,8 +13,14 @@ const PICCOLO_WEB_MARKS = { core: 'C', folder: 'F', game: 'G' };   // as the nat
 const PICCOLO_SETTINGS_POLL_MS = 100;   // and no more sets than this from a slider
 
 const piccolo_settings = {
-  tab: 'files',       // what the sidebar is on: 'files', 'settings', or 'quick' (piccolo-quick.js)
+  tab: 'files',       // what the sidebar is on: 'files', 'recent', 'settings', or 'quick' (piccolo-quick.js)
   page: '',           // the settings page open ('': their list)
+  folder: null,       // the folder being chosen: { row, at }
+  told: '',           // the page piccolo knows it is on: some have their rows only while they are up
+  question: null,     // what piccolo asks, drawn over everything else (its "live" document)
+  answers: [],        // its buttons
+  asked_open: true,   // was the sidebar open before that question?
+  went: 0,            // live.go: the last page piccolo asked for
   schema: null,
   values: null,
   schema_rev: 0,
@@ -119,7 +125,13 @@ function piccolo_settings_list_control(row, options) {
     item.value = option.value;
     select.appendChild(item);
   }
-  select.addEventListener('change', function () { piccolo_settings_set(row, select.value); });
+  select.addEventListener('change', function () {
+    if (row.confirm !== undefined && select.value === 'true' && !window.confirm(row.confirm)) {
+      select.value = 'false';
+      return;
+    }
+    piccolo_settings_set(row, select.value);
+  });
   return {
     element: select, input: select,
     update: function (value) {
@@ -250,19 +262,79 @@ function piccolo_settings_draw_action(row) {
     if (row.confirm !== undefined && !window.confirm(row.confirm)) {
       return;
     }
-    const text = row.ask !== undefined ? piccolo_settings_ask(row.ask) : '';
+    const text = row.ask !== undefined ? piccolo_settings_ask(row.ask) : (row.text !== undefined ? row.text : '');
     if (text === null) {
       return;
     }
-    piccolo_settings_send('run', 0, row.key, text);
+    piccolo_settings_send('run', row.a !== undefined ? row.a : 0, row.key, text);
     if (row.native === true) {   // it opens in the picture
       piccolo_files_set_open(false);
       document.getElementById('canvas').focus();
+    }
+    if (row.canvas === true) {
+      document.getElementById('canvas').focus();   // the next key is piccolo's, not the sidebar's
     }
   });
   button.title = row.help !== undefined ? row.help : '';
   item.appendChild(button);
   piccolo_settings.rows.push({ row: row, update: function (value) { button.disabled = value.enabled === false; } });
+  return item;
+}
+
+// The small buttons of a row (a guest's KICK and BAN), as piccolo gives them.
+function piccolo_settings_draw_buttons(buttons) {
+  const side = piccolo_settings_element('div', 'full buttons');
+  for (const act of buttons) {
+    const button = piccolo_settings_press('small', act.label, function () {
+      if (act.confirm !== undefined && !window.confirm(act.confirm)) {
+        return;
+      }
+      piccolo_settings_send('run', act.a, act.key, act.text);
+      if (act.canvas === true) {
+        document.getElementById('canvas').focus();   // the next key is piccolo's, not the sidebar's
+      }
+    });
+    button.title = act.help;
+    button.disabled = act.enabled === false;
+    side.appendChild(button);
+  }
+  return side;
+}
+
+// A folder of piccolo's: a press chooses another one, in the sidebar too.
+function piccolo_settings_draw_folder(row) {
+  const choose = function () {
+    piccolo_settings.folder = { row: row, at: '' };
+    document.querySelector('#sidebar .ms-list').scrollTop = 0;
+    piccolo_settings_draw();
+  };
+  if (row.adds === true) {
+    const add = piccolo_settings_element('li', 'block');
+    const button = piccolo_settings_press('field', row.label, choose);
+    button.title = row.help;
+    add.appendChild(button);
+    return add;
+  }
+  const item = piccolo_settings_element('li', 'setting');
+  item.appendChild(piccolo_settings_element('label', '', row.label));
+  const side = document.createElement('div');
+  const button = piccolo_settings_press('field path', '', choose);
+  button.title = row.help;
+  side.appendChild(button);
+  const reset = piccolo_settings_press('small', piccolo_web_text('reset'), function () { piccolo_settings_send('reset', 0, row.key, ''); });
+  reset.title = piccolo_web_text('reset_help_global');
+  side.appendChild(reset);
+  item.appendChild(side);
+  if (Array.isArray(row.buttons)) {
+    item.appendChild(piccolo_settings_draw_buttons(row.buttons));
+  }
+  piccolo_settings.rows.push({
+    row: row,
+    update: function (value) {
+      button.textContent = piccolo_settings_text(value);
+      reset.hidden = value.can_reset !== true;
+    },
+  });
   return item;
 }
 
@@ -273,16 +345,18 @@ function piccolo_settings_draw_info(row) {
   item.appendChild(piccolo_settings_element('label', '', row.label));
   item.appendChild(text);
   item.title = row.help !== undefined ? row.help : '';
-  if (Array.isArray(row.buttons)) {   // what can be done with it (a guest's KICK and BAN)
-    const side = piccolo_settings_element('div', 'full buttons');
-    for (const act of row.buttons) {
-      const button = piccolo_settings_press('small', act.label, function () { piccolo_settings_send('run', act.a, act.key, act.text); });
-      button.title = act.help;
-      side.appendChild(button);
-    }
-    item.appendChild(side);
+  const note = piccolo_settings_element('div', 'hint full');
+  item.appendChild(note);
+  if (Array.isArray(row.buttons)) {
+    item.appendChild(piccolo_settings_draw_buttons(row.buttons));
   }
-  piccolo_settings.rows.push({ row: row, update: function (value) { text.textContent = piccolo_settings_text(value); } });
+  piccolo_settings.rows.push({
+    row: row,
+    update: function (value) {
+      text.textContent = piccolo_settings_text(value);
+      note.textContent = value.note !== undefined ? value.note : '';
+    },
+  });
   return item;
 }
 
@@ -358,6 +432,9 @@ function piccolo_settings_draw_row(row) {
   if (row.type === 'copy') {
     return piccolo_settings_draw_copy(row);
   }
+  if (row.type === 'folder') {
+    return piccolo_settings_draw_folder(row);
+  }
   if (row.type === 'info') {
     return piccolo_settings_draw_info(row);
   }
@@ -411,8 +488,12 @@ function piccolo_settings_draw_head(text) {
   return head;
 }
 
-function piccolo_settings_draw_list(list) {
+// The pages whose way in is here: the list ('') or another page.
+function piccolo_settings_draw_list(list, parent) {
   for (const page of piccolo_settings.schema.pages) {
+    if (page.tab === true || (page.parent !== undefined ? page.parent : '') !== parent) {
+      continue;
+    }
     const item = piccolo_settings_element('li', 'page');
     const button = piccolo_settings_press('', '', function () { piccolo_settings_go(page.id); });
     button.appendChild(piccolo_settings_element('span', 'name', page.label));
@@ -489,6 +570,9 @@ function piccolo_settings_draw_page(list, page) {
       list.appendChild(piccolo_settings_draw_row(row));
     }
   }
+  if (!quick || page.parent !== undefined) {
+    piccolo_settings_draw_list(list, page.id);
+  }
   if (plain) {
     return;
   }
@@ -514,9 +598,177 @@ function piccolo_settings_open_page() {
   return null;
 }
 
+// RECENT, the tab (undefined: an older piccolo.wasm hasn't got it).
+function piccolo_settings_tab_page() {
+  return piccolo_settings.schema.pages.find(function (page) { return page.id === piccolo_settings.tab && page.tab === true; });
+}
+
+// CHOOSE FOLDER: what is in piccolo's folder, the only one the browser keeps.
+function piccolo_settings_draw_chooser(list) {
+  const chosen = piccolo_settings.folder;
+  const root = multitap_storage.folder;
+  const value = piccolo_settings.values.values[chosen.row.key];
+  let at = chosen.at !== '' ? chosen.at : (value !== undefined ? value.value : root);
+  let entries = [];
+  try {
+    at = at === root || at.startsWith(root + '/') ? at : root;
+    entries = piccolo_files_list(at);
+  } catch (error) {
+    at = root;   // it isn't there any more
+    entries = piccolo_files_list(root);
+  }
+  const go = function (folder) {
+    chosen.at = folder;
+    list.scrollTop = 0;
+    piccolo_settings_draw();
+  };
+  list.appendChild(piccolo_settings_draw_head(chosen.row.label));
+  const use = piccolo_settings_element('li', 'block');
+  use.appendChild(piccolo_settings_element('div', 'hint', at));
+  use.appendChild(piccolo_settings_press('field', piccolo_web_text('picker_use_folder'), function () {
+    piccolo_settings.folder = null;
+    piccolo_settings_send('set', 0, chosen.row.key, at);
+    piccolo_settings_draw();
+  }));
+  list.appendChild(use);
+  const folder_item = function (name, folder) {
+    const item = piccolo_settings_element('li', 'folder');
+    item.appendChild(piccolo_settings_element('span', 'name', name));
+    item.addEventListener('click', function () { go(folder); });
+    list.appendChild(item);
+  };
+  if (at !== root) {
+    folder_item('..', piccolo_files_parent(at));
+  }
+  for (const entry of entries) {
+    if (entry.folder) {
+      folder_item(entry.name + '/', piccolo_files_join(at, entry.name));
+    }
+  }
+}
+
+// A question of piccolo's, alone in the sidebar until it is answered.
+function piccolo_settings_draw_question() {
+  const question = piccolo_settings.question;
+  multitap_sidebar_show({ title: question.title, back: false, action: null, html: null, footer: '' });
+  const list = document.querySelector('#sidebar .ms-list');
+  list.textContent = '';
+  const item = piccolo_settings_element('li', 'block');
+  for (const text of question.text) {
+    if (text !== '') {
+      item.appendChild(piccolo_settings_element('div', 'hint', text));
+    }
+  }
+  const input = piccolo_settings_element('input', 'field');
+  const answer = function (button) {
+    piccolo_settings_send('run', button, 'question:' + question.id, question.input ? input.value : '');
+  };
+  if (question.input) {
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.value = question.initial;
+    input.inputMode = question.digits ? 'numeric' : 'text';
+    if (question.max_length > 0) {
+      input.maxLength = question.max_length;
+    }
+    input.addEventListener('input', function () {
+      input.value = question.digits ? input.value.replace(/[^0-9]/g, '') : input.value;
+    });
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        answer(0);
+      }
+    });
+    item.appendChild(input);
+  }
+  list.appendChild(item);
+  piccolo_settings.answers = question.buttons.map(function (label, i) {
+    const block = piccolo_settings_element('li', 'block');
+    const button = piccolo_settings_press('field', label, function () { answer(i); });
+    block.appendChild(button);
+    list.appendChild(block);
+    return button;
+  });
+  if (question.input) {
+    input.focus();
+  }
+}
+
+// Every poll, after the live document: the question there is now. The sidebar
+// opens for it and goes back to how it was.
+function piccolo_settings_ask_refresh() {
+  const live = piccolo_quick.live;
+  const now = live !== null && live.question !== undefined ? live.question : null;
+  const was = piccolo_settings.question;
+  if (now === null && was === null) {
+    return;
+  }
+  piccolo_settings.question = now;
+  if (now === null) {
+    multitap_sidebar_set_open(piccolo_settings.asked_open);
+    piccolo_files_refresh(true);
+    piccolo_settings_refresh(true);
+    piccolo_quick.form = '';
+    document.getElementById('canvas').focus();
+    return;
+  }
+  if (was === null) {
+    piccolo_settings.asked_open = multitap_sidebar.open;
+  }
+  if (was === null || was.id !== now.id) {
+    multitap_sidebar_set_open(true);
+    piccolo_settings_draw_question();
+    return;
+  }
+  for (let i = 0; i < piccolo_settings.answers.length; i++) {   // (its time left counts down)
+    piccolo_settings.answers[i].textContent = now.buttons[i];
+  }
+}
+
+// The sidebar is closed with a question up: its own answer to that.
+function piccolo_settings_ask_close() {
+  const question = piccolo_settings.question;
+  if (question === null) {
+    return false;
+  }
+  piccolo_settings_send('run', question.closed, 'question:' + question.id, '');
+  return true;
+}
+
+// A page piccolo wants seen: a window's, or PAIR because a device asks.
+function piccolo_settings_go_refresh() {
+  const live = piccolo_quick.live;
+  if (live === null || live.go === undefined || live.go === piccolo_settings.went) {
+    return;
+  }
+  piccolo_settings.went = live.go;
+  if (live.go === 0) {
+    return;
+  }
+  piccolo_settings_read('schema');
+  piccolo_quick.settings = piccolo_quick_is_open();   // over the QUICK MENU: back goes to it
+  piccolo_settings_open('settings');
+  piccolo_settings_go(live.go_page);
+}
+
+// piccolo knows which page is up, also when none is any more.
+function piccolo_settings_tell() {
+  const page = multitap_sidebar.open && piccolo_settings.tab === 'settings' ? piccolo_settings.page : '';
+  if (page !== piccolo_settings.told && piccolo_settings_available()) {
+    piccolo_settings.told = page;
+    piccolo_settings_send('run', 0, 'page', page);
+  }
+}
+
 function piccolo_settings_draw() {
-  const page = piccolo_settings_open_page();
-  if (page === null) {
+  const tab = piccolo_settings.tab === 'settings' ? undefined : piccolo_settings_tab_page();
+  const page = tab !== undefined ? tab : piccolo_settings_open_page();
+  const choosing = piccolo_settings.folder !== null && page !== null;
+  if (choosing) {
+    multitap_sidebar_show({ title: piccolo_web_text('picker_folder_title'), back: true, action: null, html: null, footer: '' });
+  } else if (tab !== undefined) {
+    piccolo_settings_show_tab(tab.id, '');
+  } else if (page === null) {
     piccolo_settings_show_tab('settings', piccolo_web_text('web_settings_kept'));
   } else {
     multitap_sidebar_show({ title: page.label, back: true, action: null, html: null, footer: piccolo_web_text('web_settings_kept') });
@@ -526,8 +778,10 @@ function piccolo_settings_draw() {
   list.textContent = '';
   piccolo_settings.rows = [];
   piccolo_settings.scope_rows = [];
-  if (page === null) {
-    piccolo_settings_draw_list(list);
+  if (choosing) {
+    piccolo_settings_draw_chooser(list);
+  } else if (page === null) {
+    piccolo_settings_draw_list(list, '');
   } else {
     piccolo_settings_draw_page(list, page);
     piccolo_settings_update();
@@ -551,9 +805,10 @@ function piccolo_settings_update() {
 
 // --- the sidebar ------------------------------------------------------------------
 
-// The sidebar's first level: OPEN GAME and the two tabs.
+// The sidebar's first level: OPEN GAME and the tabs.
 function piccolo_settings_show_tab(tab, footer) {
   const tabs = piccolo_settings_available() ? [{ id: 'files', label: piccolo_web_text('web_files') },
+                                               { id: 'recent', label: piccolo_web_text('continue_recent') },
                                                { id: 'settings', label: piccolo_web_text('web_settings') }] : [];
   multitap_sidebar_show({ title: 'piccolo', back: piccolo_quick.settings, action: { label: piccolo_web_text('web_open_game'), act: 'open' },
                           tabs: tabs, tab: tab, html: null, footer: footer });
@@ -561,7 +816,10 @@ function piccolo_settings_show_tab(tab, footer) {
 
 // What changed in piccolo since the last time (or all of it, `always`).
 function piccolo_settings_refresh(always) {
-  if (!multitap_sidebar.open || piccolo_settings.tab !== 'settings' || !piccolo_settings_available()) {
+  if (piccolo_settings.question !== null) {
+    return;
+  }
+  if (!multitap_sidebar.open || (piccolo_settings.tab !== 'settings' && piccolo_settings.tab !== 'recent') || !piccolo_settings_available()) {
     return;
   }
   piccolo_settings_read('schema');
@@ -582,20 +840,27 @@ function piccolo_settings_refresh(always) {
 
 function piccolo_settings_go(page) {
   piccolo_settings.page = page;
+  piccolo_settings.folder = null;
   document.querySelector('#sidebar .ms-list').scrollTop = 0;
   piccolo_settings_refresh(true);
 }
 
 function piccolo_settings_back() {
+  if (piccolo_settings.folder !== null) {
+    piccolo_settings_go(piccolo_settings.page);   // out of CHOOSE FOLDER
+    return;
+  }
   if ((piccolo_settings.page === '' || piccolo_settings.tab === 'quick') && piccolo_quick_back()) {
     return;   // the quick menu's, or opened from it
   }
-  piccolo_settings_go('');
+  const page = piccolo_settings.schema !== null ? piccolo_settings_open_page() : null;
+  piccolo_settings_go(page !== null && page.parent !== undefined ? page.parent : '');
 }
 
 function piccolo_settings_open(tab) {
   piccolo_settings.tab = tab;
   piccolo_settings.page = '';
+  piccolo_settings.folder = null;
   piccolo_files_set_open(true);
 }
 
@@ -618,8 +883,11 @@ function piccolo_settings_start() {
       offered = true;   // piccolo has its settings ready: SETTINGS joins FILES
       piccolo_files_show();
     }
+    piccolo_settings_tell();
     piccolo_settings_refresh(false);
     piccolo_quick_refresh();
+    piccolo_settings_ask_refresh();
+    piccolo_settings_go_refresh();
     piccolo_hud_refresh();
   }, PICCOLO_SETTINGS_POLL_MS);
 }

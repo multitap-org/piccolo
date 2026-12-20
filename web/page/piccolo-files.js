@@ -272,7 +272,7 @@ function piccolo_files_show() {
 
 // The sidebar is open on FILES (its other tab is SETTINGS, piccolo-settings.js).
 function piccolo_files_shown() {
-  return multitap_sidebar.open && piccolo_settings.tab === 'files';
+  return multitap_sidebar.open && piccolo_settings.tab === 'files' && piccolo_settings.question === null;
 }
 
 async function piccolo_files_draw_usage() {

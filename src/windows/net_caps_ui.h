@@ -35,6 +35,9 @@ const char* net_caps_ui_kind(const Localization* strings, NetAppKind kind);
 bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps choices, bool signed_build,
                             NetCaps* value, NetCaps* asked, NetCaps shown = 0, const char* greyed_help = nullptr);
 
+// What it asks, for `cap` on the device `name` (the window and the web page).
+void net_caps_ui_unsigned_text(const Localization* strings, const char* name, NetCaps cap, char* out, size_t size);
+
 // The red question (retro_ui_danger_palette): UNSIGNED BUILD, "<NAME> RUNS AN
 // UNSIGNED BUILD.", what `cap` allows, ONLY GRANT THIS PERMISSION TO PEOPLE
 // YOU TRUST; GRANT ANYWAY / CANCEL. Call every frame while `ask->cap` isn't

@@ -6,6 +6,7 @@
 #include "app.h"
 
 #include <cstddef>
+#include <cstring>
 #include <string>
 
 #include <SDL3/SDL.h>
@@ -124,6 +125,22 @@ void open_file_manager_window(App* app)
     set_folders(app, &paths);
     bool connected = app->share.status.state == NetShareLinkState::ready && (app->share.status.caps & NET_CAP_SHARE) != 0;
     file_manager_window_open(&app->share.file_manager_window, &app->share.browser, connected);
+}
+
+// CONNECT on a paired device. Its number is looked up now: the list may have
+// changed since it was pressed.
+void share_connect_paired(App* app, const uint8_t* key)
+{
+    NetShareLinkStatus status;
+    net_share_link_status(&app->share.link, &status);
+    for (size_t i = 0; i < status.paired_devices.size(); i++)
+    {
+        if (std::memcmp(status.paired_devices[i].key, key, NET_KEY_SIZE) == 0)
+        {
+            open_file_manager_window(app);
+            net_share_link_connect_paired(&app->share.link, static_cast<uint32_t>(i));
+        }
+    }
 }
 
 // The changes' thread ends (what runs is finished first): at exit.

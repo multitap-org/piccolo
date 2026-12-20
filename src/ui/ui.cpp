@@ -4,6 +4,8 @@
 
 #include "ui.h"
 
+#include "platform.h"
+
 #include "continue_view.h"
 #include "game_view.h"
 #include "ports_view.h"
@@ -272,15 +274,16 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     input_window_draw(windows->input, windows->bind_capture, &view->input, pixel_font, scale, &actions->input);
     map_window_draw(windows->map, &view->map, pixel_font, scale, &actions->map);
-    if (view->safe_start_shown)
+    // The questions: in the browser the page asks them (app_web_question).
+    if (view->safe_start_shown && !PICCOLO_BROWSER)
     {
         safe_start_window_draw(&view->safe_start, pixel_font, scale, &actions->safe_start);
     }
-    if (view->settings_error_shown)
+    if (view->settings_error_shown && !PICCOLO_BROWSER)
     {
         settings_error_window_draw(&view->settings_error, pixel_font, scale, &actions->settings_error);
     }
-    if (view->shader_check_shown)
+    if (view->shader_check_shown && !PICCOLO_BROWSER)
     {
         actions->shader_check = shader_check_view_draw_window(pixel_font, scale, &view->shader_check_text,
                                                               view->shader_check_preset.c_str(),
@@ -288,7 +291,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
                                                               view->shader_check_target_fps,
                                                               view->shader_check_asked_ms, view->shader_check_now_ms);
     }
-    if (view->text_input_shown)
+    if (view->text_input_shown && !PICCOLO_BROWSER)
     {
         text_input_window_draw(windows->text_input, &view->text_input, pixel_font, scale, &actions->text_input);
     }

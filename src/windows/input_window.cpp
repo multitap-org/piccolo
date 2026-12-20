@@ -54,7 +54,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
 
 // An action's label; one that acts when held (REWIND, REMAP) has the hold's
 // ring before it, as every held action (Andrés, 2026-12-16; it was "(HOLD)").
-static const char* action_label(const Localization* strings, uint32_t index, char* out, size_t out_size)
+const char* input_window_action_title(const Localization* strings, uint32_t index, char* out, size_t out_size)
 {
     const char* name = piccolo_text(strings, ACTION_LABELS[index]);
     if (index != static_cast<uint32_t>(InputAction::hotkey_rewind) && index != static_cast<uint32_t>(InputAction::hotkey_remap))
@@ -218,7 +218,7 @@ void input_window_controller_defaults(const InputSystem* input, uint32_t control
     }
 }
 
-static void controller_label(const InputWindowState* state, uint32_t controller, char* out, size_t out_size)
+void input_window_controller_title(const InputWindowState* state, uint32_t controller, char* out, size_t out_size)
 {
     const InputSystem* input = state->input;
     const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
@@ -265,7 +265,7 @@ static bool is_keyboard(const InputSystem* input, uint32_t controller)
 }
 
 // The same sources, in any order?
-static bool same_sources(const InputSource* a, const InputSource* b)
+bool input_window_same_sources(const InputSource* a, const InputSource* b)
 {
     uint32_t count_a = 0;
     uint32_t count_b = 0;
@@ -461,7 +461,7 @@ static void press_on(InputWindowAction* action, InputWindowPress press, uint32_t
 // The controller mapped: picked by the user (it stays), else port 1's (the
 // last that joined it that isn't the keyboard or the mouse put there: a
 // gamepad pressing START takes over at once), else the keyboard.
-static uint32_t mapped_controller(InputWindow* window, const InputSystem* input)
+uint32_t input_window_mapped_controller(InputWindow* window, const InputSystem* input)
 {
     if (window->mapping_picked && window->mapping < input->controllers.size())
     {
@@ -559,7 +559,7 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
     const Localization* strings = state->strings;
     uint32_t index = static_cast<uint32_t>(input_action);
     const InputSource* sources = controller->bindings.sources[index];
-    bool changed = !same_sources(sources, defaults->sources[index]);
+    bool changed = !input_window_same_sources(sources, defaults->sources[index]);
     InputAction clash = input_binding_conflict_with(&controller->bindings, input_action);
     bool waiting = capture->active && bind_capture_action(capture) == input_action && window->capture_controller == controller_index;
     uint32_t count = input_sources_count(sources);
@@ -580,7 +580,7 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
 
     char own[160] = {};
     char other[160] = {};
-    const char* label = action_label(strings, index, own, sizeof(own));
+    const char* label = input_window_action_title(strings, index, own, sizeof(own));
     retro_ui_push_index(index);
     for (uint32_t r = 0; r < rows; r++)
     {
@@ -600,7 +600,7 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
                 retro_ui_label_colored(CLASH_RED, label);
                 char also[160] = {};
                 std::snprintf(also, sizeof(also), piccolo_text(strings, Str::input_conflict_also),
-                              action_label(strings, static_cast<uint32_t>(clash), other, sizeof(other)));
+                              input_window_action_title(strings, static_cast<uint32_t>(clash), other, sizeof(other)));
                 retro_ui_item_tooltip(also);
             }
             else if (changed)
@@ -693,13 +693,13 @@ static void draw_bindings(InputWindow* window, const BindCapture* capture, const
     {
         return;
     }
-    uint32_t controller = mapped_controller(window, input);
+    uint32_t controller = input_window_mapped_controller(window, input);
 
     // MAPPING [ controller v ]
     char label[200] = {};
     retro_ui_label(piccolo_text(strings, Str::input_mapping));
     retro_ui_same_line_at(label_width);
-    controller_label(state, controller, label, sizeof(label));
+    input_window_controller_title(state, controller, label, sizeof(label));
     retro_ui_begin_disabled(capture->active);
     if (retro_ui_begin_choice("mapping", label))
     {
@@ -710,7 +710,7 @@ static void draw_bindings(InputWindow* window, const BindCapture* capture, const
             {
                 continue;   // ignored devices aren't mapped
             }
-            controller_label(state, c, label, sizeof(label));
+            input_window_controller_title(state, c, label, sizeof(label));
             retro_ui_next_choice_led(candidate != nullptr && input_devices_active(candidate, state->now_ms));
             if (retro_ui_choice_item_repick(c, label, c == controller))
             {
@@ -720,7 +720,7 @@ static void draw_bindings(InputWindow* window, const BindCapture* capture, const
         }
         retro_ui_end_choice();
     }
-    controller = mapped_controller(window, input);
+    controller = input_window_mapped_controller(window, input);
     InputBindingSet defaults = {};
     input_window_controller_defaults(input, controller, &defaults);
 
@@ -833,29 +833,41 @@ static void name_field(const InputWindowState* state, uint32_t controller, float
     }
 }
 
-// The extra buttons this gamepad has (MISC, paddles, touchpad: what MAP
-// CONTROLLER's STEP 4 adds), each with a name of the user's own ("VOLUME
-// UP"), kept in its profile and shown wherever its buttons are listed.
-static void extra_button_names(const InputWindowState* state, const InputDevice* device, uint32_t controller,
-                               float label_width, InputWindowAction* action)
+bool input_window_extra_button(const InputWindowState* state, uint32_t controller, uint32_t e, InputWindowExtraButton* out)
 {
-    static const InputButton EXTRAS[] = {
+    static const InputButton EXTRAS[INPUT_WINDOW_EXTRA_BUTTONS] = {
         InputButton::misc1, InputButton::misc2, InputButton::misc3, InputButton::misc4, InputButton::misc5,
         InputButton::misc6, InputButton::right_paddle1, InputButton::left_paddle1, InputButton::right_paddle2,
         InputButton::left_paddle2, InputButton::touchpad,
     };
     const InputSystem* input = state->input;
-    SDL_Gamepad* gamepad = input_sdl_gamepad(state->sdl, device->id);
-    if (gamepad == nullptr)
+    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
+    SDL_Gamepad* gamepad = device != nullptr ? input_sdl_gamepad(state->sdl, device->id) : nullptr;
+    if (gamepad == nullptr || !SDL_GamepadHasButton(gamepad, static_cast<SDL_GamepadButton>(EXTRAS[e])))
     {
-        return;
+        return false;
     }
-    std::string id = input_controller_profile_id(input, controller);
-    const InputLayout* layout = input_window_layout(input, state->layouts, device);
+    InputSource source = {};
+    source.type = InputSourceType::button;
+    source.code = static_cast<uint16_t>(EXTRAS[e]);
+    out->button = source.code;
+    input_window_source_label(state->sdl, device, input_window_layout(input, state->layouts, device), nullptr, source, out->own,
+                              sizeof(out->own));
+    const InputProfile* profile = input_profile(input, input_controller_profile_id(input, controller));
+    std::snprintf(out->given, sizeof(out->given), "%s", profile != nullptr ? profile->button_labels[source.code].c_str() : "");
+    return true;
+}
+
+// The extra buttons this gamepad has (MISC, paddles, touchpad: what MAP
+// CONTROLLER's STEP 4 adds), each with a name of the user's own ("VOLUME
+// UP"), kept in its profile and shown wherever its buttons are listed.
+static void extra_button_names(const InputWindowState* state, uint32_t controller, float label_width, InputWindowAction* action)
+{
     bool any = false;
-    for (size_t e = 0; e < sizeof(EXTRAS) / sizeof(EXTRAS[0]); e++)
+    for (uint32_t e = 0; e < INPUT_WINDOW_EXTRA_BUTTONS; e++)
     {
-        if (!SDL_GamepadHasButton(gamepad, static_cast<SDL_GamepadButton>(EXTRAS[e])))
+        InputWindowExtraButton extra;
+        if (!input_window_extra_button(state, controller, e, &extra))
         {
             continue;
         }
@@ -865,27 +877,19 @@ static void extra_button_names(const InputWindowState* state, const InputDevice*
             retro_ui_item_tooltip(piccolo_text(state->strings, Str::input_extra_names_help));
             any = true;
         }
-        InputSource source = {};
-        source.type = InputSourceType::button;
-        source.code = static_cast<uint16_t>(EXTRAS[e]);
-        char own[48] = {};
-        input_window_source_label(state->sdl, device, layout, nullptr, source, own, sizeof(own));   // its own name
-        retro_ui_push_index(static_cast<uint32_t>(EXTRAS[e]));
-        retro_ui_label(own);
+        retro_ui_push_index(extra.button);
+        retro_ui_label(extra.own);
         retro_ui_same_line_at(label_width);
-        const InputProfile* profile = input_profile(input, id);
-        char buffer[INPUT_WINDOW_LABEL_MAX] = {};
-        std::snprintf(buffer, sizeof(buffer), "%s", profile != nullptr ? profile->button_labels[source.code].c_str() : "");
         char before[INPUT_WINDOW_LABEL_MAX] = {};
-        std::snprintf(before, sizeof(before), "%s", buffer);
+        std::snprintf(before, sizeof(before), "%s", extra.given);
         RetroUiEditField field = {};
-        retro_ui_edit_field("label", buffer, sizeof(buffer), &field);
-        if (std::strcmp(buffer, before) != 0)   // written as it's typed
+        retro_ui_edit_field("label", extra.given, sizeof(extra.given), &field);
+        if (std::strcmp(extra.given, before) != 0)   // written as it's typed
         {
             action->button_label = true;
             action->label_controller = controller;
-            action->label_button = source.code;
-            std::snprintf(action->label, sizeof(action->label), "%s", buffer);
+            action->label_button = extra.button;
+            std::snprintf(action->label, sizeof(action->label), "%s", extra.given);
         }
         retro_ui_pop_id();
     }
@@ -1142,7 +1146,7 @@ static void draw_device(const InputWindowState* state, const InputDevice* device
                 }
                 retro_ui_end_choice();
             }
-            extra_button_names(state, device, static_cast<uint32_t>(first), label_width, action);
+            extra_button_names(state, static_cast<uint32_t>(first), label_width, action);
             sdl_mapping_view(state, device, static_cast<uint32_t>(first), label_width);
         }
 

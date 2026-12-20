@@ -33,6 +33,7 @@
 #include "app_input.h"
 #include "app_pair.h"
 #include "app_shaders.h"
+#include "app_web.h"
 
 // ---------------------------------------------------------------------------
 // UI modes (ui_mode.h): what has the screen and the input
@@ -724,7 +725,7 @@ void ui_sync_windows(App* app)
 // controller, and a recording keeps the router suspended.
 static void end_grabs_without_view(App* app)
 {
-    if (app->input_state.bind_capture.active && !app->input_state.input_window.open)
+    if (app->input_state.bind_capture.active && !app->input_state.input_window.open && !app_web_input_up(app))
     {
         bind_capture_end(&app->input_state.bind_capture, &app->input);
     }
