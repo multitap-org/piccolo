@@ -44,7 +44,7 @@ struct AppPicture
     double             shown_aspect = 0.0;       // the picture's width / height on screen (0: none)
     FpsMeter           fps_meter = {};           // SHOW FPS (fps_meter.h)
     FpsMeterPlaces    fps_places = {};         // where it and its buttons were drawn last
-    bool               fps_search_held = false;  // a finger or the mouse is on SEARCH AGAIN...
+    bool               fps_search_held = false;  // a finger or the mouse is on OPTIMIZE...
     bool               fps_level_held = false;   // ... on the level's
     StatisticsDrag     fps_drag = {};
     bool               fps_from_env = false;     // PICCOLO_SHOW_FPS=1 (the page's DEV channel)

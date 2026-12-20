@@ -69,7 +69,7 @@ struct SettingsWindowNotes
     const char*        present_wait = "";  // how WAIT FOR PRESENT works on this GPU, for the Sync tab
     const char*        frame_delay = "";   // the frame delay in use (AUTO), for the Sync tab
     const char*        run_ahead = "";     // what the running core does with RUN-AHEAD, for the Sync tab
-    bool               frame_delay_can_search = false;   // a game runs where AUTO can search (SEARCH AGAIN not greyed out)
+    bool               frame_delay_can_search = false;   // a game runs where AUTO can search (OPTIMIZE not greyed out)
     const char* const* audio_devices = nullptr;   // playback devices connected now, for the Sound tab
     uint32_t           audio_device_count = 0;
     const char*        audio_latency = "";  // the latency in use, for the Sound tab
@@ -116,7 +116,7 @@ struct SettingsWindowState
 };
 
 // What the user did this frame. app_settings.cpp acts on the requests itself
-// (CHOOSE FOLDER, SEARCH AGAIN, MEASURE AGAIN, SAVE THEME); settings_window_apply
+// (CHOOSE FOLDER, OPTIMIZE, MEASURE AGAIN, SAVE THEME); settings_window_apply
 // does the rest, net_window_apply the NETWORK tab's.
 struct SettingsWindowAction
 {
@@ -130,7 +130,7 @@ struct SettingsWindowAction
     RetroUiPalette palette = {};
     std::string    theme_id;                   // ... and the theme piccolo.cfg names (ui_theme)
     const char*    choose_folder = nullptr;    // a folder field or "+": that setting (CHOOSE FOLDER)
-    bool           search_frame_delay = false; // SEARCH AGAIN
+    bool           search_frame_delay = false; // OPTIMIZE
     bool           rewind_measure_again = false;   // MEASURE AGAIN
     bool           save_theme = false;         // SAVE (SAVE THEME) with `save_theme_name`
     std::string    save_theme_name;

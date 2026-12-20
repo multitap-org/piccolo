@@ -259,7 +259,7 @@ void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFa
         line = add_line(card, words->latency, FpsMeterTone::normal);
         std::snprintf(line->text, sizeof(line->text), "%s", facts->latency_preset);
     }
-    card->button = facts->frame_delay_can_search ? words->search_again : nullptr;
+    card->button = facts->frame_delay_can_search ? words->optimize : nullptr;
     line = add_line(card, words->frame_delay, FpsMeterTone::normal);
     std::snprintf(line->text, sizeof(line->text), "%u MS%s%s", static_cast<unsigned>(facts->frame_delay_ms),
                   facts->frame_delay_automatic ? " \xC2\xB7 " : "",

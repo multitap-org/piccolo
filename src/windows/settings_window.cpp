@@ -393,11 +393,11 @@ static void draw_frame_delay(const SettingsUiContext* ui, const SettingsWindowSt
     }
     // Always there, greyed out while AUTO has nothing to search (Andrés, 2026-12-19).
     retro_ui_begin_disabled(!usable || !is_automatic || !state->notes.frame_delay_can_search);
-    if (retro_ui_id_button("search_delay", piccolo_text(ui->strings, Str::frame_delay_search_again)))
+    if (retro_ui_id_button("search_delay", piccolo_text(ui->strings, Str::frame_delay_optimize)))
     {
         action->search_frame_delay = true;
     }
-    retro_ui_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_search_again_help));
+    retro_ui_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_optimize_help));
     retro_ui_end_disabled();
 }
 

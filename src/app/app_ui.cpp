@@ -704,7 +704,7 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     words.frame_delay = piccolo_text(&app->strings, Str::hud_frame_delay);
     words.searching = piccolo_text(&app->strings, Str::hud_searching);
     words.latency = piccolo_text(&app->strings, Str::hud_latency);
-    words.search_again = piccolo_text(&app->strings, Str::frame_delay_search_again);
+    words.optimize = piccolo_text(&app->strings, Str::frame_delay_optimize);
     words.caught_up = piccolo_text(&app->strings, Str::hud_caught_up);
     words.missed = piccolo_text(&app->strings, Str::hud_missed);
     words.underruns = piccolo_text(&app->strings, Str::hud_underruns);

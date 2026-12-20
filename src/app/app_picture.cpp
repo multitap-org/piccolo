@@ -314,7 +314,7 @@ static void delay_drawn_with(const App* app, char* text, size_t size)
                   frame_delay_margin_ms(app), preset[0] != '\0' ? preset : "no shader");
 }
 
-// SEARCH AGAIN: forget this game's delay and start the search over.
+// OPTIMIZE: forget this game's delay and start the search over.
 void search_frame_delay_again(App* app)
 {
     forget_saved_delay(app);
@@ -328,7 +328,7 @@ bool stream_delay_overrides(const App* app)
     return app->remote.stream_tuning_on && app->remote.stream_tuning.delay != NetStreamDelay::host;
 }
 
-// AUTO FRAME DELAY searches, or has found, this game's delay: SEARCH AGAIN does something.
+// AUTO FRAME DELAY searches, or has found, this game's delay: OPTIMIZE does something.
 bool frame_delay_can_search(const App* app)
 {
     return game_running(app) && settings_get_bool(&app->settings, PICCOLO_LATENCY_FRAME_DELAY_AUTO) &&
@@ -449,7 +449,7 @@ static void statistics_drag_update(App* app)
     }
 }
 
-// STATISTICS' card and its buttons, the level's and SEARCH AGAIN, for the mouse and fingers only (Andrés, 2026-12-19): no button
+// STATISTICS' card and its buttons, the level's and OPTIMIZE, for the mouse and fingers only (Andrés, 2026-12-19): no button
 // of a controller gets to them. Over the game, before the touch pad sees the fingers.
 void statistics_fingers_update(App* app)
 {

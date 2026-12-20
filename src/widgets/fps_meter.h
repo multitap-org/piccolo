@@ -107,7 +107,7 @@ struct FpsMeterWords
     const char* automatic   = "AUTO";
     const char* searching   = "SEARCHING";
     const char* latency     = "LATENCY";
-    const char* search_again = "SEARCH AGAIN";
+    const char* optimize = "OPTIMIZE";
 };
 
 // What the meter doesn't count itself.
@@ -122,7 +122,7 @@ struct FpsMeterFacts
     uint32_t frame_delay_ms  = 0;
     bool     frame_delay_automatic = false;
     const char* latency_preset = nullptr;     // LATENCY's preset in use; null: no line
-    bool     frame_delay_can_search = false;  // the card has SEARCH AGAIN's button
+    bool     frame_delay_can_search = false;  // the card has OPTIMIZE's button
     bool     frame_delay_searching = false;   // AUTO hasn't found it yet: said in AUTO's place
 };
 
@@ -172,7 +172,7 @@ struct FpsMeterRect
 
 // Where the card and its parts went. `room`: where its top left can be, for
 // dragging it. The buttons: the level's, always in its bottom left corner (the
-// area a finger has for it: the whole corner), and SEARCH AGAIN.
+// area a finger has for it: the whole corner), and OPTIMIZE.
 struct FpsMeterPlaces
 {
     FpsMeterRect card;

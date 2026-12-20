@@ -100,7 +100,7 @@ static void test_levels()
     facts.latency_preset = "LOWER";
     facts.frame_delay_can_search = true;
     fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
-    check(says(&card, "LATENCY", "LOWER") && card.button != nullptr, "the preset, and SEARCH AGAIN");
+    check(says(&card, "LATENCY", "LOWER") && card.button != nullptr, "the preset, and OPTIMIZE");
     fps_meter_card(&meter, FpsMeterLevel::detailed, &facts, &words, &card);
     check(line_of(&card, "LATENCY") == nullptr && card.button == nullptr, "only in TIMING");
     fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);

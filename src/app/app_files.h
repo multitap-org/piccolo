@@ -58,7 +58,7 @@ struct AppFiles
     uint32_t     learned_recorded_ms = 0;    // the last target written to audio_learned
     // The locked AUTO delay per game (<settings>/frame_delay.cfg, a section
     // per "core/game", "delay_ms = N"): state, not a setting. A game found
-    // before starts locked at it; SEARCH AGAIN forgets it.
+    // before starts locked at it; OPTIMIZE forgets it.
     SettingsFile   frame_delay_saved;
     std::string    frame_delay_saved_path;
     // Core options per core / folder / game (settings/core_options.cfg) and
