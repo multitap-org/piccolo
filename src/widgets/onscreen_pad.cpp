@@ -406,6 +406,21 @@ OnscreenPadMenuPress onscreen_pad_menu_preview(const OnscreenPadState* state, Re
     return press;
 }
 
+// Whether a finger is on a button, the d-pad's too: not a stick (it's held to
+// be moved), nor a button only SLIDE GRACE holds (it has its own pulse).
+static bool button_under_finger(const PadLayout* layout)
+{
+    for (int32_t i = 0; i < layout->count && i < PAD_MAX_PARTS; i++)
+    {
+        uint32_t bit = 1u << static_cast<uint32_t>(i);
+        if (layout->parts[i].kind == PadPartKind::button && (layout->held & ~layout->grace.graced & bit) != 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiFont* pixel_font,
                        OnscreenPadAction* action)
 {
@@ -474,6 +489,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
         action->cross = state->vibrate && pad->fingers.crossings > 0;
         action->buzz = state->vibrate && pad->fingers.presses > 0 && !action->cross;
         action->grace_held = state->vibrate && layout->grace.graced != 0;
+        action->button_held = state->vibrate && button_under_finger(layout);
     }
     if (pad->menu_open)
     {
@@ -581,5 +597,6 @@ void onscreen_pad_apply(OnscreenPad* pad, const OnscreenPadAction* action, Setti
     // The pulse: on while a button is held by grace, off with the pad
     // hidden or VIBRATE off (the action is all false then).
     haptics_hold(&pad->haptics, action->grace_held, now_ms);
+    haptics_keep(&pad->haptics, action->button_held, action->buzz || action->cross, now_ms);
     haptics_update(&pad->haptics, now_ms);
 }

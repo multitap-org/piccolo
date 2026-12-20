@@ -39,7 +39,7 @@
 // Split like every window: onscreen_pad_state fills what it shows (no GUI),
 // onscreen_pad_draw draws it and records what was pressed, and
 // onscreen_pad_apply acts on it (no GUI): EDIT LAYOUT's save and sliders, the
-// vibrations (a press, a slide onto another button, SLIDE GRACE's pulse:
+// vibrations (a press, a slide onto another button, a button held, SLIDE GRACE's pulse:
 // retroui's pad_grace.h). The menus the burger menu names are app_ui.cpp's. The
 // fingers' RetroPad stays the pad's own state (the router gets it next
 // frame, in onscreen_pad_update).
@@ -177,10 +177,12 @@ struct OnscreenPadAction
     bool look_changed = false;   // EDIT LAYOUT's sliders moved: `look` goes to the settings
     PadLook look;
     // With VIBRATE on (haptics.h): a press, a slide onto another button
-    // (instead of the press's buzz), a button held by SLIDE GRACE (the pulse).
+    // (instead of the press's buzz), a button held by SLIDE GRACE (the pulse),
+    // a finger that stays on a button, the d-pad's too (light ticks).
     bool buzz = false;
     bool cross = false;
     bool grace_held = false;
+    bool button_held = false;
 };
 
 // What the burger menu's pop-up returned: a pick, or a tap outside.

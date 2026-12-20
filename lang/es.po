@@ -4726,8 +4726,8 @@ msgid "VIBRATE ON PRESS"
 msgstr "VIBRAR AL PRESIONAR"
 
 msgctxt "setting_touch_pad_vibrate_help"
-msgid "A short buzz each time a button of the touch gamepad is pressed (phones with a vibrator). Sliding onto another button gives two sharp ticks instead, and while SLIDE GRACE holds a button the vibration swells and fades like a pulse."
-msgstr "Una vibración corta cada vez que se presiona un botón del control táctil (teléfonos con vibrador). Al deslizar el dedo a otro botón se sienten dos toques secos, y mientras el MARGEN AL DESLIZAR mantiene un botón la vibración sube y baja como un pulso."
+msgid "A short buzz each time a button of the touch gamepad is pressed (phones with a vibrator). While a button stays held, the d-pad included, a light tick repeats. Sliding onto another button gives two sharp ticks instead, and while SLIDE GRACE holds a button the vibration swells and fades like a pulse."
+msgstr "Una vibración corta cada vez que se presiona un botón del control táctil (teléfonos con vibrador). Mientras se mantiene un botón, también en la cruceta, se repite un toque suave. Al deslizar el dedo a otro botón se sienten dos toques secos, y mientras el MARGEN AL DESLIZAR mantiene un botón la vibración sube y baja como un pulso."
 
 msgctxt "setting_touch_pad_slide_grace"
 msgid "SLIDE GRACE"
