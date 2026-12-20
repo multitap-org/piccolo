@@ -1022,8 +1022,8 @@ uint32_t piccolo_settings_frames_in_flight(const Settings* settings)
     return settings_get_enum(settings, PICCOLO_LATENCY_FRAMES_IN_FLIGHT) == 1 ? 1u : 2u;
 }
 
-// One LATENCY preset (OFF, LOW, LOWEST): its name and the three settings it
-// sets: frames in flight (enum index), wait for present, frame delay (ms).
+// One LATENCY preset (NORMAL, LOW, LOWER): its name and the four settings it
+// sets: frames in flight (enum index), wait for present, frame delay (ms), AUTO.
 struct LatencyPreset
 {
     Str         name;
@@ -1034,10 +1034,9 @@ struct LatencyPreset
 };
 
 static const LatencyPreset LATENCY_PRESETS[PICCOLO_LATENCY_PRESET_COUNT] = {
-    {Str::preset_default, 0, true, 0, true},
-    {Str::preset_off, 0, false, 0, false},
+    {Str::preset_normal, 0, true, 0, true},
     {Str::preset_low, 1, true, 0, false},
-    {Str::preset_lowest, 1, true, 0, true},
+    {Str::preset_lower, 1, true, 0, true},
 };
 
 Str piccolo_settings_latency_preset_name(uint32_t preset)

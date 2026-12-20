@@ -97,10 +97,10 @@ static void test_levels()
     check(says(&card, "FRAME DELAY", "4 MS \xC2\xB7 AUTO") && std::strcmp(room, line_of(&card, "FRAME DELAY")->room) == 0,
           "AUTO once found, in the same room");
     check(line_of(&card, "LATENCY") == nullptr && card.button == nullptr, "no preset known, nothing to search: neither shows");
-    facts.latency_preset = "LOWEST";
+    facts.latency_preset = "LOWER";
     facts.frame_delay_can_search = true;
     fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
-    check(says(&card, "LATENCY", "LOWEST") && card.button != nullptr, "the preset, and SEARCH AGAIN");
+    check(says(&card, "LATENCY", "LOWER") && card.button != nullptr, "the preset, and SEARCH AGAIN");
     fps_meter_card(&meter, FpsMeterLevel::detailed, &facts, &words, &card);
     check(line_of(&card, "LATENCY") == nullptr && card.button == nullptr, "only in TIMING");
     fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
