@@ -94,6 +94,10 @@ msgctxt "menu_input"
 msgid "INPUT..."
 msgstr "CONTROLES..."
 
+msgctxt "menu_latency"
+msgid "LATENCY..."
+msgstr "LATENCIA..."
+
 msgctxt "menu_sound"
 msgid "SOUND..."
 msgstr "SONIDO..."
@@ -526,6 +530,14 @@ msgctxt "section_latency"
 msgid "LATENCY"
 msgstr "LATENCIA"
 
+msgctxt "section_frame_delay"
+msgid "FRAME DELAY"
+msgstr "RETARDO DE FRAME"
+
+msgctxt "section_audio"
+msgid "AUDIO"
+msgstr "AUDIO"
+
 msgctxt "frame_delay_needs_wait"
 msgid "ONLY WITH WAIT FOR PRESENT: WITHOUT IT THE LOOP WAITS FOR THE DISPLAY AFTER READING INPUT, SO A DELAY ONLY ADDS LATENCY."
 msgstr "SOLO CON ESPERAR LA PRESENTACIÓN: SIN ESO EL CICLO ESPERA A LA PANTALLA DESPUÉS DE LEER LOS CONTROLES, ASÍ QUE UN RETARDO SOLO SUMA LATENCIA."
@@ -535,8 +547,8 @@ msgid "PRESET"
 msgstr "PERFIL"
 
 msgctxt "latency_preset_help"
-msgid "Sets the four settings below. Change them one by one for anything in between."
-msgstr "Fija los cuatro ajustes de abajo. Cámbialos uno por uno para algo intermedio."
+msgid "Sets VIDEO and FRAME DELAY below, except the margin. Change them one by one for anything in between."
+msgstr "Fija VIDEO y RETARDO DE FRAME, abajo, menos el margen. Cámbialos uno por uno para algo intermedio."
 
 msgctxt "preset_default"
 msgid "DEFAULT"
@@ -1255,8 +1267,8 @@ msgid "No sound. The game keeps running at the same speed."
 msgstr "Sin sonido. El juego sigue a la misma velocidad."
 
 msgctxt "setting_audio_latency"
-msgid "LATENCY (MS)"
-msgstr "LATENCIA (MS)"
+msgid "AUDIO LATENCY (MS)"
+msgstr "LATENCIA DE AUDIO (MS)"
 
 msgctxt "setting_audio_latency_help"
 msgid "How much sound is queued ahead. Less: sound closer to the picture, but it may cut out. Auto: starts low, goes up when the sound runs out, and stays at the lowest value that works."

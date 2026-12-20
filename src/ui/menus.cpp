@@ -42,6 +42,7 @@ static const MenuItem CONFIG_ITEMS[] = {
     { Str::menu_general,   MenuAction::general,   MenuShown::always },
     { Str::menu_interface, MenuAction::interface, MenuShown::always },
     { Str::menu_video,     MenuAction::submenu,   MenuShown::always, MENU_VIDEO },
+    { Str::menu_latency,   MenuAction::latency,   MenuShown::always },
     { Str::menu_sound,     MenuAction::sound,     MenuShown::always },
     { Str::menu_network,   MenuAction::network,   MenuShown::always },
     { Str::menu_input,     MenuAction::input,     MenuShown::always },
@@ -149,6 +150,7 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::picture:    return "PICTURE";
         case MenuAction::display:    return "DISPLAY";
         case MenuAction::sync:       return "SYNC";
+        case MenuAction::latency:    return "LATENCY";
         case MenuAction::sound:      return "SOUND";
         case MenuAction::input:      return "INPUT";
         case MenuAction::about:      return "ABOUT";

@@ -48,6 +48,7 @@ enum class MenuAction
     picture,       // SETTINGS > VIDEO >
     display,
     sync,
+    latency,
     sound,
     input,
     about,

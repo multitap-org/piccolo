@@ -41,6 +41,7 @@ enum class SettingsPage
     picture,
     display,
     sync,
+    latency,
     sound,
     network,
 };

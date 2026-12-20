@@ -389,6 +389,9 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::sync:
             settings_window_open(&app->settings_state.settings_window, SettingsPage::sync);
             break;
+        case MenuAction::latency:
+            settings_window_open(&app->settings_state.settings_window, SettingsPage::latency);
+            break;
         case MenuAction::sound:
             settings_window_open(&app->settings_state.settings_window, SettingsPage::sound);
             break;

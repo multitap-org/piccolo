@@ -350,75 +350,93 @@ static void draw_latency_preset(const SettingsUiContext* ui, const SettingsWindo
     retro_ui_row_end(&row);
 }
 
-static void draw_sync(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
+static void draw_sync(const SettingsUiContext* ui)
 {
     settings_ui_row(ui, PICCOLO_VIDEO_TIMING, nullptr);
     settings_ui_row(ui, PICCOLO_VIDEO_CATCH_UP, nullptr);
-    // LATENCY: folded at first (the presets are for those who look for them).
-    if (!settings_ui_section("latency", piccolo_text(ui->strings, Str::section_latency), nullptr, false))
+}
+
+// --- Drawing: LATENCY -------------------------------------------------------
+
+static void draw_frame_delay(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
+{
+    if (!settings_ui_section("frame_delay", piccolo_text(ui->strings, Str::section_frame_delay), nullptr, true))
     {
         return;
     }
     bool seen = !settings_ui_unseen();   // RESET ALL in it folded: its rows only
-    if (PICCOLO_BROWSER)
-    {
-        // The browser paces presents itself and never waits: frames in
-        // flight, waiting for present and frame delay mean nothing there.
-        settings_ui_row(ui, PICCOLO_LATENCY_RUN_AHEAD, nullptr);
-        if (seen)
-        {
-            retro_ui_dim_text(state->notes.run_ahead, nullptr);
-        }
-        return;
-    }
-    if (seen)
-    {
-        draw_latency_preset(ui, state, action);
-    }
-    settings_ui_row(ui, PICCOLO_LATENCY_FRAMES_IN_FLIGHT, nullptr);
-    settings_ui_row(ui, PICCOLO_LATENCY_WAIT_FOR_PRESENT, nullptr);
-
     // Frame delay only helps after waiting for present (see frame_delay() in
-    // app_picture.cpp): greyed out without it, the stored value kept.
+    // app_picture.cpp): greyed out without it, the stored values kept.
     bool usable = state->frame_delay_usable;
-    // AUTO ignores the manual value: greyed out then (kept for turning AUTO off).
     bool is_automatic = state->frame_delay_auto;
     retro_ui_begin_disabled(!usable);
-    retro_ui_begin_disabled(is_automatic);
-    settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY, nullptr);
-    retro_ui_end_disabled();
+    settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY_AUTO, nullptr);
     if (!usable && seen)
     {
         retro_ui_disabled_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_needs_wait));
     }
-    settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY_AUTO, nullptr);
-    retro_ui_begin_disabled(!is_automatic);   // AUTO's: nothing else uses it
+    // AUTO's margin, or the delay by hand: the one not in use is greyed out, its value kept.
+    retro_ui_begin_disabled(!is_automatic);
     settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY_MARGIN, nullptr);
     retro_ui_end_disabled();
+    retro_ui_begin_disabled(is_automatic);
+    settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY, nullptr);
     retro_ui_end_disabled();
-    if (seen)
+    retro_ui_end_disabled();
+    if (!seen)
     {
-        if (usable && is_automatic)
+        return;
+    }
+    if (usable && is_automatic)
+    {
+        retro_ui_dim_text_wrapped_at(state->notes.frame_delay, 0.0f);
+    }
+    // Always there, greyed out while AUTO has nothing to search (Andrés, 2026-12-19).
+    retro_ui_begin_disabled(!usable || !is_automatic || !state->notes.frame_delay_can_search);
+    if (retro_ui_id_button("search_delay", piccolo_text(ui->strings, Str::frame_delay_search_again)))
+    {
+        action->search_frame_delay = true;
+    }
+    retro_ui_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_search_again_help));
+    retro_ui_end_disabled();
+}
+
+// Everything between a button and what's seen and heard, in one page
+// (Andrés, 2026-12-20; it was part of SYNC and of SOUND). The same rows as
+// settings_layout.cpp's.
+static void draw_latency(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
+{
+    if (!PICCOLO_BROWSER)
+    {
+        // The browser paces presents itself and never waits: frames in
+        // flight, waiting for present and frame delay mean nothing there.
+        draw_latency_preset(ui, state, action);
+        if (settings_ui_section("video", piccolo_text(ui->strings, Str::tab_video), nullptr, true))
         {
-            retro_ui_dim_text_wrapped_at(state->notes.frame_delay, 0.0f);
+            settings_ui_row(ui, PICCOLO_LATENCY_FRAMES_IN_FLIGHT, nullptr);
+            settings_ui_row(ui, PICCOLO_LATENCY_WAIT_FOR_PRESENT, nullptr);
+            if (!settings_ui_unseen() && state->frame_delay_usable)   // (it says how WAIT FOR PRESENT waits)
+            {
+                retro_ui_dim_text_wrapped_at(state->notes.present_wait, 0.0f);
+            }
         }
-        // Always there, greyed out while AUTO has nothing to search (Andrés, 2026-12-19).
-        retro_ui_begin_disabled(!usable || !is_automatic || !state->notes.frame_delay_can_search);
-        if (retro_ui_id_button("search_delay", piccolo_text(ui->strings, Str::frame_delay_search_again)))
+        draw_frame_delay(ui, state, action);
+    }
+    if (settings_ui_section("audio", piccolo_text(ui->strings, Str::section_audio), nullptr, true))
+    {
+        settings_ui_row(ui, PICCOLO_AUDIO_LATENCY, nullptr);
+        if (!settings_ui_unseen())
         {
-            action->search_frame_delay = true;
-        }
-        retro_ui_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_search_again_help));
-        retro_ui_end_disabled();
-        if (usable)   // (it says how WAIT FOR PRESENT waits)
-        {
-            retro_ui_dim_text_wrapped_at(state->notes.present_wait, 0.0f);
+            retro_ui_dim_text(state->notes.audio_latency, nullptr);
         }
     }
-    settings_ui_row(ui, PICCOLO_LATENCY_RUN_AHEAD, nullptr);
-    if (seen)
+    if (settings_ui_section("run_ahead", piccolo_text(ui->strings, Str::setting_run_ahead), nullptr, true))
     {
-        retro_ui_dim_text(state->notes.run_ahead, nullptr);
+        settings_ui_row(ui, PICCOLO_LATENCY_RUN_AHEAD, nullptr);
+        if (!settings_ui_unseen())
+        {
+            retro_ui_dim_text(state->notes.run_ahead, nullptr);
+        }
     }
 }
 
@@ -431,8 +449,6 @@ static void draw_sound(const SettingsUiContext* ui, const SettingsWindowState* s
                                 piccolo_text(ui->strings, Str::audio_device_missing));
     settings_ui_row(ui, PICCOLO_AUDIO_VOLUME, nullptr);
     settings_ui_row(ui, PICCOLO_AUDIO_MUTE, nullptr);
-    settings_ui_row(ui, PICCOLO_AUDIO_LATENCY, nullptr);
-    retro_ui_dim_text(state->notes.audio_latency, nullptr);
 
     // ADVANCED: folded at first.
     if (!settings_ui_section("advanced", piccolo_text(ui->strings, Str::section_advanced), nullptr, false))
@@ -785,7 +801,7 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
 static const char* page_ids(SettingsPage page)
 {
     const char* const ids[] = {"settings_general", "settings_interface", "settings_picture", "settings_display",
-                               "settings_sync", "settings_sound", "settings_network"};
+                               "settings_sync", "settings_latency", "settings_sound", "settings_network"};
     return ids[static_cast<size_t>(page)];
 }
 
@@ -798,6 +814,7 @@ static Str page_title(SettingsPage page)
         case SettingsPage::picture:   return Str::tab_picture;
         case SettingsPage::display:   return Str::tab_display;
         case SettingsPage::sync:      return Str::tab_sync;
+        case SettingsPage::latency:   return Str::section_latency;
         case SettingsPage::sound:     return Str::tab_sound;
         case SettingsPage::network:   return Str::net_title;
     }
@@ -825,7 +842,10 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
             draw_display(ui, state);
             break;
         case SettingsPage::sync:
-            draw_sync(ui, state, action);
+            draw_sync(ui);
+            break;
+        case SettingsPage::latency:
+            draw_latency(ui, state, action);
             break;
         case SettingsPage::sound:
             draw_sound(ui, state);

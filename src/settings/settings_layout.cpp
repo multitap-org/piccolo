@@ -124,15 +124,24 @@ static void add_video(LayoutPlace* place, const SettingsLayoutSystem* system)
     begin_page(place, "sync", Str::tab_sync, video);
     add_row(place, PICCOLO_VIDEO_TIMING);
     add_row(place, PICCOLO_VIDEO_CATCH_UP);
-    begin_section(place, "latency", Str::section_latency);
+}
+
+static void add_latency(LayoutPlace* place, const SettingsLayoutSystem* system)
+{
+    begin_page(place, "latency", Str::section_latency, SETTING_NO_TEXT);
     if (!system->browser)   // it paces the presents itself: these mean nothing there
     {
+        begin_section(place, "video", Str::tab_video);
         add_row(place, PICCOLO_LATENCY_FRAMES_IN_FLIGHT);
         add_row(place, PICCOLO_LATENCY_WAIT_FOR_PRESENT);
-        add_row(place, PICCOLO_LATENCY_FRAME_DELAY);
+        begin_section(place, "frame_delay", Str::section_frame_delay);
         add_row(place, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
         add_row(place, PICCOLO_LATENCY_FRAME_DELAY_MARGIN);
+        add_row(place, PICCOLO_LATENCY_FRAME_DELAY);
     }
+    begin_section(place, "audio", Str::section_audio);
+    add_row(place, PICCOLO_AUDIO_LATENCY);
+    begin_section(place, "run_ahead", Str::setting_run_ahead);
     add_row(place, PICCOLO_LATENCY_RUN_AHEAD);
 }
 
@@ -142,7 +151,6 @@ static void add_sound(LayoutPlace* place)
     add_row(place, PICCOLO_AUDIO_DEVICE);
     add_row(place, PICCOLO_AUDIO_VOLUME);
     add_row(place, PICCOLO_AUDIO_MUTE);
-    add_row(place, PICCOLO_AUDIO_LATENCY);
     begin_section(place, "advanced", Str::section_advanced);
     add_row(place, PICCOLO_AUDIO_RATE_CONTROL);
     add_row(place, PICCOLO_AUDIO_MAX_DEVIATION);
@@ -196,6 +204,7 @@ void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLay
     add_general(&place, system);
     add_interface(&place, system);
     add_video(&place, system);
+    add_latency(&place, system);
     add_sound(&place);
     if (system->input)
     {

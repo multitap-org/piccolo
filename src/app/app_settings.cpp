@@ -202,7 +202,7 @@ void settings_rewind_notes(App* app)
     }
 }
 
-// The latency in use, below AUDIO LATENCY (SETTINGS > SOUND, the window and the
+// The latency in use, below AUDIO LATENCY (SETTINGS > LATENCY, the window and the
 // web page). Text with numbers: the translated part, then the numbers.
 void settings_audio_latency_note(const App* app, char* text, size_t size)
 {
@@ -217,7 +217,7 @@ void settings_audio_latency_note(const App* app, char* text, size_t size)
                   piccolo_text(&app->strings, Str::audio_latency_minimum), audio->rate.floor_ms);
 }
 
-// What the running core does with RUN-AHEAD, below it (SETTINGS > SYNC, the
+// What the running core does with RUN-AHEAD, below it (SETTINGS > LATENCY, the
 // window and the web page).
 void settings_run_ahead_note(const App* app, char* text, size_t size)
 {
