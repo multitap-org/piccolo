@@ -562,7 +562,7 @@ void frame_delay(App* app)
             const char* with = settings_file_get(&app->files.frame_delay_saved, section.c_str(), "found_with");
             bool same = with != nullptr && std::strcmp(with, drawn_with) == 0;
             long ms = saved != nullptr && same ? std::strtol(saved, nullptr, 10) : -1;
-            if (ms >= 0 && ms <= 1000)
+            if (ms > 0 && ms <= 1000)   // (0, kept by versions before 2026-12-20: it searches)
             {
                 auto_frame_delay_restore(&app->picture.auto_delay, static_cast<uint32_t>(ms));
                 SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: %ld ms, found before for this game (automatic)", ms);
@@ -571,6 +571,9 @@ void frame_delay(App* app)
         bool started = app->picture.auto_delay.started;
         uint32_t before = app->picture.auto_delay.delay_ms;
         bool was_locked = app->picture.auto_delay.locked;
+        bool was_aside = app->picture.auto_delay.aside;
+        bool was_kept = auto_frame_delay_worth_keeping(&app->picture.auto_delay);
+        uint32_t found_before = app->picture.auto_delay.found_ms;
         use = auto_frame_delay_update(&app->picture.auto_delay, app->session.timing.missed, elapsed,
                                       auto_frame_delay_max_ms(app->session.timing.display_hz));
         if (!started)
@@ -583,16 +586,24 @@ void frame_delay(App* app)
         }
         if (was_locked && !app->picture.auto_delay.locked)
         {
-            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: frames keep going missing, searching again (automatic)");
-            forget_saved_delay(app);
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: %s, searching again (automatic)",
+                        found_before == 0 ? "0 ms goes well" : "frames keep going missing");
         }
-        if (app->picture.auto_delay.locked && !was_locked)
+        if (app->picture.auto_delay.aside && !was_aside)
         {
-            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: locked at %u ms", use);
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: frames keep going missing, 0 ms until it passes (automatic)");
+        }
+        uint32_t found = app->picture.auto_delay.found_ms;
+        if (app->picture.auto_delay.locked && (!was_locked || found != found_before))
+        {
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: locked at %u ms", found);
+        }
+        if (auto_frame_delay_worth_keeping(&app->picture.auto_delay) && (!was_kept || found != found_before))
+        {
             if (app->game.core_name[0] != '\0')
             {
                 char number[16] = {};
-                std::snprintf(number, sizeof(number), "%u", use);
+                std::snprintf(number, sizeof(number), "%u", found);
                 std::string section = frame_delay_section(app);
                 settings_file_set(&app->files.frame_delay_saved, section.c_str(), "delay_ms", number);
                 settings_file_set(&app->files.frame_delay_saved, section.c_str(), "found_with", drawn_with);

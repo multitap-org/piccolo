@@ -619,7 +619,7 @@ run_ahead_in_use = RUN-AHEAD IN USE
 run_ahead_most = THIS CORE DOES UP TO
 run_ahead_no_game = NO GAME RUNNING
 setting_frame_delay_auto = AUTO FRAME DELAY
-setting_frame_delay_auto_help = Ignores FRAME DELAY and finds the longest delay each game can use. It starts at 0 and goes up 1 ms every few seconds while the game runs well. Frames missed now and then don't count. When several are missed close together it goes back to 0 for a moment, and it ends a little under the longest delay that worked. This takes about a minute of play (a pause, the menu or another window start the current step over), and the delay found is kept for that game. It searches again by itself when the shader or the renderer changes, and when frames keep being missed.
+setting_frame_delay_auto_help = Ignores FRAME DELAY and finds the longest delay each game can use. It starts at 0 and goes up 1 ms every few seconds while the game runs well. Frames missed now and then don't count. When several are missed close together it goes back to 0 for a moment, and it ends a little under the longest delay that worked. This takes about a minute of play (a pause, the menu or another window start the current step over), and the delay found is kept for that game. When frames keep being missed later, it waits at 0 and goes back to that delay once they stop. It searches again by itself when the shader or the renderer changes, when that delay keeps failing, and a while after it found only 0.
 setting_catch_up = CATCH UP MISSED FRAMES
 setting_catch_up_help = Vsync timing: when the system stalls and a frame comes late, run the frames it missed, so the game and its sound don't fall behind. Off: a stall slows the game for a moment and the sound may cut out.
 

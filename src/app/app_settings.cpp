@@ -318,6 +318,12 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         std::snprintf(frame_delay_text, frame_delay_max, "%s",
                       piccolo_text(&app->strings, Str::frame_delay_needs_game));
     }
+    else if (auto_delay->locked && (auto_delay->aside || auto_delay->found_ms == 0))
+    {
+        // For now: it goes back to the delay found, or searches again, by itself.
+        std::snprintf(frame_delay_text, frame_delay_max, "%s %u MS", piccolo_text(&app->strings, Str::frame_delay_now),
+                      auto_delay->delay_ms);
+    }
     else
     {
         // While paused (this window pauses the game) the delay isn't applied:
