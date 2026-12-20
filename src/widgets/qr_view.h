@@ -21,9 +21,9 @@ struct QrView
 // Encodes `text`, only when it changed. False if it doesn't fit.
 bool qr_view_set_text(QrView* view, const char* text);
 
-// At the cursor, the module about a third of the font size (2 px at least).
-// Nothing if it isn't encoded.
-void qr_view_draw(const QrView* view);
+// At the cursor, in a white square `side` pixels wide, as big as whole modules
+// fit. Nothing if it isn't encoded.
+void qr_view_draw_in(const QrView* view, float side);
 
 // For drawing it elsewhere (the QUICK MENU's touch_ui): its modules across
 // (0: not encoded), and whether one is dark. The quiet zone is the caller's.

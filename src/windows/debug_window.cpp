@@ -212,6 +212,7 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "No internet", DebugPreview::remote_no_internet, true);
     preview_button(action, "No link", DebugPreview::remote_no_link, true);
     preview_button(action, "Link, no guests", DebugPreview::remote_no_guests, true);
+    preview_button(action, "Link, no clipboard", DebugPreview::remote_no_clipboard, true);
     preview_button(action, "Link and guests", DebugPreview::remote_guests, true);
     retro_ui_end_disabled();
     if (state->guest_open)
@@ -275,7 +276,6 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_begin_disabled(state->settings_error_open);
     preview_button(action, "SETTINGS COULD NOT BE READ", DebugPreview::settings_error, false);
     retro_ui_end_disabled();
-    preview_button(action, "NO CLIPBOARD: THE TEXT AND ITS QR", DebugPreview::text_card, false);
     retro_ui_text("FULL SCREEN MODALS (on the phone UI)");
     preview_button(action, "SAFE START", DebugPreview::safe_start, false);
     preview_button(action, "SHADER TOO SLOW", DebugPreview::shader_check, true);

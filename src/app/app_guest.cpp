@@ -173,12 +173,6 @@ void guest_apply(App* app, const GuestWindowAction* action)
         net_service_lock(&app->net_service);
     }
     GuestWindowPress press = guest_window_apply(&app->guest.session, action, access, SDL_GetTicks());
-    if (app->guest.session.copy_failed)
-    {
-        app->guest.session.copy_failed = false;
-        app->guest.text_card_open = true;
-        app->guest.text_card_text = app->guest.session.link_text;
-    }
     if (press == GuestWindowPress::make_link || press == GuestWindowPress::new_link)
     {
         guest_make_link(app);

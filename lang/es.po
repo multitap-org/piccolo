@@ -5733,8 +5733,40 @@ msgid "LINK"
 msgstr "ENLACE"
 
 msgctxt "guests_link_tip"
-msgid "COPIES THE INVITE LINK, TO SEND IT. A PHONE CAN SCAN THE QR BELOW INSTEAD."
-msgstr "COPIA EL ENLACE DE INVITACIÓN PARA ENVIARLO. UN TELÉFONO PUEDE ESCANEAR EL QR DE ABAJO."
+msgid "SEND THE LINK, OR SCAN THE QR WITH A PHONE. GUESTS JOIN THIS GAME."
+msgstr "ENVÍA EL ENLACE O ESCANEA EL QR CON UN TELÉFONO. LOS INVITADOS ENTRAN A ESTE JUEGO."
+
+msgctxt "guests_invite"
+msgid "INVITE"
+msgstr "INVITAR"
+
+msgctxt "guests_invite_help"
+msgid "THE LINK LETS GUESTS JOIN THIS GAME."
+msgstr "EL ENLACE DEJA ENTRAR INVITADOS A ESTE JUEGO."
+
+msgctxt "guests_section"
+msgid "GUESTS"
+msgstr "INVITADOS"
+
+msgctxt "guests_in_now"
+msgid "IN NOW"
+msgstr "CONECTADOS"
+
+msgctxt "guests_of"
+msgid "OF"
+msgstr "DE"
+
+msgctxt "guests_full"
+msgid "FULL"
+msgstr "LLENO"
+
+msgctxt "guests_preparing_short"
+msgid "PREPARING..."
+msgstr "PREPARANDO..."
+
+msgctxt "guests_no_clipboard"
+msgid "THERE IS NO CLIPBOARD HERE. SCAN THE QR WITH A PHONE."
+msgstr "AQUÍ NO HAY PORTAPAPELES. ESCANEA EL QR CON UN TELÉFONO."
 
 msgctxt "guests_copy_link"
 msgid "COPY LINK"
@@ -5935,18 +5967,6 @@ msgstr "QUITA ESTE DISPOSITIVO EN ÉL PRIMERO"
 msgctxt "pair_forget_here_only"
 msgid "REMOVE THIS DEVICE ON IT TOO"
 msgstr "QUITA ESTE DISPOSITIVO EN ÉL TAMBIÉN"
-
-msgctxt "text_card_close"
-msgid "CLOSE"
-msgstr "CERRAR"
-
-msgctxt "text_card_no_clipboard"
-msgid "NO CLIPBOARD HERE: SCAN THE QR WITH A PHONE."
-msgstr "AQUÍ NO HAY PORTAPAPELES: ESCANEA EL QR CON UN TELÉFONO."
-
-msgctxt "invite_link_title"
-msgid "INVITE LINK"
-msgstr "ENLACE DE INVITACIÓN"
 
 msgctxt "pair_close"
 msgid "CLOSE"

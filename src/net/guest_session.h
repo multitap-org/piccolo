@@ -63,7 +63,6 @@ struct GuestSession
     bool     prepare_sent = false;               // the card for this link is on its way
     uint64_t prepare_started_ms = 0;
     bool     copy_when_ready = false;            // CREATE / REFRESH LINK: copied once it shows
-    bool     copy_failed = false;                // a COPY asked for found no clipboard: the text card shows it
     uint64_t copied_ms = 0;                      // when it was copied (the notification card), 0: never
     // The port each guest was last told (NET_GUEST_PORT_MESSAGE), per peer.
     uint8_t  told_port[NET_MAX_PEERS] = {};

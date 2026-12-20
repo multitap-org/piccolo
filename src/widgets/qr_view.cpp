@@ -21,41 +21,37 @@ bool qr_view_set_text(QrView* view, const char* text)
     return view->ok;
 }
 
-void qr_view_draw(const QrView* view)
+constexpr int32_t QUIET = 4;   // modules of white around it
+
+void qr_view_draw_in(const QrView* view, float side)
 {
     if (!view->ok)
     {
         return;
     }
-    int size = qrcodegen_getSize(view->modules);
-    float module = std::floor(retro_ui_font_size() / 3.0f);
-    if (module < 2.0f)
-    {
-        module = 2.0f;
-    }
-    const int quiet = 4;
-    float side = static_cast<float>(size + quiet * 2) * module;
+    int32_t size = qr_view_size(view);
+    float module = std::fmax(std::floor(side / static_cast<float>(size + QUIET * 2)), 1.0f);
+    float start = std::floor((side - static_cast<float>(size) * module) * 0.5f);
     retro_ui_canvas(side, side);
     retro_ui_canvas_rect(0.0f, 0.0f, side, side, 0xFFFFFFFFu);
-    for (int y = 0; y < size; y++)
+    for (int32_t y = 0; y < size; y++)
     {
         // Runs of dark modules on a row as one rectangle each.
-        int x = 0;
+        int32_t x = 0;
         while (x < size)
         {
-            if (!qrcodegen_getModule(view->modules, x, y))
+            if (!qr_view_dark(view, x, y))
             {
                 x++;
                 continue;
             }
-            int start = x;
-            while (x < size && qrcodegen_getModule(view->modules, x, y))
+            int32_t first = x;
+            while (x < size && qr_view_dark(view, x, y))
             {
                 x++;
             }
-            float left = static_cast<float>(start + quiet) * module;
-            float top = static_cast<float>(y + quiet) * module;
-            retro_ui_canvas_rect(left, top, static_cast<float>(x - start) * module, module, 0xFF000000u);
+            retro_ui_canvas_rect(start + static_cast<float>(first) * module, start + static_cast<float>(y) * module,
+                                 static_cast<float>(x - first) * module, module, 0xFF000000u);
         }
     }
 }

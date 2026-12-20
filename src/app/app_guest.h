@@ -20,10 +20,6 @@ struct AppGuest
 {
     GuestSession   session;            // the guest link: what it's for, its card, its guests (guest_session.h)
     GuestWindow    guest_window;       // TOOLS > REMOTE PLAY (guest links)
-    // A COPY with no clipboard: the text card (text_card_window.h) shows it.
-    bool           text_card_open = false;
-    std::string    text_card_text;
-    QrView         text_card_qr;
     char       name[NET_MAX_PEERS][NET_GUEST_MAX_NAME + 1] = {};   // each guest's name: `closed` comes after
                                                                               // the peer was reset, with no name
 };

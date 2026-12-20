@@ -234,7 +234,6 @@ set(PICCOLO_SOURCES
     src/windows/link_cable_window.cpp
     src/windows/screen_manager_window.cpp
     src/windows/settings_error_window.cpp
-    src/windows/text_card_window.cpp
     src/windows/settings_ui.cpp
     src/windows/settings_window.cpp
     src/windows/text_input_window.cpp

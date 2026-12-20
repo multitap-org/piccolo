@@ -52,6 +52,7 @@ enum class DebugPreview
     remote_no_internet,        // no beacon: ENABLE INTERNET DISCOVERY
     remote_no_link,            // before CREATE LINK
     remote_no_guests,          // a link, nobody in
+    remote_no_clipboard,       // a link where nothing can be copied: COPY LINK greyed out
     remote_guests,             // a link, a player on a port and a spectator
     quick_menu,                // QUICK MENU, its list (quick_menu.h): no game needed
     quick_menu_states,         // ...SAVE STATES on the slot saved last
@@ -74,7 +75,6 @@ enum class DebugPreview
     link_cable,                // LINK CABLE: the link cable's consoles to add (link_cable_window.h)
     screen_manager,            // SCREEN MANAGER over two fake DS screens: the tiles move them (screen_manager_window.h)
     screen_labels,             // the views' labels: TOP / BOTTOM and TOUCH over two fake DS screens
-    text_card,                 // a COPY with no clipboard: the text and its QR (text_card_window.h)
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
     // The full screen modals' previews: modals on a phone, windows elsewhere.
     safe_start,                // SAFE START

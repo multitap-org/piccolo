@@ -276,10 +276,6 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         settings_error_window_draw(&view->settings_error, pixel_font, scale, &actions->settings_error);
     }
-    if (view->text_card_shown)
-    {
-        text_card_window_draw(&view->text_card, pixel_font, scale, &actions->text_card);
-    }
     if (view->shader_check_shown)
     {
         actions->shader_check = shader_check_view_draw_window(pixel_font, scale, &view->shader_check_text,

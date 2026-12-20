@@ -59,7 +59,6 @@ enum class UiLayer
     settings_error,    // SETTINGS COULD NOT BE READ
     guest,             // REMOTE PLAY
     pair,              // TOOLS > PAIR, also a device asking to pair
-    text_card,         // a COPY with no clipboard: the text and its QR
     preview,           // MENU > DEBUG's preview of a window
     count,
 };

@@ -5,26 +5,28 @@
 // in piccoletto to watch the game, and play when they have a seat and a port
 // is free. No pairing, nothing saved. One width throughout:
 //
-//   +- REMOTE PLAY ---------------------------------------------------+
-//   |  GAME TEENAGE MUTANT NINJA TURTLES IV: TURTLES IN TIME (USA)     |
-//   |       (REV 1)                                                     |
-//   |  +---------+  LINK   [https://beacon.get-piccolo.app/j/k3x9][REFRESH LINK]
-//   |  | preview |  GUESTS [- 2 +]          ROLE [SPECTATOR ][PLAYER      ]
-//   |  +---------+                                                     |
-//   |  | KITCHEN PC     PLAYER, PORT 2        ping  [KICK] [BAN] |      |
-//   |  | PHONE          SPECTATOR             ping  [KICK] [BAN] |      |
-//   |  [ STOP REMOTE PLAY              ][ CLOSE                   ]     |
-//   +-----------------------------------------------------------------+
+//   +- REMOTE PLAY ------------------------------------------+
+//   |  [ preview  ]  GAME                                       |
+//   |  [   16:9   ]  TEENAGE MUTANT NINJA TURTLES IV            |
+//   |  INVITE ------------------------------------------------- |
+//   |  [QR     ]  [ COPY LINK                                 ] |
+//   |  [       ]  [ REFRESH LINK                              ] |
+//   |  [       ]  Send the link, or scan the QR with a phone.   |
+//   |  GUESTS ------------------------------------------------- |
+//   |  PLAYERS [- 2 +]                    SPECTATORS [- 2 +]    |
+//   |  | IN NOW        PLAYERS 1 OF 2   SPECTATORS 0 OF 2     | |
+//   |  | KITCHEN PC    PLAYER, PORT 2     ping  [KICK] [BAN]  | |
+//   |  [ STOP REMOTE PLAY          ][ CLOSE                   ] |
+//   +-----------------------------------------------------------+
 //
-// The labels, the link field's right edge and SPECTATOR, and the link's
-// button and PLAYER line up (one grid). Before the link the field says NO
-// LINK YET, the button is CREATE LINK and STOP REMOTE PLAY is greyed out.
-// CREATE LINK makes the link and, once it's ready, copies it: the
-// notification cards say LINK COPIED TO THE CLIPBOARD (guest_window_add_hud)
-// when the copy worked (a browser refuses one that isn't right after a
-// click). Clicking the link field copies it too, with the same card.
-// Hovering the link shows it whole, and says a click copies it. GUESTS counts guests only (seats: the
-// host is never one of them).
+// (Andrés, 2026-12-17: "la ventana es horrible pero funciona"; the mockup is
+// docs/mockups/remote-play-desktop.) Before the link the QR's square says NO
+// LINK YET and the first button is CREATE LINK. It makes the link and, once
+// it's ready, copies it: the notification cards say LINK COPIED TO THE
+// CLIPBOARD (guest_window_add_hud) when the copy worked (a browser refuses one
+// that isn't right after a click). With no clipboard (KMSDRM, a console) COPY
+// LINK is greyed out and the line says to scan the QR. The host is never
+// counted as a guest.
 //
 // Closing the window keeps the link; STOP REMOTE PLAY, closing the game,
 // loading another one, networking stopping, or quitting ends the session
@@ -98,6 +100,7 @@ struct GuestWindowState
     char             listen_failed[128] = {};    // on but not running: LISTEN FAILED ON PORT n (guest_window_state)
     bool             game = false;               // a game runs (a link needs one)
     bool             internet = false;           // the beacon is on (a link needs it)
+    bool             clipboard = true;           // there's one to copy the link to
     GuestWindowGuest guests[NET_MAX_PEERS];
     uint32_t         failures = 0;               // COULDN'T CONNECT
 };
@@ -130,9 +133,11 @@ void guest_window_state(GuestWindowState* state, const NetAccess* access, const 
 const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state);
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
-// Its rows inside another window (QUICK MENU's INVITE on the desktop), across
-// the width left: LINK, GUESTS and ROLE, the guests, STOP REMOTE PLAY. No preview, no CLOSE.
+// INVITE, GUESTS and STOP REMOTE PLAY inside another window (QUICK MENU's INVITE
+// on the desktop), across the width left.
 void guest_window_draw_invite(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action);
+// "PLAYERS 1 OF 2   SPECTATORS 0 OF 2", and FULL when nobody else fits.
+void guest_window_count(const GuestWindowState* state, int32_t players, int32_t spectators, char* out, size_t out_size);
 // Under the network lock (`access` nullptr: the network is off): guests,
 // role, KICK, and the link copied when its field was clicked (the card says
 // so from `now_ms`). Returns what app_ui.cpp does itself.

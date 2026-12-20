@@ -683,7 +683,7 @@ static float draw_invite_list(const TouchUi* ui, QuickMenu* menu, const QuickMen
 // the clipboard (Andrés, 2026-12-04). Android TV usually has nothing that takes
 // a shared text: the clipboard there too, and the help doesn't offer SHARE.
 static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* strings, SidePanelFrame* frame,
-                       const char* link_text, bool fresh, float x, float width, float y, QuickMenuAction* action)
+                       const char* link_text, bool clipboard, bool fresh, float x, float width, float y, QuickMenuAction* action)
 {
     qr_view_set_text(&menu->link_qr, link_text);
     int32_t modules = qr_view_size(&menu->link_qr);
@@ -698,7 +698,9 @@ static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* s
 
     SidePanelItem link;
     link.name = piccolo_text(strings, Str::guests_link);
-    link.help = piccolo_text(strings, piccolo_window_can_share() ? Str::quick_menu_link_help_share : Str::quick_menu_link_help);
+    link.help = piccolo_text(strings, !clipboard                    ? Str::guests_no_clipboard
+                                      : piccolo_window_can_share() ? Str::quick_menu_link_help_share
+                                                                   : Str::quick_menu_link_help);
     link.focus_now = fresh;
     bool pressed = side_panel_item(ui, &menu->panel, frame, "##link", x, y, width, row, &link);
     if (pressed || (frame->item_focused && menu->pad_alternate))
@@ -747,7 +749,7 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     bool fresh = menu->back_to == QuickMenuPicker::none && menu->sub_from == QuickMenuSub::none;
     if (ready)
     {
-        y = draw_link(ui, menu, strings, frame, session->link_text, fresh, x, width, y, action);
+        y = draw_link(ui, menu, strings, frame, session->link_text, guest->clipboard, fresh, x, width, y, action);
     }
     else
     {
@@ -762,6 +764,12 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
                          piccolo_text(strings, Str::quick_menu_players_help), false, one_line, x, width, y);
     y = quick_choice_row(ui, menu, frame, QuickMenuPicker::spectators, 0, piccolo_text(strings, Str::guests_spectators),
                          spectators, piccolo_text(strings, Str::quick_menu_spectators_help), false, one_line, x, width, y);
+    if (session->live)
+    {
+        char* count = quick_frame_text(menu);
+        guest_window_count(guest, session->players, session->spectators, count, QUICK_MENU_TEXT_MAX);
+        y = dim(ui, count, x, width, y);
+    }
     uint32_t present = 0;
     for (uint32_t i = 0; session->live && i < NET_MAX_PEERS; i++)
     {

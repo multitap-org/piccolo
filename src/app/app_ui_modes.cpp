@@ -82,8 +82,6 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->shaders.picker.open;
         case UiLayer::settings_error:
             return app->files.settings_error_open;
-        case UiLayer::text_card:
-            return app->guest.text_card_open;
         case UiLayer::guest:
             return app->guest.guest_window.open;
         case UiLayer::pair:
@@ -176,9 +174,6 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::settings_error:
             app->files.settings_error_open = false;   // only informs: nothing else waits for it
-            break;
-        case UiLayer::text_card:
-            app->guest.text_card_open = false;
             break;
         case UiLayer::guest:
             app->guest.guest_window.open = false;   // (its link stays)
@@ -807,7 +802,7 @@ bool ui_is_up(const App* app)
     return !game_has_keyboard(app);
 }
 
-static bool list_open(const App* app)
+static bool list_open()
 {
     return ui_toolkit_has_popup();
 }
@@ -900,7 +895,7 @@ void ui_do_back(App* app)
 // B or SELECT held: the top closes, whatever its page.
 void ui_hold_back(App* app)
 {
-    do_back(app, ui_back(&app->ui, list_open(app), false), true);
+    do_back(app, ui_back(&app->ui, list_open(), false), true);
 }
 
 // Android's back button (SDL_SCANCODE_AC_BACK): as Escape, it closes at once; in a game the QUICK
@@ -912,7 +907,7 @@ void app_back_button(App* app)
     {
         return;   // no input is taken
     }
-    if (!do_back(app, ui_back(&app->ui, list_open(app), true), true))
+    if (!do_back(app, ui_back(&app->ui, list_open(), true), true))
     {
         piccolo_window_to_background();   // the desktop has none: nothing happens there
     }
