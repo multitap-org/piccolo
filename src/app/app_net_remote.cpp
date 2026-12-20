@@ -1284,8 +1284,16 @@ void net_stream_frame(App* app)
     info.aspect = static_cast<double>(host->av_info.geometry.aspect_ratio);
     info.fps = host->av_info.timing.fps;
     info.sample_rate = host->av_info.timing.sample_rate;
+    // What each device's pad said when this frame ran: the device measures its
+    // whole latency with it. Not for an old frame sent again, nor for the link
+    // consoles (their frames run on their own).
+    uint32_t inputs[NET_MAX_PEERS] = {};
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS && !owed; peer++)
+    {
+        inputs[peer] = input_net_peer_frame(&app->net.input_net, peer);
+    }
     net_service_submit_frame(&app->net_service, 0, video->pixels, video->width, video->height, format,
-                             app->remote.stream_loop, &info);
+                             app->remote.stream_loop, &info, inputs);
 }
 
 // --- Games ------------------------------------------------------------------
