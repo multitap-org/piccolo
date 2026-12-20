@@ -1247,6 +1247,51 @@ static void end_content()
     retro_ui_end_scroll_area();
 }
 
+struct InputPage
+{
+    const char* id;
+    Str         label;
+};
+
+static const InputPage PAGES[INPUT_WINDOW_PAGES] = {
+    {"general", Str::input_tab_general},     {"interface", Str::input_section_interface},
+    {"hotkeys", Str::input_section_hotkeys}, {"devices", Str::input_tab_devices},
+    {"overlay", Str::input_tab_overlay},
+};
+
+// What is in the tab (or page) `window->tab`.
+static void draw_tab(InputWindow* window, const BindCapture* capture, const InputWindowState* state, float label_width,
+                     InputWindowAction* action)
+{
+    switch (window->tab)
+    {
+    case 1:
+        draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_reset, Str::input_column_action, label_width,
+                      action);
+        return;
+    case 2:
+        draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_statistics,
+                      Str::input_column_action, label_width, action);
+        return;
+    default:
+        break;
+    }
+    begin_content();
+    if (window->tab == 3)
+    {
+        draw_devices(state, label_width, action);
+    }
+    else if (window->tab == 4)
+    {
+        draw_overlay(state, action);
+    }
+    else
+    {
+        draw_settings(state, action);
+    }
+    end_content();
+}
+
 void input_window_draw(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, InputWindowAction* action)
 {
@@ -1259,14 +1304,27 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
     float screen_width = 0.0f;
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
+    bool pages = settings_ui_pages();
+    bool was_pages = settings_ui_begin_pages();
+    if (pages && window->open_tab >= 0)
+    {
+        window->tab = window->open_tab;
+        window->open_tab = -1;
+    }
     retro_ui_push_theme(pixel_font, scale);
     float width = 360.0f * block;
     float height = 240.0f * block;
     width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
     height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
     RetroUiWindow frame = {};
-    frame.id = "input";
-    frame.title = piccolo_text(strings, Str::input_title);
+    // A window of its own per page (each keeps its scroll, and one that comes up takes the focus).
+    char title[160] = {};
+    std::snprintf(title, sizeof(title), "%s \xC2\xB7 %s", piccolo_text(strings, Str::input_title),
+                  piccolo_text(strings, PAGES[window->tab].label));
+    char id[64] = {};
+    std::snprintf(id, sizeof(id), "input_%s", PAGES[window->tab].id);
+    frame.id = pages ? id : "input";
+    frame.title = pages ? title : piccolo_text(strings, Str::input_title);
     frame.width = width;
     frame.height = height;
     frame.centered_on_open = true;
@@ -1279,57 +1337,43 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             window->open = false;
         }
         float label_width = 110.0f * block;
-        if (retro_ui_begin_tabs("input_tabs"))
+        if (pages)
         {
-            int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, 5);
+            draw_tab(window, capture, state, label_width, action);
+            // From page to page, SETTINGS' before the first and after the last.
+            int target = capture->active ? -1 : retro_ui_tab_switch(window->tab + 1, INPUT_WINDOW_PAGES + 2);
+            if (target == 0 || target == INPUT_WINDOW_PAGES + 1)
+            {
+                action->settings_step = target == 0 ? -1 : 1;
+            }
+            else if (target > 0)
+            {
+                window->open_tab = target - 1;
+            }
+        }
+        else if (retro_ui_begin_tabs("input_tabs"))
+        {
+            int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, INPUT_WINDOW_PAGES);
             if (window->open_tab >= 0)
             {
                 target = window->open_tab;
                 window->open_tab = -1;
             }
-            if (retro_ui_begin_tab("general", piccolo_text(strings, Str::input_tab_general), target == 0))
+            for (int tab = 0; tab < INPUT_WINDOW_PAGES; tab++)
             {
-                window->tab = 0;
-                begin_content();
-                draw_settings(state, action);
-                end_content();
-                retro_ui_end_tab();
-            }
-            if (retro_ui_begin_tab("interface", piccolo_text(strings, Str::input_section_interface), target == 1))
-            {
-                window->tab = 1;
-                draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_reset, Str::input_column_action,
-                              label_width, action);
-                retro_ui_end_tab();
-            }
-            if (retro_ui_begin_tab("hotkeys", piccolo_text(strings, Str::input_section_hotkeys), target == 2))
-            {
-                window->tab = 2;
-                draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_statistics,
-                              Str::input_column_action, label_width, action);
-                retro_ui_end_tab();
-            }
-            if (retro_ui_begin_tab("devices", piccolo_text(strings, Str::input_tab_devices), target == 3))
-            {
-                window->tab = 3;
-                begin_content();
-                draw_devices(state, label_width, action);
-                end_content();
-                retro_ui_end_tab();
-            }
-            if (retro_ui_begin_tab("overlay", piccolo_text(strings, Str::input_tab_overlay), target == 4))
-            {
-                window->tab = 4;
-                begin_content();
-                draw_overlay(state, action);
-                end_content();
-                retro_ui_end_tab();
+                if (retro_ui_begin_tab(PAGES[tab].id, piccolo_text(strings, PAGES[tab].label), target == tab))
+                {
+                    window->tab = tab;
+                    draw_tab(window, capture, state, label_width, action);
+                    retro_ui_end_tab();
+                }
             }
             retro_ui_end_tabs();
         }
     }
     retro_ui_window_end();
     retro_ui_pop_theme();
+    settings_ui_end_pages(was_pages);
 }
 
 // --- Apply ------------------------------------------------------------------

@@ -14,6 +14,7 @@
 #include <string>
 
 #include "piccolo_text.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_RESET
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_view.h"
@@ -38,6 +39,23 @@ const char* settings_ui_scope_name(const Localization* strings, SettingLayer sco
         return piccolo_text(strings, Str::scope_game);
     }
     return piccolo_text(strings, Str::scope_global);
+}
+
+bool settings_ui_pages()
+{
+    return retro_ui_page_mode() || retro_ui_console();
+}
+
+bool settings_ui_begin_pages()
+{
+    bool was = retro_ui_page_mode();
+    retro_ui_set_page_mode(settings_ui_pages());
+    return was;
+}
+
+void settings_ui_end_pages(bool was)
+{
+    retro_ui_set_page_mode(was);
 }
 
 float settings_ui_label_width(const Settings* settings, const Localization* strings)
@@ -182,7 +200,9 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
     row.disabled_help = piccolo_text(context->strings, Str::global_only_help);
     if (!context->no_reset && (state->can_reset || reset_room))
     {
-        row.end_button = piccolo_text(context->strings, Str::reset);
+        // A page has ↺ instead, only on the rows that were changed.
+        row.end_button = retro_ui_page_mode() ? PIXEL_FONT_UTF8_RESET : piccolo_text(context->strings, Str::reset);
+        row.end_button_blank = retro_ui_page_mode();
         row.end_button_hidden = !state->can_reset;
         Str help = context->scope == SettingLayer::global ? Str::reset_help_global : Str::reset_help_override;
         row.end_button_help = piccolo_text(context->strings, help);
@@ -204,7 +224,8 @@ static const char* value_label(const SettingsUiContext* context, const SettingDe
 static void draw_checkbox(const SettingRowState* state, SettingRowAction* action)
 {
     bool checked = state->checked;
-    if (retro_ui_check("value", state->label, &checked))
+    if (retro_ui_page_mode() ? retro_ui_switch("value", state->label, &checked)
+                             : retro_ui_check("value", state->label, &checked))
     {
         action->edit = SettingRowEdit::set_bool;
         action->boolean = checked;
@@ -223,7 +244,24 @@ static void draw_enum(const SettingsUiContext* context, const SettingRowState* s
                              ? context->labels_as
                              : nullptr;
     uint32_t shown = as != nullptr ? as[state->enum_index] : state->enum_index;   // the value set, as listed
-    if (!retro_ui_begin_choice("value", value_label(context, descriptor, shown)))
+    // The values listed on each side of the one set: a page's ◀ ▶.
+    uint32_t less = shown;
+    uint32_t more = shown;
+    for (uint32_t i = 0; i < descriptor->value_count; i++)
+    {
+        bool listed = as == nullptr || as[i] == i;
+        less = listed && i < shown ? i : less;
+        more = listed && i > shown && more == shown ? i : more;
+    }
+    retro_ui_next_choice_arrows(less != shown, more != shown);
+    bool open = retro_ui_begin_choice("value", value_label(context, descriptor, shown));
+    int32_t step = retro_ui_choice_step();
+    if (step != 0)
+    {
+        action->edit = SettingRowEdit::set_enum;
+        action->enum_index = step < 0 ? less : more;
+    }
+    if (!open)
     {
         return;
     }
@@ -327,7 +365,11 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     // A choice the note would cut (REWIND MODE: AUTO · CONTINUOUS): the note on
     // its own line under the row instead (Andrés, 2026-12-17).
     bool note_below = false;
-    if (note[0] != '\0' && state->descriptor->type == SettingType::enumeration)
+    if (note[0] != '\0' && checkbox && retro_ui_page_mode())
+    {
+        note_below = true;   // the switch takes the line
+    }
+    else if (note[0] != '\0' && state->descriptor->type == SettingType::enumeration)
     {
         float widest = 0.0f;
         for (uint32_t v = 0; v < state->descriptor->value_count; v++)

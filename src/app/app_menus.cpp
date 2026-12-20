@@ -60,6 +60,10 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool pane
     {
         return desktop;
     }
+    if (shown == MenuShown::pages)
+    {
+        return !desktop;
+    }
     if (shown == MenuShown::with_core_manager)
     {
         return PICCOLO_HAS_CORE_MANAGER;
@@ -376,6 +380,13 @@ void handle_menu_action(App* app, MenuAction action)
             break;
         case MenuAction::input:
             input_window_open(&app->input_state.input_window);
+            break;
+        case MenuAction::input_interface:
+        case MenuAction::input_hotkeys:
+        case MenuAction::input_devices:
+        case MenuAction::input_overlay:
+            input_window_open(&app->input_state.input_window);
+            app->input_state.input_window.open_tab = 1 + static_cast<int>(action) - static_cast<int>(MenuAction::input_interface);
             break;
         case MenuAction::interface:
             settings_window_open(&app->settings_state.settings_window, SettingsPage::interface);

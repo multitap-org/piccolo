@@ -10,6 +10,7 @@ struct MenuItem
 
 // The menus items open, after the bar's in MENUS.
 constexpr int32_t MENU_VIDEO = 4;
+constexpr int32_t MENU_INPUT = 5;
 
 struct Menu
 {
@@ -45,13 +46,23 @@ static const MenuItem CONFIG_ITEMS[] = {
     { Str::menu_latency,   MenuAction::latency,   MenuShown::always },
     { Str::menu_sound,     MenuAction::sound,     MenuShown::always },
     { Str::menu_network,   MenuAction::network,   MenuShown::always },
-    { Str::menu_input,     MenuAction::input,     MenuShown::always },
+    { Str::menu_input,     MenuAction::input,     MenuShown::desktop },
+    { Str::menu_input,     MenuAction::submenu,   MenuShown::pages, MENU_INPUT },
 };
 
 static const MenuItem VIDEO_ITEMS[] = {
     { Str::menu_picture, MenuAction::picture, MenuShown::always },
     { Str::menu_display, MenuAction::display, MenuShown::with_display },
     { Str::menu_sync,    MenuAction::sync,    MenuShown::always },
+};
+
+// INPUT's tabs, pages of their own on a phone or a console (Andrés, 2026-12-07).
+static const MenuItem INPUT_ITEMS[] = {
+    { Str::input_tab_general,       MenuAction::input,           MenuShown::always },
+    { Str::input_section_interface, MenuAction::input_interface, MenuShown::always },
+    { Str::input_section_hotkeys,   MenuAction::input_hotkeys,   MenuShown::always },
+    { Str::input_tab_devices,       MenuAction::input_devices,   MenuShown::always },
+    { Str::input_tab_overlay,       MenuAction::input_overlay,   MenuShown::always },
 };
 
 // Tools (Andrés, 2026-12-15): the game's widgets (greyed when they don't
@@ -82,6 +93,7 @@ static const Menu MENUS[] = {
     { Str::menu_tools,  TOOLS_ITEMS,  static_cast<int32_t>(sizeof(TOOLS_ITEMS) / sizeof(TOOLS_ITEMS[0])) },
     { Str::menu_misc,   MISC_ITEMS,   static_cast<int32_t>(sizeof(MISC_ITEMS) / sizeof(MISC_ITEMS[0])) },
     { Str::menu_video,  VIDEO_ITEMS,  static_cast<int32_t>(sizeof(VIDEO_ITEMS) / sizeof(VIDEO_ITEMS[0])) },   // MENU_VIDEO
+    { Str::menu_input,  INPUT_ITEMS,  static_cast<int32_t>(sizeof(INPUT_ITEMS) / sizeof(INPUT_ITEMS[0])) },   // MENU_INPUT
 };
 
 constexpr int32_t MENU_TOTAL = static_cast<int32_t>(sizeof(MENUS) / sizeof(MENUS[0]));
@@ -153,6 +165,10 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::latency:    return "LATENCY";
         case MenuAction::sound:      return "SOUND";
         case MenuAction::input:      return "INPUT";
+        case MenuAction::input_interface: return "INPUT > INTERFACE";
+        case MenuAction::input_hotkeys:   return "INPUT > HOTKEYS";
+        case MenuAction::input_devices:   return "INPUT > DEVICES";
+        case MenuAction::input_overlay:   return "INPUT > OVERLAY";
         case MenuAction::about:      return "ABOUT";
         case MenuAction::debug_window: return "DEBUG";
         case MenuAction::recent_game:  return "RECENT GAME";

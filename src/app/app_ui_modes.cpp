@@ -817,7 +817,7 @@ bool ui_top_has_tabs(const App* app)
 {
     UiLayer top = ui_top(&app->ui);
     // (The QUICK MENU's L / R change tabs inside its sub-lists too: the help says so there.)
-    return top == UiLayer::input || top == UiLayer::core_config || top == UiLayer::quick_menu ||
+    return top == UiLayer::input || (top == UiLayer::settings && !app_desktop_ui(app)) || top == UiLayer::core_config || top == UiLayer::quick_menu ||
            (top == UiLayer::remapper && app->input_state.remapper.page == RemapperPage::edit);
 }
 

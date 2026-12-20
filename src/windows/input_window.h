@@ -106,8 +106,12 @@ constexpr uint32_t INPUT_WINDOW_NAME_MAX = 64;
 constexpr uint32_t INPUT_WINDOW_LABEL_MAX = 48;
 
 // What the user did this frame (zeroed before drawing).
+// GENERAL, INTERFACE, HOTKEYS, DEVICES, OVERLAY: tabs on the desktop, pages elsewhere.
+constexpr int INPUT_WINDOW_PAGES = 5;
+
 struct InputWindowAction
 {
+    int32_t          settings_step = 0;      // pages: PAGE LEFT / RIGHT went past INPUT's ends (-1: back, 1: on)
     SettingsUiEdit   setting;                // a settings row changed (SETTINGS)
     InputWindowPress press = InputWindowPress::none;
     uint32_t         controller = 0;

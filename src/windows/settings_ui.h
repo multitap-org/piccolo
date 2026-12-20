@@ -94,6 +94,14 @@ struct SettingsUiContext
 // when a value changed (as settings_view_apply).
 bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit);
 
+// SETTINGS and INPUT are full screen pages on a phone and on a console or TV
+// (Andrés, 2026-12-08), with switches and ◀ value ▶: true there. A console's
+// other windows aren't pages, so the window draws itself between the two
+// calls (`was`: what settings_ui_begin_pages returned).
+bool settings_ui_pages();
+bool settings_ui_begin_pages();
+void settings_ui_end_pages(bool was);
+
 // Adds an edit made by something other than a row (a button).
 void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action);
 

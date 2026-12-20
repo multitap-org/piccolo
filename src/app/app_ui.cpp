@@ -1274,6 +1274,19 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     InputWindowRequest input_request =
         input_window_apply(&app->input_state.input_window, &app->input_state.bind_capture, &actions->input, &app->input,
                            &app->settings, frame->input_now);
+    // PAGE LEFT / RIGHT past INPUT's ends, or past SETTINGS' last page: one walk over both.
+    if (actions->input.settings_step != 0)
+    {
+        app->input_state.input_window.open = false;
+        settings_window_open(&app->settings_state.settings_window,
+                             actions->input.settings_step < 0 ? SettingsPage::network : SettingsPage::general);
+    }
+    else if (actions->settings.input_page >= 0)
+    {
+        app->settings_state.settings_window.open = false;
+        input_window_open(&app->input_state.input_window);
+        app->input_state.input_window.open_tab = actions->settings.input_page;
+    }
     map_window_apply(&app->input_state.map_window, &actions->map, &app->input, &app->strings, &app->files.layouts, frame->map_now);
     if (input_request == InputWindowRequest::edit_touch_layout)
     {

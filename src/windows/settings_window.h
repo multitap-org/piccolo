@@ -136,6 +136,7 @@ struct SettingsWindowAction
     std::string    save_theme_name;
     ImageWindowAction image;                   // IMAGE SETTINGS
     NetWindowAction   network;                 // the NETWORK tab
+    int32_t           input_page = -1;         // pages: PAGE LEFT / RIGHT went on to INPUT's (0 GENERAL .. 4 OVERLAY)
 };
 
 void settings_window_open(SettingsWindow* window, SettingsPage page);

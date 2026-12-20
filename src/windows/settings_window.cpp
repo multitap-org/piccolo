@@ -16,6 +16,7 @@
 #include "platform.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "input_window.h"   // INPUT_WINDOW_PAGES
 #include "settings_layout.h"
 #include "settings_ui.h"
 #include "settings_view.h"
@@ -864,6 +865,10 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
 // Returns the group's pages (`count`); none: the page stands alone.
 static uint32_t page_group(SettingsPage page, const SettingsWindowState* state, SettingsPage* pages)
 {
+    if (settings_ui_pages())
+    {
+        return 0;   // on a phone or a console every page stands alone
+    }
     if (page != SettingsPage::picture && page != SettingsPage::display && page != SettingsPage::sync)
     {
         return 0;
@@ -876,6 +881,38 @@ static uint32_t page_group(SettingsPage page, const SettingsWindowState* state, 
     }
     pages[count++] = SettingsPage::sync;
     return count;
+}
+
+// PAGE LEFT / RIGHT on a phone or a console: from page to page in the menu's
+// order, INPUT's after the last one (Andrés, 2026-12-07), then round again.
+static void walk_pages(SettingsWindow* window, const SettingsWindowState* state, SettingsWindowAction* action)
+{
+    static const SettingsPage ORDER[] = {SettingsPage::general, SettingsPage::interface, SettingsPage::picture,
+                                         SettingsPage::display, SettingsPage::sync,      SettingsPage::latency,
+                                         SettingsPage::sound,   SettingsPage::network};
+    constexpr int PAGE_COUNT = static_cast<int>(sizeof(ORDER) / sizeof(ORDER[0]));
+    SettingsPage pages[PAGE_COUNT] = {};
+    int count = 0;
+    int current = 0;
+    for (int i = 0; i < PAGE_COUNT; i++)
+    {
+        if (ORDER[i] == SettingsPage::display && !state->display_listed)
+        {
+            continue;
+        }
+        current = ORDER[i] == window->page ? count : current;
+        pages[count] = ORDER[i];
+        count++;
+    }
+    int target = retro_ui_tab_switch(current, count + INPUT_WINDOW_PAGES);
+    if (target >= count)
+    {
+        action->input_page = target - count;
+    }
+    else if (target >= 0)
+    {
+        window->page = pages[target];   // drawn from the next frame, as a window that opens
+    }
 }
 
 // The scope and the rows of one page (the rows hand their edit out:
@@ -950,6 +987,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
     bool under_image = window->image_open && state->image.game_width > 0.0f;
     if (window->open && !under_image)
     {
+        bool was_pages = settings_ui_begin_pages();
         retro_ui_push_theme(pixel_font, scale);
         // 360 x 240 retro pixels, never bigger than the window.
         float width = 360.0f * block;
@@ -983,10 +1021,15 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
             {
                 window->page_requested = false;
                 draw_page_with_scope(window, network_window, state, action);
+                if (settings_ui_pages())
+                {
+                    walk_pages(window, state, action);
+                }
             }
         }
         retro_ui_window_end();
         retro_ui_pop_theme();
+        settings_ui_end_pages(was_pages);
     }
 
     if (window->image_open)

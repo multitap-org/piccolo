@@ -50,7 +50,11 @@ enum class MenuAction
     sync,
     latency,
     sound,
-    input,
+    input,             // SETTINGS > INPUT (its GENERAL page on a phone or a console)
+    input_interface,   // ... the others there, pages of their own
+    input_hotkeys,
+    input_devices,
+    input_overlay,
     about,
     debug_window,  // MISC > DEBUG
     recent_game,   // from the RECENT menu (see retro_ui_menu_bar)
@@ -80,6 +84,7 @@ enum class MenuShown
     with_core_manager,   // listed only where the platform has a CORE MANAGER (platform.h)
     experimental,        // listed only with MENU > DEBUG > EXPERIMENTAL FEATURES on; greyed while no game runs
     desktop,             // listed only on the desktop (not the phone's ☰, a console's or a TV's menu)
+    pages,               // listed only where `desktop` isn't (the phone's ☰, a console's or a TV's menu)
     greyed_no_ports,     // greyed out while the core has no ports to show (PORT MANAGER's hotkey refuses then too)
     greyed_no_views,     // greyed out unless the game's views are laid out (SCREEN MANAGER's hotkey refuses then too)
 };
