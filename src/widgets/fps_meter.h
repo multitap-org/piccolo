@@ -5,6 +5,7 @@
 // first test on a phone's browser; in levels since 2026-12-15; piccoletto's HUD
 // card since 2026-12-18, piccolo-agents docs/mockups/piccoletto-hud, 16 to 21).
 // It stays in its corner: only the web page's is dragged.
+// The button in its bottom left corner goes to the next level (Andrés, 2026-12-20).
 //
 //   FPS       59.7 FPS          core frames run in the last second
 //   DETAILED  CORE 59.7 / 60.0  the same, against the core's own rate
@@ -113,7 +114,7 @@ struct FpsMeterFacts
 {
     double   target_fps      = 0.0;     // the core's own rate
     const char* renderer     = nullptr; // what draws: "VULKAN", "OPENGL ES"...; null: no line
-    double   period_ms       = 0.0;     // one refresh of the screen; 0: unknown
+    double   period_ms       = 0.0;     // the time a frame has (fps_meter_period_ms); 0: unknown
     uint32_t audio_queued_ms = 0;
     uint32_t audio_target_ms = 0;
     bool     audio_automatic = false;
@@ -155,9 +156,11 @@ struct FpsMeterCard
     bool         trouble     = false;   // a line isn't normal: the edge turns amber
     const char*  button      = nullptr; // a button under the lines (the mouse and fingers only); null: none
     bool         button_held = false;
+    FpsMeterLevel level      = FpsMeterLevel::fps;   // the level button's bars: one, two or three lit
+    bool         level_held  = false;
 };
 
-// Where the card's button was drawn (window pixels); no width: it wasn't.
+// Where a button of the card's was drawn (window pixels); no width: it wasn't.
 struct FpsMeterButton
 {
     float x      = 0.0f;
@@ -166,15 +169,33 @@ struct FpsMeterButton
     float height = 0.0f;
 };
 
+// The card's buttons: the level's, always in its bottom left corner (the
+// area a finger has for it: the whole corner), and SEARCH AGAIN.
+struct FpsMeterButtons
+{
+    FpsMeterButton level;
+    FpsMeterButton search;
+};
+
+// The level after `level`, round and round: never OFF, which would take the button away.
+FpsMeterLevel fps_meter_next_level(FpsMeterLevel level);
+
+// How long a frame has, which WORK and the graph are judged against: one
+// refresh while the loop follows the display (`vsync`); else the core's own
+// frame, or the display's if that's longer. A 120 Hz phone playing at 60 was
+// in amber with half of its time to spare (Andrés, 2026-12-20). 0: unknown.
+double fps_meter_period_ms(bool vsync, double core_fps, double display_hz);
+
 void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFacts* facts, const FpsMeterWords* words,
                     FpsMeterCard* card);
 
-// A frame of `ms`, against the screen's period: amber past 1.3 times, red past 2.5.
+// A frame of `ms`, against the time it had: amber past 1.3 times, red past 2.5.
 FpsMeterTone fps_meter_frame_tone(float ms, double period_ms);
 
 // Draws the card in `corner` of a `display_width` x `display_height` screen;
 // `top`: the height taken at the top (the menu bar), the top corners go under
 // it. `front`: over the windows (else behind them, and behind the touch pad).
-// `button`: where the card's button went; whoever has the fingers presses it.
+// `buttons`: where the card's went; whoever has the fingers presses them. In
+// the theme's colors, but for what is wrong: amber and red in every theme.
 void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont* pixel_font, int32_t scale,
-                    float display_width, float display_height, float top, bool front, FpsMeterButton* button);
+                    float display_width, float display_height, float top, bool front, FpsMeterButtons* buttons);

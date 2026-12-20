@@ -677,6 +677,20 @@ bool app_statistics_preview(const App* app)
     return app->debug.statistics_test != 0 && SDL_GetTicks() - app->debug.statistics_test_ms < STATISTICS_TEST_MS;
 }
 
+// STATISTICS' level; OFF is DETAILED, what PICCOLO_SHOW_FPS=1 shows then.
+FpsMeterLevel app_statistics_level(uint32_t statistics)
+{
+    switch (statistics)
+    {
+    case PICCOLO_STATISTICS_FPS:
+        return FpsMeterLevel::fps;
+    case PICCOLO_STATISTICS_TIMING:
+        return FpsMeterLevel::timing;
+    default:
+        return FpsMeterLevel::detailed;
+    }
+}
+
 // STATISTICS' card (fps_meter.h): the meter's numbers, the timing's and the sound's.
 void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsMeterCard* card)
 {
@@ -711,7 +725,7 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     }
     const CoreSession* session = &app->session;
     facts.target_fps = session->host->av_info.timing.fps;
-    facts.period_ms = session->timing.display_hz > 1.0 ? 1000.0 / session->timing.display_hz : 0.0;
+    facts.period_ms = fps_meter_period_ms(session->timing.effective == TimingMode::vsync, facts.target_fps, session->timing.display_hz);
     facts.audio_queued_ms = audio_output_level_ms(&session->audio);
     facts.audio_target_ms = static_cast<uint32_t>(session->audio.rate.target_ms);
     facts.audio_automatic = session->audio.rate.automatic;
@@ -720,16 +734,7 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     const AutoFrameDelay* auto_delay = &app->picture.auto_delay;
     facts.frame_delay_can_search = frame_delay_can_search(app);
     facts.frame_delay_searching = facts.frame_delay_can_search && auto_delay->started && !auto_delay->locked;
-    FpsMeterLevel level = FpsMeterLevel::detailed;
-    if (statistics == PICCOLO_STATISTICS_FPS)
-    {
-        level = FpsMeterLevel::fps;
-    }
-    else if (statistics == PICCOLO_STATISTICS_TIMING)
-    {
-        level = FpsMeterLevel::timing;
-    }
-    fps_meter_card(&app->picture.fps_meter, level, &facts, &words, card);
+    fps_meter_card(&app->picture.fps_meter, app_statistics_level(statistics), &facts, &words, card);
 }
 
 // Everything the frame shows, as plain data (ui.h), after the updates: no
@@ -956,7 +961,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
                                                  FpsMeterCorner::bottom_left, FpsMeterCorner::bottom_right};
         view->fps_corner = CORNERS[piccolo_settings_statistics_position(&app->settings)];
         app_statistics_card(app, preview, statistics, &view->fps_card);
-        view->fps_card.button_held = app->picture.fps_button_held;
+        view->fps_card.button_held = app->picture.fps_search_held;
+        view->fps_card.level_held = app->picture.fps_level_held;
     }
     view->cursor_shown = ui_is_up(app);
 }
@@ -1023,7 +1029,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);   // the burger menu's EDIT LAYOUT
         app->input_state.pad_edit_from_input = false;
     }
-    app->picture.fps_button = actions->fps_button;
+    app->picture.fps_buttons = actions->fps_buttons;
     continue_card_press(app, actions->continue_pressed);
     if (actions->continue_tile >= 0)
     {

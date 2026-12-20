@@ -190,6 +190,23 @@ void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing
     pad->picture_height = pad->below ? pad->placement.picture_height * block : height;
 }
 
+bool onscreen_pad_has(OnscreenPad* pad, float x, float y)
+{
+    if (!pad->shown)
+    {
+        return false;
+    }
+    if (pad->menu_open || pad->editor.active)
+    {
+        return true;
+    }
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    float block = static_cast<float>(touch_ui_scale_for(screen_width, screen_height));
+    return pad_layout_part_at(&pad->placement.frame, pad_layouts_get(&pad->layouts, pad->layout), x / block, y / block);
+}
+
 // The theme's levels (ui_pad_*, in the settings with the rest of the palette)
 // or the user's own (touch_pad_*), whichever is in force (touch_pad_look_set).
 PadLook onscreen_pad_look(const Settings* settings)

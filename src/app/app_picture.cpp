@@ -44,6 +44,7 @@
 #include "app_pair.h"
 #include "app_shaders.h"
 #include "app_share.h"
+#include "app_ui.h"
 #include "app_ui_modes.h"
 
 // --- The window and the picture ---------------------------------------------
@@ -328,35 +329,74 @@ bool frame_delay_can_search(const App* app)
            app->session.timing.effective == TimingMode::vsync && !stream_delay_overrides(app);
 }
 
-// STATISTICS' SEARCH AGAIN, for the mouse and fingers only (Andrés, 2026-12-19): no button of a controller gets to
-// it. Over the game, before the touch pad sees the fingers; pressed when the finger comes up still on it.
-void statistics_button_update(App* app)
+// A finger (the mouse too) on one of STATISTICS' buttons, its own from when it goes down there (`owner`);
+// `held` while it stays on it. True when it comes up still on it. The touch pad's parts are drawn over the card, so
+// where they meet the finger is the pad's.
+static bool statistics_button_pressed(OnscreenPad* pad, const FpsMeterButton* button, const char* owner, bool* held)
 {
-    static const char* const OWNER = "statistics";
-    const FpsMeterButton* button = &app->picture.fps_button;
-    TouchFingers* fingers = &app->input_state.onscreen_pad.fingers;
-    app->picture.fps_button_held = false;
+    TouchFingers* fingers = &pad->fingers;
+    bool pressed = false;
     for (int32_t i = 0; i < fingers->count; i++)
     {
         TouchFinger* finger = &fingers->fingers[i];
         bool on_it = finger->x >= button->x && finger->x < button->x + button->width && finger->y >= button->y &&
                      finger->y < button->y + button->height;
-        if (finger->began && finger->owner == nullptr && on_it)
+        if (on_it && finger->began && finger->owner == nullptr && !onscreen_pad_has(pad, finger->x, finger->y))
         {
-            finger->owner = OWNER;
+            finger->owner = owner;
         }
-        if (finger->owner != OWNER || !on_it)
+        if (finger->owner != owner || !on_it)
         {
             continue;
         }
-        if (!finger->lifted)
-        {
-            app->picture.fps_button_held = true;
-        }
-        else if (frame_delay_can_search(app))
-        {
-            search_frame_delay_again(app);
-        }
+        *held = *held || !finger->lifted;
+        pressed = pressed || finger->lifted;
+    }
+    return pressed;
+}
+
+// STATISTICS' next level, kept as SETTINGS would (the bars' button).
+static void statistics_next_level(App* app)
+{
+    if (app_statistics_preview(app))
+    {
+        return;   // MENU > DEBUG's: always TIMING
+    }
+    uint32_t next = PICCOLO_STATISTICS_FPS;
+    switch (fps_meter_next_level(app_statistics_level(piccolo_settings_statistics(&app->settings))))
+    {
+    case FpsMeterLevel::fps:
+        next = PICCOLO_STATISTICS_FPS;
+        break;
+    case FpsMeterLevel::detailed:
+        next = PICCOLO_STATISTICS_DETAILED;
+        break;
+    case FpsMeterLevel::timing:
+        next = PICCOLO_STATISTICS_TIMING;
+        break;
+    }
+    settings_set_enum(&app->settings, SettingLayer::global, PICCOLO_STATISTICS, next);
+    save_settings(app);
+}
+
+// STATISTICS' buttons, the level's and SEARCH AGAIN, for the mouse and fingers only (Andrés, 2026-12-19): no button
+// of a controller gets to them. Over the game, before the touch pad sees the fingers.
+void statistics_buttons_update(App* app)
+{
+    static const char* const SEARCH_OWNER = "statistics search";
+    static const char* const LEVEL_OWNER = "statistics level";
+    AppPicture* picture = &app->picture;
+    OnscreenPad* pad = &app->input_state.onscreen_pad;
+    picture->fps_search_held = false;
+    picture->fps_level_held = false;
+    if (statistics_button_pressed(pad, &picture->fps_buttons.level, LEVEL_OWNER, &picture->fps_level_held))
+    {
+        statistics_next_level(app);
+    }
+    if (statistics_button_pressed(pad, &picture->fps_buttons.search, SEARCH_OWNER, &picture->fps_search_held) &&
+        frame_delay_can_search(app))
+    {
+        search_frame_delay_again(app);
     }
 }
 

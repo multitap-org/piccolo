@@ -141,8 +141,43 @@ static void test_trouble()
     check(fps_meter_frame_tone(100.0f, facts.period_ms) == FpsMeterTone::normal, "no period known: no judgement");
 }
 
+static void test_period()
+{
+    check(fps_meter_period_ms(true, 59.7, 60.0) > 16.6 && fps_meter_period_ms(true, 59.7, 60.0) < 16.7, "with the display: its refresh");
+    double phone = fps_meter_period_ms(false, 60.0, 120.0);
+    check(phone > 16.6 && phone < 16.7, "a faster display than the core: the core's frame");
+    check(fps_meter_period_ms(false, 60.0, 50.0) > 19.9, "a slower one: its refresh");
+    check(fps_meter_period_ms(true, 60.0, 0.0) <= 0.0, "nothing known: nothing judged");
+
+    FpsMeterFacts facts = {};
+    facts.target_fps = 60.0;
+    facts.period_ms = phone;
+    FpsMeterWords words = {};
+    FpsMeterCard card;
+    FpsMeter meter;
+    play(&meter, false);
+    meter.work_ms = 9.6;
+    fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
+    check(!card.trouble && line_of(&card, "WORK")->tone == FpsMeterTone::normal, "120 Hz, 60 FPS, 9.6 ms: not amber");
+    meter.work_ms = 14.9;
+    fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, &card);
+    check(card.trouble && line_of(&card, "WORK")->tone == FpsMeterTone::warning, "14.9 ms is");
+}
+
+static void test_level_button()
+{
+    FpsMeterLevel level = FpsMeterLevel::fps;
+    level = fps_meter_next_level(level);
+    check(level == FpsMeterLevel::detailed, "FPS, then DETAILED");
+    level = fps_meter_next_level(level);
+    check(level == FpsMeterLevel::timing, "then TIMING");
+    check(fps_meter_next_level(level) == FpsMeterLevel::fps, "then FPS again");
+}
+
 int main()
 {
+    test_period();
+    test_level_button();
     test_levels();
     test_trouble();
     if (failures > 0)

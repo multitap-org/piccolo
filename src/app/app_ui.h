@@ -18,6 +18,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
 // whether MENU > DEBUG's made-up one is up.
 void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsMeterCard* card);
 bool app_statistics_preview(const App* app);
+FpsMeterLevel app_statistics_level(uint32_t statistics);   // PICCOLO_STATISTICS_*
 
 // The UI's language
 void update_language(App* app);

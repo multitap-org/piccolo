@@ -16,13 +16,42 @@ constexpr float GRAPH_HEIGHT = 18.0f;   // three periods
 constexpr float GRAPH_PERIODS = 3.0f;
 constexpr float DASH         = 3.0f;
 
-constexpr uint32_t GRAPH_BAR  = 0xFF7F96C8u;
+constexpr float BUTTON_GAP   = 3.0f;    // between the level's button and what is beside it
+constexpr float LEVEL_BARS   = 3.0f;    // the level's button: a bar per level, each taller...
+constexpr float LEVEL_BAR    = 2.0f;    // ... this wide
+
+constexpr uint32_t FACE_ALPHA = 0xE6000000u;
+constexpr uint32_t LINE_ALPHA = 0x99000000u;
 constexpr uint32_t GRAPH_WARN = 0xFFF0B840u;
 constexpr uint32_t GRAPH_BAD  = 0xFFF06060u;
-constexpr uint32_t GRAPH_LINE = 0x99C8D4ECu;
-constexpr uint32_t BUTTON_FACE = 0xFF344A72u;
-constexpr uint32_t BUTTON_HELD = STATS_HUD_CARD_EDGE;
-constexpr uint32_t GRAPH_BASE = 0xFF3A4868u;
+
+// The card's colors: the theme's (Andrés, 2026-12-20: it was blue in every theme).
+struct CardColors
+{
+    uint32_t face;
+    uint32_t edge;
+    uint32_t text;       // the numbers
+    uint32_t extra;      // the labels
+    uint32_t bar;        // the graph's
+    uint32_t base;
+    uint32_t button;
+    uint32_t button_held;
+};
+
+static CardColors card_colors()
+{
+    const RetroUiPalette* palette = retro_ui_palette();
+    CardColors colors = {};
+    colors.face = retro_ui_color_set_alpha(palette->panel_dark, FACE_ALPHA);
+    colors.edge = palette->panel_light;
+    colors.text = retro_ui_text_on(palette->panel_dark);   // (a white theme's own text is dark)
+    colors.extra = retro_ui_color_between(colors.text, retro_ui_color_between(colors.text, palette->panel_dark));
+    colors.bar = retro_ui_color_between(colors.text, palette->panel_dark);
+    colors.base = retro_ui_color_between(colors.bar, palette->panel_dark);
+    colors.button = colors.base;
+    colors.button_held = colors.bar;
+    return colors;
+}
 
 constexpr uint64_t NS_PER_SECOND = 1000000000u;
 
@@ -91,6 +120,30 @@ void fps_meter_loop(FpsMeter* meter, const FpsMeterLoop* loop)
     start_second(meter, loop);
 }
 
+FpsMeterLevel fps_meter_next_level(FpsMeterLevel level)
+{
+    switch (level)
+    {
+    case FpsMeterLevel::fps:
+        return FpsMeterLevel::detailed;
+    case FpsMeterLevel::detailed:
+        return FpsMeterLevel::timing;
+    case FpsMeterLevel::timing:
+        return FpsMeterLevel::fps;
+    }
+    return FpsMeterLevel::fps;
+}
+
+double fps_meter_period_ms(bool vsync, double core_fps, double display_hz)
+{
+    double display = display_hz > 1.0 ? 1000.0 / display_hz : 0.0;
+    if (vsync || core_fps <= 1.0)
+    {
+        return display;
+    }
+    return std::fmax(1000.0 / core_fps, display);
+}
+
 FpsMeterTone fps_meter_frame_tone(float ms, double period_ms)
 {
     float period = static_cast<float>(period_ms);
@@ -146,6 +199,7 @@ void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFa
                     FpsMeterCard* card)
 {
     *card = FpsMeterCard{};
+    card->level = level;
     if (!meter->has_numbers)
     {
         std::snprintf(card->title, sizeof(card->title), "... FPS");
@@ -229,7 +283,7 @@ static float wider(float width, const char* text)
 }
 
 // The graph and the line under it: what it covers, and the dashed line's time.
-static void draw_graph(const FpsMeterCard* card, float x, float y, float width, float block)
+static void draw_graph(const FpsMeterCard* card, const CardColors* colors, float x, float y, float width, float block)
 {
     float height = GRAPH_HEIGHT * block;
     float top_ms = GRAPH_PERIODS * static_cast<float>(card->period_ms > 0.0 ? card->period_ms : 1000.0 / 60.0);
@@ -238,29 +292,47 @@ static void draw_graph(const FpsMeterCard* card, float x, float y, float width, 
         float left = std::floor(width * static_cast<float>(i) / static_cast<float>(card->columns));
         float right = std::floor(width * static_cast<float>(i + 1) / static_cast<float>(card->columns));
         float bar = std::floor(height * std::fmin(card->column_ms[i] / top_ms, 1.0f));
-        uint32_t color = tone_color(fps_meter_frame_tone(card->column_ms[i], card->period_ms), GRAPH_BAR, GRAPH_WARN, GRAPH_BAD);
+        uint32_t color = tone_color(fps_meter_frame_tone(card->column_ms[i], card->period_ms), colors->bar, GRAPH_WARN, GRAPH_BAD);
         retro_ui_layer_rect(x + left, y + height - bar, std::fmax(right - left - 1.0f, 1.0f), bar, color);
     }
-    retro_ui_layer_rect(x, y + height, width, block, GRAPH_BASE);
+    retro_ui_layer_rect(x, y + height, width, block, colors->base);
     char period[24] = {};
     if (card->period_ms > 0.0)
     {
         float line_y = y + height - std::floor(height / GRAPH_PERIODS);
         for (float dash = 0.0f; dash < width; dash += 2.0f * DASH * block)
         {
-            retro_ui_layer_rect(x + dash, line_y, std::fmin(DASH * block, width - dash), block, GRAPH_LINE);
+            retro_ui_layer_rect(x + dash, line_y, std::fmin(DASH * block, width - dash), block,
+                                retro_ui_color_set_alpha(colors->text, LINE_ALPHA));
         }
         std::snprintf(period, sizeof(period), "- - %.1f MS", card->period_ms);
     }
     float text_y = y + height + 2.0f * block;
-    retro_ui_layer_text(x, text_y, card->graph_label, STATS_HUD_CARD_EXTRA);
-    retro_ui_layer_text(x + width - std::ceil(retro_ui_layer_text_width(period)), text_y, period, STATS_HUD_CARD_EXTRA);
+    retro_ui_layer_text(x, text_y, card->graph_label, colors->extra);
+    retro_ui_layer_text(x + width - std::ceil(retro_ui_layer_text_width(period)), text_y, period, colors->extra);
+}
+
+// The level's button, its top left at (x, y): a bar for each level, lit up to the one that shows.
+static void draw_level_button(const FpsMeterCard* card, const CardColors* colors, float x, float y, float block)
+{
+    float size = BUTTON * block;
+    retro_ui_layer_rect(x, y, size, size, card->level_held ? colors->button_held : colors->button);
+    float left = std::floor((BUTTON - LEVEL_BARS * LEVEL_BAR - (LEVEL_BARS - 1.0f)) / 2.0f);
+    for (uint32_t i = 0; i < static_cast<uint32_t>(LEVEL_BARS); i++)
+    {
+        float height = 3.0f + 2.0f * static_cast<float>(i);
+        bool lit = i <= static_cast<uint32_t>(card->level);
+        retro_ui_layer_rect(x + (left + static_cast<float>(i) * (LEVEL_BAR + 1.0f)) * block, y + (BUTTON - 3.0f - height) * block,
+                            LEVEL_BAR * block, height * block,
+                            lit ? colors->text : retro_ui_color_set_alpha(colors->text, 0x40000000u));
+    }
 }
 
 void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont* pixel_font, int32_t scale,
-                    float display_width, float display_height, float top, bool front, FpsMeterButton* button)
+                    float display_width, float display_height, float top, bool front, FpsMeterButtons* buttons)
 {
-    *button = FpsMeterButton{};
+    *buttons = FpsMeterButtons{};
+    CardColors colors = card_colors();
     float block = static_cast<float>(scale > 0 ? scale : 1);
     retro_ui_begin_layer("##fps_meter", pixel_font, scale, front);
     // As wide as the usual numbers at least, so it doesn't change size all the time.
@@ -281,14 +353,17 @@ void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont
     }
     if (card->button != nullptr)
     {
-        width = std::fmax(width, std::ceil(retro_ui_layer_text_width(card->button)) + 2.0f * LABEL_GAP * block);
+        width = std::fmax(width, std::ceil(retro_ui_layer_text_width(card->button)) + (2.0f * LABEL_GAP + BUTTON + BUTTON_GAP) * block);
     }
+    // FPS is one line: the level's button goes left of it. Else the buttons have a row of their own, the last.
+    bool one_line = card->line_count == 0;
+    float beside = one_line ? (BUTTON + BUTTON_GAP) * block : 0.0f;
     float step = (LINE + STATS_HUD_CARD_LINE_GAP) * block;
     float graph = card->columns > 0 ? (GRAPH_HEIGHT + 2.0f) * block + step : 0.0f;
     float pad = STATS_HUD_CARD_PAD * block;
-    float card_width = width + 2.0f * pad;
-    float card_height = LINE * block + static_cast<float>(card->line_count) * step + graph + 2.0f * pad +
-                        (card->button != nullptr ? (STATS_HUD_CARD_LINE_GAP + BUTTON) * block : 0.0f);
+    float card_width = beside + width + 2.0f * pad;
+    float lines = LINE * block + static_cast<float>(card->line_count) * step + graph + (STATS_HUD_CARD_LINE_GAP + BUTTON) * block;
+    float card_height = (one_line ? BUTTON * block : lines) + 2.0f * pad;
 
     bool left = corner == FpsMeterCorner::top_left || corner == FpsMeterCorner::bottom_left;
     bool bottom = corner == FpsMeterCorner::bottom_left || corner == FpsMeterCorner::bottom_right;
@@ -298,38 +373,45 @@ void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont
     float y = bottom ? display_height - retro_ui_bottom_reserved() - MARGIN * block - card_height : top + MARGIN * block;
     x = std::floor(x);
     y = std::floor(y);
-    retro_ui_layer_rect(x, y, card_width, card_height, STATS_HUD_CARD_FACE);
-    retro_ui_layer_outline(x, y, card_width, card_height, block, card->trouble ? GRAPH_WARN : STATS_HUD_CARD_EDGE);
+    retro_ui_layer_rect(x, y, card_width, card_height, colors.face);
+    retro_ui_layer_outline(x, y, card_width, card_height, block, card->trouble ? GRAPH_WARN : colors.edge);
 
-    float text_x = x + pad;
-    float text_y = y + pad - block;   // (the letters start one under it)
-    retro_ui_layer_text(text_x, text_y, card->title, retro_ui_color_set_alpha(retro_ui_palette()->section, 0xFF000000u));
+    float text_x = x + pad + beside;
+    float text_y = y + pad - block + (one_line ? std::floor((BUTTON - LINE) / 2.0f) * block : 0.0f);   // (the letters start one under it)
+    // (Not the theme's accent: on 8-BIT GRAY it's a red that looked like a warning. Andrés, 2026-12-20.)
+    retro_ui_layer_text(text_x, text_y, card->title, colors.text);
     text_y += step;
     for (uint32_t i = 0; i <= card->line_count; i++)
     {
         if (card->columns > 0 && i == card->graph_after)
         {
-            draw_graph(card, text_x, text_y + block, width, block);
+            draw_graph(card, &colors, text_x, text_y + block, width, block);
             text_y += graph;
         }
         if (i < card->line_count)
         {
             const FpsMeterLine* line = &card->lines[i];
-            retro_ui_layer_text(text_x, text_y, line->label, STATS_HUD_CARD_EXTRA);
+            retro_ui_layer_text(text_x, text_y, line->label, colors.extra);
             retro_ui_layer_text(text_x + labels + LABEL_GAP * block, text_y, line->text,
-                                tone_color(line->tone, STATS_HUD_CARD_TEXT, STATS_HUD_CARD_WARN, STATS_HUD_CARD_BAD));
+                                tone_color(line->tone, colors.text, STATS_HUD_CARD_WARN, STATS_HUD_CARD_BAD));
             text_y += step;
         }
     }
+    float row_y = y + card_height - pad - BUTTON * block;
+    draw_level_button(card, &colors, x + pad, row_y, block);
+    // Its area is the card's whole corner: the button alone is small for a finger.
+    float gap = std::floor(BUTTON_GAP / 2.0f) * block;
+    buttons->level = FpsMeterButton{x, row_y - gap, pad + BUTTON * block + gap, BUTTON * block + gap + pad};
     if (card->button != nullptr)
     {
-        button->x = text_x;
-        button->y = y + card_height - pad - BUTTON * block;
-        button->width = width;
-        button->height = BUTTON * block;
-        retro_ui_layer_rect(button->x, button->y, button->width, button->height, card->button_held ? BUTTON_HELD : BUTTON_FACE);
-        float label_x = std::floor(button->x + (width - retro_ui_layer_text_width(card->button)) / 2.0f);
-        retro_ui_layer_text(label_x, button->y + (BUTTON - LINE) / 2.0f * block - block, card->button, STATS_HUD_CARD_TEXT);
+        FpsMeterButton* search = &buttons->search;
+        search->x = x + pad + (BUTTON + BUTTON_GAP) * block;
+        search->y = row_y;
+        search->width = x + card_width - pad - search->x;
+        search->height = BUTTON * block;
+        retro_ui_layer_rect(search->x, search->y, search->width, search->height, card->button_held ? colors.button_held : colors.button);
+        float label_x = std::floor(search->x + (search->width - retro_ui_layer_text_width(card->button)) / 2.0f);
+        retro_ui_layer_text(label_x, search->y + (BUTTON - LINE) / 2.0f * block - block, card->button, colors.text);
     }
     retro_ui_end_layer();
 }

@@ -134,6 +134,11 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
 // height) in a `width` x `height` window.
 void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing, float aspect, float width, float height);
 
+// Whether a finger at (x, y), window pixels, is the pad's: on one of its
+// parts, or anywhere while its burger menu or EDIT LAYOUT is up. For what is
+// drawn under the pad (STATISTICS' buttons).
+bool onscreen_pad_has(OnscreenPad* pad, float x, float y);
+
 // Where the game's picture is this frame, window pixels (the toolkit's
 // units); `shown` false = none (the burger menu uses the whole screen).
 struct OnscreenPadPicture

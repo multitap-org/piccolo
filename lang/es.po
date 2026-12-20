@@ -1327,8 +1327,8 @@ msgid "STATISTICS"
 msgstr "ESTADÍSTICAS"
 
 msgctxt "setting_statistics_help"
-msgid "A card in a corner of the screen with numbers to judge speed. FPS shows the core's frames per second. DETAILED adds the core's own rate, the screen's rate, how long the work of each frame takes and the renderer. TIMING adds a graph of the last second's frames, the sound's delay and the frame delay, and it says when frames were late or the sound ran out."
-msgstr "Una tarjeta en una esquina de la pantalla con números para juzgar la velocidad. FPS muestra los cuadros por segundo del núcleo. DETALLADO agrega el ritmo propio del núcleo, el de la pantalla, cuánto tarda el trabajo de cada cuadro y el renderer. TIEMPOS agrega un gráfico de los cuadros del último segundo, el retraso del sonido y el de los cuadros, y dice cuándo hubo cuadros tarde o se acabó el sonido."
+msgid "A card in a corner of the screen with numbers to judge speed. FPS shows the core's frames per second. DETAILED adds the core's own rate, the screen's rate, how long the work of each frame takes and the renderer. TIMING adds a graph of the last second's frames, the sound's delay and the frame delay, and it says when frames were late or the sound ran out. The small button in the card's corner changes to the next level."
+msgstr "Una tarjeta en una esquina de la pantalla con números para juzgar la velocidad. FPS muestra los cuadros por segundo del núcleo. DETALLADO agrega el ritmo propio del núcleo, el de la pantalla, cuánto tarda el trabajo de cada cuadro y el renderer. TIEMPOS agrega un gráfico de los cuadros del último segundo, el retraso del sonido y el de los cuadros, y dice cuándo hubo cuadros tarde o se acabó el sonido. El botón pequeño de la esquina de la tarjeta pasa al siguiente nivel."
 
 msgctxt "setting_log_level"
 msgid "LOG LEVEL"
