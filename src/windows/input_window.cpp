@@ -16,6 +16,7 @@
 #include "platform.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "settings_rail.h"
 #include "settings_ui.h"
 #include "ui_toolkit.h"
 
@@ -1338,6 +1339,11 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
     frame.height = height;
     frame.centered_on_open = true;
     frame.scrolls = false;
+    if (pages)
+    {
+        frame.page_width = settings_rail_page_width(screen_width, screen_height, block);
+        frame.page_backdrop = true;
+    }
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
@@ -1348,7 +1354,19 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         float label_width = 110.0f * block;
         if (pages)
         {
+            SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
+            int32_t listed_count = static_cast<int32_t>(settings_rail_pages(state->display_listed, listed));
+            int32_t tapped = settings_rail_begin(state->display_listed, listed_count + window->tab);
             draw_tab(window, capture, state, label_width, action);
+            settings_rail_end();
+            if (tapped >= listed_count && !capture->active)
+            {
+                window->open_tab = tapped - listed_count;
+            }
+            else if (tapped >= 0 && !capture->active)
+            {
+                action->settings_page = tapped;
+            }
             // From page to page, SETTINGS' before the first and after the last.
             int target = capture->active ? -1 : retro_ui_tab_switch(window->tab + 1, INPUT_WINDOW_PAGES + 2);
             if (target == 0 || target == INPUT_WINDOW_PAGES + 1)

@@ -18,6 +18,7 @@
 #include "retro_ui_controls.h"
 #include "input_window.h"   // INPUT_WINDOW_PAGES
 #include "settings_layout.h"
+#include "settings_rail.h"
 #include "settings_ui.h"
 #include "settings_view.h"
 #include "ui_toolkit.h"
@@ -1006,6 +1007,12 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         frame.height = height;
         frame.centered_on_open = true;
         frame.scrolls = page_count == 0;   // the tabs' contents scroll under the bar
+        bool pages_shown = settings_ui_pages();
+        if (pages_shown)
+        {
+            frame.page_width = settings_rail_page_width(screen_width, screen_height, block);
+            frame.page_backdrop = true;
+        }
         bool closed = false;
         if (retro_ui_window_begin(&frame, scale, &closed))
         {
@@ -1020,10 +1027,31 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
             else
             {
                 window->page_requested = false;
-                draw_page_with_scope(window, network_window, state, action);
-                if (settings_ui_pages())
+                if (pages_shown)
                 {
+                    SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
+                    uint32_t listed_count = settings_rail_pages(state->display_listed, listed);
+                    int32_t open = 0;
+                    for (uint32_t i = 0; i < listed_count; i++)
+                    {
+                        open = listed[i] == window->page ? static_cast<int32_t>(i) : open;
+                    }
+                    int32_t tapped = settings_rail_begin(state->display_listed, open);
+                    draw_page_with_scope(window, network_window, state, action);
                     walk_pages(window, state, action);
+                    settings_rail_end();
+                    if (tapped >= static_cast<int32_t>(listed_count))
+                    {
+                        action->input_page = tapped - static_cast<int32_t>(listed_count);
+                    }
+                    else if (tapped >= 0)
+                    {
+                        window->page = listed[tapped];   // drawn from the next frame, as a window that opens
+                    }
+                }
+                else
+                {
+                    draw_page_with_scope(window, network_window, state, action);
                 }
             }
         }

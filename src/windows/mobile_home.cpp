@@ -483,8 +483,17 @@ static void draw_sidebar(MobileHome* home, const TouchUi* ui, const MobileHomeSt
             focus_entry(home, m);
             if (draw_menu_row(&list_ui, id, state->menus[m].label, x, y, row_width))
             {
-                action->open_submenu = m;
-                action->open_row = m;
+                // A menu of one entry (SETTINGS) is that entry: no page with one row.
+                const RetroUiMenu* menu = &state->menus[m];
+                if (menu->item_count == 1 && menu->items[0].submenu <= 0 && menu->items[0].enabled)
+                {
+                    action->picked = menu->items[0].id;
+                }
+                else
+                {
+                    action->open_submenu = m;
+                    action->open_row = m;
+                }
             }
             y += MENU_ROW + ROW_GAP;
         }

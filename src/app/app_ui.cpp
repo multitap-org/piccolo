@@ -59,6 +59,7 @@
 #include "settings.h"
 #include "settings_error_window.h"
 #include "settings_window.h"
+#include "settings_rail.h"
 #include "shader_check_view.h"
 #include "share_browser.h"
 #include "file_manager_window.h"
@@ -875,6 +876,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
                        app->game.game_name, &app->files.layouts, frame->input_now);
     view->input.scope = &app->settings_state.scope.layer;
+    view->input.display_listed = display_page_listed(app->window.panel_differs);
     frame->input_was_open = app->input_state.input_window.open;
     map_window_state(&view->map, &app->input_state.map_window, &app->strings, &app->files.layouts, frame->map_now);
 
@@ -946,8 +948,11 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     // console 1's game, so this covers them.
     // In the browser the page draws it (web_quick.h, WebQuickHud).
     bool preview = app_statistics_preview(app);
-    view->fps_shown =
-        !PICCOLO_BROWSER && (preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF)));
+    // Not over the QUICK MENU on a phone, which takes most of the screen
+    // (Andrés, 2026-12-20).
+    bool under_panel = app->phone_ui && app->modes.quick_menu.open;
+    view->fps_shown = !PICCOLO_BROWSER && !under_panel &&
+                      (preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF)));
     if (view->fps_shown)
     {
         if (app->picture.fps_drag.moving)
@@ -1289,6 +1294,16 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app->input_state.input_window.open = false;
         settings_window_open(&app->settings_state.settings_window,
                              actions->input.settings_step < 0 ? SettingsPage::network : SettingsPage::general);
+    }
+    else if (actions->input.settings_page >= 0)
+    {
+        SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
+        uint32_t listed_count = settings_rail_pages(display_page_listed(app->window.panel_differs), listed);
+        if (static_cast<uint32_t>(actions->input.settings_page) < listed_count)
+        {
+            app->input_state.input_window.open = false;
+            settings_window_open(&app->settings_state.settings_window, listed[actions->input.settings_page]);
+        }
     }
     else if (actions->settings.input_page >= 0)
     {

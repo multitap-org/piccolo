@@ -39,15 +39,17 @@ static const MenuItem GAME_ITEMS[] = {
 };
 
 // INPUT stays here: a menu of its own would confuse people once a game runs.
+// On a phone, a console or a TV it is one entry, SETTINGS, which opens its
+// first page; the pages' tabs go from there (Andrés, 2026-12-20).
 static const MenuItem CONFIG_ITEMS[] = {
-    { Str::menu_general,   MenuAction::general,   MenuShown::always },
-    { Str::menu_interface, MenuAction::interface, MenuShown::always },
-    { Str::menu_video,     MenuAction::submenu,   MenuShown::always, MENU_VIDEO },
-    { Str::menu_latency,   MenuAction::latency,   MenuShown::always },
-    { Str::menu_sound,     MenuAction::sound,     MenuShown::always },
-    { Str::menu_network,   MenuAction::network,   MenuShown::always },
+    { Str::menu_general,   MenuAction::general,   MenuShown::desktop },
+    { Str::menu_interface, MenuAction::interface, MenuShown::desktop },
+    { Str::menu_video,     MenuAction::submenu,   MenuShown::desktop, MENU_VIDEO },
+    { Str::menu_latency,   MenuAction::latency,   MenuShown::desktop },
+    { Str::menu_sound,     MenuAction::sound,     MenuShown::desktop },
+    { Str::menu_network,   MenuAction::network,   MenuShown::desktop },
     { Str::menu_input,     MenuAction::input,     MenuShown::desktop },
-    { Str::menu_input,     MenuAction::submenu,   MenuShown::pages, MENU_INPUT },
+    { Str::menu_config,    MenuAction::general,   MenuShown::pages },
 };
 
 static const MenuItem VIDEO_ITEMS[] = {

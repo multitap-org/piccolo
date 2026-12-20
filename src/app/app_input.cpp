@@ -654,7 +654,9 @@ static void follow_ui_driver(App* app, const InputFrame* frame)
     {
         nav = app->debug.guide_preview != ButtonGuidePreview::mouse;
     }
-    ui_toolkit_set_help_bar(nav);
+    // A phone too: a tap shows the row's help in the bar, never a tooltip
+    // (Andrés, 2026-12-20: the bar in place of tooltips on mobile).
+    ui_toolkit_set_help_bar(nav || app->phone_ui);
 }
 
 // The keyboard's controller, or -1.

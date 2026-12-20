@@ -69,6 +69,7 @@ struct InputWindow
 // gamepads (labels, extra buttons, mapping) through `sdl`.
 struct InputWindowState
 {
+    bool                display_listed = true;   // VIDEO > DISPLAY is listed: the tabs' strip has it
     const InputSystem*  input = nullptr;
     const InputSdl*     sdl = nullptr;
     const Localization* strings = nullptr;
@@ -112,6 +113,7 @@ constexpr int INPUT_WINDOW_PAGES = 5;
 struct InputWindowAction
 {
     int32_t          settings_step = 0;      // pages: PAGE LEFT / RIGHT went past INPUT's ends (-1: back, 1: on)
+    int32_t          settings_page = -1;     // pages: a SETTINGS page's tab tapped (settings_rail_pages' order)
     SettingsUiEdit   setting;                // a settings row changed (SETTINGS)
     InputWindowPress press = InputWindowPress::none;
     uint32_t         controller = 0;

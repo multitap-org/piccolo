@@ -237,6 +237,7 @@ set(PICCOLO_SOURCES
     src/windows/screen_manager_window.cpp
     src/windows/settings_error_window.cpp
     src/windows/settings_ui.cpp
+    src/windows/settings_rail.cpp
     src/windows/settings_window.cpp
     src/windows/text_input_window.cpp
     # widgets/: what draws over the game or the empty screen
@@ -652,7 +653,7 @@ if(MULTITAP_BUILD_TESTS)
                      SOURCES tests/web_shell_test.cpp src/ui/web_page.cpp src/ui/web_quick.cpp src/ui/web_quick_remote.cpp src/ui/web_shell.cpp
                              src/ui/web_input.cpp src/ui/web_network.cpp src/ui/web_question.cpp
                              src/ui/web_system.cpp src/widgets/quick_menu_pages.cpp
-                             src/windows/input_window.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
+                             src/windows/input_window.cpp src/windows/settings_rail.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
                              src/windows/pair_window.cpp src/windows/settings_ui.cpp src/net/pairing.cpp src/net/speed_summary.cpp
                              src/input/bind_capture.cpp src/ui/button_names.cpp src/widgets/hud_action.cpp src/ui/ui_toolkit_imgui.cpp
                              src/widgets/fps_meter.cpp src/windows/core_options_ui_state.cpp
