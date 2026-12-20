@@ -325,6 +325,10 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "DEVICES", DebugPreview::devices, true);
     retro_ui_text("TOUCH GAMEPAD");
     preview_button(action, "MENU BUTTON", DebugPreview::menu_button, false);
+    preview_button(action, "Overlay: ring", DebugPreview::overlay_ring, true);
+    preview_button(action, "Overlay: list", DebugPreview::overlay_list, true);
+    preview_button(action, "Overlay: a button", DebugPreview::overlay_button, true);
+    preview_button(action, "Overlay: a menu", DebugPreview::overlay_menu, true);
     preview_button(action, "ROTATE (phone turned)", DebugPreview::rotate, true);
     retro_ui_text("START");
     preview_button(action, "PREPARING FILES", DebugPreview::loading, false);

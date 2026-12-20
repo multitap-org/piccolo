@@ -195,6 +195,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     // The touch gamepad over the game (or its EDIT LAYOUT).
     onscreen_pad_draw(windows->pad, &view->pad, pixel_font, &actions->pad);
+    if (windows->pad->editor.active)
+    {
+        overlay_window_draw(&windows->pad->button_window, &windows->pad->extras, &view->overlay, pixel_font, scale, &actions->overlay);
+    }
     menu_button_draw(&view->menu_button, &view->pad.look, pixel_font);
     // ROTATE for a few seconds after the phone was turned, over the pad.
     HudChip rotate = view->rotate;

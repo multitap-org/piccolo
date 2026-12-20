@@ -27,6 +27,7 @@
 #include "remapper.h"
 #include "remapper_widget.h"
 #include "menu_button.h"
+#include "overlay_window.h"
 #include "rotate_widget.h"
 #include "button_guide_bar.h"
 #include "ui_toolkit.h"
@@ -50,6 +51,20 @@ static const UiKey UI_KEYS[] = {
     {InputAction::ui_accept, UiNavKey::accept},
 };
 constexpr size_t UI_KEY_COUNT = sizeof(UI_KEYS) / sizeof(UI_KEYS[0]);
+
+// The touch gamepad's loose buttons: whose set is loaded, its file (app_overlay.cpp).
+struct AppOverlay
+{
+    SettingsFile             file;
+    std::string              path;
+    std::string              core;                 // the set's
+    std::string              game;
+    bool                     game_scope = false;   // the game has its own
+    bool                     playing = false;      // last frame
+    bool                     editing = false;
+    OverlayChoices           choices;
+    std::vector<std::string> keys_down;            // the keys the core was told are held
+};
 
 // Input: what app_input.cpp keeps between frames (app->input_state).
 struct AppInputState
@@ -88,6 +103,7 @@ struct AppInputState
     PortsWidget ports_widget;          // the ports' tabs over the game, and DEVICES (the ports hotkey)
     uint64_t    ports_ping_ms = 0;     // when the tabs' pings were last read
     OnscreenPad onscreen_pad;          // the touch gamepad over the game (onscreen_pad.h)
+    AppOverlay  overlay;               // the pad's loose buttons and menus (app_overlay.h)
     MenuButton  menu_button;           // the floating ☰ over the game (menu_button.h)
     TouchDevice touch_device;          // its device in the router, and AUTO hiding it (touch_device.h)
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)

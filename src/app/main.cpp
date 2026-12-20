@@ -35,6 +35,7 @@
 #include "app_net.h"
 #include "app_share.h"
 #include "app_net_remote.h"
+#include "app_overlay.h"
 #include "app_paths.h"
 #include "app_picture.h"
 #include "app_prepare.h"
@@ -864,6 +865,7 @@ static bool app_startup(App* app, const AppOptions* options)
     }
     input_sdl_init(&app->input_state.input_sdl, &app->input, database_path.empty() ? nullptr : database_path.c_str());
     onscreen_pad_init(&app->input_state.onscreen_pad, app->paths.settings.c_str());
+    app_overlay_init(app);
     web_pad_attach(&app->input);   // the browser: the page's gamepad goes into this router
     app_web_start(app);            // ... and SETTINGS can be in the page
     const char* show_fps = SDL_getenv("PICCOLO_SHOW_FPS");

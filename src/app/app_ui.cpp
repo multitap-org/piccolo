@@ -42,6 +42,7 @@
 #include "net_host.h"
 #include "net_service.h"
 #include "net_share_link.h"
+#include "app_overlay.h"
 #include "onscreen_pad.h"
 #include "pair_window.h"
 #include "pairing.h"
@@ -744,6 +745,11 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->game_alone = rewind_measuring(app);
     onscreen_pad_state(&view->pad, &app->settings, &app->strings);
     view->menu_button = app->input_state.menu_button;
+    view->overlay.strings = &app->strings;
+    view->overlay.choices = &app->input_state.overlay.choices;
+    view->overlay.glyphs = &app->input_state.onscreen_pad.glyphs;
+    view->overlay.game_scope = app->input_state.overlay.game_scope;
+    view->overlay.game = !app->input_state.overlay.game.empty();
     // ROTATE during play: gone once the time is up, the window matches the
     // device or play stops.
     {
@@ -1011,6 +1017,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     FilePickerMode picker_mode = app->settings_state.picker.mode;
     bool shader_picker_drawn = app->shaders.picker.open;
 
+    app_overlay_apply(app, &actions->overlay);
     onscreen_pad_apply(&app->input_state.onscreen_pad, &actions->pad, &app->settings);
     if (actions->pad.edit_done)
     {

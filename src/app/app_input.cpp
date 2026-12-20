@@ -2,6 +2,7 @@
 // controllers say to the core session, and SDL's events.
 
 #include "app_input.h"
+#include "app_overlay.h"
 
 #include "app.h"
 
@@ -1359,6 +1360,7 @@ void app_update_input(App* app)
     }
     uint32_t remap_finger = app->input_state.hud_finger - HUD_PRESS_REMAP;
     app->input_state.remap_prompt.finger_card = app->input_state.hud_finger >= HUD_PRESS_REMAP ? static_cast<int32_t>(remap_finger) : -1;
+    app_overlay_update(app);
     onscreen_pad_update(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->input, onscreen_on, show,
                         app->ui_derived.overlay_active);
     // MAP CONTROLLER holds one controller: the others drive its buttons.
@@ -1374,6 +1376,7 @@ void app_update_input(App* app)
     }
     InputFrame frame = {};
     input_update(&app->input, SDL_GetTicks(), &frame);
+    app_overlay_merge(app, &frame);   // the touch gamepad's loose buttons and menus
     if (rewind_measuring(app))
     {
         frame = InputFrame{};   // MEASURE AGAIN: no input is taken

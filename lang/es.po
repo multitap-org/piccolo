@@ -7076,3 +7076,123 @@ msgstr "PULSAR LA CARGA, MANTENER GUARDA ENCIMA."
 msgctxt "quick_menu_slot_help_empty"
 msgid "A PRESS SAVES INTO IT."
 msgstr "PULSAR GUARDA EN ELLA."
+
+msgctxt "overlay_add_button"
+msgid "+ BUTTON"
+msgstr "+ BOTÓN"
+
+msgctxt "overlay_add_menu"
+msgid "+ MENU"
+msgstr "+ MENÚ"
+
+msgctxt "overlay_add_area"
+msgid "+ MOUSE"
+msgstr "+ MOUSE"
+
+msgctxt "overlay_change"
+msgid "CHANGE"
+msgstr "CAMBIAR"
+
+msgctxt "overlay_delete"
+msgid "DELETE"
+msgstr "BORRAR"
+
+msgctxt "overlay_button_title"
+msgid "OVERLAY BUTTON"
+msgstr "BOTÓN DEL OVERLAY"
+
+msgctxt "overlay_menu_title"
+msgid "OVERLAY MENU"
+msgstr "MENÚ DEL OVERLAY"
+
+msgctxt "overlay_scope"
+msgid "SCOPE"
+msgstr "ÁMBITO"
+
+msgctxt "overlay_plays"
+msgid "PLAYS"
+msgstr "HACE"
+
+msgctxt "overlay_which"
+msgid "WHICH ONE"
+msgstr "CUÁL"
+
+msgctxt "overlay_label"
+msgid "LABEL"
+msgstr "ETIQUETA"
+
+msgctxt "overlay_glyph"
+msgid "GLYPH"
+msgstr "GLIFO"
+
+msgctxt "overlay_glyph_own"
+msgid "ITS OWN"
+msgstr "EL SUYO"
+
+msgctxt "overlay_glyph_text"
+msgid "ONLY TEXT"
+msgstr "SOLO TEXTO"
+
+msgctxt "overlay_glyph_folder"
+msgid "A 32 × 32 PNG in piccolo's glyphs folder shows up here the next time piccolo starts."
+msgstr "Un PNG de 32 × 32 en la carpeta glyphs de piccolo aparece aquí la próxima vez que piccolo arranca."
+
+msgctxt "overlay_shape"
+msgid "SHAPE"
+msgstr "FORMA"
+
+msgctxt "overlay_ring"
+msgid "RING"
+msgstr "ANILLO"
+
+msgctxt "overlay_list"
+msgid "LIST"
+msgstr "LISTA"
+
+msgctxt "overlay_entries"
+msgid "ENTRIES"
+msgstr "ENTRADAS"
+
+msgctxt "overlay_add_entry"
+msgid "+ ENTRY"
+msgstr "+ ENTRADA"
+
+msgctxt "overlay_move_up"
+msgid "MOVE UP"
+msgstr "SUBIR"
+
+msgctxt "overlay_move_down"
+msgid "MOVE DOWN"
+msgstr "BAJAR"
+
+msgctxt "overlay_kind_combo"
+msgid "COMBO"
+msgstr "COMBO"
+
+msgctxt "overlay_kind_macro"
+msgid "MACRO"
+msgstr "MACRO"
+
+msgctxt "overlay_kind_turbo"
+msgid "TURBO"
+msgstr "TURBO"
+
+msgctxt "overlay_kind_hotkey"
+msgid "ACTION"
+msgstr "ACCIÓN"
+
+msgctxt "overlay_kind_key"
+msgid "KEY"
+msgstr "TECLA"
+
+msgctxt "overlay_kind_mouse"
+msgid "MOUSE BUTTON"
+msgstr "BOTÓN DEL MOUSE"
+
+msgctxt "overlay_no_combos"
+msgid "This core has no combos yet. The COMBO CREATOR makes them: hold START in PORT MANAGER."
+msgstr "Este core aún no tiene combos. Se crean en CREAR COMBO: mantén START en el ADMINISTRADOR DE PUERTOS."
+
+msgctxt "overlay_no_macros"
+msgid "This core has no macros yet. The MACRO CREATOR makes them: hold START in PORT MANAGER."
+msgstr "Este core aún no tiene macros. Se crean en CREAR MACRO: mantén START en el ADMINISTRADOR DE PUERTOS."

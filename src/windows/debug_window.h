@@ -96,6 +96,10 @@ enum class DebugPreview
     image_settings_off,        // ... with COLOR and GEOMETRY off
     shader_params,             // PARAMETERS, crt-easymode's
     menu_button,               // the floating ☰ over the game (menu_button.h), over the screen
+    overlay_ring,              // a menu of the touch gamepad open (pad_extras.h): the ring, its entries lit in turn
+    overlay_list,              // ... the list
+    overlay_button,            // OVERLAY BUTTON (overlay_window.h): a button's
+    overlay_menu,              // ... a menu's
     rotate,                    // ROTATE during play (rotate_widget.h): the chip after the phone was turned
     loading,                   // PREPARING FILES (loading_screen.h): the first start after an install or update
     cores_unusable,            // TOOLS > CORE MANAGER (cores_window.h) with files that CAN'T BE USED

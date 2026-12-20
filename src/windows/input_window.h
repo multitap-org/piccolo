@@ -186,6 +186,9 @@ bool input_window_retropad_names(const InputSystem* input, const InputSdl* sdl, 
 
 // The first control bound to `action` on that controller, named as above
 // ("" and false when nothing is bound; a pad with no layout: RetroPad letters).
+// An action's name ("FAST FORWARD").
+const char* input_window_action_name(const Localization* strings, InputAction action);
+
 bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
                                uint32_t controller, InputAction action, char* out, size_t out_size);
 

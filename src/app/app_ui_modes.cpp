@@ -241,6 +241,11 @@ static void layer_close(App* app, UiLayer layer)
             continue_window_close(&app->continue_window);
             break;
         case UiLayer::pad_editor:
+            if (app->input_state.onscreen_pad.button_window.open)
+            {
+                app->input_state.onscreen_pad.button_window.open = false;   // OVERLAY BUTTON: back to EDIT LAYOUT
+                break;
+            }
             onscreen_pad_edit_end(&app->input_state.onscreen_pad);   // EDIT LAYOUT: DONE
             save_settings(app);                           // its FILL / BORDER / LABELS
             break;

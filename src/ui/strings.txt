@@ -1831,3 +1831,35 @@ map_back_help = GOES BACK TO THE PREVIOUS BUTTON OR AXIS.
 
 # The loading screen (first start after an install or update: loading_screen.h)
 loading_preparing_files = PREPARING FILES…
+
+# The touch gamepad's loose buttons and menus (overlay_window.h, EDIT LAYOUT)
+overlay_add_button = + BUTTON
+overlay_add_menu = + MENU
+overlay_add_area = + MOUSE
+overlay_change = CHANGE
+overlay_delete = DELETE
+overlay_button_title = OVERLAY BUTTON
+overlay_menu_title = OVERLAY MENU
+overlay_scope = SCOPE
+overlay_plays = PLAYS
+overlay_which = WHICH ONE
+overlay_label = LABEL
+overlay_glyph = GLYPH
+overlay_glyph_own = ITS OWN
+overlay_glyph_text = ONLY TEXT
+overlay_glyph_folder = A 32 × 32 PNG in piccolo's glyphs folder shows up here the next time piccolo starts.
+overlay_shape = SHAPE
+overlay_ring = RING
+overlay_list = LIST
+overlay_entries = ENTRIES
+overlay_add_entry = + ENTRY
+overlay_move_up = MOVE UP
+overlay_move_down = MOVE DOWN
+overlay_kind_combo = COMBO
+overlay_kind_macro = MACRO
+overlay_kind_turbo = TURBO
+overlay_kind_hotkey = ACTION
+overlay_kind_key = KEY
+overlay_kind_mouse = MOUSE BUTTON
+overlay_no_combos = This core has no combos yet. The COMBO CREATOR makes them: hold START in PORT MANAGER.
+overlay_no_macros = This core has no macros yet. The MACRO CREATOR makes them: hold START in PORT MANAGER.

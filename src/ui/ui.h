@@ -37,6 +37,7 @@
 #include "net_window.h"
 #include "onscreen_pad.h"
 #include "menu_button.h"
+#include "overlay_window.h"
 #include "rotate_widget.h"
 #include "pair_window.h"
 #include "pairing.h"
@@ -95,6 +96,7 @@ struct UiView
 
     // The touch gamepad over the game, the ports' tabs, the HUD.
     OnscreenPadState pad = {};
+    OverlayWindowState overlay = {};    // OVERLAY BUTTON, over EDIT LAYOUT
     MenuButton       menu_button = {};  // the floating ☰ over the game
     HudChip          rotate = {};       // ROTATE during play on the phone UI (over the pad): RotateWidget's chip
     uint64_t         rotate_now_ms = 0;
@@ -223,6 +225,7 @@ struct UiWindows
 struct UiActions
 {
     OnscreenPadAction        pad = {};
+    OverlayWindowAction      overlay = {};
     bool                     rotate = false;     // the ROTATE chip tapped
     int32_t                  menu_picked = -1;   // the menu bar's item id (-1: none)
     MobileHomeAction         mobile_home = {};   // the phone's HOME and ☰ (their picks are the bar's ids)

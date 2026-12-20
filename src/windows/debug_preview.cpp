@@ -63,6 +63,72 @@ static PortsViewChip preview_chip(uint32_t key, const char* label, bool linked)
     return chip;
 }
 
+static bool is_overlay(DebugPreview preview)
+{
+    return preview >= DebugPreview::overlay_ring && preview <= DebugPreview::overlay_menu;
+}
+
+// A menu of six actions, or a button with one.
+static void show_overlay(DebugPreviews* previews, DebugPreview which)
+{
+    static const char* const ACTIONS[][2] = {{"FAST FORWARD", "fast_forward"}, {"REWIND", "rewind"},
+                                             {"SAVE STATE", "save_state"},     {"LOAD STATE", "load_state"},
+                                             {"SCREENSHOT", "screenshot"},     {"GAME DVR", "record"}};
+    pad_glyphs_load(&previews->overlay_glyphs, "");
+    previews->overlay = PadExtras{};
+    previews->overlay_choices = OverlayChoices{};
+    PadExtra extra;
+    extra.shape = which == DebugPreview::overlay_button ? PadExtraShape::button
+                  : which == DebugPreview::overlay_list ? PadExtraShape::list : PadExtraShape::ring;
+    extra.action.kind = PadExtraKind::hotkey;
+    extra.action.id = ACTIONS[0][0];
+    for (size_t a = 0; a < sizeof(ACTIONS) / sizeof(ACTIONS[0]); a++)
+    {
+        OverlayChoice choice;
+        choice.id = ACTIONS[a][0];
+        choice.label = ACTIONS[a][0];
+        choice.glyph = ACTIONS[a][1];
+        previews->overlay_choices.kinds[static_cast<int32_t>(PadExtraKind::hotkey)].push_back(choice);
+        PadExtraAction action;
+        action.kind = PadExtraKind::hotkey;
+        action.id = choice.id;
+        if (extra.shape != PadExtraShape::button)
+        {
+            extra.entries.push_back(action);
+        }
+    }
+    previews->overlay.extras.push_back(extra);
+    overlay_window_open(&previews->overlay_window, 0);
+}
+
+static void draw_overlay(DebugPreviews* previews, const DebugPreviewView* view, RetroUiFont* pixel_font, int32_t scale,
+                         DebugPreviewActions* actions)
+{
+    if (view->shown == DebugPreview::overlay_button || view->shown == DebugPreview::overlay_menu)
+    {
+        OverlayWindowState state;
+        state.strings = view->strings;
+        state.choices = &previews->overlay_choices;
+        state.glyphs = &previews->overlay_glyphs;
+        overlay_window_draw(&previews->overlay_window, &previews->overlay, &state, pixel_font, scale, &actions->overlay);
+        return;
+    }
+    ImGuiIO& io = ImGui::GetIO();
+    TouchUi ui;
+    ui.font = pixel_font;
+    ui.scale = touch_ui_scale_for(io.DisplaySize.x, io.DisplaySize.y);
+    ui.palette = *retro_ui_palette();
+    std::vector<PadExtraFaces> faces;
+    overlay_faces(&previews->overlay_choices, &previews->overlay, &faces);
+    PadExtrasPlay play;
+    play.plays[0].held = true;
+    play.plays[0].entry = static_cast<int32_t>(SDL_GetTicks() / 800 % previews->overlay.extras[0].entries.size());
+    touch_ui_begin_overlay(&ui, "##overlay_preview");
+    pad_extras_draw(&ui, &previews->overlay, &faces, &previews->overlay_glyphs, &play, &view->pad_look);
+    touch_ui_end_screen();
+    actions->overlay_tapped = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+}
+
 static void show_devices(DebugPreviews* previews)
 {
     PortsWidget* widget = &previews->devices;
@@ -942,6 +1008,10 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         show_phone_dvr(previews, which == DebugPreview::phone_dvr_held);
     }
+    else if (is_overlay(which))
+    {
+        show_overlay(previews, which);
+    }
     else if (which == DebugPreview::devices)
     {
         show_devices(previews);
@@ -1160,7 +1230,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
                          const char* version, const RetroUiMenu* menus, int32_t menu_count, bool phone_ui,
                          bool phone_upright, const OnscreenPadState* pad)
 {
-    if (previews->shown == DebugPreview::menu_button)
+    if (previews->shown == DebugPreview::menu_button || is_overlay(previews->shown))
     {
         view->pad_look = pad->look;
     }
@@ -1427,6 +1497,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     {
         cores_window_draw(&previews->cores, &view->cores, pixel_font, scale, &actions->cores);
     }
+    else if (is_overlay(view->shown))
+    {
+        draw_overlay(previews, view, pixel_font, scale, actions);
+    }
     else if (view->shown == DebugPreview::rotate)
     {
         HudChip rotate = view->rotate;
@@ -1566,6 +1640,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
         previews->shown = DebugPreview::phone_menu;
     }
     closed = closed || (previews->shown == DebugPreview::menu_button && actions->menu_button);
+    closed = closed || (is_overlay(previews->shown) && (actions->overlay.close || actions->overlay_tapped));
     closed = closed || (previews->shown == DebugPreview::rotate && actions->rotate);
     closed = closed || (previews->shown == DebugPreview::loading && actions->loading_tapped);
     // DEVICES: DONE ends it; a move is ignored (the pick still shows).

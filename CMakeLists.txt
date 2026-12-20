@@ -189,6 +189,7 @@ set(PICCOLO_SOURCES
     src/app/app_guest.cpp
     src/app/app_input.cpp
     src/app/app_menus.cpp
+    src/app/app_overlay.cpp
     src/app/app_net.cpp
     src/app/app_net_remote.cpp
     src/app/app_web.cpp
@@ -232,6 +233,7 @@ set(PICCOLO_SOURCES
     src/windows/pair_window.cpp
     src/windows/safe_start_window.cpp
     src/windows/link_cable_window.cpp
+    src/windows/overlay_window.cpp
     src/windows/screen_manager_window.cpp
     src/windows/settings_error_window.cpp
     src/windows/settings_ui.cpp
@@ -283,6 +285,7 @@ set(PICCOLO_SOURCES
     src/input/remap_wizard.cpp
     src/input/remapper.cpp
     src/input/macro_steps.cpp
+    src/input/overlay_run.cpp
     src/input/touch_device.cpp
     # settings/: piccolo's settings and the other small files it keeps
     src/settings/continue_card.cpp
@@ -851,6 +854,10 @@ if(MULTITAP_BUILD_TESTS)
     # The touch pad as a router device (plugging, AUTO hiding, the RetroPad handed over), no GUI and no SDL window.
     piccolo_add_test(touch_device SOURCES tests/touch_device_test.cpp src/input/touch_device.cpp
                      LIBS frontend_common retroui_font PASS "touch device: all checks passed")
+
+    # The overlay's loose buttons and menus played: combos, macros, turbos, hotkeys, keys, the mouse. No GUI.
+    piccolo_add_test(overlay_run SOURCES tests/overlay_run_test.cpp src/input/overlay_run.cpp
+                     LIBS frontend_common retroui_core PASS "overlay run: all checks passed")
 
     # What a finished MAP CONTROLLER writes into the profile (mapping, type, roles, L4 / R4 names), no GUI and no SDL.
     piccolo_add_test(map_result SOURCES tests/map_result_test.cpp src/input/map_result.cpp LIBS frontend_common

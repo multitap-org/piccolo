@@ -31,6 +31,7 @@
 #include "file_picker.h"
 #include "file_manager_window.h"
 #include "guest_window.h"
+#include "overlay_window.h"
 #include "image_window.h"
 #include "params_window.h"
 #include "hud_view.h"
@@ -95,6 +96,11 @@ struct DebugPreviews
 
     // The window shown, and the fake state its draw function gets.
     DebugPreview       shown = DebugPreview::none;
+    // The overlay's fake buttons (nothing is kept).
+    PadExtras          overlay;
+    PadGlyphs          overlay_glyphs;
+    OverlayChoices     overlay_choices;
+    OverlayWindow      overlay_window;
     PairWindow         pair;
     Pairing            pairing;        // what the PAIR window shows
     NetShareLinkStatus pair_link;      // the devices PAIR WITH A HOST finds
@@ -185,6 +191,8 @@ struct DebugPreviewActions
     ImageWindowAction image = {};     // ignored
     ParamsWindowAction params = {};   // ignored
     FileManagerWindowAction file_manager = {};
+    OverlayWindowAction overlay = {};
+    bool              overlay_tapped = false;   // an open menu tapped: it ends
     bool              menu_button = false;   // the floating ☰ tapped: it ends
     bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)
     CoresWindowAction cores = {};

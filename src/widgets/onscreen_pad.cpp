@@ -102,11 +102,18 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
         ui.pad_grace_ms = pad->grace_ms;
         ui.now_ms = SDL_GetTicks();
         PadFrame frame = pad->placement.frame;
+        // The loose buttons first: a finger that goes down on one isn't the pad's.
+        pad_extras_play(&pad->extras, &pad->extras_play, &pad->fingers, touch_ui_width(&ui), touch_ui_height(&ui),
+                        static_cast<float>(ui.scale), ui.now_ms);
+        overlay_run_update(&pad->run, &pad->extras, &pad->extras_play, input);
         pad_layout_play(&ui, &frame, pad_layouts_get(&pad->layouts, pad->layout));
+        pad->pad.buttons = static_cast<uint16_t>(pad->pad.buttons | pad->run.buttons);
     }
     else
     {
         pad->pad = RetroPad{};
+        pad->extras_play = PadExtrasPlay{};
+        overlay_run_clear(&pad->run);
     }
     touch_device_update(touch, input, enabled, show == OnscreenPadShow::automatic, finger_began,
                         playing && !pad->editor.active, &pad->pad);
@@ -196,6 +203,17 @@ bool onscreen_pad_has(OnscreenPad* pad, float x, float y)
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
     float block = static_cast<float>(touch_ui_scale_for(screen_width, screen_height));
+    for (size_t i = 0; i < pad->extras.extras.size() && i < PAD_EXTRAS_MAX; i++)
+    {
+        if (pad->extras_play.plays[i].held && pad_extra_is_menu(&pad->extras.extras[i]))
+        {
+            return true;   // an open menu: its finger goes anywhere
+        }
+    }
+    if (pad_extras_at(&pad->extras, x / block, y / block, std::floor(screen_width / block), std::floor(screen_height / block)) >= 0)
+    {
+        return true;
+    }
     return pad_layout_part_at(&pad->placement.frame, pad_layouts_get(&pad->layouts, pad->layout), x / block, y / block);
 }
 
@@ -235,6 +253,11 @@ void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const
     words->snap = piccolo_text(strings, Str::pad_edit_snap);
     words->reset = piccolo_text(strings, Str::pad_edit_reset);
     words->done = piccolo_text(strings, Str::pad_edit_done);
+    words->add_button = piccolo_text(strings, Str::overlay_add_button);
+    words->add_menu = piccolo_text(strings, Str::overlay_add_menu);
+    words->add_area = piccolo_text(strings, Str::overlay_add_area);
+    words->change = piccolo_text(strings, Str::overlay_change);
+    words->remove = piccolo_text(strings, Str::overlay_delete);
     // In PadGroup's order.
     const Str GROUPS[PAD_GROUP_COUNT] = {Str::pad_edit_group_left_shoulders, Str::pad_edit_group_right_shoulders,
                                          Str::pad_edit_group_dpad,           Str::pad_edit_group_face,
@@ -272,11 +295,25 @@ static bool button_under_finger(const PadLayout* layout)
     return false;
 }
 
+// A loose button under a finger (an open menu ticks by its entries, a mouse area not at all).
+static bool extra_button_held(const OnscreenPad* pad)
+{
+    for (size_t i = 0; i < pad->extras.extras.size() && i < PAD_EXTRAS_MAX; i++)
+    {
+        if (pad->extras_play.plays[i].held && pad->extras.extras[i].shape == PadExtraShape::button)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiFont* pixel_font,
                        OnscreenPadAction* action)
 {
     *action = {};
-    if (!pad->shown)
+    // OVERLAY BUTTON has the screen: the editor comes back when it closes.
+    if (!pad->shown || (pad->editor.active && pad->button_window.open))
     {
         return;
     }
@@ -314,6 +351,9 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     if (pad->editor.active)
     {
         pad->editor.text = state->editor_text;
+        pad->editor.extras = pad->extras_editable ? &pad->extras : nullptr;
+        pad->editor.faces = &pad->faces;
+        pad->editor.glyphs = &pad->glyphs;
         if (pad_editor_draw(&pad->editor, &ui, &frame, layout))
         {
             action->edit_done = true;
@@ -328,12 +368,13 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     else
     {
         pad_layout_draw(&ui, &frame, layout);
+        pad_extras_draw(&ui, &pad->extras, &pad->faces, &pad->glyphs, &pad->extras_play, &pad->look);
         // A slide onto another button ticks instead of buzzing (its new
         // button counts as a press too).
         action->cross = state->vibrate && pad->fingers.crossings > 0;
         action->buzz = state->vibrate && pad->fingers.presses > 0 && !action->cross;
         action->grace_held = state->vibrate && layout->grace.graced != 0;
-        action->button_held = state->vibrate && button_under_finger(layout);
+        action->button_held = state->vibrate && (button_under_finger(layout) || extra_button_held(pad));
     }
     touch_ui_end_screen();
 }

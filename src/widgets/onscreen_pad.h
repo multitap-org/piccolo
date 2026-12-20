@@ -47,6 +47,8 @@
 #include "input_bindings.h"
 #include "input_layouts.h"
 #include "localization.h"
+#include "overlay_run.h"
+#include "overlay_window.h"
 #include "pad_editor.h"
 #include "pad_layouts.h"
 #include "retropad.h"
@@ -90,6 +92,14 @@ struct OnscreenPad
     std::string  style_name;       // the setting's value it was made from (AUTO: with the layout it picked)
     PadMinimal   minimal = PadMinimal::none;   // the style's MINIMAL arrangement (its layout's touch =)
     PadLook      look;             // this frame's opacities (the theme's, the settings, or EDIT LAYOUT's sliders)
+    // The loose buttons and menus of the core or game that runs (app_overlay.h keeps them).
+    PadExtras                  extras;
+    bool                       extras_editable = false;   // a core runs: there is a set to edit
+    PadExtrasPlay              extras_play;
+    OverlayRun                 run;
+    std::vector<PadExtraFaces> faces;
+    PadGlyphs                  glyphs;
+    OverlayWindow              button_window;   // OVERLAY BUTTON, over EDIT LAYOUT
     uint32_t     grace_ms = 0;     // SLIDE GRACE (touch_pad_slide_grace), from the last draw's state
 };
 

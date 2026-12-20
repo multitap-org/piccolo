@@ -65,6 +65,11 @@ static const char* action_label(const Localization* strings, uint32_t index, cha
     return out;
 }
 
+const char* input_window_action_name(const Localization* strings, InputAction action)
+{
+    return piccolo_text(strings, ACTION_LABELS[static_cast<uint32_t>(action)]);
+}
+
 static ButtonFaceLabel face_label(SDL_Gamepad* gamepad, InputButton button)
 {
     switch (SDL_GetGamepadButtonLabel(gamepad, static_cast<SDL_GamepadButton>(button)))
