@@ -550,21 +550,17 @@ msgctxt "latency_preset_help"
 msgid "Sets VIDEO and FRAME DELAY below, except the margin. Change them one by one for anything in between."
 msgstr "Fija VIDEO y RETARDO DE FRAME, abajo, menos el margen. Cámbialos uno por uno para algo intermedio."
 
-msgctxt "preset_default"
-msgid "DEFAULT"
-msgstr "POR DEFECTO"
-
-msgctxt "preset_off"
-msgid "OFF"
-msgstr "APAGADO"
+msgctxt "preset_normal"
+msgid "NORMAL"
+msgstr "NORMAL"
 
 msgctxt "preset_low"
 msgid "LOW"
 msgstr "BAJA"
 
-msgctxt "preset_lowest"
-msgid "LOWEST"
-msgstr "MÍNIMA"
+msgctxt "preset_lower"
+msgid "LOWER"
+msgstr "MÁS BAJA"
 
 msgctxt "preset_custom"
 msgid "CUSTOM"
@@ -1514,11 +1510,11 @@ msgctxt "frame_delay_searching"
 msgid "AND AUTO IS STILL SEARCHING"
 msgstr "Y EL AUTOMÁTICO SIGUE BUSCANDO"
 
-msgctxt "frame_delay_search_again"
-msgid "SEARCH AGAIN"
-msgstr "BUSCAR DE NUEVO"
+msgctxt "frame_delay_optimize"
+msgid "OPTIMIZE"
+msgstr "OPTIMIZAR"
 
-msgctxt "frame_delay_search_again_help"
+msgctxt "frame_delay_optimize_help"
 msgid "Forget the delay found for this game and search again from 0 (for example after changing hardware or settings)."
 msgstr "Olvidar el delay encontrado para este juego y buscar de nuevo desde 0 (por ejemplo, tras cambiar de hardware o de settings)."
 
