@@ -55,6 +55,10 @@ struct AppNet
 // Starting and stopping
 bool net_prepare(App* app);
 void net_shutdown_all(App* app);
+// SETTINGS > NETWORK > DEVICE ID's REGENERATE: the network stops, the key file
+// is kept aside as net_identity.cfg.old, and the next start makes a new key
+// (net_prepare). Paired devices no longer know this one.
+void net_regenerate_identity(App* app);
 
 // A device asked for a game
 void net_answer_load(App* app, NetContentStatus status);

@@ -12,8 +12,8 @@
 
 constexpr uint32_t SETTINGS_RAIL_PAGES_MAX = 8;
 
-// SETTINGS' pages in the order shown (DISPLAY only when it's listed).
-uint32_t settings_rail_pages(bool display_listed, SettingsPage* pages);
+// SETTINGS' pages in the order shown.
+uint32_t settings_rail_pages(SettingsPage* pages);
 
 // A page window's width, window pixels (0: the whole screen).
 float settings_rail_page_width(float screen_width, float screen_height, float block);
@@ -21,5 +21,5 @@ float settings_rail_page_width(float screen_width, float screen_height, float bl
 // The strip, inside a page window just begun. `open`: the page shown, counted
 // over SETTINGS' pages then INPUT's. Returns the tab tapped in that count, -1
 // when none. End with settings_rail_end() before the window ends.
-int32_t settings_rail_begin(bool display_listed, int32_t open);
+int32_t settings_rail_begin(int32_t open);
 void    settings_rail_end();

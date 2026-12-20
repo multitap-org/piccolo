@@ -826,7 +826,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         }
         ButtonGuideDriver driver = app->input_state.button_guide.driver;
         bool by_keys = driver == ButtonGuideDriver::gamepad || driver == ButtonGuideDriver::keyboard;
-        file_manager_window_state(&view->share, &app->strings, share_link, &view->share_line, app->share.pad_alternate,
+        file_manager_window_state(&view->share, &app->strings, settings_get_text(&app->settings, PICCOLO_NET_NAME), share_link, &view->share_line, app->share.pad_alternate,
                                   by_keys);
         app->share.pad_alternate = false;
     }
@@ -876,7 +876,6 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
                        app->game.game_name, &app->files.layouts, frame->input_now);
     view->input.scope = &app->settings_state.scope.layer;
-    view->input.display_listed = display_page_listed(app->window.panel_differs);
     frame->input_was_open = app->input_state.input_window.open;
     map_window_state(&view->map, &app->input_state.map_window, &app->strings, &app->files.layouts, frame->map_now);
 
@@ -1298,7 +1297,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     else if (actions->input.settings_page >= 0)
     {
         SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
-        uint32_t listed_count = settings_rail_pages(display_page_listed(app->window.panel_differs), listed);
+        uint32_t listed_count = settings_rail_pages(listed);
         if (static_cast<uint32_t>(actions->input.settings_page) < listed_count)
         {
             app->input_state.input_window.open = false;
@@ -1325,7 +1324,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     {
         app->input_state.pad_edit_from_input = false;
         input_window_open(&app->input_state.input_window);
-        app->input_state.input_window.open_tab = 4;   // OVERLAY
+        app->input_state.input_window.open_tab = INPUT_TAB_OVERLAY;
     }
     if (frame->input_was_open && !app->input_state.input_window.open)
     {

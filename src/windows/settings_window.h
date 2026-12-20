@@ -40,7 +40,6 @@ enum class SettingsPage
     interface,
     picture,
     display,
-    sync,
     latency,
     sound,
     network,
@@ -67,7 +66,7 @@ struct SettingsWindowNotes
 {
     const char*        window_size = "";   // what the window mode gives, for the Display tab
     const char*        present_wait = "";  // how WAIT FOR PRESENT works on this GPU, for the Sync tab
-    const char*        frame_delay = "";   // the frame delay in use (AUTO), for the Sync tab
+    int32_t            frame_delay_auto_ms = -1;   // the delay AUTO uses now, shown in FRAME DELAY (-1: none, the stored one)
     const char*        run_ahead = "";     // what the running core does with RUN-AHEAD, for the Sync tab
     bool               frame_delay_can_search = false;   // a game runs where AUTO can search (OPTIMIZE not greyed out)
     const char* const* audio_devices = nullptr;   // playback devices connected now, for the Sound tab
@@ -112,7 +111,7 @@ struct SettingsWindowState
     ImageWindowState    image;                   // IMAGE SETTINGS (and the crop shown under its button)
     const NetWindowState* network = nullptr;     // the NETWORK tab; nullptr: no tab
     const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
-    bool                  display_listed = true; // VIDEO > DISPLAY is listed: its tab shows
+    bool                  screen_rows = true;    // DISPLAY's full screen rows and WINDOW (display_screen_rows)
 };
 
 // What the user did this frame. app_settings.cpp acts on the requests itself

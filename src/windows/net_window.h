@@ -64,6 +64,9 @@ struct NetWindow
     bool        forget_asking = false;   // FORGET pressed: its NO / YES question is up
     std::string forget_name;
     uint8_t     forget_key[NET_KEY_SIZE] = {};
+    bool        regenerate_asking = false;   // DEVICE ID's REGENERATE pressed: its NO / YES question is up
+    bool        beacon_custom = false;   // BEACON SERVER at CUSTOM, its ADDRESS shown (the default typed or not)
+    bool        devices_open = false;    // TOOLS > DEVICES is up
 };
 
 // One connection, for CONNECTED NOW.
@@ -130,6 +133,7 @@ struct NetWindowAction
     uint32_t       disconnect_peer = 0;  // device with `disconnect_key`
     uint8_t        disconnect_key[NET_KEY_SIZE] = {};
     bool           disconnect_link = false;   // DISCONNECT our own (FILE TRANSFER's)
+    bool           regenerate_identity = false;   // DEVICE ID's REGENERATE, answered YES
 };
 
 // What a network screen says while the NetAccess doesn't run: NETWORKING IS
@@ -166,3 +170,8 @@ void net_window_draw_tab(NetWindow* window, const NetWindowState* state, float l
 // CONNECT is app_settings.cpp's (it opens FILE TRANSFER).
 bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAccess* access, NetShareLink* link,
                       const NetShareLinkStatus* link_status);
+// TOOLS > DEVICES: the devices connected now and the paired ones, a window
+// of its own while `window->devices_open`. Its presses go into `action`, as
+// the NETWORK tab's (net_window_apply).
+void net_window_draw_devices(NetWindow* window, const NetWindowState* state, RetroUiFont* pixel_font, int32_t scale,
+                             NetWindowAction* action);

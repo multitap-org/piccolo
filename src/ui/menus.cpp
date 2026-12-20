@@ -54,8 +54,7 @@ static const MenuItem CONFIG_ITEMS[] = {
 
 static const MenuItem VIDEO_ITEMS[] = {
     { Str::menu_picture, MenuAction::picture, MenuShown::always },
-    { Str::menu_display, MenuAction::display, MenuShown::with_display },
-    { Str::menu_sync,    MenuAction::sync,    MenuShown::always },
+    { Str::menu_display, MenuAction::display, MenuShown::always },   // SYNC's rows too (Andrés, 2026-12-20)
 };
 
 // INPUT's tabs, pages of their own on a phone or a console (Andrés, 2026-12-07).
@@ -63,8 +62,8 @@ static const MenuItem INPUT_ITEMS[] = {
     { Str::input_tab_general,       MenuAction::input,           MenuShown::always },
     { Str::input_section_interface, MenuAction::input_interface, MenuShown::always },
     { Str::input_section_hotkeys,   MenuAction::input_hotkeys,   MenuShown::always },
-    { Str::input_tab_devices,       MenuAction::input_devices,   MenuShown::always },
     { Str::input_tab_overlay,       MenuAction::input_overlay,   MenuShown::always },
+    { Str::input_tab_devices,       MenuAction::input_devices,   MenuShown::always },
 };
 
 // Tools (Andrés, 2026-12-15): the game's widgets (greyed when they don't
@@ -82,6 +81,7 @@ static const MenuItem TOOLS_ITEMS[] = {
     { Str::menu_tools,           MenuAction::separator,       MenuShown::always },
     { Str::menu_pair,            MenuAction::pair,            MenuShown::always },
     { Str::menu_guests,          MenuAction::guests,          MenuShown::always },
+    { Str::menu_devices,         MenuAction::devices,         MenuShown::always },
 };
 
 static const MenuItem MISC_ITEMS[] = {
@@ -163,7 +163,6 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::interface:  return "INTERFACE";
         case MenuAction::picture:    return "PICTURE";
         case MenuAction::display:    return "DISPLAY";
-        case MenuAction::sync:       return "SYNC";
         case MenuAction::latency:    return "LATENCY";
         case MenuAction::sound:      return "SOUND";
         case MenuAction::input:      return "INPUT";
@@ -185,6 +184,7 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::share:      return "FILE MANAGER";
         case MenuAction::pair:       return "PAIR";
         case MenuAction::guests:     return "REMOTE PLAY";
+        case MenuAction::devices:    return "DEVICES";
         case MenuAction::network:    return "NETWORK";
         case MenuAction::separator:    return "SEPARATOR";
         default:                     return "?";

@@ -206,7 +206,6 @@ static bool app_frame(App* app)
     if (app->menus.built_paused != app->ui.user_paused || app->menus.built_running != game_running(app) ||
         app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
         app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
-        app->menus.built_panel_differs != app->window.panel_differs ||
         app->menus.built_experimental != settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES) ||
         app->menus.built_menu_pauses != menu_pauses_game(app) ||
         app->menus.built_ports != (app->input_state.ports_widget.port_count > 0) || app->menus.built_views != app_views_relevant(app))

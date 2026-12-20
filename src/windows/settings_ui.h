@@ -79,6 +79,9 @@ struct SettingsUiContext
     SettingLayer scope       = SettingLayer::global;
     float        label_width = 0.0f;   // width of the label column
     bool         no_reset    = false;    // no RESET on the rows (a button of the gamepad does it)
+    // Numbers with a fraction as a field with - and + (SETTINGS and INPUT:
+    // Andrés, 2026-12-20), not a slider (IMAGE SETTINGS' picture controls).
+    bool         real_fields = false;
     SettingsUiEdit* edit     = nullptr;   // where a change goes (the window applies it after drawing)
     // An enumeration whose values the program names now (UI SIZE: the scale
     // each gives, "AUTO (3X)"), one label per value; else their own labels.
@@ -126,6 +129,11 @@ bool settings_ui_row(const SettingsUiContext* context, const char* key, const ch
 // now); `note_help` is the note's tooltip (nullptr: none). "" = no note.
 bool settings_ui_row_with_note(const SettingsUiContext* context, const char* key, const char* note, const char* note_help);
 
+// An integer row that shows `shown` in place of the stored number (FRAME
+// DELAY: the one AUTO uses now, greyed out); typing a number there changes
+// nothing, RESET still clears the stored one.
+bool settings_ui_row_showing(const SettingsUiContext* context, const char* key, int32_t shown);
+
 // A folder setting changed with CHOOSE FOLDER: the row of settings_ui_row,
 // but the field is read-only and a click on it returns true (the caller
 // opens the picker). `hint` as in settings_ui_row; RESET as usual.
@@ -149,6 +157,17 @@ const char* settings_ui_scope_name(const Localization* strings, SettingLayer sco
 
 // The label column's width: the widest label of the rows that have one.
 float settings_ui_label_width(const Settings* settings, const Localization* strings);
+
+// Where the controls start, from a row's left edge: the marker column (the
+// C F G boxes) and the label column. Every row's controls start there, with
+// boxes or without, in every window (Andrés, 2026-12-20: "alineado con otros
+// controles"); an upright page has none (the controls go under their labels).
+float settings_ui_value_column(const SettingsUiContext* context);
+
+// A button of its own on a line (SAVE THEME..., OPTIMIZE, MEASURE AGAIN,
+// MAP...) starts in the controls' column, not under the labels. Call it at
+// the start of the line, before the button.
+void settings_ui_to_value_column(const SettingsUiContext* context);
 
 // The same for the rows of these settings only: a window with a few rows
 // (IMAGE SETTINGS' narrow column) keeps the room for its controls.

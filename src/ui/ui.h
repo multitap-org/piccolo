@@ -67,7 +67,6 @@ struct UiSettingsText
 {
     char window_size[UI_NOTE_MAX] = {};
     char audio_latency[UI_NOTE_MAX] = {};
-    char frame_delay[UI_NOTE_MAX] = {};
     char run_ahead[UI_NOTE_MAX] = {};
 };
 

@@ -223,6 +223,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
 
     settings_window_draw(windows->settings, windows->network, &view->settings, pixel_font, scale,
                          &actions->settings);
+    if (view->settings.network != nullptr)
+    {
+        net_window_draw_devices(windows->network, view->settings.network, pixel_font, scale, &actions->settings.network);
+    }
     // After SETTINGS, so CHOOSE FOLDER opened from it is drawn on top.
     file_picker_draw(windows->picker, &view->picker, pixel_font, scale, &actions->picker);
     if (view->quick_shown)

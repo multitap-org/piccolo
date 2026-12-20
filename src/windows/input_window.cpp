@@ -380,6 +380,7 @@ static SettingsUiContext settings_context(const InputWindowState* state, InputWi
     ui.strings = state->strings;
     ui.scope = scope;
     ui.label_width = settings_ui_label_width(state->settings, state->strings);
+    ui.real_fields = true;
     ui.edit = &action->setting;
     return ui;
 }
@@ -1059,6 +1060,16 @@ static void sdl_mapping_view(const InputWindowState* state, const InputDevice* d
     SDL_free(mapping);
 }
 
+// A button on a line of its own starts in the controls' column (Andrés,
+// 2026-12-20), at the left on an upright page (no label column there).
+static void to_column(float label_width)
+{
+    if (!retro_ui_page_upright())
+    {
+        retro_ui_set_cursor_x(retro_ui_cursor_x() + label_width);
+    }
+}
+
 static void draw_device(const InputWindowState* state, const InputDevice* device, float label_width,
                         bool open_by_default, InputWindowAction* action)
 {
@@ -1105,7 +1116,9 @@ static void draw_device(const InputWindowState* state, const InputDevice* device
             uint32_t joystick = input_sdl_joystick_of(state->sdl, device->id);
             if (joystick != 0)
             {
-                // Map it again as it is (its buttons by position, its appearance).
+                // Map it again as it is (its buttons by position, its appearance),
+                // in the controls' column.
+                to_column(label_width);
                 if (retro_ui_button(piccolo_text(strings, Str::input_map)))
                 {
                     action->press = InputWindowPress::map;
@@ -1116,18 +1129,26 @@ static void draw_device(const InputWindowState* state, const InputDevice* device
             retro_ui_same_line_at(label_width);
             name_field(state, static_cast<uint32_t>(first), retro_ui_width_left(), action);
 
-            retro_ui_label(piccolo_text(strings, Str::input_deadzone));
-            retro_ui_item_tooltip(piccolo_text(strings, Str::input_deadzone_help));
-            retro_ui_same_line_at(label_width);
-            int32_t percent = static_cast<int32_t>(controller->deadzone * 100.0f + 0.5f);
-            retro_ui_push_field_text();
-            if (retro_ui_slider_int("deadzone", &percent, 0, 50, "%d%%"))
+            // No DEADZONE while it's ignored: it does nothing then (Andrés, 2026-12-20).
+            if (!input_devices_ignored(device))
             {
-                action->press = InputWindowPress::deadzone;
-                action->controller = static_cast<uint32_t>(first);
-                action->deadzone = static_cast<float>(percent) / 100.0f;
+                retro_ui_label(piccolo_text(strings, Str::input_deadzone));
+                retro_ui_item_tooltip(piccolo_text(strings, Str::input_deadzone_help));
+                retro_ui_same_line_at(label_width);
+                int32_t percent = static_cast<int32_t>(controller->deadzone * 100.0f + 0.5f);
+                int32_t before = percent;
+                // A field with - and +, as every number here (Andrés, 2026-12-20).
+                if (retro_ui_number_field_unit("deadzone", &percent, 1, "%d%%"))
+                {
+                    percent = percent < 0 ? 0 : percent > 50 ? 50 : percent;
+                    if (percent != before)
+                    {
+                        action->press = InputWindowPress::deadzone;
+                        action->controller = static_cast<uint32_t>(first);
+                        action->deadzone = static_cast<float>(percent) / 100.0f;
+                    }
+                }
             }
-            retro_ui_pop_field_text();
 
             retro_ui_label(piccolo_text(strings, Str::input_ignore));
             retro_ui_item_tooltip(piccolo_text(strings, Str::input_ignore_help));
@@ -1188,6 +1209,7 @@ static void draw_device(const InputWindowState* state, const InputDevice* device
                 }
                 retro_ui_pop_id();
             }
+            to_column(label_width);
             retro_ui_begin_disabled(input->capture.active);
             bool added = retro_ui_button(piccolo_text(strings, Str::input_add_part));
             retro_ui_end_disabled();
@@ -1265,8 +1287,8 @@ struct InputPage
 
 static const InputPage PAGES[INPUT_WINDOW_PAGES] = {
     {"general", Str::input_tab_general},     {"interface", Str::input_section_interface},
-    {"hotkeys", Str::input_section_hotkeys}, {"devices", Str::input_tab_devices},
-    {"overlay", Str::input_tab_overlay},
+    {"hotkeys", Str::input_section_hotkeys}, {"overlay", Str::input_tab_overlay},
+    {"devices", Str::input_tab_devices},   // OVERLAY before DEVICES (Andrés, 2026-12-20)
 };
 
 // What is in the tab (or page) `window->tab`.
@@ -1287,11 +1309,12 @@ static void draw_tab(InputWindow* window, const BindCapture* capture, const Inpu
         break;
     }
     begin_content();
-    if (window->tab == 3)
+    if (window->tab == INPUT_TAB_DEVICES)
     {
-        draw_devices(state, label_width, action);
+        // The setting rows' column, as every SETTINGS and INPUT page (Andrés, 2026-12-20).
+        draw_devices(state, settings_ui_label_width(state->settings, state->strings) + retro_ui_marker_column_width(), action);
     }
-    else if (window->tab == 4)
+    else if (window->tab == INPUT_TAB_OVERLAY)
     {
         draw_overlay(state, action);
     }
@@ -1355,8 +1378,8 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         if (pages)
         {
             SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
-            int32_t listed_count = static_cast<int32_t>(settings_rail_pages(state->display_listed, listed));
-            int32_t tapped = settings_rail_begin(state->display_listed, listed_count + window->tab);
+            int32_t listed_count = static_cast<int32_t>(settings_rail_pages(listed));
+            int32_t tapped = settings_rail_begin(listed_count + window->tab);
             draw_tab(window, capture, state, label_width, action);
             settings_rail_end();
             if (tapped >= listed_count && !capture->active)

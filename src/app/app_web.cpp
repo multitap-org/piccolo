@@ -46,6 +46,7 @@ void app_web_start(App* app)
     system.kms_drm = piccolo_window_kms_drm();
     system.network = true;
     system.input = true;
+    system.experimental = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES);   // (read once: the page asks again on a reload)
     web_shell_init(&app->web.shell, &system);
     web_shell_attach(&app->web.shell);
 }
@@ -340,7 +341,7 @@ static void save_input_changes(App* app)
 
 // --- The windows the page has in their place --------------------------------------
 
-static const char* const SETTINGS_PAGE_IDS[] = {"general", "interface", "picture", "display", "sync", "latency", "sound", "network"};
+static const char* const SETTINGS_PAGE_IDS[] = {"general", "interface", "picture", "display", "latency", "sound", "network"};
 
 void app_web_take_windows(App* app)
 {
@@ -358,7 +359,7 @@ void app_web_take_windows(App* app)
     {
         // GENERAL and OVERLAY are one page there.
         static const char* const INPUT_PAGE_IDS[INPUT_WINDOW_PAGES] = {"input", WEB_PAGE_INPUT_INTERFACE, WEB_PAGE_INPUT_HOTKEYS,
-                                                                       WEB_PAGE_INPUT_DEVICES, "input"};
+                                                                       "input", WEB_PAGE_INPUT_DEVICES};   // (INPUT_TAB_*)
         int tab = app->input_state.input_window.open_tab;
         app->input_state.input_window.open = false;
         app->input_state.input_window.open_tab = -1;

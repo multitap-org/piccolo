@@ -46,8 +46,7 @@ enum class MenuAction
     general,
     interface,
     picture,       // SETTINGS > VIDEO >
-    display,
-    sync,
+    display,       // ... with SYNC's rows (Andrés, 2026-12-20)
     latency,
     sound,
     input,             // SETTINGS > INPUT (its GENERAL page on a phone or a console)
@@ -68,6 +67,7 @@ enum class MenuAction
     share,         // TOOLS > FILE TRANSFER (files with another piccolo)
     pair,          // TOOLS > PAIR... (both ways: with a host, with a client)
     guests,        // TOOLS > REMOTE PLAY (a guest link for the running game)
+    devices,       // TOOLS > DEVICES (connected and paired devices; was in SETTINGS > NETWORK)
     network,       // CONFIG > NETWORK (listener, pairing, paired devices)
     core_config,   // GAME > CORE SETTINGS (the running core's options, controls, shader)
     submenu,       // not an action: opens a menu (menus_item_submenu)
@@ -80,7 +80,6 @@ enum class MenuShown
     always,
     with_game,       // hidden while no game runs
     greyed_no_game,  // greyed out while no game runs (people see where it is)
-    with_display,        // listed only where piccolo has DISPLAY settings (platform.h)
     with_core_manager,   // listed only where the platform has a CORE MANAGER (platform.h)
     experimental,        // listed only with MENU > DEBUG > EXPERIMENTAL FEATURES on; greyed while no game runs
     desktop,             // listed only on the desktop (not the phone's ☰, a console's or a TV's menu)

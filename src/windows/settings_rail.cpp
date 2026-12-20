@@ -15,8 +15,6 @@ static const char* const GLYPH_PICTURE[9] = {
     "#########", "#.....###", "#.....###", "#...#...#", "#..###..#", "#.#####.#", "#########", ".........", "........."};
 static const char* const GLYPH_DISPLAY[9] = {
     "#########", "#.......#", "#.......#", "#.......#", "#.......#", "#########", "....#....", "..#####..", "........."};
-static const char* const GLYPH_SYNC[9] = {
-    "..####...", ".#....#.#", "#......##", "#.....###", ".........", "###.....#", "##......#", "#.#....#.", "...####.."};
 static const char* const GLYPH_LATENCY[9] = {
     "...###...", "....#....", "..#####..", ".#..#..#.", "#...#...#", "#...##..#", "#.......#", ".#.....#.", "..#####.."};
 static const char* const GLYPH_SOUND[9] = {
@@ -34,24 +32,22 @@ static const char* const GLYPH_DEVICES[9] = {
 static const char* const GLYPH_OVERLAY[9] = {
     ".#######.", ".#.....#.", ".#.....#.", ".#.....#.", ".#######.", ".#.#..#..", ".###.#.#.", ".#.#..#..", ".#######."};
 
+// By SettingsPage (SYNC is part of DISPLAY: Andrés, 2026-12-20).
 static const char* const* const SETTINGS_GLYPHS[] = {GLYPH_GENERAL, GLYPH_INTERFACE, GLYPH_PICTURE, GLYPH_DISPLAY,
-                                                    GLYPH_SYNC,    GLYPH_LATENCY,   GLYPH_SOUND,   GLYPH_NETWORK};
-// INPUT's, in its pages' order (GENERAL, INTERFACE, HOTKEYS, DEVICES, OVERLAY).
+                                                    GLYPH_LATENCY, GLYPH_SOUND,     GLYPH_NETWORK};
+// INPUT's, in its pages' order (INPUT_TAB_*: GENERAL, INTERFACE, HOTKEYS, OVERLAY, DEVICES).
 static const char* const* const INPUT_GLYPHS[INPUT_WINDOW_PAGES] = {GLYPH_INPUT, GLYPH_INPUT_INTERFACE, GLYPH_HOTKEYS,
-                                                                    GLYPH_DEVICES, GLYPH_OVERLAY};
+                                                                    GLYPH_OVERLAY, GLYPH_DEVICES};
 
-uint32_t settings_rail_pages(bool display_listed, SettingsPage* pages)
+uint32_t settings_rail_pages(SettingsPage* pages)
 {
     static const SettingsPage ORDER[] = {SettingsPage::general, SettingsPage::interface, SettingsPage::picture,
-                                         SettingsPage::display, SettingsPage::sync,      SettingsPage::latency,
-                                         SettingsPage::sound,   SettingsPage::network};
+                                         SettingsPage::display, SettingsPage::latency,   SettingsPage::sound,
+                                         SettingsPage::network};
     uint32_t count = 0;
     for (SettingsPage page : ORDER)
     {
-        if (page != SettingsPage::display || display_listed)
-        {
-            pages[count++] = page;
-        }
+        pages[count++] = page;
     }
     return count;
 }
@@ -65,10 +61,10 @@ float settings_rail_page_width(float screen_width, float screen_height, float bl
     return side_panel_width(std::floor(screen_width / block), std::floor(screen_height / block)) * block;
 }
 
-int32_t settings_rail_begin(bool display_listed, int32_t open)
+int32_t settings_rail_begin(int32_t open)
 {
     SettingsPage pages[SETTINGS_RAIL_PAGES_MAX] = {};
-    uint32_t count = settings_rail_pages(display_listed, pages);
+    uint32_t count = settings_rail_pages(pages);
     RetroUiRailTab tabs[SETTINGS_RAIL_PAGES_MAX + INPUT_WINDOW_PAGES] = {};
     for (uint32_t i = 0; i < count; i++)
     {

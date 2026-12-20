@@ -87,6 +87,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->guest.guest_window.open;
         case UiLayer::pair:
             return app->share.pair_window.open;
+        case UiLayer::devices:
+            return app->settings_state.net_window.devices_open;
         case UiLayer::preview:
             return debug_preview_shown(&app->debug.debug_previews);
         case UiLayer::load_game:
@@ -178,6 +180,9 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::guest:
             app->guest.guest_window.open = false;   // (its link stays)
+            break;
+        case UiLayer::devices:
+            app->settings_state.net_window.devices_open = false;
             break;
         case UiLayer::pair:
         {

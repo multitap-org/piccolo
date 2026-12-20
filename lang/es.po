@@ -86,10 +86,6 @@ msgctxt "menu_display"
 msgid "DISPLAY..."
 msgstr "PANTALLA..."
 
-msgctxt "menu_sync"
-msgid "SYNC..."
-msgstr "SINCRONÍA..."
-
 msgctxt "menu_input"
 msgid "INPUT..."
 msgstr "CONTROLES..."
@@ -421,10 +417,6 @@ msgstr "IMAGEN"
 msgctxt "tab_display"
 msgid "DISPLAY"
 msgstr "PANTALLA"
-
-msgctxt "tab_sync"
-msgid "SYNC"
-msgstr "SINCRONÍA"
 
 msgctxt "scope"
 msgid "SCOPE"
@@ -1466,14 +1458,6 @@ msgctxt "setting_game_mode_help"
 msgid "While a game runs, ask GameMode (Linux) for full CPU speed, so the clock doesn't drop and the sound doesn't cut out. Needs GameMode installed."
 msgstr "Mientras corre un juego, pedir a GameMode (Linux) la CPU a toda velocidad, para que el reloj no baje y el sonido no se corte. Necesita GameMode instalado."
 
-msgctxt "frame_delay_now"
-msgid "THE FRAME DELAY IS NOW"
-msgstr "EL FRAME DELAY ES AHORA DE"
-
-msgctxt "frame_delay_needs_game"
-msgid "START A GAME TO SEE THE DELAY IN USE"
-msgstr "INICIA UN JUEGO PARA VER EL DELAY EN USO"
-
 msgctxt "setting_frame_delay_margin"
 msgid "FRAME DELAY MARGIN (MS)"
 msgstr "MARGEN DEL RETARDO (MS)"
@@ -1497,18 +1481,6 @@ msgstr "RECUPERAR FRAMES PERDIDOS"
 msgctxt "setting_catch_up_help"
 msgid "Vsync timing: when the system stalls and a frame comes late, run the frames it missed, so the game and its sound don't fall behind. Off: a stall slows the game for a moment and the sound may cut out."
 msgstr "Con Vsync: cuando el sistema se traba y un frame llega tarde, correr los frames perdidos, así el juego y su sonido no se atrasan. Apagado: una trabada frena el juego un momento y el sonido puede cortarse."
-
-msgctxt "frame_delay_needs_vsync"
-msgid "ONLY WITH VSYNC TIMING (THE GAME RUNS IN EXACT)"
-msgstr "SOLO CON TIMING VSYNC (EL JUEGO CORRE EN EXACT)"
-
-msgctxt "frame_delay_locked"
-msgid "AND IT IS KEPT FOR THIS GAME"
-msgstr "Y SE GUARDA PARA ESTE JUEGO"
-
-msgctxt "frame_delay_searching"
-msgid "AND AUTO IS STILL SEARCHING"
-msgstr "Y EL AUTOMÁTICO SIGUE BUSCANDO"
 
 msgctxt "frame_delay_optimize"
 msgid "OPTIMIZE"
@@ -3802,6 +3774,22 @@ msgctxt "setting_net_beacon_help"
 msgid "The server that introduces paired devices across the internet. Anyone can run their own (MULTITAP-BEACON)."
 msgstr "El servidor que presenta a los dispositivos vinculados a través de internet. Cualquiera puede montar el suyo (MULTITAP-BEACON)."
 
+msgctxt "net_beacon_default"
+msgid "DEFAULT"
+msgstr "PREDETERMINADO"
+
+msgctxt "net_beacon_custom"
+msgid "CUSTOM"
+msgstr "PERSONALIZADO"
+
+msgctxt "net_beacon_address"
+msgid "ADDRESS"
+msgstr "DIRECCIÓN"
+
+msgctxt "net_beacon_address_help"
+msgid "The address of your own beacon server, as host or host:port."
+msgstr "La dirección de tu propio servidor beacon, como host o host:puerto."
+
 msgctxt "setting_share_mirror_folders"
 msgid "MIRROR FOLDER STRUCTURE"
 msgstr "REPLICAR ESTRUCTURA DE CARPETAS"
@@ -3823,20 +3811,32 @@ msgid "OFF"
 msgstr "APAGADO"
 
 msgctxt "net_beacon_waiting"
-msgid "CONNECTING TO THE BEACON..."
-msgstr "CONECTANDO CON EL BEACON..."
+msgid "CONNECTING"
+msgstr "CONECTANDO"
+
+msgctxt "net_beacon_waiting_help"
+msgid "Connecting to the beacon server."
+msgstr "Conectando con el servidor beacon."
 
 msgctxt "net_beacon_registered"
-msgid "READY: PAIRED DEVICES CAN CONNECT"
-msgstr "LISTO: LOS DISPOSITIVOS VINCULADOS PUEDEN CONECTARSE"
+msgid "READY"
+msgstr "LISTO"
+
+msgctxt "net_beacon_registered_help"
+msgid "Paired devices can connect to this one over the internet."
+msgstr "Los dispositivos vinculados pueden conectarse a este por internet."
 
 msgctxt "net_beacon_symmetric"
-msgid "READY, BUT THIS NETWORK MAY BLOCK CONNECTIONS"
-msgstr "LISTO, PERO ESTA RED PUEDE BLOQUEAR CONEXIONES"
+msgid "LIMITED"
+msgstr "LIMITADO"
 
 msgctxt "net_beacon_unreachable"
-msgid "THE BEACON SERVER DOESN'T ANSWER"
-msgstr "EL SERVIDOR BEACON NO RESPONDE"
+msgid "NO ANSWER"
+msgstr "SIN RESPUESTA"
+
+msgctxt "net_beacon_unreachable_help"
+msgid "The beacon server doesn't answer: paired devices can't find this one from outside."
+msgstr "El servidor beacon no responde: los dispositivos vinculados no pueden encontrar este desde fuera."
 
 msgctxt "net_beacon_symmetric_help"
 msgid "This network's router uses symmetric NAT: it gives each connection a different outside port, so a device across the internet may not reach this one. On the same network, or with the router's UPnP or a forwarded port, it works."
@@ -3877,6 +3877,22 @@ msgstr "ID DEL DISPOSITIVO"
 msgctxt "net_this_device_help"
 msgid "This device's key, in short. The other device shows the same when it pairs with this one."
 msgstr "La llave de este dispositivo, en corto. El otro dispositivo muestra la misma cuando se vincula con este."
+
+msgctxt "net_regenerate"
+msgid "REGENERATE"
+msgstr "REGENERAR"
+
+msgctxt "net_regenerate_help"
+msgid "Makes a new key for this device. Every paired device has to pair with it again."
+msgstr "Crea una clave nueva para este dispositivo. Todos los dispositivos vinculados tienen que volver a vincularse con él."
+
+msgctxt "net_regenerate_title"
+msgid "REGENERATE THE DEVICE ID?"
+msgstr "¿REGENERAR EL ID DEL DISPOSITIVO?"
+
+msgctxt "net_regenerate_text"
+msgid "This device gets a new key. The devices paired with it no longer know it: each one has to pair again to connect."
+msgstr "Este dispositivo recibe una clave nueva. Los dispositivos vinculados ya no lo reconocen: cada uno tiene que vincularse de nuevo para conectarse."
 
 msgctxt "net_off"
 msgid "NETWORKING IS OFF"
@@ -4910,8 +4926,8 @@ msgid "REWIND"
 msgstr "REBOBINAR"
 
 msgctxt "section_rewind"
-msgid "SAVE STATES"
-msgstr "SAVESTATES"
+msgid "SAVING"
+msgstr "GUARDADO"
 
 msgctxt "setting_rewind"
 msgid "REWIND MODE"
@@ -5548,6 +5564,10 @@ msgctxt "menu_guests"
 msgid "REMOTE PLAY..."
 msgstr "JUGAR A DISTANCIA..."
 
+msgctxt "menu_devices"
+msgid "DEVICES..."
+msgstr "DISPOSITIVOS..."
+
 msgctxt "menu_game_dvr"
 msgid "GAME DVR..."
 msgstr "DVR DEL JUEGO..."
@@ -5699,6 +5719,10 @@ msgstr "NO PUDO INICIAR: EL NÚCLEO RECHAZÓ ESE JUEGO"
 msgctxt "guests_title"
 msgid "REMOTE PLAY"
 msgstr "JUGAR A DISTANCIA"
+
+msgctxt "devices_title"
+msgid "DEVICES"
+msgstr "DISPOSITIVOS"
 
 msgctxt "guests_game"
 msgid "GAME"

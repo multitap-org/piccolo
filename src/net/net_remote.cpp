@@ -16,7 +16,7 @@ static void layout_rows(std::vector<SettingsLayoutRow>* rows)
     system.browser = PICCOLO_BROWSER;
     system.game_mode = game_mode_supported();
     system.kms_drm = piccolo_window_kms_drm();
-    settings_layout(&system, rows);
+    settings_layout(&system, rows);   // (no RUN-AHEAD: not experimental there)
 }
 
 static bool offered(const NetRemote* remote, const char* key)

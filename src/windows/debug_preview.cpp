@@ -1381,7 +1381,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         const NetShareLinkStatus* link =
             previews->shown == DebugPreview::file_manager_denied ? &previews->file_link : nullptr;
-        file_manager_window_state(&view->file_manager, strings, link, &previews->file_line, false, false);
+        file_manager_window_state(&view->file_manager, strings, "MY-PC", link, &previews->file_line, false, false);
     }
     else if (previews->shown == DebugPreview::shader_params)
     {

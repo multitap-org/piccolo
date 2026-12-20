@@ -31,6 +31,7 @@ struct SettingsLayoutSystem
     bool kms_drm = false;     // piccolo_window_kms_drm
     bool network = false;     // NETWORK too: never for a paired device, which would change who gets in
     bool input = false;       // INPUT too: the browser's page, whose touch pad these are for
+    bool experimental = false;   // MENU > DEBUG > EXPERIMENTAL FEATURES (RUN-AHEAD)
 };
 
 void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLayoutRow>* rows);

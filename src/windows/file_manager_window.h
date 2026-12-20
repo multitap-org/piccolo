@@ -151,6 +151,7 @@ struct FileManagerWindow
 struct FileManagerWindowState
 {
     const Localization*       strings = nullptr;
+    const char*               this_name = "";   // this device's DEVICE NAME (SETTINGS > NETWORK)
     const NetShareLinkStatus* link = nullptr;   // our connection to another piccolo (nullptr: none)
     const ShareTransferLine*  line = nullptr;
     bool                      connected = false;   // ready, FILE TRANSFER granted: the other piccolo can show
@@ -231,7 +232,7 @@ enum class FileManagerWindowRequest
 
 // `alternate`: ALTERNATE was pressed this frame (app_input.cpp); `by_keys`: a
 // gamepad or the keyboard drives the menus (the button guide's driver).
-void file_manager_window_state(FileManagerWindowState* state, const Localization* strings,
+void file_manager_window_state(FileManagerWindowState* state, const Localization* strings, const char* this_name,
                                const NetShareLinkStatus* link, const ShareTransferLine* line, bool alternate,
                                bool by_keys);
 void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* browser,

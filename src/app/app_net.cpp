@@ -171,6 +171,29 @@ void net_shutdown_all(App* app)
     }
 }
 
+void net_regenerate_identity(App* app)
+{
+    if (app->paths.settings.empty())
+    {
+        return;
+    }
+    net_share_link_stop(&app->share.link);
+    net_stop(app);
+    app->net.listen_failed = false;   // net_update starts it again, with the new key
+    std::string path = app->paths.settings + "/" + NET_IDENTITY_FILE;
+    std::string aside = path + ".old";
+    SDL_RemovePath(aside.c_str());   // (the one kept aside before, if any)
+    if (!SDL_RenamePath(path.c_str(), aside.c_str()))
+    {
+        SDL_Log("Network: the key %s can't be put aside: %s", path.c_str(), SDL_GetError());
+        return;
+    }
+    net_keypair_wipe(&app->net.identity);
+    app->net.has_identity = false;
+    app->net.fingerprint[0] = '\0';
+    SDL_Log("Network: the old key is in %s; a new one is made on the next start", aside.c_str());
+}
+
 // --- A device asked for a game ----------------------------------------------
 
 // The load_result for the load_request waiting in pending_start.

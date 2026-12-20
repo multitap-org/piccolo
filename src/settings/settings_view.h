@@ -81,13 +81,17 @@ bool settings_view_apply(Settings* settings, SettingLayer scope, const char* key
 // (Andrés, 2026-12-15).
 struct SettingsScope
 {
-    SettingLayer layer = SettingLayer::global;
-    std::string  picked_for = "-";   // the core and game it was picked for ("-": none yet)
+    SettingLayer layer  = SettingLayer::global;   // the one edited now
+    SettingLayer picked = SettingLayer::global;   // the user's pick, kept for the session
+    SettingLayer set    = SettingLayer::global;   // `layer` as these functions left it
 };
 
-// Every frame: another game (or none) picks it again, CORE with a game, GLOBAL
-// without. A layer that isn't there now (no folder, no game) falls back to the
-// nearest wider one.
+// Every frame. SETTINGS opens on GLOBAL; what the user picks there stays for
+// the session, through other games (Andrés, 2026-12-20: "el scope por defecto
+// siempre es global, si lo cambia se mantiene por la sesión"). A layer that
+// isn't there now (no game, no folder) is the nearest wider one meanwhile;
+// the pick comes back with a game that has it. A `layer` changed since the
+// last call is a pick (the SCOPE row writes it).
 void settings_view_scope(const Settings* settings, SettingsScope* scope);
 
 // Is there such a layer to edit now?
@@ -106,5 +110,6 @@ constexpr SettingLayer SETTINGS_SCOPE_LAYERS[SETTINGS_SCOPES] = {SettingLayer::g
 bool settings_view_scope_offered(SettingLayer layer, bool quick_menu);
 
 // The QUICK MENU opens: a SCOPE of GLOBAL becomes CORE (a game runs then). The
-// same one SCOPE, no hidden one of its own.
+// same one SCOPE, no hidden one of its own; this CORE isn't a pick, so SETTINGS
+// still opens on the user's (GLOBAL at first).
 void settings_view_scope_quick_menu(const Settings* settings, SettingsScope* scope);

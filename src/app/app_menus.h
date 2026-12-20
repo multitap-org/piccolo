@@ -45,7 +45,6 @@ struct AppMenus
     bool       built_views = false;     // the game's views were laid out (TOOLS > SCREEN MANAGER enabled)
     bool       built_running = false;   // a game ran when the menus were built (GAME's items, GAME DVR)
     bool       built_experimental = false;    // MENU > DEBUG > EXPERIMENTAL FEATURES was on
-    bool       built_panel_differs = false;   // Android: the panel's size and Android's differed (DISPLAY shown)
     bool       built_quick_used = false;   // the quick slot held a state then (QUICK LOAD greyed out if not)
     bool       built_undo_save = false;    // UNDO SAVE STATE was enabled when the menus were built
     bool       built_undo_load = false;    // UNDO LOAD STATE too
@@ -53,8 +52,8 @@ struct AppMenus
 
 // The menu bar's data and RECENT
 void build_menus(App* app);
-// VIDEO > DISPLAY is listed (`panel_differs`: PiccoloWindow's).
-bool display_page_listed(bool panel_differs);
+// VIDEO > DISPLAY's full screen rows show (`panel_differs`: PiccoloWindow's).
+bool display_screen_rows(bool panel_differs);
 // The menu pauses the game (PAUSE WHILE THE MENU IS OPEN; not when headless):
 // GAME > PAUSE reads RESUME then and only goes back (Andrés, 2026-12-15).
 bool menu_pauses_game(const App* app);

@@ -157,8 +157,8 @@ static void test_real_steps()
     check(std::fabs(settings_get_real(&settings, "hold") - 1.2) < 1e-6, "0.1 steps counted from the minimum 0.1");
 }
 
-// The app's one SCOPE: CORE when a game starts, GLOBAL without one, a layer
-// that's gone falls back to the nearest wider one.
+// The app's one SCOPE: GLOBAL at first, with a game too; a pick stays for the
+// session; a layer that's gone falls back to the nearest wider one meanwhile.
 static void test_scope()
 {
     Settings settings;
@@ -170,8 +170,8 @@ static void test_scope()
 
     settings_set_context(&settings, "core", "game", "folder");
     settings_view_scope(&settings, &scope);
-    check(scope.layer == SettingLayer::core, "a game starts: CORE");
-    scope.layer = SettingLayer::folder;
+    check(scope.layer == SettingLayer::global, "a game starts: still GLOBAL");
+    scope.layer = SettingLayer::folder;   // picked on the SCOPE row
     settings_view_scope(&settings, &scope);
     check(scope.layer == SettingLayer::folder, "the one picked stays (FOLDER, the game has one)");
     scope.layer = SettingLayer::game;
@@ -180,14 +180,19 @@ static void test_scope()
 
     settings_set_context(&settings, "core", "other");
     settings_view_scope(&settings, &scope);
-    check(scope.layer == SettingLayer::core, "another game: CORE again");
+    check(scope.layer == SettingLayer::game, "another game: GAME still");
     scope.layer = SettingLayer::folder;
     settings_view_scope(&settings, &scope);
     check(scope.layer == SettingLayer::core, "no folder now: the wider CORE");
 
     settings_set_context(&settings, "", "");
     settings_view_scope(&settings, &scope);
-    check(scope.layer == SettingLayer::global, "the game closed: GLOBAL");
+    check(scope.layer == SettingLayer::global, "the game closed: GLOBAL meanwhile");
+    settings_set_context(&settings, "core", "game", "folder");
+    settings_view_scope(&settings, &scope);
+    check(scope.layer == SettingLayer::folder, "a game with a folder: the FOLDER picked comes back");
+    settings_set_context(&settings, "", "");
+    settings_view_scope(&settings, &scope);
 
     check(!settings_view_scope_exists(SettingLayer::folder, true, false, true) &&
               settings_view_scope_exists(SettingLayer::folder, true, true, true),
@@ -213,8 +218,12 @@ static void test_scope_quick_menu()
     settings_set_context(&settings, "core", "game");
     settings_view_scope(&settings, &scope);
     scope.layer = SettingLayer::global;   // picked in SETTINGS
+    settings_view_scope(&settings, &scope);
     settings_view_scope_quick_menu(&settings, &scope);
     check(scope.layer == SettingLayer::core, "the QUICK MENU opens: GLOBAL becomes CORE");
+    settings_view_scope(&settings, &scope);
+    check(scope.layer == SettingLayer::global, "... not a pick: SETTINGS still on GLOBAL");
+    settings_view_scope_quick_menu(&settings, &scope);
     scope.layer = SettingLayer::game;
     settings_view_scope_quick_menu(&settings, &scope);
     check(scope.layer == SettingLayer::game, "... any other stays");

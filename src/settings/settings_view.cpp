@@ -129,12 +129,11 @@ bool settings_view_apply(Settings* settings, SettingLayer scope, const char* key
 
 void settings_view_scope(const Settings* settings, SettingsScope* scope)
 {
-    std::string game = settings->core_section + "\n" + settings->game_section;
-    if (game != scope->picked_for)
+    if (scope->layer != scope->set)
     {
-        scope->picked_for = game;
-        scope->layer = settings->core_section.empty() ? SettingLayer::global : SettingLayer::core;
+        scope->picked = scope->layer;   // picked on the SCOPE row since
     }
+    scope->layer = scope->picked;
     // Wider each step: GAME, FOLDER, CORE, GLOBAL (GLOBAL is always there).
     if (scope->layer == SettingLayer::game && !settings_view_scope_exists_now(settings, SettingLayer::game))
     {
@@ -148,6 +147,7 @@ void settings_view_scope(const Settings* settings, SettingsScope* scope)
     {
         scope->layer = SettingLayer::global;
     }
+    scope->set = scope->layer;
 }
 
 bool settings_view_scope_exists(SettingLayer layer, bool has_core, bool has_folder, bool has_game)
@@ -184,5 +184,6 @@ void settings_view_scope_quick_menu(const Settings* settings, SettingsScope* sco
     if (scope->layer == SettingLayer::global && settings_view_scope_exists_now(settings, SettingLayer::core))
     {
         scope->layer = SettingLayer::core;
+        scope->set = SettingLayer::core;   // not a pick
     }
 }

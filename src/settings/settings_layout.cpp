@@ -108,11 +108,19 @@ static void add_video(LayoutPlace* place, const SettingsLayoutSystem* system)
 
     // DISPLAY: not in the browser, nor on KMS/DRM (always full screen at the
     // display's mode there).
-    if (!system->browser && !system->kms_drm)
+    // SYNC is part of the video mode: its rows in DISPLAY (Andrés, 2026-12-20),
+    // after the full screen ones, before WINDOW.
+    bool screen = !system->browser && !system->kms_drm;
+    begin_page(place, "display", Str::tab_display, video);
+    if (screen)
     {
-        begin_page(place, "display", Str::tab_display, video);
         add_row(place, PICCOLO_DISPLAY_FULLSCREEN);
         add_row(place, PICCOLO_DISPLAY_FULLSCREEN_TYPE);
+    }
+    add_row(place, PICCOLO_VIDEO_TIMING);
+    add_row(place, PICCOLO_VIDEO_CATCH_UP);
+    if (screen)
+    {
         begin_section(place, "window", Str::section_window);
         add_row(place, PICCOLO_WINDOW_MODE);
         add_row(place, PICCOLO_WINDOW_ASPECT);
@@ -120,10 +128,6 @@ static void add_video(LayoutPlace* place, const SettingsLayoutSystem* system)
         add_row(place, PICCOLO_WINDOW_SCALE);
         add_row(place, PICCOLO_WINDOW_REMEMBER);
     }
-
-    begin_page(place, "sync", Str::tab_sync, video);
-    add_row(place, PICCOLO_VIDEO_TIMING);
-    add_row(place, PICCOLO_VIDEO_CATCH_UP);
 }
 
 static void add_latency(LayoutPlace* place, const SettingsLayoutSystem* system)
@@ -141,8 +145,11 @@ static void add_latency(LayoutPlace* place, const SettingsLayoutSystem* system)
     }
     begin_section(place, "audio", Str::section_audio);
     add_row(place, PICCOLO_AUDIO_LATENCY);
-    begin_section(place, "run_ahead", Str::setting_run_ahead);
-    add_row(place, PICCOLO_LATENCY_RUN_AHEAD);
+    if (system->experimental)   // there's no run-ahead yet (Andrés, 2026-12-20)
+    {
+        begin_section(place, "run_ahead", Str::setting_run_ahead);
+        add_row(place, PICCOLO_LATENCY_RUN_AHEAD);
+    }
 }
 
 static void add_sound(LayoutPlace* place)

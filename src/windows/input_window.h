@@ -45,7 +45,7 @@
 struct InputWindow
 {
     bool         open = false;
-    int          tab = 0;                    // 0 GENERAL .. 4 OVERLAY (for PAGE LEFT / RIGHT)
+    int          tab = 0;                    // 0 GENERAL .. 4 DEVICES (for PAGE LEFT / RIGHT)
     int          open_tab = -1;              // shown on the next draw (-1: as it was)
     uint32_t     mapping = UINT32_MAX;       // the controller mapped in RETROPAD / INTERFACE / HOTKEYS (UINT32_MAX: port 1's)
     bool         mapping_picked = false;     // picked in its list: stays; else it follows port 1 (who joins it)
@@ -69,7 +69,6 @@ struct InputWindow
 // gamepads (labels, extra buttons, mapping) through `sdl`.
 struct InputWindowState
 {
-    bool                display_listed = true;   // VIDEO > DISPLAY is listed: the tabs' strip has it
     const InputSystem*  input = nullptr;
     const InputSdl*     sdl = nullptr;
     const Localization* strings = nullptr;
@@ -109,6 +108,12 @@ constexpr uint32_t INPUT_WINDOW_LABEL_MAX = 48;
 // What the user did this frame (zeroed before drawing).
 // GENERAL, INTERFACE, HOTKEYS, DEVICES, OVERLAY: tabs on the desktop, pages elsewhere.
 constexpr int INPUT_WINDOW_PAGES = 5;
+// Its tabs, in order (OVERLAY before DEVICES: Andrés, 2026-12-20).
+constexpr int INPUT_TAB_GENERAL   = 0;
+constexpr int INPUT_TAB_INTERFACE = 1;
+constexpr int INPUT_TAB_HOTKEYS   = 2;
+constexpr int INPUT_TAB_OVERLAY   = 3;
+constexpr int INPUT_TAB_DEVICES   = 4;
 
 struct InputWindowAction
 {

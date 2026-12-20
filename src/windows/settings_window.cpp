@@ -117,7 +117,7 @@ static void draw_game_folders(const SettingsUiContext* ui, const SettingsWindowS
         row.id = PICCOLO_PATH_GAMES[state->game_folder_slots[i]];
         row.label = label;
         row.help = piccolo_text(ui->strings, Str::setting_path_games_help);
-        row.label_width = ui->label_width;
+        row.label_width = settings_ui_value_column(ui);   // (no boxes: their room too)
         row.end_button = "-";
         row.end_button_help = piccolo_text(ui->strings, Str::game_folder_remove_help);
         retro_ui_row_begin(&row);
@@ -146,6 +146,7 @@ static void draw_game_folders(const SettingsUiContext* ui, const SettingsWindowS
     RetroUiRow add = {};
     add.id = "add_game_folder";
     retro_ui_row_begin(&add);
+    settings_ui_to_value_column(ui);
     retro_ui_begin_disabled(set >= PICCOLO_GAME_FOLDER_MAX);
     if (retro_ui_button(piccolo_text(ui->strings, Str::game_folder_add)))
     {
@@ -161,9 +162,10 @@ static void draw_game_folders(const SettingsUiContext* ui, const SettingsWindowS
     }
 }
 
-// SAVE STATES, folded at first (was REWIND): SAVE STATE ON EXIT, then REWIND;
-// what's built next for states and rewind goes here too (Andrés, 2026-12-17).
-// What runs now is the note on REWIND's own line (Andrés, 2026-12-02).
+// SAVING, folded at first (was SAVE STATES, and REWIND before): SAVE STATE ON
+// EXIT, then REWIND; what's built next for states and rewind goes here too
+// (Andrés, 2026-12-17). What runs now is the note after REWIND MODE's label
+// (Andrés, 2026-12-20: as GAME MODE · ACTIVE).
 static void draw_rewind(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
 {
     if (!settings_ui_section("rewind", piccolo_text(ui->strings, Str::section_rewind), nullptr, false))
@@ -177,6 +179,7 @@ static void draw_rewind(const SettingsUiContext* ui, const SettingsWindowState* 
     settings_ui_row_with_note(ui, PICCOLO_REWIND_MEMORY, state->notes.rewind_memory, nullptr);   // what AUTO is
     if (state->notes.rewind_can_measure && !settings_ui_unseen())
     {
+        settings_ui_to_value_column(ui);
         if (retro_ui_button(piccolo_text(ui->strings, Str::rewind_measure_again)))
         {
             action->rewind_measure_again = true;
@@ -202,11 +205,12 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
         settings_ui_row(ui, PICCOLO_STATISTICS_POSITION, nullptr);   // only while there is something to place
     }
     settings_ui_row(ui, PICCOLO_SCREENSHOT_MODE, nullptr);
-    draw_rewind(ui, state, action);
-    // FOLDERS: rarely changed, closed until opened. A click on a field
-    // opens CHOOSE FOLDER (piccolo); RESET goes back to the default shown.
-    // GAME FOLDERS: their own section after it, its title says what's there.
-    if (settings_ui_section("folders", piccolo_text(ui->strings, Str::section_folders), nullptr, false))
+    // FOLDERS, then SAVING, then LOGGING (Andrés, 2026-12-20).
+    // FOLDERS: rarely changed, closed until opened (open while there's no
+    // game folder: where to add one shows). A click on a field opens CHOOSE
+    // FOLDER (piccolo); RESET goes back to the default shown. GAME FOLDERS
+    // inside it, under their own title.
+    if (settings_ui_section("folders", piccolo_text(ui->strings, Str::section_folders), nullptr, state->game_folder_count == 0))
     {
         const char* keys[SETTINGS_FOLDER_COUNT] = {PICCOLO_PATH_CORES, PICCOLO_PATH_SYSTEM, PICCOLO_PATH_SAVES,
                                                    PICCOLO_PATH_STATES, PICCOLO_PATH_SCREENSHOTS};
@@ -229,17 +233,14 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
                 action->choose_folder = keys[i];
             }
         }
-        retro_ui_dim_text(piccolo_text(ui->strings, Str::folders_next_game), nullptr);
-    }
-    if (settings_ui_section("game_folders", piccolo_text(ui->strings, Str::section_game_folders), nullptr,
-                            state->game_folder_count == 0))
-    {
         if (!settings_ui_unseen())   // global only, no RESET: nothing for RESET ALL
         {
+            retro_ui_separator_text(piccolo_text(ui->strings, Str::section_game_folders));
             draw_game_folders(ui, state, action);
             retro_ui_dim_text(piccolo_text(ui->strings, Str::folders_next_game), nullptr);
         }
     }
+    draw_rewind(ui, state, action);
     // LOGGING (Andrés, 2026-12-16): closed until opened, at the end.
     if (settings_ui_section("logging", piccolo_text(ui->strings, Str::section_logging), nullptr, false))
     {
@@ -264,20 +265,29 @@ static void draw_picture(const SettingsUiContext* ui)
     // PICTURE only, with the game on screen (Andrés, 2026-12-17).
 }
 
+// DISPLAY: full screen, then SYNC's rows (part of the video mode, Andrés,
+// 2026-12-20), then WINDOW. The same rows as settings_layout.cpp's.
 static void draw_display(const SettingsUiContext* ui, const SettingsWindowState* state)
 {
-    if (PICCOLO_MOBILE)
+    if (state->screen_rows)
     {
-        // Always full screen, no window: only the size it's drawn at
-        // (STANDARD or NATIVE PANEL; the page is on the menu only when the
-        // panel's size and Android's differ: app_menus.cpp).
+        // A phone is always full screen, no window: only the size it's drawn
+        // at (STANDARD or NATIVE PANEL, when the panel's size and Android's
+        // differ: display_screen_rows).
+        if (!PICCOLO_MOBILE)
+        {
+            settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN, nullptr);
+        }
         settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN_TYPE, nullptr);
+    }
+    settings_ui_row(ui, PICCOLO_VIDEO_TIMING, nullptr);
+    settings_ui_row(ui, PICCOLO_VIDEO_CATCH_UP, nullptr);
+    if (PICCOLO_MOBILE || !state->screen_rows)
+    {
         return;
     }
-    settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN, nullptr);
-    settings_ui_row(ui, PICCOLO_DISPLAY_FULLSCREEN_TYPE, nullptr);
-    // WINDOW: closed at first, like most sections (Andrés, testing round 2).
-    if (!settings_ui_section("window", piccolo_text(ui->strings, Str::section_window), nullptr, false))
+    // WINDOW: open at first, else the page looks empty (Andrés, 2026-12-20).
+    if (!settings_ui_section("window", piccolo_text(ui->strings, Str::section_window), nullptr, true))
     {
         return;
     }
@@ -352,12 +362,6 @@ static void draw_latency_preset(const SettingsUiContext* ui, const SettingsWindo
     retro_ui_row_end(&row);
 }
 
-static void draw_sync(const SettingsUiContext* ui)
-{
-    settings_ui_row(ui, PICCOLO_VIDEO_TIMING, nullptr);
-    settings_ui_row(ui, PICCOLO_VIDEO_CATCH_UP, nullptr);
-}
-
 // --- Drawing: LATENCY -------------------------------------------------------
 
 static void draw_frame_delay(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
@@ -381,19 +385,25 @@ static void draw_frame_delay(const SettingsUiContext* ui, const SettingsWindowSt
     retro_ui_begin_disabled(!is_automatic);
     settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY_MARGIN, nullptr);
     retro_ui_end_disabled();
+    // With AUTO it shows AUTO's delay now, greyed out (no note: the field says it).
     retro_ui_begin_disabled(is_automatic);
-    settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY, nullptr);
+    if (usable && is_automatic && state->notes.frame_delay_auto_ms >= 0)
+    {
+        settings_ui_row_showing(ui, PICCOLO_LATENCY_FRAME_DELAY, state->notes.frame_delay_auto_ms);
+    }
+    else
+    {
+        settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY, nullptr);
+    }
     retro_ui_end_disabled();
     retro_ui_end_disabled();
     if (!seen)
     {
         return;
     }
-    if (usable && is_automatic)
-    {
-        retro_ui_dim_text_wrapped_at(state->notes.frame_delay, 0.0f);
-    }
-    // Always there, greyed out while AUTO has nothing to search (Andrés, 2026-12-19).
+    // Always there, greyed out while AUTO has nothing to search (Andrés,
+    // 2026-12-19), in the controls' column (Andrés, 2026-12-20).
+    settings_ui_to_value_column(ui);
     retro_ui_begin_disabled(!usable || !is_automatic || !state->notes.frame_delay_can_search);
     if (retro_ui_id_button("search_delay", piccolo_text(ui->strings, Str::frame_delay_optimize)))
     {
@@ -432,7 +442,9 @@ static void draw_latency(const SettingsUiContext* ui, const SettingsWindowState*
             retro_ui_dim_text(state->notes.audio_latency, nullptr);
         }
     }
-    if (settings_ui_section("run_ahead", piccolo_text(ui->strings, Str::setting_run_ahead), nullptr, true))
+    // There's no run-ahead yet: only with MENU > DEBUG > EXPERIMENTAL FEATURES (Andrés, 2026-12-20).
+    if (settings_get_bool(ui->settings, PICCOLO_EXPERIMENTAL_FEATURES) &&
+        settings_ui_section("run_ahead", piccolo_text(ui->strings, Str::setting_run_ahead), nullptr, true))
     {
         settings_ui_row(ui, PICCOLO_LATENCY_RUN_AHEAD, nullptr);
         if (!settings_ui_unseen())
@@ -452,8 +464,8 @@ static void draw_sound(const SettingsUiContext* ui, const SettingsWindowState* s
     settings_ui_row(ui, PICCOLO_AUDIO_VOLUME, nullptr);
     settings_ui_row(ui, PICCOLO_AUDIO_MUTE, nullptr);
 
-    // ADVANCED: folded at first.
-    if (!settings_ui_section("advanced", piccolo_text(ui->strings, Str::section_advanced), nullptr, false))
+    // ADVANCED: open at first (Andrés, 2026-12-20).
+    if (!settings_ui_section("advanced", piccolo_text(ui->strings, Str::section_advanced), nullptr, true))
     {
         return;
     }
@@ -474,7 +486,7 @@ static RetroUiRow theme_row(const SettingsUiContext* ui, const char* id, Str lab
     row.id = id;
     row.label = piccolo_text(ui->strings, label);
     row.help = piccolo_text(ui->strings, help);
-    row.label_width = ui->label_width;
+    row.label_width = settings_ui_value_column(ui);   // (no boxes: their room too)
     return row;
 }
 
@@ -587,9 +599,7 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
     }
 
     retro_ui_push_id("ui_theme_save");
-    retro_ui_space(retro_ui_text_width("C"), retro_ui_font_size());   // the marker column
-    retro_ui_same_line();
-    retro_ui_same_line_at(retro_ui_cursor_x() + ui->label_width);   // in the value column
+    settings_ui_to_value_column(ui);   // under the lists of THEME and CUSTOM THEME
     retro_ui_begin_disabled(!global);
     if (retro_ui_button(piccolo_text(strings, Str::ui_theme_save)))
     {
@@ -815,7 +825,6 @@ static Str page_title(SettingsPage page)
         case SettingsPage::interface: return Str::tab_interface;
         case SettingsPage::picture:   return Str::tab_picture;
         case SettingsPage::display:   return Str::tab_display;
-        case SettingsPage::sync:      return Str::tab_sync;
         case SettingsPage::latency:   return Str::section_latency;
         case SettingsPage::sound:     return Str::tab_sound;
         case SettingsPage::network:   return Str::net_title;
@@ -843,9 +852,6 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
         case SettingsPage::display:
             draw_display(ui, state);
             break;
-        case SettingsPage::sync:
-            draw_sync(ui);
-            break;
         case SettingsPage::latency:
             draw_latency(ui, state, action);
             break;
@@ -861,58 +867,46 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
     }
 }
 
-// A page of a group with several (VIDEO: PICTURE, DISPLAY, SYNC) is a tab of
+// A page of a group with several (VIDEO: PICTURE, DISPLAY) is a tab of
 // the group's window (Andrés, 2026-12-15): the same rule as INPUT's tabs.
 // Returns the group's pages (`count`); none: the page stands alone.
-static uint32_t page_group(SettingsPage page, const SettingsWindowState* state, SettingsPage* pages)
+static uint32_t page_group(SettingsPage page, SettingsPage* pages)
 {
     if (settings_ui_pages())
     {
         return 0;   // on a phone or a console every page stands alone
     }
-    if (page != SettingsPage::picture && page != SettingsPage::display && page != SettingsPage::sync)
+    if (page != SettingsPage::picture && page != SettingsPage::display)
     {
         return 0;
     }
     uint32_t count = 0;
     pages[count++] = SettingsPage::picture;
-    if (state->display_listed)
-    {
-        pages[count++] = SettingsPage::display;
-    }
-    pages[count++] = SettingsPage::sync;
+    pages[count++] = SettingsPage::display;
     return count;
 }
 
 // PAGE LEFT / RIGHT on a phone or a console: from page to page in the menu's
 // order, INPUT's after the last one (Andrés, 2026-12-07), then round again.
-static void walk_pages(SettingsWindow* window, const SettingsWindowState* state, SettingsWindowAction* action)
+static void walk_pages(SettingsWindow* window, SettingsWindowAction* action)
 {
     static const SettingsPage ORDER[] = {SettingsPage::general, SettingsPage::interface, SettingsPage::picture,
-                                         SettingsPage::display, SettingsPage::sync,      SettingsPage::latency,
+                                         SettingsPage::display, SettingsPage::latency,
                                          SettingsPage::sound,   SettingsPage::network};
     constexpr int PAGE_COUNT = static_cast<int>(sizeof(ORDER) / sizeof(ORDER[0]));
-    SettingsPage pages[PAGE_COUNT] = {};
-    int count = 0;
     int current = 0;
     for (int i = 0; i < PAGE_COUNT; i++)
     {
-        if (ORDER[i] == SettingsPage::display && !state->display_listed)
-        {
-            continue;
-        }
-        current = ORDER[i] == window->page ? count : current;
-        pages[count] = ORDER[i];
-        count++;
+        current = ORDER[i] == window->page ? i : current;
     }
-    int target = retro_ui_tab_switch(current, count + INPUT_WINDOW_PAGES);
-    if (target >= count)
+    int target = retro_ui_tab_switch(current, PAGE_COUNT + INPUT_WINDOW_PAGES);
+    if (target >= PAGE_COUNT)
     {
-        action->input_page = target - count;
+        action->input_page = target - PAGE_COUNT;
     }
     else if (target >= 0)
     {
-        window->page = pages[target];   // drawn from the next frame, as a window that opens
+        window->page = ORDER[target];   // drawn from the next frame, as a window that opens
     }
 }
 
@@ -927,6 +921,7 @@ static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_wind
     ui.strings = state->strings;
     ui.scope = scope;
     ui.label_width = settings_ui_label_width(state->settings, state->strings);
+    ui.real_fields = true;
     ui.edit = &action->setting;
     draw_page(window, network_window, &ui, state, action);
 }
@@ -999,7 +994,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         // each keeps its own scroll, and a page that comes up takes the focus
         // as a window opening. A group's pages are its tabs (VIDEO).
         SettingsPage pages[3] = {};
-        uint32_t page_count = page_group(window->page, state, pages);
+        uint32_t page_count = page_group(window->page, pages);
         RetroUiWindow frame = {};
         frame.id = page_count > 0 ? "settings_video" : page_ids(window->page);
         frame.title = piccolo_text(state->strings, page_count > 0 ? Str::menu_video : page_title(window->page));
@@ -1030,15 +1025,15 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
                 if (pages_shown)
                 {
                     SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
-                    uint32_t listed_count = settings_rail_pages(state->display_listed, listed);
+                    uint32_t listed_count = settings_rail_pages(listed);
                     int32_t open = 0;
                     for (uint32_t i = 0; i < listed_count; i++)
                     {
                         open = listed[i] == window->page ? static_cast<int32_t>(i) : open;
                     }
-                    int32_t tapped = settings_rail_begin(state->display_listed, open);
+                    int32_t tapped = settings_rail_begin(open);
                     draw_page_with_scope(window, network_window, state, action);
-                    walk_pages(window, state, action);
+                    walk_pages(window, action);
                     settings_rail_end();
                     if (tapped >= static_cast<int32_t>(listed_count))
                     {

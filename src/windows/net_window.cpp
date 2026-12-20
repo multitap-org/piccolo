@@ -167,8 +167,10 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
 // --- Drawing: the INTERNET rows ---------------------------------------------
 
 // DEVICE ID: this device's key in short (net_key_fingerprint), the same the
-// other device shows when it pairs with this one. Read only.
-static void draw_device_id(const NetWindowState* state, float label_width)
+// other device shows when it pairs with this one. Not a field: it can't be
+// typed, only made again with REGENERATE, after a NO / YES question (every
+// pairing is lost; Andrés, 2026-12-20).
+static void draw_device_id(NetWindow* window, const NetWindowState* state, float label_width, NetWindowAction* action)
 {
     const Localization* strings = state->strings;
     RetroUiRow row = {};
@@ -176,13 +178,35 @@ static void draw_device_id(const NetWindowState* state, float label_width)
     row.label = piccolo_text(strings, Str::net_this_device);
     row.help = piccolo_text(strings, Str::net_this_device_help);
     row.label_width = label_width;
+    row.end_button = piccolo_text(strings, Str::net_regenerate);
+    row.end_button_help = piccolo_text(strings, Str::net_regenerate_help);
+    row.end_button_hidden = state->this_device[0] == '\0';   // no key yet: nothing to make again
     retro_ui_row_begin(&row);
-    char shown[64] = {};
-    std::snprintf(shown, sizeof(shown), "%s", state->this_device[0] != '\0' ? state->this_device : "-");
-    RetroUiEditField field = {};
-    field.read_only = true;
-    retro_ui_edit_field("value", shown, sizeof(shown), &field);
-    retro_ui_row_end(&row);
+    retro_ui_label(state->this_device[0] != '\0' ? state->this_device : "-");
+    if (retro_ui_row_end(&row))
+    {
+        window->regenerate_asking = true;
+    }
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    RetroUiQuestion question = {};
+    question.id = "net_regenerate";
+    question.title = piccolo_text(strings, Str::net_regenerate_title);
+    question.text = piccolo_text(strings, Str::net_regenerate_text);
+    question.yes = piccolo_text(strings, Str::net_forget_yes);
+    question.no = piccolo_text(strings, Str::net_forget_no);
+    question.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
+    question.no_first = true;   // a stray ACCEPT changes nothing
+    RetroUiAnswer answer = retro_ui_question(&question, window->regenerate_asking);
+    if (answer == RetroUiAnswer::yes)
+    {
+        action->regenerate_identity = true;
+    }
+    if (answer != RetroUiAnswer::none)
+    {
+        window->regenerate_asking = false;
+    }
 }
 
 Str net_window_beacon_text(NetBeaconStatus status)
@@ -198,8 +222,9 @@ Str net_window_beacon_text(NetBeaconStatus status)
     return Str::net_beacon_off;
 }
 
-// STATUS: what the beacon says (net_window_state), with a light. SYMMETRIC
-// NAT, the why of "this network may block connections", is its tooltip.
+// STATUS: what the beacon says (net_window_state), a light and one word; what
+// it means is its tooltip (Andrés, 2026-12-20: "status solo va ready", the
+// light kept).
 static void draw_beacon_status(const NetWindowState* state, float label_width)
 {
     const Localization* strings = state->strings;
@@ -213,9 +238,11 @@ static void draw_beacon_status(const NetWindowState* state, float label_width)
         break;
     case NetBeaconStatus::waiting:
         light = LIGHT_WAIT;
+        help = piccolo_text(strings, Str::net_beacon_waiting_help);
         break;
     case NetBeaconStatus::registered:
         light = LIGHT_GOOD;
+        help = piccolo_text(strings, Str::net_beacon_registered_help);
         break;
     case NetBeaconStatus::symmetric_nat:
         light = LIGHT_WAIT;
@@ -223,6 +250,7 @@ static void draw_beacon_status(const NetWindowState* state, float label_width)
         break;
     case NetBeaconStatus::unreachable:
         light = LIGHT_BAD;
+        help = piccolo_text(strings, Str::net_beacon_unreachable_help);
         break;
     }
     RetroUiRow row = {};
@@ -247,13 +275,82 @@ static void draw_beacon_status(const NetWindowState* state, float label_width)
     retro_ui_row_end(&row);
 }
 
-// INTERNET: being reachable from outside this network through the beacon.
-// Closed at first, like most sections (Andrés, testing round 2). The rows under the checkbox mean
-// nothing while it's off: greyed then (Andrés, testing round 1).
-static void draw_internet(const NetWindowState* state, const SettingsUiContext* rows)
+// BEACON SERVER: DEFAULT or CUSTOM; CUSTOM shows ADDRESS under it, the field
+// for the server's address (Andrés, 2026-12-20). The setting is still the
+// address: DEFAULT is its default.
+static void draw_beacon_server(NetWindow* window, const NetWindowState* state, const SettingsUiContext* rows)
 {
     const Localization* strings = state->strings;
-    if (!settings_ui_section("internet", piccolo_text(strings, Str::net_section_internet), nullptr, false))
+    const SettingDescriptor* descriptor = settings_find(state->settings, PICCOLO_NET_BEACON);
+    const char* value = settings_get_text(state->settings, PICCOLO_NET_BEACON);
+    if (settings_ui_reset_all() && rows->edit != nullptr)
+    {
+        window->beacon_custom = false;   // RESET ALL: DEFAULT
+        settings_ui_edit_reset(rows->edit, SettingLayer::global, PICCOLO_NET_BEACON);
+    }
+    bool custom = window->beacon_custom || (descriptor != nullptr && std::strcmp(value, descriptor->default_value) != 0);
+    // Both rows keep RESET's room, as the setting rows do: the controls end where theirs do.
+    RetroUiRow row = {};
+    row.id = "beacon_server";
+    row.label = piccolo_text(strings, Str::setting_net_beacon);
+    row.help = piccolo_text(strings, Str::setting_net_beacon_help);
+    row.label_width = settings_ui_value_column(rows);   // (no boxes: their room too)
+    row.end_button = piccolo_text(strings, Str::reset);
+    row.end_button_hidden = true;
+    retro_ui_row_begin(&row);
+    const char* choices[2] = {piccolo_text(strings, Str::net_beacon_default), piccolo_text(strings, Str::net_beacon_custom)};
+    uint32_t shown = custom ? 1u : 0u;
+    retro_ui_next_choice_arrows(shown == 1, shown == 0);
+    bool open = retro_ui_begin_choice("value", choices[shown]);
+    int32_t step = retro_ui_choice_step();
+    uint32_t picked = step < 0 ? 0u : step > 0 ? 1u : shown;
+    if (open)
+    {
+        for (uint32_t i = 0; i < 2; i++)
+        {
+            picked = retro_ui_choice_item(i, choices[i], i == shown) ? i : picked;
+        }
+        retro_ui_end_choice();
+    }
+    retro_ui_row_end(&row);
+    if (picked != shown)
+    {
+        window->beacon_custom = picked == 1;
+        if (picked == 0 && rows->edit != nullptr)
+        {
+            settings_ui_edit_reset(rows->edit, SettingLayer::global, PICCOLO_NET_BEACON);   // DEFAULT: the default again
+        }
+        custom = picked == 1;
+    }
+    if (!custom)
+    {
+        return;
+    }
+    RetroUiRow address = {};
+    address.id = "beacon_address";
+    address.label = piccolo_text(strings, Str::net_beacon_address);
+    address.help = piccolo_text(strings, Str::net_beacon_address_help);
+    address.label_width = settings_ui_value_column(rows);
+    address.end_button = piccolo_text(strings, Str::reset);
+    address.end_button_hidden = true;
+    retro_ui_row_begin(&address);
+    SettingRowAction action = {};
+    uint32_t max_characters = descriptor != nullptr && descriptor->max > 0 ? static_cast<uint32_t>(descriptor->max) : 0;
+    if (retro_ui_text_field_max("value", nullptr, value, action.text, sizeof(action.text), max_characters))
+    {
+        action.edit = SettingRowEdit::set_text;
+        settings_ui_add_edit(rows, PICCOLO_NET_BEACON, &action);
+    }
+    retro_ui_row_end(&address);
+}
+
+// INTERNET: being reachable from outside this network through the beacon.
+// Open at first (Andrés, 2026-12-20). The rows under the checkbox mean
+// nothing while it's off: greyed then (Andrés, testing round 1).
+static void draw_internet(NetWindow* window, const NetWindowState* state, const SettingsUiContext* rows, NetWindowAction* action)
+{
+    const Localization* strings = state->strings;
+    if (!settings_ui_section("internet", piccolo_text(strings, Str::net_section_internet), nullptr, true))
     {
         return;
     }
@@ -262,11 +359,15 @@ static void draw_internet(const NetWindowState* state, const SettingsUiContext* 
     settings_ui_row(rows, PICCOLO_NET_INTERNET, nullptr);
     retro_ui_end_disabled();
     retro_ui_begin_disabled(!state->internet);
-    settings_ui_row(rows, PICCOLO_NET_BEACON, nullptr);
-    if (!settings_ui_unseen())   // (RESET ALL with the section folded: its rows only)
+    if (settings_ui_unseen())
     {
-        draw_device_id(state, rows->label_width);
-        draw_beacon_status(state, rows->label_width);
+        settings_ui_row(rows, PICCOLO_NET_BEACON, nullptr);   // RESET ALL with the section folded: back to DEFAULT
+    }
+    else
+    {
+        draw_beacon_server(window, state, rows);
+        draw_device_id(window, state, settings_ui_value_column(rows), action);   // (no boxes: their room too)
+        draw_beacon_status(state, settings_ui_value_column(rows));
     }
     retro_ui_end_disabled();
 }
@@ -712,15 +813,11 @@ static void draw_paired(NetWindow* window, const DeviceColumns* columns, const N
 //   +---------------+    | [ CONNECT ][ FORGET ]          |
 //                        +--------------------------------+
 //
-// A device both connected and paired shows in both. Closed at first.
+// A device both connected and paired shows in both. TOOLS > DEVICES, a
+// window of its own (Andrés, 2026-12-20: not part of NETWORK's settings).
 static void draw_devices(NetWindow* window, const NetWindowState* state, NetWindowAction* action)
 {
     const Localization* strings = state->strings;
-    if (!settings_ui_section("devices", piccolo_text(strings, Str::net_section_network_devices), nullptr, false) ||
-        settings_ui_unseen())   // (no rows: nothing for RESET ALL)
-    {
-        return;
-    }
     if (state->identity_unreadable)
     {
         // Why networking is off: without this line it just stays off.
@@ -811,8 +908,43 @@ void net_window_draw_tab(NetWindow* window, const NetWindowState* state, float l
     settings_ui_row(&rows, PICCOLO_NET_ENABLED, nullptr);
     settings_ui_row(&rows, PICCOLO_NET_NAME, nullptr);
     settings_ui_row(&rows, PICCOLO_NET_PORT, nullptr);
-    draw_internet(state, &rows);
-    draw_devices(window, state, action);
+    draw_internet(window, state, &rows, action);
+}
+
+void net_window_draw_devices(NetWindow* window, const NetWindowState* state, RetroUiFont* pixel_font, int32_t scale,
+                             NetWindowAction* action)
+{
+    if (!window->devices_open || state->strings == nullptr)
+    {
+        return;
+    }
+    const Localization* strings = state->strings;
+    float block = static_cast<float>(scale);
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    bool was_pages = settings_ui_begin_pages();
+    retro_ui_push_theme(pixel_font, scale);
+    RetroUiWindow frame = {};
+    frame.id = "devices";
+    frame.title = piccolo_text(strings, Str::devices_title);
+    float width = 360.0f * block;   // INPUT's size: two columns of cards
+    float height = 240.0f * block;
+    frame.width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
+    frame.height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
+    frame.centered_on_open = true;
+    bool closed = false;
+    if (retro_ui_window_begin(&frame, scale, &closed))
+    {
+        draw_devices(window, state, action);
+    }
+    retro_ui_window_end();
+    retro_ui_pop_theme();
+    settings_ui_end_pages(was_pages);
+    if (closed)
+    {
+        window->devices_open = false;
+    }
 }
 
 // --- Apply ------------------------------------------------------------------

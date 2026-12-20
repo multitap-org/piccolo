@@ -125,7 +125,7 @@ static void test_documents()
               web_shell_revision(&page.shell, LIVE) == 1,
           "the three documents, once asked for");
     check(says(&page, SCHEMA, "{\"rev\":1,\"pages\":[{\"id\":\"general\",\"label\":\"GENERAL\",\"sections\":["), "GENERAL first");
-    check(says(&page, SCHEMA, "\"id\":\"rewind\",\"label\":\"SAVE STATES\""), "its SAVE STATES section");
+    check(says(&page, SCHEMA, "\"id\":\"rewind\",\"label\":\"SAVING\""), "its SAVING section");
     check(says(&page, SCHEMA, "\"key\":\"" ) && !says(&page, SCHEMA, "\"key\":\"rewind_measure_again\""),
           "rows, and no MEASURE AGAIN without a game");
     check(!says(&page, SCHEMA, PICCOLO_GAME_MODE), "no GAME MODE where the system has none");
@@ -194,7 +194,10 @@ static void test_scopes()
     page_open(&page, "core", "game");
     web_shell_revision(&page.shell, SCHEMA);
     frame(&page);
-    check(says(&page, VALUES, "\"scope\":\"core\""), "a game runs: SCOPE at CORE");
+    check(says(&page, VALUES, "\"scope\":\"global\""), "a game runs: SCOPE still at GLOBAL (SETTINGS opens there)");
+    send(&page, WebShellCommand::set_scope, CORE, nullptr, nullptr);
+    frame(&page);
+    check(says(&page, VALUES, "\"scope\":\"core\""), "CORE picked");
     check(says(&page, LIVE, "\"game\":\"game\",\"core\":\"core\""), "what runs");
     check(value_of(&page, PICCOLO_LOG_LEVEL).find("\"enabled\":false") != std::string::npos,
           "only GLOBAL sets LOG LEVEL");
@@ -321,7 +324,6 @@ static void test_other_pages()
     Page page;
     page_open(&page, "core", "game");
     page.devices.push_back("SPEAKERS");
-    page.view.run_ahead_note = "RUN-AHEAD IN USE: 1";
     page.view.audio_latency_note = "TARGET NOW: 64 MS";
     web_shell_revision(&page.shell, SCHEMA);
     frame(&page);
@@ -330,10 +332,13 @@ static void test_other_pages()
               std::strstr(std::strstr(web_shell_document(&page.shell, SCHEMA), "\"quick\":["), PICCOLO_VIDEO_CROP_TOP) ==
                   std::strstr(web_shell_document(&page.shell, SCHEMA), PICCOLO_VIDEO_CROP_TOP),
           "PICTURE, without the crop (QUICK MENU > PICTURE has it)");
-    check(!says(&page, SCHEMA, "\"id\":\"display\""), "no DISPLAY in the browser");
-    check(says(&page, SCHEMA, "\"id\":\"sync\"") && !says(&page, SCHEMA, PICCOLO_LATENCY_WAIT_FOR_PRESENT) &&
-              has(value_of(&page, PICCOLO_LATENCY_RUN_AHEAD), "\"note\":\"RUN-AHEAD IN USE: 1\""),
-          "SYNC: RUN-AHEAD and what the core does with it");
+    // SYNC is part of DISPLAY (Andrés, 2026-12-20); the browser's page owns
+    // the window and the full screen, so DISPLAY has only the timing there.
+    check(says(&page, SCHEMA, "\"id\":\"display\"") && !says(&page, SCHEMA, "\"id\":\"sync\"") &&
+              says(&page, SCHEMA, PICCOLO_VIDEO_TIMING) && says(&page, SCHEMA, PICCOLO_VIDEO_CATCH_UP) &&
+              !says(&page, SCHEMA, PICCOLO_LATENCY_WAIT_FOR_PRESENT),
+          "DISPLAY in the browser: VIDEO TIMING and CATCH UP");
+    check(!says(&page, SCHEMA, PICCOLO_LATENCY_RUN_AHEAD), "RUN-AHEAD only with EXPERIMENTAL FEATURES");
 
     check(has(row_of(&page, PICCOLO_AUDIO_DEVICE), "\"type\":\"enum\"") &&
               has(row_of(&page, PICCOLO_AUDIO_DEVICE), "{\"value\":\"SPEAKERS\",\"label\":\"SPEAKERS\"}]"),

@@ -245,7 +245,9 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     // Only the drawing reads this state, and settings_window_draw returns first while both
     // windows are closed: nothing to build, and no network lock taken for the NETWORK tab.
     // (The tab showing is only known after drawing, so the lock stays for "window open".)
-    if (!app->settings_state.settings_window.open && !app->settings_state.settings_window.image_open)
+    // (TOOLS > DEVICES reads the NETWORK tab's state: built for it too.)
+    if (!app->settings_state.settings_window.open && !app->settings_state.settings_window.image_open &&
+        !app->settings_state.net_window.devices_open)
     {
         return;
     }
@@ -305,34 +307,15 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         break;
     }
     notes.game_mode = piccolo_text(&app->strings, game_mode);
-    char* frame_delay_text = view->settings_text.frame_delay;
-    size_t frame_delay_max = sizeof(view->settings_text.frame_delay);
+    // AUTO's delay now, in FRAME DELAY's own greyed out field (Andrés,
+    // 2026-12-20: "ese control deshabilitado indica el valor actual"). While
+    // paused (this window pauses the game) it isn't applied: what's shown is
+    // what resuming uses.
     const AutoFrameDelay* auto_delay = &app->picture.auto_delay;
-    if (game_running(app) && app->session.timing.effective != TimingMode::vsync)
+    if (game_running(app) && app->session.timing.effective == TimingMode::vsync && auto_delay->started)
     {
-        std::snprintf(frame_delay_text, frame_delay_max, "%s",
-                      piccolo_text(&app->strings, Str::frame_delay_needs_vsync));
+        notes.frame_delay_auto_ms = static_cast<int32_t>(auto_delay->delay_ms);
     }
-    else if (!game_running(app) || !auto_delay->started)
-    {
-        std::snprintf(frame_delay_text, frame_delay_max, "%s",
-                      piccolo_text(&app->strings, Str::frame_delay_needs_game));
-    }
-    else if (auto_delay->locked && (auto_delay->aside || auto_delay->found_ms == 0))
-    {
-        // For now: it goes back to the delay found, or searches again, by itself.
-        std::snprintf(frame_delay_text, frame_delay_max, "%s %u MS", piccolo_text(&app->strings, Str::frame_delay_now),
-                      auto_delay->delay_ms);
-    }
-    else
-    {
-        // While paused (this window pauses the game) the delay isn't applied:
-        // what's shown is what resuming uses.
-        std::snprintf(frame_delay_text, frame_delay_max, "%s %u MS, %s", piccolo_text(&app->strings, Str::frame_delay_now),
-                      auto_delay->delay_ms,
-                      piccolo_text(&app->strings, auto_delay->locked ? Str::frame_delay_locked : Str::frame_delay_searching));
-    }
-    notes.frame_delay = frame_delay_text;
     settings_run_ahead_note(app, view->settings_text.run_ahead, sizeof(view->settings_text.run_ahead));
     notes.run_ahead = view->settings_text.run_ahead;
     notes.frame_delay_can_search = game_running(app) && app->session.timing.effective == TimingMode::vsync && !stream_delay_overrides(app);
@@ -371,7 +354,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     settings_window_state(&view->settings, &app->settings_state.scope.layer, &app->settings, &app->strings, &app->paths,
                           app->game.core_name, app->game.game_name, &notes, &app->files.themes, &view->network);
     view->settings.ui_size = &app->ui_size_labels;
-    view->settings.display_listed = display_page_listed(app->window.panel_differs);
+    view->settings.screen_rows = display_screen_rows(app->window.panel_differs);
     image_settings_place(app, &view->settings.image);
     view->settings.image.quick_menu = app->settings_state.settings_window.image_in_quick_menu;
 }
@@ -406,7 +389,9 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     // Closed and not just closed: the window gave no action, so there is nothing to apply (nor a
     // lock to take). The step that saves on closing below needs this frame's open or last
     // frame's open, so it still runs on the frame it closes.
-    bool open = app->settings_state.settings_window.open || app->settings_state.settings_window.image_open;
+    // TOOLS > DEVICES' presses come in SETTINGS' NETWORK action (one apply).
+    bool open = app->settings_state.settings_window.open || app->settings_state.settings_window.image_open ||
+                app->settings_state.net_window.devices_open;
     if (!open && !app->settings_state.settings_window_was_open)
     {
         return;
@@ -438,6 +423,10 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     if (action->network.connect && link != nullptr)
     {
         share_connect_paired(app, action->network.key);
+    }
+    if (action->network.regenerate_identity)
+    {
+        net_regenerate_identity(app);
     }
     choose_folder_start(app, action->choose_folder);
     if (action->search_frame_delay)

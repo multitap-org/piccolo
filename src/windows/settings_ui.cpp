@@ -100,6 +100,19 @@ float settings_ui_label_width_of(const Settings* settings, const Localization* s
     return retro_ui_label_column_width(widest);
 }
 
+float settings_ui_value_column(const SettingsUiContext* context)
+{
+    return context->label_width + retro_ui_marker_column_width();
+}
+
+void settings_ui_to_value_column(const SettingsUiContext* context)
+{
+    if (!retro_ui_page_upright())
+    {
+        retro_ui_set_cursor_x(retro_ui_cursor_x() + settings_ui_value_column(context));
+    }
+}
+
 // RESET this frame (settings_ui_set_reset): tapped on the focused row, or RESET ALL.
 static bool g_reset_row = false;
 static bool g_reset_all = false;
@@ -194,7 +207,9 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
     {
         row.label = state->label;
         row.help = state->help;
-        row.label_width = context->label_width;
+        // From after the boxes; a row without them has their room in its
+        // label column, so that every row's controls line up.
+        row.label_width = row.marker_column ? context->label_width : settings_ui_value_column(context);
     }
     row.enabled = state->enabled;
     row.disabled_help = piccolo_text(context->strings, Str::global_only_help);
@@ -293,10 +308,21 @@ static void draw_integer(const SettingRowState* state, SettingRowAction* action)
     }
 }
 
-static void draw_real(const SettingRowState* state, SettingRowAction* action)
+static void draw_real(const SettingsUiContext* context, const SettingRowState* state, SettingRowAction* action)
 {
     float number = state->real;
     const char* format = state->descriptor->real_format != nullptr ? state->descriptor->real_format : "%.1f%%";
+    if (context->real_fields)
+    {
+        if (retro_ui_real_field("value", &number, static_cast<float>(state->descriptor->min_real),
+                                static_cast<float>(state->descriptor->max_real),
+                                static_cast<float>(state->descriptor->step_real), format))
+        {
+            action->edit = SettingRowEdit::set_real;
+            action->real = static_cast<double>(number);
+        }
+        return;
+    }
     // The setting's own step: ImGui's keys move by a part of the range, which
     // settings_view_apply would round back to where it was (0.01 of a 0.05 step).
     if (retro_ui_slider_steps("value", &number, static_cast<float>(state->descriptor->min_real),
@@ -361,34 +387,30 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
         help = std::string(row.help) + " " + note_help;
         row.help = help.c_str();
     }
-    retro_ui_row_begin(&row);
-    // A choice the note would cut (REWIND MODE: AUTO · CONTINUOUS): the note on
-    // its own line under the row instead (Andrés, 2026-12-17).
+    // The note (what runs now) after the label, "REWIND MODE · CONTINUOUS",
+    // as a check box's "GAME MODE · ACTIVE" (Andrés, 2026-12-20: not on its
+    // own after the control). When the label column has no room for both:
+    // on its own line under the row.
     bool note_below = false;
     if (note[0] != '\0' && checkbox && retro_ui_page_mode())
     {
         note_below = true;   // the switch takes the line
     }
-    else if (note[0] != '\0' && state->descriptor->type == SettingType::enumeration)
+    else if (note[0] != '\0' && !checkbox)
     {
-        float widest = 0.0f;
-        for (uint32_t v = 0; v < state->descriptor->value_count; v++)
+        std::string both = std::string(row.label != nullptr ? row.label : "") + " \xC2\xB7 " + note;
+        bool fits = retro_ui_page_upright() || row.label_width <= 0.0f ||
+                    retro_ui_text_width(both.c_str()) + retro_ui_item_spacing() <= row.label_width;
+        if (fits)
         {
-            float width = retro_ui_text_width(value_label(context, state->descriptor, v));
-            widest = width > widest ? width : widest;
+            row.label_note = note;
         }
-        float combo = widest + ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().FramePadding.x;
-        float room = retro_ui_width_left() - retro_ui_item_spacing() - retro_ui_button_width(note);
-        if (row.end_button != nullptr)
+        else
         {
-            room -= retro_ui_button_width(row.end_button) + retro_ui_item_spacing();
+            note_below = true;
         }
-        note_below = room < combo;
     }
-    if (note[0] != '\0' && !checkbox && !note_below)
-    {
-        retro_ui_reserve_button(note);   // the note's room after the control (a check box takes only its own)
-    }
+    retro_ui_row_begin(&row);
     switch (state->descriptor->type)
     {
     case SettingType::boolean:
@@ -401,7 +423,7 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
         draw_integer(state, action);
         break;
     case SettingType::real:
-        draw_real(state, action);
+        draw_real(context, state, action);
         break;
     case SettingType::path:
     case SettingType::text:
@@ -411,7 +433,7 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
         draw_color(state, action);
         break;
     }
-    if (note[0] != '\0' && !note_below)
+    if (note[0] != '\0' && checkbox && !note_below)
     {
         draw_note(state, note, note_help);
     }
@@ -582,6 +604,27 @@ static bool row_with(const SettingsUiContext* context, const char* key, const ch
     return finish_row(context, key, &action);
 }
 
+bool settings_ui_row_showing(const SettingsUiContext* context, const char* key, int32_t shown)
+{
+    if (unseen_row(context, key))
+    {
+        return false;
+    }
+    SettingRowState state = {};
+    if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
+    {
+        return false;
+    }
+    state.integer = shown;
+    SettingRowAction action = {};
+    draw_row(context, &state, nullptr, "", nullptr, &action);
+    if (action.edit == SettingRowEdit::set_integer)
+    {
+        action.edit = SettingRowEdit::none;   // the number shown isn't the one stored
+    }
+    return finish_row(context, key, &action);
+}
+
 bool settings_ui_row(const SettingsUiContext* context, const char* key, const char* hint)
 {
     return row_with(context, key, hint, "", nullptr);
@@ -731,17 +774,12 @@ SettingLayer settings_ui_scope(const Settings* settings, const Localization* str
     row.marker_column = false;
     row.label = piccolo_text(strings, Str::scope);
     row.help = piccolo_text(strings, Str::scope_help);
-    if (settings->core_section.empty())
+    // No game (only GLOBAL there is), or nothing on the page overrides: GLOBAL
+    // in the same list, greyed, so that the line looks the same and RESET ALL
+    // keeps its place at the end of SCOPE's list (Andrés, 2026-12-20).
+    bool no_game = settings->core_section.empty();
+    if (no_game || !page->last)
     {
-        reset_all_button(&row, strings, SettingLayer::global);
-        retro_ui_row_begin(&row);
-        retro_ui_dim_text(piccolo_text(strings, Str::scope_global), piccolo_text(strings, Str::scope_start_game_help));
-        reset_all_end(&row);
-        return SettingLayer::global;
-    }
-    if (!page->last)
-    {
-        // Nothing on the page overrides: GLOBAL, greyed (the choice kept for SCOPE's place).
         reset_all_button(&row, strings, SettingLayer::global);
         retro_ui_row_begin(&row);
         retro_ui_begin_disabled(true);
@@ -750,7 +788,7 @@ SettingLayer settings_ui_scope(const Settings* settings, const Localization* str
             retro_ui_end_choice();
         }
         retro_ui_end_disabled();
-        retro_ui_item_tooltip(piccolo_text(strings, Str::global_only_help));
+        retro_ui_disabled_item_tooltip(piccolo_text(strings, no_game ? Str::scope_start_game_help : Str::global_only_help));
         reset_all_end(&row);
         return SettingLayer::global;
     }

@@ -24,6 +24,7 @@
 #include "pixel_font_imgui.h"
 #include "settings_window.h"
 
+#include "app_files.h"
 #include "app_game.h"
 #include "app_guest.h"
 #include "app_screenshots.h"
@@ -35,21 +36,20 @@
 
 // --- The menu bar's data and RECENT -----------------------------------------
 
-// VIDEO > DISPLAY is listed (the menu, and the VIDEO window's tabs). The
-// browser's page owns the window. A phone is always full screen: DISPLAY has
-// only FULLSCREEN TYPE there, a choice only when the panel's size and
-// Android's differ (NATIVE PANEL), else it's hidden. KMS/DRM is always full
-// screen at the display's mode: nothing to choose (piccolo_window_kms_drm).
-bool display_page_listed(bool panel_differs)
+// VIDEO > DISPLAY's full screen rows (and WINDOW). The browser's page owns
+// the window. A phone is always full screen: only FULLSCREEN TYPE there, a
+// choice only when the panel's size and Android's differ (NATIVE PANEL), else
+// none. KMS/DRM is always full screen at the display's mode: nothing to
+// choose (piccolo_window_kms_drm). DISPLAY itself is always listed: SYNC's
+// rows are in it.
+bool display_screen_rows(bool panel_differs)
 {
     return !PICCOLO_BROWSER && (!PICCOLO_MOBILE || panel_differs) && !piccolo_window_kms_drm();
 }
 
-// `panel_differs`: Android lays out at another size than the panel's
-// (PiccoloWindow), so DISPLAY's FULLSCREEN TYPE has a choice there.
 // `experimental`: MENU > DEBUG > EXPERIMENTAL FEATURES is on.
 // `desktop`: the desktop's menu bar (not the phone's ☰, a console's or a TV's).
-static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool panel_differs, bool experimental, bool desktop)
+static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool experimental, bool desktop)
 {
     MenuShown shown = menus_item_shown(menu, item);
     if (shown == MenuShown::experimental)
@@ -67,10 +67,6 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool pane
     if (shown == MenuShown::with_core_manager)
     {
         return PICCOLO_HAS_CORE_MANAGER;
-    }
-    if (shown == MenuShown::with_display)
-    {
-        return display_page_listed(panel_differs);
     }
     return running || shown != MenuShown::with_game;
 }
@@ -120,7 +116,6 @@ void build_menus(App* app)
     bool desktop = app_desktop_ui(app);
     bool running = game_running(app);
     app->menus.built_running = running;
-    app->menus.built_panel_differs = app->window.panel_differs;
     bool experimental = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES);
     app->menus.built_experimental = experimental;
     app->menus.built_quick_used = app->savestates.quick_slot_used;
@@ -132,7 +127,7 @@ void build_menus(App* app)
         app->menus.texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, app->window.panel_differs, experimental, desktop))
+            if (!menu_item_listed(menu, item, running, experimental, desktop))
             {
                 continue;
             }
@@ -172,7 +167,7 @@ void build_menus(App* app)
         int32_t count = 0;
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, app->window.panel_differs, experimental, desktop))
+            if (!menu_item_listed(menu, item, running, experimental, desktop))
             {
                 continue;
             }
@@ -261,8 +256,35 @@ void remember_recent(App* app, const char* core_path, const char* content_path)
 
 // --- What a pick does -------------------------------------------------------
 
+// SETTINGS and INPUT are two windows, but one at a time: opening one closes
+// the other (Andrés, 2026-12-20), as walking past their ends does.
+static void one_settings_window(App* app, MenuAction action)
+{
+    bool settings = action == MenuAction::general || action == MenuAction::interface || action == MenuAction::picture ||
+                    action == MenuAction::display || action == MenuAction::latency || action == MenuAction::sound ||
+                    action == MenuAction::network;
+    bool input = action == MenuAction::input || action == MenuAction::input_interface || action == MenuAction::input_hotkeys ||
+                 action == MenuAction::input_devices || action == MenuAction::input_overlay;
+    if (settings && app->input_state.input_window.open)
+    {
+        // Closed here, so saved here (as INPUT's own closing does: app_ui.cpp).
+        app->input_state.input_window.open = false;
+        save_settings(app);
+        if (app->input_state.input_window.dirty && !app->files.input_config_path.empty())
+        {
+            save_input_config(app);
+            app->input_state.input_window.dirty = false;
+        }
+    }
+    if (input)
+    {
+        app->settings_state.settings_window.open = false;   // saved on its next frame (settings_apply)
+    }
+}
+
 void handle_menu_action(App* app, MenuAction action)
 {
+    one_settings_window(app, action);
     switch (action)
     {
         case MenuAction::none:
@@ -382,11 +404,20 @@ void handle_menu_action(App* app, MenuAction action)
             input_window_open(&app->input_state.input_window);
             break;
         case MenuAction::input_interface:
+            input_window_open(&app->input_state.input_window);
+            app->input_state.input_window.open_tab = INPUT_TAB_INTERFACE;
+            break;
         case MenuAction::input_hotkeys:
+            input_window_open(&app->input_state.input_window);
+            app->input_state.input_window.open_tab = INPUT_TAB_HOTKEYS;
+            break;
         case MenuAction::input_devices:
+            input_window_open(&app->input_state.input_window);
+            app->input_state.input_window.open_tab = INPUT_TAB_DEVICES;
+            break;
         case MenuAction::input_overlay:
             input_window_open(&app->input_state.input_window);
-            app->input_state.input_window.open_tab = 1 + static_cast<int>(action) - static_cast<int>(MenuAction::input_interface);
+            app->input_state.input_window.open_tab = INPUT_TAB_OVERLAY;
             break;
         case MenuAction::interface:
             settings_window_open(&app->settings_state.settings_window, SettingsPage::interface);
@@ -396,9 +427,6 @@ void handle_menu_action(App* app, MenuAction action)
             break;
         case MenuAction::display:
             settings_window_open(&app->settings_state.settings_window, SettingsPage::display);
-            break;
-        case MenuAction::sync:
-            settings_window_open(&app->settings_state.settings_window, SettingsPage::sync);
             break;
         case MenuAction::latency:
             settings_window_open(&app->settings_state.settings_window, SettingsPage::latency);
@@ -423,6 +451,9 @@ void handle_menu_action(App* app, MenuAction action)
             break;
         case MenuAction::guests:
             open_guest_window(app);
+            break;
+        case MenuAction::devices:
+            app->settings_state.net_window.devices_open = true;
             break;
         case MenuAction::network:
             settings_window_open(&app->settings_state.settings_window, SettingsPage::network);
