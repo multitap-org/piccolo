@@ -4,7 +4,7 @@
 // looked like, so speed can be judged without guessing (Andrés, 2026-11-21,
 // first test on a phone's browser; in levels since 2026-12-15; piccoletto's HUD
 // card since 2026-12-18, piccolo-agents docs/mockups/piccoletto-hud, 16 to 21).
-// It stays in its corner: only the web page's is dragged.
+// A finger or the mouse drags it anywhere (Andrés, 2026-12-20), as the web page's.
 // The button in its bottom left corner goes to the next level (Andrés, 2026-12-20).
 //
 //   FPS       59.7 FPS          core frames run in the last second
@@ -38,12 +38,13 @@ enum class FpsMeterLevel
     timing,
 };
 
-enum class FpsMeterCorner
+// Its place: shares (0..1) of the room the card's top left can move in, so it
+// stays put when the card changes size or the window does. 0, 0: the top left
+// corner; 1, 1: the bottom right one.
+struct FpsMeterSpot
 {
-    top_left,
-    top_right,
-    bottom_left,
-    bottom_right,
+    float x = 0.0f;
+    float y = 0.0f;
 };
 
 constexpr uint32_t FPS_METER_TIMES = 256;   // frame times kept: the last second's, up to 240 Hz
@@ -160,8 +161,8 @@ struct FpsMeterCard
     bool         level_held  = false;
 };
 
-// Where a button of the card's was drawn (window pixels); no width: it wasn't.
-struct FpsMeterButton
+// Window pixels; no width: it wasn't drawn.
+struct FpsMeterRect
 {
     float x      = 0.0f;
     float y      = 0.0f;
@@ -169,13 +170,19 @@ struct FpsMeterButton
     float height = 0.0f;
 };
 
-// The card's buttons: the level's, always in its bottom left corner (the
+// Where the card and its parts went. `room`: where its top left can be, for
+// dragging it. The buttons: the level's, always in its bottom left corner (the
 // area a finger has for it: the whole corner), and SEARCH AGAIN.
-struct FpsMeterButtons
+struct FpsMeterPlaces
 {
-    FpsMeterButton level;
-    FpsMeterButton search;
+    FpsMeterRect card;
+    FpsMeterRect room;
+    FpsMeterRect level;
+    FpsMeterRect search;
 };
+
+// The spot of a card whose top left is at (x, y), kept inside `room`.
+FpsMeterSpot fps_meter_spot_at(const FpsMeterRect* room, float x, float y);
 
 // The level after `level`, round and round: never OFF, which would take the button away.
 FpsMeterLevel fps_meter_next_level(FpsMeterLevel level);
@@ -192,10 +199,10 @@ void fps_meter_card(const FpsMeter* meter, FpsMeterLevel level, const FpsMeterFa
 // A frame of `ms`, against the time it had: amber past 1.3 times, red past 2.5.
 FpsMeterTone fps_meter_frame_tone(float ms, double period_ms);
 
-// Draws the card in `corner` of a `display_width` x `display_height` screen;
-// `top`: the height taken at the top (the menu bar), the top corners go under
+// Draws the card at `spot` of a `display_width` x `display_height` screen;
+// `top`: the height taken at the top (the menu bar), the card goes under
 // it. `front`: over the windows (else behind them, and behind the touch pad).
-// `buttons`: where the card's went; whoever has the fingers presses them. In
+// `places`: where it all went; whoever has the fingers presses them. In
 // the theme's colors, but for what is wrong: amber and red in every theme.
-void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont* pixel_font, int32_t scale,
-                    float display_width, float display_height, float top, bool front, FpsMeterButtons* buttons);
+void fps_meter_draw(const FpsMeterCard* card, const FpsMeterSpot* spot, RetroUiFont* pixel_font, int32_t scale,
+                    float display_width, float display_height, float top, bool front, FpsMeterPlaces* places);

@@ -258,6 +258,10 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     {
         take_screenshot(app);   // the menus stay as they are (they're not in the picture)
     }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_statistics)] && game_running(app))
+    {
+        statistics_hotkey(app);
+    }
     // RESET (testing round 3; nothing bound by default): the core's own
     // reset, said with a card (no menu shows it).
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_reset)] && soft_reset(app))
@@ -577,7 +581,7 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
         cursor->off_screen = frame->cursor_off[p] || app->input.view_width <= 0.0f || !on_view;
         cursor->mouse_dx = frame->mouse_dx[p];
         cursor->mouse_dy = frame->mouse_dy[p];
-        bool on_card = app->picture.fps_search_held || app->picture.fps_level_held;
+        bool on_card = app->picture.fps_search_held || app->picture.fps_level_held || app->picture.fps_drag.held;
         cursor->buttons = on_card ? 0 : frame->mouse_buttons[p];   // (the same bits: left, right, middle, wheel, reload, the lightgun's)
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)])
@@ -1341,12 +1345,13 @@ void app_update_input(App* app)
     app->input_state.hud_finger = 0;
     app->picture.fps_search_held = false;
     app->picture.fps_level_held = false;
+    app->picture.fps_drag.held = false;
     if (ui_top(&app->ui) == UiLayer::none)
     {
         float block = static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);
         app->input_state.hud_finger = hud_view_finger_hold(&app->picture.hud, &app->picture.hud_area,
                                                            &app->input_state.onscreen_pad.fingers, block);
-        statistics_buttons_update(app);
+        statistics_fingers_update(app);
     }
     uint32_t remap_finger = app->input_state.hud_finger - HUD_PRESS_REMAP;
     app->input_state.remap_prompt.finger_card = app->input_state.hud_finger >= HUD_PRESS_REMAP ? static_cast<int32_t>(remap_finger) : -1;

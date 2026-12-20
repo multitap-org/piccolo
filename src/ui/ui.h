@@ -175,7 +175,7 @@ struct UiView
     ScreenManagerWindowState screen_manager = {};
     ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
     bool                    fps_shown = false;          // STATISTICS isn't OFF
-    FpsMeterCorner          fps_corner = FpsMeterCorner::top_right;
+    FpsMeterSpot            fps_spot = {};              // where
     FpsMeterCard            fps_card = {};              // what it says
     ButtonGuideBarState     guide;                  // the line with what the buttons do
     bool                    cursor_shown = false;   // the theme's cursor (a menu or window is up)
@@ -227,7 +227,7 @@ struct UiActions
     bool                     rotate = false;     // the ROTATE chip tapped
     int32_t                  menu_picked = -1;   // the menu bar's item id (-1: none)
     MobileHomeAction         mobile_home = {};   // the phone's HOME and ☰ (their picks are the bar's ids)
-    FpsMeterButtons          fps_buttons = {};   // where STATISTICS' buttons were drawn
+    FpsMeterPlaces          fps_places = {};   // where STATISTICS' card and its buttons were drawn
     ContinueViewButton       continue_pressed = ContinueViewButton::none;   // the CONTINUE card's button
     int32_t                  continue_tile = -1;   // ... the shelf's tile chosen (on the page shown)
     int32_t                  continue_page = 0;    // ... the shelf's page arrows (-1 / +1)

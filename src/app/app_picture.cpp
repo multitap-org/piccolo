@@ -332,7 +332,7 @@ bool frame_delay_can_search(const App* app)
 // A finger (the mouse too) on one of STATISTICS' buttons, its own from when it goes down there (`owner`);
 // `held` while it stays on it. True when it comes up still on it. The touch pad's parts are drawn over the card, so
 // where they meet the finger is the pad's.
-static bool statistics_button_pressed(OnscreenPad* pad, const FpsMeterButton* button, const char* owner, bool* held)
+static bool statistics_button_pressed(OnscreenPad* pad, const FpsMeterRect* button, const char* owner, bool* held)
 {
     TouchFingers* fingers = &pad->fingers;
     bool pressed = false;
@@ -355,33 +355,96 @@ static bool statistics_button_pressed(OnscreenPad* pad, const FpsMeterButton* bu
     return pressed;
 }
 
-// STATISTICS' next level, kept as SETTINGS would (the bars' button).
+// Kept as SETTINGS would.
+static void set_statistics(App* app, uint32_t statistics)
+{
+    settings_set_enum(&app->settings, SettingLayer::global, PICCOLO_STATISTICS, statistics);
+    save_settings(app);
+}
+
+static uint32_t statistics_of(FpsMeterLevel level)
+{
+    switch (level)
+    {
+    case FpsMeterLevel::fps:
+        return PICCOLO_STATISTICS_FPS;
+    case FpsMeterLevel::detailed:
+        return PICCOLO_STATISTICS_DETAILED;
+    case FpsMeterLevel::timing:
+        return PICCOLO_STATISTICS_TIMING;
+    }
+    return PICCOLO_STATISTICS_FPS;
+}
+
+// The bars' button: the next level, never OFF (it would take the button away).
 static void statistics_next_level(App* app)
 {
     if (app_statistics_preview(app))
     {
         return;   // MENU > DEBUG's: always TIMING
     }
-    uint32_t next = PICCOLO_STATISTICS_FPS;
-    switch (fps_meter_next_level(app_statistics_level(piccolo_settings_statistics(&app->settings))))
-    {
-    case FpsMeterLevel::fps:
-        next = PICCOLO_STATISTICS_FPS;
-        break;
-    case FpsMeterLevel::detailed:
-        next = PICCOLO_STATISTICS_DETAILED;
-        break;
-    case FpsMeterLevel::timing:
-        next = PICCOLO_STATISTICS_TIMING;
-        break;
-    }
-    settings_set_enum(&app->settings, SettingLayer::global, PICCOLO_STATISTICS, next);
-    save_settings(app);
+    set_statistics(app, statistics_of(fps_meter_next_level(app_statistics_level(piccolo_settings_statistics(&app->settings)))));
 }
 
-// STATISTICS' buttons, the level's and SEARCH AGAIN, for the mouse and fingers only (Andrés, 2026-12-19): no button
+// The hotkey (F6): OFF, FPS, DETAILED, TIMING and OFF again (Andrés, 2026-12-20: "el hotkey sí tiene off").
+void statistics_hotkey(App* app)
+{
+    uint32_t statistics = piccolo_settings_statistics(&app->settings);
+    set_statistics(app, statistics >= PICCOLO_STATISTICS_TIMING ? PICCOLO_STATISTICS_OFF : statistics + 1);
+}
+
+constexpr float STATISTICS_DRAG_FROM = 3.0f;   // retro pixels a finger moves before the card follows (else a tap)
+
+// A finger that goes down on the card, off its buttons, has it until it comes up: the game doesn't get it. Let go
+// after moving, the card stays there (POSITION becomes CUSTOM).
+static void statistics_drag_update(App* app)
+{
+    static const char* const CARD_OWNER = "statistics card";
+    OnscreenPad* pad = &app->input_state.onscreen_pad;
+    StatisticsDrag* drag = &app->picture.fps_drag;
+    const FpsMeterRect* card = &app->picture.fps_places.card;
+    TouchFinger* holder = nullptr;
+    for (int32_t i = 0; i < pad->fingers.count && holder == nullptr; i++)
+    {
+        TouchFinger* finger = &pad->fingers.fingers[i];
+        bool on_it = finger->x >= card->x && finger->x < card->x + card->width && finger->y >= card->y &&
+                     finger->y < card->y + card->height;
+        if (on_it && finger->began && finger->owner == nullptr && !onscreen_pad_has(pad, finger->x, finger->y))
+        {
+            finger->owner = CARD_OWNER;
+            *drag = StatisticsDrag{};
+            drag->grab_x = finger->x - card->x;
+            drag->grab_y = finger->y - card->y;
+            drag->start_x = finger->x;
+            drag->start_y = finger->y;
+        }
+        holder = finger->owner == CARD_OWNER ? finger : nullptr;
+    }
+    drag->held = holder != nullptr;
+    if (holder != nullptr)
+    {
+        float tap = STATISTICS_DRAG_FROM * static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);
+        drag->moving = drag->moving || std::fabs(holder->x - drag->start_x) > tap || std::fabs(holder->y - drag->start_y) > tap;
+        if (drag->moving)
+        {
+            drag->spot = fps_meter_spot_at(&app->picture.fps_places.room, holder->x - drag->grab_x, holder->y - drag->grab_y);
+        }
+        if (!holder->lifted)
+        {
+            return;
+        }
+    }
+    if (drag->moving)   // (also a finger gone without a lift seen: where it was)
+    {
+        piccolo_settings_set_statistics_spot(&app->settings, app->ui_display_height > app->ui_display_width, drag->spot.x, drag->spot.y);
+        save_settings(app);
+        drag->moving = false;
+    }
+}
+
+// STATISTICS' card and its buttons, the level's and SEARCH AGAIN, for the mouse and fingers only (Andrés, 2026-12-19): no button
 // of a controller gets to them. Over the game, before the touch pad sees the fingers.
-void statistics_buttons_update(App* app)
+void statistics_fingers_update(App* app)
 {
     static const char* const SEARCH_OWNER = "statistics search";
     static const char* const LEVEL_OWNER = "statistics level";
@@ -389,15 +452,16 @@ void statistics_buttons_update(App* app)
     OnscreenPad* pad = &app->input_state.onscreen_pad;
     picture->fps_search_held = false;
     picture->fps_level_held = false;
-    if (statistics_button_pressed(pad, &picture->fps_buttons.level, LEVEL_OWNER, &picture->fps_level_held))
+    if (statistics_button_pressed(pad, &picture->fps_places.level, LEVEL_OWNER, &picture->fps_level_held))
     {
         statistics_next_level(app);
     }
-    if (statistics_button_pressed(pad, &picture->fps_buttons.search, SEARCH_OWNER, &picture->fps_search_held) &&
+    if (statistics_button_pressed(pad, &picture->fps_places.search, SEARCH_OWNER, &picture->fps_search_held) &&
         frame_delay_can_search(app))
     {
         search_frame_delay_again(app);
     }
+    statistics_drag_update(app);
 }
 
 // The frame delay a streaming device asked for (stream_tuning): OFF, N ms or

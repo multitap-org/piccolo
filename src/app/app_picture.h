@@ -21,6 +21,18 @@
 struct App;
 struct AdjustPanel;
 
+// The finger (the mouse too) that has STATISTICS' card.
+struct StatisticsDrag
+{
+    bool         held = false;      // one does
+    bool         moving = false;    // it went far enough: the card follows it, at `spot`
+    float        grab_x = 0.0f;     // where it took the card, from its top left (window pixels)
+    float        grab_y = 0.0f;
+    float        start_x = 0.0f;    // where it went down
+    float        start_y = 0.0f;
+    FpsMeterSpot spot = {};
+};
+
 // The picture and its timing: what app_picture.cpp keeps between frames (app->picture).
 struct AppPicture
 {
@@ -31,9 +43,10 @@ struct AppPicture
     uint32_t           view_frame[2] = {};       // the frame's width, height
     double             shown_aspect = 0.0;       // the picture's width / height on screen (0: none)
     FpsMeter           fps_meter = {};           // SHOW FPS (fps_meter.h)
-    FpsMeterButtons    fps_buttons = {};         // where its buttons were drawn last
+    FpsMeterPlaces    fps_places = {};         // where it and its buttons were drawn last
     bool               fps_search_held = false;  // a finger or the mouse is on SEARCH AGAIN...
     bool               fps_level_held = false;   // ... on the level's
+    StatisticsDrag     fps_drag = {};
     bool               fps_from_env = false;     // PICCOLO_SHOW_FPS=1 (the page's DEV channel)
     // AUTO FRAME DELAY (frame_delay.h): the delay it found, for this game.
     AutoFrameDelay auto_delay = {};
@@ -66,7 +79,8 @@ void prepare_game_picture(App* app, UiView* view);
 void search_frame_delay_again(App* app);
 bool stream_delay_overrides(const App* app);
 bool frame_delay_can_search(const App* app);
-void statistics_buttons_update(App* app);
+void statistics_fingers_update(App* app);
+void statistics_hotkey(App* app);
 void frame_delay(App* app);
 
 // Behind the windows: background, HUD, snow

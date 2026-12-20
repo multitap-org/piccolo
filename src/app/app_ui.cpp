@@ -957,9 +957,15 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         !PICCOLO_BROWSER && (preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF)));
     if (view->fps_shown)
     {
-        static const FpsMeterCorner CORNERS[] = {FpsMeterCorner::top_left, FpsMeterCorner::top_right,
-                                                 FpsMeterCorner::bottom_left, FpsMeterCorner::bottom_right};
-        view->fps_corner = CORNERS[piccolo_settings_statistics_position(&app->settings)];
+        if (app->picture.fps_drag.moving)
+        {
+            view->fps_spot = app->picture.fps_drag.spot;
+        }
+        else
+        {
+            piccolo_settings_statistics_spot(&app->settings, view->screen_height > view->screen_width, &view->fps_spot.x,
+                                             &view->fps_spot.y);
+        }
         app_statistics_card(app, preview, statistics, &view->fps_card);
         view->fps_card.button_held = app->picture.fps_search_held;
         view->fps_card.level_held = app->picture.fps_level_held;
@@ -1029,7 +1035,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);   // the burger menu's EDIT LAYOUT
         app->input_state.pad_edit_from_input = false;
     }
-    app->picture.fps_buttons = actions->fps_buttons;
+    app->picture.fps_places = actions->fps_places;
     continue_card_press(app, actions->continue_pressed);
     if (actions->continue_tile >= 0)
     {

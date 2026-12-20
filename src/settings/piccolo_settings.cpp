@@ -8,6 +8,7 @@
 #include "retro_ui_theme.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -130,6 +131,7 @@ static const SettingEnumValue STATISTICS_POSITION_VALUES[] = {
     {"top_right", text_id(Str::value_position_top_right)},
     {"bottom_left", text_id(Str::value_position_bottom_left)},
     {"bottom_right", text_id(Str::value_position_bottom_right)},
+    {"custom", text_id(Str::value_position_custom)},
 };
 constexpr uint32_t STATISTICS_POSITION_COUNT = sizeof(STATISTICS_POSITION_VALUES) / sizeof(STATISTICS_POSITION_VALUES[0]);
 
@@ -382,6 +384,10 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_STATISTICS_POSITION, .type = SettingType::enumeration, .default_value = "top_right",
      .values = STATISTICS_POSITION_VALUES, .value_count = STATISTICS_POSITION_COUNT,
      .label = text_id(Str::setting_statistics_position), .help = text_id(Str::setting_statistics_position_help)},
+    {.key = PICCOLO_STATISTICS_WIDE_X, .type = SettingType::integer, .default_value = "1000", .min = 0, .max = 1000},
+    {.key = PICCOLO_STATISTICS_WIDE_Y, .type = SettingType::integer, .default_value = "0", .min = 0, .max = 1000},
+    {.key = PICCOLO_STATISTICS_UPRIGHT_X, .type = SettingType::integer, .default_value = "1000", .min = 0, .max = 1000},
+    {.key = PICCOLO_STATISTICS_UPRIGHT_Y, .type = SettingType::integer, .default_value = "0", .min = 0, .max = 1000},
     {.key = PICCOLO_SCREENSHOT_MODE, .type = SettingType::enumeration, .default_value = "gpu",
      .values = SCREENSHOT_MODE_VALUES, .value_count = SCREENSHOT_MODE_COUNT, .label = text_id(Str::setting_screenshot_mode),
      .help = text_id(Str::setting_screenshot_mode_help)},
@@ -1181,6 +1187,40 @@ uint32_t piccolo_settings_statistics_position(const Settings* settings)
 {
     uint32_t value = settings_get_enum(settings, PICCOLO_STATISTICS_POSITION);
     return value < STATISTICS_POSITION_COUNT ? value : PICCOLO_STATISTICS_TOP_RIGHT;
+}
+
+void piccolo_settings_statistics_spot(const Settings* settings, bool upright, float* x, float* y)
+{
+    uint32_t position = piccolo_settings_statistics_position(settings);
+    if (position == PICCOLO_STATISTICS_CUSTOM)
+    {
+        *x = static_cast<float>(settings_get_int(settings, upright ? PICCOLO_STATISTICS_UPRIGHT_X : PICCOLO_STATISTICS_WIDE_X)) / 1000.0f;
+        *y = static_cast<float>(settings_get_int(settings, upright ? PICCOLO_STATISTICS_UPRIGHT_Y : PICCOLO_STATISTICS_WIDE_Y)) / 1000.0f;
+        return;
+    }
+    *x = position == PICCOLO_STATISTICS_TOP_RIGHT || position == PICCOLO_STATISTICS_BOTTOM_RIGHT ? 1.0f : 0.0f;
+    *y = position == PICCOLO_STATISTICS_BOTTOM_LEFT || position == PICCOLO_STATISTICS_BOTTOM_RIGHT ? 1.0f : 0.0f;
+}
+
+static void set_statistics_place(Settings* settings, bool upright, float x, float y)
+{
+    settings_set_int(settings, SettingLayer::global, upright ? PICCOLO_STATISTICS_UPRIGHT_X : PICCOLO_STATISTICS_WIDE_X,
+                     static_cast<int32_t>(std::lround(x * 1000.0f)));
+    settings_set_int(settings, SettingLayer::global, upright ? PICCOLO_STATISTICS_UPRIGHT_Y : PICCOLO_STATISTICS_WIDE_Y,
+                     static_cast<int32_t>(std::lround(y * 1000.0f)));
+}
+
+void piccolo_settings_set_statistics_spot(Settings* settings, bool upright, float x, float y)
+{
+    if (piccolo_settings_statistics_position(settings) != PICCOLO_STATISTICS_CUSTOM)
+    {
+        float corner_x = 0.0f;
+        float corner_y = 0.0f;
+        piccolo_settings_statistics_spot(settings, !upright, &corner_x, &corner_y);
+        set_statistics_place(settings, !upright, corner_x, corner_y);
+    }
+    set_statistics_place(settings, upright, x, y);
+    settings_set_enum(settings, SettingLayer::global, PICCOLO_STATISTICS_POSITION, PICCOLO_STATISTICS_CUSTOM);
 }
 
 // LOG_LEVEL_VALUES' order: ERRORS, WARNINGS, INFO, DEBUG.

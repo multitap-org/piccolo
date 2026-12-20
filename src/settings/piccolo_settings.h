@@ -41,6 +41,12 @@ constexpr const char* PICCOLO_GAME_MODE = "game_mode";
 // Global only. The old show_fps = true becomes DETAILED (piccolo_settings_upgrade).
 constexpr const char* PICCOLO_STATISTICS = "statistics";
 constexpr const char* PICCOLO_STATISTICS_POSITION = "statistics_position";
+// CUSTOM's place: thousandths of the room the card can move in, from the left
+// and the top; one for a wide screen and one for an upright one. No rows.
+constexpr const char* PICCOLO_STATISTICS_WIDE_X = "statistics_wide_x";
+constexpr const char* PICCOLO_STATISTICS_WIDE_Y = "statistics_wide_y";
+constexpr const char* PICCOLO_STATISTICS_UPRIGHT_X = "statistics_upright_x";
+constexpr const char* PICCOLO_STATISTICS_UPRIGHT_Y = "statistics_upright_y";
 // Rewind (SETTINGS > GENERAL > REWIND; core_rewind.h). REWIND may be set per
 // core / game; REWIND KNOWN is AUTO's verdict, kept in the game's layer only
 // (not shown).
@@ -322,6 +328,7 @@ constexpr uint32_t PICCOLO_STATISTICS_TOP_LEFT = 0;   // STATISTICS POSITION: th
 constexpr uint32_t PICCOLO_STATISTICS_TOP_RIGHT = 1;
 constexpr uint32_t PICCOLO_STATISTICS_BOTTOM_LEFT = 2;
 constexpr uint32_t PICCOLO_STATISTICS_BOTTOM_RIGHT = 3;
+constexpr uint32_t PICCOLO_STATISTICS_CUSTOM = 4;       // where it was dragged (piccolo_settings_statistics_spot)
 
 // The pass 0 controls: each setting and the pass 0 parameter it sets.
 struct PiccoloPass0Control
@@ -393,6 +400,11 @@ void piccolo_settings_upgrade(Settings* settings);
 // (PICCOLO_STATISTICS_TOP_LEFT...).
 uint32_t piccolo_settings_statistics(const Settings* settings);
 uint32_t piccolo_settings_statistics_position(const Settings* settings);
+// Where POSITION puts the card: shares (0..1) of the room it can move in, 0, 0
+// the top left corner.
+void piccolo_settings_statistics_spot(const Settings* settings, bool upright, float* x, float* y);
+// The card was dragged there: CUSTOM. From a corner, the other way up stays in that corner.
+void piccolo_settings_set_statistics_spot(Settings* settings, bool upright, float x, float y);
 
 // LOG LEVEL: the lowest of piccolo's own lines shown.
 LogLevel piccolo_settings_log_level(const Settings* settings);

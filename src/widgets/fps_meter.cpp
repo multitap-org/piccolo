@@ -120,6 +120,16 @@ void fps_meter_loop(FpsMeter* meter, const FpsMeterLoop* loop)
     start_second(meter, loop);
 }
 
+static float share_of(float at, float from, float length)
+{
+    return length > 0.0f ? std::fmin(std::fmax((at - from) / length, 0.0f), 1.0f) : 0.0f;
+}
+
+FpsMeterSpot fps_meter_spot_at(const FpsMeterRect* room, float x, float y)
+{
+    return FpsMeterSpot{share_of(x, room->x, room->width), share_of(y, room->y, room->height)};
+}
+
 FpsMeterLevel fps_meter_next_level(FpsMeterLevel level)
 {
     switch (level)
@@ -328,10 +338,10 @@ static void draw_level_button(const FpsMeterCard* card, const CardColors* colors
     }
 }
 
-void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont* pixel_font, int32_t scale,
-                    float display_width, float display_height, float top, bool front, FpsMeterButtons* buttons)
+void fps_meter_draw(const FpsMeterCard* card, const FpsMeterSpot* spot, RetroUiFont* pixel_font, int32_t scale,
+                    float display_width, float display_height, float top, bool front, FpsMeterPlaces* places)
 {
-    *buttons = FpsMeterButtons{};
+    *places = FpsMeterPlaces{};
     CardColors colors = card_colors();
     float block = static_cast<float>(scale > 0 ? scale : 1);
     retro_ui_begin_layer("##fps_meter", pixel_font, scale, front);
@@ -365,14 +375,16 @@ void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont
     float lines = LINE * block + static_cast<float>(card->line_count) * step + graph + (STATS_HUD_CARD_LINE_GAP + BUTTON) * block;
     float card_height = (one_line ? BUTTON * block : lines) + 2.0f * pad;
 
-    bool left = corner == FpsMeterCorner::top_left || corner == FpsMeterCorner::bottom_left;
-    bool bottom = corner == FpsMeterCorner::bottom_left || corner == FpsMeterCorner::bottom_right;
-    float x = left ? MARGIN * block : display_width - MARGIN * block - card_width;
-    // (Bottom corners: above the button guide's line. Top corners: under the
-    // menu bar when it shows.)
-    float y = bottom ? display_height - retro_ui_bottom_reserved() - MARGIN * block - card_height : top + MARGIN * block;
-    x = std::floor(x);
-    y = std::floor(y);
+    // (At the bottom: above the button guide's line. At the top: under the menu bar when it shows.)
+    float margin = MARGIN * block;
+    FpsMeterRect* room = &places->room;
+    room->x = margin;
+    room->y = top + margin;
+    room->width = std::fmax(display_width - margin - card_width - room->x, 0.0f);
+    room->height = std::fmax(display_height - retro_ui_bottom_reserved() - margin - card_height - room->y, 0.0f);
+    float x = std::floor(room->x + spot->x * room->width);
+    float y = std::floor(room->y + spot->y * room->height);
+    places->card = FpsMeterRect{x, y, card_width, card_height};
     retro_ui_layer_rect(x, y, card_width, card_height, colors.face);
     retro_ui_layer_outline(x, y, card_width, card_height, block, card->trouble ? GRAPH_WARN : colors.edge);
 
@@ -401,10 +413,10 @@ void fps_meter_draw(const FpsMeterCard* card, FpsMeterCorner corner, RetroUiFont
     draw_level_button(card, &colors, x + pad, row_y, block);
     // Its area is the card's whole corner: the button alone is small for a finger.
     float gap = std::floor(BUTTON_GAP / 2.0f) * block;
-    buttons->level = FpsMeterButton{x, row_y - gap, pad + BUTTON * block + gap, BUTTON * block + gap + pad};
+    places->level = FpsMeterRect{x, row_y - gap, pad + BUTTON * block + gap, BUTTON * block + gap + pad};
     if (card->button != nullptr)
     {
-        FpsMeterButton* search = &buttons->search;
+        FpsMeterRect* search = &places->search;
         search->x = x + pad + (BUTTON + BUTTON_GAP) * block;
         search->y = row_y;
         search->width = x + card_width - pad - search->x;

@@ -174,8 +174,21 @@ static void test_level_button()
     check(fps_meter_next_level(level) == FpsMeterLevel::fps, "then FPS again");
 }
 
+static void test_spot()
+{
+    FpsMeterRect room = {10.0f, 20.0f, 200.0f, 100.0f};
+    FpsMeterSpot spot = fps_meter_spot_at(&room, 110.0f, 45.0f);
+    check(spot.x > 0.499f && spot.x < 0.501f && spot.y > 0.249f && spot.y < 0.251f, "a share of the room");
+    spot = fps_meter_spot_at(&room, -50.0f, 900.0f);
+    check(spot.x <= 0.0f && spot.y >= 1.0f, "never out of it");
+    room.width = 0.0f;
+    spot = fps_meter_spot_at(&room, 110.0f, 45.0f);
+    check(spot.x <= 0.0f, "no room to move in");
+}
+
 int main()
 {
+    test_spot();
     test_period();
     test_level_button();
     test_levels();

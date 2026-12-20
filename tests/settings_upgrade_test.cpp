@@ -107,6 +107,21 @@ int main(int argc, char** argv)
     check(piccolo_settings_statistics(&settings) == PICCOLO_STATISTICS_OFF, "SHOW FPS off: STATISTICS OFF");
     check(piccolo_settings_statistics_position(&settings) == PICCOLO_STATISTICS_BOTTOM_LEFT, "POSITION read");
 
+    // Dragged on an upright screen: CUSTOM there, the corner kept on a wide one.
+    float x = 0.0f;
+    float y = 0.0f;
+    piccolo_settings_statistics_spot(&settings, true, &x, &y);
+    check(x < 0.001f && y > 0.999f, "BOTTOM LEFT's place");
+    piccolo_settings_set_statistics_spot(&settings, true, 0.25f, 0.5f);
+    check(piccolo_settings_statistics_position(&settings) == PICCOLO_STATISTICS_CUSTOM, "dragged: CUSTOM");
+    piccolo_settings_statistics_spot(&settings, true, &x, &y);
+    check(x > 0.249f && x < 0.251f && y > 0.499f && y < 0.501f, "where it was left");
+    piccolo_settings_statistics_spot(&settings, false, &x, &y);
+    check(x < 0.001f && y > 0.999f, "the other way up: the corner it had");
+    piccolo_settings_set_statistics_spot(&settings, false, 1.0f, 0.0f);
+    piccolo_settings_statistics_spot(&settings, true, &x, &y);
+    check(x > 0.249f && x < 0.251f && y > 0.499f && y < 0.501f, "each way up keeps its own");
+
     if (g_failures == 0)
     {
         std::printf("settings upgrade: all checks passed\n");

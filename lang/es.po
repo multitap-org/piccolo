@@ -1447,8 +1447,12 @@ msgid "POSITION"
 msgstr "POSICIÓN"
 
 msgctxt "setting_statistics_position_help"
-msgid "The corner of the screen STATISTICS sits in."
-msgstr "La esquina de la pantalla donde van las ESTADÍSTICAS."
+msgid "Where on the screen STATISTICS sits. Drag the card during a game to put it anywhere, which is CUSTOM. CUSTOM keeps one place for an upright screen and another for a wide one."
+msgstr "El lugar de la pantalla donde van las ESTADÍSTICAS. Arrastra la tarjeta durante un juego para ponerla donde quieras, que es PERSONALIZADO. PERSONALIZADO guarda un lugar para la pantalla vertical y otro para la horizontal."
+
+msgctxt "value_position_custom"
+msgid "CUSTOM"
+msgstr "PERSONALIZADO"
 
 msgctxt "setting_game_mode_help"
 msgid "While a game runs, ask GameMode (Linux) for full CPU speed, so the clock doesn't drop and the sound doesn't cut out. Needs GameMode installed."
@@ -6984,6 +6988,10 @@ msgstr "CAMBIO RÁPIDO ATRÁS"
 msgctxt "input_action_hotkey_quick_switch_next"
 msgid "QUICK SWITCH"
 msgstr "CAMBIO RÁPIDO"
+
+msgctxt "input_action_hotkey_statistics"
+msgid "STATISTICS"
+msgstr "ESTADÍSTICAS"
 
 msgctxt "screen_manager_help_auto"
 msgid "THE LAYOUT WHERE EVERY SCREEN IS BIGGEST."
