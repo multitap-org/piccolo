@@ -178,6 +178,7 @@ constexpr const char* PICCOLO_LATENCY_FRAMES_IN_FLIGHT = "latency_frames_in_flig
 constexpr const char* PICCOLO_LATENCY_WAIT_FOR_PRESENT = "latency_wait_for_present";
 constexpr const char* PICCOLO_LATENCY_FRAME_DELAY = "latency_frame_delay";
 constexpr const char* PICCOLO_LATENCY_FRAME_DELAY_AUTO = "latency_frame_delay_auto";
+constexpr const char* PICCOLO_LATENCY_FRAME_DELAY_MARGIN = "latency_frame_delay_margin";   // ms AUTO stays under the longest that works
 // Run-ahead frames: for now done by cores with their own run-ahead
 // (libretro_extensions.h); piccolo's own (savestates) comes later.
 constexpr const char* PICCOLO_LATENCY_RUN_AHEAD = "latency_run_ahead";

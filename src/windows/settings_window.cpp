@@ -392,6 +392,9 @@ static void draw_sync(const SettingsUiContext* ui, const SettingsWindowState* st
         retro_ui_disabled_item_tooltip(piccolo_text(ui->strings, Str::frame_delay_needs_wait));
     }
     settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY_AUTO, nullptr);
+    retro_ui_begin_disabled(!is_automatic);   // AUTO's: nothing else uses it
+    settings_ui_row(ui, PICCOLO_LATENCY_FRAME_DELAY_MARGIN, nullptr);
+    retro_ui_end_disabled();
     retro_ui_end_disabled();
     if (seen)
     {

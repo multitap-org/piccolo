@@ -131,6 +131,7 @@ static void add_video(LayoutPlace* place, const SettingsLayoutSystem* system)
         add_row(place, PICCOLO_LATENCY_WAIT_FOR_PRESENT);
         add_row(place, PICCOLO_LATENCY_FRAME_DELAY);
         add_row(place, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
+        add_row(place, PICCOLO_LATENCY_FRAME_DELAY_MARGIN);
     }
     add_row(place, PICCOLO_LATENCY_RUN_AHEAD);
 }

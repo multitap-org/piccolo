@@ -1259,8 +1259,8 @@ msgid "LATENCY (MS)"
 msgstr "LATENCIA (MS)"
 
 msgctxt "setting_audio_latency_help"
-msgid "How much sound is queued ahead. Less: sound closer to the picture, but it may cut out. Auto: starts low and goes up only when the sound runs out."
-msgstr "Cuánto sonido se encola por adelantado. Menos: el sonido más cerca de la imagen, pero puede cortarse. Auto: empieza bajo y sube solo cuando el sonido se acaba."
+msgid "How much sound is queued ahead. Less: sound closer to the picture, but it may cut out. Auto: starts low, goes up when the sound runs out, and stays at the lowest value that works."
+msgstr "Cuánto sonido se encola por adelantado. Menos: el sonido más cerca de la imagen, pero puede cortarse. Auto: empieza bajo, sube cuando el sonido se acaba, y se queda en el valor más bajo que funciona."
 
 msgctxt "value_latency_auto"
 msgid "AUTO"
@@ -1466,13 +1466,21 @@ msgctxt "frame_delay_needs_game"
 msgid "START A GAME TO SEE THE DELAY IN USE"
 msgstr "INICIA UN JUEGO PARA VER EL DELAY EN USO"
 
+msgctxt "setting_frame_delay_margin"
+msgid "FRAME DELAY MARGIN (MS)"
+msgstr "MARGEN DEL RETARDO (MS)"
+
+msgctxt "setting_frame_delay_margin_help"
+msgid "How far AUTO FRAME DELAY stays under the longest delay that works, in milliseconds. It leaves room for what else the machine does now and then. At 60 Hz the longest is 12, so with 2 it uses 10 at most. Changing it starts the search again. 0 leaves no room."
+msgstr "Cuánto se queda AUTO FRAME DELAY por debajo del delay más largo que funciona, en milisegundos. Deja aire para lo que el equipo haga de vez en cuando. A 60 Hz el más largo es 12, así que con 2 usa 10 como máximo. Al cambiarlo, la búsqueda empieza de nuevo. 0 no deja aire."
+
 msgctxt "setting_frame_delay_auto"
 msgid "AUTO FRAME DELAY"
 msgstr "FRAME DELAY AUTOMÁTICO"
 
 msgctxt "setting_frame_delay_auto_help"
-msgid "Ignores FRAME DELAY and finds the longest delay each game can use. It starts at 0 and goes up 1 ms every few seconds while the game runs well. Frames missed now and then don't count. When several are missed close together it goes back to 0 for a moment, and it ends a little under the longest delay that worked. This takes about a minute of play (a pause, the menu or another window start the current step over), and the delay found is kept for that game. When frames keep being missed later, it waits at 0 and goes back to that delay once they stop. It searches again by itself when the shader or the renderer changes, when that delay keeps failing, and a while after it found only 0."
-msgstr "Ignora FRAME DELAY y busca el delay más largo que puede usar cada juego. Empieza en 0 y sube 1 ms cada pocos segundos mientras el juego va bien. Los frames que se pierden de vez en cuando no cuentan. Cuando se pierden varios seguidos vuelve a 0 por un momento, y termina un poco por debajo del delay más largo que funcionó. Esto toma cerca de un minuto de juego (la pausa, el menú u otra ventana reinician el paso actual), y el delay encontrado se guarda para ese juego. Si más tarde se siguen perdiendo frames, espera en 0 y vuelve a ese delay cuando dejan de perderse. Vuelve a buscar solo cuando cambia el shader o el renderer, cuando ese delay sigue fallando, y un rato después de haber encontrado solo 0."
+msgid "Ignores FRAME DELAY and finds the longest delay each game can use. It starts at 0 and goes up 1 ms every few seconds while the game runs well. Frames missed now and then don't count. When several are missed close together it goes back to 0 for a moment, and it ends FRAME DELAY MARGIN under the longest delay that worked. This takes about a minute of play (a pause, the menu or another window start the current step over), and the delay found is kept for that game. When frames keep being missed later, it waits at 0 and goes back to that delay once they stop. It searches again by itself when the shader or the renderer changes, when that delay keeps failing, and a while after it found only 0."
+msgstr "Ignora FRAME DELAY y busca el delay más largo que puede usar cada juego. Empieza en 0 y sube 1 ms cada pocos segundos mientras el juego va bien. Los frames que se pierden de vez en cuando no cuentan. Cuando se pierden varios seguidos vuelve a 0 por un momento, y termina por debajo del delay más largo que funcionó, tanto como diga MARGEN DEL RETARDO. Esto toma cerca de un minuto de juego (la pausa, el menú u otra ventana reinician el paso actual), y el delay encontrado se guarda para ese juego. Si más tarde se siguen perdiendo frames, espera en 0 y vuelve a ese delay cuando dejan de perderse. Vuelve a buscar solo cuando cambia el shader o el renderer, cuando ese delay sigue fallando, y un rato después de haber encontrado solo 0."
 
 msgctxt "setting_catch_up"
 msgid "CATCH UP MISSED FRAMES"

@@ -576,6 +576,9 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_LATENCY_FRAME_DELAY_AUTO, .type = SettingType::boolean, .default_value = PICCOLO_BROWSER ? "false" : "true",
      .overridable = true, .label = text_id(Str::setting_frame_delay_auto),
      .help = text_id(Str::setting_frame_delay_auto_help)},
+    {.key = PICCOLO_LATENCY_FRAME_DELAY_MARGIN, .type = SettingType::integer, .default_value = "2", .overridable = true,
+     .min = 0, .max = 6, .label = text_id(Str::setting_frame_delay_margin),
+     .help = text_id(Str::setting_frame_delay_margin_help)},
     {.key = PICCOLO_LATENCY_RUN_AHEAD, .type = SettingType::integer, .default_value = "0", .overridable = true,
      .min = 0, .max = 4, .label = text_id(Str::setting_run_ahead), .help = text_id(Str::setting_run_ahead_help)},
 

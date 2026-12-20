@@ -297,14 +297,21 @@ static void forget_saved_delay(App* app)
     }
 }
 
-// What draws the picture now: the renderer and the shader preset. A delay found with another says little
-// about this one (Andrés, 2026-12-19). What else changes the load (the window's size, a heavier scene) AUTO
+// FRAME DELAY MARGIN: what AUTO leaves free under the longest delay that works.
+static uint32_t frame_delay_margin_ms(const App* app)
+{
+    int32_t margin_ms = settings_get_int(&app->settings, PICCOLO_LATENCY_FRAME_DELAY_MARGIN);
+    return static_cast<uint32_t>(margin_ms > 0 ? margin_ms : 0);
+}
+
+// What a delay is found with: the renderer and the shader preset, and the margin. One found with others says little
+// about these (Andrés, 2026-12-19). What else changes the load (the window's size, a heavier scene) AUTO
 // notices by itself when frames go missing.
 static void delay_drawn_with(const App* app, char* text, size_t size)
 {
     const char* preset = settings_get_text(&app->settings, PICCOLO_VIDEO_SHADER_PRESET);
-    std::snprintf(text, size, "%s, %s", app->shell.api == GpuApi::vulkan ? "vulkan" : "gl",
-                  preset[0] != '\0' ? preset : "no shader");
+    std::snprintf(text, size, "%s, margin %u, %s", app->shell.api == GpuApi::vulkan ? "vulkan" : "gl",
+                  frame_delay_margin_ms(app), preset[0] != '\0' ? preset : "no shader");
 }
 
 // SEARCH AGAIN: forget this game's delay and start the search over.
@@ -493,7 +500,7 @@ static void stream_frame_delay(App* app)
             app->remote.stream_delay_last_ns > 0 ? static_cast<double>(now - app->remote.stream_delay_last_ns) / 1e9 : 0.0;
         app->remote.stream_delay_last_ns = now;
         use = auto_frame_delay_update(&app->remote.stream_auto_delay, app->session.timing.missed, elapsed,
-                                      auto_frame_delay_max_ms(app->session.timing.display_hz));
+                                      auto_frame_delay_max_ms(app->session.timing.display_hz), frame_delay_margin_ms(app));
     }
     app->picture.frame_delay_ms = use;
     if (use > 0)
@@ -575,7 +582,7 @@ void frame_delay(App* app)
         bool was_kept = auto_frame_delay_worth_keeping(&app->picture.auto_delay);
         uint32_t found_before = app->picture.auto_delay.found_ms;
         use = auto_frame_delay_update(&app->picture.auto_delay, app->session.timing.missed, elapsed,
-                                      auto_frame_delay_max_ms(app->session.timing.display_hz));
+                                      auto_frame_delay_max_ms(app->session.timing.display_hz), frame_delay_margin_ms(app));
         if (!started)
         {
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Frame delay: searching from %u ms (automatic)", use);
