@@ -383,7 +383,7 @@ static uint32_t statistics_of(FpsMeterLevel level)
     return PICCOLO_STATISTICS_FPS;
 }
 
-// The bars' button: the next level, never OFF (it would take the button away).
+// The level's button: the next level, never OFF (it would take the button away).
 static void statistics_next_level(App* app)
 {
     if (app_statistics_preview(app))

@@ -157,7 +157,7 @@ struct FpsMeterCard
     bool         trouble     = false;   // a line isn't normal: the edge turns amber
     const char*  button      = nullptr; // a button under the lines (the mouse and fingers only); null: none
     bool         button_held = false;
-    FpsMeterLevel level      = FpsMeterLevel::fps;   // the level button's bars: one, two or three lit
+    FpsMeterLevel level      = FpsMeterLevel::fps;   // the level button's lines: one, three or five
     bool         level_held  = false;
 };
 

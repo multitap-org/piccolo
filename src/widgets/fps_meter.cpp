@@ -17,8 +17,9 @@ constexpr float GRAPH_PERIODS = 3.0f;
 constexpr float DASH         = 3.0f;
 
 constexpr float BUTTON_GAP   = 3.0f;    // between the level's button and what is beside it
-constexpr float LEVEL_BARS   = 3.0f;    // the level's button: a bar per level, each taller...
-constexpr float LEVEL_BAR    = 2.0f;    // ... this wide
+// The level's button draws the card's lines, not bars: those looked like a phone's signal (Andrés, 2026-12-20).
+constexpr uint32_t LEVEL_LINES = 5;
+constexpr float LEVEL_LINE_WIDTHS[LEVEL_LINES] = {9.0f, 5.0f, 7.0f, 9.0f, 9.0f};
 
 constexpr uint32_t FACE_ALPHA = 0xE6000000u;
 constexpr uint32_t LINE_ALPHA = 0x99000000u;
@@ -322,19 +323,18 @@ static void draw_graph(const FpsMeterCard* card, const CardColors* colors, float
     retro_ui_layer_text(x + width - std::ceil(retro_ui_layer_text_width(period)), text_y, period, colors->extra);
 }
 
-// The level's button, its top left at (x, y): a bar for each level, lit up to the one that shows.
+// The level's button, its top left at (x, y): the card in small, with more lines at each level.
 static void draw_level_button(const FpsMeterCard* card, const CardColors* colors, float x, float y, float block)
 {
     float size = BUTTON * block;
     retro_ui_layer_rect(x, y, size, size, card->level_held ? colors->button_held : colors->button);
-    float left = std::floor((BUTTON - LEVEL_BARS * LEVEL_BAR - (LEVEL_BARS - 1.0f)) / 2.0f);
-    for (uint32_t i = 0; i < static_cast<uint32_t>(LEVEL_BARS); i++)
+    uint32_t lines = card->level == FpsMeterLevel::fps ? 1u : card->level == FpsMeterLevel::timing ? LEVEL_LINES : 3u;
+    float left = (BUTTON - LEVEL_LINE_WIDTHS[0]) / 2.0f;
+    float top = (BUTTON - (2.0f * static_cast<float>(lines) - 1.0f)) / 2.0f;   // one block each, one between them
+    for (uint32_t i = 0; i < lines; i++)
     {
-        float height = 3.0f + 2.0f * static_cast<float>(i);
-        bool lit = i <= static_cast<uint32_t>(card->level);
-        retro_ui_layer_rect(x + (left + static_cast<float>(i) * (LEVEL_BAR + 1.0f)) * block, y + (BUTTON - 3.0f - height) * block,
-                            LEVEL_BAR * block, height * block,
-                            lit ? colors->text : retro_ui_color_set_alpha(colors->text, 0x40000000u));
+        retro_ui_layer_rect(x + left * block, y + (top + 2.0f * static_cast<float>(i)) * block,
+                            LEVEL_LINE_WIDTHS[i] * block, block, colors->text);
     }
 }
 
