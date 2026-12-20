@@ -505,6 +505,41 @@ void frame_delay(App* app)
 
 // --- Behind the windows: background, HUD, snow ------------------------------
 
+// `color` at `percent` over black: opaque, as it looks over a game's borders.
+static uint32_t color_over_black(uint32_t color, uint32_t percent)
+{
+    uint32_t opacity = percent > 100 ? 100 : percent;
+    uint32_t red = ((color >> 16) & 0xFFu) * opacity / 100u;
+    uint32_t green = ((color >> 8) & 0xFFu) * opacity / 100u;
+    uint32_t blue = (color & 0xFFu) * opacity / 100u;
+    return 0xFF000000u | (red << 16) | (green << 8) | blue;
+}
+
+// The screen's own color, behind the game and everything else (the only
+// background: nothing else fills the space the picture leaves empty):
+//   - The touch gamepad shows: the theme's PAD BACKGROUND at BACKGROUND
+//     OPACITY. Here and not drawn with the pad, whose layer is over
+//     STATISTICS and the HUD's cards: it covered them (Andrés, 2026-12-19).
+//   - A game: black (the menu's backdrop covers it in BACKGROUND at its
+//     transparency).
+//   - No game: the same color that makes over black, so the menu bar stands
+//     out as it does over a game (Andrés, testing round 3).
+// After the frame's UI: the pad is placed and EDIT LAYOUT's sliders applied.
+uint32_t screen_color(const App* app, const RetroUiPalette* palette)
+{
+    if (app->input_state.onscreen_pad.shown)
+    {
+        PadLook look = onscreen_pad_look(&app->settings);
+        return color_over_black(palette->pad_background, static_cast<uint32_t>(look.background * 100.0f + 0.5f));
+    }
+    if (game_running(app))
+    {
+        return 0xFF000000u;
+    }
+    uint32_t transparency = palette->background_transparency > 100 ? 100 : palette->background_transparency;
+    return color_over_black(palette->background, 100u - transparency);
+}
+
 // INTERFACE > BACKGROUND TRANSPARENCY: while the menu or any window is up
 // (DEVICES too), the whole screen is covered by the theme's BACKGROUND
 // color, with that much of what's behind showing through, behind every
@@ -514,18 +549,6 @@ void frame_delay(App* app)
 // with or without a game, and also for the windows that open over the game
 // itself (a pairing request, PAIR, REMOTE PLAY), but never under the DVR.
 // Widgets and modals don't dim the screen themselves. ARGB; alpha 0 for none.
-// BACKGROUND at its opacity (100 - BACKGROUND TRANSPARENCY) over black: the
-// screen's color without a game, as the backdrop looks over a game's borders.
-uint32_t background_over_black(const RetroUiPalette* palette)
-{
-    uint32_t transparency = palette->background_transparency > 100 ? 100 : palette->background_transparency;
-    uint32_t opacity = 100u - transparency;
-    uint32_t red = ((palette->background >> 16) & 0xFFu) * opacity / 100u;
-    uint32_t green = ((palette->background >> 8) & 0xFFu) * opacity / 100u;
-    uint32_t blue = (palette->background & 0xFFu) * opacity / 100u;
-    return 0xFF000000u | (red << 16) | (green << 8) | blue;
-}
-
 uint32_t menu_backdrop(const App* app)
 {
     if (rewind_measuring(app))
@@ -537,7 +560,7 @@ uint32_t menu_backdrop(const App* app)
     uint32_t transparency = palette.background_transparency > 100 ? 100 : palette.background_transparency;
     // (Not DEBUG: it's watched while playing.)
     bool window_over_game = (app->share.pairing.offer.request && !pair_request_in_game(app));
-    // (No game: the screen is that color already, background_over_black.)
+    // (No game: the screen is that color already, screen_color.)
     if ((!ui_is_up(app) && !window_over_game) || transparency >= 100 || !game_running(app))
     {
         return 0;

@@ -747,8 +747,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         view->rotate = app->input_state.rotate_widget.chip;   // a tap hides the copy; actions->rotate the real one
         view->rotate_now_ms = now_ms;
     }
-    // Where the picture is (prepare_game_picture, a moment ago): the pad
-    // draws its empty space around it.
+    // Where the picture is (prepare_game_picture, a moment ago): the pad's
+    // burger menu opens over it.
     view->pad.picture.shown = app->input.view_width > 0.0f;
     view->pad.picture.x = app->input.view_x;
     view->pad.picture.y = app->input.view_y;

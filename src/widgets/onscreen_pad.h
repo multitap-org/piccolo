@@ -14,9 +14,10 @@
 //     theme's pad colors (one set per kind of part) at the FILL / BORDER /
 //     LABEL opacities. While the pad shows, the space the game picture leaves
 //     empty is the theme's pad_background at the BACKGROUND opacity, over
-//     black. The opacities are the theme's own (ui_pad_*) until the user
-//     sets theirs (EDIT LAYOUT's sliders, or SETTINGS > INPUT > ON-SCREEN
-//     GAMEPAD: touch_pad_look_set), then those win for every theme.
+//     black (the screen's own color: app_picture.cpp's screen_color). The
+//     opacities are the theme's own (ui_pad_*) until the user sets theirs
+//     (EDIT LAYOUT's sliders, or SETTINGS > INPUT > ON-SCREEN GAMEPAD:
+//     touch_pad_look_set), then those win for every theme.
 //   - The middle row is SELECT, a menu button (the burger, U+2630) and START.
 //     Pressing the burger opens a pop-up over the picture: MAIN MENU, QUICK
 //     MENU, GAME DVR, DEVICES and EDIT LAYOUT, in the pad_center colors
@@ -134,7 +135,7 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
 void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing, float aspect, float width, float height);
 
 // Where the game's picture is this frame, window pixels (the toolkit's
-// units); `shown` false = none (the whole screen is empty space).
+// units); `shown` false = none (the burger menu uses the whole screen).
 struct OnscreenPadPicture
 {
     bool  shown = false;

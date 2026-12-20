@@ -238,14 +238,6 @@ static bool app_frame(App* app)
         const float look[4] = {pad_look.fill, pad_look.border, pad_look.labels, pad_look.background};
         web_page_set_theme(&palette, look);
     }
-    // While a game runs, black around its picture (the menu's backdrop covers
-    // it in BACKGROUND at its transparency). Without one, the same color that
-    // makes over black: BACKGROUND at 100 - TRANSPARENCY over black, so the
-    // menu bar stands out as it does over a game (Andrés, testing round 3).
-    uint32_t back = game_running(app) ? 0xFF000000u : background_over_black(&palette);
-    ClearColor background = {static_cast<float>((back >> 16) & 0xFFu) / 255.0f,
-                             static_cast<float>((back >> 8) & 0xFFu) / 255.0f, static_cast<float>(back & 0xFFu) / 255.0f,
-                             1.0f};
     app_shell_set_frames_in_flight(&app->shell, piccolo_settings_frames_in_flight(&app->settings));
     // RUN-AHEAD: the setting, or a streaming device's tuning (in memory
     // only) when it isn't "host's".
@@ -411,6 +403,10 @@ static bool app_frame(App* app)
             video_output_record(&app->picture.video, &app->shaders.library, &app->shell, &app->session.texture);
         }
         collect_screenshots(app);
+        uint32_t back = screen_color(app, &palette);
+        ClearColor background = {static_cast<float>((back >> 16) & 0xFFu) / 255.0f,
+                                 static_cast<float>((back >> 8) & 0xFFu) / 255.0f, static_cast<float>(back & 0xFFu) / 255.0f,
+                                 1.0f};
         if (!app_shell_present(&app->shell, background))
         {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Fatal rendering error, exiting");

@@ -254,36 +254,6 @@ void onscreen_pad_end_frame(OnscreenPad* pad)
 // ---------------------------------------------------------------------------
 // Drawing
 
-// The space the picture leaves empty: the theme's pad_background at the look's
-// BACKGROUND opacity over black (so the same drawn opaque, no game behind it
-// to show through). `width` x `height` is the screen in retro pixels.
-static void draw_empty_space(const TouchUi* ui, const OnscreenPadState* state, float width, float height)
-{
-    uint32_t background = ui->palette.pad_background;
-    float alpha = state->look.background;
-    uint32_t red = static_cast<uint32_t>(static_cast<float>((background >> 16) & 0xFFu) * alpha + 0.5f);
-    uint32_t green = static_cast<uint32_t>(static_cast<float>((background >> 8) & 0xFFu) * alpha + 0.5f);
-    uint32_t blue = static_cast<uint32_t>(static_cast<float>(background & 0xFFu) * alpha + 0.5f);
-    uint32_t over_black = 0xFF000000u | (red << 16) | (green << 8) | blue;
-    const OnscreenPadPicture* picture = &state->picture;
-    if (!picture->shown)
-    {
-        touch_ui_rect(ui, 0.0f, 0.0f, width, height, over_black);
-        return;
-    }
-    // The picture's edges in retro pixels, half a window pixel in so the
-    // floor of the toolkit's rounding lands on the pixel (no seam).
-    float scale = static_cast<float>(ui->scale);
-    float left = (picture->x + 0.5f) / scale;
-    float top = (picture->y + 0.5f) / scale;
-    float right = (picture->x + picture->width + 0.5f) / scale;
-    float bottom = (picture->y + picture->height + 0.5f) / scale;
-    touch_ui_rect(ui, 0.0f, 0.0f, width, top, over_black);
-    touch_ui_rect(ui, 0.0f, bottom, width, height - bottom, over_black);
-    touch_ui_rect(ui, 0.0f, top, left, bottom - top, over_black);
-    touch_ui_rect(ui, right, top, width - right, bottom - top, over_black);
-}
-
 // The burger menu's pop-up: centered over the picture (the screen without
 // one), the items stacked, in the pad_center colors at the look's opacities
 // (fill for the faces, labels for the text). A tap anywhere else closes it.
@@ -456,8 +426,6 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     PadLayout* layout = pad_layouts_get(&pad->layouts, pad->layout);
     layout->menu_label = state->menu_label;     // retroui's menu button: the burger
     layout->action_label = nullptr;             // (its action button is piccoletto's HOTKEY)
-    float width = touch_ui_width(&ui);
-    float height = touch_ui_height(&ui);
     PadFrame frame = pad->placement.frame;
     // The overlay window takes the taps meanwhile (nothing under it reacts).
     touch_ui_begin_overlay(&ui, "##onscreen_pad");
@@ -465,7 +433,6 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     {
         retro_ui_bring_window_to_front();   // EDIT LAYOUT: above everything
     }
-    draw_empty_space(&ui, state, width, height);   // before the parts
     bool open_menu = false;
     if (pad->editor.active)
     {
