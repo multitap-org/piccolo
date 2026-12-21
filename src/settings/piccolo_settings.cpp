@@ -276,8 +276,9 @@ static const SettingEnumValue WINDOW_HEIGHT_VALUES[] = {
     {"1080"},
     {"1200"},
     {"1440"},
+    {"2160"},   // a 4K screen at 100% (Andrés, 2026-12-21); 1080 stays the default
 };
-static const uint32_t WINDOW_HEIGHTS[] = {720, 900, 1080, 1200, 1440};
+static const uint32_t WINDOW_HEIGHTS[] = {720, 900, 1080, 1200, 1440, 2160};
 static_assert(sizeof(WINDOW_HEIGHTS) / sizeof(WINDOW_HEIGHTS[0]) == sizeof(WINDOW_HEIGHT_VALUES) / sizeof(WINDOW_HEIGHT_VALUES[0]),
               "one height per window height value");
 
