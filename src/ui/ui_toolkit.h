@@ -27,7 +27,7 @@ void ui_toolkit_set_layout_file(const char* path);
 // The retro UI's scale this frame (the text shadows follow it).
 void ui_toolkit_set_scale(int32_t scale);
 // UI HELP SIZE: the help bars one size smaller (true) or the normal size.
-void ui_toolkit_set_help_text_smaller(bool smaller);
+void ui_toolkit_set_help_size_offset(int32_t offset);
 
 // The retro UI's scale (window pixels per retro pixel) for a screen this
 // size, in the toolkit's units.

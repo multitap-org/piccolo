@@ -126,6 +126,14 @@ static float share_of(float at, float from, float length)
     return length > 0.0f ? std::fmin(std::fmax((at - from) / length, 0.0f), 1.0f) : 0.0f;
 }
 
+float fps_meter_card_top(const FpsMeterRect* room, float spot_y, float card_height)
+{
+    float y = std::floor(room->y + spot_y * room->height);
+    float lowest = room->y + room->height - card_height;
+    y = y < lowest ? y : std::floor(lowest);
+    return y > room->y ? y : room->y;
+}
+
 FpsMeterSpot fps_meter_spot_at(const FpsMeterRect* room, float x, float y)
 {
     return FpsMeterSpot{share_of(x, room->x, room->width), share_of(y, room->y, room->height)};
@@ -381,9 +389,13 @@ void fps_meter_draw(const FpsMeterCard* card, const FpsMeterSpot* spot, RetroUiF
     room->x = margin;
     room->y = top + margin;
     room->width = std::fmax(display_width - margin - card_width - room->x, 0.0f);
-    room->height = std::fmax(display_height - retro_ui_bottom_reserved() - margin - card_height - room->y, 0.0f);
+    // Up and down the spot is the card's top, in the whole height: a card
+    // that grows keeps its top and grows down, and up only as far as the
+    // bottom needs (Andrés, 2026-12-21: "debe crecer siempre desde arriba
+    // hacia abajo a menos que no alcance abajo").
+    room->height = std::fmax(display_height - retro_ui_bottom_reserved() - margin - room->y, 0.0f);
     float x = std::floor(room->x + spot->x * room->width);
-    float y = std::floor(room->y + spot->y * room->height);
+    float y = fps_meter_card_top(room, spot->y, card_height);
     places->card = FpsMeterRect{x, y, card_width, card_height};
     retro_ui_layer_rect(x, y, card_width, card_height, colors.face);
     retro_ui_layer_outline(x, y, card_width, card_height, block, card->trouble ? GRAPH_WARN : colors.edge);

@@ -206,12 +206,20 @@ constexpr uint32_t HUD_SIZE_COUNT = sizeof(HUD_SIZE_VALUES) / sizeof(HUD_SIZE_VA
 static const int32_t HUD_SIZE_OFFSETS[] = {-2, -1, 0, 1, 2};
 static_assert(sizeof(HUD_SIZE_OFFSETS) / sizeof(HUD_SIZE_OFFSETS[0]) == HUD_SIZE_COUNT, "one offset per HUD SIZE value");
 
-// UI HELP SIZE: the help bars at the text's size, or one size smaller (as always).
+// UI HELP SIZE: whole steps from UI SIZE's scale, as HUD SIZE (Andrés,
+// 2026-12-21). The keys of the old SMALL and NORMAL kept: -1 and 0.
 static const SettingEnumValue HELP_TEXT_SIZE_VALUES[] = {
-    {"normal", text_id(Str::value_help_size_normal)},
-    {"small", text_id(Str::value_help_size_small)},
+    {"-2", text_id(Str::value_hud_size_smaller_2)},
+    {"small", text_id(Str::value_hud_size_smaller_1)},
+    {"normal", text_id(Str::value_hud_size_auto)},
+    {"+1", text_id(Str::value_hud_size_bigger_1)},
+    {"+2", text_id(Str::value_hud_size_bigger_2)},
 };
 constexpr uint32_t HELP_TEXT_SIZE_COUNT = sizeof(HELP_TEXT_SIZE_VALUES) / sizeof(HELP_TEXT_SIZE_VALUES[0]);
+static_assert(HELP_TEXT_SIZE_COUNT == HUD_SIZE_COUNT, "UI HELP SIZE has HUD SIZE's steps");
+
+// HUD SIZE's default: AS UI SIZE, one step smaller on a phone (Andrés, 2026-12-21).
+static char g_default_hud_size[8] = "auto";
 
 static const SettingEnumValue TOUCH_PAD_VALUES[] = {
     {"auto", text_id(Str::value_touch_pad_auto)},
@@ -622,7 +630,7 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_INTERFACE_SIZE, .type = SettingType::enumeration, .default_value = "auto",
      .values = UI_SIZE_VALUES, .value_count = UI_SIZE_COUNT, .label = text_id(Str::setting_ui_size),
      .help = text_id(Str::setting_ui_size_help)},
-    {.key = PICCOLO_HUD_SIZE, .type = SettingType::enumeration, .default_value = "auto",
+    {.key = PICCOLO_HUD_SIZE, .type = SettingType::enumeration, .default_value = g_default_hud_size,
      .values = HUD_SIZE_VALUES, .value_count = HUD_SIZE_COUNT, .label = text_id(Str::setting_hud_size),
      .help = text_id(Str::setting_hud_size_help)},
     {.key = PICCOLO_HELP_TEXT_SIZE, .type = SettingType::enumeration, .default_value = "small",
@@ -1040,9 +1048,15 @@ bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset)
     return false;
 }
 
-bool piccolo_settings_help_text_smaller(const Settings* settings)
+int32_t piccolo_settings_help_size_offset(const Settings* settings)
 {
-    return settings_get_enum(settings, PICCOLO_HELP_TEXT_SIZE) == 1;   // SMALL
+    uint32_t index = settings_get_enum(settings, PICCOLO_HELP_TEXT_SIZE);
+    return index < HUD_SIZE_COUNT ? HUD_SIZE_OFFSETS[index] : -1;
+}
+
+void piccolo_settings_set_phone_defaults(bool phone)
+{
+    std::snprintf(g_default_hud_size, sizeof(g_default_hud_size), "%s", phone ? "-1" : "auto");
 }
 
 uint32_t piccolo_settings_frames_in_flight(const Settings* settings)

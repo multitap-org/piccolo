@@ -174,6 +174,16 @@ static void test_level_button()
     check(fps_meter_next_level(level) == FpsMeterLevel::fps, "then FPS again");
 }
 
+static void test_card_top()
+{
+    FpsMeterRect room = {10.0f, 20.0f, 300.0f, 400.0f};
+    check(fps_meter_card_top(&room, 0.5f, 50.0f) == 220.0f, "a taller card keeps its top");
+    check(fps_meter_card_top(&room, 0.5f, 120.0f) == 220.0f, "... and grows down");
+    check(fps_meter_card_top(&room, 0.5f, 250.0f) == 170.0f, "up only as far as the bottom needs");
+    check(fps_meter_card_top(&room, 1.0f, 50.0f) == 370.0f, "at the bottom it grows up");
+    check(fps_meter_card_top(&room, 0.0f, 900.0f) == 20.0f, "never above the room");
+}
+
 static void test_spot()
 {
     FpsMeterRect room = {10.0f, 20.0f, 200.0f, 100.0f};
@@ -189,6 +199,7 @@ static void test_spot()
 int main()
 {
     test_spot();
+    test_card_top();
     test_period();
     test_level_button();
     test_levels();

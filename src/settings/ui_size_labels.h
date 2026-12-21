@@ -38,6 +38,19 @@ bool ui_size_listed(const UiSizeLabels* labels, uint32_t index);
 // listed).
 int32_t ui_size_step(const UiSizeLabels* labels, int32_t offset, int32_t direction);
 
+// HUD SIZE's and UI HELP SIZE's five choices (-2 .. +2 steps from UI
+// SIZE's scale), named by the scale each gives ("1X", "2X"...; Andrés,
+// 2026-12-21). Never under 1x: the steps that give 1x again are listed once.
+constexpr uint32_t SIZE_STEPS = 5;
+constexpr int32_t  SIZE_FIRST_OFFSET = -2;
+struct SizeStepLabels
+{
+    int32_t  scales[SIZE_STEPS] = {};
+    char     text[SIZE_STEPS][UI_SIZE_LABEL_MAX] = {};
+    uint32_t as[SIZE_STEPS] = {};   // as UiSizeLabels::as
+};
+void size_step_labels_make(int32_t ui_scale, const char* scale_format, SizeStepLabels* out);
+
 // `scales`: what each value gives now, in order. `auto_format` ("AUTO (%dX)")
 // and `scale_format` ("%dX") in the player's language.
 void ui_size_labels_make(const int32_t* scales, const char* auto_format, const char* scale_format, UiSizeLabels* out);

@@ -44,9 +44,9 @@ void ui_toolkit_set_scale(int32_t scale)
     retro_ui_set_text_shadow_scale(scale);
 }
 
-void ui_toolkit_set_help_text_smaller(bool smaller)
+void ui_toolkit_set_help_size_offset(int32_t offset)
 {
-    retro_ui_set_help_text_smaller(smaller);
+    retro_ui_set_help_size_offset(offset);
 }
 
 int32_t ui_toolkit_scale_for_screen(float width, float height)

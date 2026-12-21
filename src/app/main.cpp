@@ -350,7 +350,8 @@ static bool app_frame(App* app)
         app->ui_scale = scales[ui_size_index(ui_size)];
         app->hud_scale = piccolo_settings_hud_scale(&app->settings, app->ui_scale);
         ui_toolkit_set_scale(app->ui_scale);
-        ui_toolkit_set_help_text_smaller(piccolo_settings_help_text_smaller(&app->settings));
+        ui_toolkit_set_help_size_offset(piccolo_settings_help_size_offset(&app->settings));
+        size_step_labels_make(app->ui_scale, piccolo_text(&app->strings, Str::value_ui_size_scale), &app->size_step_labels);
         // A phone turned (or the window resized): the open windows back to
         // the middle, or they'd keep the old one, half off the screen. Not on
         // the first frame (nothing is up yet).
@@ -635,6 +636,7 @@ static bool app_startup(App* app, const AppOptions* options)
         app->phone_ui = true;
         app->window.phone_window = !PICCOLO_MOBILE;
     }
+    piccolo_settings_set_phone_defaults(app->phone_ui);
     if (options->phone_menu)
     {
         app->input_state.mobile_home.menu_open = true;

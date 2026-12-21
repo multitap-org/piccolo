@@ -768,8 +768,22 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     }
     const SettingsUiContext* ui = &global;
     settings_ui_row(ui, PICCOLO_INTERFACE_SIZE, nullptr);
-    settings_ui_row(ui, PICCOLO_HUD_SIZE, nullptr);
-    settings_ui_row(ui, PICCOLO_HELP_TEXT_SIZE, nullptr);
+    // HUD SIZE and UI HELP SIZE by the scale each step gives (UI SIZE's metric).
+    SettingsUiContext steps = global;
+    const char* step_names[SIZE_STEPS] = {};
+    if (state->size_steps != nullptr)
+    {
+        for (uint32_t i = 0; i < SIZE_STEPS; i++)
+        {
+            step_names[i] = state->size_steps->text[i];
+        }
+        steps.labels = step_names;
+        steps.labels_as = state->size_steps->as;
+    }
+    steps.labels_key = PICCOLO_HUD_SIZE;
+    settings_ui_row(&steps, PICCOLO_HUD_SIZE, nullptr);
+    steps.labels_key = PICCOLO_HELP_TEXT_SIZE;
+    settings_ui_row(&steps, PICCOLO_HELP_TEXT_SIZE, nullptr);
     draw_theme_preset(window, ui, state->themes, action);
     draw_save_theme(window, ui, state->themes, action);
     settings_ui_row(ui, PICCOLO_UI_MENU_BOXES, nullptr);

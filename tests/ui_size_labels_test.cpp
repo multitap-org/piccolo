@@ -109,15 +109,28 @@ static void test_saved_values()
           "saved: kept to -5 at the least, written as -5");
     piccolo_settings_set_ui_size_offset(&settings, 0);
     check(std::strcmp(settings_get(&settings, PICCOLO_INTERFACE_SIZE, nullptr), "auto") == 0, "saved: AUTO as auto");
-    check(piccolo_settings_help_text_smaller(&settings), "help size: SMALL by default (as before)");
+    check(piccolo_settings_help_size_offset(&settings) == -1, "help size: one step under UI SIZE by default (the old SMALL)");
     settings_set(&settings, SettingLayer::global, PICCOLO_HELP_TEXT_SIZE, "normal");
-    check(!piccolo_settings_help_text_smaller(&settings), "help size: NORMAL");
+    check(piccolo_settings_help_size_offset(&settings) == 0, "help size: the old NORMAL is UI SIZE's");
+    settings_set(&settings, SettingLayer::global, PICCOLO_HELP_TEXT_SIZE, "+2");
+    check(piccolo_settings_help_size_offset(&settings) == 2, "help size: two steps bigger");
+}
+
+static void test_size_steps()
+{
+    SizeStepLabels labels;
+    size_step_labels_make(3, "%dX", &labels);
+    check(std::strcmp(labels.text[0], "1X") == 0 && std::strcmp(labels.text[2], "3X") == 0 && std::strcmp(labels.text[4], "5X") == 0,
+          "size steps: named by the scale each gives");
+    size_step_labels_make(2, "%dX", &labels);
+    check(labels.scales[0] == 1 && labels.as[0] == 1 && labels.as[1] == 1, "size steps: never under 1x, the repeat listed once");
 }
 
 int main()
 {
     test_labels();
     test_repeats();
+    test_size_steps();
     test_saved_values();
     if (g_failures != 0)
     {

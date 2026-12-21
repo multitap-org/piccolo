@@ -181,6 +181,10 @@ struct FpsMeterPlaces
     FpsMeterRect search;
 };
 
+// The top of a card `card_height` tall at `spot_y` of `room` (its height
+// the whole of it): the spot's line, raised only as far as the bottom needs.
+float fps_meter_card_top(const FpsMeterRect* room, float spot_y, float card_height);
+
 // The spot of a card whose top left is at (x, y), kept inside `room`.
 FpsMeterSpot fps_meter_spot_at(const FpsMeterRect* room, float x, float y);
 

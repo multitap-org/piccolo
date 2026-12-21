@@ -218,13 +218,13 @@ constexpr const char* PICCOLO_SCREEN_EFFECT_FAST_FORWARD = "screen_effect_fast_f
 // below 1). Global only; the ZOOM IN / OUT / AUTO hotkeys change it too. Not part of
 // a theme (not ui_*). The desktop and the TV: a phone keeps its own scale.
 constexpr const char* PICCOLO_INTERFACE_SIZE = "interface_size";
-// INTERFACE > UI HELP SIZE (Andrés, 2026-12-04): SMALL (the help bars one
-// text size smaller, as before; the default) or NORMAL (the text's size).
-// Global only. (Not a ui_* key: those are a theme's.)
+// INTERFACE > UI HELP SIZE (Andrés, 2026-12-04; steps 2026-12-21): the help
+// bars and the button guide whole steps from UI SIZE's scale (-2 .. +2, never
+// below 1x; -1, the default). Global only. (Not a ui_* key: those are a theme's.)
 constexpr const char* PICCOLO_HELP_TEXT_SIZE = "help_text_size";
 // INTERFACE > HUD SIZE (Andrés, 2026-12-21): the HUD's cards (the frame
 // rate and statistics, the messages, the state icons) at UI SIZE's scale
-// (AS UI SIZE, the default) or whole steps smaller or bigger than it (-2 ..
+// (AS UI SIZE, the default; one step smaller on a phone) or whole steps smaller or bigger than it (-2 ..
 // +2, never below 1). Global only, as UI SIZE.
 constexpr const char* PICCOLO_HUD_SIZE = "hud_size";
 constexpr const char* PICCOLO_UI_MENU_BOXES = "ui_menu_boxes";
@@ -432,8 +432,10 @@ int32_t piccolo_settings_hud_scale(const Settings* settings, int32_t ui_scale);
 // Sets UI SIZE to `offset` steps from AUTO, kept to -5 .. +2 (global).
 // False when it was already there.
 bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset);
-// UI HELP SIZE is SMALL.
-bool piccolo_settings_help_text_smaller(const Settings* settings);
+// UI HELP SIZE's steps from UI SIZE's scale (-2 .. +2).
+int32_t piccolo_settings_help_size_offset(const Settings* settings);
+// The defaults that differ on a phone (HUD SIZE); before the settings load.
+void piccolo_settings_set_phone_defaults(bool phone);
 
 // Low latency: frames in flight (1 or 2).
 uint32_t piccolo_settings_frames_in_flight(const Settings* settings);

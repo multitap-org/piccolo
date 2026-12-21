@@ -112,6 +112,7 @@ struct SettingsWindowState
     ImageWindowState    image;                   // IMAGE SETTINGS (and the crop shown under its button)
     const NetWindowState* network = nullptr;     // the NETWORK tab; nullptr: no tab
     const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
+    const SizeStepLabels* size_steps = nullptr;  // HUD SIZE's and UI HELP SIZE's
     bool                  screen_rows = true;    // DISPLAY's full screen rows and WINDOW (display_screen_rows)
     PanelStrip            strip;                 // a phone's one panel: its strip (the level under it, the foot)
 };
