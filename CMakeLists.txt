@@ -228,6 +228,7 @@ set(PICCOLO_SOURCES
     src/windows/input_window.cpp
     src/windows/map_window.cpp
     src/windows/mobile_home.cpp
+    src/windows/panel_strip.cpp
     src/windows/net_caps_ui.cpp
     src/windows/net_window.cpp
     src/windows/pair_window.cpp
@@ -623,7 +624,7 @@ if(MULTITAP_BUILD_TESTS)
                          FAIL_REGULAR_EXPRESSION "FAIL|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 
     # The main menu by keys: entering a submenu puts the focus on its first entry.
-    piccolo_add_test(menu_focus SOURCES tests/menu_focus_test.cpp src/windows/mobile_home.cpp LIBS piccolo_logic retroui
+    piccolo_add_test(menu_focus SOURCES tests/menu_focus_test.cpp src/windows/mobile_home.cpp src/windows/panel_strip.cpp LIBS piccolo_logic retroui
                      SDL3::SDL3 PASS "menu focus: all checks passed")
 
     # MAP CONTROLLER: no role's, button's or layout's name leaves the window, in English and Spanish.

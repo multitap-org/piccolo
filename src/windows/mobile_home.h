@@ -12,14 +12,16 @@
 //            its picture, the card's becomes the list's first; RESUME and
 //            RESTART are only in the card (Andrés, 2026-12-03). No recent
 //            games: a card that says so, with LOAD GAME.
-//   ☰        the one panel's MAIN MENU and TOOLS levels (panel_levels.h): the
-//            QUICK MENU's side panel, its header, strip, help bar and guide.
-//            MAIN MENU lists the menu bar's GAME and MISC items in full-width
-//            rows (the same RetroUiMenu data app_menus.cpp builds for the
-//            bar, so items show, grey and hide by the same rules), with
-//            headings where the bar has lines; TOOLS the tools that need no
-//            game, in rows and as tabs up the strip. The strip's foot has
-//            MAIN MENU, SETTINGS and TOOLS.
+//   ☰        the one panel's MAIN MENU, SETTINGS and TOOLS levels
+//            (panel_levels.h): the QUICK MENU's side panel, its header,
+//            strip, help bar and guide. MAIN MENU lists what the phone keeps
+//            of the menu bar's GAME and MISC items (panel_main_menu_listed) in
+//            full-width rows (the same RetroUiMenu data app_menus.cpp builds
+//            for the bar, so items show, grey and hide by the same rules),
+//            with headings where the bar has lines; SETTINGS its pages
+//            (panel_settings_rows), the strip with the tabs of the level
+//            under it; TOOLS the tools that need no game, in rows. The
+//            strip's foot has MAIN MENU, SETTINGS and TOOLS.
 //            Over a game (MAIN MENU or TOOLS picked in the QUICK MENU) ◀
 //            goes back to the QUICK MENU; × and a tap beside it, to the game.
 
@@ -50,7 +52,7 @@ constexpr size_t   MOBILE_PANEL_LABEL = 96;
 struct MobileHome
 {
     bool    menu_open   = false;   // the ☰ panel over HOME
-    bool    tools       = false;   // ... on TOOLS (else MAIN MENU)
+    PanelLevel level    = PanelLevel::main_menu;   // ... on MAIN MENU, SETTINGS or TOOLS
     float   scroll      = 0.0f;    // HOME's list, retro pixels
     TouchDrag drag;                // HOME's list
     TouchColumns columns;          // sideways by keys: the card's buttons, the list
@@ -77,6 +79,8 @@ struct MobileHomeState
     bool menu_shown = false;    // the ☰ panel
     bool menu_in_game = false;  // ... over a paused game: × and a tap outside resume
     bool panel_back = false;    // ... with a level under it (the QUICK MENU): ◀ in its header
+    bool panel_was_up = false;  // the one panel showed another level last frame: this one takes its place (no slide)
+    PanelStrip strip;           // SETTINGS: the tabs of the level under it up the strip (the QUICK MENU's)
 
     const MobileGameRow* games = nullptr;   // most recent first
     int32_t game_count = 0;
@@ -106,6 +110,7 @@ struct MobileHomeAction
     bool    close_menu = false;            // ×, a tap outside: everything closes
     bool    panel_back = false;            // ◀ in the panel's header: the level under it
     PanelLevel foot = PanelLevel::none;    // a tab of the strip's foot: that level
+    int32_t level_tab = -1;                // SETTINGS: a tab of the level under it, that level on that page (PanelStripTab::page)
     ContinueViewButton continue_pressed = ContinueViewButton::none;   // the CONTINUE card's button
 };
 
@@ -125,7 +130,7 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
 // and ◀ too: app_panel_switch). The panel opens with ☰ and closes with ×
 // or a tap outside (a pick's window goes over it).
 void mobile_home_apply(MobileHome* home, const MobileHomeAction* action);
-// The ☰ panel on MAIN MENU or TOOLS, from its first row.
-void mobile_home_show_level(MobileHome* home, bool tools);
+// The ☰ panel on MAIN MENU, SETTINGS or TOOLS, from its first row.
+void mobile_home_show_level(MobileHome* home, PanelLevel level);
 // ☰ back on its first level (MAIN MENU).
 void mobile_home_first_page(MobileHome* home);

@@ -65,6 +65,7 @@
 #include "file_manager_window.h"
 #include "text_input.h"
 #include "text_input_window.h"
+#include "touch_device.h"   // an on-screen pad has no remap
 #include "ui_mode.h"
 #include "web_pad.h"
 
@@ -280,7 +281,8 @@ static std::vector<uint32_t> remappable_controllers(const InputSystem* input)
     for (uint32_t c = 0; c < input->controllers.size(); c++)
     {
         const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[c].device_id);
-        if (device != nullptr && device->connected && device->kind != InputDeviceKind::mouse && !input_devices_ignored(device))
+        if (device != nullptr && device->connected && device->kind != InputDeviceKind::mouse && !input_devices_ignored(device) &&
+            !touch_device_screen_pad(device))   // (an on-screen pad has no remap)
         {
             list.push_back(c);
         }
@@ -293,6 +295,7 @@ static void remapper_view(App* app, UiView* view)
     RemapperWidgetState* state = &view->remapper;
     *state = RemapperWidgetState{};
     state->strings = &app->strings;
+    state->touch = app->phone_ui;
     const Remapper* remapper = &app->input_state.remapper;
     const RemapWizard* wizard = &remapper->wizard;
     const InputSystem* input = &app->input;
@@ -513,6 +516,8 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->menu_in_game = main_menu && running && nothing_open;
     state->menu_shown = nothing_open && (state->menu_in_game || (state->home_shown && app->input_state.mobile_home.menu_open));
     state->panel_back = state->menu_in_game && ui_is_open(&app->ui, UiLayer::quick_menu);   // ◀: the QUICK MENU under it
+    state->panel_was_up = app->modes.panel_last != PanelLevel::none;   // another level of the one panel: no slide
+    app_panel_strip(app, &state->strip);   // SETTINGS' list: the QUICK MENU's tabs up the strip
     state->games = app->menus.recent_rows.data();
     state->game_count = static_cast<int32_t>(app->menus.recent_rows.size());
     state->load_game_id = static_cast<int32_t>(MenuAction::load_game);
@@ -778,6 +783,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     {
         phone_view(app, main_menu, &view->mobile_home);
     }
+    app->modes.panel_last = app_panel_level(app);   // what the one panel shows this frame (none: it isn't up)
     ports_widget_state(&view->ports_tabs, &app->strings, view->menu_shown, false, false, SDL_GetTicks());
     view->ports_tabs.front = app->phone_ui && main_menu;   // HOME and the pages are windows over the whole screen
     button_guide_fill(app, &view->guide);
@@ -952,8 +958,12 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     // Not over the QUICK MENU on a phone, which takes most of the screen
     // (Andrés, 2026-12-20).
     // The one panel at any level (panel_levels.h), as much as the QUICK MENU.
+    // Nor over INPUT REMAPPING, nor over any window or page on a phone
+    // (Andrés, 2026-12-21): they cover the game.
     bool under_panel = app_panel_level(app) != PanelLevel::none;
-    view->fps_shown = !PICCOLO_BROWSER && !under_panel &&
+    bool covered = under_panel || remapper_open_now(&app->input_state.remapper) ||
+                   (app->phone_ui && ui_top(&app->ui) != UiLayer::none);
+    view->fps_shown = !PICCOLO_BROWSER && !covered &&
                       (preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF)));
     if (view->fps_shown)
     {
@@ -1067,6 +1077,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             app_close(app, UiLayer::main_menu);   // ◀: the QUICK MENU under it
         }
         app_panel_switch(app, phone->foot);
+        if (phone->level_tab >= 0)
+        {
+            app_panel_quick_page(app, phone->level_tab);   // a QUICK MENU tab up SETTINGS' strip
+        }
         apply_menu_pick(app, phone->picked);
         if (phone->chosen >= 0)
         {

@@ -28,7 +28,11 @@
 //   EDIT     EDIT MAPPING: the controller (top) and the core's pad under it
 //            at the left where there's room, tabs MAPPING / TURBO / COMBOS /
 //            MACROS (PAGE LEFT / RIGHT) with CONTROLS' rows: standard
-//            navigation, real buttons.
+//            navigation, real buttons. Narrow (a phone upright, Andrés
+//            2026-12-21): the four sections one under the other, each card
+//            its name and inputs then its buttons on a second line, the help
+//            in its own space at the panel's bottom; on a phone a first tap
+//            picks a card, the second acts.
 //   COMBO, MACRO  the creators: CONTROLS' combo and macro editors as a page.
 //
 // Split like every widget: the app fills the state (names need SDL, the
@@ -61,6 +65,7 @@ struct RemapperWidgetState
 {
     const Localization* strings = nullptr;
     RemapperDriver      driver = RemapperDriver::pointer;
+    bool                touch = false;   // the phone UI: a first tap picks a card, the second acts (EDIT MAPPING)
     char                controller[REMAPPER_NAME_MAX] = {};   // the controller in the hands
     bool                other_controllers = false;            // CONTROLLER can change (another one is connected)
     char                picture_name[REMAPPER_NAME_MAX] = {}; // the pad table's name for the drawing (layouts/pad_pictures.cfg; "" none)
@@ -116,6 +121,12 @@ struct RemapperWidgetParts
     const BindCapture*   capture = nullptr;
     const MacroRecorder* recorder = nullptr;
 };
+
+// MENU > DEBUG's sample of EDIT MAPPING on a phone upright, on fake rows (no
+// core, no controller): the four sections one under the other (*tab the
+// one lit; a tap or L / R changes it), cards on two lines with their two
+// taps, the help in its own space. True: BACK was tapped.
+bool remapper_widget_draw_sample(const Localization* strings, uint32_t* tab, RetroUiFont* pixel_font, int32_t scale);
 
 void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, const RemapperWidgetState* state,
                           RetroUiFont* pixel_font, int32_t scale, RemapperWidgetAction* action);

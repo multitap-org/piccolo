@@ -1359,8 +1359,10 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
     char id[64] = {};
     std::snprintf(id, sizeof(id), "input_%s", PAGES[window->tab].id);
     frame.id = pages ? id : "input";
-    // On a page it is SETTINGS' level, whatever its page (the PAGE combo names it).
-    frame.title = pages ? piccolo_text(strings, Str::settings_title) : piccolo_text(strings, Str::input_title);
+    // On a console's page it is SETTINGS' level, whatever its page (the PAGE
+    // combo names it); a phone's is INPUT, opened from SETTINGS' list (settings_rail.h).
+    bool phone = pages && state->strip.foot;
+    frame.title = pages && !phone ? piccolo_text(strings, Str::settings_title) : piccolo_text(strings, Str::input_title);
     frame.width = width;
     frame.height = height;
     frame.centered_on_open = true;
@@ -1379,7 +1381,26 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         }
         action->close_all = retro_ui_window_closed_all();
         float label_width = 110.0f * block;
-        if (pages)
+        if (phone)
+        {
+            // A phone: the strip, a PAGE combo of INPUT's pages, the page; L / R walk them.
+            action->level_tab = settings_rail_begin(&state->strip, &action->foot);
+            const char* names[INPUT_WINDOW_PAGES] = {};
+            for (int tab = 0; tab < INPUT_WINDOW_PAGES; tab++)
+            {
+                names[tab] = piccolo_text(strings, PAGES[tab].label);
+            }
+            int32_t picked = settings_rail_sub_page_row(strings, names, INPUT_WINDOW_PAGES, window->tab);
+            draw_tab(window, capture, state, label_width, action);
+            settings_rail_end();
+            int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, INPUT_WINDOW_PAGES);
+            picked = capture->active ? -1 : (target >= 0 ? target : picked);
+            if (picked >= 0)
+            {
+                window->open_tab = picked;   // drawn from the next frame, as a window that opens
+            }
+        }
+        else if (pages)
         {
             SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
             int32_t listed_count = static_cast<int32_t>(settings_rail_pages(listed));

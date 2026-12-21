@@ -63,6 +63,7 @@ static void add_interface(LayoutPlace* place, const SettingsLayoutSystem* system
 {
     begin_page(place, "interface", Str::tab_interface, SETTING_NO_TEXT);
     add_row(place, PICCOLO_INTERFACE_SIZE);
+    add_row(place, PICCOLO_HUD_SIZE);
     add_row(place, PICCOLO_HELP_TEXT_SIZE);
     add_row(place, PICCOLO_UI_MENU_BOXES);
     add_row(place, PICCOLO_UI_SHADOWS);

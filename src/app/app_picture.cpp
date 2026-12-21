@@ -430,7 +430,7 @@ static void statistics_drag_update(App* app)
     drag->held = holder != nullptr;
     if (holder != nullptr)
     {
-        float tap = STATISTICS_DRAG_FROM * static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);
+        float tap = STATISTICS_DRAG_FROM * static_cast<float>(app->hud_scale > 0 ? app->hud_scale : 1);
         drag->moving = drag->moving || std::fabs(holder->x - drag->start_x) > tap || std::fabs(holder->y - drag->start_y) > tap;
         if (drag->moving)
         {
@@ -756,7 +756,7 @@ void hud_fill(App* app, UiView* view)
     app_views_add_hud(app, &app->picture.hud, now_ms);
     message_widget_add_hud(&app->game.messages, &app->picture.hud, now_ms);
 
-    float block = static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);
+    float block = static_cast<float>(app->hud_scale > 0 ? app->hud_scale : 1);   // HUD SIZE's
     HudArea area = {};
     area.right = view->screen_width / block;
     area.top = 0.0f;
@@ -766,7 +766,8 @@ void hud_fill(App* app, UiView* view)
     view->hud_front = false;
     if (quick_menu_drawn_here(app) && !app->modes.quick_menu.window)   // (the desktop's window leaves the edge free)
     {
-        float room = app->modes.quick_menu.panel_left;
+        // (Its left in the UI's retro pixels, the cards' in the HUD's.)
+        float room = app->modes.quick_menu.panel_left * static_cast<float>(app->ui_scale) / block;
         bool beside = room >= HUD_VIEW_CARD_WIDTH + 2.0f * HUD_VIEW_MARGIN;
         area.right = beside ? room : area.right;
         view->hud_front = !beside;
@@ -793,6 +794,7 @@ void hud_fill(App* app, UiView* view)
     view->hud_area = area;
     app->picture.hud_area = area;
     view->hud_now_ms = now_ms;
+    view->hud_scale = app->hud_scale > 0 ? app->hud_scale : 1;
 }
 
 // The menu snow: in season (December 24 to 28, local date) or forced

@@ -11,6 +11,7 @@
 #include "net_trust.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "remapper_widget.h"
 #include "settings_rail.h"
 #include "ui_toolkit.h"   // the screen's size, for SETTINGS' page
 
@@ -1012,7 +1013,11 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     }
     else if (is_phone(which))
     {
-        mobile_home_show_level(&previews->phone, which == DebugPreview::phone_tools);   // the one panel's level
+        // The one panel's level.
+        PanelLevel level = which == DebugPreview::phone_tools      ? PanelLevel::tools
+                           : which == DebugPreview::phone_settings ? PanelLevel::settings
+                                                                   : PanelLevel::main_menu;
+        mobile_home_show_level(&previews->phone, level);
     }
     else if (is_overlay(which))
     {
@@ -1292,7 +1297,8 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         MobileHomeState* phone = &view->phone;
         phone->strings = strings;
-        bool over_game = previews->shown == DebugPreview::phone_menu || previews->shown == DebugPreview::phone_tools;
+        bool over_game = previews->shown == DebugPreview::phone_menu || previews->shown == DebugPreview::phone_tools ||
+                         previews->shown == DebugPreview::phone_settings;
         bool games = previews->shown == DebugPreview::phone_home || previews->shown == DebugPreview::phone_panel_home;
         phone->home_shown = !over_game;
         phone->menu_in_game = over_game;
@@ -1428,10 +1434,11 @@ static bool is_settings_level(DebugPreview which)
     return which == DebugPreview::settings_level || which == DebugPreview::settings_choice;
 }
 
-// SETTINGS' level as a phone shows it (Andrés, 2026-12-20, one panel version
-// 2), on its own fake rows: the strip with the QUICK MENU's tabs and the gear
-// lit, PAGE, then cards with and without the C F G squares. `choice`: THEME's
-// page opens as the preview starts.
+// A page of SETTINGS as a phone shows it (Andrés, 2026-12-21, one panel
+// version 3), on its own fake rows: VIDEO, opened from SETTINGS' list, the
+// strip with the QUICK MENU's tabs, its PAGE combo (PICTURE / DISPLAY, the
+// page's own pages), then cards with and without the C F G squares.
+// `choice`: THEME's page opens as the preview starts.
 static void draw_settings_level(DebugPreviews* previews, const DebugPreviewView* view, RetroUiFont* pixel_font,
                                 int32_t scale, DebugPreviewActions* actions)
 {
@@ -1445,7 +1452,7 @@ static void draw_settings_level(DebugPreviews* previews, const DebugPreviewView*
     ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiWindow frame = {};
     frame.id = "debug_settings_level";
-    frame.title = piccolo_text(strings, Str::settings_title);
+    frame.title = piccolo_text(strings, Str::menu_video);
     frame.page_width = settings_rail_page_width(screen_width, screen_height, block, true);
     frame.page_backdrop = true;
     bool closed = false;
@@ -1456,7 +1463,11 @@ static void draw_settings_level(DebugPreviews* previews, const DebugPreviewView*
         quick_menu_strip_tabs(&strip);
         PanelLevel foot = PanelLevel::none;
         settings_rail_begin(&strip, &foot);
-        int32_t picked = settings_rail_page_row(strings, previews->settings_page);
+        const char* names[2] = {piccolo_text(strings, Str::tab_picture), piccolo_text(strings, Str::tab_display)};
+        int32_t current = previews->settings_page == 1 ? 1 : 0;
+        int32_t picked = settings_rail_sub_page_row(strings, names, 2, current);
+        int target = retro_ui_tab_switch(current, 2);
+        picked = target >= 0 ? target : picked;
         if (picked >= 0)
         {
             previews->settings_page = picked;
@@ -1562,6 +1573,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     else if (is_settings_level(view->shown))
     {
         draw_settings_level(previews, view, pixel_font, scale, actions);
+    }
+    else if (view->shown == DebugPreview::remapper_portrait)
+    {
+        actions->remap_closed = remapper_widget_draw_sample(view->strings, &previews->remap_tab, pixel_font, scale);
     }
     else if (view->shown == DebugPreview::safe_start)
     {
@@ -1716,6 +1731,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (is_guest(previews->shown) && !previews->guest.open);
     closed = closed || (previews->shown == DebugPreview::about && actions->about.closed);
     closed = closed || (is_settings_level(previews->shown) && actions->settings_closed);
+    closed = closed || (previews->shown == DebugPreview::remapper_portrait && actions->remap_closed);
     closed = closed || (is_quick(previews->shown) && actions->quick.closed);
     // CORE MANAGER closes itself (its X); its buttons and switches are ignored.
     closed = closed || (previews->shown == DebugPreview::cores_unusable && !previews->cores.open);
@@ -1756,10 +1772,11 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     {
         previews->shown = DebugPreview::phone_panel_home;
     }
-    // The panel's foot: MAIN MENU and TOOLS switch in the preview (SETTINGS ends it).
-    if (is_phone(previews->shown) && (actions->phone.foot == PanelLevel::main_menu || actions->phone.foot == PanelLevel::tools))
+    // The panel's foot: MAIN MENU, TOOLS and SETTINGS switch in the preview.
+    if (is_phone(previews->shown) && (actions->phone.foot == PanelLevel::main_menu || actions->phone.foot == PanelLevel::tools ||
+                                      actions->phone.foot == PanelLevel::settings))
     {
-        mobile_home_show_level(&previews->phone, actions->phone.foot == PanelLevel::tools);
+        mobile_home_show_level(&previews->phone, actions->phone.foot);
     }
     closed = closed || (previews->shown == DebugPreview::menu_button && actions->menu_button);
     closed = closed || (is_overlay(previews->shown) && (actions->overlay.close || actions->overlay_tapped));
@@ -1786,7 +1803,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (is_phone_dvr(previews->shown) && actions->dvr.held != DvrViewAction::none);
     closed = closed || (is_phone(previews->shown) &&
                         (actions->phone.close_menu || actions->phone.picked != RETRO_UI_MENU_NONE || actions->phone.rotate ||
-                         actions->phone.panel_back || actions->phone.foot == PanelLevel::settings ||
+                         actions->phone.panel_back ||
                          actions->phone.continue_pressed != ContinueViewButton::none));
     if (closed)
     {

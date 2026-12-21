@@ -76,7 +76,7 @@ void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, b
 {
     if (enabled && !touch->plugged)
     {
-        touch->device = touch_device_plug_retropad(input, "touch", "TOUCH PAD");
+        touch->device = touch_device_plug_retropad(input, TOUCH_DEVICE_KEY, "TOUCH PAD");
         touch->plugged = true;
         SDL_Log("Touch pad: plugged in");
     }

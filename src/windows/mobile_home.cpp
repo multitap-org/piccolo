@@ -8,10 +8,10 @@
 
 #include "imgui.h"   // the focus, shown
 
-#include "menus.h"          // MenuAction: what MAIN MENU leaves to the foot
+#include "menus.h"          // MenuAction: what MAIN MENU keeps
+#include "panel_strip.h"
 #include "piccolo_text.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_MENU, _ROTATE
-#include "retro_ui_controls.h"  // RETRO_UI_STRIP_TAB_GAP: the strip as the QUICK MENU's
 #include "touch_header.h"
 #include "touch_list.h"
 #include "side_panel.h"
@@ -370,33 +370,6 @@ static MenuAction item_action(const RetroUiMenuItem* item)
     return static_cast<MenuAction>(item->id);
 }
 
-// An item MAIN MENU leaves to the strip's foot: SETTINGS' pages (SETTINGS),
-// the tools and the game's widgets (TOOLS, the QUICK MENU).
-static bool on_the_foot(MenuAction action)
-{
-    switch (action)
-    {
-        case MenuAction::general:
-        case MenuAction::interface:
-        case MenuAction::picture:
-        case MenuAction::display:
-        case MenuAction::latency:
-        case MenuAction::sound:
-        case MenuAction::network:
-        case MenuAction::input:
-        case MenuAction::input_interface:
-        case MenuAction::input_hotkeys:
-        case MenuAction::input_devices:
-        case MenuAction::input_overlay:
-        case MenuAction::port_manager:
-        case MenuAction::screen_manager:
-        case MenuAction::game_dvr:
-            return true;
-        default:
-            return panel_tool_listed(action);
-    }
-}
-
 // One row of the list: a heading (a line of the bar, a menu's name) or an item.
 struct PanelRow
 {
@@ -406,9 +379,9 @@ struct PanelRow
 
 constexpr uint32_t PANEL_ROWS_MAX = MOBILE_PANEL_ROWS;
 
-// The rows a menu adds: its items MAIN MENU keeps, a line between two of them
-// as a heading (the bar's line has the group's name); QUIT is kept apart, for
-// the end.
+// The rows a menu adds: its items MAIN MENU keeps (panel_main_menu_listed),
+// a line between two of them as a heading (the bar's line has the group's
+// name); QUIT is kept apart, for the end.
 static void add_menu_rows(const RetroUiMenu* menu, const char* heading, PanelRow* rows, uint32_t* count,
                           const RetroUiMenuItem** quit)
 {
@@ -427,7 +400,7 @@ static void add_menu_rows(const RetroUiMenu* menu, const char* heading, PanelRow
             *quit = item;
             continue;
         }
-        if (on_the_foot(action) || *count + 2 > PANEL_ROWS_MAX)
+        if (!panel_main_menu_listed(action) || *count + 2 > PANEL_ROWS_MAX)
         {
             continue;
         }
@@ -443,8 +416,8 @@ static void add_menu_rows(const RetroUiMenu* menu, const char* heading, PanelRow
 }
 
 // MAIN MENU's rows: the bar's menus after RECENT (HOME has the games), what
-// the foot has left out, QUIT at the end. MISC is headed PICCOLO there, as it
-// takes QUIT too (the mockup).
+// the phone keeps of them, QUIT at the end. MISC is headed PICCOLO there, as
+// it takes QUIT too (the mockup).
 static uint32_t main_menu_rows(const MobileHomeState* state, PanelRow* rows)
 {
     uint32_t count = 0;
@@ -488,58 +461,68 @@ static uint32_t tools_rows(const MobileHomeState* state, PanelRow* rows)
     return count;
 }
 
+// SETTINGS' rows: its pages (panel_settings_rows), as menu items of the
+// bar's ids, so a pick opens the page as the bar's item does.
+static uint32_t settings_rows(const MobileHomeState* state, RetroUiMenuItem* items, PanelRow* rows)
+{
+    PanelSettingsRow pages[PANEL_SETTINGS_ROWS];
+    uint32_t count = panel_settings_rows(pages);
+    for (uint32_t i = 0; i < count; i++)
+    {
+        items[i].label = piccolo_text(state->strings, pages[i].name);
+        items[i].id = static_cast<int32_t>(pages[i].action);
+        items[i].enabled = true;
+        rows[i] = PanelRow{&items[i], ""};
+    }
+    return count;
+}
+
 constexpr float PANEL_STRIP = 28.0f;   // the strip's width and a tab's height (the QUICK MENU's on touch)
 constexpr float PANEL_TAB = 24.0f;
 constexpr float PANEL_HEADING = 12.0f;   // a heading's line
 
-// The strip: TOOLS' tools as tabs (MAIN MENU has none), then the foot.
-static void draw_strip(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, SidePanelFrame* frame,
-                       const PanelRow* rows, uint32_t count, float top, MobileHomeAction* action)
+// The strip: SETTINGS has the tabs of the level under it (MAIN MENU and
+// TOOLS none: Andrés, 2026-12-21), then the foot.
+static void draw_strip(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, SidePanelFrame* frame, float top,
+                       MobileHomeAction* action)
 {
     frame->strip_foot = side_panel_strip_foot_height(PANEL_TAB, static_cast<int32_t>(PANEL_FOOT_TABS));
     float y = side_panel_strip_begin(ui, &home->panel, frame, top, PANEL_STRIP) + SIDE_PANEL_GAP;
-    for (uint32_t i = 0; home->tools && i < count; i++)
+    if (home->level == PanelLevel::settings)
     {
-        char id[32];
-        std::snprintf(id, sizeof(id), "##tool_tab%u", i);
-        SidePanelItem tab;
-        tab.name = home->labels[i];
-        tab.enabled = rows[i].item->enabled;
-        if (side_panel_glyph_tab(ui, &home->panel, frame, id, frame->x + 1.0f, y, PANEL_STRIP - 1.0f, PANEL_TAB,
-                                 panel_tool_glyph(item_action(rows[i].item)), &tab))
-        {
-            action->picked = rows[i].item->id;
-        }
-        y += PANEL_TAB + RETRO_UI_STRIP_TAB_GAP;
+        y = panel_strip_draw_tabs(ui, &home->panel, frame, &state->strip, y, PANEL_STRIP, PANEL_TAB, &action->level_tab);
     }
     side_panel_strip_end(ui, &home->panel, frame, PANEL_STRIP, y);
-    PanelLevel open = home->tools ? PanelLevel::tools : PanelLevel::main_menu;
-    float foot_y = side_panel_strip_foot_begin(ui, frame, PANEL_STRIP);
-    for (uint32_t i = 0; i < PANEL_FOOT_TABS; i++)
+    action->foot = panel_strip_draw_foot(ui, &home->panel, frame, state->strings, home->level, PANEL_STRIP, PANEL_TAB);
+}
+
+static Str level_title(PanelLevel level)
+{
+    switch (level)
     {
-        PanelFootTab foot = panel_foot_tab(i);
-        char id[16];
-        std::snprintf(id, sizeof(id), "##foot%u", i);
-        SidePanelItem tab;
-        tab.name = piccolo_text(state->strings, foot.name);
-        tab.help = piccolo_text(state->strings, foot.help);
-        tab.open_tab = foot.level == open;
-        if (side_panel_glyph_tab(ui, &home->panel, frame, id, frame->x + 1.0f, foot_y, PANEL_STRIP - 1.0f, PANEL_TAB,
-                                 foot.glyph, &tab) &&
-            foot.level != open)
-        {
-            action->foot = foot.level;
-        }
-        foot_y += PANEL_TAB + RETRO_UI_STRIP_TAB_GAP;
+        case PanelLevel::tools:
+            return Str::menu_tools;
+        case PanelLevel::settings:
+            return Str::settings_title;
+        default:
+            return Str::panel_main_menu;
     }
-    side_panel_strip_foot_end(frame);
 }
 
 static void draw_panel(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, uint64_t now_ms,
                        MobileHomeAction* action)
 {
     PanelRow rows[PANEL_ROWS_MAX];
-    uint32_t count = state->menu_count > 0 ? (home->tools ? tools_rows(state, rows) : main_menu_rows(state, rows)) : 0;
+    RetroUiMenuItem settings_items[PANEL_SETTINGS_ROWS];
+    uint32_t count = 0;
+    if (home->level == PanelLevel::settings)
+    {
+        count = settings_rows(state, settings_items, rows);
+    }
+    else if (state->menu_count > 0)
+    {
+        count = home->level == PanelLevel::tools ? tools_rows(state, rows) : main_menu_rows(state, rows);
+    }
     // The labels without the desktop's "...", kept while the frame is drawn
     // (the help bar names the focused one at its end).
     for (uint32_t i = 0; i < count && i < MOBILE_PANEL_ROWS; i++)
@@ -563,7 +546,7 @@ static void draw_panel(MobileHome* home, const TouchUi* ui, const MobileHomeStat
     {
         action->close_menu = true;
     }
-    const char* title = piccolo_text(state->strings, home->tools ? Str::menu_tools : Str::panel_main_menu);
+    const char* title = piccolo_text(state->strings, level_title(home->level));
     TouchSidebarTap header = side_panel_header(ui, &frame, title, state->panel_back);
     if (header == TouchSidebarTap::back)
     {
@@ -575,7 +558,7 @@ static void draw_panel(MobileHome* home, const TouchUi* ui, const MobileHomeStat
     }
 
     float top = side_panel_top(ui);
-    draw_strip(home, ui, state, &frame, rows, count, top, action);
+    draw_strip(home, ui, state, &frame, top, action);
     float y = side_panel_list_begin(ui, &home->panel, &frame, top) + SIDE_PANEL_GAP;
     float x = frame.x + PANEL_STRIP + MARGIN;
     float width = frame.width - PANEL_STRIP - 2.0f * MARGIN;
@@ -595,6 +578,7 @@ static void draw_panel(MobileHome* home, const TouchUi* ui, const MobileHomeStat
         SidePanelItem entry;
         entry.label = home->labels[i];
         entry.enabled = rows[i].item->enabled;
+        entry.opens = home->level == PanelLevel::settings;   // ▶: a page at the panel's place
         entry.focus_now = first && entry.enabled;
         first = first && !entry.enabled;
         if (side_panel_item(ui, &home->panel, &frame, id, x, y, width, MENU_ROW, &entry))
@@ -622,11 +606,19 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
     home->home_was_shown = state->home_shown;
     home->focus_moving = home->focus_first;   // this frame a row of the list may still have it
     // The panel slides in whenever it starts showing: from ☰, over a
-    // paused game, or MENU > DEBUG's preview.
+    // paused game, or MENU > DEBUG's preview. In place of another level of
+    // the one panel (the QUICK MENU, a SETTINGS page) it is already in.
     uint64_t now_ms = SDL_GetTicks();
     if (state->menu_shown && !home->sidebar_was_shown)
     {
-        side_panel_open(&home->panel, now_ms);
+        if (state->panel_was_up)
+        {
+            side_panel_open_in_place(&home->panel, now_ms);
+        }
+        else
+        {
+            side_panel_open(&home->panel, now_ms);
+        }
     }
     home->sidebar_was_shown = state->menu_shown;
     if (!state->home_shown && !state->menu_shown)
@@ -673,16 +665,20 @@ void mobile_home_apply(MobileHome* home, const MobileHomeAction* action)
     }
 }
 
-void mobile_home_show_level(MobileHome* home, bool tools)
+void mobile_home_show_level(MobileHome* home, PanelLevel level)
 {
-    if (home->tools != tools)
+    if (level != PanelLevel::main_menu && level != PanelLevel::settings && level != PanelLevel::tools)
+    {
+        return;
+    }
+    if (home->level != level)
     {
         side_panel_page(&home->panel);   // from its first row
     }
-    home->tools = tools;
+    home->level = level;
 }
 
 void mobile_home_first_page(MobileHome* home)
 {
-    home->tools = false;
+    home->level = PanelLevel::main_menu;
 }

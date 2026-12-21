@@ -1,8 +1,9 @@
 // The main menu by keys (as a gamepad's are), with ImGui and no window or GPU:
-// on the phone's one panel (mobile_home: MAIN MENU and TOOLS) the focus starts
-// on the first usable row and the foot's tabs switch the level; on the
-// desktop's menu bar (retro_ui_menu_bar) entering a submenu puts the focus
-// on its first entry.
+// on the phone's one panel (mobile_home: MAIN MENU, TOOLS, SETTINGS) the
+// focus starts on the first usable row, MAIN MENU keeps LOAD GAME, CLOSE
+// GAME, QUIT and PICCOLO's rows only, and the foot's tabs switch the level;
+// on the desktop's menu bar (retro_ui_menu_bar) entering a submenu puts the
+// focus on its first entry. The levels' lists (panel_levels.h) too.
 
 #include <cstdint>
 #include <cstdio>
@@ -10,6 +11,7 @@
 #include "imgui.h"
 #include "menus.h"
 #include "mobile_home.h"
+#include "panel_levels.h"
 #include "retro_ui.h"
 
 static int g_failures = 0;
@@ -30,11 +32,21 @@ static void no_callback(const ImDrawList* list, const ImDrawCmd* command)
 }
 
 static const RetroUiMenuItem RECENT[] = {{"A GAME", 100, true}};
-static const RetroUiMenuItem MANY[] = {{"ONE", 1, true}, {"TWO", 2, true}, {"THREE", 3, true}, {"FOUR", 4, true},
-                                       {"CORES", static_cast<int32_t>(MenuAction::cores), true}};
-static const RetroUiMenuItem FEW[] = {{"GREYED", 5, false}, {"DEBUG", 6, true}, {"DEEPER", 0, true, 3}};
-static const RetroUiMenuItem INNER[] = {{"FIRST", 7, true}, {"INMOST", 0, true, 4}};
-static const RetroUiMenuItem INMOST[] = {{"LAST", 8, true}};
+static int32_t id_of(MenuAction action)
+{
+    return static_cast<int32_t>(action);
+}
+
+static const RetroUiMenuItem MANY[] = {{"LOAD GAME", id_of(MenuAction::load_game), true},
+                                       {"RESET", id_of(MenuAction::reset), true},
+                                       {"CLOSE GAME", id_of(MenuAction::close_game), true},
+                                       {"QUIT", id_of(MenuAction::quit), true},
+                                       {"CORES", id_of(MenuAction::cores), true}};
+static const RetroUiMenuItem FEW[] = {{"ABOUT", id_of(MenuAction::about), false},
+                                      {"DEBUG", id_of(MenuAction::debug_window), true},
+                                      {"DEEPER", 0, true, 3}};
+static const RetroUiMenuItem INNER[] = {{"FIRST", 1007, true}, {"INMOST", 0, true, 4}};
+static const RetroUiMenuItem INMOST[] = {{"LAST", 1008, true}};
 
 struct Page
 {
@@ -115,29 +127,46 @@ int main()
     page.menus[4].items = INMOST;
     page.menus[4].item_count = 1;
 
-    // The phone's MAIN MENU: the menus' items in one list, the focus on the first.
+    // The levels' lists: MAIN MENU's and TOOLS' rows on a phone, SETTINGS' pages.
+    check(panel_main_menu_listed(MenuAction::load_game) && panel_main_menu_listed(MenuAction::close_game) &&
+              panel_main_menu_listed(MenuAction::quit) && panel_main_menu_listed(MenuAction::about) &&
+              panel_main_menu_listed(MenuAction::debug_window),
+          "levels: MAIN MENU keeps LOAD GAME, CLOSE GAME, QUIT and PICCOLO's rows");
+    check(!panel_main_menu_listed(MenuAction::reset) && !panel_main_menu_listed(MenuAction::core_config) &&
+              !panel_main_menu_listed(MenuAction::general),
+          "levels: MAIN MENU drops the game's actions, CORE SETTINGS and the settings (the QUICK MENU and SETTINGS have them)");
+    check(panel_tool_listed(MenuAction::cores) && !panel_tool_listed(MenuAction::pair),
+          "levels: TOOLS lists CORES, not PAIR (the QUICK MENU's)");
+    PanelSettingsRow settings_rows[PANEL_SETTINGS_ROWS];
+    uint32_t settings_count = panel_settings_rows(settings_rows);
+    check(settings_count == PANEL_SETTINGS_ROWS && settings_rows[0].action == MenuAction::general &&
+              settings_rows[2].action == MenuAction::picture && settings_rows[settings_count - 1].action == MenuAction::input,
+          "levels: SETTINGS lists its pages, GENERAL first, VIDEO third, INPUT last");
+
+    // The phone's MAIN MENU: the menus' items it keeps in one list, the focus on the first.
     page.home.menu_open = true;
     for (int i = 0; i < 6; i++)
     {
         frame(&page);
     }
     press(&page, ImGuiKey_Space);
-    check(page.picked == 1, "phone: MAIN MENU opens with the focus on its first row");
+    check(page.picked == id_of(MenuAction::load_game), "phone: MAIN MENU opens with the focus on its first row");
     check(page.home.menu_open, "phone: a pick leaves the panel open under what it opens");
     page.picked = RETRO_UI_MENU_NONE;
     press(&page, ImGuiKey_DownArrow);
     press(&page, ImGuiKey_Space);
-    check(page.picked == 2, "phone: down, the next row");
+    check(page.picked == id_of(MenuAction::close_game), "phone: down, the next row kept (RESET is the QUICK MENU's)");
     page.picked = RETRO_UI_MENU_NONE;
-    for (int i = 0; i < 3; i++)
-    {
-        press(&page, ImGuiKey_DownArrow);   // THREE, FOUR, then FEW's first: greyed
-    }
+    press(&page, ImGuiKey_DownArrow);   // FEW's first: greyed (CORES is TOOLS')
     press(&page, ImGuiKey_Space);
-    check(page.picked == RETRO_UI_MENU_NONE, "phone: a greyed row takes the focus and does nothing (CORES is TOOLS')");
+    check(page.picked == RETRO_UI_MENU_NONE, "phone: a greyed row takes the focus and does nothing");
     press(&page, ImGuiKey_DownArrow);
     press(&page, ImGuiKey_Space);
-    check(page.picked == 6, "phone: the next menu's rows follow after its heading");
+    check(page.picked == id_of(MenuAction::debug_window), "phone: the next menu's rows follow after its heading");
+    page.picked = RETRO_UI_MENU_NONE;
+    press(&page, ImGuiKey_DownArrow);
+    press(&page, ImGuiKey_Space);
+    check(page.picked == id_of(MenuAction::quit), "phone: QUIT ends the list");
 
     // The foot: LEFT to the strip (MAIN MENU's tab, lit), down to SETTINGS.
     page.picked = RETRO_UI_MENU_NONE;
@@ -147,13 +176,24 @@ int main()
     check(page.foot == PanelLevel::settings, "phone: the foot's SETTINGS tab");
 
     // TOOLS: the tools alone, the focus on the first.
-    mobile_home_show_level(&page.home, true);
+    page.picked = RETRO_UI_MENU_NONE;
+    mobile_home_show_level(&page.home, PanelLevel::tools);
     for (int i = 0; i < 6; i++)
     {
         frame(&page);
     }
     press(&page, ImGuiKey_Space);
     check(page.picked == static_cast<int32_t>(MenuAction::cores), "phone: TOOLS lists the tools, the first has the focus");
+
+    // SETTINGS: its pages, the focus on the first (GENERAL).
+    page.picked = RETRO_UI_MENU_NONE;
+    mobile_home_show_level(&page.home, PanelLevel::settings);
+    for (int i = 0; i < 6; i++)
+    {
+        frame(&page);
+    }
+    press(&page, ImGuiKey_Space);
+    check(page.picked == id_of(MenuAction::general), "phone: SETTINGS lists its pages, GENERAL has the focus");
     page.home = MobileHome{};
 
     // The desktop's bar: down in one menu, then the menu beside it.
@@ -171,7 +211,7 @@ int main()
     press(&page, ImGuiKey_RightArrow);   // to its title
     press(&page, ImGuiKey_Space);        // open
     press(&page, ImGuiKey_Space);
-    check(page.picked == 6, "desktop: the menu beside opens on its first usable entry");
+    check(page.picked == id_of(MenuAction::debug_window), "desktop: the menu beside opens on its first usable entry");
 
     // A menu inside a menu on the bar.
     page.picked = RETRO_UI_MENU_NONE;
@@ -186,7 +226,7 @@ int main()
     press(&page, ImGuiKey_DownArrow);
     press(&page, ImGuiKey_RightArrow);   // into INMOST
     press(&page, ImGuiKey_Space);
-    check(page.picked == 8, "desktop: a menu inside a menu inside a menu");
+    check(page.picked == 1008, "desktop: a menu inside a menu inside a menu");
 
     ImGui::DestroyContext();
     if (g_failures == 0)

@@ -222,6 +222,11 @@ constexpr const char* PICCOLO_INTERFACE_SIZE = "interface_size";
 // text size smaller, as before; the default) or NORMAL (the text's size).
 // Global only. (Not a ui_* key: those are a theme's.)
 constexpr const char* PICCOLO_HELP_TEXT_SIZE = "help_text_size";
+// INTERFACE > HUD SIZE (Andrés, 2026-12-21): the HUD's cards (the frame
+// rate and statistics, the messages, the state icons) at UI SIZE's scale
+// (AS UI SIZE, the default) or whole steps smaller or bigger than it (-2 ..
+// +2, never below 1). Global only, as UI SIZE.
+constexpr const char* PICCOLO_HUD_SIZE = "hud_size";
 constexpr const char* PICCOLO_UI_MENU_BOXES = "ui_menu_boxes";
 constexpr const char* PICCOLO_UI_SHADOWS = "ui_shadows";
 // The HD look (Andrés, 2026-12-05; DOLPHIN WHITE / BLACK): our pixel font
@@ -420,6 +425,10 @@ uint32_t piccolo_settings_language(const Settings* settings);
 
 // UI SIZE as steps from AUTO: -5 .. -1, 0 (AUTO), +1 or +2.
 int32_t piccolo_settings_ui_size_offset(const Settings* settings);
+// HUD SIZE's steps from UI SIZE's scale (-2 .. +2; 0: AS UI SIZE).
+int32_t piccolo_settings_hud_size_offset(const Settings* settings);
+// The HUD's scale for a UI scale `ui_scale` (never below 1).
+int32_t piccolo_settings_hud_scale(const Settings* settings, int32_t ui_scale);
 // Sets UI SIZE to `offset` steps from AUTO, kept to -5 .. +2 (global).
 // False when it was already there.
 bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset);

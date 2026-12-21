@@ -5199,8 +5199,8 @@ msgid "REMAP"
 msgstr "REMAPEAR"
 
 msgctxt "remapper_heading"
-msgid "INPUT REMAPPING - %s"
-msgstr "REMAPEO DE CONTROLES - %s"
+msgid "INPUT REMAPPING"
+msgstr "REMAPEO DE CONTROLES"
 
 msgctxt "remapper_heading_creator"
 msgid "%s - %s"
@@ -6561,6 +6561,34 @@ msgctxt "value_ui_size_auto"
 msgid "AUTO"
 msgstr "AUTO"
 
+msgctxt "setting_hud_size"
+msgid "HUD SIZE"
+msgstr "TAMAÑO DEL HUD"
+
+msgctxt "setting_hud_size_help"
+msgid "How big the HUD's cards are (the frame rate and statistics, the messages, the icons): as UI SIZE, or a whole step or two smaller or bigger than it."
+msgstr "Qué tan grandes se ven las tarjetas del HUD (los cuadros por segundo y las estadísticas, los mensajes, los íconos): como el TAMAÑO DE LA INTERFAZ, o uno o dos pasos enteros más chicas o más grandes."
+
+msgctxt "value_hud_size_smaller_2"
+msgid "TWO STEPS SMALLER"
+msgstr "DOS PASOS MÁS CHICO"
+
+msgctxt "value_hud_size_smaller_1"
+msgid "ONE STEP SMALLER"
+msgstr "UN PASO MÁS CHICO"
+
+msgctxt "value_hud_size_auto"
+msgid "AS UI SIZE"
+msgstr "COMO LA INTERFAZ"
+
+msgctxt "value_hud_size_bigger_1"
+msgid "ONE STEP BIGGER"
+msgstr "UN PASO MÁS GRANDE"
+
+msgctxt "value_hud_size_bigger_2"
+msgid "TWO STEPS BIGGER"
+msgstr "DOS PASOS MÁS GRANDE"
+
 msgctxt "value_ui_size_auto_scale"
 msgid "AUTO (%dX)"
 msgstr "AUTO (%dX)"
@@ -7248,6 +7276,10 @@ msgstr "PÁGINA"
 msgctxt "settings_page_help"
 msgid "PICKS THE GROUP OF SETTINGS THE LIST SHOWS."
 msgstr "ELIGE EL GRUPO DE AJUSTES QUE MUESTRA LA LISTA."
+
+msgctxt "settings_sub_page_help"
+msgid "PICKS WHICH PART OF THIS PAGE THE LIST SHOWS."
+msgstr "ELIGE QUÉ PARTE DE ESTA PÁGINA MUESTRA LA LISTA."
 
 msgctxt "switch_on"
 msgid "ON"

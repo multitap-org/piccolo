@@ -104,6 +104,7 @@ struct UiView
     bool    hud_front = false;   // over the windows (QUICK MENU covers where the cards go)
     HudArea          hud_area = {};     // retro pixels
     uint64_t         hud_now_ms = 0;
+    int32_t          hud_scale = 1;     // HUD SIZE's: the cards' window pixels per retro pixel (the frame rate's too)
     ContinuePanelView continue_card;  // the CONTINUE card on the empty screen (or the debug window's fake one)
     uint32_t         backdrop = 0;   // ARGB behind the windows: BACKGROUND, at 100 - BACKGROUND TRANSPARENCY (alpha 0: none)
 

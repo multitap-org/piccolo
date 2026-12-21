@@ -2,6 +2,7 @@
 
 #include "input_devices.h"
 #include "remap_edit.h"
+#include "touch_device.h"   // an on-screen pad has no remap
 
 static RemapperPlace* place_of(Remapper* remapper, uint32_t controller, uint32_t port)
 {
@@ -38,6 +39,10 @@ bool remapper_open(Remapper* remapper, const InputSystem* input, uint32_t contro
     if (controller >= input->controllers.size() || port >= INPUT_PORT_COUNT)
     {
         return false;
+    }
+    if (touch_device_screen_pad(input_devices_find_const(&input->devices, input->controllers[controller].device_id)))
+    {
+        return false;   // an on-screen pad: its layout editor, no remap (touch_device.h)
     }
     remapper->page = RemapperPage::menu;
     remapper->controller = controller;

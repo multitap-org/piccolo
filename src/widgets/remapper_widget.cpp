@@ -69,6 +69,8 @@ struct Screen
     float   top = 0.0f;      // the body's top
     float   bottom = 0.0f;   // ...and bottom
     bool    split = true;    // room for the pad's column
+    float   help_room = 0.0f;   // narrow (no pad column): the help's space under `bottom`, kept whatever has the focus
+    bool    touch = false;   // a finger drives (the phone UI): a first tap picks a card, the second acts
 };
 
 // The focused item's help this frame (the rows and buttons set it while
@@ -272,8 +274,30 @@ static float page_x(const Screen* s)
     return s->split ? SIDE + LEFT + GAP : SIDE;
 }
 
+constexpr float HELP_INSET = 6.0f;   // narrow: the help inside its space at the bottom
+constexpr float SAMPLE_WIDTH = 240.0f;   // MENU > DEBUG's sample: a phone upright's width
+
+// The help's space at the bottom of a narrow screen: as tall as the longest
+// help the pages give, so nothing moves when the focus does.
+static float help_room(const Screen* s, const Localization* strings)
+{
+    static const Str LONGEST[] = {Str::remap_scope_help,      Str::remap_turbo_help,         Str::remap_turbo_button_help,
+                                  Str::remap_macro_record_help, Str::remapper_same_pad,      Str::remap_combos_help,
+                                  Str::remap_macros_help,     Str::remapper_remap_all_help,  Str::remapper_set_help,
+                                  Str::remap_turbo_frequency_help, Str::remap_controller_help, Str::remap_device_help};
+    float w = s->width - 2.0f * (SIDE + HELP_INSET);
+    float tallest = 0.0f;
+    for (Str id : LONGEST)
+    {
+        float h = touch_ui_text_wrapped_height(&s->ui, w, piccolo_text(strings, id), TouchText::normal);
+        tallest = h > tallest ? h : tallest;
+    }
+    return std::ceil(tallest) + 2.0f * HELP_INSET;
+}
+
 // The focused item's help (and the step's notice): in the left column from
-// `y`, under the pad and its captions, no box; on a narrow screen at the bottom.
+// `y`, under the pad and its captions, no box; on a narrow screen in its own
+// space at the bottom (help_room).
 static void help_text(const Screen* s, float y, const char* line, uint32_t argb)
 {
     if (line == nullptr || line[0] == '\0')
@@ -283,9 +307,11 @@ static void help_text(const Screen* s, float y, const char* line, uint32_t argb)
     float end_x = 0.0f;
     if (!s->split)
     {
-        float w = s->width - 2.0f * SIDE;
-        float h = touch_ui_text_wrapped_height(&s->ui, w, line, TouchText::normal);
-        text_lines(s, SIDE, s->bottom - h, w, line, argb, std::strlen(line), argb, &end_x);
+        // Its own space under the page (help_room), never over it (Andrés, 2026-12-21).
+        touch_ui_push_clip(&s->ui, SIDE, s->bottom, s->width - 2.0f * SIDE, s->help_room);
+        text_lines(s, SIDE + HELP_INSET, s->bottom + HELP_INSET, s->width - 2.0f * (SIDE + HELP_INSET), line, argb,
+                   std::strlen(line), argb, &end_x);
+        touch_ui_pop_clip();
         return;
     }
     float x = pad_x() + PAD_EDGE;
@@ -856,20 +882,42 @@ struct RowButtons
     uint32_t    count = 0;
 };
 
-// The row's face and its small buttons at the right; returns which was tapped (-1 none) and *focused.
+// A card's height: its name, inputs and buttons on one line beside the pad's
+// column; on a narrow screen (a phone upright) the name and inputs, then its
+// buttons on a second line (Andrés, 2026-12-21).
+static float card_height(const Screen* s)
+{
+    return s->split ? ROW : 2.0f * ROW;
+}
+
+// The card a finger picked (its id; 0: none): on a phone a first tap picks
+// a card, the second acts, as SETTINGS' cards (Andrés, 2026-12-21). The keys
+// act at once. Another page or tab drops it.
+static ImGuiID      g_picked_card = 0;
+static RemapperPage g_shown_card_page = RemapperPage::closed;
+static uint32_t     g_shown_card_tab = 0;
+
+// The row's face and its small buttons (at its right, or on its second line);
+// returns which was tapped (-1 none) and *focused.
 static int32_t row_frame(const Screen* s, const List* list, const char* id, float y, const char* name, bool lit,
                          const RowButtons* buttons, bool* focused, float* chips_w)
 {
     const RetroUiPalette* p = &s->ui.palette;
     float sy = list->top + y;
-    face(s, list->x, sy, list->w, ROW, p->panel_face);
+    float height = card_height(s);
+    face(s, list->x, sy, list->w, height, p->panel_face);
     text_in(s, list->x + 6.0f, sy, ROW_NAME, ROW, short_label(s, name, ROW_NAME), lit ? p->lit : p->text_highlight);
     float bx = list->x + list->w - 4.0f;
     for (uint32_t b = 0; b < buttons->count; b++)
     {
         bx -= small_width(s, buttons->labels[b]) + 2.0f;
     }
-    *chips_w = bx - (list->x + 6.0f + ROW_NAME + 5.0f) - 3.0f;
+    float chips_end = s->split ? bx : list->x + list->w - 4.0f;
+    *chips_w = chips_end - (list->x + 6.0f + ROW_NAME + 5.0f) - 3.0f;
+    float buttons_y = s->split ? sy : sy + ROW;
+    ImGuiID card = ImGui::GetID(id);
+    bool picked = g_picked_card == card;
+    bool finger = s->touch && !ImGui::GetIO().NavVisible;
     int32_t tapped = -1;
     *focused = false;
     retro_ui_push_id(id);
@@ -879,16 +927,30 @@ static int32_t row_frame(const Screen* s, const List* list, const char* id, floa
         char bid[16] = {};
         std::snprintf(bid, sizeof(bid), "##%u", static_cast<unsigned>(b));
         float w = 0.0f;
-        Pressed pressed = small_button(s, bid, x, sy + (ROW - SMALL) * 0.5f, buttons->labels[b], buttons->enabled[b], &w,
+        Pressed pressed = small_button(s, bid, x, buttons_y + (ROW - SMALL) * 0.5f, buttons->labels[b], buttons->enabled[b], &w,
                                        buttons->helps[b]);
         tapped = pressed.tapped ? static_cast<int32_t>(b) : tapped;
         *focused = *focused || pressed.focused;
         x += w + 2.0f;
     }
-    retro_ui_pop_id();
-    if (*focused)
+    if (s->touch)
     {
-        outline(s, list->x, sy, list->w, ROW, p->edge);
+        // The rest of the card picks it too (after the buttons: they come first under a finger).
+        bool held = false;
+        if (touch_ui_area(&s->ui, "##card", list->x, sy, list->w, height, &held, TouchNav::taps_only))
+        {
+            g_picked_card = card;
+        }
+    }
+    retro_ui_pop_id();
+    if (tapped >= 0 && finger && !picked)
+    {
+        g_picked_card = card;   // the first tap picks the card, nothing acts
+        tapped = -1;
+    }
+    if (*focused || g_picked_card == card)
+    {
+        outline(s, list->x, sy, list->w, height, p->edge);
     }
     return tapped;
 }
@@ -977,7 +1039,7 @@ static void mapping_rows(const Screen* s, List* list, CoreConfigWindow* config, 
             action->config.press = CoreConfigPress::reset_row;
             action->config.input_action = input_action;
         }
-        list->y += ROW + 3.0f;
+        list->y += card_height(s) + 3.0f;
     }
 }
 
@@ -1080,7 +1142,7 @@ static void turbo_rows(const Screen* s, List* list, CoreConfigWindow* config, co
             action->config.press = CoreConfigPress::turbo_clear;
             action->config.input_action = input_action;
         }
-        list->y += ROW + 3.0f;
+        list->y += card_height(s) + 3.0f;
     }
 }
 
@@ -1229,7 +1291,7 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
             }
             remapper->creator_list = false;
         }
-        list->y += ROW + 3.0f;
+        list->y += card_height(s) + 3.0f;
     }
     // + NEW: the creator on a new one.
     const char* label = piccolo_text(strings, macros ? Str::remap_macro_new : Str::remap_combo_new);
@@ -1308,6 +1370,38 @@ static void edit_pads_lit(const CoreConfigWindow* config, const BindCapture* cap
     }
 }
 
+// EDIT MAPPING's sections on a narrow screen (a phone upright; Andrés,
+// 2026-12-21): MAPPING, TURBO, COMBOS and MACROS one under the other, the
+// one shown lit, in place of the tabs that don't fit across. A tap picks one;
+// L / R still walk them. Returns the y under them.
+static float edit_sections(Remapper* remapper, const Screen* s, const RemapperWidgetState* state, float x, float w, float y)
+{
+    const RetroUiPalette* p = &s->ui.palette;
+    for (uint32_t t = 0; t < 4; t++)
+    {
+        bool on = remapper->edit_tab == t;
+        char id[16] = {};
+        std::snprintf(id, sizeof(id), "##section%u", static_cast<unsigned>(t));
+        bool held = false;
+        if (touch_ui_area(&s->ui, id, x, y, w, FIELD, &held, TouchNav::taps_only))
+        {
+            remapper->edit_tab = t;
+        }
+        if (on)
+        {
+            lipped(s, x, y, w, FIELD, 2.0f, p->highlight, p->button_dark);
+        }
+        else
+        {
+            face(s, x, y, w, FIELD, p->panel_dark);
+        }
+        text_in(s, x + 6.0f, y, w - 12.0f, FIELD - 1.0f, piccolo_text(state->strings, TAB_LABELS[t]),
+                on ? p->text_highlight : p->text);
+        y += FIELD + 2.0f;
+    }
+    return y + 2.0f;
+}
+
 static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, const Screen* s, const RemapperWidgetState* state,
                       bool appeared, RemapperWidgetAction* action)
 {
@@ -1367,8 +1461,14 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
     float w = s->width - SIDE - x;
     float y = s->top;
     float h = s->bottom - s->top;
-    rect(s, x, y, w, h, alpha(p->panel_dark, 0xF0));
-    outline_square(s, x, y, w, h, p->panel_light);
+    // Narrow: the help's space inside the panel, at its bottom (Andrés, 2026-12-21).
+    float frame_h = h + s->help_room;
+    rect(s, x, y, w, frame_h, alpha(p->panel_dark, 0xF0));
+    outline_square(s, x, y, w, frame_h, p->panel_light);
+    if (s->help_room > 0.0f)
+    {
+        rect(s, x + 1.0f, s->bottom, w - 2.0f, 1.0f, p->panel_light);
+    }
     unsigned base = c->host->port_devices[config->remap_port] & RETRO_DEVICE_MASK;
     bool pointer_device = base == RETRO_DEVICE_MOUSE || base == RETRO_DEVICE_LIGHTGUN || base == RETRO_DEVICE_POINTER;
     float ix = x + 8.0f;
@@ -1381,6 +1481,13 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         {
             remapper->edit_tab = static_cast<uint32_t>(target);
         }
+    }
+    if (!pointer_device && !s->split)
+    {
+        iy = edit_sections(remapper, s, state, ix, iw, iy);
+    }
+    else if (!pointer_device)
+    {
         // The keys that change tabs, as the guide names them (LB / RB, a key); arrows when there are none.
         // (A long key name, PAGEUP, would squeeze the tabs: arrows then.)
         bool named = state->tab_left[0] != '\0' && state->tab_right[0] != '\0' && text_width(s, state->tab_left) <= 24.0f &&
@@ -1904,8 +2011,8 @@ static void draw_creator(Remapper* remapper, const RemapperWidgetParts* parts, c
 
 // --- The widget ----------------------------------------------------------------
 
-// The title (r2a051): INPUT REMAPPING - <the controller> (menu, REMAP ALL,
-// EDIT MAPPING); a creator's name and the core's device. No port. A creator
+// The title (r2a051): INPUT REMAPPING (menu, REMAP ALL, EDIT MAPPING); a
+// creator's name and the core's device. No port. A creator
 // (no SCOPE row of its own) has the scope being edited at its end (Andrés, 2026-12-17).
 static void title_of(const Remapper* remapper, const RemapperWidgetState* state, char* out, size_t size)
 {
@@ -1919,7 +2026,8 @@ static void title_of(const Remapper* remapper, const RemapperWidgetState* state,
     }
     else
     {
-        std::snprintf(base, sizeof(base), piccolo_text(strings, Str::remapper_heading), state->controller);
+        // INPUT REMAPPING alone (Andrés, 2026-12-21): the controller is in the page's CONTROLLER row.
+        std::snprintf(base, sizeof(base), "%s", piccolo_text(strings, Str::remapper_heading));
     }
     if (remapper->page == RemapperPage::menu || remapper->page == RemapperPage::edit)
     {
@@ -1936,6 +2044,77 @@ static RemapperPage g_shown = RemapperPage::closed;
 static uint32_t     g_shown_tab = 0;
 static bool         g_shown_editing = false;
 static uint32_t     g_appear_frames = 0;
+
+bool remapper_widget_draw_sample(const Localization* strings, uint32_t* tab, RetroUiFont* pixel_font, int32_t scale)
+{
+    retro_ui_push_theme(pixel_font, scale);
+    Screen s;
+    begin_screen(&s, piccolo_text(strings, Str::remapper_heading), pixel_font, scale);
+    // A phone upright's width (narrow), at the left of whatever screen.
+    s.width = s.width < SAMPLE_WIDTH ? s.width : SAMPLE_WIDTH;
+    s.split = false;
+    s.touch = true;
+    s.help_room = help_room(&s, strings);
+    s.bottom -= s.help_room;
+    const RetroUiPalette* p = &s.ui.palette;
+    float x = SIDE;
+    float w = s.width - 2.0f * SIDE;
+    float y = s.top;
+    float h = s.bottom - s.top;
+    rect(&s, x, y, w, h + s.help_room, alpha(p->panel_dark, 0xF0));
+    outline_square(&s, x, y, w, h + s.help_room, p->panel_light);
+    rect(&s, x + 1.0f, s.bottom, w - 2.0f, 1.0f, p->panel_light);
+    float ix = x + 8.0f;
+    float iw = w - 16.0f;
+    RemapperWidgetState state;
+    state.strings = strings;
+    Remapper remapper;
+    remapper.edit_tab = *tab < 4 ? *tab : 0;
+    int target = retro_ui_tab_switch(static_cast<int>(remapper.edit_tab), 4);
+    remapper.edit_tab = target >= 0 ? static_cast<uint32_t>(target) : remapper.edit_tab;
+    float iy = edit_sections(&remapper, &s, &state, ix, iw, y + 6.0f);
+    *tab = remapper.edit_tab;
+    // Fake cards (their names and inputs aren't translated): MAPPING's buttons.
+    static const char* const NAMES[] = {"D-PAD UP", "A", "B", "START"};
+    static const char* const INPUTS[] = {"DPAD UP", "SOUTH", "EAST", "MENU"};
+    List list;
+    list_begin(&s, &list, "##sample_rows", ix, iy, iw, y + h - 6.0f - iy);
+    for (uint32_t i = 0; i < 4; i++)
+    {
+        RowButtons buttons;
+        buttons.labels[0] = "+";
+        buttons.labels[1] = piccolo_text(strings, Str::input_set);
+        buttons.labels[2] = piccolo_text(strings, Str::remap_reset_row);
+        buttons.labels[3] = piccolo_text(strings, Str::input_clear);
+        buttons.helps[0] = piccolo_text(strings, Str::remapper_add_help);
+        buttons.helps[1] = piccolo_text(strings, Str::remapper_set_help);
+        buttons.helps[2] = piccolo_text(strings, Str::remap_reset_row_help);
+        buttons.helps[3] = piccolo_text(strings, Str::remapper_clear_help);
+        for (uint32_t b = 0; b < 4; b++)
+        {
+            buttons.enabled[b] = true;
+        }
+        buttons.count = 4;
+        char id[24] = {};
+        std::snprintf(id, sizeof(id), "sample%u", static_cast<unsigned>(i));
+        bool focused = false;
+        float chips_w = 0.0f;
+        row_frame(&s, &list, id, list.y, NAMES[i], false, &buttons, &focused, &chips_w);
+        text_in(&s, list.x + 6.0f + ROW_NAME + 5.0f, list.top + list.y, chips_w, ROW, INPUTS[i], p->text);
+        list.y += card_height(&s) + 3.0f;
+    }
+    list_end(&s, &list);
+    help_text(&s, s.bottom, g_help, p->text);
+    // BACK in the title, as EDIT MAPPING's: ends the preview.
+    float bw = 0.0f;
+    const char* back = piccolo_text(strings, Str::remap_wizard_back);
+    bool closed = small_button(&s, "##sample_back", s.width - SIDE - small_width(&s, back), (TITLE - SMALL) * 0.5f, back, true,
+                               &bw, nullptr)
+                      .tapped;
+    touch_ui_end_screen();
+    retro_ui_pop_theme();
+    return closed;
+}
 
 void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, const RemapperWidgetState* state,
                           RetroUiFont* pixel_font, int32_t scale, RemapperWidgetAction* action)
@@ -1960,6 +2139,18 @@ void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, 
     title_of(remapper, state, title, sizeof(title));
     Screen s;
     begin_screen(&s, title, pixel_font, scale);
+    s.touch = state->touch;
+    if (!s.split)
+    {
+        s.help_room = help_room(&s, state->strings);
+        s.bottom -= s.help_room;
+    }
+    if (g_shown_card_page != remapper->page || g_shown_card_tab != remapper->edit_tab)
+    {
+        g_picked_card = 0;   // another page or tab: no card picked
+    }
+    g_shown_card_page = remapper->page;
+    g_shown_card_tab = remapper->edit_tab;
     switch (remapper->page)
     {
         case RemapperPage::menu:

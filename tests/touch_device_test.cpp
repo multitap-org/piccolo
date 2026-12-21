@@ -83,6 +83,7 @@ static void test_plug()
     check(device->retropad && device->shares_port1 && device->ignore == InputIgnore::no && device->connected,
           "plug: a RetroPad device sharing port 1, never ignored");
     check(device->name == "TOUCH PAD" && device->kind == InputDeviceKind::gamepad, "plug: named TOUCH PAD");
+    check(touch_device_screen_pad(device), "plug: an on-screen pad (no remap, no turbo of its own: EDIT LAYOUT)");
     check(!rig.input->controllers.empty() && rig.input->controllers[0].device_id == rig.touch.device,
           "plug: it has a controller");
     check(touch_device_visible(&rig.touch), "plug: visible");

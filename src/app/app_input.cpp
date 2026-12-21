@@ -1351,7 +1351,7 @@ void app_update_input(App* app)
     app->picture.fps_drag.held = false;
     if (ui_top(&app->ui) == UiLayer::none)
     {
-        float block = static_cast<float>(app->ui_scale > 0 ? app->ui_scale : 1);
+        float block = static_cast<float>(app->hud_scale > 0 ? app->hud_scale : 1);   // HUD SIZE's
         app->input_state.hud_finger = hud_view_finger_hold(&app->picture.hud, &app->picture.hud_area,
                                                            &app->input_state.onscreen_pad.fingers, block);
         if (menu_button_update(&app->input_state.menu_button, &app->input_state.onscreen_pad))

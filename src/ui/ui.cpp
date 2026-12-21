@@ -63,9 +63,10 @@ static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale
 
 // The HUD widgets' state icons and notification cards (retroui's hud_view),
 // behind every window.
-static void draw_hud(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
+// At HUD SIZE's scale (UiView::hud_scale), not the windows'.
+static void draw_hud(const UiView* view, RetroUiFont* pixel_font)
 {
-    hud_view_draw(view->hud, &view->hud_area, pixel_font, scale, view->hud_now_ms, view->hud_front);
+    hud_view_draw(view->hud, &view->hud_area, pixel_font, view->hud_scale, view->hud_now_ms, view->hud_front);
 }
 
 // INTERFACE > BACKGROUND TRANSPARENCY: the whole screen covered by the
@@ -186,7 +187,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     draw_game(view, pixel_font, scale);   // background, behind everything
     if (view->game_alone)
     {
-        draw_hud(view, pixel_font, scale);
+        draw_hud(view, pixel_font);
         retro_ui_cursor(scale, false);
         return;
     }
@@ -208,7 +209,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     actions->rotate = rotate_widget_draw(&rotate, pixel_font, scale, "##rotate_widget", view->rotate_now_ms);
     // The ports' tabs, behind every window (they peek while the menu is up).
     ports_widget_draw_tabs(windows->ports, &view->ports_tabs, pixel_font, scale);
-    draw_hud(view, pixel_font, scale);
+    draw_hud(view, pixel_font);
     ContinueViewAction continue_action = draw_continue_panel(view, pixel_font, scale);
     actions->continue_pressed = continue_action.pressed;
     actions->continue_tile = continue_action.tile_chosen;
@@ -335,7 +336,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
         {
             top = view->menu_button.y + view->menu_button.size;
         }
-        fps_meter_draw(&view->fps_card, &view->fps_spot, pixel_font, scale, view->screen_width, view->screen_height,
+        fps_meter_draw(&view->fps_card, &view->fps_spot, pixel_font, view->hud_scale, view->screen_width, view->screen_height,
                        top, !windows->pad->shown, &actions->fps_places);
     }
     draw_button_guide(view, windows, pixel_font, scale);

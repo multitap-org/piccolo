@@ -7,6 +7,7 @@
 
 #include "input_devices.h"
 #include "piccolo_text.h"
+#include "touch_device.h"   // an on-screen pad: no REMAP
 
 // The directions and BACK, as bits of PortsWidget::held.
 constexpr uint8_t HELD_LEFT  = 1;
@@ -166,6 +167,7 @@ static void add_chip(PortsViewColumn* column, const std::vector<PortsViewChip>* 
     chip.label = input_controller_label(input, controller);
     chip.linked = count_ports(ports) > 1;
     chip.adds = device->kind == InputDeviceKind::keyboard;   // no LINK: SPLIT
+    chip.no_remap = touch_device_screen_pad(device);          // its EDIT LAYOUT instead
     // GUI's flag; dimmed on what always drives the UI (the keyboard, the touch pad).
     chip.gui = input_controller_drives_ui(input, controller);
     chip.gui_dim = chip.gui && !input_controller_in_gui(input, controller);

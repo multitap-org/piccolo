@@ -14,6 +14,7 @@
 #include "host_fs.h"
 #include "libretro_host.h"
 #include "panel_levels.h"
+#include "panel_strip.h"
 #include "piccolo_settings.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "settings_view.h"
@@ -437,30 +438,6 @@ static Str sub_title(QuickMenuSub sub)
     return Str::quick_menu_tab_game;
 }
 
-// The strip's foot on a phone (panel_levels.h): MAIN MENU, SETTINGS and
-// TOOLS, the panel's other levels. None is lit: this is the QUICK MENU.
-static void draw_foot(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame,
-                      float strip_width, float tab_height, QuickMenuAction* action)
-{
-    float y = side_panel_strip_foot_begin(ui, frame, strip_width);
-    for (uint32_t i = 0; i < PANEL_FOOT_TABS; i++)
-    {
-        PanelFootTab foot = panel_foot_tab(i);
-        char id[16];
-        std::snprintf(id, sizeof(id), "##foot%u", i);
-        SidePanelItem tab;
-        tab.name = piccolo_text(state->strings, foot.name);
-        tab.help = piccolo_text(state->strings, foot.help);
-        if (side_panel_glyph_tab(ui, &menu->panel, frame, id, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, foot.glyph,
-                                 &tab))
-        {
-            action->foot = foot.level;
-        }
-        y += tab_height + RETRO_UI_STRIP_TAB_GAP;
-    }
-    side_panel_strip_foot_end(frame);
-}
-
 // The strip of tabs down the panel's left edge, from `top`: a glyph each,
 // the open one lit with a bar at its left. A tab opens on the first tap (a
 // tab does nothing to the game); a greyed one says IN DEVELOPMENT.
@@ -498,7 +475,8 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     side_panel_strip_end(ui, &menu->panel, frame, strip_width, y);
     if (state->foot)
     {
-        draw_foot(ui, menu, state, frame, strip_width, tab_height, action);
+        // The one panel's other levels (panel_levels.h); none is lit: this is the QUICK MENU.
+        action->foot = panel_strip_draw_foot(ui, &menu->panel, frame, state->strings, PanelLevel::none, strip_width, tab_height);
     }
     menu->focus_tabs = false;
 }

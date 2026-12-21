@@ -7,18 +7,6 @@ static const char* const GLYPH_SETTINGS[PANEL_GLYPH_SIZE] = {
     "...###...", ".#.###.#.", "..#####..", "###...###", "###...###", "###...###", "..#####..", ".#.###.#.", "...###..."};
 static const char* const GLYPH_TOOLS[PANEL_GLYPH_SIZE] = {
     ".....###.", "....##...", "....#..##", "....#####", "...###...", "..###....", ".###.....", "###......", "##......."};
-static const char* const GLYPH_CORES[PANEL_GLYPH_SIZE] = {
-    ".#.#.#.#.", "#########", "##.....##", "##.###.##", "##.###.##", "##.###.##", "##.....##", "#########", ".#.#.#.#."};
-static const char* const GLYPH_OPTIONS_MANAGER[PANEL_GLYPH_SIZE] = {
-    "..#......", "#########", "..#......", ".........", "......#..", "#########", "......#..", ".........", "........."};
-static const char* const GLYPH_FILES[PANEL_GLYPH_SIZE] = {
-    ".........", "####.....", "#..#####.", "#.......#", "#########", "#.......#", "#.......#", "#########", "........."};
-static const char* const GLYPH_PAIR[PANEL_GLYPH_SIZE] = {
-    "###...###", "#.#...#.#", "#.#...#.#", "#.#####.#", "#.#...#.#", "#.#...#.#", "###...###", ".........", "........."};
-static const char* const GLYPH_GUESTS[PANEL_GLYPH_SIZE] = {
-    ".##...##.", "#..#.#..#", "#..#.#..#", ".##...##.", ".........", "####.####", "#..#.#..#", "#..#.#..#", "........."};
-static const char* const GLYPH_DEVICES[PANEL_GLYPH_SIZE] = {
-    "######.##", "#....#.##", "#....#.##", "#....#.##", "######.##", "..##...##", ".####..##", ".........", "........."};
 
 PanelFootTab panel_foot_tab(uint32_t index)
 {
@@ -61,26 +49,45 @@ int32_t panel_foot_lit(PanelLevel level)
 
 bool panel_tool_listed(MenuAction action)
 {
-    return panel_tool_glyph(action) != nullptr;
-}
-
-const char* const* panel_tool_glyph(MenuAction action)
-{
     switch (action)
     {
         case MenuAction::cores:
-            return GLYPH_CORES;
         case MenuAction::options_manager:
-            return GLYPH_OPTIONS_MANAGER;
         case MenuAction::share:
-            return GLYPH_FILES;
-        case MenuAction::pair:
-            return GLYPH_PAIR;
         case MenuAction::guests:
-            return GLYPH_GUESTS;
         case MenuAction::devices:
-            return GLYPH_DEVICES;
+            return true;
         default:
-            return nullptr;
+            return false;
     }
+}
+
+bool panel_main_menu_listed(MenuAction action)
+{
+    switch (action)
+    {
+        case MenuAction::load_game:
+        case MenuAction::close_game:
+        case MenuAction::quit:
+        case MenuAction::debug_window:
+        case MenuAction::about:
+            return true;
+        default:
+            return false;
+    }
+}
+
+uint32_t panel_settings_rows(PanelSettingsRow* rows)
+{
+    static const PanelSettingsRow ROWS[PANEL_SETTINGS_ROWS] = {
+        {MenuAction::general, Str::menu_general}, {MenuAction::interface, Str::menu_interface},
+        {MenuAction::picture, Str::menu_video},   {MenuAction::latency, Str::menu_latency},
+        {MenuAction::sound, Str::menu_sound},     {MenuAction::network, Str::menu_network},
+        {MenuAction::input, Str::menu_input},
+    };
+    for (uint32_t i = 0; i < PANEL_SETTINGS_ROWS; i++)
+    {
+        rows[i] = ROWS[i];
+    }
+    return PANEL_SETTINGS_ROWS;
 }

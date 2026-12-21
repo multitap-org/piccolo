@@ -74,6 +74,7 @@ struct DebugPreviews
     uint32_t    settings_theme = 1;
     int32_t     settings_page = 1;
     bool        settings_game_set = true;   // THEME's GAME square filled (a tap empties it)
+    uint32_t    remap_tab = 0;   // INPUT REMAPPING upright's sample: the section lit
     // SCREEN MANAGER's preview: the layout its focus picked, the fake screens' primary.
     ScreenLayoutMode screen_mode = ScreenLayoutMode::automatic;
     bool        screen_opening = false;
@@ -204,6 +205,7 @@ struct DebugPreviewActions
     CoresWindowAction cores = {};
     bool              loading_tapped = false;   // a tap or click on PREPARING FILES: it ends
     bool              settings_closed = false;  // SETTINGS' level: its ◀ or ×
+    bool              remap_closed = false;     // INPUT REMAPPING upright's sample: its BACK
 };
 
 // Shows `which` (another one shown ends), from its first step's fake state.

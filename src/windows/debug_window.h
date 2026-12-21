@@ -67,6 +67,7 @@ enum class DebugPreview
     phone_home_empty,          // HOME, no recent games yet
     phone_panel_home,          // the one panel's MAIN MENU over HOME (☰, no game)
     phone_tools,               // ... its TOOLS over a paused game
+    phone_settings,            // ... its SETTINGS over a paused game: the list of its pages (settings_rail.h, version 3)
     phone_menu,                // ... its MAIN MENU over a paused game (keep it last of the phone's: is_phone)
     phone_dvr,                 // the DVR's phone panel (dvr_view_draw_phone): two timelines, no pictures
     dvr_replace,               // FORK FROM HERE's question: it would lose PREVIOUS
@@ -78,8 +79,9 @@ enum class DebugPreview
     screen_manager,            // SCREEN MANAGER over two fake DS screens: the tiles move them (screen_manager_window.h)
     screen_labels,             // the views' labels: TOP / BOTTOM and TOUCH over two fake DS screens
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
-    settings_level,            // a phone's SETTINGS level over the QUICK MENU: PAGE, SCOPE, fake cards (settings_rail.h)
+    settings_level,            // a phone's VIDEO page from SETTINGS' list: its PAGE combo (PICTURE / DISPLAY), SCOPE, fake cards
     settings_choice,           // ... its THEME combo's page open
+    remapper_portrait,         // INPUT REMAPPING's EDIT MAPPING on a phone upright: the sections' list, two line cards
     // The full screen modals' previews: modals on a phone, windows elsewhere.
     safe_start,                // SAFE START
     shader_check,              // KEEP / REVERT a slow shader

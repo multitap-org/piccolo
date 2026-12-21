@@ -489,7 +489,7 @@ PanelLevel app_panel_level(const App* app)
             {
                 return PanelLevel::none;   // HOME alone
             }
-            return app->input_state.mobile_home.tools ? PanelLevel::tools : PanelLevel::main_menu;
+            return app->input_state.mobile_home.level;
         default:
             return PanelLevel::none;
     }
@@ -508,10 +508,11 @@ static void close_settings_level(App* app)
     }
 }
 
-// A tab of the strip's foot: the level picked takes the place of SETTINGS
+// A tab of the strip's foot: the level picked takes the place of the one up
 // (Andrés, 2026-12-20: from SETTINGS, MAIN MENU closes SETTINGS and shows
-// MAIN MENU in the same panel). Over the QUICK MENU, or over MAIN MENU and
-// TOOLS, a level opens on top, so ◀ goes back to the level it came from.
+// MAIN MENU in the same panel). SETTINGS is its list of pages (2026-12-21),
+// a level as MAIN MENU and TOOLS. Over the QUICK MENU a level opens on top,
+// so ◀ goes back to the QUICK MENU.
 void app_panel_switch(App* app, PanelLevel level)
 {
     if (level == PanelLevel::none || level == PanelLevel::quick_menu)
@@ -519,13 +520,6 @@ void app_panel_switch(App* app, PanelLevel level)
         return;
     }
     close_settings_level(app);
-    if (level == PanelLevel::settings)
-    {
-        // On the page it was on last (the first time, GENERAL).
-        settings_window_open(&app->settings_state.settings_window, app->settings_state.settings_window.page);
-        ui_sync_windows(app);
-        return;
-    }
     MobileHome* home = &app->input_state.mobile_home;
     if (game_running(app))
     {
@@ -535,7 +529,7 @@ void app_panel_switch(App* app, PanelLevel level)
     {
         home->menu_open = true;   // MAIN MENU stays at the bottom, under HOME
     }
-    mobile_home_show_level(home, level == PanelLevel::tools);
+    mobile_home_show_level(home, level);
 }
 
 // The strip SETTINGS and INPUT show on a phone: the level under them (the
@@ -551,7 +545,7 @@ void app_panel_strip(const App* app, PanelStrip* strip)
     }
 }
 
-// A tab of that strip: SETTINGS closes, the QUICK MENU under it shows that page.
+// A tab of that strip: SETTINGS (a page and its list) closes, the QUICK MENU under it shows that page.
 void app_panel_quick_page(App* app, int32_t page)
 {
     if (page < 0 || page >= static_cast<int32_t>(QuickMenuPage::count))
@@ -559,6 +553,10 @@ void app_panel_quick_page(App* app, int32_t page)
         return;
     }
     close_settings_level(app);
+    if (ui_top(&app->ui) == UiLayer::main_menu && ui_is_open(&app->ui, UiLayer::quick_menu))
+    {
+        app_close(app, UiLayer::main_menu);   // SETTINGS' list over it
+    }
     quick_menu_show_page(&app->modes.quick_menu, static_cast<QuickMenuPage>(page));
 }
 

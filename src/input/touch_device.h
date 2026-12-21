@@ -18,7 +18,22 @@
 #include <cstdint>
 
 #include "input_bindings.h"
+#include "input_devices.h"
 #include "retropad.h"
+
+// The on-screen pads' keys in the router (touch_device_plug_retropad): the
+// touch pad's and the browser page's.
+constexpr const char* TOUCH_DEVICE_KEY = "touch";
+constexpr const char* TOUCH_DEVICE_WEB_KEY = "screen";
+
+// An on-screen pad: no remap and no turbo of its own (Andrés, 2026-12-21),
+// its layout editor (EDIT LAYOUT) places what it plays, a turbo button
+// included. The remapper doesn't open for it and REMAP is greyed on it.
+inline bool touch_device_screen_pad(const InputDevice* device)
+{
+    return device != nullptr && device->kind == InputDeviceKind::gamepad &&
+           (device->guid == TOUCH_DEVICE_KEY || device->guid == TOUCH_DEVICE_WEB_KEY);
+}
 
 struct TouchDevice
 {

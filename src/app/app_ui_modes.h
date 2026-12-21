@@ -26,6 +26,7 @@ struct AppModes
     CoreConfigWindow core_config;      // CORE CONFIGURATION: the core's options, controls, shader (a MAIN MENU window)
     BindCapture remap_capture;         // ...its remap view's SET / BIND ALL in progress
     MacroRecorder macro_recorder;      // ...its macro editor's recording
+    PanelLevel  panel_last = PanelLevel::none;   // a phone's one panel: the level it showed last frame (none: not up)
 };
 
 // Windows and input grabs

@@ -81,7 +81,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_pad_show(int32_t on)
     }
     if (on != 0 && !g_pad.plugged)
     {
-        g_pad.device = touch_device_plug_retropad(g_pad.input, "screen", "SCREEN PAD");
+        g_pad.device = touch_device_plug_retropad(g_pad.input, TOUCH_DEVICE_WEB_KEY, "SCREEN PAD");
         g_pad.plugged = true;
         SDL_Log("Screen pad: plugged in");
     }

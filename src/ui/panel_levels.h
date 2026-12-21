@@ -8,19 +8,32 @@
 // SETTINGS and TOOLS, and switch between the levels; the open level's is lit.
 //
 //   QUICK MENU   a game runs: the panel opens here, its own tabs up the strip
-//   SETTINGS     the gear at the foot; the strip keeps the level it came from
-//                (the QUICK MENU's tabs), a PAGE combo picks SETTINGS' and
-//                INPUT's pages (settings_rail.h)
-//   TOOLS        the tools that need no game; each opens its window, as from
-//                the menu bar. PORT MANAGER, SCREEN MANAGER and GAME DVR stay
-//                the QUICK MENU's (its GAME tab), as widgets of their own
-//   MAIN MENU    no tabs of its own: today's ☰ list, in full-width rows
+//   SETTINGS     the gear at the foot: a list of SETTINGS' pages (GENERAL,
+//                INTERFACE, VIDEO, LATENCY, SOUND, NETWORK, INPUT), one row
+//                each, in the desktop menu's order (Andrés, 2026-12-21). A
+//                row opens its page at the panel's place, ◀ comes back to the
+//                list; a page with pages of its own (VIDEO, INPUT) has a PAGE
+//                combo at its top that picks among them (settings_rail.h).
+//                The strip keeps the level it came from (the QUICK MENU's tabs)
+//   TOOLS        the tools that need no game, a plain list like MAIN MENU's,
+//                no tabs of its own (Andrés, 2026-12-21); each opens its window,
+//                as from the menu bar. PORT MANAGER, SCREEN MANAGER and GAME DVR
+//                stay the QUICK MENU's (its GAME tab), as widgets of their own;
+//                PAIR too (its REMOTE PLAY tab)
+//   MAIN MENU    no tabs of its own: LOAD GAME, CLOSE GAME, the PICCOLO
+//                group (DEBUG, ABOUT) and QUIT; the game's actions are the
+//                QUICK MENU's (Andrés, 2026-12-21)
+//
+// Every level is drawn in the same frame: the side panel (side_panel.h),
+// its header, strip, foot and help bar; a level that takes the place of
+// another doesn't slide in again (side_panel_open_in_place), and SETTINGS'
+// pages have the side panel's header and help bar (retroui's panel pages).
 //
 // Without a game HOME stays, and ☰ opens the panel on MAIN MENU.
-// What is drawn where: the QUICK MENU (quick_menu.cpp), MAIN MENU and TOOLS
-// (mobile_home.cpp), SETTINGS and INPUT (their windows, as pages at the
-// panel's place: retroui's rail draws the strip there). How a foot tab
-// switches: app_ui_modes.cpp, app_panel_switch. No GUI here.
+// What is drawn where: the QUICK MENU (quick_menu.cpp), MAIN MENU, SETTINGS'
+// list and TOOLS (mobile_home.cpp), SETTINGS' pages and INPUT (their windows,
+// as pages at the panel's place: retroui's rail draws the strip there). How a
+// foot tab switches: app_ui_modes.cpp, app_panel_switch. No GUI here.
 
 #include <cstdint>
 
@@ -76,8 +89,21 @@ int32_t panel_foot_lit(PanelLevel level);
 
 // TOOLS on a phone lists the tools that need no game: false for the game's
 // widgets (PORT MANAGER, SCREEN MANAGER, GAME DVR), which the QUICK MENU's
-// GAME tab opens (Andrés, 2026-12-20), and for whatever isn't a tool.
+// GAME tab opens (Andrés, 2026-12-20), for PAIR, which its REMOTE PLAY tab
+// has (2026-12-21), and for whatever isn't a tool.
 bool panel_tool_listed(MenuAction action);
 
-// A tool's glyph in TOOLS' strip (nullptr: none).
-const char* const* panel_tool_glyph(MenuAction action);
+// MAIN MENU on a phone keeps LOAD GAME, CLOSE GAME, QUIT and the PICCOLO
+// group (DEBUG, ABOUT) (Andrés, 2026-12-21): the game's actions and CORE
+// SETTINGS are the QUICK MENU's.
+bool panel_main_menu_listed(MenuAction action);
+
+// SETTINGS' list on a phone: its pages in the desktop menu's order.
+struct PanelSettingsRow
+{
+    MenuAction action = MenuAction::general;   // what it opens (as the menu bar's item)
+    Str        name = Str::menu_general;
+};
+constexpr uint32_t PANEL_SETTINGS_ROWS = 7;
+// Fills rows[PANEL_SETTINGS_ROWS]; returns how many.
+uint32_t panel_settings_rows(PanelSettingsRow* rows);

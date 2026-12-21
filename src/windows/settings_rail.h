@@ -1,7 +1,15 @@
 #pragma once
 
 // SETTINGS on a phone, a console or a TV (Andrés, 2026-12-20): the QUICK
-// MENU's look. Each page is a window as wide as the QUICK MENU (90% of an
+// MENU's look.
+//
+// Version 3 on a phone (Andrés, 2026-12-21): SETTINGS is a list of its pages
+// in the one panel (mobile_home.h, panel_settings_rows). A row opens its
+// page here, titled with the page's name; ◀ goes back to the list. Only a
+// page with pages of its own (VIDEO: PICTURE, DISPLAY; INPUT: its five) has
+// a PAGE combo at its top, which picks among them (settings_rail_sub_page_row);
+// L / R walk them. A console or a TV keeps version 2's PAGE combo over every
+// page (settings_rail_page_row), as it has no list. Each page is a window as wide as the QUICK MENU (90% of an
 // upright screen, all of a sideways one), over the game with its background.
 //
 // Version 2 (Andrés, 2026-12-20): SETTINGS is one level, not a tab per page.
@@ -35,8 +43,18 @@ bool settings_rail_shown(const PanelStrip* strip);
 int32_t settings_rail_begin(const PanelStrip* strip, PanelLevel* foot_tapped);
 void    settings_rail_end();
 
-// The PAGE row at the top of the list: a combo of SETTINGS' pages
+// A console's or a TV's PAGE row at the top of the list: a combo of SETTINGS' pages
 // (settings_rail_pages) then INPUT's (INPUT · GENERAL ...). `current` is the
 // page shown, counted over both. Returns the one picked in that count, -1
 // when none.
 int32_t settings_rail_page_row(const Localization* strings, int32_t current);
+
+// A phone: the pages shown together with `page` (VIDEO's PICTURE and
+// DISPLAY), in their order; 1 when it stands alone.
+uint32_t settings_rail_group(SettingsPage page, SettingsPage* pages);
+// ... the group's name, the page's title on a phone (VIDEO, GENERAL ...).
+Str settings_rail_group_title(SettingsPage page);
+
+// A phone's PAGE row inside a page with pages of its own: a combo of their
+// `count` names, `current` shown. Returns the one picked, -1 when none.
+int32_t settings_rail_sub_page_row(const Localization* strings, const char* const* names, uint32_t count, int32_t current);

@@ -768,6 +768,7 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     }
     const SettingsUiContext* ui = &global;
     settings_ui_row(ui, PICCOLO_INTERFACE_SIZE, nullptr);
+    settings_ui_row(ui, PICCOLO_HUD_SIZE, nullptr);
     settings_ui_row(ui, PICCOLO_HELP_TEXT_SIZE, nullptr);
     draw_theme_preset(window, ui, state->themes, action);
     draw_save_theme(window, ui, state->themes, action);
@@ -895,6 +896,39 @@ static void walk_pages(SettingsWindow* window, SettingsWindowAction* action)
     }
 }
 
+static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
+                                 SettingsWindowAction* action);
+
+// A phone's page (settings_rail.h, version 3): the strip, a PAGE combo when
+// the page has pages of its own (VIDEO), its rows; L / R walk those pages.
+static void draw_phone_page(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
+                            SettingsWindowAction* action)
+{
+    SettingsPage group[SETTINGS_RAIL_PAGES_MAX] = {};
+    uint32_t count = settings_rail_group(window->page, group);
+    int32_t current = 0;
+    const char* names[SETTINGS_RAIL_PAGES_MAX] = {};
+    for (uint32_t i = 0; i < count; i++)
+    {
+        current = group[i] == window->page ? static_cast<int32_t>(i) : current;
+        names[i] = piccolo_text(state->strings, settings_page_title(group[i]));
+    }
+    action->level_tab = settings_rail_begin(&state->strip, &action->foot);
+    int32_t picked = -1;
+    if (count > 1)
+    {
+        picked = settings_rail_sub_page_row(state->strings, names, count, current);
+        int target = retro_ui_tab_switch(current, static_cast<int>(count));
+        picked = target >= 0 ? target : picked;
+    }
+    draw_page_with_scope(window, network_window, state, action);
+    settings_rail_end();
+    if (picked >= 0 && static_cast<uint32_t>(picked) < count)
+    {
+        window->page = group[picked];   // drawn from the next frame, as a window that opens
+    }
+}
+
 // The scope and the rows of one page (the rows hand their edit out:
 // settings_window_apply).
 static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
@@ -988,10 +1022,12 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         frame.centered_on_open = true;
         frame.scrolls = page_count == 0;   // the tabs' contents scroll under the bar
         bool pages_shown = settings_ui_pages();
+        bool phone = pages_shown && state->strip.foot;   // a phone's one panel (settings_rail.h, version 3)
         if (pages_shown)
         {
-            // One level, SETTINGS, whatever its page: the PAGE combo names it.
-            frame.title = piccolo_text(state->strings, Str::settings_title);
+            // A console: one level, SETTINGS, whatever its page (the PAGE combo
+            // names it). A phone: the page opened from SETTINGS' list, by its name.
+            frame.title = piccolo_text(state->strings, phone ? settings_rail_group_title(window->page) : Str::settings_title);
             frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->strip.foot);
             frame.page_backdrop = true;
         }
@@ -1010,7 +1046,11 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
             else
             {
                 window->page_requested = false;
-                if (pages_shown)
+                if (phone)
+                {
+                    draw_phone_page(window, network_window, state, action);
+                }
+                else if (pages_shown)
                 {
                     SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
                     uint32_t listed_count = settings_rail_pages(listed);

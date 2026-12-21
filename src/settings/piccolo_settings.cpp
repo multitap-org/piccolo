@@ -193,6 +193,19 @@ constexpr uint32_t UI_SIZE_COUNT = sizeof(UI_SIZE_VALUES) / sizeof(UI_SIZE_VALUE
 static const int32_t UI_SIZE_OFFSETS[] = {-5, -4, -3, -2, -1, 0, 1, 2};
 static_assert(sizeof(UI_SIZE_OFFSETS) / sizeof(UI_SIZE_OFFSETS[0]) == UI_SIZE_COUNT, "one offset per UI SIZE value");
 
+// HUD SIZE: whole steps from UI SIZE's scale, AS UI SIZE in the middle
+// (Andrés, 2026-12-21). Saved by key.
+static const SettingEnumValue HUD_SIZE_VALUES[] = {
+    {"-2", text_id(Str::value_hud_size_smaller_2)},
+    {"-1", text_id(Str::value_hud_size_smaller_1)},
+    {"auto", text_id(Str::value_hud_size_auto)},
+    {"+1", text_id(Str::value_hud_size_bigger_1)},
+    {"+2", text_id(Str::value_hud_size_bigger_2)},
+};
+constexpr uint32_t HUD_SIZE_COUNT = sizeof(HUD_SIZE_VALUES) / sizeof(HUD_SIZE_VALUES[0]);
+static const int32_t HUD_SIZE_OFFSETS[] = {-2, -1, 0, 1, 2};
+static_assert(sizeof(HUD_SIZE_OFFSETS) / sizeof(HUD_SIZE_OFFSETS[0]) == HUD_SIZE_COUNT, "one offset per HUD SIZE value");
+
 // UI HELP SIZE: the help bars at the text's size, or one size smaller (as always).
 static const SettingEnumValue HELP_TEXT_SIZE_VALUES[] = {
     {"normal", text_id(Str::value_help_size_normal)},
@@ -609,6 +622,9 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_INTERFACE_SIZE, .type = SettingType::enumeration, .default_value = "auto",
      .values = UI_SIZE_VALUES, .value_count = UI_SIZE_COUNT, .label = text_id(Str::setting_ui_size),
      .help = text_id(Str::setting_ui_size_help)},
+    {.key = PICCOLO_HUD_SIZE, .type = SettingType::enumeration, .default_value = "auto",
+     .values = HUD_SIZE_VALUES, .value_count = HUD_SIZE_COUNT, .label = text_id(Str::setting_hud_size),
+     .help = text_id(Str::setting_hud_size_help)},
     {.key = PICCOLO_HELP_TEXT_SIZE, .type = SettingType::enumeration, .default_value = "small",
      .values = HELP_TEXT_SIZE_VALUES, .value_count = HELP_TEXT_SIZE_COUNT, .label = text_id(Str::setting_help_size),
      .help = text_id(Str::setting_help_size_help)},
@@ -993,6 +1009,18 @@ int32_t piccolo_settings_ui_size_offset(const Settings* settings)
 {
     uint32_t index = settings_get_enum(settings, PICCOLO_INTERFACE_SIZE);
     return index < UI_SIZE_COUNT ? UI_SIZE_OFFSETS[index] : 0;
+}
+
+int32_t piccolo_settings_hud_size_offset(const Settings* settings)
+{
+    uint32_t index = settings_get_enum(settings, PICCOLO_HUD_SIZE);
+    return index < HUD_SIZE_COUNT ? HUD_SIZE_OFFSETS[index] : 0;
+}
+
+int32_t piccolo_settings_hud_scale(const Settings* settings, int32_t ui_scale)
+{
+    int32_t scale = ui_scale + piccolo_settings_hud_size_offset(settings);
+    return scale > 1 ? scale : 1;
 }
 
 bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset)
