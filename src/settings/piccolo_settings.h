@@ -432,8 +432,9 @@ int32_t piccolo_settings_hud_scale(const Settings* settings, int32_t ui_scale);
 // Sets UI SIZE to `offset` steps from AUTO, kept to -5 .. +2 (global).
 // False when it was already there.
 bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset);
-// UI HELP SIZE's steps from UI SIZE's scale (-2 .. +2).
-int32_t piccolo_settings_help_size_offset(const Settings* settings);
+// UI HELP SIZE's steps from UI SIZE's scale `ui_scale` (-2 .. +2). Its default,
+// one step under, never makes the help smaller than 2x.
+int32_t piccolo_settings_help_size_offset(const Settings* settings, int32_t ui_scale);
 // The defaults that differ on a phone (HUD SIZE); before the settings load.
 void piccolo_settings_set_phone_defaults(bool phone);
 

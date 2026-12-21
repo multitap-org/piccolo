@@ -218,6 +218,8 @@ static const SettingEnumValue HELP_TEXT_SIZE_VALUES[] = {
 constexpr uint32_t HELP_TEXT_SIZE_COUNT = sizeof(HELP_TEXT_SIZE_VALUES) / sizeof(HELP_TEXT_SIZE_VALUES[0]);
 static_assert(HELP_TEXT_SIZE_COUNT == HUD_SIZE_COUNT, "UI HELP SIZE has HUD SIZE's steps");
 
+constexpr int32_t HELP_DEFAULT_LEAST = 2;   // UI HELP SIZE's default scale at least this (piccolo_settings_help_size_offset)
+
 // HUD SIZE's default: AS UI SIZE, one step smaller on a phone (Andrés, 2026-12-21).
 static char g_default_hud_size[8] = "auto";
 
@@ -1048,10 +1050,20 @@ bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset)
     return false;
 }
 
-int32_t piccolo_settings_help_size_offset(const Settings* settings)
+int32_t piccolo_settings_help_size_offset(const Settings* settings, int32_t ui_scale)
 {
     uint32_t index = settings_get_enum(settings, PICCOLO_HELP_TEXT_SIZE);
-    return index < HUD_SIZE_COUNT ? HUD_SIZE_OFFSETS[index] : -1;
+    int32_t offset = index < HUD_SIZE_COUNT ? HUD_SIZE_OFFSETS[index] : -1;
+    // The default, one step under UI SIZE, never under 2x: 1x is half of 2x
+    // and can't be read, 2x of 3x can (Andrés, 2026-12-21). One picked stays.
+    SettingLayer source = SettingLayer::defaults;
+    settings_get_at(settings, SettingLayer::global, PICCOLO_HELP_TEXT_SIZE, &source);
+    int32_t least = ui_scale < HELP_DEFAULT_LEAST ? 0 : HELP_DEFAULT_LEAST - ui_scale;
+    if (source == SettingLayer::defaults && offset < least)
+    {
+        offset = least;
+    }
+    return offset;
 }
 
 void piccolo_settings_set_phone_defaults(bool phone)

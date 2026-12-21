@@ -350,7 +350,7 @@ static bool app_frame(App* app)
         app->ui_scale = scales[ui_size_index(ui_size)];
         app->hud_scale = piccolo_settings_hud_scale(&app->settings, app->ui_scale);
         ui_toolkit_set_scale(app->ui_scale);
-        ui_toolkit_set_help_size_offset(piccolo_settings_help_size_offset(&app->settings));
+        ui_toolkit_set_help_size_offset(piccolo_settings_help_size_offset(&app->settings, app->ui_scale));
         size_step_labels_make(app->ui_scale, piccolo_text(&app->strings, Str::value_ui_size_scale), &app->size_step_labels);
         // A phone turned (or the window resized): the open windows back to
         // the middle, or they'd keep the old one, half off the screen. Not on

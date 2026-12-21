@@ -109,11 +109,15 @@ static void test_saved_values()
           "saved: kept to -5 at the least, written as -5");
     piccolo_settings_set_ui_size_offset(&settings, 0);
     check(std::strcmp(settings_get(&settings, PICCOLO_INTERFACE_SIZE, nullptr), "auto") == 0, "saved: AUTO as auto");
-    check(piccolo_settings_help_size_offset(&settings) == -1, "help size: one step under UI SIZE by default (the old SMALL)");
+    check(piccolo_settings_help_size_offset(&settings, 3) == -1, "help size: one step under UI SIZE by default (the old SMALL)");
+    check(piccolo_settings_help_size_offset(&settings, 2) == 0, "help size: the default never under 2x (UI SIZE 2x: 2x)");
+    check(piccolo_settings_help_size_offset(&settings, 1) == 0, "help size: the default at UI SIZE 1x: 1x, no bigger");
+    settings_set(&settings, SettingLayer::global, PICCOLO_HELP_TEXT_SIZE, "small");
+    check(piccolo_settings_help_size_offset(&settings, 2) == -1, "help size: one step under, picked, stays (2x: 1x)");
     settings_set(&settings, SettingLayer::global, PICCOLO_HELP_TEXT_SIZE, "normal");
-    check(piccolo_settings_help_size_offset(&settings) == 0, "help size: the old NORMAL is UI SIZE's");
+    check(piccolo_settings_help_size_offset(&settings, 3) == 0, "help size: the old NORMAL is UI SIZE's");
     settings_set(&settings, SettingLayer::global, PICCOLO_HELP_TEXT_SIZE, "+2");
-    check(piccolo_settings_help_size_offset(&settings) == 2, "help size: two steps bigger");
+    check(piccolo_settings_help_size_offset(&settings, 3) == 2, "help size: two steps bigger");
 }
 
 static void test_size_steps()
