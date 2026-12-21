@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "input_window.h"   // INPUT_WINDOW_PAGES, its pages' names
+#include "panel_strip.h"    // the toggle: its rule and the group shown
 #include "piccolo_text.h"
 #include "retro_ui_controls.h"
 #include "side_panel.h"     // side_panel_width: the QUICK MENU's
@@ -58,6 +59,46 @@ int32_t settings_rail_begin(const PanelStrip* strip, PanelLevel* foot_tapped)
 {
     *foot_tapped = PanelLevel::none;
     RetroUiRailTab tabs[PANEL_STRIP_TABS_MAX + PANEL_FOOT_TABS] = {};
+    // A low screen: the foot is the toggle, the rail shows the tabs or the
+    // foot's (panel_strip_needs_toggle: the same rule as the side panel's).
+    float room = retro_ui_rail_room();
+    float needed = static_cast<float>(strip->count) * (RETRO_UI_RAIL_TAB + RETRO_UI_STRIP_TAB_GAP) +
+                   retro_ui_strip_foot_height(RETRO_UI_RAIL_TAB, static_cast<int>(PANEL_FOOT_TABS));
+    bool toggle = strip->foot && strip->count > 0 && needed > room;
+    if (toggle)
+    {
+        bool foot_group = panel_strip_foot_group(PanelLevel::settings);
+        int upper = foot_group ? static_cast<int>(PANEL_FOOT_TABS) : static_cast<int>(strip->count);
+        for (int i = 0; i < upper; i++)
+        {
+            if (foot_group)
+            {
+                PanelFootTab tab = panel_foot_tab(static_cast<uint32_t>(i));
+                tabs[i].glyph = tab.glyph;
+                tabs[i].open = tab.level == PanelLevel::settings;
+            }
+            else
+            {
+                tabs[i].glyph = strip->tabs[i].glyph;
+                tabs[i].enabled = strip->tabs[i].enabled;
+            }
+        }
+        tabs[upper].glyph = PANEL_GLYPH_TOGGLE;
+        tabs[upper].foot = true;
+        int picked = retro_ui_rail_begin(tabs, upper + 1);
+        if (picked == upper)
+        {
+            panel_strip_switch_group();
+            return -1;
+        }
+        if (picked >= 0 && foot_group)
+        {
+            PanelLevel level = panel_foot_tab(static_cast<uint32_t>(picked)).level;
+            *foot_tapped = level != PanelLevel::settings ? level : PanelLevel::none;
+            return -1;
+        }
+        return picked >= 0 ? strip->tabs[picked].page : -1;
+    }
     int total = static_cast<int>(strip->count);
     for (int i = 0; i < total; i++)
     {

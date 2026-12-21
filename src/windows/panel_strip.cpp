@@ -80,6 +80,11 @@ bool panel_strip_foot_group(PanelLevel open)
     return g_group.foot;
 }
 
+void panel_strip_switch_group()
+{
+    g_group.foot = !g_group.foot;
+}
+
 float panel_strip_draw_foot_up(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const Localization* strings,
                                PanelLevel open, float y, float strip_width, float tab_height, PanelLevel* tapped)
 {

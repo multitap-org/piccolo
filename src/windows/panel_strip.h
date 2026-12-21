@@ -37,6 +37,8 @@ bool panel_strip_needs_toggle(const SidePanelFrame* frame, float top, uint32_t t
 // above's. It starts on the open level's (`open`; none: the QUICK MENU, its
 // tabs), again when the level changes or the panel opens. Once a frame.
 bool panel_strip_foot_group(PanelLevel open);
+// The toggle tapped: the strip shows the other group.
+void panel_strip_switch_group();
 
 // The foot's three tabs up the strip (the toggle showing them), from `y`.
 // Returns the y under the last; one tapped that isn't `open` sets *tapped.
