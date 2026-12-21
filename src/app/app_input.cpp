@@ -1549,12 +1549,27 @@ void app_update_input(App* app)
     bool board = board_was_open || dvr_was_open || wizard_was_open || top == UiLayer::ports || top == UiLayer::dvr ||
                  (top == UiLayer::remapper && remapper->page == RemapperPage::wizard);
     drive_ui_with_gamepads(app, &frame, ui_up && (!board || asking));   // the DVR's question is the toolkit's
-    // Escape in the UI: back, at once (an open list or popup is the toolkit's:
-    // it closes on the same key).
-    if (frame.keyboard_pressed[static_cast<uint32_t>(InputAction::ui_back)] && !board_was_open && !dvr_was_open &&
-        !ui_toolkit_has_popup())
+    // Escape in the UI: a tap goes back a page (an open list or popup is the
+    // toolkit's: it closes on the same key); held, back to the game (Andrés,
+    // 2026-12-21).
+    uint32_t back_index = static_cast<uint32_t>(InputAction::ui_back);
+    if (frame.keyboard_pressed[back_index] && !board_was_open && !dvr_was_open && !ui_toolkit_has_popup())
     {
         ui_do_back(app);
+        app->input_state.escape_since_ms = SDL_GetTicks();
+    }
+    if (!frame.held[back_index])
+    {
+        app->input_state.escape_since_ms = 0;
+    }
+    else if (app->input_state.escape_since_ms != 0 &&
+             SDL_GetTicks() - app->input_state.escape_since_ms >= piccolo_settings_close_ms(&app->settings))
+    {
+        app->input_state.escape_since_ms = 0;   // once per hold
+        if (game_running(app))
+        {
+            app_enter_game(app);
+        }
     }
     // PAGE LEFT / RIGHT change tabs (not while typing in a field).
     int page = 0;

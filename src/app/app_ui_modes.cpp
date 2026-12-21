@@ -647,13 +647,16 @@ void app_close(App* app, UiLayer layer)
     ui_follow_changes(app);
 }
 
+static bool panel_list_open(const App* app);
+static bool do_back(App* app, UiBack back, bool close_only);
+
 // The hotkeys (and the page's burger menu): what is on top closes, anything
 // else comes to the top.
 void app_toggle_main_menu(App* app)
 {
     if (ui_menu_shown(&app->ui))
     {
-        ui_do_back(app);   // its top window, then the menu
+        do_back(app, ui_back(&app->ui, panel_list_open(app), false), true);   // its top window, then the menu
         return;
     }
     app_enter_main_menu(app);
@@ -1009,14 +1012,13 @@ static bool do_back(App* app, UiBack back, bool close_only)
     return false;
 }
 
-// Escape: the top closes at once, whatever its page, everywhere (Andrés,
-// 2026-12-04: the DVR, LOAD GAME and CHOOSE FOLDER too). A tap of the pad's
-// CANCEL is what goes up a page. An open list closes first: the toolkit's
-// gets Escape itself, a QUICK MENU combo's here (Andrés, 2026-12-21: Escape
-// on a combo left for the game).
+// Escape: as a tap of the pad's CANCEL, a page up, else the top closes
+// (Andrés, 2026-12-21: PICTURE > SETTINGS left for the game; held, Escape
+// goes to the game: app_input.cpp). An open list closes first: the toolkit's
+// gets Escape itself, a QUICK MENU combo's here.
 void ui_do_back(App* app)
 {
-    do_back(app, ui_back(&app->ui, panel_list_open(app), false), true);
+    do_back(app, ui_back(&app->ui, panel_list_open(app), false), false);
 }
 
 // B or SELECT held: the top closes, whatever its page.
