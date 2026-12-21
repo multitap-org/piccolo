@@ -26,7 +26,7 @@ struct HotkeyGlyph
 };
 
 static const HotkeyGlyph HOTKEY_GLYPHS[] = {
-    {InputAction::hotkey_quick_menu, "quick_menu"}, {InputAction::hotkey_save_state, "save_state"},
+    {InputAction::hotkey_menu, "quick_menu"}, {InputAction::hotkey_save_state, "save_state"},
     {InputAction::hotkey_load_state, "load_state"}, {InputAction::hotkey_fast_forward, "fast_forward"},
     {InputAction::hotkey_rewind, "rewind"},         {InputAction::hotkey_pause, "pause"},
     {InputAction::hotkey_screenshot, "screenshot"}, {InputAction::hotkey_reset, "reset"},
@@ -123,6 +123,17 @@ static std::string section_of(const AppOverlay* overlay, bool game)
     return "buttons:" + overlay->core + (game ? "/" + overlay->game : std::string());
 }
 
+// A hotkey under its name before (hotkey.quick_menu: MENU's since
+// 2026-12-21) gets today's, so the editor finds its choice, label and glyph.
+static void current_hotkey_name(PadExtraAction* action)
+{
+    InputAction hotkey = InputAction::count;
+    if (action->kind == PadExtraKind::hotkey && input_action_parse(action->id.c_str(), &hotkey))
+    {
+        action->id = input_action_name(hotkey);
+    }
+}
+
 static void load_set(App* app)
 {
     AppOverlay* overlay = &app->input_state.overlay;
@@ -131,6 +142,15 @@ static void load_set(App* app)
     overlay->game_scope = !overlay->game.empty() &&
                           settings_file_get(&overlay->file, section_of(overlay, true).c_str(), "scope") != nullptr;
     pad_extras_load(&pad->extras, &overlay->file, section_of(overlay, overlay->game_scope).c_str());
+    for (size_t e = 0; e < pad->extras.extras.size(); e++)
+    {
+        PadExtra* extra = &pad->extras.extras[e];
+        current_hotkey_name(&extra->action);
+        for (size_t n = 0; n < extra->entries.size(); n++)
+        {
+            current_hotkey_name(&extra->entries[n]);
+        }
+    }
     overlay_run_clear(&pad->run);
 }
 

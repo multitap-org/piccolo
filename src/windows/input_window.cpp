@@ -40,7 +40,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
     Str::input_action_ui_up, Str::input_action_ui_down, Str::input_action_ui_left, Str::input_action_ui_right,
     Str::input_action_ui_accept, Str::input_action_ui_back, Str::input_action_ui_page_left,
     Str::input_action_ui_page_right, Str::input_action_ui_alternate, Str::input_action_ui_reset,
-    Str::input_action_hotkey_enable, Str::input_action_hotkey_menu, Str::input_action_hotkey_quick_menu,
+    Str::input_action_hotkey_enable, Str::input_action_hotkey_menu,
     Str::input_action_hotkey_save_state, Str::input_action_hotkey_load_state, Str::input_action_hotkey_fast_forward,
     Str::input_action_hotkey_grab_mouse, Str::input_action_hotkey_ports, Str::input_action_hotkey_pause,
     Str::input_action_hotkey_rewind, Str::input_action_hotkey_dvr, Str::input_action_hotkey_remap, Str::input_action_hotkey_screenshot,

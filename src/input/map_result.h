@@ -29,7 +29,7 @@ struct MapRole
 };
 
 constexpr uint32_t MAP_RESULT_ROLES_MAX = 16;
-constexpr uint32_t MAP_RESULT_ROLE_COUNT = 11;
+constexpr uint32_t MAP_RESULT_ROLE_COUNT = 10;
 
 // The role (nullptr past MAP_RESULT_ROLE_COUNT).
 const MapRole* map_result_role(uint32_t role);

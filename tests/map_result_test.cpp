@@ -103,8 +103,8 @@ static void test_roles_table()
 {
     check(map_result_role(0) != nullptr && map_result_role(0)->action == InputAction::ui_up, "roles: the first is UP");
     check(map_result_role(MAP_RESULT_ROLE_COUNT - 1) != nullptr &&
-              map_result_role(MAP_RESULT_ROLE_COUNT - 1)->action == InputAction::hotkey_quick_menu,
-          "roles: the last is the quick menu");
+              map_result_role(MAP_RESULT_ROLE_COUNT - 1)->action == InputAction::hotkey_enable,
+          "roles: the last is HOTKEY ENABLE (no QUICK MENU step: MENU is the one menu key)");
     check(map_result_role(MAP_RESULT_ROLE_COUNT) == nullptr, "roles: none past the end");
     bool menu_also = false;
     for (uint32_t r = 0; r < MAP_RESULT_ROLE_COUNT; r++)
@@ -159,17 +159,16 @@ static void test_roles()
     MapChoices choices;
     choices_for(&rig, &choices);
     choices.roles_done = true;
-    // UP, DOWN, LEFT, RIGHT, (page left skipped), (page right: south), ACCEPT, BACK, MENU, MODIFIER, QUICK MENU (skipped)
+    // UP, DOWN, LEFT, (RIGHT skipped), (page left skipped), (page right: south), ACCEPT, BACK, MENU, MODIFIER
     choices.role_sources[0] = button(InputButton::dpad_up);
     choices.role_sources[1] = button(InputButton::dpad_down);
     choices.role_sources[2] = button(InputButton::dpad_left);
-    choices.role_sources[3] = button(InputButton::dpad_right);
     choices.role_sources[5] = button(InputButton::south);
     choices.role_sources[6] = button(InputButton::east);
     choices.role_sources[7] = button(InputButton::west);
     choices.role_sources[8] = button(InputButton::start);
     choices.role_sources[9] = button(InputButton::back);
-    InputSource default_quick = first_source(&rig, rig.pad, InputAction::hotkey_quick_menu);
+    InputSource default_right = first_source(&rig, rig.pad, InputAction::ui_right);
     map_result_apply(&choices, rig.input);
 
     const InputProfile* profile = find_profile(&rig, rig.guid);
@@ -193,9 +192,9 @@ static void test_roles()
           "roles: a skipped optional role is unbound in the profile");
     check(first_source(&rig, rig.pad, InputAction::ui_page_left).type == InputSourceType::none,
           "roles: and on its controller");
-    check(find_override(profile, InputAction::hotkey_quick_menu) == nullptr &&
-              first_source(&rig, rig.pad, InputAction::hotkey_quick_menu).code == default_quick.code &&
-              first_source(&rig, rig.pad, InputAction::hotkey_quick_menu).type == default_quick.type,
+    check(find_override(profile, InputAction::ui_right) == nullptr &&
+              first_source(&rig, rig.pad, InputAction::ui_right).code == default_right.code &&
+              first_source(&rig, rig.pad, InputAction::ui_right).type == default_right.type,
           "roles: a skipped required role keeps its default");
     InputSource menu = first_source(&rig, rig.pad, InputAction::ui_alternate);
     InputSource hotkey_menu = first_source(&rig, rig.pad, InputAction::hotkey_menu);

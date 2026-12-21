@@ -862,7 +862,7 @@ static void show_map(DebugPreviews* previews, DebugPreview which)
     if (which == DebugPreview::map_role)
     {
         mapper->role_count = MAP_RESULT_ROLE_COUNT;
-        mapper->step = INPUT_MAP_CONTROL_COUNT + MAP_RESULT_ROLE_COUNT - 1;   // QUICK MENU
+        mapper->step = INPUT_MAP_CONTROL_COUNT + MAP_RESULT_ROLE_COUNT - 1;   // HOTKEY ENABLE, the last
         window->interface_intro_done = true;
     }
     if (which == DebugPreview::map_taken)

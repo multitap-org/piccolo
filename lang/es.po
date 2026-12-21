@@ -2862,10 +2862,6 @@ msgctxt "input_action_hotkey_menu"
 msgid "MENU"
 msgstr "MENÚ"
 
-msgctxt "input_action_hotkey_quick_menu"
-msgid "QUICK MENU"
-msgstr "MENÚ RÁPIDO"
-
 msgctxt "input_action_hotkey_save_state"
 msgid "SAVE STATE"
 msgstr "GUARDAR ESTADO"
@@ -3541,10 +3537,6 @@ msgstr "HABILITAR HOTKEYS"
 msgctxt "map_role_menu"
 msgid "MAIN MENU"
 msgstr "MENÚ PRINCIPAL"
-
-msgctxt "map_role_quick_menu"
-msgid "QUICK MENU (HOTKEY)"
-msgstr "MENÚ RÁPIDO (HOTKEY)"
 
 msgctxt "map_detected"
 msgid "NEW CONTROLLER DETECTED"

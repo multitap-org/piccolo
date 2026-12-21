@@ -9,10 +9,11 @@ static const MapRole ROLES[] = {
     {InputAction::ui_page_right, InputAction::count, true},
     {InputAction::ui_accept, InputAction::count, false},
     {InputAction::ui_back, InputAction::count, false},
-    // ALTERNATE in the interface (the menu bar on the desktop), and with HOTKEY ENABLE in a game the menu.
+    // ALTERNATE in the interface (the menu bar on the desktop), and with HOTKEY
+    // ENABLE in a game the menu, the one menu key (no QUICK MENU step since
+    // 2026-12-21: it had a hotkey of its own before).
     {InputAction::ui_alternate, InputAction::hotkey_menu, false},
     {InputAction::hotkey_enable, InputAction::count, false},
-    {InputAction::hotkey_quick_menu, InputAction::count, false},
 };
 constexpr uint32_t ROLE_COUNT = MAP_RESULT_ROLE_COUNT;
 static_assert(sizeof(ROLES) / sizeof(ROLES[0]) == ROLE_COUNT, "MAP_RESULT_ROLE_COUNT is the roles' count");

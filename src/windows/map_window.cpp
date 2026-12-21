@@ -41,7 +41,6 @@ static const Str DEFAULT_LABELS[INPUT_MAP_CONTROL_COUNT] = {
 static const Str ROLE_LABELS[] = {
     Str::map_role_up, Str::map_role_down, Str::map_role_left, Str::map_role_right, Str::map_role_page_left,
     Str::map_role_page_right, Str::map_role_accept, Str::map_role_back, Str::map_role_menu, Str::map_role_modifier,
-    Str::map_role_quick_menu,
 };
 constexpr uint32_t ROLE_COUNT = MAP_RESULT_ROLE_COUNT;
 static_assert(sizeof(ROLE_LABELS) / sizeof(ROLE_LABELS[0]) == ROLE_COUNT, "a label per role");

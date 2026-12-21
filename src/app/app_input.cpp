@@ -189,10 +189,9 @@ static void remap_trip(App* app, bool remapper_top)
 static void app_handle_hotkeys(App* app, const InputFrame* frame)
 {
     handle_rewind(app, frame);
-    // One menu key (Andrés, 2026-12-06 and 2026-12-21): MENU and QUICK MENU's
-    // bindings do the same.
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_menu)] ||
-        frame->pressed[static_cast<uint32_t>(InputAction::hotkey_quick_menu)])
+    // One menu key (Andrés, 2026-12-06 and 2026-12-21): MENU opens the menu
+    // that fits (QUICK MENU had a hotkey of its own before).
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_menu)])
     {
         app_menu_key(app);
     }
