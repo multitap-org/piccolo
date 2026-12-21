@@ -3,6 +3,7 @@
 
 #include "app_input.h"
 #include "app_overlay.h"
+#include "debug_ui.h"   // debug_ui_zoom_event
 
 #include "app.h"
 
@@ -1601,6 +1602,7 @@ void app_handle_events(App* app)
     }
     while (SDL_PollEvent(&event))
     {
+        debug_ui_zoom_event(&event);   // --resolution: the pointer in the zoomed screen's pixels
         if (is_input(&event))
         {
             app->input_state.last_input_ms = SDL_GetTicks();

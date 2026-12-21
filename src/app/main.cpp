@@ -11,6 +11,7 @@
 
 #include "app.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -43,6 +44,7 @@
 #include "app_settings.h"
 #include "app_shaders.h"
 #include "app_shell.h"
+#include "debug_ui.h"   // debug_ui_set_zoom: --resolution
 #include "app_states.h"
 #include "app_storage.h"
 #include "app_ui.h"
@@ -509,7 +511,7 @@ static const AppArgOption APP_OPTIONS[] = {
     {"--mobile", nullptr, 0, "the phone UI in a phone-shaped window (HOME, the menu, pages)"},
     {"--landscape", nullptr, 0, "with --mobile: the phone on its side"},
     {"--phone-menu", nullptr, 0, "with --mobile: open the menu at start"},
-    {"--resolution", "WxH", 1, "with --mobile: the window's size in pixels (as 1080x1920)"},
+    {"--resolution", "WxH", 1, "with --mobile: the phone's screen in pixels (as 1080x2400), shrunk to fit this one"},
     {"--menu", "NAME", 1, "run a menu item at start, by its log name (SOUND, LOAD_GAME...)"},
     {"--continue-preview", "CASE", 1, "show DEBUG's CONTINUE card (resume, no_states, newer_save, vertical)"},
     {"--debug-preview", "NAME", 1, "open a MENU > DEBUG preview at start"},
@@ -613,6 +615,33 @@ static void debug_remapper_samples(App* app, const Remapper* remapper)
     profile->combos.push_back(bound);
 }
 
+// --resolution: the phone's screen in its own pixels, laid out at that size
+// and shown in a window that fits this screen, with the same shape (the
+// zoom: debug_ui_set_zoom; Andrés, 2026-12-21: "se renderice a la resolución
+// nativa y se haga zoom para que quepa en mi pantalla").
+static void zoom_phone_window(SDL_Window* window, int32_t width, int32_t height)
+{
+    float density = SDL_GetWindowPixelDensity(window);
+    density = density > 0.0f ? density : 1.0f;
+    float points_x = static_cast<float>(width) / density;
+    float points_y = static_cast<float>(height) / density;
+    float shrink = 1.0f;
+    SDL_Rect room = {};
+    if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room) && room.w > 0 && room.h > 0)
+    {
+        float fit_x = static_cast<float>(room.w) * 0.9f / points_x;   // (room for the window's frame)
+        float fit_y = static_cast<float>(room.h) * 0.9f / points_y;
+        shrink = fit_x < shrink ? fit_x : shrink;
+        shrink = fit_y < shrink ? fit_y : shrink;
+    }
+    SDL_SetWindowSize(window, static_cast<int>(std::lround(points_x * shrink)), static_cast<int>(std::lround(points_y * shrink)));
+    float aspect = static_cast<float>(width) / static_cast<float>(height);
+    SDL_SetWindowAspectRatio(window, aspect, aspect);   // a resize keeps the phone's shape
+    debug_ui_set_zoom(static_cast<float>(width), static_cast<float>(height));
+    SDL_Log("Phone UI: %dx%d, shown at %.0f%%", static_cast<int>(width), static_cast<int>(height),
+            static_cast<double>(shrink * 100.0f));
+}
+
 // Everything piccolo needs before its loop: the link hand-over, the window,
 // the settings and the other files, shaders, controllers, sound. False when
 // piccolo can't go on (or handed its link to the copy already running:
@@ -682,6 +711,10 @@ static bool app_startup(App* app, const AppOptions* options)
         SDL_SetWindowTitle(app->shell.window, "piccolo " PICCOLO_VERSION);
     }
     app_loop_prepare_window(app->shell.window);
+    if (app->window.phone_window && options->phone_width > 0)
+    {
+        zoom_phone_window(app->shell.window, options->phone_width, options->phone_height);
+    }
     app->pixel_font = ui_toolkit_start();
     ui_toolkit_set_phone(app->phone_ui);
     // A console or a phone, once: it's the device. (--console pretends on the desktop.)
