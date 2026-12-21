@@ -445,9 +445,23 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
                        float top, float strip_width, QuickMenuAction* action)
 {
     float tab_height = state->touch ? TAB_HEIGHT_TOUCH : TAB_HEIGHT;
-    frame->strip_foot = state->foot ? side_panel_strip_foot_height(tab_height, static_cast<int32_t>(PANEL_FOOT_TABS)) : 0.0f;
-    float y = side_panel_strip_begin(ui, &menu->panel, frame, top, strip_width) + SIDE_PANEL_GAP;
+    uint32_t shown = 0;
     for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count); i++)
+    {
+        shown += quick_tab_info(static_cast<QuickMenuPage>(i)).shown ? 1u : 0u;
+    }
+    // A low screen: the foot is the toggle, the strip shows its tabs or the foot's (panel_strip_needs_toggle).
+    bool toggle = state->foot && panel_strip_needs_toggle(frame, top, shown, tab_height);
+    bool foot_group = toggle && panel_strip_foot_group(PanelLevel::none);
+    int32_t foot_tabs = toggle ? 1 : static_cast<int32_t>(PANEL_FOOT_TABS);
+    frame->strip_foot = state->foot ? side_panel_strip_foot_height(tab_height, foot_tabs) : 0.0f;
+    float y = side_panel_strip_begin(ui, &menu->panel, frame, top, strip_width) + SIDE_PANEL_GAP;
+    if (foot_group)
+    {
+        y = panel_strip_draw_foot_up(ui, &menu->panel, frame, state->strings, PanelLevel::none, y, strip_width, tab_height,
+                                     &action->foot);
+    }
+    for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count) && !foot_group; i++)
     {
         QuickMenuPage page = static_cast<QuickMenuPage>(i);
         QuickTabInfo info = quick_tab_info(page);
@@ -473,7 +487,11 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         y += tab_height + RETRO_UI_STRIP_TAB_GAP;
     }
     side_panel_strip_end(ui, &menu->panel, frame, strip_width, y);
-    if (state->foot)
+    if (toggle)
+    {
+        panel_strip_draw_toggle(ui, &menu->panel, frame, state->strings, foot_group, strip_width, tab_height);
+    }
+    else if (state->foot)
     {
         // The one panel's other levels (panel_levels.h); none is lit: this is the QUICK MENU.
         action->foot = panel_strip_draw_foot(ui, &menu->panel, frame, state->strings, PanelLevel::none, strip_width, tab_height);

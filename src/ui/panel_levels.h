@@ -81,6 +81,10 @@ struct PanelStrip
     bool          foot = false;   // MAIN MENU, SETTINGS (lit) and TOOLS at its foot
 };
 
+// The strip's toggle (⇅): at its foot in place of the three tabs when they
+// and the tabs above don't fit (panel_strip.h).
+extern const char* const PANEL_GLYPH_TOGGLE[PANEL_GLYPH_SIZE];
+
 // The foot's tab at `index` (0 .. PANEL_FOOT_TABS - 1), top to bottom.
 PanelFootTab panel_foot_tab(uint32_t index);
 

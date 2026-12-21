@@ -482,18 +482,34 @@ constexpr float PANEL_TAB = 24.0f;
 constexpr float PANEL_HEADING = 12.0f;   // a heading's line
 
 // The strip: SETTINGS has the tabs of the level under it (MAIN MENU and
-// TOOLS none: Andrés, 2026-12-21), then the foot.
+// TOOLS none: Andrés, 2026-12-21), then the foot. On a low screen the foot
+// is the toggle, and the strip shows the foot's tabs or the QUICK MENU's
+// (panel_strip_needs_toggle).
 static void draw_strip(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, SidePanelFrame* frame, float top,
                        MobileHomeAction* action)
 {
-    frame->strip_foot = side_panel_strip_foot_height(PANEL_TAB, static_cast<int32_t>(PANEL_FOOT_TABS));
+    bool toggle = panel_strip_needs_toggle(frame, top, state->strip.count, PANEL_TAB);
+    bool foot_group = toggle && panel_strip_foot_group(home->level);
+    frame->strip_foot = side_panel_strip_foot_height(PANEL_TAB, toggle ? 1 : static_cast<int32_t>(PANEL_FOOT_TABS));
     float y = side_panel_strip_begin(ui, &home->panel, frame, top, PANEL_STRIP) + SIDE_PANEL_GAP;
-    if (home->level == PanelLevel::settings)
+    if (foot_group)
+    {
+        y = panel_strip_draw_foot_up(ui, &home->panel, frame, state->strings, home->level, y, PANEL_STRIP, PANEL_TAB,
+                                     &action->foot);
+    }
+    else if (toggle || home->level == PanelLevel::settings)
     {
         y = panel_strip_draw_tabs(ui, &home->panel, frame, &state->strip, y, PANEL_STRIP, PANEL_TAB, &action->level_tab);
     }
     side_panel_strip_end(ui, &home->panel, frame, PANEL_STRIP, y);
-    action->foot = panel_strip_draw_foot(ui, &home->panel, frame, state->strings, home->level, PANEL_STRIP, PANEL_TAB);
+    if (toggle)
+    {
+        panel_strip_draw_toggle(ui, &home->panel, frame, state->strings, foot_group, PANEL_STRIP, PANEL_TAB);
+    }
+    else
+    {
+        action->foot = panel_strip_draw_foot(ui, &home->panel, frame, state->strings, home->level, PANEL_STRIP, PANEL_TAB);
+    }
 }
 
 static Str level_title(PanelLevel level)

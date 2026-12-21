@@ -7257,6 +7257,18 @@ msgctxt "panel_tools_help"
 msgid "OPENS THE CORES, THE FILES AND THE OTHER DEVICES."
 msgstr "ABRE LOS CORES, LOS ARCHIVOS Y LOS OTROS DISPOSITIVOS."
 
+msgctxt "panel_toggle"
+msgid "OTHER TABS"
+msgstr "OTRAS PESTAÑAS"
+
+msgctxt "panel_toggle_help_foot"
+msgid "SHOWS MAIN MENU, SETTINGS AND TOOLS IN THE STRIP."
+msgstr "MUESTRA EL MENÚ PRINCIPAL, LOS AJUSTES Y LAS HERRAMIENTAS EN LA BARRA."
+
+msgctxt "panel_toggle_help_quick"
+msgid "SHOWS THE QUICK MENU'S TABS IN THE STRIP AGAIN."
+msgstr "VUELVE A MOSTRAR LAS PESTAÑAS DEL MENÚ RÁPIDO EN LA BARRA."
+
 msgctxt "panel_heading_piccolo"
 msgid "PICCOLO"
 msgstr "PICCOLO"

@@ -1880,6 +1880,10 @@ panel_main_menu = MAIN MENU
 panel_main_menu_help = LOADS A GAME AND HAS THE REST OF PICCOLO'S ACTIONS.
 panel_settings_help = CHANGES HOW PICCOLO LOOKS, SOUNDS AND IS CONTROLLED.
 panel_tools_help = OPENS THE CORES, THE FILES AND THE OTHER DEVICES.
+# The strip's toggle, at its foot when the QUICK MENU's tabs and the foot don't fit together (panel_strip.h)
+panel_toggle = OTHER TABS
+panel_toggle_help_foot = SHOWS MAIN MENU, SETTINGS AND TOOLS IN THE STRIP.
+panel_toggle_help_quick = SHOWS THE QUICK MENU'S TABS IN THE STRIP AGAIN.
 panel_heading_piccolo = PICCOLO
 
 # SETTINGS on a page (settings_rail.h): the PAGE combo at the top of the list, and a card's switch

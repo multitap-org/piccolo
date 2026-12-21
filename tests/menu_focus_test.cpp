@@ -12,6 +12,7 @@
 #include "menus.h"
 #include "mobile_home.h"
 #include "panel_levels.h"
+#include "panel_strip.h"
 #include "retro_ui.h"
 
 static int g_failures = 0;
@@ -142,6 +143,21 @@ int main()
     check(settings_count == PANEL_SETTINGS_ROWS && settings_rows[0].action == MenuAction::general &&
               settings_rows[2].action == MenuAction::picture && settings_rows[settings_count - 1].action == MenuAction::input,
           "levels: SETTINGS lists its pages, GENERAL first, VIDEO third, INPUT last");
+
+    // The strip's toggle (panel_strip.h): only when the tabs and the foot don't fit together.
+    SidePanelFrame low;
+    low.strip_bottom = 200.0f;
+    SidePanelFrame tall;
+    tall.strip_bottom = 400.0f;
+    check(!panel_strip_needs_toggle(&tall, 20.0f, 6, 24.0f), "strip: six tabs and the foot fit in 380, no toggle");
+    check(panel_strip_needs_toggle(&low, 20.0f, 6, 24.0f), "strip: six tabs and the foot don't fit in 180: the toggle");
+    check(!panel_strip_needs_toggle(&low, 20.0f, 0, 24.0f), "strip: no tabs above (HOME's ☰ without a game): never");
+    ImGui::NewFrame();
+    check(!panel_strip_foot_group(PanelLevel::none), "strip: the QUICK MENU starts on its own tabs");
+    ImGui::EndFrame();
+    ImGui::NewFrame();
+    check(panel_strip_foot_group(PanelLevel::main_menu), "strip: MAIN MENU starts on the foot's tabs");
+    ImGui::EndFrame();
 
     // The phone's MAIN MENU: the menus' items it keeps in one list, the focus on the first.
     page.home.menu_open = true;
