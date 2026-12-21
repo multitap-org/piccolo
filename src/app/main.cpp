@@ -484,7 +484,7 @@ struct AppOptions
     const char* game_core = nullptr;          // --game CORE CONTENT: that game started first (screenshots)
     bool        testing = false;              // --testing: the testing aids (F12 cycles the themes)
     const char* game_content = nullptr;
-    int32_t     phone_width = 0;              // --phone-size WxH: the phone window in pixels (0: a phone's
+    int32_t     phone_width = 0;              // --resolution WxH: the phone window in pixels (0: a phone's
     int32_t     phone_height = 0;             // shape at 2 per retro pixel), to try UI SIZE at a TV's or a phone's
 };
 
@@ -496,7 +496,7 @@ enum class AppOption : uint32_t
     mobile,
     landscape,
     phone_menu,
-    phone_size,
+    resolution,
     menu,
     continue_preview,
     debug_preview,
@@ -509,7 +509,7 @@ static const AppArgOption APP_OPTIONS[] = {
     {"--mobile", nullptr, 0, "the phone UI in a phone-shaped window (HOME, the menu, pages)"},
     {"--landscape", nullptr, 0, "with --mobile: the phone on its side"},
     {"--phone-menu", nullptr, 0, "with --mobile: open the menu at start"},
-    {"--phone-size", "WxH", 1, "with --mobile: the window's size in pixels (as 1080x1920)"},
+    {"--resolution", "WxH", 1, "with --mobile: the window's size in pixels (as 1080x1920)"},
     {"--menu", "NAME", 1, "run a menu item at start, by its log name (SOUND, LOAD_GAME...)"},
     {"--continue-preview", "CASE", 1, "show DEBUG's CONTINUE card (resume, no_states, newer_save, vertical)"},
     {"--debug-preview", "NAME", 1, "open a MENU > DEBUG preview at start"},
@@ -551,7 +551,7 @@ static int parse_options(int argc, char** argv, AppOptions* options)
                 options->game_core = found.values[0];
                 options->game_content = found.values[1];
                 break;
-            case AppOption::phone_size:
+            case AppOption::resolution:
             {
                 int width = 0;
                 int height = 0;
