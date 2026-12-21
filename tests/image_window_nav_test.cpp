@@ -483,6 +483,15 @@ static void test_params(const char* screen, float width, float height, int32_t s
     check(!g_params.open, "a shader with none closes it");
 }
 
+// The tests before end on a phone held upright (page mode: rows as cards,
+// no C F G boxes); these two are about the desktop's rows.
+static void desktop_screen()
+{
+    ImGui::GetIO().DisplaySize = ImVec2(1280.0f, 720.0f);
+    retro_ui_set_page_mode(false);
+    retro_ui_set_console(false);
+}
+
 // RESET ALL reaches a folded section's rows too, without drawing them; the
 // section stays folded (piccolo-review, 2026-12-17).
 // SCOPE's RESET ALL held with the mouse, as PICTURE's in the QUICK MENU: the
@@ -490,6 +499,7 @@ static void test_params(const char* screen, float width, float height, int32_t s
 static void test_scope_reset_all()
 {
     g_screen = "SCOPE's RESET ALL";
+    desktop_screen();
     settings_set_context(&g_settings, "Core", "Game", "Folder");
     settings_set(&g_settings, SettingLayer::game, PICCOLO_VIDEO_FILTER, "nearest");
     SettingLayer scope = SettingLayer::game;
@@ -539,6 +549,7 @@ static void test_scope_reset_all()
 static void test_box_click()
 {
     g_screen = "C F G box";
+    desktop_screen();
     settings_set_context(&g_settings, "Core", "Game", "Folder");
     settings_set(&g_settings, SettingLayer::game, PICCOLO_VIDEO_FILTER, "nearest");
     settings_set(&g_settings, SettingLayer::core, PICCOLO_VIDEO_FILTER, "nearest");
