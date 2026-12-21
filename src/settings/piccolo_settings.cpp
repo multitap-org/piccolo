@@ -1499,6 +1499,10 @@ Str piccolo_settings_ui_theme_name(RetroUiTheme theme)
         return Str::theme_gray32;
     case RetroUiTheme::monolith_black:
         return Str::theme_monolith_black;
+    case RetroUiTheme::black_hd:
+        return Str::theme_black_hd;
+    case RetroUiTheme::spice:
+        return Str::theme_spice;
     case RetroUiTheme::count:
         break;
     }
@@ -1841,6 +1845,10 @@ std::string piccolo_ui_theme_id(RetroUiTheme theme)
         return "gray32";
     case RetroUiTheme::monolith_black:
         return "monolith_black";
+    case RetroUiTheme::black_hd:
+        return "black_hd";
+    case RetroUiTheme::spice:
+        return "spice";
     case RetroUiTheme::count:
         break;
     }

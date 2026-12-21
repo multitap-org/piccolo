@@ -22,7 +22,6 @@
 #include <SDL3/SDL.h>
 
 #include "app_debug.h"
-#include "button_names.h"   // button_names_set_key_namer
 #include "app_files.h"
 #include "app_game.h"
 #include "idle_pace.h"
@@ -609,10 +608,10 @@ static void debug_remapper_samples(App* app, const Remapper* remapper)
     InputComboBinding bound;
     bound.combo = combo.id;
     bound.sources[0].type = InputSourceType::key;
-    bound.sources[0].code = 0x14;   // Q (HID usage)
+    bound.sources[0].code = input_key_character('q');
     profile->combos.push_back(bound);
     bound.combo = macro.id;
-    bound.sources[0].code = 0x1A;   // W
+    bound.sources[0].code = input_key_character('w');
     profile->combos.push_back(bound);
 }
 
@@ -620,28 +619,6 @@ static void debug_remapper_samples(App* app, const Remapper* remapper)
 // and shown in a window that fits this screen, with the same shape (the
 // zoom: debug_ui_set_zoom; Andrés, 2026-12-21: "se renderice a la resolución
 // nativa y se haga zoom para que quepa en mi pantalla").
-// A key's name on the player's layout, for the guide and INPUT (bindings
-// are by the key's place: on a Spanish keyboard US [ and ] are ` and +;
-// Andrés, 2026-12-21). Only keys named by one character; the others keep
-// their names (F1, RETURN...).
-static const char* layout_key_name(uint32_t code)
-{
-    const char* us = input_key_name(code);
-    if (us == nullptr || std::strlen(us) != 1)
-    {
-        return nullptr;
-    }
-    SDL_Keycode key = SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(code), SDL_KMOD_NONE, false);
-    const char* name = SDL_GetKeyName(key);
-    if (name == nullptr || name[0] == '\0')
-    {
-        return nullptr;
-    }
-    static char text[16] = {};
-    std::snprintf(text, sizeof(text), "%s", name);
-    return text;
-}
-
 static void zoom_phone_window(SDL_Window* window, int32_t width, int32_t height)
 {
     float density = SDL_GetWindowPixelDensity(window);
@@ -759,7 +736,6 @@ static bool app_startup(App* app, const AppOptions* options)
         piccolo_settings_set_phone_defaults(true);   // (the settings are read below)
     }
     ui_toolkit_set_phone(app->phone_ui);
-    button_names_set_key_namer(layout_key_name);
     if (app->pixel_font == nullptr)
     {
         return false;

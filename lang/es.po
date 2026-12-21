@@ -1831,8 +1831,8 @@ msgid "BLUE"
 msgstr "AZUL"
 
 msgctxt "theme_purple"
-msgid "ATOMIC PURPLE"
-msgstr "MORADO ATÓMICO"
+msgid "INDIGO"
+msgstr "ÍNDIGO"
 
 msgctxt "theme_zsnes"
 msgid "ZSNES"
@@ -1881,6 +1881,14 @@ msgstr "32-BIT GRIS"
 msgctxt "theme_monolith_black"
 msgid "MONOLITH BLACK"
 msgstr "MONOLITO NEGRO"
+
+msgctxt "theme_black_hd"
+msgid "BLACK"
+msgstr "NEGRO"
+
+msgctxt "theme_spice"
+msgid "SPICE"
+msgstr "ESPECIA"
 
 msgctxt "section_colors"
 msgid "COLORS"

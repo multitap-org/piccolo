@@ -6,13 +6,6 @@
 
 #include "input_layouts.h"
 
-static ButtonNamesKeyNamer g_key_namer = nullptr;
-
-void button_names_set_key_namer(ButtonNamesKeyNamer namer)
-{
-    g_key_namer = namer;
-}
-
 static void upper(char* text)
 {
     for (char* c = text; *c != '\0'; c++)
@@ -113,8 +106,7 @@ void button_names_source(const InputLayout* layout, const InputProfile* profile,
     {
     case InputSourceType::key:
     {
-        const char* name = g_key_namer != nullptr ? g_key_namer(source.code) : nullptr;
-        name = name != nullptr ? name : input_key_name(source.code);
+        const char* name = input_key_name(source.code);
         if (name != nullptr)
         {
             std::snprintf(key, sizeof(key), "%s", name);
