@@ -62,6 +62,8 @@
     <application android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
+        android:appCategory="game"
+        android:isGame="true"
         android:allowBackup="true"
         android:extractNativeLibs="true"
         android:requestLegacyExternalStorage="true"
