@@ -662,6 +662,27 @@ void app_toggle_main_menu(App* app)
     app_enter_main_menu(app);
 }
 
+// The menu key: in a game, the QUICK MENU, or back to the game from whatever
+// is up (RESUME); without one, MAIN MENU opens and closes.
+void app_menu_key(App* app)
+{
+    if (!game_running(app))
+    {
+        app_toggle_main_menu(app);
+        return;
+    }
+    if (ui_top(&app->ui) != UiLayer::none)
+    {
+        if (app->ui.grab != UiGrab::none)
+        {
+            cancel_grabs(app);
+        }
+        app_panel_close_all(app);
+        return;
+    }
+    app_open_quick_menu(app);
+}
+
 void app_toggle_widget(App* app, UiLayer layer)
 {
     if (ui_top(&app->ui) == layer)
@@ -1021,9 +1042,16 @@ void ui_do_back(App* app)
     do_back(app, ui_back(&app->ui, panel_list_open(app), false), false);
 }
 
-// B or SELECT held: the top closes, whatever its page.
+// CANCEL or Escape held (or SELECT by itself): as the panel's ×, back to the
+// game, whatever is up (Andrés, 2026-12-21: one rule; a tap goes back one
+// step). A grab is cancelled first; with no game, the top closes.
 void ui_hold_back(App* app)
 {
+    if (game_running(app) && app->ui.grab == UiGrab::none && ui_top(&app->ui) != UiLayer::none)
+    {
+        app_panel_close_all(app);
+        return;
+    }
     do_back(app, ui_back(&app->ui, list_open(app), false), true);
 }
 
@@ -1036,7 +1064,7 @@ void app_back_button(App* app)
     {
         return;   // no input is taken
     }
-    if (!do_back(app, ui_back(&app->ui, list_open(app), true), true))
+    if (!do_back(app, ui_back(&app->ui, list_open(app), true), false))
     {
         piccolo_window_to_background();   // the desktop has none: nothing happens there
     }

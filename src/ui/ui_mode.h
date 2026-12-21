@@ -132,6 +132,10 @@ enum class UiBack
 // Android's, which in the game opens QUICK MENU (Andrés, 2026-12-01).
 UiBack ui_back(const UiState* state, bool list_open, bool back_button);
 
+// `layer` closes and what was under it shows, even the DVR (whose own
+// closing, RESUME or FORK, goes to the game: ui_close).
+void ui_close_to_under(UiState* state, UiLayer layer);
+
 // Android: BACK on a gamepad is the system's back, whatever it is bound to,
 // while anything is open. In the game it's the gamepad's button, and while a
 // control is being read for a binding too.

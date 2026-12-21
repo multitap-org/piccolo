@@ -189,13 +189,12 @@ static void remap_trip(App* app, bool remapper_top)
 static void app_handle_hotkeys(App* app, const InputFrame* frame)
 {
     handle_rewind(app, frame);
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_menu)])
+    // One menu key (Andrés, 2026-12-06 and 2026-12-21): MENU and QUICK MENU's
+    // bindings do the same.
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_menu)] ||
+        frame->pressed[static_cast<uint32_t>(InputAction::hotkey_quick_menu)])
     {
-        app_toggle_main_menu(app);
-    }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_quick_menu)])
-    {
-        app_toggle_widget(app, UiLayer::quick_menu);
+        app_menu_key(app);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_ports)] && app->input_state.ports_widget.port_count > 0)
     {
@@ -1528,6 +1527,18 @@ void app_update_input(App* app)
     debug_preview_hold_request(&app->debug.debug_previews, game_has_keyboard(app),
                                pair_accept_held(app) || app->input_state.hud_finger == HUD_PRESS_PAIR, SDL_GetTicks());
     update_port_pings(app);
+    // Escape on the DVR opened over a menu: back to that menu (Andrés,
+    // 2026-12-21: PORT MANAGER's DVR); over the game, to the game as before.
+    uint32_t escape = static_cast<uint32_t>(InputAction::ui_back);
+    if (ui_top(&app->ui) == UiLayer::dvr && app->ui.count > 1 && app->game.dvr.open && !app->game.dvr.asking &&
+        frame.keyboard_pressed[escape])
+    {
+        dvr_widget_close(&app->game.dvr, &app->game.rewind);   // BACK TO NOW
+        app->modes.layers_applied[static_cast<uint32_t>(UiLayer::dvr)] = false;
+        ui_close_to_under(&app->ui, UiLayer::dvr);
+        ui_follow_changes(app);
+        frame.keyboard_pressed[escape] = false;   // (this press is done)
+    }
     // The DVR reads its buttons itself (before the hotkeys: the one that
     // opens it doesn't act in it the same frame).
     bool dvr_was_open = ui_top(&app->ui) == UiLayer::dvr;
@@ -1566,10 +1577,7 @@ void app_update_input(App* app)
              SDL_GetTicks() - app->input_state.escape_since_ms >= piccolo_settings_close_ms(&app->settings))
     {
         app->input_state.escape_since_ms = 0;   // once per hold
-        if (game_running(app))
-        {
-            app_enter_game(app);
-        }
+        ui_hold_back(app);
     }
     // PAGE LEFT / RIGHT change tabs (not while typing in a field).
     int page = 0;

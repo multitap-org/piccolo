@@ -1113,6 +1113,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     params_window_changes(app, &view->params, &actions->params);
     app_web_press(app, actions);   // what was pressed in the page's
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
+    if (actions->quick.closed && game_running(app))
+    {
+        app_panel_close_all(app);   // its ×: back to the game, as every panel's (Andrés, 2026-12-21)
+    }
     if (view->quick_shown)
     {
         app_panel_switch(app, actions->quick.foot);   // the strip's foot: MAIN MENU, SETTINGS, TOOLS

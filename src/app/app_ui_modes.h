@@ -51,6 +51,7 @@ void app_quick_menu_state(const App* app, QuickMenuState* state);   // what it s
 void app_open_widget(App* app, UiLayer layer);
 void app_close(App* app, UiLayer layer);
 void app_toggle_main_menu(App* app);
+void app_menu_key(App* app);
 void app_toggle_widget(App* app, UiLayer layer);
 void app_open_quick_menu(App* app);
 void app_open_core_config(App* app, uint32_t port, uint32_t controller);

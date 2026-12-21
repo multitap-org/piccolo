@@ -156,6 +156,17 @@ void ui_close(UiState* state, UiLayer layer)
     follow_context(state, before);
 }
 
+void ui_close_to_under(UiState* state, UiLayer layer)
+{
+    if (!ui_is_open(state, layer))
+    {
+        return;
+    }
+    UiLayer before = ui_context(state);
+    remove_layer(state, layer);
+    follow_context(state, before);
+}
+
 bool ui_to_game(UiState* state)
 {
     if (!state->game_running)
