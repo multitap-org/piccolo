@@ -203,8 +203,9 @@ static void draw_files(FilePicker* picker, const FilePickerState* state, LoadLis
     {
         uint32_t index = picker->shown_folders[i];
         std::snprintf(id, sizeof(id), "##folder%u", static_cast<unsigned>(index));
+        std::string shown = list_row_near(list, ROW) ? file_picker_row_name(picker->folders[index].c_str(), true) : std::string();
         TouchRow row;
-        row.name = picker->folders[index].c_str();
+        row.name = shown.c_str();
         row.opens = true;
         if (list_row(list, id, &row, ROW) == TouchRowTap::row)
         {
@@ -218,8 +219,9 @@ static void draw_files(FilePicker* picker, const FilePickerState* state, LoadLis
         uint32_t index = picker->shown_files[i];
         bool picked = static_cast<int32_t>(index) == picker->selected_file;
         std::snprintf(id, sizeof(id), "##file%u", static_cast<unsigned>(index));
+        std::string shown = list_row_near(list, ROW) ? file_picker_row_name(picker->files[index].c_str(), false) : std::string();
         TouchRow row;
-        row.name = picker->files[index].c_str();
+        row.name = shown.c_str();
         row.selected = picked;
         row.action = piccolo_text(strings, Str::picker_load);
         row.second = state->selected_archive ? piccolo_text(strings, Str::picker_browse) : nullptr;
@@ -429,7 +431,8 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
     touch_ui_begin_overlay(&ui, "##load_game");
     float width = touch_ui_width(&ui);
     float height = touch_ui_height(&ui);
-    touch_ui_rect(&ui, 0.0f, 0.0f, width + 1.0f, height + 1.0f, retro_ui_widget_backdrop());   // every widget's (r2a073)
+    // Opaque: the game behind a list of names only got in the way (Andrés, 2026-12-21: "sin alpha").
+    touch_ui_rect(&ui, 0.0f, 0.0f, width + 1.0f, height + 1.0f, ui.palette.bar_face | 0xFF000000u);
 
     bool choosing = choosing_folder(picker);
     const char* title = piccolo_text(state->strings, choosing ? Str::picker_folder_title : Str::picker_title);
@@ -482,6 +485,8 @@ void load_game_page_draw(FilePicker* picker, const FilePickerState* state, Retro
         }
         top += choices;
         bottom -= last + GAP;
+        // A line between FILTER and FOLDER and the list, in the gap over it (Andrés, 2026-12-21).
+        touch_ui_rect(&ui, x, top - std::floor(GAP * 0.5f) - 1.0f, list_width, 1.0f, ui.palette.panel_dark);
     }
     else if (files)
     {

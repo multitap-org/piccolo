@@ -16,6 +16,7 @@
 #include "load_game_page.h"
 #include "load_game_rules.h"
 #include "piccolo_text.h"
+#include "pixel_font_imgui.h"   // the rows' symbols
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "ui_toolkit.h"
@@ -466,6 +467,13 @@ static bool listed_file(const FilePicker* picker, const CoreCatalog* catalog, co
            archive_format(name) != ArchiveFormat::none;
 }
 
+std::string file_picker_row_name(const char* name, bool folder)
+{
+    const char* symbol = folder ? PIXEL_FONT_UTF8_FOLDER
+                         : archive_format(name) != ArchiveFormat::none ? PIXEL_FONT_UTF8_ARCHIVE : PIXEL_FONT_UTF8_FILE;
+    return std::string(symbol) + " " + name;
+}
+
 // FILTER: `name` has `filter` in it, any case (ASCII letters; other
 // characters as they are). An empty filter matches everything.
 bool file_name_matches(const char* name, const char* filter)
@@ -907,7 +915,8 @@ static void draw_files(const FilePicker* picker, const Localization* strings, fl
         {
             uint32_t i = picker->shown_files[row];
             int32_t index = static_cast<int32_t>(i);
-            RetroUiClick click = retro_ui_list_item_click(i, picker->files[i].c_str(), index == picker->selected_file);
+            std::string shown = file_picker_row_name(picker->files[i].c_str(), false);
+            RetroUiClick click = retro_ui_list_item_click(i, shown.c_str(), index == picker->selected_file);
             if (click != RetroUiClick::none && picker->selected_file != index)
             {
                 action->select_file = index;
@@ -943,7 +952,8 @@ static void draw_folders(const FilePicker* picker, float width, float height, Fi
         for (uint32_t row = first; row < end; row++)
         {
             uint32_t i = picker->shown_folders[row];
-            if (retro_ui_list_item(i, picker->folders[i].c_str(), false, nullptr))
+            std::string shown = file_picker_row_name(picker->folders[i].c_str(), true);
+            if (retro_ui_list_item(i, shown.c_str(), false, nullptr))
             {
                 action->press = FilePickerPress::open_folder;
                 action->index = static_cast<int32_t>(i);
