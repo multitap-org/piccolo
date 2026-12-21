@@ -50,6 +50,9 @@ struct SizeStepLabels
     uint32_t as[SIZE_STEPS] = {};   // as UiSizeLabels::as
 };
 void size_step_labels_make(int32_t ui_scale, const char* scale_format, SizeStepLabels* out);
+// Step `index` gives `scale` instead (UI HELP SIZE's default, kept at 2x at
+// least: piccolo_settings_help_size_offset); the repeats listed once again.
+void size_step_labels_set(SizeStepLabels* labels, uint32_t index, int32_t scale, const char* scale_format);
 
 // `scales`: what each value gives now, in order. `auto_format` ("AUTO (%dX)")
 // and `scale_format` ("%dX") in the player's language.

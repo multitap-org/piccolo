@@ -350,8 +350,18 @@ static bool app_frame(App* app)
         app->ui_scale = scales[ui_size_index(ui_size)];
         app->hud_scale = piccolo_settings_hud_scale(&app->settings, app->ui_scale);
         ui_toolkit_set_scale(app->ui_scale);
-        ui_toolkit_set_help_size_offset(piccolo_settings_help_size_offset(&app->settings, app->ui_scale));
-        size_step_labels_make(app->ui_scale, piccolo_text(&app->strings, Str::value_ui_size_scale), &app->size_step_labels);
+        int32_t help_offset = piccolo_settings_help_size_offset(&app->settings, app->ui_scale);
+        ui_toolkit_set_help_size_offset(help_offset);
+        const char* scale_format = piccolo_text(&app->strings, Str::value_ui_size_scale);
+        size_step_labels_make(app->ui_scale, scale_format, &app->size_step_labels);
+        // UI HELP SIZE's choice reads the size the help is drawn at (its default may be kept at 2x).
+        app->help_step_labels = app->size_step_labels;
+        uint32_t help_index = settings_get_enum(&app->settings, PICCOLO_HELP_TEXT_SIZE);
+        if (SIZE_FIRST_OFFSET + static_cast<int32_t>(help_index) != help_offset)
+        {
+            int32_t help_scale = app->ui_scale + help_offset;
+            size_step_labels_set(&app->help_step_labels, help_index, help_scale > 1 ? help_scale : 1, scale_format);
+        }
         // A phone turned (or the window resized): the open windows back to
         // the middle, or they'd keep the old one, half off the screen. Not on
         // the first frame (nothing is up yet).

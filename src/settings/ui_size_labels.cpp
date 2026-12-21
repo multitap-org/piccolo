@@ -58,6 +58,20 @@ int32_t ui_size_step(const UiSizeLabels* labels, int32_t offset, int32_t directi
     return UI_SIZE_FIRST_OFFSET + at;
 }
 
+// Below UI SIZE's own, a step that gives the next one's size again is that one.
+static void size_steps_list(SizeStepLabels* labels)
+{
+    for (uint32_t i = 0; i < SIZE_STEPS; i++)
+    {
+        labels->as[i] = i;
+    }
+    for (uint32_t i = static_cast<uint32_t>(-SIZE_FIRST_OFFSET); i > 0; i--)
+    {
+        uint32_t step = i - 1;
+        labels->as[step] = labels->scales[step] == labels->scales[i] ? labels->as[i] : step;
+    }
+}
+
 void size_step_labels_make(int32_t ui_scale, const char* scale_format, SizeStepLabels* out)
 {
     *out = SizeStepLabels{};
@@ -67,12 +81,17 @@ void size_step_labels_make(int32_t ui_scale, const char* scale_format, SizeStepL
         scale = scale < 1 ? 1 : (scale > 999 ? 999 : scale);
         out->scales[i] = scale;
         std::snprintf(out->text[i], sizeof(out->text[i]), scale_format, static_cast<int>(scale));
-        out->as[i] = i;
     }
-    // Below UI SIZE's own, a step that gives the next one's size again is that one.
-    for (uint32_t i = static_cast<uint32_t>(-SIZE_FIRST_OFFSET); i > 0; i--)
+    size_steps_list(out);
+}
+
+void size_step_labels_set(SizeStepLabels* labels, uint32_t index, int32_t scale, const char* scale_format)
+{
+    if (index >= SIZE_STEPS)
     {
-        uint32_t step = i - 1;
-        out->as[step] = out->scales[step] == out->scales[i] ? out->as[i] : step;
+        return;
     }
+    labels->scales[index] = scale;
+    std::snprintf(labels->text[index], sizeof(labels->text[index]), scale_format, static_cast<int>(scale));
+    size_steps_list(labels);
 }

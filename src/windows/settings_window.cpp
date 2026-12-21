@@ -747,6 +747,24 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
 
 // --- Drawing: INTERFACE -----------------------------------------------------
 
+// A row whose choices are named by the scale each step gives.
+static void size_steps_row(const SettingsUiContext* global, const SizeStepLabels* labels, const char* key)
+{
+    SettingsUiContext steps = *global;
+    const char* names[SIZE_STEPS] = {};
+    if (labels != nullptr)
+    {
+        for (uint32_t i = 0; i < SIZE_STEPS; i++)
+        {
+            names[i] = labels->text[i];
+        }
+        steps.labels = names;
+        steps.labels_as = labels->as;
+    }
+    steps.labels_key = key;
+    settings_ui_row(&steps, key, nullptr);
+}
+
 // The interface settings are global only, so this tab edits the global
 // layer whatever the scope (on a core or game scope everything here would
 // be disabled).
@@ -769,21 +787,8 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     const SettingsUiContext* ui = &global;
     settings_ui_row(ui, PICCOLO_INTERFACE_SIZE, nullptr);
     // HUD SIZE and UI HELP SIZE by the scale each step gives (UI SIZE's metric).
-    SettingsUiContext steps = global;
-    const char* step_names[SIZE_STEPS] = {};
-    if (state->size_steps != nullptr)
-    {
-        for (uint32_t i = 0; i < SIZE_STEPS; i++)
-        {
-            step_names[i] = state->size_steps->text[i];
-        }
-        steps.labels = step_names;
-        steps.labels_as = state->size_steps->as;
-    }
-    steps.labels_key = PICCOLO_HUD_SIZE;
-    settings_ui_row(&steps, PICCOLO_HUD_SIZE, nullptr);
-    steps.labels_key = PICCOLO_HELP_TEXT_SIZE;
-    settings_ui_row(&steps, PICCOLO_HELP_TEXT_SIZE, nullptr);
+    size_steps_row(&global, state->size_steps, PICCOLO_HUD_SIZE);
+    size_steps_row(&global, state->help_steps, PICCOLO_HELP_TEXT_SIZE);
     draw_theme_preset(window, ui, state->themes, action);
     draw_save_theme(window, ui, state->themes, action);
     settings_ui_row(ui, PICCOLO_UI_MENU_BOXES, nullptr);

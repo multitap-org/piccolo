@@ -123,6 +123,11 @@ static void test_saved_values()
 static void test_size_steps()
 {
     SizeStepLabels labels;
+    // UI HELP SIZE's default at UI SIZE 2x, kept at 2x: its step reads 2X and is listed as NORMAL's.
+    size_step_labels_make(2, "%dX", &labels);
+    size_step_labels_set(&labels, 1, 2, "%dX");
+    check(std::strcmp(labels.text[1], "2X") == 0 && labels.as[1] == 2 && labels.as[0] == 0,
+          "size steps: the default kept at 2x reads 2X, listed once with the other 2X; 1X still listed");
     size_step_labels_make(3, "%dX", &labels);
     check(std::strcmp(labels.text[0], "1X") == 0 && std::strcmp(labels.text[2], "3X") == 0 && std::strcmp(labels.text[4], "5X") == 0,
           "size steps: named by the scale each gives");
