@@ -1453,7 +1453,7 @@ static void draw_settings_level(DebugPreviews* previews, const DebugPreviewView*
     RetroUiWindow frame = {};
     frame.id = "debug_settings_level";
     frame.title = piccolo_text(strings, Str::menu_video);
-    frame.page_width = settings_rail_page_width(screen_width, screen_height, block, true);
+    frame.page_width = settings_rail_page_width(screen_width, screen_height, block, true, true);
     frame.page_backdrop = true;
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))

@@ -932,7 +932,11 @@ static void draw_phone_page(SettingsWindow* window, NetWindow* network_window, c
         current = group[i] == window->page ? static_cast<int32_t>(i) : current;
         names[i] = piccolo_text(state->strings, settings_page_title(group[i]));
     }
-    action->level_tab = settings_rail_begin(&state->strip, &action->foot);
+    bool rail = settings_rail_shown(&state->strip);   // (a console's: only over the QUICK MENU's tabs)
+    if (rail)
+    {
+        action->level_tab = settings_rail_begin(&state->strip, &action->foot);
+    }
     int32_t picked = -1;
     if (count > 1)
     {
@@ -941,7 +945,10 @@ static void draw_phone_page(SettingsWindow* window, NetWindow* network_window, c
         picked = target >= 0 ? target : picked;
     }
     draw_page_with_scope(window, network_window, state, action);
-    settings_rail_end();
+    if (rail)
+    {
+        settings_rail_end();
+    }
     if (picked >= 0 && static_cast<uint32_t>(picked) < count)
     {
         window->page = group[picked];   // drawn from the next frame, as a window that opens
@@ -1041,13 +1048,13 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         frame.centered_on_open = true;
         frame.scrolls = page_count == 0;   // the tabs' contents scroll under the bar
         bool pages_shown = settings_ui_pages();
-        bool phone = pages_shown && state->strip.foot;   // a phone's one panel (settings_rail.h, version 3)
+        // On the panel (settings_rail.h, version 3): a phone's, a console's, a TV's.
+        bool phone = pages_shown && (state->strip.foot || retro_ui_console());
         if (pages_shown)
         {
-            // A console: one level, SETTINGS, whatever its page (the PAGE combo
-            // names it). A phone: the page opened from SETTINGS' list, by its name.
+            // The page opened from SETTINGS' list (a phone's panel, a console's MAIN MENU), by its name.
             frame.title = piccolo_text(state->strings, phone ? settings_rail_group_title(window->page) : Str::settings_title);
-            frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->strip.foot);
+            frame.page_width = settings_rail_page_width(screen_width, screen_height, block, phone, state->strip.foot);
             frame.page_backdrop = true;
         }
         bool closed = false;

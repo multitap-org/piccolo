@@ -8,9 +8,13 @@
 // page here, titled with the page's name; ◀ goes back to the list. Only a
 // page with pages of its own (VIDEO: PICTURE, DISPLAY; INPUT: its five) has
 // a PAGE combo at its top, which picks among them (settings_rail_sub_page_row);
-// L / R walk them. A console or a TV keeps version 2's PAGE combo over every
-// page (settings_rail_page_row), as it has no list. Each page is a window as wide as the QUICK MENU (90% of an
-// upright screen, all of a sideways one), over the game with its background.
+// L / R walk them. Each page is a window as wide as the QUICK MENU, over
+// the game with its background.
+//
+// A console or a TV shows its pages the same way (Andrés, 2026-12-21:
+// "settings siga a mobile"): MAIN MENU > SETTINGS lists them as on the
+// desktop, and one picked opens on the panel, titled with its name. The
+// strip only when it has tabs to show (no foot: a console has no one panel).
 //
 // Version 2 (Andrés, 2026-12-20): SETTINGS is one level, not a tab per page.
 // On a phone it is the gear at the strip's foot, and the strip keeps the
@@ -29,9 +33,10 @@ constexpr uint32_t SETTINGS_RAIL_PAGES_MAX = 8;
 // SETTINGS' pages in the order shown.
 uint32_t settings_rail_pages(SettingsPage* pages);
 
-// A page window's width, window pixels (0: the whole screen). On a phone it
-// is the QUICK MENU's, upright and sideways: the panel's (side_panel_width).
-float settings_rail_page_width(float screen_width, float screen_height, float block, bool phone);
+// A page window's width, window pixels (0: the whole screen). On the panel
+// (`on_panel`: a phone, a console, a TV) it is the QUICK MENU's, upright and
+// sideways (side_panel_width, `phone` its phone share).
+float settings_rail_page_width(float screen_width, float screen_height, float block, bool on_panel, bool phone);
 
 // The strip has something to show (a phone's panel): settings_rail_begin then.
 bool settings_rail_shown(const PanelStrip* strip);

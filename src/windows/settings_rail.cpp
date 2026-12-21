@@ -21,17 +21,17 @@ uint32_t settings_rail_pages(SettingsPage* pages)
     return count;
 }
 
-float settings_rail_page_width(float screen_width, float screen_height, float block, bool phone)
+float settings_rail_page_width(float screen_width, float screen_height, float block, bool on_panel, bool phone)
 {
-    if ((!phone && screen_height <= screen_width) || block <= 0.0f)
+    if (!on_panel || block <= 0.0f)
     {
-        return 0.0f;   // a console or a TV sideways: the whole screen, as before
+        return 0.0f;   // the whole screen
     }
     // From the side panel's left edge (on the retro pixels' grid, as the
     // side panel is drawn) to the screen's right edge: the same frame.
     float columns = std::floor(screen_width / block);
-    float panel = side_panel_width(columns, std::floor(screen_height / block), phone);
-    return phone ? screen_width - (columns - panel) * block : panel * block;
+    float wide = side_panel_width(columns, std::floor(screen_height / block), phone);
+    return phone ? screen_width - (columns - wide) * block : wide * block;
 }
 
 Str settings_page_title(SettingsPage page)

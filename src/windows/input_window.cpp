@@ -1359,9 +1359,8 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
     char id[64] = {};
     std::snprintf(id, sizeof(id), "input_%s", PAGES[window->tab].id);
     frame.id = pages ? id : "input";
-    // On a console's page it is SETTINGS' level, whatever its page (the PAGE
-    // combo names it); a phone's is INPUT, opened from SETTINGS' list (settings_rail.h).
-    bool phone = pages && state->strip.foot;
+    // On the panel (a phone's, a console's, a TV's) it is INPUT, opened from SETTINGS' list (settings_rail.h).
+    bool phone = pages && (state->strip.foot || retro_ui_console());
     frame.title = pages && !phone ? piccolo_text(strings, Str::settings_title) : piccolo_text(strings, Str::input_title);
     frame.width = width;
     frame.height = height;
@@ -1369,7 +1368,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
     frame.scrolls = false;
     if (pages)
     {
-        frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->strip.foot);
+        frame.page_width = settings_rail_page_width(screen_width, screen_height, block, phone, state->strip.foot);
         frame.page_backdrop = true;
     }
     bool closed = false;
@@ -1383,8 +1382,12 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         float label_width = 110.0f * block;
         if (phone)
         {
-            // A phone: the strip, a PAGE combo of INPUT's pages, the page; L / R walk them.
-            action->level_tab = settings_rail_begin(&state->strip, &action->foot);
+            // On the panel: the strip, a PAGE combo of INPUT's pages, the page; L / R walk them.
+            bool rail = settings_rail_shown(&state->strip);   // (a console's: only over the QUICK MENU's tabs)
+            if (rail)
+            {
+                action->level_tab = settings_rail_begin(&state->strip, &action->foot);
+            }
             const char* names[INPUT_WINDOW_PAGES] = {};
             for (int tab = 0; tab < INPUT_WINDOW_PAGES; tab++)
             {
@@ -1392,7 +1395,10 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             }
             int32_t picked = settings_rail_sub_page_row(strings, names, INPUT_WINDOW_PAGES, window->tab);
             draw_tab(window, capture, state, label_width, action);
-            settings_rail_end();
+            if (rail)
+            {
+                settings_rail_end();
+            }
             int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, INPUT_WINDOW_PAGES);
             picked = capture->active ? -1 : (target >= 0 ? target : picked);
             if (picked >= 0)
