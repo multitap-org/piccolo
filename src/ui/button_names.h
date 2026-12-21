@@ -72,6 +72,12 @@ void button_names_source(const InputLayout* layout, const InputProfile* profile,
 // none) when nothing is.
 bool button_names_first_source(const InputBindingSet* bindings, InputAction action, InputSource* source);
 
+// A key's name on the player's keyboard layout (bindings are by the key's
+// place: on a Spanish keyboard US [ is `): `namer` returns it for a key
+// code, or nullptr to keep the US name. nullptr: US names (the tests).
+typedef const char* (*ButtonNamesKeyNamer)(uint32_t code);
+void button_names_set_key_namer(ButtonNamesKeyNamer namer);
+
 // Two names side by side in a hint, for a pair of controls ("LB RB",
 // "L1 R1"); the keyboard's PAGEUP / PAGEDOWN as "PG UP DN", which fits.
 void button_names_pair(const char* left, const char* right, char* out, size_t out_size);
