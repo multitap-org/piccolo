@@ -35,6 +35,8 @@
 
 #include "retro_ui_font.h"
 
+struct RetroUiHost;   // retro_ui_controls.h
+
 enum class SettingsPage
 {
     general,
@@ -163,9 +165,11 @@ void settings_window_state(SettingsWindowState* state, SettingLayer* scope, cons
 
 // Draws the window (and IMAGE SETTINGS) while open; `network_window` is the
 // NETWORK tab's own state. The caller saves when both have closed (Esc may
-// close them too, outside this function).
+// close them too, outside this function). `host`: on a phone, the one
+// panel's place for the page (its strip, header and help bar are the
+// panel's); nullptr or off: a window of its own.
 void settings_window_draw(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
-                          RetroUiFont* pixel_font, int32_t scale, SettingsWindowAction* action);
+                          RetroUiFont* pixel_font, int32_t scale, RetroUiHost* host, SettingsWindowAction* action);
 
 // The rows' edits (IMAGE SETTINGS' too), GAME FOLDERS' "-", PRESET and THEME.
 // True when a setting changed.

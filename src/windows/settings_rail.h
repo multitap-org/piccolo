@@ -8,8 +8,10 @@
 // page here, titled with the page's name; ◀ goes back to the list. Only a
 // page with pages of its own (VIDEO: PICTURE, DISPLAY; INPUT: its five) has
 // a PAGE combo at its top, which picks among them (settings_rail_sub_page_row);
-// L / R walk them. Each page is a window as wide as the QUICK MENU, over
-// the game with its background.
+// L / R walk them. Each page is drawn inside the one panel, in its list's
+// place (RetroUiHost, mobile_home.h): the panel's header, strip and help bar
+// are around it. The rail below is left for a page drawn without the panel
+// (MENU > DEBUG's preview).
 //
 // A console or a TV shows its pages the same way (Andrés, 2026-12-21:
 // "settings siga a mobile"): MAIN MENU > SETTINGS lists them as on the

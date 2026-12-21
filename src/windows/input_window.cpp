@@ -1331,7 +1331,7 @@ static void draw_tab(InputWindow* window, const BindCapture* capture, const Inpu
 }
 
 void input_window_draw(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
-                       RetroUiFont* pixel_font, int32_t scale, InputWindowAction* action)
+                       RetroUiFont* pixel_font, int32_t scale, RetroUiHost* host, InputWindowAction* action)
 {
     if (!window->open)
     {
@@ -1371,6 +1371,9 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         frame.page_width = settings_rail_page_width(screen_width, screen_height, block, phone, state->strip.foot);
         frame.page_backdrop = true;
     }
+    // In the one panel's place on a phone (its header names the page, its strip is the panel's).
+    bool hosted = phone && host != nullptr && host->on;
+    frame.host = hosted ? host : nullptr;
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
@@ -1383,7 +1386,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         if (phone)
         {
             // On the panel: the strip, a PAGE combo of INPUT's pages, the page; L / R walk them.
-            bool rail = settings_rail_shown(&state->strip);   // (a console's: only over the QUICK MENU's tabs)
+            bool rail = !hosted && settings_rail_shown(&state->strip);   // (a console's: only over the QUICK MENU's tabs)
             if (rail)
             {
                 action->level_tab = settings_rail_begin(&state->strip, &action->foot);

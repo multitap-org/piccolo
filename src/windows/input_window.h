@@ -42,6 +42,8 @@
 
 #include "retro_ui_font.h"
 
+struct RetroUiHost;   // retro_ui_controls.h
+
 // What the window keeps between frames (the drawing may change it).
 struct InputWindow
 {
@@ -173,9 +175,11 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
                         const Localization* strings, const Settings* settings, const char* core_name,
                         const char* game_name, const InputLayouts* layouts, uint64_t now_ms);
 
-// Draws the window while open.
+// Draws the window while open. `host`: on a phone, the one panel's place
+// for the page (as SETTINGS' pages, settings_window_draw); nullptr or off: a
+// window of its own.
 void input_window_draw(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
-                       RetroUiFont* pixel_font, int32_t scale, InputWindowAction* action);
+                       RetroUiFont* pixel_font, int32_t scale, RetroUiHost* host, InputWindowAction* action);
 
 // The settings row's edit, and the press: bindings, devices, players, a SET
 // / BIND ALL started or cancelled. DEVICES > MAP... sets window->map_request.

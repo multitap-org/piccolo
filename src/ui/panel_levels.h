@@ -27,12 +27,13 @@
 // Every level is drawn in the same frame: the side panel (side_panel.h),
 // its header, strip, foot and help bar; a level that takes the place of
 // another doesn't slide in again (side_panel_open_in_place), and SETTINGS'
-// pages have the side panel's header and help bar (retroui's panel pages).
+// pages and INPUT's are drawn inside it, in its list's place (RetroUiHost,
+// Andrés 2026-12-21: "todo es un solo stack"): one header, strip and help bar.
 //
 // Without a game HOME stays, and ☰ opens the panel on MAIN MENU.
 // What is drawn where: the QUICK MENU (quick_menu.cpp), MAIN MENU, SETTINGS'
-// list and TOOLS (mobile_home.cpp), SETTINGS' pages and INPUT (their windows,
-// as pages at the panel's place: retroui's rail draws the strip there). How a
+// list and TOOLS (mobile_home.cpp), the panel around SETTINGS' pages and
+// INPUT's too, which their windows draw in its list's place. How a
 // foot tab switches: app_ui_modes.cpp, app_panel_switch. No GUI here.
 
 #include <cstdint>

@@ -920,8 +920,9 @@ static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_wind
 
 // A phone's page (settings_rail.h, version 3): the strip, a PAGE combo when
 // the page has pages of its own (VIDEO), its rows; L / R walk those pages.
+// `hosted`: drawn inside the one panel, whose strip it is (no rail here).
 static void draw_phone_page(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
-                            SettingsWindowAction* action)
+                            bool hosted, SettingsWindowAction* action)
 {
     SettingsPage group[SETTINGS_RAIL_PAGES_MAX] = {};
     uint32_t count = settings_rail_group(window->page, group);
@@ -932,7 +933,7 @@ static void draw_phone_page(SettingsWindow* window, NetWindow* network_window, c
         current = group[i] == window->page ? static_cast<int32_t>(i) : current;
         names[i] = piccolo_text(state->strings, settings_page_title(group[i]));
     }
-    bool rail = settings_rail_shown(&state->strip);   // (a console's: only over the QUICK MENU's tabs)
+    bool rail = !hosted && settings_rail_shown(&state->strip);   // (a console's: only over the QUICK MENU's tabs)
     if (rail)
     {
         action->level_tab = settings_rail_begin(&state->strip, &action->foot);
@@ -1013,7 +1014,7 @@ static void draw_page_tabs(SettingsWindow* window, NetWindow* network_window, co
 }
 
 void settings_window_draw(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
-                          RetroUiFont* pixel_font, int32_t scale, SettingsWindowAction* action)
+                          RetroUiFont* pixel_font, int32_t scale, RetroUiHost* host, SettingsWindowAction* action)
 {
     if (!window->open && !window->image_open)
     {
@@ -1057,6 +1058,9 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
             frame.page_width = settings_rail_page_width(screen_width, screen_height, block, phone, state->strip.foot);
             frame.page_backdrop = true;
         }
+        // In the one panel's place on a phone (its header names the page).
+        bool hosted = phone && host != nullptr && host->on;
+        frame.host = hosted ? host : nullptr;
         bool closed = false;
         if (retro_ui_window_begin(&frame, scale, &closed))
         {
@@ -1074,7 +1078,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
                 window->page_requested = false;
                 if (phone)
                 {
-                    draw_phone_page(window, network_window, state, action);
+                    draw_phone_page(window, network_window, state, hosted, action);
                 }
                 else if (pages_shown)
                 {

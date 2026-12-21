@@ -3,7 +3,9 @@
 // focus starts on the first usable row, MAIN MENU keeps LOAD GAME, CLOSE
 // GAME, QUIT and PICCOLO's rows only, and the foot's tabs switch the level;
 // on the desktop's menu bar (retro_ui_menu_bar) entering a submenu puts the
-// focus on its first entry. The levels' lists (panel_levels.h) too.
+// focus on its first entry. The levels' lists (panel_levels.h) too. A page
+// drawn inside the panel (SETTINGS' on a phone, RetroUiHost): it has the
+// focus, LEFT at its edge goes to the strip's open tab, RIGHT back into it.
 
 #include <cstdint>
 #include <cstdio>
@@ -14,6 +16,7 @@
 #include "panel_levels.h"
 #include "panel_strip.h"
 #include "retro_ui.h"
+#include "retro_ui_controls.h"
 
 static int g_failures = 0;
 
@@ -57,6 +60,8 @@ struct Page
     bool       open_first = false;
     int32_t    picked = RETRO_UI_MENU_NONE;   // kept until read
     PanelLevel foot = PanelLevel::none;       // ... and the foot tab
+    bool       hosted = false;   // a page drawn in the panel: two buttons
+    int32_t    page_pressed = 0; // ... the one pressed (1, 2), kept until read
 };
 
 static void frame(Page* page)
@@ -79,8 +84,27 @@ static void frame(Page* page)
         state.menus = page->menus;
         state.menu_count = 3;
         state.keys = true;   // the keys drive (a gamepad's)
+        state.hosted = page->hosted;
+        state.hosted_title = "VIDEO";
+        state.menu_shown = state.menu_shown || page->hosted;
         MobileHomeAction action;
         mobile_home_draw(&page->home, &state, ImGui::GetFont(), 1, &action);
+        if (page->hosted)
+        {
+            retro_ui_push_theme(ImGui::GetFont(), 1);
+            RetroUiWindow window;
+            window.id = "hosted_page";
+            window.title = "VIDEO";
+            window.host = &page->home.host;
+            if (retro_ui_window_begin(&window, 1, nullptr))
+            {
+                page->page_pressed = retro_ui_button("ONE") ? 1 : page->page_pressed;
+                page->page_pressed = retro_ui_button("TWO") ? 2 : page->page_pressed;
+            }
+            retro_ui_window_end();
+            retro_ui_pop_theme();
+        }
+        mobile_home_draw_end(&page->home, ImGui::GetFont(), 1);
         mobile_home_apply(&page->home, &action);
         page->picked = action.picked != RETRO_UI_MENU_NONE ? action.picked : page->picked;
         page->foot = action.foot != PanelLevel::none ? action.foot : page->foot;
@@ -210,6 +234,30 @@ int main()
     }
     press(&page, ImGuiKey_Space);
     check(page.picked == id_of(MenuAction::general), "phone: SETTINGS lists its pages, GENERAL has the focus");
+
+    // A page in the panel: it has the focus, its first row.
+    page.picked = RETRO_UI_MENU_NONE;
+    page.foot = PanelLevel::none;
+    page.hosted = true;
+    for (int i = 0; i < 6; i++)
+    {
+        frame(&page);
+    }
+    check(page.home.host.on && page.home.host.width > 0.0f, "page: the panel gives it the list's place");
+    press(&page, ImGuiKey_DownArrow);
+    press(&page, ImGuiKey_Space);
+    check(page.page_pressed == 2 && page.picked == RETRO_UI_MENU_NONE, "page: the arrows are the page's, not the panel's");
+    page.page_pressed = 0;
+    press(&page, ImGuiKey_LeftArrow);
+    press(&page, ImGuiKey_DownArrow);
+    press(&page, ImGuiKey_Space);
+    check(page.foot == PanelLevel::tools && page.page_pressed == 0,
+          "page: LEFT at its edge, the strip's open tab (SETTINGS), down to TOOLS");
+    page.foot = PanelLevel::none;
+    press(&page, ImGuiKey_RightArrow);
+    press(&page, ImGuiKey_Space);
+    check(page.page_pressed == 2, "page: RIGHT from the strip, back on the row it had");
+    page.hosted = false;
     page.home = MobileHome{};
 
     // The desktop's bar: down in one menu, then the menu beside it.

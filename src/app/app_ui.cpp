@@ -516,6 +516,17 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->home_shown = main_menu && !running && !debug_preview_covers_screen(&app->debug.debug_previews);
     state->menu_in_game = main_menu && running && nothing_open;
     state->menu_shown = nothing_open && (state->menu_in_game || (state->home_shown && app->input_state.mobile_home.menu_open));
+    // SETTINGS' pages and INPUT's: a level of the one panel, drawn inside it
+    // (Andrés, 2026-12-21: "todo es un solo stack"), not windows over it.
+    // (IMAGE SETTINGS stays a window of its own.)
+    UiLayer top = ui_top(&app->ui);
+    const SettingsWindow* settings_window = &app->settings_state.settings_window;
+    bool settings_page = top == UiLayer::settings && settings_window->open && !settings_window->image_open;
+    bool input_page = top == UiLayer::input && app->input_state.input_window.open;
+    state->hosted = settings_page || input_page;
+    state->hosted_input = input_page;
+    state->hosted_title = piccolo_text(&app->strings, input_page ? Str::input_title : settings_rail_group_title(settings_window->page));
+    state->menu_shown = state->menu_shown || state->hosted;
     state->panel_back = state->menu_in_game && ui_is_open(&app->ui, UiLayer::quick_menu);   // ◀: the QUICK MENU under it
     state->panel_was_up = app->modes.panel_last != PanelLevel::none;   // another level of the one panel: no slide
     app_panel_strip(app, &state->strip);   // SETTINGS' list: the QUICK MENU's tabs up the strip
@@ -1069,9 +1080,13 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         {
             app_window_rotate(app->shell.window);
         }
-        if (phone->close_menu && view->mobile_home.menu_in_game)
+        if (phone->close_menu && (view->mobile_home.menu_in_game || view->mobile_home.hosted))
         {
-            app_panel_close_all(app);   // ×, a tap beside it: back to the game
+            app_panel_close_all(app);   // ×, a tap beside it: back to the game (a page's too, or HOME)
+        }
+        if (phone->page_back)
+        {
+            ui_do_back(app);   // a page's ◀: one step back, as B's tap (SETTINGS' list again)
         }
         if (phone->panel_back)
         {

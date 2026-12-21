@@ -217,14 +217,27 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     draw_menu_backdrop(view, pixel_font, scale);   // (after the tabs and the card: behind them and every window)
     actions->menu_picked = draw_menu_bar(view, pixel_font, scale);
     // The phone: HOME behind every window (a page covers it), the ☰ sidebar
-    // over it (never up with a window).
+    // over it (never up with a window). SETTINGS' pages and INPUT's are drawn
+    // inside it, a level of the one panel (mobile_home.h): the panel, the
+    // page in its place, then the panel's help bar.
+    bool hosted = view->phone && view->mobile_home.hosted;
+    RetroUiHost* host = hosted ? &windows->mobile_home->host : nullptr;
+    bool input_hosted = hosted && view->mobile_home.hosted_input;
     if (view->phone)
     {
         mobile_home_draw(windows->mobile_home, &view->mobile_home, pixel_font, scale, &actions->mobile_home);
     }
 
     settings_window_draw(windows->settings, windows->network, &view->settings, pixel_font, scale,
-                         &actions->settings);
+                         input_hosted ? nullptr : host, &actions->settings);
+    if (input_hosted)
+    {
+        input_window_draw(windows->input, windows->bind_capture, &view->input, pixel_font, scale, host, &actions->input);
+    }
+    if (view->phone)
+    {
+        mobile_home_draw_end(windows->mobile_home, pixel_font, scale);
+    }
     if (view->settings.network != nullptr)
     {
         net_window_draw_devices(windows->network, view->settings.network, pixel_font, scale, &actions->settings.network);
@@ -278,7 +291,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         guest_window_draw(windows->guest, windows->guest_session, &view->guest, pixel_font, scale, &actions->guest);
     }
-    input_window_draw(windows->input, windows->bind_capture, &view->input, pixel_font, scale, &actions->input);
+    if (!input_hosted)
+    {
+        input_window_draw(windows->input, windows->bind_capture, &view->input, pixel_font, scale, nullptr, &actions->input);
+    }
     map_window_draw(windows->map, &view->map, pixel_font, scale, &actions->map);
     // The questions: in the browser the page asks them (app_web_question).
     if (view->safe_start_shown && !PICCOLO_BROWSER)

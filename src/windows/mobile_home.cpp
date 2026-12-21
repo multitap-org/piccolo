@@ -485,19 +485,19 @@ constexpr float PANEL_HEADING = 12.0f;   // a heading's line
 // TOOLS none: Andrés, 2026-12-21), then the foot. On a low screen the foot
 // is the toggle, and the strip shows the foot's tabs or the QUICK MENU's
 // (panel_strip_needs_toggle).
-static void draw_strip(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, SidePanelFrame* frame, float top,
-                       MobileHomeAction* action)
+static void draw_strip(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, PanelLevel level,
+                       SidePanelFrame* frame, float top, MobileHomeAction* action)
 {
     bool toggle = panel_strip_needs_toggle(frame, top, state->strip.count, PANEL_TAB);
-    bool foot_group = toggle && panel_strip_foot_group(home->level);
+    bool foot_group = toggle && panel_strip_foot_group(level);
     frame->strip_foot = side_panel_strip_foot_height(PANEL_TAB, toggle ? 1 : static_cast<int32_t>(PANEL_FOOT_TABS));
     float y = side_panel_strip_begin(ui, &home->panel, frame, top, PANEL_STRIP) + SIDE_PANEL_GAP;
     if (foot_group)
     {
-        y = panel_strip_draw_foot_up(ui, &home->panel, frame, state->strings, home->level, y, PANEL_STRIP, PANEL_TAB,
+        y = panel_strip_draw_foot_up(ui, &home->panel, frame, state->strings, level, y, PANEL_STRIP, PANEL_TAB,
                                      &action->foot);
     }
-    else if (toggle || home->level == PanelLevel::settings)
+    else if (toggle || level == PanelLevel::settings)
     {
         y = panel_strip_draw_tabs(ui, &home->panel, frame, &state->strip, y, PANEL_STRIP, PANEL_TAB, &action->level_tab);
     }
@@ -508,7 +508,7 @@ static void draw_strip(MobileHome* home, const TouchUi* ui, const MobileHomeStat
     }
     else
     {
-        action->foot = panel_strip_draw_foot(ui, &home->panel, frame, state->strings, home->level, PANEL_STRIP, PANEL_TAB);
+        action->foot = panel_strip_draw_foot(ui, &home->panel, frame, state->strings, level, PANEL_STRIP, PANEL_TAB);
     }
 }
 
@@ -525,9 +525,55 @@ static Str level_title(PanelLevel level)
     }
 }
 
+// A page drawn in the panel (SETTINGS' or INPUT's): SETTINGS' level, the
+// page's name in the header with ◀ back to the list, the strip, and the
+// list's place for the page's window (home->host). Left begun: the help bar
+// and the end are mobile_home_draw_end's, after the page.
+static void begin_hosting_panel(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, uint64_t now_ms,
+                                MobileHomeAction* action)
+{
+    home->panel.host = true;
+    home->panel.focus_first = false;   // the page has the focus, not the panel's first item
+    SidePanelFrame* frame = &home->frame;
+    if (side_panel_begin(ui, "##mobile_menu", &home->panel, now_ms, true, frame))
+    {
+        action->close_menu = true;
+    }
+    TouchSidebarTap header = side_panel_header(ui, frame, state->hosted_title, true);
+    if (header == TouchSidebarTap::back)
+    {
+        action->page_back = true;
+    }
+    else if (header == TouchSidebarTap::close)
+    {
+        action->close_menu = true;
+    }
+    float top = side_panel_top(ui);
+    draw_strip(home, ui, state, PanelLevel::settings, frame, top, action);
+    bool entered = side_panel_host(&home->panel, frame, "##page", top);
+    // Window pixels, on the retro pixels' grid as the panel is drawn.
+    float block = static_cast<float>(ui->scale);
+    float left = frame->x + frame->strip_width;
+    home->host.on = true;
+    home->host.x = left * block;
+    home->host.y = top * block;
+    home->host.width = (frame->x + frame->width - left) * block;
+    home->host.height = (frame->list_bottom - top) * block;
+    home->host.panel_x = frame->x * block;
+    home->host.header = top * block;
+    home->host.take_focus = entered;
+    home->panel_begun = true;
+}
+
 static void draw_panel(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, uint64_t now_ms,
                        MobileHomeAction* action)
 {
+    if (state->hosted)
+    {
+        begin_hosting_panel(home, ui, state, now_ms, action);
+        return;
+    }
+    home->panel.host = false;
     PanelRow rows[PANEL_ROWS_MAX];
     RetroUiMenuItem settings_items[PANEL_SETTINGS_ROWS];
     uint32_t count = 0;
@@ -574,7 +620,7 @@ static void draw_panel(MobileHome* home, const TouchUi* ui, const MobileHomeStat
     }
 
     float top = side_panel_top(ui);
-    draw_strip(home, ui, state, &frame, top, action);
+    draw_strip(home, ui, state, home->level, &frame, top, action);
     float y = side_panel_list_begin(ui, &home->panel, &frame, top) + SIDE_PANEL_GAP;
     float x = frame.x + PANEL_STRIP + MARGIN;
     float width = frame.width - PANEL_STRIP - 2.0f * MARGIN;
@@ -625,6 +671,12 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
     // paused game, or MENU > DEBUG's preview. In place of another level of
     // the one panel (the QUICK MENU, a SETTINGS page) it is already in.
     uint64_t now_ms = SDL_GetTicks();
+    // (Filled again when a page is drawn in the panel this frame.)
+    home->host.on = false;
+    home->host.take_focus = false;
+    home->host.left_edge = false;
+    home->host.help_text[0] = '\0';
+    home->panel_begun = false;
     if (state->menu_shown && !home->sidebar_was_shown)
     {
         if (state->panel_was_up)
@@ -655,8 +707,40 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
     {
         retro_ui_push_theme(pixel_font, scale);   // tooltips are the theme's
         draw_panel(home, &ui, state, now_ms, action);   // its own overlay
-        retro_ui_pop_theme();
+        if (!home->panel_begun)
+        {
+            retro_ui_pop_theme();   // (a page in it: at mobile_home_draw_end)
+        }
     }
+}
+
+void mobile_home_draw_end(MobileHome* home, RetroUiFont* pixel_font, int32_t scale)
+{
+    if (!home->panel_begun)
+    {
+        return;
+    }
+    home->panel_begun = false;
+    TouchUi ui;
+    ui.font = pixel_font;
+    ui.scale = scale;
+    ui.palette = *retro_ui_palette();
+    // The page's LEFT at its left edge: the strip's open tab on the next frame.
+    if (home->host.left_edge)
+    {
+        side_panel_host_leave(&home->panel);
+    }
+    // The page's help in the panel's bar.
+    SidePanelFrame* frame = &home->frame;
+    if (home->host.help_text[0] != '\0')
+    {
+        frame->help_name = home->host.help_name;
+        frame->help_text = home->host.help_text;
+        frame->help_why = home->host.help_why;
+    }
+    side_panel_help_bar(&ui, &home->panel, frame);
+    side_panel_end();
+    retro_ui_pop_theme();
 }
 
 void mobile_home_apply(MobileHome* home, const MobileHomeAction* action)

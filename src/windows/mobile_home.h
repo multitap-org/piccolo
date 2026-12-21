@@ -24,6 +24,14 @@
 //            strip's foot has MAIN MENU, SETTINGS and TOOLS.
 //            Over a game (MAIN MENU or TOOLS picked in the QUICK MENU) ◀
 //            goes back to the QUICK MENU; × and a tap beside it, to the game.
+//   a page   SETTINGS' pages and INPUT's on a phone are a level of the same
+//            panel (Andrés, 2026-12-21: "todo es un solo stack ahora
+//            contenido dentro de ese menu"): mobile_home_draw draws the
+//            panel's header (the page's name, ◀ back to SETTINGS' list, ×),
+//            the strip and the list's place, the page's window is drawn in
+//            that place (RetroUiHost), and mobile_home_draw_end draws the
+//            help bar with the page's help. RIGHT from the strip goes into
+//            the page, LEFT at its left edge back to the strip.
 
 // The windows the items open are the desktop's own, drawn as full-screen
 // pages (retroui's page mode). A pick returns the menu bar's own item id, so
@@ -40,6 +48,7 @@
 #include "localization.h"
 #include "panel_levels.h"
 #include "retro_ui.h"   // RetroUiMenu
+#include "retro_ui_controls.h"   // RetroUiHost
 
 #include "retro_ui_font.h"
 #include "touch_columns.h"
@@ -63,6 +72,9 @@ struct MobileHome
     SidePanel panel;               // the ☰ panel: it slides in each time it shows
     char labels[MOBILE_PANEL_ROWS][MOBILE_PANEL_LABEL] = {};   // its rows' labels this frame, without "..."
     bool sidebar_was_shown = false;   // it showed last frame (it slides in when it starts showing)
+    RetroUiHost host;                 // a page drawn in it this frame (MobileHomeState::hosted): where, and what it said
+    bool panel_begun = false;         // ... the panel is begun, mobile_home_draw_end ends it
+    SidePanelFrame frame;             // ... its frame meanwhile
 };
 
 // A recent game's two lines.
@@ -81,6 +93,9 @@ struct MobileHomeState
     bool panel_back = false;    // ... with a level under it (the QUICK MENU): ◀ in its header
     bool panel_was_up = false;  // the one panel showed another level last frame: this one takes its place (no slide)
     PanelStrip strip;           // SETTINGS: the tabs of the level under it up the strip (the QUICK MENU's)
+    bool hosted = false;        // a page of SETTINGS (or INPUT's) is drawn in it: menu_shown too
+    bool hosted_input = false;  // ... INPUT's
+    const char* hosted_title = "";   // ... its name, the header's title
 
     const MobileGameRow* games = nullptr;   // most recent first
     int32_t game_count = 0;
@@ -109,6 +124,7 @@ struct MobileHomeAction
     bool    open_menu = false;             // the header's ☰
     bool    close_menu = false;            // ×, a tap outside: everything closes
     bool    panel_back = false;            // ◀ in the panel's header: the level under it
+    bool    page_back = false;             // ◀ over a page drawn in it: a step back (B's), SETTINGS' list
     PanelLevel foot = PanelLevel::none;    // a tab of the strip's foot: that level
     int32_t level_tab = -1;                // SETTINGS: a tab of the level under it, that level on that page (PanelStripTab::page)
     ContinueViewButton continue_pressed = ContinueViewButton::none;   // the CONTINUE card's button
@@ -122,9 +138,12 @@ float mobile_home_card_width(float width);
 void mobile_home_cover_box(float width, float height, float* box_width, float* box_height);
 
 // Draws HOME and the sidebar, each when shown. `scale`: the touch scale
-// (touch_ui_scale_for).
+// (touch_ui_scale_for). With a page drawn in the panel (state->hosted) the
+// panel is left begun: draw the page's window with home->host, then
+// mobile_home_draw_end (always called: it does nothing otherwise).
 void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFont* pixel_font, int32_t scale,
                       MobileHomeAction* action);
+void mobile_home_draw_end(MobileHome* home, RetroUiFont* pixel_font, int32_t scale);
 
 // Follows `action` (a game chosen for the card is the caller's; a foot tab
 // and ◀ too: app_panel_switch). The panel opens with ☰ and closes with ×
