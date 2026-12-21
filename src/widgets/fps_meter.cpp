@@ -128,10 +128,8 @@ static float share_of(float at, float from, float length)
 
 float fps_meter_card_top(const FpsMeterRect* room, float spot_y, float card_height)
 {
-    float y = std::floor(room->y + spot_y * room->height);
-    float lowest = room->y + room->height - card_height;
-    y = y < lowest ? y : std::floor(lowest);
-    return y > room->y ? y : room->y;
+    // (The one rule for every HUD card: stats_hud_card_top.)
+    return stats_hud_card_top(std::floor(room->y + spot_y * room->height), room->y, room->y + room->height, card_height);
 }
 
 FpsMeterSpot fps_meter_spot_at(const FpsMeterRect* room, float x, float y)
