@@ -48,6 +48,7 @@
 #include "pairing.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "retro_ui_controls.h"   // retro_ui_window_take_closed_all
 #include "piccolo_version.h"
 #include "ports_widget.h"
 #include "pad_pictures.h"
@@ -1320,7 +1321,9 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     // The one panel's foot and × (a phone), from SETTINGS or INPUT.
     PanelLevel foot = actions->settings.foot != PanelLevel::none ? actions->settings.foot : actions->input.foot;
     int32_t level_tab = actions->settings.level_tab >= 0 ? actions->settings.level_tab : actions->input.level_tab;
-    if (actions->settings.close_all || actions->input.close_all)
+    // Any panel window's × (CORE OPTIONS, PICTURE's...): back to the game, as every panel's.
+    bool panel_closed_all = retro_ui_window_take_closed_all();
+    if (actions->settings.close_all || actions->input.close_all || panel_closed_all)
     {
         app_panel_close_all(app);
     }

@@ -1168,6 +1168,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
     {
         widget->back_since_ms = 0;
         ports_widget_close(widget, input);
+        widget->held_closed = true;   // held: to the game, as everywhere (Andrés, 2026-12-21)
     }
 }
 

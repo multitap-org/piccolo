@@ -322,7 +322,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         }
         else
         {
-            ui_top_page_up(app);
+            ui_do_back(app);   // as Escape's tap: a list, a page, else what is on top
         }
     }
     if (!hold_down)
@@ -1453,6 +1453,11 @@ void app_update_input(App* app)
     // (While the remapper is open, other controllers' joins and leaves show no card.)
     bool quiet = remapper_open_now(&app->input_state.remapper);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());
+    if (app->input_state.ports_widget.held_closed)
+    {
+        app->input_state.ports_widget.held_closed = false;
+        ui_hold_back(app);   // CANCEL held: to the game
+    }
     app_link_ui_follow(app);   // a console card pressed: the choice, STOP
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
     // opens the remapper widget for that controller (Andrés, 2026-12-02).
@@ -1530,13 +1535,14 @@ void app_update_input(App* app)
     // Escape on the DVR opened over a menu: back to that menu (Andrés,
     // 2026-12-21: PORT MANAGER's DVR); over the game, to the game as before.
     uint32_t escape = static_cast<uint32_t>(InputAction::ui_back);
+    if (frame.keyboard_pressed[escape] && ui_up)
+    {
+        app->input_state.escape_since_ms = SDL_GetTicks();   // a hold starts, whatever the tap does
+    }
     if (ui_top(&app->ui) == UiLayer::dvr && app->ui.count > 1 && app->game.dvr.open && !app->game.dvr.asking &&
         frame.keyboard_pressed[escape])
     {
-        dvr_widget_close(&app->game.dvr, &app->game.rewind);   // BACK TO NOW
-        app->modes.layers_applied[static_cast<uint32_t>(UiLayer::dvr)] = false;
-        ui_close_to_under(&app->ui, UiLayer::dvr);
-        ui_follow_changes(app);
+        app_close_to_under(app, UiLayer::dvr);   // BACK TO NOW
         frame.keyboard_pressed[escape] = false;   // (this press is done)
     }
     // The DVR reads its buttons itself (before the hotkeys: the one that
@@ -1564,10 +1570,11 @@ void app_update_input(App* app)
     // toolkit's: it closes on the same key); held, back to the game (Andrés,
     // 2026-12-21).
     uint32_t back_index = static_cast<uint32_t>(InputAction::ui_back);
-    if (frame.keyboard_pressed[back_index] && !board_was_open && !dvr_was_open && !ui_toolkit_has_popup())
+    // (The wizard reads its own BACK; a field being typed in takes Escape.)
+    if (frame.keyboard_pressed[back_index] && !board_was_open && !dvr_was_open && !wizard_was_open &&
+        !ui_toolkit_has_popup() && !ui_toolkit_wants_text())
     {
         ui_do_back(app);
-        app->input_state.escape_since_ms = SDL_GetTicks();
     }
     if (!frame.held[back_index])
     {
@@ -1577,7 +1584,10 @@ void app_update_input(App* app)
              SDL_GetTicks() - app->input_state.escape_since_ms >= piccolo_settings_close_ms(&app->settings))
     {
         app->input_state.escape_since_ms = 0;   // once per hold
-        ui_hold_back(app);
+        if (game_running(app))
+        {
+            ui_hold_back(app);   // (no game: the tap's step is all)
+        }
     }
     // PAGE LEFT / RIGHT change tabs (not while typing in a field).
     int page = 0;

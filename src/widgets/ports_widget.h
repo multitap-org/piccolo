@@ -73,6 +73,7 @@ struct PortsWidget
     uint64_t  board_out_summary = 0;
     uint64_t  back_since_ms = 0;   // a GUI pad holds CANCEL since (0: not held): held, DEVICES closes
     bool      back_dropped = false;   // that CANCEL dropped a grabbed chip: it closes nothing until let go
+    bool      held_closed = false;    // CANCEL held closed it: back to the game (the app reads and clears it)
     // UP of a controller that drives the UI: a tap picks the one before,
     // held it's GUI in / out for the pick (per controller).
     std::vector<InputTapHold> gui_buttons;

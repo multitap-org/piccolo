@@ -639,6 +639,15 @@ void app_open_widget(App* app, UiLayer layer)
     ui_follow_changes(app);
 }
 
+// As app_close, but what was under shows even under the DVR (ui_close_to_under).
+void app_close_to_under(App* app, UiLayer layer)
+{
+    layer_close(app, layer);
+    app->modes.layers_applied[static_cast<uint32_t>(layer)] = false;
+    ui_close_to_under(&app->ui, layer);
+    ui_follow_changes(app);
+}
+
 void app_close(App* app, UiLayer layer)
 {
     layer_close(app, layer);
@@ -985,6 +994,11 @@ static bool close_top(App* app)
         app->input_state.mobile_home.menu_open = false;
         return closed;
     }
+    if (top == UiLayer::dvr)
+    {
+        app_close_to_under(app, top);   // a step back: what it was opened over (its RESUME goes to the game)
+        return true;
+    }
     app_close(app, top);
     return true;
 }
@@ -1047,8 +1061,16 @@ void ui_do_back(App* app)
 // step). A grab is cancelled first; with no game, the top closes.
 void ui_hold_back(App* app)
 {
-    if (game_running(app) && app->ui.grab == UiGrab::none && ui_top(&app->ui) != UiLayer::none)
+    if (game_running(app))
     {
+        if (ui_top(&app->ui) == UiLayer::none)
+        {
+            return;   // already there (a pad's hold and Escape's together)
+        }
+        if (app->ui.grab != UiGrab::none)
+        {
+            cancel_grabs(app);
+        }
         app_panel_close_all(app);
         return;
     }
