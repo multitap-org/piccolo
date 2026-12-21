@@ -916,9 +916,15 @@ bool ui_is_up(const App* app)
     return !game_has_keyboard(app);
 }
 
-static bool list_open()
+// A QUICK MENU's combo is up: its list, in the panel (not the toolkit's).
+static bool panel_list_open(const App* app)
 {
-    return ui_toolkit_has_popup();
+    return ui_top(&app->ui) == UiLayer::quick_menu && app->modes.quick_menu.picker != QuickMenuPicker::none;
+}
+
+static bool list_open(const App* app)
+{
+    return ui_toolkit_has_popup() || panel_list_open(app);
 }
 
 // What the button guide says of the top (ButtonGuideFacts).
@@ -986,6 +992,11 @@ static bool do_back(App* app, UiBack back, bool close_only)
             cancel_grabs(app);
             return true;
         case UiBack::close_list:
+            if (panel_list_open(app))
+            {
+                quick_menu_close_picker(&app->modes.quick_menu);
+                return true;
+            }
             ui_toolkit_nav_key(UiNavKey::back, true);   // the toolkit's own: it closes on Escape
             ui_toolkit_nav_key(UiNavKey::back, false);
             return true;
@@ -1000,16 +1011,18 @@ static bool do_back(App* app, UiBack back, bool close_only)
 
 // Escape: the top closes at once, whatever its page, everywhere (Andrés,
 // 2026-12-04: the DVR, LOAD GAME and CHOOSE FOLDER too). A tap of the pad's
-// CANCEL is what goes up a page.
+// CANCEL is what goes up a page. An open list closes first: the toolkit's
+// gets Escape itself, a QUICK MENU combo's here (Andrés, 2026-12-21: Escape
+// on a combo left for the game).
 void ui_do_back(App* app)
 {
-    do_back(app, ui_back(&app->ui, false, false), true);   // (a list gets Escape itself)
+    do_back(app, ui_back(&app->ui, panel_list_open(app), false), true);
 }
 
 // B or SELECT held: the top closes, whatever its page.
 void ui_hold_back(App* app)
 {
-    do_back(app, ui_back(&app->ui, list_open(), false), true);
+    do_back(app, ui_back(&app->ui, list_open(app), false), true);
 }
 
 // Android's back button (SDL_SCANCODE_AC_BACK): as Escape, it closes at once; in a game the QUICK
@@ -1021,7 +1034,7 @@ void app_back_button(App* app)
     {
         return;   // no input is taken
     }
-    if (!do_back(app, ui_back(&app->ui, list_open(), true), true))
+    if (!do_back(app, ui_back(&app->ui, list_open(app), true), true))
     {
         piccolo_window_to_background();   // the desktop has none: nothing happens there
     }
