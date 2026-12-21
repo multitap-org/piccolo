@@ -13,6 +13,7 @@
 #include "retro_ui_controls.h"
 #include "host_fs.h"
 #include "libretro_host.h"
+#include "panel_levels.h"
 #include "piccolo_settings.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "settings_view.h"
@@ -38,7 +39,7 @@ constexpr float STRIP_WIDTH = 24.0f;         // retro pixels (touch: wider)
 constexpr float STRIP_WIDTH_TOUCH = 28.0f;
 constexpr float TAB_HEIGHT = 20.0f;
 constexpr float TAB_HEIGHT_TOUCH = 24.0f;
-constexpr uint32_t GLYPH_SIZE = 9;           // a glyph is 9 x 9 retro pixels
+constexpr uint32_t GLYPH_SIZE = PANEL_GLYPH_SIZE;   // a glyph is 9 x 9 retro pixels
 
 // The tabs' glyphs, drawn for piccolo ('#' lit), in QuickMenuPage's order.
 static const char* const GLYPHS[static_cast<uint32_t>(QuickMenuPage::count)][GLYPH_SIZE] = {
@@ -356,6 +357,10 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         action->press = QuickMenuPress::dvr;
     }
     y += step;
+    if (state->foot)
+    {
+        return y;   // a phone: MAIN MENU is a tab at the strip's foot
+    }
     // The way to LOAD GAME and SETTINGS with only a touch screen.
     SidePanelItem main_menu;
     main_menu.label = piccolo_text(strings, Str::map_role_menu);
@@ -427,20 +432,28 @@ static Str sub_title(QuickMenuSub sub)
     return Str::quick_menu_tab_game;
 }
 
-// A glyph, its top left at (x, y), in `argb`.
-static void draw_glyph(const TouchUi* ui, QuickMenuPage page, float x, float y, uint32_t argb)
+// The strip's foot on a phone (panel_levels.h): MAIN MENU, SETTINGS and
+// TOOLS, the panel's other levels. None is lit: this is the QUICK MENU.
+static void draw_foot(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame,
+                      float strip_width, float tab_height, QuickMenuAction* action)
 {
-    const char* const* rows = GLYPHS[static_cast<uint32_t>(page)];
-    for (uint32_t row = 0; row < GLYPH_SIZE; row++)
+    float y = side_panel_strip_foot_begin(ui, frame, strip_width);
+    for (uint32_t i = 0; i < PANEL_FOOT_TABS; i++)
     {
-        for (uint32_t column = 0; column < GLYPH_SIZE; column++)
+        PanelFootTab foot = panel_foot_tab(i);
+        char id[16];
+        std::snprintf(id, sizeof(id), "##foot%u", i);
+        SidePanelItem tab;
+        tab.name = piccolo_text(state->strings, foot.name);
+        tab.help = piccolo_text(state->strings, foot.help);
+        if (side_panel_glyph_tab(ui, &menu->panel, frame, id, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, foot.glyph,
+                                 &tab))
         {
-            if (rows[row][column] == '#')
-            {
-                touch_ui_rect(ui, x + static_cast<float>(column), y + static_cast<float>(row), 1.0f, 1.0f, argb);
-            }
+            action->foot = foot.level;
         }
+        y += tab_height + RETRO_UI_STRIP_TAB_GAP;
     }
+    side_panel_strip_foot_end(frame);
 }
 
 // The strip of tabs down the panel's left edge, from `top`: a glyph each,
@@ -449,8 +462,8 @@ static void draw_glyph(const TouchUi* ui, QuickMenuPage page, float x, float y, 
 static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame,
                        float top, float strip_width, QuickMenuAction* action)
 {
-    const RetroUiPalette* palette = &ui->palette;
     float tab_height = state->touch ? TAB_HEIGHT_TOUCH : TAB_HEIGHT;
+    frame->strip_foot = state->foot ? side_panel_strip_foot_height(tab_height, static_cast<int32_t>(PANEL_FOOT_TABS)) : 0.0f;
     float y = side_panel_strip_begin(ui, &menu->panel, frame, top, strip_width) + SIDE_PANEL_GAP;
     for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count); i++)
     {
@@ -464,31 +477,24 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         char id[16];
         std::snprintf(id, sizeof(id), "##tab%u", i);
         SidePanelItem tab;
-        tab.label = "";
         tab.name = piccolo_text(state->strings, info.name);
         tab.help = piccolo_text(state->strings, info.help);
         tab.enabled = info.enabled;
-        tab.style = TouchButton::plain;   // no face: the strip is the background
-        tab.first_tap_acts = true;
         tab.open_tab = open;
         tab.focus_now = open && menu->focus_tabs;
-        if (open)
-        {
-            touch_ui_rect(ui, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, palette->panel_face);
-            touch_ui_rect(ui, frame->x + 1.0f, y, 2.0f, tab_height, palette->highlight);
-        }
-        if (side_panel_item(ui, &menu->panel, frame, id, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, &tab))
+        if (side_panel_glyph_tab(ui, &menu->panel, frame, id, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, GLYPHS[i],
+                                 &tab))
         {
             action->open_page = true;
             action->page = page;
         }
-        uint32_t color = !info.enabled ? palette->text_disabled : open ? palette->text_highlight : palette->text;
-        float glyph = static_cast<float>(GLYPH_SIZE);
-        draw_glyph(ui, page, std::floor(frame->x + (strip_width - glyph) * 0.5f), std::floor(y + (tab_height - glyph) * 0.5f),
-                   color);
-        y += tab_height + SIDE_PANEL_GAP * 0.5f;
+        y += tab_height + RETRO_UI_STRIP_TAB_GAP;
     }
     side_panel_strip_end(ui, &menu->panel, frame, strip_width, y);
+    if (state->foot)
+    {
+        draw_foot(ui, menu, state, frame, strip_width, tab_height, action);
+    }
     menu->focus_tabs = false;
 }
 

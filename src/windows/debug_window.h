@@ -65,7 +65,9 @@ enum class DebugPreview
     // The phone UI (mobile_home.h), at the phone's touch scale.
     phone_home,                // HOME with recent games
     phone_home_empty,          // HOME, no recent games yet
-    phone_menu,                // the ☰ sidebar over a paused game (RESUME first)
+    phone_panel_home,          // the one panel's MAIN MENU over HOME (☰, no game)
+    phone_tools,               // ... its TOOLS over a paused game
+    phone_menu,                // ... its MAIN MENU over a paused game (keep it last of the phone's: is_phone)
     phone_dvr,                 // the DVR's phone panel (dvr_view_draw_phone): two timelines, no pictures
     dvr_replace,               // FORK FROM HERE's question: it would lose PREVIOUS
     phone_dvr_held,            // ... FORK FROM HERE half held

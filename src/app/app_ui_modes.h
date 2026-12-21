@@ -8,6 +8,7 @@
 #include "core_config_window.h"
 #include "libretro.h"
 #include "macro_recorder.h"
+#include "panel_levels.h"
 #include "params_window.h"
 #include "quick_menu.h"
 #include "ui_mode.h"
@@ -37,6 +38,10 @@ void ui_follow_changes(App* app);
 void app_enter_game(App* app);
 void app_leave_main_menu(App* app);
 void app_enter_main_menu(App* app);
+// A phone's one panel (panel_levels.h): the level up, a foot tab, its ×.
+PanelLevel app_panel_level(const App* app);
+void app_panel_switch(App* app, PanelLevel level);
+void app_panel_close_all(App* app);
 bool quick_menu_up(const App* app);
 bool quick_menu_drawn_here(const App* app);   // ... and piccolo draws it, not the browser's page
 void app_quick_menu_state(const App* app, QuickMenuState* state);   // what it shows of the game (the web page's too)

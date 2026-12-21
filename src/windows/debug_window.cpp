@@ -317,7 +317,9 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     retro_ui_text("PHONE UI");
     preview_button(action, "HOME", DebugPreview::phone_home, false);
     preview_button(action, "HOME, no games", DebugPreview::phone_home_empty, true);
-    preview_button(action, "MENU over a game", DebugPreview::phone_menu, true);
+    preview_button(action, "PANEL: MAIN MENU over a game", DebugPreview::phone_menu, true);
+    preview_button(action, "PANEL: TOOLS over a game", DebugPreview::phone_tools, true);
+    preview_button(action, "PANEL: MAIN MENU over HOME", DebugPreview::phone_panel_home, true);
     preview_button(action, "DVR", DebugPreview::phone_dvr, true);
     preview_button(action, "DVR, FORK FROM HERE held", DebugPreview::phone_dvr_held, true);
     retro_ui_text("DVR");

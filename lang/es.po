@@ -7220,3 +7220,23 @@ msgstr "Este core aún no tiene combos. Se crean en CREAR COMBO: mantén START e
 msgctxt "overlay_no_macros"
 msgid "This core has no macros yet. The MACRO CREATOR makes them: hold START in PORT MANAGER."
 msgstr "Este core aún no tiene macros. Se crean en CREAR MACRO: mantén START en el ADMINISTRADOR DE PUERTOS."
+
+msgctxt "panel_main_menu"
+msgid "MAIN MENU"
+msgstr "MENÚ PRINCIPAL"
+
+msgctxt "panel_main_menu_help"
+msgid "LOADS A GAME AND HAS THE REST OF PICCOLO'S ACTIONS."
+msgstr "CARGA UN JUEGO Y TIENE EL RESTO DE LAS ACCIONES DE PICCOLO."
+
+msgctxt "panel_settings_help"
+msgid "CHANGES HOW PICCOLO LOOKS, SOUNDS AND IS CONTROLLED."
+msgstr "CAMBIA CÓMO SE VE, SUENA Y SE CONTROLA PICCOLO."
+
+msgctxt "panel_tools_help"
+msgid "OPENS THE CORES, THE FILES AND THE OTHER DEVICES."
+msgstr "ABRE LOS CORES, LOS ARCHIVOS Y LOS OTROS DISPOSITIVOS."
+
+msgctxt "panel_heading_piccolo"
+msgid "PICCOLO"
+msgstr "PICCOLO"

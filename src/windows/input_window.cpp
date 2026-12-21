@@ -1364,7 +1364,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
     frame.scrolls = false;
     if (pages)
     {
-        frame.page_width = settings_rail_page_width(screen_width, screen_height, block);
+        frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->panel_foot);
         frame.page_backdrop = true;
     }
     bool closed = false;
@@ -1374,12 +1374,13 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         {
             window->open = false;
         }
+        action->close_all = retro_ui_window_closed_all();
         float label_width = 110.0f * block;
         if (pages)
         {
             SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
             int32_t listed_count = static_cast<int32_t>(settings_rail_pages(listed));
-            int32_t tapped = settings_rail_begin(listed_count + window->tab);
+            int32_t tapped = settings_rail_begin(listed_count + window->tab, state->panel_foot, &action->foot);
             draw_tab(window, capture, state, label_width, action);
             settings_rail_end();
             if (tapped >= listed_count && !capture->active)

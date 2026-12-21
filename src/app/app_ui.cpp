@@ -512,6 +512,7 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->home_shown = main_menu && !running && !debug_preview_covers_screen(&app->debug.debug_previews);
     state->menu_in_game = main_menu && running && nothing_open;
     state->menu_shown = nothing_open && (state->menu_in_game || (state->home_shown && app->input_state.mobile_home.menu_open));
+    state->panel_back = state->menu_in_game && ui_is_open(&app->ui, UiLayer::quick_menu);   // ◀: the QUICK MENU under it
     state->games = app->menus.recent_rows.data();
     state->game_count = static_cast<int32_t>(app->menus.recent_rows.size());
     state->load_game_id = static_cast<int32_t>(MenuAction::load_game);
@@ -876,6 +877,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
                        app->game.game_name, &app->files.layouts, frame->input_now);
     view->input.scope = &app->settings_state.scope.layer;
+    view->input.panel_foot = app->phone_ui;
     frame->input_was_open = app->input_state.input_window.open;
     map_window_state(&view->map, &app->input_state.map_window, &app->strings, &app->files.layouts, frame->map_now);
 
@@ -949,7 +951,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     bool preview = app_statistics_preview(app);
     // Not over the QUICK MENU on a phone, which takes most of the screen
     // (Andrés, 2026-12-20).
-    bool under_panel = app->phone_ui && app->modes.quick_menu.open;
+    // The one panel at any level (panel_levels.h), as much as the QUICK MENU.
+    bool under_panel = app_panel_level(app) != PanelLevel::none;
     view->fps_shown = !PICCOLO_BROWSER && !under_panel &&
                       (preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF)));
     if (view->fps_shown)
@@ -1057,8 +1060,13 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
         if (phone->close_menu && view->mobile_home.menu_in_game)
         {
-            app_close(app, UiLayer::main_menu);   // RESUME, ›, a tap outside: what was under it
+            app_panel_close_all(app);   // ×, a tap beside it: back to the game
         }
+        if (phone->panel_back)
+        {
+            app_close(app, UiLayer::main_menu);   // ◀: the QUICK MENU under it
+        }
+        app_panel_switch(app, phone->foot);
         apply_menu_pick(app, phone->picked);
         if (phone->chosen >= 0)
         {
@@ -1091,6 +1099,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     params_window_changes(app, &view->params, &actions->params);
     app_web_press(app, actions);   // what was pressed in the page's
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
+    if (view->quick_shown)
+    {
+        app_panel_switch(app, actions->quick.foot);   // the strip's foot: MAIN MENU, SETTINGS, TOOLS
+    }
     if (view->quick_shown && app->modes.quick_menu.page == QuickMenuPage::remote)
     {
         quick_remote_apply(app, view, &actions->quick);
@@ -1287,6 +1299,16 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     InputWindowRequest input_request =
         input_window_apply(&app->input_state.input_window, &app->input_state.bind_capture, &actions->input, &app->input,
                            &app->settings, frame->input_now);
+    // The one panel's foot and × (a phone), from SETTINGS or INPUT.
+    PanelLevel foot = actions->settings.foot != PanelLevel::none ? actions->settings.foot : actions->input.foot;
+    if (actions->settings.close_all || actions->input.close_all)
+    {
+        app_panel_close_all(app);
+    }
+    else if (foot != PanelLevel::none)
+    {
+        app_panel_switch(app, foot);
+    }
     // PAGE LEFT / RIGHT past INPUT's ends, or past SETTINGS' last page: one walk over both.
     if (actions->input.settings_step != 0)
     {

@@ -1869,3 +1869,10 @@ overlay_kind_key = KEY
 overlay_kind_mouse = MOUSE BUTTON
 overlay_no_combos = This core has no combos yet. The COMBO CREATOR makes them: hold START in PORT MANAGER.
 overlay_no_macros = This core has no macros yet. The MACRO CREATOR makes them: hold START in PORT MANAGER.
+
+# A phone's one panel (panel_levels.h): the tabs at its strip's foot, and MAIN MENU's headings
+panel_main_menu = MAIN MENU
+panel_main_menu_help = LOADS A GAME AND HAS THE REST OF PICCOLO'S ACTIONS.
+panel_settings_help = CHANGES HOW PICCOLO LOOKS, SOUNDS AND IS CONTROLLED.
+panel_tools_help = OPENS THE CORES, THE FILES AND THE OTHER DEVICES.
+panel_heading_piccolo = PICCOLO

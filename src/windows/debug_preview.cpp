@@ -1008,6 +1008,10 @@ void debug_preview_show(DebugPreviews* previews, DebugPreview which)
     {
         show_phone_dvr(previews, which == DebugPreview::phone_dvr_held);
     }
+    else if (is_phone(which))
+    {
+        mobile_home_show_level(&previews->phone, which == DebugPreview::phone_tools);   // the one panel's level
+    }
     else if (is_overlay(which))
     {
         show_overlay(previews, which);
@@ -1286,11 +1290,14 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     {
         MobileHomeState* phone = &view->phone;
         phone->strings = strings;
-        phone->home_shown = previews->shown != DebugPreview::phone_menu;
-        phone->menu_in_game = previews->shown == DebugPreview::phone_menu;
-        phone->menu_shown = phone->menu_in_game;
-        phone->games = previews->shown == DebugPreview::phone_home ? PREVIEW_GAMES : nullptr;
-        phone->game_count = previews->shown == DebugPreview::phone_home
+        bool over_game = previews->shown == DebugPreview::phone_menu || previews->shown == DebugPreview::phone_tools;
+        bool games = previews->shown == DebugPreview::phone_home || previews->shown == DebugPreview::phone_panel_home;
+        phone->home_shown = !over_game;
+        phone->menu_in_game = over_game;
+        phone->menu_shown = over_game || previews->shown == DebugPreview::phone_panel_home;
+        phone->panel_back = over_game;   // as if the QUICK MENU were under it
+        phone->games = games ? PREVIEW_GAMES : nullptr;
+        phone->game_count = games
                                 ? static_cast<int32_t>(sizeof(PREVIEW_GAMES) / sizeof(PREVIEW_GAMES[0]))
                                 : 0;
         if (phone->game_count > 0)
@@ -1391,6 +1398,7 @@ void debug_preview_state(DebugPreviewView* view, const DebugPreviews* previews, 
     else if (is_quick(previews->shown))
     {
         quick_menu_state(&view->quick, &previews->quick, strings, PREVIEW_CORE, PREVIEW_GAME, previews->quick_touch || phone_ui, true);
+        view->quick.foot = previews->quick_touch || phone_ui;   // the one panel's foot, as on a phone
         preview_quick_options(view);
         // GAME's widgets, all three: a fake game with ports and two screens
         // (not on PICTURE, whose SCREEN LAYOUT rows would read real settings).
@@ -1637,7 +1645,12 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     }
     if (is_phone(previews->shown) && actions->phone.open_menu)
     {
-        previews->shown = DebugPreview::phone_menu;
+        previews->shown = DebugPreview::phone_panel_home;
+    }
+    // The panel's foot: MAIN MENU and TOOLS switch in the preview (SETTINGS ends it).
+    if (is_phone(previews->shown) && (actions->phone.foot == PanelLevel::main_menu || actions->phone.foot == PanelLevel::tools))
+    {
+        mobile_home_show_level(&previews->phone, actions->phone.foot == PanelLevel::tools);
     }
     closed = closed || (previews->shown == DebugPreview::menu_button && actions->menu_button);
     closed = closed || (is_overlay(previews->shown) && (actions->overlay.close || actions->overlay_tapped));
@@ -1664,6 +1677,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     closed = closed || (is_phone_dvr(previews->shown) && actions->dvr.held != DvrViewAction::none);
     closed = closed || (is_phone(previews->shown) &&
                         (actions->phone.close_menu || actions->phone.picked != RETRO_UI_MENU_NONE || actions->phone.rotate ||
+                         actions->phone.panel_back || actions->phone.foot == PanelLevel::settings ||
                          actions->phone.continue_pressed != ContinueViewButton::none));
     if (closed)
     {

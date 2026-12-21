@@ -36,6 +36,7 @@
 #include "input_layouts.h"
 #include "input_sdl.h"
 #include "localization.h"
+#include "panel_levels.h"
 #include "settings.h"
 #include "settings_ui.h"
 
@@ -82,6 +83,7 @@ struct InputWindowState
     bool                holding = false;
     InputSource         held = {};
     float               hold_progress = 0.0f;
+    bool                panel_foot = false;  // a phone's one panel: MAIN MENU, SETTINGS, TOOLS at the strip's foot
 };
 
 enum class InputWindowPress
@@ -119,6 +121,8 @@ struct InputWindowAction
 {
     int32_t          settings_step = 0;      // pages: PAGE LEFT / RIGHT went past INPUT's ends (-1: back, 1: on)
     int32_t          settings_page = -1;     // pages: a SETTINGS page's tab tapped (settings_rail_pages' order)
+    PanelLevel       foot = PanelLevel::none;   // a phone's one panel: a tab of the strip's foot (panel_levels.h)
+    bool             close_all = false;      // ... its ×: back to the game (or HOME)
     SettingsUiEdit   setting;                // a settings row changed (SETTINGS)
     InputWindowPress press = InputWindowPress::none;
     uint32_t         controller = 0;

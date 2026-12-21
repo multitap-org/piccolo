@@ -371,6 +371,7 @@ add_library(piccolo_logic STATIC
     src/ui/piccolo_text.cpp
     src/ui/ui_mode.cpp
     src/ui/menus.cpp
+    src/ui/panel_levels.cpp
     src/widgets/screen_effects.cpp
     src/ui/screen_layout.cpp
     "${PICCOLO_GENERATED}/piccolo_strings.cpp"

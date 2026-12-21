@@ -52,20 +52,21 @@ uint32_t settings_rail_pages(SettingsPage* pages)
     return count;
 }
 
-float settings_rail_page_width(float screen_width, float screen_height, float block)
+float settings_rail_page_width(float screen_width, float screen_height, float block, bool phone)
 {
-    if (screen_height <= screen_width || block <= 0.0f)
+    if ((!phone && screen_height <= screen_width) || block <= 0.0f)
     {
-        return 0.0f;   // sideways: the whole screen, as before
+        return 0.0f;   // a console or a TV sideways: the whole screen, as before
     }
     return side_panel_width(std::floor(screen_width / block), std::floor(screen_height / block)) * block;
 }
 
-int32_t settings_rail_begin(int32_t open)
+int32_t settings_rail_begin(int32_t open, bool foot, PanelLevel* foot_tapped)
 {
+    *foot_tapped = PanelLevel::none;
     SettingsPage pages[SETTINGS_RAIL_PAGES_MAX] = {};
     uint32_t count = settings_rail_pages(pages);
-    RetroUiRailTab tabs[SETTINGS_RAIL_PAGES_MAX + INPUT_WINDOW_PAGES] = {};
+    RetroUiRailTab tabs[SETTINGS_RAIL_PAGES_MAX + INPUT_WINDOW_PAGES + PANEL_FOOT_TABS] = {};
     for (uint32_t i = 0; i < count; i++)
     {
         tabs[i].glyph = SETTINGS_GLYPHS[static_cast<uint32_t>(pages[i])];
@@ -74,12 +75,28 @@ int32_t settings_rail_begin(int32_t open)
     {
         tabs[count + static_cast<uint32_t>(i)].glyph = INPUT_GLYPHS[i];
     }
+    tabs[count].divider = true;   // INPUT's pages after a thin line (the mockup)
     int total = static_cast<int>(count) + INPUT_WINDOW_PAGES;
     if (open >= 0 && open < total)
     {
         tabs[open].open = true;
     }
-    return retro_ui_rail_begin(tabs, total);
+    int feet = foot ? static_cast<int>(PANEL_FOOT_TABS) : 0;
+    for (int i = 0; i < feet; i++)
+    {
+        PanelFootTab tab = panel_foot_tab(static_cast<uint32_t>(i));
+        tabs[total + i].glyph = tab.glyph;
+        tabs[total + i].foot = true;
+        tabs[total + i].open = tab.level == PanelLevel::settings;
+    }
+    int tapped = retro_ui_rail_begin(tabs, total + feet);
+    if (tapped >= total)
+    {
+        PanelLevel level = panel_foot_tab(static_cast<uint32_t>(tapped - total)).level;
+        *foot_tapped = level != PanelLevel::settings ? level : PanelLevel::none;
+        return -1;
+    }
+    return tapped;
 }
 
 void settings_rail_end()

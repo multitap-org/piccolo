@@ -1005,7 +1005,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         bool pages_shown = settings_ui_pages();
         if (pages_shown)
         {
-            frame.page_width = settings_rail_page_width(screen_width, screen_height, block);
+            frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->panel_foot);
             frame.page_backdrop = true;
         }
         bool closed = false;
@@ -1015,6 +1015,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
             {
                 window->open = false;
             }
+            action->close_all = retro_ui_window_closed_all();
             if (page_count > 0)
             {
                 draw_page_tabs(window, network_window, state, pages, page_count, action);
@@ -1031,7 +1032,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
                     {
                         open = listed[i] == window->page ? static_cast<int32_t>(i) : open;
                     }
-                    int32_t tapped = settings_rail_begin(open);
+                    int32_t tapped = settings_rail_begin(open, state->panel_foot, &action->foot);
                     draw_page_with_scope(window, network_window, state, action);
                     walk_pages(window, action);
                     settings_rail_end();

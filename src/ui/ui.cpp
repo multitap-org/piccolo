@@ -178,6 +178,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     // The phone UI's screens end above the button guide (the QUICK MENU has its own row for it).
     windows->quick->panel.touch_guide = view->guide.strip;
     windows->previews->quick.panel.touch_guide = view->guide.strip;
+    windows->mobile_home->panel.touch_guide = view->guide.strip;   // the one panel's MAIN MENU and TOOLS, alike
     bool strip = view->guide.strip && quick_menu_drawn(view, windows) == nullptr;
     // (Two lines upright when one doesn't fit: the height the guide had last frame.)
     float guide_lines = retro_ui_guide_height() > SIDE_PANEL_GUIDE ? retro_ui_guide_height() : SIDE_PANEL_GUIDE;

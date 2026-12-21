@@ -27,6 +27,7 @@
 #include "image_window.h"
 #include "localization.h"
 #include "net_window.h"
+#include "panel_levels.h"
 #include "piccolo_settings.h"
 #include "ui_size_labels.h"
 #include "ui_themes.h"
@@ -112,6 +113,7 @@ struct SettingsWindowState
     const NetWindowState* network = nullptr;     // the NETWORK tab; nullptr: no tab
     const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
     bool                  screen_rows = true;    // DISPLAY's full screen rows and WINDOW (display_screen_rows)
+    bool                  panel_foot = false;    // a phone's one panel: MAIN MENU, SETTINGS, TOOLS at the strip's foot
 };
 
 // What the user did this frame. app_settings.cpp acts on the requests itself
@@ -136,6 +138,8 @@ struct SettingsWindowAction
     ImageWindowAction image;                   // IMAGE SETTINGS
     NetWindowAction   network;                 // the NETWORK tab
     int32_t           input_page = -1;         // pages: PAGE LEFT / RIGHT went on to INPUT's (0 GENERAL .. 4 OVERLAY)
+    PanelLevel        foot = PanelLevel::none; // a phone's one panel: a tab of the strip's foot (panel_levels.h)
+    bool              close_all = false;       // ... its ×: back to the game (or HOME)
 };
 
 void settings_window_open(SettingsWindow* window, SettingsPage page);

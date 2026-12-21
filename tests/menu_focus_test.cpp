@@ -1,11 +1,14 @@
 // The main menu by keys (as a gamepad's are), with ImGui and no window or GPU:
-// entering a submenu puts the focus on its first entry, on the phone's sidebar
-// (mobile_home) and on the desktop's menu bar (retro_ui_menu_bar).
+// on the phone's one panel (mobile_home: MAIN MENU and TOOLS) the focus starts
+// on the first usable row and the foot's tabs switch the level; on the
+// desktop's menu bar (retro_ui_menu_bar) entering a submenu puts the focus
+// on its first entry.
 
 #include <cstdint>
 #include <cstdio>
 
 #include "imgui.h"
+#include "menus.h"
 #include "mobile_home.h"
 #include "retro_ui.h"
 
@@ -27,7 +30,8 @@ static void no_callback(const ImDrawList* list, const ImDrawCmd* command)
 }
 
 static const RetroUiMenuItem RECENT[] = {{"A GAME", 100, true}};
-static const RetroUiMenuItem MANY[] = {{"ONE", 1, true}, {"TWO", 2, true}, {"THREE", 3, true}, {"FOUR", 4, true}};
+static const RetroUiMenuItem MANY[] = {{"ONE", 1, true}, {"TWO", 2, true}, {"THREE", 3, true}, {"FOUR", 4, true},
+                                       {"CORES", static_cast<int32_t>(MenuAction::cores), true}};
 static const RetroUiMenuItem FEW[] = {{"GREYED", 5, false}, {"DEBUG", 6, true}, {"DEEPER", 0, true, 3}};
 static const RetroUiMenuItem INNER[] = {{"FIRST", 7, true}, {"INMOST", 0, true, 4}};
 static const RetroUiMenuItem INMOST[] = {{"LAST", 8, true}};
@@ -39,6 +43,7 @@ struct Page
     RetroUiMenu menus[5] = {};   // three on the bar, two that items open
     bool       open_first = false;
     int32_t    picked = RETRO_UI_MENU_NONE;   // kept until read
+    PanelLevel foot = PanelLevel::none;       // ... and the foot tab
 };
 
 static void frame(Page* page)
@@ -60,10 +65,12 @@ static void frame(Page* page)
         state.menu_shown = page->home.menu_open;
         state.menus = page->menus;
         state.menu_count = 3;
+        state.keys = true;   // the keys drive (a gamepad's)
         MobileHomeAction action;
         mobile_home_draw(&page->home, &state, ImGui::GetFont(), 1, &action);
         mobile_home_apply(&page->home, &action);
         page->picked = action.picked != RETRO_UI_MENU_NONE ? action.picked : page->picked;
+        page->foot = action.foot != PanelLevel::none ? action.foot : page->foot;
     }
     ImGui::Render();
 }
@@ -97,7 +104,7 @@ int main()
     page.menus[0].item_count = 1;
     page.menus[1].label = "MANY";
     page.menus[1].items = MANY;
-    page.menus[1].item_count = 4;
+    page.menus[1].item_count = 5;
     page.menus[2].label = "FEW";
     page.menus[2].items = FEW;
     page.menus[2].item_count = 3;
@@ -108,63 +115,46 @@ int main()
     page.menus[4].items = INMOST;
     page.menus[4].item_count = 1;
 
-    // The phone: the second menu's row has the focus; its first usable entry takes it.
+    // The phone's MAIN MENU: the menus' items in one list, the focus on the first.
     page.home.menu_open = true;
     for (int i = 0; i < 6; i++)
     {
         frame(&page);
     }
-    press(&page, ImGuiKey_DownArrow);
     press(&page, ImGuiKey_Space);
-    check(page.home.submenu == 2, "phone: down and A open the second menu");
-    press(&page, ImGuiKey_Space);
-    check(page.picked == 6, "phone: the focus is on its first usable entry");
-
-    check(page.home.menu_open, "phone: a pick leaves the menu open under what it opens");
-
-    // A menu inside a menu, two levels, and back one at a time.
+    check(page.picked == 1, "phone: MAIN MENU opens with the focus on its first row");
+    check(page.home.menu_open, "phone: a pick leaves the panel open under what it opens");
     page.picked = RETRO_UI_MENU_NONE;
     press(&page, ImGuiKey_DownArrow);
     press(&page, ImGuiKey_Space);
-    check(page.home.submenu == 3 && page.picked == RETRO_UI_MENU_NONE, "phone: an item opens its menu");
+    check(page.picked == 2, "phone: down, the next row");
+    page.picked = RETRO_UI_MENU_NONE;
+    for (int i = 0; i < 3; i++)
+    {
+        press(&page, ImGuiKey_DownArrow);   // THREE, FOUR, then FEW's first: greyed
+    }
+    press(&page, ImGuiKey_Space);
+    check(page.picked == RETRO_UI_MENU_NONE, "phone: a greyed row takes the focus and does nothing (CORES is TOOLS')");
     press(&page, ImGuiKey_DownArrow);
     press(&page, ImGuiKey_Space);
-    check(page.home.submenu == 4, "phone: and one inside it opens its own");
+    check(page.picked == 6, "phone: the next menu's rows follow after its heading");
+
+    // The foot: LEFT to the strip (MAIN MENU's tab, lit), down to SETTINGS.
+    page.picked = RETRO_UI_MENU_NONE;
+    press(&page, ImGuiKey_LeftArrow);
+    press(&page, ImGuiKey_DownArrow);
     press(&page, ImGuiKey_Space);
-    check(page.picked == 8, "phone: its first entry has the focus");
-    check(mobile_home_page_up(&page.home) && page.home.submenu == 3, "phone: back, up one page");
+    check(page.foot == PanelLevel::settings, "phone: the foot's SETTINGS tab");
+
+    // TOOLS: the tools alone, the focus on the first.
+    mobile_home_show_level(&page.home, true);
     for (int i = 0; i < 6; i++)
     {
         frame(&page);
     }
     press(&page, ImGuiKey_Space);
-    check(page.home.submenu == 4, "phone: back is on the row that opened it");
-    check(mobile_home_page_up(&page.home) && mobile_home_page_up(&page.home) && page.home.submenu == 2,
-          "phone: back again, the menu");
-    check(mobile_home_page_up(&page.home) && page.home.submenu == 0 && !mobile_home_page_up(&page.home),
-          "phone: then the names, the first page: nothing");
+    check(page.picked == static_cast<int32_t>(MenuAction::cores), "phone: TOOLS lists the tools, the first has the focus");
     page.home = MobileHome{};
-
-    // The same from a long menu, after moving down in it and coming back.
-    page.picked = RETRO_UI_MENU_NONE;
-    page.home.menu_open = true;
-    for (int i = 0; i < 6; i++)
-    {
-        frame(&page);
-    }
-    press(&page, ImGuiKey_Space);
-    check(page.home.submenu == 1, "phone: the menu opens on its first entry");
-    press(&page, ImGuiKey_DownArrow);
-    press(&page, ImGuiKey_DownArrow);
-    mobile_home_page_up(&page.home);   // BACK (app_ui_modes.cpp)
-    for (int i = 0; i < 6; i++)
-    {
-        frame(&page);
-    }
-    press(&page, ImGuiKey_Space);
-    check(page.home.submenu == 1, "phone: back is on the menu it was in");
-    press(&page, ImGuiKey_Space);
-    check(page.picked == 1, "phone: in again, the first entry, not the one left");
 
     // The desktop's bar: down in one menu, then the menu beside it.
     page.desktop = true;

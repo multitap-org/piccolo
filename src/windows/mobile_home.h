@@ -12,14 +12,17 @@
 //            its picture, the card's becomes the list's first; RESUME and
 //            RESTART are only in the card (Andrés, 2026-12-03). No recent
 //            games: a card that says so, with LOAD GAME.
-//   ☰        a sidebar from the right with the menu bar's menus (the same
-//            RetroUiMenu data app_menus.cpp builds for the bar, so items show,
-//            grey and hide by the same rules), RECENT left out: it is HOME.
-//            First the menus' names (GAME, SETTINGS, TOOLS, MISC); tapping
-//            one shows its items, with ◀ back to the names.
-//            Over a paused game (MAIN MENU with a game, nothing open) it is
-//            always up, RESUME first; a tap outside or › goes back to the game.
-//
+//   ☰        the one panel's MAIN MENU and TOOLS levels (panel_levels.h): the
+//            QUICK MENU's side panel, its header, strip, help bar and guide.
+//            MAIN MENU lists the menu bar's GAME and MISC items in full-width
+//            rows (the same RetroUiMenu data app_menus.cpp builds for the
+//            bar, so items show, grey and hide by the same rules), with
+//            headings where the bar has lines; TOOLS the tools that need no
+//            game, in rows and as tabs up the strip. The strip's foot has
+//            MAIN MENU, SETTINGS and TOOLS.
+//            Over a game (MAIN MENU or TOOLS picked in the QUICK MENU) ◀
+//            goes back to the QUICK MENU; × and a tap beside it, to the game.
+
 // The windows the items open are the desktop's own, drawn as full-screen
 // pages (retroui's page mode). A pick returns the menu bar's own item id, so
 // app_ui.cpp applies it exactly as a pick on the bar.
@@ -28,43 +31,35 @@
 // mobile_home_draw draws and records what was tapped, mobile_home_apply
 // follows it (no GUI); app_ui.cpp acts on the pick.
 
+#include <cstddef>
 #include <cstdint>
 
 #include "continue_view.h"
 #include "localization.h"
+#include "panel_levels.h"
 #include "retro_ui.h"   // RetroUiMenu
 
 #include "retro_ui_font.h"
 #include "touch_columns.h"
+#include "side_panel.h"
 #include "touch_list.h"      // TouchDrag
-#include "touch_sidebar.h"   // TouchSidebar
 
-// A page of ☰ under the one shown: back goes there, onto `row`.
-struct MobileMenuPage
-{
-    int32_t menu = 0;
-    int32_t row  = 0;
-};
-
-constexpr uint32_t MOBILE_MENU_DEPTH = 8;
+constexpr uint32_t MOBILE_PANEL_ROWS = 64;    // the ☰ panel's rows, its headings included
+constexpr size_t   MOBILE_PANEL_LABEL = 96;
 
 struct MobileHome
 {
-    bool    menu_open   = false;   // the ☰ sidebar over HOME
-    int32_t submenu     = 0;       // 0: the menus' names; else the menu open (its index in the menus)
-    MobileMenuPage under[MOBILE_MENU_DEPTH];   // the pages it was reached through, the first one first
-    uint32_t under_count = 0;
-    int32_t focus_menu = -1;   // the sidebar's list just came: 0 its first entry, or that menu's row (back from it)
+    bool    menu_open   = false;   // the ☰ panel over HOME
+    bool    tools       = false;   // ... on TOOLS (else MAIN MENU)
     float   scroll      = 0.0f;    // HOME's list, retro pixels
-    float   menu_scroll = 0.0f;    // the sidebar's
     TouchDrag drag;                // HOME's list
     TouchColumns columns;          // sideways by keys: the card's buttons, the list
     bool home_was_shown = false;   // HOME showed last frame (its first button takes the focus when it starts showing)
     bool focus_first = false;      // the card's first button (no games: LOAD GAME) takes the focus
     bool focus_moving = false;     // ... this frame: the list doesn't follow the row that had it
     bool row_focused = false;      // the focus is on a game of the list (the button guide says PICK)
-    TouchDrag menu_drag;           // the sidebar's
-    TouchSidebar sidebar;          // the ☰ sidebar: it slides in each time it shows (78% upright, 62% sideways)
+    SidePanel panel;               // the ☰ panel: it slides in each time it shows
+    char labels[MOBILE_PANEL_ROWS][MOBILE_PANEL_LABEL] = {};   // its rows' labels this frame, without "..."
     bool sidebar_was_shown = false;   // it showed last frame (it slides in when it starts showing)
 };
 
@@ -79,16 +74,17 @@ struct MobileHomeState
 {
     const Localization* strings = nullptr;
     bool home_shown = false;    // HOME (no game runs)
-    bool menu_shown = false;    // the ☰ sidebar
-    bool menu_in_game = false;  // ... over a paused game: RESUME first, a tap outside resumes
+    bool menu_shown = false;    // the ☰ panel
+    bool menu_in_game = false;  // ... over a paused game: × and a tap outside resume
+    bool panel_back = false;    // ... with a level under it (the QUICK MENU): ◀ in its header
 
     const MobileGameRow* games = nullptr;   // most recent first
     int32_t game_count = 0;
     int32_t load_game_id = 0;               // LOAD GAME's id
     int32_t clear_recents_id = 0;           // CLEAR ALL's id
 
-    const RetroUiMenu* menus = nullptr;     // the menu bar's; menus[0] is RECENT (left out); after
-                                            // menu_count, the ones items open
+    const RetroUiMenu* menus = nullptr;     // the menu bar's; menus[0] is RECENT (left out: it is
+                                            // HOME); after menu_count, the ones items open
     int32_t menu_count = 0;
 
     // games[] in the order shown: order[0] in the card, the others in the
@@ -107,10 +103,9 @@ struct MobileHomeAction
     int32_t chosen = -1;                   // a game of the list, to the card: its position in the order
     bool    rotate = false;                // the header's ROTATE
     bool    open_menu = false;             // the header's ☰
-    bool    close_menu = false;            // ›, a tap outside, RESUME
-    int32_t open_submenu = 0;              // a menu's name tapped, or an item that opens one: its index
-    int32_t open_row     = 0;              // ... and the row tapped
-    bool    submenu_back = false;          // ◀ in the sidebar's header: back to the names
+    bool    close_menu = false;            // ×, a tap outside: everything closes
+    bool    panel_back = false;            // ◀ in the panel's header: the level under it
+    PanelLevel foot = PanelLevel::none;    // a tab of the strip's foot: that level
     ContinueViewButton continue_pressed = ContinueViewButton::none;   // the CONTINUE card's button
 };
 
@@ -126,11 +121,11 @@ void mobile_home_cover_box(float width, float height, float* box_width, float* b
 void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFont* pixel_font, int32_t scale,
                       MobileHomeAction* action);
 
-// Follows `action` (a game chosen for the card is the caller's). The sidebar opens with ☰ and closes with ›, X or a tap outside (a pick's
-// window goes over it); a menu's name opens its items, ◀ goes back.
+// Follows `action` (a game chosen for the card is the caller's; a foot tab
+// and ◀ too: app_panel_switch). The panel opens with ☰ and closes with ×
+// or a tap outside (a pick's window goes over it).
 void mobile_home_apply(MobileHome* home, const MobileHomeAction* action);
-// ☰ up a page: a menu's items back to the menu or the names that opened it.
-// False: on its first page.
-bool mobile_home_page_up(MobileHome* home);
-// ☰ back on its first page (the menus' names).
+// The ☰ panel on MAIN MENU or TOOLS, from its first row.
+void mobile_home_show_level(MobileHome* home, bool tools);
+// ☰ back on its first level (MAIN MENU).
 void mobile_home_first_page(MobileHome* home);

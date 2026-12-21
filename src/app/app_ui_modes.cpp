@@ -267,8 +267,6 @@ static bool layer_has_page(const App* app, UiLayer layer)
 {
     switch (layer)
     {
-        case UiLayer::main_menu:
-            return app->phone_ui && app->input_state.mobile_home.under_count > 0;
         case UiLayer::quick_menu:
             return quick_menu_has_back(&app->modes.quick_menu);
         case UiLayer::load_game:
@@ -304,8 +302,6 @@ static bool layer_page_up(App* app, UiLayer layer)
     }
     switch (layer)
     {
-        case UiLayer::main_menu:
-            return mobile_home_page_up(&app->input_state.mobile_home);
         case UiLayer::quick_menu:
             return quick_menu_back(&app->modes.quick_menu);
         case UiLayer::load_game:
@@ -471,6 +467,90 @@ void app_enter_main_menu(App* app)
     ui_follow_changes(app);
 }
 
+// --- A phone's one panel (panel_levels.h) ---------------------------------
+
+// The panel's level up now on a phone; none when it isn't up (a window over
+// it, the game, HOME alone).
+PanelLevel app_panel_level(const App* app)
+{
+    if (!app->phone_ui)
+    {
+        return PanelLevel::none;
+    }
+    switch (ui_top(&app->ui))
+    {
+        case UiLayer::quick_menu:
+            return PanelLevel::quick_menu;
+        case UiLayer::settings:
+        case UiLayer::input:
+            return PanelLevel::settings;
+        case UiLayer::main_menu:
+            if (!game_running(app) && !app->input_state.mobile_home.menu_open)
+            {
+                return PanelLevel::none;   // HOME alone
+            }
+            return app->input_state.mobile_home.tools ? PanelLevel::tools : PanelLevel::main_menu;
+        default:
+            return PanelLevel::none;
+    }
+}
+
+// SETTINGS (its pages and INPUT's) closes, as its ◀ closes it.
+static void close_settings_level(App* app)
+{
+    if (app->input_state.input_window.open)
+    {
+        app_close(app, UiLayer::input);
+    }
+    if (app->settings_state.settings_window.open)
+    {
+        app_close(app, UiLayer::settings);
+    }
+}
+
+// A tab of the strip's foot: the level picked takes the place of SETTINGS
+// (Andrés, 2026-12-20: from SETTINGS, MAIN MENU closes SETTINGS and shows
+// MAIN MENU in the same panel). Over the QUICK MENU, or over MAIN MENU and
+// TOOLS, a level opens on top, so ◀ goes back to the level it came from.
+void app_panel_switch(App* app, PanelLevel level)
+{
+    if (level == PanelLevel::none || level == PanelLevel::quick_menu)
+    {
+        return;
+    }
+    close_settings_level(app);
+    if (level == PanelLevel::settings)
+    {
+        // On the page it was on last (the first time, GENERAL).
+        settings_window_open(&app->settings_state.settings_window, app->settings_state.settings_window.page);
+        ui_sync_windows(app);
+        return;
+    }
+    MobileHome* home = &app->input_state.mobile_home;
+    if (game_running(app))
+    {
+        app_enter_main_menu(app);   // over the QUICK MENU, which ◀ comes back to
+    }
+    else
+    {
+        home->menu_open = true;   // MAIN MENU stays at the bottom, under HOME
+    }
+    mobile_home_show_level(home, level == PanelLevel::tools);
+}
+
+// The panel's ×: every level closes, back to the game (or to HOME).
+void app_panel_close_all(App* app)
+{
+    close_settings_level(app);
+    if (game_running(app))
+    {
+        app_enter_game(app);
+        return;
+    }
+    app->input_state.mobile_home.menu_open = false;
+    mobile_home_first_page(&app->input_state.mobile_home);
+}
+
 // QUICK MENU has the input.
 bool quick_menu_up(const App* app)
 {
@@ -486,6 +566,7 @@ void app_quick_menu_state(const App* app, QuickMenuState* state)
 {
     quick_menu_state(state, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
                      app->savestates.undo_load_size > 0);
+    state->foot = app->phone_ui;   // the one panel's other levels at its strip's foot
     // PICTURE's SCREEN LAYOUT and SCREEN GAP: only while the game's views are laid out.
     state->views = app_views_relevant(app);
     state->views_apart = state->views && piccolo_settings_screen_layout(&app->settings) != ScreenLayoutMode::primary;

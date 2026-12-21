@@ -83,6 +83,7 @@
 #include "pair_window.h"    // ... the process
 #include "qr_view.h"        // ... INVITE's link
 #include "localization.h"
+#include "panel_levels.h"
 #include "shader_param.h"
 #include "side_panel.h"
 #include "ui_picture.h"
@@ -281,6 +282,7 @@ struct QuickMenuState
     const char*         core_name = "";
     const char*         game_name = "";
     bool                touch = false;         // a finger drives it (the phone UI)
+    bool                foot = false;          // a phone's one panel: MAIN MENU, SETTINGS and TOOLS at the strip's foot
     const CoreConfigWindowState* config = nullptr;   // CORE OPTIONS, CONTROLS, SHADER read it (nullptr: not there)
     const std::vector<ShaderParam>* params = nullptr;   // the preset's own (nullptr: none): PARAMETERS is there
     bool                undo_load = false;     // a state load can be undone (UNDO LOAD)
@@ -307,6 +309,7 @@ struct QuickMenuAction
     bool              closed = false;        // X, or a tap beside it
     bool              slot_picked = false;   // `slot` changed this frame (a slot, 0-9)
     bool              open_page = false;     // go to `page` (◀ back to the list too)
+    PanelLevel        foot = PanelLevel::none;   // a tab of the strip's foot: that level of the panel (panel_levels.h)
     QuickMenuPage     page = QuickMenuPage::list;
     GuestWindowAction guest;                 // INVITE (guest_apply)
     PairWindowAction  pair;                  // PAIRING's process (pair_apply)
