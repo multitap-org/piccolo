@@ -30,7 +30,7 @@ float settings_rail_page_width(float screen_width, float screen_height, float bl
     // From the side panel's left edge (on the retro pixels' grid, as the
     // side panel is drawn) to the screen's right edge: the same frame.
     float columns = std::floor(screen_width / block);
-    float panel = side_panel_width(columns, std::floor(screen_height / block));
+    float panel = side_panel_width(columns, std::floor(screen_height / block), phone);
     return phone ? screen_width - (columns - panel) * block : panel * block;
 }
 
