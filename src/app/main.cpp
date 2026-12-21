@@ -507,7 +507,7 @@ enum class AppOption : uint32_t
 
 static const AppArgOption APP_OPTIONS[] = {
     {"--game", "CORE CONTENT", 2, "start CONTENT with the core at CORE (a path to its library)"},
-    {"--console", nullptr, 0, "as on a console: nothing behind a full screen window's title"},
+    {"--console", nullptr, 0, "as on a console or a TV: the phone's UI with the console's differences, in this window"},
     {"--mobile", nullptr, 0, "the phone UI in a phone-shaped window (HOME, the menu, pages)"},
     {"--landscape", nullptr, 0, "with --mobile: the phone on its side"},
     {"--phone-menu", nullptr, 0, "with --mobile: open the menu at start"},
@@ -716,7 +716,6 @@ static bool app_startup(App* app, const AppOptions* options)
         zoom_phone_window(app->shell.window, options->phone_width, options->phone_height);
     }
     app->pixel_font = ui_toolkit_start();
-    ui_toolkit_set_phone(app->phone_ui);
     // A console or a phone, once: it's the device. (--console pretends on the desktop.)
     PlatformDevice device;
     platform_read_device(&device);
@@ -727,6 +726,16 @@ static bool app_startup(App* app, const AppOptions* options)
             device.maker[0] != '\0' && device.model[0] != '\0' ? " " : "", device.model, device.tv ? "yes" : "no",
             device.built_in_gamepad ? "yes" : "no", console ? "a console" : "not a console");
     ui_toolkit_set_console(options->console || console);
+    // A console or a TV starts from the phone's UI, HOME and all, as on
+    // Android, where it always is (Andrés, 2026-12-21: "usemos el home de
+    // movil idéntico ... y de ahí nos vamos desviando"); the console's own
+    // differences follow ui_toolkit_console. The window stays the desktop's.
+    if ((options->console || console) && !app->phone_ui)
+    {
+        app->phone_ui = true;
+        piccolo_settings_set_phone_defaults(true);   // (the settings are read below)
+    }
+    ui_toolkit_set_phone(app->phone_ui);
     if (app->pixel_font == nullptr)
     {
         return false;
