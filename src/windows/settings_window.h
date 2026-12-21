@@ -113,7 +113,7 @@ struct SettingsWindowState
     const NetWindowState* network = nullptr;     // the NETWORK tab; nullptr: no tab
     const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
     bool                  screen_rows = true;    // DISPLAY's full screen rows and WINDOW (display_screen_rows)
-    bool                  panel_foot = false;    // a phone's one panel: MAIN MENU, SETTINGS, TOOLS at the strip's foot
+    PanelStrip            strip;                 // a phone's one panel: its strip (the level under it, the foot)
 };
 
 // What the user did this frame. app_settings.cpp acts on the requests itself
@@ -139,10 +139,14 @@ struct SettingsWindowAction
     NetWindowAction   network;                 // the NETWORK tab
     int32_t           input_page = -1;         // pages: PAGE LEFT / RIGHT went on to INPUT's (0 GENERAL .. 4 OVERLAY)
     PanelLevel        foot = PanelLevel::none; // a phone's one panel: a tab of the strip's foot (panel_levels.h)
+    int32_t           level_tab = -1;          // ... a tab of the level under it: that level, on this page (PanelStripTab::page)
     bool              close_all = false;       // ... its ×: back to the game (or HOME)
 };
 
 void settings_window_open(SettingsWindow* window, SettingsPage page);
+// A page's name (its window's title on the desktop, the PAGE combo's on a
+// page): settings_rail.cpp, with the PAGE combo.
+Str settings_page_title(SettingsPage page);
 
 // Before the state: IMAGE SETTINGS closed forgets what it kept.
 void settings_window_update(SettingsWindow* window);

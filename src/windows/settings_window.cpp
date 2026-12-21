@@ -817,21 +817,6 @@ static const char* page_ids(SettingsPage page)
     return ids[static_cast<size_t>(page)];
 }
 
-static Str page_title(SettingsPage page)
-{
-    switch (page)
-    {
-        case SettingsPage::general:   return Str::tab_general;
-        case SettingsPage::interface: return Str::tab_interface;
-        case SettingsPage::picture:   return Str::tab_picture;
-        case SettingsPage::display:   return Str::tab_display;
-        case SettingsPage::latency:   return Str::section_latency;
-        case SettingsPage::sound:     return Str::tab_sound;
-        case SettingsPage::network:   return Str::net_title;
-    }
-    return Str::settings_title;
-}
-
 // The page goes straight in the window, under the scope, and the window
 // scrolls with both (Andrés, 2026-12-04: the scroll area was there to keep the
 // scope put under the GLOBAL tabs, which are gone).
@@ -949,7 +934,7 @@ static void draw_page_tabs(SettingsWindow* window, NetWindow* network_window, co
     for (uint32_t i = 0; i < count; i++)
     {
         SettingsPage page = pages[i];
-        if (!retro_ui_begin_tab(page_ids(page), piccolo_text(state->strings, page_title(page)),
+        if (!retro_ui_begin_tab(page_ids(page), piccolo_text(state->strings, settings_page_title(page)),
                                 target == static_cast<int>(i)))
         {
             continue;
@@ -997,7 +982,7 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         uint32_t page_count = page_group(window->page, pages);
         RetroUiWindow frame = {};
         frame.id = page_count > 0 ? "settings_video" : page_ids(window->page);
-        frame.title = piccolo_text(state->strings, page_count > 0 ? Str::menu_video : page_title(window->page));
+        frame.title = piccolo_text(state->strings, page_count > 0 ? Str::menu_video : settings_page_title(window->page));
         frame.width = width;
         frame.height = height;
         frame.centered_on_open = true;
@@ -1005,7 +990,9 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
         bool pages_shown = settings_ui_pages();
         if (pages_shown)
         {
-            frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->panel_foot);
+            // One level, SETTINGS, whatever its page: the PAGE combo names it.
+            frame.title = piccolo_text(state->strings, Str::settings_title);
+            frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->strip.foot);
             frame.page_backdrop = true;
         }
         bool closed = false;
@@ -1032,17 +1019,25 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
                     {
                         open = listed[i] == window->page ? static_cast<int32_t>(i) : open;
                     }
-                    int32_t tapped = settings_rail_begin(open, state->panel_foot, &action->foot);
+                    bool rail = settings_rail_shown(&state->strip);
+                    if (rail)
+                    {
+                        action->level_tab = settings_rail_begin(&state->strip, &action->foot);
+                    }
+                    int32_t picked = settings_rail_page_row(state->strings, open);
                     draw_page_with_scope(window, network_window, state, action);
                     walk_pages(window, action);
-                    settings_rail_end();
-                    if (tapped >= static_cast<int32_t>(listed_count))
+                    if (rail)
                     {
-                        action->input_page = tapped - static_cast<int32_t>(listed_count);
+                        settings_rail_end();
                     }
-                    else if (tapped >= 0)
+                    if (picked >= static_cast<int32_t>(listed_count))
                     {
-                        window->page = listed[tapped];   // drawn from the next frame, as a window that opens
+                        action->input_page = picked - static_cast<int32_t>(listed_count);
+                    }
+                    else if (picked >= 0)
+                    {
+                        window->page = listed[picked];   // drawn from the next frame, as a window that opens
                     }
                 }
                 else

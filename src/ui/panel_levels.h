@@ -8,7 +8,9 @@
 // SETTINGS and TOOLS, and switch between the levels; the open level's is lit.
 //
 //   QUICK MENU   a game runs: the panel opens here, its own tabs up the strip
-//   SETTINGS     SETTINGS' pages up the strip, then INPUT's (settings_rail.h)
+//   SETTINGS     the gear at the foot; the strip keeps the level it came from
+//                (the QUICK MENU's tabs), a PAGE combo picks SETTINGS' and
+//                INPUT's pages (settings_rail.h)
 //   TOOLS        the tools that need no game; each opens its window, as from
 //                the menu bar. PORT MANAGER, SCREEN MANAGER and GAME DVR stay
 //                the QUICK MENU's (its GAME tab), as widgets of their own
@@ -43,6 +45,27 @@ struct PanelFootTab
     Str                name = Str::panel_main_menu;
     Str                help = Str::panel_main_menu_help;
     const char* const* glyph = nullptr;   // 9 rows of 9, '#' lit
+};
+
+// The strip a level drawn as a page shows (SETTINGS and INPUT on a phone,
+// settings_rail.h): the tabs of the level it came from up the strip (the
+// QUICK MENU's, Andrés 2026-12-20: SETTINGS is the gear at the foot, not a
+// tab per page), then the foot when `foot`. A tab tapped goes back to that
+// level on its page (`page`: the QUICK MENU's QuickMenuPage).
+constexpr uint32_t PANEL_STRIP_TABS_MAX = 12;
+
+struct PanelStripTab
+{
+    const char* const* glyph = nullptr;   // 9 rows of 9, '#' lit
+    bool               enabled = true;
+    int32_t            page = 0;
+};
+
+struct PanelStrip
+{
+    PanelStripTab tabs[PANEL_STRIP_TABS_MAX];
+    uint32_t      count = 0;
+    bool          foot = false;   // MAIN MENU, SETTINGS (lit) and TOOLS at its foot
 };
 
 // The foot's tab at `index` (0 .. PANEL_FOOT_TABS - 1), top to bottom.

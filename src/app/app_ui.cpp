@@ -877,7 +877,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
                        app->game.game_name, &app->files.layouts, frame->input_now);
     view->input.scope = &app->settings_state.scope.layer;
-    view->input.panel_foot = app->phone_ui;
+    app_panel_strip(app, &view->input.strip);
     frame->input_was_open = app->input_state.input_window.open;
     map_window_state(&view->map, &app->input_state.map_window, &app->strings, &app->files.layouts, frame->map_now);
 
@@ -1301,6 +1301,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
                            &app->settings, frame->input_now);
     // The one panel's foot and × (a phone), from SETTINGS or INPUT.
     PanelLevel foot = actions->settings.foot != PanelLevel::none ? actions->settings.foot : actions->input.foot;
+    int32_t level_tab = actions->settings.level_tab >= 0 ? actions->settings.level_tab : actions->input.level_tab;
     if (actions->settings.close_all || actions->input.close_all)
     {
         app_panel_close_all(app);
@@ -1308,6 +1309,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     else if (foot != PanelLevel::none)
     {
         app_panel_switch(app, foot);
+    }
+    else if (level_tab >= 0)
+    {
+        app_panel_quick_page(app, level_tab);   // a QUICK MENU tab up SETTINGS' strip
     }
     // PAGE LEFT / RIGHT past INPUT's ends, or past SETTINGS' last page: one walk over both.
     if (actions->input.settings_step != 0)

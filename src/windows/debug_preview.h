@@ -68,6 +68,12 @@ enum class DebugCard
 
 struct DebugPreviews
 {
+    // SETTINGS' level on a phone (fake): what its cards changed, the page its PAGE combo picked.
+    bool        settings_switch = true;
+    float       settings_slider = 0.6f;
+    uint32_t    settings_theme = 1;
+    int32_t     settings_page = 1;
+    bool        settings_game_set = true;   // THEME's GAME square filled (a tap empties it)
     // SCREEN MANAGER's preview: the layout its focus picked, the fake screens' primary.
     ScreenLayoutMode screen_mode = ScreenLayoutMode::automatic;
     bool        screen_opening = false;
@@ -197,6 +203,7 @@ struct DebugPreviewActions
     bool              rotate = false;   // the ROTATE chip tapped: it ends (nothing turns)
     CoresWindowAction cores = {};
     bool              loading_tapped = false;   // a tap or click on PREPARING FILES: it ends
+    bool              settings_closed = false;  // SETTINGS' level: its ◀ or ×
 };
 
 // Shows `which` (another one shown ends), from its first step's fake state.

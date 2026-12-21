@@ -320,6 +320,8 @@ static void draw_previews(const DebugWindowState* state, DebugWindowAction* acti
     preview_button(action, "PANEL: MAIN MENU over a game", DebugPreview::phone_menu, true);
     preview_button(action, "PANEL: TOOLS over a game", DebugPreview::phone_tools, true);
     preview_button(action, "PANEL: MAIN MENU over HOME", DebugPreview::phone_panel_home, true);
+    preview_button(action, "PANEL: SETTINGS over the QUICK MENU", DebugPreview::settings_level, true);
+    preview_button(action, "PANEL: SETTINGS, a combo's page", DebugPreview::settings_choice, true);
     preview_button(action, "DVR", DebugPreview::phone_dvr, true);
     preview_button(action, "DVR, FORK FROM HERE held", DebugPreview::phone_dvr_held, true);
     retro_ui_text("DVR");

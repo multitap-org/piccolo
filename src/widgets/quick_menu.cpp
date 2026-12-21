@@ -338,11 +338,16 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         }
         y += step;
     }
-    if (state->views)
+    // On a phone's panel it is always there, greyed while the game has one
+    // screen, as on the menu bar (Andrés, 2026-12-20: the GAME tab has the
+    // three widgets TOOLS doesn't).
+    if (state->views || state->foot)
     {
         SidePanelItem screens;
         screens.label = piccolo_text(strings, Str::screen_manager_title);
-        screens.help = piccolo_text(strings, Str::quick_menu_screen_manager_help);
+        screens.enabled = state->views;
+        screens.help = piccolo_text(strings, state->views ? Str::quick_menu_screen_manager_help
+                                                          : Str::quick_menu_screen_manager_one);
         if (quick_item(ui, menu, frame, "##screen_manager", x, y, width, &screens))
         {
             action->press = QuickMenuPress::screen_manager_widget;
@@ -1692,6 +1697,32 @@ void quick_menu_apply_page(QuickMenu* menu, const QuickMenuAction* action)
         menu->ask_cap = 0;
         menu->pick_latest = action->page == QuickMenuPage::states;
     }
+}
+
+void quick_menu_strip_tabs(PanelStrip* strip)
+{
+    strip->count = 0;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count) && strip->count < PANEL_STRIP_TABS_MAX; i++)
+    {
+        QuickTabInfo info = quick_tab_info(static_cast<QuickMenuPage>(i));
+        if (!info.shown)
+        {
+            continue;
+        }
+        PanelStripTab* tab = &strip->tabs[strip->count];
+        tab->glyph = GLYPHS[i];
+        tab->enabled = info.enabled;
+        tab->page = static_cast<int32_t>(i);
+        strip->count++;
+    }
+}
+
+void quick_menu_show_page(QuickMenu* menu, QuickMenuPage page)
+{
+    QuickMenuAction action;
+    action.open_page = true;
+    action.page = page;
+    quick_menu_apply_page(menu, &action);
 }
 
 void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSession* session)

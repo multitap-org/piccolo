@@ -11,6 +11,8 @@
 #include "net_trust.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "settings_rail.h"
+#include "ui_toolkit.h"   // the screen's size, for SETTINGS' page
 
 #include <cstdio>
 
@@ -1421,6 +1423,108 @@ void debug_preview_add_hud(const DebugPreviews* previews, const Localization* st
 // ---------------------------------------------------------------------------
 // Drawing
 
+static bool is_settings_level(DebugPreview which)
+{
+    return which == DebugPreview::settings_level || which == DebugPreview::settings_choice;
+}
+
+// SETTINGS' level as a phone shows it (Andrés, 2026-12-20, one panel version
+// 2), on its own fake rows: the strip with the QUICK MENU's tabs and the gear
+// lit, PAGE, then cards with and without the C F G squares. `choice`: THEME's
+// page opens as the preview starts.
+static void draw_settings_level(DebugPreviews* previews, const DebugPreviewView* view, RetroUiFont* pixel_font,
+                                int32_t scale, DebugPreviewActions* actions)
+{
+    const Localization* strings = view->strings;
+    bool was_page = retro_ui_page_mode();
+    retro_ui_set_page_mode(true);
+    retro_ui_push_theme(pixel_font, scale);
+    float block = static_cast<float>(scale);
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    RetroUiWindow frame = {};
+    frame.id = "debug_settings_level";
+    frame.title = piccolo_text(strings, Str::settings_title);
+    frame.page_width = settings_rail_page_width(screen_width, screen_height, block, true);
+    frame.page_backdrop = true;
+    bool closed = false;
+    if (retro_ui_window_begin(&frame, scale, &closed))
+    {
+        PanelStrip strip;
+        strip.foot = true;
+        quick_menu_strip_tabs(&strip);
+        PanelLevel foot = PanelLevel::none;
+        settings_rail_begin(&strip, &foot);
+        int32_t picked = settings_rail_page_row(strings, previews->settings_page);
+        if (picked >= 0)
+        {
+            previews->settings_page = picked;
+        }
+        // A card with the C F G squares: GAME holds THEME's value. (Fake rows: their text isn't translated.)
+        static const char* const THEMES[] = {"BLUE", "AMBER", "GREEN", "PAPER"};
+        RetroUiRow theme = {};
+        theme.id = "debug_theme";
+        theme.label = "THEME";
+        theme.help = "A FAKE CHOICE. THE GAME HOLDS ITS VALUE: ITS SQUARE IS FILLED.";
+        theme.marker_boxes = true;
+        static const uint32_t COLORS[3] = {0xFFF0C040u, 0xFF60B0F0u, 0xFF60E080u};
+        for (int i = 0; i < 3; i++)
+        {
+            theme.box_color[i] = COLORS[i];
+        }
+        theme.box_letter[2] = previews->settings_game_set ? "G" : nullptr;
+        theme.end_button = piccolo_text(strings, Str::reset);
+        theme.end_button_hidden = !previews->settings_game_set;
+        retro_ui_row_begin(&theme);
+        if (retro_ui_row_box_clicked() == 2)
+        {
+            previews->settings_game_set = false;
+        }
+        if (view->shown == DebugPreview::settings_choice && retro_ui_window_appearing())
+        {
+            retro_ui_next_choice_open();
+        }
+        if (retro_ui_begin_choice("value", THEMES[previews->settings_theme]))
+        {
+            for (uint32_t i = 0; i < 4; i++)
+            {
+                if (retro_ui_choice_item(i, THEMES[i], i == previews->settings_theme))
+                {
+                    previews->settings_theme = i;
+                    previews->settings_game_set = true;
+                }
+            }
+            retro_ui_end_choice();
+        }
+        if (retro_ui_row_end(&theme))
+        {
+            previews->settings_game_set = false;
+        }
+        // Cards without them: a switch, a slider.
+        RetroUiRow toggle = {};
+        toggle.id = "debug_switch";
+        toggle.label = "SHOW THE CLOCK";
+        toggle.help = "A FAKE SWITCH, ON NO LAYER.";
+        retro_ui_row_begin(&toggle);
+        retro_ui_switch("value", piccolo_text(strings, previews->settings_switch ? Str::switch_on : Str::switch_off),
+                        &previews->settings_switch);
+        retro_ui_row_end(&toggle);
+        RetroUiRow slider = {};
+        slider.id = "debug_slider";
+        slider.label = "VOLUME";
+        slider.help = "A FAKE SLIDER. DRAGGING THE LIST SCROLLS IT, NOT THE SLIDER.";
+        retro_ui_row_begin(&slider);
+        retro_ui_slider("value", &previews->settings_slider, 0.0f, 1.0f, "%.2f");
+        retro_ui_row_end(&slider);
+        settings_rail_end();
+    }
+    actions->settings_closed = closed || retro_ui_window_closed_all();
+    retro_ui_window_end();
+    retro_ui_pop_theme();
+    retro_ui_set_page_mode(was_page);
+}
+
 void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, RetroUiFont* pixel_font,
                         int32_t scale, DebugPreviewActions* actions)
 {
@@ -1454,6 +1558,10 @@ void debug_preview_draw(DebugPreviews* previews, const DebugPreviewView* view, R
     else if (view->shown == DebugPreview::settings_error)
     {
         settings_error_window_draw(&view->settings_error, pixel_font, scale, &actions->settings_error);
+    }
+    else if (is_settings_level(view->shown))
+    {
+        draw_settings_level(previews, view, pixel_font, scale, actions);
     }
     else if (view->shown == DebugPreview::safe_start)
     {
@@ -1607,6 +1715,7 @@ void debug_preview_apply(DebugPreviews* previews, const DebugPreviewActions* act
     // REMOTE PLAY closes itself (its X, CLOSE); STOP REMOTE PLAY is ignored.
     closed = closed || (is_guest(previews->shown) && !previews->guest.open);
     closed = closed || (previews->shown == DebugPreview::about && actions->about.closed);
+    closed = closed || (is_settings_level(previews->shown) && actions->settings_closed);
     closed = closed || (is_quick(previews->shown) && actions->quick.closed);
     // CORE MANAGER closes itself (its X); its buttons and switches are ignored.
     closed = closed || (previews->shown == DebugPreview::cores_unusable && !previews->cores.open);

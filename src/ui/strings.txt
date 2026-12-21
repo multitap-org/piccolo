@@ -1876,3 +1876,11 @@ panel_main_menu_help = LOADS A GAME AND HAS THE REST OF PICCOLO'S ACTIONS.
 panel_settings_help = CHANGES HOW PICCOLO LOOKS, SOUNDS AND IS CONTROLLED.
 panel_tools_help = OPENS THE CORES, THE FILES AND THE OTHER DEVICES.
 panel_heading_piccolo = PICCOLO
+
+# SETTINGS on a page (settings_rail.h): the PAGE combo at the top of the list, and a card's switch
+settings_page = PAGE
+settings_page_help = PICKS THE GROUP OF SETTINGS THE LIST SHOWS.
+switch_on = ON
+switch_off = OFF
+# The QUICK MENU's SCREEN MANAGER on a phone, greyed while the game has one screen
+quick_menu_screen_manager_one = THIS GAME HAS ONE SCREEN, SO THERE IS NOTHING TO ARRANGE.

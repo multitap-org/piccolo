@@ -7240,3 +7240,23 @@ msgstr "ABRE LOS CORES, LOS ARCHIVOS Y LOS OTROS DISPOSITIVOS."
 msgctxt "panel_heading_piccolo"
 msgid "PICCOLO"
 msgstr "PICCOLO"
+
+msgctxt "settings_page"
+msgid "PAGE"
+msgstr "PÁGINA"
+
+msgctxt "settings_page_help"
+msgid "PICKS THE GROUP OF SETTINGS THE LIST SHOWS."
+msgstr "ELIGE EL GRUPO DE AJUSTES QUE MUESTRA LA LISTA."
+
+msgctxt "switch_on"
+msgid "ON"
+msgstr "ACTIVADO"
+
+msgctxt "switch_off"
+msgid "OFF"
+msgstr "DESACTIVADO"
+
+msgctxt "quick_menu_screen_manager_one"
+msgid "THIS GAME HAS ONE SCREEN, SO THERE IS NOTHING TO ARRANGE."
+msgstr "ESTE JUEGO TIENE UNA SOLA PANTALLA, ASÍ QUE NO HAY NADA QUE ORDENAR."

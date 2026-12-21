@@ -1,43 +1,12 @@
 #include "settings_rail.h"
 
 #include <cmath>
+#include <cstdio>
 
-#include "input_window.h"   // INPUT_WINDOW_PAGES
+#include "input_window.h"   // INPUT_WINDOW_PAGES, its pages' names
+#include "piccolo_text.h"
 #include "retro_ui_controls.h"
 #include "side_panel.h"     // side_panel_width: the QUICK MENU's
-
-// The glyphs (9 x 9, '#' lit), drawn for piccolo.
-static const char* const GLYPH_GENERAL[9] = {
-    "....#....", ".#.###.#.", "..#####..", ".##...##.", "###...###", ".##...##.", "..#####..", ".#.###.#.", "....#...."};
-static const char* const GLYPH_INTERFACE[9] = {
-    "#########", "#########", "#.......#", "#.###...#", "#.......#", "#.#####.#", "#.......#", "#########", "........."};
-static const char* const GLYPH_PICTURE[9] = {
-    "#########", "#.....###", "#.....###", "#...#...#", "#..###..#", "#.#####.#", "#########", ".........", "........."};
-static const char* const GLYPH_DISPLAY[9] = {
-    "#########", "#.......#", "#.......#", "#.......#", "#.......#", "#########", "....#....", "..#####..", "........."};
-static const char* const GLYPH_LATENCY[9] = {
-    "...###...", "....#....", "..#####..", ".#..#..#.", "#...#...#", "#...##..#", "#.......#", ".#.....#.", "..#####.."};
-static const char* const GLYPH_SOUND[9] = {
-    "....#....", "...##..#.", "####.#..#", "#...#.#.#", "#...#.#.#", "####.#..#", "...##..#.", "....#....", "........."};
-static const char* const GLYPH_NETWORK[9] = {
-    "...###...", "...#.#...", "...###...", "....#....", ".#######.", ".#.....#.", "###...###", "#.#...#.#", "###...###"};
-static const char* const GLYPH_INPUT[9] = {
-    ".........", ".#######.", "##.###.##", "#...#.#.#", "##.###.##", "#########", "###...###", "##.....##", "........."};
-static const char* const GLYPH_INPUT_INTERFACE[9] = {
-    "...###...", "...#.#...", "...#.#...", "####.####", "#.......#", "####.####", "...#.#...", "...#.#...", "...###..."};
-static const char* const GLYPH_HOTKEYS[9] = {
-    ".........", "#########", "#.#.#.#.#", "#########", "#.#.#.#.#", "#########", "#..###..#", "#########", "........."};
-static const char* const GLYPH_DEVICES[9] = {
-    "..#...#..", "..#...#..", ".#######.", ".#######.", ".#######.", "..#####..", "....#....", "....#....", "....#...."};
-static const char* const GLYPH_OVERLAY[9] = {
-    ".#######.", ".#.....#.", ".#.....#.", ".#.....#.", ".#######.", ".#.#..#..", ".###.#.#.", ".#.#..#..", ".#######."};
-
-// By SettingsPage (SYNC is part of DISPLAY: Andrés, 2026-12-20).
-static const char* const* const SETTINGS_GLYPHS[] = {GLYPH_GENERAL, GLYPH_INTERFACE, GLYPH_PICTURE, GLYPH_DISPLAY,
-                                                    GLYPH_LATENCY, GLYPH_SOUND,     GLYPH_NETWORK};
-// INPUT's, in its pages' order (INPUT_TAB_*: GENERAL, INTERFACE, HOTKEYS, OVERLAY, DEVICES).
-static const char* const* const INPUT_GLYPHS[INPUT_WINDOW_PAGES] = {GLYPH_INPUT, GLYPH_INPUT_INTERFACE, GLYPH_HOTKEYS,
-                                                                    GLYPH_OVERLAY, GLYPH_DEVICES};
 
 uint32_t settings_rail_pages(SettingsPage* pages)
 {
@@ -61,27 +30,37 @@ float settings_rail_page_width(float screen_width, float screen_height, float bl
     return side_panel_width(std::floor(screen_width / block), std::floor(screen_height / block)) * block;
 }
 
-int32_t settings_rail_begin(int32_t open, bool foot, PanelLevel* foot_tapped)
+Str settings_page_title(SettingsPage page)
+{
+    switch (page)
+    {
+        case SettingsPage::general:   return Str::tab_general;
+        case SettingsPage::interface: return Str::tab_interface;
+        case SettingsPage::picture:   return Str::tab_picture;
+        case SettingsPage::display:   return Str::tab_display;
+        case SettingsPage::latency:   return Str::section_latency;
+        case SettingsPage::sound:     return Str::tab_sound;
+        case SettingsPage::network:   return Str::net_title;
+    }
+    return Str::settings_title;
+}
+
+bool settings_rail_shown(const PanelStrip* strip)
+{
+    return strip->foot || strip->count > 0;
+}
+
+int32_t settings_rail_begin(const PanelStrip* strip, PanelLevel* foot_tapped)
 {
     *foot_tapped = PanelLevel::none;
-    SettingsPage pages[SETTINGS_RAIL_PAGES_MAX] = {};
-    uint32_t count = settings_rail_pages(pages);
-    RetroUiRailTab tabs[SETTINGS_RAIL_PAGES_MAX + INPUT_WINDOW_PAGES + PANEL_FOOT_TABS] = {};
-    for (uint32_t i = 0; i < count; i++)
+    RetroUiRailTab tabs[PANEL_STRIP_TABS_MAX + PANEL_FOOT_TABS] = {};
+    int total = static_cast<int>(strip->count);
+    for (int i = 0; i < total; i++)
     {
-        tabs[i].glyph = SETTINGS_GLYPHS[static_cast<uint32_t>(pages[i])];
+        tabs[i].glyph = strip->tabs[i].glyph;
+        tabs[i].enabled = strip->tabs[i].enabled;
     }
-    for (int i = 0; i < INPUT_WINDOW_PAGES; i++)
-    {
-        tabs[count + static_cast<uint32_t>(i)].glyph = INPUT_GLYPHS[i];
-    }
-    tabs[count].divider = true;   // INPUT's pages after a thin line (the mockup)
-    int total = static_cast<int>(count) + INPUT_WINDOW_PAGES;
-    if (open >= 0 && open < total)
-    {
-        tabs[open].open = true;
-    }
-    int feet = foot ? static_cast<int>(PANEL_FOOT_TABS) : 0;
+    int feet = strip->foot ? static_cast<int>(PANEL_FOOT_TABS) : 0;
     for (int i = 0; i < feet; i++)
     {
         PanelFootTab tab = panel_foot_tab(static_cast<uint32_t>(i));
@@ -96,10 +75,51 @@ int32_t settings_rail_begin(int32_t open, bool foot, PanelLevel* foot_tapped)
         *foot_tapped = level != PanelLevel::settings ? level : PanelLevel::none;
         return -1;
     }
-    return tapped;
+    return tapped >= 0 ? strip->tabs[tapped].page : -1;
 }
 
 void settings_rail_end()
 {
     retro_ui_rail_end();
+}
+
+int32_t settings_rail_page_row(const Localization* strings, int32_t current)
+{
+    SettingsPage pages[SETTINGS_RAIL_PAGES_MAX] = {};
+    uint32_t settings_count = settings_rail_pages(pages);
+    uint32_t total = settings_count + static_cast<uint32_t>(INPUT_WINDOW_PAGES);
+    // INPUT's pages as their windows' titles say them: INPUT · GENERAL.
+    char names[SETTINGS_RAIL_PAGES_MAX + INPUT_WINDOW_PAGES][96] = {};
+    for (uint32_t i = 0; i < total; i++)
+    {
+        if (i < settings_count)
+        {
+            std::snprintf(names[i], sizeof(names[i]), "%s", piccolo_text(strings, settings_page_title(pages[i])));
+        }
+        else
+        {
+            std::snprintf(names[i], sizeof(names[i]), "%s \xC2\xB7 %s", piccolo_text(strings, Str::input_title),
+                          piccolo_text(strings, input_window_page_label(static_cast<int>(i - settings_count))));
+        }
+    }
+    uint32_t shown = current >= 0 && static_cast<uint32_t>(current) < total ? static_cast<uint32_t>(current) : 0;
+    RetroUiRow row = {};
+    row.id = "settings_page";
+    row.label = piccolo_text(strings, Str::settings_page);
+    row.help = piccolo_text(strings, Str::settings_page_help);
+    int32_t picked = -1;
+    retro_ui_row_begin(&row);
+    if (retro_ui_begin_choice("value", names[shown]))
+    {
+        for (uint32_t i = 0; i < total; i++)
+        {
+            if (retro_ui_choice_item(i, names[i], i == shown))
+            {
+                picked = static_cast<int32_t>(i);
+            }
+        }
+        retro_ui_end_choice();
+    }
+    retro_ui_row_end(&row);
+    return picked;
 }

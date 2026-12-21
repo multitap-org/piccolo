@@ -538,6 +538,30 @@ void app_panel_switch(App* app, PanelLevel level)
     mobile_home_show_level(home, level == PanelLevel::tools);
 }
 
+// The strip SETTINGS and INPUT show on a phone: the level under them (the
+// QUICK MENU's tabs, Andrés 2026-12-20: SETTINGS is the gear at the foot),
+// then the foot.
+void app_panel_strip(const App* app, PanelStrip* strip)
+{
+    *strip = PanelStrip{};
+    strip->foot = app->phone_ui;
+    if (app->phone_ui && ui_is_open(&app->ui, UiLayer::quick_menu))
+    {
+        quick_menu_strip_tabs(strip);
+    }
+}
+
+// A tab of that strip: SETTINGS closes, the QUICK MENU under it shows that page.
+void app_panel_quick_page(App* app, int32_t page)
+{
+    if (page < 0 || page >= static_cast<int32_t>(QuickMenuPage::count))
+    {
+        return;
+    }
+    close_settings_level(app);
+    quick_menu_show_page(&app->modes.quick_menu, static_cast<QuickMenuPage>(page));
+}
+
 // The panel's ×: every level closes, back to the game (or to HOME).
 void app_panel_close_all(App* app)
 {

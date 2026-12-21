@@ -78,6 +78,8 @@ enum class DebugPreview
     screen_manager,            // SCREEN MANAGER over two fake DS screens: the tiles move them (screen_manager_window.h)
     screen_labels,             // the views' labels: TOP / BOTTOM and TOUCH over two fake DS screens
     settings_error,            // the red SETTINGS COULD NOT BE READ dialog (settings_error_window.h)
+    settings_level,            // a phone's SETTINGS level over the QUICK MENU: PAGE, SCOPE, fake cards (settings_rail.h)
+    settings_choice,           // ... its THEME combo's page open
     // The full screen modals' previews: modals on a phone, windows elsewhere.
     safe_start,                // SAFE START
     shader_check,              // KEEP / REVERT a slow shader

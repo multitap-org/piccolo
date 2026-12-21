@@ -83,7 +83,7 @@ struct InputWindowState
     bool                holding = false;
     InputSource         held = {};
     float               hold_progress = 0.0f;
-    bool                panel_foot = false;  // a phone's one panel: MAIN MENU, SETTINGS, TOOLS at the strip's foot
+    PanelStrip          strip;               // a phone's one panel: its strip (the level under it, the foot)
 };
 
 enum class InputWindowPress
@@ -110,6 +110,8 @@ constexpr uint32_t INPUT_WINDOW_LABEL_MAX = 48;
 // What the user did this frame (zeroed before drawing).
 // GENERAL, INTERFACE, HOTKEYS, DEVICES, OVERLAY: tabs on the desktop, pages elsewhere.
 constexpr int INPUT_WINDOW_PAGES = 5;
+// A page's (a tab's) name: GENERAL, INTERFACE, HOTKEYS, OVERLAY, DEVICES.
+Str input_window_page_label(int tab);
 // Its tabs, in order (OVERLAY before DEVICES: Andrés, 2026-12-20).
 constexpr int INPUT_TAB_GENERAL   = 0;
 constexpr int INPUT_TAB_INTERFACE = 1;
@@ -122,6 +124,7 @@ struct InputWindowAction
     int32_t          settings_step = 0;      // pages: PAGE LEFT / RIGHT went past INPUT's ends (-1: back, 1: on)
     int32_t          settings_page = -1;     // pages: a SETTINGS page's tab tapped (settings_rail_pages' order)
     PanelLevel       foot = PanelLevel::none;   // a phone's one panel: a tab of the strip's foot (panel_levels.h)
+    int32_t          level_tab = -1;         // ... a tab of the level under it: that level, on this page (PanelStripTab::page)
     bool             close_all = false;      // ... its ×: back to the game (or HOME)
     SettingsUiEdit   setting;                // a settings row changed (SETTINGS)
     InputWindowPress press = InputWindowPress::none;

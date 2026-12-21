@@ -370,6 +370,12 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
 
 // Only the page change (◀, a page opened): MENU > DEBUG's preview, with no session.
 void quick_menu_apply_page(QuickMenu* menu, const QuickMenuAction* action);
+// Its strip's tabs as another level of a phone's panel shows them (SETTINGS
+// over the QUICK MENU, panel_levels.h): each tab's glyph, whether it's usable
+// and its page (QuickMenuPage), in the strip's order.
+void quick_menu_strip_tabs(PanelStrip* strip);
+// The QUICK MENU on `page`, as a tap on its tab (SETTINGS' strip on a phone).
+void quick_menu_show_page(QuickMenu* menu, QuickMenuPage page);
 
 // Uploads newly loaded pictures. Call after app_shell_acquire, outside
 // rendering (where the game's video is uploaded).

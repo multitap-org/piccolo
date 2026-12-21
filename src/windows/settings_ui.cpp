@@ -213,11 +213,19 @@ static RetroUiRow make_row(const SettingsUiContext* context, const SettingRowSta
     }
     row.enabled = state->enabled;
     row.disabled_help = piccolo_text(context->strings, Str::global_only_help);
+    // A page's card (retroui, a row as a card): a row with layers has
+    // ↺ RESET in its bottom row, greyed while there is nothing to reset; one
+    // without them has ↺ at the end of its control's line, only while there
+    // is, so that its control has the whole width otherwise.
+    bool page = retro_ui_page_mode();
+    if (page && !state->overridable)
+    {
+        reset_room = false;
+    }
     if (!context->no_reset && (state->can_reset || reset_room))
     {
-        // A page has ↺ instead, only on the rows that were changed.
-        row.end_button = retro_ui_page_mode() ? PIXEL_FONT_UTF8_RESET : piccolo_text(context->strings, Str::reset);
-        row.end_button_blank = retro_ui_page_mode();
+        bool glyph = page && !state->overridable;
+        row.end_button = glyph ? PIXEL_FONT_UTF8_RESET : piccolo_text(context->strings, Str::reset);
         row.end_button_hidden = !state->can_reset;
         Str help = context->scope == SettingLayer::global ? Str::reset_help_global : Str::reset_help_override;
         row.end_button_help = piccolo_text(context->strings, help);
@@ -236,10 +244,12 @@ static const char* value_label(const SettingsUiContext* context, const SettingDe
     return value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(context->strings, value->label);
 }
 
-static void draw_checkbox(const SettingRowState* state, SettingRowAction* action)
+static void draw_checkbox(const SettingsUiContext* context, const SettingRowState* state, SettingRowAction* action)
 {
     bool checked = state->checked;
-    if (retro_ui_page_mode() ? retro_ui_switch("value", state->label, &checked)
+    // On a page the card's title names it: its switch says ON or OFF.
+    const char* value = piccolo_text(context->strings, checked ? Str::switch_on : Str::switch_off);
+    if (retro_ui_page_mode() ? retro_ui_switch("value", value, &checked)
                              : retro_ui_check("value", state->label, &checked))
     {
         action->edit = SettingRowEdit::set_bool;
@@ -379,10 +389,12 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
                      const char* note_help, SettingRowAction* action)
 {
     bool checkbox = state->descriptor->type == SettingType::boolean;
-    RetroUiRow row = make_row(context, state, !checkbox, true);
+    // A check box carries its label; a page's switch is under its card's title.
+    bool labelled = !checkbox || retro_ui_page_mode();
+    RetroUiRow row = make_row(context, state, labelled, true);
     // The note has no focus of its own: with a gamepad its help is the row's.
     std::string help;
-    if (!checkbox && note[0] != '\0' && note_help != nullptr && row.help != nullptr)
+    if (labelled && note[0] != '\0' && note_help != nullptr && row.help != nullptr)
     {
         help = std::string(row.help) + " " + note_help;
         row.help = help.c_str();
@@ -392,14 +404,11 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     // own after the control). When the label column has no room for both:
     // on its own line under the row.
     bool note_below = false;
-    if (note[0] != '\0' && checkbox && retro_ui_page_mode())
+    if (note[0] != '\0' && labelled)
     {
-        note_below = true;   // the switch takes the line
-    }
-    else if (note[0] != '\0' && !checkbox)
-    {
+        // (A page's card has its title on a line of its own.)
         std::string both = std::string(row.label != nullptr ? row.label : "") + " \xC2\xB7 " + note;
-        bool fits = retro_ui_page_upright() || row.label_width <= 0.0f ||
+        bool fits = retro_ui_page_mode() || retro_ui_page_upright() || row.label_width <= 0.0f ||
                     retro_ui_text_width(both.c_str()) + retro_ui_item_spacing() <= row.label_width;
         if (fits)
         {
@@ -414,7 +423,7 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     switch (state->descriptor->type)
     {
     case SettingType::boolean:
-        draw_checkbox(state, action);
+        draw_checkbox(context, state, action);
         break;
     case SettingType::enumeration:
         draw_enum(context, state, action);
@@ -433,7 +442,7 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
         draw_color(state, action);
         break;
     }
-    if (note[0] != '\0' && checkbox && !note_below)
+    if (note[0] != '\0' && checkbox && !labelled)
     {
         draw_note(state, note, note_help);
     }

@@ -225,8 +225,8 @@ static void to_profile()
     }
 }
 
-// COLOR PROFILE's row on a console: its values don't fit beside its name, so
-// the name goes over it, the same whatever is picked.
+// COLOR PROFILE's row on a console: a card, its name over its values, the
+// same whatever is picked, and the next row's the same way.
 static void test_value_row()
 {
     to_profile();
@@ -242,7 +242,8 @@ static void test_value_row()
     }
     settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR_PROFILE, 0);
     press(ImGuiKey_DownArrow);
-    check(focus().Min.x - list.Min.x > 60.0f * static_cast<float>(g_scale), "the next row keeps one line");
+    // A card each (Andrés, 2026-12-20): the next row's control is under its title too.
+    check(focus().Min.x == before.Min.x, "the next row's control is under its title too");
 }
 
 // COLOR PROFILE's full screen list over it: every key is the list's. `accept`:
@@ -259,7 +260,9 @@ static void test_list_over(ImGuiKey accept)
     float behind_scroll = behind->Scroll.y;
     press(accept);
     const ImGuiWindow* list = context->NavWindow;
-    check(context->OpenPopupStack.Size == 1 && list != nullptr && (list->Flags & ImGuiWindowFlags_Popup) != 0, "the list opens, with the keys");
+    // The choice's page (a popup), its list scrolling in an area of its own.
+    check(context->OpenPopupStack.Size == 1 && list != nullptr && (list->RootWindow->Flags & ImGuiWindowFlags_Popup) != 0,
+          "the list opens, with the keys");
     check(list->Scroll.y > 0.0f, "... on the checked row: it scrolled to it");
     ImGuiKey keys[] = {ImGuiKey_DownArrow, ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_UpArrow};
     for (ImGuiKey key : keys)
