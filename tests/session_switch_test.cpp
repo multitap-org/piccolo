@@ -4,20 +4,8 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
-
 #include "session_switch.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 int main()
 {
@@ -43,10 +31,5 @@ int main()
     session_switch_turn_on(&sw, true);
     check(!session_switch_follow(&sw, false), "the setting turned off after the button: off");
 
-    if (g_failures == 0)
-    {
-        std::printf("session switch: all checks passed\n");
-        return 0;
-    }
-    return 1;
+    return test_result("session switch");
 }

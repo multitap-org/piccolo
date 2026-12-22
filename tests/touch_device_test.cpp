@@ -6,21 +6,9 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
-
 #include "input_devices.h"
 #include "touch_device.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr uint32_t HID_BUTTON_SOUTH = 0;
 
@@ -209,11 +197,5 @@ int main()
     test_auto_hide();
     test_show_modes();
     test_plug_retropad();
-    if (g_failures == 0)
-    {
-        std::printf("touch device: all checks passed\n");
-        return 0;
-    }
-    std::printf("touch device: %d checks failed\n", g_failures);
-    return 1;
+    return test_result("touch device");
 }

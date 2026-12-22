@@ -17,17 +17,7 @@
 #include "host_fs.h"
 #include "piccolo_settings.h"
 #include "retro_ui_theme.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void fresh(Settings* settings)
 {
@@ -245,7 +235,7 @@ int main(int argc, char** argv)
             (p->field_face & 0xFFFFFFu) == (p->background & 0xFFFFFFu))
         {
             std::printf("FAIL %s: an element is the color of what it sits on\n", shipped[i].name.c_str());
-            g_failures++;
+            g_test_failures++;
         }
     }
 
@@ -298,10 +288,5 @@ int main(int argc, char** argv)
         check(settings_init(&names, piccolo_settings_table(), piccolo_settings_count()), "names: still valid");
     }
 
-    if (g_failures == 0)
-    {
-        std::printf("theme settings: all checks passed\n");
-        return 0;
-    }
-    return 1;
+    return test_result("theme settings");
 }

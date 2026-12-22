@@ -3,19 +3,8 @@
 // picked again, the mouse area.
 
 #include "overlay_run.h"
+#include "test_check.h"
 
-#include <cstdio>
-
-static int failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAILED: %s\n", what);
-        failures++;
-    }
-}
 
 static PadExtra button_of(PadExtraKind kind, const char* id)
 {
@@ -113,9 +102,5 @@ int main()
     overlay_run_update(&run, &extras, &play, &input);
     overlay_run_merge(&run, &frame);
     check(moved == 1 && frame.mouse_dx[0] == 2, "the mouse area's parts of a pixel add up");
-    if (failures == 0)
-    {
-        std::printf("overlay run: all checks passed\n");
-    }
-    return failures == 0 ? 0 : 1;
+    return test_result("overlay run");
 }

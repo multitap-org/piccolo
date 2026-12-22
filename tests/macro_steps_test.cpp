@@ -5,20 +5,9 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 
 #include "macro_steps.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static InputMacroStep step(uint16_t buttons, uint16_t frames)
 {
@@ -59,11 +48,5 @@ int main()
     check(steps.size() == 2, "delete: none there: nothing");
     check(macro_steps_after_delete(1, 1) == -1 && macro_steps_after_delete(3, 1) == 2 && macro_steps_after_delete(0, 1) == 0,
           "selection: gone with it, one up after it, the same before it");
-    if (g_failures != 0)
-    {
-        std::printf("macro steps: %d check(s) failed\n", g_failures);
-        return 1;
-    }
-    std::printf("macro steps: all checks passed\n");
-    return 0;
+    return test_result("macro steps");
 }

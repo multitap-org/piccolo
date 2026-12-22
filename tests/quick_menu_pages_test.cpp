@@ -3,21 +3,10 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 #include <cstring>
 
 #include "quick_menu.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void test_back()
 {
@@ -132,9 +121,5 @@ int main()
     test_pairing();
     test_typing();
     test_style();
-    if (g_failures == 0)
-    {
-        std::printf("quick menu pages: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("quick menu pages");
 }

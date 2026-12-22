@@ -6,21 +6,10 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 
 #include "input_devices.h"
 #include "macro_recorder.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr uint16_t PAD_BIT_B = 1u << 0, PAD_BIT_A = 1u << 8;
 constexpr double FPS = 100.0;   // 10 ms a frame: the checks count in tens
@@ -212,11 +201,5 @@ int main()
     test_steps();
     test_recording();
     test_stop_and_cancel();
-    if (g_failures == 0)
-    {
-        std::printf("macro recorder: all checks passed\n");
-        return 0;
-    }
-    std::printf("macro recorder: %d checks failed\n", g_failures);
-    return 1;
+    return test_result("macro recorder");
 }

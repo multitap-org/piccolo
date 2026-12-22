@@ -6,21 +6,9 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
-
 #include "bind_capture.h"
 #include "input_devices.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr uint32_t HID_F1 = 58, HID_F2 = 59, HID_F3 = 60;
 constexpr uint32_t UNKNOWN_DEVICE = 9999;
@@ -253,11 +241,5 @@ int main()
     test_held();
     test_bind_all();
     test_end_and_progress();
-    if (g_failures == 0)
-    {
-        std::printf("bind capture: all checks passed\n");
-        return 0;
-    }
-    std::printf("bind capture: %d checks failed\n", g_failures);
-    return 1;
+    return test_result("bind capture");
 }

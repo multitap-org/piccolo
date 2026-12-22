@@ -7,17 +7,7 @@
 #include <ctime>
 
 #include "platform.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static bool console(bool tv, bool gamepad, const char* maker, const char* model)
 {
@@ -56,9 +46,5 @@ int main()
     check(platform_local_time(0, &epoch), "the epoch converts");
     check(epoch.tm_year == 69 || epoch.tm_year == 70, "1969 or 1970");
 
-    if (g_failures == 0)
-    {
-        std::printf("platform_test: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("platform_test");
 }

@@ -6,17 +6,7 @@
 #include <memory>
 
 #include "load_game_rules.h"
-
-static int g_failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void add(CoreCatalog* catalog, const char* name, const char* extensions, bool usable, bool alone)
 {
@@ -91,9 +81,5 @@ int main()
     check(load_game_path_end("/roms/snes", 10.0f, letters, nullptr) == "/roms/snes", "a path that fits: whole");
     check(load_game_path_end("/storage/piccolo/games", 12.0f, letters, nullptr) == "...olo/games", "a long one loses its start");
     check(load_game_path_end("/a\xC3\xB1" "bcd", 6.0f, letters, nullptr) == "...bcd", "never half a letter");
-    if (g_failures == 0)
-    {
-        std::printf("load game rules: all checks passed\n");
-    }
-    return g_failures;
+    return test_result("load game rules");
 }

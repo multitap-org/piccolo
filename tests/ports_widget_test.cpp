@@ -15,17 +15,7 @@
 #include "button_names.h"
 #include "input_devices.h"
 #include "ports_widget.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 struct Rig
 {
@@ -500,9 +490,5 @@ int main()
     test_pad();
     test_gui();
     test_cursor();
-    if (g_failures == 0)
-    {
-        std::printf("ports widget: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("ports widget");
 }

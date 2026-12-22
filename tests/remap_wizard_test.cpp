@@ -10,23 +10,12 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 
 #include "button_names.h"
 #include "input_devices.h"
 #include "remap_edit.h"
 #include "remapper.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr uint64_t FRAME_MS = 50;
 constexpr uint64_t CLOSE_MS = 1000;
@@ -399,11 +388,5 @@ int main()
     test_turbo();
     test_place();
     test_controller_events();
-    if (g_failures != 0)
-    {
-        std::printf("remap wizard: %d check(s) failed\n", g_failures);
-        return 1;
-    }
-    std::printf("remap wizard: all checks passed\n");
-    return 0;
+    return test_result("remap wizard");
 }

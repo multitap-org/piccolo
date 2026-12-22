@@ -17,17 +17,7 @@
 #include "panel_strip.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
-
-static int g_failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void no_callback(const ImDrawList* list, const ImDrawCmd* command)
 {
@@ -293,9 +283,5 @@ int main()
     check(page.picked == 1008, "desktop: a menu inside a menu inside a menu");
 
     ImGui::DestroyContext();
-    if (g_failures == 0)
-    {
-        std::printf("menu focus: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("menu focus");
 }

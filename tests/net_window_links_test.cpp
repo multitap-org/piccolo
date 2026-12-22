@@ -20,17 +20,7 @@
 #include "net_paired_links.h"
 #include "net_trust.h"
 #include "net_window.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static NetDeviceInfo make_info(const char* name, NetAppKind kind, NetCaps offers, NetCaps uses)
 {
@@ -201,9 +191,5 @@ int main(int argc, char** argv)
     net_access_destroy(&loop->host);
     delete loop;
     net_shutdown();
-    if (g_failures == 0)
-    {
-        std::printf("net window links: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("net window links");
 }

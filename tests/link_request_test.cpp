@@ -2,20 +2,8 @@
 // trying the cable, P1's START held accepts, it times out, asks again at
 // most once a minute, and CANCEL silences it until the game changes.
 
-#include <cstdio>
-
 #include "link_request.h"
-
-static int failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAIL: %s\n", what);
-        failures++;
-    }
-}
+#include "test_check.h"
 
 // Runs frames of 16 ms from `*now` for `ms`, the game trying every frame when
 // `trying`, P1's START held when `held`; true if a frame accepted.
@@ -125,10 +113,5 @@ int main()
     bool early = run(&down, &down_input, &d_now, 5000, true, true);
     check(down.card && !early, "START held from before the card: not accepted");
 
-    if (failures == 0)
-    {
-        std::printf("link request: all checks passed\n");
-        return 0;
-    }
-    return 1;
+    return test_result("link request");
 }

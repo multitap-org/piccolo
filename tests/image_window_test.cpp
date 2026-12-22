@@ -6,17 +6,7 @@
 
 #include "image_window.h"
 #include "piccolo_settings.h"
-
-static int g_failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void read(ImageWindowState* state, const Settings* settings, SettingLayer scope)
 {
@@ -68,9 +58,5 @@ int main()
     check(state.crop[0] == 8.0f, "... and its value kept");
     read(&state, &settings, SettingLayer::game);
     check(!crop_on(&state), "... and at GAME, under it");
-    if (g_failures == 0)
-    {
-        std::printf("image window: all checks passed\n");
-    }
-    return g_failures;
+    return test_result("image window");
 }

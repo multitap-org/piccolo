@@ -9,21 +9,10 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 
 #include "input_devices.h"
 #include "map_result.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 struct Rig
 {
@@ -285,11 +274,5 @@ int main()
     test_roles();
     test_labels();
     test_not_now();
-    if (g_failures == 0)
-    {
-        std::printf("map result: all checks passed\n");
-        return 0;
-    }
-    std::printf("map result: %d checks failed\n", g_failures);
-    return 1;
+    return test_result("map result");
 }

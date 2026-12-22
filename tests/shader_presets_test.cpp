@@ -11,17 +11,7 @@
 
 #include "host_fs.h"
 #include "shader_presets.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void write(const std::string& path)
 {
@@ -102,9 +92,5 @@ int main(int argc, char** argv)
     shader_presets_folders(root.c_str(), shipped.c_str(), true, &folders);
     shader_presets_list(&folders, ".glpreset", 64, &presets);
     check(presets.size() == 2 && path_of(&presets, "mine.glpreset") == root + "/shaders/mine.glpreset", "OpenGL ES: its own");
-    if (g_failures == 0)
-    {
-        std::printf("shader presets: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("shader presets");
 }

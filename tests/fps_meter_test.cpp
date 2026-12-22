@@ -2,20 +2,10 @@
 // each level says, when a line turns amber or red. No window.
 
 #include "fps_meter.h"
+#include "test_check.h"
 
 #include <cstdio>
 #include <cstring>
-
-static int failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAILED: %s\n", what);
-        failures++;
-    }
-}
 
 constexpr uint64_t FRAME_NS = 16666667;
 
@@ -204,10 +194,5 @@ int main()
     test_level_button();
     test_levels();
     test_trouble();
-    if (failures > 0)
-    {
-        return 1;
-    }
-    std::printf("fps meter: all checks passed\n");
-    return 0;
+    return test_result("fps meter");
 }

@@ -6,22 +6,11 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 #include <cstring>
 
 #include "device_pick.h"
 #include "net_trust.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 // A device on this network at 192.168.1.<last>; `key_byte` fills its key id
 // (0: an older device that sends none).
@@ -169,9 +158,5 @@ int main()
     check_paired_and_code();
     check_denies_share();
     check_again();
-    if (g_failures == 0)
-    {
-        std::printf("device pick: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("device pick");
 }

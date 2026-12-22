@@ -10,17 +10,7 @@
 #include <cstring>
 
 #include "settings_view.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static const SettingEnumValue ASPECTS[] = {{"4:3"}, {"16:9"}, {"8:7"}};
 
@@ -273,9 +263,5 @@ int main()
     test_scope_quick_menu();
     test_reset_scope();
     test_set_empty();
-    if (g_failures == 0)
-    {
-        std::printf("settings view: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("settings view");
 }

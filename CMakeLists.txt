@@ -582,7 +582,7 @@ function(piccolo_add_test name)
     set(target "piccolo_${name}_test")
     add_executable(${target} ${TEST_SOURCES})
     target_include_directories(${target} PRIVATE ${PICCOLO_SOURCE_FOLDERS})
-    target_link_libraries(${target} PRIVATE ${TEST_LIBS})
+    target_link_libraries(${target} PRIVATE host_test ${TEST_LIBS})
     multitap_set_project_flags(${target})
     add_test(NAME "piccolo_${name}" COMMAND ${target} ${TEST_ARGS})
     set_tests_properties("piccolo_${name}" PROPERTIES

@@ -12,17 +12,7 @@
 
 #include "piccolo_text.h"
 #include "remap_controls.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void describe(LibretroInputInfo* info, unsigned port, unsigned device, unsigned id, const char* text)
 {
@@ -95,11 +85,5 @@ int main()
     check(controls.size() == 2 && controls[0].label == "B", "joypad described: exactly its buttons, by its names");
 
     delete info;
-    if (g_failures != 0)
-    {
-        std::printf("remap controls: %d check(s) failed\n", g_failures);
-        return 1;
-    }
-    std::printf("remap controls: all checks passed\n");
-    return 0;
+    return test_result("remap controls");
 }

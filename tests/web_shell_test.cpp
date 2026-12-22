@@ -12,17 +12,7 @@
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "web_shell.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr int32_t SCHEMA = static_cast<int32_t>(WebShellDocument::schema);
 constexpr int32_t VALUES = static_cast<int32_t>(WebShellDocument::values);
@@ -1048,9 +1038,5 @@ int main()
     test_documents();
     test_commands();
     test_scopes();
-    if (g_failures == 0)
-    {
-        std::printf("web shell: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("web shell");
 }

@@ -12,25 +12,16 @@
 
 #include "button_names.h"
 #include "input_layouts.h"
+#include "host_utf8.h"
 #include "pixel_font.h"
-
-static int g_failures = 0;
+#include "test_check.h"
 
 static void check_name(const char* got, const char* expected, const char* what)
 {
     if (std::strcmp(got, expected) != 0)
     {
         std::printf("FAIL %s: expected \"%s\", got \"%s\"\n", what, expected, got);
-        g_failures++;
-    }
-}
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
+        g_test_failures++;
     }
 }
 
@@ -212,7 +203,7 @@ static void test_font()
     for (uint32_t i = 0; i < 4; i++)
     {
         const char* text = glyphs[i];
-        uint32_t codepoint = pixel_font_next_codepoint(&text);
+        uint32_t codepoint = host_utf8_next(&text);
         check(codepoint == codepoints[i] && *text == '\0', "a PlayStation name is its font glyph's code point");
         uint8_t rows[PIXEL_FONT_CELL_HEIGHT] = {};
         check(pixel_font_glyph_rows(codepoint, rows), "the pixel font has the PlayStation glyph");
@@ -233,10 +224,5 @@ int main(int argc, char** argv)
     test_rebound(&layouts);
     test_keyboard();
     test_font();
-    if (g_failures == 0)
-    {
-        std::printf("button names: all checks passed\n");
-        return 0;
-    }
-    return 1;
+    return test_result("button names");
 }

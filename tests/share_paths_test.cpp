@@ -5,22 +5,11 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 #include <string>
 #include <vector>
 
 #include "share_paths.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void add_root(std::vector<NetShareEntry>* roots, NetShareKind kind, const char* name)
 {
@@ -114,9 +103,5 @@ int main()
     check(share_paths_mirror(&newer, &newer, &recording, &to) && to == "RECORDINGS/clip.mkv",
           "unknown kind onto the same kind");
 
-    if (g_failures == 0)
-    {
-        std::printf("share paths: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("share paths");
 }

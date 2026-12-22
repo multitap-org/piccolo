@@ -26,6 +26,7 @@
 #include "localization.h"
 #include "piccolo_text.h"
 #include "ui_toolkit.h"
+#include "test_check.h"
 
 // What the widget asks of the windows and the toolkit, not tested here.
 bool input_window_action_label(const InputSystem*, const InputSdl*, const InputLayouts*, uint32_t, InputAction, char* out, size_t)
@@ -42,17 +43,6 @@ uint32_t input_window_action_face(const InputSystem*, uint32_t, InputAction)
 bool ui_toolkit_wants_text()
 {
     return false;
-}
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
 }
 
 static void play(CoreRewind* rewind, LibretroHost* host, uint32_t frames)
@@ -459,11 +449,5 @@ int main(int argc, char** argv)
     test_question(host, &strings);
     libretro_host_unload_core(host);
     delete host;
-    if (g_failures == 0)
-    {
-        std::printf("dvr widget: all checks passed\n");
-        return 0;
-    }
-    std::printf("dvr widget: %d checks failed\n", g_failures);
-    return 1;
+    return test_result("dvr widget");
 }

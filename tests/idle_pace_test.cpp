@@ -4,20 +4,8 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
-
 #include "idle_pace.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 int main()
 {
@@ -45,9 +33,5 @@ int main()
     check(1000.0 * MS / static_cast<double>(loop) < 60.0 * 1.12, "no more than about 1.1 loops per refresh");
     check(idle_pace_sleep_ns(START, START + MS / 2, 0.0) == sleep, "unknown Hz caps like 60 Hz");
 
-    if (g_failures == 0)
-    {
-        std::printf("idle pace: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("idle pace");
 }

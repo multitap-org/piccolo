@@ -20,6 +20,7 @@
 #include "pixel_font_imgui.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "test_check.h"
 
 // What map_window asks input_window for, on STEP 1 (its labels aren't the point here).
 InputHotkeyMode input_window_hotkey_mode_at(uint32_t m)
@@ -34,7 +35,6 @@ const char* input_window_hotkey_mode_label(const Localization* strings, InputHot
     return "";
 }
 
-static int g_failures = 0;
 static int g_checked = 0;
 
 static void no_callback(const ImDrawList* list, const ImDrawCmd* command)
@@ -98,7 +98,7 @@ static void check(MapWindow* window, const Screen* screen, const Localization* s
     {
         std::printf("FAIL %s, %s, %s: %.0f px past the right, %.0f past the bottom\n", screen->name, language, what,
                     static_cast<double>(past.x), static_cast<double>(past.y));
-        g_failures++;
+        g_test_failures++;
     }
 }
 
@@ -208,9 +208,9 @@ int main(int argc, char** argv)
         check_language(&SCREENS[s], &spanish, &layouts, "es");
     }
     ImGui::DestroyContext();
-    if (g_failures == 0)
+    if (g_test_failures == 0)
     {
         std::printf("map text: all checks passed (%d)\n", g_checked);
     }
-    return g_failures > 0 ? 1 : 0;
+    return g_test_failures > 0 ? 1 : 0;
 }

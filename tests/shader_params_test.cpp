@@ -12,17 +12,7 @@
 #include "host_fs.h"
 #include "piccolo_settings.h"
 #include "shader_params.h"
-
-static int g_failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static bool near(float a, float b)
 {
@@ -164,9 +154,5 @@ int main(int argc, char** argv)
     test_values(folder);
     test_text();
     test_order(folder);
-    if (g_failures == 0)
-    {
-        std::printf("shader params: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("shader params");
 }

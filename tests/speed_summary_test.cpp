@@ -5,22 +5,11 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 #include <cstring>
 #include <vector>
 
 #include "speed_summary.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static NetSpeedResult step(NetSpeedDirection direction, uint32_t asked, uint32_t got, uint16_t loss)
 {
@@ -96,9 +85,5 @@ int main()
     check(speed_summary_find(&results, key_b)->down_kbps == 700, "its own result");
     check(speed_summary_find(&results, key_a)->down_kbps == 200, "the first device is unchanged");
 
-    if (g_failures == 0)
-    {
-        std::printf("speed summary: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("speed summary");
 }

@@ -12,17 +12,7 @@
 
 #include "continue_card.h"
 #include "host_fs.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void check_pick(const ContinueRecord* record, bool matches, uint64_t state, uint64_t save, ContinueKind kind,
                        ContinueReason reason, const char* what)
@@ -258,10 +248,5 @@ int main(int argc, char** argv)
     ContinueDate tomorrow = date(2026, 11, 27, 5);
     check(continue_card_when(&tomorrow, &thursday) == ContinueWhen::today, "a clock set back: today");
 
-    if (g_failures == 0)
-    {
-        std::printf("continue card: all checks passed\n");
-        return 0;
-    }
-    return 1;
+    return test_result("continue card");
 }

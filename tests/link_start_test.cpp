@@ -2,20 +2,8 @@
 // press, not on the press that joined, not with a menu up, and never reaches
 // the game on that port.
 
-#include <cstdio>
-
 #include "link_start.h"
-
-static int failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAIL: %s\n", what);
-        failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr uint16_t START = 1u << 3;
 constexpr uint16_t A = 1u << 8;
@@ -63,9 +51,5 @@ int main()
     check(link_start_update(&other, pads2, 4, offers, -1, true) == -1, "port 3 not offered: no choice");
     check(pads2[2] == START, "port 3 not offered: START goes to the game");
 
-    if (failures == 0)
-    {
-        std::printf("link start: all checks passed\n");
-    }
-    return failures == 0 ? 0 : 1;
+    return test_result("link start");
 }

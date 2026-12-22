@@ -5,8 +5,7 @@
 #include <cstring>
 
 #include "link_names.h"
-
-static int failures = 0;
+#include "test_check.h"
 
 static void check_name(const char* protocol, const char* game, const char* core, uint32_t console, bool long_form,
                        const char* expected)
@@ -18,7 +17,7 @@ static void check_name(const char* protocol, const char* game, const char* core,
     if (std::strcmp(out, expected) != 0)
     {
         std::printf("FAIL: %s / %s / %s -> \"%s\", expected \"%s\"\n", protocol, game, core, out, expected);
-        failures++;
+        g_test_failures++;
     }
 }
 
@@ -34,9 +33,5 @@ int main()
     check_name(nullptr, "/games/Tetris.gb", "Gambatte Link", 2, true, "GAME BOY 2");
     // Unknown: the core's own name, upper-cased.
     check_name("", "/games/game.bin", "Test Link", 2, false, "TEST LINK 2");
-    if (failures == 0)
-    {
-        std::printf("link names: all checks passed\n");
-    }
-    return failures == 0 ? 0 : 1;
+    return test_result("link names");
 }

@@ -24,17 +24,7 @@
 #include "core_update_all.h"
 #include "host_fs.h"
 #include "settings_file.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void add_core(CoreUpdater* updater, const char* file, bool free, CoreType type, bool installed, bool outdated)
 {
@@ -180,11 +170,11 @@ int main(int argc, char** argv)
     test_unusable_scan(&scratch);
     if (!core_updater_available())
     {
-        if (g_failures == 0)
+        if (g_test_failures == 0)
         {
             std::printf("core update all: all checks passed (no downloader in this build: the rest skipped)\n");
         }
-        return g_failures == 0 ? 0 : 1;
+        return g_test_failures == 0 ? 0 : 1;
     }
 
     CoreUpdater updater;
@@ -263,9 +253,5 @@ int main(int argc, char** argv)
     core_update_all_step(&job, &small, &none, "");
     check(!job.active && !small.message_is_error, "a stopped job installs nothing");
 
-    if (g_failures == 0)
-    {
-        std::printf("core update all: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("core update all");
 }

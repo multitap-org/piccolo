@@ -14,17 +14,7 @@
 #include "host_fs.h"
 #include "host_log.h"
 #include "state_undo.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void write_text(const std::string* path, const char* text)
 {
@@ -168,11 +158,5 @@ int main(int argc, char** argv)
     host_fs_remove_file(png.c_str());
     host_fs_remove_file(undo.c_str());
     host_fs_remove_file(png_undo.c_str());
-    if (g_failures == 0)
-    {
-        std::printf("state undo: all checks passed\n");
-        return 0;
-    }
-    std::printf("%d check(s) failed\n", g_failures);
-    return 1;
+    return test_result("state undo");
 }

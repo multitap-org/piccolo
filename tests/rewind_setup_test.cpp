@@ -13,7 +13,6 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 #include <cstring>
 
 #include <SDL3/SDL.h>
@@ -22,17 +21,7 @@
 #include "platform.h"
 #include "rewind_setup.h"
 #include "settings.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr uint64_t MEGABYTE = static_cast<uint64_t>(1) << 20;
 
@@ -178,9 +167,5 @@ int main()
     test_memory();
     test_start();
     test_verdict();
-    if (g_failures == 0)
-    {
-        std::printf("rewind setup: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("rewind setup");
 }

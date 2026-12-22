@@ -13,15 +13,14 @@
 #include "localization.h"
 #include "piccolo_text.h"
 #include "pixel_font.h"
-
-static int g_failures = 0;
+#include "test_check.h"
 
 static void check(bool ok, const char* what, const char* language)
 {
     if (!ok)
     {
         std::printf("FAIL [%s] %s\n", language, what);
-        g_failures++;
+        g_test_failures++;
     }
 }
 
@@ -109,9 +108,5 @@ int main(int argc, char** argv)
     }
     check_language(&strings, "es");
 
-    if (g_failures == 0)
-    {
-        std::printf("hud action: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("hud action");
 }

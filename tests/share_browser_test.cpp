@@ -16,17 +16,7 @@
 #include "host_log.h"
 #include "net_share_folders.h"
 #include "share_browser.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void write_file(const std::string* path, size_t size, uint64_t mtime)
 {
@@ -759,9 +749,5 @@ int main(int argc, char** argv)
     check_same();
     check_conflicts();
     check_file_manager(&scratch);
-    if (g_failures == 0)
-    {
-        std::printf("share browser: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("share browser");
 }

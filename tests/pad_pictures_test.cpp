@@ -6,24 +6,13 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 #include <cstring>
 #include <string>
 
 #include "input_layouts.h"
 #include "host_fs.h"
 #include "pad_pictures.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static bool is(const PadPictureRow* row, const char* id)
 {
@@ -143,11 +132,5 @@ int main(int argc, char** argv)
             }
         }
     }
-    if (g_failures != 0)
-    {
-        std::printf("pad pictures: %d check(s) failed\n", g_failures);
-        return 1;
-    }
-    std::printf("pad pictures: all checks passed\n");
-    return 0;
+    return test_result("pad pictures");
 }

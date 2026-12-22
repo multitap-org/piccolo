@@ -8,17 +8,7 @@
 #include <string>
 
 #include "bench_script.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr uint16_t B = 1u << 0, START = 1u << 3, RIGHT = 1u << 7, A = 1u << 8, L2 = 1u << 12;
 
@@ -137,9 +127,5 @@ int main()
     check(fails_at("bench 0", "line 1"), "an empty stretch");
     check(fails_at("repeat 100000\nwait 100000\nend", "line 2"), "a script far too long");
 
-    if (g_failures == 0)
-    {
-        std::printf("bench script: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("bench script");
 }

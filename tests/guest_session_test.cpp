@@ -20,17 +20,7 @@
 #include <SDL3/SDL.h>
 
 #include "guest_session.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr uint64_t NOW = 10000;
 
@@ -41,7 +31,7 @@ static void check_title(const char* game, const char* core, const char* expected
     if (std::strcmp(title, expected) != 0)
     {
         std::printf("FAIL %s: \"%s\" (expected \"%s\")\n", what, title, expected);
-        g_failures++;
+        g_test_failures++;
     }
 }
 
@@ -51,7 +41,7 @@ static void check_host(const char* setting, const char* expected, const char* wh
     if (host != expected)
     {
         std::printf("FAIL %s: \"%s\" (expected \"%s\")\n", what, host.c_str(), expected);
-        g_failures++;
+        g_test_failures++;
     }
 }
 
@@ -290,11 +280,5 @@ int main()
     test_end();
     test_seats_without_link();
     test_kick_and_ban();
-    if (g_failures == 0)
-    {
-        std::printf("guest session: all checks passed\n");
-        return 0;
-    }
-    std::printf("guest session: %d failure(s)\n", g_failures);
-    return 1;
+    return test_result("guest session");
 }

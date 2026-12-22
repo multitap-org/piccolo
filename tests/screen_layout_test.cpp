@@ -5,20 +5,9 @@
 // Exit code 0 = all checks passed. Each failure is printed.
 
 #include <cmath>
-#include <cstdio>
 
 #include "screen_layout.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static bool near(float a, float b)
 {
@@ -410,11 +399,5 @@ int main()
     test_gap_and_excluded();
     test_hit();
     test_reflow();
-    if (g_failures > 0)
-    {
-        std::printf("screen layout: %d checks failed\n", g_failures);
-        return 1;
-    }
-    std::printf("screen layout: all checks passed\n");
-    return 0;
+    return test_result("screen layout");
 }

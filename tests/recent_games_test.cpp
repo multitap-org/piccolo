@@ -9,17 +9,7 @@
 #include <string>
 
 #include "recent_games.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static const char* const SNES = "/cores/snes9x_libretro.so";
 static const char* const GBA = "/cores/mgba_libretro.so";
@@ -104,11 +94,5 @@ int main(int argc, char** argv)
               mixed_loaded.games[1].content_path == "/roms/last.sfc",
           "the others kept, in order");
 
-    if (g_failures == 0)
-    {
-        std::printf("recent games: all checks passed\n");
-        return 0;
-    }
-    std::printf("recent games: %d check(s) failed\n", g_failures);
-    return 1;
+    return test_result("recent games");
 }

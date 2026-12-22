@@ -5,17 +5,7 @@
 #include <cstring>
 
 #include "button_guide.h"
-
-static int g_failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static ButtonGuideNames names(const char* accept, const char* back, const char* left, const char* right)
 {
@@ -291,9 +281,5 @@ int main()
     test_there();
     test_driver();
     test_items();
-    if (g_failures == 0)
-    {
-        std::printf("button guide: all checks passed\n");
-    }
-    return g_failures;
+    return test_result("button guide");
 }

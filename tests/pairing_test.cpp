@@ -14,17 +14,7 @@
 #include "net_noise.h"
 #include "pairing.h"
 #include "piccolo_text.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 constexpr uint64_t NOW = 10000;
 
@@ -684,9 +674,5 @@ int main()
     test_events();
     test_state();
     net_shutdown();
-    if (g_failures == 0)
-    {
-        std::printf("pairing: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("pairing");
 }

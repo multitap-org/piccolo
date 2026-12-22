@@ -2,20 +2,9 @@
 // its own folder, a different game in that game's normal save, and never two
 // running consoles on one save file.
 
-#include <cstdio>
 
 #include "link_saves.h"
-
-static int failures = 0;
-
-static void check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        std::printf("FAIL: %s\n", what);
-        failures++;
-    }
-}
+#include "test_check.h"
 
 int main()
 {
@@ -62,9 +51,5 @@ int main()
     std::string prefix = "/home/ana/saves2/mgba/x.srm";
     check(link_saves_copy_path(saves, 2, &prefix).empty(), "copy: <saves>2 isn't <saves>");
 
-    if (failures == 0)
-    {
-        std::printf("link saves: all checks passed\n");
-    }
-    return failures == 0 ? 0 : 1;
+    return test_result("link saves");
 }

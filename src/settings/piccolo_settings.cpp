@@ -2,6 +2,7 @@
 #include "platform.h"
 
 #include "host_fs.h"
+#include "host_utf8.h"
 #include "device_name.h"   // NET_DEVICE_NAME_TYPED_MAX
 #include "picture_settings.h"   // SCALING, FILTER, COLOR PROFILE: shared with piccoletto
 #include "piccolo_text.h"
@@ -832,30 +833,13 @@ static const SettingDescriptor SETTINGS[] = {
 static_assert(sizeof(PICCOLO_INPUT_PORT_DEVICES) / sizeof(PICCOLO_INPUT_PORT_DEVICES[0]) == INPUT_PORT_COUNT,
               "one device setting per input port");
 
-// The bytes of `text` that fit `limit` without leaving a UTF-8 character in
-// half: the first byte left out is a continuation byte when one straddles.
-static size_t utf8_fit(const char* text, size_t limit)
-{
-    size_t length = std::strlen(text);
-    if (length <= limit)
-    {
-        return length;
-    }
-    size_t cut = limit;
-    while (cut > 0 && (static_cast<uint8_t>(text[cut]) & 0xC0u) == 0x80u)
-    {
-        cut--;
-    }
-    return cut;
-}
-
 void piccolo_settings_set_default_name(const char* name)
 {
     if (name[0] == '\0')
     {
         return;
     }
-    size_t bytes = utf8_fit(name, sizeof(g_default_net_name) - 1);
+    size_t bytes = host_utf8_cut(name, std::strlen(name), sizeof(g_default_net_name) - 1);
     std::memcpy(g_default_net_name, name, bytes);
     g_default_net_name[bytes] = '\0';
 }

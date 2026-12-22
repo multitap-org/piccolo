@@ -16,6 +16,7 @@
 
 #include "localization.h"
 #include "piccolo_strings.h"
+#include "host_utf8.h"
 #include "pixel_font.h"
 
 static int g_failures = 0;
@@ -24,7 +25,7 @@ static int g_failures = 0;
 static void check_glyphs(const char* text, const char* key, const char* language)
 {
     const char* cursor = text;
-    uint32_t codepoint = pixel_font_next_codepoint(&cursor);
+    uint32_t codepoint = host_utf8_next(&cursor);
     while (codepoint != 0)
     {
         uint8_t rows[PIXEL_FONT_CELL_HEIGHT] = {};
@@ -33,7 +34,7 @@ static void check_glyphs(const char* text, const char* key, const char* language
             std::printf("FAIL %s %s: U+%04X has no glyph in the pixel font\n", language, key, codepoint);
             g_failures++;
         }
-        codepoint = pixel_font_next_codepoint(&cursor);
+        codepoint = host_utf8_next(&cursor);
     }
 }
 

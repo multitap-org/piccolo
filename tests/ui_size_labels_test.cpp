@@ -7,24 +7,13 @@
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
-#include <cstdio>
 #include <cstring>
 
 #include "piccolo_settings.h"
 #include "retro_ui.h"
 #include "settings.h"
 #include "ui_size_labels.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static void make(int32_t automatic, const int32_t* clamped, UiSizeLabels* labels)
 {
@@ -141,11 +130,5 @@ int main()
     test_repeats();
     test_size_steps();
     test_saved_values();
-    if (g_failures != 0)
-    {
-        std::printf("ui size labels: %d check(s) failed\n", g_failures);
-        return 1;
-    }
-    std::printf("ui size labels: all checks passed\n");
-    return 0;
+    return test_result("ui size labels");
 }

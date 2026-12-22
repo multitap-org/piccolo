@@ -13,17 +13,7 @@
 
 #include "host_fs.h"
 #include "piccolo_settings.h"
-
-static int g_failures = 0;
-
-static void check(bool condition, const char* what)
-{
-    if (!condition)
-    {
-        std::printf("FAIL %s\n", what);
-        g_failures++;
-    }
-}
+#include "test_check.h"
 
 static bool load(Settings* settings, const std::string& path, const char* text)
 {
@@ -122,9 +112,5 @@ int main(int argc, char** argv)
     piccolo_settings_statistics_spot(&settings, true, &x, &y);
     check(x > 0.249f && x < 0.251f && y > 0.499f && y < 0.501f, "each way up keeps its own");
 
-    if (g_failures == 0)
-    {
-        std::printf("settings upgrade: all checks passed\n");
-    }
-    return g_failures == 0 ? 0 : 1;
+    return test_result("settings upgrade");
 }
