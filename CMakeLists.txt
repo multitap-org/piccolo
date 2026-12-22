@@ -181,8 +181,8 @@ set(PICCOLO_SOURCES
     src/app/app_link_ui.cpp
     src/app/app_log.cpp
     src/input/link_start.cpp
-    src/app/link_saves.cpp
-    src/app/link_request.cpp
+    src/input/link_request.cpp
+    src/settings/link_saves.cpp
     src/ui/link_names.cpp
     src/app/app_files.cpp
     src/app/app_game.cpp
@@ -640,9 +640,9 @@ if(MULTITAP_BUILD_TESTS)
     # START on a link console's port (link_start.h): it opens the choice, never the game's START.
     piccolo_add_test(link_start SOURCES tests/link_start_test.cpp src/input/link_start.cpp PASS "link start: all checks passed")
     # A link console's SRAM (link_saves.h): own folder for the same game, the game's save for another.
-    piccolo_add_test(link_saves SOURCES tests/link_saves_test.cpp src/app/link_saves.cpp PASS "link saves: all checks passed")
+    piccolo_add_test(link_saves SOURCES tests/link_saves_test.cpp src/settings/link_saves.cpp PASS "link saves: all checks passed")
     # The link request card (link_request.h): 3 s of tries, P1's START held, once a minute, CANCEL silences.
-    piccolo_add_test(link_request SOURCES tests/link_request_test.cpp src/app/link_request.cpp LIBS frontend_common_core
+    piccolo_add_test(link_request SOURCES tests/link_request_test.cpp src/input/link_request.cpp LIBS frontend_common_core
                      PASS "link request: all checks passed")
 
     # The settings rows as plain data (settings_view.h): what a row shows at each scope, how an action lands.
