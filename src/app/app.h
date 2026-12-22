@@ -11,8 +11,6 @@
 #include "app_links.h"
 #include "app_paths.h"
 #include "app_shell.h"
-#include "continue_panel.h"
-#include "continue_window.h"
 #include "core_session.h"
 #include "input_bindings.h"
 #include "libretro.h"
@@ -25,6 +23,7 @@
 #include "settings.h"
 #include "ui_mode.h"
 
+#include "app_continue.h"
 #include "app_debug.h"
 #include "app_files.h"
 #include "app_game.h"
@@ -33,6 +32,7 @@
 #include "app_menus.h"
 #include "app_net.h"
 #include "app_net_remote.h"
+#include "app_pair.h"
 #include "app_picture.h"
 #include "app_screenshots.h"
 #include "app_link_ui.h"
@@ -57,9 +57,6 @@ struct App
     bool     shell_tried = false;        // app_shell_create was called (it may have failed half way)
     bool     started = false;            // the whole startup ran
     bool     testing = false;            // --testing: the testing aids are on (F12: the next theme)
-    uint64_t startup_began_ns = 0;       // app_startup's start, for the log's "Start: first frame"
-    bool     first_frame_logged = false;
-    uint64_t idle_loop_end_ns = 0;     // the end of the last loop that ran no core frame (main.cpp: idle_pace)
     PiccoloWindow window = {};   // Display settings applied to the window
     bool window_focused     = true;
     RetroUiFont* pixel_font = nullptr;   // piccolo's pixel font, as the GUI toolkit holds it (ui_toolkit_start)
@@ -71,12 +68,12 @@ struct App
     float   ui_display_width  = 0.0f;   // the screen's size last frame (a turn changes it)
     float   ui_display_height = 0.0f;
     Localization strings = {};   // UI text (piccolo_text.h)
-    uint32_t language_setting = UINT32_MAX;   // the language setting `strings` was loaded for (update_language)
-    // Playback devices connected now, for the Sound tab: listed at start and
-    // again when one comes or goes (not every frame).
-    bool                     audio_ready = false;   // we initialized SDL's audio subsystem
-    std::vector<std::string> audio_devices;
-    std::vector<const char*> audio_device_pointers;
+    uint32_t language_setting = UINT32_MAX;   // app_ui.cpp's: the language setting `strings` was loaded for (update_language)
+    // main.cpp's own.
+    uint64_t startup_began_ns = 0;       // app_startup's start, for the log's "Start: first frame"
+    bool     first_frame_logged = false;
+    uint64_t idle_loop_end_ns = 0;       // the end of the last loop that ran no core frame (idle_pace)
+    bool     audio_ready = false;        // we initialized SDL's audio subsystem
 
     // What every file uses.
     AppPaths    paths = {};       // piccolo's folders
@@ -93,17 +90,16 @@ struct App
     // desktop. HOME and ☰ instead of the menu bar, the windows as pages.
     bool        phone_ui = PICCOLO_MOBILE;
 
-    ContinuePanel continue_panel;     // the CONTINUE card: the last game closed (continue_panel.h)
-    ContinueWindow continue_window;   // ...the desktop shows it in this window (continue_window.h)
-
     // Each file's own state, defined in its header.
     AppFiles         files;
     AppMenus         menus;
     AppGame          game;
+    AppContinue      continue_card;   // the last game closed, on the empty screen (app_continue.h)
     AppSavestates    savestates;
     AppScreenshots   screenshots;
     AppGuest         guest;
     AppShare         share;
+    AppPair          pair;    // TOOLS > PAIR (app_pair.h)
     AppPicture       picture;
     AppViews         views;   // a game's several screens laid out (app_views.h)
     AppVhs           vhs;     // REWIND's and FAST FORWARD's tape (app_vhs.h)
@@ -118,16 +114,4 @@ struct App
     AppLinkUi        link_ui;         // ...their UI: PORT MANAGER's console card, the choice
     AppLog           log;             // SETTINGS > GENERAL > LOGGING (app_log.h)
     AppWeb           web;             // SETTINGS in the browser's page (app_web.h)
-};
-
-// What the frame's UI phases decided that its apply needs too: the clocks
-// the windows were updated with, and what stood before drawing.
-struct AppUiFrame
-{
-    uint64_t    config_now = 0;
-    uint64_t    dvr_now = 0;
-    uint64_t    input_now = 0;
-    uint64_t    map_now = 0;
-    bool        hosts_known = false;     // SETTINGS > NETWORK listed SHARE's hosts (its FORGET goes there)
-    bool        input_was_open = false;  // INPUT was open before drawing (closing it saves)
 };

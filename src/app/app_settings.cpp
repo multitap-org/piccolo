@@ -45,6 +45,7 @@
 #include "app_pair.h"
 #include "app_picture.h"
 #include "app_share.h"
+#include "app_ui.h"
 
 // --- Choosing a folder ------------------------------------------------------
 
@@ -145,11 +146,11 @@ void choose_folder_done(App* app, const FilePickerChoice* picked)
 
 void refresh_audio_devices(App* app)
 {
-    audio_output_list_devices(&app->audio_devices);
-    app->audio_device_pointers.clear();
-    for (size_t i = 0; i < app->audio_devices.size(); i++)
+    audio_output_list_devices(&app->settings_state.audio_devices);
+    app->settings_state.audio_device_pointers.clear();
+    for (size_t i = 0; i < app->settings_state.audio_devices.size(); i++)
     {
-        app->audio_device_pointers.push_back(app->audio_devices[i].c_str());
+        app->settings_state.audio_device_pointers.push_back(app->settings_state.audio_devices[i].c_str());
     }
 }
 
@@ -281,8 +282,8 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         present_wait = app_shell_waits_for_screen(&app->shell) ? Str::present_wait_screen : Str::present_wait_gpu;
     }
     notes.present_wait = piccolo_text(&app->strings, present_wait);
-    notes.audio_devices = app->audio_device_pointers.data();
-    notes.audio_device_count = static_cast<uint32_t>(app->audio_device_pointers.size());
+    notes.audio_devices = app->settings_state.audio_device_pointers.data();
+    notes.audio_device_count = static_cast<uint32_t>(app->settings_state.audio_device_pointers.size());
     settings_audio_latency_note(app, view->settings_text.audio_latency, sizeof(view->settings_text.audio_latency));
     notes.audio_latency = view->settings_text.audio_latency;
     settings_rewind_notes(app);

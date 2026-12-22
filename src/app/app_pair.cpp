@@ -26,7 +26,7 @@
 // itself while open (pair_window.h).
 void pair_update(App* app)
 {
-    if (net_share_link_started(&app->share.link) && (app->share.pair_window.open || app->share.pair_window.panel || quick_menu_pairing_up(&app->modes.quick_menu)) &&
+    if (net_share_link_started(&app->share.link) && (app->pair.window.open || app->pair.window.panel || quick_menu_pairing_up(&app->modes.quick_menu)) &&
         !app->share.file_manager_window.open)
     {
         net_share_link_status(&app->share.link, &app->share.status);
@@ -47,19 +47,19 @@ void pair_apply(App* app, const PairWindowAction* action)
     {
         net_internet_for_session(app);
     }
-    pair_window_apply_device(&app->share.pair_window, &app->share.pairing, action, &app->share.link, &app->share.status,
+    pair_window_apply_device(&app->pair.window, &app->pair.pairing, action, &app->share.link, &app->share.status,
                              settings_get_text(&app->settings, PICCOLO_NET_BEACON), app->share.file_manager_window.open,
                              SDL_GetTicks());
     if (app->net.running)
     {
         net_service_lock(&app->net_service);
-        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, &app->net_service.access,
+        pair_window_apply_code(&app->pair.window, &app->pair.pairing, action, &app->net_service.access,
                                SDL_GetTicks());
         net_service_unlock(&app->net_service);
     }
     else
     {
-        pair_window_apply_code(&app->share.pair_window, &app->share.pairing, action, nullptr, SDL_GetTicks());
+        pair_window_apply_code(&app->pair.window, &app->pair.pairing, action, nullptr, SDL_GetTicks());
     }
 }
 
@@ -68,7 +68,7 @@ void pair_apply(App* app, const PairWindowAction* action)
 // NetAccess's: their ends come as its events (app_net.cpp).
 void pair_expire(App* app)
 {
-    pair_window_expire(&app->share.pair_window, &app->share.pairing, &app->share.link, SDL_GetTicks());
+    pair_window_expire(&app->pair.window, &app->pair.pairing, &app->share.link, SDL_GetTicks());
 }
 
 // A pairing request shows as a card, not its window (testing round 1): the

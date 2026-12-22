@@ -2,7 +2,7 @@
 
 // FILE MANAGER and TOOLS > PAIR: what this device shares and says about
 // itself, the connection both windows use, and FILE MANAGER's glue (PAIR's
-// is app_pair.h; its state is here, in AppShare, with the connection).
+// is app_pair.h).
 // (app_share.cpp; each function's comment is at its definition.)
 
 #include <cstdint>
@@ -14,19 +14,15 @@
 #include "net_share_client.h"
 #include "net_share_folders.h"
 #include "net_share_link.h"
-#include "pair_window.h"
-#include "pairing.h"
 #include "share_browser.h"
 #include "share_local_ops.h"
 #include "file_manager_window.h"
 
 struct App;
 
-// FILE TRANSFER and TOOLS > PAIR: what app_share.cpp keeps between frames (app->share).
+// FILE TRANSFER, and the connection TOOLS > PAIR uses too: what app_share.cpp keeps between frames (app->share).
 struct AppShare
 {
-    PairWindow         pair_window;      // TOOLS > PAIR (our code, to be let into another piccolo)
-    Pairing            pairing;          // what TOOLS > PAIR is doing: the process, without the window (pairing.h)
     FileManagerWindow  file_manager_window;   // TOOLS > FILE MANAGER (our folders, and another piccolo granting FILE TRANSFER)
     ShareBrowser       browser;          // what FILE MANAGER browses: the panes, picks, saves and states, questions (share_browser.h)
     ShareLocalOps      local_ops;        // FILE MANAGER's changes on this piccolo, on their own thread (share_local_ops.h)

@@ -393,7 +393,7 @@ static bool app_frame(App* app)
         core_session_upload_video(&app->session, &app->shell);
         app_second_upload(app);
         quick_menu_upload(&app->modes.quick_menu, &app->shell);
-        continue_panel_upload(&app->continue_panel, &app->shell);
+        continue_panel_upload(&app->continue_card.panel, &app->shell);
         guest_window_upload(&app->guest.guest_window, &app->shell);
         // The loop's work, before the display may make it wait (acquire / present).
         uint64_t now_ns = SDL_GetTicksNS();
@@ -940,7 +940,7 @@ static void app_shutdown(App* app)
         }
         screenshot_writer_destroy(&app->screenshots.writer);   // writes what's still waiting
         quick_menu_destroy(&app->modes.quick_menu, &app->shell);
-        continue_panel_destroy(&app->continue_panel, &app->shell);
+        continue_panel_destroy(&app->continue_card.panel, &app->shell);
         guest_window_destroy(&app->guest.guest_window, &app->shell);
         video_output_destroy(&app->picture.video, &app->shaders.library, &app->shell);
         shader_library_unload(&app->shaders.library);

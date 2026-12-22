@@ -153,7 +153,7 @@ static void net_stop(App* app)
         app->net.running = false;
         // A pairing request (it pauses the game) or our code's wait can't be
         // answered any more, and a restarted listener numbers its peers anew.
-        pairing_network_stopped(&app->share.pairing);
+        pairing_network_stopped(&app->pair.pairing);
     }
 }
 
@@ -272,7 +272,7 @@ uint16_t net_discovery_failed_port(const App* app)
 // window will show it.
 static bool pair_window_shown_for_net(const App* app)
 {
-    return app->share.pair_window.open || app->share.pair_window.panel || (app->share.pairing.news & PAIRING_NEWS_PAIRED) != 0;
+    return app->pair.window.open || app->pair.window.panel || (app->pair.pairing.news & PAIRING_NEWS_PAIRED) != 0;
 }
 
 static void net_update_locked(App* app)
@@ -362,13 +362,13 @@ static void net_update_locked(App* app)
             net_send_actions(app, event.peer, 0);
             net_send_controllers(app, event.peer, 0);
             // GENERATE PAIRING CODE, if it waited for it: PAIRED WITH (named as the list calls it).
-            pairing_take_access_event(&app->share.pairing, &event, device, SDL_GetTicks());
+            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         }
         case NetAccessEventType::closed:
             // A request's end: it cancelled, or left (a wait that ran out
             // said so first: request_expired). An authorized device's isn't one.
-            pairing_take_access_event(&app->share.pairing, &event, device, SDL_GetTicks());
+            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             if (app->remote.headless.on && app->remote.headless.peer == event.peer)
             {
                 headless_back(app, true);   // the device that had the game left
@@ -388,7 +388,7 @@ static void net_update_locked(App* app)
         case NetAccessEventType::pairing_failed:
             // TOO MANY WRONG PAIRING ATTEMPTS is the pairing window's own notice (its card).
             SDL_Log("Network: pairing failed (too many wrong codes)");
-            pairing_take_access_event(&app->share.pairing, &event, device, SDL_GetTicks());
+            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         case NetAccessEventType::pairing_requested:
             // A device asks (Andrés, 2026-11-25: the one asked has the code):
@@ -396,8 +396,8 @@ static void net_update_locked(App* app)
             // the permissions to tick; the game pauses while it's up. One at a
             // time: another waits until this one is done (it asks again on its
             // own if refused).
-            pairing_take_access_event(&app->share.pairing, &event, device, SDL_GetTicks());
-            if (app->share.pairing.offer.request && app->share.pairing.offer.request_peer == event.peer)
+            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
+            if (app->pair.pairing.offer.request && app->pair.pairing.offer.request_peer == event.peer)
             {
                 SDL_Log("Network: \"%s\" asks to pair%s", event.info.name, event.retry ? " (new code)" : "");
             }
@@ -405,14 +405,14 @@ static void net_update_locked(App* app)
         case NetAccessEventType::request_expired:
             // The request's 5 minutes ran out on the NetAccess (its `closed`
             // follows): PAIRING TIMED OUT.
-            pairing_take_access_event(&app->share.pairing, &event, device, SDL_GetTicks());
+            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         case NetAccessEventType::code_expired:
-            pairing_take_access_event(&app->share.pairing, &event, device, SDL_GetTicks());
+            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         case NetAccessEventType::code_ended:
             SDL_Log("Network: the shown code was ended (too many wrong codes)");
-            pairing_take_access_event(&app->share.pairing, &event, device, SDL_GetTicks());
+            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         case NetAccessEventType::guest_joined:
         {
@@ -440,7 +440,7 @@ static void net_update_locked(App* app)
             // A paired device says what we may use on it (stored as granted):
             // the DONE screen shows it, SETTINGS > NETWORK > DEVICES too.
             SDL_Log("Network: \"%s\" lets us use: %s", device, net_caps_name(event.caps).c_str());
-            pairing_take_access_event(&app->share.pairing, &event, device, SDL_GetTicks());
+            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         case NetAccessEventType::unpaired:
         {

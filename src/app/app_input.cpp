@@ -288,6 +288,35 @@ static bool alternate_filters(const App* app)
     return (top == UiLayer::load_game || top == UiLayer::choose_folder) && file_picker_shows_filter(&app->settings_state.picker);
 }
 
+// Gamepads drive the menus and dialogs as the keyboard does: their
+// interface actions become the toolkit's move and activate keys; BACK
+// closes an open list or popup, otherwise the topmost window (as Escape).
+struct UiKey
+{
+    InputAction action;
+    UiNavKey    key;
+};
+
+static const UiKey UI_KEYS[UI_KEY_COUNT] = {
+    {InputAction::ui_up, UiNavKey::up},
+    {InputAction::ui_down, UiNavKey::down},
+    {InputAction::ui_left, UiNavKey::left},
+    {InputAction::ui_right, UiNavKey::right},
+    {InputAction::ui_accept, UiNavKey::accept},
+};
+
+void app_input_release_ui_keys(App* app)
+{
+    for (size_t i = 0; i < UI_KEY_COUNT; i++)
+    {
+        if (app->input_state.ui_keys_down[i])
+        {
+            ui_toolkit_nav_key(UI_KEYS[i].key, false);
+            app->input_state.ui_keys_down[i] = false;
+        }
+    }
+}
+
 static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, bool ui_up)
 {
     const InputFrame* frame = source_frame;
@@ -444,7 +473,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     if (bar_alone && !app->phone_ui && frame->joined_port == INPUT_NO_PORT && !ui_toolkit_wants_text() &&
         continue_card_active(app))
     {
-        ContinuePanel* panel = &app->continue_panel;
+        ContinuePanel* panel = &app->continue_card.panel;
         if (frame->pressed[static_cast<uint32_t>(InputAction::ui_up)])
         {
             continue_panel_key(panel, ContinueKey::up);
@@ -483,7 +512,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     }
     else
     {
-        input_hold_reset(&app->continue_panel.hold);
+        input_hold_reset(&app->continue_card.panel.hold);
     }
 }
 
@@ -1512,7 +1541,7 @@ void app_update_input(App* app)
     }
     // A pairing request's card (in GAME): START held opens its window (the
     // game pauses then, as for a request that opens it by itself).
-    if (pair_window_hold_accept(&app->share.pair_window, &app->share.pairing, pair_request_in_game(app),
+    if (pair_window_hold_accept(&app->pair.window, &app->pair.pairing, pair_request_in_game(app),
                                 pair_accept_held(app) || app->input_state.hud_finger == HUD_PRESS_PAIR, SDL_GetTicks()))
     {
         SDL_Log("Network: pairing request accepted from the game: its window opens");

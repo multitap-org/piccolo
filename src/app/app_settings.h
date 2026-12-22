@@ -4,6 +4,9 @@
 // from the App, and what their choices change.
 // (app_settings.cpp; each function's comment is at its definition.)
 
+#include <string>
+#include <vector>
+
 #include "core_options_ui.h"
 #include "core_update_all.h"
 #include "core_updater.h"
@@ -38,6 +41,10 @@ struct AppSettingsState
     char        rewind_note[96] = {};  // SETTINGS > GENERAL: what the rewind does now
     char        rewind_memory[16] = {};   // ... what MEMORY's AUTO is
     NetWindow      net_window;         // SETTINGS > NETWORK between frames (the red question)
+    // Playback devices connected now, for the Sound tab: listed at start and
+    // again when one comes or goes (not every frame).
+    std::vector<std::string> audio_devices;
+    std::vector<const char*> audio_device_pointers;
 };
 
 // Choosing a folder

@@ -27,44 +27,14 @@
 #include "remapper.h"
 #include "remapper_widget.h"
 #include "menu_button.h"
-#include "overlay_window.h"
+#include "app_overlay.h"
 #include "rotate_widget.h"
 #include "button_guide_bar.h"
 #include "ui_toolkit.h"
 
 struct App;
 
-// Gamepads drive the menus and dialogs as the keyboard does: their
-// interface actions become the toolkit's move and activate keys; BACK
-// closes an open list or popup, otherwise the topmost window (as Escape).
-struct UiKey
-{
-    InputAction action;
-    UiNavKey    key;
-};
-
-static const UiKey UI_KEYS[] = {
-    {InputAction::ui_up, UiNavKey::up},
-    {InputAction::ui_down, UiNavKey::down},
-    {InputAction::ui_left, UiNavKey::left},
-    {InputAction::ui_right, UiNavKey::right},
-    {InputAction::ui_accept, UiNavKey::accept},
-};
-constexpr size_t UI_KEY_COUNT = sizeof(UI_KEYS) / sizeof(UI_KEYS[0]);
-
-// The touch gamepad's loose buttons: whose set is loaded, its file (app_overlay.cpp).
-struct AppOverlay
-{
-    SettingsFile             file;
-    std::string              path;
-    std::string              core;                 // the set's
-    std::string              game;
-    bool                     game_scope = false;   // the game has its own
-    bool                     playing = false;      // last frame
-    bool                     editing = false;
-    OverlayChoices           choices;
-    std::vector<std::string> keys_down;            // the keys the core was told are held
-};
+constexpr size_t UI_KEY_COUNT = 5;   // the interface actions given to the toolkit as keys (app_input.cpp's UI_KEYS)
 
 // Input: what app_input.cpp keeps between frames (app->input_state).
 struct AppInputState
@@ -129,6 +99,7 @@ bool gamepad_on_a_port(const App* app);
 const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* name);
 const InputLayout* auto_layout(const App* app);
 void app_update_input(App* app);
+void app_input_release_ui_keys(App* app);   // the keys gamepads hold in the toolkit, let go
 void button_guide_fill(const App* app, ButtonGuideBarState* state);
 // Who drives the menus over the remapper widget (the button guide's driver,
 // the last device used): the pad being remapped, the keyboard or another pad,

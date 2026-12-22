@@ -669,7 +669,7 @@ uint32_t menu_backdrop(const App* app)
     piccolo_settings_palette(&app->settings, &palette);
     uint32_t transparency = palette.background_transparency > 100 ? 100 : palette.background_transparency;
     // (Not DEBUG: it's watched while playing.)
-    bool window_over_game = (app->share.pairing.offer.request && !pair_request_in_game(app));
+    bool window_over_game = (app->pair.pairing.offer.request && !pair_request_in_game(app));
     // (No game: the screen is that color already, screen_color.)
     if ((!ui_is_up(app) && !window_over_game) || transparency >= 100 || !game_running(app))
     {
@@ -724,7 +724,7 @@ void hud_fill(App* app, UiView* view)
                          app_hud_touch(app), &app->picture.hud, now_ms);
     app_link_ui_add_hud(app, &app->picture.hud, now_ms);
     guest_window_add_hud(&app->guest.session, &app->strings, &app->picture.hud, now_ms);
-    pair_window_add_hud(&app->share.pair_window, &app->share.pairing, &app->strings, pair_request_in_game(app), app_hud_touch(app),
+    pair_window_add_hud(&app->pair.window, &app->pair.pairing, &app->strings, pair_request_in_game(app), app_hud_touch(app),
                         &app->picture.hud, now_ms);
     // VOLUME and ZOOM show when they change, whoever changed them; a game
     // starting or ending brings its own settings in, which isn't a change.

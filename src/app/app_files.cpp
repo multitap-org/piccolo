@@ -410,7 +410,7 @@ bool needs_safe_start(App* app, const FilePickerChoice* choice)
 void continue_record_closed(App* app, const ContinueRecord* record)
 {
     continue_records_put(&app->files.continue_records, record);
-    continue_panel_records_changed(&app->continue_panel);
+    continue_panel_records_changed(&app->continue_card.panel);
     if (!app->files.continue_path.empty())
     {
         continue_records_save(&app->files.continue_records, app->files.continue_path.c_str());

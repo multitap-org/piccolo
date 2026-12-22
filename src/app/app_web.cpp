@@ -198,16 +198,16 @@ static void go_to(App* app, const char* page)
 // PAIR's page has the process while it is up; left, it ends as closing the window does.
 static void follow_pair_page(App* app)
 {
-    PairWindow* window = &app->share.pair_window;
+    PairWindow* window = &app->pair.window;
     bool up = page_is(app, WEB_PAGE_PAIR);
     if (up && !window->panel)
     {
-        pair_window_open_panel(window, &app->share.pairing, PairMode::device);
+        pair_window_open_panel(window, &app->pair.pairing, PairMode::device);
     }
     if (!up && app->web.pairing && window->panel)
     {
         PairWindowAction action;
-        pair_window_back_action(window, &app->share.pairing, &action);
+        pair_window_back_action(window, &app->pair.pairing, &action);
         pair_apply(app, &action);
     }
     app->web.pairing = up;
@@ -246,7 +246,7 @@ static void network_view(App* app, NetworkShown* shown, WebNetworkView* view)
         view->net = &shown->net;
         view->off = shown->off;
     }
-    if (app->web.pairing && app->share.pair_window.panel)
+    if (app->web.pairing && app->pair.window.panel)
     {
         const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
         bool unreadable = link != nullptr && !link->trust_readable;
@@ -259,8 +259,8 @@ static void network_view(App* app, NetworkShown* shown, WebNetworkView* view)
         pair_window_state(&shown->pair, &app->strings, link, app->net.running, net_enabled_now(app), app->net.port,
                           net_internet_now(app), unreadable);
         net_window_off_text(&app->strings, net_enabled_now(app), app->net.port, shown->pair_off, sizeof(shown->pair_off));
-        view->window = &app->share.pair_window;
-        view->pairing = &app->share.pairing;
+        view->window = &app->pair.window;
+        view->pairing = &app->pair.pairing;
         view->pair = &shown->pair;
         view->pair_off = shown->pair_off;
     }
@@ -290,8 +290,8 @@ static void apply_devices(App* app, const NetWindowAction* action)
 
 static void apply_pair(App* app, WebNetworkAction* action)
 {
-    PairWindow* window = &app->share.pair_window;
-    Pairing* pairing = &app->share.pairing;
+    PairWindow* window = &app->pair.window;
+    Pairing* pairing = &app->pair.pairing;
     if (!app->web.pairing || !window->panel)
     {
         return;
@@ -377,7 +377,7 @@ void app_web_take_windows(App* app)
     }
     // PAIR, from the menu or because a device asked. (While a request waits
     // the process opens its window each frame: the page is asked once.)
-    PairWindow* pair = &app->share.pair_window;
+    PairWindow* pair = &app->pair.window;
     if (pair->open)
     {
         pair->open = false;
@@ -555,7 +555,7 @@ void app_web_update(App* app)
     {
         view.shader_note = piccolo_text(&app->strings, Str::shader_unavailable);
     }
-    view.audio_devices = &app->audio_devices;
+    view.audio_devices = &app->settings_state.audio_devices;
     view.themes = &app->files.themes;
     view.theme = &app->settings_state.settings_window.theme;
     view.device_id = app->net.fingerprint[0] != '\0' ? app->net.fingerprint : "-";

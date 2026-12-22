@@ -85,7 +85,7 @@ static bool layer_flag(const App* app, UiLayer layer)
         case UiLayer::guest:
             return app->guest.guest_window.open;
         case UiLayer::pair:
-            return app->share.pair_window.open;
+            return app->pair.window.open;
         case UiLayer::devices:
             return app->settings_state.net_window.devices_open;
         case UiLayer::load_game:
@@ -117,7 +117,7 @@ static bool layer_flag(const App* app, UiLayer layer)
         case UiLayer::about:
             return app->debug.about_window.open;
         case UiLayer::continue_window:
-            return app->continue_window.open;
+            return app->continue_card.window.open;
         case UiLayer::pad_editor:
             return app->input_state.onscreen_pad.editor.active;
         case UiLayer::none:
@@ -183,13 +183,13 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::pair:
         {
-            if (!ui_is_open(&app->ui, UiLayer::pair) && app->share.pairing.offer.request)
+            if (!ui_is_open(&app->ui, UiLayer::pair) && app->pair.pairing.offer.request)
             {
-                app->share.pair_window.open = false;
+                app->pair.window.open = false;
                 break;
             }
             PairWindowAction action;   // as its CLOSE: a request shown is refused
-            pair_window_back_action(&app->share.pair_window, &app->share.pairing, &action);
+            pair_window_back_action(&app->pair.window, &app->pair.pairing, &action);
             pair_apply(app, &action);
             break;
         }
@@ -238,7 +238,7 @@ static void layer_close(App* app, UiLayer layer)
             app->debug.about_window.open = false;
             break;
         case UiLayer::continue_window:
-            continue_window_close(&app->continue_window);
+            continue_window_close(&app->continue_card.window);
             break;
         case UiLayer::pad_editor:
             if (app->input_state.onscreen_pad.button_window.open)
@@ -387,14 +387,7 @@ void release_input(App* app)
 {
     input_hold_until_released(&app->input);
     cancel_grabs(app);
-    for (size_t i = 0; i < UI_KEY_COUNT; i++)
-    {
-        if (app->input_state.ui_keys_down[i])
-        {
-            ui_toolkit_nav_key(UI_KEYS[i].key, false);
-            app->input_state.ui_keys_down[i] = false;
-        }
-    }
+    app_input_release_ui_keys(app);
     ui_toolkit_clear_keys();
     app->input_state.ui_back_since_ms = 0;
     app->input_state.ui_back_done = false;
@@ -924,7 +917,7 @@ UiDerived app_derive(const App* app)
     facts.measuring = rewind_measuring(app);
     // A request pauses once its window shows (in the game it's a card first:
     // no pause until START held opens the window).
-    facts.pairing_request = app->share.pairing.offer.request && app->share.pair_window.open;
+    facts.pairing_request = app->pair.pairing.offer.request && app->pair.window.open;
     return ui_derive(&app->ui, &facts);
 }
 
@@ -1014,9 +1007,9 @@ static bool do_back(App* app, UiBack back, bool close_only)
         case UiBack::none:
             // Nothing else open: the desktop's CONTINUE card, if SHOW RECENTS
             // opened it, closes (the empty screen again).
-            if (app->continue_panel.opened && !ui_toolkit_has_popup())
+            if (app->continue_card.panel.opened && !ui_toolkit_has_popup())
             {
-                app->continue_panel.opened = false;
+                app->continue_card.panel.opened = false;
                 return true;
             }
             return false;

@@ -9,6 +9,18 @@
 
 #include "app.h"
 
+// What the frame's UI phases decided that its apply needs too: the clocks
+// the windows were updated with, and what stood before drawing.
+struct AppUiFrame
+{
+    uint64_t    config_now = 0;
+    uint64_t    dvr_now = 0;
+    uint64_t    input_now = 0;
+    uint64_t    map_now = 0;
+    bool        hosts_known = false;     // SETTINGS > NETWORK listed SHARE's hosts (its FORGET goes there)
+    bool        input_was_open = false;  // INPUT was open before drawing (closing it saves)
+};
+
 void app_ui_update(App* app, AppUiFrame* frame, UiView* view);
 void app_ui_view(App* app, AppUiFrame* frame, UiView* view);
 void app_ui_windows(App* app, UiWindows* windows);

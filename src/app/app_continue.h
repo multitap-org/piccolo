@@ -5,7 +5,21 @@
 // buttons and tiles do.
 // (app_continue.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include <cstddef>
+#include <cstdint>
+
+#include "continue_panel.h"
+#include "continue_window.h"
+
+struct App;
+struct UiView;
+
+// The CONTINUE card: what app_continue.cpp keeps between frames (app->continue_card).
+struct AppContinue
+{
+    ContinuePanel  panel;
+    ContinueWindow window;   // the desktop shows the card in it (continue_window.h)
+};
 
 bool continue_card_active(const App* app);
 void continue_card_press(App* app, ContinueViewButton button);

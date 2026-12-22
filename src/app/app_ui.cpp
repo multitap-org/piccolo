@@ -237,7 +237,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // closed: a request opens it. However it opened (the menu, SHARE's PAIR,
     // a request, a pairing), FILE TRANSFER's connection starts here, the one
     // place, so PAIR WITH A HOST never finds it missing.
-    if (app->share.pair_window.open || app->share.pair_window.panel || quick_menu_pairing_up(&app->modes.quick_menu))
+    if (app->pair.window.open || app->pair.window.panel || quick_menu_pairing_up(&app->modes.quick_menu))
     {
         start_share_link(app);
     }
@@ -248,9 +248,9 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         {
             pair_link = &app->share.status;
         }
-        pair_window_update(&app->share.pair_window, &app->share.pairing, &app->share.link, pair_link,
+        pair_window_update(&app->pair.window, &app->pair.pairing, &app->share.link, pair_link,
                            pair_request_in_game(app), SDL_GetTicks());
-        quick_menu_follow_pairing(&app->modes.quick_menu, &app->share.pair_window, &app->share.pairing);
+        quick_menu_follow_pairing(&app->modes.quick_menu, &app->pair.window, &app->pair.pairing);
     }
     app_web_take_windows(app);   // the browser: those the page draws
     frame->input_now = SDL_GetTicks();
@@ -567,8 +567,8 @@ static void quick_remote_view(App* app, UiView* view)
     }
     QuickMenuState* quick = &view->quick;
     quick->pair = &view->pair;   // (filled with PAIR's own, below)
-    quick->pair_window = &app->share.pair_window;
-    quick->pairing = &app->share.pairing;
+    quick->pair_window = &app->pair.window;
+    quick->pairing = &app->pair.pairing;
     quick->session = &app->guest.session;
     const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
     NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
@@ -597,7 +597,7 @@ static void quick_remote_view(App* app, UiView* view)
 static void quick_remote_apply(App* app, const UiView* view, QuickMenuAction* action)
 {
     QuickMenu* menu = &app->modes.quick_menu;
-    PairWindow* window = &app->share.pair_window;
+    PairWindow* window = &app->pair.window;
     guest_apply(app, &action->guest);
     if (view->quick.net != nullptr)
     {
@@ -644,11 +644,11 @@ static void quick_remote_apply(App* app, const UiView* view, QuickMenuAction* ac
 static void quick_pairing_follow(App* app)
 {
     QuickMenu* menu = &app->modes.quick_menu;
-    PairWindow* window = &app->share.pair_window;
+    PairWindow* window = &app->pair.window;
     if (window->panel && !app->web.pairing && !quick_menu_pair_process_up(menu))   // (the browser's page follows its own)
     {
         PairWindowAction action;
-        pair_window_back_action(window, &app->share.pairing, &action);
+        pair_window_back_action(window, &app->pair.pairing, &action);
         pair_apply(app, &action);
     }
 }
@@ -797,8 +797,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
                                   by_keys);
         app->share.pad_alternate = false;
     }
-    view->pair_shown = app->share.pair_window.open;
-    if (view->pair_shown || app->share.pair_window.panel)
+    view->pair_shown = app->pair.window.open;
+    if (view->pair_shown || app->pair.window.panel)
     {
         const NetShareLinkStatus* pair_link = nullptr;   // nullptr: networking couldn't start
         if (net_share_link_started(&app->share.link))
@@ -953,8 +953,8 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->cores = &app->settings_state.cores_window;
     windows->share = &app->share.file_manager_window;
     windows->share_browser = &app->share.browser;
-    windows->pair = &app->share.pair_window;
-    windows->pairing = &app->share.pairing;
+    windows->pair = &app->pair.window;
+    windows->pairing = &app->pair.pairing;
     windows->guest = &app->guest.guest_window;
     windows->guest_session = &app->guest.session;
     windows->input = &app->input_state.input_window;
@@ -962,7 +962,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->map = &app->input_state.map_window;
     windows->text_input = &app->game.text_input_window;
     windows->about = &app->debug.about_window;
-    windows->continue_window = &app->continue_window;
+    windows->continue_window = &app->continue_card.window;
     windows->screen_sheet = &app->views.manager_sheet;
     windows->link_cable = &app->link_ui.memory;
 }
@@ -991,7 +991,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     {
         continue_card_choose(app, static_cast<uint32_t>(actions->continue_tile));
     }
-    continue_panel_page(&app->continue_panel, actions->continue_page);
+    continue_panel_page(&app->continue_card.panel, actions->continue_page);
     if (actions->rotate && game_has_keyboard(app))
     {
         rotate_widget_hide(&app->input_state.rotate_widget);
@@ -1200,12 +1200,12 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         if (app->modes.quick_menu.window)
         {
             // The desktop: TOOLS > PAIR in that mode, over QUICK MENU.
-            pair_window_open(&app->share.pair_window, &app->share.pairing);
-            app->share.pair_window.mode = mode;
+            pair_window_open(&app->pair.window, &app->pair.pairing);
+            app->pair.window.mode = mode;
         }
         else
         {
-            pair_window_open_panel(&app->share.pair_window, &app->share.pairing, mode);
+            pair_window_open_panel(&app->pair.window, &app->pair.pairing, mode);
         }
         break;
     }
@@ -1384,8 +1384,8 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     {
         continue_card_choose(app, static_cast<uint32_t>(recent->tile_chosen));
     }
-    continue_panel_page(&app->continue_panel, recent->page_delta);
-    continue_window_apply(&app->continue_window, recent);
+    continue_panel_page(&app->continue_card.panel, recent->page_delta);
+    continue_window_apply(&app->continue_card.window, recent);
     save_after_options_windows(app);
     onscreen_pad_end_frame(&app->input_state.onscreen_pad);   // (the fingers seen by this frame are done)
 }

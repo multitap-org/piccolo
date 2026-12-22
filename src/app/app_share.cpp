@@ -451,8 +451,8 @@ void share_update(App* app, ShareTransferLine* line)
 // stays connected.
 void share_pair(App* app, bool internet)
 {
-    pair_window_open(&app->share.pair_window, &app->share.pairing);
-    if (app->share.pair_window.mode != PairMode::device || app->share.pairing.try_.step != NetPairStep::list)
+    pair_window_open(&app->pair.window, &app->pair.pairing);
+    if (app->pair.window.mode != PairMode::device || app->pair.pairing.try_.step != NetPairStep::list)
     {
         return;
     }
@@ -461,13 +461,13 @@ void share_pair(App* app, bool internet)
     int32_t row = device_pick_found_row(&app->share.status, &app->share.file_manager_window.pick);
     if (!internet && row >= 0)
     {
-        pairing_pick(&app->share.pairing, &app->share.status.found[static_cast<size_t>(row)]);
+        pairing_pick(&app->pair.pairing, &app->share.status.found[static_cast<size_t>(row)]);
     }
     else
     {
-        pairing_unpick(&app->share.pairing);   // not an earlier pick of PAIR's own
+        pairing_unpick(&app->pair.pairing);   // not an earlier pick of PAIR's own
     }
-    app->share.pair_window.enter_selected = internet;
+    app->pair.window.enter_selected = internet;
     PairWindowAction pair_action = {};
     pair_action.press = PairWindowPress::pair;
     pair_action.mode = PairMode::device;

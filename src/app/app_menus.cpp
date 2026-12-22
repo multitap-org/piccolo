@@ -355,11 +355,11 @@ void handle_menu_action(App* app, MenuAction action)
             // panel on the empty screen (the phone has no SHOW RECENTS).
             if (!game_running(app) && app_desktop_ui(app))
             {
-                continue_window_open(&app->continue_window);
+                continue_window_open(&app->continue_card.window);
             }
             else if (!game_running(app))
             {
-                app->continue_panel.opened = true;
+                app->continue_card.panel.opened = true;
             }
             break;
         case MenuAction::clear_recents:
@@ -447,7 +447,7 @@ void handle_menu_action(App* app, MenuAction action)
             open_file_manager_window(app);
             break;
         case MenuAction::pair:
-            pair_window_open(&app->share.pair_window, &app->share.pairing);   // app_ui_update starts FILE TRANSFER's connection
+            pair_window_open(&app->pair.window, &app->pair.pairing);   // app_ui_update starts FILE TRANSFER's connection
             break;
         case MenuAction::guests:
             open_guest_window(app);

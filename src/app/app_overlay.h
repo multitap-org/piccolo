@@ -10,9 +10,28 @@
 // are the PNGs in piccolo's glyphs folder.
 // (app_overlay.cpp; each function's comment is at its definition.)
 
+#include <string>
+#include <vector>
+
+#include "overlay_window.h"
+#include "settings_file.h"
+
 struct App;
 struct InputFrame;
-struct OverlayWindowAction;
+
+// The touch gamepad's loose buttons: whose set is loaded, its file (app->input_state.overlay).
+struct AppOverlay
+{
+    SettingsFile             file;
+    std::string              path;
+    std::string              core;                 // the set's
+    std::string              game;
+    bool                     game_scope = false;   // the game has its own
+    bool                     playing = false;      // last frame
+    bool                     editing = false;
+    OverlayChoices           choices;
+    std::vector<std::string> keys_down;            // the keys the core was told are held
+};
 
 void app_overlay_init(App* app);
 void app_overlay_update(App* app);

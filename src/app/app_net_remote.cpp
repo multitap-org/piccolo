@@ -618,7 +618,7 @@ void net_remote_message(App* app, const NetAccessEvent* event, const char* devic
         return;
     }
     size_t size = net_remote_answer_settings(&app->net.net_remote, &app->settings, app->paths.root.c_str(),
-                                             &app->audio_devices, event->data, event->size);
+                                             &app->settings_state.audio_devices, event->data, event->size);
     if (size > 0)
     {
         net_access_send(&app->net_service.access, event->peer, NetChannel::control, app->net.net_remote.reply.data(), size);
