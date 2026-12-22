@@ -236,12 +236,12 @@ AppConsoleError app_second_error(const App* app, uint32_t console);
 // run-ahead) counts a console once it has joined, the only time its peer
 // could be left behind; this one is the UI's, and starts with the console.
 bool app_second_linked(const App* app);
-// The one gate for going back in time (a state load, UNDO LOAD, rewind, the
-// DVR) while linked: either test above says linked. refuse also shows
+// The one gate for taking the game back (a state load, UNDO LOAD, REWIND, the
+// DVR; not saving) while linked: either test above says linked. refuse also shows
 // DISABLED WITH CORE LINKING and returns true then: the caller does nothing
 // more (no card of its own).
-bool app_second_time_travel_off(const App* app);
-bool app_second_refuse_time_travel(App* app);
+bool app_second_rewind_off(const App* app);
+bool app_second_refuse_rewind(App* app);
 
 // Console `console`'s last picture (2 up). False before its first one, and for
 // console 1: the game's picture is the screen's own.

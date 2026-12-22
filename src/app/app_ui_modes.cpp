@@ -597,7 +597,7 @@ void app_open_widget(App* app, UiLayer layer)
     // of its ways in (the hotkey, TOOLS, the QUICK MENU, the pad, rewind's
     // SHOW DVR). The game can't go back alone, and PLAY FROM HERE would cut
     // a history the consoles never went back to.
-    if (layer == UiLayer::dvr && app_second_refuse_time_travel(app))
+    if (layer == UiLayer::dvr && app_second_refuse_rewind(app))
     {
         return;
     }

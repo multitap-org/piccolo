@@ -1114,7 +1114,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     case QuickMenuPress::load:
     {
-        if (app_second_refuse_time_travel(app))
+        if (app_second_refuse_rewind(app))
         {
             break;
         }
@@ -1134,7 +1134,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     }
     case QuickMenuPress::undo_load:
     {
-        if (app_second_refuse_time_travel(app))
+        if (app_second_refuse_rewind(app))
         {
             break;
         }

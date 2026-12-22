@@ -5580,7 +5580,7 @@ msgctxt "menu_screen_manager"
 msgid "SCREEN MANAGER..."
 msgstr "ADMINISTRADOR DE PANTALLAS..."
 
-msgctxt "second_no_time_travel"
+msgctxt "second_no_rewind"
 msgid "DISABLED WITH CORE LINKING"
 msgstr "DESACTIVADO AL ENLAZAR NÚCLEOS"
 

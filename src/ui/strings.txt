@@ -52,7 +52,7 @@ menu_about = ABOUT...
 about_title = ABOUT
 about_version = VERSION
 about_line = A SMALL LIBRETRO FRONTEND FOR PLAYING GAMES, PART OF THE MULTITAP PROJECT.
-second_no_time_travel = DISABLED WITH CORE LINKING
+second_no_rewind = DISABLED WITH CORE LINKING
 # The link cable's consoles (PORT MANAGER's console cards, the LINK CABLE widget, the link request card)
 ports_start = START
 ports_stop = STOP

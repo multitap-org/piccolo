@@ -68,9 +68,9 @@ static void undo_load_commit(App* app, bool captured)
 // HERE) doesn't: it has its own lane.
 bool load_state_keeping_undo(App* app)
 {
-    if (app_second_time_travel_off(app))
+    if (app_second_rewind_off(app))
     {
-        return false;   // the callers asked app_second_refuse_time_travel first
+        return false;   // the callers asked app_second_refuse_rewind first
     }
     bool kept = false;
     if (game_running(app))
@@ -95,7 +95,7 @@ bool undo_load_state(App* app)
         return false;
     }
     LibretroHost* host = app->session.host;
-    if (app_second_time_travel_off(app))
+    if (app_second_rewind_off(app))
     {
         return false;   // as load_state_keeping_undo
     }
@@ -367,10 +367,6 @@ bool quick_save(App* app)
     {
         return false;   // report_session would show the session's last message
     }
-    if (app_second_refuse_time_travel(app))
-    {
-        return false;
-    }
     uint32_t selected = app->session.state_slot;
     app->session.state_slot = QUICK_SLOT;
     bool saved = save_state_with_thumbnail(app);
@@ -382,6 +378,10 @@ bool quick_save(App* app)
 bool quick_load(App* app)
 {
     if (!game_running(app))
+    {
+        return false;
+    }
+    if (app_second_refuse_rewind(app))
     {
         return false;
     }
@@ -416,7 +416,7 @@ void load_state_from(App* app)
     {
         return;   // as save_state_from
     }
-    if (app_second_refuse_time_travel(app))
+    if (app_second_refuse_rewind(app))
     {
         return;
     }
@@ -443,7 +443,7 @@ void undo_save_from(App* app)
 
 void undo_load_from(App* app)
 {
-    if (app_second_refuse_time_travel(app))
+    if (app_second_refuse_rewind(app))
     {
         return;
     }

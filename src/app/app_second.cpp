@@ -540,19 +540,19 @@ AppConsoleError app_second_error(const App* app, uint32_t console)
     return one != nullptr ? one->error : AppConsoleError::none;
 }
 
-bool app_second_time_travel_off(const App* app)
+bool app_second_rewind_off(const App* app)
 {
     return game_running(app) &&
            (app_second_linked(app) || (app->session.host != nullptr && libretro_host_linked(app->session.host)));
 }
 
-bool app_second_refuse_time_travel(App* app)
+bool app_second_refuse_rewind(App* app)
 {
-    if (!app_second_time_travel_off(app))
+    if (!app_second_rewind_off(app))
     {
         return false;
     }
-    set_status(app, piccolo_text(&app->strings, Str::second_no_time_travel));
+    set_status(app, piccolo_text(&app->strings, Str::second_no_rewind));
     return true;
 }
 

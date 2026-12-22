@@ -63,12 +63,12 @@ static void handle_rewind(App* app, const InputFrame* frame)
         other = other || (frame->pressed[a] && action != InputAction::hotkey_rewind && action != InputAction::hotkey_fast_forward);
     }
     bool held = frame->held[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app) && !other;
-    if (app_second_time_travel_off(app))
+    if (app_second_rewind_off(app))
     {
         // Linked: no rewind and no DVR (the game can't go back alone).
         if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app))
         {
-            app_second_refuse_time_travel(app);
+            app_second_refuse_rewind(app);
         }
         return;
     }
