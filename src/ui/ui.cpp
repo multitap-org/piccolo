@@ -100,7 +100,7 @@ static int32_t draw_menu_bar(const UiView* view, RetroUiFont* pixel_font, int32_
 // menu bar. Returns what was pressed, chosen or paged.
 static ContinueViewAction draw_continue_panel(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
 {
-    if (!view->continue_card.shown || view->continue_card.phone)
+    if (!view->continue_card.shown)
     {
         return ContinueViewAction{};
     }
@@ -109,47 +109,11 @@ static ContinueViewAction draw_continue_panel(const UiView* view, RetroUiFont* p
                                     view->screen_height);
 }
 
-// The debug window's preview of the phone's HOME card: a phone-wide card in
-// the touch look, over everything, with the screen dimmed behind it. Any
-// button ends the preview (app_continue.cpp).
-static ContinueViewButton draw_continue_phone(const UiView* view, RetroUiFont* pixel_font)
-{
-    if (!view->continue_card.shown || !view->continue_card.phone)
-    {
-        return ContinueViewButton::none;
-    }
-    TouchUi ui = {};
-    ui.font = pixel_font;
-    ui.scale = touch_ui_scale_for(view->screen_width, view->screen_height);
-    ui.palette = *retro_ui_palette();
-    touch_ui_begin_overlay(&ui, "##continue_phone");
-    float screen_width = touch_ui_width(&ui);
-    float screen_height = touch_ui_height(&ui);
-    touch_ui_rect(&ui, 0.0f, 0.0f, screen_width, screen_height, 0x99000000u);
-    float phone = screen_width < 195.0f ? screen_width : 195.0f;   // a phone's width (touch_ui.h)
-    float x = static_cast<float>(static_cast<int32_t>((screen_width - phone) * 0.5f));
-    touch_ui_rect(&ui, x, 0.0f, phone, screen_height, ui.palette.background);
-    float height = 0.0f;
-    ContinueViewButton pressed = continue_view_draw_card(&ui, &view->continue_card.card, x + 8.0f, 16.0f,
-                                                         phone - 16.0f, &height);
-    touch_ui_end_screen();
-    return pressed;
-}
-
-// The QUICK MENU panel being drawn (or MENU > DEBUG's), nullptr: none (or
-// the desktop's window, which leaves the screen's edges alone).
+// The QUICK MENU panel being drawn, nullptr: none (or the desktop's window,
+// which leaves the screen's edges alone).
 static const QuickMenu* quick_menu_drawn(const UiView* view, const UiWindows* windows)
 {
-    const QuickMenu* quick = nullptr;
-    if (view->quick_shown)
-    {
-        quick = windows->quick;
-    }
-    else if (debug_preview_shows_quick(windows->previews))
-    {
-        quick = &windows->previews->quick;
-    }
-    return quick != nullptr && !quick->window ? quick : nullptr;
+    return view->quick_shown && !windows->quick->window ? windows->quick : nullptr;
 }
 
 // The button guide: the QUICK MENU panel's last row, else right of the ports' tabs.
@@ -159,8 +123,7 @@ static void draw_button_guide(const UiView* view, const UiWindows* windows, Retr
     float left = view->ports_tabs.menu_shown && !view->guide.strip ? ports_view_tabs_right(&windows->ports->view) : 0.0f;
     float right = view->screen_width / block;
     const QuickMenu* quick = quick_menu_drawn(view, windows);
-    bool touch = view->quick_shown ? view->quick.touch : view->preview.quick.touch;
-    if (quick != nullptr && touch && !view->guide.strip)
+    if (quick != nullptr && view->quick.touch && !view->guide.strip)
     {
         return;   // a finger drives it: the panel keeps no row for the line
     }
@@ -178,7 +141,6 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
 {
     // The phone UI's screens end above the button guide (the QUICK MENU has its own row for it).
     windows->quick->panel.touch_guide = view->guide.strip;
-    windows->previews->quick.panel.touch_guide = view->guide.strip;
     windows->mobile_home->panel.touch_guide = view->guide.strip;   // the one panel's MAIN MENU and TOOLS, alike
     bool strip = view->guide.strip && quick_menu_drawn(view, windows) == nullptr;
     // (Two lines upright when one doesn't fit, at UI HELP SIZE: the height the guide had last frame.)
@@ -206,7 +168,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     menu_button_draw(&view->menu_button, &view->pad.look, pixel_font);
     // ROTATE for a few seconds after the phone was turned, over the pad.
     HudChip rotate = view->rotate;
-    actions->rotate = rotate_widget_draw(&rotate, pixel_font, scale, "##rotate_widget", view->rotate_now_ms);
+    actions->rotate = rotate_widget_draw(&rotate, pixel_font, scale, view->rotate_now_ms);
     // The ports' tabs, behind every window (they peek while the menu is up).
     ports_widget_draw_tabs(windows->ports, &view->ports_tabs, pixel_font, scale);
     draw_hud(view, pixel_font);
@@ -330,19 +292,11 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
                                    &actions->screen_manager);
     }
     continue_window_draw(windows->continue_window, &view->continue_window, pixel_font, scale, &actions->continue_window);
-    // The debug window's preview of a window (never up with the real one).
-    debug_preview_draw(windows->previews, &view->preview, pixel_font, scale, &actions->preview);
     if (view->debug_shown)
     {
         // At 1x on the desktop and the TV whatever UI SIZE says (Andrés: too
-        // big); the previews it opens keep the normal scale. A phone's page
-        // keeps the phone's.
+        // big). A phone's page keeps the phone's.
         debug_window_draw(&view->debug, pixel_font, view->phone ? scale : 1, &actions->debug);
-    }
-    ContinueViewButton phone = draw_continue_phone(view, pixel_font);
-    if (phone != ContinueViewButton::none)
-    {
-        actions->continue_pressed = phone;
     }
     if (view->fps_shown)
     {

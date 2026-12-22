@@ -185,7 +185,6 @@ struct AppSecond
     AppConsoleSignal signal[APP_LINK_CONSOLES_MAX + 1] = {};
     uint64_t     signal_start_ms[APP_LINK_CONSOLES_MAX + 1] = {};
     VhsEffect    vhs[APP_LINK_CONSOLES_MAX + 1] = {};   // how it looks, following `signal`
-    bool         signal_test[APP_LINK_CONSOLES_MAX + 1] = {};   // MENU > DEBUG's: no away behind it
     // A device joined or left a console that stays on piccolo's screen
     // (app_second_pulse): its animation plays with no away behind it.
     bool         signal_pulse[APP_LINK_CONSOLES_MAX + 1] = {};
@@ -286,9 +285,6 @@ void app_second_set_away(App* app, uint32_t console, bool away);
 // stays on piccolo's screen: the animation plays on its view all the same.
 void app_second_pulse(App* app, uint32_t console, AppConsoleSignal signal);
 bool app_second_away(const App* app, uint32_t console);
-// MENU > DEBUG: console `console` plays CONNECTING or SIGNAL BACK on its view
-// now, without going anywhere.
-void app_second_test_signal(App* app, uint32_t console, AppConsoleSignal signal);
 
 // FOCUS: the console heard (and later the one the touch pad plays). Console 1
 // by default, and again when the focused one stops.

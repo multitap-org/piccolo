@@ -18,7 +18,6 @@
 #include "continue_panel.h"
 #include "core_config_window.h"
 #include "core_session.h"
-#include "debug_preview.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
 #include "hud_action.h"
@@ -39,7 +38,6 @@
 #include "ui_mode.h"
 
 #include "app_continue.h"
-#include "app_debug.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_menus.h"
@@ -444,7 +442,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // focus (buttons, the shelf's tiles or the list's rows), ACCEPT / Enter presses
     // the button (RESUME over a newer save: held) or chooses the tile that has it.
     if (bar_alone && !app->phone_ui && frame->joined_port == INPUT_NO_PORT && !ui_toolkit_wants_text() &&
-        continue_card_active(app) && app->continue_panel.preview != ContinuePreview::phone)
+        continue_card_active(app))
     {
         ContinuePanel* panel = &app->continue_panel;
         if (frame->pressed[static_cast<uint32_t>(InputAction::ui_up)])
@@ -648,11 +646,6 @@ static void follow_ui_driver(App* app, const InputFrame* frame)
     }
     button_guide_follow(guide, &use);
     bool nav = guide->driver == ButtonGuideDriver::gamepad || guide->driver == ButtonGuideDriver::keyboard;
-    // (MENU > DEBUG's pretend controller: as if it drove.)
-    if (app->debug.guide_preview != ButtonGuidePreview::none)
-    {
-        nav = app->debug.guide_preview != ButtonGuidePreview::mouse;
-    }
     // A phone too: a tap shows the row's help in the bar, never a tooltip
     // (Andrés, 2026-12-20: the bar in place of tooltips on mobile).
     ui_toolkit_set_help_bar(nav || app->phone_ui);
@@ -792,8 +785,7 @@ static bool is_input(const SDL_Event* event)
 // line on every platform), not over the DVR (its own hints) nor while a control is being read for a binding.
 static bool adjust_panel_up(const App* app)
 {
-    return ui_top(&app->ui) == UiLayer::image_settings || ui_top(&app->ui) == UiLayer::shader_params ||
-           debug_preview_shows_panel(&app->debug.debug_previews);
+    return ui_top(&app->ui) == UiLayer::image_settings || ui_top(&app->ui) == UiLayer::shader_params;
 }
 
 RemapperDriver app_remapper_driver(const App* app, uint32_t* controller)
@@ -870,7 +862,6 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->retropad = false;
     state->note[0] = '\0';
     state->note_ring = -1.0f;
-    bool preview = app->debug.guide_preview != ButtonGuidePreview::none;
     int32_t pad = physical_gamepad(app);
     bool keyboard_there = !app->phone_ui || app->input_state.keyboard_there;
     // MAP CONTROLLER taking inputs (its grab): the line still shows (Andrés,
@@ -879,7 +870,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     // The remapper's REMAP ALL listening (its grab): the line shows too.
     const Remapper* remapper = &app->input_state.remapper;
     bool remapping = top == UiLayer::remapper && remap_wizard_listening(&remapper->wizard);
-    bool there = preview || button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
+    bool there = button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
     state->shown = menu && there && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    (grab_now(app) == UiGrab::none || mapping || remapping) && !app->input_state.onscreen_pad.editor.active;
     // (The phone UI, and IMAGE SETTINGS or PARAMETERS on any, keep its place while a control is read: nothing moves.)
@@ -918,7 +909,6 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         guide_resume_names(app, keyboard_there, pad, state);
     }
-    debug_guide_preview(app, state);
     if (!state->shown)
     {
         return;
@@ -956,7 +946,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::list_open;
     }
-    else if (quick_menu_drawn_here(app) || debug_preview_shows_quick(&app->debug.debug_previews))
+    else if (quick_menu_drawn_here(app))
     {
         state->place = ButtonGuidePlace::quick_menu;
     }
@@ -1121,7 +1111,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     }
     bool keyboard = state->driver == ButtonGuideDriver::keyboard;
     int32_t controller = keyboard ? keyboard_controller(app) : shown_pad;
-    if (app->debug.guide_preview != ButtonGuidePreview::none || controller < 0 || state->driver == ButtonGuideDriver::mouse ||
+    if (controller < 0 || state->driver == ButtonGuideDriver::mouse ||
         static_cast<size_t>(controller) >= app->input.controllers.size())
     {
         return;
@@ -1527,9 +1517,6 @@ void app_update_input(App* app)
     {
         SDL_Log("Network: pairing request accepted from the game: its window opens");
     }
-    // The debug window's fake request card: the same hold, nothing accepted.
-    debug_preview_hold_request(&app->debug.debug_previews, game_has_keyboard(app),
-                               pair_accept_held(app) || app->input_state.hud_finger == HUD_PRESS_PAIR, SDL_GetTicks());
     update_port_pings(app);
     // Escape on the DVR opened over a menu: back to that menu (Andrés,
     // 2026-12-21: PORT MANAGER's DVR); over the game, to the game as before.

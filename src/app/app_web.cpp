@@ -581,12 +581,11 @@ void app_web_update(App* app)
     quick.ports = quick.host != nullptr ? piccolo_settings_ports(&app->settings, quick.host->input_info.port_count) : 0;
     quick.hud.meter = &app->picture.fps_meter;
     quick.hud.target_fps = quick.host != nullptr ? quick.host->av_info.timing.fps : 0.0;
-    bool hud_preview = app_statistics_preview(app);
-    quick.hud.statistics = hud_preview ? PICCOLO_STATISTICS_TIMING : piccolo_settings_statistics(&app->settings);
+    quick.hud.statistics = piccolo_settings_statistics(&app->settings);
     FpsMeterCard hud_card;
     if (quick.running && quick.hud.statistics != PICCOLO_STATISTICS_OFF)
     {
-        app_statistics_card(app, hud_preview, quick.hud.statistics, &hud_card);
+        app_statistics_card(app, quick.hud.statistics, &hud_card);
         quick.hud.card = &hud_card;
     }
     view.quick = &quick;

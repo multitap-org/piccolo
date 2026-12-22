@@ -33,8 +33,7 @@
 // ACCEPT, a click or a tap goes. With one view (no layouts to pick) it's the
 // only card.
 //
-// The app fills its state (app_views_view; the DEBUG preview its own, with
-// fake screens); screen_manager_window_draw draws it and records the answer;
+// The app fills its state (app_views_view); screen_manager_window_draw draws it and records the answer;
 // the app acts on it (app_views_apply).
 
 #include <cstdint>
@@ -56,7 +55,6 @@ struct ScreenManagerWindowState
     float               screen_aspect = 16.0f / 9.0f;   // the window's, for the minis
     bool                ds = true;          // two views: T and B on the minis (else 1, 2, ...)
     char                switch_keys[64] = {};   // PAGE LEFT / RIGHT as the controller in use names them: "LB / RB", "PG UP / PG DN"
-    bool                preview = false;        // DEBUG's: a window of its own (the real one may be up too)
     bool                layouts = true;         // the layouts' cards (two views or more)
     bool                headless = false;       // the HEADLESS card (EXPERIMENTAL FEATURES)
     uint64_t            now_ms = 0;             // (the sheet slides up)

@@ -63,8 +63,7 @@
 // retroui window instead (quick_menu_window.cpp): the same tabs, items,
 // names and options, its tabs across the top, and every row's values in a
 // combo in its place. What an item does is shared (quick_menu_parts.h, the
-// action, quick_menu_apply); only the drawing differs. MENU > DEBUG >
-// QUICK MENU STYLE brings the panel back on the desktop.
+// action, quick_menu_apply); only the drawing differs.
 //
 // Split like every window: quick_menu_update reads the slots and
 // quick_menu_state fills what the panel shows (no GUI), quick_menu_draw
@@ -219,7 +218,6 @@ struct QuickMenu
     uint32_t      slot = QUICK_MENU_SLOT_FIRST;   // the selected slot
     StateSlotInfo slots[QUICK_MENU_SLOTS] = {};
     bool          undo[QUICK_MENU_SLOTS] = {};   // the slot has an undo (UNDO SAVE), read with `slots`
-    bool          focus_tabs = false;    // MENU > DEBUG: opens with the focus on the open tab
     // The desktop window: a section picked in its list keeps the focus there (PAGE LEFT / RIGHT
     // take it into the section), and REMOTE PLAY's tab up (INVITE, else PAIRING).
     bool          section_picked = false;
@@ -322,9 +320,8 @@ struct QuickMenuAction
 };
 
 // How it is drawn: the window on the desktop (`phone_ui` and `console` both
-// false) unless MENU > DEBUG asks for the panel (`debug_panel`); the panel
-// everywhere else.
-bool quick_menu_window_style(bool phone_ui, bool console, bool debug_panel);
+// false); the panel everywhere else.
+bool quick_menu_window_style(bool phone_ui, bool console);
 
 // Opens on `slot` (the session's current slot), on its main list.
 void quick_menu_open(QuickMenu* menu, uint32_t slot);
@@ -368,8 +365,6 @@ void quick_menu_type_delete(PairWindow* window);
 // picture. What `press` asks is app_ui.cpp's.
 void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSession* session);
 
-// Only the page change (◀, a page opened): MENU > DEBUG's preview, with no session.
-void quick_menu_apply_page(QuickMenu* menu, const QuickMenuAction* action);
 // Its strip's tabs as another level of a phone's panel shows them (SETTINGS
 // over the QUICK MENU, panel_levels.h): each tab's glyph, whether it's usable
 // and its page (QuickMenuPage), in the strip's order.

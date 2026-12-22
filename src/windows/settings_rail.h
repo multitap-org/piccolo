@@ -11,7 +11,7 @@
 // L / R walk them. Each page is drawn inside the one panel, in its list's
 // place (RetroUiHost, mobile_home.h): the panel's header, strip and help bar
 // are around it. The rail below is left for a page drawn without the panel
-// (MENU > DEBUG's preview).
+// (one open under the panel's top level).
 //
 // A console or a TV shows its pages the same way (Andrés, 2026-12-21:
 // "settings siga a mobile"): MAIN MENU > SETTINGS lists them as on the

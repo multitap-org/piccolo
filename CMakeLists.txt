@@ -213,7 +213,6 @@ set(PICCOLO_SOURCES
     src/windows/core_options_ui.cpp
     src/windows/core_options_ui_state.cpp
     src/windows/cores_window.cpp
-    src/windows/debug_preview.cpp
     src/windows/debug_window.cpp
     src/windows/file_manager_layout.cpp
     src/windows/file_manager_window.cpp

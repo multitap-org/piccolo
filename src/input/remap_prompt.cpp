@@ -137,7 +137,7 @@ static void scan_ports(RemapPrompt* prompt, const InputSystem* input, uint64_t n
     // Drop the old cards nobody kept (from the back: the indexes before stay valid).
     for (size_t i = old_count; i > 0; i--)
     {
-        if (!keep[i - 1] && !prompt->cards[i - 1].debug)
+        if (!keep[i - 1])
         {
             prompt->cards.erase(prompt->cards.begin() + static_cast<long>(i - 1));
         }
@@ -165,17 +165,7 @@ RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, b
     prompt->last_ms = now_ms;
     if (!game_running || headless || input->core_name.empty())
     {
-        // No game: no card asks. Only the debug window's previews stay (not
-        // while headless), counting down at once: there is no GAME to wait for.
-        for (size_t i = prompt->cards.size(); i > 0; i--)
-        {
-            RemapCard* card = &prompt->cards[i - 1];
-            card->counted_ms += card->debug ? step : 0;
-            if (!card->debug || headless || card->counted_ms >= REMAP_PROMPT_ASK_MS)
-            {
-                prompt->cards.erase(prompt->cards.begin() + static_cast<long>(i - 1));
-            }
-        }
+        prompt->cards.clear();   // no game: no card asks
         prompt->scan = true;
         return result;
     }
@@ -197,21 +187,13 @@ RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, b
             result.open_remap = true;
             result.port = card->port;
             result.controller = card->controller;
-            if (!card->debug)
-            {
-                prompt->answered.push_back(answer_key(card->controller, card->port));
-            }
+            prompt->answered.push_back(answer_key(card->controller, card->port));
             prompt->cards.erase(prompt->cards.begin() + static_cast<long>(i - 1));
             continue;
         }
         if (in_game && !held)
         {
             card->counted_ms += step;
-        }
-        if (card->counted_ms >= REMAP_PROMPT_ASK_MS && card->debug)
-        {
-            prompt->cards.erase(prompt->cards.begin() + static_cast<long>(i - 1));
-            continue;
         }
         if (card->counted_ms >= REMAP_PROMPT_ASK_MS)
         {
@@ -222,27 +204,4 @@ RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, b
         }
     }
     return result;
-}
-
-bool remap_prompt_debug_card(RemapPrompt* prompt, const InputSystem* input, const char* label, uint64_t now_ms)
-{
-    if (input->ports[0].empty() || prompt->cards.size() >= MAX_CARDS)
-    {
-        return false;
-    }
-    RemapCard card = {};
-    card.controller = input->ports[0][0];
-    card.port = 0;
-    card.since_ms = now_ms;
-    card.debug = true;
-    if (label != nullptr)
-    {
-        std::snprintf(card.label, sizeof(card.label), "%s", label);
-    }
-    else
-    {
-        std::snprintf(card.label, sizeof(card.label), "%s", input_controller_label(input, card.controller).c_str());
-    }
-    prompt->cards.push_back(card);
-    return true;
 }

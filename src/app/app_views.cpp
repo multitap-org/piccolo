@@ -580,9 +580,8 @@ void app_views_quick_switch(App* app, int32_t direction)
 void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms)
 {
     AppViews* views = &app->views;
-    if ((!views->shown && !views->card_preview) || now_ms >= views->card_until_ms)
+    if (!views->shown || now_ms >= views->card_until_ms)
     {
-        views->card_preview = views->card_preview && now_ms < views->card_until_ms;
         return;
     }
     HudCard card = {};
@@ -597,11 +596,11 @@ void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms)
     {
         // Which view is the primary: a link console's short name (GB 2), a DS's TOP or BOTTOM, else its number.
         char which[32] = {};
-        if (views->external_count >= 2 && views->shown)
+        if (views->external_count >= 2)
         {
             app_link_ui_console_name(app, views->last_primary + 1, false, which, sizeof(which));
         }
-        else if (views->count == 2 || views->card_preview)
+        else if (views->count == 2)
         {
             std::snprintf(which, sizeof(which), "%s",
                           piccolo_text(&app->strings, views->last_primary == 0 ? Str::view_top : Str::view_bottom));
@@ -628,14 +627,6 @@ void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms)
     card.alpha = left < 500 ? static_cast<float>(left) / 500.0f : 1.0f;
     card.since_ms = views->card_since_ms;
     hud_view_add_card(stack, &card);
-}
-
-void app_views_preview_card(App* app)
-{
-    uint64_t now_ms = SDL_GetTicks();
-    app->views.card_preview = true;
-    app->views.card_since_ms = now_ms;
-    app->views.card_until_ms = now_ms + CARD_MS;
 }
 
 void app_views_screen_manager(App* app)

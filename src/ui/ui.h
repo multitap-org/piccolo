@@ -22,7 +22,6 @@
 #include "continue_panel.h"
 #include "core_options_ui.h"
 #include "cores_window.h"
-#include "debug_preview.h"
 #include "debug_window.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
@@ -105,7 +104,7 @@ struct UiView
     HudArea          hud_area = {};     // retro pixels
     uint64_t         hud_now_ms = 0;
     int32_t          hud_scale = 1;     // HUD SIZE's: the cards' window pixels per retro pixel (the frame rate's too)
-    ContinuePanelView continue_card;  // the CONTINUE card on the empty screen (or the debug window's fake one)
+    ContinuePanelView continue_card;  // the CONTINUE card on the empty screen
     uint32_t         backdrop = 0;   // ARGB behind the windows: BACKGROUND, at 100 - BACKGROUND TRANSPARENCY (alpha 0: none)
 
     // The menu bar (messages are HUD cards: message_widget.h).
@@ -166,7 +165,6 @@ struct UiView
     TextInputWindowState    text_input = {};
     bool                    debug_shown = false;
     DebugWindowState        debug = {};
-    DebugPreviewView        preview = {};   // the debug window's preview of a window, if any
     AboutWindowState        about = {};
     bool                    link_cable_shown = false;     // LINK CABLE (the link cable's consoles)
     bool                    link_cable_opening = false;   // its first frame
@@ -217,7 +215,6 @@ struct UiWindows
     ContinueWindow*    continue_window = nullptr;
     BottomSheet*       screen_sheet = nullptr;   // SCREEN MANAGER's sheet
     LinkCableWindowMemory* link_cable = nullptr;   // LINK CABLE's sheet and focus
-    DebugPreviews*     previews = nullptr;   // the debug window's fake windows
 };
 
 // What the user did this frame, every window's action. Zeroed before
@@ -254,7 +251,6 @@ struct UiActions
     ShaderCheckChoice        shader_check = ShaderCheckChoice::none;
     TextInputWindowAction    text_input = {};
     DebugWindowAction        debug = {};
-    DebugPreviewActions      preview = {};
     AboutWindowAction        about = {};
     LinkCableWindowAction    link_cable = {};
     bool                     link_cable_drawn = false;   // LINK CABLE was drawn this frame (its action is an answer)

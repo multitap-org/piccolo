@@ -470,9 +470,7 @@ static void app_name_this_device()
 // phone-shaped window with HOME, ☰ and the windows as pages (Android
 // always has them); --landscape turns it on its side (ROTATE does too).
 // --menu NAME runs a menu item at start, by its log name (menus.cpp:
-// SOUND, LOAD_GAME); --phone-menu opens ☰; --continue-preview CASE shows
-// DEBUG's fake CONTINUE card (resume, no_states, newer_save, vertical).
-// For trying screens out.
+// SOUND, LOAD_GAME); --phone-menu opens ☰. For trying screens out.
 struct AppOptions
 {
     const char* link = nullptr;               // a piccolo:// link among the arguments (app_links_from_args)
@@ -480,9 +478,7 @@ struct AppOptions
     bool        landscape = false;            // --landscape
     bool        phone_menu = false;           // --phone-menu
     const char* start_menu = nullptr;         // --menu NAME
-    const char* continue_preview = nullptr;   // --continue-preview CASE
     bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
-    const char* debug_preview = nullptr;      // --debug-preview NAME: a MENU > DEBUG preview at start (screenshots)
     const char* game_core = nullptr;          // --game CORE CONTENT: that game started first (screenshots)
     bool        testing = false;              // --testing: the testing aids (F12 cycles the themes)
     const char* game_content = nullptr;
@@ -500,8 +496,6 @@ enum class AppOption : uint32_t
     phone_menu,
     resolution,
     menu,
-    continue_preview,
-    debug_preview,
     testing,
 };
 
@@ -513,8 +507,6 @@ static const AppArgOption APP_OPTIONS[] = {
     {"--phone-menu", nullptr, 0, "with --mobile: open the menu at start"},
     {"--resolution", "WxH", 1, "with --mobile: the phone's screen in pixels (as 1080x2400), shrunk to fit this one"},
     {"--menu", "NAME", 1, "run a menu item at start, by its log name (SOUND, LOAD_GAME...)"},
-    {"--continue-preview", "CASE", 1, "show DEBUG's CONTINUE card (resume, no_states, newer_save, vertical)"},
-    {"--debug-preview", "NAME", 1, "open a MENU > DEBUG preview at start"},
     {"--testing", nullptr, 0, "the testing aids (F12 cycles the themes)"},
 };
 
@@ -545,10 +537,8 @@ static int parse_options(int argc, char** argv, AppOptions* options)
             case AppOption::landscape:        options->landscape = true; break;
             case AppOption::phone_menu:       options->phone_menu = true; break;
             case AppOption::menu:             options->start_menu = found.values[0]; break;
-            case AppOption::continue_preview: options->continue_preview = found.values[0]; break;
             case AppOption::console:          options->console = true; break;
             case AppOption::testing:          options->testing = true; break;   // the switch for every testing aid
-            case AppOption::debug_preview:    options->debug_preview = found.values[0]; break;
             case AppOption::game:
                 options->game_core = found.values[0];
                 options->game_content = found.values[1];
@@ -567,52 +557,6 @@ static int parse_options(int argc, char** argv, AppOptions* options)
         }
     }
     return -1;
-}
-
-// --debug-preview remapper_combos / _macros: a combo (Y + B) and a macro of
-// the running core, each bound to a key in the remap on the remapper's port
-// (screenshots of their rows). Only the preview's run: kept nowhere.
-static void debug_remapper_samples(App* app, const Remapper* remapper)
-{
-    InputSystem* input = &app->input;
-    input->core_name = app->game.core_name;   // (as the first frame sets it: the samples are this core's)
-    for (size_t k = 0; k < input->combos.size(); k++)
-    {
-        if (input->combos[k].id == "c_preview")
-        {
-            return;   // (kept in input.cfg by an earlier preview)
-        }
-    }
-    InputCombo combo;
-    combo.core = input->core_name;
-    combo.id = "c_preview";
-    combo.name = "GRAB";
-    combo.buttons = static_cast<uint16_t>((1u << RETRO_DEVICE_ID_JOYPAD_Y) | (1u << RETRO_DEVICE_ID_JOYPAD_B));
-    input->combos.push_back(combo);
-    InputMacro macro;
-    macro.core = input->core_name;
-    macro.id = "m_preview";
-    macro.name = "SPIN";
-    InputMacroStep step;
-    step.buttons = static_cast<uint16_t>(1u << RETRO_DEVICE_ID_JOYPAD_DOWN);
-    step.frames = 6;
-    macro.steps.push_back(step);
-    step.buttons = static_cast<uint16_t>(1u << RETRO_DEVICE_ID_JOYPAD_A);
-    macro.steps.push_back(step);
-    input->macros.push_back(macro);
-    InputCoreProfile* profile = remap_edit_profile(input, remapper->controller, remapper->port);
-    if (profile == nullptr)
-    {
-        return;
-    }
-    InputComboBinding bound;
-    bound.combo = combo.id;
-    bound.sources[0].type = InputSourceType::key;
-    bound.sources[0].code = input_key_character('q');
-    profile->combos.push_back(bound);
-    bound.combo = macro.id;
-    bound.sources[0].code = input_key_character('w');
-    profile->combos.push_back(bound);
 }
 
 // --resolution: the phone's screen in its own pixels, laid out at that size
@@ -668,8 +612,6 @@ static bool app_startup(App* app, const AppOptions* options)
     // The options (parse_options) that change how piccolo starts.
     bool landscape = options->landscape;
     const char* start_menu = options->start_menu;
-    const char* continue_preview = options->continue_preview;
-    const char* debug_preview = options->debug_preview;
     if (options->mobile)
     {
         app->phone_ui = true;
@@ -959,26 +901,6 @@ static bool app_startup(App* app, const AppOptions* options)
             SDL_Log("--menu %s: no such menu item", start_menu);
         }
     }
-    if (continue_preview != nullptr)
-    {
-        const char* names[] = {"resume", "no_states", "newer_save", "vertical"};
-        const ContinuePreview previews[] = {ContinuePreview::resume, ContinuePreview::no_states,
-                                            ContinuePreview::newer_save, ContinuePreview::vertical};
-        bool found = false;
-        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
-        {
-            if (SDL_strcasecmp(names[i], continue_preview) == 0)
-            {
-                continue_panel_preview(&app->continue_panel, previews[i]);
-                found = true;
-            }
-        }
-        if (!found)
-        {
-            SDL_Log("--continue-preview %s: no such card", continue_preview);
-        }
-    }
-
     if (options->game_core != nullptr)
     {
         FilePickerChoice choice;
@@ -989,161 +911,6 @@ static bool app_startup(App* app, const AppOptions* options)
             SDL_Log("--game %s %s: didn't start", options->game_core, options->game_content);
         }
     }
-    if (debug_preview != nullptr)
-    {
-        // The QUICK MENU's previews by name (more can be added the same way).
-        const char* names[] = {"quick_menu", "quick_menu_states", "quick_menu_unreadable", "quick_menu_remote",
-                               "quick_menu_invite", "quick_menu_touch", "quick_menu_tabs", "quick_menu_picture", "pair_code", "settings_error", "safe_start",
-                               "shader_check", "map_waiting", "map_role", "map_taken", "map_question", "load_game",
-                               "load_game_long", "load_game_cores", "load_game_archive", "load_game_standalone", "load_game_locked", "start_core", "choose_folder", "choose_folder_places", "dvr_replace",
-                               "image_settings", "image_settings_off", "shader_params", "loading"};
-        const DebugPreview previews[] = {DebugPreview::quick_menu, DebugPreview::quick_menu_states,
-                                         DebugPreview::quick_menu_unreadable, DebugPreview::quick_menu_remote,
-                                         DebugPreview::quick_menu_invite, DebugPreview::quick_menu_touch, DebugPreview::quick_menu_tabs, DebugPreview::quick_menu_picture,
-                                         DebugPreview::pair_code_shown, DebugPreview::settings_error, DebugPreview::safe_start,
-                                         DebugPreview::shader_check, DebugPreview::map_waiting, DebugPreview::map_role, DebugPreview::map_taken,
-                                         DebugPreview::map_question, DebugPreview::load_game,
-                                         DebugPreview::load_game_long, DebugPreview::load_game_cores, DebugPreview::load_game_archive,
-                                         DebugPreview::load_game_standalone, DebugPreview::load_game_locked, DebugPreview::start_core,
-                                         DebugPreview::choose_folder,
-                                         DebugPreview::choose_folder_places, DebugPreview::dvr_replace,
-                                         DebugPreview::image_settings, DebugPreview::image_settings_off, DebugPreview::shader_params,
-                                         DebugPreview::loading};
-        bool found = false;
-        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
-        {
-            if (SDL_strcasecmp(names[i], debug_preview) == 0)
-            {
-                debug_preview_show(&app->debug.debug_previews, previews[i]);
-                found = true;
-            }
-        }
-        // "guide_xbox"...: SETTINGS with the button guide as that controller's.
-        const char* guides[] = {"guide_xbox", "guide_playstation", "guide_nintendo", "guide_nes", "guide_keyboard", "guide_mouse", "guide_play", "guide_resume"};
-        for (uint32_t i = 0; i < sizeof(guides) / sizeof(guides[0]); i++)
-        {
-            if (SDL_strcasecmp(guides[i], debug_preview) == 0)
-            {
-                app->debug.guide_preview = static_cast<ButtonGuidePreview>(i + 1);
-                settings_window_open(&app->settings_state.settings_window, SettingsPage::general);
-                found = true;
-            }
-        }
-        // The link cable's LINK CABLE (with a pad's help line) and its HOLD START card.
-        if (SDL_strcasecmp("link_cable", debug_preview) == 0)
-        {
-            app->debug.guide_preview = ButtonGuidePreview::xbox;
-            debug_preview_show(&app->debug.debug_previews, DebugPreview::link_cable);
-            found = true;
-        }
-        if (SDL_strcasecmp("link_card", debug_preview) == 0)
-        {
-            app_link_ui_debug_card(app);
-            found = true;
-        }
-        if (SDL_strcasecmp("map_help", debug_preview) == 0)   // MAP CONTROLLER's buttons driven by another controller: the help bar
-        {
-            app->debug.guide_preview = ButtonGuidePreview::xbox;
-            debug_preview_show(&app->debug.debug_previews, DebugPreview::map_taken);
-            found = true;
-        }
-        if (SDL_strcasecmp("image_open", debug_preview) == 0)   // the real IMAGE SETTINGS, over the game given
-        {
-            app->debug.guide_preview = ButtonGuidePreview::xbox;
-            app->settings_state.settings_window.image_open = true;
-            found = true;
-        }
-        if (SDL_strcasecmp("guide_quick", debug_preview) == 0)   // the QUICK MENU with the line in its last row
-        {
-            app->debug.guide_preview = ButtonGuidePreview::xbox;
-            debug_preview_show(&app->debug.debug_previews, DebugPreview::quick_menu);
-            found = true;
-        }
-        // PORT MANAGER, with a pad's line or (ports_touch) as after a tap.
-        if (SDL_strcasecmp("ports", debug_preview) == 0 || SDL_strcasecmp("ports_touch", debug_preview) == 0)
-        {
-            found = true;
-            if (app->input.controllers.size() > 0 && input_controller_port(&app->input, 0) == INPUT_NO_PORT)
-            {
-                input_join(&app->input, 0);
-            }
-            app->debug.guide_preview = SDL_strcasecmp("ports", debug_preview) == 0 ? ButtonGuidePreview::xbox : ButtonGuidePreview::none;
-            if (SDL_strcasecmp("ports_touch", debug_preview) == 0)
-            {
-                app->input_state.button_guide.driver = ButtonGuideDriver::mouse;
-            }
-            app_open_widget(app, UiLayer::ports);
-        }
-        // The remapper's pages (a game given with --game for EDIT MAPPING and the creators).
-        const char* remapper_names[] = {"remapper", "remapper_intro", "remapper_edit", "remapper_turbo", "remapper_combos",
-                                        "remapper_combo", "remapper_macro", "remapper_macros",
-                                        "remapper_combo_list", "remapper_macro_list"};
-        for (uint32_t i = 0; i < sizeof(remapper_names) / sizeof(remapper_names[0]); i++)
-        {
-            if (SDL_strcasecmp(remapper_names[i], debug_preview) != 0)
-            {
-                continue;
-            }
-            found = true;
-            app->debug.guide_preview = ButtonGuidePreview::xbox;
-            if (!debug_open_remapper(app) && !app->input.controllers.empty())
-            {
-                input_join(&app->input, 0);   // (nothing pressed yet: the first controller joins, as START would)
-            }
-            if (!remapper_open_now(&app->input_state.remapper) && !debug_open_remapper(app))
-            {
-                SDL_Log("--debug-preview %s: no controller on a port", debug_preview);
-                break;
-            }
-            Remapper* remapper = &app->input_state.remapper;
-            const RemapperItem items[] = {RemapperItem::count, RemapperItem::remap_all, RemapperItem::edit_mapping,
-                                          RemapperItem::edit_mapping, RemapperItem::edit_mapping, RemapperItem::combo_creator,
-                                          RemapperItem::macro_creator, RemapperItem::edit_mapping, RemapperItem::combo_creator,
-                                          RemapperItem::macro_creator};
-            if (i == 4 || i == 7 || i == 8 || i == 9)
-            {
-                debug_remapper_samples(app, remapper);   // a combo and a macro, each bound to a key
-            }
-            remapper->page = RemapperPage::menu;
-            if (items[i] != RemapperItem::count)
-            {
-                remapper_choose(remapper, &app->input, items[i], SDL_GetTicks());
-            }
-            remapper->edit_tab = i == 3 ? 1 : (i == 4 ? 2 : (i == 7 ? 3 : 0));
-            CoreConfigWindow* remap_config = &app->input_state.remapper_config;
-            if (i == 8 || i == 9)
-            {
-                remapper->creator_list = true;   // the saved ones' list (r2a064)
-            }
-            else if (remapper->page == RemapperPage::combo)
-            {
-                open_combo_editor(remap_config, nullptr);
-                remap_config->combo_edit_buttons = (1u << RETRO_DEVICE_ID_JOYPAD_Y) | (1u << RETRO_DEVICE_ID_JOYPAD_B);   // something lit
-            }
-            else if (remapper->page == RemapperPage::macro)
-            {
-                open_macro_editor(remap_config, nullptr);
-                // A move: down, down-right, right + Y, then a pause.
-                const uint16_t buttons[4] = {1u << RETRO_DEVICE_ID_JOYPAD_DOWN,
-                                             (1u << RETRO_DEVICE_ID_JOYPAD_DOWN) | (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT),
-                                             (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT) | (1u << RETRO_DEVICE_ID_JOYPAD_Y), 0};
-                const uint16_t frames[4] = {6, 6, 4, 10};
-                remap_config->macro_edit_steps.clear();
-                for (uint32_t k = 0; k < 4; k++)
-                {
-                    InputMacroStep step;
-                    step.buttons = static_cast<uint16_t>(buttons[k]);
-                    step.frames = frames[k];
-                    remap_config->macro_edit_steps.push_back(step);
-                }
-            }
-        }
-        if (!found)
-        {
-            SDL_Log("--debug-preview %s: no such preview", debug_preview);
-        }
-    }
-
     app->started = true;
     return true;
 }

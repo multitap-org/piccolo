@@ -122,11 +122,5 @@ struct RemapperWidgetParts
     const MacroRecorder* recorder = nullptr;
 };
 
-// MENU > DEBUG's sample of EDIT MAPPING on a phone upright, on fake rows (no
-// core, no controller): the four sections one under the other (*tab the
-// one lit; a tap or L / R changes it), cards on two lines with their two
-// taps, the help in its own space. True: BACK was tapped.
-bool remapper_widget_draw_sample(const Localization* strings, uint32_t* tab, RetroUiFont* pixel_font, int32_t scale);
-
 void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, const RemapperWidgetState* state,
                           RetroUiFont* pixel_font, int32_t scale, RemapperWidgetAction* action);

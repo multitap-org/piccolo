@@ -16,7 +16,6 @@
 #include "app_loop.h"
 #include "adjust_panel.h"
 #include "core_session.h"
-#include "debug_preview.h"
 #include "dvr_widget.h"
 #include "frame_timing.h"
 #include "guest_window.h"
@@ -93,23 +92,16 @@ void update_window(App* app)
     }
 }
 
-// IMAGE SETTINGS or PARAMETERS (adjust_panel.h): the one drawn, its own or the
-// preview's (nullptr: none).
+// IMAGE SETTINGS or PARAMETERS (adjust_panel.h): the one drawn (nullptr: none).
 const AdjustPanel* adjust_panel_shown(const App* app)
 {
-    const DebugPreviews* previews = &app->debug.debug_previews;
-    if (debug_preview_shows_panel(previews))
-    {
-        return debug_preview_shows_image(previews) ? &previews->image : &previews->params.panel;
-    }
     const SettingsWindow* settings = &app->settings_state.settings_window;
     return settings->image_open ? &settings->image : app->modes.params.open ? &app->modes.params.panel : nullptr;
 }
 
 bool adjust_panel_is_image(const App* app)
 {
-    const AdjustPanel* panel = adjust_panel_shown(app);
-    return panel == &app->settings_state.settings_window.image || panel == &app->debug.debug_previews.image;
+    return adjust_panel_shown(app) == &app->settings_state.settings_window.image;
 }
 
 // The game's room beside it, window pixels. False: no game, or no panel.
@@ -386,10 +378,6 @@ static uint32_t statistics_of(FpsMeterLevel level)
 // The level's button: the next level, never OFF (it would take the button away).
 static void statistics_next_level(App* app)
 {
-    if (app_statistics_preview(app))
-    {
-        return;   // MENU > DEBUG's: always TIMING
-    }
     set_statistics(app, statistics_of(fps_meter_next_level(app_statistics_level(piccolo_settings_statistics(&app->settings)))));
 }
 
@@ -710,7 +698,7 @@ void hud_fill(App* app, UiView* view)
     StateFacts facts = {};
     facts.paused = game_running(app) && app->session.paused;
     // (REWIND and FAST FORWARD: the VHS look's words say it, when they show.)
-    bool words = app->vhs.effect.mode != VhsMode::none && app->vhs.test == VhsMode::none;
+    bool words = app->vhs.effect.mode != VhsMode::none;
     facts.rewinding = app->game.dvr.rewinding && !words;   // (not the DVR: its strip says it)
     uint64_t measure_left = 0;
     if (app->game.measure_until_ms > now_ms)
@@ -729,7 +717,7 @@ void hud_fill(App* app, UiView* view)
                                   InputAction::hotkey_remap, test_key, sizeof(test_key));
         facts.test_key = test_key[0] != '\0' ? test_key : "START";
     }
-    state_widget_add_hud(&app->picture.state_icons, &facts, &app->picture.hud, now_ms);
+    state_widget_add_hud(&facts, &app->picture.hud, now_ms);
     dvr_widget_add_hud(&app->game.dvr, &app->picture.hud, now_ms);
     state_widget_add_measure_card(&app->strings, measure_left, REWIND_MEASURE_MS, &app->picture.hud);
     remap_widget_add_hud(&app->input_state.remap_prompt, &app->input, &app->input_state.input_sdl, &app->files.layouts, &app->strings,
@@ -738,7 +726,6 @@ void hud_fill(App* app, UiView* view)
     guest_window_add_hud(&app->guest.session, &app->strings, &app->picture.hud, now_ms);
     pair_window_add_hud(&app->share.pair_window, &app->share.pairing, &app->strings, pair_request_in_game(app), app_hud_touch(app),
                         &app->picture.hud, now_ms);
-    debug_preview_add_hud(&app->debug.debug_previews, &app->strings, &app->picture.hud, now_ms);
     // VOLUME and ZOOM show when they change, whoever changed them; a game
     // starting or ending brings its own settings in, which isn't a change.
     LevelValues levels = {};

@@ -98,8 +98,6 @@ void app_link_ui_request(App* app);
 void app_link_ui_add_hud(App* app, HudStack* stack, uint64_t now_ms);
 // A game started or stopped: the card asks again.
 void app_link_ui_game_changed(App* app);
-// MENU > DEBUG: the card now (holding START opens LINK CABLE's preview).
-void app_link_ui_debug_card(App* app);
 
 // LINK CABLE in the frame's UI, and its answer.
 void app_link_ui_view(App* app, UiView* view);

@@ -9,7 +9,6 @@
 #include "app.h"
 #include "app_game.h"
 #include "app_ui_modes.h"
-#include "debug_preview.h"
 #include "app_input.h"
 #include "host_fs.h"
 #include "hud_action.h"
@@ -393,7 +392,7 @@ void app_link_ui_follow(App* app)
     }
 }
 
-// The state LINK CABLE draws: the app's or DEBUG's.
+// The state LINK CABLE draws.
 static void fill_state(App* app, LinkCableWindowState* state)
 {
     AppLinkUi* ui = &app->link_ui;
@@ -586,18 +585,12 @@ void app_link_ui_request(App* app)
     input.blocked = !app->input_state.remap_prompt.cards.empty();
     input.start_held = p1_start(app) >= 0 || app->input_state.hud_finger == HUD_PRESS_LINK;   // or a finger on the card
     input.now_ms = SDL_GetTicks();
-    bool debug = ui->request.debug;
     LinkRequestResult result = link_request_update(&ui->request, &input);
     if (!result.accepted)
     {
         return;
     }
     input_hold_until_released(&app->input);   // the START that accepted doesn't reach the game
-    if (debug)
-    {
-        debug_preview_show(&app->debug.debug_previews, DebugPreview::link_cable);
-        return;
-    }
     SDL_Log("Link: P1 held START on the card");
     open_link_cable(app, 2, true, -1, -1);
 }
@@ -611,14 +604,7 @@ void app_link_ui_add_hud(App* app, HudStack* stack, uint64_t now_ms)
     }
     HudCard card = {};
     char name[sizeof(HudCard::chip)] = {};
-    if (request->debug && !game_running(app))
-    {
-        std::snprintf(name, sizeof(name), "%s", "GBA 1");
-    }
-    else
-    {
-        app_link_ui_console_name(app, 1, false, name, sizeof(name));
-    }
+    app_link_ui_console_name(app, 1, false, name, sizeof(name));
     std::snprintf(card.chip, sizeof(card.chip), "%s", name);
     std::snprintf(card.title, sizeof(card.title), "%s", piccolo_text(&app->strings, Str::link_card_title));
     std::snprintf(card.corner, sizeof(card.corner), "%u", link_request_seconds_left(request));
@@ -644,9 +630,4 @@ void app_link_ui_add_hud(App* app, HudStack* stack, uint64_t now_ms)
 void app_link_ui_game_changed(App* app)
 {
     link_request_game_changed(&app->link_ui.request);
-}
-
-void app_link_ui_debug_card(App* app)
-{
-    link_request_debug_card(&app->link_ui.request, SDL_GetTicks());
 }

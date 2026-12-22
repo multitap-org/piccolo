@@ -198,10 +198,6 @@ msgctxt "status_save_unreadable"
 msgid "THE SAVE FILE COULDN'T BE READ: IT WON'T BE WRITTEN OVER."
 msgstr "NO SE PUDO LEER EL ARCHIVO DE GUARDADO: NO SE SOBRESCRIBIRÁ."
 
-msgctxt "status_state_unreadable"
-msgid "THAT STATE COULDN'T BE READ."
-msgstr "NO SE PUDO LEER ESE ESTADO."
-
 msgctxt "continue_resume"
 msgid "RESUME"
 msgstr "CONTINUAR"

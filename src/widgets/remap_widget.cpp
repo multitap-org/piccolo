@@ -23,7 +23,7 @@ void remap_widget_add_hud(const RemapPrompt* prompt, const InputSystem* input, c
         input_window_action_label(input, sdl, layouts, card->controller, InputAction::hotkey_remap, key, sizeof(key));
         if (key[0] == '\0')
         {
-            std::snprintf(key, sizeof(key), "%s", "START");   // the debug card's, on a keyboard (it has no REMAP key)
+            std::snprintf(key, sizeof(key), "%s", "START");   // no REMAP key bound
         }
         float fill = 0.0f;
         if (card->hold.since_ms != 0 && now_ms >= card->hold.since_ms)

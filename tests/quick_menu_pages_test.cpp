@@ -117,15 +117,13 @@ static void test_typing()
     check(window.typed[0] == '\0', "nothing to delete, and not a digit");
 }
 
-// The desktop's window; the panel on a phone, a console or a TV, and on the
-// desktop when MENU > DEBUG asks for it.
+// The desktop's window; the panel on a phone, a console or a TV.
 static void test_style()
 {
-    check(quick_menu_window_style(false, false, false), "style: the desktop has the window");
-    check(!quick_menu_window_style(false, false, true), "style: MENU > DEBUG's PANEL on the desktop");
-    check(!quick_menu_window_style(true, false, false), "style: the phone UI has the panel");
-    check(!quick_menu_window_style(false, true, false), "style: a console or TV has the panel");
-    check(!quick_menu_window_style(true, true, false), "style: a phone UI on a console, the panel");
+    check(quick_menu_window_style(false, false), "style: the desktop has the window");
+    check(!quick_menu_window_style(true, false), "style: the phone UI has the panel");
+    check(!quick_menu_window_style(false, true), "style: a console or TV has the panel");
+    check(!quick_menu_window_style(true, true), "style: a phone UI on a console, the panel");
 }
 
 int main()

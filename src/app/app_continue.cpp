@@ -12,7 +12,6 @@
 #include "continue_card.h"
 #include "continue_panel.h"
 #include "continue_window.h"
-#include "debug_preview.h"
 #include "file_picker.h"
 #include "mobile_home.h"
 #include "recent_games.h"
@@ -48,41 +47,26 @@ static bool continue_card_wanted(const App* app)
     return continue_panel_wanted(app) || (app->continue_window.open && !game_running(app));
 }
 
-// Shown at all this frame (the real one has a card to show; a fake one
-// from the debug window shows over a game too).
+// Shown at all this frame: it has a card to show.
 static bool continue_card_shown(const App* app)
 {
-    if (app->continue_panel.preview != ContinuePreview::none)
-    {
-        return true;
-    }
     return continue_panel_wanted(app) && continue_panel_choice(&app->continue_panel).kind != ContinueKind::none;
 }
 
 // Nothing open over it: its first button is highlighted and takes ACCEPT (Enter).
 bool continue_card_active(const App* app)
 {
-    if (app->continue_panel.preview == ContinuePreview::phone)
-    {
-        return true;   // over everything
-    }
     bool nothing_open = ui_top(&app->ui) == UiLayer::main_menu && !ui_toolkit_has_popup();
     return continue_card_shown(app) && nothing_open;
 }
 
 // What the card's button does: RESUME starts the game in the card (not
 // necessarily RECENT's top) with its core (SAVE STATE ON EXIT loads the AUTO
-// state); START / RESTART starts it without that. A fake card's buttons only
-// end the preview.
+// state); START / RESTART starts it without that.
 void continue_card_press(App* app, ContinueViewButton button)
 {
     if (button == ContinueViewButton::none)
     {
-        return;
-    }
-    if (app->continue_panel.preview != ContinuePreview::none)
-    {
-        continue_panel_preview(&app->continue_panel, ContinuePreview::none);
         return;
     }
     const RecentGame* game = continue_panel_card_game(&app->continue_panel);
@@ -108,17 +92,14 @@ void continue_card_choose(App* app, uint32_t tile)
 // The same for a game of the phone's HOME list, by its position in the order.
 void continue_card_choose_position(App* app, size_t position)
 {
-    if (app->continue_panel.preview == ContinuePreview::none)
-    {
-        continue_panel_choose_position(&app->continue_panel, position);
-    }
+    continue_panel_choose_position(&app->continue_panel, position);
 }
 
 // Before the view: the files and the picture, scaled for its size on screen.
 void continue_card_update(App* app, const UiView* view)
 {
     ContinuePanel* panel = &app->continue_panel;
-    if (app->phone_ui && game_running(app) && panel->preview == ContinuePreview::none)
+    if (app->phone_ui && game_running(app))
     {
         continue_panel_reset_order(panel);   // HOME comes back with the game just played in the card
     }
@@ -142,16 +123,7 @@ void continue_card_update(App* app, const UiView* view)
     {
         shown.push_back(app->menus.recent.games[app->menus.recent_shown[i]]);
     }
-    if (panel->preview == ContinuePreview::phone)
-    {
-        int32_t touch_scale = touch_ui_scale_for(view->screen_width, view->screen_height);
-        float phone = view->screen_width / static_cast<float>(touch_scale);
-        phone = phone < 195.0f ? phone : 195.0f;
-        continue_view_card_picture_size(&card, phone - 16.0f, &width, &height);
-        width *= static_cast<float>(touch_scale);
-        height *= static_cast<float>(touch_scale);
-    }
-    else if (app->phone_ui)
+    if (app->phone_ui)
     {
         // HOME's card (mobile_home.h), at the phone UI's scale. Upright its
         // picture may be drawn a little shorter when the list needs the
@@ -201,16 +173,15 @@ void continue_card_update(App* app, const UiView* view)
 }
 
 // The console's / TV's panel, the card on the phone's HOME, the desktop's
-// window (or a fake one: in the window while it's open, else as the panel).
+// window.
 void continue_card_view(const App* app, UiView* view)
 {
-    bool fake = app->continue_panel.preview != ContinuePreview::none;
     bool window = app->continue_window.open;
-    bool real = !fake && continue_card_shown(app);
-    view->continue_card.shown = (fake && !window) || (real && !app->phone_ui);
+    bool shown = continue_card_shown(app);
+    view->continue_card.shown = shown && !app->phone_ui;
     view->continue_window.strings = &app->strings;
     view->continue_window.card = window ? &view->continue_card.card : nullptr;
-    if (!fake && !real && !window)
+    if (!shown && !window)
     {
         return;
     }
@@ -227,7 +198,7 @@ void continue_card_view(const App* app, UiView* view)
     now.minute = date.minute;
     continue_panel_state(&view->continue_card, &app->continue_panel, &app->files.continue_records, &app->strings, &now, continue_card_active(app),
                          app->phone_ui);
-    if (real && app->phone_ui && view->mobile_home.home_shown &&
+    if (shown && app->phone_ui && view->mobile_home.home_shown &&
         app->continue_panel.order.size() == static_cast<size_t>(view->mobile_home.game_count))
     {
         view->continue_card.card.hint = "";   // the phone shows no keys

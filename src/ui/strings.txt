@@ -110,7 +110,6 @@ status_game_focus_off = GAME FOCUS OFF: HOTKEYS BACK
 status_resumed = RESUMED WHERE YOU LEFT OFF
 status_resume_failed = COULD NOT RESUME WHERE YOU LEFT OFF
 status_save_unreadable = THE SAVE FILE COULDN'T BE READ: IT WON'T BE WRITTEN OVER.
-status_state_unreadable = THAT STATE COULDN'T BE READ.
 
 # The CONTINUE card (continue_panel.h): the last game, with no game running
 continue_resume = RESUME

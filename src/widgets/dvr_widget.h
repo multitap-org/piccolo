@@ -272,10 +272,6 @@ void dvr_widget_state(DvrWidgetState* state, const DvrWidget* widget, const Core
 bool dvr_widget_phone_game_area(const DvrWidget* widget, const CoreRewind* rewind, float screen_width, float screen_height, int32_t scale,
                                 float game_aspect, float* width, float* height);
 
-// The question FORK FROM HERE asks before it loses PREVIOUS
-// (MENU > DEBUG shows it too).
-RetroUiAnswer dvr_widget_draw_question(const Localization* strings, RetroUiFont* pixel_font, int32_t scale);
-
 // The strip, above every window.
 void dvr_widget_draw(DvrWidget* widget, const DvrWidgetState* state, RetroUiFont* pixel_font, int32_t scale,
                      DvrWidgetAction* action);

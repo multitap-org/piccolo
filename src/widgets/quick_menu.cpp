@@ -477,7 +477,6 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         tab.help = piccolo_text(state->strings, info.help);
         tab.enabled = info.enabled;
         tab.open_tab = open;
-        tab.focus_now = open && menu->focus_tabs;
         if (side_panel_glyph_tab(ui, &menu->panel, frame, id, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, GLYPHS[i],
                                  &tab))
         {
@@ -496,7 +495,6 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         // The one panel's other levels (panel_levels.h); none is lit: this is the QUICK MENU.
         action->foot = panel_strip_draw_foot(ui, &menu->panel, frame, state->strings, PanelLevel::none, strip_width, tab_height);
     }
-    menu->focus_tabs = false;
 }
 
 // A tab whose part isn't there yet.
@@ -1680,7 +1678,8 @@ static void build_preview(QuickMenu* menu)
     ui_picture_scale_from(preview, thumb, scale);
 }
 
-void quick_menu_apply_page(QuickMenu* menu, const QuickMenuAction* action)
+// Only the page change (◀, a page opened).
+static void apply_page(QuickMenu* menu, const QuickMenuAction* action)
 {
     if (action->open_page && action->page != menu->page)
     {
@@ -1718,7 +1717,7 @@ void quick_menu_show_page(QuickMenu* menu, QuickMenuPage page)
     QuickMenuAction action;
     action.open_page = true;
     action.page = page;
-    quick_menu_apply_page(menu, &action);
+    apply_page(menu, &action);
 }
 
 void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSession* session)
@@ -1727,7 +1726,7 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
     {
         menu->open = false;
     }
-    quick_menu_apply_page(menu, action);
+    apply_page(menu, action);
     const CoreConfigWindowAction* config = &action->config;
     menu->config_used = menu->config_used || config->options.set || config->options.reset || config->options.clear >= 0 ||
                         config->setting.count > 0 || !config->setting.resets.empty() || config->press != CoreConfigPress::none;

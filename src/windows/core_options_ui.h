@@ -132,10 +132,8 @@ const char* core_options_ui_marker(const CoreOptionsUiState* state, const char* 
 void core_options_ui_apply(const CoreOptionsUi* ui, const CoreOptionsUiAction* action, CoreSession* session);
 
 // RESET ALL's question (W28: it deleted every stored section of the core on
-// one press): NO / YES, NO first, as FILE MANAGER's DELETE. `id` keeps the
-// DEBUG preview's apart from the real one. Call it every frame.
-RetroUiAnswer core_options_reset_all_question(const Localization* strings, const char* id, const char* core,
-                                              bool asking);
+// one press): NO / YES, NO first, as FILE MANAGER's DELETE. Call it every frame.
+RetroUiAnswer core_options_reset_all_question(const Localization* strings, const char* core, bool asking);
 
 // The manager's contents: CORE (any core the cache or the store knows) and
 // its STORED VALUES, labels `label_width` wide. Inside a themed window.

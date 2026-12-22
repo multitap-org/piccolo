@@ -157,9 +157,9 @@ void quick_menu_type_delete(PairWindow* window)
     }
 }
 
-bool quick_menu_window_style(bool phone_ui, bool console, bool debug_panel)
+bool quick_menu_window_style(bool phone_ui, bool console)
 {
-    return !phone_ui && !console && !debug_panel;
+    return !phone_ui && !console;
 }
 
 // A preset's file name without its folder and extension.

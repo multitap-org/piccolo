@@ -305,58 +305,6 @@ static void test_rescan()
     rig_destroy(&rig);
 }
 
-static void test_debug_card()
-{
-    Rig rig;
-    rig_create(&rig);
-    input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller))->decided = true;
-    step(&rig, 1000, true);
-    check(rig.prompt.cards.empty(), "debug: no card of its own");
-    check(remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 1000) && rig.prompt.cards.size() == 1 && rig.prompt.cards[0].debug,
-          "debug: forced for port 1's first controller");
-    rig.prompt.scan = true;
-    step(&rig, 1050, true);
-    check(rig.prompt.cards.size() == 1, "debug: a scan keeps it");
-    for (uint64_t t = 1100; t <= 7000; t += 50)
-    {
-        step(&rig, t, true);
-    }
-    check(rig.prompt.cards.empty() && core_profile(&rig, "") != nullptr && core_profile(&rig, "")->decided,
-          "debug: the countdown ends it");
-    InputCoreProfile* profile = input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller));
-    profile->decided = false;
-    remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 8000);
-    hold(&rig, true);
-    RemapPromptResult result = {};
-    for (uint64_t t = 8050; t <= 9500 && !result.open_remap; t += 50)
-    {
-        result = step(&rig, t, true);
-    }
-    check(result.open_remap && result.controller == rig.controller, "debug: holding REMAP opens it");
-    check(rig.prompt.answered.empty(), "debug: nothing remembered as answered");
-    rig_destroy(&rig);
-
-    rig_create(&rig);
-    rig.input->ports[0].clear();
-    check(!remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 0), "debug: no controller on port 1, no card");
-    rig_destroy(&rig);
-    // No game (S20): the preview stays, counts down at once, remembers nothing.
-    rig_create(&rig);
-    check(remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 1000), "debug, no game: the card is made");
-    remap_prompt_update(&rig.prompt, rig.input, false, false, false, 1000);
-    remap_prompt_update(&rig.prompt, rig.input, false, false, false, 1050);
-    check(rig.prompt.cards.size() == 1, "debug, no game: the card stays");
-    for (uint64_t t = 1100; t <= 7000; t += 50)
-    {
-        remap_prompt_update(&rig.prompt, rig.input, false, false, false, t);
-    }
-    check(rig.prompt.cards.empty() && core_profile(&rig, "") == nullptr, "debug, no game: the countdown ends it, nothing kept");
-    remap_prompt_debug_card(&rig.prompt, rig.input, nullptr, 8000);
-    remap_prompt_update(&rig.prompt, rig.input, false, false, true, 8050);
-    check(rig.prompt.cards.empty(), "debug, headless: no card");
-    rig_destroy(&rig);
-}
-
 int main()
 {
     test_countdown();
@@ -366,7 +314,6 @@ int main()
     test_keep_retropad();
     test_decided_not_asked();
     test_rescan();
-    test_debug_card();
     if (g_failures == 0)
     {
         std::printf("remap prompt: all checks passed\n");

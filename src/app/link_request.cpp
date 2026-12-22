@@ -20,19 +20,9 @@ void link_request_silence(LinkRequest* request)
     request->card = false;
 }
 
-void link_request_debug_card(LinkRequest* request, uint64_t now_ms)
-{
-    request->card = true;
-    request->debug = true;
-    request->card_since_ms = now_ms;
-    request->counted_ms = 0;
-    input_hold_reset(&request->hold);
-}
-
 static void card_gone(LinkRequest* request, uint64_t now_ms)
 {
     request->card = false;
-    request->debug = false;
     request->card_gone_ms = now_ms;
     input_hold_reset(&request->hold);
 }
@@ -52,21 +42,21 @@ LinkRequestResult link_request_update(LinkRequest* request, const LinkRequestInp
 
     if (request->card)
     {
-        // A real card goes with what let it ask (EXPERIMENTAL FEATURES off, a
-        // console started from PORT MANAGER meanwhile); DEBUG's stays.
-        if (!request->debug && !input->may_ask)
+        // The card goes with what let it ask (EXPERIMENTAL FEATURES off, a
+        // console started from PORT MANAGER meanwhile).
+        if (!input->may_ask)
         {
             card_gone(request, now);
             return result;
         }
-        bool held = (input->in_game || request->debug) && input->start_held;
+        bool held = input->in_game && input->start_held;
         if (input_hold_update(&request->hold, held, now, LINK_REQUEST_HOLD_MS))
         {
             result.accepted = true;
             card_gone(request, now);
             return result;
         }
-        if ((input->in_game || request->debug) && !held)
+        if (input->in_game && !held)
         {
             request->counted_ms += step;
         }

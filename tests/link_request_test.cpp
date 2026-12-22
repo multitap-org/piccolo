@@ -125,16 +125,6 @@ int main()
     bool early = run(&down, &down_input, &d_now, 5000, true, true);
     check(down.card && !early, "START held from before the card: not accepted");
 
-    // DEBUG's card: no game needed, it counts down on its own.
-    LinkRequest debug = {};
-    LinkRequestInput debug_input = {};
-    uint64_t g_now = 1000;
-    link_request_debug_card(&debug, g_now);
-    run(&debug, &debug_input, &g_now, 5000, false, false);
-    check(debug.card, "debug card: up without a game");
-    run(&debug, &debug_input, &g_now, 5100, false, false);
-    check(!debug.card, "debug card: gone after 10 s");
-
     if (failures == 0)
     {
         std::printf("link request: all checks passed\n");

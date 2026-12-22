@@ -42,7 +42,6 @@ struct LinkRequest
     uint64_t  card_gone_ms = 0;    // when the last card went (0: none yet)
     bool      silenced = false;    // CANCEL: not again this game
     InputHold hold;
-    bool      debug = false;       // MENU > DEBUG's card: no game needed, accepting opens the preview
     uint64_t  last_ms = 0;
 };
 
@@ -71,9 +70,6 @@ LinkRequestResult link_request_update(LinkRequest* request, const LinkRequestInp
 
 // CANCEL in the widget the card opened: never again this game.
 void link_request_silence(LinkRequest* request);
-
-// MENU > DEBUG: the card now, whatever the game does.
-void link_request_debug_card(LinkRequest* request, uint64_t now_ms);
 
 // The card's seconds left (rounded up), its countdown bar (1..0) and START's
 // fill (0..1) for drawing.

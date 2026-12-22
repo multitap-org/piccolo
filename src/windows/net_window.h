@@ -142,10 +142,8 @@ struct NetWindowAction
 void net_window_off_text(const Localization* strings, bool enabled, uint16_t port, char* out, size_t capacity);
 
 // FORGET's question (W29: it unpaired at once): NO / YES, NO first, as FILE
-// MANAGER's DELETE. `id` keeps the DEBUG preview's apart from the real one.
-// Call it every frame.
-RetroUiAnswer net_window_forget_question(const Localization* strings, const char* id, const char* device,
-                                         bool asking);
+// MANAGER's DELETE. Call it every frame.
+RetroUiAnswer net_window_forget_question(const Localization* strings, const char* device, bool asking);
 
 // INTERNET's STATUS line, in words (the window and the web page).
 Str net_window_beacon_text(NetBeaconStatus status);

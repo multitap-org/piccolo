@@ -275,7 +275,6 @@ static float page_x(const Screen* s)
 }
 
 constexpr float HELP_INSET = 6.0f;   // narrow: the help inside its space at the bottom
-constexpr float SAMPLE_WIDTH = 240.0f;   // MENU > DEBUG's sample: a phone upright's width
 
 // The help's space at the bottom of a narrow screen: as tall as the longest
 // help the pages give, so nothing moves when the focus does.
@@ -2044,77 +2043,6 @@ static RemapperPage g_shown = RemapperPage::closed;
 static uint32_t     g_shown_tab = 0;
 static bool         g_shown_editing = false;
 static uint32_t     g_appear_frames = 0;
-
-bool remapper_widget_draw_sample(const Localization* strings, uint32_t* tab, RetroUiFont* pixel_font, int32_t scale)
-{
-    retro_ui_push_theme(pixel_font, scale);
-    Screen s;
-    begin_screen(&s, piccolo_text(strings, Str::remapper_heading), pixel_font, scale);
-    // A phone upright's width (narrow), at the left of whatever screen.
-    s.width = s.width < SAMPLE_WIDTH ? s.width : SAMPLE_WIDTH;
-    s.split = false;
-    s.touch = true;
-    s.help_room = help_room(&s, strings);
-    s.bottom -= s.help_room;
-    const RetroUiPalette* p = &s.ui.palette;
-    float x = SIDE;
-    float w = s.width - 2.0f * SIDE;
-    float y = s.top;
-    float h = s.bottom - s.top;
-    rect(&s, x, y, w, h + s.help_room, alpha(p->panel_dark, 0xF0));
-    outline_square(&s, x, y, w, h + s.help_room, p->panel_light);
-    rect(&s, x + 1.0f, s.bottom, w - 2.0f, 1.0f, p->panel_light);
-    float ix = x + 8.0f;
-    float iw = w - 16.0f;
-    RemapperWidgetState state;
-    state.strings = strings;
-    Remapper remapper;
-    remapper.edit_tab = *tab < 4 ? *tab : 0;
-    int target = retro_ui_tab_switch(static_cast<int>(remapper.edit_tab), 4);
-    remapper.edit_tab = target >= 0 ? static_cast<uint32_t>(target) : remapper.edit_tab;
-    float iy = edit_sections(&remapper, &s, &state, ix, iw, y + 6.0f);
-    *tab = remapper.edit_tab;
-    // Fake cards (their names and inputs aren't translated): MAPPING's buttons.
-    static const char* const NAMES[] = {"D-PAD UP", "A", "B", "START"};
-    static const char* const INPUTS[] = {"DPAD UP", "SOUTH", "EAST", "MENU"};
-    List list;
-    list_begin(&s, &list, "##sample_rows", ix, iy, iw, y + h - 6.0f - iy);
-    for (uint32_t i = 0; i < 4; i++)
-    {
-        RowButtons buttons;
-        buttons.labels[0] = "+";
-        buttons.labels[1] = piccolo_text(strings, Str::input_set);
-        buttons.labels[2] = piccolo_text(strings, Str::remap_reset_row);
-        buttons.labels[3] = piccolo_text(strings, Str::input_clear);
-        buttons.helps[0] = piccolo_text(strings, Str::remapper_add_help);
-        buttons.helps[1] = piccolo_text(strings, Str::remapper_set_help);
-        buttons.helps[2] = piccolo_text(strings, Str::remap_reset_row_help);
-        buttons.helps[3] = piccolo_text(strings, Str::remapper_clear_help);
-        for (uint32_t b = 0; b < 4; b++)
-        {
-            buttons.enabled[b] = true;
-        }
-        buttons.count = 4;
-        char id[24] = {};
-        std::snprintf(id, sizeof(id), "sample%u", static_cast<unsigned>(i));
-        bool focused = false;
-        float chips_w = 0.0f;
-        row_frame(&s, &list, id, list.y, NAMES[i], false, &buttons, &focused, &chips_w);
-        text_in(&s, list.x + 6.0f + ROW_NAME + 5.0f, list.top + list.y, chips_w, ROW, INPUTS[i], p->text);
-        list.y += card_height(&s) + 3.0f;
-    }
-    list_end(&s, &list);
-    help_text(&s, s.bottom, g_help, p->text);
-    // BACK in the title, as EDIT MAPPING's: ends the preview.
-    float bw = 0.0f;
-    const char* back = piccolo_text(strings, Str::remap_wizard_back);
-    bool closed = small_button(&s, "##sample_back", s.width - SIDE - small_width(&s, back), (TITLE - SMALL) * 0.5f, back, true,
-                               &bw, nullptr)
-                      .tapped;
-    touch_ui_end_screen();
-    retro_ui_pop_theme();
-    return closed;
-}
 
 void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, const RemapperWidgetState* state,
                           RetroUiFont* pixel_font, int32_t scale, RemapperWidgetAction* action)

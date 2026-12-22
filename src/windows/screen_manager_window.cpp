@@ -196,8 +196,7 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
     float needed = 2.0f * BOTTOM_SHEET_MARGIN + BOTTOM_SHEET_HEADER + BOTTOM_SHEET_GAP + content;
     BottomSheetPlace place;
     bottom_sheet_place(sheet, needed, retro_ui_guide_height(), scale, state->now_ms, &place);
-    // (Both up, DEBUG's and the real one: two windows, not one.)
-    bottom_sheet_begin_window(state->preview ? "##screen_manager_preview" : "##screen_manager", &place, pixel_font, scale, opening);
+    bottom_sheet_begin_window("##screen_manager", &place, pixel_font, scale, opening);
     bottom_sheet_draw_backdrop(&place);
     bottom_sheet_draw_title(&place, place.inner_width, piccolo_text(state->strings, Str::screen_manager_title), nullptr);
 

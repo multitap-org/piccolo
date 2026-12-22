@@ -7,10 +7,6 @@
 #include "piccolo_text.h"
 #include "ui.h"
 
-constexpr uint64_t TEST_MS = 8000;         // how long a held one's preview lasts
-constexpr uint32_t TEST_SILENT_MS = 1000;  // RECONNECTING shows after a silent second
-constexpr float    TEST_SPEED = 4.0f;      // the preview's tape, against real time
-
 // Where the rewind is: the time gone back from NOW, and the cursor's place in the history.
 static void rewind_facts(AppVhs* vhs, const CoreRewind* rewind)
 {
@@ -27,19 +23,6 @@ static void rewind_facts(AppVhs* vhs, const CoreRewind* rewind)
     vhs->effect.marker = static_cast<float>(static_cast<double>(gone) / static_cast<double>(newest - position.oldest));
 }
 
-static void test_facts(AppVhs* vhs, uint64_t now_ms)
-{
-    uint64_t ms = now_ms - vhs->test_start_ms;
-    float part = static_cast<float>(ms) / static_cast<float>(TEST_MS);
-    vhs->facts.seconds = static_cast<float>(ms) / 1000.0f * TEST_SPEED;
-    vhs->facts.ping_ms = TEST_SILENT_MS + static_cast<uint32_t>(ms);
-    vhs->facts.seconds_left = vhs_seconds_left(ms, TEST_MS);
-    if (vhs->test != VhsMode::connecting && vhs->test != VhsMode::signal_back)
-    {
-        vhs->effect.marker = part < 1.0f ? 1.0f - part : 0.0f;
-    }
-}
-
 void app_vhs_update(App* app, uint64_t now_ms)
 {
     AppVhs* vhs = &app->vhs;
@@ -47,40 +30,27 @@ void app_vhs_update(App* app, uint64_t now_ms)
     {
         vhs_effect_stop(&vhs->effect);
         vhs->params = VhsParams{};
-        vhs->test = VhsMode::none;
         return;
     }
     const CoreSession* session = &app->session;
     bool rewinding = app->game.dvr.rewinding && settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_REWIND);
     bool forwarding = !rewinding && core_session_fast_forwarding(session) &&
                       settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_FAST_FORWARD);
-    if (rewinding || forwarding || (vhs->test != VhsMode::none && now_ms - vhs->test_start_ms >= TEST_MS))
+    if (forwarding && (vhs->effect.mode != VhsMode::fast_forward || vhs->effect.releasing))
     {
-        vhs->test = VhsMode::none;
+        vhs->frames_from = session->stats.frames;
     }
-    if (vhs->test == VhsMode::none)
+    vhs_effect_hold(&vhs->effect, VhsMode::rewind, rewinding, now_ms);
+    vhs_effect_hold(&vhs->effect, VhsMode::fast_forward, forwarding, now_ms);
+    if (rewinding)
     {
-        if (forwarding && (vhs->effect.mode != VhsMode::fast_forward || vhs->effect.releasing))
-        {
-            vhs->frames_from = session->stats.frames;
-        }
-        vhs_effect_hold(&vhs->effect, VhsMode::reconnecting, false, now_ms);   // (a preview's end)
-        vhs_effect_hold(&vhs->effect, VhsMode::rewind, rewinding, now_ms);
-        vhs_effect_hold(&vhs->effect, VhsMode::fast_forward, forwarding, now_ms);
-        if (rewinding)
-        {
-            rewind_facts(vhs, &app->game.rewind);
-        }
-        else if (forwarding)
-        {
-            double fps = session->host->av_info.timing.fps > 1.0 ? session->host->av_info.timing.fps : 60.0;
-            uint64_t frames = session->stats.frames >= vhs->frames_from ? session->stats.frames - vhs->frames_from : 0;
-            vhs->facts.seconds = static_cast<float>(static_cast<double>(frames) / fps);
-        }
+        rewind_facts(vhs, &app->game.rewind);
     }
-    else
+    else if (forwarding)
     {
-        test_facts(vhs, now_ms);
+        double fps = session->host->av_info.timing.fps > 1.0 ? session->host->av_info.timing.fps : 60.0;
+        uint64_t frames = session->stats.frames >= vhs->frames_from ? session->stats.frames - vhs->frames_from : 0;
+        vhs->facts.seconds = static_cast<float>(static_cast<double>(frames) / fps);
     }
     vhs_effect_update(&vhs->effect, now_ms, &vhs->params);
 }
@@ -130,11 +100,4 @@ void app_vhs_fill_words(App* app, UiView* view)
     osd->width = right - left;
     osd->height = bottom - top;
     view->vhs_words_count++;
-}
-
-void app_vhs_test(App* app, VhsMode mode, uint64_t now_ms)
-{
-    app->vhs.test = mode;
-    app->vhs.test_start_ms = now_ms;
-    vhs_effect_start(&app->vhs.effect, mode, now_ms);
 }

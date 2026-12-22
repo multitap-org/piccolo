@@ -5,18 +5,13 @@
 #include "hud_view.h"
 #include "piccolo_text.h"
 
-static bool shown(const StateWidget* widget, StateIcon icon, bool fact)
+void state_widget_add_hud(const StateFacts* facts, HudStack* stack, uint64_t now_ms)
 {
-    return fact || widget->debug_show[static_cast<uint32_t>(icon)];
-}
-
-void state_widget_add_hud(const StateWidget* widget, const StateFacts* facts, HudStack* stack, uint64_t now_ms)
-{
-    if (shown(widget, StateIcon::pause, facts->paused))
+    if (facts->paused)
     {
         hud_view_add_icon(stack, HudIcon::pause, "");
     }
-    if (shown(widget, StateIcon::rewind, facts->rewinding))
+    if (facts->rewinding)
     {
         hud_view_add_icon(stack, HudIcon::rewind, "");
     }
@@ -24,25 +19,24 @@ void state_widget_add_hud(const StateWidget* widget, const StateFacts* facts, Hu
                       now_ms - facts->played_from_ms < STATE_WIDGET_PLAY_MS;
     playing_on = playing_on || (facts->resumed_ms != 0 && now_ms >= facts->resumed_ms &&
                                 now_ms - facts->resumed_ms < STATE_WIDGET_RESUMED_MS);
-    if (shown(widget, StateIcon::play, playing_on))
+    if (playing_on)
     {
         hud_view_add_icon(stack, HudIcon::play, "");
     }
-    if (shown(widget, StateIcon::fast_forward, facts->fast_forwarding))
+    if (facts->fast_forwarding)
     {
         hud_view_add_icon(stack, HudIcon::fast_forward, "");
     }
-    if (shown(widget, StateIcon::test, facts->test_key != nullptr))
+    if (facts->test_key != nullptr)
     {
         char label[16] = {};
-        std::snprintf(label, sizeof(label), "\xEE\x80\x8C%s", facts->test_key != nullptr ? facts->test_key : "START");   // the hold ring first
+        std::snprintf(label, sizeof(label), "\xEE\x80\x8C%s", facts->test_key);   // the hold ring first
         hud_view_add_icon(stack, HudIcon::gamepad, label);
     }
-    if (shown(widget, StateIcon::no_input, facts->no_input_ms > 0))
+    if (facts->no_input_ms > 0)
     {
-        uint64_t left = facts->no_input_ms > 0 ? facts->no_input_ms : 10000;   // (the debug window's: any number)
         char seconds[12] = {};
-        std::snprintf(seconds, sizeof(seconds), "%u", static_cast<unsigned>((left + 999) / 1000));
+        std::snprintf(seconds, sizeof(seconds), "%u", static_cast<unsigned>((facts->no_input_ms + 999) / 1000));
         hud_view_add_icon(stack, HudIcon::no_input, seconds);
     }
 }

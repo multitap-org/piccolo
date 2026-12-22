@@ -3,8 +3,7 @@
 // The CONTINUE card on piccolo's screen (continue_card.h has the model,
 // retroui's continue_view draws it): the game in the card (RECENT's top until
 // another is chosen from the shelf), its record and picture scaled up sharp,
-// the shelf of the other recent games with theirs, and the words; plus the
-// debug window's fake cards (MENU > DEBUG > CONTINUE CARD).
+// the shelf of the other recent games with theirs, and the words.
 //
 // Split like every window: continue_panel_update reads the files and the
 // picture (no GUI), continue_panel_state fills the card's words,
@@ -24,18 +23,6 @@
 
 struct AppShell;
 
-// The debug window's fake cards (with a fake shelf of games), with made-up
-// pictures.
-enum class ContinuePreview
-{
-    none,
-    resume,       // RESUME / RESTART (a 4:3 game)
-    no_states,    // RESTART: the core can't save states
-    newer_save,   // RESUME held / RESTART: the save file is newer (a 10:9 game)
-    vertical,     // a vertical (3:4) game in the card
-    phone,        // the phone's HOME card (resume), drawn over the screen
-};
-
 // The keys that move the panel's focus (the interface's directions).
 enum class ContinueKey
 {
@@ -53,7 +40,7 @@ struct ContinuePicture
     UiPicture   raw;              // the PNG as saved (the cropped frame)
     UiPicture   scaled;           // it scaled up by a whole number with nearest: drawn bilinear, sharp
     uint32_t    scaled_for = 0;   // the whole number `scaled` was made with
-    std::string raw_path;         // what `raw` holds ("": nothing; a fake one: "fake:<n>")
+    std::string raw_path;         // what `raw` holds ("": nothing)
     uint64_t    raw_modified = 0;
 };
 
@@ -77,16 +64,12 @@ struct ContinuePanel
     // The desktop: SHOW RECENTS (RECENT's first item) opened the panel; Esc /
     // back or a game starting closes it. The phone's card needs no opening.
     bool                        opened = false;
-
-    ContinuePreview             preview = ContinuePreview::none;
-    std::vector<ContinueRecord> fakes;   // the fake games (preview), `order` indexes them then
 };
 
 // What the card shows this frame (UiView).
 struct ContinuePanelView
 {
     bool             shown = false;    // the desktop panel
-    bool             phone = false;    // the phone's card instead (the debug window's preview)
     ContinueViewCard card;
     char             core[CONTINUE_TEXT_MAX] = {};
     char             when[CONTINUE_TEXT_MAX] = {};
@@ -116,12 +99,11 @@ void continue_panel_update(ContinuePanel* panel, const std::vector<ContinueRecor
                            float picture_width, float picture_height, float tile_width, float tile_height,
                            bool as_list, uint64_t now_ms);
 
-// Which card it shows now (the debug window's fake one first).
+// Which card it shows now.
 ContinueChoice continue_panel_choice(const ContinuePanel* panel);
-// The record of the game in the card (an empty one when it has none, or
-// the fake one while previewing).
+// The record of the game in the card (an empty one when it has none).
 const ContinueRecord* continue_panel_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records);
-// The game in the card, nullptr while previewing or without games.
+// The game in the card, nullptr without games.
 const RecentGame* continue_panel_card_game(const ContinuePanel* panel);
 
 // The card's words, picture, buttons and the shelf page. `now` the local
@@ -153,9 +135,6 @@ void continue_panel_reset_order(ContinuePanel* panel);
 void continue_panel_choose(ContinuePanel* panel, uint32_t tile);
 // The page indicator's arrows (-1 / +1).
 void continue_panel_page(ContinuePanel* panel, int32_t delta);
-
-// The debug window's fake card (none: the real one again).
-void continue_panel_preview(ContinuePanel* panel, ContinuePreview preview);
 
 // Uploads newly made pictures (after app_shell_acquire's caller rules, like
 // QUICK MENU's).

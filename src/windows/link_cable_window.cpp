@@ -250,7 +250,7 @@ void link_cable_window_draw(const LinkCableWindowState* state, LinkCableWindowMe
     BottomSheetPlace place;
     bottom_sheet_place(&memory->sheet, needed, retro_ui_guide_height(), scale, state->now_ms, &place);
     float before_help = place.content_height;
-    bottom_sheet_begin_window(state->preview ? "##link_cable_preview" : "##link_cable", &place, pixel_font, scale, opening);
+    bottom_sheet_begin_window("##link_cable", &place, pixel_font, scale, opening);
     memory->help_height = before_help - place.content_height;
     bottom_sheet_draw_backdrop(&place);
     char title[128] = {};

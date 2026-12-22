@@ -21,7 +21,6 @@
 #include "core_update_all.h"
 #include "core_updater.h"
 #include "cores_window.h"
-#include "debug_preview.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
 #include "frame_timing.h"
@@ -175,10 +174,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     settings_window_update(&app->settings_state.settings_window);
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
-    // The desktop's window or the panel (quick_menu.h), for the real one and MENU > DEBUG's.
-    bool quick_window = quick_menu_window_style(app->phone_ui, ui_toolkit_console(), app->debug.quick_menu_panel);
-    app->modes.quick_menu.window = quick_window;
-    app->debug.debug_previews.quick.window = quick_window;
+    app->modes.quick_menu.window = quick_menu_window_style(app->phone_ui, ui_toolkit_console());   // the desktop's window, or the panel
     quick_menu_update(&app->modes.quick_menu, &app->session);
     if (quick_menu_up(app))
     {
@@ -257,11 +253,6 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         quick_menu_follow_pairing(&app->modes.quick_menu, &app->share.pair_window, &app->share.pairing);
     }
     app_web_take_windows(app);   // the browser: those the page draws
-    // The debug window's preview of a window ends when the real one opens.
-    debug_preview_update(&app->debug.debug_previews, app->share.pair_window.open, app->debug.about_window.open, app->guest.guest_window.open,
-                         app->modes.quick_menu.open, app->files.settings_error_open, app->input_state.ports_widget.open, app->game.dvr.open,
-                         app->settings_state.cores_window.open, app->share.file_manager_window.open,
-                         app_link_ui_open(app), app->views.manager_open);
     frame->input_now = SDL_GetTicks();
     input_window_update(&app->input_state.input_window, &app->input_state.bind_capture, &app->input, frame->input_now);
     frame->map_now = SDL_GetTicks();
@@ -513,7 +504,7 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     bool running = game_running(app);
     bool nothing_open = ui_top(&app->ui) == UiLayer::main_menu;
     state->strings = &app->strings;
-    state->home_shown = main_menu && !running && !debug_preview_covers_screen(&app->debug.debug_previews);
+    state->home_shown = main_menu && !running;
     state->menu_in_game = main_menu && running && nothing_open;
     state->menu_shown = nothing_open && (state->menu_in_game || (state->home_shown && app->input_state.mobile_home.menu_open));
     // SETTINGS' pages and INPUT's: a level of the one panel, drawn inside it
@@ -662,42 +653,6 @@ static void quick_pairing_follow(App* app)
     }
 }
 
-constexpr uint64_t STATISTICS_TEST_MS = 8000;
-
-// MENU > DEBUG's card: made-up numbers, all well or with late frames.
-static void statistics_preview(bool late, FpsMeter* meter, FpsMeterFacts* facts)
-{
-    constexpr float PERIOD_MS = 1000.0f / 60.0f;
-    meter->has_numbers = true;
-    meter->core_fps = late ? 57.2 : 60.0;
-    meter->screen_hz = 60.0;
-    meter->work_ms = late ? 14.9 : 6.1;
-    for (uint32_t i = 0; i < 60; i++)
-    {
-        float late_ms = i % 23 == 5 ? 2.0f * PERIOD_MS : (i == 40 ? 3.0f * PERIOD_MS : PERIOD_MS);
-        meter->times_ms[i] = late ? late_ms : PERIOD_MS;
-    }
-    meter->times_next = 60;
-    meter->times_count = 60;
-    meter->caught_up = late ? 3 : 0;
-    meter->missed = late ? 4 : 0;
-    meter->underruns = late ? 1 : 0;
-    facts->target_fps = 60.0;
-    facts->period_ms = static_cast<double>(PERIOD_MS);
-    facts->audio_queued_ms = late ? 96 : 64;
-    facts->audio_target_ms = 64;
-    facts->audio_automatic = true;
-    facts->frame_delay_ms = late ? 0 : 4;
-    facts->frame_delay_automatic = true;
-    facts->frame_delay_searching = late;
-    facts->frame_delay_can_search = true;
-}
-
-bool app_statistics_preview(const App* app)
-{
-    return app->debug.statistics_test != 0 && SDL_GetTicks() - app->debug.statistics_test_ms < STATISTICS_TEST_MS;
-}
-
 // STATISTICS' level; OFF is DETAILED, what PICCOLO_SHOW_FPS=1 shows then.
 FpsMeterLevel app_statistics_level(uint32_t statistics)
 {
@@ -713,7 +668,7 @@ FpsMeterLevel app_statistics_level(uint32_t statistics)
 }
 
 // STATISTICS' card (fps_meter.h): the meter's numbers, the timing's and the sound's.
-void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsMeterCard* card)
+void app_statistics_card(const App* app, uint32_t statistics, FpsMeterCard* card)
 {
     FpsMeterWords words = {};
     words.core = piccolo_text(&app->strings, Str::hud_core);
@@ -736,13 +691,6 @@ void app_statistics_card(const App* app, bool preview, uint32_t statistics, FpsM
     {
         uint32_t preset = piccolo_settings_latency_preset(&app->settings, SettingLayer::game);
         facts.latency_preset = piccolo_text(&app->strings, piccolo_settings_latency_preset_name(preset));
-    }
-    if (preview)
-    {
-        FpsMeter meter;
-        statistics_preview(app->debug.statistics_test == 2, &meter, &facts);
-        fps_meter_card(&meter, FpsMeterLevel::timing, &facts, &words, card);
-        return;
     }
     const CoreSession* session = &app->session;
     facts.target_fps = session->host->av_info.timing.fps;
@@ -859,18 +807,17 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         }
         // The paired devices' file unreadable: the NetAccess knows (its last
         // load), read under the network lock; with networking off, FILE
-        // TRANSFER's connection does (the same file: review n14). MENU > DEBUG
-        // can fake it.
-        bool unreadable = app->debug.debug_previews.devices_unreadable;
+        // TRANSFER's connection does (the same file: review n14).
+        bool unreadable = false;
         if (app->net.running)
         {
             net_service_lock(&app->net_service);
-            unreadable = unreadable || !app->net_service.access.trust_readable;
+            unreadable = !app->net_service.access.trust_readable;
             net_service_unlock(&app->net_service);
         }
         else if (pair_link != nullptr)
         {
-            unreadable = unreadable || !pair_link->trust_readable;
+            unreadable = !pair_link->trust_readable;
         }
         // (A request shows it over anything, the game paused: ui_derive.)
         pair_window_state(&view->pair, &app->strings, pair_link, app->net.running, net_enabled_now(app), app->net.port,
@@ -942,31 +889,16 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
     app_link_ui_view(app, view);
     app_views_view(app, view);
-    view->debug_shown = app->debug.show_debug_window && !view->game_alone && !debug_preview_covers_screen(&app->debug.debug_previews) &&
-                        !debug_preview_shows_panel(&app->debug.debug_previews);
+    view->debug_shown = app->debug.show_debug_window && !view->game_alone;
     if (view->debug_shown)
     {
         debug_window_state(app, &view->debug);
-    }
-    debug_preview_state(&view->preview, &app->debug.debug_previews, &app->strings, PICCOLO_VERSION, app->menus.bar.data(),
-                        1 + menus_count(), app->phone_ui,
-                        app->phone_ui && view->screen_height > view->screen_width, &view->pad);
-    adjust_panel_room(app, &view->preview.params.game_width, &view->preview.params.game_height);
-    if (debug_preview_shows_image(&app->debug.debug_previews))
-    {
-        bool on = app->debug.debug_previews.shown == DebugPreview::image_settings;
-        image_window_state(&view->preview.image, &app->settings, &app->strings, SettingLayer::global, true, true);
-        image_settings_place(app, &view->preview.image);
-        view->preview.image.color = on;
-        view->preview.image.geometry = on;
-        view->preview.image.controls_available = true;
     }
     uint32_t statistics = piccolo_settings_statistics(&app->settings);
     // Only over a game (Andrés, 2026-12-16): the start screen and the menus
     // without one have no frame rate worth showing. Link consoles run beside
     // console 1's game, so this covers them.
     // In the browser the page draws it (web_quick.h, WebQuickHud).
-    bool preview = app_statistics_preview(app);
     // Not over the QUICK MENU on a phone, which takes most of the screen
     // (Andrés, 2026-12-20).
     // The one panel at any level (panel_levels.h), as much as the QUICK MENU.
@@ -976,7 +908,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     bool covered = under_panel || remapper_open_now(&app->input_state.remapper) ||
                    (app->phone_ui && ui_top(&app->ui) != UiLayer::none);
     view->fps_shown = !PICCOLO_BROWSER && !covered &&
-                      (preview || (game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF)));
+                      game_running(app) && (app->picture.fps_from_env || statistics != PICCOLO_STATISTICS_OFF);
     if (view->fps_shown)
     {
         if (app->picture.fps_drag.moving)
@@ -988,7 +920,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
             piccolo_settings_statistics_spot(&app->settings, view->screen_height > view->screen_width, &view->fps_spot.x,
                                              &view->fps_spot.y);
         }
-        app_statistics_card(app, preview, statistics, &view->fps_card);
+        app_statistics_card(app, statistics, &view->fps_card);
         view->fps_card.button_held = app->picture.fps_search_held;
         view->fps_card.level_held = app->picture.fps_level_held;
     }
@@ -1033,7 +965,6 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->continue_window = &app->continue_window;
     windows->screen_sheet = &app->views.manager_sheet;
     windows->link_cable = &app->link_ui.memory;
-    windows->previews = &app->debug.debug_previews;
 }
 
 // What the user did this frame, applied in the order the windows are drawn
@@ -1438,9 +1369,6 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
         text_input_window_apply(&app->game.text_input_window, &actions->text_input, app->session.host);
     }
-    // (Before the debug window's: a preview it starts now gets this frame's
-    // presses of the one before.)
-    debug_preview_apply(&app->debug.debug_previews, &actions->preview);
     if (view->debug_shown)
     {
         debug_window_apply(app, &actions->debug);

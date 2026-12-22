@@ -685,18 +685,7 @@ void app_second_pulse(App* app, uint32_t console, AppConsoleSignal signal)
     }
     second->signal[console] = signal;
     second->signal_start_ms[console] = SDL_GetTicks();
-    second->signal_test[console] = false;
     second->signal_pulse[console] = true;
-}
-
-void app_second_test_signal(App* app, uint32_t console, AppConsoleSignal signal)
-{
-    if (console >= 1 && console <= APP_LINK_CONSOLES_MAX)
-    {
-        app->second.signal[console] = signal;
-        app->second.signal_start_ms[console] = SDL_GetTicks();
-        app->second.signal_test[console] = true;
-    }
 }
 
 // Off piccolo's screen, or back on it.
@@ -739,12 +728,11 @@ static void follow_away(App* app, uint64_t now_ms)
                 move_away(app, console, true);
                 *signal = AppConsoleSignal::none;
             }
-            else if (*signal != AppConsoleSignal::connecting || second->signal_test[console] || second->signal_pulse[console])
+            else if (*signal != AppConsoleSignal::connecting || second->signal_pulse[console])
             {
                 second->signal_pulse[console] = false;
                 *signal = AppConsoleSignal::connecting;
                 second->signal_start_ms[console] = now_ms;
-                second->signal_test[console] = false;
             }
             else if (ms >= VHS_CONNECTING_MS)
             {
@@ -758,19 +746,16 @@ static void follow_away(App* app, uint64_t now_ms)
             move_away(app, console, false);
             *signal = effects ? AppConsoleSignal::back : AppConsoleSignal::none;
             second->signal_start_ms[console] = now_ms;
-            second->signal_test[console] = false;
             second->signal_pulse[console] = false;
             continue;
         }
-        // Staying where it is: a CONNECTING called off ends (MENU > DEBUG's
-        // plays on), and each ends in its time.
-        bool called_off = *signal == AppConsoleSignal::connecting && !second->signal_test[console] &&
-                          !second->signal_pulse[console];
+        // Staying where it is: a CONNECTING called off ends, and each
+        // ends in its time.
+        bool called_off = *signal == AppConsoleSignal::connecting && !second->signal_pulse[console];
         bool over = *signal != AppConsoleSignal::none && ms >= VHS_CONNECTING_MS;   // (both last the same)
         if (called_off || over)
         {
             *signal = AppConsoleSignal::none;
-            second->signal_test[console] = false;
             second->signal_pulse[console] = false;
         }
     }

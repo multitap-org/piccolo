@@ -5,7 +5,7 @@
 // and installs its bundled cores (Andrés, 2026-12-04, on the SHIELD
 // Portable: "en esos casos sería bueno mostrar un loading"). retroui's
 // loading_view draws it at the touch scale; app_prepare.cpp shows it while
-// the copy runs on its own thread, and MENU > DEBUG previews it.
+// the copy runs on its own thread.
 //
 // Split like every widget: loading_screen_state fills the words and the bar
 // (no GUI), loading_screen_draw draws them.

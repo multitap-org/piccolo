@@ -39,7 +39,6 @@ struct RemapCard
     uint64_t  since_ms = 0;     // when it appeared
     uint64_t  counted_ms = 0;   // of REMAP_PROMPT_ASK_MS, counted in GAME while not held
     InputHold hold;
-    bool      debug = false;    // from the debug window: kept by scans, never remembers a RetroPad
 };
 
 struct RemapPrompt
@@ -73,9 +72,3 @@ void remap_prompt_rescan(RemapPrompt* prompt);
 // hold run); `headless`: no cards at all.
 RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, bool game_running, bool in_game,
                                       bool headless, uint64_t now_ms);
-
-// The debug window's WIDGETS: a card for port 1's first controller whatever
-// its remap (holding REMAP opens it; the countdown remembers nothing), named
-// `label` when not null (a long name: the card's title wraps). False when no
-// controller is on port 1.
-bool remap_prompt_debug_card(RemapPrompt* prompt, const InputSystem* input, const char* label, uint64_t now_ms);

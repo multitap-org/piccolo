@@ -49,13 +49,8 @@ struct StateFacts
     const char* test_key = nullptr;    // the remapper's TEST: the key held to go back (nullptr = not testing)
 };
 
-struct StateWidget
-{
-    bool debug_show[STATE_ICON_COUNT] = {};   // the debug window's WIDGETS: shown whatever the facts
-};
-
 // MEASURE AGAIN's card, `left_ms` of `all_ms` still to go (0: no card).
 void state_widget_add_measure_card(const Localization* strings, uint64_t left_ms, uint64_t all_ms, HudStack* stack);
 
 // Its icons, into the frame's HUD stack.
-void state_widget_add_hud(const StateWidget* widget, const StateFacts* facts, HudStack* stack, uint64_t now_ms);
+void state_widget_add_hud(const StateFacts* facts, HudStack* stack, uint64_t now_ms);

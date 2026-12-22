@@ -415,8 +415,7 @@ void core_options_ui_draw_running(CoreOptionsUi* ui, const CoreOptionsUiState* s
     }
 }
 
-RetroUiAnswer core_options_reset_all_question(const Localization* strings, const char* id, const char* core,
-                                              bool asking)
+RetroUiAnswer core_options_reset_all_question(const Localization* strings, const char* core, bool asking)
 {
     char text[1024] = {};
     std::snprintf(text, sizeof(text), "%s\n\n%s", core, piccolo_text(strings, Str::core_options_reset_all_text));
@@ -424,7 +423,7 @@ RetroUiAnswer core_options_reset_all_question(const Localization* strings, const
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiQuestion question = {};
-    question.id = id;
+    question.id = "core_options_reset_all";
     question.title = piccolo_text(strings, Str::core_options_reset_all_title);
     question.text = text;
     question.yes = piccolo_text(strings, Str::core_options_reset_all_yes);
@@ -454,8 +453,7 @@ void core_options_ui_draw(CoreOptionsUi* ui, const CoreOptionsUiState* state, fl
                                  0.0f);
     retro_ui_spacing();
     draw_stored(ui, state, action);
-    RetroUiAnswer answer = core_options_reset_all_question(state->strings, "core_options_reset_all",
-                                                           ui->selected_core.c_str(), ui->reset_all_asking);
+    RetroUiAnswer answer = core_options_reset_all_question(state->strings, ui->selected_core.c_str(), ui->reset_all_asking);
     if (answer == RetroUiAnswer::yes)
     {
         action->press = CoreOptionsManagerPress::delete_all;

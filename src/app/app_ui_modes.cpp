@@ -8,7 +8,6 @@
 
 #include "continue_panel.h"
 #include "continue_window.h"
-#include "debug_preview.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
 #include "input_bindings.h"
@@ -89,8 +88,6 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->share.pair_window.open;
         case UiLayer::devices:
             return app->settings_state.net_window.devices_open;
-        case UiLayer::preview:
-            return debug_preview_shown(&app->debug.debug_previews);
         case UiLayer::load_game:
             return app->settings_state.picker.open && app->settings_state.picker.mode != FilePickerMode::folder;
         case UiLayer::choose_folder:
@@ -196,9 +193,6 @@ static void layer_close(App* app, UiLayer layer)
             pair_apply(app, &action);
             break;
         }
-        case UiLayer::preview:
-            debug_preview_end(&app->debug.debug_previews);
-            break;
         case UiLayer::load_game:
         case UiLayer::choose_folder:
             app->settings_state.picker.open = false;

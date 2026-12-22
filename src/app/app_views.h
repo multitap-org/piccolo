@@ -75,7 +75,6 @@ struct AppViews
     uint64_t card_since_ms = 0;
     uint64_t card_until_ms = 0;
     uint64_t labels_until_ms = 0;
-    bool     card_preview = false;   // MENU > DEBUG's: shown without views
 
     // SCREEN MANAGER (UiLayer::screen_manager).
     bool     manager_open = false;
@@ -123,9 +122,6 @@ void app_views_set_primary(App* app, uint32_t primary);
 
 // QUICK SWITCH: the primary view one back (-1) or on (+1).
 void app_views_quick_switch(App* app, int32_t direction);
-
-// The layout card's preview (MENU > DEBUG): shown a while, as for two DS screens.
-void app_views_preview_card(App* app);
 
 // The layout card, while it shows.
 void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms);

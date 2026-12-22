@@ -32,7 +32,7 @@
 // picks or presses. BACK is CANCEL (the layer's close). Each item has its
 // help: the mouse's tooltip, a pad's help line.
 //
-// The app fills the state (app_link_ui_view; DEBUG's preview its own) and
+// The app fills the state (app_link_ui_view) and
 // acts on the answer (app_link_ui_apply).
 
 #include <cstdint>
@@ -59,7 +59,6 @@ struct LinkCableWindowState
     uint32_t count = 2;
     uint32_t game = 0;              // 0: the game's own, 1: LOAD A DIFFERENT GAME
     bool     copy = false;
-    bool     preview = false;       // DEBUG's: a window of its own (the real one may be up too)
     uint64_t now_ms = 0;
 };
 
@@ -85,7 +84,6 @@ struct LinkCableWindowAction
 void link_cable_window_draw(const LinkCableWindowState* state, LinkCableWindowMemory* memory, RetroUiFont* pixel_font,
                             int32_t scale, bool opening, LinkCableWindowAction* action);
 
-// The texts the app and the preview share.
 // "GBA 2", "GBA 2 AND GBA 3", "GBA 2, GBA 3 AND GBA 4": consoles first..last.
 void link_cable_list(const LinkCableWindowState* state, uint32_t first, uint32_t last, char* out, size_t out_size);
 // "a b": a space between them unless `b` starts with punctuation ("GBA 1'S").

@@ -667,8 +667,8 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
     }
     home->home_was_shown = state->home_shown;
     home->focus_moving = home->focus_first;   // this frame a row of the list may still have it
-    // The panel slides in whenever it starts showing: from ☰, over a
-    // paused game, or MENU > DEBUG's preview. In place of another level of
+    // The panel slides in whenever it starts showing: from ☰ or over
+    // a paused game. In place of another level of
     // the one panel (the QUICK MENU, a SETTINGS page) it is already in.
     uint64_t now_ms = SDL_GetTicks();
     // (Filled again when a page is drawn in the panel this frame.)

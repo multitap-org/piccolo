@@ -739,8 +739,7 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     }
 }
 
-RetroUiAnswer net_window_forget_question(const Localization* strings, const char* id, const char* device,
-                                         bool asking)
+RetroUiAnswer net_window_forget_question(const Localization* strings, const char* device, bool asking)
 {
     char text[1024] = {};
     std::snprintf(text, sizeof(text), "%s\n\n%s", device, piccolo_text(strings, Str::net_forget_text));
@@ -748,7 +747,7 @@ RetroUiAnswer net_window_forget_question(const Localization* strings, const char
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiQuestion question = {};
-    question.id = id;
+    question.id = "net_forget";
     question.title = piccolo_text(strings, Str::net_forget_title);
     question.text = text;
     question.yes = piccolo_text(strings, Str::net_forget_yes);
@@ -772,8 +771,7 @@ static void draw_paired(NetWindow* window, const DeviceColumns* columns, const N
         draw_device_card(window, columns, state, static_cast<uint32_t>(i), action);
     }
     retro_ui_pop_id();
-    RetroUiAnswer forget = net_window_forget_question(strings, "net_forget", window->forget_name.c_str(),
-                                                      window->forget_asking);
+    RetroUiAnswer forget = net_window_forget_question(strings, window->forget_name.c_str(), window->forget_asking);
     if (forget == RetroUiAnswer::yes)
     {
         action->forget = true;

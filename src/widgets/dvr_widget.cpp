@@ -1302,7 +1302,8 @@ bool dvr_widget_phone_game_area(const DvrWidget* widget, const CoreRewind* rewin
 
 // --- Drawing ----------------------------------------------------------------
 
-RetroUiAnswer dvr_widget_draw_question(const Localization* strings, RetroUiFont* pixel_font, int32_t scale)
+// The question FORK FROM HERE asks before it loses PREVIOUS.
+static RetroUiAnswer draw_question(const Localization* strings, RetroUiFont* pixel_font, int32_t scale)
 {
     // As wide as the text wants, never wider than the screen.
     float width = 240.0f * static_cast<float>(scale);
@@ -1352,7 +1353,7 @@ void dvr_widget_draw(DvrWidget* widget, const DvrWidgetState* state, RetroUiFont
         // The question over the strip: nothing under it is touched.
         action->dragging = false;
         action->held = DvrViewAction::none;
-        action->answer = dvr_widget_draw_question(state->strings, pixel_font, scale);
+        action->answer = draw_question(state->strings, pixel_font, scale);
         return;
     }
     // WATCH REPLAY / PAUSE on the keyboard: Space (not an interface action of the router).

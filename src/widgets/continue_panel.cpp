@@ -18,189 +18,9 @@ constexpr uint32_t SCALED_CAPACITY = 4096;
 constexpr uint64_t CHECK_EVERY_MS = 1000;
 
 // ---------------------------------------------------------------------------
-// The debug window's fake games
-
-struct FakeGame
-{
-    const char* name;
-    const char* core;
-    uint32_t    aspect_width;
-    uint32_t    aspect_height;
-    bool        newer_save;     // its save file is newer than its state
-    ContinueSaved saved;
-    bool        recorded;       // false: in RECENT with no record (no picture)
-    uint32_t    picture_width;  // the made-up picture's size, as the game's own
-    uint32_t    picture_height;
-    uint32_t    days_ago;
-};
-
-static const FakeGame FAKE_GAMES[] = {
-    {"Super Mario World (USA)", "Snes9x", 292, 224, false, ContinueSaved::state, true, 256, 224, 0},
-    {"Quake", "TyrQuake", 4, 3, false, ContinueSaved::no_states, true, 320, 240, 1},
-    {"Pokemon - Crystal Version (USA)", "SameBoy", 160, 144, true, ContinueSaved::state, true, 160, 144, 3},
-    {"Ikaruga", "Flycast", 3, 4, false, ContinueSaved::state, true, 240, 320, 9},   // vertical
-    {"Sonic The Hedgehog (USA, Europe)", "Genesis Plus GX", 0, 0, false, ContinueSaved::state, false, 0, 0, 0},
-    {"Metroid Fusion (USA)", "mGBA", 3, 2, false, ContinueSaved::state, true, 240, 160, 2},
-};
-constexpr uint32_t FAKE_GAME_COUNT = sizeof(FAKE_GAMES) / sizeof(FAKE_GAMES[0]);
-
-static uint32_t fake_card_game(ContinuePreview preview)
-{
-    switch (preview)
-    {
-    case ContinuePreview::no_states:
-        return 1;
-    case ContinuePreview::newer_save:
-        return 2;
-    case ContinuePreview::vertical:
-        return 3;
-    case ContinuePreview::resume:
-    case ContinuePreview::phone:
-    case ContinuePreview::none:
-        break;
-    }
-    return 0;
-}
-
-static ContinueChoice fake_choice(uint32_t game)
-{
-    const FakeGame* fake = &FAKE_GAMES[game];
-    ContinueChoice choice = {};
-    choice.kind = ContinueKind::resume;
-    if (!fake->recorded)
-    {
-        choice.kind = ContinueKind::start;
-        choice.reason = ContinueReason::no_record;
-    }
-    else if (fake->saved == ContinueSaved::no_states)
-    {
-        choice.kind = ContinueKind::start;
-        choice.reason = ContinueReason::no_states;
-    }
-    else if (fake->newer_save)
-    {
-        choice.reason = ContinueReason::newer_save;
-    }
-    return choice;
-}
-
-// A made-up frame for a fake card: sky, hills, ground and a few blocks, in
-// the game's own resolution, so its pixels show how sharp the card draws.
-// `variant` shifts the colors so the games' pictures differ.
-static uint32_t fake_color(uint32_t color, uint32_t variant)
-{
-    uint32_t red = (color >> 16) & 0xFFu;
-    uint32_t green = (color >> 8) & 0xFFu;
-    uint32_t blue = color & 0xFFu;
-    switch (variant % 3)
-    {
-    case 1:
-        return 0xFF000000u | (blue << 16) | (green << 8) | red;
-    case 2:
-        return 0xFF000000u | (green << 16) | (blue << 8) | red;
-    default:
-        break;
-    }
-    return color;
-}
-
-static void fake_picture(UiPicture* picture, uint32_t width, uint32_t height, uint32_t variant)
-{
-    picture->width = width;
-    picture->height = height;
-    picture->pixels.resize(static_cast<size_t>(width) * height);
-    uint32_t ground = height * 3 / 4;
-    for (uint32_t y = 0; y < height; y++)
-    {
-        for (uint32_t x = 0; x < width; x++)
-        {
-            uint32_t sky_blue = 0xA0u + (y * 0x50u) / height;
-            uint32_t color = 0xFF000000u | (0x58u << 16) | (0x88u << 8) | sky_blue;
-            uint32_t hill = ground - ((x / 4) % 16 < 8 ? (x / 4) % 16 : 16 - (x / 4) % 16) * 2;
-            if (y >= hill)
-            {
-                color = 0xFF2E8B3Au;
-            }
-            if (y >= ground)
-            {
-                color = ((x / 8) + (y / 8)) % 2 == 0 ? 0xFFB8743Au : 0xFF9A5A2Au;
-            }
-            bool block_row = y >= height / 3 && y < height / 3 + 16;
-            bool block_column = x % 48 >= 16 && x % 48 < 32;
-            if (block_row && block_column)
-            {
-                color = (x % 16 == 0 || y == height / 3 || x % 16 == 15 || y == height / 3 + 15) ? 0xFF201000u
-                                                                                                  : 0xFFE8B030u;
-            }
-            picture->pixels[static_cast<size_t>(y) * width + x] = fake_color(color, variant);
-        }
-    }
-    ui_picture_changed(picture);
-}
-
-void continue_panel_preview(ContinuePanel* panel, ContinuePreview preview)
-{
-    panel->preview = preview;
-    panel->recheck = true;
-    panel->shelf_page = 0;
-    panel->focus_tile = -1;
-    panel->focus_second = false;
-    panel->card_picture.raw_path.clear();
-    panel->card_picture.scaled_for = 0;
-    for (uint32_t i = 0; i < CONTINUE_VIEW_TILES_MAX; i++)
-    {
-        panel->tile_pictures[i].raw_path.clear();
-        panel->tile_pictures[i].scaled_for = 0;
-    }
-    if (preview == ContinuePreview::none)
-    {
-        panel->fakes.clear();
-        panel->order.clear();   // the real ones, from RECENT, on the next update
-        panel->games.clear();
-        ui_picture_clear(&panel->card_picture.raw);
-        for (uint32_t i = 0; i < CONTINUE_VIEW_TILES_MAX; i++)
-        {
-            ui_picture_clear(&panel->tile_pictures[i].raw);
-        }
-        return;
-    }
-    // The fake games, closed a few days back from now.
-    SDL_Time now_time = 0;
-    SDL_GetCurrentTime(&now_time);
-    uint64_t now = static_cast<uint64_t>(now_time / SDL_NS_PER_SECOND);
-    panel->fakes.clear();
-    for (uint32_t i = 0; i < FAKE_GAME_COUNT; i++)
-    {
-        const FakeGame* fake = &FAKE_GAMES[i];
-        ContinueRecord record = {};
-        record.core_path = "/fake/core.so";
-        record.content_path = fake->name;
-        record.game_name = fake->name;
-        record.core_name = fake->core;
-        record.aspect_width = fake->aspect_width;
-        record.aspect_height = fake->aspect_height;
-        record.saved = fake->saved;
-        record.closed = now - static_cast<uint64_t>(fake->days_ago) * 86400u - 1800u;
-        panel->fakes.push_back(record);
-    }
-    // The card's game first, the others in the table's order.
-    uint32_t card = fake_card_game(preview);
-    panel->order.clear();
-    panel->order.push_back(card);
-    for (uint32_t i = 0; i < FAKE_GAME_COUNT; i++)
-    {
-        if (i != card)
-        {
-            panel->order.push_back(i);
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
 // Records and the games in the card and on the shelf
 
-// The record of the game at `position` of the order (nullptr: none). A fake
-// game that is "in RECENT with no record" has none either.
+// The record of the game at `position` of the order (nullptr: none).
 static const ContinueRecord* record_at(const ContinuePanel* panel, const std::vector<ContinueRecord>* records, size_t position)
 {
     if (position >= panel->order.size())
@@ -208,10 +28,6 @@ static const ContinueRecord* record_at(const ContinuePanel* panel, const std::ve
         return nullptr;
     }
     uint32_t game = panel->order[position];
-    if (panel->preview != ContinuePreview::none)
-    {
-        return FAKE_GAMES[game].recorded ? &panel->fakes[game] : nullptr;
-    }
     const RecentGame* recent = &panel->games[game];
     int32_t found = continue_records_find(records, recent->core_path.c_str(), recent->content_path.c_str());
     return found >= 0 ? &(*records)[static_cast<size_t>(found)] : nullptr;
@@ -229,12 +45,6 @@ static void names_at(const ContinuePanel* panel, const std::vector<ContinueRecor
         return;
     }
     uint32_t game = panel->order[position];
-    if (panel->preview != ContinuePreview::none)
-    {
-        std::snprintf(name, name_size, "%s", FAKE_GAMES[game].name);
-        std::snprintf(core, core_size, "%s", FAKE_GAMES[game].core);
-        return;
-    }
     char recent_name[CONTINUE_TEXT_MAX] = {};
     char recent_core[CONTINUE_TEXT_MAX] = {};
     recent_games_names(&panel->games[game], piccolo_text(strings, Str::recent_no_game), recent_name,
@@ -259,11 +69,7 @@ void continue_panel_records_changed(ContinuePanel* panel)
 
 ContinueChoice continue_panel_choice(const ContinuePanel* panel)
 {
-    if (panel->preview == ContinuePreview::none)
-    {
-        return panel->choice;
-    }
-    return fake_choice(panel->order[0]);
+    return panel->choice;
 }
 
 const ContinueRecord* continue_panel_record(const ContinuePanel* panel, const std::vector<ContinueRecord>* records)
@@ -275,7 +81,7 @@ const ContinueRecord* continue_panel_record(const ContinuePanel* panel, const st
 
 const RecentGame* continue_panel_card_game(const ContinuePanel* panel)
 {
-    if (panel->preview != ContinuePreview::none || panel->order.empty())
+    if (panel->order.empty())
     {
         return nullptr;
     }
@@ -314,27 +120,6 @@ static void picture_follow_file(ContinuePicture* picture, const std::string* pat
     }
 }
 
-// The same for a fake game's made-up picture (none: nothing to show).
-static void picture_follow_fake(ContinuePicture* picture, uint32_t game)
-{
-    const FakeGame* fake = &FAKE_GAMES[game];
-    if (!fake->recorded || fake->picture_width == 0)
-    {
-        ui_picture_clear(&picture->raw);
-        picture->raw_path.clear();
-        return;
-    }
-    char key[32] = {};
-    std::snprintf(key, sizeof(key), "fake:%u", game);
-    if (picture->raw_path != key)
-    {
-        picture->raw_path = key;
-        picture->scaled_for = 0;
-        fake_picture(&picture->raw, fake->picture_width, fake->picture_height, game);
-        picture->raw.modified = 1;
-    }
-}
-
 // The picture scaled up by the biggest whole number that fits its size on
 // screen: drawn bilinear to that size, it's sharp bilinear.
 static void picture_scale(ContinuePicture* picture, float width, float height)
@@ -370,14 +155,9 @@ static void panel_refresh(ContinuePanel* panel, const std::vector<ContinueRecord
 {
     panel->recheck = false;
     panel->checked_ms = now_ms;
-    bool fake = panel->preview != ContinuePreview::none;
     const ContinueRecord* card = record_at(panel, records, 0);
     panel->card_recorded = card != nullptr;
-    if (fake)
-    {
-        picture_follow_fake(&panel->card_picture, panel->order[0]);
-    }
-    else if (card == nullptr)
+    if (card == nullptr)
     {
         // In RECENT, no record: START alone (only the phone says why).
         panel->choice = ContinueChoice{};
@@ -406,11 +186,6 @@ static void panel_refresh(ContinuePanel* panel, const std::vector<ContinueRecord
             continue;
         }
         size_t position = 1 + static_cast<size_t>(panel->shelf_page) * CONTINUE_SHELF_TILES + i;
-        if (fake)
-        {
-            picture_follow_fake(picture, panel->order[position]);
-            continue;
-        }
         const ContinueRecord* record = record_at(panel, records, position);
         picture_follow_file(picture, record != nullptr ? &record->picture_path : nullptr);
     }
@@ -439,24 +214,21 @@ void continue_panel_update(ContinuePanel* panel, const std::vector<ContinueRecor
 {
     bool tile_pictures = tile_width > 0.0f && tile_height > 0.0f;
     panel->as_list = as_list;
-    if (panel->preview == ContinuePreview::none)
+    if (!wanted)
     {
-        if (!wanted)
-        {
-            panel->recheck = true;   // looked at again as soon as it may show
-            return;
-        }
-        if (!games_same(games, &panel->games))
-        {
-            panel->games = *games;
-            continue_order_reset(&panel->order, panel->games.size());
-            panel->shelf_page = 0;
-            panel->focus_tile = -1;
-            panel->focus_second = false;
-            panel->recheck = true;
-        }
+        panel->recheck = true;   // looked at again as soon as it may show
+        return;
     }
-    if (panel->recheck || (panel->preview == ContinuePreview::none && now_ms - panel->checked_ms >= CHECK_EVERY_MS))
+    if (!games_same(games, &panel->games))
+    {
+        panel->games = *games;
+        continue_order_reset(&panel->order, panel->games.size());
+        panel->shelf_page = 0;
+        panel->focus_tile = -1;
+        panel->focus_second = false;
+        panel->recheck = true;
+    }
+    if (panel->recheck || now_ms - panel->checked_ms >= CHECK_EVERY_MS)
     {
         panel_refresh(panel, records, tile_pictures, now_ms);
     }
@@ -469,11 +241,6 @@ void continue_panel_update(ContinuePanel* panel, const std::vector<ContinueRecor
         const ContinueRecord* record = tile_pictures ? record_at(panel, records, position) : nullptr;
         uint32_t aspect_width = record != nullptr ? record->aspect_width : 0;
         uint32_t aspect_height = record != nullptr ? record->aspect_height : 0;
-        if (panel->preview != ContinuePreview::none && position < panel->order.size())
-        {
-            aspect_width = panel->fakes[panel->order[position]].aspect_width;
-            aspect_height = panel->fakes[panel->order[position]].aspect_height;
-        }
         if (tile_pictures)
         {
             continue_view_picture_size(aspect_width, aspect_height, tile_width, tile_height, &width, &height);
@@ -815,7 +582,6 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
     ContinueChoice choice = continue_panel_choice(panel);
     ContinueViewCard* card = &view->card;
     *card = ContinueViewCard{};
-    view->phone = panel->preview == ContinuePreview::phone;
     names_at(panel, records, 0, strings, view->game, sizeof(view->game), view->core, sizeof(view->core));
     when_text(view->when, sizeof(view->when), record, strings, now);
     card->game = view->game;
@@ -823,7 +589,7 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
     card->when = view->when;
     // The desktop says why only when it matters: a newer save file. Nothing
     // to resume is just START (the phone still says why).
-    bool say_why = phone || view->phone || choice.reason == ContinueReason::newer_save;
+    bool say_why = phone || choice.reason == ContinueReason::newer_save;
     card->reason = say_why ? reason_text(choice.reason, strings) : "";
     const char* resume = piccolo_text(strings, Str::continue_resume);
     const char* start = piccolo_text(strings, Str::continue_start);
@@ -858,7 +624,7 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
         video_texture_uv_max(&panel->card_picture.scaled.texture, &card->u_max, &card->v_max);
     }
     card->active = active;
-    if (phone || view->phone)
+    if (phone)
     {
         return;
     }
