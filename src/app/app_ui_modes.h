@@ -55,7 +55,7 @@ void app_menu_key(App* app);
 void app_close_to_under(App* app, UiLayer layer);
 void app_toggle_widget(App* app, UiLayer layer);
 void app_open_quick_menu(App* app);
-void app_open_core_config(App* app, uint32_t port, uint32_t controller);
+void app_open_core_config(App* app);
 // The remapper widget (its menu) for that controller on that port, over what
 // is up; `remap_all`: straight into REMAP ALL (CONTROLS' BIND ALL).
 void app_open_remapper(App* app, uint32_t port, uint32_t controller, bool remap_all);

@@ -625,7 +625,7 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, Sett
     }
     RetroUiRow line = {};
     line.id = key;
-    settings_ui_marker_boxes(strings, &row, &line);   // C F G, as every setting's row
+    settings_ui_marker_boxes(strings, &row, &line);   // as every setting's row
     line.label = piccolo_text(strings, title);
     line.help = piccolo_text(strings, help_id);
     line.label_width = label_width;
@@ -652,7 +652,7 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, Sett
     SettingLayer cleared = SettingLayer::defaults;
     if (settings_ui_box_cleared(&cleared))
     {
-        quick_reset_setting(cleared, SettingRowEdit::reset, key, action);   // a C F G box: off that layer
+        quick_reset_setting(cleared, SettingRowEdit::reset, key, action);   // an override box: off that layer
     }
     bool reset = retro_ui_row_end(&line);
     bool focused = retro_ui_row_focused();
@@ -675,7 +675,7 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLay
     const char* preset_help = quick_preset_help(menu, strings);
     RetroUiRow line = {};
     line.id = "preset";
-    settings_ui_marker_boxes(strings, preset, &line);   // C F G, as every setting's row (a click clears its layer)
+    settings_ui_marker_boxes(strings, preset, &line);   // as every setting's row (a click clears its layer)
     line.label = piccolo_text(strings, Str::quick_menu_shader_preset);
     line.help = preset_help;
     line.label_width = label_width;

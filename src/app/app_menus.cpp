@@ -438,7 +438,7 @@ void handle_menu_action(App* app, MenuAction action)
             core_options_manager_open(&app->settings_state.core_options_manager, &app->settings_state.core_options_ui);
             break;
         case MenuAction::core_config:
-            app_open_core_config(app, UINT32_MAX, 0);
+            app_open_core_config(app);
             break;
         case MenuAction::cores:
             open_cores_window(app);

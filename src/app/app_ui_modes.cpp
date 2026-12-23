@@ -666,23 +666,14 @@ void app_open_quick_menu(App* app)
     app_open_widget(app, UiLayer::quick_menu);
 }
 
-// CORE CONFIGURATION (QUICK MENU's CONFIG, GAME > CORE CONFIGURATION, HOLD
-// START TO REMAP).
-// `port` / `controller`: open on that controller's remap (UINT32_MAX: no).
-void app_open_core_config(App* app, uint32_t port, uint32_t controller)
+// GAME > CORE CONFIGURATION.
+void app_open_core_config(App* app)
 {
     if (!game_running(app))
     {
         return;
     }
-    if (port != UINT32_MAX)
-    {
-        core_config_window_open_remap(&app->modes.core_config, port, controller);
-    }
-    else
-    {
-        core_config_window_open(&app->modes.core_config);
-    }
+    core_config_window_open(&app->modes.core_config);
     app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the core's
     ui_open(&app->ui, UiLayer::core_config);
     ui_follow_changes(app);

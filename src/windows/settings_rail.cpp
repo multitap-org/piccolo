@@ -3,28 +3,14 @@
 #include <cmath>
 #include <cstdio>
 
-#include "input_window.h"   // INPUT_WINDOW_PAGES, its pages' names
 #include "panel_strip.h"    // the toggle: its rule and the group shown
 #include "piccolo_text.h"
 #include "retro_ui_controls.h"
 #include "side_panel.h"     // side_panel_width: the QUICK MENU's
 
-uint32_t settings_rail_pages(SettingsPage* pages)
+float settings_rail_page_width(float screen_width, float screen_height, float block, bool phone)
 {
-    static const SettingsPage ORDER[] = {SettingsPage::general, SettingsPage::interface, SettingsPage::picture,
-                                         SettingsPage::display, SettingsPage::latency,   SettingsPage::sound,
-                                         SettingsPage::network};
-    uint32_t count = 0;
-    for (SettingsPage page : ORDER)
-    {
-        pages[count++] = page;
-    }
-    return count;
-}
-
-float settings_rail_page_width(float screen_width, float screen_height, float block, bool on_panel, bool phone)
-{
-    if (!on_panel || block <= 0.0f)
+    if (block <= 0.0f)
     {
         return 0.0f;   // the whole screen
     }
@@ -126,47 +112,6 @@ int32_t settings_rail_begin(const PanelStrip* strip, PanelLevel* foot_tapped)
 void settings_rail_end()
 {
     retro_ui_rail_end();
-}
-
-int32_t settings_rail_page_row(const Localization* strings, int32_t current)
-{
-    SettingsPage pages[SETTINGS_RAIL_PAGES_MAX] = {};
-    uint32_t settings_count = settings_rail_pages(pages);
-    uint32_t total = settings_count + static_cast<uint32_t>(INPUT_WINDOW_PAGES);
-    // INPUT's pages as their windows' titles say them: INPUT · GENERAL.
-    char names[SETTINGS_RAIL_PAGES_MAX + INPUT_WINDOW_PAGES][96] = {};
-    for (uint32_t i = 0; i < total; i++)
-    {
-        if (i < settings_count)
-        {
-            std::snprintf(names[i], sizeof(names[i]), "%s", piccolo_text(strings, settings_page_title(pages[i])));
-        }
-        else
-        {
-            std::snprintf(names[i], sizeof(names[i]), "%s \xC2\xB7 %s", piccolo_text(strings, Str::input_title),
-                          piccolo_text(strings, input_window_page_label(static_cast<int>(i - settings_count))));
-        }
-    }
-    uint32_t shown = current >= 0 && static_cast<uint32_t>(current) < total ? static_cast<uint32_t>(current) : 0;
-    RetroUiRow row = {};
-    row.id = "settings_page";
-    row.label = piccolo_text(strings, Str::settings_page);
-    row.help = piccolo_text(strings, Str::settings_page_help);
-    int32_t picked = -1;
-    retro_ui_row_begin(&row);
-    if (retro_ui_begin_choice("value", names[shown]))
-    {
-        for (uint32_t i = 0; i < total; i++)
-        {
-            if (retro_ui_choice_item(i, names[i], i == shown))
-            {
-                picked = static_cast<int32_t>(i);
-            }
-        }
-        retro_ui_end_choice();
-    }
-    retro_ui_row_end(&row);
-    return picked;
 }
 
 uint32_t settings_rail_group(SettingsPage page, SettingsPage* pages)

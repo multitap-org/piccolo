@@ -196,3 +196,29 @@ const char* core_options_manager_cores(CoreOptionsUi* ui, const CoreOptionsUiSta
     }
     return ui->selected_core.c_str();
 }
+
+const CachedCoreOption* core_options_ui_cached(const std::vector<CachedCoreOption>* cached, const char* key)
+{
+    for (size_t i = 0; i < cached->size(); i++)
+    {
+        if ((*cached)[i].key == key)
+        {
+            return &(*cached)[i];
+        }
+    }
+    return nullptr;
+}
+
+void core_options_ui_section_title(const Localization* strings, const char* section, const char* core, char* out, size_t size)
+{
+    const char* rest = section + std::strlen(core);   // "", "/dir:FOLDER" or "/game:NAME"
+    if (rest[0] == '\0')
+    {
+        std::snprintf(out, size, "%s", piccolo_text(strings, Str::core_options_section_core));
+        return;
+    }
+    bool folder = std::strncmp(rest, "/dir:", 5) == 0;
+    const char* colon = std::strchr(rest, ':');
+    std::snprintf(out, size, "%s: %s", piccolo_text(strings, folder ? Str::core_options_section_folder : Str::core_options_section_game),
+                  colon != nullptr ? colon + 1 : section);
+}

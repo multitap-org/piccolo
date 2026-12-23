@@ -141,7 +141,6 @@ struct SettingsWindowAction
     std::string    save_theme_name;
     ImageWindowAction image;                   // IMAGE SETTINGS
     NetWindowAction   network;                 // the NETWORK tab
-    int32_t           input_page = -1;         // pages: PAGE LEFT / RIGHT went on to INPUT's (0 GENERAL .. 4 OVERLAY)
     PanelLevel        foot = PanelLevel::none; // a phone's one panel: a tab of the strip's foot (panel_levels.h)
     int32_t           level_tab = -1;          // ... a tab of the level under it: that level, on this page (PanelStripTab::page)
     bool              close_all = false;       // ... its ×: back to the game (or HOME)

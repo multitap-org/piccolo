@@ -7,6 +7,7 @@
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
+#include "settings_ui.h"
 #include "ui_toolkit.h"
 
 // ---------------------------------------------------------------------------
@@ -318,19 +319,12 @@ void cores_window_draw(CoresWindow* window, const CoresWindowState* state, Retro
     const Localization* strings = state->strings;
 
     float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     retro_ui_push_theme(pixel_font, scale);
-    // The same size as SETTINGS: 360 x 240 retro pixels, never bigger than the
-    // window. It doesn't scroll: the list does.
-    float width = 360.0f * block;
-    float height = 240.0f * block;
+    // It doesn't scroll: the list does.
     RetroUiWindow frame = {};
     frame.id = "cores_window";
     frame.title = piccolo_text(strings, Str::cores_title);
-    frame.width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-    frame.height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
+    settings_ui_window_size(block, SETTINGS_UI_WINDOW_WIDTH, SETTINGS_UI_WINDOW_HEIGHT, &frame.width, &frame.height);
     frame.centered_on_open = true;
     frame.scrolls = false;
     bool closed = false;

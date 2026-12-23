@@ -918,18 +918,12 @@ void net_window_draw_devices(NetWindow* window, const NetWindowState* state, Ret
     }
     const Localization* strings = state->strings;
     float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     bool was_pages = settings_ui_begin_pages();
     retro_ui_push_theme(pixel_font, scale);
     RetroUiWindow frame = {};
     frame.id = "devices";
     frame.title = piccolo_text(strings, Str::devices_title);
-    float width = 360.0f * block;   // INPUT's size: two columns of cards
-    float height = 240.0f * block;
-    frame.width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-    frame.height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
+    settings_ui_window_size(block, SETTINGS_UI_WINDOW_WIDTH, SETTINGS_UI_WINDOW_HEIGHT, &frame.width, &frame.height);
     frame.centered_on_open = true;
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))

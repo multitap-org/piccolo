@@ -18,11 +18,7 @@
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_view.h"
-
-// Marker colors: our own, distinct from the theme's blues (0xAARRGGBB).
-constexpr uint32_t MARKER_CORE = 0xFFF0C040u;   // amber
-constexpr uint32_t MARKER_FOLDER = 0xFF60B0F0u; // light blue, as CORE OPTIONS'
-constexpr uint32_t MARKER_GAME = 0xFF60E080u;   // green
+#include "ui_toolkit.h"
 
 const char* settings_ui_scope_name(const Localization* strings, SettingLayer scope)
 {
@@ -56,6 +52,17 @@ bool settings_ui_begin_pages()
 void settings_ui_end_pages(bool was)
 {
     retro_ui_set_page_mode(was);
+}
+
+void settings_ui_window_size(float block, float base_width, float base_height, float* width, float* height)
+{
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    *width = base_width * block;
+    *height = base_height * block;
+    *width = *width < screen_width - 8.0f * block ? *width : screen_width - 8.0f * block;
+    *height = *height < screen_height - 24.0f * block ? *height : screen_height - 24.0f * block;
 }
 
 float settings_ui_label_width(const Settings* settings, const Localization* strings)
@@ -174,15 +181,12 @@ void settings_ui_note_overridable(bool overridable)
 void settings_ui_marker_boxes(const Localization* strings, const SettingRowState* state, RetroUiRow* row)
 {
     settings_ui_note_overridable(state->overridable);
-    // The C F G boxes (Andres, 2026-12-17): every layer that holds a value shows its letter.
     row->marker_boxes = state->overridable;
-    static const char* const LETTERS[3] = {"C", "F", "G"};
-    static const uint32_t COLORS[3] = {MARKER_CORE, MARKER_FOLDER, MARKER_GAME};
     static const Str HELPS[3] = {Str::marker_core_help, Str::marker_folder_help, Str::marker_game_help};
     for (int i = 0; i < 3; i++)
     {
-        row->box_letter[i] = state->layer_set[i] ? LETTERS[i] : nullptr;
-        row->box_color[i] = COLORS[i];
+        row->box_set[i] = state->layer_set[i];
+        row->box_color[i] = SETTINGS_UI_LAYER_COLORS[i];
         row->box_help[i] = piccolo_text(strings, HELPS[i]);
     }
 }
@@ -192,7 +196,7 @@ void settings_ui_marker_boxes(const Localization* strings, const SettingRowState
 // Nothing here reads or changes the settings: what the user did goes into a
 // SettingRowAction, and settings_view_apply applies it.
 
-// The retroui row for a setting: C / G marker, label column, greyed out when
+// The retroui row for a setting: the override boxes, label column, greyed out when
 // global-only here, RESET when this scope defines the value. `label`: false
 // for a checkbox, which carries its own. `reset_room`: RESET's room is kept
 // even while it isn't shown, so the control keeps its width.
@@ -528,7 +532,7 @@ static bool finish_row(const SettingsUiContext* context, const char* key, const 
     SettingLayer cleared = SettingLayer::defaults;
     if (context->edit != nullptr && settings_ui_box_cleared(&cleared))
     {
-        settings_ui_edit_reset(context->edit, cleared, key);   // a C F G box clicked: off that layer
+        settings_ui_edit_reset(context->edit, cleared, key);   // an override box clicked: off that layer
         return true;
     }
     if (context->edit == nullptr || action->edit == SettingRowEdit::none)

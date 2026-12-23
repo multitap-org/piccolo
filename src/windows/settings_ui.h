@@ -7,8 +7,8 @@
 //
 //   M LABEL           [ widget                         ] [RESET]
 //
-//   M      override marker: "C" (set for this core) or "G" (set for this
-//          game) in its own color, with a tooltip. Not color alone.
+//   M      the override boxes: a square each for the core, the folder and the
+//          game, filled with its color while that layer sets it, with a tooltip.
 //   widget shows the value as it resolves at the scope being edited, and a
 //          change goes to that scope.
 //   RESET  shown when the scope being edited defines the value; removes it
@@ -32,6 +32,14 @@
 struct RetroUiRow;
 
 constexpr uint32_t SETTINGS_UI_KEY_MAX = 128;
+
+// The override boxes' colors (0xAARRGGBB), everywhere they show: core, folder,
+// game. Our own, apart from the theme's blues.
+constexpr uint32_t SETTINGS_UI_LAYER_COLORS[3] = {
+    0xFFF0C040u,   // amber
+    0xFF60B0F0u,   // light blue
+    0xFF60E080u,   // green
+};
 
 // Two edits a frame at most: a text field reports its change when it loses
 // focus, which happens on the same frame as the click on another control
@@ -105,6 +113,13 @@ bool settings_ui_pages();
 bool settings_ui_begin_pages();
 void settings_ui_end_pages(bool was);
 
+// A window's size on the desktop, window pixels: `base_width` x `base_height`
+// retro pixels (`block` window pixels each), never bigger than the screen less
+// a margin. SETTINGS' own size is the usual one.
+constexpr float SETTINGS_UI_WINDOW_WIDTH = 360.0f;
+constexpr float SETTINGS_UI_WINDOW_HEIGHT = 240.0f;
+void settings_ui_window_size(float block, float base_width, float base_height, float* width, float* height);
+
 // Adds an edit made by something other than a row (a button).
 void settings_ui_add_edit(const SettingsUiContext* context, const char* key, const SettingRowAction* action);
 
@@ -159,7 +174,7 @@ const char* settings_ui_scope_name(const Localization* strings, SettingLayer sco
 float settings_ui_label_width(const Settings* settings, const Localization* strings);
 
 // Where the controls start, from a row's left edge: the marker column (the
-// C F G boxes) and the label column. Every row's controls start there, with
+// override boxes) and the label column. Every row's controls start there, with
 // boxes or without, in every window (Andrés, 2026-12-20: "alineado con otros
 // controles"); an upright page has none (the controls go under their labels).
 float settings_ui_value_column(const SettingsUiContext* context);
@@ -188,10 +203,10 @@ bool settings_ui_section(const char* id, const char* label, const char* detail, 
 
 // True inside a folded section on RESET ALL's frame: only its rows' resets run, nothing is drawn.
 bool settings_ui_unseen();
-// The C F G override boxes of a setting's row (its layers that hold a value), for
-// rows a window builds itself (PICTURE's PRESET, GEOMETRY, COLOR).
 // The layer whose box a click on the row just begun cleared (once); false: none.
 bool settings_ui_box_cleared(SettingLayer* layer);
+// The override boxes of a setting's row (its layers that hold a value), for
+// rows a window builds itself (PICTURE's PRESET, GEOMETRY, COLOR).
 void settings_ui_marker_boxes(const Localization* strings, const SettingRowState* state, RetroUiRow* row);
 
 // The SCOPE row: GLOBAL / CORE / FOLDER / GAME, the ones there are now
@@ -201,5 +216,5 @@ void settings_ui_marker_boxes(const Localization* strings, const SettingRowState
 // Returns the scope the page's rows edit: GLOBAL on a page nothing overrides
 // (SCOPE greyed there), else *scope.
 SettingLayer settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu);
-// A row the page's SCOPE could override (rows drawn by hand call it; the C F G boxes do).
+// A row the page's SCOPE could override (rows drawn by hand call it; the override boxes do).
 void settings_ui_note_overridable(bool overridable);

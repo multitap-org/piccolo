@@ -350,7 +350,7 @@ static void remapper_view(App* app, UiView* view)
     }
     state->has_game = !input->game_name.empty();
     state->game_scope = remapper_game_scope(remapper, input);
-    // The C / G boxes (Andrés, 2026-12-17): a remap of the core's that changes
+    // The override boxes (Andrés, 2026-12-17): a remap of the core's that changes
     // something, and this game's own.
     if (remapper->controller < input->controllers.size() && remapper->port < INPUT_PORT_COUNT)
     {
@@ -1248,29 +1248,6 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     else if (level_tab >= 0)
     {
         app_panel_quick_page(app, level_tab);   // a QUICK MENU tab up SETTINGS' strip
-    }
-    // PAGE LEFT / RIGHT past INPUT's ends, or past SETTINGS' last page: one walk over both.
-    if (actions->input.settings_step != 0)
-    {
-        app->input_state.input_window.open = false;
-        settings_window_open(&app->settings_state.settings_window,
-                             actions->input.settings_step < 0 ? SettingsPage::network : SettingsPage::general);
-    }
-    else if (actions->input.settings_page >= 0)
-    {
-        SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
-        uint32_t listed_count = settings_rail_pages(listed);
-        if (static_cast<uint32_t>(actions->input.settings_page) < listed_count)
-        {
-            app->input_state.input_window.open = false;
-            settings_window_open(&app->settings_state.settings_window, listed[actions->input.settings_page]);
-        }
-    }
-    else if (actions->settings.input_page >= 0)
-    {
-        app->settings_state.settings_window.open = false;
-        input_window_open(&app->input_state.input_window);
-        app->input_state.input_window.open_tab = actions->settings.input_page;
     }
     map_window_apply(&app->input_state.map_window, &actions->map, &app->input, &app->strings, &app->files.layouts, frame->map_now);
     if (input_request == InputWindowRequest::edit_touch_layout)

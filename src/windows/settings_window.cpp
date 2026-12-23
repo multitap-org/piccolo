@@ -319,7 +319,7 @@ static void draw_latency_preset(const SettingsUiContext* ui, const SettingsWindo
     row.label = piccolo_text(ui->strings, Str::latency_preset);
     row.help = piccolo_text(ui->strings, Str::latency_preset_help);
     row.label_width = ui->label_width;
-    // Its C F G boxes: a layer's letter when it holds any of the four; a click
+    // Its override boxes: a layer's filled when it holds any of the four; a click
     // clears the four there (Andrés, 2026-12-17).
     constexpr int KEY_COUNT = 4;
     static const char* const KEYS[KEY_COUNT] = {PICCOLO_LATENCY_FRAMES_IN_FLIGHT, PICCOLO_LATENCY_WAIT_FOR_PRESENT,
@@ -816,12 +816,19 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
 
 // --- Drawing: the window and its pages --------------------------------------
 
-
-static const char* page_ids(SettingsPage page)
+static const char* page_id(SettingsPage page)
 {
-    const char* const ids[] = {"settings_general", "settings_interface", "settings_picture", "settings_display",
-                               "settings_sync", "settings_latency", "settings_sound", "settings_network"};
-    return ids[static_cast<size_t>(page)];
+    switch (page)
+    {
+        case SettingsPage::general:   return "settings_general";
+        case SettingsPage::interface: return "settings_interface";
+        case SettingsPage::picture:   return "settings_picture";
+        case SettingsPage::display:   return "settings_display";
+        case SettingsPage::latency:   return "settings_latency";
+        case SettingsPage::sound:     return "settings_sound";
+        case SettingsPage::network:   return "settings_network";
+    }
+    return "settings_general";
 }
 
 // The page goes straight in the window, under the scope, and the window
@@ -868,47 +875,17 @@ static uint32_t page_group(SettingsPage page, SettingsPage* pages)
     {
         return 0;   // on a phone or a console every page stands alone
     }
-    if (page != SettingsPage::picture && page != SettingsPage::display)
-    {
-        return 0;
-    }
-    uint32_t count = 0;
-    pages[count++] = SettingsPage::picture;
-    pages[count++] = SettingsPage::display;
-    return count;
-}
-
-// PAGE LEFT / RIGHT on a phone or a console: from page to page in the menu's
-// order, INPUT's after the last one (Andrés, 2026-12-07), then round again.
-static void walk_pages(SettingsWindow* window, SettingsWindowAction* action)
-{
-    static const SettingsPage ORDER[] = {SettingsPage::general, SettingsPage::interface, SettingsPage::picture,
-                                         SettingsPage::display, SettingsPage::latency,
-                                         SettingsPage::sound,   SettingsPage::network};
-    constexpr int PAGE_COUNT = static_cast<int>(sizeof(ORDER) / sizeof(ORDER[0]));
-    int current = 0;
-    for (int i = 0; i < PAGE_COUNT; i++)
-    {
-        current = ORDER[i] == window->page ? i : current;
-    }
-    int target = retro_ui_tab_switch(current, PAGE_COUNT + INPUT_WINDOW_PAGES);
-    if (target >= PAGE_COUNT)
-    {
-        action->input_page = target - PAGE_COUNT;
-    }
-    else if (target >= 0)
-    {
-        window->page = ORDER[target];   // drawn from the next frame, as a window that opens
-    }
+    uint32_t count = settings_rail_group(page, pages);
+    return count > 1 ? count : 0;
 }
 
 static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                                  SettingsWindowAction* action);
 
-// A phone's page (settings_rail.h, version 3): the strip, a PAGE combo when
+// A page on the panel (settings_rail.h): the strip, a PAGE combo when
 // the page has pages of its own (VIDEO), its rows; L / R walk those pages.
 // `hosted`: drawn inside the one panel, whose strip it is (no rail here).
-static void draw_phone_page(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
+static void draw_panel_page(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                             bool hosted, SettingsWindowAction* action)
 {
     SettingsPage group[SETTINGS_RAIL_PAGES_MAX] = {};
@@ -920,7 +897,7 @@ static void draw_phone_page(SettingsWindow* window, NetWindow* network_window, c
         current = group[i] == window->page ? static_cast<int32_t>(i) : current;
         names[i] = piccolo_text(state->strings, settings_page_title(group[i]));
     }
-    bool rail = !hosted && settings_rail_shown(&state->strip);   // (a console's: only over the QUICK MENU's tabs)
+    bool rail = !hosted && settings_rail_shown(&state->strip);
     if (rail)
     {
         action->level_tab = settings_rail_begin(&state->strip, &action->foot);
@@ -982,7 +959,7 @@ static void draw_page_tabs(SettingsWindow* window, NetWindow* network_window, co
     for (uint32_t i = 0; i < count; i++)
     {
         SettingsPage page = pages[i];
-        if (!retro_ui_begin_tab(page_ids(page), piccolo_text(state->strings, settings_page_title(page)),
+        if (!retro_ui_begin_tab(page_id(page), piccolo_text(state->strings, settings_page_title(page)),
                                 target == static_cast<int>(i)))
         {
             continue;
@@ -1018,35 +995,28 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
     {
         bool was_pages = settings_ui_begin_pages();
         retro_ui_push_theme(pixel_font, scale);
-        // 360 x 240 retro pixels, never bigger than the window.
-        float width = 360.0f * block;
-        float height = 240.0f * block;
-        width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-        height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
         // One window per page or group of pages (the same place and size):
         // each keeps its own scroll, and a page that comes up takes the focus
         // as a window opening. A group's pages are its tabs (VIDEO).
-        SettingsPage pages[3] = {};
+        SettingsPage pages[SETTINGS_RAIL_PAGES_MAX] = {};
         uint32_t page_count = page_group(window->page, pages);
         RetroUiWindow frame = {};
-        frame.id = page_count > 0 ? "settings_video" : page_ids(window->page);
+        frame.id = page_count > 0 ? "settings_video" : page_id(window->page);
         frame.title = piccolo_text(state->strings, page_count > 0 ? Str::menu_video : settings_page_title(window->page));
-        frame.width = width;
-        frame.height = height;
+        settings_ui_window_size(block, SETTINGS_UI_WINDOW_WIDTH, SETTINGS_UI_WINDOW_HEIGHT, &frame.width, &frame.height);
         frame.centered_on_open = true;
         frame.scrolls = page_count == 0;   // the tabs' contents scroll under the bar
-        bool pages_shown = settings_ui_pages();
-        // On the panel (settings_rail.h, version 3): a phone's, a console's, a TV's.
-        bool phone = pages_shown && (state->strip.foot || retro_ui_console());
-        if (pages_shown)
+        // On the panel (settings_rail.h): a phone's, a console's, a TV's.
+        bool on_panel = settings_ui_pages();
+        if (on_panel)
         {
-            // The page opened from SETTINGS' list (a phone's panel, a console's MAIN MENU), by its name.
-            frame.title = piccolo_text(state->strings, phone ? settings_rail_group_title(window->page) : Str::settings_title);
-            frame.page_width = settings_rail_page_width(screen_width, screen_height, block, phone, state->strip.foot);
+            // The page opened from SETTINGS' list, by its name.
+            frame.title = piccolo_text(state->strings, settings_rail_group_title(window->page));
+            frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->strip.foot);
             frame.page_backdrop = true;
         }
-        // In the one panel's place on a phone (its header names the page).
-        bool hosted = phone && host != nullptr && host->on;
+        // In the one panel's place (its header names the page).
+        bool hosted = on_panel && host != nullptr && host->on;
         frame.host = hosted ? host : nullptr;
         bool closed = false;
         if (retro_ui_window_begin(&frame, scale, &closed))
@@ -1063,39 +1033,9 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
             else
             {
                 window->page_requested = false;
-                if (phone)
+                if (on_panel)
                 {
-                    draw_phone_page(window, network_window, state, hosted, action);
-                }
-                else if (pages_shown)
-                {
-                    SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
-                    uint32_t listed_count = settings_rail_pages(listed);
-                    int32_t open = 0;
-                    for (uint32_t i = 0; i < listed_count; i++)
-                    {
-                        open = listed[i] == window->page ? static_cast<int32_t>(i) : open;
-                    }
-                    bool rail = settings_rail_shown(&state->strip);
-                    if (rail)
-                    {
-                        action->level_tab = settings_rail_begin(&state->strip, &action->foot);
-                    }
-                    int32_t picked = settings_rail_page_row(state->strings, open);
-                    draw_page_with_scope(window, network_window, state, action);
-                    walk_pages(window, action);
-                    if (rail)
-                    {
-                        settings_rail_end();
-                    }
-                    if (picked >= static_cast<int32_t>(listed_count))
-                    {
-                        action->input_page = picked - static_cast<int32_t>(listed_count);
-                    }
-                    else if (picked >= 0)
-                    {
-                        window->page = listed[picked];   // drawn from the next frame, as a window that opens
-                    }
+                    draw_panel_page(window, network_window, state, hosted, action);
                 }
                 else
                 {

@@ -1290,11 +1290,6 @@ static const InputPage PAGES[INPUT_WINDOW_PAGES] = {
     {"devices", Str::input_tab_devices},   // OVERLAY before DEVICES (Andrés, 2026-12-20)
 };
 
-Str input_window_page_label(int tab)
-{
-    return tab >= 0 && tab < INPUT_WINDOW_PAGES ? PAGES[tab].label : PAGES[0].label;
-}
-
 // What is in the tab (or page) `window->tab`.
 static void draw_tab(InputWindow* window, const BindCapture* capture, const InputWindowState* state, float label_width,
                      InputWindowAction* action)
@@ -1341,37 +1336,31 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
     float screen_width = 0.0f;
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
-    bool pages = settings_ui_pages();
+    // On the panel (settings_rail.h): a phone's, a console's, a TV's.
+    bool on_panel = settings_ui_pages();
     bool was_pages = settings_ui_begin_pages();
-    if (pages && window->open_tab >= 0)
+    if (on_panel && window->open_tab >= 0)
     {
         window->tab = window->open_tab;
         window->open_tab = -1;
     }
     retro_ui_push_theme(pixel_font, scale);
-    float width = 360.0f * block;
-    float height = 240.0f * block;
-    width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-    height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
     RetroUiWindow frame = {};
     // A window of its own per page (each keeps its scroll, and one that comes up takes the focus).
     char id[64] = {};
     std::snprintf(id, sizeof(id), "input_%s", PAGES[window->tab].id);
-    frame.id = pages ? id : "input";
-    // On the panel (a phone's, a console's, a TV's) it is INPUT, opened from SETTINGS' list (settings_rail.h).
-    bool phone = pages && (state->strip.foot || retro_ui_console());
-    frame.title = pages && !phone ? piccolo_text(strings, Str::settings_title) : piccolo_text(strings, Str::input_title);
-    frame.width = width;
-    frame.height = height;
+    frame.id = on_panel ? id : "input";
+    frame.title = piccolo_text(strings, Str::input_title);
+    settings_ui_window_size(block, SETTINGS_UI_WINDOW_WIDTH, SETTINGS_UI_WINDOW_HEIGHT, &frame.width, &frame.height);
     frame.centered_on_open = true;
     frame.scrolls = false;
-    if (pages)
+    if (on_panel)
     {
-        frame.page_width = settings_rail_page_width(screen_width, screen_height, block, phone, state->strip.foot);
+        frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->strip.foot);
         frame.page_backdrop = true;
     }
-    // In the one panel's place on a phone (its header names the page, its strip is the panel's).
-    bool hosted = phone && host != nullptr && host->on;
+    // In the one panel's place (its header names the page, its strip is the panel's).
+    bool hosted = on_panel && host != nullptr && host->on;
     frame.host = hosted ? host : nullptr;
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
@@ -1382,10 +1371,10 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         }
         action->close_all = retro_ui_window_closed_all();
         float label_width = 110.0f * block;
-        if (phone)
+        if (on_panel)
         {
-            // On the panel: the strip, a PAGE combo of INPUT's pages, the page; L / R walk them.
-            bool rail = !hosted && settings_rail_shown(&state->strip);   // (a console's: only over the QUICK MENU's tabs)
+            // The strip, a PAGE combo of INPUT's pages, the page; L / R walk them.
+            bool rail = !hosted && settings_rail_shown(&state->strip);
             if (rail)
             {
                 action->level_tab = settings_rail_begin(&state->strip, &action->foot);
@@ -1406,40 +1395,6 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
             if (picked >= 0)
             {
                 window->open_tab = picked;   // drawn from the next frame, as a window that opens
-            }
-        }
-        else if (pages)
-        {
-            SettingsPage listed[SETTINGS_RAIL_PAGES_MAX] = {};
-            int32_t listed_count = static_cast<int32_t>(settings_rail_pages(listed));
-            bool rail = settings_rail_shown(&state->strip);
-            if (rail)
-            {
-                action->level_tab = settings_rail_begin(&state->strip, &action->foot);
-            }
-            int32_t picked = settings_rail_page_row(strings, listed_count + window->tab);
-            draw_tab(window, capture, state, label_width, action);
-            if (rail)
-            {
-                settings_rail_end();
-            }
-            if (picked >= listed_count && !capture->active)
-            {
-                window->open_tab = picked - listed_count;
-            }
-            else if (picked >= 0 && !capture->active)
-            {
-                action->settings_page = picked;
-            }
-            // From page to page, SETTINGS' before the first and after the last.
-            int target = capture->active ? -1 : retro_ui_tab_switch(window->tab + 1, INPUT_WINDOW_PAGES + 2);
-            if (target == 0 || target == INPUT_WINDOW_PAGES + 1)
-            {
-                action->settings_step = target == 0 ? -1 : 1;
-            }
-            else if (target > 0)
-            {
-                window->open_tab = target - 1;
             }
         }
         else if (retro_ui_begin_tabs("input_tabs"))

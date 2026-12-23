@@ -22,21 +22,6 @@ void core_config_window_open(CoreConfigWindow* config)
     config->open = true;
 }
 
-void core_config_window_open_controls(CoreConfigWindow* config)
-{
-    core_config_window_open(config);
-    config->tab = CoreConfigTab::controls;
-}
-
-void core_config_window_open_remap(CoreConfigWindow* config, uint32_t port, uint32_t controller)
-{
-    core_config_window_open_controls(config);
-    config->remap_section = -1;   // every section closed at first (testing round 2)
-    config->remap = true;
-    config->remap_port = port;
-    config->remap_controller = controller;
-}
-
 bool core_config_window_shows_remap(const CoreConfigWindow* config)
 {
     return config->open && config->tab == CoreConfigTab::controls && config->remap;
@@ -382,22 +367,13 @@ void core_config_window_draw(CoreConfigWindow* config, const BindCapture* captur
     }
     const Localization* strings = state->strings;
     float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     retro_ui_push_theme(pixel_font, scale);
-    // 420 x 280 retro pixels (the remap view's drawn pad needs the room),
-    // never bigger than the window.
-    float width = 420.0f * block;
-    float height = 280.0f * block;
-    width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-    height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
     // The window itself never scrolls: each tab's contents do.
     RetroUiWindow frame = {};
     frame.id = "core_config";
     frame.title = piccolo_text(strings, Str::core_config_title);
-    frame.width = width;
-    frame.height = height;
+    // Bigger than SETTINGS: the remap view's drawn pad needs the room.
+    settings_ui_window_size(block, 420.0f, 280.0f, &frame.width, &frame.height);
     frame.centered_on_open = true;
     frame.scrolls = false;
     bool closed = false;

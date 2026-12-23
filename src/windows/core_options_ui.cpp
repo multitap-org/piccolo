@@ -11,10 +11,8 @@
 #include "settings_ui.h"   // RESET (the UI action) on a row
 #include "ui_toolkit.h"
 
-// Marker colors (0xAARRGGBB): core and game as in settings_ui, folder its own.
-constexpr uint32_t MARKER_CORE   = 0xFFF0C040u;   // amber
-constexpr uint32_t MARKER_FOLDER = 0xFF60B0F0u;   // light blue
-constexpr uint32_t MARKER_GAME   = 0xFF60E080u;   // green
+// The layers in the override boxes' order.
+static const CoreOptionLayer LAYERS[3] = {CoreOptionLayer::core, CoreOptionLayer::directory, CoreOptionLayer::game};
 
 // ---------------------------------------------------------------------------
 // Drawing
@@ -67,7 +65,6 @@ static void draw_layer_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state,
     retro_ui_row_begin(&row);
     if (retro_ui_begin_choice("choice", core_options_ui_layer_name(state, ui->layer, preview, sizeof(preview))))
     {
-        CoreOptionLayer layers[3] = {CoreOptionLayer::core, CoreOptionLayer::directory, CoreOptionLayer::game};
         bool exists[3] = {true, has_folder, has_game};
         for (int i = 0; i < 3; i++)
         {
@@ -76,10 +73,10 @@ static void draw_layer_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state,
                 continue;
             }
             char label[600] = {};
-            core_options_ui_layer_name(state, layers[i], label, sizeof(label));
-            if (retro_ui_choice_item(static_cast<uint32_t>(i), label, ui->layer == layers[i]))
+            core_options_ui_layer_name(state, LAYERS[i], label, sizeof(label));
+            if (retro_ui_choice_item(static_cast<uint32_t>(i), label, ui->layer == LAYERS[i]))
             {
-                ui->layer = layers[i];
+                ui->layer = LAYERS[i];
             }
         }
         retro_ui_end_choice();
@@ -87,22 +84,18 @@ static void draw_layer_combo(CoreOptionsUi* ui, const CoreOptionsUiState* state,
     retro_ui_row_end(&row);
 }
 
-// The C F G boxes in front of an option (Andres, 2026-12-17): each layer that
-// stores a value for it shows its letter, with its tooltip.
+// The override boxes in front of an option (Andrés, 2026-12-17): the square of
+// each layer that stores a value for it is filled, with its tooltip.
 static void set_marker(const CoreOptionsUiState* state, const char* key, RetroUiRow* row)
 {
-    static const CoreOptionLayer LAYERS[3] = {CoreOptionLayer::core, CoreOptionLayer::directory, CoreOptionLayer::game};
-    static const char* const LETTERS[3] = {"C", "F", "G"};
-    static const uint32_t COLORS[3] = {MARKER_CORE, MARKER_FOLDER, MARKER_GAME};
     static const Str HELPS[3] = {Str::core_options_marker_core_help, Str::core_options_marker_folder_help,
                                  Str::core_options_marker_game_help};
     row->marker_boxes = true;
     settings_ui_note_overridable(true);   // a core option: SCOPE stays
     for (int i = 0; i < 3; i++)
     {
-        bool stored = core_options_store_get_layer(state->store, LAYERS[i], key) != nullptr;
-        row->box_letter[i] = stored ? LETTERS[i] : nullptr;
-        row->box_color[i] = COLORS[i];
+        row->box_set[i] = core_options_store_get_layer(state->store, LAYERS[i], key) != nullptr;
+        row->box_color[i] = SETTINGS_UI_LAYER_COLORS[i];
         row->box_help[i] = piccolo_text(state->strings, HELPS[i]);
     }
 }
@@ -130,7 +123,7 @@ static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state
     int box = retro_ui_row_box_clicked();
     if (box >= 0)
     {
-        action->clear = box;   // a C F G box: off that layer
+        action->clear = box;   // an override box: off that layer
         action->key = option->key;
     }
 
@@ -248,18 +241,6 @@ static void draw_live(CoreOptionsUi* ui, const CoreOptionsUiState* state, float 
     retro_ui_end_scroll_area();
 }
 
-static const CachedCoreOption* cached_option(const std::vector<CachedCoreOption>* cached, const std::string& key)
-{
-    for (size_t i = 0; i < cached->size(); i++)
-    {
-        if ((*cached)[i].key == key)
-        {
-            return &(*cached)[i];
-        }
-    }
-    return nullptr;
-}
-
 // What core_options.cfg keeps for `core`, from any core (no need to load it):
 // a foldable section per layer stored (GENERAL, each folder, each game),
 // RESET on each section and row, RESET ALL below.
@@ -310,24 +291,9 @@ static void draw_stored(CoreOptionsUi* ui, const CoreOptionsUiState* state, Core
         // The section's name as its id: a section keeps its open state when
         // another one before it goes away.
         retro_ui_push_id(name.c_str());
-        size_t core_length = std::strlen(core);
-        bool general = name.size() == core_length;
+        bool general = name.size() == std::strlen(core);
         char title[600] = {};
-        if (general)
-        {
-            std::snprintf(title, sizeof(title), "%s", piccolo_text(strings, Str::core_options_section_core));
-        }
-        else if (name.compare(core_length, 5, "/dir:") == 0)
-        {
-            std::snprintf(title, sizeof(title), "%s: %s", piccolo_text(strings, Str::core_options_section_folder),
-                          name.c_str() + core_length + 5);
-        }
-        else
-        {
-            size_t colon = name.find(':', core_length);
-            std::snprintf(title, sizeof(title), "%s: %s", piccolo_text(strings, Str::core_options_section_game),
-                          colon != std::string::npos ? name.c_str() + colon + 1 : name.c_str());
-        }
+        core_options_ui_section_title(strings, name.c_str(), core, title, sizeof(title));
 
         int32_t index = settings_file_find_section(&state->store->file, name.c_str());
         const SettingsFileSection* section =
@@ -352,7 +318,7 @@ static void draw_stored(CoreOptionsUi* ui, const CoreOptionsUiState* state, Core
         for (size_t e = 0; section != nullptr && e < section->entries.size() && !changed; e++)
         {
             const SettingsFileEntry* entry = &section->entries[e];
-            const CachedCoreOption* option = cached_option(&cached, entry->key);
+            const CachedCoreOption* option = core_options_ui_cached(&cached, entry->key.c_str());
             const char* value_text = entry->value.c_str();
             for (size_t v = 0; option != nullptr && v < option->values.size(); v++)
             {
@@ -472,18 +438,11 @@ void core_options_manager_draw(bool* open, CoreOptionsUi* ui, const CoreOptionsU
         return;
     }
     float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     retro_ui_push_theme(pixel_font, scale);
-    // The same size as SETTINGS: 360 x 240 retro pixels, never bigger than the window.
-    float width = 360.0f * block;
-    float height = 240.0f * block;
     RetroUiWindow window = {};
     window.id = "core_options_manager";
     window.title = piccolo_text(state->strings, Str::core_options_manager_title);
-    window.width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-    window.height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
+    settings_ui_window_size(block, SETTINGS_UI_WINDOW_WIDTH, SETTINGS_UI_WINDOW_HEIGHT, &window.width, &window.height);
     window.centered_on_open = true;
     // The list scrolls in its own area (a scrolling window jumped back to the top).
     window.scrolls = false;
@@ -522,7 +481,6 @@ void core_options_ui_apply(const CoreOptionsUi* ui, const CoreOptionsUiAction* a
     }
     if (action->clear >= 0)
     {
-        static const CoreOptionLayer LAYERS[3] = {CoreOptionLayer::core, CoreOptionLayer::directory, CoreOptionLayer::game};
         core_session_reset_option(session, LAYERS[action->clear], action->key);
     }
 }

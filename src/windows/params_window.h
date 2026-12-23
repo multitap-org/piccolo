@@ -21,7 +21,7 @@ struct ParamsWindow
     // The values at SCOPE, read again after a change of them.
     std::vector<float> values;
     std::vector<bool>  here;             // set at SCOPE itself
-    std::vector<uint8_t> layers;         // its C F G boxes: bit 0 core, 1 folder, 2 game hold a value
+    std::vector<uint8_t> layers;         // its override boxes: bit 0 core, 1 folder, 2 game hold a value
     uint32_t     revision = 0;           // the settings, the scope and the shader they were read from
     SettingLayer scope = SettingLayer::global;
     std::string  shader;
@@ -47,7 +47,8 @@ struct ParamsWindowAction
     bool   set = false;     // `param` to `value`
     bool   reset = false;   // ... or back (off SCOPE: the wider one's applies)
     bool   reset_all = false;   // RESET ALL: every parameter back (off SCOPE)
-    int    clear = -1;          // `param`'s C F G box clicked: off that layer (0 core, 1 folder, 2 game)
+    bool   clear = false;       // `param`'s override box clicked: off that layer
+    SettingLayer clear_layer = SettingLayer::core;
     size_t param = 0;
     float  value = 0.0f;
 };

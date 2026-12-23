@@ -1887,7 +1887,6 @@ panel_heading_piccolo = PICCOLO
 
 # SETTINGS on a page (settings_rail.h): the PAGE combo at the top of the list, and a card's switch
 settings_page = PAGE
-settings_page_help = PICKS THE GROUP OF SETTINGS THE LIST SHOWS.
 settings_sub_page_help = PICKS WHICH PART OF THIS PAGE THE LIST SHOWS.
 switch_on = ON
 switch_off = OFF

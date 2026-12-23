@@ -387,25 +387,27 @@ static float small_width(const Screen* s, const char* label)
 // column `label_w` wide, the row SELECTOR tall; left / right while focused,
 // or a tap on an arrow, step it (a tap in the middle: the next one). Returns
 // -1, +1 or 0.
-// SCOPE's C and G boxes, left of the row (as the settings' C F G; a remap has
-// no folder's): a letter where that remap exists (Andrés, 2026-12-17).
+// SCOPE's override boxes, left of the row, as the settings' (a remap has no
+// folder's): the core's and the game's, filled where that remap exists
+// (Andrés, 2026-12-17).
 static void remap_boxes(const Screen* s, const RemapperWidgetState* state, float right, float y)
 {
-    const RetroUiPalette* p = &s->ui.palette;
-    const char* letters[2] = {"C", "G"};
     bool lit[2] = {state->core_remap, state->game_remap};
-    uint32_t colors[2] = {0xFFF0C040u, 0xFF60E080u};   // the settings' MARKER_CORE / MARKER_GAME
+    uint32_t colors[2] = {SETTINGS_UI_LAYER_COLORS[0], SETTINGS_UI_LAYER_COLORS[2]};
+    constexpr float SQUARE = 6.0f;   // the settings' squares
     float box = text_width(s, "W") + 4.0f;
     float top = y + std::floor((SELECTOR - box) * 0.5f);
     for (int i = 0; i < 2; i++)
     {
         float bx = right - static_cast<float>(2 - i) * (box + 2.0f);
-        rect(s, bx, top, box, box, p->field_face);
-        outline_square(s, bx, top, box, box, p->text_disabled);
+        float inset = std::floor((box - SQUARE) * 0.5f);
         if (lit[i])
         {
-            float tx = bx + std::floor((box - text_width(s, letters[i])) * 0.5f);
-            text_in(s, tx, top, box, box, letters[i], colors[i]);
+            rect(s, bx + inset, top + inset, SQUARE, SQUARE, colors[i]);
+        }
+        else
+        {
+            outline_square(s, bx + inset, top + inset, SQUARE, SQUARE, colors[i]);
         }
     }
 }

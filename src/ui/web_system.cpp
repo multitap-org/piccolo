@@ -129,33 +129,6 @@ static bool set_folder(Settings* settings, const char* key, const char* folder)
 
 // --- CORE SETTINGS MANAGER -------------------------------------------------------
 
-static const CachedCoreOption* cached_option(const std::vector<CachedCoreOption>* cached, const std::string& key)
-{
-    for (size_t i = 0; i < cached->size(); i++)
-    {
-        if ((*cached)[i].key == key)
-        {
-            return &(*cached)[i];
-        }
-    }
-    return nullptr;
-}
-
-static std::string section_title(const Localization* strings, const std::string& name, size_t core_length)
-{
-    if (name.size() == core_length)
-    {
-        return piccolo_text(strings, Str::core_options_section_core);
-    }
-    if (name.compare(core_length, 5, "/dir:") == 0)
-    {
-        return std::string(piccolo_text(strings, Str::core_options_section_folder)) + ": " + name.substr(core_length + 5);
-    }
-    size_t colon = name.find(':', core_length);
-    return std::string(piccolo_text(strings, Str::core_options_section_game)) + ": " +
-           (colon != std::string::npos ? name.substr(colon + 1) : name);
-}
-
 // What a stored value's RESET brings back: its section's name and its key
 // (both too long for a command's key), a line each.
 static std::string stored_name(const std::string& section, const std::string& key)
@@ -166,7 +139,7 @@ static std::string stored_name(const std::string& section, const std::string& ke
 static void stored_row(const Localization* strings, const std::vector<CachedCoreOption>* cached, const std::string& name,
                        const SettingsFileEntry* entry, WebPageSection* section, size_t number)
 {
-    const CachedCoreOption* option = cached_option(cached, entry->key);
+    const CachedCoreOption* option = core_options_ui_cached(cached, entry->key.c_str());
     std::string key = "stored:" + std::to_string(number) + ":" + std::to_string(section->rows.size());
     WebPageRow* row = web_page_row(section, WebRowType::info, key.c_str(),
                                    option != nullptr ? option->label.c_str() : entry->key.c_str(), entry->key.c_str());
@@ -229,8 +202,9 @@ static void manager_page(const WebSystemView* view, std::vector<WebPage>* pages)
             continue;
         }
         const SettingsFileSection* stored = &state->store->file.sections[static_cast<size_t>(index)];
-        std::string title = section_title(strings, sections[s], std::strlen(core));
-        WebPageSection* section = web_page_section(page, sections[s].c_str(), title.c_str());
+        char title[600] = {};
+        core_options_ui_section_title(strings, sections[s].c_str(), core, title, sizeof(title));
+        WebPageSection* section = web_page_section(page, sections[s].c_str(), title);
         for (size_t e = 0; e < stored->entries.size(); e++)
         {
             stored_row(strings, &cached, sections[s], &stored->entries[e], section, s);

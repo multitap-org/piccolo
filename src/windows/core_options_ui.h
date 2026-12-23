@@ -79,7 +79,7 @@ struct CoreOptionsUiAction
 {
     bool        set = false;      // `key` = `value` at the edited layer
     bool        reset = false;    // RESET: `key` leaves the edited layer
-    int         clear = -1;       // its C F G box clicked: `key` leaves that layer (0 core, 1 folder, 2 game)
+    int         clear = -1;       // its override box clicked: `key` leaves that layer (0 core, 1 folder, 2 game)
     const char* key = nullptr;    // the running core's (LibretroOption)
     const char* value = nullptr;
 };
@@ -143,6 +143,11 @@ void core_options_ui_draw(CoreOptionsUi* ui, const CoreOptionsUiState* state, fl
 // The manager's cores: the running one first, then any the cache or the store
 // knows. One of them is always picked (ui->selected_core, returned; "": none).
 const char* core_options_manager_cores(CoreOptionsUi* ui, const CoreOptionsUiState* state, std::vector<std::string>* cores);
+
+// What the cache knows of `key` (nullptr: nothing), for a stored value's label.
+const CachedCoreOption* core_options_ui_cached(const std::vector<CachedCoreOption>* cached, const char* key);
+// The title of `section` of core_options.cfg, one of `core`'s: CORE, FOLDER: its folder, GAME: its name.
+void core_options_ui_section_title(const Localization* strings, const char* section, const char* core, char* out, size_t size);
 
 // The CORE OPTIONS MANAGER window. Opening it starts on the running core.
 void core_options_manager_open(bool* open, CoreOptionsUi* ui);

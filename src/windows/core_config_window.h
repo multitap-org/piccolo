@@ -194,13 +194,6 @@ enum class CoreConfigRequest
 // by the next core_config_window_apply).
 void core_config_window_open(CoreConfigWindow* config);
 
-// Opens on CONTROLS (a controller went away: rearrange the ports).
-void core_config_window_open_controls(CoreConfigWindow* config);
-
-// Opens on CONTROLS showing the remap of `controller` on `port` (HOLD START
-// TO REMAP was held; later the remap widget's ADVANCED).
-void core_config_window_open_remap(CoreConfigWindow* config, uint32_t port, uint32_t controller);
-
 // The remap view shows (the window open on CONTROLS, on a controller's
 // remap): where its SET / BIND ALL lives. With the macro editor up too: where
 // the macro recorder lives. The app ends a capture or a recording whose view
