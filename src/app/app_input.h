@@ -96,10 +96,6 @@ const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* 
 const InputLayout* auto_layout(const App* app);
 void app_update_input(App* app);
 void app_input_release_ui_keys(App* app);   // the keys gamepads hold in the toolkit, let go
-void button_guide_fill(const App* app, ButtonGuideBarState* state);
-RemapperDriver app_remapper_driver(const App* app, uint32_t* controller);
-void app_input_keyboard_key_name(const App* app, InputAction action, char* out, size_t out_size);
-void app_input_driver_key_name(const App* app, InputAction action, char* out, size_t out_size);
 
 // Events
 void app_handle_events(App* app);

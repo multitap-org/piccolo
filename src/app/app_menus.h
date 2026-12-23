@@ -52,6 +52,7 @@ struct AppMenus
 
 // The menu bar's data and RECENT
 void build_menus(App* app);
+void menus_update(App* app);
 // VIDEO > DISPLAY's full screen rows show (`panel_differs`: PiccoloWindow's).
 bool display_screen_rows(bool panel_differs);
 // The menu pauses the game (PAUSE WHILE THE MENU IS OPEN; not when headless):

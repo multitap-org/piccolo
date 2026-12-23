@@ -184,6 +184,7 @@ set(PICCOLO_SOURCES
     src/input/link_request.cpp
     src/settings/link_saves.cpp
     src/ui/link_names.cpp
+    src/app/app_button_guide.cpp
     src/app/app_files.cpp
     src/app/app_game.cpp
     src/app/app_guest.cpp
@@ -195,6 +196,7 @@ set(PICCOLO_SOURCES
     src/app/app_web.cpp
     src/app/app_pair.cpp
     src/app/app_picture.cpp
+    src/app/app_remapper.cpp
     src/app/app_screenshots.cpp
     src/app/app_settings.cpp
     src/app/app_shaders.cpp

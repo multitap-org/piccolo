@@ -35,6 +35,7 @@
 #include "app_pair.h"
 #include "app_shaders.h"
 #include "app_web.h"
+#include "app_remapper.h"
 
 // ---------------------------------------------------------------------------
 // UI modes (ui_mode.h): what has the screen and the input
@@ -53,16 +54,6 @@
 static bool game_may_ask(const App* app, UiLayer layer)
 {
     return ui_is_open(&app->ui, layer) || ui_top(&app->ui) == UiLayer::none || ui_top(&app->ui) == UiLayer::quick_menu;
-}
-
-// The remapper closes (any way): its SET and recording stop.
-static void close_remapper(App* app)
-{
-    remapper_close(&app->input_state.remapper, &app->input);
-    bind_capture_end(&app->input_state.remapper_capture, &app->input);
-    macro_recorder_cancel(&app->input_state.remapper_recorder, &app->input);
-    app->input_state.remapper_config.combo_editing = false;
-    app->input_state.remapper_config.macro_editing = false;
 }
 
 // Its own open flag, in its module.
@@ -171,7 +162,7 @@ static void layer_close(App* app, UiLayer layer)
             }
             break;
         case UiLayer::remapper:
-            close_remapper(app);   // (what was done stays)
+            app_close_remapper(app);   // (what was done stays)
             break;
         case UiLayer::link_cable:
             app_link_ui_cancel(app);   // as its CANCEL (from the card: not again this game)
@@ -336,7 +327,7 @@ static bool layer_page_up(App* app, UiLayer layer)
             remapper_back(&app->input_state.remapper, &app->input);
             if (menu)
             {
-                close_remapper(app);   // the menu's BACK: PORT MANAGER (or the game) again
+                app_close_remapper(app);   // the menu's BACK: PORT MANAGER (or the game) again
             }
             return true;
         }
@@ -380,7 +371,7 @@ void cancel_grabs(App* app)
     // (it would listen again on its own otherwise).
     if (remap_wizard_listening(&app->input_state.remapper.wizard))
     {
-        close_remapper(app);
+        app_close_remapper(app);
     }
     bind_capture_end(&app->input_state.remapper_capture, &app->input);
     macro_recorder_cancel(&app->input_state.remapper_recorder, &app->input);
@@ -673,97 +664,6 @@ void app_open_core_config(App* app)
     core_config_window_open(&app->modes.core_config);
     app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the core's
     ui_open(&app->ui, UiLayer::core_config);
-    ui_follow_changes(app);
-}
-
-// The controls of the core's device on the remapper's port, by the game's
-// names (BIND ALL's list): REMAP ALL's steps. Again when CORE DEVICE changes.
-void app_remapper_controls(App* app)
-{
-    Remapper* remapper = &app->input_state.remapper;
-    if (app->session.host == nullptr)
-    {
-        return;
-    }
-    // What REMAP ALL walks: the parts the core describes, else the essentials
-    // (a mouse's movement and two buttons, a lightgun's aim and trigger).
-    std::vector<RemapControl> controls;
-    remap_controls_walk(&app->session.host->input_info, app->session.host->port_devices[remapper->port], remapper->port,
-                        &app->strings, &controls);
-    std::vector<InputAction> actions;
-    std::vector<std::string> labels;
-    for (size_t i = 0; i < controls.size(); i++)
-    {
-        actions.push_back(controls[i].action);
-        labels.push_back(controls[i].label);
-    }
-    remapper_set_controls(remapper, actions, labels);
-}
-
-// The remapper widget for a controller on a port (PORT MANAGER's START held,
-// HOLD START TO REMAP's REMAP, CONTROLS' BIND ALL with `remap_all`, MENU >
-// DEBUG), over what is up. Its EDIT MAPPING and creators run on its own
-// CONTROLS instance, open on that controller's remap.
-// The creators' draft, from the remapper's CONTROLS instance (every frame:
-// it's kept however the widget closes) and back into it (reopened).
-void app_remapper_keep_draft(App* app)
-{
-    const CoreConfigWindow* config = &app->input_state.remapper_config;
-    RemapperDraft* draft = &app->input_state.remapper.draft;
-    draft->combo_editing = config->combo_editing;
-    draft->combo_id = config->combo_edit_id;
-    draft->combo_name = config->combo_edit_name;
-    draft->combo_buttons = config->combo_edit_buttons;
-    draft->macro_editing = config->macro_editing;
-    draft->macro_id = config->macro_edit_id;
-    draft->macro_name = config->macro_edit_name;
-    draft->macro_steps = config->macro_edit_steps;
-    draft->macro_repeat = config->macro_edit_repeat;
-}
-
-static void put_back_draft(CoreConfigWindow* config, const RemapperDraft* draft)
-{
-    config->combo_editing = draft->combo_editing;
-    config->combo_edit_id = draft->combo_id;
-    std::snprintf(config->combo_edit_name, sizeof(config->combo_edit_name), "%s", draft->combo_name.c_str());
-    config->combo_edit_buttons = draft->combo_buttons;
-    config->macro_editing = draft->macro_editing;
-    config->macro_edit_id = draft->macro_id;
-    std::snprintf(config->macro_edit_name, sizeof(config->macro_edit_name), "%s", draft->macro_name.c_str());
-    config->macro_edit_steps = draft->macro_steps;
-    config->macro_edit_repeat = draft->macro_repeat;
-}
-
-void app_open_remapper(App* app, uint32_t port, uint32_t controller, bool remap_all)
-{
-    Remapper* remapper = &app->input_state.remapper;
-    if (!game_running(app) || app->session.host == nullptr || port >= INPUT_PORT_COUNT ||
-        !remapper_open(remapper, &app->input, controller, port, app->session.host->port_devices[port]))
-    {
-        return;
-    }
-    app_remapper_controls(app);
-    CoreConfigWindow* config = &app->input_state.remapper_config;
-    *config = CoreConfigWindow{};
-    config->open = true;   // (drawn by the widget, never as a window)
-    config->tab = CoreConfigTab::controls;
-    config->remap = true;
-    config->remap_port = port;
-    config->remap_controller = controller;
-    // Where it was (Andrés, 2026-12-04): its page, tab, and a creator's draft.
-    put_back_draft(config, &remapper->draft);
-    if ((remapper->page == RemapperPage::combo && !config->combo_editing) ||
-        (remapper->page == RemapperPage::macro && !config->macro_editing))
-    {
-        remapper->page = RemapperPage::menu;   // (its editor closed meanwhile: nothing to go back to)
-    }
-    if (remap_all)
-    {
-        remapper->page = RemapperPage::menu;
-        remapper_choose(remapper, &app->input, RemapperItem::remap_all, SDL_GetTicks());
-    }
-    SDL_Log("Remapper: %s on port %u", input_controller_label(&app->input, controller).c_str(), port + 1);
-    ui_open(&app->ui, UiLayer::remapper);
     ui_follow_changes(app);
 }
 

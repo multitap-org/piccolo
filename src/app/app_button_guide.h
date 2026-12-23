@@ -1,0 +1,25 @@
+#pragma once
+
+// The button guide (button_guide.h) in the app: who drives the menus, the
+// controls' names on what drives them, and the line's state each frame.
+// (app_button_guide.cpp; each function's comment is at its definition.)
+
+#include <cstddef>
+#include <cstdint>
+
+#include "input_bindings.h"
+#include "remapper_widget.h"   // RemapperDriver
+
+struct App;
+struct ButtonGuideBarState;
+
+void button_guide_update(App* app, const InputFrame* frame);
+void button_guide_fill(const App* app, ButtonGuideBarState* state);
+RemapperDriver app_remapper_driver(const App* app, uint32_t* controller);
+
+// Names (`out` in app_input_action_name: BUTTON_GUIDE_NAME_MAX)
+void app_input_action_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out);
+void app_input_keyboard_key_name(const App* app, InputAction action, char* out, size_t out_size);
+void app_input_driver_key_name(const App* app, InputAction action, char* out, size_t out_size);
+
+bool app_filter_on_top(const App* app);

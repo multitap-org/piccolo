@@ -188,40 +188,8 @@ static bool app_frame(App* app)
     }
     update_pause(app);
     piccolo_window_gamepad_back(ui_takes_gamepad_back(&app->ui));
-    if (app->savestates.quick_slot_stale)
-    {
-        // Read only after a save or a start, never every frame (a file check).
-        app->savestates.quick_slot_stale = false;
-        StateSlotInfo info = {};
-        app->savestates.quick_slot_used = game_running(app) && core_session_slot_info(&app->session, QUICK_SLOT, &info) && info.used;
-        app->savestates.undo_save_checked = UINT32_MAX;   // a save or an undo: its undo file too
-    }
-    if (app->savestates.undo_save_checked != undo_save_slot(app))
-    {
-        // GAME > UNDO SAVE STATE's slot changed, or its files did: one file check.
-        app->savestates.undo_save_checked = undo_save_slot(app);
-        char path[LIBRETRO_PATH_MAX] = {};
-        app->savestates.undo_save_ready = game_running(app) &&
-                               libretro_host_state_path(app->session.host, app->savestates.undo_save_checked, path, sizeof(path)) &&
-                               state_undo_available(path);
-    }
-    if (app->menus.built_paused != app->ui.user_paused || app->menus.built_running != game_running(app) ||
-        app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
-        app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
-        app->menus.built_experimental != settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES) ||
-        app->menus.built_menu_pauses != menu_pauses_game(app) ||
-        app->menus.built_ports != (app->input_state.ports_widget.port_count > 0) || app->menus.built_views != app_views_relevant(app))
-    {
-        build_menus(app);   // GAME > PAUSE / RESUME, what shows with a game, TOOLS' widgets
-    }
-    app->session.timing.mode = piccolo_settings_timing(&app->settings);
-    if (app->remote.headless.on)
-    {
-        // No presents (a hidden window gets no frame callbacks): the
-        // Exact timer paces the core, frames only go to the stream.
-        app->session.timing.mode = TimingMode::exact;
-    }
-    app->session.timing.catch_up = settings_get_bool(&app->settings, PICCOLO_VIDEO_CATCH_UP);
+    savestates_update(app);
+    menus_update(app);
     update_window(app);
     update_language(app);
     RetroUiPalette palette = {};
@@ -240,35 +208,7 @@ static bool app_frame(App* app)
         const float look[4] = {pad_look.fill, pad_look.border, pad_look.labels, pad_look.background};
         web_page_set_theme(&palette, look);
     }
-    app_shell_set_frames_in_flight(&app->shell, piccolo_settings_frames_in_flight(&app->settings));
-    // RUN-AHEAD: the setting, or a streaming device's tuning (in memory
-    // only) when it isn't "host's".
-    {
-        int32_t run_ahead = settings_get_int(&app->settings, PICCOLO_LATENCY_RUN_AHEAD);
-        if (stream_delay_overrides(app))
-        {
-            run_ahead = app->remote.stream_tuning.run_ahead;
-        }
-        if (app->session.host != nullptr)
-        {
-            libretro_host_set_run_ahead(app->session.host, static_cast<unsigned>(run_ahead > 0 ? run_ahead : 0));
-        }
-    }
-    // A streaming device's frame delay needs present waits (piccolo's
-    // frame delay works only that way): turned on here, in memory only.
-    // Never in the browser: on GL it's a glFinish after every swap, a stall
-    // per frame there, and the browser paces presents itself (app_loop.h).
-    app_shell_set_wait_for_present(&app->shell,
-                                   app_loop_can_wait() &&
-                                       (settings_get_bool(&app->settings, PICCOLO_LATENCY_WAIT_FOR_PRESENT) ||
-                                        (stream_delay_overrides(app) &&
-                                         app->remote.stream_tuning.delay != NetStreamDelay::off)));
-    piccolo_settings_audio(&app->settings, &app->session.audio_config);
-    if (app->remote.headless.on)
-    {
-        app->session.audio_config.muted = true;   // the device plays it
-    }
-    apply_learned_latency(app);
+    session_update_settings(app);
     // Held for the whole game, paused or not: a request is a D-Bus call
     // that may block, so not on every pause and resume.
     game_mode_set(&app->game.game_mode, game_running(app) && settings_get_bool(&app->settings, PICCOLO_GAME_MODE));
@@ -334,46 +274,7 @@ static bool app_frame(App* app)
         float screen_width = 0.0f;
         float screen_height = 0.0f;
         ui_toolkit_screen_size(&screen_width, &screen_height);
-        // UI SIZE moves the scale by whole steps, on the desktop and on the
-        // phone / TV pages alike (the pages stop where they'd stop fitting).
-        // Each choice's scale is taken too: SETTINGS and the ZOOM widget name
-        // them by it ("2X", "AUTO (3X)"...).
-        int32_t ui_size = piccolo_settings_ui_size_offset(&app->settings);
-        int32_t automatic = ui_toolkit_scale_for_screen(screen_width, screen_height);
-        int32_t scales[UI_SIZE_STEPS] = {};
-        for (uint32_t i = 0; i < UI_SIZE_STEPS; i++)
-        {
-            int32_t offset = UI_SIZE_FIRST_OFFSET + static_cast<int32_t>(i);
-            scales[i] = app->phone_ui ? ui_toolkit_scale_for_phone(screen_width, screen_height, offset)
-                                      : ui_toolkit_scale_with_offset(automatic, offset);
-        }
-        ui_size_labels_make(scales, piccolo_text(&app->strings, Str::value_ui_size_auto_scale),
-                            piccolo_text(&app->strings, Str::value_ui_size_scale), &app->ui_size_labels);
-        app->ui_scale = scales[ui_size_index(ui_size)];
-        app->hud_scale = piccolo_settings_hud_scale(&app->settings, app->ui_scale);
-        ui_toolkit_set_scale(app->ui_scale);
-        int32_t help_offset = piccolo_settings_help_size_offset(&app->settings, app->ui_scale);
-        ui_toolkit_set_help_size_offset(help_offset);
-        const char* scale_format = piccolo_text(&app->strings, Str::value_ui_size_scale);
-        size_step_labels_make(app->ui_scale, scale_format, &app->size_step_labels);
-        // UI HELP SIZE's choice reads the size the help is drawn at (its default may be kept at 2x).
-        app->help_step_labels = app->size_step_labels;
-        uint32_t help_index = settings_get_enum(&app->settings, PICCOLO_HELP_TEXT_SIZE);
-        if (SIZE_FIRST_OFFSET + static_cast<int32_t>(help_index) != help_offset)
-        {
-            int32_t help_scale = app->ui_scale + help_offset;
-            size_step_labels_set(&app->help_step_labels, help_index, help_scale > 1 ? help_scale : 1, scale_format);
-        }
-        // A phone turned (or the window resized): the open windows back to
-        // the middle, or they'd keep the old one, half off the screen. Not on
-        // the first frame (nothing is up yet).
-        bool resized = screen_width != app->ui_display_width || screen_height != app->ui_display_height;
-        if (resized && app->ui_display_width > 0.0f)
-        {
-            ui_toolkit_center_windows();
-        }
-        app->ui_display_width = screen_width;
-        app->ui_display_height = screen_height;
+        app_ui_update_scale(app, screen_width, screen_height);
 
         // The UI: what moves on its own, what the frame shows (plain data),
         // all of it drawn at once (ui.h), then what the user did applied.

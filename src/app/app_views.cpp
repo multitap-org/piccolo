@@ -10,6 +10,7 @@
 
 #include "app.h"
 #include "app_game.h"
+#include "app_button_guide.h"
 #include "app_input.h"
 #include "app_net_remote.h"
 #include "hud_view.h"

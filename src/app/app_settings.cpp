@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "app_loop.h"
 #include "app_menus.h"
 #include "app_shell.h"
 #include "audio_output.h"
@@ -486,4 +487,47 @@ void app_next_theme(App* app)
     std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::theme_next_status),
                   piccolo_text(&app->strings, piccolo_settings_ui_theme_name(theme)));
     set_status(app, text);
+}
+
+// Every loop, before core_session_update: the settings the session and the
+// window's presents run with, and a streaming device's tuning over them.
+void session_update_settings(App* app)
+{
+    app->session.timing.mode = piccolo_settings_timing(&app->settings);
+    if (app->remote.headless.on)
+    {
+        // No presents (a hidden window gets no frame callbacks): the
+        // Exact timer paces the core, frames only go to the stream.
+        app->session.timing.mode = TimingMode::exact;
+    }
+    app->session.timing.catch_up = settings_get_bool(&app->settings, PICCOLO_VIDEO_CATCH_UP);
+    app_shell_set_frames_in_flight(&app->shell, piccolo_settings_frames_in_flight(&app->settings));
+    // RUN-AHEAD: the setting, or a streaming device's tuning (in memory
+    // only) when it isn't "host's".
+    {
+        int32_t run_ahead = settings_get_int(&app->settings, PICCOLO_LATENCY_RUN_AHEAD);
+        if (stream_delay_overrides(app))
+        {
+            run_ahead = app->remote.stream_tuning.run_ahead;
+        }
+        if (app->session.host != nullptr)
+        {
+            libretro_host_set_run_ahead(app->session.host, static_cast<unsigned>(run_ahead > 0 ? run_ahead : 0));
+        }
+    }
+    // A streaming device's frame delay needs present waits (piccolo's
+    // frame delay works only that way): turned on here, in memory only.
+    // Never in the browser: on GL it's a glFinish after every swap, a stall
+    // per frame there, and the browser paces presents itself (app_loop.h).
+    app_shell_set_wait_for_present(&app->shell,
+                                   app_loop_can_wait() &&
+                                       (settings_get_bool(&app->settings, PICCOLO_LATENCY_WAIT_FOR_PRESENT) ||
+                                        (stream_delay_overrides(app) &&
+                                         app->remote.stream_tuning.delay != NetStreamDelay::off)));
+    piccolo_settings_audio(&app->settings, &app->session.audio_config);
+    if (app->remote.headless.on)
+    {
+        app->session.audio_config.muted = true;   // the device plays it
+    }
+    apply_learned_latency(app);
 }

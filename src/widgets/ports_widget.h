@@ -51,6 +51,7 @@
 #include <string>
 #include <vector>
 
+#include "button_guide.h"   // ButtonGuideFacts
 #include "input_bindings.h"
 #include "input_hold.h"
 #include "input_net.h"
@@ -197,6 +198,9 @@ int32_t ports_widget_port_of(const PortsWidget* widget, const InputSystem* input
 // The pick's device can go in or out of GUI now (a gamepad; out only if
 // another one stays): the guide's ▲ GUI and touch's GUI button.
 bool ports_widget_gui_can_toggle(const PortsWidget* widget, const InputSystem* input);
+
+// What the button guide says over DEVICES, of the pick and the cursor.
+void ports_widget_guide_facts(const PortsWidget* widget, const InputSystem* input, ButtonGuideFacts* facts);
 
 // DEVICES, above everything (what a mouse did on it goes to `action`).
 void ports_widget_draw_board(PortsWidget* widget, const PortsWidgetState* state, RetroUiFont* pixel_font, int32_t scale,

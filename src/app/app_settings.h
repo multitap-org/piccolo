@@ -59,6 +59,7 @@ void settings_save_theme(App* app, const char* name);
 void settings_view(App* app, UiView* view, const AppUiFrame* frame);
 void image_settings_place(const App* app, ImageWindowState* state);
 void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* action);
+void session_update_settings(App* app);
 void app_next_theme(App* app);   // TESTING AID: F12 with --testing
 
 // CORE OPTIONS and CORES

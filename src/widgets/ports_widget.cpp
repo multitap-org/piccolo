@@ -715,6 +715,45 @@ bool ports_widget_gui_can_toggle(const PortsWidget* widget, const InputSystem* i
     return !input_controller_in_gui(input, controller) || input_gui_count(input) > 1;
 }
 
+void ports_widget_guide_facts(const PortsWidget* widget, const InputSystem* input, ButtonGuideFacts* facts)
+{
+    // MULTIPORT: Y on the pick (LINK held, a tap to its next copy), as
+    // the board does it: on a port or OUT, never a remote pad's (it
+    // moves from its own device's DEVICES).
+    const PortsView* ports_view = &widget->view;
+    int32_t pick_port = 0;
+    if (ports_view_picked_column(ports_view, &pick_port) && !ports_view->done_focus)
+    {
+        const std::vector<PortsViewChip>* chips =
+            pick_port >= 0 ? &ports_view->ports[pick_port].chips : &ports_view->out.chips;
+        for (size_t i = 0; i < chips->size(); i++)
+        {
+            const PortsViewChip* chip = &(*chips)[i];
+            const InputDevice* device =
+                chip->key < input->controllers.size()
+                    ? input_devices_find_const(&input->devices, input->controllers[chip->key].device_id)
+                    : nullptr;
+            if (chip->key == ports_view->picked && !chip->gone && device != nullptr && !device->game_only)
+            {
+                facts->link = true;
+                facts->adds = chip->adds;
+                facts->linked = chip->linked;
+            }
+        }
+    }
+    // The grid's cursor: A grabs the chip under it; carrying, A drops it.
+    facts->carrying = ports_view->grabbed;
+    facts->grab = ports_view->has_pick && !ports_view->done_focus && !ports_view->grabbed;
+    // The cursor on a console card: its chip's word (a dimmed START says nothing).
+    bool on_card = ports_view->cursor_free && ports_view->console_focus && !ports_view->done_focus &&
+                   ports_view->cursor_port >= 0 && ports_view->cursor_port < static_cast<int32_t>(PORTS_VIEW_MAX_PORTS);
+    PortsViewConsole card = on_card ? ports_view->ports[ports_view->cursor_port].console : PortsViewConsole::none;
+    facts->console_start = card == PortsViewConsole::start;
+    facts->console_stop = card == PortsViewConsole::owned;
+    // GUI: UP held on the pick, where it can change (never the last one out).
+    facts->gui = !ports_view->done_focus && ports_widget_gui_can_toggle(widget, input);
+}
+
 // GUI in / out for the pick (never the last one out).
 static void toggle_gui(const PortsWidget* widget, InputSystem* input)
 {

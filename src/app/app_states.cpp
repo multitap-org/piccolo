@@ -454,3 +454,26 @@ void undo_load_from(App* app)
     }
     report_undo_load(app, undone);
 }
+
+// Every loop: what GAME shows of the quick slot and of UNDO SAVE STATE, read
+// again only when a save, a start or the slot changed.
+void savestates_update(App* app)
+{
+    if (app->savestates.quick_slot_stale)
+    {
+        // Read only after a save or a start, never every frame (a file check).
+        app->savestates.quick_slot_stale = false;
+        StateSlotInfo info = {};
+        app->savestates.quick_slot_used = game_running(app) && core_session_slot_info(&app->session, QUICK_SLOT, &info) && info.used;
+        app->savestates.undo_save_checked = UINT32_MAX;   // a save or an undo: its undo file too
+    }
+    if (app->savestates.undo_save_checked != undo_save_slot(app))
+    {
+        // GAME > UNDO SAVE STATE's slot changed, or its files did: one file check.
+        app->savestates.undo_save_checked = undo_save_slot(app);
+        char path[LIBRETRO_PATH_MAX] = {};
+        app->savestates.undo_save_ready = game_running(app) &&
+                               libretro_host_state_path(app->session.host, app->savestates.undo_save_checked, path, sizeof(path)) &&
+                               state_undo_available(path);
+    }
+}

@@ -49,6 +49,7 @@ void resume_state_on_start(App* app);
 bool save_state_with_thumbnail(App* app);
 bool quick_save(App* app);
 bool quick_load(App* app);
+void savestates_update(App* app);
 void save_state_from(App* app);
 void load_state_from(App* app);
 void undo_save_from(App* app);
