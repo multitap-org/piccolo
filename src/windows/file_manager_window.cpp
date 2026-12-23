@@ -719,48 +719,21 @@ static void draw_conflict(const ShareBrowser* browser, const Localization* strin
     bool skip_all = retro_ui_key_pressed(RetroUiKey::escape, true);
     char all[64] = {};
     std::snprintf(all, sizeof(all), piccolo_text(strings, Str::share_replace_all), static_cast<unsigned>(browser->conflicts.size()));
-    if (retro_ui_page_mode())
-    {
-        RetroUiModalButton buttons[4] = {};
-        buttons[0].id = "replace";
-        buttons[0].label = piccolo_text(strings, Str::share_replace);
-        buttons[1].id = "skip";
-        buttons[1].label = piccolo_text(strings, Str::share_skip);
-        buttons[2].id = "replace_all";
-        buttons[2].label = all;
-        buttons[3].id = "skip_all";
-        buttons[3].label = piccolo_text(strings, Str::share_skip_all);
-        int32_t pressed = retro_ui_modal_buttons(buttons, browser->conflicts.size() > 1 ? 4 : 2);
-        action->answer = pressed == 0   ? ShareAnswer::replace
-                         : pressed == 1 ? ShareAnswer::skip
-                         : pressed == 2 ? ShareAnswer::replace_all
-                                        : action->answer;
-        skip_all = skip_all || pressed == 3;
-    }
-    else if (retro_ui_button(piccolo_text(strings, Str::share_replace)))
-    {
-        action->answer = ShareAnswer::replace;
-    }
-    if (!retro_ui_page_mode())
-    {
-        retro_ui_same_line();
-        if (retro_ui_button(piccolo_text(strings, Str::share_skip)))
-        {
-            action->answer = ShareAnswer::skip;
-        }
-    }
-    if (!retro_ui_page_mode() && browser->conflicts.size() > 1)
-    {
-        if (retro_ui_button(all))
-        {
-            action->answer = ShareAnswer::replace_all;
-        }
-        retro_ui_same_line();
-        if (retro_ui_button(piccolo_text(strings, Str::share_skip_all)))
-        {
-            skip_all = true;
-        }
-    }
+    RetroUiModalButton buttons[4] = {};
+    buttons[0].id = "replace";
+    buttons[0].label = piccolo_text(strings, Str::share_replace);
+    buttons[1].id = "skip";
+    buttons[1].label = piccolo_text(strings, Str::share_skip);
+    buttons[2].id = "replace_all";
+    buttons[2].label = all;
+    buttons[3].id = "skip_all";
+    buttons[3].label = piccolo_text(strings, Str::share_skip_all);
+    int32_t pressed = retro_ui_answer_buttons(buttons, browser->conflicts.size() > 1 ? 4 : 2);
+    action->answer = pressed == 0   ? ShareAnswer::replace
+                     : pressed == 1 ? ShareAnswer::skip
+                     : pressed == 2 ? ShareAnswer::replace_all
+                                    : action->answer;
+    skip_all = skip_all || pressed == 3;
     if (skip_all && action->answer == ShareAnswer::none)
     {
         action->answer = ShareAnswer::skip_all;
@@ -813,29 +786,14 @@ void file_manager_window_draw_delete(const ShareBrowser* browser, const char* de
     // pad's ACCEPT) answers the button that has the focus, never NO by itself
     // (Andrés, 2026-12-04); Escape is NO.
     bool no = retro_ui_key_pressed(RetroUiKey::escape, false);
-    if (retro_ui_page_mode())
-    {
-        RetroUiModalButton buttons[2] = {};
-        buttons[0].id = "no";
-        buttons[0].label = piccolo_text(strings, Str::fm_no);
-        buttons[1].id = "yes";
-        buttons[1].label = piccolo_text(strings, Str::fm_yes);
-        int32_t pressed = retro_ui_modal_buttons(buttons, 2);
-        action->delete_yes = action->delete_yes || pressed == 1;
-        no = no || pressed == 0;
-    }
-    else
-    {
-        if (retro_ui_button(piccolo_text(strings, Str::fm_no)))
-        {
-            no = true;
-        }
-        retro_ui_same_line();
-        if (retro_ui_button(piccolo_text(strings, Str::fm_yes)))
-        {
-            action->delete_yes = true;
-        }
-    }
+    RetroUiModalButton buttons[2] = {};
+    buttons[0].id = "no";
+    buttons[0].label = piccolo_text(strings, Str::fm_no);
+    buttons[1].id = "yes";
+    buttons[1].label = piccolo_text(strings, Str::fm_yes);
+    int32_t pressed = retro_ui_answer_buttons(buttons, 2);
+    action->delete_yes = action->delete_yes || pressed == 1;
+    no = no || pressed == 0;
     if (no && !action->delete_yes)
     {
         action->delete_no = true;
@@ -903,32 +861,15 @@ void file_manager_window_draw_name(FileManagerWindow* window, const ShareBrowser
     }
     retro_ui_spacing();
     bool ok = problem == ShareNameProblem::none;
-    if (retro_ui_page_mode())
-    {
-        RetroUiModalButton buttons[2] = {};
-        buttons[0].id = "ok";
-        buttons[0].label = piccolo_text(strings, Str::fm_ok);
-        buttons[0].enabled = ok;
-        buttons[1].id = "cancel";
-        buttons[1].label = piccolo_text(strings, Str::fm_cancel);
-        int32_t pressed = retro_ui_modal_buttons(buttons, 2);
-        action->name_ok = pressed == 0 || (enter && ok);
-        action->name_cancel = pressed == 1;
-    }
-    else
-    {
-        retro_ui_begin_disabled(!ok);
-        if (retro_ui_button(piccolo_text(strings, Str::fm_ok)) || (enter && ok))
-        {
-            action->name_ok = true;
-        }
-        retro_ui_end_disabled();
-        retro_ui_same_line();
-        if (retro_ui_button(piccolo_text(strings, Str::fm_cancel)))
-        {
-            action->name_cancel = true;
-        }
-    }
+    RetroUiModalButton buttons[2] = {};
+    buttons[0].id = "ok";
+    buttons[0].label = piccolo_text(strings, Str::fm_ok);
+    buttons[0].enabled = ok;
+    buttons[1].id = "cancel";
+    buttons[1].label = piccolo_text(strings, Str::fm_cancel);
+    int32_t pressed = retro_ui_answer_buttons(buttons, 2);
+    action->name_ok = pressed == 0 || (enter && ok);
+    action->name_cancel = pressed == 1;
     if (retro_ui_key_pressed(RetroUiKey::escape, false))
     {
         action->name_cancel = true;

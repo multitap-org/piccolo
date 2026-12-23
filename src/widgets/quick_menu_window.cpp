@@ -544,7 +544,7 @@ static void draw_remote(QuickMenu* menu, const QuickMenuState* state, bool selec
         retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_invite_help), 0.0f);
         if (state->session != nullptr)
         {
-            guest_window_draw_invite(state->session, &state->guest, &action->guest);
+            guest_window_draw_invite(&menu->link_qr, state->session, &state->guest, &action->guest);
         }
     }
     if (retro_ui_section_header("paired", piccolo_text(strings, Str::net_section_devices), true))

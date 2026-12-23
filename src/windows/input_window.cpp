@@ -20,7 +20,6 @@
 #include "settings_ui.h"
 #include "ui_toolkit.h"
 
-constexpr uint32_t YELLOW = 0xFFFFDC50u;     // like the lit pad
 constexpr uint32_t CLASH_RED = 0xFFE04F4Fu;   // an action sharing a control with another
 
 // The label of each InputAction, in its order.
@@ -544,7 +543,7 @@ void input_window_draw_waiting(bool keyboard, uint64_t seconds_left, float hold_
     retro_ui_text(text);
     retro_ui_pop_section_text();
     // A gamepad's control is taken once held: a ring closes next to it.
-    retro_ui_hold_ring(hold_progress, YELLOW);
+    retro_ui_hold_ring(hold_progress);
 }
 
 // One action: a row per source (its label on the first only), each with

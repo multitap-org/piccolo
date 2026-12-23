@@ -76,28 +76,13 @@ void text_input_window_draw(TextInputWindow* window, const TextInputWindowState*
             action->choice = TextInputChoice::ok;   // Enter
         }
         retro_ui_spacing();
-        if (retro_ui_page_mode())
-        {
-            RetroUiModalButton buttons[2] = {};
-            buttons[0].id = "ok";
-            buttons[0].label = piccolo_text(strings, Str::text_input_ok);
-            buttons[1].id = "cancel";
-            buttons[1].label = piccolo_text(strings, Str::text_input_cancel);
-            int32_t pressed = retro_ui_modal_buttons(buttons, 2);
-            action->choice = pressed == 0 ? TextInputChoice::ok : pressed == 1 ? TextInputChoice::cancel : action->choice;
-        }
-        else if (retro_ui_button(piccolo_text(strings, Str::text_input_ok)))
-        {
-            action->choice = TextInputChoice::ok;
-        }
-        if (!retro_ui_page_mode())
-        {
-            retro_ui_same_line();
-        }
-        if (!retro_ui_page_mode() && retro_ui_button(piccolo_text(strings, Str::text_input_cancel)))
-        {
-            action->choice = TextInputChoice::cancel;
-        }
+        RetroUiModalButton buttons[2] = {};
+        buttons[0].id = "ok";
+        buttons[0].label = piccolo_text(strings, Str::text_input_ok);
+        buttons[1].id = "cancel";
+        buttons[1].label = piccolo_text(strings, Str::text_input_cancel);
+        int32_t pressed = retro_ui_answer_buttons(buttons, 2);
+        action->choice = pressed == 0 ? TextInputChoice::ok : pressed == 1 ? TextInputChoice::cancel : action->choice;
     }
     retro_ui_window_end();
     retro_ui_pop_theme();

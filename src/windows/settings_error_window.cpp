@@ -49,19 +49,10 @@ void settings_error_window_draw(const SettingsErrorWindowState* state, RetroUiFo
         retro_ui_spacing();
         retro_ui_text_wrapped(piccolo_text(strings, Str::settings_error_defaults));
         retro_ui_spacing();
-        bool pressed = false;
-        if (retro_ui_page_mode())
-        {
-            RetroUiModalButton ok = {};
-            ok.id = "ok";
-            ok.label = piccolo_text(strings, Str::modal_understand);
-            pressed = retro_ui_modal_buttons(&ok, 1) == 0;
-        }
-        else
-        {
-            pressed = retro_ui_button(piccolo_text(strings, Str::settings_error_ok));
-        }
-        if (pressed)
+        RetroUiModalButton ok = {};
+        ok.id = "ok";
+        ok.label = piccolo_text(strings, retro_ui_page_mode() ? Str::modal_understand : Str::settings_error_ok);
+        if (retro_ui_answer_buttons(&ok, 1) == 0)
         {
             action->ok = true;
         }

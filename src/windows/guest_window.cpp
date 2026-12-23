@@ -1,7 +1,5 @@
 #include "guest_window.h"
 
-#include "qr_view.h"
-
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -149,13 +147,12 @@ const char* guest_window_create_blocked(const GuestSession* session, const Guest
 }
 
 // INVITE's square: the link's QR, or why there's none yet. It's there from the start, so nothing moves when the link is made.
-static void draw_qr_square(const GuestSession* session, const Localization* strings)
+static void draw_qr_square(QrView* qr, const GuestSession* session, const Localization* strings)
 {
-    static QrView qr;
     float side = qr_side();
-    if (session->live && !session->preparing && qr_view_set_text(&qr, session->link_text))
+    if (session->live && !session->preparing && qr_view_set_text(qr, session->link_text))
     {
-        qr_view_draw_in(&qr, side);
+        qr_view_draw_in(qr, side);
         return;
     }
     const RetroUiPalette* palette = retro_ui_palette();
@@ -168,11 +165,11 @@ static void draw_qr_square(const GuestSession* session, const Localization* stri
 
 // INVITE: the QR, and beside it CREATE LINK (then COPY LINK), REFRESH LINK and a line on what to do. The link's text is
 // never shown (Andrés, 2026-12-17: "deberia solo mostrar el QR, el link se copia a nadie le sirve verlo").
-static void draw_invite(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
+static void draw_invite(QrView* qr, const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
     retro_ui_separator_text(piccolo_text(strings, Str::guests_invite));
-    draw_qr_square(session, strings);
+    draw_qr_square(qr, session, strings);
     retro_ui_same_line();
     retro_ui_begin_group();
     const char* blocked = guest_window_create_blocked(session, state);
@@ -374,9 +371,9 @@ static void draw_guest_section(const GuestSession* session, const GuestWindowSta
     draw_guests(players, spectators, state, action);
 }
 
-void guest_window_draw_invite(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
+void guest_window_draw_invite(QrView* qr, const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
 {
-    draw_invite(session, state, action);
+    draw_invite(qr, session, state, action);
     draw_guest_section(session, state, action);
     RetroUiRowButton stop;
     GuestWindowPress press = stop_button(session, state, &stop);
@@ -414,7 +411,7 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
         retro_ui_dim_text(piccolo_text(strings, Str::guests_game), nullptr);
         retro_ui_text_wrapped(session->title);
         retro_ui_end_group();
-        draw_invite(session, state, action);
+        draw_invite(&window->qr, session, state, action);
         draw_guest_section(session, state, action);
         retro_ui_spacing();
         // STOP REMOTE PLAY (or ENABLE NETWORK...) and CLOSE, splitting the full width.

@@ -45,7 +45,6 @@ static const Str ROLE_LABELS[] = {
 constexpr uint32_t ROLE_COUNT = MAP_RESULT_ROLE_COUNT;
 static_assert(sizeof(ROLE_LABELS) / sizeof(ROLE_LABELS[0]) == ROLE_COUNT, "a label per role");
 
-constexpr uint32_t YELLOW = 0xFFFFDC50u;   // like the lit pad
 constexpr uint32_t TAKEN_RED = 0xFFFF9090u;   // a refused button
 
 // --- SDL's mapping and closing ----------------------------------------------
@@ -494,7 +493,7 @@ static void wrapped(const char* text)
 
 static uint32_t section_color()
 {
-    return retro_ui_page_mode() ? YELLOW : retro_ui_section_color();   // (the full screen's, as the mockup's)
+    return retro_ui_page_mode() ? retro_ui_palette()->lit : retro_ui_section_color();   // (the full screen's, as the mockup's)
 }
 
 static void section(const char* text)
@@ -726,7 +725,7 @@ static void refused(const MapWindow* window, const MapWindowState* state)
 static void prompt(const MapWindow* window, const MapWindowState* state, const char* text, Str hint)
 {
     retro_ui_text_wrapped_before_ring(section_color(), text);   // (a role's or a button's name can be long)
-    retro_ui_hold_ring(input_sdl_mapper_hold_progress(&window->mapper, state->now_ms), YELLOW);
+    retro_ui_hold_ring(input_sdl_mapper_hold_progress(&window->mapper, state->now_ms));
     wrapped(piccolo_text(state->strings, hint));
     // Every step skips itself after INPUT TIMEOUT: a pad without the button
     // just waits (the SKIP button counts down too).
@@ -735,7 +734,7 @@ static void prompt(const MapWindow* window, const MapWindowState* state, const c
     {
         char skipping[160] = {};
         std::snprintf(skipping, sizeof(skipping), piccolo_text(state->strings, Str::map_skip_in), left);
-        retro_ui_text_wrapped_colored(YELLOW, skipping);
+        retro_ui_text_wrapped_colored(retro_ui_palette()->lit, skipping);
     }
     retro_ui_text_wrapped_colored(retro_ui_palette()->highlight, piccolo_text(state->strings, Str::map_other_device));
     refused(window, state);
@@ -991,7 +990,7 @@ static void draw_other_squares(uint32_t current, uint32_t total)
     for (uint32_t s = 0; s < total; s++)
     {
         float x = left + static_cast<float>(s) * (size + gap);
-        uint32_t color = s == current ? YELLOW : retro_ui_palette()->text_disabled;
+        uint32_t color = s == current ? retro_ui_palette()->lit : retro_ui_palette()->text_disabled;
         retro_ui_canvas_rect(x, 0.0f, size, size, color);
     }
 }
@@ -1109,7 +1108,7 @@ static void draw_page_indicator(const MapWindow* window, float bottom)
     for (int32_t p = 0; p < PAGES; p++)
     {
         float px = x + static_cast<float>(p) * (size + gap);
-        uint32_t color = p == page ? YELLOW : retro_ui_palette()->text_disabled;
+        uint32_t color = p == page ? retro_ui_palette()->lit : retro_ui_palette()->text_disabled;
         retro_ui_window_rect(px, y, size, size, color);
     }
 }

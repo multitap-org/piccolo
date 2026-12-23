@@ -42,7 +42,8 @@
 // GUI). CREATE LINK, REFRESH LINK and STOP REMOTE PLAY need the frame and the
 // card upload: apply hands them back to app_ui.cpp.
 //
-// The window keeps only what it shows: whether it is open and the preview.
+// The window keeps only what it shows: whether it is open, the preview and the
+// link's QR.
 
 #include <cstdint>
 #include <string>
@@ -54,6 +55,7 @@
 #include "localization.h"
 #include "video_texture.h"
 #include "net_access.h"
+#include "qr_view.h"
 
 #include "retro_ui_font.h"
 
@@ -79,6 +81,7 @@ struct GuestWindow
     uint32_t              preview_height = 0;
     bool                  preview_pending = false;
     bool                  has_preview = false;
+    QrView                qr;                    // INVITE's link
 };
 
 // One guest in the list.
@@ -134,8 +137,8 @@ const char* guest_window_create_blocked(const GuestSession* session, const Guest
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
 // INVITE, GUESTS and STOP REMOTE PLAY inside another window (QUICK MENU's INVITE
-// on the desktop), across the width left.
-void guest_window_draw_invite(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action);
+// on the desktop), across the width left. `qr`: the caller's, kept between frames.
+void guest_window_draw_invite(QrView* qr, const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action);
 // "PLAYERS 1 OF 2   SPECTATORS 0 OF 2", and FULL when nobody else fits.
 void guest_window_count(const GuestWindowState* state, int32_t players, int32_t spectators, char* out, size_t out_size);
 // Under the network lock (`access` nullptr: the network is off): guests,
