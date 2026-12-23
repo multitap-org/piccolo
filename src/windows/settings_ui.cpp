@@ -186,7 +186,6 @@ void settings_ui_marker_boxes(const Localization* strings, const SettingRowState
     for (int i = 0; i < 3; i++)
     {
         row->box_set[i] = state->layer_set[i];
-        row->box_color[i] = SETTINGS_UI_LAYER_COLORS[i];
         row->box_help[i] = piccolo_text(strings, HELPS[i]);
     }
 }

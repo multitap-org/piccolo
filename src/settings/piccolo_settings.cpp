@@ -808,6 +808,12 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_ui_color_face_y), .help = text_id(Str::setting_ui_color_face_y_help)},
     {.key = PICCOLO_UI_COLOR_CONTROL, .type = SettingType::color, .default_value = "#8CB4F0",
      .label = text_id(Str::setting_ui_color_control), .help = text_id(Str::setting_ui_color_control_help)},
+    {.key = PICCOLO_UI_COLOR_OVERRIDE_CORE, .type = SettingType::color, .default_value = "#6C9EE8",
+     .label = text_id(Str::setting_ui_color_override_core), .help = text_id(Str::setting_ui_color_override_core_help)},
+    {.key = PICCOLO_UI_COLOR_OVERRIDE_FOLDER, .type = SettingType::color, .default_value = "#A6C9F8",
+     .label = text_id(Str::setting_ui_color_override_folder), .help = text_id(Str::setting_ui_color_override_folder_help)},
+    {.key = PICCOLO_UI_COLOR_OVERRIDE_GAME, .type = SettingType::color, .default_value = "#E6F0FF",
+     .label = text_id(Str::setting_ui_color_override_game), .help = text_id(Str::setting_ui_color_override_game_help)},
 
     // Sound. Volume and latency overridable per core / game (plan-milestones,
     // milestone 2); the device and the advanced ones are global.

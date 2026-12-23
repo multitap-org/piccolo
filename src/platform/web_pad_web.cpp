@@ -202,6 +202,9 @@ static std::string theme_json(const RetroUiPalette* palette, const float look[4]
     append_field(&json, "text_highlight", palette->text_highlight, &first);
     append_field(&json, "section", palette->section, &first);
     append_field(&json, "bar", palette->bar_face, &first);
+    append_field(&json, "override_core", palette->override_core, &first);
+    append_field(&json, "override_folder", palette->override_folder, &first);
+    append_field(&json, "override_game", palette->override_game, &first);
     json += "},\"pad\":{";
     first = true;
     const char* prefix = "ui_color_pad_";

@@ -39,9 +39,12 @@
   #sidebar .qr svg { display: block; width: min(200px, 100%); margin: 0 auto; }
   #sidebar .setting .marks { display: flex; gap: 3px; margin-top: 3px; }
   #sidebar .setting .marks[hidden] { display: none; }
-  #sidebar .setting .mark { width: 20px; height: 18px; padding: 0; background: transparent; color: var(--muted); border: 1px solid var(--edge);
-                            font: inherit; font-size: 10px; opacity: 0.45; }
-  #sidebar .setting .mark.set { background: var(--accent); color: var(--on-accent); border-color: var(--accent); opacity: 1; cursor: pointer; }
+  #sidebar .setting .mark { width: 16px; height: 16px; padding: 0; background: transparent; border: 2px solid var(--mark); }
+  #sidebar .setting .mark.set { background: var(--mark); cursor: pointer; }
+  /* The theme's override colors (piccolo-page.js); BLUE's while it sets none. */
+  #sidebar .setting .mark-core { --mark: var(--override-core, #6C9EE8); }
+  #sidebar .setting .mark-folder { --mark: var(--override-folder, #A6C9F8); }
+  #sidebar .setting .mark-game { --mark: var(--override-game, #E6F0FF); }
   /* The QUICK MENU's save states (piccolo-quick.js). */
   #sidebar .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   #sidebar .slot { position: relative; aspect-ratio: 4 / 3; padding: 0; background: var(--bg); color: var(--text); border: 2px solid var(--edge); overflow: hidden; cursor: pointer; }

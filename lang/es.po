@@ -2502,6 +2502,30 @@ msgctxt "setting_ui_color_control_help"
 msgid "Scroll bars' grips, check marks and sliders: a lighter color than the buttons."
 msgstr "Las asas de las barras de desplazamiento, las marcas y los deslizadores: un color más claro que los botones."
 
+msgctxt "setting_ui_color_override_core"
+msgid "CORE OVERRIDE"
+msgstr "VALOR DEL CORE"
+
+msgctxt "setting_ui_color_override_core_help"
+msgid "Marks a setting that has its own value for a core."
+msgstr "Marca un ajuste que tiene su propio valor para un core."
+
+msgctxt "setting_ui_color_override_folder"
+msgid "FOLDER OVERRIDE"
+msgstr "VALOR DE LA CARPETA"
+
+msgctxt "setting_ui_color_override_folder_help"
+msgid "Marks a setting that has its own value for a folder."
+msgstr "Marca un ajuste que tiene su propio valor para una carpeta."
+
+msgctxt "setting_ui_color_override_game"
+msgid "GAME OVERRIDE"
+msgstr "VALOR DEL JUEGO"
+
+msgctxt "setting_ui_color_override_game_help"
+msgid "Marks a setting that has its own value for a game."
+msgstr "Marca un ajuste que tiene su propio valor para un juego."
+
 msgctxt "input_title"
 msgid "INPUT"
 msgstr "CONTROLES"

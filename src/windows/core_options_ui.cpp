@@ -95,7 +95,6 @@ static void set_marker(const CoreOptionsUiState* state, const char* key, RetroUi
     for (int i = 0; i < 3; i++)
     {
         row->box_set[i] = core_options_store_get_layer(state->store, LAYERS[i], key) != nullptr;
-        row->box_color[i] = SETTINGS_UI_LAYER_COLORS[i];
         row->box_help[i] = piccolo_text(state->strings, HELPS[i]);
     }
 }

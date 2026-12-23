@@ -33,14 +33,6 @@ struct RetroUiRow;
 
 constexpr uint32_t SETTINGS_UI_KEY_MAX = 128;
 
-// The override boxes' colors (0xAARRGGBB), everywhere they show: core, folder,
-// game. Our own, apart from the theme's blues.
-constexpr uint32_t SETTINGS_UI_LAYER_COLORS[3] = {
-    0xFFF0C040u,   // amber
-    0xFF60B0F0u,   // light blue
-    0xFF60E080u,   // green
-};
-
 // Two edits a frame at most: a text field reports its change when it loses
 // focus, which happens on the same frame as the click on another control
 // (an integer's +, a slider) that changes its own value at once.

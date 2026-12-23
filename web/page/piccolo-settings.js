@@ -9,7 +9,6 @@
 const PICCOLO_WEB_DOCUMENT = { schema: 0, values: 1, live: 2 };
 const PICCOLO_WEB_COMMAND = { set: 0, reset: 1, reset_page: 2, set_scope: 3, run: 4 };
 const PICCOLO_WEB_SCOPE = { global: 0, core: 1, folder: 2, game: 3 };
-const PICCOLO_WEB_MARKS = { core: 'C', folder: 'F', game: 'G' };   // as the native rows' boxes
 const PICCOLO_SETTINGS_POLL_MS = 100;   // and no more sets than this from a slider
 
 const piccolo_settings = {
@@ -403,21 +402,22 @@ function piccolo_settings_draw_copy(row) {
   return item;
 }
 
-// The C F G boxes, one for each layer there is now, lit when it holds a value
+// The override squares in the theme's colors (core.html), as the native rows',
+// one for each layer there is now, filled when it holds a value
 // (a press takes it off there); RESET is for the scope being edited.
 function piccolo_settings_draw_marks(row, marks, value) {
   marks.textContent = '';
   if (row.overridable === true) {
     for (const scope of piccolo_settings.values.scopes) {
-      const letter = PICCOLO_WEB_MARKS[scope.id];
-      if (letter === undefined) {
-        continue;   // GLOBAL has no box
+      if (scope.id === 'global') {
+        continue;   // it has no square
       }
       const set = value.set_in !== undefined && value.set_in.includes(scope.id);
-      const mark = piccolo_settings_press(set ? 'mark set' : 'mark', letter, function () {
+      const mark = piccolo_settings_press('mark mark-' + scope.id + (set ? ' set' : ''), '', function () {
         piccolo_settings_send('reset', PICCOLO_WEB_SCOPE[scope.id], row.key, '');
       });
       mark.title = set ? scope.label + '. ' + piccolo_web_text('reset_help_override') : scope.label;
+      mark.setAttribute('aria-label', mark.title);
       mark.disabled = !set;
       marks.appendChild(mark);
     }

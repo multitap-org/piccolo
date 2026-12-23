@@ -137,7 +137,8 @@ const PICCOLO_PAGE_THEME_TOKENS = [
   ['--bg', 'field'], ['--band', 'window'], ['--card', 'window'], ['--card-on-band', 'field'], ['--text', 'text'],
   ['--muted', 'text_disabled'], ['--shadow', 'window_dark'], ['--edge', 'window_light'], ['--grid', 'button'],
   ['--accent', 'highlight'], ['--on-accent', 'text_highlight'], ['--heading-accent', 'section'], ['--link', 'section'],
-  ['--code-bg', 'window_dark'],
+  ['--code-bg', 'window_dark'], ['--override-core', 'override_core'], ['--override-folder', 'override_folder'],
+  ['--override-game', 'override_game'],
 ];
 
 // Sets (or, with null, clears) the page's colors. Everything it sets is a
@@ -195,7 +196,7 @@ function piccolo_page_theme_set(theme) {
 // is a string:
 //   null (or "null")  BLUE, the built-in theme: the page's own look
 //   { "ui":   { "field", "window", "window_dark", "window_light", "button", "highlight", "text",
-//               "text_disabled", "text_highlight", "section", "bar": "#RRGGBB", ... },
+//               "text_disabled", "text_highlight", "section", "bar", "override_core", "override_folder", "override_game": "#RRGGBB", ... },
 //     "pad":  { "background", "dpad", "dpad_held", "a", "a_held", "a_text", "b", ... "x", "y",
 //               "shoulder", "stick", "center" (each with _held and _text), "border": "#RRGGBB" },
 //     "look": [fill, border, labels, background] }   // 0..1: the theme's pad levels

@@ -393,7 +393,7 @@ static float small_width(const Screen* s, const char* label)
 static void remap_boxes(const Screen* s, const RemapperWidgetState* state, float right, float y)
 {
     bool lit[2] = {state->core_remap, state->game_remap};
-    uint32_t colors[2] = {SETTINGS_UI_LAYER_COLORS[0], SETTINGS_UI_LAYER_COLORS[2]};
+    uint32_t colors[2] = {s->ui.palette.override_core, s->ui.palette.override_game};
     constexpr float SQUARE = 6.0f;   // the settings' squares
     float box = text_width(s, "W") + 4.0f;
     float top = y + std::floor((SELECTOR - box) * 0.5f);
