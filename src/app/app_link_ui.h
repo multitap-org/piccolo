@@ -73,7 +73,7 @@ struct AppLinkUi
     // The HOLD START card.
     LinkRequest request;
     // Each console's state as last seen (its failure is said once).
-    AppConsoleState seen[APP_LINK_CONSOLES_MAX + 1] = {};
+    LinkConsoleState seen[APP_LINK_CONSOLES_MAX + 1] = {};
 };
 
 // Console `console`'s short (GBA 2) or long (GAME BOY ADVANCE 2) name.

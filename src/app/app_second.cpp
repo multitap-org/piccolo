@@ -12,6 +12,8 @@
 #include "app_views.h"
 #include "host_fs.h"
 #include "libretro_host.h"
+#include "link_away.h"
+#include "link_console.h"
 #include "link_saves.h"
 #include "platform.h"
 #include "piccolo_settings.h"
@@ -36,148 +38,16 @@ static int32_t follower_index(uint32_t console)
     return static_cast<int32_t>(console - 2);
 }
 
-static AppConsole* follower(App* app, uint32_t console)
+static LinkConsole* follower(App* app, uint32_t console)
 {
     int32_t index = follower_index(console);
     return index < 0 ? nullptr : &app->second.consoles[index];
 }
 
-static const AppConsole* follower_const(const App* app, uint32_t console)
+static const LinkConsole* follower_const(const App* app, uint32_t console)
 {
     int32_t index = follower_index(console);
     return index < 0 ? nullptr : &app->second.consoles[index];
-}
-
-// ---------------------------------------------------------------------------
-// A console's thread
-
-static void set_state(AppConsole* one, AppConsoleState state, AppConsoleError error)
-{
-    std::lock_guard<std::mutex> guard(one->lock);
-    one->state = state;
-    one->thread_error = error;
-}
-
-// Its picture, for the main thread to upload (XRGB8888: the host converts
-// every format unless asked for native ones).
-static void keep_picture(AppConsole* one)
-{
-    const LibretroVideoFrame* video = &one->host->video;
-    if (video->pixels == nullptr || video->width == 0 || video->height == 0 || video->bytes_per_pixel != 4)
-    {
-        return;
-    }
-    size_t bytes = static_cast<size_t>(video->width) * video->height * 4u;
-    float aspect = one->host->av_info.geometry.aspect_ratio;
-    if (aspect <= 0.0f)
-    {
-        aspect = static_cast<float>(video->width) / static_cast<float>(video->height);
-    }
-    std::lock_guard<std::mutex> guard(one->lock);
-    if (one->frame_serial == video->serial)
-    {
-        return;
-    }
-    if (one->frame.size() < bytes)
-    {
-        one->frame.resize(bytes);   // only when the picture grows (reserved at start for a usual size)
-    }
-    std::memcpy(one->frame.data(), video->pixels, bytes);
-    one->frame_width = video->width;
-    one->frame_height = video->height;
-    one->frame_aspect = aspect;
-    one->frame_serial = video->serial;
-}
-
-// Its sound, for a device that streams it: added to what the main thread
-// hasn't taken yet, within what was reserved (no allocation on its run; a
-// main thread that stopped taking loses the newest, never blocks it).
-static void keep_sound(AppConsole* one)
-{
-    const LibretroAudioBuffer* audio = &one->host->audio;
-    if (audio->frames == 0)
-    {
-        return;
-    }
-    std::lock_guard<std::mutex> guard(one->lock);
-    size_t count = audio->frames * 2;
-    if (!one->keep_sound || one->sound.size() + count > one->sound.capacity())
-    {
-        return;
-    }
-    size_t kept = one->sound.size();
-    one->sound.resize(kept + count);   // within what was reserved
-    std::memcpy(one->sound.data() + kept, audio->samples, count * sizeof(int16_t));
-}
-
-// Its run: on its own thread, taking turns with the main thread when the
-// core takes the direct link (libretro_link_session_start_console).
-static void console_run(void* user)
-{
-    AppConsole* one = static_cast<AppConsole*>(user);
-    AppSecond* second = one->second;
-    LibretroHost* host = one->host;
-    LibretroHostConfig config = {};
-    config.core_options_version = one->options_version;
-    config.language = one->language;
-    config.system_directory = one->system_directory.c_str();
-    config.saves_directory = one->saves_directory.c_str();
-    config.states_directory = one->states_directory.c_str();
-    config.files_core_name = one->files_core_name.c_str();
-    if (!libretro_host_load_core(host, one->core_copy.c_str(), &config))
-    {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: could not load the core copy %s",
-                     one->link_console, one->core_copy.c_str());
-        libretro_link_session_leave(&second->session, one->link_console);
-        set_state(one, AppConsoleState::failed, AppConsoleError::core_load);
-        return;
-    }
-    // Two copies of one core must be two libraries, or they'd share globals.
-    SDL_Log("Link console %u: its core library at %p, the game's at %p (%s)", one->link_console,
-            host->core.library.handle, one->game_library,
-            host->core.library.handle != one->game_library ? "different: good" : "THE SAME");
-    if (!libretro_host_load_game(host, one->game_path.c_str()))
-    {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: the core refused the game %s", one->link_console,
-                     one->game_path.c_str());
-        libretro_host_unload_core(host);
-        libretro_link_session_leave(&second->session, one->link_console);
-        set_state(one, AppConsoleState::failed, AppConsoleError::game_load);
-        return;
-    }
-    set_state(one, AppConsoleState::running, AppConsoleError::none);
-    libretro_link_session_join(&second->session, one->link_console);
-
-    // One retro_run per game frame (the link session paces it); false once
-    // it was told to stop.
-    for (;;)
-    {
-        LibretroInputState input = {};
-        {
-            std::lock_guard<std::mutex> guard(one->lock);
-            input.joypad_buttons[0] = one->input.joypad_buttons[0];
-            std::memcpy(input.analog[0], one->input.analog[0], sizeof(input.analog[0]));
-        }
-        libretro_host_set_input(host, &input);
-        if (!libretro_host_run_frame(host))
-        {
-            SDL_Log("Link console %u: its frames end (%s)", one->link_console,
-                    host->shutdown_requested ? "its core asked to shut down" : "piccolo asked it to stop");
-            break;
-        }
-        // Its sound is muted on piccolo's speakers (until the link UI routes
-        // it); kept only for a device that streams this console.
-        keep_picture(one);
-        keep_sound(one);
-    }
-
-    libretro_host_unload_game(host);   // its SRAM goes to its own saves folder
-    libretro_link_session_leave(&second->session, one->link_console);
-    libretro_host_unload_core(host);
-    // Ended: by a stop (app_second_stop sets it stopped too), or on its own
-    // (its core shut down), which app_second_frame then finishes.
-    set_state(one, AppConsoleState::stopped, AppConsoleError::none);
-    SDL_Log("Link console %u: stopped", one->link_console);
 }
 
 // ---------------------------------------------------------------------------
@@ -200,7 +70,7 @@ void app_second_startup(App* app)
 
 // A real copy of the core file, in piccolo's cache folder, named after the
 // console's link console (one copy per console running at once).
-static bool copy_core(App* app, AppConsole* one)
+static bool copy_core(App* app, LinkConsole* one)
 {
     const char* core_path = app->session.host->core_path;
     std::string folder = app->paths.cache + "/second-console";
@@ -242,7 +112,7 @@ static std::string game_key(const std::string* path)
 
 // Its SRAM's folder (link_saves.h): its own for the same game, the game's
 // normal save for a different one unless another running console keeps it.
-static void choose_saves(App* app, uint32_t console, AppConsole* one)
+static void choose_saves(App* app, uint32_t console, LinkConsole* one)
 {
     std::string first_path = app->session.host->content_path;
     std::string first = game_key(&first_path);
@@ -250,7 +120,7 @@ static void choose_saves(App* app, uint32_t console, AppConsole* one)
     std::vector<std::string> taken;
     for (uint32_t other = 2; other <= APP_LINK_CONSOLES_MAX; other++)
     {
-        const AppConsole* that = follower_const(app, other);
+        const LinkConsole* that = follower_const(app, other);
         if (other != console && that != nullptr && that->running && that->game_saves)
         {
             taken.push_back(that->game_key);
@@ -275,14 +145,14 @@ static void choose_saves(App* app, uint32_t console, AppConsole* one)
 // A console's texture after this loop's draw list may already hold it (a
 // stop from a window, a texture outgrown in upload_one): it is destroyed at
 // the next loop's start (destroy_retired), never while still to be drawn.
-static void retire_texture(App* app, AppConsole* one)
+static void retire_texture(App* app, LinkConsole* one)
 {
     if (!video_texture_created(&one->texture))
     {
         return;
     }
     // A texture retired before is past its last draw (no view took it since).
-    for (uint32_t i = 0; i < APP_CONSOLE_RETIRED_MAX; i++)
+    for (uint32_t i = 0; i < LINK_CONSOLE_RETIRED_MAX; i++)
     {
         if (!video_texture_created(&one->retired[i]))
         {
@@ -294,9 +164,9 @@ static void retire_texture(App* app, AppConsole* one)
     video_texture_destroy(&one->texture, &app->shell);   // no room: at once, as before
 }
 
-static void destroy_retired(App* app, AppConsole* one)
+static void destroy_retired(App* app, LinkConsole* one)
 {
-    for (uint32_t i = 0; i < APP_CONSOLE_RETIRED_MAX; i++)
+    for (uint32_t i = 0; i < LINK_CONSOLE_RETIRED_MAX; i++)
     {
         if (video_texture_created(&one->retired[i]))
         {
@@ -305,12 +175,12 @@ static void destroy_retired(App* app, AppConsole* one)
     }
 }
 
-static bool start_failed(AppConsole* one, AppConsoleError error)
+static bool start_failed(LinkConsole* one, LinkConsoleError error)
 {
     one->error = error;
-    one->seen_state = AppConsoleState::failed;
+    one->seen_state = LinkConsoleState::failed;
     std::lock_guard<std::mutex> guard(one->lock);
-    one->state = AppConsoleState::failed;
+    one->state = LinkConsoleState::failed;
     one->thread_error = error;
     return true;   // it was started, and failed: the UI shows why
 }
@@ -318,9 +188,9 @@ static bool start_failed(AppConsole* one, AppConsoleError error)
 bool app_second_start(App* app, uint32_t console, const char* game_path)
 {
     AppSecond* second = &app->second;
-    AppConsole* one = follower(app, console);
+    LinkConsole* one = follower(app, console);
     if (one == nullptr || console > app_second_max_consoles(app) || !app_second_supported(app) ||
-        app_second_state(app, console) != AppConsoleState::stopped)
+        app_second_state(app, console) != LinkConsoleState::stopped)
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: not started (supported %s, %u at most, state %d)",
                      console, app_second_supported(app) ? "yes" : "NO", app_second_max_consoles(app),
@@ -332,20 +202,20 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     if (one->game_path.empty())
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: the game has no file to load again", console);
-        return start_failed(one, AppConsoleError::game_load);
+        return start_failed(one, LinkConsoleError::game_load);
     }
     one->game_library = app->session.host->core.library.handle;
-    one->error = AppConsoleError::none;
+    one->error = LinkConsoleError::none;
     one->link_console = libretro_link_session_new_follower(&second->session);
     if (one->link_console == 0)
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: the link session has no console free", console);
-        return start_failed(one, AppConsoleError::no_console);
+        return start_failed(one, LinkConsoleError::no_console);
     }
     if (!copy_core(app, one))
     {
         libretro_link_session_finish_console(&second->session, one->link_console);   // frees it
-        return start_failed(one, AppConsoleError::core_copy);
+        return start_failed(one, LinkConsoleError::core_copy);
     }
     // Its files: console 1's are never shared. Named after the game's core,
     // not the copy's file ("2-mgba_libretro.so").
@@ -374,27 +244,27 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
         one->frame_width = 0;
         one->frame_height = 0;
         one->frame_aspect = 0.0f;
-        one->state = AppConsoleState::starting;
-        one->thread_error = AppConsoleError::none;
+        one->state = LinkConsoleState::starting;
+        one->thread_error = LinkConsoleError::none;
     }
-    one->seen_state = AppConsoleState::starting;
+    one->seen_state = LinkConsoleState::starting;
     one->uploaded_serial = one->frame_serial;
     one->uploaded_width = 0;
     one->uploaded_height = 0;
     one->uploaded_aspect = 0.0f;
-    one->second = second;
+    one->session = &second->session;
     // Each on a thread of its own: a core on the direct link takes turns with
     // this thread (one console only); any other runs at once with the rest,
     // as many as the cable takes.
     LibretroLinkRun run = libretro_link_session_follower_run(&second->session);
-    if (!libretro_link_session_start_console(&second->session, one->link_console, run, console_run, one))
+    if (!libretro_link_session_start_console(&second->session, one->link_console, run, link_console_run, one))
     {
         libretro_link_session_finish_console(&second->session, one->link_console);   // frees it
         delete one->host;
         one->host = nullptr;
         host_fs_remove_file(one->core_copy.c_str());
         one->core_copy.clear();
-        return start_failed(one, AppConsoleError::no_console);
+        return start_failed(one, LinkConsoleError::no_console);
     }
     one->running = true;
     SDL_Log("Link console %u: starting %s with %s (link console %u, port %u, on a %s)", console,
@@ -406,7 +276,7 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
 void app_second_stop(App* app, uint32_t console, const char* why)
 {
     AppSecond* second = &app->second;
-    AppConsole* one = follower(app, console);
+    LinkConsole* one = follower(app, console);
     if (one == nullptr)
     {
         return;
@@ -424,12 +294,12 @@ void app_second_stop(App* app, uint32_t console, const char* why)
         one->core_copy.clear();
         retire_texture(app, one);
     }
-    one->error = AppConsoleError::none;
-    one->seen_state = AppConsoleState::stopped;
+    one->error = LinkConsoleError::none;
+    one->seen_state = LinkConsoleState::stopped;
     {
         std::lock_guard<std::mutex> guard(one->lock);
-        one->state = AppConsoleState::stopped;
-        one->thread_error = AppConsoleError::none;
+        one->state = LinkConsoleState::stopped;
+        one->thread_error = LinkConsoleError::none;
         one->frame_width = 0;
         one->frame_height = 0;
     }
@@ -519,20 +389,20 @@ const char* app_second_core_name(const App* app)
     return name != nullptr ? name : "";
 }
 
-AppConsoleState app_second_state(const App* app, uint32_t console)
+LinkConsoleState app_second_state(const App* app, uint32_t console)
 {
     if (console == 1)
     {
-        return game_running(app) ? AppConsoleState::running : AppConsoleState::stopped;
+        return game_running(app) ? LinkConsoleState::running : LinkConsoleState::stopped;
     }
-    const AppConsole* one = follower_const(app, console);
-    return one != nullptr ? one->seen_state : AppConsoleState::stopped;
+    const LinkConsole* one = follower_const(app, console);
+    return one != nullptr ? one->seen_state : LinkConsoleState::stopped;
 }
 
-AppConsoleError app_second_error(const App* app, uint32_t console)
+LinkConsoleError app_second_error(const App* app, uint32_t console)
 {
-    const AppConsole* one = follower_const(app, console);
-    return one != nullptr ? one->error : AppConsoleError::none;
+    const LinkConsole* one = follower_const(app, console);
+    return one != nullptr ? one->error : LinkConsoleError::none;
 }
 
 bool app_second_rewind_off(const App* app)
@@ -555,8 +425,8 @@ bool app_second_linked(const App* app)
 {
     for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
     {
-        AppConsoleState state = app_second_state(app, console);
-        if (state == AppConsoleState::starting || state == AppConsoleState::running)
+        LinkConsoleState state = app_second_state(app, console);
+        if (state == LinkConsoleState::starting || state == LinkConsoleState::running)
         {
             return true;
         }
@@ -568,7 +438,7 @@ bool app_second_take_stream(App* app, uint32_t console, uint64_t* serial, AppCon
 {
     out->new_picture = false;
     out->sound.clear();
-    AppConsole* one = follower(app, console);
+    LinkConsole* one = follower(app, console);
     if (one == nullptr || !one->running)
     {
         return false;
@@ -596,7 +466,7 @@ bool app_second_take_stream(App* app, uint32_t console, uint64_t* serial, AppCon
 
 void app_second_set_stream_sound(App* app, uint32_t console, bool keep)
 {
-    AppConsole* one = follower(app, console);
+    LinkConsole* one = follower(app, console);
     if (one == nullptr)
     {
         return;
@@ -614,7 +484,7 @@ void app_second_set_stream_sound(App* app, uint32_t console, bool keep)
 static bool app_second_picture(const App* app, uint32_t console, AppConsolePicture* picture)
 {
     *picture = AppConsolePicture{};
-    const AppConsole* one = follower_const(app, console);
+    const LinkConsole* one = follower_const(app, console);
     if (one == nullptr || !one->running || !one->texture.has_content)
     {
         return false;
@@ -629,7 +499,7 @@ static bool app_second_picture(const App* app, uint32_t console, AppConsolePictu
 
 void app_second_set_port(App* app, uint32_t console, uint32_t port)
 {
-    AppConsole* one = follower(app, console);
+    LinkConsole* one = follower(app, console);
     if (one == nullptr || port >= LIBRETRO_MAX_PORTS)
     {
         return;
@@ -637,7 +507,7 @@ void app_second_set_port(App* app, uint32_t console, uint32_t port)
     // A port plays one console: the one that had it takes this one's old port.
     for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
     {
-        AppConsole* other = &app->second.consoles[i];
+        LinkConsole* other = &app->second.consoles[i];
         if (other != one && other->port == port)
         {
             other->port = one->port;
@@ -648,14 +518,14 @@ void app_second_set_port(App* app, uint32_t console, uint32_t port)
 
 uint32_t app_second_port(const App* app, uint32_t console)
 {
-    const AppConsole* one = follower_const(app, console);
+    const LinkConsole* one = follower_const(app, console);
     return one != nullptr ? one->port : 0;
 }
 
 void app_second_set_focus(App* app, uint32_t console)
 {
-    AppConsoleState state = app_second_state(app, console);
-    if (console == 1 || state == AppConsoleState::running || state == AppConsoleState::starting)
+    LinkConsoleState state = app_second_state(app, console);
+    if (console == 1 || state == LinkConsoleState::running || state == LinkConsoleState::starting)
     {
         app->second.focus = console;
     }
@@ -665,102 +535,59 @@ void app_second_set_away(App* app, uint32_t console, bool away)
 {
     if (console >= 1 && console <= APP_LINK_CONSOLES_MAX)
     {
-        app->second.away_wanted[console] = away;
+        app->second.away[console].wanted = away;
     }
 }
 
-void app_second_pulse(App* app, uint32_t console, AppConsoleSignal signal)
+void app_second_pulse(App* app, uint32_t console, LinkConsoleSignal signal)
 {
-    if (console < 1 || console > APP_LINK_CONSOLES_MAX || !settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS))
+    if (console >= 1 && console <= APP_LINK_CONSOLES_MAX && settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS))
     {
-        return;
+        link_away_pulse(&app->second.away[console], signal, SDL_GetTicks());
     }
-    AppSecond* second = &app->second;
-    if (second->away[console] || second->away_wanted[console])
-    {
-        return;   // going or gone: follow_away plays its own
-    }
-    second->signal[console] = signal;
-    second->signal_start_ms[console] = SDL_GetTicks();
-    second->signal_pulse[console] = true;
 }
 
-// Off piccolo's screen, or back on it.
-static void move_away(App* app, uint32_t console, bool away)
+// Focus on a console that went away goes to console 1, or the first console still here (Q5).
+static void focus_one_here(App* app)
 {
     AppSecond* second = &app->second;
-    second->away[console] = away;
-    SDL_Log("Link console %u: %s", console, away ? "played on a device away, off piccolo's screen" : "back on piccolo's screen");
-    if (away && second->focus == console)
+    for (uint32_t other = 1; other <= APP_LINK_CONSOLES_MAX; other++)
     {
-        // Q5: focus goes back to console 1, or the first console still here.
-        for (uint32_t other = 1; other <= APP_LINK_CONSOLES_MAX; other++)
+        LinkConsoleState state = app_second_state(app, other);
+        bool runs = other == 1 || state == LinkConsoleState::running || state == LinkConsoleState::starting;
+        if (runs && !second->away[other].away)
         {
-            AppConsoleState state = app_second_state(app, other);
-            bool runs = other == 1 || state == AppConsoleState::running || state == AppConsoleState::starting;
-            if (runs && !second->away[other])
-            {
-                second->focus = other;
-                break;
-            }
+            second->focus = other;
+            return;
         }
     }
 }
 
-// Every loop, before the views: each console follows what the network
-// wants, through its animation; finished animations end.
+// Every loop, before the views: each console follows what the network wants,
+// through its animation (link_away.h).
 static void follow_away(App* app, uint64_t now_ms)
 {
     AppSecond* second = &app->second;
     bool effects = settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS);
     for (uint32_t console = 1; console <= APP_LINK_CONSOLES_MAX; console++)
     {
-        uint64_t ms = now_ms - second->signal_start_ms[console];
-        AppConsoleSignal* signal = &second->signal[console];
-        bool wanted = second->away_wanted[console];
-        if (wanted && !second->away[console])
+        LinkAwayMove move = link_away_update(&second->away[console], effects, now_ms);
+        if (move == LinkAwayMove::none)
         {
-            if (!effects)
-            {
-                move_away(app, console, true);
-                *signal = AppConsoleSignal::none;
-            }
-            else if (*signal != AppConsoleSignal::connecting || second->signal_pulse[console])
-            {
-                second->signal_pulse[console] = false;
-                *signal = AppConsoleSignal::connecting;
-                second->signal_start_ms[console] = now_ms;
-            }
-            else if (ms >= VHS_CONNECTING_MS)
-            {
-                move_away(app, console, true);
-                *signal = AppConsoleSignal::none;
-            }
             continue;
         }
-        if (!wanted && second->away[console])
+        bool gone = move == LinkAwayMove::gone;
+        SDL_Log("Link console %u: %s", console, gone ? "played on a device away, off piccolo's screen" : "back on piccolo's screen");
+        if (gone && second->focus == console)
         {
-            move_away(app, console, false);
-            *signal = effects ? AppConsoleSignal::back : AppConsoleSignal::none;
-            second->signal_start_ms[console] = now_ms;
-            second->signal_pulse[console] = false;
-            continue;
-        }
-        // Staying where it is: a CONNECTING called off ends, and each
-        // ends in its time.
-        bool called_off = *signal == AppConsoleSignal::connecting && !second->signal_pulse[console];
-        bool over = *signal != AppConsoleSignal::none && ms >= VHS_CONNECTING_MS;   // (both last the same)
-        if (called_off || over)
-        {
-            *signal = AppConsoleSignal::none;
-            second->signal_pulse[console] = false;
+            focus_one_here(app);
         }
     }
 }
 
 bool app_second_away(const App* app, uint32_t console)
 {
-    return console >= 1 && console <= APP_LINK_CONSOLES_MAX && app->second.away[console];
+    return console >= 1 && console <= APP_LINK_CONSOLES_MAX && app->second.away[console].away;
 }
 
 uint32_t app_second_focus(const App* app)
@@ -796,8 +623,8 @@ LibretroHost* app_second_host(App* app, uint32_t console)
     {
         return app->session.host;
     }
-    AppConsole* one = follower(app, console);
-    if (one == nullptr || app_second_state(app, console) != AppConsoleState::running)
+    LinkConsole* one = follower(app, console);
+    if (one == nullptr || app_second_state(app, console) != LinkConsoleState::running)
     {
         return nullptr;
     }
@@ -812,7 +639,7 @@ uint32_t app_second_ports(const App* app)
     uint32_t ports = 0;
     for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
     {
-        const AppConsole* one = &app->second.consoles[i];
+        const LinkConsole* one = &app->second.consoles[i];
         if (one->running && one->port + 1 > ports)
         {
             ports = one->port + 1;
@@ -835,7 +662,7 @@ void app_second_frame(App* app)
     bool external = app->session.external_pads;
     for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
     {
-        AppConsole* one = &second->consoles[i];
+        LinkConsole* one = &second->consoles[i];
         destroy_retired(app, one);   // last loop's draw is done with them
         if (!one->running)
         {
@@ -852,7 +679,7 @@ void app_second_frame(App* app)
             std::memset(one->input.analog[0], 0, sizeof(one->input.analog[0]));
         }
         one->seen_state = one->state;
-        if (one->thread_error != AppConsoleError::none)
+        if (one->thread_error != LinkConsoleError::none)
         {
             one->error = one->thread_error;
         }
@@ -861,14 +688,14 @@ void app_second_frame(App* app)
     // here, between game frames, as a STOP would.
     for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
     {
-        if (second->consoles[i].running && second->consoles[i].seen_state == AppConsoleState::stopped)
+        if (second->consoles[i].running && second->consoles[i].seen_state == LinkConsoleState::stopped)
         {
             app_second_stop(app, i + 2, "its run ended on its own");
         }
     }
 }
 
-static void upload_one(App* app, AppConsole* one)
+static void upload_one(App* app, LinkConsole* one)
 {
     std::lock_guard<std::mutex> guard(one->lock);
     if (one->frame_serial == one->uploaded_serial || one->frame_width == 0)
@@ -917,16 +744,17 @@ void app_second_upload(App* app)
 static void update_signal(App* app, uint32_t console, uint64_t now_ms, AppViewSource* source)
 {
     AppSecond* second = &app->second;
+    const LinkAway* away = &second->away[console];
     VhsEffect* vhs = &second->vhs[console];
-    if (second->signal[console] == AppConsoleSignal::none)
+    if (away->signal == LinkConsoleSignal::none)
     {
         vhs_effect_stop(vhs);
         return;
     }
-    VhsMode mode = second->signal[console] == AppConsoleSignal::connecting ? VhsMode::connecting : VhsMode::signal_back;
-    if (vhs->mode != mode || vhs->start_ms != second->signal_start_ms[console])
+    VhsMode mode = away->signal == LinkConsoleSignal::connecting ? VhsMode::connecting : VhsMode::signal_back;
+    if (vhs->mode != mode || vhs->start_ms != away->signal_start_ms)
     {
-        vhs_effect_start(vhs, mode, second->signal_start_ms[console]);
+        vhs_effect_start(vhs, mode, away->signal_start_ms);
     }
     vhs_effect_update(vhs, now_ms, &source->vhs);
     VhsOsdFacts facts = {};
@@ -961,8 +789,8 @@ void app_second_views(App* app)
         bool pictured = false;   // a console besides the game shows one
         for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX && count > 0; console++)
         {
-            AppConsoleState state = app_second_state(app, console);
-            if (state != AppConsoleState::running && state != AppConsoleState::starting)
+            LinkConsoleState state = app_second_state(app, console);
+            if (state != LinkConsoleState::running && state != LinkConsoleState::starting)
             {
                 continue;
             }
@@ -991,13 +819,13 @@ void app_second_views(App* app)
         bool any_here = false;
         for (uint32_t i = 1; i < count; i++)
         {
-            if (app->second.away[i + 1])
+            if (app->second.away[i + 1].away)
             {
                 sources[i].excluded = true;
             }
             any_here = any_here || !sources[i].excluded;
         }
-        if (count > 0 && app->second.away[1] && any_here)
+        if (count > 0 && app->second.away[1].away && any_here)
         {
             sources[0].excluded = true;
         }

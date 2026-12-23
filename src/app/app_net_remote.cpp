@@ -985,7 +985,7 @@ static uint32_t net_peer_console(const App* app, uint32_t peer)
         }
         for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
         {
-            if (app_second_state(app, console) == AppConsoleState::running &&
+            if (app_second_state(app, console) == LinkConsoleState::running &&
                 app_second_port(app, console) == static_cast<uint32_t>(port))
             {
                 return console;
@@ -1120,11 +1120,11 @@ void net_follow_stream_sources(App* app)
         {
             if (joined[source])
             {
-                app_second_pulse(app, console, AppConsoleSignal::connecting);
+                app_second_pulse(app, console, LinkConsoleSignal::connecting);
             }
             else if (left[source])
             {
-                app_second_pulse(app, console, AppConsoleSignal::back);
+                app_second_pulse(app, console, LinkConsoleSignal::back);
             }
         }
     }
@@ -1152,7 +1152,7 @@ static uint32_t net_peer_offer(const App* app, uint32_t peer)
         }
         uint32_t console = static_cast<uint32_t>(port) + 1;
         bool free = console >= 2 && console <= app_second_max_consoles(app) &&
-                    app_second_state(app, console) == AppConsoleState::stopped && net_peer_console(app, peer) == 1;
+                    app_second_state(app, console) == LinkConsoleState::stopped && net_peer_console(app, peer) == 1;
         return free ? console : 0;
     }
     return 0;

@@ -269,6 +269,8 @@ set(PICCOLO_SOURCES
     src/net/device_pick.cpp
     src/net/guest_card.cpp
     src/net/guest_session.cpp
+    src/net/link_away.cpp
+    src/net/link_console.cpp
     src/net/headless.cpp
     src/net/net_games.cpp
     src/net/net_remote.cpp
@@ -642,6 +644,9 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(link_names SOURCES tests/link_names_test.cpp src/ui/link_names.cpp PASS "link names: all checks passed")
     # START on a link console's port (link_start.h): it opens the choice, never the game's START.
     piccolo_add_test(link_start SOURCES tests/link_start_test.cpp src/input/link_start.cpp PASS "link start: all checks passed")
+    # A link console played on a device away (link_away.h): CONNECTING first, back at once, called off, a pulse.
+    piccolo_add_test(link_away SOURCES tests/link_away_test.cpp src/net/link_away.cpp LIBS frontend_common_core
+                     PASS "link away: all checks passed")
     # A link console's SRAM (link_saves.h): own folder for the same game, the game's save for another.
     piccolo_add_test(link_saves SOURCES tests/link_saves_test.cpp src/settings/link_saves.cpp PASS "link saves: all checks passed")
     # The link request card (link_request.h): 3 s of tries, P1's START held, once a minute, CANCEL silences.

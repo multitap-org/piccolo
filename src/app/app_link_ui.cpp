@@ -43,15 +43,15 @@ static uint32_t console_on_port(const App* app, uint32_t port)
     uint32_t max = app_second_max_consoles(app);
     for (uint32_t console = 2; console <= max; console++)
     {
-        AppConsoleState state = app_second_state(app, console);
-        bool runs = state == AppConsoleState::running || state == AppConsoleState::starting;
+        LinkConsoleState state = app_second_state(app, console);
+        bool runs = state == LinkConsoleState::running || state == LinkConsoleState::starting;
         if (runs && app_second_port(app, console) == port)
         {
             return console;
         }
     }
     uint32_t console = port + 1;
-    return console >= 2 && console <= max && app_second_state(app, console) == AppConsoleState::stopped ? console : 0;
+    return console >= 2 && console <= max && app_second_state(app, console) == LinkConsoleState::stopped ? console : 0;
 }
 
 // A port another console plays (not `console`).
@@ -60,8 +60,8 @@ static bool port_taken(const App* app, uint32_t port, uint32_t console)
     uint32_t max = app_second_max_consoles(app);
     for (uint32_t other = 2; other <= max; other++)
     {
-        AppConsoleState state = app_second_state(app, other);
-        if (other != console && (state == AppConsoleState::running || state == AppConsoleState::starting) &&
+        LinkConsoleState state = app_second_state(app, other);
+        if (other != console && (state == LinkConsoleState::running || state == LinkConsoleState::starting) &&
             app_second_port(app, other) == port)
         {
             return true;
@@ -74,8 +74,8 @@ static bool port_taken(const App* app, uint32_t port, uint32_t console)
 // runs and no other console plays that port.
 static bool console_may_start(const App* app, uint32_t port, uint32_t console)
 {
-    bool before_runs = app_second_state(app, console - 1) == AppConsoleState::running;
-    return before_runs && app_second_state(app, console) == AppConsoleState::stopped && !port_taken(app, port, console);
+    bool before_runs = app_second_state(app, console - 1) == LinkConsoleState::running;
+    return before_runs && app_second_state(app, console) == LinkConsoleState::stopped && !port_taken(app, port, console);
 }
 
 void app_link_ui_ports(App* app)
@@ -103,8 +103,8 @@ void app_link_ui_ports(App* app)
         }
         if (console >= 2)
         {
-            AppConsoleState state = app_second_state(app, console);
-            bool runs = state == AppConsoleState::running || state == AppConsoleState::starting;
+            LinkConsoleState state = app_second_state(app, console);
+            bool runs = state == LinkConsoleState::running || state == LinkConsoleState::starting;
             if (runs)
             {
                 card = PortsViewConsole::owned;
@@ -129,8 +129,8 @@ static uint32_t highest_running(const App* app)
     uint32_t highest = 1;
     for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
     {
-        AppConsoleState state = app_second_state(app, console);
-        if (state == AppConsoleState::running || state == AppConsoleState::starting)
+        LinkConsoleState state = app_second_state(app, console);
+        if (state == LinkConsoleState::running || state == LinkConsoleState::starting)
         {
             highest = console;
         }
@@ -302,18 +302,18 @@ static void say(App* app, uint32_t console, Str text)
     set_status(app, line);
 }
 
-static Str error_text(AppConsoleError error)
+static Str error_text(LinkConsoleError error)
 {
     switch (error)
     {
-        case AppConsoleError::core_copy:
+        case LinkConsoleError::core_copy:
             return Str::link_failed_core_copy;
-        case AppConsoleError::no_console:
+        case LinkConsoleError::no_console:
             return Str::link_failed_no_console;
-        case AppConsoleError::core_load:
+        case LinkConsoleError::core_load:
             return Str::link_failed_core_load;
-        case AppConsoleError::game_load:
-        case AppConsoleError::none:
+        case LinkConsoleError::game_load:
+        case LinkConsoleError::none:
             break;
     }
     return Str::link_failed_game_load;
@@ -369,7 +369,7 @@ void app_link_ui_follow(App* app)
     {
         uint32_t port = static_cast<uint32_t>(widget->console_start_port);
         uint32_t console = supported ? console_on_port(app, port) : 0;
-        if (console != 0 && app_second_state(app, console) == AppConsoleState::stopped)
+        if (console != 0 && app_second_state(app, console) == LinkConsoleState::stopped)
         {
             app_close(app, UiLayer::ports);   // LINK CABLE takes the screen (PORT MANAGER's moves happened already)
             open_link_cable(app, console, false, static_cast<int32_t>(port), widget->console_start_controller);
@@ -422,8 +422,8 @@ void app_link_ui_follow(App* app)
     // A console that couldn't start: why, once, and it's cleared.
     for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
     {
-        AppConsoleState state = app_second_state(app, console);
-        if (state == AppConsoleState::failed && ui->seen[console] != AppConsoleState::failed)
+        LinkConsoleState state = app_second_state(app, console);
+        if (state == LinkConsoleState::failed && ui->seen[console] != LinkConsoleState::failed)
         {
             say(app, console, error_text(app_second_error(app, console)));
             app_second_stop(app, console, "it couldn't start (cleared)");
