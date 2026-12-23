@@ -1,4 +1,4 @@
-// Checks where FILE TRANSFER's copies land (share_paths.h): MIRROR FOLDER
+// Checks where FILE MANAGER's copies land (share_paths.h): MIRROR FOLDER
 // STRUCTURE on (same path under the other side's shared folder of the same
 // kind: the one with the same name, else the first) and off (the folder open
 // on the other side), and the fallbacks.

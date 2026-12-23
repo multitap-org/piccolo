@@ -242,7 +242,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     // TOOLS > PAIR... (PAIR WITH A HOST on SHARE's connection). Also while
     // closed: a request opens it. However it opened (the menu, SHARE's PAIR,
-    // a request, a pairing), FILE TRANSFER's connection starts here, the one
+    // a request, a pairing), FILE MANAGER's connection starts here, the one
     // place, so PAIR WITH A HOST never finds it missing.
     if (app->pair.window.open || app->pair.window.panel || quick_menu_pairing_up(&app->modes.quick_menu))
     {
@@ -1217,7 +1217,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_SHARE_MIRROR_FOLDERS,
                               actions->share.mirror_folders))
         {
-            save_settings(app);   // MIRROR FOLDER STRUCTURE: a global setting shown in FILE TRANSFER
+            save_settings(app);   // MIRROR FOLDER STRUCTURE: a global setting shown in FILE MANAGER
         }
     }
     if (view->pair_shown)

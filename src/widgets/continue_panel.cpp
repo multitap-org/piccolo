@@ -14,7 +14,7 @@ constexpr uint32_t PICTURE_CAPACITY = 2048;
 // It scaled up: never more than this across or down.
 constexpr uint32_t SCALED_CAPACITY = 4096;
 // How often the files are looked at while the card may show (a save copied
-// in by FILE TRANSFER changes the card).
+// in by FILE MANAGER changes the card).
 constexpr uint64_t CHECK_EVERY_MS = 1000;
 
 // ---------------------------------------------------------------------------

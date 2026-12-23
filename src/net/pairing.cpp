@@ -21,7 +21,7 @@ static uint64_t milliseconds(double seconds)
 }
 
 // --- PAIR A DEVICE's connection ---------------------------------------------
-// NetPairTry reaches FILE TRANSFER's NetShareLink through these (net_pair_flow.h:
+// NetPairTry reaches FILE MANAGER's NetShareLink through these (net_pair_flow.h:
 // NetPairLinkCalls). Built for each call that may use them: the link, and
 // BEACON SERVER for ENTER A CODE.
 
@@ -46,7 +46,7 @@ static bool link_pair_beacon(void* user, const char* code)
     }
     if (pair_link->beacon != nullptr)
     {
-        net_share_link_set_beacon(pair_link->link, pair_link->beacon);   // as FILE TRANSFER does
+        net_share_link_set_beacon(pair_link->link, pair_link->beacon);   // as FILE MANAGER does
     }
     return net_share_link_pair_beacon(pair_link->link, code);
 }
@@ -380,7 +380,7 @@ void pairing_leave_device(Pairing* pairing, NetShareLink* link, bool share_open)
     PairLink pair_link;
     pair_link.link = link;
     NetPairLinkCalls calls = link_calls(&pair_link);
-    // A code given up closes; paired: FILE TRANSFER connects again when used.
+    // A code given up closes; paired: FILE MANAGER connects again when used.
     net_pair_try_leave(&pairing->try_, &calls, share_open);
     pairing_unpick(pairing);
     pairing->ticks = 0;

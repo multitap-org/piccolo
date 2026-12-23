@@ -11,7 +11,7 @@
 // that was empty before the save keeps an empty "<game>.state3.undo" (a
 // savestate is never zero bytes): undo empties the slot, and undo again
 // brings the save back. The slot list and thumbnails look for the exact
-// names, and FILE TRANSFER drops these files (state_undo_is_undo_file).
+// names, and FILE MANAGER drops these files (state_undo_is_undo_file).
 //
 // Paths are the state file's (libretro_host_state_path); everything here is
 // files only, no core, so tests/state_undo_test.cpp checks it. Not a hot path.

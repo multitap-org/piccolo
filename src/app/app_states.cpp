@@ -162,7 +162,7 @@ void report_undo_load(App* app, bool undone)
 
 // The AUTO state's file: "<game>.state.auto", next to the slots. host-libretro
 // names a slot ".state<N>": slot 0's name without its digit, plus ".auto".
-// It's no slot, so the slot list, QUICK MENU and FILE TRANSFER's companions
+// It's no slot, so the slot list, QUICK MENU and FILE MANAGER's companions
 // never see it.
 static bool auto_state_path(const App* app, char* out, size_t out_size)
 {

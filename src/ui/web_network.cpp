@@ -129,7 +129,7 @@ static void device_section(const WebNetworkView* view, WebPage* page, const NetW
         WebPageRow* connect = web_page_row(section, WebRowType::action, (key + "connect").c_str(),
                                            piccolo_text(strings, Str::net_host_connect),
                                            piccolo_text(strings, Str::net_host_connect_help));
-        connect->native = true;   // FILE TRANSFER is piccolo's own window
+        connect->native = true;   // FILE MANAGER is piccolo's own window
     }
     WebPageRow* forget = web_page_row(section, WebRowType::action, (key + "forget").c_str(),
                                       piccolo_text(strings, Str::net_device_forget),

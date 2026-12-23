@@ -438,7 +438,7 @@ static void net_update_locked(App* app)
             break;
         case NetAccessEventType::granted:
             // A paired device says what we may use on it (stored as granted):
-            // the DONE screen shows it, SETTINGS > NETWORK > DEVICES too.
+            // the DONE screen shows it, TOOLS > DEVICES too.
             SDL_Log("Network: \"%s\" lets us use: %s", device, net_caps_name(event.caps).c_str());
             pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;

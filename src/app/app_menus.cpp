@@ -447,7 +447,7 @@ void handle_menu_action(App* app, MenuAction action)
             open_file_manager_window(app);
             break;
         case MenuAction::pair:
-            pair_window_open(&app->pair.window, &app->pair.pairing);   // app_ui_update starts FILE TRANSFER's connection
+            pair_window_open(&app->pair.window, &app->pair.pairing);   // app_ui_update starts FILE MANAGER's connection
             break;
         case MenuAction::guests:
             open_guest_window(app);

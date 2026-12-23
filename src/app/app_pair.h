@@ -1,7 +1,7 @@
 #pragma once
 
 // TOOLS > PAIR and pairing requests: the PAIR window's glue, and what a
-// request in the game (its card) reads. PAIR A DEVICE runs on FILE TRANSFER's
+// request in the game (its card) reads. PAIR A DEVICE runs on FILE MANAGER's
 // connection (app_share.h).
 // (app_pair.cpp; each function's comment is at its definition.)
 

@@ -15,7 +15,7 @@
 // One pairing sets both directions: the side that typed ticks what the other
 // may use here on its last screen.
 //
-// PAIR A DEVICE (this piccolo starts; FILE TRANSFER's connection, NetShareLink):
+// PAIR A DEVICE (this piccolo starts; FILE MANAGER's connection, NetShareLink):
 //   list      the devices on this network that offer something we use, or
 //             ENTER A CODE (across the internet)
 //   typing    the code shown on the device (the picked one pops it up), or on
@@ -107,7 +107,7 @@ struct Pairing
 // uses, so the words can't drift; strings.txt has one entry per key.
 
 // Why a connection to another device ended, in words: the one mapping for
-// PAIR and FILE TRANSFER. `none` (and a key strings.txt lacks) falls back to
+// PAIR and FILE MANAGER. `none` (and a key strings.txt lacks) falls back to
 // COULDN'T CONNECT.
 Str pairing_refusal_text(NetClientRefusal refusal);
 // Why the last PAIR A DEVICE try ended (the list says it until PAIR again):
@@ -153,7 +153,7 @@ NetPairTryNews pairing_follow(Pairing* pairing, NetShareLink* link, const NetSha
 // DEVICE ON IT TOO, once; told gives none. Called every frame, the window open or not.
 void pairing_note_forget(Pairing* pairing, const NetShareLinkStatus* link, uint64_t now_ms);
 
-// --- PAIR A DEVICE's presses, on FILE TRANSFER's connection -------------------
+// --- PAIR A DEVICE's presses, on FILE MANAGER's connection -------------------
 // (`link` not started: its calls fail.)
 
 // A device picked in DISCOVER DEVICES (kept by its address).
@@ -172,7 +172,7 @@ bool pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found,
 // connection. `now_ms` as above.
 void pairing_start_with_code(Pairing* pairing, uint64_t now_ms);
 // PAIR (or Enter) with the code typed; `beacon`: BEACON SERVER (set on the
-// link before pairing through it, as FILE TRANSFER does).
+// link before pairing through it, as FILE MANAGER does).
 void pairing_submit_code(Pairing* pairing, const char* typed, NetShareLink* link, const char* beacon);
 // The ticks on the last screen changed.
 void pairing_set_ticks(Pairing* pairing, NetCaps ticks);
@@ -180,7 +180,7 @@ void pairing_set_ticks(Pairing* pairing, NetCaps ticks);
 // `status` as it is now.
 void pairing_apply_ticks(Pairing* pairing, NetShareLink* link, const NetShareLinkStatus* status);
 // CANCEL, CLOSE, DONE: back to the list. A code given up closes the
-// connection; a pairing done too, unless `share_open` (FILE TRANSFER uses it).
+// connection; a pairing done too, unless `share_open` (FILE MANAGER uses it).
 void pairing_leave_device(Pairing* pairing, NetShareLink* link, bool share_open);
 
 // --- GENERATE PAIRING CODE's presses, on the NetAccess ------------------------

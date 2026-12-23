@@ -20,7 +20,7 @@
 
 struct App;
 
-// FILE TRANSFER, and the connection TOOLS > PAIR uses too: what app_share.cpp keeps between frames (app->share).
+// FILE MANAGER, and the connection TOOLS > PAIR uses too: what app_share.cpp keeps between frames (app->share).
 struct AppShare
 {
     FileManagerWindow  file_manager_window;   // TOOLS > FILE MANAGER (our folders, and another piccolo granting FILE TRANSFER)
@@ -53,7 +53,7 @@ bool start_share_link(App* app);
 
 // FILE MANAGER
 void open_file_manager_window(App* app);
-void share_connect_paired(App* app, const uint8_t* key);   // FILE TRANSFER, connected to that device
+void share_connect_paired(App* app, const uint8_t* key);   // FILE MANAGER, connected to that device
 void stop_file_manager(App* app);
 void share_update(App* app, ShareTransferLine* line);
 void share_pair(App* app, bool internet);

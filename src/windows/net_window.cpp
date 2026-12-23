@@ -73,7 +73,7 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
     state->uses = uses;
     state->link_known = link != nullptr;
     state->devices_known = access != nullptr || link != nullptr;
-    // The NetAccess's last load while networking runs, else FILE TRANSFER's
+    // The NetAccess's last load while networking runs, else FILE MANAGER's
     // connection's (the same file: review n14).
     state->devices_unreadable = access != nullptr ? !access->trust_readable : link != nullptr && !link->trust_readable;
     state->devices.clear();
@@ -85,7 +85,7 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
         state->peers[peer] = {};
     }
     // The paired devices: the NetAccess's copy while it runs (pairings land
-    // there first), else FILE TRANSFER's (the same file).
+    // there first), else FILE MANAGER's (the same file).
     const std::vector<NetTrustedDevice>* records = nullptr;
     if (access != nullptr)
     {
@@ -557,7 +557,7 @@ static bool draw_connection_card(const DeviceColumns* columns, const NetWindowSt
     return retro_ui_equal_buttons(&disconnect, 1, width) == 0;
 }
 
-// CONNECTED NOW: our own connection (FILE TRANSFER's), then theirs to us.
+// CONNECTED NOW: our own connection (FILE MANAGER's), then theirs to us.
 // DISCONNECT closes it (net_window_apply checks it's still the same device).
 static void draw_connected(const DeviceColumns* columns, const NetWindowState* state, uint32_t count,
                            NetWindowAction* action)
@@ -712,7 +712,7 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     }
     retro_ui_text_fit(granted, width);
     retro_ui_set_cursor_x(x);
-    // CONNECT: FILE TRANSFER with it; greyed when we use nothing there.
+    // CONNECT: FILE MANAGER with it; greyed when we use nothing there.
     bool can_connect = state->link_known && (net_app_kind_offers(record->kind) & state->uses) != 0;
     RetroUiRowButton buttons[2] = {};
     buttons[0].id = "connect";
@@ -947,7 +947,7 @@ void net_window_draw_devices(NetWindow* window, const NetWindowState* state, Ret
 
 // --- Apply ------------------------------------------------------------------
 
-// The device with `key` in FILE TRANSFER's list, or -1.
+// The device with `key` in FILE MANAGER's list, or -1.
 static int32_t link_device(const NetShareLinkStatus* status, const uint8_t* key)
 {
     for (size_t i = 0; status != nullptr && i < status->paired_devices.size(); i++)

@@ -32,7 +32,7 @@
 // --- This device, and the connection both windows use -----------------------
 
 // What this piccolo shares with devices granted FILE TRANSFER (and lists
-// on FILE TRANSFER's own side): the game folders, SAVES, STATES and
+// on FILE MANAGER's own side): the game folders, SAVES, STATES and
 // SCREENSHOTS as the settings say now, and CONFIG, the settings folder
 // without what belongs to this device (Andrés, 2026-11-25): the global
 // settings, the recent games and this machine's own files (multitap-net

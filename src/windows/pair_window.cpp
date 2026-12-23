@@ -119,7 +119,7 @@ void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* conn
         reset_window_device(window);
     }
     apply_news(window, pairing);
-    // FORGET's result (SETTINGS > NETWORK > DEVICES), its card whichever window is open.
+    // FORGET's result (TOOLS > DEVICES), its card whichever window is open.
     pairing_note_forget(pairing, link, now_ms);
     // A device asks to pair: the window opens on GENERATE PAIRING CODE,
     // unless PAIR A DEVICE is halfway through a step (it waits until that
@@ -280,7 +280,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
     const NetShareLinkStatus* link = state->link;
     if (link == nullptr)
     {
-        // FILE TRANSFER's connection couldn't start (it is tried again every
+        // FILE MANAGER's connection couldn't start (it is tried again every
         // frame while PAIR is open: no TRY AGAIN needed).
         retro_ui_dim_text(piccolo_text(strings, Str::pair_network_error), nullptr);
         add_button(buttons, "pair", piccolo_text(strings, Str::pair_button), PairWindowPress::pair, false, nullptr);

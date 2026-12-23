@@ -1,6 +1,6 @@
 #pragma once
 
-// The file browser of FILE TRANSFER (file_manager_window.h), with no GUI: two panes
+// The file browser of FILE MANAGER (file_manager_window.h), with no GUI: two panes
 // of listings inside the shared folders, a game's saves and states looked up
 // on its side, the marks for files that are on both sides, the copies that
 // found another file with their name, and the copies the arrows ask for.

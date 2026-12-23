@@ -1,8 +1,7 @@
 #pragma once
 
 // piccolo's NETWORK tab in SETTINGS (CONFIG > NETWORK opens SETTINGS on
-// it): the listener's settings, this device's key, pairing with its code,
-// and the paired devices. It was a window of its own until 2026-11-19
+// it), the listener's settings and this device's key. It was a window of its own until 2026-11-19
 // (Andrés: network settings belong in SETTINGS).
 //
 //   +- NETWORK (tab) ----------------------------------------------+
@@ -14,7 +13,12 @@
 //   |   BEACON SERVER      [beacon.get-piccolo.app                ] |
 //   |   DEVICE ID          [3fa2-91c0-7d4e-b815                   ] |
 //   |   STATUS             * READY: PAIRED DEVICES CAN CONNECT      |
-//   | v DEVICES                                                     |
+//   +--------------------------------------------------------------+
+//
+// and TOOLS > DEVICES, a window of its own (net_window_draw_devices; Andrés,
+// 2026-12-20: not part of NETWORK's settings):
+//
+//   +- DEVICES ----------------------------------------------------+
 //   |   CONNECTED NOW        PAIRED DEVICES                         |
 //   |   (a card each)        (a card each: both directions)         |
 //   +--------------------------------------------------------------+
@@ -25,19 +29,19 @@
 // PAIR... (pair_window.h) does it.
 //
 // DEVICES (Andrés, 2026-11-25: one record per device, pairing v3 page):
-// CONNECTED NOW lists the connections, ours to a device (FILE TRANSFER's)
+// CONNECTED NOW lists the connections, ours to a device (FILE MANAGER's)
 // and theirs to us; PAIRED DEVICES has one card per paired device with both
 // directions: PERMISSIONS GRANTED HERE (checkboxes, only what that device
 // uses; FILE TRANSFER and SETTINGS for an unsigned build only after the red
 // question, net_caps_ui.h) and PERMISSIONS GRANTED ON <NAME> (read only, the
-// other device decides; the last it said). CONNECT opens FILE TRANSFER
+// other device decides; the last it said). CONNECT opens FILE MANAGER
 // connected to it; FORGET unpairs. Every action names its device by key.
 // No PAIR button here (Andrés, 2026-12-15): pairing is an action, TOOLS >
 // PAIR A DEVICE does it.
 //
 // Split like every window: *_state fills what it shows (no GUI), *_draw
 // draws it and records what was done in an action, and *_apply acts on it
-// (no GUI). The tab is drawn inside SETTINGS' tab (settings_window.cpp);
+// (no GUI). Both share them. The tab is drawn inside SETTINGS' tab (settings_window.cpp);
 // app_settings.cpp fills its state and applies its action around SETTINGS' drawing.
 
 #include <cstdint>
@@ -103,19 +107,19 @@ struct NetWindowState
     NetBeaconStatus     beacon = NetBeaconStatus::off;   // INTERNET STATUS
     NetCaps             offers = 0;           // what this device offers (GRANTED HERE's choices)
     NetCaps             uses = 0;             // what it uses (CONNECT greyed without any there)
-    bool                devices_known = false;   // the list below means something (NetAccess or FILE TRANSFER runs)
+    bool                devices_known = false;   // the list below means something (NetAccess or FILE MANAGER runs)
     // The paired devices' file couldn't be read (multitap-net's trust_readable:
-    // the NetAccess's, or FILE TRANSFER's connection's when networking is off):
+    // the NetAccess's, or FILE MANAGER's connection's when networking is off):
     // pairings and changes stay in memory only.
     bool                devices_unreadable = false;
     // This device's key file is there but couldn't be read (multitap-net's
     // NetIdentityLoad::unreadable): networking can't start (a new key would
     // undo every pairing) until its permissions are fixed or it is deleted.
     bool                identity_unreadable = false;
-    bool                link_known = false;   // FILE TRANSFER's connection runs (CONNECT works)
+    bool                link_known = false;   // FILE MANAGER's connection runs (CONNECT works)
     std::vector<NetWindowDevice> devices;     // copied: drawn without the network lock
     NetWindowPeer       peers[NET_MAX_PEERS]; // their connections to us
-    // Ours (FILE TRANSFER's), when ready.
+    // Ours (FILE MANAGER's), when ready.
     bool                link_connected = false;
     std::string         link_name;
     NetCaps             link_caps = 0;
@@ -127,12 +131,12 @@ struct NetWindowAction
     bool           set_grants = false;   // GRANTED HERE: `grants` for the device with `key`
     NetCaps        grants = 0;
     bool           forget = false;       // FORGET the device with `key`
-    bool           connect = false;      // CONNECT to the device with `key` (app_settings.cpp: FILE TRANSFER)
+    bool           connect = false;      // CONNECT to the device with `key` (app_settings.cpp: FILE MANAGER)
     uint8_t        key[NET_KEY_SIZE] = {};
     bool           disconnect = false;   // DISCONNECT connection `disconnect_peer`, if it's still the
     uint32_t       disconnect_peer = 0;  // device with `disconnect_key`
     uint8_t        disconnect_key[NET_KEY_SIZE] = {};
-    bool           disconnect_link = false;   // DISCONNECT our own (FILE TRANSFER's)
+    bool           disconnect_link = false;   // DISCONNECT our own (FILE MANAGER's)
     bool           regenerate_identity = false;   // DEVICE ID's REGENERATE, answered YES
 };
 
@@ -149,7 +153,7 @@ RetroUiAnswer net_window_forget_question(const Localization* strings, const char
 Str net_window_beacon_text(NetBeaconStatus status);
 
 // The tab's state. `access` nullptr while networking is off; `link`
-// FILE TRANSFER's connection's status, nullptr when it doesn't run; `speed`:
+// FILE MANAGER's connection's status, nullptr when it doesn't run; `speed`:
 // the speed test results, by device key. Under the network lock.
 void net_window_state(NetWindowState* state, const Settings* settings, const Localization* strings,
                       const NetAccess* access, const NetShareLinkStatus* link, uint16_t listen_failed_port,
@@ -163,9 +167,9 @@ void net_window_draw_tab(NetWindow* window, const NetWindowState* state, float l
                          NetWindowAction* action);
 // The settings row's edit, GRANTED HERE, FORGET and DISCONNECT: on `access`
 // (under the network lock) while networking is on, else through FILE
-// TRANSFER's connection `link` (its status `link_status`; either may be
+// MANAGER's connection `link` (its status `link_status`; either may be
 // nullptr). True when the settings changed (SETTINGS saves when it closes).
-// CONNECT is app_settings.cpp's (it opens FILE TRANSFER).
+// CONNECT is app_settings.cpp's (it opens FILE MANAGER).
 bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAccess* access, NetShareLink* link,
                       const NetShareLinkStatus* link_status);
 // TOOLS > DEVICES: the devices connected now and the paired ones, a window

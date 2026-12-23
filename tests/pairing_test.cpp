@@ -530,7 +530,7 @@ static void test_state()
 
 static void test_texts()
 {
-    // Every refusal has its words, the same for PAIR and FILE TRANSFER.
+    // Every refusal has its words, the same for PAIR and FILE MANAGER.
     check(pairing_refusal_text(NetClientRefusal::not_paired) == Str::net_refused_not_paired, "text: not paired");
     check(pairing_refusal_text(NetClientRefusal::pairing_closed) == Str::net_refused_pairing_closed,
           "text: pairing closed");

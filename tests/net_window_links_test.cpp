@@ -1,7 +1,7 @@
 // A phone's paired link is invisible in piccolo (Andrés, 2026-12-17: a light
 // keepalive that shows "connected" on the phone and nothing more): over
 // loopback, a NetAccess holds two phones' links and one phone's real session
-// (GAMEPAD's connection); SETTINGS > NETWORK > DEVICES (net_window_state)
+// (GAMEPAD's connection); TOOLS > DEVICES (net_window_state)
 // lists only the session under CONNECTED NOW and marks only that phone
 // connected, and nothing can be sent to a link (the game state, the stream's
 // setup, FILE TRANSFER: net_access_send, net_access_peer_caps).

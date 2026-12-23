@@ -1,6 +1,6 @@
 #pragma once
 
-// What the pairing window and SETTINGS > NETWORK > DEVICES show about
+// What the pairing window and TOOLS > DEVICES show about
 // capabilities (multitap-net's NetCaps; labels as Andrés set them on the
 // pairing v3 page, 2026-11-25): their names (STREAM shows as REMOTE PLAY,
 // SHARE as FILE TRANSFER), the kind chips, the PERMISSIONS checkboxes, and
@@ -29,8 +29,8 @@ const char* net_caps_ui_kind(const Localization* strings, NetAppKind kind);
 // (`signed_build` false) doesn't: `*asked` gets that bit, for the caller to
 // ask with net_caps_ui_unsigned (and tick it only on GRANT ANYWAY).
 // `shown` (0: `choices`): every one drawn; those outside `choices` greyed,
-// with `greyed_help` as their tooltip (why they can't be ticked: SETTINGS >
-// NETWORK > DEVICES shows all four, Andrés 2026-12-17: "no se ven todos los
+// with `greyed_help` as their tooltip (why they can't be ticked: TOOLS >
+// DEVICES shows all four, Andrés 2026-12-17: "no se ven todos los
 // settings posibles").
 bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps choices, bool signed_build,
                             NetCaps* value, NetCaps* asked, NetCaps shown = 0, const char* greyed_help = nullptr);

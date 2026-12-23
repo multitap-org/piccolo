@@ -104,7 +104,7 @@ void continue_files_read(const ContinueRecord* record, ContinueFiles* files);
 
 // A save file written this long after the auto state is still the same
 // session's: the core's save RAM is written as the game stops, right after
-// SAVE STATE ON EXIT. Later than that, it came from elsewhere (FILE TRANSFER,
+// SAVE STATE ON EXIT. Later than that, it came from elsewhere (FILE MANAGER,
 // another machine, played without the state).
 constexpr uint64_t CONTINUE_SAVE_GRACE_SECONDS = 30;
 

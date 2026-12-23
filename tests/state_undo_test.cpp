@@ -1,7 +1,7 @@
 // Checks UNDO SAVE STATE's files (state_undo.h) in a scratch folder: a save
 // over an empty slot and over a used one, undo, undo twice (redo), the
 // thumbnails following their states, a failed save put back, and the names
-// FILE TRANSFER drops.
+// FILE MANAGER drops.
 //
 // Usage: piccolo_state_undo_test <scratch directory>
 // Exit code 0 = all checks passed. Each failure is printed.
@@ -142,7 +142,7 @@ int main(int argc, char** argv)
     host_fs_remove_file(state.c_str());
     host_fs_remove_file(png.c_str());
 
-    // FILE TRANSFER's filter.
+    // FILE MANAGER's filter.
     std::string names[] = {"Game.state3.undo", "Game.state3.png.undo", "Game.state3.undo.swap"};
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
     {

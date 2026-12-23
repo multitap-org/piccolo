@@ -18,7 +18,7 @@
 // directions, the time-outs), are described in pairing.h (the steps
 // themselves are multitap-net's net_pair_flow.h).
 //
-// PAIR A DEVICE (this piccolo starts; FILE TRANSFER's connection):
+// PAIR A DEVICE (this piccolo starts; FILE MANAGER's connection):
 //   1  DISCOVER DEVICES: the devices on this network that offer something we
 //      use (a kind chip each, or PAIRED: picked, PAIR is greyed; none: NO
 //      LOCAL DEVICES FOUND), then ENTER A CODE (picking it goes to step 2 at
@@ -64,7 +64,7 @@
 //
 // A waiting step that gives up shows a PAIRING TIMED OUT card; PAIR A DEVICE
 // refused says why (HOST REFUSED PAIRING REQUEST, IT ISN'T ONLINE...: the same
-// words as FILE TRANSFER), on a card and on the list until the next try; a
+// words as FILE MANAGER), on a card and on the list until the next try; a
 // pairing that fails with no reason PAIRING FAILED.
 //
 // The window and the pairing are two structs. PairWindow holds the window:
@@ -73,7 +73,7 @@
 // and needs no window: the network's events and the time-outs change it
 // alone, and the window reads it. Split like every window:
 // pair_window_update opens the window on what the Pairing says (a request, a
-// pairing) and follows FILE TRANSFER's connection through it (no GUI),
+// pairing) and follows FILE MANAGER's connection through it (no GUI),
 // pair_window_state fills what the window shows, pair_window_draw draws it
 // from the Pairing without writing it and records what was pressed or ticked,
 // and the two applies act on it (no GUI): PAIR A DEVICE on the connection,
@@ -125,7 +125,7 @@ struct PairWindow
 struct PairWindowState
 {
     const Localization*       strings = nullptr;
-    const NetShareLinkStatus* link = nullptr;   // nullptr: FILE TRANSFER's connection couldn't start
+    const NetShareLinkStatus* link = nullptr;   // nullptr: FILE MANAGER's connection couldn't start
     bool                      network = false;  // the NetAccess runs (GENERATE PAIRING CODE works)
     bool                      network_enabled = false;   // ENABLE NETWORKING (or its switch): else ENABLE NETWORK is offered
     uint16_t                  port = 0;         // the port networking listens on, or tried (LISTEN FAILED says it)
@@ -186,7 +186,7 @@ bool pair_window_open_panel(PairWindow* window, Pairing* pairing, PairMode mode)
 void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* connection,
                         const NetShareLinkStatus* link, bool in_game, uint64_t now_ms);
 // `devices_unreadable`: the NetAccess's trust_readable is false (read under the
-// network lock), or with networking off FILE TRANSFER's connection's.
+// network lock), or with networking off FILE MANAGER's connection's.
 // `network_enabled`: ENABLE NETWORKING is on (its setting or this run's
 // switch: when off, ENABLE NETWORK is offered); `internet`: the beacon is on.
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
@@ -200,9 +200,9 @@ bool pair_window_lists(const PairWindowState* state, const NetFoundDevice* found
 
 void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWindowState* state,
                       RetroUiFont* pixel_font, int32_t scale, PairWindowAction* action);
-// PAIR A DEVICE's presses, on FILE TRANSFER's connection (`link` not started:
+// PAIR A DEVICE's presses, on FILE MANAGER's connection (`link` not started:
 // only the state changes). `status`: the connection's last status (the LAN
-// list), `beacon`: BEACON SERVER, `share_open`: FILE TRANSFER uses the
+// list), `beacon`: BEACON SERVER, `share_open`: FILE MANAGER uses the
 // connection (closing after pairing keeps it), `now_ms`: the press (PAIR's
 // wait counts from it).
 void pair_window_apply_device(PairWindow* window, Pairing* pairing, const PairWindowAction* action,

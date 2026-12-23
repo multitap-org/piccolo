@@ -1,6 +1,6 @@
 // TOOLS > PAIR and pairing requests: the window's glue (the process itself is
 // net/pairing.*, the window windows/pair_window.*). Its state is app->share's
-// (app_share.h): PAIR A DEVICE runs on FILE TRANSFER's connection.
+// (app_share.h): PAIR A DEVICE runs on FILE MANAGER's connection.
 
 #include "app_pair.h"
 
@@ -33,7 +33,7 @@ void pair_update(App* app)
     }
 }
 
-// TOOLS > PAIR...: what was pressed. PAIR A DEVICE on FILE TRANSFER's
+// TOOLS > PAIR...: what was pressed. PAIR A DEVICE on FILE MANAGER's
 // connection; GENERATE PAIRING CODE (and a device's request) on the
 // NetAccess, so under the network lock (the network thread waits meanwhile).
 void pair_apply(App* app, const PairWindowAction* action)

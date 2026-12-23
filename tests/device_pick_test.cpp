@@ -1,4 +1,4 @@
-// Checks the pick in FILE TRANSFER's and PAIR's device lists (device_pick.h)
+// Checks the pick in FILE MANAGER's and PAIR's device lists (device_pick.h)
 // with no window and no network: the pick stays on its device while the found
 // list moves, is dropped when its device leaves, a paired device is held by
 // its key, which paired devices are known not to give us FILE TRANSFER, and

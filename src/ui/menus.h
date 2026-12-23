@@ -64,7 +64,7 @@ enum class MenuAction
     screen_manager,    // TOOLS > SCREEN MANAGER (as its hotkey; also QUICK MENU's)
     options_manager,   // TOOLS > CORE SETTINGS MANAGER (stored core options)
     cores,         // TOOLS > CORE MANAGER (the core downloader)
-    share,         // TOOLS > FILE TRANSFER (files with another piccolo)
+    share,         // TOOLS > FILE MANAGER (files with another piccolo)
     pair,          // TOOLS > PAIR... (both ways: with a host, with a client)
     guests,        // TOOLS > REMOTE PLAY (a guest link for the running game)
     devices,       // TOOLS > DEVICES (connected and paired devices; was in SETTINGS > NETWORK)

@@ -1,4 +1,4 @@
-// Checks FILE TRANSFER's browser (share_browser.h) with no window and no
+// Checks FILE MANAGER's browser (share_browser.h) with no window and no
 // network: going to / up and selecting on this side (read from temporary
 // folders through a NetShareFolders), a game's saves and states on this side
 // and on the other one (a listing at a time), the grey marks, the protocol

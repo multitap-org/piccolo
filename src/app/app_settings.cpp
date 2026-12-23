@@ -254,7 +254,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     }
     SettingsWindowNotes notes = {};
     // The NETWORK tab: its state is filled under the network lock, below.
-    // FILE TRANSFER's connection (our side): read in app_ui_update.
+    // FILE MANAGER's connection (our side): read in app_ui_update.
     const NetShareLinkStatus* link = frame->hosts_known ? &view->settings_hosts : nullptr;
     // Text with numbers: the translated part, then the numbers (no formats in translations).
     const char* window_label = piccolo_text(&app->strings, Str::section_window);
@@ -407,9 +407,9 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     {
         net_service_unlock(&app->net_service);
     }
-    // CONNECT on a paired device: FILE TRANSFER opens, connected to it (the
+    // CONNECT on a paired device: FILE MANAGER opens, connected to it (the
     // only thing a connection to it is for here), across the internet
-    // through BEACON SERVER as FILE TRANSFER's own CONNECT does.
+    // through BEACON SERVER as FILE MANAGER's own CONNECT does.
     if (action->network.connect && link != nullptr)
     {
         share_connect_paired(app, action->network.key);
