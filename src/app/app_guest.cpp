@@ -84,6 +84,14 @@ void guest_prepare(App* app)
     }
 }
 
+// REMOTE PLAY's window state, here and in the QUICK MENU and the browser's page.
+// Under the network lock when `access` isn't nullptr (the network is off).
+void guest_window_fill(App* app, const NetAccess* access, GuestWindowState* state)
+{
+    guest_window_state(state, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app), app->net.port,
+                       !app->net.beacon_applied.empty(), &app->strings);
+}
+
 void open_guest_window(App* app)
 {
     guest_prepare(app);

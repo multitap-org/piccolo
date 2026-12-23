@@ -1,5 +1,6 @@
 #pragma once
 
+// What has the screen and the input: the UI modes' glue (ui_mode.h).
 // (app_ui_modes.cpp; each function's comment is at its definition.)
 
 #include <cstdint>
@@ -54,7 +55,6 @@ void app_toggle_main_menu(App* app);
 void app_menu_key(App* app);
 void app_close_to_under(App* app, UiLayer layer);
 void app_toggle_widget(App* app, UiLayer layer);
-void app_open_quick_menu(App* app);
 void app_open_core_config(App* app);
 // The remapper widget (its menu) for that controller on that port, over what
 // is up; `remap_all`: straight into REMAP ALL (CONTROLS' BIND ALL).

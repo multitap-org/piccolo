@@ -1,3 +1,5 @@
+// A start's slow first steps, with PREPARING FILES (app_prepare.h).
+
 #include "app_prepare.h"
 
 #include <SDL3/SDL.h>
@@ -67,11 +69,8 @@ static void draw_loading_frame(App* app, PrepareJob* job)
                          SDL_GetTicks(), &state);
     loading_screen_draw(&state, app->pixel_font);
     app_shell_acquire(&app->shell);
-    uint32_t back = retro_ui_palette()->background;   // the screen's own color around it
-    ClearColor background = {static_cast<float>((back >> 16) & 0xFFu) / 255.0f,
-                             static_cast<float>((back >> 8) & 0xFFu) / 255.0f, static_cast<float>(back & 0xFFu) / 255.0f,
-                             1.0f};
-    app_shell_present(&app->shell, background);   // (a failure shows again in the loop's first frame)
+    // (The screen's own color around it.)
+    app_shell_present(&app->shell, clear_color_rgb(retro_ui_palette()->background));   // (a failure shows again in the loop's first frame)
 }
 
 // The shipped files' folder (app_assets_shipped_folder), with the copy and

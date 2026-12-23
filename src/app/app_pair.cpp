@@ -22,7 +22,7 @@
 #include "app_net.h"
 #include "app_ui_modes.h"
 
-// TOOLS > PAIR, before drawing: the connection's status, which SHARE reads
+// TOOLS > PAIR, before drawing: the connection's status, which FILE MANAGER reads
 // itself while open (pair_window.h).
 void pair_update(App* app)
 {

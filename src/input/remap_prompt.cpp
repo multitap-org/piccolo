@@ -4,6 +4,7 @@
 #include <string>
 
 #include "button_names.h"
+#include "host_hash.h"
 
 constexpr size_t   MAX_CARDS = INPUT_PORT_COUNT * 4;
 constexpr uint64_t MAX_STEP_MS = 100;   // a long frame (a load) doesn't eat the countdown
@@ -29,15 +30,15 @@ void remap_prompt_rescan(RemapPrompt* prompt)
 // Who plays where (and each port's device): a number that changes when they do.
 static uint64_t ports_summary(const InputSystem* input)
 {
-    uint64_t hash = 14695981039346656037ull;   // FNV-1a (only compared in memory: nothing stored)
+    uint64_t hash = HOST_HASH_START;   // (only compared in memory: nothing stored)
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
-        hash = (hash ^ (static_cast<uint64_t>(input->port_devices[p]) + 0x100u)) * 1099511628211ull;
+        hash = host_hash_mix(hash, static_cast<uint64_t>(input->port_devices[p]) + 0x100u);
         for (size_t m = 0; m < input->ports[p].size(); m++)
         {
             uint32_t controller = input->ports[p][m];
             uint64_t device = controller < input->controllers.size() ? input->controllers[controller].device_id : 0;
-            hash = (hash ^ (static_cast<uint64_t>(controller) << 32 | device)) * 1099511628211ull;
+            hash = host_hash_mix(hash, static_cast<uint64_t>(controller) << 32 | device);
         }
     }
     return hash;

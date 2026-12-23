@@ -105,7 +105,9 @@ static void keep_sound(AppConsole* one)
     {
         return;
     }
-    one->sound.insert(one->sound.end(), audio->samples, audio->samples + count);
+    size_t kept = one->sound.size();
+    one->sound.resize(kept + count);   // within what was reserved
+    std::memcpy(one->sound.data() + kept, audio->samples, count * sizeof(int16_t));
 }
 
 // Its run: on its own thread, taking turns with the main thread when the
@@ -207,14 +209,7 @@ static bool copy_core(App* app, AppConsole* one)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console: could not make %s", folder.c_str());
         return false;
     }
-    // Either separator: on Windows the core's path has backslashes.
-    std::string name = core_path;
-    size_t slash = name.find_last_of("/\\");
-    if (slash != std::string::npos)
-    {
-        name.erase(0, slash + 1);
-    }
-    std::string copy = folder + "/" + std::to_string(one->link_console) + "-" + name;
+    std::string copy = folder + "/" + std::to_string(one->link_console) + "-" + host_fs_file_name(core_path);
     if (!host_fs_copy(core_path, copy.c_str()))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console: could not copy %s to %s", core_path, copy.c_str());
@@ -579,7 +574,7 @@ bool app_second_take_stream(App* app, uint32_t console, uint64_t* serial, AppCon
         return false;
     }
     std::lock_guard<std::mutex> guard(one->lock);
-    out->sound.insert(out->sound.end(), one->sound.begin(), one->sound.end());
+    out->sound = one->sound;   // (copied into the caller's own room, reused)
     one->sound.clear();
     if (one->frame_width == 0 || one->frame_height == 0 || one->frame_serial == *serial)
     {

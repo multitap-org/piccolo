@@ -37,11 +37,11 @@ static void shader_layers_read(const App* app, bool set[SHADER_LAYER_COUNT], std
     }
 }
 
-static bool shader_failed_before(const App* app, const std::string& path)
+static bool shader_failed_before(const App* app, const std::string* path)
 {
     for (size_t i = 0; i < app->shaders.failed.size(); i++)
     {
-        if (app->shaders.failed[i] == path)
+        if (app->shaders.failed[i] == *path)
         {
             return true;
         }
@@ -57,22 +57,22 @@ const char* shader_extension(const App* app)
 }
 
 // A preset chosen on the other path (the setting is shared) is left unused.
-static bool shader_fits(const App* app, const std::string& path)
+static bool shader_fits(const App* app, const std::string* path)
 {
     const char* extension = shader_extension(app);
     size_t length = std::strlen(extension);
-    return path.size() > length && SDL_strcasecmp(path.c_str() + path.size() - length, extension) == 0;
+    return path->size() > length && SDL_strcasecmp(path->c_str() + path->size() - length, extension) == 0;
 }
 
-static void load_shader_stage(App* app, uint32_t stage, const std::string& path)
+static void load_shader_stage(App* app, uint32_t stage, const std::string* path)
 {
-    if (video_output_stage_preset(&app->picture.video, stage) == path || shader_failed_before(app, path))
+    if (video_output_stage_preset(&app->picture.video, stage) == *path || shader_failed_before(app, path))
     {
         return;
     }
-    if (!video_output_load_stage(&app->picture.video, &app->shaders.library, &app->shell, stage, path.c_str()))
+    if (!video_output_load_stage(&app->picture.video, &app->shaders.library, &app->shell, stage, path->c_str()))
     {
-        app->shaders.failed.push_back(path);
+        app->shaders.failed.push_back(*path);
     }
     if (stage == 0)
     {
@@ -178,16 +178,16 @@ void update_shader_stages(App* app, ViewportFilter filter, bool original)
         app->shaders.preset_file = shader_presets_resolve(&app->shaders.preset_folders, preset);   // the user's of that name wins
         app->shaders.failed.clear();
     }
-    load_shader_stage(app, 0, app->shaders.pass0_path);
+    load_shader_stage(app, 0, &app->shaders.pass0_path);
     const std::string* scale = &app->shaders.scale_paths[static_cast<uint32_t>(filter)];
-    if (preset[0] != '\0' && shader_fits(app, app->shaders.preset_seen) &&
-        !shader_failed_before(app, app->shaders.preset_file))
+    if (preset[0] != '\0' && shader_fits(app, &app->shaders.preset_seen) &&
+        !shader_failed_before(app, &app->shaders.preset_file))
     {
-        load_shader_stage(app, 1, app->shaders.preset_file);
+        load_shader_stage(app, 1, &app->shaders.preset_file);
     }
     else
     {
-        load_shader_stage(app, 1, *scale);
+        load_shader_stage(app, 1, scale);
     }
     update_shader_params(app);
 
@@ -291,7 +291,7 @@ void open_shader_picker(App* app, SettingLayer scope)
 {
     std::string folder = settings_get_at(&app->settings, scope, PICCOLO_VIDEO_SHADER_PRESET, nullptr);
     size_t slash = folder.find_last_of("/\\");
-    folder = slash == std::string::npos || !shader_fits(app, folder) ? app->shaders.presets_folder
+    folder = slash == std::string::npos || !shader_fits(app, &folder) ? app->shaders.presets_folder
                                                                       : folder.substr(0, slash);
     if (!host_fs_exists(folder.c_str()))
     {

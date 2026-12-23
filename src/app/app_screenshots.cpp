@@ -1,3 +1,5 @@
+// Screenshots: RAW, GPU or BOTH, as PNGs, and their SNAP / SHUTTER (app_screenshots.h).
+
 #include "app_screenshots.h"
 
 #include "app.h"
@@ -32,7 +34,7 @@
 
 // "<folder>/<game> 2026-11-22 15-04-05<suffix>.png", with " (2)"... when that
 // file is already there (two in one second).
-static std::string screenshot_path(const App* app, const std::string& folder, const char* suffix)
+static std::string screenshot_path(const App* app, const std::string* folder, const char* suffix)
 {
     SDL_Time now = 0;
     SDL_DateTime date = {};
@@ -47,7 +49,7 @@ static std::string screenshot_path(const App* app, const std::string& folder, co
     {
         name = app->game.core_name[0] != '\0' ? app->game.core_name : "piccolo";   // a core without content
     }
-    std::string base = folder + "/" + name + " " + stamp + suffix;
+    std::string base = *folder + "/" + name + " " + stamp + suffix;
     std::string path = base + ".png";
     for (uint32_t n = 2; n < 100 && host_fs_exists(path.c_str()); n++)
     {
@@ -73,7 +75,7 @@ static ScreenshotPixels screenshot_pixels_for(FramePixelFormat format)
 }
 
 // The core's frame as the host keeps it (its own pixel format), copied.
-static bool raw_screenshot(App* app, const std::string& path)
+static bool raw_screenshot(App* app, const std::string* path)
 {
     const LibretroVideoFrame* video = &app->session.host->video;
     if (video->pixels == nullptr || video->width == 0 || video->height == 0)
@@ -88,7 +90,7 @@ static bool raw_screenshot(App* app, const std::string& path)
     size_t size = static_cast<size_t>(image.pitch) * image.height;
     image.pixels = new uint8_t[size];
     std::memcpy(image.pixels, video->pixels, size);
-    image.path = path;
+    image.path = *path;
     return screenshot_writer_submit(&app->screenshots.writer, &image);
 }
 
@@ -103,7 +105,7 @@ void take_screenshot(App* app)
         set_status(app, piccolo_text(&app->strings, Str::status_screenshot_busy));
         return;
     }
-    std::string folder = folder_setting(app, PICCOLO_PATH_SCREENSHOTS, app->paths.screenshots);
+    std::string folder = folder_setting(app, PICCOLO_PATH_SCREENSHOTS, &app->paths.screenshots);
     if ((app->screenshots.writer.thread == nullptr && !screenshot_writer_create(&app->screenshots.writer)) ||
         folder.empty() || !host_fs_make_directories(folder.c_str()))
     {
@@ -114,7 +116,7 @@ void take_screenshot(App* app)
     bool both = std::strcmp(mode, "both") == 0;
     bool raw = both || std::strcmp(mode, "raw") == 0;
     bool gpu = both || !raw;
-    std::string gpu_path = screenshot_path(app, folder, both ? " gpu" : "");
+    std::string gpu_path = screenshot_path(app, &folder, both ? " gpu" : "");
     if (gpu && !video_output_request_capture(&app->picture.video))
     {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Screenshot: no GPU capture here; saving the RAW frame instead");
@@ -125,7 +127,8 @@ void take_screenshot(App* app)
     bool ok = true;
     if (raw)
     {
-        ok = raw_screenshot(app, screenshot_path(app, folder, both ? " raw" : ""));
+        std::string raw_path = screenshot_path(app, &folder, both ? " raw" : "");
+        ok = raw_screenshot(app, &raw_path);
     }
     if (gpu)
     {

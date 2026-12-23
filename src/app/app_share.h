@@ -33,10 +33,10 @@ struct AppShare
     uint32_t           folders_revision = 0;   // the settings' revision the folders were read at
     std::string        folders_key;            // ...and what they were (a change sends the panes to the top)
     NetShareFolders    folders;    // this piccolo's shared folders: game folders, saves, states
-    NetShareLink       link;       // SHARE's connection to another piccolo, as its client
+    NetShareLink       link;       // FILE MANAGER's connection to another piccolo, as its client
     std::string        link_name;  // the NAME the link was last given (net_update follows SETTINGS)
-    NetShareLinkStatus status;     // read once per loop while SHARE is open
-    bool               connected = false;   // last loop: connected with FILE TRANSFER (SHARE) granted
+    NetShareLinkStatus status;     // read once per loop while FILE MANAGER is open
+    bool               connected = false;   // last loop: connected with FILE TRANSFER granted
     std::vector<NetShareClientDone> done;
     uint32_t           rate_id = 0;    // the copy the rate is measured for
     uint64_t           rate_done = 0;
@@ -53,6 +53,8 @@ bool start_share_link(App* app);
 
 // FILE MANAGER
 void open_file_manager_window(App* app);
+const NetShareLinkStatus* share_link_status(const App* app);
+std::string share_folders_key(const NetShareFolderPaths* paths);
 void share_connect_paired(App* app, const uint8_t* key);   // FILE MANAGER, connected to that device
 void stop_file_manager(App* app);
 void share_update(App* app, ShareTransferLine* line);

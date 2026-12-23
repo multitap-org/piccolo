@@ -1,3 +1,5 @@
+// The touch gamepad's loose buttons and menus in the app (app_overlay.h).
+
 #include "app_overlay.h"
 
 #include <string>
@@ -33,7 +35,7 @@ static const HotkeyGlyph HOTKEY_GLYPHS[] = {
     {InputAction::hotkey_dvr, "record"},
 };
 
-static void add_choice(OverlayChoices* choices, PadExtraKind kind, const std::string& id, const std::string& label,
+static void add_choice(OverlayChoices* choices, PadExtraKind kind, const char* id, const char* label,
                        const char* glyph)
 {
     OverlayChoice choice;
@@ -61,7 +63,7 @@ static void list_choices(App* app, OverlayChoices* choices)
         const InputCombo* combo = &app->input.combos[i];
         if (combo->core == app->input.core_name)
         {
-            add_choice(choices, PadExtraKind::combo, combo->id, combo_label(combo, controls, strings), "combo");
+            add_choice(choices, PadExtraKind::combo, combo->id.c_str(), combo_label(combo, controls, strings).c_str(), "combo");
         }
     }
     for (size_t i = 0; i < app->input.macros.size(); i++)
@@ -69,14 +71,14 @@ static void list_choices(App* app, OverlayChoices* choices)
         const InputMacro* macro = &app->input.macros[i];
         if (macro->core == app->input.core_name)
         {
-            add_choice(choices, PadExtraKind::macro, macro->id, macro_label(macro, strings), "macro");
+            add_choice(choices, PadExtraKind::macro, macro->id.c_str(), macro_label(macro, strings).c_str(), "macro");
         }
     }
     for (size_t i = 0; i < controls.size(); i++)
     {
         if (static_cast<uint32_t>(controls[i].action) < INPUT_PAD_BUTTON_COUNT)
         {
-            add_choice(choices, PadExtraKind::turbo, std::to_string(static_cast<uint32_t>(controls[i].action)), controls[i].label,
+            add_choice(choices, PadExtraKind::turbo, std::to_string(static_cast<uint32_t>(controls[i].action)).c_str(), controls[i].label.c_str(),
                        "turbo");
         }
     }

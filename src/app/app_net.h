@@ -21,7 +21,7 @@ struct App;
 // The network service: what app_net.cpp keeps between frames (app->net).
 struct AppNet
 {
-    // Network (CONFIG > NETWORK): the listener with access control and
+    // Network (SETTINGS > NETWORK): the listener with access control and
     // pairing, while net_enabled. The device key and the paired devices live
     // in <settings>/net_identity.cfg and net_devices.cfg.
     bool       ready = false;        // net_init() succeeded

@@ -1,3 +1,5 @@
+// A game's views on screen: their layout and SCREEN MANAGER (app_views.h).
+
 #include "app_views.h"
 
 #include <SDL3/SDL.h>

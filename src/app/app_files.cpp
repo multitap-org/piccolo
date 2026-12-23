@@ -101,10 +101,10 @@ void load_last_used(App* app)
 // --- Settings: folders, saving, the files that could not be read ------------
 
 // A folder setting, or the program folder's own when it's empty.
-std::string folder_setting(const App* app, const char* key, const std::string& default_folder)
+std::string folder_setting(const App* app, const char* key, const std::string* default_folder)
 {
     const char* value = settings_get_text(&app->settings, key);
-    return value[0] != '\0' ? std::string(value) : default_folder;
+    return value[0] != '\0' ? std::string(value) : *default_folder;
 }
 
 // Folders from the settings: the catalog's cores folder now, the others for
@@ -115,9 +115,9 @@ void apply_folders(App* app)
     {
         return;
     }
-    std::string saves = folder_setting(app, PICCOLO_PATH_SAVES, app->paths.saves);
-    std::string states = folder_setting(app, PICCOLO_PATH_STATES, app->paths.states);
-    std::string system = folder_setting(app, PICCOLO_PATH_SYSTEM, app->paths.system);
+    std::string saves = folder_setting(app, PICCOLO_PATH_SAVES, &app->paths.saves);
+    std::string states = folder_setting(app, PICCOLO_PATH_STATES, &app->paths.states);
+    std::string system = folder_setting(app, PICCOLO_PATH_SYSTEM, &app->paths.system);
     std::snprintf(app->session.saves_directory, sizeof(app->session.saves_directory), "%s", saves.c_str());
     std::snprintf(app->session.states_directory, sizeof(app->session.states_directory), "%s", states.c_str());
     std::snprintf(app->session.system_directory, sizeof(app->session.system_directory), "%s", system.c_str());
@@ -126,7 +126,7 @@ void apply_folders(App* app)
     // Where cores load only from the app's private storage the CORES setting
     // isn't offered (settings_window.cpp) and is ignored (platform.h).
     std::string cores = PICCOLO_CORES_ONLY_IN_APP_STORAGE ? app->paths.cores
-                                                           : folder_setting(app, PICCOLO_PATH_CORES, app->paths.cores);
+                                                           : folder_setting(app, PICCOLO_PATH_CORES, &app->paths.cores);
     if (cores != app->game.cores_directory)
     {
         app->game.cores_directory = cores;
@@ -148,6 +148,17 @@ void save_input_config(App* app)
         return;
     }
     input_config_save(&app->input, app->files.input_config_path.c_str());
+}
+
+// INPUT closed: input.cfg, if something in it changed there.
+void save_input_window_changes(App* app)
+{
+    InputWindow* window = &app->input_state.input_window;
+    if (window->dirty)
+    {
+        save_input_config(app);
+        window->dirty = false;
+    }
 }
 
 // Adds one file name to the list the dialog shows ("piccolo.cfg, input.cfg").
@@ -208,9 +219,9 @@ void save_settings(App* app)
 // game = the content file's name (the same names the save files use).
 const char* content_folder_name(const App* app)
 {
-    const std::string& section = app->files.option_store.directory_section;
-    size_t at = section.find("/dir:");
-    return at != std::string::npos ? section.c_str() + at + 5 : "";
+    const std::string* section = &app->files.option_store.directory_section;
+    size_t at = section->find("/dir:");
+    return at != std::string::npos ? section->c_str() + at + 5 : "";
 }
 
 void update_settings_context(App* app)

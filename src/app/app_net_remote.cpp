@@ -17,6 +17,7 @@
 #include "core_session.h"
 #include "file_picker.h"
 #include "frame_pixel_format.h"
+#include "host_hash.h"
 #include "input_bindings.h"
 #include "input_devices.h"
 #include "input_net.h"
@@ -356,7 +357,7 @@ static void net_controllers_for(const App* app, uint32_t peer, NetControllers* c
 // (no allocation) to know when to send it again.
 static uint64_t net_controllers_summary(const App* app, uint32_t peer)
 {
-    uint64_t summary = 1469598103934665603ull;   // FNV-1a over the numbers
+    uint64_t summary = HOST_HASH_START;
     uint32_t values[16] = {};
     uint32_t count = 0;
     for (uint32_t pad = 0; pad < NET_CONTROLLERS_PADS; pad++)
@@ -376,7 +377,7 @@ static uint64_t net_controllers_summary(const App* app, uint32_t peer)
     }
     for (uint32_t i = 0; i < count; i++)
     {
-        summary = (summary ^ values[i]) * 1099511628211ull;
+        summary = host_hash_mix(summary, values[i]);
     }
     return summary;
 }
@@ -477,7 +478,7 @@ static void net_devices_for(const App* app, uint32_t peer, std::vector<NetDevice
 // controller leaving its port or joining one changes it, so it is sent again.
 static uint64_t net_devices_summary(const App* app, uint32_t peer)
 {
-    uint64_t summary = 1469598103934665603ull;
+    uint64_t summary = HOST_HASH_START;
     for (size_t c = 0; c < app->input.controllers.size(); c++)
     {
         uint32_t controller = static_cast<uint32_t>(c);
@@ -494,10 +495,10 @@ static uint64_t net_devices_summary(const App* app, uint32_t peer)
         uint32_t values[3] = {controller, device->id, ports};
         for (uint32_t i = 0; i < 3; i++)
         {
-            summary = (summary ^ values[i]) * 1099511628211ull;
+            summary = host_hash_mix(summary, values[i]);
         }
     }
-    return (summary ^ peer) * 1099511628211ull;
+    return host_hash_mix(summary, peer);
 }
 
 static void net_send_devices(App* app, uint32_t peer, uint32_t id)

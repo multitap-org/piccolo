@@ -1,9 +1,9 @@
 // piccolo: a libretro frontend for playing games, with a retro-style UI
 // (retro_ui.h: the retro-style widgets with piccolo's own pixel font).
 //
-// The game fills the window. The menu bar (GAME / CONFIG / MISC) is shown
-// when nothing runs; while a game runs, Esc shows and hides it, and the game
-// pauses while it's shown (or while the LOAD GAME window is open).
+// The game fills the window. The menu bar (GAME / SETTINGS / TOOLS / MISC) is
+// shown when nothing runs; while a game runs, Esc opens the QUICK MENU, and
+// the game pauses under the menus when PAUSE WHILE THE MENU IS OPEN is on.
 //
 // Running the core is frontend_libretro's core session, shared with the
 // host-libretro test frontend. Cores, saves, states and settings live in
@@ -417,11 +417,7 @@ static bool app_frame(App* app)
             video_output_record(&app->picture.video, &app->shaders.library, &app->shell, &app->session.texture);
         }
         collect_screenshots(app);
-        uint32_t back = screen_color(app, &palette);
-        ClearColor background = {static_cast<float>((back >> 16) & 0xFFu) / 255.0f,
-                                 static_cast<float>((back >> 8) & 0xFFu) / 255.0f, static_cast<float>(back & 0xFFu) / 255.0f,
-                                 1.0f};
-        if (!app_shell_present(&app->shell, background))
+        if (!app_shell_present(&app->shell, clear_color_rgb(screen_color(app, &palette))))
         {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Fatal rendering error, exiting");
             return false;
@@ -529,25 +525,26 @@ static int parse_options(int argc, char** argv, AppOptions* options)
         return exit_code;
     }
     options->link = args.link;
-    for (const AppArgFound& found : args.found)
+    for (size_t i = 0; i < args.found.size(); i++)
     {
-        switch (static_cast<AppOption>(found.option))
+        const AppArgFound* found = &args.found[i];
+        switch (static_cast<AppOption>(found->option))
         {
             case AppOption::mobile:           options->mobile = true; break;
             case AppOption::landscape:        options->landscape = true; break;
             case AppOption::phone_menu:       options->phone_menu = true; break;
-            case AppOption::menu:             options->start_menu = found.values[0]; break;
+            case AppOption::menu:             options->start_menu = found->values[0]; break;
             case AppOption::console:          options->console = true; break;
             case AppOption::testing:          options->testing = true; break;   // the switch for every testing aid
             case AppOption::game:
-                options->game_core = found.values[0];
-                options->game_content = found.values[1];
+                options->game_core = found->values[0];
+                options->game_content = found->values[1];
                 break;
             case AppOption::resolution:
             {
                 int width = 0;
                 int height = 0;
-                if (std::sscanf(found.values[0], "%dx%d", &width, &height) == 2 && width > 0 && height > 0)
+                if (std::sscanf(found->values[0], "%dx%d", &width, &height) == 2 && width > 0 && height > 0)
                 {
                     options->phone_width = width;
                     options->phone_height = height;

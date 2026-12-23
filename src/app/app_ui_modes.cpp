@@ -1,3 +1,5 @@
+// What has the screen and the input: the UI modes' glue (app_ui_modes.h, ui_mode.h).
+
 #include "app_ui_modes.h"
 
 #include "app.h"
@@ -661,11 +663,6 @@ void app_toggle_widget(App* app, UiLayer layer)
     app_open_widget(app, layer);
 }
 
-void app_open_quick_menu(App* app)
-{
-    app_open_widget(app, UiLayer::quick_menu);
-}
-
 // GAME > CORE CONFIGURATION.
 void app_open_core_config(App* app)
 {
@@ -981,7 +978,7 @@ static bool do_back(App* app, UiBack back, bool close_only)
         case UiBack::top:
             return (!close_only && ui_top_page_up(app)) || close_top(app);
         case UiBack::open_quick_menu:
-            app_open_quick_menu(app);
+            app_open_widget(app, UiLayer::quick_menu);
             return true;
     }
     return false;
@@ -1017,7 +1014,7 @@ void app_menu_key(App* app)
         app_panel_close_all(app);
         return;
     }
-    app_open_quick_menu(app);
+    app_open_widget(app, UiLayer::quick_menu);
 }
 
 // Escape: as a tap of the pad's CANCEL, a page up, else the top closes

@@ -92,9 +92,10 @@ void save_last_used(const App* app);
 void load_last_used(App* app);
 
 // Settings: folders, saving, the files that could not be read
-std::string folder_setting(const App* app, const char* key, const std::string& default_folder);
+std::string folder_setting(const App* app, const char* key, const std::string* default_folder);
 void apply_folders(App* app);
 void save_input_config(App* app);
+void save_input_window_changes(App* app);
 void build_settings_error_files(App* app);
 void save_settings(App* app);
 void update_settings_context(App* app);

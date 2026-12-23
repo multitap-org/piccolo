@@ -1,3 +1,5 @@
+// The CONTINUE card's glue (app_continue.h).
+
 #include "app_continue.h"
 
 #include "app.h"

@@ -37,7 +37,7 @@
 // The listener, when SETTINGS has it on. Started at launch and restarted
 // when ALLOW CONNECTIONS or PORT change (net_update).
 // The network library and this device's key (made once, kept in the
-// settings folder): for the listener and for SHARE's connection alike.
+// settings folder): for the listener and for FILE MANAGER's connection alike.
 bool net_prepare(App* app)
 {
     if (app->paths.settings.empty())
@@ -546,7 +546,7 @@ void net_update(App* app)
     {
         app->net.listen_failed = false;
     }
-    // A new NAME reaches SHARE's connection too, networking on or off (it
+    // A new NAME reaches FILE MANAGER's connection too, networking on or off (it
     // kept the name of its first start: review b1). The other device sees it
     // from the next connection.
     const char* name = settings_get_text(&app->settings, PICCOLO_NET_NAME);
@@ -578,12 +578,7 @@ void net_update(App* app)
     {
         app->net.share_revision = app->settings.revision;
         share_folder_paths(app, &share_paths);
-        share_key = share_paths.saves + "\n" + share_paths.states + "\n" + share_paths.screenshots + "\n" +
-                    share_paths.config;
-        for (size_t i = 0; i < share_paths.games.size(); i++)
-        {
-            share_key += "\n" + share_paths.games[i];
-        }
+        share_key = share_folders_key(&share_paths);
     }
     // The network thread polls; this loop handles what it queued, holding
     // the lock for all of it (the NetAccess, its peers and lists).

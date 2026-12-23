@@ -1,3 +1,5 @@
+// The frame's UI: its updates, the view it shows and what the user did applied (app_ui.h).
+
 #include "app_ui.h"
 
 #include "app.h"
@@ -24,6 +26,7 @@
 #include "cores_window.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
+#include "host_fs.h"
 #include "frame_timing.h"
 #include "guest_window.h"
 #include "button_guide.h"
@@ -155,7 +158,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     if (web_pad_take_game_dvr() && game_has_keyboard(app))
     {
-        open_game_dvr(app);
+        app_open_widget(app, UiLayer::dvr);
     }
     // DEVICES from any mode, like the DEVICES hotkey (the page's pad
     // shows in the menus too).
@@ -163,7 +166,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     {
         open_controllers(app);
     }
-    // SETTINGS > NETWORK's hosts list (our client side): SHARE's connection
+    // SETTINGS > NETWORK's hosts list (our client side): FILE MANAGER's connection
     // knows it, started for it.
     frame->hosts_known = false;
     if (app->settings_state.settings_window.open && app->settings_state.settings_window.page == SettingsPage::network && start_share_link(app))
@@ -228,20 +231,16 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         core_update_all_step(&app->settings_state.update_all, &app->settings_state.core_updater, &cores_show,
                              app->game.running_core_file);
     }
-    // SHARE: this side from our folders, the other from the connection.
+    // FILE MANAGER: this side from our folders, the other from the connection.
     if (app->share.file_manager_window.open)
     {
         share_update(app, &view->share_line);
-        const NetShareLinkStatus* share_link = nullptr;   // nullptr: no connection
-        if (net_share_link_started(&app->share.link))
-        {
-            share_link = &app->share.status;
-        }
+        const NetShareLinkStatus* share_link = share_link_status(app);
         app->share.file_manager_window.mirror_folders = settings_get_bool(&app->settings, PICCOLO_SHARE_MIRROR_FOLDERS);
         share_browser_update(&app->share.browser, &app->share.folders, share_link);
     }
-    // TOOLS > PAIR... (PAIR WITH A HOST on SHARE's connection). Also while
-    // closed: a request opens it. However it opened (the menu, SHARE's PAIR,
+    // TOOLS > PAIR... (PAIR WITH A HOST on FILE MANAGER's connection). Also while
+    // closed: a request opens it. However it opened (the menu, FILE MANAGER's PAIR,
     // a request, a pairing), FILE MANAGER's connection starts here, the one
     // place, so PAIR WITH A HOST never finds it missing.
     if (app->pair.window.open || app->pair.window.panel || quick_menu_pairing_up(&app->modes.quick_menu))
@@ -250,11 +249,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     pair_update(app);
     {
-        const NetShareLinkStatus* pair_link = nullptr;   // nullptr: networking couldn't start
-        if (net_share_link_started(&app->share.link))
-        {
-            pair_link = &app->share.status;
-        }
+        const NetShareLinkStatus* pair_link = share_link_status(app);
         pair_window_update(&app->pair.window, &app->pair.pairing, &app->share.link, pair_link,
                            pair_request_in_game(app), SDL_GetTicks());
         quick_menu_follow_pairing(&app->modes.quick_menu, &app->pair.window, &app->pair.pairing);
@@ -591,15 +586,13 @@ static void quick_remote_view(App* app, UiView* view)
     quick->pair_window = &app->pair.window;
     quick->pairing = &app->pair.pairing;
     quick->session = &app->guest.session;
-    const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
+    const NetShareLinkStatus* link = share_link_status(app);
     NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
     if (access != nullptr)
     {
         net_service_lock(&app->net_service);
     }
-    guest_window_state(&quick->guest, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app),
-                       app->net.port,
-                       !app->net.beacon_applied.empty(), &app->strings);
+    guest_window_fill(app, access, &quick->guest);
     if (quick_menu_pairing_up(menu) || menu->window)   // (the window lists the paired devices on the tab)
     {
         net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
@@ -754,11 +747,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->share_shown = app->share.file_manager_window.open;
     if (view->share_shown)
     {
-        const NetShareLinkStatus* share_link = nullptr;   // nullptr: no connection
-        if (net_share_link_started(&app->share.link))
-        {
-            share_link = &app->share.status;
-        }
+        const NetShareLinkStatus* share_link = share_link_status(app);
         ButtonGuideDriver driver = app->input_state.button_guide.driver;
         bool by_keys = driver == ButtonGuideDriver::gamepad || driver == ButtonGuideDriver::keyboard;
         file_manager_window_state(&view->share, &app->strings, settings_get_text(&app->settings, PICCOLO_NET_NAME), share_link, &view->share_line, app->share.pad_alternate,
@@ -768,11 +757,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->pair_shown = app->pair.window.open;
     if (view->pair_shown || app->pair.window.panel)
     {
-        const NetShareLinkStatus* pair_link = nullptr;   // nullptr: networking couldn't start
-        if (net_share_link_started(&app->share.link))
-        {
-            pair_link = &app->share.status;
-        }
+        const NetShareLinkStatus* pair_link = share_link_status(app);
         // The paired devices' file unreadable: the NetAccess knows (its last
         // load), read under the network lock; with networking off, FILE
         // TRANSFER's connection does (the same file: review n14).
@@ -800,8 +785,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         {
             net_service_lock(&app->net_service);
         }
-        guest_window_state(&view->guest, access, &app->net.input_net, &app->input, game_running(app),
-                           net_enabled_now(app), app->net.port, !app->net.beacon_applied.empty(), &app->strings);
+        guest_window_fill(app, access, &view->guest);
         if (access != nullptr)
         {
             net_service_unlock(&app->net_service);
@@ -831,11 +815,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     {
         // The preset's file name without its folder and extension (the
         // pixel font draws it in capitals).
-        std::string name = app->shaders.preset_seen;
-        size_t slash = name.find_last_of("/\\");
-        name = slash == std::string::npos ? name : name.substr(slash + 1);
-        size_t dot = name.rfind('.');
-        name = dot == std::string::npos ? name : name.substr(0, dot);
+        char name[LIBRETRO_PATH_MAX] = {};
+        host_fs_stem(app->shaders.preset_seen.c_str(), name, sizeof(name));
         view->shader_check_preset = name;
         const FrameTiming* timing = &app->session.timing;
         view->shader_check_target_fps = timing->effective == TimingMode::vsync ? timing->display_hz : timing->core_fps;
@@ -1185,7 +1166,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_enter_main_menu(app);
         break;
     case QuickMenuPress::dvr:
-        open_game_dvr(app);
+        app_open_widget(app, UiLayer::dvr);
         break;
     case QuickMenuPress::none:
         break;
@@ -1268,11 +1249,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (frame->input_was_open && !app->input_state.input_window.open)
     {
         save_settings(app);   // SETTINGS tab
-        if (app->input_state.input_window.dirty)
-        {
-            save_input_config(app);   // closed: keep what changed
-            app->input_state.input_window.dirty = false;
-        }
+        save_input_window_changes(app);
     }
     if (view->safe_start_shown)
     {

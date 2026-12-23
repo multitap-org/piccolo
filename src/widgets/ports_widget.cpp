@@ -5,6 +5,7 @@
 
 #include "retro_ui.h"
 
+#include "host_hash.h"
 #include "input_devices.h"
 #include "piccolo_text.h"
 #include "touch_device.h"   // an on-screen pad: no REMAP
@@ -34,11 +35,6 @@ static const InputDevice* shown_device(const InputSystem* input, uint32_t contro
         return nullptr;
     }
     return device;
-}
-
-static uint64_t mix(uint64_t summary, uint64_t value)
-{
-    return (summary ^ value) * 1099511628211ull;
 }
 
 static uint32_t port_bit(int32_t port)
@@ -109,14 +105,14 @@ static void order_copies(PortsViewColumn* column)
 
 static uint64_t port_summary(const InputSystem* input, uint32_t port)
 {
-    uint64_t summary = 1469598103934665603ull;
+    uint64_t summary = HOST_HASH_START;
     const std::vector<uint32_t>* members = &input->ports[port];
     for (size_t m = 0; m < members->size(); m++)
     {
         const InputDevice* device = shown_device(input, (*members)[m]);
         if (device != nullptr)
         {
-            summary = mix(mix(summary, (*members)[m]), device->id);
+            summary = host_hash_mix(host_hash_mix(summary, (*members)[m]), device->id);
         }
     }
     return summary;
@@ -124,14 +120,14 @@ static uint64_t port_summary(const InputSystem* input, uint32_t port)
 
 static uint64_t out_summary(const InputSystem* input)
 {
-    uint64_t summary = 1469598103934665603ull;
+    uint64_t summary = HOST_HASH_START;
     for (size_t c = 0; c < input->controllers.size(); c++)
     {
         uint32_t controller = static_cast<uint32_t>(c);
         const InputDevice* device = shown_device(input, controller);
         if (device != nullptr && input_controller_port(input, controller) == INPUT_NO_PORT)
         {
-            summary = mix(mix(summary, controller), device->id);
+            summary = host_hash_mix(host_hash_mix(summary, controller), device->id);
         }
     }
     return summary;
@@ -241,13 +237,13 @@ static void rebuild(PortsViewColumn* column, const InputSystem* input, const Inp
 // Who is in GUI (the flags).
 static uint64_t gui_summary(const InputSystem* input)
 {
-    uint64_t summary = 1469598103934665603ull;
+    uint64_t summary = HOST_HASH_START;
     for (size_t c = 0; c < input->controllers.size(); c++)
     {
         uint32_t controller = static_cast<uint32_t>(c);
         if (input_controller_drives_ui(input, controller))
         {
-            summary = mix(summary, controller);
+            summary = host_hash_mix(summary, controller);
         }
     }
     return summary;

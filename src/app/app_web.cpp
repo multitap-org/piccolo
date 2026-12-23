@@ -58,7 +58,7 @@ static void follow_quick_menu(App* app, const WebQuickAction* action)
     QuickMenu* menu = &app->modes.quick_menu;
     if (action->open)
     {
-        app_open_quick_menu(app);
+        app_open_widget(app, UiLayer::quick_menu);
         menu->page_draws = quick_menu_up(app);
         menu->pick_latest = menu->page_draws;   // as SAVE STATES opened there
         menu->page = menu->page_draws && !web_quick_draws(menu->page) ? QuickMenuPage::list : menu->page;
@@ -110,7 +110,7 @@ static void link_qr(QrView* view, const GuestSession* session, std::string* out)
 
 static void net_shown(App* app, NetAccess* access, NetWindowState* net)
 {
-    const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
+    const NetShareLinkStatus* link = share_link_status(app);
     net_window_state(net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
                      net_discovery_failed_port(app), app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
                      net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
@@ -123,8 +123,7 @@ static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
     {
         net_service_lock(&app->net_service);
     }
-    guest_window_state(&shown->guest, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app),
-                       app->net.port, !app->net.beacon_applied.empty(), &app->strings);
+    guest_window_fill(app, access, &shown->guest);
     net_shown(app, access, &shown->net);
     if (access != nullptr)
     {
@@ -249,7 +248,7 @@ static void network_view(App* app, NetworkShown* shown, WebNetworkView* view)
     }
     if (app->web.pairing && app->pair.window.panel)
     {
-        const NetShareLinkStatus* link = net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
+        const NetShareLinkStatus* link = share_link_status(app);
         bool unreadable = link != nullptr && !link->trust_readable;
         if (app->net.running)
         {
@@ -332,11 +331,10 @@ bool app_web_input_up(const App* app)
 
 static void save_input_changes(App* app)
 {
-    InputWindow* window = &app->input_state.input_window;
-    if (window->dirty && !window->open && !app->input_state.bind_capture.active)
+    const InputWindow* window = &app->input_state.input_window;
+    if (!window->open && !app->input_state.bind_capture.active)
     {
-        save_input_config(app);
-        window->dirty = false;
+        save_input_window_changes(app);
     }
 }
 

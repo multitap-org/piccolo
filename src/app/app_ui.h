@@ -17,7 +17,7 @@ struct AppUiFrame
     uint64_t    dvr_now = 0;
     uint64_t    input_now = 0;
     uint64_t    map_now = 0;
-    bool        hosts_known = false;     // SETTINGS > NETWORK listed SHARE's hosts (its FORGET goes there)
+    bool        hosts_known = false;     // SETTINGS > NETWORK listed FILE MANAGER's hosts (its FORGET goes there)
     bool        input_was_open = false;  // INPUT was open before drawing (closing it saves)
 };
 

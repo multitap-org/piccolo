@@ -229,16 +229,7 @@ bool start_game(App* app, const FilePickerChoice* choice)
         ui_game_started(&app->ui);   // straight into the game, everything closed
         ui_follow_changes(app);
         std::snprintf(app->files.last_core, sizeof(app->files.last_core), "%s", choice->core_path);
-        // The part after the last '/' or '\\' (a core path may be either on Windows).
-        const char* core_file = choice->core_path;
-        for (const char* c = choice->core_path; *c != '\0'; c++)
-        {
-            if (*c == '/' || *c == '\\')
-            {
-                core_file = c + 1;
-            }
-        }
-        std::snprintf(app->game.running_core_file, sizeof(app->game.running_core_file), "%s", core_file);
+        std::snprintf(app->game.running_core_file, sizeof(app->game.running_core_file), "%s", host_fs_file_name(choice->core_path));
         if (choice->content_path[0] != '\0')
         {
             // The folder of the file, for the next LOAD GAME.
@@ -279,13 +270,7 @@ static const CoreCatalogEntry* core_for_file(const App* app, const char* path)
 void app_open_file(void* data, const char* path)
 {
     App* app = static_cast<App*>(data);
-    std::string name = path;
-    size_t slash = name.find_last_of('/');
-    if (slash != std::string::npos)
-    {
-        name = name.substr(slash + 1);
-    }
-    std::string kept = app->paths.root.empty() ? std::string(path) : app->paths.root + "/games/" + name;
+    std::string kept = app->paths.root.empty() ? std::string(path) : app->paths.root + "/games/" + host_fs_file_name(path);
     if (kept != path)
     {
         std::string folder = app->paths.root + "/games";
@@ -415,14 +400,7 @@ void rewind_measure_update(App* app)
     SDL_Log("Rewind: MEASURE AGAIN is over%s", app->game.rewind.state == CoreRewindState::measuring ? ", not decided yet" : "");
 }
 
-// TOOLS > GAME DVR, QUICK MENU's GAME DVR: the rewind DVR, a window widget
-// (it refuses, its HUD saying why, with nothing to go back to).
-void open_game_dvr(App* app)
-{
-    app_open_widget(app, UiLayer::dvr);
-}
-
-// The page pad's DEVICES: the ports widget, as the DEVICES hotkey
+// PORT MANAGER (TOOLS, the page pad's DEVICES), as its hotkey
 // opens it (Andrés, 2026-11-27: the widget, not INPUT). Only with a game and
 // ports to show.
 void open_controllers(App* app)

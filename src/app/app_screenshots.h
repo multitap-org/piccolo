@@ -1,5 +1,6 @@
 #pragma once
 
+// Screenshots: RAW, GPU or BOTH, as PNGs, and their SNAP / SHUTTER.
 // (app_screenshots.cpp; each function's comment is at its definition.)
 
 #include <string>

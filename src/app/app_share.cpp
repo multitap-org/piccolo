@@ -42,9 +42,9 @@ void share_folder_paths(const App* app, NetShareFolderPaths* paths)
 {
     *paths = {};
     piccolo_settings_game_folders(&app->settings, &paths->games);
-    paths->saves = folder_setting(app, PICCOLO_PATH_SAVES, app->paths.saves);
-    paths->states = folder_setting(app, PICCOLO_PATH_STATES, app->paths.states);
-    paths->screenshots = folder_setting(app, PICCOLO_PATH_SCREENSHOTS, app->paths.screenshots);
+    paths->saves = folder_setting(app, PICCOLO_PATH_SAVES, &app->paths.saves);
+    paths->states = folder_setting(app, PICCOLO_PATH_STATES, &app->paths.states);
+    paths->screenshots = folder_setting(app, PICCOLO_PATH_SCREENSHOTS, &app->paths.screenshots);
     paths->config = app->paths.settings;
     paths->config_refused = {"piccolo.cfg",        "recent.cfg",      "last_used.cfg",   "imgui.ini",   "continue.cfg",
                              "audio_latency.cfg",  "build_proof.cfg", "build_proof.cfg.sig", "running.cfg",
@@ -72,7 +72,7 @@ const NetDeviceInfo* net_device_info(App* app)
     return info;
 }
 
-// SHARE's connection to other piccolos, started on first use (TOOLS > SHARE
+// FILE MANAGER's connection to other piccolos, started on first use (TOOLS > FILE MANAGER
 // and TOOLS > PAIR use the same one).
 bool start_share_link(App* app)
 {
@@ -84,13 +84,19 @@ bool start_share_link(App* app)
     return net_share_link_started(&app->share.link);
 }
 
+// Its status, or nullptr when it hasn't started.
+const NetShareLinkStatus* share_link_status(const App* app)
+{
+    return net_share_link_started(&app->share.link) ? &app->share.status : nullptr;
+}
+
 // --- FILE MANAGER -----------------------------------------------------------
 
-// What the shared folders are now, as one text (a change of it is SETTINGS
-// changing them).
-static std::string folders_key(const NetShareFolderPaths* paths)
+// What the shared folders are now, as one text: FILE MANAGER's panes and the
+// network take them again when it changes (SETTINGS changed them).
+std::string share_folders_key(const NetShareFolderPaths* paths)
 {
-    std::string key = paths->saves + "\n" + paths->states + "\n" + paths->screenshots;
+    std::string key = paths->saves + "\n" + paths->states + "\n" + paths->screenshots + "\n" + paths->config;
     for (size_t i = 0; i < paths->games.size(); i++)
     {
         key += "\n" + paths->games[i];
@@ -108,7 +114,7 @@ static void set_folders(App* app, const NetShareFolderPaths* paths)
     {
         net_share_link_set_folders(&app->share.link, paths);
     }
-    app->share.folders_key = folders_key(paths);
+    app->share.folders_key = share_folders_key(paths);
     app->share.folders_revision = app->settings.revision;
 }
 
@@ -290,7 +296,10 @@ static void follow_local_ops(App* app)
         net_service_lock(&app->net_service);
         net_share_host_busy_paths(&app->net_service.share, &host_busy);
         net_service_unlock(&app->net_service);
-        app->share.busy.insert(app->share.busy.end(), host_busy.begin(), host_busy.end());
+        for (size_t i = 0; i < host_busy.size(); i++)
+        {
+            app->share.busy.push_back(host_busy[i]);
+        }
     }
     share_local_ops_set_busy(&app->share.local_ops, &app->share.busy);
 
@@ -445,9 +454,9 @@ void share_update(App* app, ShareTransferLine* line)
     }
 }
 
-// SHARE's PAIR: pairing lives in TOOLS > PAIR... only: it opens on PAIR A
+// FILE MANAGER's PAIR: pairing lives in TOOLS > PAIR... only: it opens on PAIR A
 // DEVICE with that piccolo (or ENTER A CODE) and starts at once (unless the
-// window is in the middle of something else). Once paired and closed, SHARE
+// window is in the middle of something else). Once paired and closed, FILE MANAGER
 // stays connected.
 void share_pair(App* app, bool internet)
 {

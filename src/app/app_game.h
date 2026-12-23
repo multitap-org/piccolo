@@ -74,7 +74,6 @@ void app_open_file(void* data, const char* path);
 bool soft_reset(App* app);
 bool hard_reset(App* app);
 void close_game(App* app);
-void open_game_dvr(App* app);
 
 // MEASURE AGAIN (SETTINGS > GENERAL > REWIND; Andrés, 2026-12-02): AUTO forgets
 // the game's verdict and measures it again, the game alone on the screen and

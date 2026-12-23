@@ -26,6 +26,7 @@ struct AppGuest
 
 // The link and its card
 void open_guest_window(App* app);
+void guest_window_fill(App* app, const NetAccess* access, GuestWindowState* state);
 void guest_prepare(App* app);
 void guest_apply(App* app, const GuestWindowAction* action);
 void guest_end(App* app, NetAccess* access);

@@ -780,13 +780,16 @@ static bool is_input(const SDL_Event* event)
     }
 }
 
-// The line for this frame, with a control that isn't touch. Over PORT MANAGER too (its close and REMAP held: the same
-// line on every platform), not over the DVR (its own hints) nor while a control is being read for a binding.
+// IMAGE SETTINGS or PARAMETERS is up.
 static bool adjust_panel_up(const App* app)
 {
     return ui_top(&app->ui) == UiLayer::image_settings || ui_top(&app->ui) == UiLayer::shader_params;
 }
 
+// Who drives the menus over the remapper widget (the button guide's driver,
+// the last device used): the pad being remapped, the keyboard or another pad,
+// or the mouse / a finger (pointer). `*controller`: the one driving (its
+// names), the remapped one when none does.
 RemapperDriver app_remapper_driver(const App* app, uint32_t* controller)
 {
     const ButtonGuide* guide = &app->input_state.button_guide;
@@ -810,6 +813,8 @@ RemapperDriver app_remapper_driver(const App* app, uint32_t* controller)
     return *controller == remapper->controller ? RemapperDriver::remapped : RemapperDriver::keys;
 }
 
+// `action`'s key on the keyboard, short as the button guide writes it (F7,
+// PG UP), or nothing (no keyboard, or nothing bound there).
 void app_input_keyboard_key_name(const App* app, InputAction action, char* out, size_t out_size)
 {
     out[0] = '\0';
@@ -823,6 +828,9 @@ void app_input_keyboard_key_name(const App* app, InputAction action, char* out, 
     std::snprintf(out, out_size, "%s", name);
 }
 
+// `action`'s name on the controller that drives the menus now, as the
+// button guide names it (a pad's LB, the keyboard's PG UP), or nothing (a
+// finger with no pad or keyboard to name).
 void app_input_driver_key_name(const App* app, InputAction action, char* out, size_t out_size)
 {
     out[0] = '\0';
@@ -851,6 +859,31 @@ void app_input_driver_key_name(const App* app, InputAction action, char* out, si
     std::snprintf(out, out_size, "%s", name);
 }
 
+// How far a hold is, 0.01 .. 1: its ring shows at once.
+static float hold_ring(uint64_t since_ms, uint64_t total_ms)
+{
+    float done = static_cast<float>(SDL_GetTicks() - since_ms) / static_cast<float>(total_ms);
+    return done < 0.01f ? 0.01f : (done > 1.0f ? 1.0f : done);
+}
+
+// The hold furthest on among a button's, one per controller; 0: none held.
+static float held_longest(const std::vector<InputTapHold>* buttons)
+{
+    float longest = 0.0f;
+    for (size_t c = 0; c < buttons->size(); c++)
+    {
+        const InputTapHold* button = &(*buttons)[c];
+        if (button->down && !button->hold.fired && button->hold.since_ms != 0 && SDL_GetTicks() >= button->hold.since_ms)
+        {
+            float done = hold_ring(button->hold.since_ms, INPUT_LONG_PRESS_MS);
+            longest = done > longest ? done : longest;
+        }
+    }
+    return longest;
+}
+
+// The line for this frame, with a control that isn't touch. Over PORT MANAGER too (its close and REMAP held: the same
+// line on every platform), not over the DVR (its own hints) nor while a control is being read for a binding.
 void button_guide_fill(const App* app, ButtonGuideBarState* state)
 {
     const ButtonGuide* guide = &app->input_state.button_guide;
@@ -1005,7 +1038,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     }
     else if (top == UiLayer::screen_manager)
     {
-        // PORT MANAGER's line: its arrows (UP / DOWN upright, where the cards
+        // SCREEN MANAGER's line: its arrows (UP / DOWN upright, where the cards
         // are rows), ACCEPT, QUICK SWITCH and its close; a finger or the mouse: where to tap.
         state->place = ButtonGuidePlace::screen_manager;
         float screen_width = 0.0f;
@@ -1028,7 +1061,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                                            : ButtonGuidePlace::menu_bar;
     }
     // ALTERNATE, named where it does something (Andrés, 2026-12-04): the desktop's
-    // menu bar, the phone's ☰ from HOME, SHARE's mark.
+    // menu bar, the phone's ☰ from HOME, FILE MANAGER's ACTIONS.
     bool bar = state->place == ButtonGuidePlace::menu_bar || state->place == ButtonGuidePlace::menu_bar_game;
     if (bar && top == UiLayer::main_menu)
     {
@@ -1053,19 +1086,14 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
     state->facts.tabs = ui_top_has_tabs(app) || (top == UiLayer::share && app->share.file_manager_window.one_list);
     state->facts.over = app->ui.count > 1;
-    // PORT MANAGER reads its own CANCEL hold (ports_widget_board_update).
-    uint64_t back_since_ms = top == UiLayer::ports ? app->input_state.ports_widget.back_since_ms : app->input_state.ui_back_since_ms;
-    if (top == UiLayer::ports && back_since_ms != 0)
+    // HOLD TO CLOSE WINDOW, as drive_ui_with_gamepads; PORT MANAGER reads its own CANCEL hold (ports_widget_board_update).
+    uint64_t back_since_ms = top == UiLayer::ports && app->input_state.ports_widget.back_since_ms != 0
+                                 ? app->input_state.ports_widget.back_since_ms
+                             : !app->input_state.ui_back_done ? app->input_state.ui_back_since_ms
+                                                              : 0;
+    if (back_since_ms != 0)
     {
-        uint64_t close_ms = piccolo_settings_close_ms(&app->settings);
-        state->held = static_cast<float>(SDL_GetTicks() - back_since_ms) / static_cast<float>(close_ms);
-        state->held = state->held < 0.01f ? 0.01f : state->held > 1.0f ? 1.0f : state->held;
-    }
-    else if (app->input_state.ui_back_since_ms != 0 && !app->input_state.ui_back_done)
-    {
-        uint64_t close_ms = piccolo_settings_close_ms(&app->settings);   // HOLD TO CLOSE WINDOW, as drive_ui_with_gamepads
-        state->held = static_cast<float>(SDL_GetTicks() - app->input_state.ui_back_since_ms) / static_cast<float>(close_ms);
-        state->held = state->held < 0.01f ? 0.01f : state->held > 1.0f ? 1.0f : state->held;
+        state->held = hold_ring(back_since_ms, piccolo_settings_close_ms(&app->settings));
     }
     // PORT MANAGER: REMAP's button (START) held, its own ring (not BACK's).
     state->remap_held = 0.0f;
@@ -1077,36 +1105,15 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->gui_held = 0.0f;
     if (top == UiLayer::ports)
     {
-        // UP held for GUI: its own ring.
-        const std::vector<InputTapHold>* gui_buttons = &app->input_state.ports_widget.gui_buttons;
-        for (size_t c = 0; c < gui_buttons->size(); c++)
+        const PortsWidget* ports = &app->input_state.ports_widget;
+        state->gui_held = held_longest(&ports->gui_buttons);    // UP held for GUI
+        state->link_held = held_longest(&ports->link_buttons);  // LINK's button (Y; the keyboard's SPLIT)
+        for (size_t c = 0; c < ports->remap_holds.size(); c++)
         {
-            const InputTapHold* gui = &(*gui_buttons)[c];
-            if (gui->down && !gui->hold.fired && gui->hold.since_ms != 0 && SDL_GetTicks() >= gui->hold.since_ms)
-            {
-                float done = static_cast<float>(SDL_GetTicks() - gui->hold.since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
-                done = done < 0.01f ? 0.01f : (done > 1.0f ? 1.0f : done);
-                state->gui_held = done > state->gui_held ? done : state->gui_held;
-            }
-        }
-        // LINK's button (Y; the keyboard's SPLIT) held: its own ring.
-        for (const InputTapHold& link : app->input_state.ports_widget.link_buttons)
-        {
-            if (link.down && !link.hold.fired && link.hold.since_ms != 0 && SDL_GetTicks() >= link.hold.since_ms)
-            {
-                float done = static_cast<float>(SDL_GetTicks() - link.hold.since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
-                done = done < 0.01f ? 0.01f : (done > 1.0f ? 1.0f : done);
-                state->link_held = done > state->link_held ? done : state->link_held;
-            }
-        }
-        const std::vector<InputHold>* holds = &app->input_state.ports_widget.remap_holds;
-        for (size_t c = 0; c < holds->size(); c++)
-        {
-            const InputHold* hold = &(*holds)[c];
+            const InputHold* hold = &ports->remap_holds[c];
             if (hold->since_ms != 0 && !hold->fired)
             {
-                float done = static_cast<float>(SDL_GetTicks() - hold->since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
-                done = done < 0.01f ? 0.01f : (done > 1.0f ? 1.0f : done);
+                float done = hold_ring(hold->since_ms, INPUT_LONG_PRESS_MS);
                 state->remap_held = done > state->remap_held ? done : state->remap_held;
             }
         }
@@ -1357,7 +1364,7 @@ void app_update_input(App* app)
                                                            &app->input_state.onscreen_pad.fingers, block);
         if (menu_button_update(&app->input_state.menu_button, &app->input_state.onscreen_pad))
         {
-            app_open_quick_menu(app);
+            app_open_widget(app, UiLayer::quick_menu);
         }
         statistics_fingers_update(app);
     }

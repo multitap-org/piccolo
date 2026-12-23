@@ -270,11 +270,7 @@ static void one_settings_window(App* app, MenuAction action)
         // Closed here, so saved here (as INPUT's own closing does: app_ui.cpp).
         app->input_state.input_window.open = false;
         save_settings(app);
-        if (app->input_state.input_window.dirty)
-        {
-            save_input_config(app);
-            app->input_state.input_window.dirty = false;
-        }
+        save_input_window_changes(app);
     }
     if (input)
     {
@@ -342,7 +338,7 @@ void handle_menu_action(App* app, MenuAction action)
             }
             break;
         case MenuAction::game_dvr:
-            open_game_dvr(app);
+            app_open_widget(app, UiLayer::dvr);
             break;
         case MenuAction::port_manager:
             open_controllers(app);   // as its hotkey
@@ -396,7 +392,7 @@ void handle_menu_action(App* app, MenuAction action)
             app->running = false;
             break;
         case MenuAction::recent_game:
-            break;   // handled in app_apply_ui (it needs the index)
+            break;   // apply_menu_pick's, below (it needs the index)
         case MenuAction::general:
             settings_window_open(&app->settings_state.settings_window, SettingsPage::general);
             break;

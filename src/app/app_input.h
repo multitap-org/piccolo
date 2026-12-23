@@ -55,7 +55,7 @@ struct AppInputState
     // keyboard device on a port); Scroll Lock turns it on and off.
     bool        game_focus = false;
     bool        game_focus_wanted = false;   // the core asked for a keyboard (last frame): a change turns it on / off
-    InputWindow input_window = {};   // CONFIG > INPUT
+    InputWindow input_window = {};   // SETTINGS > INPUT
     BindCapture bind_capture;        // ...its SET / BIND ALL in progress
     MapWindow   map_window = {};     // MAP CONTROLLER
     std::vector<uint32_t> map_offered;   // joysticks offered MAP CONTROLLER this session
@@ -97,17 +97,8 @@ const InputLayout* auto_layout(const App* app);
 void app_update_input(App* app);
 void app_input_release_ui_keys(App* app);   // the keys gamepads hold in the toolkit, let go
 void button_guide_fill(const App* app, ButtonGuideBarState* state);
-// Who drives the menus over the remapper widget (the button guide's driver,
-// the last device used): the pad being remapped, the keyboard or another pad,
-// or the mouse / a finger (pointer). `*controller`: the one driving (its
-// names), the remapped one when none does.
 RemapperDriver app_remapper_driver(const App* app, uint32_t* controller);
-// `action`'s key on the keyboard, short as the button guide writes it (F7,
-// PG UP), or nothing (no keyboard, or nothing bound there).
 void app_input_keyboard_key_name(const App* app, InputAction action, char* out, size_t out_size);
-// `action`'s name on the controller that drives the menus now, as the
-// button guide names it (a pad's LB, the keyboard's PG UP), or nothing (a
-// finger with no pad or keyboard to name).
 void app_input_driver_key_name(const App* app, InputAction action, char* out, size_t out_size);
 
 // Events

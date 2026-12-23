@@ -1,3 +1,5 @@
+// The link cable's UI in the app: LINK CABLE, PORT MANAGER's console cards (app_link_ui.h).
+
 #include "app_link_ui.h"
 
 #include <cstdio>
