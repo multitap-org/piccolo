@@ -84,8 +84,6 @@ void frame_delay(App* app);
 
 // Behind the windows: background, HUD, snow
 uint32_t screen_color(const App* app, const RetroUiPalette* palette);
-const AdjustPanel* adjust_panel_shown(const App* app);
-bool adjust_panel_is_image(const App* app);
 bool adjust_panel_room(const App* app, float* width, float* height);
 uint32_t menu_backdrop(const App* app);
 void hud_fill(App* app, UiView* view);

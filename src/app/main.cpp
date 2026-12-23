@@ -944,10 +944,7 @@ static void app_shutdown(App* app)
         guest_window_destroy(&app->guest.guest_window, &app->shell);
         video_output_destroy(&app->picture.video, &app->shaders.library, &app->shell);
         shader_library_unload(&app->shaders.library);
-        if (!app->files.input_config_path.empty())
-        {
-            save_input_config(app);
-        }
+        save_input_config(app);
         input_sdl_shutdown(&app->input_state.input_sdl);
         onscreen_pad_shutdown(&app->input_state.onscreen_pad);
         stop_file_manager(app);   // FILE MANAGER's changes: the one running ends first

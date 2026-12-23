@@ -91,7 +91,7 @@ void open_guest_window(App* app)
 }
 
 // CREATE LINK (or REFRESH LINK: a fresh link, the guests in stay). Under the network lock.
-void guest_make_link(App* app)
+static void guest_make_link(App* app)
 {
 #if defined(PICCOLO_GUEST_CARD)
     // HTTP for the card, started here on the main thread (curl's setup isn't

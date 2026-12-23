@@ -243,10 +243,6 @@ bool app_second_linked(const App* app);
 bool app_second_rewind_off(const App* app);
 bool app_second_refuse_rewind(App* app);
 
-// Console `console`'s last picture (2 up). False before its first one, and for
-// console 1: the game's picture is the screen's own.
-bool app_second_picture(const App* app, uint32_t console, AppConsolePicture* picture);
-
 // Console `console`'s picture and sound for remote play (a piccoletto guest
 // plays the console of its port, Andrés 2026-12-16): copied out under its
 // lock, the picture only when newer than `serial` (then `serial` is its

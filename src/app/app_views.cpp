@@ -685,7 +685,9 @@ void app_views_manager_closed(App* app)
     }
 }
 
-void app_views_set_layout(App* app, ScreenLayoutMode mode)
+// SCREEN LAYOUT written at its layer: opened from PICTURE, the row's SCOPE;
+// from its hotkey, the game's or folder's when it comes from there, else the core's.
+static void app_views_set_layout(App* app, ScreenLayoutMode mode)
 {
     if (piccolo_settings_screen_layout(&app->settings) == mode)
     {

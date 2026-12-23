@@ -270,7 +270,7 @@ static void one_settings_window(App* app, MenuAction action)
         // Closed here, so saved here (as INPUT's own closing does: app_ui.cpp).
         app->input_state.input_window.open = false;
         save_settings(app);
-        if (app->input_state.input_window.dirty && !app->files.input_config_path.empty())
+        if (app->input_state.input_window.dirty)
         {
             save_input_config(app);
             app->input_state.input_window.dirty = false;

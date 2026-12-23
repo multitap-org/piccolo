@@ -1323,7 +1323,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (frame->input_was_open && !app->input_state.input_window.open)
     {
         save_settings(app);   // SETTINGS tab
-        if (app->input_state.input_window.dirty && !app->files.input_config_path.empty())
+        if (app->input_state.input_window.dirty)
         {
             save_input_config(app);   // closed: keep what changed
             app->input_state.input_window.dirty = false;

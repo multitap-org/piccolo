@@ -125,10 +125,26 @@ static void step_zoom(App* app, int32_t direction)
     level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());
 }
 
-// The hotkeys of this frame (input_bindings: the keyboard's F1 / F2 / F3 /
-// F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
-// without Shift in MAIN MENU).
-static void guide_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out);
+// A controller's name for an action, short for the button guide.
+static void guide_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out)
+{
+    input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, controller, action, out,
+                              BUTTON_GUIDE_NAME_MAX);
+    if (keyboard)
+    {
+        button_guide_short_key(out, BUTTON_GUIDE_NAME_MAX);
+    }
+}
+
+// A gamepad that can drive the menus: connected and in GUI (whatever port it plays).
+static bool drives_ui(const App* app, int32_t controller)
+{
+    if (controller < 0 || static_cast<size_t>(controller) >= app->input.controllers.size())
+    {
+        return false;
+    }
+    return input_controller_in_gui(&app->input, static_cast<uint32_t>(controller));
+}
 
 // To the game and back (Andrés, 2026-12-17): REMAP held (a pad's START, the
 // keyboard's F9) by who drives the UI, on the remapper's pages that don't read
@@ -184,6 +200,9 @@ static void remap_trip(App* app, bool remapper_top)
     hold->fired = held;
 }
 
+// The hotkeys of this frame (input_bindings: the keyboard's F1 / F2 / F3 /
+// F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
+// without Shift in MAIN MENU).
 static void app_handle_hotkeys(App* app, const InputFrame* frame)
 {
     handle_rewind(app, frame);
@@ -274,8 +293,6 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
 }
 
 // --- Gamepads in the UI -----------------------------------------------------
-
-static bool drives_ui(const App* app, int32_t controller);
 
 // A file picker is on top with its FILTER on screen: ALTERNATE focuses it.
 static bool alternate_filters(const App* app)
@@ -382,10 +399,6 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     bool reset_held = reset_event == InputTapHoldEvent::hold;
     bool alternate_pressed = ui_up && frame->pressed[alternate_index] && (!typing || !frame->keyboard_pressed[alternate_index]);
     bool alternate_held = ui_up && (frame->gamepad_held[alternate_index] || (!typing && frame->held[alternate_index]));
-    app->input_state.ui_reset_tap = reset_tap;
-    app->input_state.ui_reset_held = reset_held;
-    app->input_state.ui_alternate_pressed = alternate_pressed;
-    app->input_state.ui_alternate_held = alternate_held;
 
     // FILE MANAGER on top (Andrés, 2026-12-04): ALTERNATE opens ACTIONS; RESET
     // unmarks the side shown, held both sides.
@@ -570,7 +583,7 @@ static void offer_mapping(App* app, const InputFrame* frame)
         SDL_Log("Map: %s", map->result.c_str());   // (the MAP window showed it: no message)
         map->result.clear();
     }
-    if (map->profiles_dirty && !app->files.input_config_path.empty())
+    if (map->profiles_dirty)
     {
         save_input_config(app);
         map->profiles_dirty = false;
@@ -642,16 +655,6 @@ constexpr uint64_t GUIDE_KEYBOARD_MS = 2000;    // a phone's keyboard is looked 
 
 // --- The button guide ---------------------------------------------------------
 
-// A gamepad that can drive the menus: connected and in GUI (whatever port it plays).
-static bool drives_ui(const App* app, int32_t controller)
-{
-    if (controller < 0 || static_cast<size_t>(controller) >= app->input.controllers.size())
-    {
-        return false;
-    }
-    return input_controller_in_gui(&app->input, static_cast<uint32_t>(controller));
-}
-
 // Who drives the menus now (the line at the bottom, and the help bars).
 static void follow_ui_driver(App* app, const InputFrame* frame)
 {
@@ -694,16 +697,6 @@ static int32_t keyboard_controller(const App* app)
     return -1;
 }
 
-static void guide_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out)
-{
-    input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, controller, action, out,
-                              BUTTON_GUIDE_NAME_MAX);
-    if (keyboard)
-    {
-        button_guide_short_key(out, BUTTON_GUIDE_NAME_MAX);
-    }
-}
-
 // A gamepad connected here, whether it joined or not (not the on-screen pad,
 // nor the network's, nor what only looks like one): its controller, or -1.
 static int32_t physical_gamepad(const App* app)
@@ -737,53 +730,28 @@ static int32_t waiting_gamepad(const App* app)
     return -1;
 }
 
-// PRESS ENTER OR START TO PLAY's names. (His words where a control has none.)
-static void guide_play_names(const App* app, bool keyboard, int32_t gamepad, ButtonGuideBarState* state)
+// The line's names for a keyboard's action and a gamepad's; the defaults where a control has none.
+static void guide_hint_names(const App* app, bool keyboard, int32_t gamepad, InputAction key_action, const char* key_default,
+                             InputAction pad_action, const char* pad_default, ButtonGuideBarState* state)
 {
     int32_t keys = keyboard ? keyboard_controller(app) : -1;
     if (keyboard)
     {
         if (keys >= 0)
         {
-            guide_name(app, static_cast<uint32_t>(keys), InputAction::pad_start, true, state->play_keyboard);
+            guide_name(app, static_cast<uint32_t>(keys), key_action, true, state->play_keyboard);
         }
         if (state->play_keyboard[0] == '\0')
         {
-            std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "ENTER");
+            std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "%s", key_default);
         }
     }
     if (gamepad >= 0)
     {
-        guide_name(app, static_cast<uint32_t>(gamepad), InputAction::pad_start, false, state->play_gamepad);
+        guide_name(app, static_cast<uint32_t>(gamepad), pad_action, false, state->play_gamepad);
         if (state->play_gamepad[0] == '\0')
         {
-            std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "START");
-        }
-    }
-}
-
-// PRESS ESC OR HOLD B TO RESUME's names: the keyboard's menu key (no
-// modifier on the menu bar), the gamepad's back (held there, it goes to the game).
-static void guide_resume_names(const App* app, bool keyboard, int32_t gamepad, ButtonGuideBarState* state)
-{
-    int32_t keys = keyboard ? keyboard_controller(app) : -1;
-    if (keyboard)
-    {
-        if (keys >= 0)
-        {
-            guide_name(app, static_cast<uint32_t>(keys), InputAction::hotkey_menu, true, state->play_keyboard);
-        }
-        if (state->play_keyboard[0] == '\0')
-        {
-            std::snprintf(state->play_keyboard, sizeof(state->play_keyboard), "ESC");
-        }
-    }
-    if (gamepad >= 0)
-    {
-        guide_name(app, static_cast<uint32_t>(gamepad), InputAction::ui_back, false, state->play_gamepad);
-        if (state->play_gamepad[0] == '\0')
-        {
-            std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "B");
+            std::snprintf(state->play_gamepad, sizeof(state->play_gamepad), "%s", pad_default);
         }
     }
 }
@@ -932,11 +900,14 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->play_gamepad[0] = '\0';
     if (hint == ButtonGuideHint::play)
     {
-        guide_play_names(app, false, waiting, state);   // the pad's START only: the keyboard needs no hint
+        // PRESS START TO PLAY: the pad's only, the keyboard needs no hint.
+        guide_hint_names(app, false, waiting, InputAction::pad_start, "ENTER", InputAction::pad_start, "START", state);
     }
     else if (hint == ButtonGuideHint::resume)
     {
-        guide_resume_names(app, keyboard_there, pad, state);
+        // PRESS ESC OR HOLD B TO RESUME: the keyboard's menu key (no modifier on
+        // the menu bar), the gamepad's back (held there, it goes to the game).
+        guide_hint_names(app, keyboard_there, pad, InputAction::hotkey_menu, "ESC", InputAction::ui_back, "B", state);
     }
     if (!state->shown)
     {
@@ -1407,7 +1378,7 @@ void app_update_input(App* app)
     app->input_state.someone_joined = app->input_state.someone_joined || frame.joined_port != INPUT_NO_PORT;
     offer_mapping(app, &frame);
     update_cursors(app, &frame, ui_up);
-    if (frame.profiles_changed && !app->files.input_config_path.empty())
+    if (frame.profiles_changed)
     {
         save_input_config(app);   // a turbo's speed, by taps (in the game)
     }
@@ -1481,7 +1452,7 @@ void app_update_input(App* app)
     // opens the remapper widget for that controller (Andrés, 2026-12-02).
     RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),
                                                   ui_top(&app->ui) == UiLayer::none, app->remote.headless.on, SDL_GetTicks());
-    if (remap.save && !app->files.input_config_path.empty())
+    if (remap.save)
     {
         save_input_config(app);   // a RetroPad remembered as decided
     }
@@ -1513,10 +1484,7 @@ void app_update_input(App* app)
         if (controller != UINT32_MAX)
         {
             ports_widget_place_split(&app->input_state.ports_widget, &app->input, controller);
-            if (!app->files.input_config_path.empty())
-            {
-                save_input_config(app);
-            }
+            save_input_config(app);
         }
     }
     // The remapper widget: REMAP ALL reads its controllers itself (the
@@ -1534,10 +1502,7 @@ void app_update_input(App* app)
     {
         remapper->dirty = false;
         app->input_state.remapper_config.input_dirty = false;
-        if (!app->files.input_config_path.empty())
-        {
-            save_input_config(app);
-        }
+        save_input_config(app);
     }
     // A pairing request's card (in GAME): START held opens its window (the
     // game pauses then, as for a request that opens it by itself).

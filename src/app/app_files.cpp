@@ -258,7 +258,7 @@ void save_after_options_windows(App* app)
     {
         save_core_options(app);
         save_settings(app);   // a port's DEVICE (CONTROLS)
-        if (app->modes.core_config.input_dirty && !app->files.input_config_path.empty())
+        if (app->modes.core_config.input_dirty)
         {
             save_input_config(app);   // a remap (CONTROLS)
             app->modes.core_config.input_dirty = false;

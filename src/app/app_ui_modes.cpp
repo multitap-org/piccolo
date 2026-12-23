@@ -53,7 +53,15 @@ static bool game_may_ask(const App* app, UiLayer layer)
     return ui_is_open(&app->ui, layer) || ui_top(&app->ui) == UiLayer::none || ui_top(&app->ui) == UiLayer::quick_menu;
 }
 
-static void close_remapper(App* app);
+// The remapper closes (any way): its SET and recording stop.
+static void close_remapper(App* app)
+{
+    remapper_close(&app->input_state.remapper, &app->input);
+    bind_capture_end(&app->input_state.remapper_capture, &app->input);
+    macro_recorder_cancel(&app->input_state.remapper_recorder, &app->input);
+    app->input_state.remapper_config.combo_editing = false;
+    app->input_state.remapper_config.macro_editing = false;
+}
 
 // Its own open flag, in its module.
 static bool layer_flag(const App* app, UiLayer layer)
@@ -643,42 +651,6 @@ void app_close(App* app, UiLayer layer)
     ui_follow_changes(app);
 }
 
-static bool panel_list_open(const App* app);
-static bool do_back(App* app, UiBack back, bool close_only);
-
-// The hotkeys (and the page's burger menu): what is on top closes, anything
-// else comes to the top.
-void app_toggle_main_menu(App* app)
-{
-    if (ui_menu_shown(&app->ui))
-    {
-        do_back(app, ui_back(&app->ui, panel_list_open(app), false), true);   // its top window, then the menu
-        return;
-    }
-    app_enter_main_menu(app);
-}
-
-// The menu key: in a game, the QUICK MENU, or back to the game from whatever
-// is up (RESUME); without one, MAIN MENU opens and closes.
-void app_menu_key(App* app)
-{
-    if (!game_running(app))
-    {
-        app_toggle_main_menu(app);
-        return;
-    }
-    if (ui_top(&app->ui) != UiLayer::none)
-    {
-        if (app->ui.grab != UiGrab::none)
-        {
-            cancel_grabs(app);
-        }
-        app_panel_close_all(app);
-        return;
-    }
-    app_open_quick_menu(app);
-}
-
 void app_toggle_widget(App* app, UiLayer layer)
 {
     if (ui_top(&app->ui) == layer)
@@ -805,16 +777,6 @@ void app_open_remapper(App* app, uint32_t port, uint32_t controller, bool remap_
     SDL_Log("Remapper: %s on port %u", input_controller_label(&app->input, controller).c_str(), port + 1);
     ui_open(&app->ui, UiLayer::remapper);
     ui_follow_changes(app);
-}
-
-// The remapper closes (any way): its SET and recording stop.
-static void close_remapper(App* app)
-{
-    remapper_close(&app->input_state.remapper, &app->input);
-    bind_capture_end(&app->input_state.remapper_capture, &app->input);
-    macro_recorder_cancel(&app->input_state.remapper_recorder, &app->input);
-    app->input_state.remapper_config.combo_editing = false;
-    app->input_state.remapper_config.macro_editing = false;
 }
 
 // --- Once per loop: following what opened and closed ------------------------
@@ -1032,6 +994,39 @@ static bool do_back(App* app, UiBack back, bool close_only)
             return true;
     }
     return false;
+}
+
+// The hotkeys (and the page's burger menu): what is on top closes, anything
+// else comes to the top.
+void app_toggle_main_menu(App* app)
+{
+    if (ui_menu_shown(&app->ui))
+    {
+        do_back(app, ui_back(&app->ui, panel_list_open(app), false), true);   // its top window, then the menu
+        return;
+    }
+    app_enter_main_menu(app);
+}
+
+// The menu key: in a game, the QUICK MENU, or back to the game from whatever
+// is up (RESUME); without one, MAIN MENU opens and closes.
+void app_menu_key(App* app)
+{
+    if (!game_running(app))
+    {
+        app_toggle_main_menu(app);
+        return;
+    }
+    if (ui_top(&app->ui) != UiLayer::none)
+    {
+        if (app->ui.grab != UiGrab::none)
+        {
+            cancel_grabs(app);
+        }
+        app_panel_close_all(app);
+        return;
+    }
+    app_open_quick_menu(app);
 }
 
 // Escape: as a tap of the pad's CANCEL, a page up, else the top closes

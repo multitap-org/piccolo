@@ -317,7 +317,46 @@ static Str error_text(AppConsoleError error)
     return Str::link_failed_game_load;
 }
 
-static void open_load_game(App* app, uint32_t console);
+// Console 1's game folder (an archive's: the folder it's in).
+static std::string game_folder(const App* app)
+{
+    std::string path = app->session.host->content_path;
+    size_t hash = path.find('#');
+    if (hash != std::string::npos)
+    {
+        path.resize(hash);
+    }
+    size_t slash = path.find_last_of("/\\");
+    return slash == std::string::npos ? std::string() : path.substr(0, slash);
+}
+
+// LOAD A DIFFERENT GAME: LOAD GAME for the console, its CORE the game's.
+static void open_load_game(App* app, uint32_t console)
+{
+    FilePicker* picker = &app->settings_state.picker;
+    core_catalog_scan(&app->game.catalog, app->session.host);
+    std::vector<std::string> game_folders;
+    piccolo_settings_game_folders(&app->settings, &game_folders);
+    std::string folder = game_folder(app);
+    file_picker_open(picker, &app->game.catalog, folder.c_str(), app->session.host->core_path, &game_folders);
+    if (app->phone_ui)
+    {
+        file_picker_on_page(picker);
+    }
+    char name[64] = {};
+    app_link_ui_console_name(app, console, true, name, sizeof(name));
+    char title[128] = {};
+    std::snprintf(title, sizeof(title), "%s · %s", piccolo_text(&app->strings, Str::picker_title), name);
+    if (!file_picker_lock_core(picker, &app->game.catalog, app->session.host->core_path, title))
+    {
+        picker->open = false;
+        say(app, console, Str::link_failed_core_load);
+        app->link_ui.picking_console = 0;
+        app->link_ui.picking_last = 0;
+        return;
+    }
+    app->link_ui.picking_console = console;
+}
 
 void app_link_ui_follow(App* app)
 {
@@ -444,47 +483,6 @@ void app_link_ui_cancel(App* app)
         link_request_silence(&ui->request);   // not again this game
     }
     ui->open = false;
-}
-
-// Console 1's game folder (an archive's: the folder it's in).
-static std::string game_folder(const App* app)
-{
-    std::string path = app->session.host->content_path;
-    size_t hash = path.find('#');
-    if (hash != std::string::npos)
-    {
-        path.resize(hash);
-    }
-    size_t slash = path.find_last_of("/\\");
-    return slash == std::string::npos ? std::string() : path.substr(0, slash);
-}
-
-// LOAD A DIFFERENT GAME: LOAD GAME for the console, its CORE the game's.
-static void open_load_game(App* app, uint32_t console)
-{
-    FilePicker* picker = &app->settings_state.picker;
-    core_catalog_scan(&app->game.catalog, app->session.host);
-    std::vector<std::string> game_folders;
-    piccolo_settings_game_folders(&app->settings, &game_folders);
-    std::string folder = game_folder(app);
-    file_picker_open(picker, &app->game.catalog, folder.c_str(), app->session.host->core_path, &game_folders);
-    if (app->phone_ui)
-    {
-        file_picker_on_page(picker);
-    }
-    char name[64] = {};
-    app_link_ui_console_name(app, console, true, name, sizeof(name));
-    char title[128] = {};
-    std::snprintf(title, sizeof(title), "%s · %s", piccolo_text(&app->strings, Str::picker_title), name);
-    if (!file_picker_lock_core(picker, &app->game.catalog, app->session.host->core_path, title))
-    {
-        picker->open = false;
-        say(app, console, Str::link_failed_core_load);
-        app->link_ui.picking_console = 0;
-        app->link_ui.picking_last = 0;
-        return;
-    }
-    app->link_ui.picking_console = console;
 }
 
 void app_link_ui_apply(App* app, const UiActions* actions)

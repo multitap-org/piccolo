@@ -332,7 +332,7 @@ bool app_web_input_up(const App* app)
 static void save_input_changes(App* app)
 {
     InputWindow* window = &app->input_state.input_window;
-    if (window->dirty && !window->open && !app->input_state.bind_capture.active && !app->files.input_config_path.empty())
+    if (window->dirty && !window->open && !app->input_state.bind_capture.active)
     {
         save_input_config(app);
         window->dirty = false;

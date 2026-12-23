@@ -135,9 +135,6 @@ void app_views_open_manager_at(App* app);
 bool app_views_manager_open(App* app);
 // It closed (app_close): what was chosen in it is saved.
 void app_views_manager_closed(App* app);
-// SCREEN LAYOUT written at its layer: opened from PICTURE, the row's SCOPE;
-// from its hotkey, the game's or folder's when it comes from there, else the core's.
-void app_views_set_layout(App* app, ScreenLayoutMode mode);
 // The frame's SCREEN MANAGER, and what was done in it.
 void app_views_view(App* app, UiView* view);
 void app_views_apply(App* app, const UiActions* actions);

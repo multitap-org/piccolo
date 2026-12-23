@@ -614,7 +614,9 @@ void app_second_set_stream_sound(App* app, uint32_t console, bool keep)
     }
 }
 
-bool app_second_picture(const App* app, uint32_t console, AppConsolePicture* picture)
+// Console `console`'s last picture (2 up). False before its first one, and for
+// console 1: the game's picture is the screen's own.
+static bool app_second_picture(const App* app, uint32_t console, AppConsolePicture* picture)
 {
     *picture = AppConsolePicture{};
     const AppConsole* one = follower_const(app, console);

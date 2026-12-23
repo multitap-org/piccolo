@@ -93,13 +93,13 @@ void update_window(App* app)
 }
 
 // IMAGE SETTINGS or PARAMETERS (adjust_panel.h): the one drawn (nullptr: none).
-const AdjustPanel* adjust_panel_shown(const App* app)
+static const AdjustPanel* adjust_panel_shown(const App* app)
 {
     const SettingsWindow* settings = &app->settings_state.settings_window;
     return settings->image_open ? &settings->image : app->modes.params.open ? &app->modes.params.panel : nullptr;
 }
 
-bool adjust_panel_is_image(const App* app)
+static bool adjust_panel_is_image(const App* app)
 {
     return adjust_panel_shown(app) == &app->settings_state.settings_window.image;
 }
