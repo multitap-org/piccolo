@@ -19,6 +19,7 @@
 #include "app_settings.h"
 #include "app_share.h"
 #include "app_shaders.h"
+#include "app_statistics.h"
 #include "app_ui.h"
 #include "app_ui_modes.h"
 #include "game_mode.h"

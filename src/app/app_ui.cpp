@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 #include <SDL3/SDL.h>
@@ -85,6 +86,7 @@
 #include "app_shaders.h"
 #include "app_share.h"
 #include "app_states.h"
+#include "app_statistics.h"
 #include "app_ui_modes.h"
 
 // ---------------------------------------------------------------------------
@@ -126,10 +128,15 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     {
         const char* style = settings_get_text(&app->settings, PICCOLO_TOUCH_PAD_STYLE);
         const InputLayout* layout = style[0] == '\0' ? auto_layout(app) : find_layout_by_name(&app->files.layouts, style);
-        std::string made_from = style[0] == '\0' ? "AUTO:" + (layout != nullptr ? layout->id : std::string()) : style;
-        if (app->input_state.onscreen_pad.style_name != made_from)
+        const char* picked = style[0] == '\0' ? "AUTO:" : style;
+        const char* picked_id = style[0] == '\0' && layout != nullptr ? layout->id.c_str() : "";
+        const std::string& made_from = app->input_state.onscreen_pad.style_name;
+        size_t length = std::strlen(picked);
+        // Compared in its two parts: a string is made only when it changed.
+        if (made_from.compare(0, length, picked) != 0 || made_from.compare(length, std::string::npos, picked_id) != 0)
         {
-            onscreen_pad_set_style(&app->input_state.onscreen_pad, layout, made_from.c_str());
+            std::string name = std::string(picked) + picked_id;
+            onscreen_pad_set_style(&app->input_state.onscreen_pad, layout, name.c_str());
         }
     }
     // The page pad's burger menu (the browser, no keyboard needed): MAIN MENU
@@ -267,14 +274,29 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
 // REMAP ALL's answers, and CONTROLS' state for EDIT MAPPING and the creators.
 // The remapper's CONTROLLER choices: the controllers connected that have
 // buttons (no mouse, none ignored) (Andrés, 2026-12-17).
+static bool remappable_controller(const InputSystem* input, uint32_t controller)
+{
+    const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
+    return device != nullptr && device->connected && device->kind != InputDeviceKind::mouse && !input_devices_ignored(device) &&
+           !touch_device_screen_pad(device);   // (an on-screen pad has no remap)
+}
+
+static uint32_t remappable_count(const InputSystem* input)
+{
+    uint32_t count = 0;
+    for (uint32_t c = 0; c < input->controllers.size(); c++)
+    {
+        count += remappable_controller(input, c) ? 1u : 0u;
+    }
+    return count;
+}
+
 static std::vector<uint32_t> remappable_controllers(const InputSystem* input)
 {
     std::vector<uint32_t> list;
     for (uint32_t c = 0; c < input->controllers.size(); c++)
     {
-        const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[c].device_id);
-        if (device != nullptr && device->connected && device->kind != InputDeviceKind::mouse && !input_devices_ignored(device) &&
-            !touch_device_screen_pad(device))   // (an on-screen pad has no remap)
+        if (remappable_controller(input, c))
         {
             list.push_back(c);
         }
@@ -300,7 +322,7 @@ static void remapper_view(App* app, UiView* view)
     uint32_t port = remapper->port;
     std::string id = input_controller_profile_id(input, controller);
     std::snprintf(state->controller, sizeof(state->controller), "%s", input_controller_label(input, controller).c_str());
-    state->other_controllers = remappable_controllers(input).size() >= 2;
+    state->other_controllers = remappable_count(input) >= 2;
     const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
     state->physical = input_window_layout(input, &app->files.layouts, device);
     state->physical_pad = device != nullptr && device->kind == InputDeviceKind::gamepad;
@@ -332,9 +354,8 @@ static void remapper_view(App* app, UiView* view)
     // something, and this game's own.
     if (remapper->controller < input->controllers.size() && remapper->port < INPUT_PORT_COUNT)
     {
-        std::string profile_id = input_controller_profile_id(input, remapper->controller);
         const InputCoreProfile* core =
-            input_core_profile(input, input->core_name.c_str(), "", input->port_devices[remapper->port], profile_id);
+            input_core_profile(input, input->core_name.c_str(), "", input->port_devices[remapper->port], id);
         state->core_remap = core != nullptr && (core->custom || !core->overrides.empty() || !core->combos.empty());
     }
     state->game_remap = state->game_scope;
@@ -651,59 +672,6 @@ static void quick_pairing_follow(App* app)
         pair_window_back_action(window, &app->pair.pairing, &action);
         pair_apply(app, &action);
     }
-}
-
-// STATISTICS' level; OFF is DETAILED, what PICCOLO_SHOW_FPS=1 shows then.
-FpsMeterLevel app_statistics_level(uint32_t statistics)
-{
-    switch (statistics)
-    {
-    case PICCOLO_STATISTICS_FPS:
-        return FpsMeterLevel::fps;
-    case PICCOLO_STATISTICS_TIMING:
-        return FpsMeterLevel::timing;
-    default:
-        return FpsMeterLevel::detailed;
-    }
-}
-
-// STATISTICS' card (fps_meter.h): the meter's numbers, the timing's and the sound's.
-void app_statistics_card(const App* app, uint32_t statistics, FpsMeterCard* card)
-{
-    FpsMeterWords words = {};
-    words.core = piccolo_text(&app->strings, Str::hud_core);
-    words.screen = piccolo_text(&app->strings, Str::hud_screen);
-    words.work = piccolo_text(&app->strings, Str::hud_work);
-    words.renderer = piccolo_text(&app->strings, Str::hud_renderer);
-    words.last_second = piccolo_text(&app->strings, Str::hud_last_second);
-    words.audio = piccolo_text(&app->strings, Str::hud_audio);
-    words.frame_delay = piccolo_text(&app->strings, Str::hud_frame_delay);
-    words.searching = piccolo_text(&app->strings, Str::hud_searching);
-    words.latency = piccolo_text(&app->strings, Str::hud_latency);
-    words.optimize = piccolo_text(&app->strings, Str::frame_delay_optimize);
-    words.caught_up = piccolo_text(&app->strings, Str::hud_caught_up);
-    words.missed = piccolo_text(&app->strings, Str::hud_missed);
-    words.underruns = piccolo_text(&app->strings, Str::hud_underruns);
-    words.automatic = piccolo_text(&app->strings, Str::value_latency_auto);
-    FpsMeterFacts facts = {};
-    facts.renderer = app->shell.api == GpuApi::vulkan ? "VULKAN" : (PICCOLO_BROWSER ? "WEBGL" : "OPENGL ES");   // (names: not translated)
-    if (!PICCOLO_BROWSER)   // (the browser waits for the screen its own way: no LATENCY settings there)
-    {
-        uint32_t preset = piccolo_settings_latency_preset(&app->settings, SettingLayer::game);
-        facts.latency_preset = piccolo_text(&app->strings, piccolo_settings_latency_preset_name(preset));
-    }
-    const CoreSession* session = &app->session;
-    facts.target_fps = session->host->av_info.timing.fps;
-    facts.period_ms = fps_meter_period_ms(session->timing.effective == TimingMode::vsync, facts.target_fps, session->timing.display_hz);
-    facts.audio_queued_ms = audio_output_level_ms(&session->audio);
-    facts.audio_target_ms = static_cast<uint32_t>(session->audio.rate.target_ms);
-    facts.audio_automatic = session->audio.rate.automatic;
-    facts.frame_delay_ms = app->picture.frame_delay_ms;
-    facts.frame_delay_automatic = settings_get_bool(&app->settings, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
-    const AutoFrameDelay* auto_delay = &app->picture.auto_delay;
-    facts.frame_delay_can_search = frame_delay_can_search(app);
-    facts.frame_delay_searching = facts.frame_delay_can_search && auto_delay->started && !auto_delay->locked;
-    fps_meter_card(&app->picture.fps_meter, app_statistics_level(statistics), &facts, &words, card);
 }
 
 // Everything the frame shows, as plain data (ui.h), after the updates: no

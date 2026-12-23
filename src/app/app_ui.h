@@ -26,10 +26,5 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view);
 void app_ui_windows(App* app, UiWindows* windows);
 void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActions* actions);
 
-// STATISTICS' card, at a level that isn't OFF (the web page and MENU > DEBUG
-// show it too). A game runs.
-void app_statistics_card(const App* app, uint32_t statistics, FpsMeterCard* card);
-FpsMeterLevel app_statistics_level(uint32_t statistics);   // PICCOLO_STATISTICS_*
-
 // The UI's language
 void update_language(App* app);

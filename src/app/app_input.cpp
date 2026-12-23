@@ -9,6 +9,7 @@
 
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 #include <SDL3/SDL.h>
@@ -47,6 +48,7 @@
 #include "app_settings.h"
 #include "app_share.h"
 #include "app_states.h"
+#include "app_statistics.h"
 #include "app_ui_modes.h"
 
 // --- Hotkeys ----------------------------------------------------------------
@@ -1229,20 +1231,30 @@ const InputLayout* auto_layout(const App* app)
     {
         return nullptr;
     }
-    std::string path = !app->files.marker_content_path.empty() ? app->files.marker_content_path : app->session.host->content_path;
-    size_t cut = path.find_last_of("/\\#");
-    std::string file = cut == std::string::npos ? path : path.substr(cut + 1);
-    size_t dot = file.find_last_of('.');
-    if (dot == std::string::npos)
+    // (Every frame: no strings made.)
+    const char* path = !app->files.marker_content_path.empty() ? app->files.marker_content_path.c_str() : app->session.host->content_path;
+    const char* dot = nullptr;   // the file name's last
+    for (const char* at = path; *at != '\0'; at++)
     {
-        return nullptr;
+        if (*at == '/' || *at == '\\' || *at == '#')
+        {
+            dot = nullptr;
+        }
+        else if (*at == '.')
+        {
+            dot = at;
+        }
     }
-    std::string extension = file.substr(dot + 1);
-    for (size_t i = 0; i < extension.size(); i++)
+    char extension[32] = {};
+    if (dot == nullptr || std::strlen(dot + 1) >= sizeof(extension))
     {
-        extension[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(extension[i])));
+        return nullptr;   // (no layout lists one that long)
     }
-    return input_layouts_for_extension(&app->files.layouts, extension.c_str());
+    for (size_t i = 0; dot[1 + i] != '\0'; i++)
+    {
+        extension[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(dot[1 + i])));
+    }
+    return input_layouts_for_extension(&app->files.layouts, extension);
 }
 
 // --- GAME FOCUS (the keyboard's) ---------------------------------------------

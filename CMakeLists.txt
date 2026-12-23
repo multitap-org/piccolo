@@ -200,6 +200,7 @@ set(PICCOLO_SOURCES
     src/app/app_shaders.cpp
     src/app/app_share.cpp
     src/app/app_states.cpp
+    src/app/app_statistics.cpp
     src/app/app_ui.cpp
     src/app/app_ui_modes.cpp
     src/app/app_vhs.cpp

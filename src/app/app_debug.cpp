@@ -11,7 +11,7 @@
 #include "app_game.h"
 #include "app_second.h"
 #include "app_settings.h"
-#include "app_ui.h"
+#include "app_statistics.h"
 
 // What the debug window shows (debug_window.h), from the App.
 void debug_window_state(const App* app, DebugWindowState* state)

@@ -78,8 +78,6 @@ void prepare_game_picture(App* app, UiView* view);
 void search_frame_delay_again(App* app);
 bool stream_delay_overrides(const App* app);
 bool frame_delay_can_search(const App* app);
-void statistics_fingers_update(App* app);
-void statistics_hotkey(App* app);
 void frame_delay(App* app);
 
 // Behind the windows: background, HUD, snow
