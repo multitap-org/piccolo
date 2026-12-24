@@ -13,6 +13,7 @@
 #include "piccolo_text.h"
 #include "web_shell.h"
 #include "test_check.h"
+#include "ui_themes.h"
 
 constexpr int32_t SCHEMA = static_cast<int32_t>(WebShellDocument::schema);
 constexpr int32_t VALUES = static_cast<int32_t>(WebShellDocument::values);
@@ -28,7 +29,7 @@ struct Page
     WebShell      shell;
     WebShellView  view;
     UiThemePick   theme;
-    std::vector<PiccoloThemeFile> themes;
+    std::vector<UiThemeFile> themes;
     std::vector<std::string>      devices;
     UiSizeLabels  sizes;
     QuickMenu      menu;
@@ -254,7 +255,7 @@ static void test_interface()
 {
     Page page;
     page_open(&page, "core", "game");
-    PiccoloThemeFile mine;
+    UiThemeFile mine;
     mine.name = "MINE";
     mine.file = "mine-custom.cfg";
     mine.custom = true;
@@ -275,15 +276,15 @@ static void test_interface()
           "THEME: the shipped ones, then CUSTOM");
     check(has(row_of(&page, "interface:custom_theme"), "\"label\":\"MINE\""), "CUSTOM THEME: the user's own");
 
-    std::string purple = piccolo_ui_theme_id(RetroUiTheme::purple);
+    std::string purple = ui_themes_id(RetroUiTheme::purple);
     send(&page, WebShellCommand::set, CORE, "interface:theme", purple.c_str());
-    check(frame(&page).changed && piccolo_settings_ui_theme(&page.settings) == RetroUiTheme::purple &&
+    check(frame(&page).changed && ui_themes_current(&page.settings) == RetroUiTheme::purple &&
               purple == settings_get_text(&page.settings, PICCOLO_UI_THEME),
           "THEME sets its colors, and piccolo.cfg's theme");
     check(has(value_of(&page, "interface:theme"), ("\"value\":\"" + purple + "\"").c_str()), "... and shows it");
     check(has(value_of(&page, "interface:custom_theme"), "\"enabled\":false"), "CUSTOM THEME is grey while THEME isn't CUSTOM");
 
-    std::string own = piccolo_ui_theme_file_id(&page.themes[0]);
+    std::string own = ui_themes_file_id(&page.themes[0]);
     send(&page, WebShellCommand::set, GLOBAL, "interface:custom_theme", own.c_str());
     check(!frame(&page).changed, "CUSTOM THEME refuses while THEME isn't CUSTOM");
     send(&page, WebShellCommand::set, GLOBAL, "interface:theme", "custom");

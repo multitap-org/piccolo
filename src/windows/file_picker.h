@@ -62,6 +62,7 @@
 
 #include "archive.h"
 #include "core_catalog.h"
+#include "game_choice.h"
 #include "localization.h"
 
 #include "retro_ui_font.h"
@@ -150,14 +151,6 @@ struct FilePicker
     // (LOAD GAME · GAME BOY ADVANCE 2); empty: LOAD GAME's own.
     bool                 core_locked = false;
     std::string          title;
-};
-
-// What the user chose. CHOOSE FOLDER: the folder in content_path, no core.
-// Shader preset: the preset in content_path, or empty for NONE; no core.
-struct FilePickerChoice
-{
-    char core_path[LIBRETRO_PATH_MAX]    = {};
-    char content_path[LIBRETRO_PATH_MAX] = {};   // empty = start without content
 };
 
 // Opens the window in `directory` with `core_path` preselected (either may be

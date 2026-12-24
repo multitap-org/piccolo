@@ -35,6 +35,7 @@
 #include <cstdint>
 
 #include "app_second.h"
+#include "game_choice.h"
 #include "link_cable_window.h"
 #include "link_request.h"
 #include "link_start.h"
@@ -42,7 +43,6 @@
 struct App;
 struct UiView;
 struct UiActions;
-struct FilePickerChoice;
 struct InputFrame;
 struct HudStack;
 

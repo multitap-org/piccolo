@@ -30,7 +30,10 @@ struct WebPad
     bool         told_playing = false;
     double       told_aspect  = 0.0;
     int32_t      told_vibrate = -1;   // -1: not told yet
-    std::string  told_theme;          // the JSON the page has (empty: none yet)
+    // The theme the page has, to build its JSON again only when it changes.
+    bool           theme_told = false;
+    RetroUiPalette told_palette = {};
+    float          told_look[4] = {};
 };
 
 static WebPad g_pad = {};
@@ -225,6 +228,11 @@ static std::string theme_json(const RetroUiPalette* palette, const float look[4]
 
 void web_page_set_theme(const RetroUiPalette* palette, const float look[4])
 {
+    if (g_pad.theme_told && retro_ui_palette_equal(palette, &g_pad.told_palette) &&
+        std::memcmp(look, g_pad.told_look, sizeof(g_pad.told_look)) == 0)
+    {
+        return;
+    }
     // BLUE as it ships, with its own pad levels, is the page's own look.
     const RetroUiPalette* blue = retro_ui_theme_palette(RetroUiTheme::blue);
     const float blue_look[4] = {static_cast<float>(blue->pad_fill) / 100.0f,
@@ -237,13 +245,11 @@ void web_page_set_theme(const RetroUiPalette* palette, const float look[4])
         plain = plain && std::fabs(look[i] - blue_look[i]) < 0.005f;
     }
     std::string json = plain ? std::string("null") : theme_json(palette, look);
-    if (json == g_pad.told_theme)
-    {
-        return;
-    }
     if (page_theme(json.c_str()) != 0)
     {
-        g_pad.told_theme = json;
+        g_pad.theme_told = true;
+        g_pad.told_palette = *palette;
+        std::memcpy(g_pad.told_look, look, sizeof(g_pad.told_look));
     }
 }
 

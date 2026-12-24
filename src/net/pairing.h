@@ -57,6 +57,7 @@
 #include <string>
 #include <vector>
 
+#include "device_pick.h"
 #include "net_access.h"
 #include "net_pair_flow.h"
 #include "net_pairing.h"
@@ -77,8 +78,7 @@ struct Pairing
     // devices come and go, and every install is called PICCOLO, so neither a
     // row nor a name says which device was meant. Dropped when that address
     // leaves the list (pairing_follow).
-    bool            picked = false;
-    NetAddress      picked_address;
+    DevicePick      pick;
     NetCaps         ticks = 0;              // done: what it may use here (DONE sends them)
     // The connection's events of one frame (net_share_link_take_events swaps
     // its buffer with this one: after the first frames neither allocates).

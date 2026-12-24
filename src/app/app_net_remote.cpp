@@ -125,9 +125,9 @@ static NetCaps net_peer_caps(const App* app, uint32_t peer)
     return net_access_peer_caps(&app->net_service.access, peer);
 }
 
-// --- GO HEADLESS ------------------------------------------------------------
+// --- HEADLESS MODE ----------------------------------------------------------
 
-// GO HEADLESS (headless.h, net_stream.h): the state, to every authorized
+// HEADLESS MODE (headless.h, net_stream.h): the state, to every authorized
 // device that may stream (each learns whether it's the one holding it).
 void headless_tell(App* app)
 {
@@ -715,7 +715,7 @@ void net_speed_result(App* app, const NetAccessEvent* event, int32_t device_now)
     {
         return;
     }
-    const uint8_t* key = app->net_service.access.trust.devices[static_cast<size_t>(device_now)].key;
+    const uint8_t* key = app->net_service.access.paired.trust.devices[static_cast<size_t>(device_now)].key;
     speed_summary_add(&app->remote.speed_results, key, &result);
 }
 
@@ -1216,6 +1216,23 @@ static void net_stream_consoles(App* app, bool owed)
     }
 }
 
+// The room each watched source needs, made before its first frame so handing
+// frames over doesn't allocate: the core's largest picture and a tenth of a
+// second of sound. Again when a game with a larger picture starts.
+static void net_reserve_streams(App* app)
+{
+    const retro_system_av_info* av = &app->session.host->av_info;
+    size_t picture = static_cast<size_t>(av->geometry.max_width) * av->geometry.max_height * 4;
+    size_t audio = av->timing.sample_rate > 0.0 ? static_cast<size_t>(av->timing.sample_rate / 10.0) : 0;
+    for (uint32_t source = 0; source < NET_SERVICE_MAX_SOURCES; source++)
+    {
+        if (app->remote.source_watched[source])
+        {
+            net_service_reserve_source(&app->net_service, source, picture, audio);
+        }
+    }
+}
+
 // After the frames of this loop ran: the frame shown and the audio heard go
 // to the network thread (it codes and sends; this loop never waits for it).
 // With run-ahead (later) this stays the shown frame and the real timeline's
@@ -1238,6 +1255,7 @@ void net_stream_frame(App* app)
         app->remote.stream_serial = 0;   // the same core frame again (serials start at 1)
     }
     app->remote.stream_loop++;
+    net_reserve_streams(app);
     net_stream_consoles(app, owed);
     if (!app->remote.source_watched[0])
     {

@@ -106,7 +106,7 @@ enum class ButtonGuidePlace
     ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
     screen_manager, // SCREEN MANAGER: the arrows pick a layout, QUICK SWITCH, its close (PORT MANAGER's line)
     mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
-    remapper_menu,  // the remapper widget's menu: OK, BACK, CLOSE (HOLD), RESET ALL (HOLD), RESTART
+    remapper_menu,  // the remapper widget's menu: OK, BACK, CLOSE (HOLD), RESTART
     remapper_intro, // REMAP ALL's INTRO: START NOW, BACK, CLOSE (HOLD)
     remapper_step,  // a step: with the remapped pad (or a pointer) only the note (SKIPPING IN 3); else SKIP, DEFAULT, BACK, CLOSE (HOLD)
 };

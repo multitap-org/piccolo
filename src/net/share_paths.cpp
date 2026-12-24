@@ -19,7 +19,9 @@ const NetShareEntry* share_paths_find_root(const std::vector<NetShareEntry>* roo
     return nullptr;
 }
 
-const NetShareEntry* share_paths_matching_root(const std::vector<NetShareEntry>* to_roots, const NetShareEntry* root)
+// The other side's shared folder for `root` (one of this side's): of its
+// kind, the one with its name, otherwise the first. nullptr: none of that kind.
+static const NetShareEntry* matching_root(const std::vector<NetShareEntry>* to_roots, const NetShareEntry* root)
 {
     const NetShareEntry* first = nullptr;
     for (size_t i = 0; i < to_roots->size(); i++)
@@ -50,7 +52,7 @@ bool share_paths_mirror(const std::vector<NetShareEntry>* from_roots, const std:
     {
         return false;   // not a file inside a shared folder
     }
-    const NetShareEntry* target = share_paths_matching_root(to_roots, root);
+    const NetShareEntry* target = matching_root(to_roots, root);
     if (target == nullptr)
     {
         return false;

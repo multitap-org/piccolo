@@ -71,29 +71,6 @@ void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Sett
 void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settings* settings,
                           const ViewportInput* picture);
 
-// Android's back button at the root: the app goes behind the others, as
-// Android's own apps do (the activity's moveTaskToBack, through JNI; SDL has
-// no call for it). False where there is no such thing (the desktop: back at
-// the root does nothing there) or the call failed.
-bool piccolo_window_to_background();
-
-// A real keyboard is connected (Android: one with letters that isn't virtual
-// nor the device's power / volume keys; PiccoloActivity.hasKeyboard).
-bool piccolo_window_has_keyboard();
-
-// Android: some app takes a shared text (PiccoloActivity.canShareText; Android
-// TV usually has none). Asked once, then remembered. False elsewhere.
-bool piccolo_window_can_share();
-
-// Android: the share sheet with `text` (PiccoloActivity.shareText). False
-// elsewhere, if nothing takes it, or if it couldn't be asked for: copy it instead.
-bool piccolo_window_share_text(const char* text);
-
-// Android: while `menus`, BACK on a gamepad reaches the app as the system's back
-// (SDL_SCANCODE_AC_BACK), not as the gamepad's button (PiccoloActivity, which is
-// told only when it changes). Nothing elsewhere.
-void piccolo_window_gamepad_back(bool menus);
-
 // Before saving the "last used" file: the window's current windowed size and
 // position (skipped while fullscreen, so the windowed ones are kept).
 void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window);

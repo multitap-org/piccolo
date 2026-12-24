@@ -191,8 +191,6 @@ const char* input_window_action_title(const Localization* strings, uint32_t inde
 void input_window_controller_title(const InputWindowState* state, uint32_t controller, char* out, size_t out_size);
 // MAPPING's controller: the one picked, else port 1's, else the keyboard.
 uint32_t input_window_mapped_controller(InputWindow* window, const InputSystem* input);
-// The same sources of one action, in any order.
-bool input_window_same_sources(const InputSource* a, const InputSource* b);
 constexpr uint32_t INPUT_WINDOW_EXTRA_BUTTONS = 11;
 struct InputWindowExtraButton
 {

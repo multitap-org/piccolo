@@ -1,7 +1,7 @@
 #pragma once
 
 // What is picked in a list of devices to connect to or pair with (FILE
-// TRANSFER's connect box; TOOLS > PAIR's list), held by what it is and not by
+// MANAGER's connect box; TOOLS > PAIR's list), held by what it is and not by
 // its row (Andrés, 2026-11-30, n11). The lists change while they are shown:
 // devices on this network come and go, newest first, so a row kept as a number
 // comes to mean another device, or a device turns into ENTER A CODE. A device

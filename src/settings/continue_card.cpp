@@ -92,6 +92,16 @@ static bool record_read(ContinueRecord* record, const SettingsFile* file, const 
     return true;
 }
 
+// Appended at the end unless that game is there already.
+static void put_last(std::vector<ContinueRecord>* records, const ContinueRecord* record)
+{
+    int32_t found = continue_records_find(records, record->core_path.c_str(), record->content_path.c_str());
+    if (found < 0 && records->size() < RECENT_GAMES_MAX)
+    {
+        records->push_back(*record);   // (a game twice in a file: its first, the most recent, stays)
+    }
+}
+
 bool continue_records_load(std::vector<ContinueRecord>* records, const char* path)
 {
     records->clear();
@@ -112,7 +122,7 @@ bool continue_records_load(std::vector<ContinueRecord>* records, const char* pat
         ContinueRecord record = {};
         if (record_read(&record, &file, section))
         {
-            continue_records_put_last(records, &record);
+            put_last(records, &record);
         }
     }
     return true;
@@ -197,15 +207,6 @@ void continue_records_put(std::vector<ContinueRecord>* records, const ContinueRe
     while (records->size() > RECENT_GAMES_MAX)
     {
         records->pop_back();
-    }
-}
-
-void continue_records_put_last(std::vector<ContinueRecord>* records, const ContinueRecord* record)
-{
-    int32_t found = continue_records_find(records, record->core_path.c_str(), record->content_path.c_str());
-    if (found < 0 && records->size() < RECENT_GAMES_MAX)
-    {
-        records->push_back(*record);   // (a game twice in a file: its first, the most recent, stays)
     }
 }
 

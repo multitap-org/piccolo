@@ -2,6 +2,7 @@
 // controllers say to the core session, and SDL's events.
 
 #include "app_input.h"
+#include "android_activity.h"
 #include "app_overlay.h"
 #include "debug_ui.h"   // debug_ui_zoom_event
 
@@ -31,7 +32,6 @@
 #include "pair_window.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
-#include "piccolo_window.h"
 #include "platform.h"
 #include "settings_ui.h"
 #include "settings.h"
@@ -482,7 +482,7 @@ static void offer_mapping(App* app, const InputFrame* frame)
         const InputDevice* device = input_devices_find_const(&app->input.devices, device_id);
         if (device != nullptr && device->kind == InputDeviceKind::gamepad)
         {
-            const InputProfile* profile = input_profile(&app->input, device->guid);
+            const InputProfile* profile = input_profile(&app->input, device->guid.c_str());
             uint32_t joystick = input_sdl_joystick_of(&app->input_state.input_sdl, device_id);
             if ((profile == nullptr || profile->appearance.empty()) && joystick != 0)
             {
@@ -780,6 +780,12 @@ void app_update_input(App* app)
     app->ui_derived = app_derive(app);
     bool ui_up = app->ui_derived.interface_layer;
     piccolo_settings_input(&app->settings, &app->input.settings);   // SETTINGS > INPUT, per core / game too
+    uint64_t press_ms = piccolo_settings_press_ms(&app->settings);   // everything that waits for a press
+    app->input_state.bind_capture.press_ms = press_ms;
+    app->input_state.remapper_capture.press_ms = press_ms;
+    app->input_state.remapper.wizard.capture.press_ms = press_ms;
+    app->input_state.map_window.press_ms = press_ms;
+    app->modes.remap_capture.press_ms = press_ms;
     app->input.settings.ui_active = ui_up;   // the INTERFACE layer: the core gets no input
     app->input.settings.keyboard_hotkeys_free = app->ui_derived.keyboard_hotkeys_free;   // MAIN MENU: no Shift
     follow_game_focus(app);
@@ -1076,7 +1082,7 @@ void app_handle_events(App* app)
     if (app->phone_ui && SDL_GetTicks() >= app->input_state.keyboard_asked_ms)
     {
         app->input_state.keyboard_asked_ms = SDL_GetTicks() + GUIDE_KEYBOARD_MS;
-        app->input_state.keyboard_there = piccolo_window_has_keyboard();
+        app->input_state.keyboard_there = android_activity_has_keyboard();
     }
     while (SDL_PollEvent(&event))
     {

@@ -2,6 +2,7 @@
 
 #include "app_ui_modes.h"
 
+#include "android_activity.h"
 #include "app.h"
 
 #include <cstddef>
@@ -18,7 +19,6 @@
 #include "onscreen_pad.h"
 #include "pair_window.h"
 #include "pairing.h"
-#include "piccolo_window.h"
 #include "piccolo_settings.h"
 #include "ports_widget.h"
 #include "core_config_remap.h"
@@ -956,7 +956,7 @@ void app_back_button(App* app)
     }
     if (!do_back(app, ui_back(&app->ui, list_open(app), true), false))
     {
-        piccolo_window_to_background();   // the desktop has none: nothing happens there
+        android_activity_to_background();   // the desktop has none: nothing happens there
     }
 }
 

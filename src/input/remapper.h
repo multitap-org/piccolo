@@ -10,9 +10,8 @@
 //           DEVICE (the core's devices for the port, the same value as
 //           QUICK MENU > CONTROLLERS), then REMAP ALL, EDIT MAPPING, COMBO
 //           CREATOR, MACRO CREATOR. CANCEL tapped goes back to PORT MANAGER,
-//           held it closes; RESET held is RESET ALL (the remap back to the
-//           RetroPad at this SCOPE); ALTERNATE is RESTART (REMAP ALL again
-//           from its first step).
+//           held it closes; ALTERNATE is RESTART (REMAP ALL again from its
+//           first step).
 //   WIZARD  REMAP ALL (remap_wizard.h): INTRO, a step per button; its end
 //           and INTRO's BACK go back to the menu.
 //   EDIT    EDIT MAPPING: MAPPING / TURBO / COMBOS / MACROS, standard
@@ -128,18 +127,12 @@ void remapper_set_controls(Remapper* remapper, const std::vector<InputAction>* a
 void remapper_choose(Remapper* remapper, InputSystem* input, RemapperItem item, uint64_t now_ms);
 // RESTART (the menu's ALTERNATE): REMAP ALL from its first step, no INTRO.
 void remapper_restart(Remapper* remapper, InputSystem* input, uint64_t now_ms);
-// RESET ALL (the menu's RESET held): the remap back to the RetroPad at this SCOPE.
-void remapper_reset_all(Remapper* remapper, InputSystem* input);
 // CANCEL tapped: a page up (any page but the menu: the menu; the menu: closed, PORT MANAGER again).
 void remapper_back(Remapper* remapper, InputSystem* input);
 
 // SCOPE, read and set (CORE: false, GAME: true; no game: CORE only).
 bool remapper_game_scope(const Remapper* remapper, const InputSystem* input);
 void remapper_set_scope(Remapper* remapper, InputSystem* input, bool game);
-
-// CORE DEVICE's row among the core's devices for the port (`ids`, `count`):
-// the one the core has now (`current`), else `count`.
-uint32_t remapper_device_index(const uint32_t* ids, uint32_t count, uint32_t current);
 
 // A controller connecting, disconnecting or changing (Andrés, 2026-12-04):
 // during a game only the small card (the ports' tabs rise), nothing opens

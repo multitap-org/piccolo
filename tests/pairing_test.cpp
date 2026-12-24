@@ -248,7 +248,7 @@ static void test_link()
     // PAIR again, CANCEL: back to the list (the link closes the connection).
     check(pairing_start_with_device(&pairing, &found, link, NOW + 1), "link: PAIR again");
     pairing_leave_device(&pairing, link, false);
-    check(pairing.try_.step == NetPairStep::list && !pairing.picked, "link: CANCEL goes back to the list");
+    check(pairing.try_.step == NetPairStep::list && pairing.pick.kind == DevicePickKind::none, "link: CANCEL goes back to the list");
 
     net_share_link_stop(link);
     delete link;
@@ -643,18 +643,18 @@ static void test_pick()
     link.found.erase(link.found.begin());
     pairing_follow(&pairing, &idle_link, &link, NOW);
     picked = pairing_picked(&pairing, &link);
-    check(pairing.picked && picked == &link.found[0], "a reordered list keeps the pick on its device");
+    check(pairing.pick.kind == DevicePickKind::found && picked == &link.found[0], "a reordered list keeps the pick on its device");
     check(picked != nullptr && picked->address.port == 55420, "the same address and port, not the neighbour's port");
 
     // The picked device goes: the pick goes, nobody else takes it.
     link.found.erase(link.found.begin());
     pairing_follow(&pairing, &idle_link, &link, NOW + 10);
-    check(!pairing.picked && pairing_picked(&pairing, &link) == nullptr, "a device that left drops the pick");
+    check(pairing.pick.kind == DevicePickKind::none && pairing_picked(&pairing, &link) == nullptr, "a device that left drops the pick");
 
     // Back to the list: no pick.
     pairing_pick(&pairing, &link.found[0]);
     pairing_reset_device(&pairing);
-    check(!pairing.picked, "back to the list, the pick goes");
+    check(pairing.pick.kind == DevicePickKind::none, "back to the list, the pick goes");
 }
 
 int main()

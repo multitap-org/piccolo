@@ -5,6 +5,7 @@
 
 #include "button_names.h"
 #include "host_hash.h"
+#include "remap_edit.h"
 
 constexpr size_t   MAX_CARDS = INPUT_PORT_COUNT * 4;
 constexpr uint64_t MAX_STEP_MS = 100;   // a long frame (a load) doesn't eat the countdown
@@ -149,12 +150,7 @@ static void scan_ports(RemapPrompt* prompt, const InputSystem* input, uint64_t n
 // it has one, else the core's), as the old prompt did.
 static void keep_retropad(InputSystem* input, const RemapCard* card)
 {
-    std::string id = input_controller_profile_id(input, card->controller);
-    uint32_t device = input->port_devices[card->port];
-    bool game_has = input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(), device, id) != nullptr;
-    InputCoreProfile* profile =
-        input_core_profile_for(input, input->core_name.c_str(), game_has ? input->game_name.c_str() : "", device, id);
-    profile->decided = true;
+    remap_edit_profile(input, card->controller, card->port)->decided = true;
 }
 
 RemapPromptResult remap_prompt_update(RemapPrompt* prompt, InputSystem* input, bool game_running, bool in_game,

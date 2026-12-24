@@ -221,7 +221,7 @@ void app_remapper_view(App* app, UiView* view)
     if (remapper->controller < input->controllers.size() && remapper->port < INPUT_PORT_COUNT)
     {
         const InputCoreProfile* core =
-            input_core_profile(input, input->core_name.c_str(), "", input->port_devices[remapper->port], id);
+            input_core_profile(input, input->core_name.c_str(), "", input->port_devices[remapper->port], id.c_str());
         state->core_remap = core != nullptr && (core->custom || !core->overrides.empty() || !core->combos.empty());
     }
     state->game_remap = state->game_scope;
@@ -251,7 +251,7 @@ void app_remapper_view(App* app, UiView* view)
             switch (wizard->answers[i])
             {
                 case RemapWizardAnswer::bound:
-                    input_window_source_label(sdl, device, state->physical, input_profile(input, id),
+                    input_window_source_label(sdl, device, state->physical, input_profile(input, id.c_str()),
                                               effective.sources[static_cast<uint32_t>(wizard->actions[i])][0],
                                               state->row_value[r], sizeof(state->row_value[r]));
                     break;
@@ -267,8 +267,8 @@ void app_remapper_view(App* app, UiView* view)
                     break;
             }
         }
-        state->seconds_left = remap_wizard_seconds_left(wizard, input, now_ms);
-        state->intro_progress = remap_wizard_intro_progress(wizard, input, now_ms);
+        state->seconds_left = remap_wizard_seconds_left(wizard, now_ms);
+        state->intro_progress = remap_wizard_intro_progress(wizard, now_ms);
         state->bind_progress = remap_wizard_bind_progress(wizard, input, now_ms);
     }
     // EDIT MAPPING and the creators: CONTROLS' state of the remapper's instance.

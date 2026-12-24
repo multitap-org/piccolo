@@ -94,7 +94,7 @@ struct WebShellView
     const char*          shader_note = "";             // below PRESET: why there are no shaders
     const UiSizeLabels*  ui_size = nullptr;            // UI SIZE's choices by the scale each gives now
     const std::vector<std::string>*      audio_devices = nullptr;   // the ones connected now
-    const std::vector<PiccoloThemeFile>* themes = nullptr;          // themes/*.cfg
+    const std::vector<UiThemeFile>* themes = nullptr;          // themes/*.cfg
     UiThemePick*         theme = nullptr;              // the window's too: a theme picked here is kept there
     const WebQuickView*  quick = nullptr;      // the QUICK MENU (nullptr: not there)
     const char*          device_id = "";       // NETWORK's two lines that are only read, as in the window

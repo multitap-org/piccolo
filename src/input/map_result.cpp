@@ -29,7 +29,7 @@ const MapRole* map_result_role(uint32_t role)
 // it and nothing else; a skipped one keeps its default.
 static void apply_roles(const MapChoices* choices, InputSystem* input)
 {
-    InputProfile* profile = input_profile_for(input, choices->guid);
+    InputProfile* profile = input_profile_for(input, choices->guid.c_str());
     for (uint32_t r = 0; r < ROLE_COUNT; r++)
     {
         InputSource source = choices->role_sources[r];
@@ -78,7 +78,7 @@ static void apply_roles(const MapChoices* choices, InputSystem* input)
 
 void map_result_apply(const MapChoices* choices, InputSystem* input)
 {
-    InputProfile* profile = input_profile_for(input, choices->guid);
+    InputProfile* profile = input_profile_for(input, choices->guid.c_str());
     if (!choices->pending_mapping.empty())
     {
         profile->sdl_mapping = choices->pending_mapping;

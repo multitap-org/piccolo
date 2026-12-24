@@ -7,8 +7,9 @@ InputCoreProfile* remap_edit_profile(InputSystem* input, uint32_t controller, ui
     std::string id = input_controller_profile_id(input, controller);
     uint32_t device = input->port_devices[port];
     bool game_has = !input->game_name.empty() &&
-                    input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(), device, id) != nullptr;
-    return input_core_profile_for(input, input->core_name.c_str(), game_has ? input->game_name.c_str() : "", device, id);
+                    input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(), device, id.c_str()) != nullptr;
+    return input_core_profile_for(input, input->core_name.c_str(), game_has ? input->game_name.c_str() : "",
+                                  device, id.c_str());
 }
 
 InputBindingOverride* remap_edit_override(InputSystem* input, uint32_t controller, uint32_t port, InputAction action)
@@ -66,8 +67,8 @@ bool remap_edit_game_scope(const InputSystem* input, uint32_t controller, uint32
         return false;
     }
     std::string id = input_controller_profile_id(input, controller);
-    return input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(), input->port_devices[port], id) !=
-           nullptr;
+    return input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(), input->port_devices[port],
+                              id.c_str()) != nullptr;
 }
 
 bool remap_edit_set_scope(InputSystem* input, uint32_t controller, uint32_t port, bool game)
@@ -78,7 +79,8 @@ bool remap_edit_set_scope(InputSystem* input, uint32_t controller, uint32_t port
     }
     std::string id = input_controller_profile_id(input, controller);
     uint32_t device = input->port_devices[port];
-    const InputCoreProfile* own = input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(), device, id);
+    const InputCoreProfile* own = input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(), device,
+                                                     id.c_str());
     if (!game && own != nullptr)
     {
         input_core_profile_remove(input, own);
@@ -86,7 +88,7 @@ bool remap_edit_set_scope(InputSystem* input, uint32_t controller, uint32_t port
     }
     if (game && own == nullptr)
     {
-        const InputCoreProfile* core = input_core_profile(input, input->core_name.c_str(), "", device, id);
+        const InputCoreProfile* core = input_core_profile(input, input->core_name.c_str(), "", device, id.c_str());
         InputCoreProfile copy = core != nullptr ? *core : InputCoreProfile{};
         copy.core = input->core_name;
         copy.game = input->game_name;
@@ -97,15 +99,6 @@ bool remap_edit_set_scope(InputSystem* input, uint32_t controller, uint32_t port
         return true;
     }
     return false;
-}
-
-void remap_edit_reset_all(InputSystem* input, uint32_t controller, uint32_t port)
-{
-    InputCoreProfile* profile = remap_edit_profile(input, controller, port);
-    profile->decided = true;
-    profile->custom = false;
-    profile->overrides.clear();
-    profile->combos.clear();
 }
 
 InputSource remap_edit_turbo_source(const InputSystem* input, uint32_t controller, uint32_t port, InputAction action)
@@ -154,7 +147,7 @@ void remap_edit_set_turbo(InputSystem* input, uint32_t controller, uint32_t port
     // The same control as one of MAPPING's: that one becomes the turbo one.
     for (uint32_t s = 0; s < INPUT_SOURCES_PER_ACTION; s++)
     {
-        if (change->sources[s].type != InputSourceType::none && input_source_equal(change->sources[s], source))
+        if (input_source_equal(change->sources[s], source))
         {
             input_sources_remove(change->sources, s);
             break;

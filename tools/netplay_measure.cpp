@@ -33,7 +33,6 @@
 //   --normal     pass C tells the core its states are NORMAL ones (no
 //                ROLLBACK_NETPLAY context, no "fast savestates" bit)
 
-#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -72,11 +71,6 @@ static uint64_t fnv(const uint8_t* data, size_t size)
         hash = (hash ^ data[i]) * 1099511628211ull;
     }
     return hash;
-}
-
-static double ms_since(std::chrono::steady_clock::time_point start)
-{
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
 
 static void set_input(LibretroHost* host, uint32_t frame)
@@ -170,7 +164,7 @@ static bool run_rollback(const char* core, const std::string* content, const std
             const std::vector<uint8_t>* state = &ring[from % (depth + 1)];
             std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
             states = libretro_host_unserialize(host, state->data(), costs->state_bytes);
-            costs->load_ms.push_back(ms_since(start));
+            costs->load_ms.push_back(measure_ms_since(start));
             libretro_host_set_hidden(host, !g_show);
             for (uint32_t again = from; again < frame && states; again++)
             {
@@ -180,7 +174,7 @@ static bool run_rollback(const char* core, const std::string* content, const std
                 set_input(host, again);
                 start = std::chrono::steady_clock::now();
                 libretro_host_run_frame(host);
-                costs->hidden_ms.push_back(ms_since(start));
+                costs->hidden_ms.push_back(measure_ms_since(start));
             }
             libretro_host_set_hidden(host, false);
         }
@@ -192,14 +186,14 @@ static bool run_rollback(const char* core, const std::string* content, const std
         }
         if (measuring)
         {
-            costs->save_ms.push_back(ms_since(start));
+            costs->save_ms.push_back(measure_ms_since(start));
         }
         set_input(host, frame);
         start = std::chrono::steady_clock::now();
         libretro_host_run_frame(host);
         if (measuring)
         {
-            costs->shown_ms.push_back(ms_since(start));
+            costs->shown_ms.push_back(measure_ms_since(start));
             record(host, pass);
         }
     }
@@ -218,26 +212,6 @@ static uint32_t first_difference(const Pass* a, const Pass* b)
         }
     }
     return a->ram.size() == b->ram.size() ? UINT32_MAX : static_cast<uint32_t>(count);
-}
-
-static double average(const std::vector<double>* values)
-{
-    double total = 0.0;
-    for (size_t i = 0; i < values->size(); i++)
-    {
-        total += (*values)[i];
-    }
-    return values->empty() ? 0.0 : total / static_cast<double>(values->size());
-}
-
-static double percentile(std::vector<double> values, double share)
-{
-    if (values.empty())
-    {
-        return 0.0;
-    }
-    std::sort(values.begin(), values.end());
-    return values[static_cast<size_t>(share * static_cast<double>(values.size() - 1))];
 }
 
 int main(int argc, char** argv)
@@ -327,10 +301,14 @@ int main(int argc, char** argv)
         costs = drawn_costs;
     }
     uint64_t blocking = RETRO_SERIALIZATION_QUIRK_INCOMPLETE | RETRO_SERIALIZATION_QUIRK_SINGLE_SESSION;
-    double save = percentile(costs.save_ms, 0.95);
-    double load = percentile(costs.load_ms, 0.95);
-    double hidden = percentile(costs.hidden_ms, 0.95);
-    double shown = percentile(costs.shown_ms, 0.95);
+    measure_sort(&costs.save_ms);
+    measure_sort(&costs.load_ms);
+    measure_sort(&costs.hidden_ms);
+    measure_sort(&costs.shown_ms);
+    double save = measure_percentile(&costs.save_ms, 0.95);
+    double load = measure_percentile(&costs.load_ms, 0.95);
+    double hidden = measure_percentile(&costs.hidden_ms, 0.95);
+    double shown = measure_percentile(&costs.shown_ms, 0.95);
     // Frames of rollback that fit in a frame here: load, then N hidden frames
     // (each saved again), then the shown one with its save.
     uint32_t fits = 0;
@@ -373,7 +351,7 @@ int main(int argc, char** argv)
     }
     std::printf("  state            %zu bytes, save %.3f ms, load %.3f ms (95%%)\n", costs.state_bytes, save, load);
     std::printf("  frames           shown %.3f ms, hidden %.3f ms (95%%; average %.3f / %.3f)\n", shown, hidden,
-                average(&costs.shown_ms), average(&costs.hidden_ms));
+                measure_average(&costs.shown_ms), measure_average(&costs.hidden_ms));
     std::printf("  rollback fits    %u frames in %.1f ms on this machine\n", fits, FRAME_MS);
     // Times mean little on a busy machine: its load, next to them.
     FILE* load_file = std::fopen("/proc/loadavg", "r");

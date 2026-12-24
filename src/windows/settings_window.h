@@ -14,7 +14,7 @@
 // console or a TV the pages are drawn in the one panel (settings_pages.h).
 //
 // The scope says which layer changes go to: GLOBAL, CORE, FOLDER or GAME
-// (plan-settings: avoids "which layer did my change go to"). It is the app's
+// (so nobody wonders where a change went). It is the app's
 // one SCOPE (settings_view.h, SettingsScope), shared with every other
 // settings view: CORE while a game runs unless another is picked, GLOBAL
 // without one (Andrés, 2026-12-15).
@@ -106,7 +106,7 @@ struct SettingsWindowState
     uint32_t            latency_preset = 0;        // the PRESET the latency values match (or CUSTOM)
     bool                frame_delay_usable = false;   // WAIT FOR PRESENT is on
     bool                frame_delay_auto = false;     // FRAME DELAY AUTO is on
-    const std::vector<PiccoloThemeFile>* themes = nullptr;   // themes/*.cfg, for THEME
+    const std::vector<UiThemeFile>* themes = nullptr;   // themes/*.cfg, for THEME
     const NetWindowState* network = nullptr;     // the NETWORK page; nullptr: no page
     const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
     const SizeStepLabels* size_steps = nullptr;  // HUD SIZE's
@@ -144,7 +144,7 @@ void settings_window_open(SettingsWindow* window, SettingsPage page);
 void settings_window_state(SettingsWindowState* state, SettingLayer* scope, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
-                           const std::vector<PiccoloThemeFile>* themes,
+                           const std::vector<UiThemeFile>* themes,
                            const NetWindowState* network);
 
 // Draws the window while open; `network_window` is the

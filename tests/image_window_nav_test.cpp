@@ -274,9 +274,9 @@ static void test_list_over(ImGuiKey accept)
           "the list opens, with the keys");
     check(list->Scroll.y > 0.0f, "... on the checked row: it scrolled to it");
     ImGuiKey keys[] = {ImGuiKey_DownArrow, ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_UpArrow};
-    for (ImGuiKey key : keys)
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
     {
-        press(key);
+        press(keys[i]);
         check(context->NavWindow == list, "every arrow stays in the list");
         ImRect item = focus();
         check(item.Min.y >= list->Pos.y && item.Max.y <= list->Pos.y + list->Size.y, "its row is seen");

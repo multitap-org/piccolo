@@ -28,10 +28,6 @@ std::string share_paths_root(const std::string* path);
 // there's none.
 const NetShareEntry* share_paths_find_root(const std::vector<NetShareEntry>* roots, const std::string* path);
 
-// The other side's shared folder for `root` (one of this side's): of its
-// kind, the one with its name, otherwise the first. nullptr: none of that kind.
-const NetShareEntry* share_paths_matching_root(const std::vector<NetShareEntry>* to_roots, const NetShareEntry* root);
-
 // `from` (a file on one side) at the same path under the matching shared
 // folder of the other side. False when `from` isn't inside a shared folder
 // of `from_roots` or the other side shares none of its kind.

@@ -88,11 +88,6 @@ bool remap_wizard_open(RemapWizard* wizard, InputSystem* input, uint32_t control
     return true;
 }
 
-bool remap_wizard_open_now(const RemapWizard* wizard)
-{
-    return wizard->stage != RemapWizardStage::closed;
-}
-
 bool remap_wizard_listening(const RemapWizard* wizard)
 {
     return wizard->stage == RemapWizardStage::step && wizard->capture.active;
@@ -173,7 +168,7 @@ static void listen(RemapWizard* wizard, InputSystem* input, uint64_t now_ms)
     }
     else if (captured == BindCaptured::ended)
     {
-        if (now_ms - wizard->capture.started_ms > input->settings.press_ms)
+        if (now_ms - wizard->capture.started_ms > wizard->capture.press_ms)
         {
             wizard->answers[wizard->at] = RemapWizardAnswer::skipped;   // nothing came in time: UNCHANGED, on
             next_step(wizard, input, now_ms);
@@ -199,7 +194,7 @@ void remap_wizard_update(RemapWizard* wizard, InputSystem* input, uint64_t now_m
         wizard->close_all = true;
         return;
     }
-    if (wizard->stage == RemapWizardStage::intro && now_ms - wizard->page_ms >= input->settings.press_ms && !closing(wizard))
+    if (wizard->stage == RemapWizardStage::intro && now_ms - wizard->page_ms >= wizard->capture.press_ms && !closing(wizard))
     {
         go_step(wizard, input, 0, now_ms);   // INTRO starts by itself
         return;
@@ -288,9 +283,8 @@ float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* i
 // A step's time until it skips, on one time base (the page's start): the
 // cool-off until it listens (or the time it actually began to), then
 // press_ms of listening. (Two bases made the ring fill, drop back to 0 and
-// fill again, S21.) INTRO: press_ms until it starts by itself.
-static void page_span(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms, uint64_t* elapsed,
-                      uint64_t* total)
+// fill again.) INTRO: press_ms until it starts by itself.
+static void page_span(const RemapWizard* wizard, uint64_t now_ms, uint64_t* elapsed, uint64_t* total)
 {
     *elapsed = now_ms >= wizard->page_ms ? now_ms - wizard->page_ms : 0;
     uint64_t wait = 0;
@@ -299,14 +293,14 @@ static void page_span(const RemapWizard* wizard, const InputSystem* input, uint6
         bool began = remap_wizard_listening(wizard) && wizard->capture.started_ms >= wizard->page_ms;
         wait = began ? wizard->capture.started_ms - wizard->page_ms : BIND_CAPTURE_COOL_OFF_MS;
     }
-    *total = wait + input->settings.press_ms;
+    *total = wait + wizard->capture.press_ms;
 }
 
-uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)
+uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, uint64_t now_ms)
 {
     uint64_t elapsed = 0;
     uint64_t total = 0;
-    page_span(wizard, input, now_ms, &elapsed, &total);
+    page_span(wizard, now_ms, &elapsed, &total);
     if (wizard->stage == RemapWizardStage::closed || elapsed >= total)
     {
         return 0;
@@ -314,7 +308,7 @@ uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem*
     return (total - elapsed + 999) / 1000;
 }
 
-float remap_wizard_skip_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)
+float remap_wizard_skip_progress(const RemapWizard* wizard, uint64_t now_ms)
 {
     if (wizard->stage != RemapWizardStage::step)
     {
@@ -322,7 +316,7 @@ float remap_wizard_skip_progress(const RemapWizard* wizard, const InputSystem* i
     }
     uint64_t elapsed = 0;
     uint64_t total = 0;
-    page_span(wizard, input, now_ms, &elapsed, &total);
+    page_span(wizard, now_ms, &elapsed, &total);
     if (total == 0)
     {
         return 0.0f;
@@ -331,13 +325,13 @@ float remap_wizard_skip_progress(const RemapWizard* wizard, const InputSystem* i
     return progress > 1.0f ? 1.0f : progress;
 }
 
-float remap_wizard_intro_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms)
+float remap_wizard_intro_progress(const RemapWizard* wizard, uint64_t now_ms)
 {
-    if (wizard->stage != RemapWizardStage::intro || input->settings.press_ms == 0)
+    if (wizard->stage != RemapWizardStage::intro || wizard->capture.press_ms == 0)
     {
         return 0.0f;
     }
-    float progress = static_cast<float>(now_ms - wizard->page_ms) / static_cast<float>(input->settings.press_ms);
+    float progress = static_cast<float>(now_ms - wizard->page_ms) / static_cast<float>(wizard->capture.press_ms);
     return progress > 1.0f ? 1.0f : progress;
 }
 
@@ -348,15 +342,4 @@ RemapWizardDot remap_wizard_dot(const RemapWizard* wizard, uint32_t step)
         return RemapWizardDot::done;
     }
     return step == wizard->at && wizard->stage == RemapWizardStage::step ? RemapWizardDot::current : RemapWizardDot::to_do;
-}
-
-float remap_wizard_close_progress(const RemapWizard* wizard, uint64_t now_ms, uint64_t close_ms)
-{
-    uint64_t since = wizard->cancel.hold.since_ms;
-    if (since == 0 || now_ms < since || close_ms == 0 || wizard->cancel.hold.fired)
-    {
-        return 0.0f;
-    }
-    float progress = static_cast<float>(now_ms - since) / static_cast<float>(close_ms);
-    return progress > 1.0f ? 1.0f : progress;
 }

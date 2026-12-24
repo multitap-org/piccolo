@@ -86,7 +86,7 @@ struct NetWindowState
     NetCaps             offers = 0;           // what this device offers (GRANTED HERE's choices)
     NetCaps             uses = 0;             // what it uses (CONNECT greyed without any there)
     bool                devices_known = false;   // the list below means something (NetAccess or FILE MANAGER runs)
-    // The paired devices' file couldn't be read (multitap-net's trust_readable:
+    // The paired devices' file couldn't be read (multitap-net's NetTrustCopy::readable:
     // the NetAccess's, or FILE MANAGER's connection's when networking is off):
     // pairings and changes stay in memory only.
     bool                devices_unreadable = false;

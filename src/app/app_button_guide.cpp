@@ -351,8 +351,8 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
             state->place = ButtonGuidePlace::remapper_step;
             state->facts.remapped = driver != RemapperDriver::keys;
             std::snprintf(state->note, sizeof(state->note), piccolo_text(&app->strings, Str::remapper_skipping_in),
-                          static_cast<unsigned>(remap_wizard_seconds_left(&remapper->wizard, &app->input, SDL_GetTicks())));
-            state->note_ring = remap_wizard_skip_progress(&remapper->wizard, &app->input, SDL_GetTicks());
+                          static_cast<unsigned>(remap_wizard_seconds_left(&remapper->wizard, SDL_GetTicks())));
+            state->note_ring = remap_wizard_skip_progress(&remapper->wizard, SDL_GetTicks());
         }
     }
     else if (top == UiLayer::remapper && remapper->page == RemapperPage::menu && !ui_toolkit_has_popup())

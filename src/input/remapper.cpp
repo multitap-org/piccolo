@@ -48,7 +48,9 @@ bool remapper_open(Remapper* remapper, const InputSystem* input, uint32_t contro
     remapper->controller = controller;
     remapper->port = port;
     remapper->device = device;
+    uint64_t press_ms = remapper->wizard.capture.press_ms;
     remapper->wizard = RemapWizard{};
+    remapper->wizard.capture.press_ms = press_ms;   // the setting, not this opening's
     remapper->edit_tab = 0;
     remapper->select_tab = false;
     remapper->focused = RemapperItem::remap_all;
@@ -157,16 +159,6 @@ void remapper_restart(Remapper* remapper, InputSystem* input, uint64_t now_ms)
     }
 }
 
-void remapper_reset_all(Remapper* remapper, InputSystem* input)
-{
-    if (remapper->page != RemapperPage::menu)
-    {
-        return;
-    }
-    remap_edit_reset_all(input, remapper->controller, remapper->port);
-    remapper->dirty = true;
-}
-
 void remapper_back(Remapper* remapper, InputSystem* input)
 {
     switch (remapper->page)
@@ -199,18 +191,6 @@ void remapper_set_scope(Remapper* remapper, InputSystem* input, bool game)
     {
         remapper->dirty = true;
     }
-}
-
-uint32_t remapper_device_index(const uint32_t* ids, uint32_t count, uint32_t current)
-{
-    for (uint32_t i = 0; i < count; i++)
-    {
-        if (ids[i] == current)
-        {
-            return i;
-        }
-    }
-    return count;
 }
 
 void remapper_update(Remapper* remapper, InputSystem* input, uint64_t now_ms, uint64_t close_ms)

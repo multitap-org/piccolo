@@ -61,7 +61,7 @@ static RemapPromptResult step(Rig* rig, uint64_t now_ms, bool in_game)
 static const InputCoreProfile* core_profile(Rig* rig, const char* game)
 {
     return input_core_profile(rig->input, "core", game, rig->input->port_devices[0],
-                              input_controller_profile_id(rig->input, rig->controller));
+                              input_controller_profile_id(rig->input, rig->controller).c_str());
 }
 
 static void test_countdown()
@@ -204,7 +204,7 @@ static void test_keep_retropad()
 
     // A game with its own remap keeps the answer there, the core's stays as it was.
     rig_create(&rig);
-    input_core_profile_for(rig.input, "core", "game", 1, input_controller_profile_id(rig.input, rig.controller))->custom = true;
+    input_core_profile_for(rig.input, "core", "game", 1, input_controller_profile_id(rig.input, rig.controller).c_str())->custom = true;
     step(&rig, 1000, true);
     check(rig.prompt.cards.size() == 1, "keep: a game's undecided remap is asked");
     result = {};
@@ -222,7 +222,7 @@ static void test_decided_not_asked()
 {
     Rig rig;
     rig_create(&rig);
-    input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller))->decided = true;
+    input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller).c_str())->decided = true;
     step(&rig, 1000, true);
     check(rig.prompt.cards.empty(), "decided: a decided remap is not asked");
     rig_destroy(&rig);
@@ -265,7 +265,7 @@ static void test_rescan()
 
     // The port's device changes: scanned again (the remap is for that device).
     rig.input->port_devices[1] = 5;
-    input_core_profile_for(rig.input, "core", "", 5, input_controller_profile_id(rig.input, second))->decided = true;
+    input_core_profile_for(rig.input, "core", "", 5, input_controller_profile_id(rig.input, second).c_str())->decided = true;
     step(&rig, 1150, true);
     check(rig.prompt.cards.size() == 1 && rig.prompt.cards[0].port == 0, "rescan: a decided device's card goes");
 
@@ -278,7 +278,7 @@ static void test_rescan()
     input_port_add(rig.input, 0, rig.controller);
     step(&rig, 1250, true);
     check(rig.prompt.cards.size() == 1, "rescan: back on a port, asked again");
-    input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller))->decided = true;
+    input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller).c_str())->decided = true;
     step(&rig, 1300, true);
     check(rig.prompt.cards.size() == 1, "rescan: a decision elsewhere isn't noticed by itself");
     remap_prompt_rescan(&rig.prompt);
@@ -287,7 +287,7 @@ static void test_rescan()
 
     // A new game forgets the answers.
     remap_prompt_game_started(&rig.prompt);
-    input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller))->decided = false;
+    input_core_profile_for(rig.input, "core", "", 1, input_controller_profile_id(rig.input, rig.controller).c_str())->decided = false;
     step(&rig, 1400, true);
     check(rig.prompt.cards.size() == 1, "rescan: a game starting clears the cards and asks again");
     rig_destroy(&rig);

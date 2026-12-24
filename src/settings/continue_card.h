@@ -72,8 +72,6 @@ bool continue_records_save(const std::vector<ContinueRecord>* records, const cha
 // This game's record replaces the one of the same game (core + content) and
 // goes to the front; the oldest beyond RECENT_GAMES_MAX go.
 void continue_records_put(std::vector<ContinueRecord>* records, const ContinueRecord* record);
-// Appended at the end unless that game is there already (loading a file).
-void continue_records_put_last(std::vector<ContinueRecord>* records, const ContinueRecord* record);
 // The record of this game: its index, -1 when it has none.
 int32_t continue_records_find(const std::vector<ContinueRecord>* records, const char* core_path,
                               const char* content_path);

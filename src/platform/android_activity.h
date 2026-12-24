@@ -1,0 +1,39 @@
+#pragma once
+
+// What piccolo asks of Android's own activity (PiccoloActivity, through JNI:
+// SDL has no call for these): going behind the other apps, whether a real
+// keyboard is there, the share sheet, who gets a gamepad's BACK and the size
+// piccolo draws at (FULLSCREEN TYPE). Every platform can call them; elsewhere
+// they answer as each one says. On the main thread, after SDL_Init.
+
+// Android's back button at the root: the app goes behind the others, as
+// Android's own apps do (the activity's moveTaskToBack). False where there is
+// no such thing (the desktop: back at the root does nothing there) or the
+// call failed.
+bool android_activity_to_background();
+
+// A real keyboard is connected (Android: one with letters that isn't virtual
+// nor the device's power / volume keys; PiccoloActivity.hasKeyboard).
+// Elsewhere SDL says.
+bool android_activity_has_keyboard();
+
+// Some app takes a shared text (PiccoloActivity.canShareText; Android TV
+// usually has none). Asked once, then remembered. False elsewhere.
+bool android_activity_can_share();
+
+// The share sheet with `text` (PiccoloActivity.shareText). False elsewhere,
+// if nothing takes it, or if it couldn't be asked for: copy it instead.
+bool android_activity_share_text(const char* text);
+
+// While `menus`, BACK on a gamepad reaches the app as the system's back
+// (SDL_SCANCODE_AC_BACK), not as the gamepad's button. Called every frame; the
+// activity is told only when it changes. Nothing elsewhere.
+void android_activity_gamepad_back(bool menus);
+
+// FULLSCREEN TYPE's NATIVE PANEL: the activity sizes the surface and logs both
+// sizes. True when it was told. False elsewhere.
+bool android_activity_set_native_panel(bool native);
+
+// Android lays out at another size than the panel's
+// (PiccoloActivity.panelDiffers). False elsewhere.
+bool android_activity_panel_differs();

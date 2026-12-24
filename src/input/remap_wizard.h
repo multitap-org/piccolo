@@ -61,7 +61,7 @@ struct RemapWizard
     uint32_t at = 0;                          // the step shown
     uint64_t page_ms = 0;                     // when INTRO or the step started
     bool     wait_release = true;             // the UI buttons count once all are let go
-    BindCapture capture;
+    BindCapture capture;                      // its press_ms times INTRO too
     InputTapHold cancel;                      // the other controllers' CANCEL (and INTRO's): tapped back, held closes
     uint8_t  held = 0;                        // their ACCEPT / ALTERNATE / RESET last frame
     bool     finished = false;                // the last step is done (the menu again)
@@ -88,8 +88,6 @@ bool remap_wizard_open(RemapWizard* wizard, InputSystem* input, uint32_t control
                        const std::vector<InputAction>* actions, const std::vector<std::string>* labels, bool intro,
                        uint64_t now_ms);
 
-bool remap_wizard_open_now(const RemapWizard* wizard);
-
 // Listening now (an input grab: Escape and BACK cancel it, and close the widget).
 bool remap_wizard_listening(const RemapWizard* wizard);
 
@@ -107,13 +105,13 @@ void remap_wizard_press(RemapWizard* wizard, InputSystem* input, RemapWizardPres
 float remap_wizard_bind_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
 
 // INTRO's start or the step's moving on: whole seconds left (0: none now).
-uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
+uint64_t remap_wizard_seconds_left(const RemapWizard* wizard, uint64_t now_ms);
 
 // How far the step's moving on is (0..1): the button guide's ring before SKIPPING IN.
-float remap_wizard_skip_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
+float remap_wizard_skip_progress(const RemapWizard* wizard, uint64_t now_ms);
 
 // How far INTRO's countdown is (0..1): its ring.
-float remap_wizard_intro_progress(const RemapWizard* wizard, const InputSystem* input, uint64_t now_ms);
+float remap_wizard_intro_progress(const RemapWizard* wizard, uint64_t now_ms);
 
 // A step's dot under the drawing: before the one shown, the one shown, after it.
 enum class RemapWizardDot
@@ -124,5 +122,3 @@ enum class RemapWizardDot
 };
 RemapWizardDot remap_wizard_dot(const RemapWizard* wizard, uint32_t step);
 
-// How far CANCEL's close hold is (0..1; 0: not held).
-float remap_wizard_close_progress(const RemapWizard* wizard, uint64_t now_ms, uint64_t close_ms);

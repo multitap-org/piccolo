@@ -53,7 +53,7 @@ struct AppRemote
     uint64_t   console_serial[APP_LINK_FOLLOWERS_MAX] = {};   // a link console's frame last handed over
     AppConsoleStream console_stream;                          // a link console's take (reused)
     uint32_t   console_offer_sent[NET_MAX_PEERS] = {};   // the console each streaming device was last offered (0 = none)
-    Headless   headless;                      // GO HEADLESS: a streaming device has the game (headless.h)
+    Headless   headless;                      // HEADLESS MODE: a streaming device has the game (headless.h)
     char       peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
     bool       fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer
     NetRemoteGame actions_sent;      // what the action lists last said (sent again when it changes)
@@ -74,11 +74,11 @@ struct AppRemote
 void net_send_game_state(App* app, uint32_t peer);
 void net_follow_game_state(App* app);
 
-// GO HEADLESS
+// HEADLESS MODE
 void headless_tell(App* app);
 void headless_back(App* app, bool pause);
 // SCREEN MANAGER's HEADLESS (EXPERIMENTAL FEATURES, Andrés 2026-12-17): the
-// same as a device's GO HEADLESS, started here, so held by no device
+// same as a device's HEADLESS MODE, started here, so held by no device
 // (peer NET_NO_PEER): no device leaving pauses it. Back from the tray (or
 // the taskbar), when the game ends or networking stops, or when any paired
 // device that streams gives it back (its PLAY HERE AGAIN). Asked from the

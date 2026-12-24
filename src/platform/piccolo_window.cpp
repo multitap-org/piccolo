@@ -4,11 +4,9 @@
 
 #include <SDL3/SDL.h>
 
-#if defined(SDL_PLATFORM_ANDROID)
-#include <jni.h>
-#endif
-
+#include "android_activity.h"
 #include "piccolo_settings.h"
+#include "platform.h"
 #include "window_size.h"
 
 // The room a window can have on its display, in pixels: the usable area
@@ -150,44 +148,17 @@ void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Sett
     state->applied = true;
 }
 
-#if defined(SDL_PLATFORM_ANDROID)
-// PiccoloActivity.panelDiffers: Android lays out at another size than the panel's.
-static bool panel_differs()
-{
-    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
-    if (env == nullptr || activity == nullptr)
-    {
-        return false;
-    }
-    bool differs = false;
-    jclass type = env->GetObjectClass(activity);
-    jmethodID method = env->GetMethodID(type, "panelDiffers", "()Z");
-    if (method != nullptr)
-    {
-        differs = env->CallBooleanMethod(activity, method) == JNI_TRUE;
-    }
-    if (env->ExceptionCheck())
-    {
-        env->ExceptionClear();
-        differs = false;
-    }
-    env->DeleteLocalRef(type);
-    env->DeleteLocalRef(activity);
-    return differs;
-}
-#endif
-
 // Android: FULLSCREEN TYPE's NATIVE PANEL to PiccoloActivity when it changes (it
 // sizes the surface and logs both sizes), and whether the row is worth
 // showing, asked again when the window's size changes. Nothing elsewhere.
 static void native_panel(PiccoloWindow* state, SDL_Window* window, const Settings* settings)
 {
-#if defined(SDL_PLATFORM_ANDROID)
-    constexpr Uint32 COMMAND_NATIVE_PANEL = 0x8002;   // PiccoloActivity.COMMAND_NATIVE_PANEL
+    if (!PICCOLO_MOBILE)
+    {
+        return;
+    }
     bool wanted = settings_get_enum(settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE) == PICCOLO_FULLSCREEN_NATIVE_PANEL;
-    if ((!state->native_panel_told || state->native_panel != wanted) &&
-        SDL_SendAndroidMessage(COMMAND_NATIVE_PANEL, wanted ? 1 : 0))
+    if ((!state->native_panel_told || state->native_panel != wanted) && android_activity_set_native_panel(wanted))
     {
         state->native_panel_told = true;
         state->native_panel = wanted;
@@ -200,13 +171,8 @@ static void native_panel(PiccoloWindow* state, SDL_Window* window, const Setting
     {
         state->panel_checked_width = width;
         state->panel_checked_height = height;
-        state->panel_differs = panel_differs();
+        state->panel_differs = android_activity_panel_differs();
     }
-#else
-    (void)state;
-    (void)window;
-    (void)settings;
-#endif
 }
 
 void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settings* settings,
@@ -324,155 +290,4 @@ void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window)
     state->saved_x = x;
     state->saved_y = y;
     state->has_saved = true;
-}
-
-void piccolo_window_gamepad_back(bool menus)
-{
-#if defined(SDL_PLATFORM_ANDROID)
-    constexpr Uint32 COMMAND_GAMEPAD_BACK = 0x8001;   // PiccoloActivity.COMMAND_GAMEPAD_BACK
-    static bool told = false;
-    static bool last = false;
-    if ((!told || last != menus) && SDL_SendAndroidMessage(COMMAND_GAMEPAD_BACK, menus ? 1 : 0))
-    {
-        told = true;
-        last = menus;
-    }
-#else
-    (void)menus;
-#endif
-}
-
-bool piccolo_window_to_background()
-{
-#if defined(SDL_PLATFORM_ANDROID)
-    // Activity.moveTaskToBack(true): the task (piccolo) goes behind the
-    // others, kept running; SDL then sends DID_ENTER_BACKGROUND as for HOME.
-    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
-    if (env == nullptr || activity == nullptr)
-    {
-        SDL_Log("Back: no activity to send to the background");
-        return false;
-    }
-    bool moved = false;
-    jclass type = env->GetObjectClass(activity);
-    jmethodID method = env->GetMethodID(type, "moveTaskToBack", "(Z)Z");
-    if (method != nullptr)
-    {
-        moved = env->CallBooleanMethod(activity, method, JNI_TRUE) == JNI_TRUE;
-    }
-    if (env->ExceptionCheck())
-    {
-        env->ExceptionClear();
-        moved = false;
-    }
-    if (!moved)
-    {
-        SDL_Log("Back: the app couldn't go to the background");
-    }
-    env->DeleteLocalRef(type);
-    env->DeleteLocalRef(activity);
-    return moved;
-#else
-    return false;
-#endif
-}
-
-bool piccolo_window_has_keyboard()
-{
-#if defined(SDL_PLATFORM_ANDROID)
-    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
-    if (env == nullptr || activity == nullptr)
-    {
-        return false;
-    }
-    bool there = false;
-    jclass type = env->GetObjectClass(activity);
-    jmethodID method = env->GetMethodID(type, "hasKeyboard", "()Z");
-    if (method != nullptr)
-    {
-        there = env->CallBooleanMethod(activity, method) == JNI_TRUE;
-    }
-    if (env->ExceptionCheck())
-    {
-        env->ExceptionClear();
-        there = false;
-    }
-    env->DeleteLocalRef(type);
-    env->DeleteLocalRef(activity);
-    return there;
-#else
-    return SDL_HasKeyboard();
-#endif
-}
-
-bool piccolo_window_can_share()
-{
-#if defined(SDL_PLATFORM_ANDROID)
-    static int known = -1;   // -1: not asked yet (the installed apps rarely change while piccolo runs)
-    if (known >= 0)
-    {
-        return known == 1;
-    }
-    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
-    if (env == nullptr || activity == nullptr)
-    {
-        return false;
-    }
-    bool can = false;
-    jclass type = env->GetObjectClass(activity);
-    jmethodID method = env->GetMethodID(type, "canShareText", "()Z");
-    if (method != nullptr)
-    {
-        can = env->CallBooleanMethod(activity, method) == JNI_TRUE;
-    }
-    if (env->ExceptionCheck())
-    {
-        env->ExceptionClear();
-        can = false;
-    }
-    env->DeleteLocalRef(type);
-    env->DeleteLocalRef(activity);
-    known = can ? 1 : 0;
-    return can;
-#else
-    return false;
-#endif
-}
-
-bool piccolo_window_share_text(const char* text)
-{
-#if defined(SDL_PLATFORM_ANDROID)
-    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
-    if (env == nullptr || activity == nullptr)
-    {
-        return false;
-    }
-    bool asked = false;
-    jclass type = env->GetObjectClass(activity);
-    jmethodID method = env->GetMethodID(type, "shareText", "(Ljava/lang/String;)Z");
-    jstring value = env->NewStringUTF(text);
-    if (method != nullptr && value != nullptr)
-    {
-        asked = env->CallBooleanMethod(activity, method, value) == JNI_TRUE;
-    }
-    if (env->ExceptionCheck())
-    {
-        env->ExceptionClear();
-        asked = false;
-    }
-    if (value != nullptr)
-    {
-        env->DeleteLocalRef(value);
-    }
-    env->DeleteLocalRef(type);
-    env->DeleteLocalRef(activity);
-    return asked;
-#else
-    (void)text;
-    return false;
-#endif
 }

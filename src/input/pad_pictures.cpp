@@ -54,49 +54,49 @@ size_t pad_picture_table_parse(PadPictureTable* table, const char* text, size_t 
     PadPictureTable parsed;
     for (size_t s = 0; s < file.sections.size(); s++)
     {
-        const SettingsFileSection& section = file.sections[s];
-        if (section.name.empty())
+        const SettingsFileSection* section = &file.sections[s];
+        if (section->name.empty())
         {
             continue;
         }
         PadPictureRow row;
-        for (size_t e = 0; e < section.entries.size(); e++)
+        for (size_t e = 0; e < section->entries.size(); e++)
         {
-            const SettingsFileEntry& entry = section.entries[e];
-            if (entry.key == "core")
+            const SettingsFileEntry* entry = &section->entries[e];
+            if (entry->key == "core")
             {
-                row.core = entry.value;
+                row.core = entry->value;
             }
-            else if (entry.key == "device")
+            else if (entry->key == "device")
             {
-                row.device = entry.value;
+                row.device = entry->value;
             }
-            else if (entry.key == "picture")
+            else if (entry->key == "picture")
             {
-                row.kind = same_text(entry.value.c_str(), "mouse") ? PadPictureKind::mouse : PadPictureKind::pad;
+                row.kind = same_text(entry->value.c_str(), "mouse") ? PadPictureKind::mouse : PadPictureKind::pad;
             }
-            else if (entry.key == "layout")
+            else if (entry->key == "layout")
             {
-                row.layout = entry.value;
+                row.layout = entry->value;
             }
-            else if (entry.key == "name")
+            else if (entry->key == "name")
             {
-                row.name = entry.value;
+                row.name = entry->value;
             }
-            else if (entry.key.compare(0, 5, "name.") == 0 && entry.key.size() > 5)
+            else if (entry->key.compare(0, 5, "name.") == 0 && entry->key.size() > 5)
             {
                 PadPictureName translated;
-                for (size_t i = 5; i < entry.key.size(); i++)
+                for (size_t i = 5; i < entry->key.size(); i++)
                 {
-                    translated.language += lower_char(entry.key[i]);
+                    translated.language += lower_char(entry->key[i]);
                 }
-                translated.text = entry.value;
+                translated.text = entry->value;
                 row.names.push_back(translated);
             }
         }
         if (row.layout.empty() && row.kind == PadPictureKind::pad)
         {
-            host_log(LogLevel::warning, "%s: [%s] has no layout, skipped", source_name, section.name.c_str());
+            host_log(LogLevel::warning, "%s: [%s] has no layout, skipped", source_name, section->name.c_str());
             continue;
         }
         parsed.rows.push_back(row);
@@ -144,12 +144,12 @@ const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* 
     device_name = device_name != nullptr ? device_name : "";
     for (size_t i = 0; i < table->rows.size(); i++)
     {
-        const PadPictureRow& row = table->rows[i];
-        bool core_ok = row.core.empty() || same_text(row.core.c_str(), core);
-        bool device_ok = row.device.empty() ? joypad : same_text(row.device.c_str(), device_name);
+        const PadPictureRow* row = &table->rows[i];
+        bool core_ok = row->core.empty() || same_text(row->core.c_str(), core);
+        bool device_ok = row->device.empty() ? joypad : same_text(row->device.c_str(), device_name);
         if (core_ok && device_ok)
         {
-            return &row;
+            return row;
         }
     }
     return nullptr;

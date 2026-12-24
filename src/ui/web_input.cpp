@@ -60,7 +60,7 @@ static std::string waiting_text(const WebInputView* view, const InputDevice* dev
 {
     char text[100] = {};
     bool keyboard = device != nullptr && device->kind == InputDeviceKind::keyboard;
-    uint64_t left = bind_capture_seconds_left(view->capture, view->state->input, view->state->now_ms);
+    uint64_t left = bind_capture_seconds_left(view->capture, view->state->now_ms);
     std::snprintf(text, sizeof(text), piccolo_text(view->state->strings, keyboard ? Str::input_press_key : Str::input_press_button),
                   static_cast<int>(left));
     return text;
@@ -84,7 +84,7 @@ static void action_rows(const WebInputView* view, WebPageSection* section, uint3
     const Localization* strings = state->strings;
     const InputDevice* device = device_of(input, controller);
     const InputLayout* layout = input_window_layout(input, state->layouts, device);
-    const InputProfile* profile = input_profile(input, input_controller_profile_id(input, controller));
+    const InputProfile* profile = input_profile(input, input_controller_profile_id(input, controller).c_str());
     uint32_t index = static_cast<uint32_t>(action);
     const InputSource* sources = input->controllers[controller].bindings.sources[index];
     bool waiting = view->capture->active && bind_capture_action(view->capture) == action &&
@@ -119,7 +119,7 @@ static void action_rows(const WebInputView* view, WebPageSection* section, uint3
                           action_name(strings, static_cast<uint32_t>(clash)).c_str());
             row->note = also;
         }
-        if (r == 0 && !input_window_same_sources(sources, defaults->sources[index]))
+        if (r == 0 && !input_sources_same(sources, defaults->sources[index]))
         {
             bind_button(row, "input:reset", piccolo_text(strings, Str::input_reset), "", id.c_str(), index, 0, !view->capture->active);
         }

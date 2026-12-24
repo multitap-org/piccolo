@@ -282,9 +282,9 @@ NetPairTryNews pairing_follow(Pairing* pairing, NetShareLink* link, const NetSha
     }
     // A device that stopped answering leaves the list: its pick goes with
     // it, so PAIR never asks whichever device took its row.
-    if (pairing->try_.step == NetPairStep::list && pairing->picked && pairing_picked(pairing, status) == nullptr)
+    if (pairing->try_.step == NetPairStep::list)
     {
-        pairing_unpick(pairing);
+        device_pick_follow(&pairing->pick, status);
     }
     return result;
 }
@@ -293,26 +293,20 @@ NetPairTryNews pairing_follow(Pairing* pairing, NetShareLink* link, const NetSha
 
 void pairing_pick(Pairing* pairing, const NetFoundDevice* found)
 {
-    pairing->picked = true;
-    pairing->picked_address = found->address;
+    pairing->pick = {};
+    pairing->pick.kind = DevicePickKind::found;
+    pairing->pick.address = found->address;
 }
 
 void pairing_unpick(Pairing* pairing)
 {
-    pairing->picked = false;
-    pairing->picked_address = {};
+    pairing->pick = {};
 }
 
 const NetFoundDevice* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link)
 {
-    for (size_t i = 0; pairing->picked && link != nullptr && i < link->found.size(); i++)
-    {
-        if (net_address_equal(link->found[i].address, pairing->picked_address))
-        {
-            return &link->found[i];
-        }
-    }
-    return nullptr;
+    int32_t row = link != nullptr ? device_pick_found_row(link, &pairing->pick) : -1;
+    return row >= 0 ? &link->found[static_cast<size_t>(row)] : nullptr;
 }
 
 // The 5 minutes count from PAIR, the time spent typing included (Andrés,

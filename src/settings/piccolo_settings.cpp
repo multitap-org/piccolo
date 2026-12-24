@@ -7,6 +7,7 @@
 #include "picture_settings.h"   // SCALING, FILTER, COLOR PROFILE: shared with piccoletto
 #include "piccolo_text.h"
 #include "retro_ui_theme.h"
+#include "ui_size_labels.h"
 
 #include <algorithm>
 #include <cmath>
@@ -191,8 +192,7 @@ static const SettingEnumValue UI_SIZE_VALUES[] = {
     {"+2"},
 };
 constexpr uint32_t UI_SIZE_COUNT = sizeof(UI_SIZE_VALUES) / sizeof(UI_SIZE_VALUES[0]);
-static const int32_t UI_SIZE_OFFSETS[] = {-5, -4, -3, -2, -1, 0, 1, 2};
-static_assert(sizeof(UI_SIZE_OFFSETS) / sizeof(UI_SIZE_OFFSETS[0]) == UI_SIZE_COUNT, "one offset per UI SIZE value");
+static_assert(UI_SIZE_COUNT == UI_SIZE_STEPS, "one step per UI SIZE value, from UI_SIZE_FIRST_OFFSET (ui_size_labels.h)");
 
 // HUD SIZE: whole steps from UI SIZE's scale, AS UI SIZE in the middle
 // (Andrés, 2026-12-21). Saved by key.
@@ -204,8 +204,7 @@ static const SettingEnumValue HUD_SIZE_VALUES[] = {
     {"+2", text_id(Str::value_hud_size_bigger_2)},
 };
 constexpr uint32_t HUD_SIZE_COUNT = sizeof(HUD_SIZE_VALUES) / sizeof(HUD_SIZE_VALUES[0]);
-static const int32_t HUD_SIZE_OFFSETS[] = {-2, -1, 0, 1, 2};
-static_assert(sizeof(HUD_SIZE_OFFSETS) / sizeof(HUD_SIZE_OFFSETS[0]) == HUD_SIZE_COUNT, "one offset per HUD SIZE value");
+static_assert(HUD_SIZE_COUNT == SIZE_STEPS, "one step per HUD SIZE value, from SIZE_FIRST_OFFSET (ui_size_labels.h)");
 
 // UI HELP SIZE: whole steps from UI SIZE's scale, as HUD SIZE (Andrés,
 // 2026-12-21). The keys of the old SMALL and NORMAL kept: -1 and 0.
@@ -241,21 +240,22 @@ constexpr uint32_t FRAMES_IN_FLIGHT_COUNT = sizeof(FRAMES_IN_FLIGHT_VALUES) / si
 // at, Android's or the panel's (PiccoloActivity.applyNativePanel; Andrés,
 // 2026-12-04: "al final sí es un modo de fullscreen"); the desktop's kinds
 // of full screen elsewhere. Indices: PICCOLO_FULLSCREEN_*.
-#if defined(SDL_PLATFORM_ANDROID)
-static const SettingEnumValue FULLSCREEN_TYPE_VALUES[] = {
+static const SettingEnumValue ANDROID_FULLSCREEN_TYPE_VALUES[] = {
     {"standard", text_id(Str::value_fullscreen_standard)},
     {"native_panel", text_id(Str::value_fullscreen_native_panel)},
 };
-constexpr const char* FULLSCREEN_TYPE_DEFAULT = "standard";
-constexpr Str FULLSCREEN_TYPE_HELP = Str::setting_fullscreen_type_help_android;
-#else
-static const SettingEnumValue FULLSCREEN_TYPE_VALUES[] = {
+static const SettingEnumValue DESKTOP_FULLSCREEN_TYPE_VALUES[] = {
     {"borderless", text_id(Str::value_fullscreen_borderless)},
     {"exclusive", text_id(Str::value_fullscreen_exclusive)},
 };
-constexpr const char* FULLSCREEN_TYPE_DEFAULT = "borderless";
-constexpr Str FULLSCREEN_TYPE_HELP = Str::setting_fullscreen_type_help;
-#endif
+constexpr uint32_t FULLSCREEN_TYPE_COUNT = 2;
+static_assert(sizeof(ANDROID_FULLSCREEN_TYPE_VALUES) / sizeof(SettingEnumValue) == FULLSCREEN_TYPE_COUNT &&
+              sizeof(DESKTOP_FULLSCREEN_TYPE_VALUES) / sizeof(SettingEnumValue) == FULLSCREEN_TYPE_COUNT, "two kinds on each");
+static const SettingEnumValue* const FULLSCREEN_TYPE_VALUES =
+    PICCOLO_MOBILE ? ANDROID_FULLSCREEN_TYPE_VALUES : DESKTOP_FULLSCREEN_TYPE_VALUES;
+constexpr const char* FULLSCREEN_TYPE_DEFAULT = PICCOLO_MOBILE ? "standard" : "borderless";
+constexpr Str FULLSCREEN_TYPE_HELP =
+    PICCOLO_MOBILE ? Str::setting_fullscreen_type_help_android : Str::setting_fullscreen_type_help;
 
 static const SettingEnumValue WINDOW_MODE_VALUES[] = {
     {"fixed", text_id(Str::value_window_fixed)},
@@ -283,7 +283,6 @@ static const uint32_t WINDOW_HEIGHTS[] = {720, 900, 1080, 1200, 1440, 2160};
 static_assert(sizeof(WINDOW_HEIGHTS) / sizeof(WINDOW_HEIGHTS[0]) == sizeof(WINDOW_HEIGHT_VALUES) / sizeof(WINDOW_HEIGHT_VALUES[0]),
               "one height per window height value");
 
-constexpr uint32_t FULLSCREEN_TYPE_COUNT = sizeof(FULLSCREEN_TYPE_VALUES) / sizeof(FULLSCREEN_TYPE_VALUES[0]);
 constexpr uint32_t WINDOW_MODE_COUNT = sizeof(WINDOW_MODE_VALUES) / sizeof(WINDOW_MODE_VALUES[0]);
 constexpr uint32_t WINDOW_ASPECT_COUNT = sizeof(WINDOW_ASPECT_VALUES) / sizeof(WINDOW_ASPECT_VALUES[0]);
 constexpr uint32_t WINDOW_HEIGHT_COUNT = sizeof(WINDOW_HEIGHT_VALUES) / sizeof(WINDOW_HEIGHT_VALUES[0]);
@@ -815,8 +814,7 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_UI_COLOR_OVERRIDE_GAME, .type = SettingType::color, .default_value = "#E6F0FF",
      .label = text_id(Str::setting_ui_color_override_game), .help = text_id(Str::setting_ui_color_override_game_help)},
 
-    // Sound. Volume and latency overridable per core / game (plan-milestones,
-    // milestone 2); the device and the advanced ones are global.
+    // Sound. Volume and latency overridable per core / game; the device and the advanced ones are global.
     {.key = PICCOLO_AUDIO_DEVICE, .type = SettingType::text, .default_value = "",
      .label = text_id(Str::setting_audio_device), .help = text_id(Str::setting_audio_device_help)},
     {.key = PICCOLO_AUDIO_VOLUME, .type = SettingType::integer, .default_value = "100",
@@ -1009,31 +1007,33 @@ TimingMode piccolo_settings_timing(const Settings* settings)
 int32_t piccolo_settings_ui_size_offset(const Settings* settings)
 {
     uint32_t index = settings_get_enum(settings, PICCOLO_INTERFACE_SIZE);
-    return index < UI_SIZE_COUNT ? UI_SIZE_OFFSETS[index] : 0;
+    return index < UI_SIZE_COUNT ? UI_SIZE_FIRST_OFFSET + static_cast<int32_t>(index) : 0;
 }
 
-int32_t piccolo_settings_hud_size_offset(const Settings* settings)
+// HUD SIZE's steps from UI SIZE's scale (-2 .. +2; 0: AS UI SIZE).
+static int32_t hud_size_offset(const Settings* settings)
 {
     uint32_t index = settings_get_enum(settings, PICCOLO_HUD_SIZE);
-    return index < HUD_SIZE_COUNT ? HUD_SIZE_OFFSETS[index] : 0;
+    return index < HUD_SIZE_COUNT ? SIZE_FIRST_OFFSET + static_cast<int32_t>(index) : 0;
 }
 
 int32_t piccolo_settings_hud_scale(const Settings* settings, int32_t ui_scale)
 {
-    int32_t scale = ui_scale + piccolo_settings_hud_size_offset(settings);
+    int32_t scale = ui_scale + hud_size_offset(settings);
     return scale > 1 ? scale : 1;
 }
 
 bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset)
 {
-    offset = offset < -5 ? -5 : (offset > 2 ? 2 : offset);
+    constexpr int32_t LAST_OFFSET = UI_SIZE_FIRST_OFFSET + static_cast<int32_t>(UI_SIZE_STEPS) - 1;
+    offset = offset < UI_SIZE_FIRST_OFFSET ? UI_SIZE_FIRST_OFFSET : (offset > LAST_OFFSET ? LAST_OFFSET : offset);
     if (offset == piccolo_settings_ui_size_offset(settings))
     {
         return false;
     }
     for (uint32_t i = 0; i < UI_SIZE_COUNT; i++)
     {
-        if (UI_SIZE_OFFSETS[i] == offset)
+        if (UI_SIZE_FIRST_OFFSET + static_cast<int32_t>(i) == offset)
         {
             return settings_set_enum(settings, SettingLayer::global, PICCOLO_INTERFACE_SIZE, i);
         }
@@ -1044,7 +1044,7 @@ bool piccolo_settings_set_ui_size_offset(Settings* settings, int32_t offset)
 int32_t piccolo_settings_help_size_offset(const Settings* settings, int32_t ui_scale)
 {
     uint32_t index = settings_get_enum(settings, PICCOLO_HELP_TEXT_SIZE);
-    int32_t offset = index < HUD_SIZE_COUNT ? HUD_SIZE_OFFSETS[index] : -1;
+    int32_t offset = index < HUD_SIZE_COUNT ? SIZE_FIRST_OFFSET + static_cast<int32_t>(index) : -1;
     // The default, one step under UI SIZE, never under 2x: 1x is half of 2x
     // and can't be read, 2x of 3x can (Andrés, 2026-12-21). One picked stays.
     SettingLayer source = SettingLayer::defaults;
@@ -1366,7 +1366,7 @@ void piccolo_settings_compact_game_folders(Settings* settings)
 
 uint32_t piccolo_settings_language(const Settings* settings)
 {
-    uint32_t choice = settings_get_enum(settings, PICCOLO_LANGUAGE);   // 0 auto, 1 en, 2 es
+    uint32_t choice = settings_get_enum(settings, PICCOLO_LANGUAGE);   // 0 auto, then PICCOLO_LANGUAGES' order
     if (choice > 0)
     {
         return choice - 1;
@@ -1401,8 +1401,12 @@ uint32_t piccolo_settings_language(const Settings* settings)
 void piccolo_settings_input(const Settings* settings, InputSettings* input)
 {
     input->keyboard_shares_port1 = settings_get_bool(settings, PICCOLO_INPUT_SHARE_PORT1);
-    input->press_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_PRESS_TIME) * 1000.0 + 0.5);
     input->hold_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_HOLD_TIME) * 1000.0 + 0.5);
+}
+
+uint64_t piccolo_settings_press_ms(const Settings* settings)
+{
+    return static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_PRESS_TIME) * 1000.0 + 0.5);
 }
 
 uint64_t piccolo_settings_close_ms(const Settings* settings)
@@ -1473,117 +1477,7 @@ const char* piccolo_settings_ui_color_key(uint32_t index)
     return retro_ui_palette_color_key(index);   // (the PICCOLO_UI_COLOR_* keys: the same strings)
 }
 
-void piccolo_settings_palette(const Settings* settings, RetroUiPalette* palette)
-{
-    *palette = *retro_ui_theme_palette(RetroUiTheme::blue);
-    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-    {
-        *retro_ui_palette_flag(palette, i) = settings_get_bool(settings, retro_ui_palette_flag_key(i));
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
-    {
-        *retro_ui_palette_color(palette, i) = settings_get_color(settings, retro_ui_palette_color_key(i));
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
-    {
-        int32_t level = settings_get_int(settings, retro_ui_palette_level_key(i));
-        *retro_ui_palette_level(palette, i) = static_cast<uint32_t>(level < 0 ? 0 : (level > 100 ? 100 : level));
-    }
-}
-
-Str piccolo_settings_ui_theme_name(RetroUiTheme theme)
-{
-    switch (theme)
-    {
-    case RetroUiTheme::blue:
-        return Str::theme_blue;
-    case RetroUiTheme::purple:
-        return Str::theme_purple;
-    case RetroUiTheme::zsnes:
-        return Str::theme_zsnes;
-    case RetroUiTheme::black:
-        return Str::theme_black;
-    case RetroUiTheme::gray8:
-        return Str::theme_gray8;
-    case RetroUiTheme::red8:
-        return Str::theme_red8;
-    case RetroUiTheme::gray16a:
-        return Str::theme_gray16a;
-    case RetroUiTheme::gray16b:
-        return Str::theme_gray16b;
-    case RetroUiTheme::xenon_white:
-        return Str::theme_xenon_white;
-    case RetroUiTheme::acid_black:
-        return Str::theme_acid_black;
-    case RetroUiTheme::dolphin_white:
-        return Str::theme_dolphin_white;
-    case RetroUiTheme::dolphin_black:
-        return Str::theme_dolphin_black;
-    case RetroUiTheme::gray32:
-        return Str::theme_gray32;
-    case RetroUiTheme::monolith_black:
-        return Str::theme_monolith_black;
-    case RetroUiTheme::black_hd:
-        return Str::theme_black_hd;
-    case RetroUiTheme::spice:
-        return Str::theme_spice;
-    case RetroUiTheme::count:
-        break;
-    }
-    return Str::preset_custom;
-}
-
-bool piccolo_settings_ui_palette_is(const Settings* settings, const RetroUiPalette* palette)
-{
-    RetroUiPalette current = {};
-    piccolo_settings_palette(settings, &current);
-    return retro_ui_palette_equal(palette, &current);
-}
-
-RetroUiTheme piccolo_settings_ui_theme(const Settings* settings)
-{
-    for (uint32_t t = 0; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
-    {
-        if (piccolo_settings_ui_palette_is(settings, retro_ui_theme_palette(static_cast<RetroUiTheme>(t))))
-        {
-            return static_cast<RetroUiTheme>(t);
-        }
-    }
-    return RetroUiTheme::count;
-}
-
-bool piccolo_settings_apply_ui_palette(Settings* settings, const RetroUiPalette* palette)
-{
-    bool ok = true;
-    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-    {
-        ok = settings_set_bool(settings, SettingLayer::global, retro_ui_palette_flag_key(i),
-                               retro_ui_palette_flag_value(palette, i)) && ok;
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
-    {
-        ok = settings_set_color(settings, SettingLayer::global, retro_ui_palette_color_key(i),
-                                retro_ui_palette_color_value(palette, i)) && ok;
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
-    {
-        ok = settings_set_int(settings, SettingLayer::global, retro_ui_palette_level_key(i),
-                              static_cast<int32_t>(retro_ui_palette_level_value(palette, i))) && ok;
-    }
-    return ok;
-}
-
-bool piccolo_settings_apply_ui_theme(Settings* settings, RetroUiTheme theme)
-{
-    if (theme == RetroUiTheme::count)
-    {
-        return false;
-    }
-    return piccolo_settings_apply_ui_palette(settings, retro_ui_theme_palette(theme));
-}
-
-// The settings keys of the interface palette: its colors, then its switches, then its levels.
-static void ui_palette_keys(std::vector<const char*>* keys)
+void piccolo_settings_ui_keys(std::vector<const char*>* keys)
 {
     keys->clear();
     for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
@@ -1603,7 +1497,7 @@ static void ui_palette_keys(std::vector<const char*>* keys)
 bool piccolo_settings_check_ui_keys(const Settings* settings)
 {
     std::vector<const char*> keys;
-    ui_palette_keys(&keys);
+    piccolo_settings_ui_keys(&keys);
     bool ok = true;
     for (size_t i = 0; i < keys.size(); i++)
     {
@@ -1616,382 +1510,13 @@ bool piccolo_settings_check_ui_keys(const Settings* settings)
     return ok;
 }
 
-bool piccolo_settings_complete_ui_theme(Settings* settings)
-{
-    // How many saved values each theme agrees with.
-    uint32_t saved = 0;
-    uint32_t best_score = 0;
-    RetroUiTheme best = RetroUiTheme::blue;
-    for (uint32_t t = 0; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
-    {
-        const RetroUiPalette* theme = retro_ui_theme_palette(static_cast<RetroUiTheme>(t));
-        uint32_t score = 0;
-        saved = 0;
-        for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
-        {
-            const char* value = settings_get_layer(settings, SettingLayer::global, retro_ui_palette_color_key(i));
-            uint32_t color = 0;
-            if (value != nullptr && settings_color_from_text(value, &color))
-            {
-                saved++;
-                score += (color | 0xFF000000u) == (retro_ui_palette_color_value(theme, i) | 0xFF000000u) ? 1u : 0u;
-            }
-        }
-        for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-        {
-            const char* key = retro_ui_palette_flag_key(i);
-            if (settings_get_layer(settings, SettingLayer::global, key) != nullptr)
-            {
-                saved++;
-                score += settings_get_bool(settings, key) == retro_ui_palette_flag_value(theme, i) ? 1u : 0u;
-            }
-        }
-        if (score > best_score)
-        {
-            best_score = score;
-            best = static_cast<RetroUiTheme>(t);
-        }
-    }
-    if (saved == 0)
-    {
-        return false;
-    }
-    const RetroUiPalette* palette = retro_ui_theme_palette(best);
-    bool changed = false;
-    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
-    {
-        const char* key = retro_ui_palette_color_key(i);
-        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
-        {
-            changed = settings_set_color(settings, SettingLayer::global, key, retro_ui_palette_color_value(palette, i)) ||
-                      changed;
-        }
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-    {
-        const char* key = retro_ui_palette_flag_key(i);
-        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
-        {
-            changed = settings_set_bool(settings, SettingLayer::global, key, retro_ui_palette_flag_value(palette, i)) || changed;
-        }
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
-    {
-        const char* key = retro_ui_palette_level_key(i);
-        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
-        {
-            changed = settings_set_int(settings, SettingLayer::global, key,
-                                       static_cast<int32_t>(retro_ui_palette_level_value(palette, i))) || changed;
-        }
-    }
-    return changed;
-}
-
-// --- Theme files ------------------------------------------------------------
-
-static bool theme_name_before(const PiccoloThemeFile& a, const PiccoloThemeFile& b)
-{
-    return a.name < b.name;
-}
-
-// Adds `theme` to the list, or replaces the one of its kind with its name.
-static void add_theme(std::vector<PiccoloThemeFile>* themes, const PiccoloThemeFile* theme)
-{
-    for (size_t t = 0; t < themes->size(); t++)
-    {
-        if ((*themes)[t].name == theme->name && (*themes)[t].custom == theme->custom)
-        {
-            (*themes)[t] = *theme;
-            return;
-        }
-    }
-    themes->push_back(*theme);
-}
-
-void piccolo_themes_load_directory(std::vector<PiccoloThemeFile>* themes, const char* directory)
-{
-    int count = 0;
-    char** files = SDL_GlobDirectory(directory, "*.cfg", 0, &count);
-    for (int f = 0; files != nullptr && f < count; f++)
-    {
-        std::string file_name = files[f];
-        std::string path = std::string(directory) + "/" + file_name;
-        SettingsFile file = {};
-        if (!settings_file_load(&file, path.c_str()) || file.sections.empty())
-        {
-            continue;
-        }
-
-        PiccoloThemeFile theme = {};
-        theme.path = path;
-        theme.file = file_name;
-        theme.custom = file_name.size() > 11 && file_name.compare(file_name.size() - 11, 11, "-custom.cfg") == 0;
-        theme.palette = *retro_ui_theme_palette(RetroUiTheme::blue);
-        const char* name = settings_file_get(&file, "", "name");
-        if (name != nullptr && name[0] != '\0')
-        {
-            theme.name = name;
-        }
-        else
-        {
-            theme.name = file_name.substr(0, file_name.size() - 4);   // without ".cfg"
-            for (size_t i = 0; i < theme.name.size(); i++)
-            {
-                theme.name[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(theme.name[i])));
-            }
-        }
-        retro_ui_palette_read(&theme.palette, &file, path.c_str());
-
-        add_theme(themes, &theme);
-        SDL_Log("Theme %s from %s", theme.name.c_str(), path.c_str());
-    }
-    SDL_free(files);
-    std::sort(themes->begin(), themes->end(), theme_name_before);
-}
-
-bool piccolo_themes_save(const Settings* settings, const char* name, const char* directory,
-                         std::vector<PiccoloThemeFile>* themes)
-{
-    PiccoloThemeFile theme = {};
-    theme.name = name;
-    theme.custom = true;
-    piccolo_settings_palette(settings, &theme.palette);
-
-    // The file: the one a theme with this name came from, if it is in `directory`...
-    std::string folder = std::string(directory) + "/";
-    for (size_t t = 0; t < themes->size(); t++)
-    {
-        const std::string* path = &(*themes)[t].path;
-        if ((*themes)[t].custom && (*themes)[t].name == theme.name && path->compare(0, folder.size(), folder) == 0)
-        {
-            theme.path = *path;
-        }
-    }
-    // ...else <name>-custom.cfg: lower case letters and digits, "-" between
-    // words, a number after the name if that file is taken.
-    if (theme.path.empty())
-    {
-        std::string stem;
-        for (size_t i = 0; i < theme.name.size(); i++)
-        {
-            unsigned char c = static_cast<unsigned char>(theme.name[i]);
-            if (std::isalnum(c))
-            {
-                stem.push_back(static_cast<char>(std::tolower(c)));
-            }
-            else if (!stem.empty() && stem.back() != '-')
-            {
-                stem.push_back('-');
-            }
-        }
-        while (!stem.empty() && stem.back() == '-')
-        {
-            stem.pop_back();
-        }
-        if (stem.empty())
-        {
-            stem = "theme";
-        }
-        theme.path = folder + stem + "-custom.cfg";
-        for (int n = 2; host_fs_exists(theme.path.c_str()); n++)
-        {
-            theme.path = folder + stem + "-" + std::to_string(n) + "-custom.cfg";
-        }
-    }
-
-    SettingsFile file = {};
-    bool ok = settings_file_set(&file, "", "name", theme.name.c_str());
-    ok = retro_ui_palette_write(&theme.palette, &file) && ok;
-    if (!ok || !host_fs_make_directories(directory) ||
-        !settings_file_save(&file, theme.path.c_str(), "piccolo interface theme, saved from SETTINGS > INTERFACE.\n"
-                                                         "The keys are explained in themes/example.cfg next to piccolo."))
-    {
-        SDL_Log("Couldn't save the theme %s to %s", theme.name.c_str(), theme.path.c_str());
-        return false;
-    }
-    size_t slash = theme.path.find_last_of('/');
-    theme.file = slash == std::string::npos ? theme.path : theme.path.substr(slash + 1);
-    SDL_Log("Theme %s saved to %s", theme.name.c_str(), theme.path.c_str());
-    add_theme(themes, &theme);
-    std::sort(themes->begin(), themes->end(), theme_name_before);
-    return true;
-}
-
-// --- The theme at start -----------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// The theme piccolo.cfg names (ui_theme), not its colors
-
-RetroUiTheme piccolo_settings_next_ui_theme(Settings* settings)
-{
-    std::string current = settings_get_text(settings, PICCOLO_UI_THEME);
-    uint32_t count = static_cast<uint32_t>(RetroUiTheme::count);
-    uint32_t next = 0;
-    for (uint32_t t = 0; t < count; t++)
-    {
-        next = piccolo_ui_theme_id(static_cast<RetroUiTheme>(t)) == current ? (t + 1) % count : next;
-    }
-    RetroUiTheme theme = static_cast<RetroUiTheme>(next);
-    piccolo_settings_apply_ui_palette(settings, retro_ui_theme_palette(theme));
-    settings_set(settings, SettingLayer::global, PICCOLO_UI_THEME, piccolo_ui_theme_id(theme).c_str());
-    return theme;
-}
-
-std::string piccolo_ui_theme_id(RetroUiTheme theme)
-{
-    switch (theme)
-    {
-    case RetroUiTheme::blue:
-        return "blue";
-    case RetroUiTheme::purple:
-        return "purple";
-    case RetroUiTheme::zsnes:
-        return "zsnes";
-    case RetroUiTheme::black:
-        return "black";
-    case RetroUiTheme::gray8:
-        return "gray8";
-    case RetroUiTheme::red8:
-        return "red8";
-    case RetroUiTheme::gray16a:
-        return "gray16a";
-    case RetroUiTheme::gray16b:
-        return "gray16b";
-    case RetroUiTheme::xenon_white:
-        return "xenon_white";
-    case RetroUiTheme::acid_black:
-        return "acid_black";
-    case RetroUiTheme::dolphin_white:
-        return "dolphin_white";
-    case RetroUiTheme::dolphin_black:
-        return "dolphin_black";
-    case RetroUiTheme::gray32:
-        return "gray32";
-    case RetroUiTheme::monolith_black:
-        return "monolith_black";
-    case RetroUiTheme::black_hd:
-        return "black_hd";
-    case RetroUiTheme::spice:
-        return "spice";
-    case RetroUiTheme::count:
-        break;
-    }
-    return "blue";
-}
-
-std::string piccolo_ui_theme_file_id(const PiccoloThemeFile* theme)
-{
-    return "file:" + theme->file;
-}
-
-bool piccolo_ui_theme_palette(const char* id, const std::vector<PiccoloThemeFile>* themes, RetroUiPalette* palette)
-{
-    for (uint32_t t = 0; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
-    {
-        if (piccolo_ui_theme_id(static_cast<RetroUiTheme>(t)) == id)
-        {
-            *palette = *retro_ui_theme_palette(static_cast<RetroUiTheme>(t));
-            return true;
-        }
-    }
-    for (size_t i = 0; themes != nullptr && i < themes->size(); i++)
-    {
-        if (piccolo_ui_theme_file_id(&(*themes)[i]) == id)
-        {
-            *palette = (*themes)[i].palette;
-            return true;
-        }
-    }
-    *palette = *retro_ui_theme_palette(RetroUiTheme::blue);
-    return false;
-}
-
-// Whether piccolo.cfg itself sets any of the interface's colors, switches or levels.
-static bool ui_keys_saved(const Settings* settings)
-{
-    std::vector<const char*> keys;
-    ui_palette_keys(&keys);
-    for (size_t i = 0; i < keys.size(); i++)
-    {
-        if (settings_get_layer(settings, SettingLayer::global, keys[i]) != nullptr)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-// The theme the colors piccolo.cfg kept (before ui_theme) are: a built-in
-// one (BLUE and PURPLE also as they were before buttons got a face of
-// their own: today's), a theme file's, or "" for none.
-static std::string kept_colors_theme(const Settings* settings, const std::vector<PiccoloThemeFile>* themes)
-{
-    for (uint32_t t = 0; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
-    {
-        RetroUiTheme theme = static_cast<RetroUiTheme>(t);
-        RetroUiPalette before = *retro_ui_theme_palette(theme);
-        before.button_face = before.background;
-        before.button_bottom = before.background;
-        before.button_light = before.background;
-        before.button_dark = before.background;
-        bool old = (theme == RetroUiTheme::blue || theme == RetroUiTheme::purple) &&
-                   piccolo_settings_ui_palette_is(settings, &before);
-        if (old || piccolo_settings_ui_palette_is(settings, retro_ui_theme_palette(theme)))
-        {
-            return piccolo_ui_theme_id(theme);
-        }
-    }
-    for (size_t i = 0; i < themes->size(); i++)
-    {
-        if (piccolo_settings_ui_palette_is(settings, &(*themes)[i].palette))
-        {
-            return piccolo_ui_theme_file_id(&(*themes)[i]);
-        }
-    }
-    return std::string();
-}
-
-void piccolo_settings_start_ui_theme(Settings* settings, std::vector<PiccoloThemeFile>* themes,
-                                     const char* themes_directory)
-{
-    if (settings_get_layer(settings, SettingLayer::global, PICCOLO_UI_THEME) == nullptr && ui_keys_saved(settings))
-    {
-        piccolo_settings_complete_ui_theme(settings);
-        std::string id = kept_colors_theme(settings, themes);
-        const char* saved_name = "SAVED THEME";
-        if (id.empty() && themes_directory != nullptr && themes_directory[0] != '\0' &&
-            piccolo_themes_save(settings, saved_name, themes_directory, themes))
-        {
-            for (size_t i = 0; i < themes->size(); i++)
-            {
-                if ((*themes)[i].custom && (*themes)[i].name == saved_name)
-                {
-                    id = piccolo_ui_theme_file_id(&(*themes)[i]);
-                }
-            }
-        }
-        if (!id.empty())
-        {
-            settings_set(settings, SettingLayer::global, PICCOLO_UI_THEME, id.c_str());
-            SDL_Log("Interface: piccolo.cfg's colors are the theme %s from now on", id.c_str());
-        }
-    }
-    const char* id = settings_get_text(settings, PICCOLO_UI_THEME);
-    RetroUiPalette palette = {};
-    if (!piccolo_ui_theme_palette(id, themes, &palette))
-    {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Interface: no theme %s, using BLUE", id);
-    }
-    piccolo_settings_apply_ui_palette(settings, &palette);
-}
-
 // --- Saving -----------------------------------------------------------------
 
 bool piccolo_settings_save(Settings* settings, const char* path)
 {
     Settings kept = *settings;
     std::vector<const char*> keys;
-    ui_palette_keys(&keys);
+    piccolo_settings_ui_keys(&keys);
     for (size_t i = 0; i < keys.size(); i++)
     {
         settings_reset(&kept, SettingLayer::global, keys[i]);

@@ -1,7 +1,7 @@
 #include "measure_common.h"
 
+#include <algorithm>
 #include <cstdio>
-#include <vector>
 
 #include "archive.h"
 
@@ -54,4 +54,38 @@ bool measure_content(const char* game, const std::string* scratch, std::string* 
     size_t slash = name->rfind('/');
     *content = *scratch + "/" + (slash == std::string::npos ? *name : name->substr(slash + 1));
     return archive_extract(game, name->c_str(), content->c_str());
+}
+
+double measure_ms_since(std::chrono::steady_clock::time_point start)
+{
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
+
+double measure_average(const std::vector<double>* values)
+{
+    double sum = 0.0;
+    for (size_t i = 0; i < values->size(); i++)
+    {
+        sum += (*values)[i];
+    }
+    return values->empty() ? 0.0 : sum / static_cast<double>(values->size());
+}
+
+static bool ascending(double a, double b)
+{
+    return a < b;
+}
+
+void measure_sort(std::vector<double>* values)
+{
+    std::sort(values->begin(), values->end(), ascending);
+}
+
+double measure_percentile(const std::vector<double>* sorted, double share)
+{
+    if (sorted->empty())
+    {
+        return 0.0;
+    }
+    return (*sorted)[static_cast<size_t>(share * static_cast<double>(sorted->size() - 1))];
 }

@@ -58,9 +58,9 @@ static const char* format_name(FramePixelFormat format)
     return format == FramePixelFormat::rgb565 ? "RGB565" : format == FramePixelFormat::xrgb1555 ? "0RGB1555" : "XRGB8888";
 }
 
-static double milliseconds_since(std::chrono::steady_clock::time_point start)
+static bool smaller(size_t a, size_t b)
 {
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return a < b;
 }
 
 int main(int argc, char** argv)
@@ -168,10 +168,10 @@ int main(int argc, char** argv)
         coded.resize(frame_delta_max_size(width, height, format));
         std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
         size_t size = frame_delta_encode(&encoder, video->pixels, width, height, format, false, coded.data());
-        double encode_ms = milliseconds_since(start);
+        double encode_ms = measure_ms_since(start);
         start = std::chrono::steady_clock::now();
         bool decoded = frame_delta_decode(&decoder, coded.data(), size);
-        double decode_ms = milliseconds_since(start);
+        double decode_ms = measure_ms_since(start);
         size_t frame_bytes = static_cast<size_t>(width) * height * frame_pixel_bytes(format);
         if (!decoded || decoder.frame.size() != frame_bytes ||
             std::memcmp(decoder.frame.data(), video->pixels, frame_bytes) != 0)
@@ -222,7 +222,7 @@ int main(int argc, char** argv)
         worst_second = second > worst_second ? second : worst_second;
     }
     std::vector<size_t> sorted = deltas;
-    std::sort(sorted.begin(), sorted.end());
+    std::sort(sorted.begin(), sorted.end(), smaller);
     size_t p50 = sorted.empty() ? 0 : sorted[sorted.size() / 2];
     size_t p95 = sorted.empty() ? 0 : sorted[sorted.size() * 95 / 100];
     size_t largest = sorted.empty() ? 0 : sorted.back();

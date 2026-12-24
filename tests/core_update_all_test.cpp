@@ -1,4 +1,4 @@
-// Checks TOOLS > CORES' UPDATE ALL (core_update_all.h) with no window and no
+// Checks CORE MANAGER's UPDATE ALL (core_update_all.h) with no window and no
 // network: which cores are listed (the SHOW switches), which one is next (an
 // outdated listed one; not the running core; only free ones when the updater
 // is free_only), and the job's steps: it stays while the downloader is busy,

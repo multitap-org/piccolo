@@ -17,6 +17,7 @@
 #include "settings_pages.h"
 #include "settings_ui.h"
 #include "settings_view.h"
+#include "ui_themes.h"
 #include "ui_toolkit.h"
 
 // --- State: opening the window, what it shows -------------------------------
@@ -38,7 +39,7 @@ static bool true_at_scope(const Settings* settings, SettingLayer scope, const ch
 void settings_window_state(SettingsWindowState* state, SettingLayer* scope_now, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
-                           const std::vector<PiccoloThemeFile>* themes,
+                           const std::vector<UiThemeFile>* themes,
                            const NetWindowState* network)
 {
     SettingLayer scope = *scope_now;
@@ -485,7 +486,7 @@ static void theme_swatches(const RetroUiPalette* palette)
 
 // THEME and CUSTOM THEME (ui_themes.h). The interface is global only.
 static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* ui,
-                              const std::vector<PiccoloThemeFile>* files, SettingsWindowAction* action)
+                              const std::vector<UiThemeFile>* files, SettingsWindowAction* action)
 {
     const Localization* strings = ui->strings;
     UiThemeLists lists;
@@ -556,7 +557,7 @@ static void draw_theme_preset(SettingsWindow* window, const SettingsUiContext* u
 // which of the user's own themes to replace, or NEW, which asks for a NAME.
 // SAVE leaves the name in action->save_theme_name for piccolo to write the
 // file (a custom theme: it never replaces a shipped one).
-static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui, const std::vector<PiccoloThemeFile>* files,
+static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui, const std::vector<UiThemeFile>* files,
                             SettingsWindowAction* action)
 {
     const Localization* strings = ui->strings;

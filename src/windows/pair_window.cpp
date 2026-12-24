@@ -297,8 +297,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
             // By key (the library's answer), never by name: every install is called PICCOLO.
             const char* note = found->paired ? piccolo_text(strings, Str::pair_paired)
                                              : net_caps_ui_kind(strings, found->kind);
-            bool selected = !window->enter_selected && pairing->picked &&
-                            net_address_equal(found->address, pairing->picked_address);
+            bool selected = !window->enter_selected && pairing_picked(pairing, link) == found;
             if (retro_ui_list_item(row, name->c_str(), selected, note))
             {
                 action->pick = true;   // the Pairing keeps it (pair_window_apply_device)
@@ -790,7 +789,7 @@ void pair_window_apply_code(PairWindow* window, Pairing* pairing, const PairWind
     }
     if (action->done_grants && pairing->offer.done && access != nullptr)
     {
-        int32_t device = net_trust_find(&access->trust, pairing->offer.done_key);
+        int32_t device = net_trust_find(&access->paired.trust, pairing->offer.done_key);
         if (device >= 0)
         {
             net_access_set_grants(access, static_cast<uint32_t>(device), action->done_grants_value);   // told at once

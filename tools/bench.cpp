@@ -378,20 +378,19 @@ FrameStats frame_stats(const std::vector<uint64_t>* frame_ns, uint64_t start, ui
         ms.push_back(value);
         sum += value;
     }
-    std::sort(ms.begin(), ms.end());
+    measure_sort(&ms);
     stats.frames = count;
     stats.mean = sum / static_cast<double>(count);
     double squares = 0.0;
-    for (double value : ms)
+    for (size_t i = 0; i < ms.size(); i++)
     {
-        squares += (value - stats.mean) * (value - stats.mean);
+        squares += (ms[i] - stats.mean) * (ms[i] - stats.mean);
     }
     stats.stddev = std::sqrt(squares / static_cast<double>(count));
-    auto at = [&ms](double share) { return ms[std::min(ms.size() - 1, static_cast<size_t>(share * static_cast<double>(ms.size())))]; };
     stats.min = ms.front();
-    stats.p50 = at(0.50);
-    stats.p95 = at(0.95);
-    stats.p99 = at(0.99);
+    stats.p50 = measure_percentile(&ms, 0.50);
+    stats.p95 = measure_percentile(&ms, 0.95);
+    stats.p99 = measure_percentile(&ms, 0.99);
     stats.max = ms.back();
     return stats;
 }
@@ -916,8 +915,9 @@ struct RunReport
 std::string json_escape(const std::string& text)
 {
     std::string out;
-    for (char c : text)
+    for (size_t i = 0; i < text.size(); i++)
     {
+        char c = text[i];
         unsigned char byte = static_cast<unsigned char>(c);
         if (c == '"' || c == '\\')
         {
@@ -1013,15 +1013,16 @@ void json_run(std::string* out, const Run* run, const RunReport* report, const R
     bool first = true;
     for (uint32_t c = 0; c < run->console_count; c++)
     {
-        for (const HashRecord& record : run->consoles[c].hashes)
+        for (size_t h = 0; h < run->consoles[c].hashes.size(); h++)
         {
+            const HashRecord* record = &run->consoles[c].hashes[h];
             std::snprintf(text, sizeof(text),
                           "%s\n        {\"label\": \"%s\", \"console\": %u, \"frame\": %llu, \"hash\": \"%s\", "
                           "\"of\": \"%s\", \"expected\": %s, \"matched\": %s}",
-                          first ? "" : ",", json_escape(record.label).c_str(), record.console + 1,
-                          static_cast<unsigned long long>(record.frame), hex64(record.hash).c_str(),
-                          record.ram ? "ram" : "picture",
-                          record.expected ? "true" : "false", record.matched ? "true" : "false");
+                          first ? "" : ",", json_escape(record->label).c_str(), record->console + 1,
+                          static_cast<unsigned long long>(record->frame), hex64(record->hash).c_str(),
+                          record->ram ? "ram" : "picture",
+                          record->expected ? "true" : "false", record->matched ? "true" : "false");
             *out += text;
             first = false;
         }
@@ -1135,15 +1136,16 @@ void print_table(FILE* out, const std::vector<Run*>* runs, const std::vector<Run
         std::fprintf(out, "\n");
         for (uint32_t c = 0; c < run->console_count; c++)
         {
-            for (const HashRecord& record : run->consoles[c].hashes)
+            for (size_t h = 0; h < run->consoles[c].hashes.size(); h++)
             {
-                std::fprintf(out, "  %s %s console %u frame %llu: %s%s\n", record.ram ? "hash-ram" : "hash", record.label.c_str(), c + 1,
-                             static_cast<unsigned long long>(record.frame), hex64(record.hash).c_str(),
-                             record.expected ? (record.matched ? " (as expected)" : " (EXPECTED OTHER)") : "");
+                const HashRecord* record = &run->consoles[c].hashes[h];
+                std::fprintf(out, "  %s %s console %u frame %llu: %s%s\n", record->ram ? "hash-ram" : "hash", record->label.c_str(), c + 1,
+                             static_cast<unsigned long long>(record->frame), hex64(record->hash).c_str(),
+                             record->expected ? (record->matched ? " (as expected)" : " (EXPECTED OTHER)") : "");
             }
-            for (const std::string& error : run->consoles[c].errors)
+            for (size_t e = 0; e < run->consoles[c].errors.size(); e++)
             {
-                std::fprintf(out, "  console %u: %s\n", c + 1, error.c_str());
+                std::fprintf(out, "  console %u: %s\n", c + 1, run->consoles[c].errors[e].c_str());
             }
         }
     }
@@ -1230,30 +1232,32 @@ int main(int argc, char** argv)
     std::vector<Run*> runs;
     std::vector<RunReport> reports;
     int exit_code = 0;
-    for (const BenchConfig& config : configs)
+    for (size_t n = 0; n < configs.size(); n++)
     {
+        const BenchConfig* config = &configs[n];
         if (!options.quiet)
         {
-            std::fprintf(stderr, "running %s...\n", config.name.c_str());
+            std::fprintf(stderr, "running %s...\n", config->name.c_str());
         }
         Run* run = new Run{};
         run->options = &options;
         run->script = &script;
-        run->config = config;
+        run->config = *config;
         run->content = content;
         run->core_copy = core_copy;
         run_once(run);
         RunReport report;
-        report.config = config;
+        report.config = *config;
         for (size_t s = 0; s < script.segments.size(); s++)
         {
             report.segments.push_back(segment_report(run, &script.segments[s], &run->clocks[s]));
         }
         for (uint32_t c = 0; c < run->console_count; c++)
         {
-            for (const HashRecord& record : run->consoles[c].hashes)
+            for (size_t h = 0; h < run->consoles[c].hashes.size(); h++)
             {
-                if (!record.matched)
+                const HashRecord* record = &run->consoles[c].hashes[h];
+                if (!record->matched)
                 {
                     exit_code = 3;
                 }
@@ -1304,10 +1308,10 @@ int main(int argc, char** argv)
         }
     }
 
-    for (Run* run : runs)
+    for (size_t i = 0; i < runs.size(); i++)
     {
-        free_run(run);
-        delete run;
+        free_run(runs[i]);
+        delete runs[i];
     }
     if (!core_copy.empty())
     {

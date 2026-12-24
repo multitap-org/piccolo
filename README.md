@@ -77,7 +77,7 @@ macOS builds but isn't tested.
   folders), **FULL** (also settings, loading games, taking the game).
 - **piccoletto**, the companion app (Android): a phone as a gamepad,
   **remote play** (piccolo streams the game, lossless, with its sound),
-  DEVICES (who plays on which port), and **GO HEADLESS** (the phone takes the
+  DEVICES (who plays on which port), and **HEADLESS MODE** (the phone takes the
   game, piccolo hides behind a tray icon).
 - Across the internet through a beacon (IPv6 and IPv4, hole punching);
   WebRTC data channels where libdatachannel is built in.

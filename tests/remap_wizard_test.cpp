@@ -5,7 +5,7 @@
 // moving on by itself UNCHANGED after INPUT TIMEOUT so the remapped pad runs
 // every step, another controller's UI actions, the end back to the menu),
 // and the remap edits behind them (remap_edit.h: the device's remap, the
-// SCOPE, RESET ALL, TURBO's dedicated input and its frequency). The input
+// SCOPE, TURBO's dedicated input and its frequency). The input
 // devices are fed as bind_capture_test.cpp feeds them.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
@@ -50,7 +50,7 @@ static void rig_create(Rig* rig)
     rig->input = new InputSystem{};
     rig->input->core_name = "core";
     rig->input->game_name = "game";
-    rig->input->settings.press_ms = 1000;   // INPUT TIMEOUT
+    rig->remapper.wizard.capture.press_ms = 1000;   // INPUT TIMEOUT
     rig->input->settings.hold_ms = 200;     // HOLD TO BIND
     rig->input->port_devices[0] = SNES_JOYPAD;
     rig->device = input_devices_add(&rig->input->devices, InputDeviceKind::gamepad, "pad-guid", "Pad");
@@ -114,7 +114,7 @@ static const RemapWizard* wizard(const Rig* rig)
 
 static const InputCoreProfile* profile(Rig* rig, const char* game, uint32_t device)
 {
-    return input_core_profile(rig->input, "core", game, device, input_controller_profile_id(rig->input, rig->controller));
+    return input_core_profile(rig->input, "core", game, device, input_controller_profile_id(rig->input, rig->controller).c_str());
 }
 
 static const InputBindingOverride* change(const InputCoreProfile* remap, InputAction action)
@@ -184,17 +184,17 @@ static void test_wizard()
     Rig rig;
     rig_create(&rig);
     remapper_choose(&rig.remapper, rig.input, RemapperItem::remap_all, rig.now_ms);
-    check(remap_wizard_seconds_left(wizard(&rig), rig.input, rig.now_ms) == 1, "intro: it counts down");
-    run(&rig, rig.input->settings.press_ms + FRAME_MS);
+    check(remap_wizard_seconds_left(wizard(&rig), rig.now_ms) == 1, "intro: it counts down");
+    run(&rig, wizard(&rig)->capture.press_ms + FRAME_MS);
     check(wizard(&rig)->stage == RemapWizardStage::step, "intro: it starts by itself");
-    float cooling = remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms);
+    float cooling = remap_wizard_skip_progress(wizard(&rig), rig.now_ms);
     to_listening(&rig);
     check(remap_wizard_listening(wizard(&rig)) &&
-              remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms) >= cooling,
+              remap_wizard_skip_progress(wizard(&rig), rig.now_ms) >= cooling,
           "step: the skip ring goes on when it starts listening (one time base)");
-    float skip_before = remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms);
+    float skip_before = remap_wizard_skip_progress(wizard(&rig), rig.now_ms);
     check(skip_before >= 0.0f && skip_before < 1.0f &&
-              remap_wizard_skip_progress(wizard(&rig), rig.input, rig.now_ms + 200) > skip_before,
+              remap_wizard_skip_progress(wizard(&rig), rig.now_ms + 200) > skip_before,
           "step: the skip ring fills while it waits");
     set(&rig, rig.device, rig.alternate, true);
     run(&rig, 2 * FRAME_MS);
@@ -209,11 +209,11 @@ static void test_wizard()
     to_listening(&rig);
     tap(&rig, rig.device, rig.back);
     check(wizard(&rig)->at == 1, "step: the remapped pad's tap is nothing (its buttons are answers)");
-    run(&rig, rig.input->settings.press_ms + 2 * FRAME_MS);
+    run(&rig, wizard(&rig)->capture.press_ms + 2 * FRAME_MS);
     check(wizard(&rig)->at == 2 && wizard(&rig)->answers[1] == RemapWizardAnswer::skipped &&
               change(profile(&rig, "", SNES_JOYPAD), InputAction::pad_a) == nullptr,
           "step: nothing in time: UNCHANGED, on (never stuck)");
-    run(&rig, BIND_CAPTURE_COOL_OFF_MS + rig.input->settings.press_ms + 3 * FRAME_MS);
+    run(&rig, BIND_CAPTURE_COOL_OFF_MS + wizard(&rig)->capture.press_ms + 3 * FRAME_MS);
     check(rig.remapper.page == RemapperPage::menu && wizard(&rig)->finished, "end: the last step moves on: the menu, no summary");
     check(rig.remapper.dirty && profile(&rig, "", SNES_JOYPAD)->decided, "end: input.cfg to save, the remap decided");
     rig_destroy(&rig);
@@ -238,14 +238,13 @@ static void test_other_controller()
     run(&rig, FRAME_MS);
     set(&rig, rig.other_device, rig.back, true);
     run(&rig, CLOSE_MS / 2);
-    check(remap_wizard_close_progress(wizard(&rig), rig.now_ms, CLOSE_MS) > 0.3f, "other: the close hold's ring");
     run(&rig, CLOSE_MS);
     set(&rig, rig.other_device, rig.back, false);
     check(!remapper_open_now(&rig.remapper), "other: CANCEL held closes the widget, across a step that moved on");
     rig_destroy(&rig);
 }
 
-static void test_scope_device_reset()
+static void test_scope_device()
 {
     Rig rig;
     rig_create(&rig);
@@ -258,15 +257,8 @@ static void test_scope_device_reset()
     // CORE DEVICE changed from QUICK MENU > CONTROLLERS (the core's device on the port): the widget follows.
     rig.input->port_devices[0] = SNES_MOUSE;
     check(!remapper_game_scope(&rig.remapper, rig.input), "device: another device: its own remaps (CORE here)");
-    const uint32_t ids[3] = {SNES_JOYPAD, SNES_MOUSE, 0x101};
-    check(remapper_device_index(ids, 3, rig.input->port_devices[0]) == 1, "device: CORE DEVICE's row follows the core");
-    check(remapper_device_index(ids, 3, 77) == 3, "device: one not listed: none");
     rig.input->port_devices[0] = SNES_JOYPAD;
     check(remapper_game_scope(&rig.remapper, rig.input), "device: back to the joypad: its GAME remap again");
-    remapper_reset_all(&rig.remapper, rig.input);
-    const InputCoreProfile* game = profile(&rig, "game", SNES_JOYPAD);
-    check(game != nullptr && !game->custom && game->overrides.empty() && game->decided, "reset all: the RetroPad, at this SCOPE");
-    check(bound_alone(profile(&rig, "", SNES_JOYPAD), InputAction::pad_b, rig.reset), "reset all: the core's untouched");
     remapper_set_scope(&rig.remapper, rig.input, false);
     check(!remapper_game_scope(&rig.remapper, rig.input) && profile(&rig, "game", SNES_JOYPAD) == nullptr, "scope: CORE drops the game's");
     rig_destroy(&rig);
@@ -384,7 +376,7 @@ int main()
     test_menu_flow();
     test_wizard();
     test_other_controller();
-    test_scope_device_reset();
+    test_scope_device();
     test_turbo();
     test_place();
     test_controller_events();

@@ -33,6 +33,9 @@ struct BindCapture
     uint32_t row = 0;                    // the row (source) being set (BIND ALL: 0)
     uint32_t device_id = 0;              // the controller's device the capture listens to
     uint64_t started_ms = 0;             // when this action began to wait
+    // INPUT TIMEOUT: how long a control waits for a press before going on. The
+    // app sets it from the settings each frame.
+    uint64_t press_ms = 5000;
 };
 
 enum class BindCaptured
@@ -73,8 +76,7 @@ void bind_capture_end(BindCapture* capture, InputSystem* input);
 
 // The waiting row's countdown: how long it has waited and how long it may
 // (TIME TO PRESS, + the cool-off in BIND ALL). Both 0 when not active.
-void bind_capture_progress(const BindCapture* capture, const InputSystem* input, uint64_t now_ms, uint64_t* elapsed_ms,
-                           uint64_t* total_ms);
+void bind_capture_progress(const BindCapture* capture, uint64_t now_ms, uint64_t* elapsed_ms, uint64_t* total_ms);
 
 // The same as whole seconds still left, rounded up (what the row shows).
-uint64_t bind_capture_seconds_left(const BindCapture* capture, const InputSystem* input, uint64_t now_ms);
+uint64_t bind_capture_seconds_left(const BindCapture* capture, uint64_t now_ms);

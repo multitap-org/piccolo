@@ -246,7 +246,7 @@ static void network_view(App* app, NetworkShown* shown, WebNetworkView* view)
         if (app->net.running)
         {
             net_service_lock(&app->net_service);
-            unreadable = !app->net_service.access.trust_readable;
+            unreadable = !app->net_service.access.paired.readable;
             net_service_unlock(&app->net_service);
         }
         pair_window_state(&shown->pair, &app->strings, link, app->net.running, net_enabled_now(app), app->net.port,

@@ -185,7 +185,7 @@ bool pair_window_open_panel(PairWindow* window, Pairing* pairing, PairMode mode)
 // shows it instead).
 void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* connection,
                         const NetShareLinkStatus* link, bool in_game, uint64_t now_ms);
-// `devices_unreadable`: the NetAccess's trust_readable is false (read under the
+// `devices_unreadable`: the NetAccess's paired.readable is false (read under the
 // network lock), or with networking off FILE MANAGER's connection's.
 // `network_enabled`: ENABLE NETWORKING is on (its setting or this run's
 // switch: when off, ENABLE NETWORK is offered); `internet`: the beacon is on.

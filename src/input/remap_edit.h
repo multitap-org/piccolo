@@ -31,10 +31,6 @@ bool remap_edit_game_scope(const InputSystem* input, uint32_t controller, uint32
 // core's. Returns true when something changed.
 bool remap_edit_set_scope(InputSystem* input, uint32_t controller, uint32_t port, bool game);
 
-// RESET ALL: the remap back to the controller's RetroPad bindings, at this
-// scope (custom off, no changes, no combos bound); decided.
-void remap_edit_reset_all(InputSystem* input, uint32_t controller, uint32_t port);
-
 // TURBO's dedicated input for a RetroPad button (Andrés, 2026-12-04): one
 // key or button with turbo set apart from the button's own (MAPPING's), at
 // a frequency 1 / 2 / 3 (InputSource::turbo, frames pressed and let go).

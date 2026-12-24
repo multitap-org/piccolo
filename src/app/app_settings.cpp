@@ -47,6 +47,7 @@
 #include "app_picture.h"
 #include "app_share.h"
 #include "app_ui.h"
+#include "ui_themes.h"
 
 // --- Choosing a folder ------------------------------------------------------
 
@@ -308,7 +309,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
 void settings_save_theme(App* app, const char* name)
 {
     if (app->paths.root.empty() ||
-        !piccolo_themes_save(&app->settings, name, (app->paths.root + "/themes").c_str(), &app->files.themes))
+        !ui_themes_save(&app->settings, name, (app->paths.root + "/themes").c_str(), &app->files.themes))
     {
         set_status(app, piccolo_text(&app->strings, Str::ui_theme_save_failed));
         return;
@@ -320,7 +321,7 @@ void settings_save_theme(App* app, const char* name)
         if (app->files.themes[i].custom && app->files.themes[i].name == name)
         {
             settings_set(&app->settings, SettingLayer::global, PICCOLO_UI_THEME,
-                         piccolo_ui_theme_file_id(&app->files.themes[i]).c_str());
+                         ui_themes_file_id(&app->files.themes[i]).c_str());
         }
     }
     save_settings(app);
@@ -432,13 +433,13 @@ void open_cores_window(App* app)
 // built-in theme as THEME's preset does, saves it, and says which.
 void app_next_theme(App* app)
 {
-    RetroUiTheme theme = piccolo_settings_next_ui_theme(&app->settings);
-    app->settings_state.settings_window.theme.name = piccolo_ui_theme_id(theme);
+    RetroUiTheme theme = ui_themes_next(&app->settings);
+    app->settings_state.settings_window.theme.name = ui_themes_id(theme);
     app->settings_state.settings_window.theme.custom = false;
     save_settings(app);
     char text[96] = {};
     std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::theme_next_status),
-                  piccolo_text(&app->strings, piccolo_settings_ui_theme_name(theme)));
+                  piccolo_text(&app->strings, ui_themes_name(theme)));
     set_status(app, text);
 }
 

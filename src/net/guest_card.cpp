@@ -56,8 +56,10 @@ static bool encode(SDL_Surface* surface, uint32_t factor, std::vector<uint8_t>* 
     return ok;
 }
 
-bool guest_card_png(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, FramePixelFormat format,
-                    std::vector<uint8_t>* png)
+// The PNG for `pixels` (width x height, `pitch` bytes per row). False if
+// it can't be made within the beacon's limits.
+static bool card_png(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, FramePixelFormat format,
+                     std::vector<uint8_t>* png)
 {
     png->clear();
     if (pixels == nullptr || width == 0 || height == 0 || width > NET_GUEST_CARD_MAX_WIDTH ||
@@ -112,7 +114,8 @@ bool guest_card_frame_copy(GuestCardFrame* frame, const void* pixels, uint32_t w
     return true;
 }
 
-std::string guest_card_url(const char* beacon, const NetGuestLink* link)
+// The card's URL on the beacon: https://<beacon>/join/<room>/card.
+static std::string card_url(const char* beacon, const NetGuestLink* link)
 {
     return std::string("https://") + beacon + "/join/" + link->room + "/card";
 }
@@ -145,8 +148,8 @@ static int upload_thread(void* user)
     // network lock. A frame that can't be made into a PNG goes without one.
     std::vector<uint8_t> png;
     if (!upload->frame.pixels.empty() &&
-        !guest_card_png(upload->frame.pixels.data(), upload->frame.width, upload->frame.height, upload->frame.pitch,
-                        upload->frame.format, &png))
+        !card_png(upload->frame.pixels.data(), upload->frame.width, upload->frame.height, upload->frame.pitch,
+                  upload->frame.format, &png))
     {
         host_log(LogLevel::warning, "Guest link: no picture for the card");
     }
@@ -207,7 +210,7 @@ bool guest_card_send(GuestCardUpload* upload, const char* beacon, const NetGuest
     guest_card_finish(upload);
     upload->status = 0;
     upload->error[0] = '\0';
-    upload->url = guest_card_url(beacon, link);
+    upload->url = card_url(beacon, link);
     size_t title_size = std::strlen(title);
     if (title_size == 0 || title_size > NET_GUEST_MAX_TITLE)
     {

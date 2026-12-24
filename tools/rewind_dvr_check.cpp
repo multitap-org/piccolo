@@ -20,11 +20,6 @@
 #include "libretro_host.h"
 #include "measure_common.h"
 
-static double ms_since(std::chrono::steady_clock::time_point start)
-{
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-}
-
 int main(int argc, char** argv)
 {
     uint32_t    seconds = 30;
@@ -107,13 +102,13 @@ int main(int argc, char** argv)
         libretro_host_set_input(host, &input);
         std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
         core_rewind_before_frame(rewind, &input);
-        double recorded = ms_since(start);
+        double recorded = measure_ms_since(start);
         std::chrono::steady_clock::time_point run = std::chrono::steady_clock::now();
         libretro_host_run_frame(host);
-        core_rewind_after_frame(rewind, static_cast<uint64_t>(ms_since(run) * 1e6));
+        core_rewind_after_frame(rewind, static_cast<uint64_t>(measure_ms_since(run) * 1e6));
         record_ms.push_back(recorded);
         double due = period_ms * (frame + 1);
-        double now = ms_since(began);
+        double now = measure_ms_since(began);
         if (due > now)
         {
             std::this_thread::sleep_for(std::chrono::microseconds(static_cast<int64_t>((due - now) * 1000.0)));
@@ -130,10 +125,10 @@ int main(int argc, char** argv)
     std::printf("\n");
     double worst = 0.0;
     double sum = 0.0;
-    for (double value : record_ms)
+    for (size_t i = 0; i < record_ms.size(); i++)
     {
-        worst = value > worst ? value : worst;
-        sum += value;
+        worst = record_ms[i] > worst ? record_ms[i] : worst;
+        sum += record_ms[i];
     }
     std::printf("recording on the game's thread: %.3f ms a frame on average, %.3f ms at worst\n",
                 sum / static_cast<double>(record_ms.size()), worst);
@@ -162,13 +157,13 @@ int main(int argc, char** argv)
     uint64_t target = position.newest > back_frames ? position.newest - back_frames : 0;
     std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     core_rewind_dvr_seek(rewind, target);
-    double seek_ms = ms_since(start);
+    double seek_ms = measure_ms_since(start);
     core_rewind_dvr_position(rewind, &position);
     std::printf("seek back %u s: at -%.1f s in %.1f ms\n", back,
                 static_cast<double>(position.newest - position.cursor) / fps, seek_ms);
     start = std::chrono::steady_clock::now();
     bool step_ok = core_rewind_dvr_step(rewind, -1) && core_rewind_dvr_step(rewind, 1);
-    std::printf("a step back and forward: %s, %.2f ms\n", step_ok ? "ok" : "FAILED", ms_since(start) / 2.0);
+    std::printf("a step back and forward: %s, %.2f ms\n", step_ok ? "ok" : "FAILED", measure_ms_since(start) / 2.0);
 
     core_rewind_dvr_set_playing(rewind, true);
     uint32_t ticks = 0;
@@ -181,12 +176,12 @@ int main(int argc, char** argv)
         {
             break;
         }
-        double took = ms_since(tick);
+        double took = measure_ms_since(tick);
         tick_worst = took > tick_worst ? took : tick_worst;
         ticks++;
     }
     std::printf("WATCH to the present: %u frames, %.2f ms avg / %.2f ms worst a frame, %llu mismatches\n", ticks,
-                ms_since(start) / (ticks ? ticks : 1), tick_worst, static_cast<unsigned long long>(rewind->mismatches));
+                measure_ms_since(start) / (ticks ? ticks : 1), tick_worst, static_cast<unsigned long long>(rewind->mismatches));
 
     // PLAY FROM HERE in the middle, then a few seconds more.
     core_rewind_dvr_seek(rewind, position.cursor + static_cast<uint64_t>(5 * fps));

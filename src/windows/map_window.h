@@ -89,6 +89,7 @@ struct MapWindow
     InputHotkeyMode initial_hotkey_mode = InputHotkeyMode::hold;
     uint64_t       offer_started_ms = 0;
     uint64_t       page_started_ms = 0;      // the current page's countdown
+    uint64_t       press_ms = 5000;          // INPUT TIMEOUT: how long an input waits for a press (the app sets it each frame)
     MapStage       drawn_stage = MapStage::closed;   // the page drawn last (to notice entering one)
 
     // What FINISH keeps.

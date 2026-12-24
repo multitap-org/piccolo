@@ -9,6 +9,7 @@
 // host-libretro test frontend. Cores, saves, states and settings live in
 // piccolo's own folder (app_paths.h: ~/.local/share/piccolo on Linux).
 
+#include "android_activity.h"
 #include "app.h"
 
 #include <cmath>
@@ -106,6 +107,7 @@
 #include "state_undo.h"
 #include "touch_ui.h"
 #include "ui.h"
+#include "ui_themes.h"
 #include "ui_toolkit.h"
 #include "video_output.h"
 #include "web_pad.h"
@@ -187,14 +189,14 @@ static bool app_frame(App* app)
         net_answer_load_refused(app);
     }
     update_pause(app);
-    piccolo_window_gamepad_back(ui_takes_gamepad_back(&app->ui));
+    android_activity_gamepad_back(ui_takes_gamepad_back(&app->ui));
     save_changed_settings(app);
     savestates_update(app);
     menus_update(app);
     update_window(app);
     update_language(app);
     RetroUiPalette palette = {};
-    piccolo_settings_palette(&app->settings, &palette);   // the Interface settings, live
+    ui_themes_current_palette(&app->settings, &palette);   // the Interface settings, live
     if (piccolo_window_kms_drm())
     {
         // KMS/DRM: the system's cursor needs a hardware cursor plane (many
@@ -733,10 +735,10 @@ static bool app_startup(App* app, const AppOptions* options)
     // folder's (the same name there wins). The built-in ones are in retro_ui_palette.cpp.
     std::string bundled_themes = program_folder + "themes";
     host_fs_forward_slashes(bundled_themes.data());
-    piccolo_themes_load_directory(&app->files.themes, bundled_themes.c_str());
+    ui_themes_load_directory(&app->files.themes, bundled_themes.c_str());
     if (!app->paths.root.empty())
     {
-        piccolo_themes_load_directory(&app->files.themes, (app->paths.root + "/themes").c_str());
+        ui_themes_load_directory(&app->files.themes, (app->paths.root + "/themes").c_str());
     }
     // The interface's colors from the theme piccolo.cfg names (never its own colors).
     // It applies the theme's colors with settings_set, which marks the settings dirty although
@@ -745,8 +747,8 @@ static bool app_startup(App* app, const AppOptions* options)
     // became a saved theme). The text is copied: the setting's pointer may move.
     bool settings_dirty_before_theme = app->settings.dirty;
     std::string ui_theme_before = settings_get_text(&app->settings, PICCOLO_UI_THEME);
-    piccolo_settings_start_ui_theme(&app->settings, &app->files.themes,
-                                    app->paths.root.empty() ? "" : (app->paths.root + "/themes").c_str());
+    ui_themes_start(&app->settings, &app->files.themes,
+                    app->paths.root.empty() ? "" : (app->paths.root + "/themes").c_str());
     if (ui_theme_before == settings_get_text(&app->settings, PICCOLO_UI_THEME))
     {
         app->settings.dirty = settings_dirty_before_theme;

@@ -113,7 +113,7 @@ const InputLayout* input_window_layout(const InputSystem* input, const InputLayo
     {
         return nullptr;
     }
-    const InputProfile* profile = input_profile(input, device->guid);
+    const InputProfile* profile = input_profile(input, device->guid.c_str());
     return profile != nullptr ? input_layouts_find(layouts, profile->appearance.c_str()) : nullptr;
 }
 
@@ -169,7 +169,7 @@ bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, co
         return false;
     }
     const InputDevice* device = input_devices_find_const(&input->devices, mapped->device_id);
-    const InputProfile* profile = device != nullptr ? input_profile(input, device->guid) : nullptr;
+    const InputProfile* profile = device != nullptr ? input_profile(input, device->guid.c_str()) : nullptr;
     ButtonNamesPad pad = names_pad(sdl, device);
     pad.retropad = input_window_retropad_names(input, sdl, layouts, controller);   // hints: B, A, Y, X
     button_names_source(input_window_layout(input, layouts, device), profile, &pad, source, out, out_size);
@@ -262,28 +262,6 @@ static bool is_keyboard(const InputSystem* input, uint32_t controller)
 {
     const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
     return device != nullptr && device->kind == InputDeviceKind::keyboard;
-}
-
-// The same sources, in any order?
-bool input_window_same_sources(const InputSource* a, const InputSource* b)
-{
-    uint32_t count_a = 0;
-    uint32_t count_b = 0;
-    for (uint32_t s = 0; s < INPUT_SOURCES_PER_ACTION; s++)
-    {
-        count_a += a[s].type != InputSourceType::none ? 1u : 0u;
-        count_b += b[s].type != InputSourceType::none ? 1u : 0u;
-        bool found = a[s].type == InputSourceType::none;
-        for (uint32_t t = 0; t < INPUT_SOURCES_PER_ACTION && !found; t++)
-        {
-            found = b[t].type != InputSourceType::none && input_source_equal(a[s], b[t]);
-        }
-        if (!found)
-        {
-            return false;
-        }
-    }
-    return count_a == count_b;
 }
 
 // A SET (`last` is `action`) or BIND ALL (`action` to `last`, in the order of
@@ -552,7 +530,7 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
     const Localization* strings = state->strings;
     uint32_t index = static_cast<uint32_t>(input_action);
     const InputSource* sources = controller->bindings.sources[index];
-    bool changed = !input_window_same_sources(sources, defaults->sources[index]);
+    bool changed = !input_sources_same(sources, defaults->sources[index]);
     InputAction clash = input_binding_conflict_with(&controller->bindings, input_action);
     bool waiting = capture->active && bind_capture_action(capture) == input_action && window->capture_controller == controller_index;
     uint32_t count = input_sources_count(sources);
@@ -612,7 +590,7 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
         retro_ui_same_line_at(label_width);
         if (waiting && capture->row == r)
         {
-            uint64_t left = bind_capture_seconds_left(capture, input, state->now_ms);
+            uint64_t left = bind_capture_seconds_left(capture, state->now_ms);
             input_window_draw_waiting(device != nullptr && device->kind == InputDeviceKind::keyboard, left,
                                       state->hold_progress, strings);
             retro_ui_scroll_here();   // BIND ALL: keep it in view
@@ -622,7 +600,7 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
             InputSource one[INPUT_SOURCES_PER_ACTION] = {};
             one[0] = r < count ? sources[r] : InputSource{};
             input_window_draw_sources(state->sdl, device, layout,
-                                      input_profile(input, input_controller_profile_id(input, controller_index)), one,
+                                      input_profile(input, input_controller_profile_id(input, controller_index).c_str()), one,
                                       buttons_x - retro_ui_cursor_x() - spacing, strings);
         }
         retro_ui_same_line_at(buttons_x > retro_ui_cursor_x() ? buttons_x : 0.0f);
@@ -842,7 +820,7 @@ bool input_window_extra_button(const InputWindowState* state, uint32_t controlle
     out->button = source.code;
     input_window_source_label(state->sdl, device, input_window_layout(input, state->layouts, device), nullptr, source, out->own,
                               sizeof(out->own));
-    const InputProfile* profile = input_profile(input, input_controller_profile_id(input, controller));
+    const InputProfile* profile = input_profile(input, input_controller_profile_id(input, controller).c_str());
     std::snprintf(out->given, sizeof(out->given), "%s", profile != nullptr ? profile->button_labels[source.code].c_str() : "");
     return true;
 }
@@ -991,7 +969,7 @@ static void sdl_mapping_view(const InputWindowState* state, const InputDevice* d
     }
     const InputSystem* input = state->input;
     const InputLayout* layout = input_window_layout(input, state->layouts, device);
-    const InputProfile* profile = input_profile(input, input_controller_profile_id(input, controller));
+    const InputProfile* profile = input_profile(input, input_controller_profile_id(input, controller).c_str());
     if (retro_ui_section_header("sdl_mapping", piccolo_text(state->strings, Str::input_sdl_mapping), false))
     {
         // "<guid>,<name>,field:value,...": past the GUID and the name.
@@ -1460,7 +1438,7 @@ InputWindowRequest input_window_apply(InputWindow* window, BindCapture* capture,
     if (action->button_label)
     {
         std::string id = input_controller_profile_id(input, action->label_controller);
-        input_profile_for(input, id)->button_labels[action->label_button] = action->label;
+        input_profile_for(input, id.c_str())->button_labels[action->label_button] = action->label;
         window->dirty = true;
     }
 

@@ -548,7 +548,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         if (app->net.running)
         {
             net_service_lock(&app->net_service);
-            unreadable = !app->net_service.access.trust_readable;
+            unreadable = !app->net_service.access.paired.readable;
             net_service_unlock(&app->net_service);
         }
         else if (pair_link != nullptr)

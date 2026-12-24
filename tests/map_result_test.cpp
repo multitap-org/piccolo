@@ -244,7 +244,7 @@ static void test_labels()
     check(profile->button_labels[static_cast<uint32_t>(InputButton::misc5)] == "L4" &&
               profile->button_labels[static_cast<uint32_t>(InputButton::misc6)] == "R4",
           "labels: misc5 / misc6 named L4 / R4");
-    InputProfile* edit = input_profile_for(rig.input, rig.guid);
+    InputProfile* edit = input_profile_for(rig.input, rig.guid.c_str());
     edit->button_labels[static_cast<uint32_t>(InputButton::misc5)] = "LB2";
     choices.l4_label = "L4 again";
     map_result_apply(&choices, rig.input);

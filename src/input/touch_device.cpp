@@ -4,7 +4,6 @@
 
 #include "input_devices.h"
 
-// A real gamepad played (a button held): AUTO hides the pad.
 // Whether two devices' controllers share a port (any port either is on).
 static bool share_a_port(const InputSystem* input, uint32_t device_a, uint32_t device_b)
 {

@@ -3,8 +3,8 @@
 // piccolo's settings: the descriptor table for Multitap's layered settings
 // store (settings.h) and what the rest of piccolo reads from it.
 //
-// Stored in <settings>/piccolo.cfg (app_paths.h). Labels are English for now;
-// they become string IDs with localization (plan-settings step 9).
+// Stored in <settings>/piccolo.cfg (app_paths.h). The labels and
+// helps are text ids (piccolo_text.h), shown in the player's language.
 
 #include <cstddef>
 #include <cstdint>
@@ -436,8 +436,6 @@ uint32_t piccolo_settings_language(const Settings* settings);
 
 // UI SIZE as steps from AUTO: -5 .. -1, 0 (AUTO), +1 or +2.
 int32_t piccolo_settings_ui_size_offset(const Settings* settings);
-// HUD SIZE's steps from UI SIZE's scale (-2 .. +2; 0: AS UI SIZE).
-int32_t piccolo_settings_hud_size_offset(const Settings* settings);
 // The HUD's scale for a UI scale `ui_scale` (never below 1).
 int32_t piccolo_settings_hud_scale(const Settings* settings, int32_t ui_scale);
 // Sets UI SIZE to `offset` steps from AUTO, kept to -5 .. +2 (global).
@@ -461,84 +459,14 @@ Str piccolo_settings_latency_preset_name(uint32_t preset);
 uint32_t piccolo_settings_latency_preset(const Settings* settings, SettingLayer layer);
 bool piccolo_settings_apply_latency_preset(Settings* settings, SettingLayer layer, uint32_t preset);
 
-// The Interface settings as the UI's palette.
-void piccolo_settings_palette(const Settings* settings, RetroUiPalette* palette);
-
-// The themes (RetroUiTheme): they set every interface color at once.
-// piccolo_settings_ui_theme() gives the one the colors match, or
-// RetroUiTheme::count (CUSTOM).
-Str piccolo_settings_ui_theme_name(RetroUiTheme theme);
-RetroUiTheme piccolo_settings_ui_theme(const Settings* settings);
-bool piccolo_settings_apply_ui_theme(Settings* settings, RetroUiTheme theme);
-
-// A theme from a file: themes/<file>.cfg, next to the program or in piccolo's
-// folder. The same ui_ keys as piccolo.cfg's interface settings, plus "name"
-// (what THEME shows; without it, the file's name in capitals). Keys the file
-// doesn't set come from BLUE. See themes/example.cfg.
-//
-// A file named *-custom.cfg is one of the user's own (SAVE THEME writes them):
-// listed in CUSTOM THEME. The others ship with piccolo: listed in THEME.
-struct PiccoloThemeFile
-{
-    std::string    name;
-    std::string    path;            // the file it came from
-    std::string    file;            // its name, "gray.cfg": ui_theme is "file:" + this
-    bool           custom = false;  // a *-custom.cfg file
-    RetroUiPalette palette = {};
-};
-
-// Adds every *.cfg in `directory` (a missing folder adds nothing). A theme
-// with the same name and kind (shipped or custom) as one already in the list
-// replaces it, so the folder loaded last wins.
-void piccolo_themes_load_directory(std::vector<PiccoloThemeFile>* themes, const char* directory);
-
-// SAVE THEME: the interface settings as they are now, as a custom theme
-// named `name` in `directory` (made if missing): the file of a custom theme
-// there with that name, else a new <name>-custom.cfg (lower case, letters and
-// digits), so a shipped theme is never overwritten. The theme goes in
-// `themes` (replacing the custom one with the same name). False (logged) if
-// the file can't be written.
-bool piccolo_themes_save(const Settings* settings, const char* name, const char* directory,
-                         std::vector<PiccoloThemeFile>* themes);
-
-// Whether the interface settings are exactly `palette`, and setting them all to it.
-bool piccolo_settings_ui_palette_is(const Settings* settings, const RetroUiPalette* palette);
-bool piccolo_settings_apply_ui_palette(Settings* settings, const RetroUiPalette* palette);
+// The settings keys of the interface's look: its colors, then its switches,
+// then its levels. The themes that set them all: ui_themes.h.
+void piccolo_settings_ui_keys(std::vector<const char*>* keys);
 
 // The interface's colors and switches are settings under retroui's keys
 // (retro_ui_theme.h); true if this table has every one of them (each
 // missing one is logged).
 bool piccolo_settings_check_ui_keys(const Settings* settings);
-
-// After loading: when the global settings set some interface colors but not
-// others (a settings file from before those were added), the missing ones
-// come from the theme the saved ones match best, so a new theme color
-// doesn't fall back to PICCOLO's inside another theme. Does nothing when no
-// interface setting is saved. True if it set anything.
-bool piccolo_settings_complete_ui_theme(Settings* settings);
-
-// TESTING AID (Andrés, 2026-12-05: every theme captured quickly; F12 with
-// --testing): the built-in theme after the current one (after the
-// last, or a theme file, the first), applied as THEME's preset does (its
-// colors and ui_theme). Returns it.
-RetroUiTheme piccolo_settings_next_ui_theme(Settings* settings);
-
-// ui_theme's value for a built-in theme and for a theme file.
-std::string piccolo_ui_theme_id(RetroUiTheme theme);
-std::string piccolo_ui_theme_file_id(const PiccoloThemeFile* theme);
-
-// The palette of theme `id` (ui_theme's value). False, and BLUE, when no
-// such theme is there (a file deleted since).
-bool piccolo_ui_theme_palette(const char* id, const std::vector<PiccoloThemeFile>* themes, RetroUiPalette* palette);
-
-// At start, after the theme files are read: the interface settings from the
-// theme ui_theme names. A piccolo.cfg from before ui_theme kept the colors
-// themselves: they name the theme they match (BLUE and PURPLE as they were
-// before buttons got a face of their own count as today's), else they are
-// saved in `themes_directory` as a custom theme, SAVED THEME, and that is
-// the theme from then on.
-void piccolo_settings_start_ui_theme(Settings* settings, std::vector<PiccoloThemeFile>* themes,
-                                     const char* themes_directory);
 
 // Saves piccolo.cfg without the interface's colors, switches and levels (the
 // theme's: ui_theme says which).
@@ -554,6 +482,9 @@ bool piccolo_settings_touch_pad_look_key(const char* key);
 
 // The Input settings (SETTINGS > INPUT) as the input layer's.
 void piccolo_settings_input(const Settings* settings, InputSettings* input);
+
+// INPUT TIMEOUT, in milliseconds (BindCapture::press_ms, MapWindow::press_ms).
+uint64_t piccolo_settings_press_ms(const Settings* settings);
 
 // HOLD TO CLOSE WINDOW, in milliseconds.
 uint64_t piccolo_settings_close_ms(const Settings* settings);

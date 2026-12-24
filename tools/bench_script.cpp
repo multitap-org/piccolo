@@ -45,11 +45,11 @@ const ButtonName BUTTONS[] = {
 std::string lower(const std::string& text)
 {
     std::string out = text;
-    for (char& c : out)
+    for (size_t i = 0; i < out.size(); i++)
     {
-        if (c >= 'A' && c <= 'Z')
+        if (out[i] >= 'A' && out[i] <= 'Z')
         {
-            c = static_cast<char>(c - 'A' + 'a');
+            out[i] = static_cast<char>(out[i] - 'A' + 'a');
         }
     }
     return out;
@@ -462,11 +462,11 @@ void split_words(const std::string& text, uint32_t line, std::vector<Command>* c
 bool bench_button_bit(const std::string& name, uint16_t* bit)
 {
     const std::string key = lower(name);
-    for (const ButtonName& button : BUTTONS)
+    for (size_t i = 0; i < sizeof(BUTTONS) / sizeof(BUTTONS[0]); i++)
     {
-        if (key == button.name)
+        if (key == BUTTONS[i].name)
         {
-            *bit = static_cast<uint16_t>(1u << button.id);
+            *bit = static_cast<uint16_t>(1u << BUTTONS[i].id);
             return true;
         }
     }

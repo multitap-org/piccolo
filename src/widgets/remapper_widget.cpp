@@ -868,7 +868,7 @@ static void waiting(const Screen* s, const RemapperWidgetState* state, const Bin
 {
     const CoreConfigWindowState* c = state->config_state;
     cursor_at(s, x, touch_ui_centered_text_y(&s->ui, y, ROW, TouchText::normal) - 1.0f);
-    uint64_t left = bind_capture_seconds_left(capture, c->input, c->now_ms);
+    uint64_t left = bind_capture_seconds_left(capture, c->now_ms);
     input_window_draw_waiting(c->remap_pad != nullptr && c->remap_pad->kind == InputDeviceKind::keyboard, left, c->hold_progress,
                               state->strings);
 }

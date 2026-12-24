@@ -512,7 +512,7 @@ void core_config_save_combo(CoreConfigWindow* config, InputSystem* input)
     }
     if (combo == nullptr)
     {
-        combo = input_combo_add(input, input->core_name.c_str(), name, config->combo_edit_buttons);
+        combo = input_combo_add(input, input->core_name.c_str(), name.c_str(), config->combo_edit_buttons);
     }
     combo->name = name;
     combo->buttons = config->combo_edit_buttons;
@@ -534,7 +534,7 @@ void core_config_save_macro(CoreConfigWindow* config, InputSystem* input)
     }
     if (macro == nullptr)
     {
-        macro = input_macro_add(input, input->core_name.c_str(), name);
+        macro = input_macro_add(input, input->core_name.c_str(), name.c_str());
     }
     macro->name = name;
     macro->steps = config->macro_edit_steps;

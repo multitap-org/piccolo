@@ -402,7 +402,7 @@ static void draw_action_rows(CoreConfigWindow* config, const BindCapture* captur
             retro_ui_same_line_at(label_width);
             if (being_set)
             {
-                uint64_t left = bind_capture_seconds_left(capture, state->input, state->now_ms);
+                uint64_t left = bind_capture_seconds_left(capture, state->now_ms);
                 input_window_draw_waiting(pad != nullptr && pad->kind == InputDeviceKind::keyboard, left,
                                           state->hold_progress, strings);
                 retro_ui_scroll_here();   // BIND ALL: keep it in view
@@ -547,7 +547,7 @@ static void draw_turbo_rows(CoreConfigWindow* config, const BindCapture* capture
         retro_ui_same_line_at(label_width);
         if (waiting)
         {
-            uint64_t left = bind_capture_seconds_left(capture, state->input, state->now_ms);
+            uint64_t left = bind_capture_seconds_left(capture, state->now_ms);
             input_window_draw_waiting(state->remap_pad != nullptr && state->remap_pad->kind == InputDeviceKind::keyboard, left,
                                       state->hold_progress, strings);
         }
@@ -662,7 +662,7 @@ static void draw_combo_rows(CoreConfigWindow* config, const BindCapture* capture
             retro_ui_same_line_at(label_width);
             if (waiting && capture->row == r)
             {
-                uint64_t left = bind_capture_seconds_left(capture, state->input, state->now_ms);
+                uint64_t left = bind_capture_seconds_left(capture, state->now_ms);
                 input_window_draw_waiting(pad != nullptr && pad->kind == InputDeviceKind::keyboard, left,
                                           state->hold_progress, strings);
                 retro_ui_scroll_here();

@@ -122,11 +122,11 @@ void core_config_window_state(CoreConfigWindowState* state, const CoreConfigWind
     if (!input->game_name.empty())
     {
         state->remap_game = input_core_profile(input, input->core_name.c_str(), input->game_name.c_str(),
-                                               input->port_devices[port], id);
+                                               input->port_devices[port], id.c_str());
     }
     state->remap_pad = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
     state->remap_layout = input_window_layout(input, layouts, state->remap_pad);
-    state->remap_profile = input_profile(input, id);
+    state->remap_profile = input_profile(input, id.c_str());
 }
 
 // --- The SHADER tab ---------------------------------------------------------
@@ -572,14 +572,14 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
             core_config_save_combo(config, input);
             break;
         case CoreConfigPress::combo_delete:
-            input_combo_remove(input, input->core_name.c_str(), config->combo_edit_id);
+            input_combo_remove(input, input->core_name.c_str(), config->combo_edit_id.c_str());
             config->input_dirty = true;
             break;
         case CoreConfigPress::macro_save:
             core_config_save_macro(config, input);
             break;
         case CoreConfigPress::macro_delete:
-            input_macro_remove(input, input->core_name.c_str(), config->macro_edit_id);
+            input_macro_remove(input, input->core_name.c_str(), config->macro_edit_id.c_str());
             config->input_dirty = true;
             break;
         case CoreConfigPress::macro_record:

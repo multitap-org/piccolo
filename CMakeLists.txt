@@ -272,7 +272,6 @@ set(PICCOLO_SOURCES
     src/net/guest_session.cpp
     src/net/link_away.cpp
     src/net/link_console.cpp
-    src/net/headless.cpp
     src/net/net_games.cpp
     src/net/net_remote.cpp
     src/net/pairing.cpp
@@ -323,6 +322,9 @@ set(PICCOLO_SOURCES
     src/ui/web_question.cpp
     src/ui/web_system.cpp
     # platform/: what differs by platform (the per-platform files are added below)
+    src/platform/android_activity.cpp
+    src/platform/bundled_core.cpp
+    src/platform/headless.cpp
     src/platform/piccolo_window.cpp
     src/platform/platform.cpp
 )
@@ -661,13 +663,24 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(settings_view SOURCES tests/settings_view_test.cpp LIBS piccolo_logic
                      PASS "settings view: all checks passed")
 
+    # SETTINGS and INPUT draw the rows settings_layout.h lists, in its order (headless ImGui).
+    piccolo_add_test(settings_layout
+                     SOURCES tests/settings_layout_test.cpp src/windows/settings_window.cpp src/windows/input_window.cpp
+                             src/windows/settings_pages.cpp src/windows/panel_strip.cpp src/windows/settings_ui.cpp
+                             src/windows/net_window.cpp src/windows/net_caps_ui.cpp src/net/speed_summary.cpp
+                             src/input/bind_capture.cpp src/ui/button_names.cpp src/ui/bytes_text.cpp src/ui/ui_toolkit_imgui.cpp
+                             src/settings/settings_layout.cpp src/settings/piccolo_settings.cpp src/settings/ui_size_labels.cpp
+                             src/settings/ui_themes.cpp src/platform/platform.cpp
+                     LIBS piccolo_logic frontend_common_core retroui imgui host_common SDL3::SDL3 frontend_net frontend_libretro
+                     PASS "settings layout: all checks passed")
+
     # SETTINGS in the browser's page (web_shell.h): the documents, their revisions, and the page's commands.
     piccolo_add_test(web_shell
                      SOURCES tests/web_shell_test.cpp src/ui/web_page.cpp src/ui/web_quick.cpp src/ui/web_quick_remote.cpp src/ui/web_shell.cpp
                              src/ui/web_input.cpp src/ui/web_network.cpp src/ui/web_question.cpp
                              src/ui/web_system.cpp src/widgets/quick_menu_pages.cpp
                              src/windows/input_window.cpp src/windows/settings_pages.cpp src/windows/panel_strip.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
-                             src/windows/pair_window.cpp src/windows/settings_ui.cpp src/net/pairing.cpp src/net/speed_summary.cpp
+                             src/windows/pair_window.cpp src/windows/settings_ui.cpp src/net/pairing.cpp src/net/device_pick.cpp src/net/speed_summary.cpp
                              src/input/bind_capture.cpp src/ui/button_names.cpp src/ui/bytes_text.cpp src/widgets/hud_action.cpp src/ui/ui_toolkit_imgui.cpp
                              src/widgets/fps_meter.cpp src/windows/core_options_ui_state.cpp
                              src/settings/settings_layout.cpp
@@ -678,7 +691,8 @@ if(MULTITAP_BUILD_TESTS)
 
     # How piccolo.cfg keeps the interface theme (ui_theme names it; the colors are never saved).
     piccolo_add_test(theme_settings
-                     SOURCES tests/theme_settings_test.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp
+                     SOURCES tests/theme_settings_test.cpp src/settings/ui_themes.cpp src/settings/piccolo_settings.cpp
+                             src/platform/platform.cpp
                      LIBS piccolo_logic retroui host_common SDL3::SDL3
                      ARGS "${CMAKE_CURRENT_BINARY_DIR}/theme_settings_scratch" "${CMAKE_CURRENT_SOURCE_DIR}/themes"
                      PASS "theme settings: all checks passed")
@@ -820,7 +834,7 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(speed_summary SOURCES tests/speed_summary_test.cpp src/net/speed_summary.cpp LIBS frontend_net
                      PASS "speed summary: all checks passed")
 
-    # TOOLS > CORES' UPDATE ALL (the listing filter, the next core, the job's steps) and CAN'T BE USED,
+    # CORE MANAGER's UPDATE ALL (the listing filter, the next core, the job's steps) and CAN'T BE USED,
     # no GUI and no network.
     piccolo_add_test(core_update_all SOURCES tests/core_update_all_test.cpp src/net/core_update_all.cpp
                      LIBS piccolo_logic frontend_libretro host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/core_update_all_test"
@@ -835,7 +849,7 @@ if(MULTITAP_BUILD_TESTS)
                      PASS "rewind setup: all checks passed")
 
     # The pairing process of TOOLS > PAIR (its steps, time-outs and the network's events), no GUI.
-    piccolo_add_test(pairing SOURCES tests/pairing_test.cpp src/net/pairing.cpp
+    piccolo_add_test(pairing SOURCES tests/pairing_test.cpp src/net/pairing.cpp src/net/device_pick.cpp
                      LIBS piccolo_logic frontend_net)   # piccolo_logic: Str
 
     # The QUICK MENU's sublists, no GUI.
@@ -866,7 +880,7 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(hud_action SOURCES tests/hud_action_test.cpp src/widgets/hud_action.cpp LIBS piccolo_logic retroui
                      ARGS "${CMAKE_CURRENT_SOURCE_DIR}/lang" PASS "hud action: all checks passed")
 
-    piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/ui/button_names.cpp
+    piccolo_add_test(remap_prompt SOURCES tests/remap_prompt_test.cpp src/input/remap_prompt.cpp src/input/remap_edit.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap prompt: all checks passed")
 
     # What a remap lists and REMAP ALL walks per device (descriptors for any device, the fallbacks), no GUI.

@@ -283,7 +283,7 @@ static void net_update_locked(App* app)
         app->remote.headless_local_asked = false;
         headless_go_local(app);
     }
-    // GO HEADLESS ends from the tray, or when no game runs any more.
+    // HEADLESS MODE ends from the tray, or when no game runs any more.
     // (Without a tray the taskbar restoring the window asks as well.)
     if (app->remote.headless.on &&
         (app->remote.headless.back_asked || !game_running(app) || headless_window_restored(&app->remote.headless, app->shell.window)))
@@ -306,9 +306,9 @@ static void net_update_locked(App* app)
         net_address_to_text(event.address, address, sizeof(address));
         // The device as the list is now, by its key: event.device was an index when the event was
         // made on the network thread, and the list may have shrunk since (an unpair, FORGET).
-        int32_t device_now = event.device >= 0 ? net_trust_find(&app->net_service.access.trust, event.key) : -1;
+        int32_t device_now = event.device >= 0 ? net_trust_find(&app->net_service.access.paired.trust, event.key) : -1;
         const char* device = device_now >= 0
-                                 ? app->net_service.access.trust.devices[static_cast<size_t>(device_now)].name.c_str()
+                                 ? app->net_service.access.paired.trust.devices[static_cast<size_t>(device_now)].name.c_str()
                                  : "?";
         const NetAccessPeer* guest = event.guest ? net_access_guest(&app->net_service.access, event.peer) : nullptr;
         if (guest != nullptr)
@@ -330,7 +330,7 @@ static void net_update_locked(App* app)
                 // The same device is back before its older session went
                 // (that one is closed, no `closed` follows): its pads keep
                 // their ports, on this peer now; the rest of it ends as a
-                // close would (a GO HEADLESS it had stops, paused).
+                // close would (a HEADLESS MODE it had stops, paused).
                 if (app->remote.headless.on && app->remote.headless.peer == event.replaced)
                 {
                     headless_back(app, true);
@@ -480,7 +480,7 @@ static void net_update_locked(App* app)
                 // forgotten meanwhile is dropped, never plugged in under another device's key.
                 if (device_now >= 0 && (event.caps & NET_CAP_GAMEPAD) != 0)
                 {
-                    const NetTrustedDevice* paired = &app->net_service.access.trust.devices[static_cast<size_t>(device_now)];
+                    const NetTrustedDevice* paired = &app->net_service.access.paired.trust.devices[static_cast<size_t>(device_now)];
                     input_net_set_hotkeys(&app->net.input_net, &app->input, event.peer,
                                           (event.caps & NET_CAP_STREAM) != 0);
                     input_net_receive(&app->net.input_net, &app->input, event.peer, paired->key, paired->name.c_str(),

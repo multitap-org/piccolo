@@ -18,6 +18,7 @@
 #include "piccolo_settings.h"
 #include "retro_ui_theme.h"
 #include "test_check.h"
+#include "ui_themes.h"
 
 static void fresh(Settings* settings)
 {
@@ -49,7 +50,7 @@ static void test_timers()
     InputSettings input;
     piccolo_settings_input(&settings, &input);
     check(input.hold_ms == 1000, "timers: HOLD TO BIND 1 s");
-    check(input.press_ms == 5000, "timers: INPUT TIMEOUT 5 s");
+    check(piccolo_settings_press_ms(&settings) == 5000, "timers: INPUT TIMEOUT 5 s");
     check(piccolo_settings_close_ms(&settings) == 1000, "timers: HOLD TO CLOSE WINDOW 1 s");
     settings_set_real(&settings, SettingLayer::global, PICCOLO_INPUT_CLOSE_TIME, 0.3);
     settings_set_real(&settings, SettingLayer::global, PICCOLO_INPUT_HOLD_TIME, 2.0);
@@ -124,66 +125,66 @@ int main(int argc, char** argv)
     std::string cfg = scratch + "/piccolo.cfg";
     host_fs_make_directories(scratch.c_str());
     host_fs_remove_file(saved_file.c_str());   // a run before this one left it
-    std::vector<PiccoloThemeFile> themes;
+    std::vector<UiThemeFile> themes;
     Settings settings;
 
     // Nothing saved: BLUE.
     fresh(&settings);
-    piccolo_settings_start_ui_theme(&settings, &themes, themes_dir.c_str());
+    ui_themes_start(&settings, &themes, themes_dir.c_str());
     check(theme_of(&settings) == "blue", "nothing saved: blue");
-    check(piccolo_settings_ui_theme(&settings) == RetroUiTheme::blue, "... with BLUE's colors");
+    check(ui_themes_current(&settings) == RetroUiTheme::blue, "... with BLUE's colors");
 
     // NEXT THEME (the testing aid): each built-in theme in turn, colors and
     // ui_theme, round to the first after the last.
     fresh(&settings);
-    piccolo_settings_start_ui_theme(&settings, &themes, themes_dir.c_str());
-    check(piccolo_settings_next_ui_theme(&settings) == RetroUiTheme::purple && theme_of(&settings) == "purple" &&
-              piccolo_settings_ui_theme(&settings) == RetroUiTheme::purple,
+    ui_themes_start(&settings, &themes, themes_dir.c_str());
+    check(ui_themes_next(&settings) == RetroUiTheme::purple && theme_of(&settings) == "purple" &&
+              ui_themes_current(&settings) == RetroUiTheme::purple,
           "next theme: BLUE, then PURPLE with its colors");
     for (uint32_t t = 2; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
     {
-        piccolo_settings_next_ui_theme(&settings);
+        ui_themes_next(&settings);
     }
     check(theme_of(&settings) == "spice", "next theme: the last one");
-    check(piccolo_settings_next_ui_theme(&settings) == RetroUiTheme::blue && piccolo_settings_ui_theme(&settings) == RetroUiTheme::blue,
+    check(ui_themes_next(&settings) == RetroUiTheme::blue && ui_themes_current(&settings) == RetroUiTheme::blue,
           "next theme: after the last, BLUE again");
 
     // A built-in theme by name.
     fresh(&settings);
     settings_set(&settings, SettingLayer::global, PICCOLO_UI_THEME, "zsnes");
-    piccolo_settings_start_ui_theme(&settings, &themes, themes_dir.c_str());
-    check(piccolo_settings_ui_theme(&settings) == RetroUiTheme::zsnes, "ui_theme zsnes: ZSNES's colors");
+    ui_themes_start(&settings, &themes, themes_dir.c_str());
+    check(ui_themes_current(&settings) == RetroUiTheme::zsnes, "ui_theme zsnes: ZSNES's colors");
 
     // A theme file that is gone: BLUE.
     fresh(&settings);
     settings_set(&settings, SettingLayer::global, PICCOLO_UI_THEME, "file:gone.cfg");
-    piccolo_settings_start_ui_theme(&settings, &themes, themes_dir.c_str());
-    check(piccolo_settings_ui_theme(&settings) == RetroUiTheme::blue, "a theme file gone: BLUE");
+    ui_themes_start(&settings, &themes, themes_dir.c_str());
+    check(ui_themes_current(&settings) == RetroUiTheme::blue, "a theme file gone: BLUE");
 
     // A piccolo.cfg from before that kept BLUE's old colors: blue, today's.
     fresh(&settings);
     RetroUiPalette before = old_theme(RetroUiTheme::blue);
-    piccolo_settings_apply_ui_palette(&settings, &before);
-    piccolo_settings_start_ui_theme(&settings, &themes, themes_dir.c_str());
+    ui_themes_apply_palette(&settings, &before);
+    ui_themes_start(&settings, &themes, themes_dir.c_str());
     check(theme_of(&settings) == "blue", "the old BLUE's colors: blue");
-    check(piccolo_settings_ui_theme(&settings) == RetroUiTheme::blue, "... with today's colors");
+    check(ui_themes_current(&settings) == RetroUiTheme::blue, "... with today's colors");
 
     // ... PURPLE's old colors.
     fresh(&settings);
     before = old_theme(RetroUiTheme::purple);
-    piccolo_settings_apply_ui_palette(&settings, &before);
-    piccolo_settings_start_ui_theme(&settings, &themes, themes_dir.c_str());
+    ui_themes_apply_palette(&settings, &before);
+    ui_themes_start(&settings, &themes, themes_dir.c_str());
     check(theme_of(&settings) == "purple", "the old PURPLE's colors: purple");
 
     // ... colors of its own: saved as a custom theme, which is the theme now.
     fresh(&settings);
     RetroUiPalette own = *retro_ui_theme_palette(RetroUiTheme::blue);
     own.highlight = 0xFFFF0000u;
-    piccolo_settings_apply_ui_palette(&settings, &own);
-    piccolo_settings_start_ui_theme(&settings, &themes, themes_dir.c_str());
+    ui_themes_apply_palette(&settings, &own);
+    ui_themes_start(&settings, &themes, themes_dir.c_str());
     check(host_fs_exists(saved_file.c_str()), "colors of its own: saved as a theme file");
     check(theme_of(&settings) == "file:saved-theme-custom.cfg", "... named by ui_theme");
-    check(piccolo_settings_ui_palette_is(&settings, &own), "... with those colors");
+    check(ui_themes_palette_is(&settings, &own), "... with those colors");
 
     // Saving: ui_theme, not the colors.
     check(piccolo_settings_save(&settings, cfg.c_str()), "piccolo.cfg is written");
@@ -210,20 +211,20 @@ int main(int argc, char** argv)
     }
     check(!any_kept, "no color, switch or level of the palette is kept");
     check(piccolo_settings_check_ui_keys(&loaded), "every key of the palette is in the table");
-    piccolo_settings_start_ui_theme(&loaded, &themes, themes_dir.c_str());
-    check(piccolo_settings_ui_palette_is(&loaded, &own), "the next start has the theme's colors");
+    ui_themes_start(&loaded, &themes, themes_dir.c_str());
+    check(ui_themes_palette_is(&loaded, &own), "the next start has the theme's colors");
 
     // A color changed by hand is not saved: the next start has the theme's.
     settings_set_color(&loaded, SettingLayer::global, PICCOLO_UI_COLOR_HIGHLIGHT, 0xFF00FF00u);
     check(piccolo_settings_save(&loaded, cfg.c_str()), "saved again");
     fresh(&settings);
     settings_load(&settings, cfg.c_str());
-    piccolo_settings_start_ui_theme(&settings, &themes, themes_dir.c_str());
-    check(piccolo_settings_ui_palette_is(&settings, &own), "an unsaved change is gone at the next start");
+    ui_themes_start(&settings, &themes, themes_dir.c_str());
+    check(ui_themes_palette_is(&settings, &own), "an unsaved change is gone at the next start");
 
     // The shipped theme files.
-    std::vector<PiccoloThemeFile> shipped;
-    piccolo_themes_load_directory(&shipped, argv[2]);
+    std::vector<UiThemeFile> shipped;
+    ui_themes_load_directory(&shipped, argv[2]);
     check(!shipped.empty(), "themes/ has a theme");
     for (size_t i = 0; i < shipped.size(); i++)
     {

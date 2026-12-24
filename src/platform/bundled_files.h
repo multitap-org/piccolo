@@ -16,9 +16,14 @@
 
 // Copies the cores shipped in the package into piccolo's cores folder as
 // <name>_libretro.so, replacing older copies, so the core catalog lists them
-// like any other core. Call before the catalog first looks. Unchanged files
-// aren't rewritten on desktop.
+// like any other core. Call before the catalog first looks.
 void bundled_files_install_cores(const char* cores_directory);
+
+// One core of the package, `from`, copied to `to`, replacing an older copy
+// (bundled_core.cpp, for the platforms that copy). A file that is already the
+// same isn't written again: its new time would make the catalog look into the
+// core again.
+void bundled_files_install_core(const char* from, const char* to);
 
 // The name of piccolo's folder (app_paths: ~/.local/share/<name>,
 // /sdcard/<name>). "piccolo", except Android debug builds: "piccolo-debug",

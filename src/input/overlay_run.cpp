@@ -78,13 +78,13 @@ static void play_action(OverlayRun* run, OverlaySlot* slot, const PadExtraAction
     {
     case PadExtraKind::combo:
     {
-        const InputCombo* combo = input_combo(input, core, action->id);
+        const InputCombo* combo = input_combo(input, core, action->id.c_str());
         run->buttons |= down && combo != nullptr ? combo->buttons : static_cast<uint16_t>(0);
         break;
     }
     case PadExtraKind::macro:
     {
-        const InputMacro* macro = input_macro(input, core, action->id);
+        const InputMacro* macro = input_macro(input, core, action->id.c_str());
         run->buttons |= macro != nullptr ? macro_frame(slot, macro, down) : static_cast<uint16_t>(0);
         break;
     }

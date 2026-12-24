@@ -1,7 +1,5 @@
 #include "bundled_files.h"
 
-#include <cstdint>
-#include <cstring>
 #include <string>
 
 #include <SDL3/SDL.h>
@@ -13,21 +11,6 @@
 // cores folder (Windows portable, piccolo copied to ~/.local/share/piccolo)
 // there's nothing to do; otherwise (Flatpak: /app/lib/piccolo/cores, read only)
 // they're copied into piccolo's cores folder so the catalog lists them.
-
-// True if the file at `path` already holds exactly `data`: then it isn't
-// rewritten, which would change its time and make the catalog peek it again.
-static bool file_has_contents(const char* path, const uint8_t* data, size_t size)
-{
-    uint8_t* existing = nullptr;
-    size_t existing_size = 0;
-    if (!host_fs_read_file(path, &existing, &existing_size))
-    {
-        return false;
-    }
-    bool same = existing_size == size && std::memcmp(existing, data, size) == 0;
-    delete[] existing;
-    return same;
-}
 
 void bundled_files_install_cores(const char* cores_directory)
 {
@@ -55,20 +38,7 @@ void bundled_files_install_cores(const char* cores_directory)
     {
         std::string from = bundled + "/" + names[i];
         std::string to = target + "/" + names[i];
-        uint8_t* data = nullptr;
-        size_t size = 0;
-        if (!host_fs_read_file(from.c_str(), &data, &size))
-        {
-            continue;
-        }
-        if (!file_has_contents(to.c_str(), data, size))
-        {
-            if (host_fs_write_file(to.c_str(), data, size))
-            {
-                SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Bundled core: %s", to.c_str());
-            }
-        }
-        delete[] data;
+        bundled_files_install_core(from.c_str(), to.c_str());
     }
     SDL_free(names);
 }

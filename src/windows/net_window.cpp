@@ -58,7 +58,7 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
     state->devices_known = access != nullptr || link != nullptr;
     // The NetAccess's last load while networking runs, else FILE MANAGER's
     // connection's (the same file: review n14).
-    state->devices_unreadable = access != nullptr ? !access->trust_readable : link != nullptr && !link->trust_readable;
+    state->devices_unreadable = access != nullptr ? !access->paired.readable : link != nullptr && !link->trust_readable;
     state->devices.clear();
     state->link_connected = false;
     state->link_name.clear();
@@ -72,7 +72,7 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
     const std::vector<NetTrustedDevice>* records = nullptr;
     if (access != nullptr)
     {
-        records = &access->trust.devices;
+        records = &access->paired.trust.devices;
     }
     else if (link != nullptr)
     {
@@ -121,11 +121,11 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
     {
         const NetAccessPeer* entry = &access->peers[peer];
         if (entry->state != NetAccessPeerState::authorized || entry->device < 0 ||
-            static_cast<size_t>(entry->device) >= access->trust.devices.size())
+            static_cast<size_t>(entry->device) >= access->paired.trust.devices.size())
         {
             continue;
         }
-        const NetTrustedDevice* record = &access->trust.devices[static_cast<size_t>(entry->device)];
+        const NetTrustedDevice* record = &access->paired.trust.devices[static_cast<size_t>(entry->device)];
         NetWindowPeer* row = &state->peers[peer];
         row->connected = true;
         std::memcpy(row->key, record->key, NET_KEY_SIZE);
@@ -401,7 +401,7 @@ bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAcce
     // same file: the other reloads it).
     if (action->set_grants || action->forget)
     {
-        int32_t device = access != nullptr ? net_trust_find(&access->trust, action->key) : -1;
+        int32_t device = access != nullptr ? net_trust_find(&access->paired.trust, action->key) : -1;
         int32_t linked = link != nullptr ? link_device(link_status, action->key) : -1;
         if (device >= 0 && action->set_grants)
         {

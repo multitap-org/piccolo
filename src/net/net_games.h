@@ -1,10 +1,11 @@
 #pragma once
 
-// Games from a paired device with the SETTINGS capability (net_content.h; net_access lets those messages through only then): piccolo's
-// answers. The device browses the game folders (SETTINGS > GENERAL), gets
-// the cores LOAD GAME would offer, and asks for a game to start; the start
-// itself goes through LOAD GAME's path in main.cpp (pending_start), so a
-// game from the network starts exactly like one picked here.
+// Games from a paired device with the SETTINGS capability (net_content.h;
+// net_access lets those messages through only then): piccolo's answers. The
+// device browses the game folders (SETTINGS > GENERAL), gets the cores LOAD
+// GAME would offer, and asks for a game to start; the start itself is LOAD
+// GAME's (app_game.h's pending_start), so a game from the network starts
+// exactly like one picked here.
 //
 // An archive asked for whole follows LOAD GAME's rules: the archive itself
 // when the core takes archives whole, else the one file inside the core can
@@ -16,7 +17,7 @@
 #include <vector>
 
 #include "core_catalog.h"
-#include "file_picker.h"
+#include "game_choice.h"
 #include "net_content_folders.h"
 
 struct NetGames

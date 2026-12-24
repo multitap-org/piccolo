@@ -51,14 +51,9 @@ struct GuestCardFrame
 };
 
 // Copies the frame into `frame` (its buffer is reused). False, `frame` empty,
-// when there is none or it is bigger than the card allows (as guest_card_png).
+// when there is none or it is bigger than the card allows.
 bool guest_card_frame_copy(GuestCardFrame* frame, const void* pixels, uint32_t width, uint32_t height, uint32_t pitch,
                            FramePixelFormat format);
-
-// The PNG for `pixels` (width x height, `pitch` bytes per row). False if
-// it can't be made within the beacon's limits.
-bool guest_card_png(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, FramePixelFormat format,
-                    std::vector<uint8_t>* png);
 
 enum class GuestCardState
 {
@@ -83,9 +78,6 @@ struct GuestCardUpload
     uint32_t     status = 0;
     char         error[256] = {};
 };
-
-// The card's URL on the beacon: https://<beacon>/join/<room>/card.
-std::string guest_card_url(const char* beacon, const NetGuestLink* link);
 
 // Starts sending (after waiting for a send still running). `frame` goes to
 // the thread (its buffer is swapped with the upload's: afterwards it is empty,

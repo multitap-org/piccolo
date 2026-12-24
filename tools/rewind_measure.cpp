@@ -8,7 +8,6 @@
 //
 //   rewind_measure [--frames N] [--skip N] [--snapshot N] [--scratch DIR] <core> <game or zip>
 
-#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -21,37 +20,6 @@
 #include "measure_common.h"
 #include "state_delta.h"
 
-
-static double ms_since(std::chrono::steady_clock::time_point start)
-{
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-}
-
-static bool sort_ascending(double a, double b)
-{
-    return a < b;
-}
-
-static double percentile(std::vector<double> values, double share)
-{
-    if (values.empty())
-    {
-        return 0.0;
-    }
-    std::sort(values.begin(), values.end(), sort_ascending);
-    size_t index = static_cast<size_t>(share * static_cast<double>(values.size() - 1));
-    return values[index];
-}
-
-static double average(const std::vector<double>* values)
-{
-    double sum = 0.0;
-    for (size_t i = 0; i < values->size(); i++)
-    {
-        sum += (*values)[i];
-    }
-    return values->empty() ? 0.0 : sum / static_cast<double>(values->size());
-}
 
 int main(int argc, char** argv)
 {
@@ -138,14 +106,14 @@ int main(int argc, char** argv)
         libretro_host_set_input(host, &input);
         std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
         libretro_host_run_frame(host);
-        double run = ms_since(start);
+        double run = measure_ms_since(start);
         if (frame + 1 < skip)
         {
             continue;
         }
         start = std::chrono::steady_clock::now();
         libretro_host_serialize(host, &current);
-        double serialize = ms_since(start);
+        double serialize = measure_ms_since(start);
         if (current.size() != size)
         {
             std::printf("state size changed: %zu -> %zu\n", size, current.size());
@@ -159,13 +127,13 @@ int main(int argc, char** argv)
         }
         start = std::chrono::steady_clock::now();
         size_t length = state_delta_encode(previous.data(), current.data(), size, delta.data());
-        double encode = ms_since(start);
+        double encode = measure_ms_since(start);
 
         // Back: the delta turns this frame's state into the previous one.
         check = current;
         start = std::chrono::steady_clock::now();
         bool applied = state_delta_apply(check.data(), size, delta.data(), length);
-        double apply = ms_since(start);
+        double apply = measure_ms_since(start);
         if (!applied || check != previous)
         {
             mismatch = true;
@@ -186,25 +154,30 @@ int main(int argc, char** argv)
         {
             start = std::chrono::steady_clock::now();
             libretro_host_unserialize(host, current.data(), size);
-            unserialize_ms.push_back(ms_since(start));
+            unserialize_ms.push_back(measure_ms_since(start));
         }
         previous.swap(current);
     }
 
-    double per_frame = average(&bytes);
+    double per_frame = measure_average(&bytes);
     double minutes = 256.0 * 1024.0 * 1024.0 / (per_frame * 60.0 * 60.0);
     std::printf("state %zu bytes, %zu frames\n", size, bytes.size());
-    std::printf("core frame      avg %.3f ms  p95 %.3f ms\n", average(&run_ms), percentile(run_ms, 0.95));
-    std::printf("serialize       avg %.3f ms  p95 %.3f ms\n", average(&serialize_ms), percentile(serialize_ms, 0.95));
-    std::printf("encode          avg %.3f ms  p95 %.3f ms  max %.3f\n", average(&encode_ms), percentile(encode_ms, 0.95),
-                percentile(encode_ms, 1.0));
-    std::printf("apply (back)    avg %.3f ms  p95 %.3f ms\n", average(&apply_ms), percentile(apply_ms, 0.95));
-    std::printf("unserialize     avg %.3f ms\n", average(&unserialize_ms));
+    measure_sort(&run_ms);
+    measure_sort(&serialize_ms);
+    measure_sort(&encode_ms);
+    measure_sort(&apply_ms);
+    measure_sort(&bytes);
+    std::printf("core frame      avg %.3f ms  p95 %.3f ms\n", measure_average(&run_ms), measure_percentile(&run_ms, 0.95));
+    std::printf("serialize       avg %.3f ms  p95 %.3f ms\n", measure_average(&serialize_ms), measure_percentile(&serialize_ms, 0.95));
+    std::printf("encode          avg %.3f ms  p95 %.3f ms  max %.3f\n", measure_average(&encode_ms), measure_percentile(&encode_ms, 0.95),
+                measure_percentile(&encode_ms, 1.0));
+    std::printf("apply (back)    avg %.3f ms  p95 %.3f ms\n", measure_average(&apply_ms), measure_percentile(&apply_ms, 0.95));
+    std::printf("unserialize     avg %.3f ms\n", measure_average(&unserialize_ms));
     std::printf("delta           avg %.0f B  p95 %.0f B  max %.0f B (%.2f%% of the state)\n", per_frame,
-                percentile(bytes, 0.95), percentile(bytes, 1.0), 100.0 * per_frame / static_cast<double>(size));
+                measure_percentile(&bytes, 0.95), measure_percentile(&bytes, 1.0), 100.0 * per_frame / static_cast<double>(size));
     std::printf("history         %.1f min per 256 MiB at 60 fps\n", minutes);
-    std::printf("snapshot delta  every %u frames: avg %.0f B (%.1f%% of the state)\n", snapshot, average(&snapshot_bytes),
-                100.0 * average(&snapshot_bytes) / static_cast<double>(size));
+    std::printf("snapshot delta  every %u frames: avg %.0f B (%.1f%% of the state)\n", snapshot, measure_average(&snapshot_bytes),
+                100.0 * measure_average(&snapshot_bytes) / static_cast<double>(size));
     std::printf("round trip      %s\n", mismatch ? "MISMATCH" : "ok");
     libretro_host_unload_core(host);
     delete host;

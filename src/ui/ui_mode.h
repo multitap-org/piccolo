@@ -162,7 +162,7 @@ struct UiFacts
     bool pause_on_disconnect = false;   // PAUSE WHEN CONTROLLERS DISCONNECT
     bool focused = true;
     bool streaming = false;             // a device streams the game (whoever plays looks at it)
-    bool headless = false;              // GO HEADLESS: nobody sees this window's menus
+    bool headless = false;              // HEADLESS MODE: nobody sees this window's menus
     bool played_with_gamepad = false;   // the last game input came from a local gamepad
     bool gamepad_on_port = false;       // a local gamepad is on a port now
     bool background = false;            // Android: in the background

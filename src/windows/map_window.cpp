@@ -129,7 +129,7 @@ void map_window_open(MapWindow* window, uint32_t joystick_id, const InputLayouts
     const InputLayout* layout = layouts != nullptr ? input_layouts_for_type(layouts, type) : nullptr;
     window->initial_layout = layout != nullptr ? layout->id : std::string("Generic/generic");
     window->initial_hotkey_mode = InputHotkeyMode::hold;
-    const InputProfile* profile = input != nullptr ? input_profile(input, window->guid) : nullptr;
+    const InputProfile* profile = input != nullptr ? input_profile(input, window->guid.c_str()) : nullptr;
     if (profile != nullptr)
     {
         if (layouts != nullptr && input_layouts_find(layouts, profile->appearance.c_str()) != nullptr)
@@ -224,7 +224,7 @@ static void start_mapper(MapWindow* window, InputSystem* input, const InputLayou
         return;
     }
     window->mapper.hold_ms = input->settings.hold_ms;   // SETTINGS > INPUT
-    window->mapper.wait_ms = input->settings.press_ms;
+    window->mapper.wait_ms = window->press_ms;
     if (!positions)
     {
         char* mapping = SDL_GetGamepadMappingForID(static_cast<SDL_JoystickID>(window->joystick_id));
@@ -330,7 +330,7 @@ static void start_extras(MapWindow* window, InputSystem* input, uint64_t now_ms,
         return;
     }
     window->mapper.hold_ms = input->settings.hold_ms;
-    window->mapper.wait_ms = input->settings.press_ms;
+    window->mapper.wait_ms = window->press_ms;
     window->mapper.end_on_skip_from = first;
     input_sdl_mapper_load(&window->mapper, mapping);
     SDL_free(mapping);

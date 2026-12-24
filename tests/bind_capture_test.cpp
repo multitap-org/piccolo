@@ -98,8 +98,8 @@ static void test_time_out()
 {
     Rig rig;
     rig_create(&rig);
-    uint64_t press = rig.input->settings.press_ms;
     BindCapture capture;
+    uint64_t press = capture.press_ms;
     InputSource source = {};
     bind_capture_start(&capture, rig.input, rig.keyboard, InputAction::pad_b, 0, 1000);
     check(step(&rig, &capture, 1000 + press, &source) == BindCaptured::nothing && capture.active,
@@ -137,8 +137,8 @@ static void test_held()
     Rig rig;
     rig_create(&rig);
     rig.input->settings.hold_ms = 60000;   // a gamepad's control is not taken while this test holds it
-    uint64_t press = rig.input->settings.press_ms;
     BindCapture capture;
+    uint64_t press = capture.press_ms;
     InputSource source = {};
     uint32_t east = static_cast<uint32_t>(InputButton::east);
     bind_capture_start(&capture, rig.input, rig.pad, InputAction::pad_a, 0, 1000);
@@ -207,23 +207,23 @@ static void test_end_and_progress()
 {
     Rig rig;
     rig_create(&rig);
-    uint64_t press = rig.input->settings.press_ms;
     BindCapture capture;
+    uint64_t press = capture.press_ms;
     uint64_t elapsed = 99;
     uint64_t total = 99;
-    bind_capture_progress(&capture, rig.input, 5000, &elapsed, &total);
-    check(elapsed == 0 && total == 0 && bind_capture_seconds_left(&capture, rig.input, 5000) == 0, "progress: idle is zero");
+    bind_capture_progress(&capture, 5000, &elapsed, &total);
+    check(elapsed == 0 && total == 0 && bind_capture_seconds_left(&capture, 5000) == 0, "progress: idle is zero");
 
     bind_capture_start(&capture, rig.input, rig.keyboard, InputAction::pad_b, 0, 1000);
-    bind_capture_progress(&capture, rig.input, 3500, &elapsed, &total);
+    bind_capture_progress(&capture, 3500, &elapsed, &total);
     check(elapsed == 2500 && total == press, "progress: a SET's countdown");
-    check(bind_capture_seconds_left(&capture, rig.input, 3500) == (press - 2500 + 999) / 1000, "progress: seconds rounded up");
-    check(bind_capture_seconds_left(&capture, rig.input, 1000) == (press + 999) / 1000, "progress: all of it at the start");
-    check(bind_capture_seconds_left(&capture, rig.input, 1000 + press + 7) == 0, "progress: none left after the time");
+    check(bind_capture_seconds_left(&capture, 3500) == (press - 2500 + 999) / 1000, "progress: seconds rounded up");
+    check(bind_capture_seconds_left(&capture, 1000) == (press + 999) / 1000, "progress: all of it at the start");
+    check(bind_capture_seconds_left(&capture, 1000 + press + 7) == 0, "progress: none left after the time");
 
     InputAction list[2] = {InputAction::pad_b, InputAction::pad_y};
     bind_capture_start_all(&capture, rig.input, rig.keyboard, list, 2, 1000);
-    bind_capture_progress(&capture, rig.input, 3500, &elapsed, &total);
+    bind_capture_progress(&capture, 3500, &elapsed, &total);
     check(elapsed == 2500 && total == press + BIND_CAPTURE_COOL_OFF_MS, "progress: BIND ALL adds the cool-off");
 
     bind_capture_end(&capture, rig.input);

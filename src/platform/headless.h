@@ -1,6 +1,6 @@
 #pragma once
 
-// GO HEADLESS (Andrés, 2026-11-20): a device in remote play takes the game.
+// HEADLESS MODE (Andrés, 2026-11-20): a device in remote play takes the game.
 // piccolo's window goes away while the game keeps running for the stream:
 // the window is hidden and a tray icon (SHOW PICCOLO, PLAY HERE AGAIN) brings
 // it back. Where there's no tray (GNOME without the AppIndicator extension,

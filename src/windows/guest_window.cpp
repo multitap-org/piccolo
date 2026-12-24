@@ -4,13 +4,13 @@
 #include <cstdio>
 #include <cstring>
 
+#include "android_activity.h"
 #include "port_indicators.h"
 
 #include "clipboard.h"
 #include "app_shell.h"
 #include "net_window.h"
 #include "piccolo_text.h"
-#include "piccolo_window.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 
@@ -448,7 +448,7 @@ void guest_window_open(GuestWindow* window)
 GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowAction* action, NetAccess* access,
                                     uint64_t now_ms)
 {
-    if (action->copy_link || (action->share_link && !piccolo_window_share_text(session->link_text)))
+    if (action->copy_link || (action->share_link && !android_activity_share_text(session->link_text)))
     {
         // (With no clipboard nothing is copied: the QR is right there.)
         guest_session_copy_link(session, now_ms);

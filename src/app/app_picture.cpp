@@ -44,6 +44,7 @@
 #include "app_shaders.h"
 #include "app_share.h"
 #include "app_ui_modes.h"
+#include "ui_themes.h"
 
 // --- The window and the picture ---------------------------------------------
 
@@ -533,7 +534,7 @@ uint32_t menu_backdrop(const App* app)
         return 0;   // MEASURE AGAIN: the game alone
     }
     RetroUiPalette palette = {};
-    piccolo_settings_palette(&app->settings, &palette);
+    ui_themes_current_palette(&app->settings, &palette);
     uint32_t transparency = palette.background_transparency > 100 ? 100 : palette.background_transparency;
     // (Not DEBUG: it's watched while playing.)
     bool window_over_game = (app->pair.pairing.offer.request && !pair_request_in_game(app));

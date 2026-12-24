@@ -10,7 +10,7 @@
 #include "core_catalog.h"
 #include "core_rewind.h"
 #include "dvr_widget.h"
-#include "file_picker.h"
+#include "game_choice.h"
 #include "game_mode.h"
 #include "libretro.h"
 #include "libretro_host.h"

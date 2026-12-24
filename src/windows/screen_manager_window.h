@@ -29,7 +29,7 @@
 //
 // HEADLESS (Andrés, 2026-12-17, EXPERIMENTAL FEATURES only): a last card, an
 // empty screen, that hides piccolo's window while the game runs on for remote
-// play, as a device's GO HEADLESS (headless.h). Reaching it does nothing;
+// play, as a device's HEADLESS MODE (headless.h). Reaching it does nothing;
 // ACCEPT, a click or a tap goes. With one view (no layouts to pick) it's the
 // only card.
 //

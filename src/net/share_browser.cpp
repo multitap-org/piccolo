@@ -125,6 +125,14 @@ static void companions_take(ShareCompanions* companions, const std::string* fold
     }
 }
 
+// A game's name without its extension ("Fusion" of "Fusion.gba"): what its
+// saves and states are named after.
+static std::string game_stem(const std::string* name)
+{
+    size_t dot = name->rfind('.');
+    return dot == std::string::npos || dot == 0 ? *name : name->substr(0, dot);
+}
+
 // A file was selected on one side: when it's a game, look for its saves
 // and states there (this side at once; the other side's folders are listed
 // one at a time through share_browser_remote_wants_list).
@@ -142,8 +150,7 @@ static void companions_start(ShareBrowser* browser, bool remote, const NetShareF
     }
     const std::string* name = &pane->entries[static_cast<size_t>(pane->selected)].name;
     companions->game = share_browser_child(&pane->path, name);
-    size_t dot = name->rfind('.');
-    companions->stem = dot == std::string::npos || dot == 0 ? *name : name->substr(0, dot);
+    companions->stem = game_stem(name);
     for (size_t i = 0; i < roots->size(); i++)
     {
         if ((*roots)[i].kind == NetShareKind::saves || (*roots)[i].kind == NetShareKind::states)
@@ -533,7 +540,10 @@ bool share_browser_copies(const ShareBrowser* browser, bool to_remote, bool with
         return false;
     }
     size_t first = copies->size();
-    copies->insert(copies->end(), planned.begin(), planned.end());
+    for (size_t i = 0; i < planned.size(); i++)
+    {
+        copies->push_back(planned[i]);
+    }
     if (along)
     {
         queue_companions(browser, to_remote, copies);
@@ -705,8 +715,7 @@ bool share_browser_rename(const ShareBrowser* browser, bool remote, const std::s
     {
         return true;
     }
-    size_t dot = name->rfind('.');
-    std::string stem = dot == std::string::npos || dot == 0 ? *name : name->substr(0, dot);
+    std::string stem = game_stem(name);
     if (stem == companions->stem)
     {
         return true;   // only the extension changed: the core still finds them
@@ -775,7 +784,10 @@ void share_browser_answer_delete(ShareBrowser* browser, bool yes, std::vector<Sh
 {
     if (yes)
     {
-        ops->insert(ops->end(), browser->delete_asked.begin(), browser->delete_asked.end());
+        for (size_t i = 0; i < browser->delete_asked.size(); i++)
+        {
+            ops->push_back(browser->delete_asked[i]);
+        }
     }
     browser->delete_asked.clear();
 }

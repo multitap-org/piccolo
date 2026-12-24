@@ -92,7 +92,7 @@ BindCaptured bind_capture_update(BindCapture* capture, InputSystem* input, uint6
     }
     InputSource held = {};
     bool holding = input_capture_candidate(input, &held);   // no time-out while a control is being held
-    uint64_t wait_ms = input->settings.press_ms + (capture->all ? BIND_CAPTURE_COOL_OFF_MS : 0);
+    uint64_t wait_ms = capture->press_ms + (capture->all ? BIND_CAPTURE_COOL_OFF_MS : 0);
     if (!input->capture.active || (!holding && since > wait_ms))
     {
         bind_capture_next(capture, input, now_ms);
@@ -101,8 +101,7 @@ BindCaptured bind_capture_update(BindCapture* capture, InputSystem* input, uint6
     return BindCaptured::nothing;
 }
 
-void bind_capture_progress(const BindCapture* capture, const InputSystem* input, uint64_t now_ms, uint64_t* elapsed_ms,
-                           uint64_t* total_ms)
+void bind_capture_progress(const BindCapture* capture, uint64_t now_ms, uint64_t* elapsed_ms, uint64_t* total_ms)
 {
     *elapsed_ms = 0;
     *total_ms = 0;
@@ -111,13 +110,13 @@ void bind_capture_progress(const BindCapture* capture, const InputSystem* input,
         return;
     }
     *elapsed_ms = now_ms - capture->started_ms;
-    *total_ms = input->settings.press_ms + (capture->all ? BIND_CAPTURE_COOL_OFF_MS : 0);
+    *total_ms = capture->press_ms + (capture->all ? BIND_CAPTURE_COOL_OFF_MS : 0);
 }
 
-uint64_t bind_capture_seconds_left(const BindCapture* capture, const InputSystem* input, uint64_t now_ms)
+uint64_t bind_capture_seconds_left(const BindCapture* capture, uint64_t now_ms)
 {
     uint64_t elapsed = 0;
     uint64_t total = 0;
-    bind_capture_progress(capture, input, now_ms, &elapsed, &total);
+    bind_capture_progress(capture, now_ms, &elapsed, &total);
     return elapsed < total ? (total - elapsed + 999) / 1000 : 0;
 }

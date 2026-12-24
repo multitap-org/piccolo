@@ -140,6 +140,16 @@ static void test_order(const std::string& folder)
     check(params.size() == 4 && params[0].name == "ZED" && params[1].name == "MID" && params[2].name == "ALPHA" &&
               params[3].name == "NOWHERE",
           "the order the passes declare them");
+    // A preset in another folder that names the same one by its absolute path.
+    std::string elsewhere = folder + "/elsewhere";
+    check(host_fs_make_directories(elsewhere.c_str()), "another folder");
+    char absolute[1024] = {};
+    check(host_fs_canonical(folder.c_str(), absolute, sizeof(absolute)), "the folder's absolute path");
+    write(elsewhere + "/top.slangp", (std::string("#reference \"") + absolute + "/base.slangp\"\n").c_str());
+    shader_params_sort(&params, (elsewhere + "/top.slangp").c_str());
+    check(params.size() == 4 && params[0].name == "ZED" && params[1].name == "MID" && params[2].name == "ALPHA" &&
+              params[3].name == "NOWHERE",
+          "an absolute #reference is followed too");
     write(folder + "/loop.slangp", "#reference \"loop.slangp\"\n");
     shader_params_sort(&params, (folder + "/loop.slangp").c_str());
     check(params.size() == 4, "a preset that names itself ends");

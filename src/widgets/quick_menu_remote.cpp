@@ -7,11 +7,11 @@
 #include <cstdio>
 #include <cstring>
 
+#include "android_activity.h"
 #include "guest_session.h"
 #include "net_caps_ui.h"
 #include "net_window.h"
 #include "piccolo_text.h"
-#include "piccolo_window.h"
 #include "pixel_font.h"
 #include "quick_menu_parts.h"
 #include "retro_ui.h"
@@ -698,7 +698,7 @@ static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* s
     SidePanelItem link;
     link.name = piccolo_text(strings, Str::guests_link);
     link.help = piccolo_text(strings, !clipboard                    ? Str::guests_no_clipboard
-                                      : piccolo_window_can_share() ? Str::quick_menu_link_help_share
+                                      : android_activity_can_share() ? Str::quick_menu_link_help_share
                                                                    : Str::quick_menu_link_help);
     link.focus_now = fresh;
     bool pressed = side_panel_item(ui, &menu->panel, frame, "##link", x, y, width, row, &link);

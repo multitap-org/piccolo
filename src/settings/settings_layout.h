@@ -4,9 +4,9 @@
 // shows piccolo's settings without drawing the window: the web page
 // (web_shell.h) and a paired device (net_remote.h).
 //
-// Keep in step with settings_window.cpp and input_window.cpp (what each page
-// draws). FOLDERS and
-// GAME FOLDERS aren't here: a folder is chosen in piccolo.
+// A new row goes here and in settings_window.cpp or input_window.cpp (what
+// each page draws): tests/settings_layout_test.cpp fails when the two differ.
+// FOLDERS and GAME FOLDERS aren't here: a folder is chosen in piccolo.
 
 #include <cstdint>
 #include <vector>
