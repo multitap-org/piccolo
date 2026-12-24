@@ -384,16 +384,13 @@ RetroUiAnswer core_options_reset_all_question(const Localization* strings, const
 {
     char text[1024] = {};
     std::snprintf(text, sizeof(text), "%s\n\n%s", core, piccolo_text(strings, Str::core_options_reset_all_text));
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiQuestion question = {};
     question.id = "core_options_reset_all";
     question.title = piccolo_text(strings, Str::core_options_reset_all_title);
     question.text = text;
     question.yes = piccolo_text(strings, Str::core_options_reset_all_yes);
     question.no = piccolo_text(strings, Str::core_options_reset_all_no);
-    question.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
+    question.width_share = RETRO_UI_MODAL_SHARE;
     question.no_first = true;   // a stray ACCEPT changes nothing
     return retro_ui_question(&question, asking);
 }

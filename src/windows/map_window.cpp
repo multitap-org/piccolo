@@ -1121,14 +1121,9 @@ void map_window_draw(MapWindow* window, const MapWindowState* state, RetroUiFont
         return;
     }
     float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     retro_ui_push_theme(pixel_font, scale);
-    float width = WINDOW_WIDTH * block;
-    float height = WINDOW_HEIGHT * block;
-    width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-    height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
+    float width = ui_toolkit_window_width(WINDOW_WIDTH, scale);
+    float height = ui_toolkit_window_height(WINDOW_HEIGHT, scale);
     // A modal of its own: always in the middle, no X (CANCEL closes it), its
     // pages laid out to fit (it never scrolls).
     RetroUiWindow frame = {};

@@ -175,13 +175,10 @@ void draw_combo_editor(CoreConfigWindow* config, const CoreConfigWindowState* st
 void draw_combo_modal(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
                       float label_width, CoreConfigWindowAction* action)
 {
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiModal modal = {};
     modal.id = "combo_editor";
     modal.title = piccolo_text(state->strings, Str::remap_combos);
-    modal.width = static_cast<float>(static_cast<int>(screen_width * 0.45f));
+    modal.width_share = 0.45f;
     if (retro_ui_begin_modal(&modal, config->combo_editing))
     {
         if (retro_ui_modal_escape_pressed())
@@ -452,13 +449,10 @@ void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* recorder, 
 void draw_macro_modal(CoreConfigWindow* config, const MacroRecorder* recorder, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
                       float label_width, CoreConfigWindowAction* action)
 {
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiModal modal = {};
     modal.id = "macro_editor";
     modal.title = piccolo_text(state->strings, Str::remap_macros);
-    modal.width = static_cast<float>(static_cast<int>(screen_width * 0.55f));
+    modal.width_share = 0.55f;
     if (retro_ui_begin_modal(&modal, config->macro_editing))
     {
         if (retro_ui_modal_escape_pressed())

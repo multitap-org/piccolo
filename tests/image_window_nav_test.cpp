@@ -49,6 +49,16 @@ void ui_toolkit_screen_size(float* width, float* height)
     *height = ImGui::GetIO().DisplaySize.y;
 }
 
+float ui_toolkit_window_width(float retro_width, int32_t scale)
+{
+    return retro_width * static_cast<float>(scale);
+}
+
+float ui_toolkit_window_height(float retro_height, int32_t scale)
+{
+    return retro_height * static_cast<float>(scale);
+}
+
 static Settings     g_settings;
 static Localization g_strings;
 static AdjustPanel  g_window;

@@ -168,7 +168,7 @@ void net_window_draw_tab(NetWindow* window, const NetWindowState* state, float l
 // The settings row's edit, GRANTED HERE, FORGET and DISCONNECT: on `access`
 // (under the network lock) while networking is on, else through FILE
 // MANAGER's connection `link` (its status `link_status`; either may be
-// nullptr). True when the settings changed (SETTINGS saves when it closes).
+// nullptr). True when the settings changed (save_changed_settings saves them).
 // CONNECT is app_settings.cpp's (it opens FILE MANAGER).
 bool net_window_apply(const NetWindowAction* action, Settings* settings, NetAccess* access, NetShareLink* link,
                       const NetShareLinkStatus* link_status);

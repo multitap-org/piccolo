@@ -6,6 +6,7 @@
 
 #include "net_trust.h"
 #include "piccolo_settings.h"
+#include "bytes_text.h"
 #include "piccolo_text.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_LINK
 #include "retro_ui.h"
@@ -164,6 +165,21 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
     }
 }
 
+// A question answered YES or NO, NO picked: a stray ACCEPT changes nothing.
+static RetroUiAnswer yes_no_question(const Localization* strings, const char* id, const char* title, const char* text,
+                                     bool asking)
+{
+    RetroUiQuestion question = {};
+    question.id = id;
+    question.title = title;
+    question.text = text;
+    question.yes = piccolo_text(strings, Str::net_forget_yes);
+    question.no = piccolo_text(strings, Str::net_forget_no);
+    question.width_share = RETRO_UI_MODAL_SHARE;
+    question.no_first = true;
+    return retro_ui_question(&question, asking);
+}
+
 // --- Drawing: the INTERNET rows ---------------------------------------------
 
 // DEVICE ID: this device's key in short (net_key_fingerprint), the same the
@@ -187,18 +203,8 @@ static void draw_device_id(NetWindow* window, const NetWindowState* state, float
     {
         window->regenerate_asking = true;
     }
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
-    RetroUiQuestion question = {};
-    question.id = "net_regenerate";
-    question.title = piccolo_text(strings, Str::net_regenerate_title);
-    question.text = piccolo_text(strings, Str::net_regenerate_text);
-    question.yes = piccolo_text(strings, Str::net_forget_yes);
-    question.no = piccolo_text(strings, Str::net_forget_no);
-    question.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
-    question.no_first = true;   // a stray ACCEPT changes nothing
-    RetroUiAnswer answer = retro_ui_question(&question, window->regenerate_asking);
+    RetroUiAnswer answer = yes_no_question(strings, "net_regenerate", piccolo_text(strings, Str::net_regenerate_title),
+                                           piccolo_text(strings, Str::net_regenerate_text), window->regenerate_asking);
     if (answer == RetroUiAnswer::yes)
     {
         action->regenerate_identity = true;
@@ -487,7 +493,7 @@ static void speed_text(bool tested, uint32_t kbps, char* out, size_t size)
     }
     else
     {
-        std::snprintf(out, size, "%.1f MBIT/S", static_cast<double>(kbps) / 1000.0);
+        kbps_text(kbps, out, size);
     }
 }
 
@@ -636,12 +642,7 @@ static void draw_device_card(NetWindow* window, const DeviceColumns* columns, co
     std::string name_help = record->name + "\n" + fingerprint;
     retro_ui_item_tooltip(name_help.c_str());
     retro_ui_same_line();
-    retro_ui_dim_text(kind, nullptr);
-    if (!record->signed_build)
-    {
-        retro_ui_same_line();
-        retro_ui_text_colored(0xFFF0A8B4u, unsigned_chip);   // the red chip's text
-    }
+    net_caps_ui_draw_chips(strings, record->kind, record->signed_build);
     if (!record->beacon.empty())
     {
         retro_ui_same_line();
@@ -743,18 +744,7 @@ RetroUiAnswer net_window_forget_question(const Localization* strings, const char
 {
     char text[1024] = {};
     std::snprintf(text, sizeof(text), "%s\n\n%s", device, piccolo_text(strings, Str::net_forget_text));
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
-    RetroUiQuestion question = {};
-    question.id = "net_forget";
-    question.title = piccolo_text(strings, Str::net_forget_title);
-    question.text = text;
-    question.yes = piccolo_text(strings, Str::net_forget_yes);
-    question.no = piccolo_text(strings, Str::net_forget_no);
-    question.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
-    question.no_first = true;   // a stray ACCEPT changes nothing
-    return retro_ui_question(&question, asking);
+    return yes_no_question(strings, "net_forget", piccolo_text(strings, Str::net_forget_title), text, asking);
 }
 
 // PAIRED DEVICES, then the red question a card's checkbox asked, if any:

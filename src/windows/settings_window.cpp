@@ -618,9 +618,6 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
     retro_ui_end_disabled();
     retro_ui_item_tooltip(piccolo_text(strings, Str::ui_theme_save_help));
 
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     // One size, tall enough for everything it may show: the title, THEME,
     // NAME, the REPLACES line and the buttons.
     float chrome_width = 0.0f;
@@ -630,7 +627,7 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
     RetroUiModal modal = {};
     modal.id = "save_theme";
     modal.title = piccolo_text(strings, Str::ui_theme_save_title);
-    modal.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
+    modal.width_share = RETRO_UI_MODAL_SHARE;
     modal.height = static_cast<float>(static_cast<int>(height));
     if (retro_ui_begin_modal(&modal, window->save_theme_open))
     {
@@ -925,14 +922,7 @@ static void draw_panel_page(SettingsWindow* window, NetWindow* network_window, c
 static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                                  SettingsWindowAction* action)
 {
-    SettingLayer scope = settings_ui_scope(state->settings, state->strings, state->scope, false);
-    SettingsUiContext ui = {};
-    ui.settings = state->settings;
-    ui.strings = state->strings;
-    ui.scope = scope;
-    ui.label_width = settings_ui_label_width(state->settings, state->strings);
-    ui.real_fields = true;
-    ui.edit = &action->setting;
+    SettingsUiContext ui = settings_ui_page_context(state->settings, state->strings, state->scope, &action->setting);
     draw_page(window, network_window, &ui, state, action);
 }
 

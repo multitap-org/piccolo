@@ -12,7 +12,7 @@
 //   +------------------+  [HOLD: ORIGINAL]
 //
 // The game moves to the left, or on an upright screen to the top. On a console
-// the button isn't there: ORIGINAL is ALTERNATE held. No RESET ALL: RESET puts
+// the button isn't there: ORIGINAL is ALTERNATE held. RESET puts
 // the focused row back, held off every scope (Andrés, 2026-12-16).
 //
 //   retro_ui_push_theme(...);

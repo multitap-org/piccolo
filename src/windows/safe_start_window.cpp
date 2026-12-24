@@ -78,15 +78,10 @@ void safe_start_window_draw(const SafeStartWindowState* state, RetroUiFont* pixe
         return;
     }
     const Localization* strings = state->strings;
-    float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
 
     retro_ui_push_theme(pixel_font, scale);
     // 300 retro pixels wide (never wider than the window), as tall as its text.
-    float width = 300.0f * block;
-    width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
+    float width = ui_toolkit_window_width(300.0f, scale);
     RetroUiWindow window = {};
     window.id = "safe_start";
     window.title = piccolo_text(strings, Str::safe_start_title);

@@ -137,14 +137,8 @@ void core_config_window_state(CoreConfigWindowState* state, const CoreConfigWind
 // game.
 static void draw_shader_tab(const CoreConfigWindowState* state, CoreConfigWindowAction* action)
 {
-    SettingLayer scope = settings_ui_scope(state->settings, state->strings, state->scope, false);
+    SettingsUiContext ui = settings_ui_page_context(state->settings, state->strings, state->scope, &action->setting);
     retro_ui_spacing();
-    SettingsUiContext ui = {};
-    ui.settings = state->settings;
-    ui.edit = &action->setting;
-    ui.strings = state->strings;
-    ui.scope = scope;
-    ui.label_width = settings_ui_label_width(state->settings, state->strings);
     bool choose = false;
     settings_ui_path_row_with_button(&ui, PICCOLO_VIDEO_SHADER_PRESET, piccolo_text(state->strings, Str::shader_preset_none),
                                      piccolo_text(state->strings, Str::shader_choose), &choose);

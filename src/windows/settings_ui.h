@@ -1,13 +1,13 @@
 #pragma once
 
 // Widgets for editing settings (settings.h) in piccolo's retro style. Shared
-// by the settings window and the crop window. Use inside the retro_ui theme.
+// by SETTINGS, INPUT, CORE SETTINGS and QUICK MENU. Use inside the retro_ui theme.
 //
 // One row per setting:
 //
-//   M LABEL           [ widget                         ] [RESET]
+//   # LABEL           [ widget                         ] [RESET]
 //
-//   M      the override boxes: a square each for the core, the folder and the
+//   #      the override boxes: a square each for the core, the folder and the
 //          game, filled with its color while that layer sets it, with a tooltip.
 //   widget shows the value as it resolves at the scope being edited, and a
 //          change goes to that scope.
@@ -208,5 +208,9 @@ void settings_ui_marker_boxes(const Localization* strings, const SettingRowState
 // Returns the scope the page's rows edit: GLOBAL on a page nothing overrides
 // (SCOPE greyed there), else *scope.
 SettingLayer settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu);
+// A window's page of settings: draws its SCOPE row, and the context its rows
+// are drawn with there (their changes go to `edit`).
+SettingsUiContext settings_ui_page_context(const Settings* settings, const Localization* strings, SettingLayer* scope,
+                                           SettingsUiEdit* edit);
 // A row the page's SCOPE could override (rows drawn by hand call it; the override boxes do).
 void settings_ui_note_overridable(bool overridable);

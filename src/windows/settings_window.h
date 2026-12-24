@@ -5,13 +5,14 @@
 //   +- PICTURE -------------------------------------------+
 //   | SCOPE [ THIS CORE (SNES9X)                       v ] |   only while a game runs
 //   |   ASPECT RATIO  [ CORE PROVIDED            v ]      |
-//   | C SCALING       [ INTEGER (OVER)           v ] [RESET]
+//   | # SCALING       [ INTEGER (OVER)           v ] [RESET]
 //   |   ...                                               |
-//   |   [IMAGE SETTINGS...]                               |
 //   +-----------------------------------------------------+
 //
-// One page per entry of the SETTINGS menu (no tabs: the menu is the way
-// between them); another entry changes the page.
+// One page per entry of the SETTINGS menu; another entry changes the page.
+// VIDEO's two (PICTURE, DISPLAY) are tabs of one window. On a phone, a
+// console or a TV the pages are drawn in the one panel (settings_rail.h).
+// IMAGE SETTINGS, opened from QUICK MENU > PICTURE, is a window of its own.
 //
 // The scope says which layer changes go to: GLOBAL, CORE, FOLDER or GAME
 // (plan-settings: avoids "which layer did my change go to"). It is the app's
@@ -63,14 +64,14 @@ struct SettingsWindow
     UiThemePick  theme;                        // THEME and CUSTOM THEME: what was picked last
 };
 
-// What piccolo says about itself this frame, as text for the tabs (app_settings.cpp
+// What piccolo says about itself this frame, as text for the pages (app_settings.cpp
 // builds it: the window, the GPU, the audio, AUTO's verdicts).
 struct SettingsWindowNotes
 {
-    const char*        window_size = "";   // what the window mode gives, for the Display tab
-    const char*        present_wait = "";  // how WAIT FOR PRESENT works on this GPU, for the Sync tab
+    const char*        window_size = "";   // what the window mode gives, for DISPLAY
+    const char*        present_wait = "";  // how WAIT FOR PRESENT works on this GPU, for LATENCY
     int32_t            frame_delay_auto_ms = -1;   // the delay AUTO uses now, shown in FRAME DELAY (-1: none, the stored one)
-    const char*        run_ahead = "";     // what the running core does with RUN-AHEAD, for the Sync tab
+    const char*        run_ahead = "";     // what the running core does with RUN-AHEAD, for LATENCY
     bool               frame_delay_can_search = false;   // a game runs where AUTO can search (OPTIMIZE not greyed out)
     const char* const* audio_devices = nullptr;   // playback devices connected now, for the Sound tab
     uint32_t           audio_device_count = 0;
@@ -112,7 +113,7 @@ struct SettingsWindowState
     bool                frame_delay_auto = false;     // FRAME DELAY AUTO is on
     const std::vector<PiccoloThemeFile>* themes = nullptr;   // themes/*.cfg, for THEME
     ImageWindowState    image;                   // IMAGE SETTINGS (and the crop shown under its button)
-    const NetWindowState* network = nullptr;     // the NETWORK tab; nullptr: no tab
+    const NetWindowState* network = nullptr;     // the NETWORK page; nullptr: no page
     const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
     const SizeStepLabels* size_steps = nullptr;  // HUD SIZE's
     const SizeStepLabels* help_steps = nullptr;  // UI HELP SIZE's (its default as drawn)
@@ -122,7 +123,7 @@ struct SettingsWindowState
 
 // What the user did this frame. app_settings.cpp acts on the requests itself
 // (CHOOSE FOLDER, OPTIMIZE, MEASURE AGAIN, SAVE THEME); settings_window_apply
-// does the rest, net_window_apply the NETWORK tab's.
+// does the rest, net_window_apply the NETWORK page's.
 struct SettingsWindowAction
 {
     SettingsUiEdit setting;                    // a settings row changed
@@ -140,7 +141,7 @@ struct SettingsWindowAction
     bool           save_theme = false;         // SAVE (SAVE THEME) with `save_theme_name`
     std::string    save_theme_name;
     ImageWindowAction image;                   // IMAGE SETTINGS
-    NetWindowAction   network;                 // the NETWORK tab
+    NetWindowAction   network;                 // the NETWORK page
     PanelLevel        foot = PanelLevel::none; // a phone's one panel: a tab of the strip's foot (panel_levels.h)
     int32_t           level_tab = -1;          // ... a tab of the level under it: that level, on this page (PanelStripTab::page)
     bool              close_all = false;       // ... its ×: back to the game (or HOME)
@@ -155,7 +156,7 @@ Str settings_page_title(SettingsPage page);
 void settings_window_update(SettingsWindow* window);
 
 // Fills *state. `scope`: the app's one SCOPE. `network` nullptr: no
-// NETWORK tab.
+// NETWORK page.
 void settings_window_state(SettingsWindowState* state, SettingLayer* scope, const Settings* settings,
                            const Localization* strings, const AppPaths* paths, const char* core_name,
                            const char* game_name, const SettingsWindowNotes* notes,
@@ -163,9 +164,9 @@ void settings_window_state(SettingsWindowState* state, SettingLayer* scope, cons
                            const NetWindowState* network);
 
 // Draws the window (and IMAGE SETTINGS) while open; `network_window` is the
-// NETWORK tab's own state. The caller saves when both have closed (Esc may
-// close them too, outside this function). `host`: on a phone, the one
-// panel's place for the page (its strip, header and help bar are the
+// NETWORK page's own state. The caller saves when both have closed (Esc may
+// close them too, outside this function). `host`: on a phone, a console or a
+// TV, the one panel's place for the page (its strip, header and help bar are the
 // panel's); nullptr or off: a window of its own.
 void settings_window_draw(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                           RetroUiFont* pixel_font, int32_t scale, RetroUiHost* host, SettingsWindowAction* action);

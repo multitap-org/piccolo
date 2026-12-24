@@ -5,8 +5,6 @@
 // cores start alone. No GUI (tests/load_game_rules_test.cpp).
 //
 // TODO (later, Andrés): remember the core picked for a file.
-// An archive with one game inside is that game; with any other number, the
-// cores that take archives whole, or BROWSE ARCHIVE (Andrés, 2026-12-02).
 
 #include <cstdint>
 #include <string>
@@ -31,8 +29,11 @@ void load_game_archive_cores(const CoreCatalog* catalog, const char* name, std::
 void load_game_standalone(const CoreCatalog* catalog, std::vector<int32_t>* cores);
 // `path` with its start cut ("...OS/GAMES") so that it fits in `room`, whole when
 // it does: the folder's own name is always read. `measure(user, text)` is its width.
+// (Only load_game_page.cpp draws with it; it's here for its test.)
 typedef float (*LoadGameMeasure)(const void* user, const char* text);
 std::string load_game_path_end(const char* path, float room, LoadGameMeasure measure, const void* user);
 // How many files in an archive some core opens, and the one in `single` when
-// there's exactly one (else it's emptied).
+// there's exactly one (else it's emptied). An archive with one game inside is
+// that game; with any other number, the cores that take archives whole, or
+// BROWSE ARCHIVE (Andrés, 2026-12-02).
 int32_t load_game_archive_files(const CoreCatalog* catalog, const std::vector<ArchiveEntry>* entries, std::string* single);

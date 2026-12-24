@@ -4,6 +4,7 @@
 #include <string>
 
 #include "piccolo_settings.h"
+#include "bytes_text.h"
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
@@ -79,18 +80,6 @@ static std::string systems_text(const std::string& systems)
         }
     }
     return text;
-}
-
-static void size_text(int64_t bytes, char* out, size_t out_size)
-{
-    if (bytes >= 1024 * 1024)
-    {
-        std::snprintf(out, out_size, "%.1f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
-    }
-    else
-    {
-        std::snprintf(out, out_size, "%lld KB", static_cast<long long>((bytes + 1023) / 1024));
-    }
 }
 
 static void press(CoresWindowAction* action, bool pressed, CoresWindowPress what)
@@ -186,7 +175,7 @@ static void draw_selected(CoresWindow* window, const CoresWindowState* state, Co
     const CoreIndexEntry* entry = &updater->index.entries[static_cast<size_t>(window->selected)];
     CoreStatus status = core_updater_status(updater, window->selected);
     char size[32];
-    size_text(entry->size, size, sizeof(size));
+    bytes_text(static_cast<uint64_t>(entry->size), size, sizeof(size));
     retro_ui_text_format("%s %s (%s)   %s %s", piccolo_text(strings, Str::cores_license), entry->license.c_str(),
                          piccolo_text(strings, entry->free ? Str::cores_free : Str::cores_non_free),
                          piccolo_text(strings, Str::cores_size), size);
@@ -253,16 +242,13 @@ static void draw_non_free_switch(CoresWindow* window, const Localization* string
     }
     retro_ui_item_tooltip(piccolo_text(strings, Str::cores_show_non_free_help));
 
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiQuestion question = {};
     question.id = "non_free_confirm";
     question.title = piccolo_text(strings, Str::cores_non_free_confirm_title);
     question.text = piccolo_text(strings, Str::cores_non_free_confirm_text);
     question.yes = piccolo_text(strings, Str::cores_non_free_confirm_yes);
     question.no = piccolo_text(strings, Str::cores_cancel);
-    question.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
+    question.width_share = RETRO_UI_MODAL_SHARE;
     RetroUiAnswer answer = retro_ui_question(&question, window->confirm_non_free);
     if (answer == RetroUiAnswer::yes)
     {

@@ -480,14 +480,12 @@ GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowActi
     return action->press;
 }
 
-constexpr uint64_t HUD_CARD_MS = 2500;      // the card stays this long (as the DVR's)...
-constexpr uint64_t HUD_CARD_FADE_MS = 500;  // ...then fades out
-
 void guest_window_add_hud(const GuestSession* session, const Localization* strings, HudStack* stack,
                           uint64_t now_ms)
 {
     uint64_t since = session->copied_ms;
-    if (since == 0 || now_ms < since || now_ms - since >= HUD_CARD_MS + HUD_CARD_FADE_MS)
+    float alpha = 1.0f;
+    if (!hud_view_timed_alpha(since, now_ms, &alpha))
     {
         return;
     }
@@ -497,10 +495,7 @@ void guest_window_add_hud(const GuestSession* session, const Localization* strin
     std::snprintf(card.title, sizeof(card.title), "%s", piccolo_text(strings, Str::guests_copied));
     std::snprintf(card.before, sizeof(card.before), "%s", piccolo_text(strings, Str::guests_copied_where));
     card.since_ms = since;
-    if (now_ms - since > HUD_CARD_MS)
-    {
-        card.alpha = 1.0f - static_cast<float>(now_ms - since - HUD_CARD_MS) / static_cast<float>(HUD_CARD_FADE_MS);
-    }
+    card.alpha = alpha;
     hud_view_add_card(stack, &card);
 }
 

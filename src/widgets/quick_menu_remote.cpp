@@ -22,7 +22,6 @@ constexpr float STEP = SIDE_PANEL_ROW + SIDE_PANEL_GAP;
 constexpr float CHECK_BOX = 11.0f;          // a permission's box
 constexpr float CODE_HEIGHT = 22.0f;        // a code's boxes
 constexpr uint32_t CODE_GROUPS = 3;         // ... three digits each
-constexpr uint32_t UNSIGNED_TEXT = 0xFFF0A8B4u;   // the red chip's text (pair_window.cpp)
 constexpr uint32_t ONLINE_LIGHT = 0xFF3AD46Au;
 
 static bool upright(const TouchUi* ui)
@@ -289,7 +288,7 @@ static float draw_device(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     y = plain(ui, line, x, width, y);
     if (!record->signed_build)
     {
-        y = quick_text(ui, piccolo_text(strings, Str::unsigned_build), UNSIGNED_TEXT, x, width, y);
+        y = quick_text(ui, piccolo_text(strings, Str::unsigned_build), NET_CAPS_UI_UNSIGNED_TEXT, x, width, y);
     }
     y = dim(ui, piccolo_text(strings, Str::pair_granted_here), x, width, y);
     // What it uses and we offer, and all it's granted now (net_window.cpp).
@@ -362,7 +361,7 @@ static float draw_generate(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
         // UNSIGNED BUILD as draw_paired says it: one device, one answer in every flow.
         if (!offer->done_signed)
         {
-            y = quick_text(ui, piccolo_text(strings, Str::unsigned_build), UNSIGNED_TEXT, x, width, y);
+            y = quick_text(ui, piccolo_text(strings, Str::unsigned_build), NET_CAPS_UI_UNSIGNED_TEXT, x, width, y);
         }
         y = dim(ui, piccolo_text(strings, Str::pair_granted_here), x, width, y);
         char* here = quick_frame_text(menu);
@@ -571,7 +570,7 @@ static float draw_paired(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     y = prefixed(ui, menu, piccolo_text(strings, Str::pair_done), attempt->host.name, x, width, y);
     if (!attempt->host_signed)
     {
-        y = quick_text(ui, piccolo_text(strings, Str::unsigned_build), UNSIGNED_TEXT, x, width, y);
+        y = quick_text(ui, piccolo_text(strings, Str::unsigned_build), NET_CAPS_UI_UNSIGNED_TEXT, x, width, y);
     }
     y = dim(ui, piccolo_text(strings, Str::pair_granted_here), x, width, y);
     NetCaps ticks = state->pairing->ticks;
@@ -602,9 +601,9 @@ static float draw_unsigned(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     const Localization* strings = state->strings;
     char* runs = quick_frame_text(menu);
     std::snprintf(runs, QUICK_MENU_TEXT_MAX, "%.200s %s", menu->ask_name, piccolo_text(strings, Str::unsigned_runs));
-    y = quick_text(ui, runs, UNSIGNED_TEXT, x, width, y);
+    y = quick_text(ui, runs, NET_CAPS_UI_UNSIGNED_TEXT, x, width, y);
     y = plain(ui, piccolo_text(strings, menu->ask_cap == NET_CAP_SETTINGS ? Str::unsigned_settings : Str::unsigned_share), x, width, y);
-    y = quick_text(ui, piccolo_text(strings, Str::unsigned_trust), UNSIGNED_TEXT, x, width, y);
+    y = quick_text(ui, piccolo_text(strings, Str::unsigned_trust), NET_CAPS_UI_UNSIGNED_TEXT, x, width, y);
     if (button(ui, menu, frame, "##unsigned_no", piccolo_text(strings, Str::unsigned_cancel), nullptr, true, true,
                TouchButton::normal, x, width, &y))
     {

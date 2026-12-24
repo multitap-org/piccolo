@@ -65,24 +65,12 @@ static float draw_header(const TouchUi* ui, const char* title, bool back, FilePi
         touch_ui_rect(ui, 0.0f, 0.0f, width, bottom, palette->panel_dark);
     }
     touch_ui_rect(ui, 0.0f, bottom - 1.0f, width, 1.0f, palette->panel_light);
-    float y = touch_header_y(ui);
-    float x = TOUCH_HEADER_MARGIN + GAP;
-    if (back)
+    if (back && touch_header_back(ui))
     {
-        if (touch_ui_button(ui, "##load_back", TOUCH_HEADER_MARGIN, y, TOUCH_HEADER_ICON, TOUCH_HEADER_ICON,
-                            PIXEL_FONT_UTF8_ARROW_LEFT, TouchButton::plain, TouchText::normal))
-        {
-            action->press = FilePickerPress::page_back;
-        }
-        x = TOUCH_HEADER_MARGIN + TOUCH_HEADER_ICON + GAP;
+        action->press = FilePickerPress::page_back;
     }
-    float close_x = width - TOUCH_HEADER_MARGIN - TOUCH_HEADER_ICON;
-    touch_ui_push_clip(ui, x, y, close_x - x, TOUCH_HEADER_ICON);
-    touch_ui_text(ui, x, touch_ui_centered_text_y(ui, y, TOUCH_HEADER_ICON, TouchText::normal), title, retro_ui_text_on(palette->bar_face),
-                  TouchText::normal);
-    touch_ui_pop_clip();
-    if (touch_ui_button(ui, "##load_close", close_x, y, TOUCH_HEADER_ICON, TOUCH_HEADER_ICON, PIXEL_FONT_CLOSE, TouchButton::plain,
-                        TouchText::normal))
+    touch_header_page_title(ui, title, back, 1, retro_ui_text_on(palette->bar_face));
+    if (touch_header_icon(ui, "##load_close", 0, 1, PIXEL_FONT_CLOSE))
     {
         action->closed = true;
     }

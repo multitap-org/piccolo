@@ -38,15 +38,10 @@ void text_input_window_draw(TextInputWindow* window, const TextInputWindowState*
 {
     *action = {};
     const Localization* strings = state->strings;
-    float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
 
     retro_ui_push_theme(pixel_font, scale);
     // 200 retro pixels wide (never wider than the window), as tall as its text.
-    float width = 200.0f * block;
-    width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
+    float width = ui_toolkit_window_width(200.0f, scale);
     RetroUiWindow frame = {};
     frame.id = "text_input";
     frame.title = piccolo_text(strings, Str::text_input_title);

@@ -57,6 +57,16 @@ const char* net_caps_ui_kind(const Localization* strings, NetAppKind kind)
     return piccolo_text(strings, Str::kind_piccolo);
 }
 
+void net_caps_ui_draw_chips(const Localization* strings, NetAppKind kind, bool signed_build)
+{
+    retro_ui_dim_text(net_caps_ui_kind(strings, kind), nullptr);
+    if (!signed_build)
+    {
+        retro_ui_same_line();
+        retro_ui_text_colored(NET_CAPS_UI_UNSIGNED_TEXT, piccolo_text(strings, Str::unsigned_build));
+    }
+}
+
 bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps choices, bool signed_build,
                             NetCaps* value, NetCaps* asked, NetCaps shown_caps, const char* greyed_help)
 {
@@ -129,16 +139,13 @@ NetCaps net_caps_ui_unsigned(NetCapsUnsignedAsk* ask, const Localization* string
     }
     char text[1024];
     net_caps_ui_unsigned_text(strings, ask->name.c_str(), ask->cap, text, sizeof(text));
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiQuestion question = {};
     question.id = "unsigned_build";
     question.title = piccolo_text(strings, Str::unsigned_build);
     question.text = text;
     question.yes = piccolo_text(strings, Str::unsigned_grant);
     question.no = piccolo_text(strings, Str::unsigned_cancel);
-    question.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
+    question.width_share = RETRO_UI_MODAL_SHARE;
     // The theme's red twin, for this question only (Andrés: a red hue that
     // matches the theme). Escape (a pad's CANCEL) answers CANCEL.
     RetroUiPalette red;

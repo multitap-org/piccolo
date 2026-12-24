@@ -1,4 +1,5 @@
 #include "file_picker.h"
+#include "file_name_filter.h"
 
 #include <algorithm>   // std::sort (the names)
 #include <cmath>
@@ -160,180 +161,6 @@ static void reset_listing(FilePicker* picker)
     picker->archive_entries.clear();
 }
 
-// --- Opening the window -----------------------------------------------------
-
-void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,
-                      const std::vector<std::string>* game_folders)
-{
-    picker->open = true;
-    picker->mode = FilePickerMode::game;
-    picker->on_page = false;
-    picker->core_locked = false;
-    picker->title.clear();
-    picker->game_folders = *game_folders;
-    picker->listing_stale = true;
-
-    picker->archive_path.clear();   // the archive may have changed since: read it again
-    picker->archive_entries.clear();
-
-    // A folder, or a folder inside an archive that still exists.
-    std::string archive;
-    std::string folder;
-    bool in_archive = directory != nullptr && split_archive_path(directory, &archive, &folder);
-    if (in_archive || (directory != nullptr && is_directory(directory)))
-    {
-        set_directory(picker, directory);
-    }
-    else
-    {
-        go_to_first_game_folder(picker);
-    }
-
-    // The given core if it's in the catalog and loads games, else the first
-    // usable one that does (the catalog lists usable cores first).
-    picker->core_index = -1;
-    for (int32_t i = 0; i < catalog->count; i++)
-    {
-        char path[LIBRETRO_PATH_MAX] = {};
-        if (core_path != nullptr && core_catalog_path(catalog, &catalog->entries[i], path, sizeof(path)) &&
-            std::strcmp(path, core_path) == 0 && load_game_loads_games(&catalog->entries[i].info))
-        {
-            picker->core_index = i;
-            return;
-        }
-    }
-    for (int32_t i = 0; i < catalog->count && picker->core_index < 0; i++)
-    {
-        if (load_game_loads_games(&catalog->entries[i].info))
-        {
-            picker->core_index = i;
-        }
-    }
-}
-
-void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog)
-{
-    picker->open = true;
-    picker->mode = FilePickerMode::start_core;
-    picker->on_page = false;
-    picker->core_locked = false;
-    picker->title.clear();
-    load_game_standalone(catalog, &picker->cores);
-    picker->core_index = -1;   // none selected: the first tap selects (a tap on the one selected starts it)
-}
-
-bool file_picker_lock_core(FilePicker* picker, const CoreCatalog* catalog, const char* core_path, const char* title)
-{
-    for (int32_t i = 0; i < catalog->count; i++)
-    {
-        char path[LIBRETRO_PATH_MAX] = {};
-        if (core_path != nullptr && core_catalog_path(catalog, &catalog->entries[i], path, sizeof(path)) &&
-            std::strcmp(path, core_path) == 0)
-        {
-            picker->core_index = i;
-            picker->core_locked = true;
-            picker->title = title != nullptr ? title : "";
-            picker->listing_stale = true;
-            return true;
-        }
-    }
-    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "LOAD GAME: the core %s isn't in the catalog", core_path != nullptr ? core_path : "");
-    return false;
-}
-
-static void show_page(FilePicker* picker, FilePickerPage page)
-{
-    picker->page = page;
-    picker->folder_focused = false;
-    picker->place_focused.clear();
-    picker->page_opened = true;
-    picker->page_scroll = 0.0f;
-    picker->page_drag = TouchDrag{};
-    picker->focus_load = false;
-}
-
-void file_picker_on_page(FilePicker* picker)
-{
-    picker->on_page = true;
-    picker->core_index = picker->core_locked ? picker->core_index : -1;
-    picker->selected_file = -1;
-    show_page(picker, FilePickerPage::files);
-}
-
-// On a page and on the desktop's window alike, a tap of the pad's CANCEL goes up a
-// folder (Andrés, 2026-12-04); a page's other pages go back to its files.
-bool file_picker_has_back(const FilePicker* picker)
-{
-    if (picker->mode == FilePickerMode::start_core)
-    {
-        return false;   // no folders: back closes it
-    }
-    if (picker->on_page && picker->page != FilePickerPage::files)
-    {
-        return true;
-    }
-    char parent[LIBRETRO_PATH_MAX];
-    std::snprintf(parent, sizeof(parent), "%s", picker->directory);
-    go_to_parent(parent);
-    return std::strcmp(parent, picker->directory) != 0;
-}
-
-bool file_picker_back(FilePicker* picker)
-{
-    if (!file_picker_has_back(picker))
-    {
-        return false;
-    }
-    if (picker->on_page && picker->page != FilePickerPage::files)
-    {
-        show_page(picker, FilePickerPage::files);
-        return true;
-    }
-    go_to_parent(picker->directory);
-    picker->listing_stale = true;
-    return true;
-}
-
-void file_picker_open_folder(FilePicker* picker, const char* directory, const std::vector<std::string>* game_folders)
-{
-    picker->open = true;
-    picker->mode = FilePickerMode::folder;
-    picker->on_page = false;
-    picker->core_locked = false;
-    picker->title.clear();
-    picker->game_folders = *game_folders;
-    reset_listing(picker);
-    if (directory != nullptr && is_directory(directory))
-    {
-        set_directory(picker, directory);
-    }
-    else
-    {
-        go_to_first_game_folder(picker);
-    }
-}
-
-void file_picker_open_shader(FilePicker* picker, const char* directory, const char* extension)
-{
-    std::snprintf(picker->shader_extension, sizeof(picker->shader_extension), "%s", extension);
-    picker->open = true;
-    picker->mode = FilePickerMode::shader_preset;
-    picker->core_locked = false;
-    picker->title.clear();
-    picker->core_index = -1;
-    picker->show_all = false;
-    picker->game_folders.clear();
-    reset_listing(picker);
-    if (directory != nullptr && is_directory(directory))
-    {
-        set_directory(picker, directory);
-    }
-    else
-    {
-        go_home(picker);
-    }
-}
-
 // --- State: listing the folder ----------------------------------------------
 
 // Names in order, case-insensitive (std::sort's comparison).
@@ -401,6 +228,22 @@ static void read_archive(FilePicker* picker, const std::string* archive)
     }
 }
 
+// Whether LOAD GAME lists a file, in a folder or inside an archive: on a page
+// with no core locked, what some core opens; else only what the chosen core
+// says it loads (its own extension list). SHOW ALL FILES: everything.
+static bool listed_game(const FilePicker* picker, const CoreCatalog* catalog, const LibretroCoreInfo* core, const char* name)
+{
+    if (picker->show_all)
+    {
+        return true;
+    }
+    if (picker->on_page && !picker->core_locked)
+    {
+        return load_game_opens(catalog, name);
+    }
+    return core == nullptr || libretro_core_info_accepts(core, name);
+}
+
 // The folder `folder` ("" = the top) inside the archive: its subfolders and
 // the files the core can load.
 static void list_archive(FilePicker* picker, const CoreCatalog* catalog, const LibretroCoreInfo* core,
@@ -430,8 +273,7 @@ static void list_archive(FilePicker* picker, const CoreCatalog* catalog, const L
         {
             add_folder_once(picker, first.c_str());
         }
-        else if (picker->show_all || (picker->on_page && !picker->core_locked ? load_game_opens(catalog, rest.c_str())
-                                                         : core == nullptr || libretro_core_info_accepts(core, rest.c_str())))
+        else if (listed_game(picker, catalog, core, rest.c_str()))
         {
             add_file(picker, rest.c_str());
         }
@@ -457,14 +299,8 @@ static bool listed_file(const FilePicker* picker, const CoreCatalog* catalog, co
     {
         return is_shader_preset(name, picker->shader_extension);
     }
-    if (picker->on_page && !picker->core_locked)   // what some core opens (locked: the page lists the core's, as below)
-    {
-        return picker->show_all || archive_format(name) != ArchiveFormat::none || load_game_opens(catalog, name);
-    }
-    // Only what the chosen core says it loads (its own extension list), and
-    // every archive: what's inside is only known later.
-    return picker->show_all || core == nullptr || libretro_core_info_accepts(core, name) ||
-           archive_format(name) != ArchiveFormat::none;
+    // Every archive too: what's inside is only known later.
+    return listed_game(picker, catalog, core, name) || archive_format(name) != ArchiveFormat::none;
 }
 
 std::string file_picker_row_name(const char* name, bool folder)
@@ -472,30 +308,6 @@ std::string file_picker_row_name(const char* name, bool folder)
     const char* symbol = folder ? PIXEL_FONT_UTF8_FOLDER
                          : archive_format(name) != ArchiveFormat::none ? PIXEL_FONT_UTF8_ARCHIVE : PIXEL_FONT_UTF8_FILE;
     return std::string(symbol) + " " + name;
-}
-
-// FILTER: `name` has `filter` in it, any case (ASCII letters; other
-// characters as they are). An empty filter matches everything.
-bool file_name_matches(const char* name, const char* filter)
-{
-    if (filter[0] == '\0')
-    {
-        return true;
-    }
-    for (size_t start = 0; name[start] != '\0'; start++)
-    {
-        size_t i = 0;
-        while (filter[i] != '\0' && name[start + i] != '\0' &&
-               SDL_tolower(static_cast<unsigned char>(name[start + i])) == SDL_tolower(static_cast<unsigned char>(filter[i])))
-        {
-            i++;
-        }
-        if (filter[i] == '\0')
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 // The rows listed: the names that match FILTER. A selected file it hides
@@ -578,15 +390,21 @@ static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
     sort_names(&picker->files);
 }
 
+// The length of a folder's path without the separators at its end ("/" keeps its own).
+static size_t length_without_separators(const char* text, size_t length)
+{
+    while (length > 1 && is_separator(text[length - 1]))
+    {
+        length--;
+    }
+    return length;
+}
+
 // Is `directory` `folder` or inside it ("/roms" holds "/roms/snes" and
 // "/roms/a.7z#x", not "/roms2")? Forward slashes on both.
 static bool folder_holds(const std::string* folder, const char* directory)
 {
-    size_t length = folder->size();
-    while (length > 1 && (*folder)[length - 1] == '/')
-    {
-        length--;
-    }
+    size_t length = length_without_separators(folder->c_str(), folder->size());
     if (std::strncmp(directory, folder->c_str(), length) != 0)
     {
         return false;
@@ -595,13 +413,28 @@ static bool folder_holds(const std::string* folder, const char* directory)
     return next == '\0' || next == '/' || (length > 0 && (*folder)[length - 1] == '/');
 }
 
-// Every frame before the state: the folder's contents again when the
-// folder, the core or "show all" changed.
+// The game folder `directory` is in (the longest, if they nest); -1: none.
+static int32_t holding_game_folder(const FilePicker* picker)
+{
+    int32_t best = -1;
+    for (size_t i = 0; i < picker->game_folders.size(); i++)
+    {
+        if (folder_holds(&picker->game_folders[i], picker->directory) &&
+            (best < 0 || picker->game_folders[i].size() > picker->game_folders[static_cast<size_t>(best)].size()))
+        {
+            best = static_cast<int32_t>(i);
+        }
+    }
+    return best;
+}
+
 bool file_picker_shows_filter(const FilePicker* picker)
 {
     return picker->open && picker->mode != FilePickerMode::start_core && (!picker->on_page || picker->page == FilePickerPage::files);
 }
 
+// Every frame before the state: the folder's contents again when the
+// folder, the core or "show all" changed.
 void file_picker_update(FilePicker* picker, const CoreCatalog* catalog)
 {
     if (picker->mode == FilePickerMode::start_core)
@@ -632,10 +465,7 @@ static std::string shown_path(const char* directory)
     {
         shown = folder.empty() ? archive : archive + "/" + folder;
     }
-    while (shown.size() > 1 && is_separator(shown.back()))
-    {
-        shown.pop_back();
-    }
+    shown.resize(length_without_separators(shown.c_str(), shown.size()));
     return shown;
 }
 
@@ -643,15 +473,7 @@ static std::string shown_path(const char* directory)
 // else HOME when we're right there, else where we are (in `shown`).
 static const char* folder_preview(const FilePicker* picker, const Localization* strings, char* shown, size_t shown_size)
 {
-    int32_t best = -1;
-    for (size_t i = 0; i < picker->game_folders.size(); i++)
-    {
-        if (folder_holds(&picker->game_folders[i], picker->directory) &&
-            (best < 0 || picker->game_folders[i].size() > picker->game_folders[static_cast<size_t>(best)].size()))
-        {
-            best = static_cast<int32_t>(i);
-        }
-    }
+    int32_t best = holding_game_folder(picker);
     if (best >= 0)
     {
         return picker->game_folders[static_cast<size_t>(best)].c_str();
@@ -665,16 +487,8 @@ static const char* folder_preview(const FilePicker* picker, const Localization* 
         std::string home_folder = home_path;
         // Both without trailing separators: SDL_GetUserFolder ends the home
         // with one, so a bare length check took a one-character subfolder for it.
-        size_t home_length = home_folder.size();
-        while (home_length > 1 && is_separator(home_folder[home_length - 1]))
-        {
-            home_length--;
-        }
-        size_t directory_length = std::strlen(picker->directory);
-        while (directory_length > 1 && is_separator(picker->directory[directory_length - 1]))
-        {
-            directory_length--;
-        }
+        size_t home_length = length_without_separators(home_folder.c_str(), home_folder.size());
+        size_t directory_length = length_without_separators(picker->directory, std::strlen(picker->directory));
         if (folder_holds(&home_folder, picker->directory) && directory_length == home_length)
         {
             return piccolo_text(strings, Str::picker_home);   // the home folder itself (with or without its trailing '/')
@@ -690,17 +504,11 @@ static std::string where_below(const FilePicker* picker)
 {
     std::string shown = shown_path(picker->directory);
     std::string base;
-    for (size_t i = 0; i < picker->game_folders.size(); i++)
+    int32_t holding = holding_game_folder(picker);
+    if (holding >= 0)
     {
-        const std::string* folder = &picker->game_folders[i];
-        if (folder_holds(folder, picker->directory) && folder->size() > base.size())
-        {
-            base = *folder;
-        }
-    }
-    while (base.size() > 1 && is_separator(base.back()))
-    {
-        base.pop_back();
+        base = picker->game_folders[static_cast<size_t>(holding)];
+        base.resize(length_without_separators(base.c_str(), base.size()));
     }
     if (base.empty() || shown.size() <= base.size() || shown.compare(0, base.size(), base) != 0)
     {
@@ -979,17 +787,12 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
     const CoreCatalog* catalog = state->catalog;
 
     float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
 
     retro_ui_push_theme(pixel_font, scale);
     // 400 x 250 retro pixels, but never bigger than the window.
-    float width = 400.0f * block;
-    float height = 250.0f * block;
     RetroUiWindow window = {};
-    window.width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
-    window.height = height < screen_height - 24.0f * block ? height : screen_height - 24.0f * block;
+    window.width = ui_toolkit_window_width(400.0f, scale);
+    window.height = ui_toolkit_window_height(250.0f, scale);
     window.centered_on_open = true;
 
     bool choosing_folder = picker->mode == FilePickerMode::folder;
@@ -1184,6 +987,180 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
     action->closed = closed;
 }
 
+// --- Apply: opening the window -----------------------------------------------------
+
+void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,
+                      const std::vector<std::string>* game_folders)
+{
+    picker->open = true;
+    picker->mode = FilePickerMode::game;
+    picker->on_page = false;
+    picker->core_locked = false;
+    picker->title.clear();
+    picker->game_folders = *game_folders;
+    picker->listing_stale = true;
+
+    picker->archive_path.clear();   // the archive may have changed since: read it again
+    picker->archive_entries.clear();
+
+    // A folder, or a folder inside an archive that still exists.
+    std::string archive;
+    std::string folder;
+    bool in_archive = directory != nullptr && split_archive_path(directory, &archive, &folder);
+    if (in_archive || (directory != nullptr && is_directory(directory)))
+    {
+        set_directory(picker, directory);
+    }
+    else
+    {
+        go_to_first_game_folder(picker);
+    }
+
+    // The given core if it's in the catalog and loads games, else the first
+    // usable one that does (the catalog lists usable cores first).
+    picker->core_index = -1;
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        char path[LIBRETRO_PATH_MAX] = {};
+        if (core_path != nullptr && core_catalog_path(catalog, &catalog->entries[i], path, sizeof(path)) &&
+            std::strcmp(path, core_path) == 0 && load_game_loads_games(&catalog->entries[i].info))
+        {
+            picker->core_index = i;
+            return;
+        }
+    }
+    for (int32_t i = 0; i < catalog->count && picker->core_index < 0; i++)
+    {
+        if (load_game_loads_games(&catalog->entries[i].info))
+        {
+            picker->core_index = i;
+        }
+    }
+}
+
+void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog)
+{
+    picker->open = true;
+    picker->mode = FilePickerMode::start_core;
+    picker->on_page = false;
+    picker->core_locked = false;
+    picker->title.clear();
+    load_game_standalone(catalog, &picker->cores);
+    picker->core_index = -1;   // none selected: the first tap selects (a tap on the one selected starts it)
+}
+
+bool file_picker_lock_core(FilePicker* picker, const CoreCatalog* catalog, const char* core_path, const char* title)
+{
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        char path[LIBRETRO_PATH_MAX] = {};
+        if (core_path != nullptr && core_catalog_path(catalog, &catalog->entries[i], path, sizeof(path)) &&
+            std::strcmp(path, core_path) == 0)
+        {
+            picker->core_index = i;
+            picker->core_locked = true;
+            picker->title = title != nullptr ? title : "";
+            picker->listing_stale = true;
+            return true;
+        }
+    }
+    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "LOAD GAME: the core %s isn't in the catalog", core_path != nullptr ? core_path : "");
+    return false;
+}
+
+static void show_page(FilePicker* picker, FilePickerPage page)
+{
+    picker->page = page;
+    picker->folder_focused = false;
+    picker->place_focused.clear();
+    picker->page_opened = true;
+    picker->page_scroll = 0.0f;
+    picker->page_drag = TouchDrag{};
+    picker->focus_load = false;
+}
+
+void file_picker_on_page(FilePicker* picker)
+{
+    picker->on_page = true;
+    picker->core_index = picker->core_locked ? picker->core_index : -1;
+    picker->selected_file = -1;
+    show_page(picker, FilePickerPage::files);
+}
+
+// On a page and on the desktop's window alike, a tap of the pad's CANCEL goes up a
+// folder (Andrés, 2026-12-04); a page's other pages go back to its files.
+bool file_picker_has_back(const FilePicker* picker)
+{
+    if (picker->mode == FilePickerMode::start_core)
+    {
+        return false;   // no folders: back closes it
+    }
+    if (picker->on_page && picker->page != FilePickerPage::files)
+    {
+        return true;
+    }
+    char parent[LIBRETRO_PATH_MAX];
+    std::snprintf(parent, sizeof(parent), "%s", picker->directory);
+    go_to_parent(parent);
+    return std::strcmp(parent, picker->directory) != 0;
+}
+
+bool file_picker_back(FilePicker* picker)
+{
+    if (!file_picker_has_back(picker))
+    {
+        return false;
+    }
+    if (picker->on_page && picker->page != FilePickerPage::files)
+    {
+        show_page(picker, FilePickerPage::files);
+        return true;
+    }
+    go_to_parent(picker->directory);
+    picker->listing_stale = true;
+    return true;
+}
+
+void file_picker_open_folder(FilePicker* picker, const char* directory, const std::vector<std::string>* game_folders)
+{
+    picker->open = true;
+    picker->mode = FilePickerMode::folder;
+    picker->on_page = false;
+    picker->core_locked = false;
+    picker->title.clear();
+    picker->game_folders = *game_folders;
+    reset_listing(picker);
+    if (directory != nullptr && is_directory(directory))
+    {
+        set_directory(picker, directory);
+    }
+    else
+    {
+        go_to_first_game_folder(picker);
+    }
+}
+
+void file_picker_open_shader(FilePicker* picker, const char* directory, const char* extension)
+{
+    std::snprintf(picker->shader_extension, sizeof(picker->shader_extension), "%s", extension);
+    picker->open = true;
+    picker->mode = FilePickerMode::shader_preset;
+    picker->core_locked = false;
+    picker->title.clear();
+    picker->core_index = -1;
+    picker->show_all = false;
+    picker->game_folders.clear();
+    reset_listing(picker);
+    if (directory != nullptr && is_directory(directory))
+    {
+        set_directory(picker, directory);
+    }
+    else
+    {
+        go_home(picker);
+    }
+}
+
 // --- Apply ------------------------------------------------------------------
 
 // What's in the selected archive for the chosen core (see file_picker.h).
@@ -1225,7 +1202,7 @@ static void browse_selected(FilePicker* picker)
 }
 
 // What the picker is open for gets picked: `file_name` in the folder shown
-// (nullptr: nothing, START WITHOUT CONTENT or the shader's NONE) goes into
+// (nullptr: nothing, START CORE's START or the shader's NONE) goes into
 // `choice`, with the selected core when it picks a game (LOAD GAME can't pick
 // without one; a shader preset has none). The picker closes.
 static bool pick_file(FilePicker* picker, const CoreCatalog* catalog, const char* file_name, FilePickerChoice* choice)

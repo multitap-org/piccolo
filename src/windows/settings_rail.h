@@ -1,15 +1,16 @@
 #pragma once
 
-// SETTINGS on a phone, a console or a TV (Andrés, 2026-12-20 and 2026-12-21):
-// the QUICK MENU's look. SETTINGS is a list of its pages in the one panel
-// (mobile_home.h, panel_settings_rows). A row opens its page here, titled
-// with the page's name; ◀ goes back to the list. Only a page with pages of
-// its own (VIDEO: PICTURE, DISPLAY; INPUT: its five) has a PAGE combo at its
-// top, which picks among them (settings_rail_sub_page_row); L / R walk them.
-// Each page is drawn inside the one panel, in its list's place (RetroUiHost,
-// mobile_home.h): the panel's header, strip and help bar are around it. The
-// rail below is for a page drawn without the panel (one open under the
-// panel's top level).
+// SETTINGS' and INPUT's pages on a phone, a console or a TV (Andrés,
+// 2026-12-21). SETTINGS is a list of its pages in the one panel
+// (mobile_home.h, panel_settings_rows); a row opens its page inside the
+// panel, in the list's place (RetroUiHost): the header with the page's name,
+// the strip and the help bar are the panel's, and ◀ goes back to the list. A
+// page with pages of its own (VIDEO: PICTURE, DISPLAY; INPUT: its five) has a
+// PAGE combo at its top (settings_rail_sub_page_row); L / R walk them.
+//
+// The rail (settings_rail_begin) is only for a page with something else on
+// top of it (CHOOSE FOLDER, PAIR...): the panel isn't drawn then, so the page
+// behind draws the strip itself.
 
 #include <cstdint>
 
@@ -23,7 +24,7 @@ constexpr uint32_t SETTINGS_RAIL_PAGES_MAX = 8;
 // (side_panel_width, `phone` its phone share).
 float settings_rail_page_width(float screen_width, float screen_height, float block, bool phone);
 
-// The strip has something to show (a phone's panel): settings_rail_begin then.
+// The strip has something to show: settings_rail_begin then.
 bool settings_rail_shown(const PanelStrip* strip);
 
 // The strip, inside a page window just begun: `strip`'s tabs up it, the foot

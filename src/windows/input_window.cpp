@@ -373,15 +373,7 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
 // id); both tabs share it.
 static SettingsUiContext settings_context(const InputWindowState* state, InputWindowAction* action)
 {
-    SettingLayer scope = settings_ui_scope(state->settings, state->strings, state->scope, false);
-    SettingsUiContext ui = {};
-    ui.settings = state->settings;
-    ui.strings = state->strings;
-    ui.scope = scope;
-    ui.label_width = settings_ui_label_width(state->settings, state->strings);
-    ui.real_fields = true;
-    ui.edit = &action->setting;
-    return ui;
+    return settings_ui_page_context(state->settings, state->strings, state->scope, &action->setting);
 }
 
 // GENERAL (the tab was SETTINGS): the general rows, always shown (Andrés,

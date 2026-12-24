@@ -192,9 +192,6 @@ void file_picker_open_shader(FilePicker* picker, const char* directory, const ch
 
 // FILTER is on screen: in the window always; on a page, in the files' list (not FOLDER's or the cores').
 bool file_picker_shows_filter(const FilePicker* picker);
-// FILTER's rule (LOAD GAME, FILE MANAGER): `name` has `filter` in it, any
-// case; an empty filter matches everything.
-bool file_name_matches(const char* name, const char* filter);
 // A folder's or a file's row text, on a page and in the window alike: its
 // symbol (a folder, an archive, any other file), a space, its name.
 std::string file_picker_row_name(const char* name, bool folder);

@@ -193,9 +193,6 @@ void dvr_widget_note(const CoreRewind* rewind, const Localization* strings, char
 
 // --- State: the HUD card (why it did not open) ------------------------------
 
-constexpr uint64_t HUD_CARD_MS = 2500;      // the card stays this long...
-constexpr uint64_t HUD_CARD_FADE_MS = 500;  // ...then fades out
-
 static void set_hud(DvrWidget* widget, const char* text, uint64_t now_ms)
 {
     std::snprintf(widget->hud, sizeof(widget->hud), "%s", text);
@@ -205,17 +202,15 @@ static void set_hud(DvrWidget* widget, const char* text, uint64_t now_ms)
 void dvr_widget_add_hud(const DvrWidget* widget, HudStack* stack, uint64_t now_ms)
 {
     uint64_t since = widget->hud_since_ms;
-    if (since == 0 || now_ms < since || now_ms - since >= HUD_CARD_MS + HUD_CARD_FADE_MS)
+    float alpha = 1.0f;
+    if (!hud_view_timed_alpha(since, now_ms, &alpha))
     {
         return;
     }
     HudCard card = {};
     hud_view_card_text(&card, widget->hud);   // across two lines when it needs them
     card.since_ms = since;
-    if (now_ms - since > HUD_CARD_MS)
-    {
-        card.alpha = 1.0f - static_cast<float>(now_ms - since - HUD_CARD_MS) / static_cast<float>(HUD_CARD_FADE_MS);
-    }
+    card.alpha = alpha;
     hud_view_add_card(stack, &card);
 }
 

@@ -233,17 +233,6 @@ bool pair_window_lists(const PairWindowState* state, const NetFoundDevice* found
     return offers_ours || uses_ours;
 }
 
-// The device's chips after its name line: its kind, UNSIGNED BUILD.
-static void draw_chips(const Localization* strings, NetAppKind kind, bool signed_build)
-{
-    retro_ui_dim_text(net_caps_ui_kind(strings, kind), nullptr);
-    if (!signed_build)
-    {
-        retro_ui_same_line();
-        retro_ui_text_colored(0xFFF0A8B4u, piccolo_text(strings, Str::unsigned_build));   // the red chip's text
-    }
-}
-
 // The device just paired grants us something back. A piccoletto offers
 // nothing and never sends `granted` (Andrés, 2026-12-17, bug 11): no
 // PERMISSIONS GRANTED ON <it> at all, in every flow. Between two piccolos (or
@@ -378,7 +367,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
     }
     // Paired: the last screen's ticks (the side that typed ticks last).
     draw_prefixed(piccolo_text(strings, Str::pair_done), attempt->host.name);
-    draw_chips(strings, attempt->host.kind, attempt->host_signed);
+    net_caps_ui_draw_chips(strings, attempt->host.kind, attempt->host_signed);
     draw_heading(piccolo_text(strings, Str::pair_granted_here));
     NetCaps choices = attempt->host.uses & state->offers;
     if (choices == 0)
@@ -434,7 +423,7 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
         action->on_request = true;
         action->request_peer = offer->request_peer;
         draw_prefixed(piccolo_text(strings, Str::pair_type_this_on), offer->request_info.name);
-        draw_chips(strings, offer->request_info.kind, offer->request_signed);
+        net_caps_ui_draw_chips(strings, offer->request_info.kind, offer->request_signed);
         // Shown only: the boxes get a copy, the pairing is never written.
         char code[NET_PAIR_CODE_DIGITS + 1];
         std::snprintf(code, sizeof(code), "%s", offer->request_code);
@@ -473,7 +462,7 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
         draw_prefixed(piccolo_text(strings, Str::pair_done), pairing->done_name.c_str());
         // Its build proof as the NetAccess checked it (PAIR A DEVICE's PAIRED
         // shows the same chip: one device, one answer).
-        draw_chips(strings, offer->done_info.kind, offer->done_signed);
+        net_caps_ui_draw_chips(strings, offer->done_info.kind, offer->done_signed);
         draw_heading(piccolo_text(strings, Str::pair_granted_here));
         char list[256];
         net_caps_ui_list(strings, offer->done_here, list, sizeof(list));
@@ -895,14 +884,11 @@ bool pair_window_hold_accept(PairWindow* window, Pairing* pairing, bool in_game,
 
 // --- Notification cards -----------------------------------------------------
 
-constexpr uint64_t NOTICE_CARD_MS = 2500;      // PAIRING TIMED OUT / FAILED / a refusal stays this long (as the DVR's)...
-constexpr uint64_t NOTICE_CARD_FADE_MS = 500;  // ...then fades out
-
 static void add_notice_card(const Pairing* pairing, const Localization* strings, HudStack* stack, uint64_t now_ms)
 {
     uint64_t since = 0;
-    if (!pairing_notice_card(pairing, nullptr, &since) || since == 0 || now_ms < since ||
-        now_ms - since >= NOTICE_CARD_MS + NOTICE_CARD_FADE_MS)
+    float alpha = 1.0f;
+    if (!pairing_notice_card(pairing, nullptr, &since) || !hud_view_timed_alpha(since, now_ms, &alpha))
     {
         return;
     }
@@ -911,10 +897,7 @@ static void add_notice_card(const Pairing* pairing, const Localization* strings,
     HudCard card = {};
     hud_view_card_text(&card, piccolo_text(strings, text));
     card.since_ms = since;
-    if (now_ms - since > NOTICE_CARD_MS)
-    {
-        card.alpha = 1.0f - static_cast<float>(now_ms - since - NOTICE_CARD_MS) / static_cast<float>(NOTICE_CARD_FADE_MS);
-    }
+    card.alpha = alpha;
     hud_view_add_card(stack, &card);
 }
 

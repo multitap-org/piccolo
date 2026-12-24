@@ -1,10 +1,10 @@
 #pragma once
 
-// CORE CONFIGURATION (decided by Andrés, 2026-11-22): the running core's
-// settings, split out of QUICK MENU (which keeps the actions). A MAIN MENU
-// window, opened from the menu bar or from QUICK MENU's CONFIG:
+// CORE SETTINGS (decided by Andrés, 2026-11-22): the running core's
+// settings, split out of QUICK MENU (which keeps the actions). A window
+// opened from GAME > CORE SETTINGS:
 //
-//   +- CORE CONFIGURATION ------------------------------------+
+//   +- CORE SETTINGS -----------------------------------------+
 //   | SNES9X - SUPER METROID                                   |
 //   | [CORE OPTIONS] [CONTROLS] [SHADER]                       |
 //   |  ...the tab...                                            |

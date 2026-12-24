@@ -2,7 +2,8 @@
 
 // A phone's one panel (panel_levels.h): its strip's parts that every level
 // draws the same, on the side panel (side_panel.h). The QUICK MENU, MAIN
-// MENU, SETTINGS' list and TOOLS call these, so the strip is one drawing
+// MENU, SETTINGS' list, the pages of SETTINGS and INPUT drawn in the panel
+// (mobile_home.h, `hosted`) and TOOLS call these, so the strip is one drawing
 // whatever level is up (Andrés, 2026-12-21: one panel, only its content
 // changes).
 

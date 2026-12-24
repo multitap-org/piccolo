@@ -9,7 +9,8 @@
 
 #include <cstdint>
 
-// The two panes' window, in retro pixels, and the room it keeps around it.
+// The two panes' window, in retro pixels, and the room every window keeps
+// around it (ui_toolkit_window_width).
 constexpr float FILE_MANAGER_WIDTH = 560.0f;
 constexpr float FILE_MANAGER_HEIGHT = 300.0f;
 constexpr float FILE_MANAGER_MARGIN_X = 8.0f;

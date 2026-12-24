@@ -13,12 +13,12 @@
 //   | | ..                        |    | ..                        |   |
 //   | +---------------------------+    +---------------------------+   |
 //   | +- files -------------------+    +- files -------------------+   |
-//   | | Metroid Fusion.gba  8 MIB |    | Zero Mission.gba    8 MIB |   |
+//   | | Metroid Fusion.gba  8 MB  |    | Zero Mission.gba    8 MB  |   |
 //   | +---------------------------+    +---------------------------+   |
 //   | [x] WITH ITS SAVE AND 2 STATES                                   |
 //   | [COPY >] [MOVE >] [RENAME] [DELETE] [NEW FOLDER]    2 PICKED    |
 //   | [x] MIRROR FOLDER STRUCTURE                        [DISCONNECT] |
-//   | SENDING METROID FUSION.GBA [####    ] 3.1 / 8.0 MIB   [CANCEL]   |
+//   | SENDING METROID FUSION.GBA [####    ] 3.1 / 8.0 MB    [CANCEL]   |
 //   +------------------------------------------------------------------+
 //
 // The left pane is always this piccolo. The right pane's device combo picks
@@ -73,7 +73,7 @@
 #include <string>
 #include <vector>
 
-#include "device_pick.h"
+#include "share_connect.h"
 #include "localization.h"
 #include "net_share.h"
 #include "net_share_folders.h"
@@ -125,10 +125,7 @@ struct FileManagerWindow
     FileManagerFilter filter_local;
     FileManagerFilter filter_remote;
 
-    // The right pane's device when it isn't THIS PICCOLO (browser->right_here):
-    // a piccolo on this network, a paired one across the internet, or ENTER A
-    // CODE. Held by address or key, not by row: the lists change while shown.
-    DevicePick pick;
+    ShareConnect connect;   // the right pane's piccolo, picked and connected to
 
     bool      with_companions = true;      // WITH ITS SAVE AND N STATES
     bool      mirror_folders = true;       // MIRROR FOLDER STRUCTURE (the caller's, from the setting)
@@ -139,9 +136,6 @@ struct FileManagerWindow
     char      name[FILE_MANAGER_NAME_SIZE] = {};
     bool      name_focus = false;          // the cursor goes to the field on the next draw
 
-    // CHECK AGAIN: connected to the picked piccolo only to read what it
-    // gives us now; disconnected at once if it's still no FILE TRANSFER.
-    bool      checking = false;
     // ACTIONS: the menu with every action (ALTERNATE, the ACTIONS button).
     bool      actions_open = false;
     // Drawn as one list last frame (file_manager_layout_for): the help says L / R then.
@@ -266,10 +260,3 @@ FileManagerWindowRequest file_manager_window_apply(FileManagerWindow* window, Sh
                                                    const NetShareFolders* local_folders, ShareLocalOps* local_ops,
                                                    NetShareLink* link, const NetShareLinkStatus* status,
                                                    const char* beacon);
-
-// Changes and copies the browser built, handed out: on this piccolo to
-// `local_ops`, on the other one to `link` (MOVEs are kept in the browser
-// until their copy ends). app_share.cpp uses it for what a copy's end brings
-// (a MOVE's delete).
-void file_manager_window_dispatch(ShareBrowser* browser, const std::vector<ShareOp>* ops,
-                                  const std::vector<ShareCopy>* copies, ShareLocalOps* local_ops, NetShareLink* link);

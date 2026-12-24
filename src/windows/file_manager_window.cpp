@@ -1,7 +1,8 @@
 #include "file_manager_window.h"
-#include "file_picker.h"
 
+#include "bytes_text.h"
 #include "file_manager_layout.h"
+#include "file_name_filter.h"
 #include "net_window.h"
 #include "pairing.h"
 #include "share_paths.h"
@@ -32,27 +33,7 @@ void file_manager_window_state(FileManagerWindowState* state, const Localization
     state->connected = link != nullptr && link->state == NetShareLinkState::ready && (link->caps & NET_CAP_SHARE) != 0;
 }
 
-// --- Text for sizes and dates -----------------------------------------------
-
-static void format_size(uint64_t bytes, char* out, size_t size)
-{
-    if (bytes >= 1024ull * 1024 * 1024)
-    {
-        std::snprintf(out, size, "%.1f GIB", static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0));
-    }
-    else if (bytes >= 1024ull * 1024)
-    {
-        std::snprintf(out, size, "%.1f MIB", static_cast<double>(bytes) / (1024.0 * 1024.0));
-    }
-    else if (bytes >= 1024)
-    {
-        std::snprintf(out, size, "%llu KIB", static_cast<unsigned long long>(bytes / 1024));
-    }
-    else
-    {
-        std::snprintf(out, size, "%llu B", static_cast<unsigned long long>(bytes));
-    }
-}
+// --- Text for a file's detail -----------------------------------------------
 
 // Saves and states are told apart by when they were made: the date.
 static void format_date(uint64_t mtime, char* out, size_t size)
@@ -70,6 +51,34 @@ static void format_date(uint64_t mtime, char* out, size_t size)
         return;
     }
     std::strftime(out, size, "%Y-%m-%d %H:%M", &local);
+}
+
+// A file's detail in the lists: the date (saves, states) or the size (games).
+static void entry_detail(const NetShareEntry* entry, bool by_date, char* out, size_t size)
+{
+    if (by_date)
+    {
+        format_date(entry->mtime, out, size);
+    }
+    else
+    {
+        bytes_text(entry->size, out, size);
+    }
+}
+
+// Where a list's press takes its pane: ".." (`up`), or `open_folder` ("": nowhere).
+static void pane_go(const SharePane* pane, bool up, const std::string* open_folder, FileManagerWindowPaneAction* action)
+{
+    if (up)
+    {
+        action->go = FileManagerWindowGo::up;
+        action->focus = true;
+    }
+    else if (!open_folder->empty())
+    {
+        action->go = FileManagerWindowGo::to;
+        action->path = share_browser_child(&pane->path, open_folder);
+    }
 }
 
 // --- Drawing: one pane ------------------------------------------------------
@@ -237,14 +246,7 @@ static void draw_pane_lists(const SharePane* pane, const std::vector<NetShareEnt
         any_file = true;
         bool grey = i < pane->same.size() && pane->same[i] != 0;
         char detail[48] = {};
-        if (by_date)
-        {
-            format_date(entry->mtime, detail, sizeof(detail));
-        }
-        else
-        {
-            format_size(entry->size, detail, sizeof(detail));
-        }
+        entry_detail(entry, by_date, detail, sizeof(detail));
         if (retro_ui_list_item_detail(static_cast<uint32_t>(i), entry->name.c_str(), entry_picked(pane, i), detail,
                                       grey))
         {
@@ -261,16 +263,7 @@ static void draw_pane_lists(const SharePane* pane, const std::vector<NetShareEnt
     retro_ui_end_list();
     retro_ui_item_tooltip(piccolo_text(strings, Str::fm_pick_help));
 
-    if (up)
-    {
-        action->go = FileManagerWindowGo::up;
-        action->focus = true;
-    }
-    else if (!open_folder.empty())
-    {
-        action->go = FileManagerWindowGo::to;
-        action->path = share_browser_child(&pane->path, &open_folder);
-    }
+    pane_go(pane, up, &open_folder, action);
 }
 
 // --- Drawing: the right pane's device ---------------------------------------
@@ -290,18 +283,18 @@ static std::string right_name(const FileManagerWindow* window, const ShareBrowse
     }
     if (link != nullptr)
     {
-        int32_t found = device_pick_found_row(link, &window->pick);
+        int32_t found = device_pick_found_row(link, &window->connect.pick);
         if (found >= 0)
         {
             return link->found[static_cast<size_t>(found)].name;
         }
-        int32_t paired = device_pick_paired_row(link, &window->pick);
+        int32_t paired = device_pick_paired_row(link, &window->connect.pick);
         if (paired >= 0)
         {
             return link->paired[static_cast<size_t>(paired)];
         }
     }
-    if (window->pick.kind == DevicePickKind::code)
+    if (window->connect.pick.kind == DevicePickKind::code)
     {
         return piccolo_text(strings, Str::share_pair_internet);
     }
@@ -328,8 +321,8 @@ static void draw_device_combo(const FileManagerWindow* window, const ShareBrowse
     }
     if (link != nullptr && link->state != NetShareLinkState::off)
     {
-        int32_t found_row = browser->right_here ? -1 : device_pick_found_row(link, &window->pick);
-        int32_t paired_row = browser->right_here ? -1 : device_pick_paired_row(link, &window->pick);
+        int32_t found_row = browser->right_here ? -1 : device_pick_found_row(link, &window->connect.pick);
+        int32_t paired_row = browser->right_here ? -1 : device_pick_paired_row(link, &window->connect.pick);
         retro_ui_separator_text(piccolo_text(strings, Str::share_found));
         for (size_t i = 0; i < link->found.size(); i++)
         {
@@ -369,7 +362,7 @@ static void draw_device_combo(const FileManagerWindow* window, const ShareBrowse
         }
         retro_ui_separator();
         if (retro_ui_choice_item(9999, piccolo_text(strings, Str::share_pair_internet),
-                                 !browser->right_here && window->pick.kind == DevicePickKind::code))
+                                 !browser->right_here && window->connect.pick.kind == DevicePickKind::code))
         {
             action->device = FileManagerDevice::code;
         }
@@ -395,7 +388,7 @@ static void draw_connect(const FileManagerWindow* window, const NetShareLinkStat
     {
         // Connected, but FILE TRANSFER is not granted: the other piccolo decides that.
         retro_ui_text_wrapped(link->host_name.c_str());
-        retro_ui_dim_text_wrapped_at(piccolo_text(strings, window->checking ? Str::fm_checking : Str::share_needs_owner),
+        retro_ui_dim_text_wrapped_at(piccolo_text(strings, window->connect.checking ? Str::fm_checking : Str::share_needs_owner),
                                      0.0f);
         if (retro_ui_button(piccolo_text(strings, Str::share_disconnect)))
         {
@@ -404,9 +397,9 @@ static void draw_connect(const FileManagerWindow* window, const NetShareLinkStat
     }
     else
     {
-        int32_t found_row = device_pick_found_row(link, &window->pick);
-        int32_t paired_row = device_pick_paired_row(link, &window->pick);
-        bool code_picked = window->pick.kind == DevicePickKind::code;
+        int32_t found_row = device_pick_found_row(link, &window->connect.pick);
+        int32_t paired_row = device_pick_paired_row(link, &window->connect.pick);
+        bool code_picked = window->connect.pick.kind == DevicePickKind::code;
         bool connecting = link->state == NetShareLinkState::connecting;
         // A piccolo we aren't paired with (on this network, or "another
         // network"): PAIR opens TOOLS > PAIR on it, the one place pairing
@@ -415,7 +408,7 @@ static void draw_connect(const FileManagerWindow* window, const NetShareLinkStat
         // A paired one whose last word was no FILE TRANSFER for us: CONNECT
         // grey and why (Andrés, 2026-11-30: "piccolo no deberia conectar si
         // no tenemos el permiso, ponerle gris está bien"), and CHECK AGAIN.
-        bool denied = device_pick_denies_share(link, &window->pick);
+        bool denied = device_pick_denies_share(link, &window->connect.pick);
         bool nothing = found_row < 0 && paired_row < 0 && !code_picked;
         if (nothing)
         {
@@ -452,7 +445,7 @@ static void draw_connect(const FileManagerWindow* window, const NetShareLinkStat
         if (connecting)
         {
             retro_ui_dim_text_wrapped_at(
-                piccolo_text(strings, window->checking ? Str::fm_checking : Str::share_connecting), 0.0f);
+                piccolo_text(strings, window->connect.checking ? Str::fm_checking : Str::share_connecting), 0.0f);
         }
         else if (denied)
         {
@@ -603,15 +596,17 @@ static void draw_line(const ShareBrowser* browser, const ShareTransferLine* line
 
     char done_text[32] = {};
     char size_text[32] = {};
-    format_size(line->done, done_text, sizeof(done_text));
-    format_size(line->size, size_text, sizeof(size_text));
+    bytes_text(line->done, done_text, sizeof(done_text));
+    bytes_text(line->size, size_text, sizeof(size_text));
     if (line->paused)
     {
         retro_ui_text_format("%s / %s  %s", done_text, size_text, piccolo_text(strings, Str::share_paused));
     }
     else
     {
-        retro_ui_text_format("%s / %s  %.1f MBIT/S", done_text, size_text, static_cast<double>(line->rate_kbps) / 1000.0);
+        char rate_text[32] = {};
+        kbps_text(line->rate_kbps, rate_text, sizeof(rate_text));
+        retro_ui_text_format("%s / %s  %s", done_text, size_text, rate_text);
     }
     if (line->queued > 0)
     {
@@ -694,13 +689,10 @@ static void draw_same_legend(const Localization* strings)
 // answer goes into `action`; the queue is answered in file_manager_window_apply.
 static void draw_conflict(const ShareBrowser* browser, const Localization* strings, FileManagerWindowAction* action)
 {
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiModal modal = {};
     modal.id = "share_replace";
     modal.title = piccolo_text(strings, Str::share_replace_title);
-    modal.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
+    modal.width_share = RETRO_UI_MODAL_SHARE;
     if (!retro_ui_begin_modal(&modal, !browser->conflicts.empty()))
     {
         return;
@@ -751,13 +743,10 @@ static void draw_conflict(const ShareBrowser* browser, const Localization* strin
 void file_manager_window_draw_delete(const ShareBrowser* browser, const char* device, const Localization* strings,
                                      FileManagerWindowAction* action)
 {
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiModal modal = {};
     modal.id = "file_manager_delete";
     modal.title = piccolo_text(strings, Str::fm_delete_title);
-    modal.width = static_cast<float>(static_cast<int>(screen_width * 0.45f));
+    modal.width_share = 0.45f;
     if (!retro_ui_begin_modal(&modal, !browser->delete_asked.empty()))
     {
         return;
@@ -828,13 +817,10 @@ void file_manager_window_draw_name(FileManagerWindow* window, const ShareBrowser
                                    const Localization* strings, FileManagerWindowAction* action)
 {
     bool renaming = window->name_mode == FileManagerNameMode::rename;
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     RetroUiModal modal = {};
     modal.id = "file_manager_name";
     modal.title = piccolo_text(strings, renaming ? Str::fm_rename_title : Str::fm_new_folder_title);
-    modal.width = static_cast<float>(static_cast<int>(screen_width * 0.4f));
+    modal.width_share = RETRO_UI_MODAL_SHARE;
     if (!retro_ui_begin_modal(&modal, window->name_mode != FileManagerNameMode::none))
     {
         return;
@@ -887,9 +873,6 @@ void file_manager_window_draw_actions(FileManagerWindow* window, const ShareBrow
                                       bool right_shown, bool connected, const Localization* strings,
                                       FileManagerWindowAction* action)
 {
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
     bool remote = browser->focus_remote;
     uint32_t picked = share_browser_picked_count(browser, remote);
     char title[48] = {};
@@ -904,7 +887,7 @@ void file_manager_window_draw_actions(FileManagerWindow* window, const ShareBrow
     RetroUiModal modal = {};
     modal.id = "file_manager_actions";
     modal.title = title;
-    modal.width = static_cast<float>(static_cast<int>(screen_width * (retro_ui_page_mode() ? 0.9f : 0.4f)));
+    modal.width_share = retro_ui_page_mode() ? 0.9f : RETRO_UI_MODAL_SHARE;
     if (!retro_ui_begin_modal(&modal, window->actions_open))
     {
         return;
@@ -1060,14 +1043,7 @@ static void draw_one_list(const SharePane* pane, const std::vector<NetShareEntry
                 if (!folder)
                 {
                     any_file = true;
-                    if (by_date)
-                    {
-                        format_date(entry->mtime, detail, sizeof(detail));
-                    }
-                    else
-                    {
-                        format_size(entry->size, detail, sizeof(detail));
-                    }
+                    entry_detail(entry, by_date, detail, sizeof(detail));
                 }
                 bool grey = !folder && i < pane->same.size() && pane->same[i] != 0;
                 if (retro_ui_list_item_tall(static_cast<uint32_t>(i), entry->name.c_str(), entry_picked(pane, i),
@@ -1097,16 +1073,7 @@ static void draw_one_list(const SharePane* pane, const std::vector<NetShareEntry
         }
     }
     retro_ui_end_list();
-    if (up)
-    {
-        action->go = FileManagerWindowGo::up;
-        action->focus = true;
-    }
-    else if (!open_folder.empty())
-    {
-        action->go = FileManagerWindowGo::to;
-        action->path = share_browser_child(&pane->path, &open_folder);
-    }
+    pane_go(pane, up, &open_folder, action);
 }
 
 // Under the list: how many are marked, then COPY, MOVE and ACTIONS.
@@ -1165,17 +1132,11 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
     window->one_list = one_list;
     retro_ui_push_theme(pixel_font, scale);
     // 560 x 300 retro pixels, never bigger than the window.
-    float width = FILE_MANAGER_WIDTH * block;
-    float height = FILE_MANAGER_HEIGHT * block;
-    float max_width = screen_width - FILE_MANAGER_MARGIN_X * block;
-    float max_height = screen_height - FILE_MANAGER_MARGIN_Y * block;
-    width = width < max_width ? width : max_width;
-    height = height < max_height ? height : max_height;
     RetroUiWindow frame = {};
     frame.id = "share";
     frame.title = piccolo_text(strings, Str::share_title);
-    frame.width = width;
-    frame.height = height;
+    frame.width = ui_toolkit_window_width(FILE_MANAGER_WIDTH, scale);
+    frame.height = ui_toolkit_window_height(FILE_MANAGER_HEIGHT, scale);
     frame.centered_on_open = true;
     bool keep_open = true;
     bool closed = false;
@@ -1370,7 +1331,7 @@ void file_manager_window_open(FileManagerWindow* window, ShareBrowser* browser, 
 {
     window->open = true;
     window->name_mode = FileManagerNameMode::none;
-    window->checking = false;
+    window->connect.checking = false;
     share_browser_reset(browser);
     if (!connected && !browser->right_here)
     {
@@ -1401,178 +1362,45 @@ static void apply_pane(ShareBrowser* browser, bool remote, const FileManagerWind
     }
 }
 
-static NetShareOpKind net_op_kind(LocalOpKind kind)
-{
-    switch (kind)
-    {
-    case LocalOpKind::remove:
-        return NetShareOpKind::remove;
-    case LocalOpKind::make_folder:
-        return NetShareOpKind::make_folder;
-    default:
-        return NetShareOpKind::rename;
-    }
-}
-
-void file_manager_window_dispatch(ShareBrowser* browser, const std::vector<ShareOp>* ops,
-                                  const std::vector<ShareCopy>* copies, ShareLocalOps* local_ops, NetShareLink* link)
-{
-    bool linked = net_share_link_started(link);
-    for (size_t i = 0; i < ops->size(); i++)
-    {
-        const ShareOp* op = &(*ops)[i];
-        const char* to = op->kind == LocalOpKind::rename ? op->to.c_str() : nullptr;
-        if (op->here)
-        {
-            share_local_ops_queue(local_ops, op->kind, op->path.c_str(), to, false);
-        }
-        else if (linked)
-        {
-            net_share_link_op(link, net_op_kind(op->kind), op->path.c_str(), to);
-        }
-    }
-    for (size_t i = 0; i < copies->size(); i++)
-    {
-        const ShareCopy* copy = &(*copies)[i];
-        if (copy->move && !share_browser_is_move(browser, copy->to_remote, &copy->from, &copy->to))
-        {
-            share_browser_move_started(browser, copy);
-        }
-        if (copy->here)
-        {
-            // Both ends here: a MOVE is a rename (never over a file: REPLACE copies).
-            LocalOpKind kind = copy->move && !copy->replace ? LocalOpKind::rename : LocalOpKind::copy;
-            share_local_ops_queue(local_ops, kind, copy->from.c_str(), copy->to.c_str(), copy->replace);
-        }
-        else if (linked)
-        {
-            const char* local = copy->to_remote ? copy->from.c_str() : copy->to.c_str();
-            const char* remote = copy->to_remote ? copy->to.c_str() : copy->from.c_str();
-            net_share_link_copy(link, copy->to_remote, local, remote, copy->size, copy->mtime,
-                                copy->replace ? NET_SHARE_PUT_REPLACE : 0);
-        }
-        std::string no_message;
-        share_browser_set_message(browser, &no_message);
-    }
-}
-
 // The right pane's device combo: THIS PICCOLO, or a piccolo to connect to.
 // Returns what app_ui.cpp does itself (TOOLS > PAIR for one not paired).
 static FileManagerWindowRequest apply_device(FileManagerWindow* window, ShareBrowser* browser,
                                              const FileManagerWindowAction* action, NetShareLink* link,
                                              const NetShareLinkStatus* status, const char* beacon)
 {
-    bool linked = net_share_link_started(link);
-    if (action->device == FileManagerDevice::here)
+    DevicePick pick;
+    switch (action->device)
     {
-        if (linked && status->state != NetShareLinkState::idle && status->state != NetShareLinkState::off)
-        {
-            net_share_link_disconnect(link);
-        }
-        window->pick = DevicePick{};
-        window->checking = false;
+    case FileManagerDevice::none:
+        return FileManagerWindowRequest::none;
+    case FileManagerDevice::here:
+        share_connect_here(&window->connect, link, status);
         share_browser_set_right_here(browser, true);
         return FileManagerWindowRequest::none;
+    case FileManagerDevice::found:
+        pick = device_pick_found(status, action->device_row);
+        break;
+    case FileManagerDevice::paired:
+        pick = device_pick_paired(status, action->device_row);
+        break;
+    case FileManagerDevice::code:
+        pick = device_pick_code();
+        break;
     }
-    if (action->device == FileManagerDevice::none)
-    {
-        return FileManagerWindowRequest::none;
-    }
-    if (action->device == FileManagerDevice::found)
-    {
-        window->pick = device_pick_found(status, action->device_row);
-    }
-    else if (action->device == FileManagerDevice::paired)
-    {
-        window->pick = device_pick_paired(status, action->device_row);
-    }
-    else
-    {
-        window->pick = device_pick_code();
-    }
-    window->checking = false;
     if (browser->right_here)
     {
         share_browser_set_right_here(browser, false);
     }
-    if (!linked)
+    switch (share_connect_pick(&window->connect, &pick, link, status, beacon))
     {
-        return FileManagerWindowRequest::none;
-    }
-    if (status->state == NetShareLinkState::ready || status->state == NetShareLinkState::connecting)
-    {
-        net_share_link_disconnect(link);   // another piccolo now (the connect waits for the close)
-    }
-    // Picking a paired piccolo connects; one not paired opens TOOLS > PAIR;
-    // one known not to give us FILE TRANSFER waits (CONNECT grey, CHECK AGAIN).
-    if (window->pick.kind == DevicePickKind::code)
-    {
+    case ShareConnectNeeds::nothing:
+        break;
+    case ShareConnectNeeds::pair:
+        return FileManagerWindowRequest::pair;
+    case ShareConnectNeeds::pair_internet:
         return FileManagerWindowRequest::pair_internet;
     }
-    int32_t found_row = device_pick_found_row(status, &window->pick);
-    if (found_row >= 0 && !status->found[static_cast<size_t>(found_row)].paired)
-    {
-        return FileManagerWindowRequest::pair;
-    }
-    if (device_pick_denies_share(status, &window->pick))
-    {
-        return FileManagerWindowRequest::none;
-    }
-    net_share_link_set_beacon(link, beacon);
-    if (found_row >= 0)
-    {
-        net_share_link_connect(link, window->pick.address, false);
-    }
-    else if (device_pick_paired_row(status, &window->pick) >= 0)
-    {
-        net_share_link_connect_paired(link, static_cast<uint32_t>(device_pick_paired_row(status, &window->pick)));
-    }
     return FileManagerWindowRequest::none;
-}
-
-// Connects to the picked piccolo (CONNECT; CHECK AGAIN skips the grey rule:
-// it is how a new grant is learned).
-static void connect_pick(const FileManagerWindow* window, NetShareLink* link, const NetShareLinkStatus* status,
-                         const char* beacon)
-{
-    // Across the internet through BEACON SERVER (whatever INTERNET says:
-    // that switch is about being reachable here, not reaching others).
-    net_share_link_set_beacon(link, beacon);
-    if (window->pick.kind == DevicePickKind::found)
-    {
-        // A device that knows us welcomes us; pairing with a new one is
-        // the PAIR window's.
-        net_share_link_connect(link, window->pick.address, false);
-    }
-    else if (device_pick_paired_row(status, &window->pick) >= 0)
-    {
-        net_share_link_connect_paired(link, static_cast<uint32_t>(device_pick_paired_row(status, &window->pick)));
-    }
-}
-
-// CHECK AGAIN, every frame while it runs: once connected, the grant it read
-// decides (device_pick.h, device_pick_check_ends).
-static void follow_check(FileManagerWindow* window, NetShareLink* link, const NetShareLinkStatus* status)
-{
-    if (!window->checking)
-    {
-        return;
-    }
-    switch (device_pick_check_step(status))
-    {
-    case DevicePickCheck::waiting:
-        break;
-    case DevicePickCheck::granted:
-        window->checking = false;   // FILE TRANSFER now: the pane opens on it
-        break;
-    case DevicePickCheck::still_denied:
-        window->checking = false;
-        net_share_link_disconnect(link);   // its grant is kept: CONNECT stays grey
-        break;
-    case DevicePickCheck::failed:
-        window->checking = false;   // didn't connect: the refusal says why
-        break;
-    }
 }
 
 FileManagerWindowRequest file_manager_window_apply(FileManagerWindow* window, ShareBrowser* browser,
@@ -1647,16 +1475,14 @@ FileManagerWindowRequest file_manager_window_apply(FileManagerWindow* window, Sh
     {
         share_browser_answer_delete(browser, action->delete_yes, &ops);
     }
-    file_manager_window_dispatch(browser, &ops, &copies, local_ops, link);
+    share_dispatch(browser, &ops, &copies, local_ops, link);
 
-    // A picked piccolo that left the list (or was forgotten) is no longer picked.
-    device_pick_follow(&window->pick, status);
+    share_connect_update(&window->connect, link, status);
     FileManagerWindowRequest request = apply_device(window, browser, action, link, status, beacon);
     if (!net_share_link_started(link))
     {
         return request;   // nothing to connect, copy or cancel on
     }
-    follow_check(window, link, status);
     switch (action->press)
     {
     case FileManagerWindowPress::none:
@@ -1668,16 +1494,10 @@ FileManagerWindowRequest file_manager_window_apply(FileManagerWindow* window, Sh
         request = FileManagerWindowRequest::pair_internet;
         break;
     case FileManagerWindowPress::connect:
-        // Never to a device known not to give us FILE TRANSFER (the button
-        // is grey then; the status may have changed since it was drawn).
-        if (!device_pick_denies_share(status, &window->pick))
-        {
-            connect_pick(window, link, status, beacon);
-        }
+        share_connect_start(&window->connect, link, status, beacon);
         break;
     case FileManagerWindowPress::check_again:
-        window->checking = true;
-        connect_pick(window, link, status, beacon);
+        share_connect_check(&window->connect, link, status, beacon);
         break;
     case FileManagerWindowPress::disconnect:
         net_share_link_disconnect(link);

@@ -252,7 +252,7 @@ static void copy_ended(App* app, bool to_remote, bool here, const std::string* f
     std::vector<ShareOp> ops;
     std::vector<ShareCopy> none;
     share_browser_move_ended(browser, to_remote, from, to, status, &ops);
-    file_manager_window_dispatch(browser, &ops, &none, &app->share.local_ops, &app->share.link);
+    share_dispatch(browser, &ops, &none, &app->share.local_ops, &app->share.link);
     if (status == NetShareStatus::ok)
     {
         share_browser_copy_done(browser);
@@ -467,7 +467,7 @@ void share_pair(App* app, bool internet)
     }
     // FILE MANAGER's pick, held by address (device_pick.h): PAIR keeps that
     // device by its address from here on.
-    int32_t row = device_pick_found_row(&app->share.status, &app->share.file_manager_window.pick);
+    int32_t row = device_pick_found_row(&app->share.status, &app->share.file_manager_window.connect.pick);
     if (!internet && row >= 0)
     {
         pairing_pick(&app->pair.pairing, &app->share.status.found[static_cast<size_t>(row)]);

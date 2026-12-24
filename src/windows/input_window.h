@@ -1,23 +1,24 @@
 #pragma once
 
-// SETTINGS > INPUT (milestone 3, step 4), one level of tabs:
+// SETTINGS > INPUT, one level of tabs (pages with a PAGE combo on a phone, a
+// console or a TV: settings_rail.h):
 //
 //   GENERAL    the input settings, with the SCOPE selector (GLOBAL / THIS
 //              CORE / THIS GAME): SHARE PORT 1, PORTS, ON-SCREEN KEYBOARD,
 //              TIMERS last. (HOTKEYS has the hotkey mode the same way, above
 //              its bindings.)
-//   RETROPAD   the bindings of one controller (MAPPING: the one on port 1
-//   INTERFACE  unless another is picked), no scope (they're the
-//   HOTKEYS    controller's): GAME / GAMEPAD (or KEY) columns, SET / CLEAR,
+//   INTERFACE  the bindings of one controller (MAPPING: the one on port 1
+//   HOTKEYS    unless another is picked), no scope (they're the
+//              controller's): GAME / GAMEPAD (or KEY) columns, SET / CLEAR,
 //              RESET on changed rows (shown highlighted), BIND ALL asks for
 //              each in turn (5 s each skips one, Esc stops).
-//   DEVICES    every device: state, NAME, DEADZONE, IGNORE; keyboard players.
 //   OVERLAY    what is drawn on the screen to touch: the ON-SCREEN GAMEPAD
 //              (SHOW, opacities, VIBRATE, SLIDE GRACE, STYLE, EDIT LAYOUT),
 //              with the same SCOPE (Andrés, 2026-12-15).
+//   DEVICES    every device: state, NAME, DEADZONE, IGNORE; keyboard players.
 //
 // Nothing about the running game here: a core's own devices are asked for
-// in the game (step 5). Binding changes mark the window dirty (piccolo
+// in the game (CORE SETTINGS > CONTROLS). Binding changes mark the window dirty (piccolo
 // saves settings/input.cfg); the settings go to piccolo.cfg.
 //
 // Split like every window: input_window_update writes what a SET / BIND ALL
@@ -50,7 +51,7 @@ struct InputWindow
     bool         open = false;
     int          tab = 0;                    // 0 GENERAL .. 4 DEVICES (for PAGE LEFT / RIGHT)
     int          open_tab = -1;              // shown on the next draw (-1: as it was)
-    uint32_t     mapping = UINT32_MAX;       // the controller mapped in RETROPAD / INTERFACE / HOTKEYS (UINT32_MAX: port 1's)
+    uint32_t     mapping = UINT32_MAX;       // the controller mapped in INTERFACE / HOTKEYS (UINT32_MAX: port 1's)
     bool         mapping_picked = false;     // picked in its list: stays; else it follows port 1 (who joins it)
 
     // A SET / BIND ALL in progress is the BindCapture handed to the
@@ -171,7 +172,7 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
                         const Localization* strings, const Settings* settings, const char* core_name,
                         const char* game_name, const InputLayouts* layouts, uint64_t now_ms);
 
-// Draws the window while open. `host`: on a phone, the one panel's place
+// Draws the window while open. `host`: on a phone, a console or a TV, the one panel's place
 // for the page (as SETTINGS' pages, settings_window_draw); nullptr or off: a
 // window of its own.
 void input_window_draw(InputWindow* window, const BindCapture* capture, const InputWindowState* state,

@@ -1,8 +1,8 @@
 #pragma once
 
 // piccolo's core options UI (decided by Andrés, 2026-11-14): the running
-// core's options live in the quick menu (F1); the CORE OPTIONS MANAGER
-// window (CONFIG menu) lists and deletes what is stored for any core. Both
+// core's options, in QUICK MENU and CORE SETTINGS, and the CORE SETTINGS
+// MANAGER window, which lists and deletes what is stored for any core. Both
 // drawn from here. The manager:
 //
 //   CORE     [ SNES9X (RUNNING)                v ]
@@ -19,8 +19,8 @@
 // folded.
 //
 // The running core's options are edited live, at the chosen layer (core,
-// content folder, game; core_options_store.h), with C / D / G markers like
-// the settings' C / G. STORED VALUES lists what core_options.cfg keeps for
+// content folder, game; core_options_store.h), with the settings' override
+// squares (settings_ui.h). STORED VALUES lists what core_options.cfg keeps for
 // the chosen core, labelled from the definitions cache
 // (core_options_cache.h), so a core whose options make it crash on start can
 // be put right without loading it. Keys the core no longer declares are
@@ -125,7 +125,7 @@ const char* core_options_ui_value_label(const LibretroOption* option, uint32_t i
 // The value as it resolves at the edited layer (or the core's default).
 uint32_t core_options_ui_current(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option);
 bool core_options_ui_stored_here(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option);
-// "C" / "D" / "G": the layer that stores it for what runs ("": none).
+// "C" / "F" / "G": the layer that stores it for what runs ("": none).
 const char* core_options_ui_marker(const CoreOptionsUiState* state, const char* key);
 
 // The running core's option changed or reset, live.

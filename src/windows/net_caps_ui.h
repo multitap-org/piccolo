@@ -20,6 +20,9 @@ const char* net_caps_ui_label(const Localization* strings, NetCaps cap);
 void net_caps_ui_list(const Localization* strings, NetCaps caps, char* out, size_t size);
 // PICCOLO / PICCOLETTO / PICCOLINO.
 const char* net_caps_ui_kind(const Localization* strings, NetAppKind kind);
+// A device's chips at the cursor: its kind, dim, and UNSIGNED BUILD in red.
+void net_caps_ui_draw_chips(const Localization* strings, NetAppKind kind, bool signed_build);
+constexpr uint32_t NET_CAPS_UI_UNSIGNED_TEXT = 0xFFF0A8B4u;   // UNSIGNED BUILD's text (ARGB)
 // (What a kind of device offers and uses: multitap-net's net_app_kind_offers
 // and net_app_kind_uses, net_trust.h.)
 

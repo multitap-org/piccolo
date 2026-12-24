@@ -277,6 +277,7 @@ set(PICCOLO_SOURCES
     src/net/pairing.cpp
     src/net/session_switch.cpp
     src/net/share_browser.cpp
+    src/net/share_connect.cpp
     src/net/share_local_ops.cpp
     src/net/share_paths.cpp
     src/net/speed_summary.cpp
@@ -307,6 +308,8 @@ set(PICCOLO_SOURCES
     # ui/: the UI's own core (the rest is in piccolo_logic, below)
     src/ui/button_guide.cpp
     src/ui/button_names.cpp
+    src/ui/bytes_text.cpp
+    src/ui/file_name_filter.cpp
     src/ui/ui.cpp
     src/ui/ui_picture.cpp
     src/ui/ui_toolkit_imgui.cpp
@@ -664,7 +667,7 @@ if(MULTITAP_BUILD_TESTS)
                              src/ui/web_system.cpp src/widgets/quick_menu_pages.cpp
                              src/windows/input_window.cpp src/windows/settings_rail.cpp src/windows/panel_strip.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
                              src/windows/pair_window.cpp src/windows/settings_ui.cpp src/net/pairing.cpp src/net/speed_summary.cpp
-                             src/input/bind_capture.cpp src/ui/button_names.cpp src/widgets/hud_action.cpp src/ui/ui_toolkit_imgui.cpp
+                             src/input/bind_capture.cpp src/ui/button_names.cpp src/ui/bytes_text.cpp src/widgets/hud_action.cpp src/ui/ui_toolkit_imgui.cpp
                              src/widgets/fps_meter.cpp src/windows/core_options_ui_state.cpp
                              src/settings/settings_layout.cpp
                              src/settings/piccolo_settings.cpp src/settings/ui_size_labels.cpp src/settings/ui_themes.cpp
@@ -779,7 +782,7 @@ if(MULTITAP_BUILD_TESTS)
     # A phone's paired link is invisible in piccolo: DEVICES lists only real
     # sessions, nothing is sent to a link (over loopback, files in the scratch folder).
     piccolo_add_test(net_window_links
-                     SOURCES tests/net_window_links_test.cpp src/windows/net_window.cpp src/windows/net_caps_ui.cpp
+                     SOURCES tests/net_window_links_test.cpp src/windows/net_window.cpp src/windows/net_caps_ui.cpp src/ui/bytes_text.cpp
                              src/windows/settings_ui.cpp src/net/speed_summary.cpp src/ui/ui_toolkit_imgui.cpp
                              src/settings/settings_view.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp
                      LIBS piccolo_logic retroui frontend_net host_common SDL3::SDL3 imgui
@@ -792,6 +795,18 @@ if(MULTITAP_BUILD_TESTS)
                      SOURCES tests/device_pick_test.cpp src/net/device_pick.cpp
                      LIBS frontend_net
                      PASS "device pick: all checks passed")
+
+    # FILE MANAGER's connection to another piccolo (the pick, CONNECT, CHECK AGAIN), no GUI and no network.
+    piccolo_add_test(share_connect
+                     SOURCES tests/share_connect_test.cpp src/net/share_connect.cpp src/net/device_pick.cpp
+                             src/net/share_browser.cpp src/net/share_local_ops.cpp src/net/share_paths.cpp
+                             src/settings/state_undo.cpp
+                     LIBS frontend_net host_common SDL3::SDL3
+                     PASS "share connect: all checks passed")
+
+    # Sizes and speeds as the windows write them, and FILTER's rule, no GUI.
+    piccolo_add_test(bytes_text SOURCES tests/bytes_text_test.cpp src/ui/bytes_text.cpp src/ui/file_name_filter.cpp
+                     LIBS SDL3::SDL3 PASS "bytes text OK")
 
     # FILE MANAGER's changes on this piccolo's own folders (copy, rename / move, delete, new folder) on
     # their own thread, the refusals the other device gets too, and the names typed for them; real folders.

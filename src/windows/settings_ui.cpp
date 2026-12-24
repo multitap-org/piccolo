@@ -56,13 +56,9 @@ void settings_ui_end_pages(bool was)
 
 void settings_ui_window_size(float block, float base_width, float base_height, float* width, float* height)
 {
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
-    *width = base_width * block;
-    *height = base_height * block;
-    *width = *width < screen_width - 8.0f * block ? *width : screen_width - 8.0f * block;
-    *height = *height < screen_height - 24.0f * block ? *height : screen_height - 24.0f * block;
+    int32_t scale = static_cast<int32_t>(block);
+    *width = ui_toolkit_window_width(base_width, scale);
+    *height = ui_toolkit_window_height(base_height, scale);
 }
 
 float settings_ui_label_width(const Settings* settings, const Localization* strings)
@@ -833,4 +829,17 @@ SettingLayer settings_ui_scope(const Settings* settings, const Localization* str
     }
     reset_all_end(&row);
     return *scope;
+}
+
+SettingsUiContext settings_ui_page_context(const Settings* settings, const Localization* strings, SettingLayer* scope,
+                                           SettingsUiEdit* edit)
+{
+    SettingsUiContext ui = {};
+    ui.scope = settings_ui_scope(settings, strings, scope, false);
+    ui.settings = settings;
+    ui.strings = strings;
+    ui.label_width = settings_ui_label_width(settings, strings);
+    ui.real_fields = true;
+    ui.edit = edit;
+    return ui;
 }
