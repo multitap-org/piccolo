@@ -66,7 +66,7 @@ static bool shader_fits(const App* app, const std::string* path)
 
 static void load_shader_stage(App* app, uint32_t stage, const std::string* path)
 {
-    if (video_output_stage_preset(&app->picture.video, stage) == *path || shader_failed_before(app, path))
+    if (*video_output_stage_preset(&app->picture.video, stage) == *path || shader_failed_before(app, path))
     {
         return;
     }
@@ -88,7 +88,7 @@ static void load_shader_stage(App* app, uint32_t stage, const std::string* path)
 // scale in its place, or OpenGL ES's).
 const std::vector<ShaderParam>* shader_preset_params(const App* app)
 {
-    if (app->shaders.preset_file.empty() || video_output_stage_preset(&app->picture.video, 1) != app->shaders.preset_file)
+    if (app->shaders.preset_file.empty() || *video_output_stage_preset(&app->picture.video, 1) != app->shaders.preset_file)
     {
         return nullptr;
     }

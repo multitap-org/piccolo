@@ -10,6 +10,7 @@
 
 #include "menus.h"          // MenuAction: what MAIN MENU keeps
 #include "panel_strip.h"
+#include "retro_ui_controls.h"   // retro_ui_focus_next
 #include "piccolo_text.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_MENU, _ROTATE
 #include "touch_header.h"
@@ -56,7 +57,7 @@ static void focus_first(MobileHome* home, bool show)
     if (home->focus_first)
     {
         home->focus_first = false;
-        touch_ui_focus_next_quiet();
+        retro_ui_focus_next();
         if (show)
         {
             ImGui::SetNavCursorVisible(true);

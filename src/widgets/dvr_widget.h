@@ -160,9 +160,9 @@ struct DvrWidget
     char key_back[32]   = {};
     char key_pages[64]  = {};
     // Which face button each of those is (a gamepad's; none on the keyboard).
-    DvrViewFace face_accept = DvrViewFace::none;
-    DvrViewFace face_watch  = DvrViewFace::none;
-    DvrViewFace face_back   = DvrViewFace::none;
+    RetroUiFace face_accept = RetroUiFace::none;
+    RetroUiFace face_watch  = RetroUiFace::none;
+    RetroUiFace face_back   = RetroUiFace::none;
 
     // A move hit an end of the history: the selected thumbnail bounces.
     int32_t  bump_direction = 0;   // -1 the oldest, 1 the newest

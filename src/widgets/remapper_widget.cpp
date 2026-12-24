@@ -629,7 +629,7 @@ static void draw_menu(Remapper* remapper, const Screen* s, const RemapperWidgetS
         std::snprintf(id, sizeof(id), "##item%u", static_cast<unsigned>(i));
         if (appeared && remapper->focused == static_cast<RemapperItem>(i))
         {
-            touch_ui_focus_next_quiet();   // where it was (REMAP ALL at first)
+            retro_ui_focus_next();   // where it was (REMAP ALL at first)
         }
         Pressed b = big_button(s, id, x, y, w, tall, piccolo_text(strings, ITEM_LABELS[i]), true, false,
                                piccolo_text(strings, ITEM_HELP[i]));
@@ -1537,7 +1537,7 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
     list_begin(s, &list, list_id, ix, iy, iw, y + h - 6.0f - iy);
     if (appeared)
     {
-        touch_ui_focus_next_quiet();   // the first row's first button
+        retro_ui_focus_next();   // the first row's first button
     }
     uint32_t tab = pointer_device ? 0 : remapper->edit_tab;
     switch (tab)
@@ -1666,7 +1666,7 @@ static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vec
     list_begin(s, &list, macros ? "##saved_macros" : "##saved_combos", x, y, w + 6.0f, s->bottom - y);
     if (appeared)
     {
-        touch_ui_focus_next_quiet();
+        retro_ui_focus_next();
     }
     // + NEW first.
     const char* label = piccolo_text(strings, macros ? Str::remap_macro_new : Str::remap_combo_new);
@@ -1743,7 +1743,7 @@ static void draw_combo_creator(const Screen* s, CoreConfigWindow* config, const 
     y = name_row(s, config->combo_edit_name, sizeof(config->combo_edit_name), strings, x, y, w);
     if (appeared)
     {
-        touch_ui_focus_next_quiet();   // the grid's first button
+        retro_ui_focus_next();   // the grid's first button
     }
     InputAction focused = button_grid(s, "together", controls, &config->combo_edit_buttons, x, &y, w);
     float help_y = creator_pad(s, state, config->combo_edit_buttons, focused);
@@ -1830,7 +1830,7 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
     list_begin(s, &list, "##steps", x, y, w + 6.0f, s->bottom - y - actions_h);
     if (appeared)
     {
-        touch_ui_focus_next_quiet();
+        retro_ui_focus_next();
     }
     int32_t act_on = -1;
     int32_t act = 0;   // 1 + STEP, 2 + PAUSE, 3 DELETE

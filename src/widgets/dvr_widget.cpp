@@ -974,9 +974,9 @@ static int32_t hint_controller(const DvrWidget* widget, const InputSystem* input
 }
 
 // A face button's enum from input_window_action_face (0 none, 1 A, 2 B, 3 X, 4 Y).
-static DvrViewFace face_of(const InputSystem* input, uint32_t controller, InputAction action)
+static RetroUiFace face_of(const InputSystem* input, uint32_t controller, InputAction action)
 {
-    const DvrViewFace faces[5] = {DvrViewFace::none, DvrViewFace::a, DvrViewFace::b, DvrViewFace::x, DvrViewFace::y};
+    const RetroUiFace faces[5] = {RetroUiFace::none, RetroUiFace::a, RetroUiFace::b, RetroUiFace::x, RetroUiFace::y};
     uint32_t face = input_window_action_face(input, controller, action);
     return faces[face < 5 ? face : 0];
 }
@@ -987,9 +987,9 @@ void dvr_widget_name_keys(DvrWidget* widget, const InputSystem* input, const Inp
     widget->key_watch[0] = '\0';
     widget->key_back[0] = '\0';
     widget->key_pages[0] = '\0';
-    widget->face_accept = DvrViewFace::none;
-    widget->face_watch = DvrViewFace::none;
-    widget->face_back = DvrViewFace::none;
+    widget->face_accept = RetroUiFace::none;
+    widget->face_watch = RetroUiFace::none;
+    widget->face_back = RetroUiFace::none;
     if (!widget->open)
     {
         return;
@@ -1235,15 +1235,15 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
     }
     // By touch no key: the label and its hold ring (no "Hold" word; Andrés, 2026-12-16).
     view->legend_holds[0] = {.key = by_buttons ? widget->watch_key : "",
-                             .face = by_buttons ? widget->face_watch : DvrViewFace::none,
+                             .face = by_buttons ? widget->face_watch : RetroUiFace::none,
                              .label = watch_words, .hold = !is_moving && !pad_plays,
                              .fill = watch_fill, .action = watch_action};
     view->legend_holds[1] = {.key = by_buttons ? widget->fork_key : "",
-                             .face = by_buttons ? widget->face_accept : DvrViewFace::none,
+                             .face = by_buttons ? widget->face_accept : RetroUiFace::none,
                              .label = piccolo_text(strings, Str::dvr_fork_here),
                              .hold = true, .fill = view->fork_fill, .action = DvrViewAction::fork_here};
     view->legend_holds[2] = {.key = by_buttons ? widget->resume_key : "",
-                             .face = by_buttons ? widget->face_back : DvrViewFace::none,
+                             .face = by_buttons ? widget->face_back : RetroUiFace::none,
                              .label = piccolo_text(strings, Str::dvr_resume_game), .hold = true,
                              .fill = view->resume_fill, .action = DvrViewAction::resume_game};
 }

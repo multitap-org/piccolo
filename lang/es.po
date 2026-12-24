@@ -2059,8 +2059,8 @@ msgid "CORNER RADIUS"
 msgstr "RADIO DE ESQUINAS"
 
 msgctxt "setting_ui_corner_radius_help"
-msgid "How round the corners of buttons, cards and chips are, in pixels of the interface (0: square)."
-msgstr "Lo redondeadas que son las esquinas de botones, tarjetas y chips, en píxeles de la interfaz (0: cuadradas)."
+msgid "How round the corners of windows, buttons, cards and chips are, in pixels of the interface (0: square)."
+msgstr "Lo redondeadas que son las esquinas de ventanas, botones, tarjetas y chips, en píxeles de la interfaz (0: cuadradas)."
 
 msgctxt "section_effects"
 msgid "EFFECTS"

@@ -77,17 +77,17 @@ static float item_held(const ButtonGuideBarState* state, const ButtonGuideItem* 
     return item->word == ButtonGuideWord::remap ? state->remap_held : state->held;
 }
 
-static GuideBarFace bar_face(ButtonGuideFace face)
+static RetroUiFace bar_face(ButtonGuideFace face)
 {
     switch (face)
     {
-    case ButtonGuideFace::none: return GuideBarFace::none;
-    case ButtonGuideFace::a:    return GuideBarFace::a;
-    case ButtonGuideFace::b:    return GuideBarFace::b;
-    case ButtonGuideFace::x:    return GuideBarFace::x;
-    case ButtonGuideFace::y:    return GuideBarFace::y;
+    case ButtonGuideFace::none: return RetroUiFace::none;
+    case ButtonGuideFace::a:    return RetroUiFace::a;
+    case ButtonGuideFace::b:    return RetroUiFace::b;
+    case ButtonGuideFace::x:    return RetroUiFace::x;
+    case ButtonGuideFace::y:    return RetroUiFace::y;
     }
-    return GuideBarFace::none;
+    return RetroUiFace::none;
 }
 
 static GuideBarGlyph bar_glyph(ButtonGuideGlyph glyph)

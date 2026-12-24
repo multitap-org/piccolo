@@ -348,7 +348,7 @@ static void draw_choices(const TouchUi* ui, FilePicker* picker, const FilePicker
     if (picker->focus_filter)
     {
         picker->focus_filter = false;   // ALTERNATE: the focus on FILTER, not typing yet
-        touch_ui_focus_next_quiet();
+        retro_ui_focus_next();
     }
     // No hint inside it (Andrés, 2026-12-15): FILTER's label says what it is.
     touch_ui_field(ui, "##filter", x, y, width, height, piccolo_text(strings, Str::picker_filter), "", picker->filter,
