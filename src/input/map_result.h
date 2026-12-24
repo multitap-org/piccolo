@@ -54,4 +54,4 @@ void map_result_apply(const MapChoices* choices, InputSystem* input);
 
 // NOT NOW: the controller is marked as asked, so it isn't offered again.
 // True when the profile changed (input.cfg is to be saved).
-bool map_result_not_now(const std::string& guid, InputSystem* input);
+bool map_result_not_now(const char* guid, InputSystem* input);

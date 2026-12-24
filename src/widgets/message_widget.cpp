@@ -55,9 +55,7 @@ void message_widget_add_hud(MessageWidget* widget, HudStack* stack, uint64_t now
         hud_view_card_text(&card, entry->text);
         card.since_ms = entry->since_ms;
         uint64_t left = entry->until_ms - now_ms;
-        card.alpha = left < MESSAGE_WIDGET_FADE_MS
-                         ? static_cast<float>(left) / static_cast<float>(MESSAGE_WIDGET_FADE_MS)
-                         : 1.0f;
+        card.alpha = hud_view_fade(left < MESSAGE_WIDGET_FADE_MS ? MESSAGE_WIDGET_FADE_MS - left : 0, 0, MESSAGE_WIDGET_FADE_MS);
         hud_view_add_card(stack, &card);
     }
 }

@@ -103,8 +103,13 @@ constexpr uint32_t SETTINGS_SCOPES = 4;
 constexpr SettingLayer SETTINGS_SCOPE_LAYERS[SETTINGS_SCOPES] = {SettingLayer::global, SettingLayer::core,
                                                                  SettingLayer::folder, SettingLayer::game};
 
+// A layer's name in a SCOPE row (the defaults read as GLOBAL).
+const char* settings_view_scope_name(const Localization* strings, SettingLayer layer);
+// An enumeration value's label, or its key ("4:3") when it has none.
+const char* settings_view_enum_label(const Localization* strings, const SettingEnumValue* value);
+
 // The QUICK MENU never offers GLOBAL (Andrés, 2026-12-03): its SCOPE rows, and
-// those of what it opens (IMAGE SETTINGS from PICTURE, PARAMETERS), offer CORE /
+// those of what it opens (PICTURE SETTINGS from PICTURE, PARAMETERS), offer CORE /
 // FOLDER / GAME. Everywhere else every layer there is. One rule for every
 // SCOPE row: is `layer` offered there?
 bool settings_view_scope_offered(SettingLayer layer, bool quick_menu);

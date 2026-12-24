@@ -208,6 +208,32 @@ static bool exists(const std::string* path)
     return host_fs_exists(path->c_str());
 }
 
+// The folder with this device's own files stays where it is for this file
+// manager too: its thread has the rule with its copy of the folders.
+static void check_own_folders(Fixture* fixture)
+{
+    std::string settings = fixture->roms + "/piccolo/settings";
+    host_fs_make_directories(settings.c_str());
+    NetShareFolderPaths paths;
+    paths.games.push_back(fixture->roms);
+    paths.config = settings;
+    NetShareFolders folders;
+    net_share_set_folders(&folders, &paths);
+    ShareLocalOps ops;
+    share_local_ops_set_folders(&ops, &folders);
+    share_local_ops_start(&ops);
+    share_local_ops_queue(&ops, LocalOpKind::rename, "roms/piccolo", "roms/moved", false);
+    std::vector<LocalOpDone> taken;
+    for (int i = 0; i < 500 && taken.empty(); i++)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        share_local_ops_take_done(&ops, &taken);
+    }
+    share_local_ops_stop(&ops);
+    check(taken.size() == 1 && taken[0].status == NetShareStatus::refused && host_fs_is_directory(settings.c_str()),
+          "the folder holding the settings isn't renamed");
+}
+
 static void check_parts(Fixture* fixture)
 {
     // The sweep: the thread runs it when the folders are set.
@@ -344,6 +370,7 @@ int main(int argc, char** argv)
     check_copy(&fixture);
     check_rename_delete_folder(&fixture);
     check_thread(&fixture);
+    check_own_folders(&fixture);
     check_parts(&fixture);
     check_names();
     return test_result("share local ops");

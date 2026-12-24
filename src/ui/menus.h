@@ -11,8 +11,9 @@
 //                     (greyed with nothing to undo), TAKE SCREENSHOT, RESET,
 //                     RELOAD, CORE SETTINGS, ---, QUIT
 //   SETTINGS          GENERAL, INTERFACE, VIDEO (a menu of its own: PICTURE,
-//                     DISPLAY where it exists, SYNC), SOUND, NETWORK, INPUT: a
-//                     window each
+//                     DISPLAY with SYNC's rows), LATENCY, SOUND, NETWORK, INPUT:
+//                     a window each. A phone, a console or a TV has one SETTINGS
+//                     item, which opens its list of pages (panel_levels.h)
 //   TOOLS             PORT MANAGER, SCREEN MANAGER, GAME DVR (the game's
 //                     widgets, greyed when they don't apply: the QUICK MENU's
 //                     rules), ---, CORE MANAGER, CORE SETTINGS MANAGER, FILE
@@ -68,7 +69,7 @@ enum class MenuAction
     pair,          // TOOLS > PAIR... (both ways: with a host, with a client)
     guests,        // TOOLS > REMOTE PLAY (a guest link for the running game)
     devices,       // TOOLS > DEVICES (connected and paired devices; was in SETTINGS > NETWORK)
-    network,       // CONFIG > NETWORK (listener, pairing, paired devices)
+    network,       // SETTINGS > NETWORK (listener, pairing, paired devices)
     core_config,   // GAME > CORE SETTINGS (the running core's options, controls, shader)
     submenu,       // not an action: opens a menu (menus_item_submenu)
     separator,     // not an action: a line between items (its label isn't shown)
@@ -81,7 +82,6 @@ enum class MenuShown
     with_game,       // hidden while no game runs
     greyed_no_game,  // greyed out while no game runs (people see where it is)
     with_core_manager,   // listed only where the platform has a CORE MANAGER (platform.h)
-    experimental,        // listed only with MENU > DEBUG > EXPERIMENTAL FEATURES on; greyed while no game runs
     desktop,             // listed only on the desktop (not the phone's ☰, a console's or a TV's menu)
     pages,               // listed only where `desktop` isn't (the phone's ☰, a console's or a TV's menu)
     greyed_no_ports,     // greyed out while the core has no ports to show (PORT MANAGER's hotkey refuses then too)

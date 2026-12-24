@@ -58,9 +58,9 @@ bool net_prepare(App* app)
         // missing one: networking stays off and SETTINGS > NETWORK says why
         // (a new key would undo every pairing). One read of the file gives
         // both: the identity, and the paired list with the list from before
-        // 2026-11-25 merged once (multitap-net's net_open_identity_load).
+        // 2026-11-25 merged once (multitap-net's net_identity_open).
         std::string devices_path;
-        NetIdentityLoad opened = net_open_identity_load(app->paths.settings.c_str(), &app->net.identity, &devices_path);
+        NetIdentityLoad opened = net_identity_open(app->paths.settings.c_str(), &app->net.identity, &devices_path);
         app->net.identity_unreadable = opened == NetIdentityLoad::unreadable;
         app->net.has_identity = opened == NetIdentityLoad::loaded || opened == NetIdentityLoad::created;
         if (!app->net.has_identity)

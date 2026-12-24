@@ -88,7 +88,7 @@ static bool layer_flag(const App* app, UiLayer layer)
         case UiLayer::pair:
             return app->pair.window.open;
         case UiLayer::devices:
-            return app->settings_state.net_window.devices_open;
+            return app->settings_state.devices_window.open;
         case UiLayer::load_game:
             return app->settings_state.picker.open && app->settings_state.picker.mode != FilePickerMode::folder;
         case UiLayer::choose_folder:
@@ -96,7 +96,7 @@ static bool layer_flag(const App* app, UiLayer layer)
         case UiLayer::settings:
             return app->settings_state.settings_window.open;
         case UiLayer::image_settings:
-            return app->settings_state.settings_window.image_open;
+            return app->modes.image.open;
         case UiLayer::shader_params:
             return app->modes.params.open;
         case UiLayer::core_options:
@@ -180,7 +180,7 @@ static void layer_close(App* app, UiLayer layer)
             app->guest.guest_window.open = false;   // (its link stays)
             break;
         case UiLayer::devices:
-            app->settings_state.net_window.devices_open = false;
+            app->settings_state.devices_window.open = false;
             break;
         case UiLayer::pair:
         {
@@ -202,7 +202,7 @@ static void layer_close(App* app, UiLayer layer)
             app->settings_state.settings_window.open = false;
             break;
         case UiLayer::image_settings:
-            app->settings_state.settings_window.image_open = false;
+            app->modes.image.open = false;
             break;
         case UiLayer::shader_params:
             app->modes.params.open = false;
@@ -268,7 +268,7 @@ static bool layer_has_page(const App* app, UiLayer layer)
         case UiLayer::choose_folder:
             return file_picker_has_back(&app->settings_state.picker);
         case UiLayer::image_settings:
-            return adjust_panel_takes_back(&app->settings_state.settings_window.image);
+            return adjust_panel_takes_back(&app->modes.image.panel);
         case UiLayer::shader_params:
             return adjust_panel_takes_back(&app->modes.params.panel);
         case UiLayer::core_config:
@@ -520,13 +520,11 @@ void app_panel_switch(App* app, PanelLevel level)
     mobile_home_show_level(home, level);
 }
 
-// The strip SETTINGS and INPUT show on a phone: the level under them (the
-// QUICK MENU's tabs, Andrés 2026-12-20: SETTINGS is the gear at the foot),
-// then the foot.
+// The tabs up SETTINGS' strip on a phone: the level under it (the QUICK MENU's,
+// Andrés 2026-12-20: SETTINGS is the gear at the foot).
 void app_panel_strip(const App* app, PanelStrip* strip)
 {
     *strip = PanelStrip{};
-    strip->foot = app->phone_ui;
     if (app->phone_ui && ui_is_open(&app->ui, UiLayer::quick_menu))
     {
         quick_menu_strip_tabs(strip);

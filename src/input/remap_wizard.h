@@ -85,7 +85,7 @@ enum class RemapWizardPress
 // Opens on INTRO (`intro`; else straight at the first step: RESTART). False
 // (nothing opens): no steps, or no such controller or port.
 bool remap_wizard_open(RemapWizard* wizard, InputSystem* input, uint32_t controller, uint32_t port,
-                       const std::vector<InputAction>& actions, const std::vector<std::string>& labels, bool intro,
+                       const std::vector<InputAction>* actions, const std::vector<std::string>* labels, bool intro,
                        uint64_t now_ms);
 
 bool remap_wizard_open_now(const RemapWizard* wizard);

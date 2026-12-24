@@ -49,6 +49,10 @@ void share_folder_paths(const App* app, NetShareFolderPaths* paths)
     paths->config_refused = {"piccolo.cfg",        "recent.cfg",      "last_used.cfg",   "imgui.ini",   "continue.cfg",
                              "audio_latency.cfg",  "build_proof.cfg", "build_proof.cfg.sig", "running.cfg",
                              "frame_delay.cfg"};
+    // The settings hold the identity and the pairings; the cores and the
+    // folder with it all are found by path too: nobody renames or deletes them,
+    // even when they are inside a folder of games.
+    paths->own_folders = {app->paths.root, app->paths.cores};
     // The default screenshots folder is made by the first screenshot; made
     // here too, so SCREENSHOTS is offered (and can receive) before that, like
     // SAVES and STATES. A folder of the user's that isn't there (a drive not

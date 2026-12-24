@@ -52,13 +52,29 @@ void load_game_archive_cores(const CoreCatalog* catalog, const char* name, std::
     }
 }
 
+static bool starts_alone(const LibretroCoreInfo* info)
+{
+    return info->usable && info->supports_no_game;
+}
+
+bool load_game_any_standalone(const CoreCatalog* catalog)
+{
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        if (starts_alone(&catalog->entries[i].info))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void load_game_standalone(const CoreCatalog* catalog, std::vector<int32_t>* cores)
 {
     cores->clear();
     for (int32_t i = 0; i < catalog->count; i++)
     {
-        const LibretroCoreInfo* info = &catalog->entries[i].info;
-        if (info->usable && info->supports_no_game)
+        if (starts_alone(&catalog->entries[i].info))
         {
             cores->push_back(i);
         }
@@ -92,17 +108,16 @@ int32_t load_game_archive_files(const CoreCatalog* catalog, const std::vector<Ar
     return count;
 }
 
-std::string load_game_path_end(const char* path, float room, LoadGameMeasure measure, const void* user)
+void load_game_path_end(const char* path, float room, LoadGameMeasure measure, const void* user, char* out, size_t size)
 {
-    std::string shown = path;
-    while (*path != '\0' && measure(user, shown.c_str()) > room)
+    std::snprintf(out, size, "%s", path);
+    while (*path != '\0' && measure(user, out) > room)
     {
         path++;
         while ((static_cast<unsigned char>(*path) & 0xC0u) == 0x80u)   // a whole UTF-8 letter
         {
             path++;
         }
-        shown = std::string("...") + path;
+        std::snprintf(out, size, "...%s", path);
     }
-    return shown;
 }

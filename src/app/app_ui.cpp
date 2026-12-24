@@ -63,7 +63,7 @@
 #include "settings.h"
 #include "settings_error_window.h"
 #include "settings_window.h"
-#include "settings_rail.h"
+#include "settings_pages.h"
 #include "shader_check_view.h"
 #include "share_browser.h"
 #include "file_manager_window.h"
@@ -135,10 +135,10 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         const InputLayout* layout = style[0] == '\0' ? auto_layout(app) : find_layout_by_name(&app->files.layouts, style);
         const char* picked = style[0] == '\0' ? "AUTO:" : style;
         const char* picked_id = style[0] == '\0' && layout != nullptr ? layout->id.c_str() : "";
-        const std::string& made_from = app->input_state.onscreen_pad.style_name;
+        const std::string* made_from = &app->input_state.onscreen_pad.style_name;
         size_t length = std::strlen(picked);
         // Compared in its two parts: a string is made only when it changed.
-        if (made_from.compare(0, length, picked) != 0 || made_from.compare(length, std::string::npos, picked_id) != 0)
+        if (made_from->compare(0, length, picked) != 0 || made_from->compare(length, std::string::npos, picked_id) != 0)
         {
             std::string name = std::string(picked) + picked_id;
             onscreen_pad_set_style(&app->input_state.onscreen_pad, layout, name.c_str());
@@ -184,7 +184,6 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     {
         settings_view_scope_quick_menu(&app->settings, &app->settings_state.scope);   // it never offers GLOBAL
     }
-    settings_window_update(&app->settings_state.settings_window);
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
     app->modes.quick_menu.window = quick_menu_window_style(app->phone_ui, ui_toolkit_console());   // the desktop's window, or the panel
     quick_menu_update(&app->modes.quick_menu, &app->session);
@@ -254,6 +253,12 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         const NetShareLinkStatus* pair_link = share_link_status(app);
         pair_window_update(&app->pair.window, &app->pair.pairing, &app->share.link, pair_link,
                            pair_request_in_game(app), SDL_GetTicks());
+        if (app->pair.window.raise && ui_is_open(&app->ui, UiLayer::pair) && ui_top(&app->ui) != UiLayer::pair)
+        {
+            ui_open(&app->ui, UiLayer::pair);   // (one just opened goes on top by itself: ui_sync_windows)
+            ui_follow_changes(app);
+        }
+        app->pair.window.raise = false;
         quick_menu_follow_pairing(&app->modes.quick_menu, &app->pair.window, &app->pair.pairing);
     }
     app_web_take_windows(app);   // the browser: those the page draws
@@ -276,17 +281,17 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->menu_shown = nothing_open && (state->menu_in_game || (state->home_shown && app->input_state.mobile_home.menu_open));
     // SETTINGS' pages and INPUT's: a level of the one panel, drawn inside it
     // (Andrés, 2026-12-21: "todo es un solo stack"), not windows over it.
-    // (IMAGE SETTINGS stays a window of its own.)
     UiLayer top = ui_top(&app->ui);
     const SettingsWindow* settings_window = &app->settings_state.settings_window;
-    bool settings_page = top == UiLayer::settings && settings_window->open && !settings_window->image_open;
+    bool settings_page = top == UiLayer::settings && settings_window->open;
     bool input_page = top == UiLayer::input && app->input_state.input_window.open;
     state->hosted = settings_page || input_page;
     state->hosted_input = input_page;
-    state->hosted_title = piccolo_text(&app->strings, input_page ? Str::input_title : settings_rail_group_title(settings_window->page));
+    state->hosted_title = piccolo_text(&app->strings, input_page ? Str::input_title : settings_pages_group_title(settings_window->page));
     state->menu_shown = state->menu_shown || state->hosted;
     state->panel_back = state->menu_in_game && ui_is_open(&app->ui, UiLayer::quick_menu);   // ◀: the QUICK MENU under it
-    state->panel_was_up = app->modes.panel_last != PanelLevel::none;   // another level of the one panel: no slide
+    // Another level of the one panel, or it comes back from under a window: no slide.
+    state->panel_was_up = app->modes.panel_last != PanelLevel::none || app->modes.layers_covered[static_cast<uint32_t>(top)];
     app_panel_strip(app, &state->strip);   // SETTINGS' list: the QUICK MENU's tabs up the strip
     state->games = app->menus.recent_rows.data();
     state->game_count = static_cast<int32_t>(app->menus.recent_rows.size());
@@ -297,6 +302,29 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->keys = driver == ButtonGuideDriver::gamepad || driver == ButtonGuideDriver::keyboard;
     state->menus = app->menus.bar.data();
     state->menu_count = 1 + menus_count();
+}
+
+// PICTURE SETTINGS: QUICK MENU > PICTURE's ADVANCED, at its scope.
+static void image_window_view(const App* app, ImageWindowState* state)
+{
+    bool has_core = app->game.core_name[0] != '\0';
+    image_window_state(state, &app->settings, &app->strings, app->settings_state.scope.layer, has_core,
+                       has_core && app->game.game_name[0] != '\0');
+    state->has_folder = !app->settings.folder_section.empty();
+    state->controls_available = app->shaders.library.loaded || app->shell.api == GpuApi::gl;
+    adjust_panel_room(app, &state->game_width, &state->game_height);
+}
+
+static void image_window_changes(App* app, const ImageWindowAction* action)
+{
+    if (image_window_apply(action, &app->settings))
+    {
+        app->modes.quick_menu.config_used = true;   // saved when it closes
+    }
+    if (action->panel.set_scope)
+    {
+        app->settings_state.scope.layer = action->panel.scope;   // the app's one SCOPE
+    }
 }
 
 // PARAMETERS: the shader's own, at PICTURE's scope.
@@ -450,6 +478,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->ports_shown = ui_top(&app->ui) == UiLayer::ports;
     view->dvr_shown = ui_top(&app->ui) == UiLayer::dvr;
     view->remapper_shown = ui_top(&app->ui) == UiLayer::remapper;
+    view->stack = &app->ui;
+    view->covered = app->modes.layers_covered;
     view->phone = app->phone_ui;
     if (app->phone_ui)
     {
@@ -471,6 +501,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     file_picker_state(&view->picker, &app->settings_state.picker, &app->game.catalog, &app->strings);
     app_quick_menu_state(app, &view->quick);
     view->quick.params = shader_preset_params(app);
+    image_window_view(app, &view->image);
     params_window_state(app, &view->params);
     params_window_update(&app->modes.params, &view->params, &app->settings);
     quick_remote_view(app, view);
@@ -501,8 +532,9 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         const NetShareLinkStatus* share_link = share_link_status(app);
         ButtonGuideDriver driver = app->input_state.button_guide.driver;
         bool by_keys = driver == ButtonGuideDriver::gamepad || driver == ButtonGuideDriver::keyboard;
-        file_manager_window_state(&view->share, &app->strings, settings_get_text(&app->settings, PICCOLO_NET_NAME), share_link, &view->share_line, app->share.pad_alternate,
-                                  by_keys);
+        file_manager_window_state(&view->share, &app->share.file_manager_window, &app->share.browser, &app->strings,
+                                  settings_get_text(&app->settings, PICCOLO_NET_NAME), share_link, &view->share_line,
+                                  app->share.pad_alternate, by_keys);
         app->share.pad_alternate = false;
     }
     view->pair_shown = app->pair.window.open;
@@ -545,7 +577,6 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
                        app->game.game_name, &app->files.layouts, frame->input_now);
     view->input.scope = &app->settings_state.scope.layer;
-    app_panel_strip(app, &view->input.strip);
     frame->input_was_open = app->input_state.input_window.open;
     map_window_state(&view->map, &app->input_state.map_window, &app->strings, &app->files.layouts, frame->map_now);
 
@@ -636,8 +667,10 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->ports = &app->input_state.ports_widget;
     windows->settings = &app->settings_state.settings_window;
     windows->network = &app->settings_state.net_window;
+    windows->devices = &app->settings_state.devices_window;
     windows->picker = &app->settings_state.picker;
     windows->quick = &app->modes.quick_menu;
+    windows->image = &app->modes.image;
     windows->params = &app->modes.params;
     windows->config = &app->modes.core_config;
     windows->remap_capture = &app->modes.remap_capture;
@@ -672,6 +705,12 @@ void app_ui_windows(App* app, UiWindows* windows)
 // from the next frame.
 void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActions* actions)
 {
+    // What was left undrawn under another window: back on top, it's as it was.
+    for (uint32_t l = 1; l < UI_LAYER_MAX; l++)
+    {
+        UiLayer layer = static_cast<UiLayer>(l);
+        app->modes.layers_covered[l] = ui_is_open(&app->ui, layer) && ui_top(&app->ui) != layer;
+    }
     // The pickers as they were drawn: an earlier apply below may open one
     // again (SETTINGS' CHOOSE FOLDER, CORE CONFIGURATION's shader CHOOSE), and
     // what was clicked in the old one must not land in the new one.
@@ -757,6 +796,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
             app->game.has_pending_start = true;   // see pending_start
         }
     }
+    image_window_changes(app, &actions->image);
     params_window_changes(app, &view->params, &actions->params);
     app_web_press(app, actions);   // what was pressed in the page's
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
@@ -855,8 +895,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_enter_game(app);
         break;
     case QuickMenuPress::image_settings:
-        app->settings_state.settings_window.image_open = true;
-        app->settings_state.settings_window.image_in_quick_menu = true;
+        app->modes.image.open = true;
         break;
     case QuickMenuPress::shader_params:
         app->modes.params.open = true;
@@ -942,22 +981,12 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     InputWindowRequest input_request =
         input_window_apply(&app->input_state.input_window, &app->input_state.bind_capture, &actions->input, &app->input,
                            &app->settings, frame->input_now);
-    // The one panel's foot and × (a phone), from SETTINGS or INPUT.
-    PanelLevel foot = actions->settings.foot != PanelLevel::none ? actions->settings.foot : actions->input.foot;
-    int32_t level_tab = actions->settings.level_tab >= 0 ? actions->settings.level_tab : actions->input.level_tab;
-    // Any panel window's × (CORE OPTIONS, PICTURE's...): back to the game, as every panel's.
+    // The × of a page on the one panel, or of any panel window (CORE OPTIONS,
+    // PICTURE's...): back to the game, as every panel's.
     bool panel_closed_all = retro_ui_window_take_closed_all();
     if (actions->settings.close_all || actions->input.close_all || panel_closed_all)
     {
         app_panel_close_all(app);
-    }
-    else if (foot != PanelLevel::none)
-    {
-        app_panel_switch(app, foot);
-    }
-    else if (level_tab >= 0)
-    {
-        app_panel_quick_page(app, level_tab);   // a QUICK MENU tab up SETTINGS' strip
     }
     map_window_apply(&app->input_state.map_window, &actions->map, &app->input, &app->strings, &app->files.layouts, frame->map_now);
     if (input_request == InputWindowRequest::edit_touch_layout)

@@ -156,7 +156,6 @@ static void panel_refresh(ContinuePanel* panel, const std::vector<ContinueRecord
     panel->recheck = false;
     panel->checked_ms = now_ms;
     const ContinueRecord* card = record_at(panel, records, 0);
-    panel->card_recorded = card != nullptr;
     if (card == nullptr)
     {
         // In RECENT, no record: START alone (only the phone says why).

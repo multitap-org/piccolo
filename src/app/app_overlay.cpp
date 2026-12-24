@@ -57,13 +57,13 @@ static void list_choices(App* app, OverlayChoices* choices)
     *choices = OverlayChoices{};
     const Localization* strings = &app->strings;
     std::vector<RemapControl> controls;
-    remap_port_controls(app->session.host, strings, 0, &controls);
+    core_config_remap_port_controls(app->session.host, strings, 0, &controls);
     for (size_t i = 0; i < app->input.combos.size(); i++)
     {
         const InputCombo* combo = &app->input.combos[i];
         if (combo->core == app->input.core_name)
         {
-            add_choice(choices, PadExtraKind::combo, combo->id.c_str(), combo_label(combo, controls, strings).c_str(), "combo");
+            add_choice(choices, PadExtraKind::combo, combo->id.c_str(), core_config_combo_label(combo, &controls, strings).c_str(), "combo");
         }
     }
     for (size_t i = 0; i < app->input.macros.size(); i++)
@@ -71,7 +71,7 @@ static void list_choices(App* app, OverlayChoices* choices)
         const InputMacro* macro = &app->input.macros[i];
         if (macro->core == app->input.core_name)
         {
-            add_choice(choices, PadExtraKind::macro, macro->id.c_str(), macro_label(macro, strings).c_str(), "macro");
+            add_choice(choices, PadExtraKind::macro, macro->id.c_str(), core_config_macro_label(macro, strings).c_str(), "macro");
         }
     }
     for (size_t i = 0; i < controls.size(); i++)
@@ -312,6 +312,7 @@ void app_overlay_apply(App* app, const OverlayWindowAction* action)
 {
     AppOverlay* overlay = &app->input_state.overlay;
     OnscreenPad* pad = &app->input_state.onscreen_pad;
+    overlay_window_apply(&pad->button_window, &pad->extras, action);   // (saved when the editor closes)
     PadEditorRequest request = pad->editor.active ? pad->editor.request : PadEditorRequest::none;
     pad->editor.request = PadEditorRequest::none;
     switch (request)

@@ -108,16 +108,16 @@ void remapper_close(Remapper* remapper, InputSystem* input)
     remapper->page = RemapperPage::closed;
 }
 
-void remapper_set_controls(Remapper* remapper, const std::vector<InputAction>& actions, const std::vector<std::string>& labels)
+void remapper_set_controls(Remapper* remapper, const std::vector<InputAction>* actions, const std::vector<std::string>* labels)
 {
-    remapper->actions = actions;
-    remapper->labels = labels;
+    remapper->actions = *actions;
+    remapper->labels = *labels;
 }
 
 static void start_wizard(Remapper* remapper, InputSystem* input, bool intro, uint64_t now_ms)
 {
-    if (remap_wizard_open(&remapper->wizard, input, remapper->controller, remapper->port, remapper->actions,
-                          remapper->labels, intro, now_ms))
+    if (remap_wizard_open(&remapper->wizard, input, remapper->controller, remapper->port, &remapper->actions,
+                          &remapper->labels, intro, now_ms))
     {
         remapper->page = RemapperPage::wizard;
     }

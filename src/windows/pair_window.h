@@ -107,7 +107,7 @@ struct PairWindow
     bool            panel = false;         // QUICK MENU > REMOTE PLAY shows the process instead (never both)
     PairMode        mode = PairMode::device;
     bool            select_mode = false;   // the drawing switches the tabs to `mode` (a request came)
-    bool            raise = false;         // the drawing brings the window over every other one
+    bool            raise = false;         // a device asks: the app brings the window over every other one
 
     // PAIR A DEVICE (a device picked on the list is the Pairing's: by address).
     bool            enter_selected = false; // ENTER A CODE is the one picked
@@ -154,7 +154,7 @@ struct PairWindowAction
     PairWindowPress press = PairWindowPress::none;
     PairMode        mode = PairMode::device;   // the mode it was pressed in
     bool            pick = false;              // a device on the list was clicked: this one (pairing_pick)
-    NetShareLinkFound picked;
+    NetFoundDevice picked;
     bool            on_request = false;        // cancel / close on a request...
     uint32_t        request_peer = 0;          // ...drawn for this device
     // The ticks changed on this frame, with their new values (the drawing
@@ -191,13 +191,14 @@ void pair_window_update(PairWindow* window, Pairing* pairing, NetShareLink* conn
 // switch: when off, ENABLE NETWORK is offered); `internet`: the beacon is on.
 void pair_window_state(PairWindowState* state, const Localization* strings, const NetShareLinkStatus* link,
                        bool network, bool network_enabled, uint16_t port, bool internet, bool devices_unreadable);
-// Draws from the Pairing without writing it: ticks changed in the window
-// come back in `action`.
+
 // A device found on this network is in PAIR A DEVICE's list (the window's
 // and the quick menu's): it offers something we use, or uses something we
 // offer (a piccoletto).
 bool pair_window_lists(const PairWindowState* state, const NetFoundDevice* found);
 
+// Draws from the Pairing without writing it: ticks changed in the window
+// come back in `action`.
 void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWindowState* state,
                       RetroUiFont* pixel_font, int32_t scale, PairWindowAction* action);
 // PAIR A DEVICE's presses, on FILE MANAGER's connection (`link` not started:

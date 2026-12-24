@@ -1,4 +1,4 @@
-// The glue of SETTINGS, CORE OPTIONS and CORES: what the windows show,
+// The glue of SETTINGS, CORE OPTIONS and CORE MANAGER: what the windows show,
 // from the App, and what their choices change.
 
 #include "app_settings.h"
@@ -123,17 +123,6 @@ void refresh_audio_devices(App* app)
     }
 }
 
-// What IMAGE SETTINGS gets from the rest: the game's room, pass 0.
-void image_settings_place(const App* app, ImageWindowState* state)
-{
-    state->controls_available = app->shaders.library.loaded || app->shell.api == GpuApi::gl;
-    if (!adjust_panel_room(app, &state->game_width, &state->game_height))
-    {
-        state->game_width = 0.0f;
-        state->game_height = 0.0f;
-    }
-}
-
 // What the rewind does now, beside REWIND and MEMORY (SETTINGS > GENERAL, the
 // window and the web page): settings_state.rewind_note and rewind_memory.
 void settings_rewind_notes(App* app)
@@ -208,16 +197,15 @@ void settings_run_ahead_note(const App* app, char* text, size_t size)
     }
 }
 
-// SETTINGS' state: its notes as text, IMAGE SETTINGS' picture, and the
-// NETWORK tab (read under the network lock).
+// SETTINGS' state: its notes as text, and the NETWORK tab (read under the
+// network lock).
 void settings_view(App* app, UiView* view, const AppUiFrame* frame)
 {
-    // Only the drawing reads this state, and settings_window_draw returns first while both
-    // windows are closed: nothing to build, and no network lock taken for the NETWORK tab.
+    // Only the drawing reads this state, and settings_window_draw returns first while the
+    // window is closed: nothing to build, and no network lock taken for the NETWORK tab.
     // (The tab showing is only known after drawing, so the lock stays for "window open".)
     // (TOOLS > DEVICES reads the NETWORK tab's state: built for it too.)
-    if (!app->settings_state.settings_window.open && !app->settings_state.settings_window.image_open &&
-        !app->settings_state.net_window.devices_open)
+    if (!app->settings_state.settings_window.open && !app->settings_state.devices_window.open)
     {
         return;
     }
@@ -313,9 +301,6 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     view->settings.size_steps = &app->size_step_labels;
     view->settings.help_steps = &app->help_step_labels;
     view->settings.screen_rows = display_screen_rows(app->window.panel_differs);
-    app_panel_strip(app, &view->settings.strip);   // the one panel: the level under it, MAIN MENU, SETTINGS, TOOLS
-    image_settings_place(app, &view->settings.image);
-    view->settings.image.quick_menu = app->settings_state.settings_window.image_in_quick_menu;
 }
 
 // SAVE THEME: into themes/ in piccolo's folder, then listed in CUSTOM THEME
@@ -349,8 +334,7 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     // lock to take). The step that saves on closing below needs this frame's open or last
     // frame's open, so it still runs on the frame it closes.
     // TOOLS > DEVICES' presses come in SETTINGS' NETWORK action (one apply).
-    bool open = app->settings_state.settings_window.open || app->settings_state.settings_window.image_open ||
-                app->settings_state.net_window.devices_open;
+    bool open = app->settings_state.settings_window.open || app->settings_state.devices_window.open;
     if (!open && !app->settings_state.settings_window_was_open)
     {
         return;
@@ -412,7 +396,7 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     app->settings_state.settings_window_was_open = open;
 }
 
-// --- CORE OPTIONS and CORES -------------------------------------------------
+// --- CORE OPTIONS and CORE MANAGER ------------------------------------------
 
 // What the core options UI (CORE CONFIGURATION's options, the manager) shows this frame.
 void core_options_state(App* app, CoreOptionsUiState* state)
@@ -421,7 +405,7 @@ void core_options_state(App* app, CoreOptionsUiState* state)
                           game_running(app) ? app->game.core_name : "", content_folder_name(app), app->game.game_name);
 }
 
-// TOOLS > CORES: the downloader is set up again on every open (unless it's
+// TOOLS > CORE MANAGER: the downloader is set up again on every open (unless it's
 // busy), so a changed CORE SERVER or cores folder applies.
 void open_cores_window(App* app)
 {

@@ -223,6 +223,10 @@ void core_config_window_draw(CoreConfigWindow* config, const BindCapture* captur
                              CoreOptionsUi* options_ui, const CoreConfigWindowState* state, RetroUiFont* pixel_font,
                              int32_t scale, CoreConfigWindowAction* action);
 
+// The core device on a port: told to the core, and kept for it (CONTROLS here,
+// another device's port_device). The device is one the core offers there.
+void core_config_set_port_device(LibretroHost* host, Settings* settings, uint32_t port, uint32_t device);
+
 // The press and SHADER's row edit: ports, core devices, remaps, combos and
 // macros, a SET / BIND ALL started or cancelled, a recording started or
 // stopped. Also drops a SET or a macro recording nobody looks at any more:

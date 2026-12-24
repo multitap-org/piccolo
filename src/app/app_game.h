@@ -27,7 +27,7 @@ struct AppGame
     char           core_name[256] = {};   // for the core/game settings layers ("" = none)
     char           game_name[256] = {};
     // The running core's file name ("snes9x_libretro.so", "" = no game): set once when a game
-    // starts, cleared when it ends. TOOLS > CORES never replaces or removes it.
+    // starts, cleared when it ends. TOOLS > CORE MANAGER never replaces or removes it.
     char running_core_file[LIBRETRO_PATH_MAX]            = {};
     // What the LOAD GAME window picked, started at the top of the NEXT loop:
     // starting stops the old core, which destroys the texture this frame's

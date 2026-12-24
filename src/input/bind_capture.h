@@ -54,6 +54,9 @@ void bind_capture_start_all(BindCapture* capture, InputSystem* input, uint32_t d
 
 // The action waiting now (InputAction::count when not active).
 InputAction bind_capture_action(const BindCapture* capture);
+// The rows a binding shows: its `count` inputs, at least one; `waiting` (a SET
+// or + for this binding): the new one too.
+uint32_t bind_capture_rows(const BindCapture* capture, bool waiting, uint32_t count);
 
 // Every frame while active: polls the device, and gives up on time. When it
 // returns `source`, `*source` is the control taken: the caller writes the

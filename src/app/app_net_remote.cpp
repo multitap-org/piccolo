@@ -14,6 +14,7 @@
 
 #include "app_icon.h"
 #include "app_shell.h"
+#include "core_config_window.h"
 #include "core_session.h"
 #include "file_picker.h"
 #include "frame_pixel_format.h"
@@ -408,9 +409,7 @@ static void net_change_port_device(App* app, uint32_t peer, uint8_t pad, uint32_
     {
         return;
     }
-    libretro_host_set_port_device(app->session.host, static_cast<unsigned>(port), device_id);
-    settings_set_int(&app->settings, SettingLayer::core, PICCOLO_INPUT_PORT_DEVICES[port],
-                     static_cast<int32_t>(device_id));
+    core_config_set_port_device(app->session.host, &app->settings, static_cast<uint32_t>(port), device_id);
     SDL_Log("Network: %s set port %d to device %u", device, port + 1, device_id);
 }
 

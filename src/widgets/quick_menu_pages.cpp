@@ -163,10 +163,30 @@ bool quick_menu_window_style(bool phone_ui, bool console)
 }
 
 // A preset's file name without its folder and extension.
-std::string quick_menu_preset_label(const std::string& path)
+std::string quick_menu_preset_label(const char* path)
 {
-    size_t slash = path.find_last_of("/\\");
-    std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+    std::string name = path;
+    size_t slash = name.find_last_of("/\\");
+    name = slash == std::string::npos ? name : name.substr(slash + 1);
     size_t dot = name.find_last_of('.');
     return dot == std::string::npos ? name : name.substr(0, dot);
+}
+
+bool quick_menu_press_enabled(const QuickMenu* menu, const QuickMenuState* state, QuickMenuPress press, uint32_t slot)
+{
+    switch (press)
+    {
+    case QuickMenuPress::quick_load:
+        return menu->slots[QUICK_SLOT].used;
+    case QuickMenuPress::load:
+        return menu->slots[slot].used;
+    case QuickMenuPress::undo_save:
+        return state->undo_save;
+    case QuickMenuPress::undo_load:
+        return state->undo_load;
+    case QuickMenuPress::shader_params:
+        return state->params != nullptr;
+    default:
+        return true;
+    }
 }

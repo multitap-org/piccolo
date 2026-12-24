@@ -154,10 +154,6 @@ msgctxt "mobile_load_game"
 msgid "LOAD GAME"
 msgstr "CARGAR JUEGO"
 
-msgctxt "mobile_menu"
-msgid "MENU"
-msgstr "MENÚ"
-
 msgctxt "recent_no_game"
 msgid "NO GAME"
 msgstr "SIN JUEGO"
@@ -494,14 +490,6 @@ msgctxt "folders_next_game"
 msgid "FOLDER CHANGES APPLY TO THE NEXT GAME"
 msgstr "LOS CAMBIOS DE CARPETA SE APLICAN AL PRÓXIMO JUEGO"
 
-msgctxt "image_settings_button"
-msgid "PICTURE SETTINGS..."
-msgstr "AJUSTES DE IMAGEN..."
-
-msgctxt "image_settings_button_help"
-msgid "BEST WITH A GAME RUNNING: IT SHOWS THE PICTURE"
-msgstr "MEJOR CON UN JUEGO EN MARCHA: MUESTRA LA IMAGEN"
-
 msgctxt "crop_summary"
 msgid "CROP (TOP, BOTTOM, LEFT, RIGHT)"
 msgstr "RECORTE (ARRIBA, ABAJO, IZQUIERDA, DERECHA)"
@@ -570,11 +558,11 @@ msgctxt "image_title"
 msgid "PICTURE SETTINGS"
 msgstr "AJUSTES DE IMAGEN"
 
-msgctxt "image_original"
-msgid "HIDE"
-msgstr "OCULTAR"
+msgctxt "image_preview"
+msgid "PREVIEW"
+msgstr "VISTA PREVIA"
 
-msgctxt "image_hold_original_help"
+msgctxt "image_preview_help"
 msgid "While it is held, the panel hides and the game fills the screen, the original still on the left half."
 msgstr "Mientras se mantiene, el panel se oculta y el juego llena la pantalla, con el original en la mitad izquierda."
 
@@ -1486,10 +1474,6 @@ msgctxt "frame_delay_optimize_help"
 msgid "Forget the delay found for this game and search again from 0 (for example after changing hardware or settings)."
 msgstr "Olvidar el delay encontrado para este juego y buscar de nuevo desde 0 (por ejemplo, tras cambiar de hardware o de settings)."
 
-msgctxt "tab_core_options"
-msgid "CORE SETTINGS"
-msgstr "AJUSTES DEL CORE"
-
 msgctxt "core_options_core"
 msgid "CORE"
 msgstr "CORE"
@@ -1717,10 +1701,6 @@ msgstr "RECARGAR"
 msgctxt "quick_menu_close_game"
 msgid "CLOSE GAME"
 msgstr "CERRAR JUEGO"
-
-msgctxt "quick_menu_keys"
-msgid "ARROWS OR 0-9: SLOT. S: SAVE. L: LOAD. F1 OR ESC: BACK TO THE GAME."
-msgstr "FLECHAS O 0-9: SLOT. S: GUARDAR. L: CARGAR. F1 O ESC: VOLVER AL JUEGO."
 
 msgctxt "status_no_core_for_file"
 msgid "NO CORE FOUND FOR THIS FILE TYPE"
@@ -2638,10 +2618,6 @@ msgctxt "input_ignore_no"
 msgid "NO"
 msgstr "NO"
 
-msgctxt "input_unmapped"
-msgid "NOT KNOWN AS A GAMEPAD"
-msgstr "NO RECONOCIDO COMO GAMEPAD"
-
 msgctxt "input_map"
 msgid "MAP..."
 msgstr "MAPEAR..."
@@ -2821,10 +2797,6 @@ msgstr "PISTOLA"
 msgctxt "remap_back_help"
 msgid "Back to the ports. The remap is kept, and the REMAP card won't ask about it again."
 msgstr "Vuelve a los puertos. El remapeo se guarda, y la tarjeta de REMAPEAR no vuelve a preguntar por él."
-
-msgctxt "remap_cursor"
-msgid "MOUSE / POINTER / LIGHTGUN"
-msgstr "MOUSE / PUNTERO / PISTOLA"
 
 msgctxt "remap_cursor_help"
 msgid "The port's cursor: whatever the core asks for (a mouse, a touch pointer or a lightgun) comes from it. A mouse moves it; these move it with a stick and press its buttons. The lightgun's other buttons are the RetroPad's (A, B, Y, START, SELECT, D-PAD)."
@@ -3090,14 +3062,6 @@ msgctxt "quick_menu_device"
 msgid "CORE DEVICE"
 msgstr "DISPOSITIVO DEL CORE"
 
-msgctxt "quick_menu_ports"
-msgid "PORTS"
-msgstr "PUERTOS"
-
-msgctxt "quick_menu_core_devices"
-msgid "CORE DEVICES"
-msgstr "DISPOSITIVOS DEL CORE"
-
 msgctxt "quick_menu_remap"
 msgid "REMAP"
 msgstr "REMAPEAR"
@@ -3270,10 +3234,6 @@ msgctxt "map_not_now"
 msgid "NOT NOW (%d)"
 msgstr "AHORA NO (%d)"
 
-msgctxt "map_appearance"
-msgid "SELECT CONTROLLER TYPE"
-msgstr "ELIGE EL TIPO DE CONTROL"
-
 
 
 
@@ -3301,10 +3261,6 @@ msgstr "SE SALTA EN %d... (¿NO TIENE ESE BOTÓN? SOLO ESPERA)"
 msgctxt "map_done"
 msgid "%s: MAPPED"
 msgstr "%s: MAPEADO"
-
-msgctxt "map_failed"
-msgid "%s: THE MAPPING WAS REFUSED"
-msgstr "%s: EL MAPEO FUE RECHAZADO"
 
 msgctxt "map_bottom"
 msgid "THE BOTTOM BUTTON"
@@ -3610,10 +3566,6 @@ msgctxt "map_starts_any"
 msgid "Mapping starts by itself, or when you press any button on the controller."
 msgstr "El mapeo empieza solo, o cuando presionas cualquier botón del control."
 
-msgctxt "map_any_button"
-msgid "Or press any button on the controller."
-msgstr "O presiona cualquier botón del control."
-
 msgctxt "menu_cores"
 msgid "CORE MANAGER..."
 msgstr "ADMINISTRAR CORES..."
@@ -3623,8 +3575,8 @@ msgid "FILE MANAGER..."
 msgstr "ADMINISTRADOR DE ARCHIVOS..."
 
 msgctxt "cores_title"
-msgid "CORES"
-msgstr "CORES"
+msgid "CORE MANAGER"
+msgstr "ADMINISTRAR CORES"
 
 msgctxt "cores_refresh"
 msgid "REFRESH"
@@ -3735,8 +3687,8 @@ msgid "CORE SERVER"
 msgstr "SERVIDOR DE CORES"
 
 msgctxt "setting_core_server_help"
-msgid "Where TOOLS > CORES downloads cores from. Must be an https:// address."
-msgstr "De dónde descarga cores HERRAMIENTAS > CORES. Debe ser una dirección https://."
+msgid "Where TOOLS > CORE MANAGER downloads cores from. Must be an https:// address."
+msgstr "De dónde descarga cores HERRAMIENTAS > ADMINISTRAR CORES. Debe ser una dirección https://."
 
 msgctxt "setting_core_server_insecure"
 msgid "ALLOW INSECURE CORE SERVER"
@@ -4168,10 +4120,6 @@ msgctxt "share_title"
 msgid "FILE MANAGER"
 msgstr "ADMINISTRADOR DE ARCHIVOS"
 
-msgctxt "share_this_piccolo"
-msgid "THIS PICCOLO"
-msgstr "ESTE PICCOLO"
-
 msgctxt "share_other_piccolo"
 msgid "OTHER PICCOLO"
 msgstr "OTRO PICCOLO"
@@ -4180,10 +4128,6 @@ msgctxt "share_shared_folders"
 msgid "SHARED FOLDERS"
 msgstr "CARPETAS COMPARTIDAS"
 
-msgctxt "share_not_connected"
-msgid "NO PICCOLO CONNECTED WITH OWNER ACCESS"
-msgstr "NINGÚN PICCOLO CONECTADO CON ACCESO DE DUEÑO"
-
 msgctxt "share_list_failed"
 msgid "THIS FOLDER CAN'T BE READ"
 msgstr "NO SE PUEDE LEER ESTA CARPETA"
@@ -4191,30 +4135,6 @@ msgstr "NO SE PUEDE LEER ESTA CARPETA"
 msgctxt "share_no_files"
 msgid "NO FILES HERE"
 msgstr "NO HAY ARCHIVOS AQUÍ"
-
-msgctxt "share_copy_to_remote_help"
-msgid "Copies the selected file into the folder open on the other piccolo."
-msgstr "Copia el archivo elegido a la carpeta abierta en el otro piccolo."
-
-msgctxt "share_copy_to_local_help"
-msgid "Copies the selected file from the other piccolo into the folder open here."
-msgstr "Copia el archivo elegido del otro piccolo a la carpeta abierta aquí."
-
-msgctxt "share_hint"
-msgid "SELECT A FILE, OPEN A FOLDER ON THE OTHER SIDE, THEN PRESS THE ARROW."
-msgstr "ELIGE UN ARCHIVO, ABRE UNA CARPETA DEL OTRO LADO Y PULSA LA FLECHA."
-
-msgctxt "share_hint_mirror"
-msgid "SELECT A FILE, THEN PRESS THE ARROW: IT GOES TO THE SAME FOLDER ON THE OTHER SIDE."
-msgstr "ELIGE UN ARCHIVO Y PULSA LA FLECHA: VA A LA MISMA CARPETA DEL OTRO LADO."
-
-msgctxt "share_copy_to_remote_mirror_help"
-msgid "Copies the selected file to the same folder on the other piccolo (MIRROR FOLDER STRUCTURE, below), making the folders it needs."
-msgstr "Copia el archivo elegido a la misma carpeta del otro piccolo (REPLICAR ESTRUCTURA DE CARPETAS, abajo), creando las carpetas que falten."
-
-msgctxt "share_copy_to_local_mirror_help"
-msgid "Copies the selected file from the other piccolo to the same folder here (MIRROR FOLDER STRUCTURE, below), making the folders it needs."
-msgstr "Copia el archivo elegido del otro piccolo a la misma carpeta aquí (REPLICAR ESTRUCTURA DE CARPETAS, abajo), creando las carpetas que falten."
 
 msgctxt "share_sending"
 msgid "SENDING"
@@ -4255,10 +4175,6 @@ msgstr "PICCOLOS EN ESTA RED"
 msgctxt "share_found_none"
 msgid "LOOKING... (THE OTHER PICCOLO NEEDS NETWORK ON IN SETTINGS > NETWORK)"
 msgstr "BUSCANDO... (EL OTRO PICCOLO NECESITA LA RED ACTIVADA EN AJUSTES > RED)"
-
-msgctxt "share_code_help"
-msgid "The first time only: the other piccolo asks for this code; type it there."
-msgstr "Solo la primera vez: el otro piccolo pide este código; escríbelo allá."
 
 msgctxt "share_connect"
 msgid "CONNECT"
@@ -4308,17 +4224,9 @@ msgctxt "share_internet"
 msgid "PAIRED, ACROSS THE INTERNET"
 msgstr "VINCULADOS, POR INTERNET"
 
-msgctxt "share_internet_help"
-msgid "Through the beacon (SETTINGS > NETWORK > BEACON SERVER). The other piccolo needs INTERNET on."
-msgstr "A través del beacon (AJUSTES > RED > SERVIDOR BEACON). El otro piccolo necesita INTERNET activado."
-
 msgctxt "share_pair_internet"
 msgid "A PICCOLO ON ANOTHER NETWORK (NOT PAIRED YET)"
 msgstr "UN PICCOLO EN OTRA RED (SIN VINCULAR)"
-
-msgctxt "share_pair_internet_help"
-msgid "PAIR opens ENTER A CODE: type the code the other piccolo shows in TOOLS > PAIR > GENERATE A CODE. Both need the same BEACON SERVER."
-msgstr "VINCULAR abre ESCRIBIR UN CÓDIGO: escribe el código que muestra el otro piccolo en HERRAMIENTAS > VINCULAR > GENERAR UN CÓDIGO. Los dos necesitan el mismo SERVIDOR BEACON."
 
 msgctxt "net_refused_host_offline"
 msgid "IT ISN'T ONLINE (INTERNET ON THERE?)."
@@ -4685,10 +4593,6 @@ msgid "MOVE HERE"
 msgstr "MOVER AQUÍ"
 
 
-msgctxt "ports_help"
-msgid "LEFT / RIGHT: MOVE YOUR CONTROLLER. PORT 1: UP / DOWN PICKS ANY OR DONE, B: DONE (THE MOVES HAPPEN THEN)"
-msgstr "IZQUIERDA / DERECHA: MUEVE TU CONTROL. PUERTO 1: ARRIBA / ABAJO ELIGE CUALQUIERA O LISTO, B: LISTO (AHÍ SE APLICA)"
-
 msgctxt "ports_tap_device"
 msgid "TAP ON A DEVICE TO SELECT IT"
 msgstr "TOCA UN DISPOSITIVO PARA ELEGIRLO"
@@ -4924,10 +4828,6 @@ msgstr "OPACIDAD DEL FONDO DEL CONTROL"
 msgctxt "setting_ui_pad_background_help"
 msgid "How solid PAD BACKGROUND is over the empty space around the game with this theme, in percent, until you set your own. Saved with the theme."
 msgstr "Qué tan sólido es el FONDO DEL CONTROL sobre el espacio vacío alrededor del juego con este tema, en porcentaje, hasta que pongas el tuyo. Se guarda con el tema."
-
-msgctxt "quick_menu_pause"
-msgid "PAUSE"
-msgstr "PAUSA"
 
 msgctxt "quick_menu_resume"
 msgid "RESUME"
@@ -5214,10 +5114,6 @@ msgid "TAP AND HOLD HERE TO REMAP"
 msgstr "MANTÉN AQUÍ PARA REMAPEAR"
 
 
-msgctxt "remapper_title"
-msgid "REMAP"
-msgstr "REMAPEAR"
-
 msgctxt "remapper_heading"
 msgid "INPUT REMAPPING"
 msgstr "REMAPEO DE CONTROLES"
@@ -5453,10 +5349,6 @@ msgctxt "remapper_test"
 msgid "TEST"
 msgstr "PROBAR"
 
-msgctxt "remapper_test_chip"
-msgid "TEST %s"
-msgstr "PROBAR %s"
-
 msgctxt "remap_wizard_close"
 msgid "CLOSE"
 msgstr "CERRAR"
@@ -5563,14 +5455,6 @@ msgstr "SILENCIO"
 msgctxt "level_zoom"
 msgid "ZOOM"
 msgstr "ZOOM"
-
-msgctxt "quick_menu_config"
-msgid "CORE SETTINGS"
-msgstr "AJUSTES DEL CORE"
-
-msgctxt "quick_menu_config_help"
-msgid "THIS CORE'S SETTINGS, CONTROLS AND SHADER."
-msgstr "SUS AJUSTES, CONTROLES Y SHADER."
 
 msgctxt "core_config_title"
 msgid "CORE SETTINGS"
@@ -6669,9 +6553,9 @@ msgctxt "guide_retropad"
 msgid "(RetroPad layout)"
 msgstr "(distribución RetroPad)"
 
-msgctxt "guide_original"
-msgid "HIDE"
-msgstr "OCULTAR"
+msgctxt "guide_preview"
+msgid "PREVIEW"
+msgstr "VISTA PREVIA"
 
 msgctxt "guide_reset"
 msgid "RESET"

@@ -28,13 +28,13 @@ void params_window_update(ParamsWindow* window, const ParamsWindowState* state, 
     window->layers.clear();
     for (size_t i = 0; i < params->size(); i++)
     {
-        window->values.push_back(shader_params_value(settings, state->scope, *state->shader, &(*params)[i]));
-        window->here.push_back(shader_params_set_here(settings, state->scope, *state->shader, &(*params)[i]));
+        window->values.push_back(shader_params_value(settings, state->scope, state->shader->c_str(), &(*params)[i]));
+        window->here.push_back(shader_params_set_here(settings, state->scope, state->shader->c_str(), &(*params)[i]));
         static const SettingLayer LAYERS[3] = {SettingLayer::core, SettingLayer::folder, SettingLayer::game};
         uint8_t bits = 0;
         for (int l = 0; l < 3; l++)
         {
-            if (shader_params_set_here(settings, LAYERS[l], *state->shader, &(*params)[i]))
+            if (shader_params_set_here(settings, LAYERS[l], state->shader->c_str(), &(*params)[i]))
             {
                 bits = static_cast<uint8_t>(bits | (1u << l));
             }
@@ -119,7 +119,7 @@ void params_window_draw(ParamsWindow* window, const ParamsWindowState* state, Re
     frame.has_game = state->has_game;
     frame.quick_menu = true;  // (opened from QUICK MENU > PICTURE only)
     frame.has_help = false;   // (a shader gives none)
-    frame.has_original = true;   // HIDE: the split always shows, held the panel goes away (Andrés, 2026-12-17)
+    frame.has_preview = true;   // PREVIEW: the split always shows, held the panel goes away (Andrés, 2026-12-17)
     frame.game_width = state->game_width;
     frame.game_height = state->game_height;
     for (size_t i = 0; i < state->params->size(); i++)
@@ -163,15 +163,15 @@ bool params_window_apply(const ParamsWindowAction* action, const ParamsWindowSta
         const ShaderParam* param = &(*state->params)[i];
         if (action->clear && action->param == i)
         {
-            shader_params_reset(settings, action->clear_layer, *state->shader, param);
+            shader_params_reset(settings, action->clear_layer, state->shader->c_str(), param);
         }
         else if (action->reset_all || (action->reset && action->param == i))
         {
-            shader_params_reset(settings, state->scope, *state->shader, param);
+            shader_params_reset(settings, state->scope, state->shader->c_str(), param);
         }
         else if (action->set && action->param == i)
         {
-            shader_params_set(settings, state->scope, *state->shader, param, action->value);
+            shader_params_set(settings, state->scope, state->shader->c_str(), param, action->value);
         }
     }
     return true;

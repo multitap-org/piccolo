@@ -47,15 +47,10 @@ bool display_screen_rows(bool panel_differs)
     return !PICCOLO_BROWSER && (!PICCOLO_MOBILE || panel_differs) && !piccolo_window_kms_drm();
 }
 
-// `experimental`: MENU > DEBUG > EXPERIMENTAL FEATURES is on.
 // `desktop`: the desktop's menu bar (not the phone's ☰, a console's or a TV's).
-static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool experimental, bool desktop)
+static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool desktop)
 {
     MenuShown shown = menus_item_shown(menu, item);
-    if (shown == MenuShown::experimental)
-    {
-        return experimental;
-    }
     if (shown == MenuShown::desktop)
     {
         return desktop;
@@ -79,7 +74,6 @@ static bool menu_item_enabled(MenuShown shown, bool running, bool ports, bool vi
     switch (shown)
     {
     case MenuShown::greyed_no_game:
-    case MenuShown::experimental:
         return running;
     case MenuShown::greyed_no_ports:
         return running && ports;
@@ -116,8 +110,6 @@ void build_menus(App* app)
     bool desktop = app_desktop_ui(app);
     bool running = game_running(app);
     app->menus.built_running = running;
-    bool experimental = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES);
-    app->menus.built_experimental = experimental;
     app->menus.built_quick_used = app->savestates.quick_slot_used;
     app->menus.built_undo_save = app->savestates.undo_save_ready;
     app->menus.built_undo_load = app->savestates.undo_load_size > 0;
@@ -127,7 +119,7 @@ void build_menus(App* app)
         app->menus.texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, experimental, desktop))
+            if (!menu_item_listed(menu, item, running, desktop))
             {
                 continue;
             }
@@ -167,7 +159,7 @@ void build_menus(App* app)
         int32_t count = 0;
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, experimental, desktop))
+            if (!menu_item_listed(menu, item, running, desktop))
             {
                 continue;
             }
@@ -449,7 +441,7 @@ void handle_menu_action(App* app, MenuAction action)
             open_guest_window(app);
             break;
         case MenuAction::devices:
-            app->settings_state.net_window.devices_open = true;
+            app->settings_state.devices_window.open = true;
             break;
         case MenuAction::network:
             settings_window_open(&app->settings_state.settings_window, SettingsPage::network);
@@ -498,7 +490,6 @@ void menus_update(App* app)
     if (app->menus.built_paused != app->ui.user_paused || app->menus.built_running != game_running(app) ||
         app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
         app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
-        app->menus.built_experimental != settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES) ||
         app->menus.built_menu_pauses != menu_pauses_game(app) ||
         app->menus.built_ports != (app->input_state.ports_widget.port_count > 0) || app->menus.built_views != app_views_relevant(app))
     {

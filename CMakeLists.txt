@@ -233,6 +233,7 @@ set(PICCOLO_SOURCES
     src/windows/panel_strip.cpp
     src/windows/net_caps_ui.cpp
     src/windows/net_window.cpp
+    src/windows/devices_window.cpp
     src/windows/pair_window.cpp
     src/windows/safe_start_window.cpp
     src/windows/link_cable_window.cpp
@@ -240,7 +241,7 @@ set(PICCOLO_SOURCES
     src/windows/screen_manager_window.cpp
     src/windows/settings_error_window.cpp
     src/windows/settings_ui.cpp
-    src/windows/settings_rail.cpp
+    src/windows/settings_pages.cpp
     src/windows/settings_window.cpp
     src/windows/text_input_window.cpp
     # widgets/: what draws over the game or the empty screen
@@ -665,7 +666,7 @@ if(MULTITAP_BUILD_TESTS)
                      SOURCES tests/web_shell_test.cpp src/ui/web_page.cpp src/ui/web_quick.cpp src/ui/web_quick_remote.cpp src/ui/web_shell.cpp
                              src/ui/web_input.cpp src/ui/web_network.cpp src/ui/web_question.cpp
                              src/ui/web_system.cpp src/widgets/quick_menu_pages.cpp
-                             src/windows/input_window.cpp src/windows/settings_rail.cpp src/windows/panel_strip.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
+                             src/windows/input_window.cpp src/windows/settings_pages.cpp src/windows/panel_strip.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
                              src/windows/pair_window.cpp src/windows/settings_ui.cpp src/net/pairing.cpp src/net/speed_summary.cpp
                              src/input/bind_capture.cpp src/ui/button_names.cpp src/ui/bytes_text.cpp src/widgets/hud_action.cpp src/ui/ui_toolkit_imgui.cpp
                              src/widgets/fps_meter.cpp src/windows/core_options_ui_state.cpp
@@ -696,7 +697,7 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS piccolo_logic retroui host_common SDL3::SDL3
                      PASS "ui size labels: all checks passed")
 
-    # IMAGE SETTINGS: what COLOR and GEOMETRY grey, at the scope being edited.
+    # PICTURE SETTINGS: what COLOR and GEOMETRY grey, at the scope being edited.
     piccolo_add_test(image_window SOURCES tests/image_window_test.cpp src/windows/image_window_state.cpp
                      src/settings/piccolo_settings.cpp src/platform/platform.cpp
                      LIBS piccolo_logic retroui host_common SDL3::SDL3
@@ -764,7 +765,7 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(load_game_rules SOURCES tests/load_game_rules_test.cpp src/windows/load_game_rules.cpp LIBS frontend_libretro
                      PASS "load game rules: all checks passed")
 
-    # FILE TRANSFER's target paths (MIRROR FOLDER STRUCTURE), no GUI.
+    # FILE MANAGER's target paths (MIRROR FOLDER STRUCTURE), no GUI.
     piccolo_add_test(share_paths SOURCES tests/share_paths_test.cpp src/net/share_paths.cpp LIBS frontend_net)
 
     # FILE MANAGER's layout: two panes on the desktop, one list on a phone, the X1 and small screens.
@@ -789,7 +790,7 @@ if(MULTITAP_BUILD_TESTS)
                      ARGS "${CMAKE_CURRENT_BINARY_DIR}/net_window_links_test"
                      PASS "net window links: all checks passed")
 
-    # The pick in FILE TRANSFER's and PAIR's device lists, held by address or key while the lists move,
+    # The pick in FILE MANAGER's and PAIR's device lists, held by address or key while the lists move,
     # and a paired device known not to give us FILE TRANSFER; no GUI, no network.
     piccolo_add_test(device_pick
                      SOURCES tests/device_pick_test.cpp src/net/device_pick.cpp

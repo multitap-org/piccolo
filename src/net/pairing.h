@@ -157,17 +157,17 @@ void pairing_note_forget(Pairing* pairing, const NetShareLinkStatus* link, uint6
 // (`link` not started: its calls fail.)
 
 // A device picked in DISCOVER DEVICES (kept by its address).
-void pairing_pick(Pairing* pairing, const NetShareLinkFound* found);
+void pairing_pick(Pairing* pairing, const NetFoundDevice* found);
 void pairing_unpick(Pairing* pairing);
 // The device picked, in `link`'s list as it is now; nullptr if none is
 // picked or it is no longer there.
-const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link);
+const NetFoundDevice* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link);
 
 // PAIR on a device found on this network: it pops its code up for us to type.
 // `now_ms`: the press, where PAIRING_WAIT_MS counts from (typing included). A
 // connect that can't start ends the try at once (refused, COULDN'T CONNECT):
 // false.
-bool pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link, uint64_t now_ms);
+bool pairing_start_with_device(Pairing* pairing, const NetFoundDevice* found, NetShareLink* link, uint64_t now_ms);
 // PAIR on ENTER A CODE: across the internet, the code first, then the
 // connection. `now_ms` as above.
 void pairing_start_with_code(Pairing* pairing, uint64_t now_ms);

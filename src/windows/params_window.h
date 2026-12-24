@@ -1,7 +1,7 @@
 #pragma once
 
 // PARAMETERS: the chosen shader's own controls, a slider each, beside the game
-// (adjust_panel.h, as IMAGE SETTINGS; Andrés, 2026-12-03). QUICK MENU > PICTURE
+// (adjust_panel.h, as PICTURE SETTINGS; Andrés, 2026-12-03). QUICK MENU > PICTURE
 // opens it. The values are kept per shader and by SCOPE (shader_params.h).
 
 #include <string>

@@ -66,7 +66,7 @@ static std::string waiting_text(const WebInputView* view, const InputDevice* dev
     return text;
 }
 
-static void bind_button(WebPageRow* row, const char* key, const char* label, const char* help, const std::string& controller,
+static void bind_button(WebPageRow* row, const char* key, const char* label, const char* help, const char* controller,
                         uint32_t action, uint32_t source, bool enabled)
 {
     WebPageButton* button = web_page_button(row, key, label, help);
@@ -90,11 +90,7 @@ static void action_rows(const WebInputView* view, WebPageSection* section, uint3
     bool waiting = view->capture->active && bind_capture_action(view->capture) == action &&
                    view->window->capture_controller == controller;
     uint32_t count = input_sources_count(sources);
-    uint32_t rows = count > 0 ? count : 1;   // an action with nothing still has its row
-    if (waiting && view->capture->row >= rows)
-    {
-        rows = view->capture->row + 1;   // the new one, waiting
-    }
+    uint32_t rows = bind_capture_rows(view->capture, waiting, count);
     bool usable = !view->capture->active && device != nullptr && device->connected;
     std::string id = controller_id(input, controller);
     for (uint32_t r = 0; r < rows; r++)
@@ -125,22 +121,22 @@ static void action_rows(const WebInputView* view, WebPageSection* section, uint3
         }
         if (r == 0 && !input_window_same_sources(sources, defaults->sources[index]))
         {
-            bind_button(row, "input:reset", piccolo_text(strings, Str::input_reset), "", id, index, 0, !view->capture->active);
+            bind_button(row, "input:reset", piccolo_text(strings, Str::input_reset), "", id.c_str(), index, 0, !view->capture->active);
         }
         if (r == 0 && count > 0 && count < INPUT_SOURCES_PER_ACTION)
         {
-            bind_button(row, "input:set", "+", piccolo_text(strings, Str::input_add_help), id, index, count, usable);
+            bind_button(row, "input:set", "+", piccolo_text(strings, Str::input_add_help), id.c_str(), index, count, usable);
         }
-        bind_button(row, "input:set", piccolo_text(strings, Str::input_set), "", id, index, r < count ? r : count, usable);
+        bind_button(row, "input:set", piccolo_text(strings, Str::input_set), "", id.c_str(), index, r < count ? r : count, usable);
         if (r < count)
         {
-            bind_button(row, "input:clear", piccolo_text(strings, Str::input_clear), "", id, index, r, usable);
+            bind_button(row, "input:clear", piccolo_text(strings, Str::input_clear), "", id.c_str(), index, r, usable);
         }
     }
 }
 
 // An action of the whole page: `argument` says of which controller.
-static WebPageRow* whole_row(WebPageSection* section, const char* key, const char* label, const char* help, const std::string& id)
+static WebPageRow* whole_row(WebPageSection* section, const char* key, const char* label, const char* help, const char* id)
 {
     WebPageRow* row = web_page_row(section, WebRowType::action, key, label, help);
     row->argument = id;
@@ -191,16 +187,16 @@ static void bindings_page(const WebInputView* view, WebPage* page)
     if (view->capture->active)
     {
         whole_row(top, "input:cancel", piccolo_text(strings, Str::input_cancel_binding),
-                  piccolo_text(strings, Str::input_cancel_binding_help), id);
+                  piccolo_text(strings, Str::input_cancel_binding_help), id.c_str());
     }
     else
     {
         WebPageRow* all = whole_row(top, "input:bind_all", piccolo_text(strings, Str::input_bind_all),
-                                    piccolo_text(strings, Str::input_bind_all_help), id);
+                                    piccolo_text(strings, Str::input_bind_all_help), id.c_str());
         all->enabled = device != nullptr && device->connected;
         all->canvas = true;
         whole_row(top, "input:defaults", piccolo_text(strings, Str::input_defaults),
-                  piccolo_text(strings, Str::input_defaults_help), id);
+                  piccolo_text(strings, Str::input_defaults_help), id.c_str());
     }
     InputBindingSet defaults = {};
     input_window_controller_defaults(input, controller, &defaults);

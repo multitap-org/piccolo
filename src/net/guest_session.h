@@ -97,11 +97,11 @@ std::string guest_session_beacon_host(const char* setting_text);
 // session belongs to `core_path` / `content_path` when it wasn't live. False
 // when no link could be made (no randomness).
 bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
-                             const std::string& core_path, const std::string& content_path, uint64_t now_ms);
+                             const char* core_path, const char* content_path, uint64_t now_ms);
 
 // The game is the one the session belongs to (a hard reset keeps it).
-bool guest_session_same_game(const GuestSession* session, const std::string& core_path,
-                             const std::string& content_path);
+bool guest_session_same_game(const GuestSession* session, const char* core_path,
+                             const char* content_path);
 
 // The session is over: guests told, link closed (`access` nullptr: the
 // network is stopped). Under the network lock.

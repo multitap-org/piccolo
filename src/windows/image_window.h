@@ -1,9 +1,9 @@
 #pragma once
 
-// IMAGE SETTINGS (Andrés, 2026-12-03; piccolo-agents docs/mockups/image-mobile).
+// PICTURE SETTINGS (Andrés, 2026-12-03; piccolo-agents docs/mockups/image-mobile).
 //
-// Its rows; everything around them is adjust_panel.h's.
-// Edits go to the scope chosen here (SETTINGS' own).
+// QUICK MENU > PICTURE > ADVANCED opens it. Its rows; everything around them is
+// adjust_panel.h's. Edits go to the app's one SCOPE.
 
 #include <cstdint>
 
@@ -14,6 +14,13 @@
 
 #include "retro_ui_font.h"
 
+// What it keeps between frames.
+struct ImageWindow
+{
+    bool        open = false;
+    AdjustPanel panel;
+};
+
 // What the window shows from the rest of piccolo, read only.
 struct ImageWindowState
 {
@@ -23,8 +30,6 @@ struct ImageWindowState
     bool                has_core   = false;     // the scopes to choose from
     bool                has_game   = false;
     bool                has_folder = false;
-    bool                quick_menu = false;     // opened from QUICK MENU > PICTURE: no GLOBAL (settings_view_scope_offered)
-    float               crop[4]    = {};        // top, bottom, left, right as they resolve at `scope` (SETTINGS shows it)
     bool                color      = true;      // false: the color controls do nothing now, they're grey
     bool                geometry   = true;      // ... the crop
     bool                controls_available = false;   // pass 0 runs (librashader loaded): else its rows show a note
@@ -46,9 +51,9 @@ void image_window_state(ImageWindowState* state, const Settings* settings, const
 // Not greyed: COLOR (the crop: GEOMETRY) is on.
 bool image_window_setting_on(const ImageWindowState* state, const char* key);
 
-// Draws it while *open; its X clears it. What the user changes goes to *action.
-void image_window_draw(bool* open, AdjustPanel* panel, const ImageWindowState* state, RetroUiFont* pixel_font,
-                       int32_t scale, ImageWindowAction* action);
+// Draws it while open; its X closes it. What the user changes goes to *action.
+void image_window_draw(ImageWindow* window, const ImageWindowState* state, RetroUiFont* pixel_font, int32_t scale,
+                       ImageWindowAction* action);
 
 // Applies the edits. True when a setting changed.
 bool image_window_apply(const ImageWindowAction* action, Settings* settings);

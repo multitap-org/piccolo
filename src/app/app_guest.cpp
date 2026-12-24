@@ -104,13 +104,13 @@ static void guest_make_link(App* app)
 #if defined(PICCOLO_GUEST_CARD)
     // HTTP for the card, started here on the main thread (curl's setup isn't
     // thread safe): before, only the core downloader started it, so on
-    // Windows (WinHTTP needs its session) every card failed until CORES had
+    // Windows (WinHTTP needs its session) every card failed until CORE MANAGER had
     // run (Andrés's log: "WinHTTP is not initialized", 12172).
     net_http_init("piccolo/" PICCOLO_VERSION);
 #endif
     std::string beacon = guest_beacon_host(app);
     guest_session_make_link(&app->guest.session, &app->net_service.access, beacon.c_str(),
-                            app->files.marker_core_path, app->files.marker_content_path, SDL_GetTicks());
+                            app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str(), SDL_GetTicks());
 }
 
 // The session ends: STOP REMOTE PLAY, the game closed or changed, networking off, quitting.
@@ -135,7 +135,7 @@ void guest_update_locked(App* app)
 {
     GuestSession* session = &app->guest.session;
     NetAccess* access = &app->net_service.access;
-    bool same_game = guest_session_same_game(session, app->files.marker_core_path, app->files.marker_content_path);
+    bool same_game = guest_session_same_game(session, app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str());
     if (session->live && (!game_running(app) || !same_game))
     {
         guest_end(app, access);

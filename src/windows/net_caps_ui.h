@@ -14,6 +14,8 @@
 #include "localization.h"
 #include "net_trust.h"
 
+#include "retro_ui_controls.h"   // RetroUiAnswer
+
 // One capability's label (a single bit), or "-" for none.
 const char* net_caps_ui_label(const Localization* strings, NetCaps cap);
 // "FILE TRANSFER, SETTINGS", or "-" for nothing.
@@ -53,3 +55,16 @@ struct NetCapsUnsignedAsk
     uint8_t     key[NET_KEY_SIZE] = {};   // the caller's own note (the device, by key)
 };
 NetCaps net_caps_ui_unsigned(NetCapsUnsignedAsk* ask, const Localization* strings);
+
+// The lights of STATUS and of the devices' cards (0xAARRGGBB): our own, the
+// same in every theme, as the settings' markers.
+constexpr uint32_t NET_LIGHT_GOOD = 0xFF50D060u;   // green: ready, connected, online
+constexpr uint32_t NET_LIGHT_WAIT = 0xFFE0B040u;   // amber: connecting, or ready with a doubt
+constexpr uint32_t NET_LIGHT_BAD  = 0xFFE05050u;   // red: the beacon doesn't answer
+constexpr uint32_t NET_LIGHT_OFF  = 0xFF707070u;   // grey: off, offline
+// One of them, a square in a line `height` tall; the next item goes on the same line.
+void net_caps_ui_light(uint32_t argb, float height);
+
+// A question answered YES or NO, NO picked: a stray ACCEPT changes nothing.
+RetroUiAnswer net_caps_ui_question(const Localization* strings, const char* id, const char* title, const char* text,
+                                   bool asking);

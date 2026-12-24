@@ -70,6 +70,8 @@ struct SettingsUiEdit
 
 // A row's key reset off `scope` (RESET, or one of RESET ALL's).
 void settings_ui_edit_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key);
+// A row's change, its RESET too, at `scope`: every row's, and the QUICK MENU's.
+void settings_ui_edit_add(SettingsUiEdit* edit, SettingLayer scope, const char* key, const SettingRowAction* action);
 
 // Which layer edits go to: SettingLayer::global, ::core or ::game.
 struct SettingsUiContext
@@ -80,7 +82,7 @@ struct SettingsUiContext
     float        label_width = 0.0f;   // width of the label column
     bool         no_reset    = false;    // no RESET on the rows (a button of the gamepad does it)
     // Numbers with a fraction as a field with - and + (SETTINGS and INPUT:
-    // Andrés, 2026-12-20), not a slider (IMAGE SETTINGS' picture controls).
+    // Andrés, 2026-12-20), not a slider (PICTURE SETTINGS' picture controls).
     bool         real_fields = false;
     SettingsUiEdit* edit     = nullptr;   // where a change goes (the window applies it after drawing)
     // An enumeration whose values the program names now (UI SIZE: the scale
@@ -159,9 +161,6 @@ bool settings_ui_path_row_with_button(const SettingsUiContext* context, const ch
 bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* key, const char* const* choices,
                                  uint32_t choice_count, const char* empty_label, const char* missing_label);
 
-// "GLOBAL", "CORE", "FOLDER", "GAME" in the current language: every SCOPE row's names.
-const char* settings_ui_scope_name(const Localization* strings, SettingLayer scope);
-
 // The label column's width: the widest label of the rows that have one.
 float settings_ui_label_width(const Settings* settings, const Localization* strings);
 
@@ -177,7 +176,7 @@ float settings_ui_value_column(const SettingsUiContext* context);
 void settings_ui_to_value_column(const SettingsUiContext* context);
 
 // The same for the rows of these settings only: a window with a few rows
-// (IMAGE SETTINGS' narrow column) keeps the room for its controls.
+// (PICTURE SETTINGS' narrow column) keeps the room for its controls.
 float settings_ui_label_width_of(const Settings* settings, const Localization* strings, const char* const* keys,
                                  uint32_t key_count);
 

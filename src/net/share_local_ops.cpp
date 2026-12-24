@@ -237,6 +237,7 @@ void share_local_ops_set_folders(ShareLocalOps* ops, const NetShareFolders* fold
         std::lock_guard<std::mutex> guard(ops->lock);
         ops->folders.roots = folders->roots;
         ops->folders.config_refused = folders->config_refused;
+        ops->folders.own_folders = folders->own_folders;
         net_part_sweeper_folders_changed(&ops->sweeper, &folders->roots);
     }
     ops->wake.notify_all();

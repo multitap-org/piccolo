@@ -95,7 +95,7 @@ static const NetTrustedDevice* picked_record(const NetShareLinkStatus* status, c
     {
         return nullptr;
     }
-    const NetShareLinkFound* found = &status->found[static_cast<size_t>(row)];
+    const NetFoundDevice* found = &status->found[static_cast<size_t>(row)];
     if (!found->key_id_known)
     {
         return nullptr;

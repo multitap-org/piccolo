@@ -153,6 +153,18 @@ void pair_window_state(PairWindowState* state, const Localization* strings, cons
     state->devices_unreadable = devices_unreadable;
 }
 
+// PAIR A DEVICE's list (this window and the quick menu's): devices with
+// something we use (an old one, offers unknown, too), or that use something
+// we offer by their kind: a piccoletto offers nothing, but is paired from
+// here too (Andrés, 2026-12-17: every flow works both ways; it pops its code
+// up for us to type, and we tick what it may use here).
+bool pair_window_lists(const PairWindowState* state, const NetFoundDevice* found)
+{
+    bool offers_ours = !found->offers_known || (found->offers & state->uses) != 0;
+    bool uses_ours = (net_app_kind_uses(found->kind) & state->offers) != 0;
+    return offers_ours || uses_ours;
+}
+
 // --- Drawing ----------------------------------------------------------------
 
 // The buttons under the panel (they split the window's full width), and the
@@ -221,18 +233,6 @@ static void draw_heading(const char* text)
     retro_ui_pop_section_text();
 }
 
-// PAIR A DEVICE's list (this window and the quick menu's): devices with
-// something we use (an old one, offers unknown, too), or that use something
-// we offer by their kind: a piccoletto offers nothing, but is paired from
-// here too (Andrés, 2026-12-17: every flow works both ways; it pops its code
-// up for us to type, and we tick what it may use here).
-bool pair_window_lists(const PairWindowState* state, const NetFoundDevice* found)
-{
-    bool offers_ours = !found->offers_known || (found->offers & state->uses) != 0;
-    bool uses_ours = (net_app_kind_uses(found->kind) & state->offers) != 0;
-    return offers_ours || uses_ours;
-}
-
 // The device just paired grants us something back. A piccoletto offers
 // nothing and never sends `granted` (Andrés, 2026-12-17, bug 11): no
 // PERMISSIONS GRANTED ON <it> at all, in every flow. Between two piccolos (or
@@ -288,7 +288,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
         uint32_t row = 0;
         for (size_t i = 0; i < link->found.size(); i++)
         {
-            const NetShareLinkFound* found = &link->found[i];
+            const NetFoundDevice* found = &link->found[i];
             if (!pair_window_lists(state, found))
             {
                 continue;
@@ -324,7 +324,7 @@ static void draw_device(PairWindow* window, const Pairing* pairing, const PairWi
         }
         // A device we're already paired with is listed (PAIRED) but not
         // paired again: its PAIR is greyed, ALREADY PAIRED in its tooltip.
-        const NetShareLinkFound* picked_device = window->enter_selected ? nullptr : pairing_picked(pairing, link);
+        const NetFoundDevice* picked_device = window->enter_selected ? nullptr : pairing_picked(pairing, link);
         bool already = picked_device != nullptr && picked_device->paired;
         bool picked = window->enter_selected || (picked_device != nullptr && !already);
         const char* help = already ? piccolo_text(strings, Str::pair_already_paired)
@@ -601,16 +601,9 @@ void pair_window_draw(PairWindow* window, const Pairing* pairing, const PairWind
     frame.width = std::floor(width + chrome_width);
     frame.scrolls = false;
     bool closed = false;
-    // A device asking to pair: over every other window.
-    bool raise = window->raise;
-    window->raise = false;
     PairButtons buttons;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
-        if (raise)
-        {
-            retro_ui_bring_window_to_front();
-        }
         draw_modes(window, pairing, strings);
         action->mode = window->mode;
         if (retro_ui_begin_list("pair_panel", 0.0f, panel_height()))

@@ -53,7 +53,7 @@ static void set_controls(App* app)
         actions.push_back(controls[i].action);
         labels.push_back(controls[i].label);
     }
-    remapper_set_controls(remapper, actions, labels);
+    remapper_set_controls(remapper, &actions, &labels);
 }
 
 // The creators' draft, from the remapper's CONTROLS instance (every frame:
@@ -307,11 +307,11 @@ void app_remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_ms)
             remapper->creator_list = remapper_core_has(&app->input, macros);
             if (!remapper->creator_list && macros)
             {
-                open_macro_editor(config, nullptr);
+                core_config_open_macro_editor(config, nullptr);
             }
             else if (!remapper->creator_list)
             {
-                open_combo_editor(config, nullptr);
+                core_config_open_combo_editor(config, nullptr);
             }
         }
     }

@@ -26,7 +26,7 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::tabs:       return piccolo_text(strings, Str::guide_tabs);
     case ButtonGuideWord::select:     return piccolo_text(strings, Str::guide_select);
     case ButtonGuideWord::scroll:     return piccolo_text(strings, Str::guide_scroll);
-    case ButtonGuideWord::original:   return piccolo_text(strings, Str::guide_original);
+    case ButtonGuideWord::preview:   return piccolo_text(strings, Str::guide_preview);
     case ButtonGuideWord::no_shader:  return piccolo_text(strings, Str::guide_no_shader);
     case ButtonGuideWord::reset:      return piccolo_text(strings, Str::guide_reset);
     case ButtonGuideWord::defaults:   return piccolo_text(strings, Str::guide_defaults);
@@ -69,7 +69,7 @@ static float item_held(const ButtonGuideBarState* state, const ButtonGuideItem* 
     {
         return state->gui_held;
     }
-    if (!item->hold || item->word == ButtonGuideWord::original || item->word == ButtonGuideWord::defaults ||
+    if (!item->hold || item->word == ButtonGuideWord::preview || item->word == ButtonGuideWord::defaults ||
         item->word == ButtonGuideWord::reset || item->word == ButtonGuideWord::reset_all)
     {
         return 0.0f;

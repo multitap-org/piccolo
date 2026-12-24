@@ -335,7 +335,7 @@ public class PiccoloActivity extends SDLActivity {
         nativeSetenv("PICCOLO_DEVICE_MAKER", Build.MANUFACTURER);
         nativeSetenv("PICCOLO_DEVICE_MODEL", Build.MODEL);
         nativeSetenv("PICCOLO_DEVICE_GAMEPAD", hasBuiltInGamepad() ? "1" : "0");
-        // NAME's default (hosts-common's platform_host_name): the name the
+        // NAME's default (hosts-common's host_name_get): the name the
         // user gave the device, as the desktop uses the host name.
         nativeSetenv("MULTITAP_DEVICE_NAME", deviceName());
         // When this APK was installed: the files it ships are copied out of

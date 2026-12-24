@@ -53,7 +53,6 @@ struct WebPageRow
     std::string note;         // a line under it
     std::string confirm;
     std::string argument;
-    std::string copied;       // copy: what its button says for a moment
     std::string qr;
     int32_t     a = 0;
     int32_t     min = 0;

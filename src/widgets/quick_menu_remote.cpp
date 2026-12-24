@@ -434,7 +434,7 @@ static float draw_discover(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     uint32_t shown = 0;
     for (size_t i = 0; i < pair->link->found.size(); i++)
     {
-        const NetShareLinkFound* found = &pair->link->found[i];
+        const NetFoundDevice* found = &pair->link->found[i];
         if (!pair_window_lists(pair, found))
         {
             continue;   // nothing we use, nor uses what we offer

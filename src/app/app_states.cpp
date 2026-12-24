@@ -180,7 +180,7 @@ static bool auto_state_path(const App* app, char* out, size_t out_size)
     return written > 0 && static_cast<size_t>(written) < out_size;
 }
 
-// The picture of the game as shown, at x1 (IMAGE SETTINGS' crop and aspect):
+// The picture of the game as shown, at x1 (PICTURE SETTINGS' crop and aspect):
 // a slot's thumbnail is made at that size; `aspect_*` gets it too (the
 // CONTINUE card draws the cropped frame at that shape itself).
 static StateThumbnail picture_thumbnail(const App* app, uint32_t* aspect_width, uint32_t* aspect_height)

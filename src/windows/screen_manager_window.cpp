@@ -161,14 +161,6 @@ static bool split_label(const char* label, float width, char* first, char* secon
     return true;
 }
 
-// `text` centered in (x, width), cut at the card's edges.
-static void draw_centered(float x, float y, float width, const char* text, uint32_t color)
-{
-    float text_width = retro_ui_layer_text_width(text);
-    float at = text_width < width ? std::floor(x + (width - text_width) * 0.5f) : x;
-    retro_ui_layer_text(at, y, text, color);
-}
-
 void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomSheet* sheet, RetroUiFont* pixel_font,
                                 int32_t scale, bool opening, ScreenManagerWindowAction* action)
 {
@@ -251,12 +243,12 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
             float label_y = y + padding;
             if (split_label(label, inner, first, second, sizeof(first)))
             {
-                draw_centered(x + padding, label_y, inner, first, text_color);
-                draw_centered(x + padding, label_y + line + LINE_GAP * block, inner, second, text_color);
+                bottom_sheet_text_centered(x + padding, label_y, inner, first, text_color);
+                bottom_sheet_text_centered(x + padding, label_y + line + LINE_GAP * block, inner, second, text_color);
             }
             else
             {
-                draw_centered(x + padding, label_y + (two_lines ? std::floor((line + LINE_GAP * block) * 0.5f) : 0.0f), inner, label,
+                bottom_sheet_text_centered(x + padding, label_y + (two_lines ? std::floor((line + LINE_GAP * block) * 0.5f) : 0.0f), inner, label,
                               text_color);
             }
             float mini_y = label_y + label_height + gap;

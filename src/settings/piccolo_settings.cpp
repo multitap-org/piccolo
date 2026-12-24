@@ -438,7 +438,7 @@ static const SettingDescriptor SETTINGS[] = {
      .help = text_id(Str::setting_rewind_memory_help)},
     {.key = PICCOLO_REWIND_KNOWN, .type = SettingType::enumeration, .default_value = "auto", .overridable = true,
      .values = REWIND_KNOWN_VALUES, .value_count = REWIND_KNOWN_COUNT, .label = text_id(Str::setting_rewind)},
-    // Network (CONFIG > NETWORK); 25601 = NET_DEFAULT_PORT (discovery: NET_DISCOVERY_PORT, not a setting).
+    // Network (SETTINGS > NETWORK); 25601 = NET_DEFAULT_PORT (discovery: NET_DISCOVERY_PORT, not a setting).
     {.key = PICCOLO_NET_ENABLED, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_net_enabled), .help = text_id(Str::setting_net_enabled_help)},
     {.key = PICCOLO_NET_PORT, .type = SettingType::integer, .default_value = "25601", .min = 1024, .max = 65535,
@@ -1761,10 +1761,10 @@ bool piccolo_themes_save(const Settings* settings, const char* name, const char*
     std::string folder = std::string(directory) + "/";
     for (size_t t = 0; t < themes->size(); t++)
     {
-        const std::string& path = (*themes)[t].path;
-        if ((*themes)[t].custom && (*themes)[t].name == theme.name && path.compare(0, folder.size(), folder) == 0)
+        const std::string* path = &(*themes)[t].path;
+        if ((*themes)[t].custom && (*themes)[t].name == theme.name && path->compare(0, folder.size(), folder) == 0)
         {
-            theme.path = path;
+            theme.path = *path;
         }
     }
     // ...else <name>-custom.cfg: lower case letters and digits, "-" between

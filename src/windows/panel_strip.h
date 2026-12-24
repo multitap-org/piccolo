@@ -20,33 +20,50 @@
 float panel_strip_draw_tabs(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const PanelStrip* strip, float y,
                             float strip_width, float tab_height, int32_t* page);
 
-// The strip's foot, after side_panel_strip_end: MAIN MENU, SETTINGS and
-// TOOLS, the one `open` lit (none: the QUICK MENU). Returns the level of the
-// tab tapped, none when none or the open one.
-PanelLevel panel_strip_draw_foot(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const Localization* strings,
-                                 PanelLevel open, float strip_width, float tab_height);
+// The strip's width and a tab's height under a finger (the QUICK MENU has
+// smaller ones with a gamepad).
+constexpr float PANEL_STRIP_TOUCH = 28.0f;
+constexpr float PANEL_TAB_TOUCH = 24.0f;
 
 // A low screen (Andrés, 2026-12-21, mockup piccolo-agents
-// docs/mockups/strip-toggle): when the strip's `tab_count` tabs and the
-// foot's three don't fit together between `top` and the strip's bottom, the
-// foot becomes one tab, the toggle (⇅), pinned at the bottom, which switches
-// the strip between the two groups. True then. The same rule for every
-// panel with a foot (the QUICK MENU, HOME's ☰).
+// docs/mockups/strip-toggle): when the strip's tabs and the foot's three
+// don't fit together, the foot becomes one tab, the toggle (⇅), pinned at the
+// bottom, which switches the strip between the two groups. The same rule for
+// every panel with a foot (the QUICK MENU, HOME's ☰).
+
+// With the toggle: the group a panel's strip shows. It starts on the open
+// level's (the QUICK MENU: its tabs), again when the level changes or the
+// panel opens. Kept by each panel between frames.
+struct PanelStripGroup
+{
+    bool       foot = false;   // the foot's tabs, else the ones above
+    PanelLevel level = PanelLevel::none;
+    int        frame = -10;    // the last frame it was drawn in
+};
+
+// How a strip is drawn this frame.
+struct PanelStripPlan
+{
+    PanelLevel level = PanelLevel::none;   // the open one (none: the QUICK MENU)
+    bool       toggle = false;             // the foot is the toggle
+    bool       foot_group = false;         // ... and the strip shows the foot's tabs, not the ones above
+    float      width = 0.0f;
+    float      tab_height = 0.0f;
+};
+
+// True when `tab_count` tabs and the foot don't fit between `top` and the strip's bottom.
 bool panel_strip_needs_toggle(const SidePanelFrame* frame, float top, uint32_t tab_count, float tab_height);
+// The group shown this frame, once a frame.
+bool panel_strip_foot_group(PanelStripGroup* group, PanelLevel open);
 
-// With the toggle: the group the strip shows, the foot's (true) or the tabs
-// above's. It starts on the open level's (`open`; none: the QUICK MENU, its
-// tabs), again when the level changes or the panel opens. Once a frame.
-bool panel_strip_foot_group(PanelLevel open);
-// The toggle tapped: the strip shows the other group.
-void panel_strip_switch_group();
-
-// The foot's three tabs up the strip (the toggle showing them), from `y`.
-// Returns the y under the last; one tapped that isn't `open` sets *tapped.
+// Before side_panel_strip_begin, once a frame: the plan, and the foot's room (frame->strip_foot).
+PanelStripPlan panel_strip_plan(PanelStripGroup* group, SidePanelFrame* frame, PanelLevel open, float top, uint32_t tab_count,
+                                float width, float tab_height);
+// With plan->foot_group: the foot's tabs up the strip, from `y`. Returns the y
+// under the last; one tapped that isn't the open level sets *tapped.
 float panel_strip_draw_foot_up(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const Localization* strings,
-                               PanelLevel open, float y, float strip_width, float tab_height, PanelLevel* tapped);
-
-// The toggle at the strip's foot (frame->strip_foot kept for one tab);
-// tapped, the strip shows the other group. `foot_group`: the group shown.
-void panel_strip_draw_toggle(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const Localization* strings,
-                             bool foot_group, float strip_width, float tab_height);
+                               const PanelStripPlan* plan, float y, PanelLevel* tapped);
+// After side_panel_strip_end: the strip's foot, MAIN MENU, SETTINGS and TOOLS,
+// the open one lit; or the toggle. One tapped that isn't open sets *tapped.
+void panel_strip_draw_foot(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const Localization* strings,
+                           const PanelStripPlan* plan, PanelStripGroup* group, PanelLevel* tapped);

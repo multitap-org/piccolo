@@ -5,11 +5,7 @@
 #include <cstring>
 #include <string>
 
-#include <SDL3/SDL.h>
-
 #include "game_mode.h"
-#include "libretro_host.h"   // LIBRETRO_PATH_MAX
-
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_window.h"   // piccolo_window_kms_drm
@@ -18,7 +14,7 @@
 #include "retro_ui_controls.h"
 #include "input_window.h"   // INPUT_WINDOW_PAGES
 #include "settings_layout.h"
-#include "settings_rail.h"
+#include "settings_pages.h"
 #include "settings_ui.h"
 #include "settings_view.h"
 #include "ui_toolkit.h"
@@ -30,14 +26,6 @@ void settings_window_open(SettingsWindow* window, SettingsPage page)
     window->open = true;
     window->page = page;
     window->page_requested = true;
-}
-
-void settings_window_update(SettingsWindow* window)
-{
-    if (!window->image_open)
-    {
-        window->image = AdjustPanel{};
-    }
 }
 
 // A boolean setting as it resolves at `scope` ("true").
@@ -88,9 +76,6 @@ void settings_window_state(SettingsWindowState* state, SettingLayer* scope_now, 
     state->frame_delay_usable = true_at_scope(settings, scope, PICCOLO_LATENCY_WAIT_FOR_PRESENT);
     state->frame_delay_auto = true_at_scope(settings, scope, PICCOLO_LATENCY_FRAME_DELAY_AUTO);
     state->themes = themes;
-    bool has_core = core_name[0] != '\0';
-    image_window_state(&state->image, settings, strings, scope, has_core, has_core && game_name[0] != '\0');
-    state->image.has_folder = !settings->folder_section.empty();
     state->network = network;
 }
 
@@ -863,6 +848,15 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
     }
 }
 
+// The scope and the rows of one page (the rows hand their edit out:
+// settings_window_apply).
+static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
+                                 SettingsWindowAction* action)
+{
+    SettingsUiContext ui = settings_ui_page_context(state->settings, state->strings, state->scope, &action->setting);
+    draw_page(window, network_window, &ui, state, action);
+}
+
 // A page of a group with several (VIDEO: PICTURE, DISPLAY) is a tab of
 // the group's window (Andrés, 2026-12-15): the same rule as INPUT's tabs.
 // Returns the group's pages (`count`); none: the page stands alone.
@@ -872,58 +866,36 @@ static uint32_t page_group(SettingsPage page, SettingsPage* pages)
     {
         return 0;   // on a phone or a console every page stands alone
     }
-    uint32_t count = settings_rail_group(page, pages);
+    uint32_t count = settings_pages_group(page, pages);
     return count > 1 ? count : 0;
 }
 
-static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
-                                 SettingsWindowAction* action);
-
-// A page on the panel (settings_rail.h): the strip, a PAGE combo when
-// the page has pages of its own (VIDEO), its rows; L / R walk those pages.
-// `hosted`: drawn inside the one panel, whose strip it is (no rail here).
+// A page on the panel (settings_pages.h): a PAGE combo when the page has
+// pages of its own (VIDEO), its rows; L / R walk those pages.
 static void draw_panel_page(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
-                            bool hosted, SettingsWindowAction* action)
+                            SettingsWindowAction* action)
 {
-    SettingsPage group[SETTINGS_RAIL_PAGES_MAX] = {};
-    uint32_t count = settings_rail_group(window->page, group);
+    SettingsPage group[SETTINGS_PAGES_MAX] = {};
+    uint32_t count = settings_pages_group(window->page, group);
     int32_t current = 0;
-    const char* names[SETTINGS_RAIL_PAGES_MAX] = {};
+    const char* names[SETTINGS_PAGES_MAX] = {};
     for (uint32_t i = 0; i < count; i++)
     {
         current = group[i] == window->page ? static_cast<int32_t>(i) : current;
         names[i] = piccolo_text(state->strings, settings_page_title(group[i]));
     }
-    bool rail = !hosted && settings_rail_shown(&state->strip);
-    if (rail)
-    {
-        action->level_tab = settings_rail_begin(&state->strip, &action->foot);
-    }
     int32_t picked = -1;
     if (count > 1)
     {
-        picked = settings_rail_sub_page_row(state->strings, names, count, current);
+        picked = settings_pages_row(state->strings, names, count, current);
         int target = retro_ui_tab_switch(current, static_cast<int>(count));
         picked = target >= 0 ? target : picked;
     }
     draw_page_with_scope(window, network_window, state, action);
-    if (rail)
-    {
-        settings_rail_end();
-    }
     if (picked >= 0 && static_cast<uint32_t>(picked) < count)
     {
         window->page = group[picked];   // drawn from the next frame, as a window that opens
     }
-}
-
-// The scope and the rows of one page (the rows hand their edit out:
-// settings_window_apply).
-static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
-                                 SettingsWindowAction* action)
-{
-    SettingsUiContext ui = settings_ui_page_context(state->settings, state->strings, state->scope, &action->setting);
-    draw_page(window, network_window, &ui, state, action);
 }
 
 // The group's tabs, each page in its own scroll area under the bar.
@@ -970,82 +942,56 @@ static void draw_page_tabs(SettingsWindow* window, NetWindow* network_window, co
 void settings_window_draw(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                           RetroUiFont* pixel_font, int32_t scale, RetroUiHost* host, SettingsWindowAction* action)
 {
-    if (!window->open && !window->image_open)
+    // On the panel (settings_pages.h: a phone's, a console's, a TV's) it is drawn
+    // in the panel's place for it, or not at all.
+    bool on_panel = settings_ui_pages();
+    if (!window->open || (on_panel && (host == nullptr || !host->on)))
     {
         return;
     }
-
-    float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
-    // (IMAGE SETTINGS leaves the game seen: not SETTINGS under it.)
-    bool under_image = window->image_open && state->image.game_width > 0.0f;
-    if (window->open && !under_image)
+    bool was_pages = settings_ui_begin_pages();
+    retro_ui_push_theme(pixel_font, scale);
+    // One window per page or group of pages (the same place and size):
+    // each keeps its own scroll, and a page that comes up takes the focus
+    // as a window opening. A group's pages are its tabs (VIDEO).
+    SettingsPage pages[SETTINGS_PAGES_MAX] = {};
+    uint32_t page_count = page_group(window->page, pages);
+    RetroUiWindow frame = {};
+    frame.id = page_count > 0 ? "settings_video" : page_id(window->page);
+    frame.title = piccolo_text(state->strings, page_count > 0 ? Str::menu_video : settings_page_title(window->page));
+    settings_ui_window_size(static_cast<float>(scale), SETTINGS_UI_WINDOW_WIDTH, SETTINGS_UI_WINDOW_HEIGHT, &frame.width,
+                            &frame.height);
+    frame.centered_on_open = true;
+    frame.scrolls = page_count == 0;   // the tabs' contents scroll under the bar
+    frame.host = on_panel ? host : nullptr;
+    bool closed = false;
+    if (retro_ui_window_begin(&frame, scale, &closed))
     {
-        bool was_pages = settings_ui_begin_pages();
-        retro_ui_push_theme(pixel_font, scale);
-        // One window per page or group of pages (the same place and size):
-        // each keeps its own scroll, and a page that comes up takes the focus
-        // as a window opening. A group's pages are its tabs (VIDEO).
-        SettingsPage pages[SETTINGS_RAIL_PAGES_MAX] = {};
-        uint32_t page_count = page_group(window->page, pages);
-        RetroUiWindow frame = {};
-        frame.id = page_count > 0 ? "settings_video" : page_id(window->page);
-        frame.title = piccolo_text(state->strings, page_count > 0 ? Str::menu_video : settings_page_title(window->page));
-        settings_ui_window_size(block, SETTINGS_UI_WINDOW_WIDTH, SETTINGS_UI_WINDOW_HEIGHT, &frame.width, &frame.height);
-        frame.centered_on_open = true;
-        frame.scrolls = page_count == 0;   // the tabs' contents scroll under the bar
-        // On the panel (settings_rail.h): a phone's, a console's, a TV's.
-        bool on_panel = settings_ui_pages();
-        if (on_panel)
+        if (closed)
         {
-            // The page opened from SETTINGS' list, by its name.
-            frame.title = piccolo_text(state->strings, settings_rail_group_title(window->page));
-            frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->strip.foot);
-            frame.page_backdrop = true;
+            window->open = false;
         }
-        // In the one panel's place (its header names the page).
-        bool hosted = on_panel && host != nullptr && host->on;
-        frame.host = hosted ? host : nullptr;
-        bool closed = false;
-        if (retro_ui_window_begin(&frame, scale, &closed))
+        action->close_all = retro_ui_window_closed_all();
+        if (page_count > 0)
         {
-            if (closed)
+            draw_page_tabs(window, network_window, state, pages, page_count, action);
+        }
+        else
+        {
+            window->page_requested = false;
+            if (on_panel)
             {
-                window->open = false;
-            }
-            action->close_all = retro_ui_window_closed_all();
-            if (page_count > 0)
-            {
-                draw_page_tabs(window, network_window, state, pages, page_count, action);
+                draw_panel_page(window, network_window, state, action);
             }
             else
             {
-                window->page_requested = false;
-                if (on_panel)
-                {
-                    draw_panel_page(window, network_window, state, hosted, action);
-                }
-                else
-                {
-                    draw_page_with_scope(window, network_window, state, action);
-                }
+                draw_page_with_scope(window, network_window, state, action);
             }
         }
-        retro_ui_window_end();
-        retro_ui_pop_theme();
-        settings_ui_end_pages(was_pages);
     }
-
-    if (window->image_open)
-    {
-        image_window_draw(&window->image_open, &window->image, &state->image, pixel_font, scale, &action->image);
-        if (action->image.panel.set_scope)
-        {
-            *state->scope = action->image.panel.scope;   // the app's one SCOPE
-        }
-    }
+    retro_ui_window_end();
+    retro_ui_pop_theme();
+    settings_ui_end_pages(was_pages);
 }
 
 // --- Apply ------------------------------------------------------------------
@@ -1054,7 +1000,6 @@ bool settings_window_apply(const SettingsWindowAction* action, Settings* setting
 {
     SettingsUiEdit edit = action->setting;
     bool changed = settings_ui_apply_edit(settings, &edit);
-    changed = image_window_apply(&action->image, settings) || changed;
     if (action->remove_game_folder)
     {
         changed = piccolo_settings_remove_game_folder(settings, action->game_folder) || changed;

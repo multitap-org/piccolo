@@ -14,9 +14,9 @@
 
 // A device on this network at 192.168.1.<last>; `key_byte` fills its key id
 // (0: an older device that sends none).
-static NetShareLinkFound found_device(const char* name, uint8_t last, uint8_t key_byte)
+static NetFoundDevice found_device(const char* name, uint8_t last, uint8_t key_byte)
 {
-    NetShareLinkFound found;
+    NetFoundDevice found;
     found.name = name;
     found.address.ip[10] = 0xff;
     found.address.ip[11] = 0xff;

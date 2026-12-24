@@ -11,8 +11,7 @@
 //
 // One page per entry of the SETTINGS menu; another entry changes the page.
 // VIDEO's two (PICTURE, DISPLAY) are tabs of one window. On a phone, a
-// console or a TV the pages are drawn in the one panel (settings_rail.h).
-// IMAGE SETTINGS, opened from QUICK MENU > PICTURE, is a window of its own.
+// console or a TV the pages are drawn in the one panel (settings_pages.h).
 //
 // The scope says which layer changes go to: GLOBAL, CORE, FOLDER or GAME
 // (plan-settings: avoids "which layer did my change go to"). It is the app's
@@ -25,7 +24,6 @@
 #include <vector>
 
 #include "app_paths.h"
-#include "image_window.h"
 #include "localization.h"
 #include "net_window.h"
 #include "panel_levels.h"
@@ -53,9 +51,6 @@ enum class SettingsPage
 struct SettingsWindow
 {
     bool         open        = false;
-    bool         image_open  = false;   // IMAGE SETTINGS
-    bool         image_in_quick_menu = false;   // ... opened from QUICK MENU > PICTURE: part of it (no GLOBAL)
-    AdjustPanel  image;                 // ... what it keeps
     SettingsPage page        = SettingsPage::general;
     bool         page_requested = false;   // `page` was asked for (a menu): its tab comes up
     bool         save_theme_open = false;      // the SAVE THEME popup (asks for the name)
@@ -92,7 +87,7 @@ struct SettingsWindowState
     const char*         core_name = "";       // "" = no core running
     const char*         game_name = "";       // "" = no game (or running without content)
     // The app's one SCOPE (settings_view.h, SettingsScope): the rows edit
-    // there, the SCOPE row (and IMAGE SETTINGS') picks it.
+    // there, the SCOPE row (and PICTURE SETTINGS') picks it.
     SettingLayer*       scope = nullptr;
     SettingsWindowNotes notes;
     // FOLDERS: the default folders, shown in empty fields (in the order above).
@@ -112,13 +107,11 @@ struct SettingsWindowState
     bool                frame_delay_usable = false;   // WAIT FOR PRESENT is on
     bool                frame_delay_auto = false;     // FRAME DELAY AUTO is on
     const std::vector<PiccoloThemeFile>* themes = nullptr;   // themes/*.cfg, for THEME
-    ImageWindowState    image;                   // IMAGE SETTINGS (and the crop shown under its button)
     const NetWindowState* network = nullptr;     // the NETWORK page; nullptr: no page
     const UiSizeLabels*   ui_size = nullptr;     // UI SIZE's choices by the scale each gives now
     const SizeStepLabels* size_steps = nullptr;  // HUD SIZE's
     const SizeStepLabels* help_steps = nullptr;  // UI HELP SIZE's (its default as drawn)
     bool                  screen_rows = true;    // DISPLAY's full screen rows and WINDOW (display_screen_rows)
-    PanelStrip            strip;                 // a phone's one panel: its strip (the level under it, the foot)
 };
 
 // What the user did this frame. app_settings.cpp acts on the requests itself
@@ -140,20 +133,11 @@ struct SettingsWindowAction
     bool           rewind_measure_again = false;   // MEASURE AGAIN
     bool           save_theme = false;         // SAVE (SAVE THEME) with `save_theme_name`
     std::string    save_theme_name;
-    ImageWindowAction image;                   // IMAGE SETTINGS
     NetWindowAction   network;                 // the NETWORK page
-    PanelLevel        foot = PanelLevel::none; // a phone's one panel: a tab of the strip's foot (panel_levels.h)
-    int32_t           level_tab = -1;          // ... a tab of the level under it: that level, on this page (PanelStripTab::page)
-    bool              close_all = false;       // ... its ×: back to the game (or HOME)
+    bool              close_all = false;       // the panel's page, a choice's × over it: back to the game (or HOME)
 };
 
 void settings_window_open(SettingsWindow* window, SettingsPage page);
-// A page's name (its window's title on the desktop, the PAGE combo's on a
-// page): settings_rail.cpp, with the PAGE combo.
-Str settings_page_title(SettingsPage page);
-
-// Before the state: IMAGE SETTINGS closed forgets what it kept.
-void settings_window_update(SettingsWindow* window);
 
 // Fills *state. `scope`: the app's one SCOPE. `network` nullptr: no
 // NETWORK page.
@@ -163,14 +147,14 @@ void settings_window_state(SettingsWindowState* state, SettingLayer* scope, cons
                            const std::vector<PiccoloThemeFile>* themes,
                            const NetWindowState* network);
 
-// Draws the window (and IMAGE SETTINGS) while open; `network_window` is the
-// NETWORK page's own state. The caller saves when both have closed (Esc may
-// close them too, outside this function). `host`: on a phone, a console or a
+// Draws the window while open; `network_window` is the
+// NETWORK page's own state. The caller saves when it has closed (Esc may
+// close it too, outside this function). `host`: on a phone, a console or a
 // TV, the one panel's place for the page (its strip, header and help bar are the
-// panel's); nullptr or off: a window of its own.
+// panel's); on the desktop nullptr, a window of its own.
 void settings_window_draw(SettingsWindow* window, NetWindow* network_window, const SettingsWindowState* state,
                           RetroUiFont* pixel_font, int32_t scale, RetroUiHost* host, SettingsWindowAction* action);
 
-// The rows' edits (IMAGE SETTINGS' too), GAME FOLDERS' "-", PRESET and THEME.
+// The rows' edits, GAME FOLDERS' "-", PRESET and THEME.
 // True when a setting changed.
 bool settings_window_apply(const SettingsWindowAction* action, Settings* settings);

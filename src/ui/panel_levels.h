@@ -13,7 +13,7 @@
 //                each, in the desktop menu's order (Andrés, 2026-12-21). A
 //                row opens its page at the panel's place, ◀ comes back to the
 //                list; a page with pages of its own (VIDEO, INPUT) has a PAGE
-//                combo at its top that picks among them (settings_rail.h).
+//                combo at its top that picks among them (settings_pages.h).
 //                The strip keeps the level it came from (the QUICK MENU's tabs)
 //   TOOLS        the tools that need no game, a plain list like MAIN MENU's,
 //                no tabs of its own (Andrés, 2026-12-21); each opens its window,
@@ -61,11 +61,9 @@ struct PanelFootTab
     const char* const* glyph = nullptr;   // 9 rows of 9, '#' lit
 };
 
-// The strip a level drawn as a page shows (SETTINGS and INPUT on a phone,
-// settings_rail.h): the tabs of the level it came from up the strip (the
-// QUICK MENU's, Andrés 2026-12-20: SETTINGS is the gear at the foot, not a
-// tab per page), then the foot when `foot`. A tab tapped goes back to that
-// level on its page (`page`: the QUICK MENU's QuickMenuPage).
+// The tabs up SETTINGS' strip: those of the level it came from (the QUICK MENU's,
+// Andrés 2026-12-20: SETTINGS is the gear at the foot, not a tab per page). A tab
+// tapped goes back to that level on its page (`page`: the QUICK MENU's QuickMenuPage).
 constexpr uint32_t PANEL_STRIP_TABS_MAX = 12;
 
 struct PanelStripTab
@@ -79,7 +77,6 @@ struct PanelStrip
 {
     PanelStripTab tabs[PANEL_STRIP_TABS_MAX];
     uint32_t      count = 0;
-    bool          foot = false;   // MAIN MENU, SETTINGS (lit) and TOOLS at its foot
 };
 
 // The strip's toggle (⇅): at its foot in place of the three tabs when they
@@ -88,9 +85,6 @@ extern const char* const PANEL_GLYPH_TOGGLE[PANEL_GLYPH_SIZE];
 
 // The foot's tab at `index` (0 .. PANEL_FOOT_TABS - 1), top to bottom.
 PanelFootTab panel_foot_tab(uint32_t index);
-
-// The foot tab that is lit while `level` is open (-1: none, the QUICK MENU).
-int32_t panel_foot_lit(PanelLevel level);
 
 // TOOLS on a phone lists the tools that need no game: false for the game's
 // widgets (PORT MANAGER, SCREEN MANAGER, GAME DVR), which the QUICK MENU's
@@ -109,6 +103,6 @@ struct PanelSettingsRow
     MenuAction action = MenuAction::general;   // what it opens (as the menu bar's item)
     Str        name = Str::menu_general;
 };
-constexpr uint32_t PANEL_SETTINGS_ROWS = 7;
-// Fills rows[PANEL_SETTINGS_ROWS]; returns how many.
+constexpr uint32_t PANEL_SETTINGS_ROWS_MAX = 12;
+// Fills rows[PANEL_SETTINGS_ROWS_MAX] from the desktop's SETTINGS menu (menus.h); returns how many.
 uint32_t panel_settings_rows(PanelSettingsRow* rows);

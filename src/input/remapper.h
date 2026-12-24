@@ -122,7 +122,7 @@ bool remapper_open_now(const Remapper* remapper);
 void remapper_close(Remapper* remapper, InputSystem* input);
 
 // The core's device on the port changed (or the widget opened): its controls.
-void remapper_set_controls(Remapper* remapper, const std::vector<InputAction>& actions, const std::vector<std::string>& labels);
+void remapper_set_controls(Remapper* remapper, const std::vector<InputAction>* actions, const std::vector<std::string>* labels);
 
 // A menu button pressed (REMAP ALL starts at INTRO).
 void remapper_choose(Remapper* remapper, InputSystem* input, RemapperItem item, uint64_t now_ms);

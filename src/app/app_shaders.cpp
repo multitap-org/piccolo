@@ -123,7 +123,7 @@ static void update_shader_params(App* app)
     for (size_t i = 0; i < params->size() && i < app->shaders.params_applied.size(); i++)
     {
         const ShaderParam* param = &(*params)[i];
-        float value = shader_params_value(&app->settings, SettingLayer::game, app->shaders.params_shader, param);
+        float value = shader_params_value(&app->settings, SettingLayer::game, app->shaders.params_shader.c_str(), param);
         if (value != app->shaders.params_applied[i])
         {
             video_output_set_param(&app->picture.video, &app->shaders.library, &app->shell, 1, param->name.c_str(), value);

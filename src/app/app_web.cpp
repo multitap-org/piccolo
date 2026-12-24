@@ -374,7 +374,6 @@ void app_web_take_windows(App* app)
     {
         pair->open = false;
         pair->panel = true;
-        pair->raise = false;
         if (!app->web.pairing || !page_is(app, WEB_PAGE_PAIR))
         {
             go_to(app, WEB_PAGE_PAIR);

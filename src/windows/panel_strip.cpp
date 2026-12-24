@@ -26,31 +26,6 @@ float panel_strip_draw_tabs(const TouchUi* ui, SidePanel* panel, SidePanelFrame*
     return y;
 }
 
-PanelLevel panel_strip_draw_foot(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const Localization* strings,
-                                 PanelLevel open, float strip_width, float tab_height)
-{
-    PanelLevel tapped = PanelLevel::none;
-    float y = side_panel_strip_foot_begin(ui, frame, strip_width);
-    for (uint32_t i = 0; i < PANEL_FOOT_TABS; i++)
-    {
-        PanelFootTab foot = panel_foot_tab(i);
-        char id[16];
-        std::snprintf(id, sizeof(id), "##foot%u", i);
-        SidePanelItem tab;
-        tab.name = piccolo_text(strings, foot.name);
-        tab.help = piccolo_text(strings, foot.help);
-        tab.open_tab = foot.level == open;
-        if (side_panel_glyph_tab(ui, panel, frame, id, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, foot.glyph, &tab) &&
-            foot.level != open)
-        {
-            tapped = foot.level;
-        }
-        y += tab_height + RETRO_UI_STRIP_TAB_GAP;
-    }
-    side_panel_strip_foot_end(frame);
-    return tapped;
-}
-
 bool panel_strip_needs_toggle(const SidePanelFrame* frame, float top, uint32_t tab_count, float tab_height)
 {
     float tabs = SIDE_PANEL_GAP + static_cast<float>(tab_count) * (tab_height + RETRO_UI_STRIP_TAB_GAP);
@@ -58,35 +33,34 @@ bool panel_strip_needs_toggle(const SidePanelFrame* frame, float top, uint32_t t
     return tab_count > 0 && tabs + foot > frame->strip_bottom - top;
 }
 
-// The group shown with the toggle: one for the one panel, whatever level draws it.
-struct StripGroup
-{
-    bool       foot = false;
-    PanelLevel level = PanelLevel::none;
-    int        frame = -10;   // the last frame it was asked in
-};
-static StripGroup g_group;
-
-bool panel_strip_foot_group(PanelLevel open)
+bool panel_strip_foot_group(PanelStripGroup* group, PanelLevel open)
 {
     int frame = ImGui::GetFrameCount();
-    bool shown_before = frame == g_group.frame || frame == g_group.frame + 1;
-    if (!shown_before || open != g_group.level)
+    bool shown_before = frame == group->frame || frame == group->frame + 1;
+    if (!shown_before || open != group->level)
     {
-        g_group.foot = open != PanelLevel::none && open != PanelLevel::quick_menu;
-        g_group.level = open;
+        group->foot = open != PanelLevel::none && open != PanelLevel::quick_menu;
+        group->level = open;
     }
-    g_group.frame = frame;
-    return g_group.foot;
+    group->frame = frame;
+    return group->foot;
 }
 
-void panel_strip_switch_group()
+PanelStripPlan panel_strip_plan(PanelStripGroup* group, SidePanelFrame* frame, PanelLevel open, float top, uint32_t tab_count,
+                                float width, float tab_height)
 {
-    g_group.foot = !g_group.foot;
+    PanelStripPlan plan;
+    plan.level = open;
+    plan.toggle = panel_strip_needs_toggle(frame, top, tab_count, tab_height);
+    plan.foot_group = plan.toggle && panel_strip_foot_group(group, open);
+    plan.width = width;
+    plan.tab_height = tab_height;
+    frame->strip_foot = side_panel_strip_foot_height(tab_height, plan.toggle ? 1 : static_cast<int32_t>(PANEL_FOOT_TABS));
+    return plan;
 }
 
 float panel_strip_draw_foot_up(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const Localization* strings,
-                               PanelLevel open, float y, float strip_width, float tab_height, PanelLevel* tapped)
+                               const PanelStripPlan* plan, float y, PanelLevel* tapped)
 {
     for (uint32_t i = 0; i < PANEL_FOOT_TABS; i++)
     {
@@ -96,28 +70,35 @@ float panel_strip_draw_foot_up(const TouchUi* ui, SidePanel* panel, SidePanelFra
         SidePanelItem tab;
         tab.name = piccolo_text(strings, foot.name);
         tab.help = piccolo_text(strings, foot.help);
-        tab.open_tab = foot.level == open;
-        if (side_panel_glyph_tab(ui, panel, frame, id, frame->x + 1.0f, y, strip_width - 1.0f, tab_height, foot.glyph, &tab) &&
-            foot.level != open)
+        tab.open_tab = foot.level == plan->level;
+        if (side_panel_glyph_tab(ui, panel, frame, id, frame->x + 1.0f, y, plan->width - 1.0f, plan->tab_height, foot.glyph,
+                                 &tab) &&
+            foot.level != plan->level)
         {
             *tapped = foot.level;
         }
-        y += tab_height + RETRO_UI_STRIP_TAB_GAP;
+        y += plan->tab_height + RETRO_UI_STRIP_TAB_GAP;
     }
     return y;
 }
 
-void panel_strip_draw_toggle(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const Localization* strings,
-                             bool foot_group, float strip_width, float tab_height)
+void panel_strip_draw_foot(const TouchUi* ui, SidePanel* panel, SidePanelFrame* frame, const Localization* strings,
+                           const PanelStripPlan* plan, PanelStripGroup* group, PanelLevel* tapped)
 {
-    float y = side_panel_strip_foot_begin(ui, frame, strip_width);
+    float y = side_panel_strip_foot_begin(ui, frame, plan->width);
+    if (!plan->toggle)
+    {
+        panel_strip_draw_foot_up(ui, panel, frame, strings, plan, y, tapped);
+        side_panel_strip_foot_end(frame);
+        return;
+    }
     SidePanelItem tab;
     tab.name = piccolo_text(strings, Str::panel_toggle);
-    tab.help = piccolo_text(strings, foot_group ? Str::panel_toggle_help_quick : Str::panel_toggle_help_foot);
-    if (side_panel_glyph_tab(ui, panel, frame, "##strip_toggle", frame->x + 1.0f, y, strip_width - 1.0f, tab_height,
+    tab.help = piccolo_text(strings, plan->foot_group ? Str::panel_toggle_help_quick : Str::panel_toggle_help_foot);
+    if (side_panel_glyph_tab(ui, panel, frame, "##strip_toggle", frame->x + 1.0f, y, plan->width - 1.0f, plan->tab_height,
                              PANEL_GLYPH_TOGGLE, &tab))
     {
-        g_group.foot = !foot_group;
+        group->foot = !plan->foot_group;
     }
     side_panel_strip_foot_end(frame);
 }

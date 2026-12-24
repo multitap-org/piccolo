@@ -4,7 +4,7 @@
 // while a game runs): the actions on the running game, a panel from the right
 // edge over the game, the same on the desktop, a TV, a phone and the browser
 // (B19, Andrés 2026-12-01; mockup https://claude.ai/artifact/DDbbL7SGu1FMnC7w6xdUMn,
-// option B: vertical tabs, glyphs only). retroui's side panel draws it
+// vertical tabs, glyphs only). retroui's side panel draws it
 // (side_panel.h: how wide by the screen's size, tooltips with the mouse, the
 // help bar with the keyboard or a gamepad, first tap picks and second tap uses
 // on touch).
@@ -40,7 +40,7 @@
 // OPTIONS has every option, CONTROLS each port's core device. PICTURE
 // (2026-12-03): SCOPE (the app's one, 2026-12-15: GLOBAL, CORE, FOLDER or
 // GAME, as in every window), and two sublists (2026-12-04), SETTINGS (FILTER, SCALING, ADVANCED:
-// IMAGE SETTINGS) and SHADERS (PRESET, PARAMETERS, GEOMETRY SETTINGS and COLOR
+// PICTURE SETTINGS) and SHADERS (PRESET, PARAMETERS, GEOMETRY SETTINGS and COLOR
 // SETTINGS, each ENABLED or DISABLED). RESET on PRESET leaves the scope
 // without shaders. A row's values are a list in its
 // place. Remapping, the preset browser and the rest stay in CORE
@@ -84,6 +84,7 @@
 #include "localization.h"
 #include "panel_levels.h"
 #include "shader_param.h"
+#include "panel_strip.h"
 #include "side_panel.h"
 #include "ui_picture.h"
 
@@ -122,7 +123,7 @@ enum class QuickMenuPress
     dvr,          // GAME DVR: the rewind DVR (a window widget: its ways out go to the game)
     undo_save,    // UNDO SAVE: the slot saved last back as before that save
     undo_load,    // UNDO LOAD: the game back as before the last state load
-    image_settings,   // PICTURE: the IMAGE SETTINGS window, at PICTURE's scope
+    image_settings,   // PICTURE: the PICTURE SETTINGS window, at PICTURE's scope
     shader_params,    // PICTURE: the PARAMETERS window, at PICTURE's scope
     pair_code,    // REMOTE PLAY > PAIRING: GENERATE PAIRING CODE
     pair_device,  // ... PAIR A DEVICE
@@ -132,7 +133,7 @@ enum class QuickMenuPress
     screen_manager_widget,   // ... SCREEN MANAGER, as its hotkey (over the menu)
 };
 
-// The tabs (option B): each a glyph down the panel's left edge.
+// The tabs: each a glyph down the panel's left edge.
 enum class QuickMenuPage
 {
     list,           // GAME
@@ -217,13 +218,11 @@ struct QuickMenu
     bool          page_changed = false;   // a new page this frame: the focus on its first item
     uint32_t      slot = QUICK_MENU_SLOT_FIRST;   // the selected slot
     StateSlotInfo slots[QUICK_MENU_SLOTS] = {};
-    // The desktop window: a section picked in its list keeps the focus there (PAGE LEFT / RIGHT
-    // take it into the section), and REMOTE PLAY's tab up (INVITE, else PAIRING).
-    bool          section_picked = false;
-    bool          invite_tab = false;
+    bool          invite_tab = false;   // the desktop window: REMOTE PLAY's tab up (INVITE, else PAIRING)
     bool          refresh = true;   // read the slots again on the next update
     bool          pick_latest = false;   // SAVE STATES just opened: pick the slot saved last once they're read
     SidePanel     panel;
+    PanelStripGroup strip_group;
     float         panel_left = 0.0f;   // where it was drawn, retro pixels (the button guide's line)
     QuickMenuPicker picker = QuickMenuPicker::none;   // its list is up
     uint32_t        picker_index = 0;
@@ -329,6 +328,10 @@ void quick_menu_open(QuickMenu* menu, uint32_t slot);
 // The slots changed on disk (a state was saved): read them again.
 void quick_menu_refresh(QuickMenu* menu);
 
+// Can this button be pressed now (else it's greyed): the panel's, the desktop window's, the
+// page's. `slot`: the one SAVE STATES' LOAD acts on.
+bool quick_menu_press_enabled(const QuickMenu* menu, const QuickMenuState* state, QuickMenuPress press, uint32_t slot);
+
 // Before drawing, every frame: reads the slots again when asked to.
 void quick_menu_update(QuickMenu* menu, const CoreSession* session);
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
@@ -336,7 +339,7 @@ void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Locali
 // SHADER's presets: the user's and the shipped ones (shader_presets.h), ending in `extension`.
 void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension);
 // A preset's file name without its folder and extension.
-std::string quick_menu_preset_label(const std::string& path);
+std::string quick_menu_preset_label(const char* path);
 // Draws the panel while open.
 // `options_ui`: CORE OPTIONS' SAVE TO and SECTION (the window's own).
 void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,

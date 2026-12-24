@@ -44,7 +44,6 @@ struct AppMenus
     bool       built_ports = false;     // the core had ports to show (TOOLS > PORT MANAGER enabled)
     bool       built_views = false;     // the game's views were laid out (TOOLS > SCREEN MANAGER enabled)
     bool       built_running = false;   // a game ran when the menus were built (GAME's items, GAME DVR)
-    bool       built_experimental = false;    // MENU > DEBUG > EXPERIMENTAL FEATURES was on
     bool       built_quick_used = false;   // the quick slot held a state then (QUICK LOAD greyed out if not)
     bool       built_undo_save = false;    // UNDO SAVE STATE was enabled when the menus were built
     bool       built_undo_load = false;    // UNDO LOAD STATE too

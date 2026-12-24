@@ -45,8 +45,8 @@ enum class UiLayer
     image_settings,
     shader_params,     // QUICK MENU > PICTURE > PARAMETERS
     core_options,      // CORE OPTIONS MANAGER
-    cores,             // TOOLS > CORES
-    share,             // TOOLS > SHARE
+    cores,             // TOOLS > CORE MANAGER
+    share,             // TOOLS > FILE MANAGER
     input,             // SETTINGS > INPUT
     map_controller,    // MAP CONTROLLER
     safe_start,        // SAFE START (after a crash, before the game starts)

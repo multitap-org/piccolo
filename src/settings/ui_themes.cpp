@@ -6,13 +6,13 @@
 
 // An HD theme (its palette has the HD font) says so in every list of themes
 // (Andrés, 2026-12-15): "DOLPHIN WHITE (HD)".
-static std::string shown_name(const std::string& name, const RetroUiPalette* palette, const Localization* strings)
+static std::string shown_name(const char* name, const RetroUiPalette* palette, const Localization* strings)
 {
     if (palette == nullptr || !palette->hd_font)
     {
         return name;
     }
-    return name + " " + piccolo_text(strings, Str::ui_theme_hd_suffix);
+    return std::string(name) + " " + piccolo_text(strings, Str::ui_theme_hd_suffix);
 }
 
 static bool choice_before(const UiThemeChoice& a, const UiThemeChoice& b)
@@ -55,7 +55,7 @@ void ui_themes_list(const Settings* settings, const Localization* strings, const
         choice.name = piccolo_text(strings, piccolo_settings_ui_theme_name(static_cast<RetroUiTheme>(i)));
         choice.id = piccolo_ui_theme_id(static_cast<RetroUiTheme>(i));
         choice.palette = retro_ui_theme_palette(static_cast<RetroUiTheme>(i));
-        choice.shown = shown_name(choice.name, choice.palette, strings);
+        choice.shown = shown_name(choice.name.c_str(), choice.palette, strings);
         lists->shipped.push_back(choice);
     }
     for (size_t i = 0; files != nullptr && i < files->size(); i++)
@@ -64,7 +64,7 @@ void ui_themes_list(const Settings* settings, const Localization* strings, const
         choice.name = (*files)[i].name;
         choice.id = piccolo_ui_theme_file_id(&(*files)[i]);
         choice.palette = &(*files)[i].palette;
-        choice.shown = shown_name(choice.name, choice.palette, strings);
+        choice.shown = shown_name(choice.name.c_str(), choice.palette, strings);
         if ((*files)[i].custom)
         {
             lists->custom.push_back(choice);

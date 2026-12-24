@@ -4,6 +4,7 @@
 
 #include "hud_view.h"
 #include "piccolo_text.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 
 void state_widget_add_hud(const StateFacts* facts, HudStack* stack, uint64_t now_ms)
 {
@@ -30,7 +31,7 @@ void state_widget_add_hud(const StateFacts* facts, HudStack* stack, uint64_t now
     if (facts->test_key != nullptr)
     {
         char label[16] = {};
-        std::snprintf(label, sizeof(label), "\xEE\x80\x8C%s", facts->test_key);   // the hold ring first
+        std::snprintf(label, sizeof(label), "%s%s", PIXEL_FONT_UTF8_HOLD_RING, facts->test_key);
         hud_view_add_icon(stack, HudIcon::gamepad, label);
     }
     if (facts->no_input_ms > 0)

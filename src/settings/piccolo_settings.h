@@ -96,7 +96,7 @@ constexpr const char* PICCOLO_INPUT_PORT_DEVICES[8] = {"input_port1_device", "in
                                                        "input_port4_device", "input_port5_device", "input_port6_device",
                                                        "input_port7_device", "input_port8_device"};
 // Network: listen for piccoletto / other piccolos on one UDP port, answer LAN
-// discovery, pair devices (CONFIG > NETWORK). Off by default.
+// discovery, pair devices (SETTINGS > NETWORK). Off by default.
 constexpr const char* PICCOLO_NET_ENABLED = "net_enabled";
 constexpr const char* PICCOLO_NET_PORT = "net_port";
 constexpr const char* PICCOLO_NET_NAME = "net_name";   // what discovery shows
@@ -122,11 +122,11 @@ constexpr const char* PICCOLO_SCREENSHOT_MODE = "screenshot_mode";
 constexpr const char* PICCOLO_LOG_LEVEL = "log_level";
 constexpr const char* PICCOLO_CORE_LOG_LEVEL = "core_log_level";
 constexpr const char* PICCOLO_LOG_TO_FILE = "log_to_file";
-// TOOLS > CORES: the core downloader's server (no row in SETTINGS yet: set in
+// TOOLS > CORE MANAGER: the core downloader's server (no row in SETTINGS yet: set in
 // piccolo.cfg), and the development switch that lets it be http:// or file://.
 constexpr const char* PICCOLO_CORE_SERVER = "core_server";
 constexpr const char* PICCOLO_CORE_SERVER_INSECURE = "core_server_insecure";
-constexpr const char* PICCOLO_CORES_SHOW_NON_FREE = "cores_show_non_free";   // TOOLS > CORES's SHOW row
+constexpr const char* PICCOLO_CORES_SHOW_NON_FREE = "cores_show_non_free";   // TOOLS > CORE MANAGER's SHOW row
 constexpr const char* PICCOLO_CORES_SHOW_LEGACY = "cores_show_legacy";
 constexpr const char* PICCOLO_CORES_SHOW_EXPERIMENTAL = "cores_show_experimental";
 // MENU > DEBUG > EXPERIMENTAL FEATURES (Andrés, 2026-12-09): features not ready

@@ -34,11 +34,9 @@ constexpr float PICTURE_LONG_TEXT_HEIGHT = 56.0f;   // shorter: an unreadable sl
 constexpr uint32_t SLOT_UNREADABLE_FACE = 0xFF5A2424u;   // an unreadable slot's number
 constexpr float TEXT_LINE = 10.0f;                       // a line of dim text in the list
 
-// Option B: the tabs' strip down the panel's left edge, a glyph each.
-constexpr float STRIP_WIDTH = 24.0f;         // retro pixels (touch: wider)
-constexpr float STRIP_WIDTH_TOUCH = 28.0f;
+// The tabs' strip down the panel's left edge, a glyph each.
+constexpr float STRIP_WIDTH = 24.0f;   // retro pixels (touch: PANEL_STRIP_TOUCH, PANEL_TAB_TOUCH)
 constexpr float TAB_HEIGHT = 20.0f;
-constexpr float TAB_HEIGHT_TOUCH = 24.0f;
 constexpr uint32_t GLYPH_SIZE = PANEL_GLYPH_SIZE;   // a glyph is 9 x 9 retro pixels
 
 // The tabs' glyphs, drawn for piccolo ('#' lit), in QuickMenuPage's order.
@@ -75,6 +73,21 @@ void quick_menu_update(QuickMenu* menu, const CoreSession* session)
     }
 }
 
+// The slot saved last, from `first` on (QUICK_MENU_SLOTS: none is used).
+static uint32_t latest_slot(const QuickMenu* menu, uint32_t first)
+{
+    uint32_t latest = QUICK_MENU_SLOTS;
+    for (uint32_t slot = first; slot <= QUICK_MENU_SLOT_LAST; slot++)
+    {
+        const StateSlotInfo* info = &menu->slots[slot];
+        if (info->used && (latest == QUICK_MENU_SLOTS || info->modified > menu->slots[latest].modified))
+        {
+            latest = slot;
+        }
+    }
+    return latest;
+}
+
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
                       const char* game_name, bool touch, bool undo_save, bool undo_load)
 {
@@ -98,15 +111,7 @@ void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Locali
                       piccolo_text(strings, Str::quick_menu_slot), slot);
     }
     // The slot saved last, the quick slot too: marked LATEST.
-    state->latest = QUICK_MENU_SLOTS;
-    for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)
-    {
-        const StateSlotInfo* info = &menu->slots[slot];
-        if (info->used && (state->latest == QUICK_MENU_SLOTS || info->modified > menu->slots[state->latest].modified))
-        {
-            state->latest = slot;
-        }
-    }
+    state->latest = latest_slot(menu, QUICK_SLOT);
     // Each slot's label: its number, and when it was saved (the time if
     // today, the day otherwise: a slot is narrow).
     SDL_Time now = 0;
@@ -198,7 +203,7 @@ void quick_running_text(const QuickMenuState* state, char* out, size_t out_size)
 }
 
 // Two items share a row when both labels fit in half of it; otherwise
-// (option B's narrow column on a phone) they stack.
+// (the narrow column on a phone) they stack.
 bool quick_pair_fits(const TouchUi* ui, const char* first, const char* second, float half)
 {
     float widest = touch_ui_text_width(ui, first, TouchText::normal);
@@ -262,7 +267,7 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         }
         SidePanelItem quick_load;
         quick_load.label = piccolo_text(strings, Str::quick_menu_quick_load);
-        quick_load.enabled = menu->slots[QUICK_SLOT].used;
+        quick_load.enabled = quick_menu_press_enabled(menu, state, QuickMenuPress::quick_load, menu->slot);
         quick_load.help = piccolo_text(strings, quick_load.enabled                  ? Str::quick_menu_quick_load_help
                                              : menu->slots[QUICK_SLOT].unreadable ? Str::quick_menu_load_unreadable
                                                                                   : Str::quick_menu_quick_load_empty);
@@ -441,24 +446,29 @@ static Str sub_title(QuickMenuSub sub)
 static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame,
                        float top, float strip_width, QuickMenuAction* action)
 {
-    float tab_height = state->touch ? TAB_HEIGHT_TOUCH : TAB_HEIGHT;
+    float tab_height = state->touch ? PANEL_TAB_TOUCH : TAB_HEIGHT;
     uint32_t shown = 0;
     for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count); i++)
     {
         shown += quick_tab_info(static_cast<QuickMenuPage>(i)).shown ? 1u : 0u;
     }
-    // A low screen: the foot is the toggle, the strip shows its tabs or the foot's (panel_strip_needs_toggle).
-    bool toggle = state->foot && panel_strip_needs_toggle(frame, top, shown, tab_height);
-    bool foot_group = toggle && panel_strip_foot_group(PanelLevel::none);
-    int32_t foot_tabs = toggle ? 1 : static_cast<int32_t>(PANEL_FOOT_TABS);
-    frame->strip_foot = state->foot ? side_panel_strip_foot_height(tab_height, foot_tabs) : 0.0f;
-    float y = side_panel_strip_begin(ui, &menu->panel, frame, top, strip_width) + SIDE_PANEL_GAP;
-    if (foot_group)
+    PanelStripPlan plan;
+    plan.width = strip_width;
+    plan.tab_height = tab_height;
+    if (state->foot)
     {
-        y = panel_strip_draw_foot_up(ui, &menu->panel, frame, state->strings, PanelLevel::none, y, strip_width, tab_height,
-                                     &action->foot);
+        plan = panel_strip_plan(&menu->strip_group, frame, PanelLevel::none, top, shown, strip_width, tab_height);
     }
-    for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count) && !foot_group; i++)
+    else
+    {
+        frame->strip_foot = 0.0f;
+    }
+    float y = side_panel_strip_begin(ui, &menu->panel, frame, top, strip_width) + SIDE_PANEL_GAP;
+    if (plan.foot_group)
+    {
+        y = panel_strip_draw_foot_up(ui, &menu->panel, frame, state->strings, &plan, y, &action->foot);
+    }
+    for (uint32_t i = 0; i < static_cast<uint32_t>(QuickMenuPage::count) && !plan.foot_group; i++)
     {
         QuickMenuPage page = static_cast<QuickMenuPage>(i);
         QuickTabInfo info = quick_tab_info(page);
@@ -483,14 +493,10 @@ static void draw_strip(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         y += tab_height + RETRO_UI_STRIP_TAB_GAP;
     }
     side_panel_strip_end(ui, &menu->panel, frame, strip_width, y);
-    if (toggle)
-    {
-        panel_strip_draw_toggle(ui, &menu->panel, frame, state->strings, foot_group, strip_width, tab_height);
-    }
-    else if (state->foot)
+    if (state->foot)
     {
         // The one panel's other levels (panel_levels.h); none is lit: this is the QUICK MENU.
-        action->foot = panel_strip_draw_foot(ui, &menu->panel, frame, state->strings, PanelLevel::none, strip_width, tab_height);
+        panel_strip_draw_foot(ui, &menu->panel, frame, state->strings, &plan, &menu->strip_group, &action->foot);
     }
 }
 
@@ -633,11 +639,12 @@ static float draw_options_picker(const TouchUi* ui, QuickMenu* menu, CoreOptions
             options_ui->section.clear();
             quick_menu_close_picker(menu);
         }
-        for (uint32_t c = 0; c < options->category_count; c++)
+        for (uint32_t c = 0; c < static_cast<uint32_t>(options->categories.size()); c++)
         {
             const LibretroOptionCategory* category = &options->categories[c];
-            if (quick_choice_item(ui, menu, frame, c + 1, category->label, category->info, options_ui->section == category->key, x,
-                            width, &y))
+            if (quick_choice_item(ui, menu, frame, c + 1, category->label.c_str(),
+                                  category->info.empty() ? nullptr : category->info.c_str(),
+                                  options_ui->section == category->key, x, width, &y))
             {
                 options_ui->section = category->key;
                 quick_menu_close_picker(menu);
@@ -645,7 +652,7 @@ static float draw_options_picker(const TouchUi* ui, QuickMenu* menu, CoreOptions
         }
         return y;
     }
-    if (menu->picker_index >= options->count)
+    if (menu->picker_index >= options->options.size())
     {
         quick_menu_close_picker(menu);   // the core declared other options
         return y;
@@ -653,13 +660,14 @@ static float draw_options_picker(const TouchUi* ui, QuickMenu* menu, CoreOptions
     const LibretroOption* option = &options->options[menu->picker_index];
     y = quick_picker_title(ui, core_options_ui_option_label(option, !options_ui->section.empty()), x, width, y);
     uint32_t current = core_options_ui_current(options_ui, state, option);
-    for (uint32_t v = 0; v < option->value_count; v++)
+    for (uint32_t v = 0; v < static_cast<uint32_t>(option->values.size()); v++)
     {
-        if (quick_choice_item(ui, menu, frame, v, core_options_ui_value_label(option, v), option->info, v == current, x, width, &y))
+        if (quick_choice_item(ui, menu, frame, v, core_options_ui_value_label(option, v),
+                              option->info.empty() ? nullptr : option->info.c_str(), v == current, x, width, &y))
         {
             action->config.options.set = true;
-            action->config.options.key = option->key;
-            action->config.options.value = option->values[v];
+            action->config.options.key = option->key.c_str();
+            action->config.options.value = option->values[v].c_str();
             quick_menu_close_picker(menu);
         }
     }
@@ -667,7 +675,7 @@ static float draw_options_picker(const TouchUi* ui, QuickMenu* menu, CoreOptions
         (reset_item(ui, menu, frame, strings, x, width, &y) != SettingRowEdit::none || menu->reset_row))
     {
         action->config.options.reset = true;
-        action->config.options.key = option->key;
+        action->config.options.key = option->key.c_str();
         quick_menu_close_picker(menu);
     }
     return y;
@@ -679,7 +687,7 @@ static float draw_options(const TouchUi* ui, QuickMenu* menu, CoreOptionsUi* opt
                           SidePanelFrame* frame, float x, float width, float y, QuickMenuAction* action)
 {
     const CoreOptionsUiState* state = quick->config != nullptr ? &quick->config->options : nullptr;
-    if (state == nullptr || options_ui == nullptr || state->options == nullptr || state->options->count == 0)
+    if (state == nullptr || options_ui == nullptr || state->options == nullptr || state->options->options.empty())
     {
         return note(ui, piccolo_text(quick->strings, Str::core_options_none), x, width, y);
     }
@@ -694,12 +702,12 @@ static float draw_options(const TouchUi* ui, QuickMenu* menu, CoreOptionsUi* opt
     y = choice_row(ui, menu, frame, QuickMenuPicker::layer, 0, piccolo_text(strings, Str::core_options_save_to),
                    core_options_ui_layer_name(state, options_ui->layer, quick_frame_text(menu), QUICK_MENU_TEXT_MAX),
                    piccolo_text(strings, Str::core_options_save_to_help), true, x, width, y);
-    if (options->category_count > 0)
+    if (!options->categories.empty())
     {
         const char* section = piccolo_text(strings, Str::core_options_general);
-        for (uint32_t c = 0; c < options->category_count; c++)
+        for (size_t c = 0; c < options->categories.size(); c++)
         {
-            section = options_ui->section == options->categories[c].key ? options->categories[c].label : section;
+            section = options_ui->section == options->categories[c].key ? options->categories[c].label.c_str() : section;
         }
         y = choice_row(ui, menu, frame, QuickMenuPicker::section, 0, piccolo_text(strings, Str::core_options_section), section,
                        piccolo_text(strings, Str::quick_menu_section_help), false, x, width, y);
@@ -707,26 +715,26 @@ static float draw_options(const TouchUi* ui, QuickMenu* menu, CoreOptionsUi* opt
     touch_ui_rect(ui, x, y, width, 1.0f, ui->palette.panel_light);
     y += 1.0f + SIDE_PANEL_GAP;
     bool categorized = !options_ui->section.empty();
-    for (uint32_t i = 0; i < options->count; i++)
+    for (uint32_t i = 0; i < static_cast<uint32_t>(options->options.size()); i++)
     {
         const LibretroOption* option = &options->options[i];
-        if (!option->visible || !core_options_ui_in_section(options, option, options_ui->section))
+        if (!option->visible || !core_options_ui_in_section(options, option, options_ui->section.c_str()))
         {
             continue;
         }
         // Its value, after the mark of the layer that stores it (C / D / G).
         char value[QUICK_MENU_TEXT_MAX];
-        const char* marker = core_options_ui_marker(state, option->key);
+        const char* marker = core_options_ui_marker(state, option->key.c_str());
         std::snprintf(value, sizeof(value), "%s%s%s", marker, marker[0] != '\0' ? " \xC2\xB7 " : "",
                       core_options_ui_value_label(option, core_options_ui_current(options_ui, state, option)));
         y = choice_row(ui, menu, frame, QuickMenuPicker::option, i, core_options_ui_option_label(option, categorized), value,
-                       option->info != nullptr ? option->info : "", false, x, width, y);
+                       option->info.c_str(), false, x, width, y);
         // RESET on the row: it leaves SAVE TO's layer (a core option has that one; CORE
         // SETTINGS' own RESET ALL asks first, in OPTIONS MANAGER).
         if (menu->reset_row && frame->item_focused && core_options_ui_stored_here(options_ui, state, option))
         {
             action->config.options.reset = true;
-            action->config.options.key = option->key;
+            action->config.options.key = option->key.c_str();
         }
     }
     return y;
@@ -812,41 +820,13 @@ static float draw_controls(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     return y;
 }
 
-// The change goes to SHADER's scope, through the settings' own edit.
-void quick_edit_setting(SettingLayer scope, const char* key, const SettingRowAction* change, QuickMenuAction* action)
-{
-    SettingsUiEdit* edit = &action->config.setting;
-    if (change->edit == SettingRowEdit::reset)
-    {
-        settings_ui_edit_reset(edit, scope, key);   // RESET ALL resets every row at once
-    }
-    else if (edit->count < SETTINGS_UI_EDITS_MAX)
-    {
-        SettingsUiEditEntry* entry = &edit->entries[edit->count];
-        edit->count++;
-        entry->scope = scope;
-        std::snprintf(entry->key, sizeof(entry->key), "%s", key);
-        entry->action = *change;
-    }
-}
-
 void quick_set_preset(SettingLayer scope, SettingRowEdit what, const char* path, QuickMenuAction* action)
 {
     static SettingRowAction change;   // (its text is big for the stack)
     change = SettingRowAction{};
     change.edit = what;
     std::snprintf(change.text, sizeof(change.text), "%s", path);
-    quick_edit_setting(scope, PICCOLO_VIDEO_SHADER_PRESET, &change, action);
-}
-
-const char* quick_enum_label(const Localization* strings, const SettingEnumValue* value)
-{
-    return value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(strings, value->label);
-}
-
-const char* quick_scope_name(const Localization* strings, SettingLayer layer)
-{
-    return settings_ui_scope_name(strings, layer);   // as every SCOPE row
+    settings_ui_edit_add(&action->config.setting, scope, PICCOLO_VIDEO_SHADER_PRESET, &change);
 }
 
 // Upright: a choice's value under its name. Else on one line, so the whole tab fits.
@@ -864,7 +844,7 @@ void quick_reset_setting(SettingLayer scope, SettingRowEdit what, const char* ke
     static SettingRowAction change;
     change = SettingRowAction{};
     change.edit = what;
-    quick_edit_setting(scope, key, &change, action);
+    settings_ui_edit_add(&action->config.setting, scope, key, &change);
 }
 
 static float picture_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, QuickMenuPicker picker,
@@ -922,7 +902,7 @@ static float draw_switch_list(const TouchUi* ui, QuickMenu* menu, const CoreConf
             change = SettingRowAction{};
             change.edit = SettingRowEdit::set_bool;
             change.boolean = enabled;
-            quick_edit_setting(scope, key, &change, action);
+            settings_ui_edit_add(&action->config.setting, scope, key, &change);
             quick_menu_close_picker(menu);
         }
     }
@@ -944,13 +924,13 @@ static float draw_enum_list(const TouchUi* ui, QuickMenu* menu, const Localizati
     y = quick_picker_title(ui, row->label, x, width, y);
     for (uint32_t i = 0; i < row->descriptor->value_count; i++)
     {
-        if (quick_choice_item(ui, menu, frame, i, quick_enum_label(strings, &row->descriptor->values[i]), row->help, i == row->enum_index, x,
+        if (quick_choice_item(ui, menu, frame, i, settings_view_enum_label(strings, &row->descriptor->values[i]), row->help, i == row->enum_index, x,
                         width, &y))
         {
             change = SettingRowAction{};
             change.edit = SettingRowEdit::set_enum;
             change.enum_index = i;
-            quick_edit_setting(scope, row->key, &change, action);
+            settings_ui_edit_add(&action->config.setting, scope, row->key, &change);
             quick_menu_close_picker(menu);
         }
     }
@@ -974,7 +954,7 @@ static float draw_scope_list(const TouchUi* ui, QuickMenu* menu, const CoreConfi
         {
             continue;
         }
-        if (quick_choice_item(ui, menu, frame, i, quick_scope_name(strings, layer), piccolo_text(strings, Str::scope_help),
+        if (quick_choice_item(ui, menu, frame, i, settings_view_scope_name(strings, layer), piccolo_text(strings, Str::scope_help),
                         layer == *config->scope, x, width, &y))
         {
             *config->scope = layer;   // the app's one SCOPE
@@ -1018,7 +998,7 @@ static float draw_preset_list(const TouchUi* ui, QuickMenu* menu, const Localiza
     {
         // One from another folder (CORE CONFIGURATION > SHADER > CHOOSE).
         char* label = quick_frame_text(menu);
-        std::snprintf(label, QUICK_MENU_TEXT_MAX, "%s", quick_menu_preset_label(current).c_str());
+        std::snprintf(label, QUICK_MENU_TEXT_MAX, "%s", quick_menu_preset_label(current.c_str()).c_str());
         if (quick_choice_item(ui, menu, frame, 1, label, nullptr, true, x, width, &y))
         {
             quick_menu_close_picker(menu);
@@ -1076,7 +1056,7 @@ static float picture_sub(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* fra
     return y;
 }
 
-// SETTINGS: FILTER, SCALING, and ADVANCED, which opens IMAGE SETTINGS (Andrés, 2026-12-04).
+// SETTINGS: FILTER, SCALING, and ADVANCED, which opens PICTURE SETTINGS (Andrés, 2026-12-04).
 static float draw_settings(const TouchUi* ui, QuickMenu* menu, const CoreConfigWindowState* config, const Localization* strings,
                            SidePanelFrame* frame, float x, float width, float y, QuickMenuAction* action)
 {
@@ -1098,14 +1078,14 @@ static float draw_settings(const TouchUi* ui, QuickMenu* menu, const CoreConfigW
         return draw_enum_list(ui, menu, strings, frame, scope, &filter, x, width, y, action);
     }
     y = picture_row(ui, menu, frame, QuickMenuPicker::filter, filter.label,
-                    quick_enum_label(strings, &filter.descriptor->values[filter.enum_index]), filter.help, true, x, width, y);
+                    settings_view_enum_label(strings, &filter.descriptor->values[filter.enum_index]), filter.help, true, x, width, y);
     SettingRowEdit filter_reset = row_reset(menu, frame);
     if (filter_reset != SettingRowEdit::none && filter.can_reset)
     {
         quick_reset_setting(scope, filter_reset, PICCOLO_VIDEO_FILTER, action);
     }
     y = picture_row(ui, menu, frame, QuickMenuPicker::scaling, scaling.label,
-                    quick_enum_label(strings, &scaling.descriptor->values[scaling.enum_index]), scaling.help, false, x, width, y);
+                    settings_view_enum_label(strings, &scaling.descriptor->values[scaling.enum_index]), scaling.help, false, x, width, y);
     SettingRowEdit scaling_reset = row_reset(menu, frame);
     if (scaling_reset != SettingRowEdit::none && scaling.can_reset)
     {
@@ -1215,7 +1195,7 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
         return draw_enum_list(ui, menu, strings, frame, scope, &gap, x, width, y, action);
     }
     y = picture_row(ui, menu, frame, QuickMenuPicker::scope, piccolo_text(strings, Str::scope),
-                    quick_scope_name(strings, scope), piccolo_text(strings, Str::scope_help), true, x, width, y);
+                    settings_view_scope_name(strings, scope), piccolo_text(strings, Str::scope_help), true, x, width, y);
     // RESET ALL, held (Andrés, 2026-12-17): every row of the tab off SCOPE, as the pad's RESET held.
     SidePanelItem reset_all;
     reset_all.label = piccolo_text(strings, Str::reset_all);
@@ -1235,7 +1215,7 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
     {
         SidePanelItem entry;
         entry.label = layout.label;
-        entry.name = quick_enum_label(strings, &layout.descriptor->values[layout.enum_index]);
+        entry.name = settings_view_enum_label(strings, &layout.descriptor->values[layout.enum_index]);
         entry.help = layout.help;
         if (quick_item(ui, menu, frame, "##screen_layout", x, y, width, &entry))
         {
@@ -1246,7 +1226,7 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
     if (has_gap)
     {
         y = picture_row(ui, menu, frame, QuickMenuPicker::screen_gap, gap.label,
-                        quick_enum_label(strings, &gap.descriptor->values[gap.enum_index]), gap.help, false, x, width, y);
+                        settings_view_enum_label(strings, &gap.descriptor->values[gap.enum_index]), gap.help, false, x, width, y);
         SettingRowEdit gap_reset = row_reset(menu, frame);
         if (gap_reset != SettingRowEdit::none && gap.can_reset)
         {
@@ -1414,7 +1394,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     }
     SidePanelItem load;
     load.label = piccolo_text(strings, Str::quick_menu_load);
-    load.enabled = info->used;
+    load.enabled = quick_menu_press_enabled(menu, state, QuickMenuPress::load, menu->slot);
     load.help = piccolo_text(strings, info->used         ? Str::quick_menu_load_help
                                       : info->unreadable ? Str::quick_menu_load_unreadable
                                                          : Str::quick_menu_load_empty);
@@ -1427,7 +1407,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     // The undos (Andrés, 2026-11-26): the last save, the last state load.
     SidePanelItem undo_save;
     undo_save.label = piccolo_text(strings, Str::quick_menu_undo_save);
-    undo_save.enabled = state->undo_save;
+    undo_save.enabled = quick_menu_press_enabled(menu, state, QuickMenuPress::undo_save, menu->slot);
     undo_save.help = piccolo_text(strings, undo_save.enabled ? Str::quick_menu_undo_save_help : Str::quick_menu_undo_save_none);
     if (quick_item(ui, menu, frame, "##undo_save", x, y, half, &undo_save))
     {
@@ -1435,7 +1415,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     }
     SidePanelItem undo_load;
     undo_load.label = piccolo_text(strings, Str::quick_menu_undo_load);
-    undo_load.enabled = state->undo_load;
+    undo_load.enabled = quick_menu_press_enabled(menu, state, QuickMenuPress::undo_load, menu->slot);
     undo_load.help = piccolo_text(strings, undo_load.enabled ? Str::quick_menu_undo_load_help : Str::quick_menu_undo_load_none);
     if (quick_item(ui, menu, frame, "##undo_load", x + width - half, y, half, &undo_load))
     {
@@ -1454,7 +1434,7 @@ void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* fo
     {
         QuickMenuPreset preset;
         preset.path = files[i].path;
-        preset.label = quick_menu_preset_label(preset.path);
+        preset.label = quick_menu_preset_label(preset.path.c_str());
         menu->presets.push_back(preset);
     }
 }
@@ -1567,7 +1547,7 @@ void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenu
     }
 
     float top = side_panel_top(&ui);
-    float strip = state->touch ? STRIP_WIDTH_TOUCH : STRIP_WIDTH;
+    float strip = state->touch ? PANEL_STRIP_TOUCH : STRIP_WIDTH;
     draw_strip(&ui, menu, state, &frame, top, strip, action);
     float y = side_panel_list_begin(&ui, &menu->panel, &frame, top);
     float x = frame.x + strip + SIDE_PANEL_MARGIN;
@@ -1624,7 +1604,6 @@ void quick_menu_open(QuickMenu* menu, uint32_t slot)
     menu->config_used = false;
     // The page it was on when it closed stays (Andrés, 2026-12-17: after a
     // LOAD, SAVE STATES again); the first time, the list.
-    menu->section_picked = false;
     menu->invite_tab = false;
     menu->slot = slot >= QUICK_MENU_SLOT_FIRST && slot <= QUICK_MENU_SLOT_LAST ? slot : QUICK_MENU_SLOT_FIRST;
     menu->refresh = true;
@@ -1730,15 +1709,7 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
     if (menu->pick_latest && !menu->refresh)
     {
         // SAVE STATES opens on the slot saved last (none saved: the one selected).
-        uint32_t latest = QUICK_MENU_SLOTS;
-        for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
-        {
-            const StateSlotInfo* info = &menu->slots[slot];
-            if (info->used && (latest == QUICK_MENU_SLOTS || info->modified > menu->slots[latest].modified))
-            {
-                latest = slot;
-            }
-        }
+        uint32_t latest = latest_slot(menu, QUICK_MENU_SLOT_FIRST);
         if (latest < QUICK_MENU_SLOTS)
         {
             menu->slot = latest;

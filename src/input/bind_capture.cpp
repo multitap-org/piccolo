@@ -44,6 +44,12 @@ InputAction bind_capture_action(const BindCapture* capture)
     return capture->actions[capture->at];
 }
 
+uint32_t bind_capture_rows(const BindCapture* capture, bool waiting, uint32_t count)
+{
+    uint32_t rows = count > 0 ? count : 1;
+    return waiting && capture->row >= rows ? capture->row + 1 : rows;
+}
+
 void bind_capture_end(BindCapture* capture, InputSystem* input)
 {
     capture->active = false;

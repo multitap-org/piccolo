@@ -258,9 +258,9 @@ static void test_not_now()
 {
     Rig rig;
     rig_create(&rig);
-    check(map_result_not_now(rig.guid, rig.input), "not now: the controller is marked, input.cfg to be saved");
+    check(map_result_not_now(rig.guid.c_str(), rig.input), "not now: the controller is marked, input.cfg to be saved");
     check(find_profile(&rig, rig.guid)->appearance == "none", "not now: appearance none = asked");
-    check(!map_result_not_now(rig.guid, rig.input), "not now: once");
+    check(!map_result_not_now(rig.guid.c_str(), rig.input), "not now: once");
     input_profile_for(rig.input, "mapped")->appearance = "Sony/dualshock";
     check(!map_result_not_now("mapped", rig.input) && find_profile(&rig, "mapped")->appearance == "Sony/dualshock",
           "not now: a controller already typed is left as it was");

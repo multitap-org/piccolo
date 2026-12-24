@@ -1,4 +1,4 @@
-// The frame of IMAGE SETTINGS and PARAMETERS (adjust_panel.h): the scopes and the
+// The frame of PICTURE SETTINGS and PARAMETERS (adjust_panel.h): the scopes and the
 // buttons in retroui's touch look (retro pixels).
 
 #include "adjust_panel.h"
@@ -12,7 +12,7 @@
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
-#include "settings_ui.h"   // settings_ui_scope_name
+#include "settings_ui.h"   // SETTINGS_UI_RESET_HOLD_SECONDS
 #include "settings_view.h"
 #include "touch_ui.h"
 #include "ui_toolkit.h"
@@ -86,7 +86,7 @@ static float scope_widths(const AdjustPanelState* state, float* title, float wid
     float width = *title;
     for (uint32_t i = 0; i < *count; i++)
     {
-        widths[i] = touch_ui_text_width(&g_ui, settings_ui_scope_name(state->strings, layers[i]), TouchText::normal) + 2.0f * SCOPE_PADDING;
+        widths[i] = touch_ui_text_width(&g_ui, settings_view_scope_name(state->strings, layers[i]), TouchText::normal) + 2.0f * SCOPE_PADDING;
         width += widths[i] + 1.0f;
     }
     return width;
@@ -111,7 +111,7 @@ static void draw_scope(const AdjustPanelState* state, float x, float y, float ro
         TouchButton style = layers[i] == state->scope ? TouchButton::primary : TouchButton::normal;
         char id[24];
         std::snprintf(id, sizeof(id), "##scope%u", static_cast<unsigned>(i));
-        if (touch_ui_button(&g_ui, id, x, y, widths[i] + more, SCOPE_HEIGHT, settings_ui_scope_name(state->strings, layers[i]), style,
+        if (touch_ui_button(&g_ui, id, x, y, widths[i] + more, SCOPE_HEIGHT, settings_view_scope_name(state->strings, layers[i]), style,
                             TouchText::normal))
         {
             action->set_scope = true;
@@ -123,30 +123,30 @@ static void draw_scope(const AdjustPanelState* state, float x, float y, float ro
 }
 
 // ---------------------------------------------------------------------------
-// HOLD: ORIGINAL and RESET ALL (Andrés, 2026-12-17: one RESET ALL with the
+// PREVIEW and RESET ALL (Andrés, 2026-12-17: one RESET ALL with the
 // ring, every row off SCOPE; a row's RESET is a press)
 
 static float buttons_height(const AdjustPanelState* state)
 {
-    return state->has_original || state->has_reset_all ? BUTTON : 0.0f;
+    return state->has_preview || state->has_reset_all ? BUTTON : 0.0f;
 }
 
 static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state)
 {
     float x = g_buttons.x;
     float width = g_buttons.width;
-    if (state->has_original && state->has_reset_all)
+    if (state->has_preview && state->has_reset_all)
     {
         width = std::floor((g_buttons.width - 2.0f) * 0.5f);
     }
-    if (state->has_original)
+    if (state->has_preview)
     {
-        // HIDE, held: the panel away while it is; the hold's ring before it, as every held action's.
-        char original[160] = {};
-        std::snprintf(original, sizeof(original), "%s %s", PIXEL_FONT_UTF8_HOLD_RING, piccolo_text(state->strings, Str::image_original));
-        touch_ui_button(&g_ui, "##original", x, g_buttons.y, width, BUTTON, original, TouchButton::normal, TouchText::smaller);
-        panel->original = retro_ui_item_held();
-        retro_ui_item_help(piccolo_text(state->strings, Str::image_original), piccolo_text(state->strings, Str::image_hold_original_help));
+        // PREVIEW, held: the panel away while it is; the hold's ring before it, as every held action's.
+        char label[160] = {};
+        std::snprintf(label, sizeof(label), "%s %s", PIXEL_FONT_UTF8_HOLD_RING, piccolo_text(state->strings, Str::image_preview));
+        touch_ui_button(&g_ui, "##preview", x, g_buttons.y, width, BUTTON, label, TouchButton::normal, TouchText::smaller);
+        panel->preview = retro_ui_item_held();
+        retro_ui_item_help(piccolo_text(state->strings, Str::image_preview), piccolo_text(state->strings, Str::image_preview_help));
         x = g_buttons.x + g_buttons.width - width;
     }
     if (state->has_reset_all)
@@ -169,7 +169,7 @@ static void draw_buttons(AdjustPanel* panel, const AdjustPanelState* state)
 
 bool adjust_panel_hidden(const AdjustPanel* panel)
 {
-    return panel != nullptr && (panel->original || panel->pad_compare);
+    return panel != nullptr && (panel->preview || panel->pad_compare);
 }
 
 bool adjust_panel_row_begin(AdjustPanel* panel, float name_width, float value_width)
@@ -329,7 +329,7 @@ static void begin_contents(AdjustPanel* panel, const AdjustPanelState* state, Ad
 }
 
 static bool g_open = false;      // the window began visible
-static bool g_skipped = false;   // HIDE held: not begun at all this frame
+static bool g_skipped = false;   // PREVIEW held: not begun at all this frame
 
 void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, RetroUiFont* pixel_font, int32_t scale,
                         AdjustPanelAction* action)
@@ -350,13 +350,13 @@ void adjust_panel_begin(AdjustPanel* panel, const AdjustPanelState* state, Retro
     frame.no_help_bar = !state->has_help;
     place(state, &frame);
     panel->panel_left = frame.page_left;
-    // HIDE held (Andrés, 2026-12-17): nothing of the panel drawn, not even what it
+    // PREVIEW held (Andrés, 2026-12-17): nothing of the panel drawn, not even what it
     // paints in its own colors; it stays away until the press that held it ends
     // (its button isn't there to stay held).
-    if (panel->original)
+    if (panel->preview)
     {
         const ImGuiIO& io = ImGui::GetIO();
-        panel->original = io.MouseDown[0] || ImGui::IsKeyDown(ImGuiKey_Space) || ImGui::IsKeyDown(ImGuiKey_Enter) ||
+        panel->preview = io.MouseDown[0] || ImGui::IsKeyDown(ImGuiKey_Space) || ImGui::IsKeyDown(ImGuiKey_Enter) ||
                           ImGui::IsKeyDown(ImGuiKey_KeypadEnter) || ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown);
     }
     g_skipped = adjust_panel_hidden(panel);
@@ -392,7 +392,7 @@ void adjust_panel_end(AdjustPanel* panel, const AdjustPanelState* state)
         }
         retro_ui_end_finger_area();
         retro_ui_set_rows_stacked(false);
-        panel->original = false;
+        panel->preview = false;
         if (!console)
         {
             draw_buttons(panel, state);

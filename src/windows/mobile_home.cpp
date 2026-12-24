@@ -466,7 +466,7 @@ static uint32_t tools_rows(const MobileHomeState* state, PanelRow* rows)
 // bar's ids, so a pick opens the page as the bar's item does.
 static uint32_t settings_rows(const MobileHomeState* state, RetroUiMenuItem* items, PanelRow* rows)
 {
-    PanelSettingsRow pages[PANEL_SETTINGS_ROWS];
+    PanelSettingsRow pages[PANEL_SETTINGS_ROWS_MAX];
     uint32_t count = panel_settings_rows(pages);
     for (uint32_t i = 0; i < count; i++)
     {
@@ -478,8 +478,6 @@ static uint32_t settings_rows(const MobileHomeState* state, RetroUiMenuItem* ite
     return count;
 }
 
-constexpr float PANEL_STRIP = 28.0f;   // the strip's width and a tab's height (the QUICK MENU's on touch)
-constexpr float PANEL_TAB = 24.0f;
 constexpr float PANEL_HEADING = 12.0f;   // a heading's line
 
 // The strip: SETTINGS has the tabs of the level under it (MAIN MENU and
@@ -489,28 +487,19 @@ constexpr float PANEL_HEADING = 12.0f;   // a heading's line
 static void draw_strip(MobileHome* home, const TouchUi* ui, const MobileHomeState* state, PanelLevel level,
                        SidePanelFrame* frame, float top, MobileHomeAction* action)
 {
-    bool toggle = panel_strip_needs_toggle(frame, top, state->strip.count, PANEL_TAB);
-    bool foot_group = toggle && panel_strip_foot_group(level);
-    frame->strip_foot = side_panel_strip_foot_height(PANEL_TAB, toggle ? 1 : static_cast<int32_t>(PANEL_FOOT_TABS));
-    float y = side_panel_strip_begin(ui, &home->panel, frame, top, PANEL_STRIP) + SIDE_PANEL_GAP;
-    if (foot_group)
+    PanelStripPlan plan = panel_strip_plan(&home->strip_group, frame, level, top, state->strip.count, PANEL_STRIP_TOUCH,
+                                           PANEL_TAB_TOUCH);
+    float y = side_panel_strip_begin(ui, &home->panel, frame, top, plan.width) + SIDE_PANEL_GAP;
+    if (plan.foot_group)
     {
-        y = panel_strip_draw_foot_up(ui, &home->panel, frame, state->strings, level, y, PANEL_STRIP, PANEL_TAB,
-                                     &action->foot);
+        y = panel_strip_draw_foot_up(ui, &home->panel, frame, state->strings, &plan, y, &action->foot);
     }
-    else if (toggle || level == PanelLevel::settings)
+    else if (plan.toggle || level == PanelLevel::settings)
     {
-        y = panel_strip_draw_tabs(ui, &home->panel, frame, &state->strip, y, PANEL_STRIP, PANEL_TAB, &action->level_tab);
+        y = panel_strip_draw_tabs(ui, &home->panel, frame, &state->strip, y, plan.width, plan.tab_height, &action->level_tab);
     }
-    side_panel_strip_end(ui, &home->panel, frame, PANEL_STRIP, y);
-    if (toggle)
-    {
-        panel_strip_draw_toggle(ui, &home->panel, frame, state->strings, foot_group, PANEL_STRIP, PANEL_TAB);
-    }
-    else
-    {
-        action->foot = panel_strip_draw_foot(ui, &home->panel, frame, state->strings, level, PANEL_STRIP, PANEL_TAB);
-    }
+    side_panel_strip_end(ui, &home->panel, frame, plan.width, y);
+    panel_strip_draw_foot(ui, &home->panel, frame, state->strings, &plan, &home->strip_group, &action->foot);
 }
 
 static Str level_title(PanelLevel level)
@@ -576,7 +565,7 @@ static void draw_panel(MobileHome* home, const TouchUi* ui, const MobileHomeStat
     }
     home->panel.host = false;
     PanelRow rows[PANEL_ROWS_MAX];
-    RetroUiMenuItem settings_items[PANEL_SETTINGS_ROWS];
+    RetroUiMenuItem settings_items[PANEL_SETTINGS_ROWS_MAX];
     uint32_t count = 0;
     if (home->level == PanelLevel::settings)
     {
@@ -623,8 +612,8 @@ static void draw_panel(MobileHome* home, const TouchUi* ui, const MobileHomeStat
     float top = side_panel_top(ui);
     draw_strip(home, ui, state, home->level, &frame, top, action);
     float y = side_panel_list_begin(ui, &home->panel, &frame, top) + SIDE_PANEL_GAP;
-    float x = frame.x + PANEL_STRIP + MARGIN;
-    float width = frame.width - PANEL_STRIP - 2.0f * MARGIN;
+    float x = frame.x + PANEL_STRIP_TOUCH + MARGIN;
+    float width = frame.width - PANEL_STRIP_TOUCH - 2.0f * MARGIN;
     bool first = true;
     for (uint32_t i = 0; i < count; i++)
     {

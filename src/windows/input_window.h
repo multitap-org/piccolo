@@ -1,7 +1,7 @@
 #pragma once
 
 // SETTINGS > INPUT, one level of tabs (pages with a PAGE combo on a phone, a
-// console or a TV: settings_rail.h):
+// console or a TV: settings_pages.h):
 //
 //   GENERAL    the input settings, with the SCOPE selector (GLOBAL / THIS
 //              CORE / THIS GAME): SHARE PORT 1, PORTS, ON-SCREEN KEYBOARD,
@@ -86,7 +86,6 @@ struct InputWindowState
     bool                holding = false;
     InputSource         held = {};
     float               hold_progress = 0.0f;
-    PanelStrip          strip;               // a phone's one panel: its strip (the level under it, the foot)
 };
 
 enum class InputWindowPress
@@ -110,21 +109,18 @@ enum class InputWindowPress
 constexpr uint32_t INPUT_WINDOW_NAME_MAX = 64;
 constexpr uint32_t INPUT_WINDOW_LABEL_MAX = 48;
 
-// What the user did this frame (zeroed before drawing).
-// GENERAL, INTERFACE, HOTKEYS, DEVICES, OVERLAY: tabs on the desktop, pages elsewhere.
+// Its pages, in order (OVERLAY before DEVICES: Andrés, 2026-12-20): tabs on the desktop.
 constexpr int INPUT_WINDOW_PAGES = 5;
-// Its tabs, in order (OVERLAY before DEVICES: Andrés, 2026-12-20).
 constexpr int INPUT_TAB_GENERAL   = 0;
 constexpr int INPUT_TAB_INTERFACE = 1;
 constexpr int INPUT_TAB_HOTKEYS   = 2;
 constexpr int INPUT_TAB_OVERLAY   = 3;
 constexpr int INPUT_TAB_DEVICES   = 4;
 
+// What the user did this frame (zeroed before drawing).
 struct InputWindowAction
 {
-    PanelLevel       foot = PanelLevel::none;   // a phone's one panel: a tab of the strip's foot (panel_levels.h)
-    int32_t          level_tab = -1;         // ... a tab of the level under it: that level, on this page (PanelStripTab::page)
-    bool             close_all = false;      // ... its ×: back to the game (or HOME)
+    bool             close_all = false;      // the panel's page, a choice's × over it: back to the game (or HOME)
     SettingsUiEdit   setting;                // a settings row changed (SETTINGS)
     InputWindowPress press = InputWindowPress::none;
     uint32_t         controller = 0;
@@ -173,8 +169,8 @@ void input_window_state(InputWindowState* state, const InputSystem* input, const
                         const char* game_name, const InputLayouts* layouts, uint64_t now_ms);
 
 // Draws the window while open. `host`: on a phone, a console or a TV, the one panel's place
-// for the page (as SETTINGS' pages, settings_window_draw); nullptr or off: a
-// window of its own.
+// for the page (as SETTINGS' pages, settings_window_draw); on the desktop
+// nullptr, a window of its own.
 void input_window_draw(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, RetroUiHost* host, InputWindowAction* action);
 
@@ -219,11 +215,11 @@ void input_window_source_label(const InputSdl* sdl, const InputDevice* device, c
 bool input_window_retropad_names(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
                                  uint32_t controller);
 
-// The first control bound to `action` on that controller, named as above
-// ("" and false when nothing is bound; a pad with no layout: RetroPad letters).
 // An action's name ("FAST FORWARD").
 const char* input_window_action_name(const Localization* strings, InputAction action);
 
+// The first control bound to `action` on that controller, named as above
+// ("" and false when nothing is bound; a pad with no layout: RetroPad letters).
 bool input_window_action_label(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,
                                uint32_t controller, InputAction action, char* out, size_t out_size);
 

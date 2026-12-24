@@ -54,7 +54,6 @@ struct ContinuePanel
     InputHold                   hold;                  // the desktop's keys hold RESUME
     bool                        as_list = false;   // the other games are a list at the right (Down / Up along it), not a shelf
     ContinueChoice              choice;    // for the card's game, read at `checked_ms`
-    bool                        card_recorded = false;   // the card's game has a record
     uint64_t                    checked_ms = 0;
     bool                        recheck = true;   // read the files again on the next update
 

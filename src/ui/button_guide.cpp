@@ -74,13 +74,22 @@ void button_guide_short_key(char* name, size_t size)
     }
 }
 
+// A line longer than BUTTON_GUIDE_ITEMS_MAX loses its last ones (raise it).
+static void add_item(ButtonGuideItem* items, uint32_t* count, const ButtonGuideItem* item)
+{
+    if (*count < BUTTON_GUIDE_ITEMS_MAX)
+    {
+        items[*count] = *item;
+        (*count)++;
+    }
+}
+
 static void add_glyph(ButtonGuideItem* items, uint32_t* count, ButtonGuideGlyph glyph, ButtonGuideWord word)
 {
     ButtonGuideItem item;
     item.glyph = glyph;
     item.word = word;
-    items[*count] = item;
-    (*count)++;
+    add_item(items, count, &item);
 }
 
 // Nothing when the control has no button.
@@ -95,8 +104,7 @@ static void add_key(ButtonGuideItem* items, uint32_t* count, const char* key, Bu
     item.key_count = 1;
     item.word = word;
     item.hold = hold;
-    items[*count] = item;
-    (*count)++;
+    add_item(items, count, &item);
 }
 
 static void add_pages(ButtonGuideItem* items, uint32_t* count, const ButtonGuideNames* names, ButtonGuideWord word)
@@ -111,8 +119,7 @@ static void add_pages(ButtonGuideItem* items, uint32_t* count, const ButtonGuide
     item.key_count = 2;
     item.word = word;
     item.extra = true;
-    items[*count] = item;
-    (*count)++;
+    add_item(items, count, &item);
 }
 
 uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* names, ButtonGuidePlace place,
@@ -164,7 +171,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         if (facts->alternate)
         {
-            add_key(items, &count, names->original, facts->alternate_word, false);
+            add_key(items, &count, names->alternate, facts->alternate_word, false);
         }
         break;
     case ButtonGuidePlace::adjust_panel:
@@ -173,16 +180,16 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         {
             add_key(items, &count, names->back, ButtonGuideWord::back, false);
         }
-        if (facts->original)
+        if (facts->preview)
         {
-            add_key(items, &count, names->original, facts->defaults ? ButtonGuideWord::defaults : ButtonGuideWord::original, true);
+            add_key(items, &count, names->alternate, facts->defaults ? ButtonGuideWord::defaults : ButtonGuideWord::preview, true);
         }
         // RESET on the focused row: a tap off SCOPE; held, RESET ALL: every row off SCOPE (Andrés, 2026-12-17).
         add_key(items, &count, names->reset, ButtonGuideWord::reset, false);
         add_key(items, &count, names->reset, ButtonGuideWord::reset_all, true);
         for (uint32_t i = 1; i < count; i++)
         {
-            items[i].extra = items[i].word == ButtonGuideWord::original || items[i].word == ButtonGuideWord::defaults ||
+            items[i].extra = items[i].word == ButtonGuideWord::preview || items[i].word == ButtonGuideWord::defaults ||
                              items[i].word == ButtonGuideWord::reset || items[i].word == ButtonGuideWord::reset_all;
         }
         if (held || !facts->page_up)
@@ -198,7 +205,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
                 false);
         if (facts->alternate)
         {
-            add_key(items, &count, names->original, facts->alternate_word, false);   // the menu bar, the phone's ☰
+            add_key(items, &count, names->alternate, facts->alternate_word, false);   // the menu bar, the phone's ☰
         }
         break;
     case ButtonGuidePlace::menu_bar_game:
@@ -235,11 +242,11 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         // copy; held, LINK (the keyboard: SPLIT).
         if (facts->linked)
         {
-            add_key(items, &count, names->original, ButtonGuideWord::cycle_linked_port, false);
+            add_key(items, &count, names->alternate, ButtonGuideWord::cycle_linked_port, false);
         }
         if (facts->link)
         {
-            add_key(items, &count, names->original, facts->adds ? ButtonGuideWord::split : ButtonGuideWord::link, true);
+            add_key(items, &count, names->alternate, facts->adds ? ButtonGuideWord::split : ButtonGuideWord::link, true);
         }
         // GUI (Andrés, 2026-12-16): UP held on the pick, only for who drives
         // (the app says when it can change).
@@ -254,7 +261,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         break;
     case ButtonGuidePlace::screen_manager:
-        // PORT MANAGER's line (Andrés, 2026-12-16): the arrows go through the
+        // SCREEN MANAGER's line (Andrés, 2026-12-16): the arrows go through the
         // layouts (each one applied as it's reached), ACCEPT keeps it and closes.
         add_key(items, &count, facts->rows ? BUTTON_GUIDE_UP_DOWN : BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::select, false);
         add_key(items, &count, names->accept, ButtonGuideWord::pick, false);
@@ -269,7 +276,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
             add_key(items, &count, names->back, ButtonGuideWord::back, false);
         }
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
-        add_key(items, &count, names->original, ButtonGuideWord::restart, false);   // (no RESET ALL: r2a054)
+        add_key(items, &count, names->alternate, ButtonGuideWord::restart, false);   // (no RESET ALL: r2a054)
         break;
     case ButtonGuidePlace::remapper_intro:
         add_key(items, &count, names->accept, ButtonGuideWord::start_now, false);
@@ -284,7 +291,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         // (the note counts down). Another pad or the keyboard: its keys.
         if (!facts->remapped)
         {
-            add_key(items, &count, names->original, ButtonGuideWord::skip, false);
+            add_key(items, &count, names->alternate, ButtonGuideWord::skip, false);
             add_key(items, &count, names->reset, ButtonGuideWord::restore, false);
             if (held)
             {
@@ -317,7 +324,7 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
             const char* key = items[i].keys[k];
             items[i].faces[k] = key == names->accept     ? names->accept_face
                                 : key == names->back     ? names->back_face
-                                : key == names->original ? names->original_face
+                                : key == names->alternate ? names->alternate_face
                                 : key == names->reset    ? names->reset_face
                                                          : ButtonGuideFace::none;
         }

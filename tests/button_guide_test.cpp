@@ -73,7 +73,7 @@ static void test_items()
     ButtonGuideFacts on_preset;
     on_preset.no_shader = true;
     ButtonGuideNames with_y = xbox;
-    std::snprintf(with_y.original, sizeof(with_y.original), "X");
+    std::snprintf(with_y.alternate, sizeof(with_y.alternate), "X");
     std::snprintf(with_y.reset, sizeof(with_y.reset), "Y");
     count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::quick_menu, &on_preset, items);
     check(count > 0 && items[count - 1].word == ButtonGuideWord::no_shader && !items[count - 1].hold &&
@@ -159,7 +159,7 @@ static void test_items()
           "mapping, the keyboard: OK, ESC closes at once");
     // The remapper widget (mockup v4): the menu, INTRO, a step.
     ButtonGuideNames rp = names("A", "B", "LB", "RB");
-    std::snprintf(rp.original, sizeof(rp.original), "X");
+    std::snprintf(rp.alternate, sizeof(rp.alternate), "X");
     std::snprintf(rp.reset, sizeof(rp.reset), "Y");
     ButtonGuideFacts rfacts;
     count = button_guide_items(ButtonGuideDriver::gamepad, &rp, ButtonGuidePlace::remapper_menu, &rfacts, items);
@@ -178,7 +178,7 @@ static void test_items()
               items[1].word == ButtonGuideWord::restore && items[3].hold,
           "remapper step, another pad: SKIP, DEFAULT, BACK, CLOSE (HOLD)");
     ButtonGuideFacts params;
-    params.original = true;
+    params.preview = true;
     params.defaults = true;
     count = button_guide_items(ButtonGuideDriver::gamepad, &with_y, ButtonGuidePlace::adjust_panel, &params, items);
     bool defaults = false;
@@ -229,15 +229,15 @@ static void test_items()
     button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &home, items);
     check(items[0].word == ButtonGuideWord::pick, "a game of its list: PICK");
     ButtonGuideNames image = names("A", "B", "LB", "RB");
-    std::snprintf(image.original, sizeof(image.original), "X");
+    std::snprintf(image.alternate, sizeof(image.alternate), "X");
     std::snprintf(image.reset, sizeof(image.reset), "Y");
     ButtonGuideFacts image_facts;
-    image_facts.original = true;
+    image_facts.preview = true;
     count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &image_facts, items);
-    check(count == 5 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::original && items[1].hold &&
+    check(count == 5 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::preview && items[1].hold &&
               items[2].word == ButtonGuideWord::reset && !items[2].hold && items[3].word == ButtonGuideWord::reset_all &&
               items[3].hold && items[4].word == ButtonGuideWord::close && items[4].hold,
-          "IMAGE SETTINGS: OK, HOLD ORIGINAL, RESET, HOLD RESET ALL, HOLD CLOSE");
+          "PICTURE SETTINGS: OK, HOLD PREVIEW, RESET, HOLD RESET ALL, HOLD CLOSE");
     image_facts.page_up = true;
     count = button_guide_items(ButtonGuideDriver::gamepad, &image, ButtonGuidePlace::adjust_panel, &image_facts, items);
     check(count == 6 && items[0].word == ButtonGuideWord::ok && items[1].word == ButtonGuideWord::back, "... taken: OK or BACK let it go");

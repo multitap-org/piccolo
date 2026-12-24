@@ -1,6 +1,6 @@
 #pragma once
 
-// TOOLS > CORES: the core downloader's window (core_updater.h in
+// TOOLS > CORE MANAGER: the core downloader's window (core_updater.h in
 // frontend-libretro does the work).
 //
 //   CORE         SYSTEMS              VERSION   STATUS
@@ -30,9 +30,9 @@
 // usable cores, greyed, each under its file name with the catalog's reason
 // (a bad file, an unsupported libretro API, missing symbols, a crash while it
 // was inspected), so the reason isn't only in the log. Builds without a
-// downloader show them too. The reason is the catalog's English text as is:
-// it keeps no reason code yet (core_update_all.h).
-
+// downloader show them too. The reason is ours for
+// each code (core_unusable_text), else the catalog's words, else NOT A USABLE
+// CORE.
 //
 // Split like every window: cores_window_state fills what the window shows (no GUI), cores_window_draw
 // draws it and records what was pressed, and cores_window_apply acts on it

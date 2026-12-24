@@ -56,14 +56,14 @@ void core_config_window_update(CoreConfigWindow* config, BindCapture* capture, M
     {
         return;
     }
-    if (!remap_valid(config, input, host))
+    if (!core_config_remap_valid(config, input, host))
     {
         config->remap = false;
         return;
     }
     if (capture->active)
     {
-        remap_run_capture(config, capture, input, now_ms);
+        core_config_remap_run_capture(config, capture, input, now_ms);
     }
     if (config->macro_editing)
     {
@@ -109,7 +109,7 @@ void core_config_window_state(CoreConfigWindowState* state, const CoreConfigWind
     }
     state->holding = input_capture_candidate(input, &state->held);
     state->hold_progress = input_capture_hold_progress(input, now_ms);
-    state->remap_valid = config->remap && remap_valid(config, input, host);
+    state->remap_valid = config->remap && core_config_remap_valid(config, input, host);
     if (!state->remap_valid)
     {
         return;
@@ -177,7 +177,7 @@ static void draw_controls_tab(CoreConfigWindow* config, const BindCapture* captu
 {
     if (config->remap)
     {
-        draw_remap(config, capture, recorder, state, block, action);
+        core_config_draw_remap(config, capture, recorder, state, block, action);
         return;
     }
     const InputSystem* input = state->input;
@@ -196,15 +196,17 @@ static void draw_controls_tab(CoreConfigWindow* config, const BindCapture* captu
     {
         anybody = anybody || !input->ports[p].empty();
         // The header: PORT n and who is on it.
-        std::string who;
-        for (size_t m = 0; m < input->ports[p].size(); m++)
+        char who[300] = {};
+        size_t used = 0;
+        for (size_t m = 0; m < input->ports[p].size() && used < sizeof(who); m++)
         {
-            who += m == 0 ? "" : ", ";
-            who += input_controller_label(input, input->ports[p][m]);
+            int added = std::snprintf(who + used, sizeof(who) - used, "%s%s", m == 0 ? "" : ", ",
+                                      input_controller_label(input, input->ports[p][m]).c_str());
+            used += added > 0 ? static_cast<size_t>(added) : 0;
         }
         char header[400] = {};
         std::snprintf(header, sizeof(header), "%s %u   %s", piccolo_text(strings, Str::input_port), static_cast<unsigned>(p + 1),
-                      who.empty() ? piccolo_text(strings, Str::input_port_empty) : who.c_str());
+                      who[0] == '\0' ? piccolo_text(strings, Str::input_port_empty) : who);
         char id[32] = {};
         std::snprintf(id, sizeof(id), "port%u", static_cast<unsigned>(p));
         bool open = retro_ui_section_header_open(id, header, config->ports_selected == p);
@@ -222,7 +224,7 @@ static void draw_controls_tab(CoreConfigWindow* config, const BindCapture* captu
         }
         retro_ui_push_index(p);
         retro_ui_indent();
-        draw_device_combo(state, p, label_width, action);
+        core_config_draw_device_combo(state, p, label_width, action);
         const std::vector<uint32_t>* members = &input->ports[p];
         for (size_t m = 0; m < members->size(); m++)
         {
@@ -437,6 +439,12 @@ void core_config_window_draw(CoreConfigWindow* config, const BindCapture* captur
 
 // What the press changes: the ports (any time) and the remap (while its
 // controller and port exist).
+void core_config_set_port_device(LibretroHost* host, Settings* settings, uint32_t port, uint32_t device)
+{
+    libretro_host_set_port_device(host, port, device);
+    settings_set_int(settings, SettingLayer::core, PICCOLO_INPUT_PORT_DEVICES[port], static_cast<int32_t>(device));
+}
+
 static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
                         const CoreConfigWindowAction* action, InputSystem* input, LibretroHost* host, Settings* settings,
                         uint64_t now_ms)
@@ -447,14 +455,9 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
         case CoreConfigPress::none:
             break;
         case CoreConfigPress::port_device:
-            if (host != nullptr)
+            if (host != nullptr && settings != nullptr)
             {
-                libretro_host_set_port_device(host, action->port, action->device);
-                if (settings != nullptr)
-                {
-                    settings_set_int(settings, SettingLayer::core, PICCOLO_INPUT_PORT_DEVICES[action->port],
-                                     static_cast<int32_t>(action->device));
-                }
+                core_config_set_port_device(host, settings, action->port, action->device);
             }
             break;
         case CoreConfigPress::unassign:
@@ -469,7 +472,7 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
         case CoreConfigPress::remap_back:
             if (remap_ok)
             {
-                remap_profile(config, input)->decided = true;
+                core_config_remap_profile(config, input)->decided = true;
                 config->input_dirty = true;
             }
             break;
@@ -477,7 +480,7 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
         case CoreConfigPress::remap_scope_game:
             if (remap_ok && !input->game_name.empty())
             {
-                set_remap_scope(config, input, action->press == CoreConfigPress::remap_scope_game);
+                core_config_remap_set_scope(config, input, action->press == CoreConfigPress::remap_scope_game);
             }
             break;
         case CoreConfigPress::bind_all:
@@ -485,7 +488,7 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
         case CoreConfigPress::use_retropad:
             if (remap_ok)
             {
-                InputCoreProfile* profile = remap_profile(config, input);
+                InputCoreProfile* profile = core_config_remap_profile(config, input);
                 profile->decided = true;
                 profile->custom = false;
                 profile->overrides.clear();
@@ -496,32 +499,32 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
         case CoreConfigPress::cancel_capture:
             if (remap_ok)
             {
-                *remap_profile(config, input) = config->capture_backup;
+                *core_config_remap_profile(config, input) = config->capture_backup;
                 bind_capture_end(capture, input);
             }
             break;
         case CoreConfigPress::set:
             if (remap_ok)
             {
-                remap_start_capture(config, capture, input, now_ms, action->input_action, action->row);
+                core_config_remap_start_capture(config, capture, input, now_ms, action->input_action, action->row);
             }
             break;
         case CoreConfigPress::clear:
             if (remap_ok)
             {
-                input_sources_remove(remap_override(config, input, action->input_action)->sources, action->row);
+                input_sources_remove(core_config_remap_override(config, input, action->input_action)->sources, action->row);
             }
             break;
         case CoreConfigPress::percent:
             if (remap_ok)
             {
-                remap_override(config, input, action->input_action)->sources[action->row].percent = action->percent;
+                core_config_remap_override(config, input, action->input_action)->sources[action->row].percent = action->percent;
             }
             break;
         case CoreConfigPress::turbo:
             if (remap_ok)
             {
-                remap_override(config, input, action->input_action)->sources[action->row].turbo =
+                core_config_remap_override(config, input, action->input_action)->sources[action->row].turbo =
                     action->turbo ? INPUT_TURBO_DEFAULT : 0;
             }
             break;
@@ -535,7 +538,7 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
         case CoreConfigPress::turbo_set:
             if (remap_ok)
             {
-                remap_start_turbo_capture(config, capture, input, now_ms, action->input_action);
+                core_config_remap_start_turbo(config, capture, input, now_ms, action->input_action);
             }
             break;
         case CoreConfigPress::turbo_clear:
@@ -556,24 +559,24 @@ static void apply_press(CoreConfigWindow* config, BindCapture* capture, MacroRec
         case CoreConfigPress::combo_set:
             if (remap_ok)
             {
-                remap_start_combo_capture(config, capture, input, now_ms, action->combo, action->row);
+                core_config_remap_start_combo(config, capture, input, now_ms, action->combo.c_str(), action->row);
             }
             break;
         case CoreConfigPress::combo_clear:
             if (remap_ok)
             {
-                clear_combo_row(config, input, action->combo, action->row);
+                core_config_remap_clear_combo(config, input, action->combo.c_str(), action->row);
             }
             break;
         case CoreConfigPress::combo_save:
-            save_combo(config, input);
+            core_config_save_combo(config, input);
             break;
         case CoreConfigPress::combo_delete:
             input_combo_remove(input, input->core_name.c_str(), config->combo_edit_id);
             config->input_dirty = true;
             break;
         case CoreConfigPress::macro_save:
-            save_macro(config, input);
+            core_config_save_macro(config, input);
             break;
         case CoreConfigPress::macro_delete:
             input_macro_remove(input, input->core_name.c_str(), config->macro_edit_id);
@@ -615,7 +618,7 @@ CoreConfigRequest core_config_window_apply(CoreConfigWindow* config, BindCapture
     }
     // BIND ALL: the remapper's wizard for this remap (Andrés, 2026-12-02),
     // instead of a run of its own; a SET still waiting stops.
-    if (input != nullptr && action->press == CoreConfigPress::bind_all && remap_valid(config, input, host))
+    if (input != nullptr && action->press == CoreConfigPress::bind_all && core_config_remap_valid(config, input, host))
     {
         bind_capture_end(capture, input);
         return CoreConfigRequest::remap_wizard;

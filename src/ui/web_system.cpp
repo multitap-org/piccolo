@@ -114,12 +114,12 @@ static bool set_folder(Settings* settings, const char* key, const char* folder)
 
 // What a stored value's RESET brings back: its section's name and its key
 // (both too long for a command's key), a line each.
-static std::string stored_name(const std::string& section, const std::string& key)
+static std::string stored_name(const char* section, const char* key)
 {
-    return section + "\n" + key;
+    return std::string(section) + "\n" + key;
 }
 
-static void stored_row(const Localization* strings, const std::vector<CachedCoreOption>* cached, const std::string& name,
+static void stored_row(const Localization* strings, const std::vector<CachedCoreOption>* cached, const char* name,
                        const SettingsFileEntry* entry, WebPageSection* section, size_t number)
 {
     const CachedCoreOption* option = core_options_ui_cached(cached, entry->key.c_str());
@@ -139,7 +139,7 @@ static void stored_row(const Localization* strings, const std::vector<CachedCore
         row->value += std::string(" (") + piccolo_text(strings, Str::core_options_gone) + ")";
     }
     WebPageButton* reset = web_page_button(row, "manager:entry", piccolo_text(strings, Str::core_options_reset), "");
-    reset->text = stored_name(name, entry->key);
+    reset->text = stored_name(name, entry->key.c_str());
 }
 
 static void manager_page(const WebSystemView* view, std::vector<WebPage>* pages)
@@ -190,7 +190,7 @@ static void manager_page(const WebSystemView* view, std::vector<WebPage>* pages)
         WebPageSection* section = web_page_section(page, sections[s].c_str(), title);
         for (size_t e = 0; e < stored->entries.size(); e++)
         {
-            stored_row(strings, &cached, sections[s], &stored->entries[e], section, s);
+            stored_row(strings, &cached, sections[s].c_str(), &stored->entries[e], section, s);
         }
         std::string key = "stored_section:" + std::to_string(s);
         std::string label = std::string(piccolo_text(strings, Str::core_options_reset)) + " " + title;

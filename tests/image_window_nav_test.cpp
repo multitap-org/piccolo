@@ -1,4 +1,4 @@
-// IMAGE SETTINGS walked with the arrows, as a gamepad or the keyboard does it:
+// PICTURE SETTINGS walked with the arrows, as a gamepad or the keyboard does it:
 // the scopes and every row of the list, and back, and RESET on a row (ImGui,
 // no window or GPU). Console (1920 x 1080), desktop, and a phone
 // both ways. And PARAMETERS, in the same frame.
@@ -36,7 +36,7 @@ static void no_callback(const ImDrawList* list, const ImDrawCmd* command)
     (void)command;
 }
 
-// What IMAGE SETTINGS asks of the toolkit.
+// What PICTURE SETTINGS asks of the toolkit.
 void ui_toolkit_nav_key(UiNavKey key, bool down)
 {
     (void)key;
@@ -61,10 +61,9 @@ float ui_toolkit_window_height(float retro_height, int32_t scale)
 
 static Settings     g_settings;
 static Localization g_strings;
-static AdjustPanel  g_window;
+static ImageWindow  g_window;
 static ImFont*      g_font = nullptr;
 static int32_t      g_scale = 1;
-static bool         g_open = true;
 static float        g_game_width = 0.0f;   // the game's room
 static float        g_game_height = 0.0f;
 static ImageWindowAction g_action;   // the last frame's, applied
@@ -80,7 +79,7 @@ static void frame()
     state.game_width = g_game_width;
     state.game_height = g_game_height;
     g_action = ImageWindowAction{};
-    image_window_draw(&g_open, &g_window, &state, g_font, g_scale, &g_action);
+    image_window_draw(&g_window, &state, g_font, g_scale, &g_action);
     image_window_apply(&g_action, &g_settings);
     ImGui::Render();
 }
@@ -146,8 +145,8 @@ static void open_window(const char* screen, float width, float height, int32_t s
 {
     g_screen = screen;
     g_scale = scale;
-    g_window = AdjustPanel{};
-    g_open = true;
+    g_window = ImageWindow{};
+    g_window.open = true;
     adjust_panel_game_area(width, height - 16.0f * static_cast<float>(scale), 4.0f / 3.0f, &g_game_width, &g_game_height);
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(width, height);
@@ -177,13 +176,13 @@ static void pad_reset_row()
     settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
     settings_set(&g_settings, SettingLayer::core, PICCOLO_IMAGE_BRIGHTNESS, "0.25");
     settings_set(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, "8");
-    g_window.pad_reset = true;
+    g_window.panel.pad_reset = true;
     frames(2);
     check(brightness_from(SettingLayer::global) == SettingLayer::defaults && brightness_from(SettingLayer::core) == SettingLayer::core,
           "RESET tapped: the focused row off GLOBAL only");
     check(settings_get_int(&g_settings, PICCOLO_VIDEO_CROP_TOP) == 8, "... only that row");
     settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "0.5");
-    g_window.pad_reset_held = true;
+    g_window.panel.pad_reset_held = true;
     frames(2);
     SettingLayer crop = SettingLayer::global;
     settings_get_at(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, &crop);
@@ -348,7 +347,7 @@ static void walk_buttons(int rows, bool upright)
     press(ImGuiKey_LeftArrow);
     check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) < 0.001, "... left lowers it back");
     press(ImGuiKey_Space);   // (a gamepad's A; the keyboard's Enter types a number)
-    check(g_window.value_taken, "A takes the slider");
+    check(g_window.panel.value_taken, "A takes the slider");
     press(ImGuiKey_RightArrow);
     check(settings_get_real(&g_settings, PICCOLO_IMAGE_BRIGHTNESS) > 0.0, "... right raises it");
     press(ImGuiKey_Space);
@@ -442,7 +441,7 @@ static void test_params(const char* screen, float width, float height, int32_t s
         {"WHOLE", "Whole", 3.0f, 1.0f, 100.0f, 1.0f},
     };
     open_window(screen, width, height, scale, page, console);
-    g_open = false;
+    g_window.open = false;
     frames(4);
     g_params = ParamsWindow{};
     g_params.open = true;
@@ -673,38 +672,38 @@ int main()
     check(localization_init(&g_strings, piccolo_strings_table(), text_id(Str::count)), "the English texts");
     open_window("desktop", 1280.0f, 720.0f, 2, false, false);
     walk_buttons(21, false);
-    g_open = false;
+    g_window.open = false;
     frames(4);
     test_folded_reset();
-    g_open = false;
+    g_window.open = false;
     frames(4);
     open_window("console, a list over it, keyboard", 1920.0f, 1080.0f, 5, true, true);
     test_list_over(ImGuiKey_Enter);
-    g_open = false;
+    g_window.open = false;
     frames(4);
     open_window("console, a list over it, gamepad", 1920.0f, 1080.0f, 5, true, true);
     test_list_over(ImGuiKey_Space);
-    g_open = false;
+    g_window.open = false;
     frames(4);
     open_window("console, the profile", 1920.0f, 1080.0f, 5, true, true);
     test_value_row();
-    g_open = false;
+    g_window.open = false;
     frames(4);
     open_window("console", 1920.0f, 1080.0f, 5, true, true);
     walk_console(21);
-    g_open = false;
+    g_window.open = false;
     frames(4);
     open_window("console, scale 4", 1440.0f, 810.0f, 4, true, true);
     walk_console(21);
-    g_open = false;
+    g_window.open = false;
     frames(4);
     open_window("console, 1280 x 720", 1280.0f, 720.0f, 3, true, true);
     walk_console(21);
-    g_open = false;
+    g_window.open = false;
     frames(4);
     open_window("phone sideways", 2160.0f, 1080.0f, 5, true, false);
     walk_buttons(21, false);
-    g_open = false;
+    g_window.open = false;
     frames(4);
     open_window("phone upright", 1080.0f, 2340.0f, 5, true, false);
     walk_buttons(21, true);

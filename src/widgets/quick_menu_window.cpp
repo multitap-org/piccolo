@@ -235,7 +235,7 @@ static void draw_game(QuickMenu* menu, const QuickMenuState* state, QuickMenuAct
         {
             action->press = QuickMenuPress::quick_save;
         }
-        bool can_load = menu->slots[QUICK_SLOT].used;
+        bool can_load = quick_menu_press_enabled(menu, state, QuickMenuPress::quick_load, menu->slot);
         Str load_help = can_load                             ? Str::quick_menu_quick_load_help
                         : menu->slots[QUICK_SLOT].unreadable ? Str::quick_menu_load_unreadable
                                                              : Str::quick_menu_quick_load_empty;
@@ -484,20 +484,21 @@ static void draw_states(QuickMenu* menu, const QuickMenuState* state, float bloc
     }
     retro_ui_same_line();
     Str load_help = info->used ? Str::quick_menu_load_help : info->unreadable ? Str::quick_menu_load_unreadable : Str::quick_menu_load_empty;
-    if (button(piccolo_text(strings, Str::quick_menu_load), piccolo_text(strings, load_help), info->used, half))
+    if (button(piccolo_text(strings, Str::quick_menu_load), piccolo_text(strings, load_help),
+               quick_menu_press_enabled(menu, state, QuickMenuPress::load, menu->slot), half))
     {
         action->press = QuickMenuPress::load;
     }
     if (button(piccolo_text(strings, Str::quick_menu_undo_save),
                piccolo_text(strings, state->undo_save ? Str::quick_menu_undo_save_help : Str::quick_menu_undo_save_none),
-               state->undo_save, half))
+               quick_menu_press_enabled(menu, state, QuickMenuPress::undo_save, menu->slot), half))
     {
         action->press = QuickMenuPress::undo_save;
     }
     retro_ui_same_line();
     if (button(piccolo_text(strings, Str::quick_menu_undo_load),
                piccolo_text(strings, state->undo_load ? Str::quick_menu_undo_load_help : Str::quick_menu_undo_load_none),
-               state->undo_load, half))
+               quick_menu_press_enabled(menu, state, QuickMenuPress::undo_load, menu->slot), half))
     {
         action->press = QuickMenuPress::undo_load;
     }
@@ -613,7 +614,7 @@ static void picture_switch(const QuickMenu* menu, const Settings* settings, Sett
                 change = SettingRowAction{};
                 change.edit = SettingRowEdit::set_bool;
                 change.boolean = enabled;
-                quick_edit_setting(scope, key, &change, action);
+                settings_ui_edit_add(&action->config.setting, scope, key, &change);
             }
         }
         retro_ui_end_choice();
@@ -640,7 +641,7 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLay
     const Localization* strings = quick->strings;
     std::string current = preset->value != nullptr ? preset->value : "";
     bool on = !current.empty();
-    std::string name = on ? quick_menu_preset_label(current) : piccolo_text(strings, Str::shader_preset_none);
+    std::string name = on ? quick_menu_preset_label(current.c_str()) : piccolo_text(strings, Str::shader_preset_none);
     const char* preset_help = quick_preset_help(menu, strings);
     RetroUiRow line = {};
     line.id = "preset";
@@ -693,7 +694,7 @@ static void draw_preset(QuickMenu* menu, const QuickMenuState* quick, SettingLay
 }
 
 // PICTURE: SCOPE, then SETTINGS (FILTER, SCALING, GEOMETRY, COLOR, COLOR PROFILE,
-// ADVANCED: IMAGE SETTINGS) and SHADERS (PRESET, PARAMETERS).
+// ADVANCED: PICTURE SETTINGS) and SHADERS (PRESET, PARAMETERS).
 static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, QuickMenuAction* action)
 {
     const Localization* strings = quick->strings;
@@ -724,7 +725,7 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     {
         char shown[96] = {};
         std::snprintf(shown, sizeof(shown), "%s: %s", layout.label,
-                      quick_enum_label(strings, &layout.descriptor->values[layout.enum_index]));
+                      settings_view_enum_label(strings, &layout.descriptor->values[layout.enum_index]));
         if (button(shown, layout.help, true, retro_ui_width_left()))
         {
             action->press = QuickMenuPress::screen_manager;
@@ -739,7 +740,7 @@ static void draw_picture_tab(QuickMenu* menu, const QuickMenuState* quick, Quick
     settings_ui_row(&ui, PICCOLO_VIDEO_FILTER, nullptr);
     settings_ui_row(&ui, PICCOLO_VIDEO_SCALING, nullptr);
     // GEOMETRY and COLOR SETTINGS, and COLOR PROFILE, here too (Andrés, 2026-12-17): the same
-    // settings as in IMAGE SETTINGS, where they stay; the profile greyed while COLOR is off.
+    // settings as in PICTURE SETTINGS, where they stay; the profile greyed while COLOR is off.
     picture_switch(menu, state->settings, scope, strings, PICCOLO_VIDEO_GEOMETRY, Str::quick_menu_geometry, Str::quick_menu_geometry_help,
                    label_width, action);
     picture_switch(menu, state->settings, scope, strings, PICCOLO_IMAGE_COLOR, Str::quick_menu_color, Str::quick_menu_color_help,
@@ -781,7 +782,7 @@ static void draw_options(CoreOptionsUi* options_ui, const QuickMenuState* quick,
                          QuickMenuAction* action)
 {
     const CoreOptionsUiState* state = quick->config != nullptr ? &quick->config->options : nullptr;
-    if (state == nullptr || options_ui == nullptr || state->options == nullptr || state->options->count == 0)
+    if (state == nullptr || options_ui == nullptr || state->options == nullptr || state->options->options.empty())
     {
         retro_ui_dim_text_wrapped_at(piccolo_text(quick->strings, Str::core_options_none), 0.0f);
         return;

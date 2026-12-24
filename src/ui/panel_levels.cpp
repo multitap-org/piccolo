@@ -37,18 +37,6 @@ PanelFootTab panel_foot_tab(uint32_t index)
     return tab;
 }
 
-int32_t panel_foot_lit(PanelLevel level)
-{
-    for (uint32_t i = 0; i < PANEL_FOOT_TABS; i++)
-    {
-        if (panel_foot_tab(i).level == level)
-        {
-            return static_cast<int32_t>(i);
-        }
-    }
-    return -1;
-}
-
 bool panel_tool_listed(MenuAction action)
 {
     switch (action)
@@ -81,15 +69,21 @@ bool panel_main_menu_listed(MenuAction action)
 
 uint32_t panel_settings_rows(PanelSettingsRow* rows)
 {
-    static const PanelSettingsRow ROWS[PANEL_SETTINGS_ROWS] = {
-        {MenuAction::general, Str::menu_general}, {MenuAction::interface, Str::menu_interface},
-        {MenuAction::picture, Str::menu_video},   {MenuAction::latency, Str::menu_latency},
-        {MenuAction::sound, Str::menu_sound},     {MenuAction::network, Str::menu_network},
-        {MenuAction::input, Str::menu_input},
-    };
-    for (uint32_t i = 0; i < PANEL_SETTINGS_ROWS; i++)
+    uint32_t count = 0;
+    for (int32_t menu = 0; menu < menus_count(); menu++)
     {
-        rows[i] = ROWS[i];
+        for (int32_t item = 0; menus_label(menu) == Str::menu_config && item < menus_item_count(menu); item++)
+        {
+            if (menus_item_shown(menu, item) != MenuShown::desktop || count == PANEL_SETTINGS_ROWS_MAX)
+            {
+                continue;
+            }
+            // (VIDEO, a menu of its own on the desktop: its first page.)
+            int32_t submenu = menus_item_submenu(menu, item);
+            rows[count].name = menus_item_label(menu, item);
+            rows[count].action = submenu >= 0 ? menus_item_action(submenu, 0) : menus_item_action(menu, item);
+            count++;
+        }
     }
-    return PANEL_SETTINGS_ROWS;
+    return count;
 }

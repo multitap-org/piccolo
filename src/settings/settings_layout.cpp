@@ -224,7 +224,7 @@ void settings_layout(const SettingsLayoutSystem* system, std::vector<SettingsLay
     }
 }
 
-// IMAGE SETTINGS' rows work under COLOR, its crop under GEOMETRY.
+// PICTURE SETTINGS' rows work under COLOR, its crop under GEOMETRY.
 static const char* image_switch(const char* key)
 {
     static const char* const CROP_KEYS[] = {PICCOLO_VIDEO_CROP_TOP, PICCOLO_VIDEO_CROP_BOTTOM, PICCOLO_VIDEO_CROP_LEFT,

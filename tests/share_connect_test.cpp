@@ -51,7 +51,7 @@ static void add_paired(NetShareLinkStatus* status, const char* name, uint8_t key
 static void check_picks()
 {
     NetShareLinkStatus status;
-    NetShareLinkFound found;
+    NetFoundDevice found;
     found.name = "KITCHEN";
     found.address.port = 55435;
     status.found.push_back(found);

@@ -162,7 +162,7 @@ static void guide_hint_names(const App* app, bool keyboard, int32_t gamepad, Inp
     }
 }
 
-// IMAGE SETTINGS or PARAMETERS is up.
+// PICTURE SETTINGS or PARAMETERS is up.
 static bool adjust_panel_up(const App* app)
 {
     return ui_top(&app->ui) == UiLayer::image_settings || ui_top(&app->ui) == UiLayer::shader_params;
@@ -287,7 +287,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     bool there = button_guide_there(app->phone_ui, pad >= 0, keyboard_there);
     state->shown = menu && there && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    (grab_now(app) == UiGrab::none || mapping || remapping) && !app->input_state.onscreen_pad.editor.active;
-    // (The phone UI, and IMAGE SETTINGS or PARAMETERS on any, keep its place while a control is read: nothing moves.)
+    // (The phone UI, and PICTURE SETTINGS or PARAMETERS on any, keep its place while a control is read: nothing moves.)
     state->strip = menu && there && (app->phone_ui || adjust_panel_up(app)) && settings_get_bool(&app->settings, PICCOLO_BUTTON_GUIDE) &&
                    !app->input_state.onscreen_pad.editor.active;
     int32_t shown_pad = guide->gamepad;
@@ -399,7 +399,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     else if (adjust_panel_up(app))
     {
         state->place = ButtonGuidePlace::adjust_panel;
-        state->facts.original = true;   // ALTERNATE held: HIDE, the panel away (the split always shows)
+        state->facts.preview = true;   // ALTERNATE held: PREVIEW, the panel away (the split always shows)
     }
     else if (top == UiLayer::main_menu)
     {
@@ -480,7 +480,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     app_input_action_name(app, index, InputAction::ui_back, keyboard, state->names.back);
     app_input_action_name(app, index, InputAction::ui_page_left, keyboard, state->names.page_left);
     app_input_action_name(app, index, InputAction::ui_page_right, keyboard, state->names.page_right);
-    app_input_action_name(app, index, InputAction::ui_alternate, keyboard, state->names.original);
+    app_input_action_name(app, index, InputAction::ui_alternate, keyboard, state->names.alternate);
     app_input_action_name(app, index, InputAction::ui_reset, keyboard, state->names.reset);
     app_input_action_name(app, index, InputAction::hotkey_remap, keyboard, state->names.remap);
     // The face buttons' colors (r2a074): a gamepad's A / B / X / Y.
@@ -490,7 +490,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
                                           ButtonGuideFace::y};
         state->names.accept_face = faces[input_window_action_face(&app->input, index, InputAction::ui_accept)];
         state->names.back_face = faces[input_window_action_face(&app->input, index, InputAction::ui_back)];
-        state->names.original_face = faces[input_window_action_face(&app->input, index, InputAction::ui_alternate)];
+        state->names.alternate_face = faces[input_window_action_face(&app->input, index, InputAction::ui_alternate)];
         state->names.reset_face = faces[input_window_action_face(&app->input, index, InputAction::ui_reset)];
     }
 }

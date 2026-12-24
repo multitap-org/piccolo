@@ -69,16 +69,16 @@ static void restore_mapping(MapWindow* window)
 }
 
 // The mapping made, given to SDL now (not kept until FINISH).
-static void use_mapping(MapWindow* window, const std::string& line)
+static void use_mapping(MapWindow* window, const char* line)
 {
-    if (SDL_SetGamepadMapping(static_cast<SDL_JoystickID>(window->joystick_id), line.c_str()))
+    if (SDL_SetGamepadMapping(static_cast<SDL_JoystickID>(window->joystick_id), line))
     {
         window->pending_mapping = line;
         window->mapping_changed = true;
     }
     else
     {
-        SDL_Log("Mapping refused (%s): %s", SDL_GetError(), line.c_str());
+        SDL_Log("Mapping refused (%s): %s", SDL_GetError(), line);
     }
 }
 
@@ -354,7 +354,7 @@ static void extras_done(MapWindow* window, InputSystem* input, uint64_t now_ms)
     std::string line;
     if (mapped > 0 && input_sdl_mapper_line(&window->mapper, &line))
     {
-        use_mapping(window, line);
+        use_mapping(window, line.c_str());
         window->extras_mapped += mapped;
         if (window->extras_part == MapStage::extras_shoulders)
         {
@@ -398,7 +398,7 @@ void map_window_update(MapWindow* window, InputSystem* input, uint64_t now_ms)
             std::string line;
             if (!window->skip_buttons && input_sdl_mapper_line(&window->mapper, &line))
             {
-                use_mapping(window, line);
+                use_mapping(window, line.c_str());
             }
             go(window, now_ms, MapStage::intro_interface);
         }
@@ -467,7 +467,7 @@ static void finish(MapWindow* window, InputSystem* input, const Localization* st
 
 static void not_now(MapWindow* window, InputSystem* input)
 {
-    if (map_result_not_now(window->guid, input))
+    if (map_result_not_now(window->guid.c_str(), input))
     {
         window->profiles_dirty = true;
     }

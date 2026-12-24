@@ -31,6 +31,13 @@ static float letters(const void*, const char* text)
     return static_cast<float>(std::strlen(text));
 }
 
+static bool path_end_is(const char* path, float room, const char* expected)
+{
+    char shown[128] = {};
+    load_game_path_end(path, room, letters, nullptr, shown, sizeof(shown));
+    return std::strcmp(shown, expected) == 0;
+}
+
 int main()
 {
     static CoreCatalog catalog;
@@ -78,8 +85,8 @@ int main()
     load_game_standalone(&catalog, &cores);
     check(cores.size() == 2 && cores[0] == 4 && cores[1] == 6, "STANDALONE CORES: both kinds");
 
-    check(load_game_path_end("/roms/snes", 10.0f, letters, nullptr) == "/roms/snes", "a path that fits: whole");
-    check(load_game_path_end("/storage/piccolo/games", 12.0f, letters, nullptr) == "...olo/games", "a long one loses its start");
-    check(load_game_path_end("/a\xC3\xB1" "bcd", 6.0f, letters, nullptr) == "...bcd", "never half a letter");
+    check(path_end_is("/roms/snes", 10.0f, "/roms/snes"), "a path that fits: whole");
+    check(path_end_is("/storage/piccolo/games", 12.0f, "...olo/games"), "a long one loses its start");
+    check(path_end_is("/a\xC3\xB1" "bcd", 6.0f, "...bcd"), "never half a letter");
     return test_result("load game rules");
 }

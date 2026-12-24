@@ -153,50 +153,47 @@ static const char* short_label(const Screen* s, const char* label, float w)
 static float text_lines(const Screen* s, float x, float y, float w, const char* t, uint32_t argb, size_t lit_from, uint32_t lit,
                         float* end_x)
 {
-    std::vector<std::string> words;
-    std::vector<size_t> starts;
-    std::string word;
-    size_t start = 0;
-    std::string all = std::string(t) + " ";
-    for (size_t i = 0; i < all.size(); i++)
-    {
-        if (all[i] != ' ')
-        {
-            start = word.empty() ? i : start;
-            word += all[i];
-            continue;
-        }
-        if (!word.empty())
-        {
-            words.push_back(word);
-            starts.push_back(start);
-        }
-        word.clear();
-    }
     float space = text_width(s, " ");
+    float line_width = 0.0f;   // the words on this line so far
+    float wx = x;
     float ly = y;
-    size_t first = 0;
+    bool any = false;
     *end_x = x;
-    while (first < words.size())
+    size_t at = 0;
+    while (true)
     {
-        // As many words as fit the line.
-        size_t last = first + 1;
-        float lw = text_width(s, words[first].c_str());
-        while (last < words.size() && lw + space + text_width(s, words[last].c_str()) <= w)
+        while (t[at] == ' ')
         {
-            lw += space + text_width(s, words[last].c_str());
-            last++;
+            at++;
         }
-        float wx = x;
-        for (size_t k = first; k < last; k++)
+        if (t[at] == '\0')
         {
-            wx += text(s, wx, ly, words[k].c_str(), starts[k] >= lit_from ? lit : argb) + space;
+            break;
         }
-        *end_x = wx - space;
-        first = last;
-        ly += words.size() > last ? 10.0f : 0.0f;
+        size_t start = at;
+        while (t[at] != ' ' && t[at] != '\0')
+        {
+            at++;
+        }
+        char word[160] = {};
+        std::snprintf(word, sizeof(word), "%.*s", static_cast<int>(at - start), t + start);
+        float word_width = text_width(s, word);
+        if (any && line_width + space + word_width > w)
+        {
+            wx = x;
+            ly += 10.0f;
+            line_width = word_width;
+        }
+        else
+        {
+            line_width += (any ? space : 0.0f) + word_width;
+        }
+        any = true;
+        wx += text(s, wx, ly, word, start >= lit_from ? lit : argb);
+        *end_x = wx;
+        wx += space;
     }
-    return words.empty() ? 0.0f : ly - y + 10.0f;
+    return any ? ly - y + 10.0f : 0.0f;
 }
 
 static void cursor_at(const Screen* s, float x, float y)
@@ -274,6 +271,7 @@ static float page_x(const Screen* s)
     return s->split ? SIDE + LEFT + GAP : SIDE;
 }
 
+constexpr size_t BUTTONS_NAME_MAX = 256;   // a combo's or a macro's buttons, as text
 constexpr float HELP_INSET = 6.0f;   // narrow: the help inside its space at the bottom
 
 // The help's space at the bottom of a narrow screen: as tall as the longest
@@ -286,9 +284,9 @@ static float help_room(const Screen* s, const Localization* strings)
                                   Str::remap_turbo_frequency_help, Str::remap_controller_help, Str::remap_device_help};
     float w = s->width - 2.0f * (SIDE + HELP_INSET);
     float tallest = 0.0f;
-    for (Str id : LONGEST)
+    for (size_t i = 0; i < sizeof(LONGEST) / sizeof(LONGEST[0]); i++)
     {
-        float h = touch_ui_text_wrapped_height(&s->ui, w, piccolo_text(strings, id), TouchText::normal);
+        float h = touch_ui_text_wrapped_height(&s->ui, w, piccolo_text(strings, LONGEST[i]), TouchText::normal);
         tallest = h > tallest ? h : tallest;
     }
     return std::ceil(tallest) + 2.0f * HELP_INSET;
@@ -958,14 +956,14 @@ static int32_t row_frame(const Screen* s, const List* list, const char* id, floa
 
 // MAPPING: a row per control, its own inputs (not the turbo ones) as chips, + / SET / RESET / CLEAR.
 static void mapping_rows(const Screen* s, List* list, CoreConfigWindow* config, const BindCapture* capture,
-                         const RemapperWidgetState* state, const std::vector<RemapControl>& controls, bool turbo_button,
+                         const RemapperWidgetState* state, const std::vector<RemapControl>* controls, bool turbo_button,
                          RemapperWidgetAction* action)
 {
     const CoreConfigWindowState* c = state->config_state;
     const Localization* strings = state->strings;
-    for (size_t i = 0; i < controls.size(); i++)
+    for (size_t i = 0; i < controls->size(); i++)
     {
-        InputAction input_action = controls[i].action;
+        InputAction input_action = (*controls)[i].action;
         uint32_t index = static_cast<uint32_t>(input_action);
         const InputSource* all = c->remap_effective.sources[index];
         uint32_t total = input_sources_count(all);
@@ -1001,7 +999,7 @@ static void mapping_rows(const Screen* s, List* list, CoreConfigWindow* config, 
         std::snprintf(id, sizeof(id), "map%u", static_cast<unsigned>(index));
         bool focused = false;
         float chips_w = 0.0f;
-        int32_t tapped = row_frame(s, list, id, list->y, controls[i].label.c_str(), waits, &buttons, &focused, &chips_w);
+        int32_t tapped = row_frame(s, list, id, list->y, (*controls)[i].label.c_str(), waits, &buttons, &focused, &chips_w);
         float cx = list->x + 6.0f + ROW_NAME + 5.0f;
         if (waits)
         {
@@ -1057,7 +1055,7 @@ static void section(const Screen* s, List* list, const char* name)
 // TURBO: the TURBO BUTTON row (no frequency), then DEDICATED: a row per button,
 // NONE until SET, its frequency < 1 / 2 / 3 >, SET, CLEAR.
 static void turbo_rows(const Screen* s, List* list, CoreConfigWindow* config, const BindCapture* capture,
-                       const RemapperWidgetState* state, const std::vector<RemapControl>& controls, RemapperWidgetAction* action)
+                       const RemapperWidgetState* state, const std::vector<RemapControl>* controls, RemapperWidgetAction* action)
 {
     const CoreConfigWindowState* c = state->config_state;
     const Localization* strings = state->strings;
@@ -1065,11 +1063,11 @@ static void turbo_rows(const Screen* s, List* list, CoreConfigWindow* config, co
     std::vector<RemapControl> turbo_button;
     RemapControl button = {InputAction::pad_turbo, piccolo_text(strings, Str::input_action_pad_turbo)};
     turbo_button.push_back(button);
-    mapping_rows(s, list, config, capture, state, turbo_button, true, action);   // (its SET's help: the TURBO BUTTON's)
+    mapping_rows(s, list, config, capture, state, &turbo_button, true, action);   // (its SET's help: the TURBO BUTTON's)
     section(s, list, piccolo_text(strings, Str::remap_turbo_dedicated));
-    for (size_t i = 0; i < controls.size(); i++)
+    for (size_t i = 0; i < controls->size(); i++)
     {
-        InputAction input_action = controls[i].action;
+        InputAction input_action = (*controls)[i].action;
         uint32_t index = static_cast<uint32_t>(input_action);
         if (index >= INPUT_PAD_BUTTON_COUNT)
         {
@@ -1108,7 +1106,7 @@ static void turbo_rows(const Screen* s, List* list, CoreConfigWindow* config, co
         std::snprintf(id, sizeof(id), "turbo%u", static_cast<unsigned>(index));
         bool focused = false;
         float chips_w = 0.0f;
-        int32_t tapped = row_frame(s, list, id, list->y, controls[i].label.c_str(), waits, &buttons, &focused, &chips_w);
+        int32_t tapped = row_frame(s, list, id, list->y, (*controls)[i].label.c_str(), waits, &buttons, &focused, &chips_w);
         float cx = list->x + 6.0f + ROW_NAME + 5.0f;
         if (waits)
         {
@@ -1147,7 +1145,7 @@ static void turbo_rows(const Screen* s, List* list, CoreConfigWindow* config, co
     }
 }
 
-static const InputComboBinding* binding_of(const InputCoreProfile* profile, const std::string& id)
+static const InputComboBinding* binding_of(const InputCoreProfile* profile, const char* id)
 {
     for (size_t k = 0; profile != nullptr && k < profile->combos.size(); k++)
     {
@@ -1159,48 +1157,61 @@ static const InputComboBinding* binding_of(const InputCoreProfile* profile, cons
     return nullptr;
 }
 
-// Buttons as the game names them ("Y + A"; none: PAUSE).
-static std::string buttons_named_in(const Screen* s, uint16_t buttons, const std::vector<RemapControl>& controls,
-                                    const Localization* strings, float w);
-
-static std::string buttons_named(uint16_t buttons, const std::vector<RemapControl>& controls, const Localization* strings)
+// `name` at the end of a list of buttons ("Y + A").
+static void add_button_name(char* list, size_t size, const char* name)
 {
-    return buttons_named_in(nullptr, buttons, controls, strings, 0.0f);
+    size_t used = std::strlen(list);
+    std::snprintf(list + used, size - used, "%s%s", used > 0 ? " + " : "", name);
 }
 
-// The same in `w` (with a screen): D-pad directions without their "D-PAD " when the whole doesn't fit.
-static std::string buttons_named_in(const Screen* s, uint16_t buttons, const std::vector<RemapControl>& controls,
-                                    const Localization* strings, float w)
+// Buttons as the game names them ("Y + A"; none: PAUSE). With a screen, in
+// `w`: D-pad directions without their "D-PAD " when the whole doesn't fit.
+static void buttons_named(const Screen* s, uint16_t buttons, const std::vector<RemapControl>* controls,
+                          const Localization* strings, float w, char* out, size_t size)
 {
-    std::string named;
-    std::string shortened;   // the D-pad's without "D-PAD "
+    char shortened[BUTTONS_NAME_MAX] = {};   // the D-pad's without "D-PAD "
+    const char* pause = piccolo_text(strings, Str::remap_macro_pause);
+    out[0] = '\0';
     for (uint32_t b = 0; b < INPUT_PAD_BUTTON_COUNT; b++)
     {
         if ((buttons & (1u << b)) == 0)
         {
             continue;
         }
-        std::string name = piccolo_text(strings, Str::remap_macro_pause);
-        for (size_t i = 0; i < controls.size(); i++)
+        const char* name = pause;
+        for (size_t i = 0; i < controls->size(); i++)
         {
-            name = static_cast<uint32_t>(controls[i].action) == b ? controls[i].label : name;
+            name = static_cast<uint32_t>((*controls)[i].action) == b ? (*controls)[i].label.c_str() : name;
         }
-        named += named.empty() ? "" : " + ";
-        named += name;
-        shortened += shortened.empty() ? "" : " + ";
-        shortened += s != nullptr ? short_label(s, name.c_str(), 0.0f) : name.c_str();
+        add_button_name(out, size, name);
+        add_button_name(shortened, sizeof(shortened), s != nullptr ? short_label(s, name, 0.0f) : name);
     }
-    if (named.empty())
+    if (out[0] == '\0')
     {
-        return std::string(piccolo_text(strings, Str::remap_macro_pause));
+        std::snprintf(out, size, "%s", pause);
     }
-    return s != nullptr && text_width(s, named.c_str()) > w ? shortened : named;
+    else if (s != nullptr && text_width(s, out) > w)
+    {
+        std::snprintf(out, size, "%s", shortened);
+    }
+}
+
+// What a combo or a macro (the other nullptr) plays.
+static void does_text(const InputCombo* combo, const InputMacro* macro, const std::vector<RemapControl>* controls,
+                      const Localization* strings, char* out, size_t size)
+{
+    if (combo != nullptr)
+    {
+        buttons_named(nullptr, combo->buttons, controls, strings, 0.0f, out, size);
+        return;
+    }
+    std::snprintf(out, size, "%s", core_config_macro_label(macro, strings).c_str());
 }
 
 // COMBOS / MACROS: a row per one of the core's, its bound input, SET / CLEAR,
 // > opens the creator on it; + NEW.
 static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConfigWindow* config, const BindCapture* capture,
-                       const RemapperWidgetState* state, const std::vector<RemapControl>& controls, bool macros,
+                       const RemapperWidgetState* state, const std::vector<RemapControl>* controls, bool macros,
                        RemapperWidgetAction* action)
 {
     const CoreConfigWindowState* c = state->config_state;
@@ -1212,20 +1223,21 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
     {
         const InputCombo* combo = macros ? nullptr : &input->combos[k];
         const InputMacro* macro = macros ? &input->macros[k] : nullptr;
-        const std::string& core = macros ? macro->core : combo->core;
-        if (core != input->core_name)
+        const std::string* core = macros ? &macro->core : &combo->core;
+        if (*core != input->core_name)
         {
             continue;
         }
-        const std::string& id = macros ? macro->id : combo->id;
-        const InputComboBinding* binding = binding_of(c->remap_active, id);
+        const std::string* id = macros ? &macro->id : &combo->id;
+        const InputComboBinding* binding = binding_of(c->remap_active, id->c_str());
         InputSource none[INPUT_SOURCES_PER_ACTION] = {};
         const InputSource* sources = binding != nullptr ? binding->sources : none;
         uint32_t count = input_sources_count(sources);
-        bool waits = capture->active && config->capture_combo == id;
-        std::string name = macros ? macro->name : combo->name;
-        name = name.empty() ? id : name;
-        std::string does = combo != nullptr ? buttons_named(combo->buttons, controls, strings) : macro_label(macro, strings);
+        bool waits = capture->active && config->capture_combo == *id;
+        const std::string* own_name = macros ? &macro->name : &combo->name;
+        const char* name = own_name->empty() ? id->c_str() : own_name->c_str();
+        char does[BUTTONS_NAME_MAX] = {};
+        does_text(combo, macro, controls, strings, does, sizeof(does));
         // Bound as MAPPING binds a button: + (one more input), SET, CLEAR; > opens the creator.
         RowButtons buttons;
         buttons.labels[0] = "+";
@@ -1243,10 +1255,10 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
         buttons.count = 4;
         bool focused = false;
         float chips_w = 0.0f;
-        int32_t tapped = row_frame(s, list, id.c_str(), list->y, name.c_str(), waits, &buttons, &focused, &chips_w);
+        int32_t tapped = row_frame(s, list, id->c_str(), list->y, name, waits, &buttons, &focused, &chips_w);
         float cx = list->x + 6.0f + ROW_NAME + 5.0f;
         float does_w = std::floor(chips_w * 0.5f);
-        text_in(s, cx, list->top + list->y, does_w - 4.0f, ROW, does.c_str(), p->text);
+        text_in(s, cx, list->top + list->y, does_w - 4.0f, ROW, does, p->text);
         if (waits)
         {
             waiting(s, state, capture, cx + does_w, list->top + list->y);
@@ -1257,37 +1269,37 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
         }
         if (focused)
         {
-            config->pad_combo = id;
+            config->pad_combo = *id;
             config->pad_row = 0;
         }
         if (tapped == 0)
         {
             action->config.press = CoreConfigPress::combo_set;   // one more
-            action->config.combo = id;
+            action->config.combo = *id;
             action->config.row = count;
         }
         else if (tapped == 1)
         {
             action->config.press = CoreConfigPress::combo_set;   // replaces the first
-            action->config.combo = id;
+            action->config.combo = *id;
             action->config.row = 0;
         }
         else if (tapped == 2 && count > 0)
         {
             action->config.press = CoreConfigPress::combo_clear;   // the last one
-            action->config.combo = id;
+            action->config.combo = *id;
             action->config.row = count - 1;
         }
         else if (tapped == 3)
         {
             if (combo != nullptr)
             {
-                open_combo_editor(config, combo);
+                core_config_open_combo_editor(config, combo);
                 remapper->page = RemapperPage::combo;
             }
             else
             {
-                open_macro_editor(config, macro);
+                core_config_open_macro_editor(config, macro);
                 remapper->page = RemapperPage::macro;
             }
             remapper->creator_list = false;
@@ -1302,12 +1314,12 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
         // The creator on a new one (not its list).
         if (macros)
         {
-            open_macro_editor(config, nullptr);
+            core_config_open_macro_editor(config, nullptr);
             remapper->page = RemapperPage::macro;
         }
         else
         {
-            open_combo_editor(config, nullptr);
+            core_config_open_combo_editor(config, nullptr);
             remapper->page = RemapperPage::combo;
         }
         remapper->creator_list = false;
@@ -1335,7 +1347,7 @@ static void edit_pads_lit(const CoreConfigWindow* config, const BindCapture* cap
 {
     if (capture->active)
     {
-        RemapPadLit shown = remap_pad_lit(config, capture, c);
+        CoreConfigPadLit shown = core_config_remap_pad_lit(config, capture, c);
         bool minus = false;
         pad_picture_lit_add(emulated, pad_picture_control(shown.action, &minus), minus);
         pad_picture_lit_add(physical, shown.physical, shown.minus);
@@ -1344,7 +1356,7 @@ static void edit_pads_lit(const CoreConfigWindow* config, const BindCapture* cap
     const InputSource* sources = nullptr;
     if (!config->pad_combo.empty())
     {
-        const InputComboBinding* binding = binding_of(c->remap_active, config->pad_combo);
+        const InputComboBinding* binding = binding_of(c->remap_active, config->pad_combo.c_str());
         sources = binding != nullptr ? binding->sources : nullptr;
         for (size_t k = 0; k < c->input->combos.size(); k++)
         {
@@ -1415,7 +1427,7 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         return;
     }
     std::vector<RemapControl> controls;
-    remap_view_controls(config, c->host, strings, &controls);
+    core_config_remap_view_controls(config, c->host, strings, &controls);
     // The controller in the hands (the focused row's input lit) over the
     // core's pad (its button); while a SET waits only the core's.
     float x = SIDE;
@@ -1543,13 +1555,13 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
     switch (tab)
     {
         case 0:
-            mapping_rows(s, &list, config, parts->capture, state, controls, false, action);
+            mapping_rows(s, &list, config, parts->capture, state, &controls, false, action);
             break;
         case 1:
-            turbo_rows(s, &list, config, parts->capture, state, controls, action);
+            turbo_rows(s, &list, config, parts->capture, state, &controls, action);
             break;
         default:
-            combo_rows(remapper, s, &list, config, parts->capture, state, controls, tab == 3, action);
+            combo_rows(remapper, s, &list, config, parts->capture, state, &controls, tab == 3, action);
             break;
     }
     list_end(s, &list);
@@ -1588,7 +1600,7 @@ static float name_row(const Screen* s, char* buffer, size_t size, const Localiza
 // A grid of the core's buttons (by its names), GRID_COLUMNS wide, CELL tall;
 // a press turns one on or off; on: the theme's LIT color. Returns the
 // focused one's action (count: none) and *y under it.
-static InputAction button_grid(const Screen* s, const char* id, const std::vector<RemapControl>& controls, uint16_t* buttons,
+static InputAction button_grid(const Screen* s, const char* id, const std::vector<RemapControl>* controls, uint16_t* buttons,
                                float x, float* y, float w)
 {
     const RetroUiPalette* p = &s->ui.palette;
@@ -1596,9 +1608,9 @@ static InputAction button_grid(const Screen* s, const char* id, const std::vecto
     float cell = std::floor((w - 3.0f * static_cast<float>(GRID_COLUMNS - 1)) / static_cast<float>(GRID_COLUMNS));
     uint32_t n = 0;
     retro_ui_push_id(id);
-    for (size_t i = 0; i < controls.size(); i++)
+    for (size_t i = 0; i < controls->size(); i++)
     {
-        uint32_t b = static_cast<uint32_t>(controls[i].action);
+        uint32_t b = static_cast<uint32_t>((*controls)[i].action);
         if (b >= INPUT_PAD_BUTTON_COUNT)
         {
             continue;
@@ -1625,9 +1637,9 @@ static InputAction button_grid(const Screen* s, const char* id, const std::vecto
         if (pressed.focused)
         {
             outline(s, cx, cy, cell, CELL, p->edge);
-            focused = controls[i].action;
+            focused = (*controls)[i].action;
         }
-        const char* name = short_label(s, controls[i].label.c_str(), cell - 4.0f);
+        const char* name = short_label(s, (*controls)[i].label.c_str(), cell - 4.0f);
         float tw = text_width(s, name);
         tw = tw < cell - 4.0f ? tw : cell - 4.0f;
         text_in(s, cx + (cell - tw) * 0.5f, cy, cell - 4.0f, CELL - 1.0f, name, on ? retro_ui_color_on(p->lit) : p->text);
@@ -1650,7 +1662,7 @@ static float creator_pad(const Screen* s, const RemapperWidgetState* state, uint
 
 // A creator's list of the core's saved ones (r2a064): each opens its editor,
 // + NEW a new one.
-static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vector<RemapControl>& controls,
+static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vector<RemapControl>* controls,
                        const RemapperWidgetState* state, bool macros, bool appeared)
 {
     const RetroUiPalette* p = &s->ui.palette;
@@ -1682,11 +1694,11 @@ static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vec
     {
         if (macros)
         {
-            open_macro_editor(config, nullptr);
+            core_config_open_macro_editor(config, nullptr);
         }
         else
         {
-            open_combo_editor(config, nullptr);
+            core_config_open_combo_editor(config, nullptr);
         }
     }
     list.y += ROW + 3.0f;
@@ -1699,29 +1711,30 @@ static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vec
         {
             continue;
         }
-        const std::string& id = macros ? macro->id : combo->id;
-        std::string name = macros ? macro->name : combo->name;
-        name = name.empty() ? id : name;
-        std::string does = combo != nullptr ? buttons_named(combo->buttons, controls, strings) : macro_label(macro, strings);
-        Pressed row = area(s, id.c_str(), list.x, list.top + list.y, list.w, ROW, true);
+        const std::string* id = macros ? &macro->id : &combo->id;
+        const std::string* own_name = macros ? &macro->name : &combo->name;
+        const char* name = own_name->empty() ? id->c_str() : own_name->c_str();
+        char does[BUTTONS_NAME_MAX] = {};
+        does_text(combo, macro, controls, strings, does, sizeof(does));
+        Pressed row = area(s, id->c_str(), list.x, list.top + list.y, list.w, ROW, true);
         face(s, list.x, list.top + list.y, list.w, ROW, row.focused ? p->button_face : p->panel_face);
         if (row.focused)
         {
             outline(s, list.x, list.top + list.y, list.w, ROW, p->edge);
             g_help = piccolo_text(strings, Str::remapper_edit_saved_help);
         }
-        text_in(s, list.x + 6.0f, list.top + list.y, ROW_NAME, ROW, name.c_str(), p->text_highlight);
-        text_in(s, list.x + 6.0f + ROW_NAME + 5.0f, list.top + list.y, list.w - ROW_NAME - 30.0f, ROW, does.c_str(), p->text);
+        text_in(s, list.x + 6.0f, list.top + list.y, ROW_NAME, ROW, name, p->text_highlight);
+        text_in(s, list.x + 6.0f + ROW_NAME + 5.0f, list.top + list.y, list.w - ROW_NAME - 30.0f, ROW, does, p->text);
         text_in(s, list.x + list.w - 12.0f, list.top + list.y, 6.0f, ROW, ">", p->text_highlight);
         if (row.tapped)
         {
             if (macros)
             {
-                open_macro_editor(config, macro);
+                core_config_open_macro_editor(config, macro);
             }
             else
             {
-                open_combo_editor(config, combo);
+                core_config_open_combo_editor(config, combo);
             }
         }
         list.y += ROW + 3.0f;
@@ -1733,7 +1746,7 @@ static void saved_list(const Screen* s, CoreConfigWindow* config, const std::vec
 // COMBO CREATOR: the pad at the left (the picked buttons LIT), NAME and the
 // core's buttons pressed together (a grid) at the right, SAVE (and DELETE,
 // editing one) under it.
-static void draw_combo_creator(const Screen* s, CoreConfigWindow* config, const std::vector<RemapControl>& controls,
+static void draw_combo_creator(const Screen* s, CoreConfigWindow* config, const std::vector<RemapControl>* controls,
                                const RemapperWidgetState* state, bool appeared, RemapperWidgetAction* action)
 {
     const Localization* strings = state->strings;
@@ -1771,7 +1784,7 @@ static void draw_combo_creator(const Screen* s, CoreConfigWindow* config, const 
 // grid), then ALL STEPS / ALL PAUSES: 1 FRAME, RECORD, SAVE (DELETE, editing
 // one). While it records: what it does, STOP.
 static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const MacroRecorder* recorder,
-                               const std::vector<RemapControl>& controls, const RemapperWidgetState* state, bool appeared,
+                               const std::vector<RemapControl>* controls, const RemapperWidgetState* state, bool appeared,
                                RemapperWidgetAction* action)
 {
     const Localization* strings = state->strings;
@@ -1860,8 +1873,9 @@ static void draw_macro_creator(const Screen* s, CoreConfigWindow* config, const 
         char number[12] = {};
         std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(i + 1));
         text_in(s, list.x + 5.0f, ry, 12.0f, STEP, number, p->text);
-        std::string named = buttons_named_in(s, step->buttons, controls, strings, name_w - 21.0f);   // (a pause: PAUSE)
-        text_in(s, list.x + 19.0f, ry, name_w - 21.0f, STEP, named.c_str(), pause ? p->text : p->text_highlight);
+        char named[BUTTONS_NAME_MAX] = {};   // (a pause: PAUSE)
+        buttons_named(s, step->buttons, controls, strings, name_w - 21.0f, named, sizeof(named));
+        text_in(s, list.x + 19.0f, ry, name_w - 21.0f, STEP, named, pause ? p->text : p->text_highlight);
         // < frames >: the arrows' small buttons.
         float fx = list.x + name_w + 3.0f;
         float aw = 0.0f;
@@ -1993,20 +2007,20 @@ static void draw_creator(Remapper* remapper, const RemapperWidgetParts* parts, c
         return;
     }
     std::vector<RemapControl> controls;
-    remap_view_controls(config, c->host, state->strings, &controls);
+    core_config_remap_view_controls(config, c->host, state->strings, &controls);
     bool macros = remapper->page == RemapperPage::macro;
     bool editing = macros ? config->macro_editing : config->combo_editing;
     if (!editing)
     {
-        saved_list(s, config, controls, state, macros, appeared);   // (only with saved ones: else the editor is open)
+        saved_list(s, config, &controls, state, macros, appeared);   // (only with saved ones: else the editor is open)
     }
     else if (!macros)
     {
-        draw_combo_creator(s, config, controls, state, appeared, action);
+        draw_combo_creator(s, config, &controls, state, appeared, action);
     }
     else
     {
-        draw_macro_creator(s, config, parts->recorder, controls, state, appeared, action);
+        draw_macro_creator(s, config, parts->recorder, &controls, state, appeared, action);
     }
 }
 

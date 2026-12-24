@@ -52,6 +52,7 @@
 
 #include "retro_ui_font.h"
 #include "touch_columns.h"
+#include "panel_strip.h"
 #include "side_panel.h"
 #include "touch_list.h"      // TouchDrag
 
@@ -70,6 +71,7 @@ struct MobileHome
     bool focus_moving = false;     // ... this frame: the list doesn't follow the row that had it
     bool row_focused = false;      // the focus is on a game of the list (the button guide says PICK)
     SidePanel panel;               // the ☰ panel: it slides in each time it shows
+    PanelStripGroup strip_group;   // its strip on a low screen
     char labels[MOBILE_PANEL_ROWS][MOBILE_PANEL_LABEL] = {};   // its rows' labels this frame, without "..."
     bool sidebar_was_shown = false;   // it showed last frame (it slides in when it starts showing)
     RetroUiHost host;                 // a page drawn in it this frame (MobileHomeState::hosted): where, and what it said

@@ -68,25 +68,24 @@ void core_options_ui_fix_layer(CoreOptionsUi* ui, const CoreOptionsUiState* stat
 
 const char* core_options_ui_value_label(const LibretroOption* option, uint32_t index)
 {
-    const char* label = option->value_labels[index];
-    return label != nullptr ? label : option->values[index];
+    const std::string* label = &option->value_labels[index];
+    return label->empty() ? option->values[index].c_str() : label->c_str();
 }
 
 const char* core_options_ui_option_label(const LibretroOption* option, bool in_category)
 {
-    const char* label = in_category && option->label_in_category != nullptr ? option->label_in_category : option->label;
-    return label != nullptr ? label : option->key;
+    return in_category && !option->label_in_category.empty() ? option->label_in_category.c_str() : option->label.c_str();
 }
 
 uint32_t core_options_ui_current(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option)
 {
-    const char* at_layer = core_options_store_get_at(state->store, ui->layer, option->key, nullptr);
+    const char* at_layer = core_options_store_get_at(state->store, ui->layer, option->key.c_str(), nullptr);
     uint32_t current = option->default_index;
-    for (uint32_t v = 0; at_layer != nullptr && v < option->value_count; v++)
+    for (size_t v = 0; at_layer != nullptr && v < option->values.size(); v++)
     {
-        if (std::strcmp(option->values[v], at_layer) == 0)
+        if (option->values[v] == at_layer)
         {
-            current = v;
+            current = static_cast<uint32_t>(v);
         }
     }
     return current;
@@ -94,7 +93,7 @@ uint32_t core_options_ui_current(const CoreOptionsUi* ui, const CoreOptionsUiSta
 
 bool core_options_ui_stored_here(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option)
 {
-    return core_options_store_get_layer(state->store, ui->layer, option->key) != nullptr;
+    return core_options_store_get_layer(state->store, ui->layer, option->key.c_str()) != nullptr;
 }
 
 const char* core_options_ui_marker(const CoreOptionsUiState* state, const char* key)
@@ -107,16 +106,16 @@ const char* core_options_ui_marker(const CoreOptionsUiState* state, const char* 
     return source == CoreOptionLayer::game ? "G" : (source == CoreOptionLayer::directory ? "F" : "C");
 }
 
-bool core_options_ui_in_section(const LibretroOptions* options, const LibretroOption* option, const std::string& section)
+bool core_options_ui_in_section(const LibretroOptions* options, const LibretroOption* option, const char* section)
 {
     bool known_category = false;
-    for (uint32_t c = 0; option->category_key != nullptr && c < options->category_count; c++)
+    for (size_t c = 0; !option->category_key.empty() && c < options->categories.size(); c++)
     {
-        known_category = known_category || std::strcmp(options->categories[c].key, option->category_key) == 0;
+        known_category = known_category || options->categories[c].key == option->category_key;
     }
     if (!known_category)
     {
-        return section.empty();   // no category (or one the core didn't declare): GENERAL
+        return section[0] == '\0';   // no category (or one the core didn't declare): GENERAL
     }
     return section == option->category_key;
 }
@@ -124,26 +123,26 @@ bool core_options_ui_in_section(const LibretroOptions* options, const LibretroOp
 bool core_options_ui_fix_section(CoreOptionsUi* ui, const LibretroOptions* options)
 {
     bool has_general = false;
-    for (uint32_t i = 0; i < options->count; i++)
+    for (size_t i = 0; i < options->options.size(); i++)
     {
         has_general = has_general || (options->options[i].visible && core_options_ui_in_section(options, &options->options[i], ""));
     }
     // A section that no longer exists (another core): the first one.
     bool known = ui->section.empty() && has_general;
-    for (uint32_t c = 0; !known && c < options->category_count; c++)
+    for (size_t c = 0; !known && c < options->categories.size(); c++)
     {
         known = ui->section == options->categories[c].key;
     }
     if (!known)
     {
-        ui->section = has_general || options->category_count == 0 ? "" : options->categories[0].key;
+        ui->section = has_general || options->categories.empty() ? std::string() : options->categories[0].key;
     }
     return has_general;
 }
 
 // --- The manager's CORE ----------------------------------------------------
 
-static void add_unique(std::vector<std::string>* list, const std::string& name)
+static void add_unique(std::vector<std::string>* list, const char* name)
 {
     for (size_t i = 0; i < list->size(); i++)
     {
@@ -167,18 +166,19 @@ static void core_list(const CoreOptionsUiState* state, std::vector<std::string>*
     core_options_cache_cores(state->cache, &cached);
     for (size_t i = 0; i < cached.size(); i++)
     {
-        add_unique(cores, cached[i]);
+        add_unique(cores, cached[i].c_str());
     }
     const std::vector<SettingsFileSection>* sections = &state->store->file.sections;
     for (size_t i = 0; i < sections->size(); i++)
     {
-        const std::string& name = (*sections)[i].name;
-        if (name.empty() || (*sections)[i].entries.empty())
+        const std::string* name = &(*sections)[i].name;
+        if (name->empty() || (*sections)[i].entries.empty())
         {
             continue;
         }
-        size_t slash = name.find('/');
-        add_unique(cores, slash == std::string::npos ? name : name.substr(0, slash));
+        size_t slash = name->find('/');
+        std::string core = slash == std::string::npos ? *name : name->substr(0, slash);
+        add_unique(cores, core.c_str());
     }
 }
 

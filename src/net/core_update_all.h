@@ -1,6 +1,6 @@
 #pragma once
 
-// TOOLS > CORES' UPDATE ALL, with no GUI: while the job is active, whenever
+// TOOLS > CORE MANAGER's UPDATE ALL, with no GUI: while the job is active, whenever
 // the downloader is idle, install the next listed core that has an update
 // (not the running one, only free ones when the updater is free_only); it
 // stops at the first error, or when none is left. The downloader itself

@@ -1,4 +1,4 @@
-// IMAGE SETTINGS (image_window.h): its rows, which are SETTINGS', in adjust_panel's frame.
+// PICTURE SETTINGS (image_window.h): its rows, which are SETTINGS', in adjust_panel's frame.
 
 #include "image_window.h"
 
@@ -55,9 +55,7 @@ static float value_width(const ImageWindowState* state, const char* key)
     float widest = 0.0f;
     for (uint32_t i = 0; i < setting.descriptor->value_count; i++)
     {
-        const SettingEnumValue* value = &setting.descriptor->values[i];
-        const char* label = value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(state->strings, value->label);
-        float width = retro_ui_text_width(label);
+        float width = retro_ui_text_width(settings_view_enum_label(state->strings, &setting.descriptor->values[i]));
         widest = width > widest ? width : widest;
     }
     // The list's arrow, and what a button has around its text.
@@ -184,12 +182,12 @@ static float names_width(const ImageWindowState* state, float block)
     return settings_ui_label_width_of(state->settings, state->strings, keys, count);
 }
 
-void image_window_draw(bool* open, AdjustPanel* panel, const ImageWindowState* state, RetroUiFont* pixel_font,
-                       int32_t scale, ImageWindowAction* action)
+void image_window_draw(ImageWindow* window, const ImageWindowState* state, RetroUiFont* pixel_font, int32_t scale,
+                       ImageWindowAction* action)
 {
-    if (!*open)
+    if (!window->open)
     {
-        *panel = AdjustPanel{};
+        window->panel = AdjustPanel{};
         return;
     }
     retro_ui_push_theme(pixel_font, scale);
@@ -201,8 +199,8 @@ void image_window_draw(bool* open, AdjustPanel* panel, const ImageWindowState* s
     frame.has_core = state->has_core;
     frame.has_folder = state->has_folder;
     frame.has_game = state->has_game;
-    frame.quick_menu = state->quick_menu;
-    frame.has_original = true;
+    frame.quick_menu = true;   // (opened from QUICK MENU > PICTURE only: no GLOBAL)
+    frame.has_preview = true;
     frame.game_width = state->game_width;
     frame.game_height = state->game_height;
     frame.names_width = names_width(state, static_cast<float>(scale));
@@ -214,17 +212,17 @@ void image_window_draw(bool* open, AdjustPanel* panel, const ImageWindowState* s
     rows.edit = &action->setting;
     rows.label_width = frame.names_width;
     rows.no_reset = retro_ui_console();
-    adjust_panel_begin(panel, &frame, pixel_font, scale, &action->panel);
+    adjust_panel_begin(&window->panel, &frame, pixel_font, scale, &action->panel);
     if (action->panel.rows)
     {
-        draw_rows(panel, state, &rows);
+        draw_rows(&window->panel, state, &rows);
     }
-    adjust_panel_end(panel, &frame);
+    adjust_panel_end(&window->panel, &frame);
     retro_ui_pop_theme();
     if (action->panel.closed)
     {
-        *open = false;
-        *panel = AdjustPanel{};
+        window->open = false;
+        window->panel = AdjustPanel{};
     }
 }
 

@@ -1,7 +1,7 @@
 #pragma once
 
-// What the three core_config_*.cpp files share: the includes, the RetroPad
-// button names and the remap view's list of controls.
+// What the three core_config_*.cpp files share: the includes, and where a
+// row's buttons go.
 
 #include "core_config_window.h"
 
@@ -23,14 +23,6 @@
 #include "settings_ui.h"
 #include "settings_view.h"
 #include "ui_toolkit.h"
-
-// RetroPad button names when the core gives none (RETRO_DEVICE_ID_JOYPAD order).
-static const Str PAD_LABELS[INPUT_PAD_BUTTON_COUNT] = {
-    Str::input_action_pad_b, Str::input_action_pad_y, Str::input_action_pad_select, Str::input_action_pad_start,
-    Str::input_action_pad_up, Str::input_action_pad_down, Str::input_action_pad_left, Str::input_action_pad_right,
-    Str::input_action_pad_a, Str::input_action_pad_x, Str::input_action_pad_l, Str::input_action_pad_r,
-    Str::input_action_pad_l2, Str::input_action_pad_r2, Str::input_action_pad_l3, Str::input_action_pad_r3,
-};
 
 
 // Where a row's buttons at the right start (core_config_window.cpp; each

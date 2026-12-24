@@ -134,6 +134,15 @@ static void draw_button_guide(const UiView* view, const UiWindows* windows, Retr
     button_guide_bar_draw(&view->guide, pixel_font, scale, left, right, view->screen_height / block, quick != nullptr);
 }
 
+// To draw this window now (UiView::stack)? Not under another one; back on top
+// it keeps its place and its focus. (A closed one's draw does nothing.)
+static bool window_shown(const UiView* view, UiLayer layer)
+{
+    bool top = ui_top(view->stack) == layer;
+    retro_ui_window_returns(top && view->covered[static_cast<uint32_t>(layer)]);
+    return top || !ui_is_open(view->stack, layer);
+}
+
 // ---------------------------------------------------------------------------
 // The frame
 
@@ -190,9 +199,12 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
         mobile_home_draw(windows->mobile_home, &view->mobile_home, pixel_font, scale, &actions->mobile_home);
     }
 
-    settings_window_draw(windows->settings, windows->network, &view->settings, pixel_font, scale,
-                         input_hosted ? nullptr : host, &actions->settings);
-    if (input_hosted)
+    if (window_shown(view, UiLayer::settings))
+    {
+        settings_window_draw(windows->settings, windows->network, &view->settings, pixel_font, scale,
+                             input_hosted ? nullptr : host, &actions->settings);
+    }
+    if (input_hosted && window_shown(view, UiLayer::input))
     {
         input_window_draw(windows->input, windows->bind_capture, &view->input, pixel_font, scale, host, &actions->input);
     }
@@ -200,12 +212,15 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         mobile_home_draw_end(windows->mobile_home, pixel_font, scale);
     }
-    if (view->settings.network != nullptr)
+    if (view->settings.network != nullptr && window_shown(view, UiLayer::devices))
     {
-        net_window_draw_devices(windows->network, view->settings.network, pixel_font, scale, &actions->settings.network);
+        devices_window_draw(windows->devices, view->settings.network, pixel_font, scale, &actions->settings.network);
     }
-    // After SETTINGS, so CHOOSE FOLDER opened from it is drawn on top.
-    file_picker_draw(windows->picker, &view->picker, pixel_font, scale, &actions->picker);
+    // LOAD GAME, SETTINGS' CHOOSE FOLDER.
+    if (window_shown(view, windows->picker->mode == FilePickerMode::folder ? UiLayer::choose_folder : UiLayer::load_game))
+    {
+        file_picker_draw(windows->picker, &view->picker, pixel_font, scale, &actions->picker);
+    }
     if (view->quick_shown)
     {
         if (windows->quick->window)
@@ -221,10 +236,24 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         windows->quick->covered = windows->quick->open;
     }
-    params_window_draw(windows->params, &view->params, pixel_font, scale, &actions->params);
-    core_config_window_draw(windows->config, windows->remap_capture, windows->macro_recorder, windows->options_ui, &view->config, pixel_font, scale, &actions->config);
-    // CORE CONFIGURATION > SHADER > CHOOSE's picker, over that window.
-    file_picker_draw(windows->shader_picker, &view->shader_picker, pixel_font, scale, &actions->shader_picker);
+    if (window_shown(view, UiLayer::image_settings))
+    {
+        image_window_draw(windows->image, &view->image, pixel_font, scale, &actions->image);
+    }
+    if (window_shown(view, UiLayer::shader_params))
+    {
+        params_window_draw(windows->params, &view->params, pixel_font, scale, &actions->params);
+    }
+    if (window_shown(view, UiLayer::core_config))
+    {
+        core_config_window_draw(windows->config, windows->remap_capture, windows->macro_recorder, windows->options_ui,
+                                &view->config, pixel_font, scale, &actions->config);
+    }
+    // CORE CONFIGURATION > SHADER > CHOOSE's picker.
+    if (window_shown(view, UiLayer::choose_shader))
+    {
+        file_picker_draw(windows->shader_picker, &view->shader_picker, pixel_font, scale, &actions->shader_picker);
+    }
     if (view->ports_shown)
     {
         ports_widget_draw_board(windows->ports, &view->ports_board, pixel_font, scale, &actions->ports);
@@ -237,27 +266,36 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         remapper_widget_draw(windows->remapper, &windows->remapper_parts, &view->remapper, pixel_font, scale, &actions->remapper);
     }
-    core_options_manager_draw(windows->manager_open, windows->options_ui, &view->manager, pixel_font, scale,
-                              &actions->manager);
-    cores_window_draw(windows->cores, &view->cores, pixel_font, scale, &actions->cores);
-    if (view->share_shown)
+    if (window_shown(view, UiLayer::core_options))
+    {
+        core_options_manager_draw(windows->manager_open, windows->options_ui, &view->manager, pixel_font, scale,
+                                  &actions->manager);
+    }
+    if (window_shown(view, UiLayer::cores))
+    {
+        cores_window_draw(windows->cores, &view->cores, pixel_font, scale, &actions->cores);
+    }
+    if (view->share_shown && window_shown(view, UiLayer::share))
     {
         file_manager_window_draw(windows->share, windows->share_browser, &view->share, pixel_font, scale, &actions->share);
     }
     // TOOLS > PAIR..., also a device asking to pair (over anything).
-    if (view->pair_shown)
+    if (view->pair_shown && window_shown(view, UiLayer::pair))
     {
         pair_window_draw(windows->pair, windows->pairing, &view->pair, pixel_font, scale, &actions->pair);
     }
-    if (view->guest_shown)
+    if (view->guest_shown && window_shown(view, UiLayer::guest))
     {
         guest_window_draw(windows->guest, windows->guest_session, &view->guest, pixel_font, scale, &actions->guest);
     }
-    if (!input_hosted)
+    if (!input_hosted && window_shown(view, UiLayer::input))
     {
         input_window_draw(windows->input, windows->bind_capture, &view->input, pixel_font, scale, nullptr, &actions->input);
     }
-    map_window_draw(windows->map, &view->map, pixel_font, scale, &actions->map);
+    if (window_shown(view, UiLayer::map_controller))
+    {
+        map_window_draw(windows->map, &view->map, pixel_font, scale, &actions->map);
+    }
     // The questions: in the browser the page asks them (app_web_question).
     if (view->safe_start_shown && !PICCOLO_BROWSER)
     {
@@ -279,7 +317,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         text_input_window_draw(windows->text_input, &view->text_input, pixel_font, scale, &actions->text_input);
     }
-    about_window_draw(windows->about, &view->about, pixel_font, scale, &actions->about);
+    if (window_shown(view, UiLayer::about))
+    {
+        about_window_draw(windows->about, &view->about, pixel_font, scale, &actions->about);
+    }
     if (view->link_cable_shown)
     {
         link_cable_window_draw(&view->link_cable, windows->link_cable, pixel_font, scale, view->link_cable_opening,
@@ -291,8 +332,11 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
         screen_manager_window_draw(&view->screen_manager, windows->screen_sheet, pixel_font, scale, view->screen_manager_opening,
                                    &actions->screen_manager);
     }
-    continue_window_draw(windows->continue_window, &view->continue_window, pixel_font, scale, &actions->continue_window);
-    if (view->debug_shown)
+    if (window_shown(view, UiLayer::continue_window))
+    {
+        continue_window_draw(windows->continue_window, &view->continue_window, pixel_font, scale, &actions->continue_window);
+    }
+    if (view->debug_shown && window_shown(view, UiLayer::debug))
     {
         // At 1x on the desktop and the TV whatever UI SIZE says (Andrés: too
         // big). A phone's page keeps the phone's.

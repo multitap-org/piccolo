@@ -81,13 +81,13 @@ struct ButtonGuideNames
     char back[BUTTON_GUIDE_NAME_MAX] = {};
     char page_left[BUTTON_GUIDE_NAME_MAX] = {};
     char page_right[BUTTON_GUIDE_NAME_MAX] = {};
-    char original[BUTTON_GUIDE_NAME_MAX] = {};   // ALTERNATE's (IMAGE SETTINGS' and PARAMETERS' compare, a screen's secondary action)
+    char alternate[BUTTON_GUIDE_NAME_MAX] = {};   // ALTERNATE's (PICTURE SETTINGS' and PARAMETERS' compare, a screen's secondary action)
     char reset[BUTTON_GUIDE_NAME_MAX] = {};      // RESET's
     char remap[BUTTON_GUIDE_NAME_MAX] = {};      // REMAP's (hotkey_remap: START on a pad; none on the keyboard)
     // The face buttons among them (a gamepad's; none on the keyboard).
     ButtonGuideFace accept_face = ButtonGuideFace::none;
     ButtonGuideFace back_face = ButtonGuideFace::none;
-    ButtonGuideFace original_face = ButtonGuideFace::none;
+    ButtonGuideFace alternate_face = ButtonGuideFace::none;
     ButtonGuideFace reset_face = ButtonGuideFace::none;
 };
 
@@ -102,7 +102,7 @@ enum class ButtonGuidePlace
     menu_bar,     // the menu bar, nothing over it, no game running
     menu_bar_game,   // ...over a game: back goes to it
     quick_menu,
-    adjust_panel,   // IMAGE SETTINGS, PARAMETERS
+    adjust_panel,   // PICTURE SETTINGS, PARAMETERS
     ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
     screen_manager, // SCREEN MANAGER: the arrows pick a layout, QUICK SWITCH, its close (PORT MANAGER's line)
     mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
@@ -124,7 +124,7 @@ enum class ButtonGuideWord
     tabs,
     select,
     scroll,
-    original,
+    preview,
     no_shader,
     reset,
     defaults,   // PARAMETERS compared
@@ -159,7 +159,7 @@ struct ButtonGuideFacts
     bool page_up = false;   // a tap of back goes up a page inside it
     bool opens = false;     // accept opens the row with the focus (CHOOSE FOLDER's folders)
     bool tabs = false;      // the page buttons change tabs
-    bool original = false;  // IMAGE SETTINGS, PARAMETERS: ALTERNATE held compares
+    bool preview = false;   // PICTURE SETTINGS, PARAMETERS: ALTERNATE held compares
     bool defaults = false;  // ...PARAMETERS': against the shader's default values
     bool row = false;       // menu_bar: the phone's HOME, the focus on a game of its list
     bool home = false;      // ...: the phone's HOME, no menu bar
@@ -201,7 +201,7 @@ struct ButtonGuideItem
     bool        extra = false;      // goes first when the line doesn't fit
 };
 
-constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 6;   // (IMAGE SETTINGS with a slider taken: OK, BACK, ORIGINAL, RESET, RESET held, CLOSE)
+constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 6;   // (PORT MANAGER: GRAB, CYCLE LINKED PORT, LINK, GUI, CLOSE, REMAP)
 
 // The D-pad's left and right as one key (PORT MANAGER's MOVE TO ANOTHER PORT): the pixel font's triangles.
 constexpr const char* BUTTON_GUIDE_LEFT_RIGHT = "\xE2\x97\x80\xE2\x96\xB6";

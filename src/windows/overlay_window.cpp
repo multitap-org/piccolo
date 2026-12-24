@@ -35,6 +35,14 @@ PadExtraFace overlay_action_face(const OverlayChoices* choices, const PadExtraAc
     return face;
 }
 
+// A menu's glyph: the user's, else its shape's.
+static const char* menu_glyph(const PadExtra* extra)
+{
+    return !extra->action.glyph.empty() ? extra->action.glyph.c_str()
+           : extra->shape == PadExtraShape::ring ? "menu_radial"
+           : extra->shape == PadExtraShape::list ? "menu_list" : "";
+}
+
 void overlay_faces(const OverlayChoices* choices, const PadExtras* extras, std::vector<PadExtraFaces>* faces)
 {
     faces->clear();
@@ -46,9 +54,7 @@ void overlay_faces(const OverlayChoices* choices, const PadExtras* extras, std::
         if (extra->shape != PadExtraShape::button)
         {
             face.button.label = extra->action.label;
-            face.button.glyph = !extra->action.glyph.empty() ? extra->action.glyph
-                                : extra->shape == PadExtraShape::ring ? "menu_radial"
-                                : extra->shape == PadExtraShape::list ? "menu_list" : "";
+            face.button.glyph = menu_glyph(extra);
         }
         for (size_t e = 0; e < extra->entries.size(); e++)
         {
@@ -204,10 +210,11 @@ static void draw_glyph(const PadGlyph* glyph)
     }
 }
 
-static bool draw_menu(OverlayWindow* window, PadExtra* extra, const OverlayWindowState* state, float label_width)
+// A menu's SHAPE, its entries and the one being changed.
+static void draw_menu(const OverlayWindow* window, const PadExtra* extra, const OverlayWindowState* state, float label_width,
+                      OverlayWindowAction* action)
 {
     const Localization* strings = state->strings;
-    bool changed = false;
     RetroUiRow row = begin_row(strings, "shape", Str::overlay_shape, label_width);
     bool ring = extra->shape == PadExtraShape::ring;
     bool list_too_long = extra->entries.size() > PAD_EXTRA_RING_MAX;   // a ring takes fewer
@@ -224,8 +231,8 @@ static bool draw_menu(OverlayWindow* window, PadExtra* extra, const OverlayWindo
     retro_ui_row_end(&row);
     if (want_ring != ring && !(want_ring && list_too_long))
     {
-        extra->shape = want_ring ? PadExtraShape::ring : PadExtraShape::list;
-        changed = true;
+        action->shape_set = true;
+        action->shape = want_ring ? PadExtraShape::ring : PadExtraShape::list;
     }
     retro_ui_separator_text(piccolo_text(strings, Str::overlay_entries));
     for (size_t e = 0; e < extra->entries.size(); e++)
@@ -233,7 +240,7 @@ static bool draw_menu(OverlayWindow* window, PadExtra* extra, const OverlayWindo
         PadExtraFace face = overlay_action_face(state->choices, &extra->entries[e]);
         if (retro_ui_list_item(static_cast<uint32_t>(e), face.label.c_str(), static_cast<int32_t>(e) == window->entry, nullptr))
         {
-            window->entry = static_cast<int32_t>(e);
+            action->entry_picked = static_cast<int32_t>(e);
         }
     }
     size_t count = extra->entries.size();
@@ -252,41 +259,25 @@ static bool draw_menu(OverlayWindow* window, PadExtra* extra, const OverlayWindo
     buttons[3].label = piccolo_text(strings, Str::overlay_delete);
     buttons[3].enabled = at < count;
     int32_t pressed = retro_ui_equal_buttons(buttons, 4, 0.0f);
-    if (pressed == 0)
-    {
-        PadExtraAction action;
-        set_kind(state->choices, &action, static_cast<int32_t>(PadExtraKind::hotkey));
-        extra->entries.push_back(action);
-        window->entry = static_cast<int32_t>(count);
-    }
-    else if (pressed == 1 || pressed == 2)
-    {
-        size_t other = pressed == 1 ? at - 1 : at + 1;
-        PadExtraAction moved = extra->entries[at];
-        extra->entries[at] = extra->entries[other];
-        extra->entries[other] = moved;
-        window->entry = static_cast<int32_t>(other);
-    }
-    else if (pressed == 3)
-    {
-        extra->entries.erase(extra->entries.begin() + static_cast<long>(at));
-        window->entry = at > 0 ? static_cast<int32_t>(at) - 1 : 0;
-    }
     if (pressed >= 0)
     {
-        return true;   // (the list changed: the picked one's rows from the next frame)
+        static const OverlayEntryPress PRESSES[4] = {OverlayEntryPress::add, OverlayEntryPress::up, OverlayEntryPress::down,
+                                                     OverlayEntryPress::remove};
+        action->entry_press = PRESSES[pressed];
+        set_kind(state->choices, &action->entry, static_cast<int32_t>(PadExtraKind::hotkey));   // a new one's (add)
+        return;   // (the list changes: the picked one's rows from the next frame)
     }
     if (at < count)
     {
+        action->entry = extra->entries[at];
         retro_ui_push_id("entry");
-        changed = draw_action(&extra->entries[at], state, true, label_width) || changed;
+        action->entry_set = draw_action(&action->entry, state, true, label_width);
         retro_ui_pop_id();
     }
-    return changed;
 }
 
-void overlay_window_draw(OverlayWindow* window, PadExtras* extras, const OverlayWindowState* state, RetroUiFont* pixel_font,
-                         int32_t scale, OverlayWindowAction* action)
+void overlay_window_draw(OverlayWindow* window, const PadExtras* extras, const OverlayWindowState* state,
+                         RetroUiFont* pixel_font, int32_t scale, OverlayWindowAction* action)
 {
     if (!window->open)
     {
@@ -298,7 +289,7 @@ void overlay_window_draw(OverlayWindow* window, PadExtras* extras, const Overlay
         return;
     }
     const Localization* strings = state->strings;
-    PadExtra* extra = &extras->extras[static_cast<size_t>(window->extra)];
+    const PadExtra* extra = &extras->extras[static_cast<size_t>(window->extra)];
     bool menu = pad_extra_is_menu(extra);
     retro_ui_push_theme(pixel_font, scale);
     RetroUiWindow frame;
@@ -337,14 +328,12 @@ void overlay_window_draw(OverlayWindow* window, PadExtras* extras, const Overlay
             action->game_scope = want;
         }
         PadExtraFace face = overlay_action_face(state->choices, &extra->action);
-        const char* glyph = menu && extra->action.glyph.empty()
-                                ? (extra->shape == PadExtraShape::ring ? "menu_radial" : "menu_list")
-                                : face.glyph.c_str();
-        draw_glyph(pad_glyphs_find(state->glyphs, glyph));
-        action->changed = draw_action(&extra->action, state, !menu, label_width);
+        draw_glyph(pad_glyphs_find(state->glyphs, menu ? menu_glyph(extra) : face.glyph.c_str()));
+        action->button = extra->action;
+        action->button_set = draw_action(&action->button, state, !menu, label_width);
         if (menu)
         {
-            action->changed = draw_menu(window, extra, state, label_width) || action->changed;
+            draw_menu(window, extra, state, label_width, action);
         }
         retro_ui_text_wrapped(piccolo_text(strings, Str::overlay_glyph_folder));
         RetroUiRowButton done;
@@ -358,5 +347,67 @@ void overlay_window_draw(OverlayWindow* window, PadExtras* extras, const Overlay
     {
         window->open = false;
         action->close = true;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Apply
+
+void overlay_window_apply(OverlayWindow* window, PadExtras* extras, const OverlayWindowAction* action)
+{
+    if (window->extra < 0 || static_cast<size_t>(window->extra) >= extras->extras.size())
+    {
+        return;
+    }
+    PadExtra* extra = &extras->extras[static_cast<size_t>(window->extra)];
+    std::vector<PadExtraAction>* entries = &extra->entries;
+    size_t count = entries->size();
+    size_t at = window->entry >= 0 && static_cast<size_t>(window->entry) < count ? static_cast<size_t>(window->entry) : count;
+    if (action->button_set)
+    {
+        extra->action = action->button;
+    }
+    if (action->shape_set)
+    {
+        extra->shape = action->shape;
+    }
+    if (action->entry_set && at < count)
+    {
+        (*entries)[at] = action->entry;
+    }
+    switch (action->entry_press)
+    {
+    case OverlayEntryPress::none:
+        break;
+    case OverlayEntryPress::add:
+        entries->push_back(action->entry);
+        window->entry = static_cast<int32_t>(count);
+        break;
+    case OverlayEntryPress::up:
+    case OverlayEntryPress::down:
+    {
+        bool up = action->entry_press == OverlayEntryPress::up;
+        if (up ? at == 0 || at == count : at + 1 >= count)
+        {
+            break;
+        }
+        size_t other = up ? at - 1 : at + 1;
+        PadExtraAction moved = (*entries)[at];
+        (*entries)[at] = (*entries)[other];
+        (*entries)[other] = moved;
+        window->entry = static_cast<int32_t>(other);
+        break;
+    }
+    case OverlayEntryPress::remove:
+        if (at < count)
+        {
+            entries->erase(entries->begin() + static_cast<long>(at));
+            window->entry = at > 0 ? static_cast<int32_t>(at) - 1 : 0;
+        }
+        break;
+    }
+    if (action->entry_picked >= 0)
+    {
+        window->entry = action->entry_picked;
     }
 }

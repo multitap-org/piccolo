@@ -9,8 +9,10 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 #include "imgui.h"
+#include "imgui_internal.h"   // the windows' order
 #include "menus.h"
 #include "mobile_home.h"
 #include "panel_levels.h"
@@ -52,6 +54,8 @@ struct Page
     PanelLevel foot = PanelLevel::none;       // ... and the foot tab
     bool       hosted = false;   // a page drawn in the panel: two buttons
     int32_t    page_pressed = 0; // ... the one pressed (1, 2), kept until read
+    bool       covered = false;  // another window in its place (one at a time: ui.cpp's window_shown)
+    bool       was_covered = false;
 };
 
 static void frame(Page* page)
@@ -74,13 +78,28 @@ static void frame(Page* page)
         state.menus = page->menus;
         state.menu_count = 3;
         state.keys = true;   // the keys drive (a gamepad's)
-        state.hosted = page->hosted;
+        state.hosted = page->hosted && !page->covered;
         state.hosted_title = "VIDEO";
-        state.menu_shown = state.menu_shown || page->hosted;
+        state.menu_shown = state.menu_shown || state.hosted;
         MobileHomeAction action;
         mobile_home_draw(&page->home, &state, ImGui::GetFont(), 1, &action);
-        if (page->hosted)
+        if (page->covered)
         {
+            RetroUiWindow window;
+            window.id = "picker";
+            window.title = "CHOOSE FOLDER";
+            window.full_screen = true;
+            retro_ui_push_theme(ImGui::GetFont(), 1);
+            if (retro_ui_window_begin(&window, 1, nullptr))
+            {
+                retro_ui_button("A FOLDER");
+            }
+            retro_ui_window_end();
+            retro_ui_pop_theme();
+        }
+        else if (page->hosted)
+        {
+            retro_ui_window_returns(page->was_covered);
             retro_ui_push_theme(ImGui::GetFont(), 1);
             RetroUiWindow window;
             window.id = "hosted_page";
@@ -94,12 +113,33 @@ static void frame(Page* page)
             retro_ui_window_end();
             retro_ui_pop_theme();
         }
+        page->was_covered = page->covered;
         mobile_home_draw_end(&page->home, ImGui::GetFont(), 1);
         mobile_home_apply(&page->home, &action);
         page->picked = action.picked != RETRO_UI_MENU_NONE ? action.picked : page->picked;
         page->foot = action.foot != PanelLevel::none ? action.foot : page->foot;
     }
     ImGui::Render();
+}
+
+// Where a window is among those drawn, back to front (-1: not there).
+static int depth_of(const char* name)
+{
+    const ImGuiContext* context = ImGui::GetCurrentContext();
+    for (int i = 0; i < context->Windows.Size; i++)
+    {
+        if (std::strstr(context->Windows[i]->Name, name) != nullptr)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static bool panel_over_home()
+{
+    return depth_of("##mobile_home") >= 0 && depth_of("##mobile_home") < depth_of("##mobile_menu") &&
+           depth_of("##mobile_menu") < depth_of("hosted_page");
 }
 
 static void press(Page* page, ImGuiKey key)
@@ -152,9 +192,9 @@ int main()
           "levels: MAIN MENU drops the game's actions, CORE SETTINGS and the settings (the QUICK MENU and SETTINGS have them)");
     check(panel_tool_listed(MenuAction::cores) && !panel_tool_listed(MenuAction::pair),
           "levels: TOOLS lists CORES, not PAIR (the QUICK MENU's)");
-    PanelSettingsRow settings_rows[PANEL_SETTINGS_ROWS];
+    PanelSettingsRow settings_rows[PANEL_SETTINGS_ROWS_MAX];
     uint32_t settings_count = panel_settings_rows(settings_rows);
-    check(settings_count == PANEL_SETTINGS_ROWS && settings_rows[0].action == MenuAction::general &&
+    check(settings_count == 7 && settings_rows[0].action == MenuAction::general &&
               settings_rows[2].action == MenuAction::picture && settings_rows[settings_count - 1].action == MenuAction::input,
           "levels: SETTINGS lists its pages, GENERAL first, VIDEO third, INPUT last");
 
@@ -166,12 +206,23 @@ int main()
     check(!panel_strip_needs_toggle(&tall, 20.0f, 6, 24.0f), "strip: six tabs and the foot fit in 380, no toggle");
     check(panel_strip_needs_toggle(&low, 20.0f, 6, 24.0f), "strip: six tabs and the foot don't fit in 180: the toggle");
     check(!panel_strip_needs_toggle(&low, 20.0f, 0, 24.0f), "strip: no tabs above (HOME's ☰ without a game): never");
+    PanelStripGroup group;
     ImGui::NewFrame();
-    check(!panel_strip_foot_group(PanelLevel::none), "strip: the QUICK MENU starts on its own tabs");
+    check(!panel_strip_foot_group(&group, PanelLevel::none), "strip: the QUICK MENU starts on its own tabs");
     ImGui::EndFrame();
     ImGui::NewFrame();
-    check(panel_strip_foot_group(PanelLevel::main_menu), "strip: MAIN MENU starts on the foot's tabs");
+    check(panel_strip_foot_group(&group, PanelLevel::main_menu), "strip: MAIN MENU starts on the foot's tabs");
     ImGui::EndFrame();
+
+    // A page before the panel was ever up (--menu PICTURE): HOME, the panel over it, the page.
+    page.hosted = true;
+    for (int i = 0; i < 6; i++)
+    {
+        frame(&page);
+    }
+    check(panel_over_home(), "page: at start, the panel is over HOME and the page over the panel");
+    page.hosted = false;
+    page.home = MobileHome{};
 
     // The phone's MAIN MENU: the menus' items it keeps in one list, the focus on the first.
     page.home.menu_open = true;
@@ -247,6 +298,22 @@ int main()
     press(&page, ImGuiKey_RightArrow);
     press(&page, ImGuiKey_Space);
     check(page.page_pressed == 2, "page: RIGHT from the strip, back on the row it had");
+
+    // CHOOSE FOLDER opened from it, then closed: the page again, as it was.
+    page.page_pressed = 0;
+    page.covered = true;
+    for (int i = 0; i < 6; i++)
+    {
+        frame(&page);
+    }
+    page.covered = false;
+    for (int i = 0; i < 6; i++)
+    {
+        frame(&page);
+    }
+    check(panel_over_home(), "page: back from another window, over the panel, over HOME");
+    press(&page, ImGuiKey_Space);
+    check(page.page_pressed == 2, "page: ... on the row it had");
     page.hosted = false;
     page.home = MobileHome{};
 

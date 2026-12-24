@@ -1,4 +1,4 @@
-// IMAGE SETTINGS: COLOR off greys the color rows, GEOMETRY off
+// PICTURE SETTINGS: COLOR off greys the color rows, GEOMETRY off
 // the crop, each as it resolves at the scope being edited; the values stay.
 
 #include <cstdio>
@@ -55,7 +55,6 @@ int main()
     check(colors_on(&state) && crop_on(&state), "GEOMETRY off in the core: not at GLOBAL");
     read(&state, &settings, SettingLayer::core);
     check(colors_on(&state) && !state.geometry && !crop_on(&state), "... the crop grey at CORE");
-    check(state.crop[0] == 8.0f, "... and its value kept");
     read(&state, &settings, SettingLayer::game);
     check(!crop_on(&state), "... and at GAME, under it");
     return test_result("image window");

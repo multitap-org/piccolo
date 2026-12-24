@@ -112,12 +112,6 @@ static void go_to_parent(char* directory)
     directory[last - 1] = '\0';
 }
 
-static bool is_directory(const char* path)
-{
-    SDL_PathInfo info = {};
-    return path[0] != '\0' && SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_DIRECTORY;
-}
-
 // The folder shown, with forward slashes so the files picked from it don't mix separators.
 static void set_directory(FilePicker* picker, const char* directory)
 {
@@ -137,7 +131,7 @@ static void go_to_first_game_folder(FilePicker* picker)
     go_home(picker);
     for (size_t i = 0; i < picker->game_folders.size(); i++)
     {
-        if (is_directory(picker->game_folders[i].c_str()))
+        if (host_fs_is_directory(picker->game_folders[i].c_str()))
         {
             std::snprintf(picker->directory, sizeof(picker->directory), "%s", picker->game_folders[i].c_str());
             return;
@@ -456,17 +450,19 @@ void file_picker_update(FilePicker* picker, const CoreCatalog* catalog)
 
 // A folder as the player reads it: an archive's "a.zip#d" as "a.zip/d" (its
 // top, "a.zip#", as "a.zip"), with no separator at the end.
-static std::string shown_path(const char* directory)
+static void shown_path(const char* directory, char* out, size_t size)
 {
     std::string archive;
     std::string folder;
-    std::string shown = directory;
     if (split_archive_path(directory, &archive, &folder))
     {
-        shown = folder.empty() ? archive : archive + "/" + folder;
+        std::snprintf(out, size, "%s%s%s", archive.c_str(), folder.empty() ? "" : "/", folder.c_str());
     }
-    shown.resize(length_without_separators(shown.c_str(), shown.size()));
-    return shown;
+    else
+    {
+        std::snprintf(out, size, "%s", directory);
+    }
+    out[length_without_separators(out, std::strlen(out))] = '\0';
 }
 
 // FOLDER's text: the game folder we're in (the longest, if they nest),
@@ -494,28 +490,29 @@ static const char* folder_preview(const FilePicker* picker, const Localization* 
             return piccolo_text(strings, Str::picker_home);   // the home folder itself (with or without its trailing '/')
         }
     }
-    std::snprintf(shown, shown_size, "%s", shown_path(picker->directory).c_str());
+    shown_path(picker->directory, shown, shown_size);
     return shown;
 }
 
 // Where we are below FOLDER's folder ("" right there, or when FOLDER already
 // says it): FOLDER has the rest of the path (T49).
-static std::string where_below(const FilePicker* picker)
+static void where_below(const FilePicker* picker, char* out, size_t size)
 {
-    std::string shown = shown_path(picker->directory);
-    std::string base;
+    out[0] = '\0';
     int32_t holding = holding_game_folder(picker);
-    if (holding >= 0)
+    if (holding < 0)
     {
-        base = picker->game_folders[static_cast<size_t>(holding)];
-        base.resize(length_without_separators(base.c_str(), base.size()));
+        return;   // FOLDER is HOME
     }
-    if (base.empty() || shown.size() <= base.size() || shown.compare(0, base.size(), base) != 0)
+    char shown[LIBRETRO_PATH_MAX] = {};
+    shown_path(picker->directory, shown, sizeof(shown));
+    const std::string* base = &picker->game_folders[static_cast<size_t>(holding)];
+    size_t length = length_without_separators(base->c_str(), base->size());
+    if (length == 0 || std::strlen(shown) <= length || std::strncmp(shown, base->c_str(), length) != 0)
     {
-        return std::string();   // FOLDER is HOME or the folder itself
+        return;   // ... or the folder itself
     }
-    size_t start = is_separator(shown[base.size()]) ? base.size() + 1 : base.size();
-    return shown.substr(start);
+    std::snprintf(out, size, "%s", shown + length + (is_separator(shown[length]) ? 1 : 0));
 }
 
 // The selected file, if it's an archive in a real folder (archives inside
@@ -576,7 +573,7 @@ static void where_text(const FilePicker* picker, const LibretroCoreInfo* core, c
     }
     else
     {
-        std::snprintf(where, where_size, "%s", where_below(picker).c_str());
+        where_below(picker, where, where_size);
     }
 }
 
@@ -596,9 +593,7 @@ void file_picker_state(FilePickerState* state, const FilePicker* picker, const C
     state->selected_archive = selected_archive(picker);
     if (picker->on_page && picker->mode == FilePickerMode::game)
     {
-        std::vector<int32_t> alone;
-        load_game_standalone(catalog, &alone);
-        state->standalone = !alone.empty() && !picker->core_locked;
+        state->standalone = load_game_any_standalone(catalog) && !picker->core_locked;
     }
     where_text(picker, core, strings, state->where, sizeof(state->where));
 }
@@ -989,14 +984,20 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
 
 // --- Apply: opening the window -----------------------------------------------------
 
-void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,
-                      const std::vector<std::string>* game_folders)
+// Every way it opens: a window (not on_page) with no core locked and its own title.
+static void open_as(FilePicker* picker, FilePickerMode mode)
 {
     picker->open = true;
-    picker->mode = FilePickerMode::game;
+    picker->mode = mode;
     picker->on_page = false;
     picker->core_locked = false;
     picker->title.clear();
+}
+
+void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,
+                      const std::vector<std::string>* game_folders)
+{
+    open_as(picker, FilePickerMode::game);
     picker->game_folders = *game_folders;
     picker->listing_stale = true;
 
@@ -1007,7 +1008,7 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
     std::string archive;
     std::string folder;
     bool in_archive = directory != nullptr && split_archive_path(directory, &archive, &folder);
-    if (in_archive || (directory != nullptr && is_directory(directory)))
+    if (in_archive || (directory != nullptr && host_fs_is_directory(directory)))
     {
         set_directory(picker, directory);
     }
@@ -1040,11 +1041,7 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
 
 void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog)
 {
-    picker->open = true;
-    picker->mode = FilePickerMode::start_core;
-    picker->on_page = false;
-    picker->core_locked = false;
-    picker->title.clear();
+    open_as(picker, FilePickerMode::start_core);
     load_game_standalone(catalog, &picker->cores);
     picker->core_index = -1;   // none selected: the first tap selects (a tap on the one selected starts it)
 }
@@ -1123,14 +1120,10 @@ bool file_picker_back(FilePicker* picker)
 
 void file_picker_open_folder(FilePicker* picker, const char* directory, const std::vector<std::string>* game_folders)
 {
-    picker->open = true;
-    picker->mode = FilePickerMode::folder;
-    picker->on_page = false;
-    picker->core_locked = false;
-    picker->title.clear();
+    open_as(picker, FilePickerMode::folder);
     picker->game_folders = *game_folders;
     reset_listing(picker);
-    if (directory != nullptr && is_directory(directory))
+    if (directory != nullptr && host_fs_is_directory(directory))
     {
         set_directory(picker, directory);
     }
@@ -1143,15 +1136,12 @@ void file_picker_open_folder(FilePicker* picker, const char* directory, const st
 void file_picker_open_shader(FilePicker* picker, const char* directory, const char* extension)
 {
     std::snprintf(picker->shader_extension, sizeof(picker->shader_extension), "%s", extension);
-    picker->open = true;
-    picker->mode = FilePickerMode::shader_preset;
-    picker->core_locked = false;
-    picker->title.clear();
+    open_as(picker, FilePickerMode::shader_preset);
     picker->core_index = -1;
     picker->show_all = false;
     picker->game_folders.clear();
     reset_listing(picker);
-    if (directory != nullptr && is_directory(directory))
+    if (directory != nullptr && host_fs_is_directory(directory))
     {
         set_directory(picker, directory);
     }

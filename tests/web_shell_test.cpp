@@ -459,7 +459,7 @@ static void test_quick_picture()
               settings_get_layer(&page.settings, SettingLayer::core, PICCOLO_IMAGE_COLOR) == nullptr,
           "RESET ALL: off the core");
 
-    // ADVANCED: IMAGE SETTINGS, a page under it.
+    // ADVANCED: PICTURE SETTINGS, a page under it.
     check(says(&page, SCHEMA, "\"reset\":\"quick:image\",\"parent\":\"picture\",\"opens\":\"picture:advanced\""), "ADVANCED's page");
     check(!row_of(&page, PICCOLO_IMAGE_BRIGHTNESS).empty() && !row_of(&page, PICCOLO_VIDEO_CROP_TOP).empty(), "its rows");
     send(&page, WebShellCommand::set, 1, PICCOLO_VIDEO_CROP_TOP, "8");
@@ -485,7 +485,7 @@ static void test_quick_core()
     page_open(&page, "core", "game");
     static LibretroHost host;   // (big)
     const retro_variable variables[] = {{"core_region", "Region; Auto|NTSC|PAL"}, {"core_speed", "Speed; 1|2"}, {nullptr, nullptr}};
-    check(libretro_options_register_v0(&host.options, variables), "the core's options");
+    libretro_options_register_v0(&host.options, variables);
     host.game_loaded = true;
     host.input_info.port_count = 2;
     host.input_info.ports[0].count = 2;

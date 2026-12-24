@@ -187,3 +187,25 @@ void settings_view_scope_quick_menu(const Settings* settings, SettingsScope* sco
         scope->set = SettingLayer::core;   // not a pick
     }
 }
+
+const char* settings_view_scope_name(const Localization* strings, SettingLayer layer)
+{
+    switch (layer)
+    {
+    case SettingLayer::defaults:
+    case SettingLayer::global:
+        return piccolo_text(strings, Str::scope_global);
+    case SettingLayer::core:
+        return piccolo_text(strings, Str::scope_core);
+    case SettingLayer::folder:
+        return piccolo_text(strings, Str::scope_folder);
+    case SettingLayer::game:
+        return piccolo_text(strings, Str::scope_game);
+    }
+    return piccolo_text(strings, Str::scope_global);
+}
+
+const char* settings_view_enum_label(const Localization* strings, const SettingEnumValue* value)
+{
+    return value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(strings, value->label);
+}

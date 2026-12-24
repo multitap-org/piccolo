@@ -52,7 +52,7 @@ std::string guest_session_beacon_host(const char* setting_text)
 }
 
 bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
-                             const std::string& core_path, const std::string& content_path, uint64_t now_ms)
+                             const char* core_path, const char* content_path, uint64_t now_ms)
 {
     NetGuestLink link;
     if (!net_guest_link_make(&link))
@@ -81,8 +81,8 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     return true;
 }
 
-bool guest_session_same_game(const GuestSession* session, const std::string& core_path,
-                             const std::string& content_path)
+bool guest_session_same_game(const GuestSession* session, const char* core_path,
+                             const char* content_path)
 {
     return core_path == session->core_path && content_path == session->content_path;
 }

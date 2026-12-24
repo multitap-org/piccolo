@@ -291,7 +291,7 @@ NetPairTryNews pairing_follow(Pairing* pairing, NetShareLink* link, const NetSha
 
 // --- PAIR A DEVICE's presses ------------------------------------------------
 
-void pairing_pick(Pairing* pairing, const NetShareLinkFound* found)
+void pairing_pick(Pairing* pairing, const NetFoundDevice* found)
 {
     pairing->picked = true;
     pairing->picked_address = found->address;
@@ -303,7 +303,7 @@ void pairing_unpick(Pairing* pairing)
     pairing->picked_address = {};
 }
 
-const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link)
+const NetFoundDevice* pairing_picked(const Pairing* pairing, const NetShareLinkStatus* link)
 {
     for (size_t i = 0; pairing->picked && link != nullptr && i < link->found.size(); i++)
     {
@@ -319,7 +319,7 @@ const NetShareLinkFound* pairing_picked(const Pairing* pairing, const NetShareLi
 // u33-clock): the start's `now` is the press. Started first, this side's
 // wait always ends before the other side's request (its clock starts when
 // our ask lands).
-bool pairing_start_with_device(Pairing* pairing, const NetShareLinkFound* found, NetShareLink* link, uint64_t now_ms)
+bool pairing_start_with_device(Pairing* pairing, const NetFoundDevice* found, NetShareLink* link, uint64_t now_ms)
 {
     PairLink pair_link;
     pair_link.link = link;

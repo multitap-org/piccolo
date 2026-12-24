@@ -341,12 +341,12 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         FilePicker* picker = ui_top(&app->ui) == UiLayer::choose_shader ? &app->shaders.picker : &app->settings_state.picker;
         picker->focus_filter = true;
     }
-    // IMAGE SETTINGS and PARAMETERS on top: ALTERNATE held shows the picture
+    // PICTURE SETTINGS and PARAMETERS on top: ALTERNATE held shows the picture
     // before the changes; RESET puts the focused row back, held every row (RESET ALL).
     bool panel_up = ui_up && !ui_toolkit_has_popup();
     bool image_up = panel_up && ui_top(&app->ui) == UiLayer::image_settings;
     bool params_up = panel_up && ui_top(&app->ui) == UiLayer::shader_params;
-    AdjustPanel* image = &app->settings_state.settings_window.image;
+    AdjustPanel* image = &app->modes.image.panel;
     AdjustPanel* params = &app->modes.params.panel;
     image->pad_compare = image_up && alternate_held;
     params->pad_compare = params_up && alternate_held;

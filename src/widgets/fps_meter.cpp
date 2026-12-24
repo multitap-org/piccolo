@@ -61,11 +61,6 @@ constexpr float  VERY_LATE  = 2.5f;
 constexpr double SLOW_CORE  = 0.97;   // CORE under this share of its rate is said in amber (the web page's four bars)
 constexpr double LONG_WORK  = 0.85;   // WORK over this share of a period too
 
-void fps_meter_reset(FpsMeter* meter)
-{
-    *meter = FpsMeter{};
-}
-
 // Totals start again with a game: what came since, never a huge number.
 static uint32_t since(uint64_t total, uint64_t from)
 {

@@ -35,7 +35,7 @@ constexpr int32_t THEME_NAME_MAX = 47;              // as the window's field
 // The QUICK MENU's PICTURE, as quick_menu_window.cpp draws it. Its page's name
 // in `reset_page`, apart from SETTINGS' PICTURE.
 static const char* const QUICK_PICTURE = "quick:picture";
-// Its ADVANCED: IMAGE SETTINGS, as image_window.cpp draws it.
+// Its ADVANCED: PICTURE SETTINGS, as image_window.cpp draws it.
 static const char* const QUICK_IMAGE = "quick:image";
 
 struct PictureRow
@@ -285,8 +285,7 @@ static void write_schema_row(WebDocument* document, const WebShellView* view, co
             const SettingEnumValue* option = &descriptor->values[i];
             web_document_open(document, nullptr, '{');
             web_document_string(document, "value", option->key);
-            web_document_string(document, "label",
-                                option->label == SETTING_NO_TEXT ? option->key : piccolo_text_id(strings, option->label));
+            web_document_string(document, "label", settings_view_enum_label(strings, option));
             web_document_close(document, '}');
         }
         web_document_close(document, ']');
@@ -433,8 +432,7 @@ static void write_screen_layout(WebDocument* document, const WebShellView* view)
     }
     const SettingEnumValue* value = &layout.descriptor->values[layout.enum_index];
     char text[96];
-    std::snprintf(text, sizeof(text), "%s: %s", layout.label,
-                  value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(view->strings, value->label));
+    std::snprintf(text, sizeof(text), "%s: %s", layout.label, settings_view_enum_label(view->strings, value));
     web_quick_button(document, view->quick, "picture:screen_layout", text, layout.help);
 }
 
@@ -621,19 +619,6 @@ static void write_schema(const WebShell* shell, WebDocument* document, const Web
 
 // --- The values -------------------------------------------------------------
 
-static Str scope_label(SettingLayer layer)
-{
-    switch (layer)
-    {
-    case SettingLayer::core:     return Str::scope_core;
-    case SettingLayer::folder:   return Str::scope_folder;
-    case SettingLayer::game:     return Str::scope_game;
-    case SettingLayer::defaults:
-    case SettingLayer::global:   return Str::scope_global;
-    }
-    return Str::scope_global;
-}
-
 static const char* row_note(const WebShellView* view, const char* key)
 {
     if (std::strcmp(key, PICCOLO_REWIND) == 0)
@@ -773,7 +758,7 @@ static void write_values(const WebShell* shell, WebDocument* document, const Web
         {
             web_document_open(document, nullptr, '{');
             web_document_string(document, "id", SCOPE_IDS[i]);
-            web_document_string(document, "label", piccolo_text(view->strings, scope_label(SETTINGS_SCOPE_LAYERS[i])));
+            web_document_string(document, "label", settings_view_scope_name(view->strings, SETTINGS_SCOPE_LAYERS[i]));
             web_document_close(document, '}');
         }
     }

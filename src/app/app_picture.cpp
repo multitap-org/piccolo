@@ -91,16 +91,15 @@ void update_window(App* app)
     }
 }
 
-// IMAGE SETTINGS or PARAMETERS (adjust_panel.h): the one drawn (nullptr: none).
+// PICTURE SETTINGS or PARAMETERS (adjust_panel.h): the one drawn (nullptr: none).
 static const AdjustPanel* adjust_panel_shown(const App* app)
 {
-    const SettingsWindow* settings = &app->settings_state.settings_window;
-    return settings->image_open ? &settings->image : app->modes.params.open ? &app->modes.params.panel : nullptr;
+    return app->modes.image.open ? &app->modes.image.panel : app->modes.params.open ? &app->modes.params.panel : nullptr;
 }
 
 static bool adjust_panel_is_image(const App* app)
 {
-    return adjust_panel_shown(app) == &app->settings_state.settings_window.image;
+    return adjust_panel_shown(app) == &app->modes.image.panel;
 }
 
 // The game's room beside it, window pixels. False: no game, or no panel.
@@ -120,7 +119,7 @@ bool adjust_panel_room(const App* app, float* width, float* height)
 
 // The panels that leave the game seen: where it goes, over piccolo_settings_viewport's.
 // The phone's DVR: upright the top, full width; sideways the left, at its top.
-// IMAGE SETTINGS and PARAMETERS: the same sides, sideways centered up and down;
+// PICTURE SETTINGS and PARAMETERS: the same sides, sideways centered up and down;
 // PARAMETERS keeps its size (a CRT shader depends on it), the panel over it.
 static bool beside_panel(const App* app, float screen_width, float screen_height, ViewportInput* input, ViewportAnchor* anchor)
 {
@@ -135,7 +134,7 @@ static bool beside_panel(const App* app, float screen_width, float screen_height
         const AdjustPanel* panel = adjust_panel_shown(app);
         if (!adjust_panel_room(app, &width, &height) || adjust_panel_hidden(panel))
         {
-            return false;   // (HIDE held: the whole screen, the split in its middle)
+            return false;   // (PREVIEW held: the whole screen, the split in its middle)
         }
         same_size = !adjust_panel_is_image(app);
         if (screen_width >= screen_height)
@@ -223,8 +222,8 @@ void prepare_game_picture(App* app, UiView* view)
         return;
     }
 
-    // ALTERNATE held (or ORIGINAL's button) in IMAGE SETTINGS or PARAMETERS:
-    // the left half before the changes (Andrés, 2026-12-04): IMAGE SETTINGS'
+    // ALTERNATE held (or PREVIEW's button) in PICTURE SETTINGS or PARAMETERS:
+    // the left half before the changes (Andrés, 2026-12-04): PICTURE SETTINGS'
     // the plain game, PARAMETERS' the preset at its own values. PARAMETERS
     // keeps its second chain while it's open (the next hold starts at once).
     const AdjustPanel* panel = adjust_panel_shown(app);
@@ -233,7 +232,7 @@ void prepare_game_picture(App* app, UiView* view)
     VideoCompare compare = VideoCompare::none;
     if (panel != nullptr)
     {
-        compare = image ? VideoCompare::preset : VideoCompare::defaults;   // IMAGE SETTINGS: the shader still on
+        compare = image ? VideoCompare::preset : VideoCompare::defaults;   // PICTURE SETTINGS: the shader still on
     }
     video_output_set_compare(&app->picture.video, &app->shaders.library, &app->shell, compare, panel != nullptr && !image);
 
@@ -545,7 +544,7 @@ uint32_t menu_backdrop(const App* app)
     }
     // The DVR is about the game's picture: never dimmed under it (Andrés,
     // 2026-11-25: "the game darkens a lot on DVR"), on every platform; nor
-    // beside IMAGE SETTINGS and PARAMETERS.
+    // beside PICTURE SETTINGS and PARAMETERS.
     float width = 0.0f;
     float height = 0.0f;
     // A full-screen widget covers the game itself, always at 90 % (Andrés, r2a058): no second dimming.
@@ -627,7 +626,7 @@ void hud_fill(App* app, UiView* view)
         area.right = beside ? room : area.right;
         view->hud_front = !beside;
     }
-    // Beside IMAGE SETTINGS or PARAMETERS: over the game.
+    // Beside PICTURE SETTINGS or PARAMETERS: over the game.
     float game_width = 0.0f;
     float game_height = 0.0f;
     if (adjust_panel_room(app, &game_width, &game_height))

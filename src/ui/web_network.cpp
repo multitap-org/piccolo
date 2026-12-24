@@ -13,7 +13,7 @@ static std::string spaced(const char* first, const char* second)
 
 // A permission's checkbox: `key` and its number. An unsigned build's asks first,
 // as the window's red question.
-static void permission_row(const Localization* strings, WebPageSection* section, const std::string& key, uint32_t cap,
+static void permission_row(const Localization* strings, WebPageSection* section, const char* key, uint32_t cap,
                            NetCaps choices, NetCaps value, const char* name, NetAppKind kind, bool signed_build)
 {
     NetCaps bit = 1u << cap;
@@ -36,12 +36,12 @@ static void permission_row(const Localization* strings, WebPageSection* section,
 }
 
 // "pair:shown:2" -> 2, when `key` starts with "pair:shown:".
-static bool permission_of(const char* key, const std::string& start, NetCaps* bit)
+static bool permission_of(const char* key, const char* start, NetCaps* bit)
 {
     uint32_t cap = 0;
     char after = '\0';
-    if (std::strncmp(key, start.c_str(), start.size()) != 0 ||
-        std::sscanf(key + start.size(), "%u%c", &cap, &after) != 1 || cap >= NET_CAP_COUNT)
+    if (std::strncmp(key, start, std::strlen(start)) != 0 ||
+        std::sscanf(key + std::strlen(start), "%u%c", &cap, &after) != 1 || cap >= NET_CAP_COUNT)
     {
         return false;
     }
@@ -67,9 +67,10 @@ static std::string caps_line(const Localization* strings, NetCaps caps)
     return list;
 }
 
-static void add_line(std::string* note, const std::string& line)
+static void add_line(std::string* note, const char* line)
 {
-    *note += (note->empty() || line.empty() ? "" : " ") + line;
+    *note += note->empty() || line[0] == '\0' ? "" : " ";
+    *note += line;
 }
 
 // --- DEVICES --------------------------------------------------------------------
@@ -81,10 +82,10 @@ static std::string fingerprint_of(const uint8_t* key)
     return shown;
 }
 
-static void connection_row(const Localization* strings, WebPageSection* section, const std::string& id, const std::string& name,
+static void connection_row(const Localization* strings, WebPageSection* section, const char* id, const char* name,
                            NetCaps caps, const NetWindowPeer* peer)
 {
-    WebPageRow* row = web_page_row(section, WebRowType::info, ("connected:" + id).c_str(), name.c_str(),
+    WebPageRow* row = web_page_row(section, WebRowType::info, (std::string("connected:") + id).c_str(), name,
                                    peer != nullptr && peer->has_address ? peer->address : "");
     row->value = caps_line(strings, caps);
     if (peer != nullptr && peer->has_stats)
@@ -114,7 +115,7 @@ static void device_section(const WebNetworkView* view, WebPage* page, const NetW
     NetCaps choices = (net_app_kind_uses(record->kind) & view->net->offers) | record->grants;
     for (uint32_t cap = 0; cap < NET_CAP_COUNT; cap++)
     {
-        permission_row(strings, section, key, cap, choices, record->grants, record->name.c_str(), record->kind, record->signed_build);
+        permission_row(strings, section, key.c_str(), cap, choices, record->grants, record->name.c_str(), record->kind, record->signed_build);
     }
     WebPageRow* granted = web_page_row(section, WebRowType::info, (key + "granted").c_str(),
                                        spaced(piccolo_text(strings, Str::pair_granted_on), record->name.c_str()).c_str(),
@@ -164,14 +165,14 @@ static void devices_page(const WebNetworkView* view, std::vector<WebPage>* pages
     WebPageSection* connected = web_page_section(page, "connected", piccolo_text(strings, Str::net_section_connected));
     if (net->link_connected)
     {
-        connection_row(strings, connected, "link", net->link_name, net->link_caps, nullptr);
+        connection_row(strings, connected, "link", net->link_name.c_str(), net->link_caps, nullptr);
     }
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
         if (net->peers[peer].connected)
         {
-            connection_row(strings, connected, std::to_string(peer) + "/" + fingerprint_of(net->peers[peer].key),
-                           net->peers[peer].name, net->peers[peer].caps, &net->peers[peer]);
+            std::string id = std::to_string(peer) + "/" + fingerprint_of(net->peers[peer].key);
+            connection_row(strings, connected, id.c_str(), net->peers[peer].name.c_str(), net->peers[peer].caps, &net->peers[peer]);
         }
     }
     if (connected->rows.empty())
@@ -247,7 +248,7 @@ static std::string code_text(const char* code)
 }
 
 // PERMISSIONS GRANTED HERE: those the device uses and this piccolo offers.
-static void permission_rows(const Localization* strings, WebPageSection* section, const std::string& key, NetCaps choices,
+static void permission_rows(const Localization* strings, WebPageSection* section, const char* key, NetCaps choices,
                             NetCaps value, const char* name, NetAppKind kind, bool signed_build)
 {
     for (uint32_t cap = 0; cap < NET_CAP_COUNT; cap++)
@@ -287,7 +288,7 @@ static void list_page(const WebNetworkView* view, WebPage* page)
     }
     for (size_t i = 0; link != nullptr && i < link->found.size(); i++)
     {
-        const NetShareLinkFound* device = &link->found[i];
+        const NetFoundDevice* device = &link->found[i];
         if (!pair_window_lists(view->pair, device))
         {
             continue;
@@ -389,7 +390,7 @@ static void code_page(const WebNetworkView* view, WebPage* page)
     WebPageSection* permissions = web_page_section(page, "permissions", piccolo_text(strings, Str::pair_permissions));
     if (offer->request)
     {
-        permission_rows(strings, permissions, request_key(offer), offer->request_info.uses & view->pair->offers, offer->request_grants,
+        permission_rows(strings, permissions, request_key(offer).c_str(), offer->request_info.uses & view->pair->offers, offer->request_grants,
                         who, offer->request_info.kind, offer->request_signed);
     }
     else
@@ -518,7 +519,7 @@ static bool set_pair(const WebNetworkView* view, const char* key, const char* te
         action->pair.shown_grants = true;
         return true;
     }
-    if (permission_of(key, request_key(offer), &bit))
+    if (permission_of(key, request_key(offer).c_str(), &bit))
     {
         action->pair.on_request = true;
         action->pair.request_peer = offer->request_peer;
@@ -553,7 +554,7 @@ bool web_network_set(const WebNetworkView* view, const std::vector<WebPage>* pag
     std::string start;
     const NetTrustedDevice* record = view->net != nullptr ? device_of(view->net, key, &start) : nullptr;
     NetCaps bit = 0;
-    if (record != nullptr && web_page_find_row(pages, key) != nullptr && permission_of(key, start, &bit))
+    if (record != nullptr && web_page_find_row(pages, key) != nullptr && permission_of(key, start.c_str(), &bit))
     {
         action->net.set_grants = true;
         action->net.grants = with(record->grants, bit, text);

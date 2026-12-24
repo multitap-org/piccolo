@@ -22,7 +22,7 @@
 //   state = /home/ana/.local/share/piccolo/states/snes9x/Super Mario World (USA).state.auto
 //   picture = ....state.auto.png
 //   save = /home/ana/.local/share/piccolo/saves/snes9x/Super Mario World (USA).srm
-//   aspect_width = 292              (the picture's size as shown at x1: IMAGE SETTINGS'
+//   aspect_width = 292              (the picture's size as shown at x1: PICTURE SETTINGS'
 //   aspect_height = 224              aspect, after their crop, which the PNG already has)
 //   closed = 1795671814             (seconds since 1970)
 //   saved = state                   (state / no_states / incomplete / off)

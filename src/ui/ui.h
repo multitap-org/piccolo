@@ -28,11 +28,13 @@
 #include "fps_meter.h"
 #include "guest_window.h"
 #include "hud_view.h"
+#include "image_window.h"
 #include "screen_layout.h"
 #include "input_window.h"
 #include "map_window.h"
 #include "mobile_home.h"
 #include "net_share_link.h"
+#include "devices_window.h"
 #include "net_window.h"
 #include "onscreen_pad.h"
 #include "menu_button.h"
@@ -58,6 +60,7 @@
 #include "snow_view.h"
 #include "shown_image.h"
 #include "text_input_window.h"
+#include "ui_mode.h"
 
 constexpr size_t UI_NOTE_MAX = 200;
 
@@ -79,7 +82,7 @@ struct UiView
     // The game's picture, behind everything (none while no game shows).
     bool       game_shown = false;
     ShownImage game_image = {};
-    bool       compare_shown = false;   // IMAGE SETTINGS / PARAMETERS compared: the left half before the changes
+    bool       compare_shown = false;   // PICTURE SETTINGS / PARAMETERS compared: the left half before the changes
     ShownImage compare_image = {};
     // Or, when the game's views are laid out (app_views.h), one image per view in game_image's place.
     uint32_t   view_count = 0;
@@ -123,6 +126,11 @@ struct UiView
     MobileHomeState mobile_home = {};
 
     bool                    game_alone = false;   // MEASURE AGAIN: the game, its HUD and nothing else
+    // One window at a time (Andrés, 2026-12-23: "siempre mostramos una sola GUI
+    // a la vez"): the one on top of the stack. What it covers isn't drawn, and
+    // comes back as it was (`covered`, by UiLayer: covered last frame).
+    const UiState*          stack = nullptr;
+    const bool*             covered = nullptr;
     // The windows, in drawing order.
     UiSettingsText          settings_text;
     NetWindowState          network = {};
@@ -131,6 +139,7 @@ struct UiView
     FilePickerState         picker = {};
     QuickMenuState          quick = {};
     NetWindowState          quick_net;   // its PAIRING's devices
+    ImageWindowState        image = {};
     ParamsWindowState       params = {};
     CoreOptionsUiState      config_options = {};
     CoreConfigWindowState   config = {};
@@ -188,8 +197,10 @@ struct UiWindows
     PortsWidget*       ports = nullptr;
     SettingsWindow*    settings = nullptr;
     NetWindow*         network = nullptr;   // SETTINGS > NETWORK
+    DevicesWindow*     devices = nullptr;   // TOOLS > DEVICES
     FilePicker*        picker = nullptr;
     QuickMenu*         quick = nullptr;
+    ImageWindow*       image = nullptr;     // QUICK MENU > PICTURE > ADVANCED
     ParamsWindow*      params = nullptr;
     CoreConfigWindow*  config = nullptr;
     const BindCapture* remap_capture = nullptr;      // ...its SET / BIND ALL in progress
@@ -233,6 +244,7 @@ struct UiActions
     SettingsWindowAction     settings = {};
     FilePickerAction         picker = {};
     QuickMenuAction          quick = {};
+    ImageWindowAction        image = {};
     ParamsWindowAction       params = {};
     CoreConfigWindowAction   config = {};
     FilePickerAction         shader_picker = {};

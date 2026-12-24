@@ -16,7 +16,7 @@
 #include "platform.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
-#include "settings_rail.h"
+#include "settings_pages.h"
 #include "settings_ui.h"
 #include "ui_toolkit.h"
 
@@ -556,11 +556,7 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
     InputAction clash = input_binding_conflict_with(&controller->bindings, input_action);
     bool waiting = capture->active && bind_capture_action(capture) == input_action && window->capture_controller == controller_index;
     uint32_t count = input_sources_count(sources);
-    uint32_t rows = count > 0 ? count : 1;   // an action with nothing still has its row
-    if (waiting && capture->row >= rows)
-    {
-        rows = capture->row + 1;      // + : the new row, waiting
-    }
+    uint32_t rows = bind_capture_rows(capture, waiting, count);
 
     const char* set = piccolo_text(strings, Str::input_set);
     const char* clear = piccolo_text(strings, Str::input_clear);
@@ -678,7 +674,7 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
 }
 
 static void draw_bindings(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
-                          InputAction first, InputAction last, Str left_title, float label_width, InputWindowAction* action)
+                          InputAction first, InputAction last, float label_width, InputWindowAction* action)
 {
     const InputSystem* input = state->input;
     const Localization* strings = state->strings;
@@ -771,7 +767,7 @@ static void draw_bindings(InputWindow* window, const BindCapture* capture, const
     retro_ui_end_disabled();
 
     // GAME / GAMEPAD (or KEY), then the rows, which scroll under the titles.
-    retro_ui_dim_text(piccolo_text(strings, left_title), nullptr);
+    retro_ui_dim_text(piccolo_text(strings, Str::input_column_action), nullptr);
     retro_ui_same_line_at(label_width);
     retro_ui_dim_text(piccolo_text(strings, is_keyboard(input, controller) ? Str::input_column_key : Str::input_column_pad),
                       nullptr);
@@ -928,37 +924,37 @@ static const SdlField SDL_FIELDS[] = {
 };
 
 // A stick axis field's name ("leftx" = LEFT STICK X), or nullptr.
-static const char* stick_axis_name(const std::string& field)
+static const char* stick_axis_name(const std::string* field)
 {
-    if (field == "leftx") return "LEFT STICK X";
-    if (field == "lefty") return "LEFT STICK Y";
-    if (field == "rightx") return "RIGHT STICK X";
-    if (field == "righty") return "RIGHT STICK Y";
+    if (*field == "leftx") return "LEFT STICK X";
+    if (*field == "lefty") return "LEFT STICK Y";
+    if (*field == "rightx") return "RIGHT STICK X";
+    if (*field == "righty") return "RIGHT STICK Y";
     return nullptr;
 }
 
 // A raw joystick element in words: "b3" BUTTON 3, "h0.1" HAT 0 UP, "+a2"
 // AXIS 2 +, "a5~" AXIS 5 (INVERTED). Anything else as it is.
-static std::string element_words(const std::string& element)
+static std::string element_words(const std::string* element)
 {
     char text[64] = {};
-    if (element.size() >= 2 && element[0] == 'b')
+    if (element->size() >= 2 && (*element)[0] == 'b')
     {
-        std::snprintf(text, sizeof(text), "BUTTON %s", element.c_str() + 1);
+        std::snprintf(text, sizeof(text), "BUTTON %s", element->c_str() + 1);
         return text;
     }
-    if (element.size() >= 4 && element[0] == 'h')
+    if (element->size() >= 4 && (*element)[0] == 'h')
     {
-        size_t dot = element.find('.');
+        size_t dot = element->find('.');
         if (dot != std::string::npos)
         {
-            int mask = std::atoi(element.c_str() + dot + 1);
+            int mask = std::atoi(element->c_str() + dot + 1);
             const char* way = mask == 1 ? "UP" : mask == 2 ? "RIGHT" : mask == 4 ? "DOWN" : mask == 8 ? "LEFT" : "?";
-            std::snprintf(text, sizeof(text), "HAT %s %s", element.substr(1, dot - 1).c_str(), way);
+            std::snprintf(text, sizeof(text), "HAT %s %s", element->substr(1, dot - 1).c_str(), way);
             return text;
         }
     }
-    std::string axis = element;
+    std::string axis = *element;
     const char* half = "";
     if (!axis.empty() && (axis[0] == '+' || axis[0] == '-'))
     {
@@ -975,7 +971,7 @@ static std::string element_words(const std::string& element)
         std::snprintf(text, sizeof(text), "AXIS %s%s%s", axis.c_str() + 1, half, inverted ? " (INVERTED)" : "");
         return text;
     }
-    return element;
+    return *element;
 }
 
 // The SDL mapping this gamepad uses now, read only: each control by the
@@ -1022,7 +1018,7 @@ static void sdl_mapping_view(const InputWindowState* state, const InputDevice* d
                 continue;   // about the mapping, not a control
             }
             char label[64] = {};
-            const char* stick = stick_axis_name(name);
+            const char* stick = stick_axis_name(&name);
             bool known = stick != nullptr;
             if (stick != nullptr)
             {
@@ -1045,7 +1041,7 @@ static void sdl_mapping_view(const InputWindowState* state, const InputDevice* d
             }
             retro_ui_text(label);
             retro_ui_same_line_at(label_width);
-            retro_ui_dim_text(element_words(value).c_str(), nullptr);
+            retro_ui_dim_text(element_words(&value).c_str(), nullptr);
         }
     }
     SDL_free(mapping);
@@ -1288,13 +1284,11 @@ static void draw_tab(InputWindow* window, const BindCapture* capture, const Inpu
 {
     switch (window->tab)
     {
-    case 1:
-        draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_reset, Str::input_column_action, label_width,
-                      action);
+    case INPUT_TAB_INTERFACE:
+        draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_reset, label_width, action);
         return;
-    case 2:
-        draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_statistics,
-                      Str::input_column_action, label_width, action);
+    case INPUT_TAB_HOTKEYS:
+        draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_statistics, label_width, action);
         return;
     default:
         break;
@@ -1319,17 +1313,15 @@ static void draw_tab(InputWindow* window, const BindCapture* capture, const Inpu
 void input_window_draw(InputWindow* window, const BindCapture* capture, const InputWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, RetroUiHost* host, InputWindowAction* action)
 {
-    if (!window->open)
+    // On the panel (settings_pages.h: a phone's, a console's, a TV's) it is drawn
+    // in the panel's place for it, or not at all.
+    bool on_panel = settings_ui_pages();
+    if (!window->open || (on_panel && (host == nullptr || !host->on)))
     {
         return;
     }
     const Localization* strings = state->strings;
     float block = static_cast<float>(scale);
-    float screen_width = 0.0f;
-    float screen_height = 0.0f;
-    ui_toolkit_screen_size(&screen_width, &screen_height);
-    // On the panel (settings_rail.h): a phone's, a console's, a TV's.
-    bool on_panel = settings_ui_pages();
     bool was_pages = settings_ui_begin_pages();
     if (on_panel && window->open_tab >= 0)
     {
@@ -1346,14 +1338,7 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
     settings_ui_window_size(block, SETTINGS_UI_WINDOW_WIDTH, SETTINGS_UI_WINDOW_HEIGHT, &frame.width, &frame.height);
     frame.centered_on_open = true;
     frame.scrolls = false;
-    if (on_panel)
-    {
-        frame.page_width = settings_rail_page_width(screen_width, screen_height, block, state->strip.foot);
-        frame.page_backdrop = true;
-    }
-    // In the one panel's place (its header names the page, its strip is the panel's).
-    bool hosted = on_panel && host != nullptr && host->on;
-    frame.host = hosted ? host : nullptr;
+    frame.host = on_panel ? host : nullptr;
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
@@ -1365,23 +1350,14 @@ void input_window_draw(InputWindow* window, const BindCapture* capture, const In
         float label_width = 110.0f * block;
         if (on_panel)
         {
-            // The strip, a PAGE combo of INPUT's pages, the page; L / R walk them.
-            bool rail = !hosted && settings_rail_shown(&state->strip);
-            if (rail)
-            {
-                action->level_tab = settings_rail_begin(&state->strip, &action->foot);
-            }
+            // A PAGE combo of INPUT's pages, the page; L / R walk them.
             const char* names[INPUT_WINDOW_PAGES] = {};
             for (int tab = 0; tab < INPUT_WINDOW_PAGES; tab++)
             {
                 names[tab] = piccolo_text(strings, PAGES[tab].label);
             }
-            int32_t picked = settings_rail_sub_page_row(strings, names, INPUT_WINDOW_PAGES, window->tab);
+            int32_t picked = settings_pages_row(strings, names, INPUT_WINDOW_PAGES, window->tab);
             draw_tab(window, capture, state, label_width, action);
-            if (rail)
-            {
-                settings_rail_end();
-            }
             int target = capture->active ? -1 : retro_ui_tab_switch(window->tab, INPUT_WINDOW_PAGES);
             picked = capture->active ? -1 : (target >= 0 ? target : picked);
             if (picked >= 0)

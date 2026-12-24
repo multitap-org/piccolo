@@ -7,14 +7,22 @@
 
 // --- Names as shown ---------------------------------------------------------
 
+// RetroPad button names when the core gives none (RETRO_DEVICE_ID_JOYPAD order).
+static const Str PAD_LABELS[INPUT_PAD_BUTTON_COUNT] = {
+    Str::input_action_pad_b, Str::input_action_pad_y, Str::input_action_pad_select, Str::input_action_pad_start,
+    Str::input_action_pad_up, Str::input_action_pad_down, Str::input_action_pad_left, Str::input_action_pad_right,
+    Str::input_action_pad_a, Str::input_action_pad_x, Str::input_action_pad_l, Str::input_action_pad_r,
+    Str::input_action_pad_l2, Str::input_action_pad_r2, Str::input_action_pad_l3, Str::input_action_pad_r3,
+};
+
 // The name of a RetroPad button in this game (its descriptor), else the RetroPad's.
-static std::string button_label(uint32_t button, const std::vector<RemapControl>& controls, const Localization* strings)
+static std::string button_label(uint32_t button, const std::vector<RemapControl>* controls, const Localization* strings)
 {
-    for (size_t i = 0; i < controls.size(); i++)
+    for (size_t i = 0; i < controls->size(); i++)
     {
-        if (static_cast<uint32_t>(controls[i].action) == button)
+        if (static_cast<uint32_t>((*controls)[i].action) == button)
         {
-            return controls[i].label;
+            return (*controls)[i].label;
         }
     }
     return piccolo_text(strings, PAD_LABELS[button]);
@@ -30,24 +38,24 @@ static std::string buttons_text(uint32_t buttons, const std::vector<RemapControl
         if ((buttons & (1u << b)) != 0)
         {
             text += text.empty() ? "" : " + ";
-            text += controls != nullptr ? button_label(b, *controls, strings) : std::string(piccolo_text(strings, PAD_LABELS[b]));
+            text += controls != nullptr ? button_label(b, controls, strings) : std::string(piccolo_text(strings, PAD_LABELS[b]));
         }
     }
     return text;
 }
 
 // A combo as shown: its name, else its buttons ("A + B").
-std::string combo_label(const InputCombo* combo, const std::vector<RemapControl>& controls, const Localization* strings)
+std::string core_config_combo_label(const InputCombo* combo, const std::vector<RemapControl>* controls, const Localization* strings)
 {
     if (!combo->name.empty())
     {
         return combo->name;
     }
-    return buttons_text(combo->buttons, &controls, strings);
+    return buttons_text(combo->buttons, controls, strings);
 }
 
 // A macro as shown: its name, else its steps ("DOWN, DOWN + RIGHT, RIGHT + A").
-std::string macro_label(const InputMacro* macro, const Localization* strings)
+std::string core_config_macro_label(const InputMacro* macro, const Localization* strings)
 {
     if (!macro->name.empty())
     {
@@ -68,20 +76,20 @@ std::string macro_label(const InputMacro* macro, const Localization* strings)
 
 // The buttons the core takes on the port (its descriptors, each once), else
 // the whole RetroPad: what the creators offer (Andrés, 2026-12-04).
-static bool offered(uint32_t button, const std::vector<RemapControl>& controls)
+static bool offered(uint32_t button, const std::vector<RemapControl>* controls)
 {
     bool any = false;
-    for (size_t i = 0; i < controls.size(); i++)
+    for (size_t i = 0; i < controls->size(); i++)
     {
-        any = any || static_cast<uint32_t>(controls[i].action) < INPUT_PAD_BUTTON_COUNT;
+        any = any || static_cast<uint32_t>((*controls)[i].action) < INPUT_PAD_BUTTON_COUNT;
     }
     if (!any)
     {
         return true;
     }
-    for (size_t i = 0; i < controls.size(); i++)
+    for (size_t i = 0; i < controls->size(); i++)
     {
-        if (static_cast<uint32_t>(controls[i].action) == button)
+        if (static_cast<uint32_t>((*controls)[i].action) == button)
         {
             return true;
         }
@@ -135,7 +143,7 @@ static void draw_editor_buttons(bool can_save, bool can_delete, CoreConfigPress 
 
 // Opens the combo editor over `combo`'s name and buttons (nullptr: a new
 // one, empty). From a combo's EDIT and from NEW COMBO.
-void open_combo_editor(CoreConfigWindow* config, const InputCombo* combo)
+void core_config_open_combo_editor(CoreConfigWindow* config, const InputCombo* combo)
 {
     config->combo_editing = true;
     config->combo_edit_id = combo != nullptr ? combo->id : std::string();
@@ -146,7 +154,7 @@ void open_combo_editor(CoreConfigWindow* config, const InputCombo* combo)
 // Making or changing a combo (in its modal): its NAME (optional) and its
 // buttons. SAVE and DELETE close it here and are done by
 // core_config_window_apply (what it edits stays in the window).
-void draw_combo_editor(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
+static void draw_combo_editor(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>* controls,
                        float label_width, CoreConfigWindowAction* action)
 {
     const Localization* strings = state->strings;
@@ -172,7 +180,7 @@ void draw_combo_editor(CoreConfigWindow* config, const CoreConfigWindowState* st
 }
 
 // The combo editor as a modal over the quick config (B / Escape = CANCEL).
-void draw_combo_modal(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
+void core_config_draw_combo_modal(CoreConfigWindow* config, const CoreConfigWindowState* state, const std::vector<RemapControl>* controls,
                       float label_width, CoreConfigWindowAction* action)
 {
     RetroUiModal modal = {};
@@ -201,7 +209,7 @@ void draw_combo_modal(CoreConfigWindow* config, const CoreConfigWindowState* sta
 
 // Opens the macro editor over `macro`'s name, steps and REPEAT (nullptr: a
 // new one, empty). From a macro's EDIT and from NEW MACRO.
-void open_macro_editor(CoreConfigWindow* config, const InputMacro* macro)
+void core_config_open_macro_editor(CoreConfigWindow* config, const InputMacro* macro)
 {
     config->macro_editing = true;
     config->macro_edit_id = macro != nullptr ? macro->id : std::string();
@@ -224,8 +232,8 @@ static bool frames_field(const char* id, int32_t* value, float width)
 // steps (frames, EDIT for its buttons, move, remove), + STEP, + PAUSE,
 // RECORD, CHANGE STEPS / PAUSES TO. The steps being edited are the window's
 // own; RECORD, STOP, SAVE and DELETE are done by core_config_window_apply.
-void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* recorder, const CoreConfigWindowState* state,
-                       const std::vector<RemapControl>& controls, float label_width, CoreConfigWindowAction* action)
+static void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* recorder, const CoreConfigWindowState* state,
+                       const std::vector<RemapControl>* controls, float label_width, CoreConfigWindowAction* action)
 {
     const InputSystem* input = state->input;
     const Localization* strings = state->strings;
@@ -278,7 +286,7 @@ void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* recorder, 
     {
         InputMacroStep* step = &(*steps)[i];
         retro_ui_push_index(static_cast<uint32_t>(i));
-        std::string text = buttons_text(step->buttons, &controls, strings);
+        std::string text = buttons_text(step->buttons, controls, strings);
         bool selected = config->macro_edit_selected == static_cast<int32_t>(i);
         if (selected)
         {
@@ -446,7 +454,7 @@ void draw_macro_editor(CoreConfigWindow* config, const MacroRecorder* recorder, 
 // The macro editor as a modal (B / Escape = CANCEL; while recording, it
 // stops that only). A recording left when it closes is cancelled by
 // core_config_window_apply.
-void draw_macro_modal(CoreConfigWindow* config, const MacroRecorder* recorder, const CoreConfigWindowState* state, const std::vector<RemapControl>& controls,
+void core_config_draw_macro_modal(CoreConfigWindow* config, const MacroRecorder* recorder, const CoreConfigWindowState* state, const std::vector<RemapControl>* controls,
                       float label_width, CoreConfigWindowAction* action)
 {
     RetroUiModal modal = {};
@@ -491,7 +499,7 @@ static std::string trimmed(const char* text)
 
 // The combo editor's SAVE: the combo it edits (or a new one) gets its name
 // and buttons.
-void save_combo(CoreConfigWindow* config, InputSystem* input)
+void core_config_save_combo(CoreConfigWindow* config, InputSystem* input)
 {
     std::string name = trimmed(config->combo_edit_name);
     InputCombo* combo = nullptr;
@@ -513,7 +521,7 @@ void save_combo(CoreConfigWindow* config, InputSystem* input)
 
 // The macro editor's SAVE: the macro it edits (or a new one) gets its name,
 // steps and REPEAT WHILE HELD.
-void save_macro(CoreConfigWindow* config, InputSystem* input)
+void core_config_save_macro(CoreConfigWindow* config, InputSystem* input)
 {
     std::string name = trimmed(config->macro_edit_name);
     InputMacro* macro = nullptr;

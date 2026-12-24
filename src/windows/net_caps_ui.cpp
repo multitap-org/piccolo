@@ -161,3 +161,29 @@ NetCaps net_caps_ui_unsigned(NetCapsUnsignedAsk* ask, const Localization* string
     ask->cap = 0;
     return granted;
 }
+
+// A light: a square two thirds of the font tall, in the middle of a line
+// `height` tall, then the next item on the same line.
+void net_caps_ui_light(uint32_t argb, float height)
+{
+    float size = std::floor(retro_ui_font_size() * 2.0f / 3.0f);
+    size = size < 2.0f ? 2.0f : size;
+    retro_ui_canvas(size, height);
+    retro_ui_canvas_rect(0.0f, std::floor((height - size) * 0.5f), size, size, argb);
+    retro_ui_same_line();
+}
+
+// A question answered YES or NO, NO picked: a stray ACCEPT changes nothing.
+RetroUiAnswer net_caps_ui_question(const Localization* strings, const char* id, const char* title, const char* text,
+                                   bool asking)
+{
+    RetroUiQuestion question = {};
+    question.id = id;
+    question.title = title;
+    question.text = text;
+    question.yes = piccolo_text(strings, Str::net_forget_yes);
+    question.no = piccolo_text(strings, Str::net_forget_no);
+    question.width_share = RETRO_UI_MODAL_SHARE;
+    question.no_first = true;
+    return retro_ui_question(&question, asking);
+}

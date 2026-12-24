@@ -119,7 +119,7 @@ const char* core_options_ui_layer_name(const CoreOptionsUiState* state, CoreOpti
 // SECTION: a section that no longer exists goes to the first one. Returns
 // whether there are options without a category (GENERAL).
 bool core_options_ui_fix_section(CoreOptionsUi* ui, const LibretroOptions* options);
-bool core_options_ui_in_section(const LibretroOptions* options, const LibretroOption* option, const std::string& section);
+bool core_options_ui_in_section(const LibretroOptions* options, const LibretroOption* option, const char* section);
 const char* core_options_ui_option_label(const LibretroOption* option, bool in_category);
 const char* core_options_ui_value_label(const LibretroOption* option, uint32_t index);
 // The value as it resolves at the edited layer (or the core's default).

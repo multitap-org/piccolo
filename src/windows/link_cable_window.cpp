@@ -176,14 +176,6 @@ static bool own_save_note(const LinkCableWindowState* state, char* out, size_t o
     return true;
 }
 
-// `text` centered in (x, width), cut at its edges by the caller's clip.
-static void draw_centered(float x, float y, float width, const char* text, uint32_t color)
-{
-    float text_width = retro_ui_layer_text_width(text);
-    float at = text_width < width ? std::floor(x + (width - text_width) * 0.5f) : x;
-    retro_ui_layer_text(at, y, text, color);
-}
-
 // A tile's face: picked lit, the focus outlined, greyed dim.
 static void draw_tile(float x, float y, float width, float height, bool picked, bool focused, bool greyed, float block)
 {
@@ -286,7 +278,7 @@ void link_cable_window_draw(const LinkCableWindowState* state, LinkCableWindowMe
         draw_tile(tile_x, y, count_width, count_height, picked, is_focused, greyed, block);
         char number[8] = {};
         std::snprintf(number, sizeof(number), "%u", n);
-        draw_centered(tile_x, y + 4.0f * block, count_width, number, tile_text(picked, greyed));
+        bottom_sheet_text_centered(tile_x, y + 4.0f * block, count_width, number, tile_text(picked, greyed));
         // Its consoles: the first is this one (lit).
         float boxes = static_cast<float>(n) * BOX + static_cast<float>(n - 1) * BOX_GAP;
         float box_x = std::floor(tile_x + (count_width - boxes * block) * 0.5f);
@@ -331,7 +323,7 @@ void link_cable_window_draw(const LinkCableWindowState* state, LinkCableWindowMe
         draw_tile(tile_x, y, game_width, game_height, picked, memory->focused == id, false, block);
         const char* label = g == 0 ? state->game_name : piccolo_text(strings, Str::link_cable_different);
         retro_ui_layer_clip(tile_x + 2.0f * block, y, game_width - 4.0f * block, game_height);
-        draw_centered(tile_x + 2.0f * block, y + std::floor((game_height - line) * 0.5f), game_width - 4.0f * block, label,
+        bottom_sheet_text_centered(tile_x + 2.0f * block, y + std::floor((game_height - line) * 0.5f), game_width - 4.0f * block, label,
                       tile_text(picked, false));
         retro_ui_layer_unclip();
         char help[512] = {};
@@ -398,7 +390,7 @@ void link_cable_window_draw(const LinkCableWindowState* state, LinkCableWindowMe
         float button_width = retro_ui_layer_text_width(labels[b]) + 2.0f * BUTTON_PAD * block;
         bool primary = b == 0;
         draw_tile(button_x, y, button_width, button_height, primary, memory->focused == id, false, block);
-        draw_centered(button_x, y + std::floor((button_height - line) * 0.5f), button_width, labels[b], tile_text(primary, false));
+        bottom_sheet_text_centered(button_x, y + std::floor((button_height - line) * 0.5f), button_width, labels[b], tile_text(primary, false));
         BottomSheetCardInput input = item(id, button_x, y, button_width, button_height, memory->refocus == id, labels[b], helps[b]);
         focused = input.focused ? id : focused;
         if (input.pressed)

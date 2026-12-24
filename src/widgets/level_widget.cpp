@@ -43,23 +43,15 @@ void level_widget_rebase(LevelWidget* widget)
     widget->watching = false;
 }
 
-// The card's alpha: 1 while it's up, then down to 0 over the fade; < 0: gone.
+// The card's alpha (hud_view_fade); 0: gone, or never up.
 static float card_alpha(const LevelWidget* widget, uint32_t k, uint64_t now_ms)
 {
     if (widget->since_ms[k] == 0)
     {
-        return -1.0f;
+        return 0.0f;
     }
     uint64_t age = now_ms > widget->changed_ms[k] ? now_ms - widget->changed_ms[k] : 0;
-    if (age < LEVEL_WIDGET_SHOW_MS)
-    {
-        return 1.0f;
-    }
-    if (age >= LEVEL_WIDGET_SHOW_MS + LEVEL_WIDGET_FADE_MS)
-    {
-        return -1.0f;
-    }
-    return 1.0f - static_cast<float>(age - LEVEL_WIDGET_SHOW_MS) / static_cast<float>(LEVEL_WIDGET_FADE_MS);
+    return hud_view_fade(age, LEVEL_WIDGET_SHOW_MS, LEVEL_WIDGET_FADE_MS);
 }
 
 static void volume_card(const LevelValues* values, const Localization* strings, HudCard* card)
@@ -133,7 +125,7 @@ void level_widget_add_hud(LevelWidget* widget, const LevelValues* values, const 
     for (uint32_t k = 0; k < LEVEL_KIND_COUNT; k++)
     {
         float alpha = card_alpha(widget, k, now_ms);
-        if (alpha < 0.0f)
+        if (alpha <= 0.0f)
         {
             widget->since_ms[k] = 0;
             continue;

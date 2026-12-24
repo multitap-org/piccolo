@@ -7,7 +7,6 @@
 
 #include "imgui.h"
 
-
 #include <cstdio>
 #include <unordered_map>
 #include <cstring>
@@ -19,23 +18,6 @@
 #include "retro_ui_controls.h"
 #include "settings_view.h"
 #include "ui_toolkit.h"
-
-const char* settings_ui_scope_name(const Localization* strings, SettingLayer scope)
-{
-    switch (scope)
-    {
-    case SettingLayer::defaults:
-    case SettingLayer::global:
-        return piccolo_text(strings, Str::scope_global);
-    case SettingLayer::core:
-        return piccolo_text(strings, Str::scope_core);
-    case SettingLayer::folder:
-        return piccolo_text(strings, Str::scope_folder);
-    case SettingLayer::game:
-        return piccolo_text(strings, Str::scope_game);
-    }
-    return piccolo_text(strings, Str::scope_global);
-}
 
 bool settings_ui_pages()
 {
@@ -116,11 +98,28 @@ void settings_ui_to_value_column(const SettingsUiContext* context)
     }
 }
 
-// RESET this frame (settings_ui_set_reset): tapped on the focused row, or RESET ALL.
-static bool g_reset_row = false;
-static bool g_reset_all = false;
-// RESET ALL's frame, in a folded section: its rows only reset, nothing drawn.
-static bool g_unseen = false;
+// A page whose rows no scope overrides keeps SCOPE, greyed at GLOBAL (Andrés,
+// 2026-12-17). Known from the page's rows last frame (a page seen first: SCOPE as is).
+struct ScopePage
+{
+    int  frame = -1;
+    bool now = false;
+    bool last = true;
+};
+
+// The page being drawn: only one is at a time, and every row needs it, as the
+// toolkit's own context.
+struct SettingsUiPage
+{
+    // RESET this frame (settings_ui_set_reset): tapped on the focused row, or RESET ALL.
+    bool reset_row = false;
+    bool reset_all = false;
+    // RESET ALL's frame, in a folded section: its rows only reset, nothing drawn.
+    bool unseen = false;
+    std::unordered_map<ImGuiID, ScopePage> scope_pages;   // every page drawn, by its id
+    ImGuiID scope_page = 0;                               // this one's
+};
+static SettingsUiPage g_page;
 
 bool settings_ui_section(const char* id, const char* label, const char* detail, bool open_at_first)
 {
@@ -135,8 +134,8 @@ bool settings_ui_section(const char* id, const char* label, const char* detail, 
         std::snprintf(text, sizeof(text), "%s: %s", label, detail);
         open = retro_ui_section_header(id, text, open_at_first);
     }
-    g_unseen = !open && g_reset_all;
-    return open || g_unseen;
+    g_page.unseen = !open && g_page.reset_all;
+    return open || g_page.unseen;
 }
 
 // RESET (the UI action) on the focused row, or RESET ALL on every row: off the
@@ -147,27 +146,16 @@ static SettingRowEdit pad_reset(const SettingRowState* state)
     {
         return SettingRowEdit::none;
     }
-    return g_reset_all || (g_reset_row && retro_ui_row_focused()) ? SettingRowEdit::reset : SettingRowEdit::none;
+    return g_page.reset_all || (g_page.reset_row && retro_ui_row_focused()) ? SettingRowEdit::reset : SettingRowEdit::none;
 }
-
-// A page whose rows no scope overrides keeps SCOPE, greyed at GLOBAL (Andrés,
-// 2026-12-17). Known from the page's rows last frame (a page seen first: SCOPE as is).
-struct ScopePage
-{
-    int  frame = -1;
-    bool now = false;
-    bool last = true;
-};
-static std::unordered_map<ImGuiID, ScopePage> g_scope_pages;
-static ImGuiID g_scope_page = 0;
 
 void settings_ui_note_overridable(bool overridable)
 {
-    if (!overridable || g_scope_page == 0)
+    if (!overridable || g_page.scope_page == 0)
     {
         return;
     }
-    ScopePage* page = &g_scope_pages[g_scope_page];
+    ScopePage* page = &g_page.scope_pages[g_page.scope_page];
     if (page->frame == ImGui::GetFrameCount())
     {
         page->now = true;
@@ -239,8 +227,7 @@ static const char* value_label(const SettingsUiContext* context, const SettingDe
     {
         return context->labels[index];   // named now by the program
     }
-    const SettingEnumValue* value = &descriptor->values[index];
-    return value->label == SETTING_NO_TEXT ? value->key : piccolo_text_id(context->strings, value->label);
+    return settings_view_enum_label(context->strings, &descriptor->values[index]);
 }
 
 static void draw_checkbox(const SettingsUiContext* context, const SettingRowState* state, SettingRowAction* action)
@@ -384,6 +371,20 @@ static void draw_note(const SettingRowState* state, const char* note, const char
     }
 }
 
+// The row's end: its RESET button, RESET (the UI action) on it, or RESET ALL.
+static void end_row(const RetroUiRow* row, const SettingRowState* state, SettingRowAction* action)
+{
+    if (retro_ui_row_end(row))
+    {
+        action->edit = SettingRowEdit::reset;
+    }
+    SettingRowEdit pad = pad_reset(state);
+    if (pad != SettingRowEdit::none)
+    {
+        action->edit = pad;
+    }
+}
+
 static void draw_row(const SettingsUiContext* context, const SettingRowState* state, const char* hint, const char* note,
                      const char* note_help, SettingRowAction* action)
 {
@@ -392,11 +393,11 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     bool labelled = !checkbox || retro_ui_page_mode();
     RetroUiRow row = make_row(context, state, labelled, true);
     // The note has no focus of its own: with a gamepad its help is the row's.
-    std::string help;
+    char help[1536] = {};
     if (labelled && note[0] != '\0' && note_help != nullptr && row.help != nullptr)
     {
-        help = std::string(row.help) + " " + note_help;
-        row.help = help.c_str();
+        std::snprintf(help, sizeof(help), "%s %s", row.help, note_help);
+        row.help = help;
     }
     // The note (what runs now) after the label, "REWIND MODE · CONTINUOUS",
     // as a check box's "GAME MODE · ACTIVE" (Andrés, 2026-12-20: not on its
@@ -406,9 +407,10 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     if (note[0] != '\0' && labelled)
     {
         // (A page's card has its title on a line of its own.)
-        std::string both = std::string(row.label != nullptr ? row.label : "") + " \xC2\xB7 " + note;
+        char both[512] = {};
+        std::snprintf(both, sizeof(both), "%s \xC2\xB7 %s", row.label != nullptr ? row.label : "", note);
         bool fits = retro_ui_page_mode() || retro_ui_page_upright() || row.label_width <= 0.0f ||
-                    retro_ui_text_width(both.c_str()) + retro_ui_item_spacing() <= row.label_width;
+                    retro_ui_text_width(both) + retro_ui_item_spacing() <= row.label_width;
         if (fits)
         {
             row.label_note = note;
@@ -445,18 +447,10 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
     {
         draw_note(state, note, note_help);
     }
-    if (retro_ui_row_end(&row))
-    {
-        action->edit = SettingRowEdit::reset;
-    }
+    end_row(&row, state, action);
     if (note_below && !settings_ui_unseen())
     {
         retro_ui_dim_label(note, note_help);
-    }
-    SettingRowEdit pad = pad_reset(state);
-    if (pad != SettingRowEdit::none)
-    {
-        action->edit = pad;
     }
 }
 
@@ -467,24 +461,24 @@ static void draw_row(const SettingsUiContext* context, const SettingRowState* st
 
 bool settings_ui_unseen()
 {
-    return g_unseen;
+    return g_page.unseen;
 }
 
 void settings_ui_set_reset(bool tap, bool held)
 {
-    g_reset_row = tap;
-    g_reset_all = held;
-    g_unseen = false;
+    g_page.reset_row = tap;
+    g_page.reset_all = held;
+    g_page.unseen = false;
 }
 
 bool settings_ui_reset_on_row()
 {
-    return g_reset_row && retro_ui_row_focused();
+    return g_page.reset_row && retro_ui_row_focused();
 }
 
 bool settings_ui_reset_all()
 {
-    return g_reset_all;
+    return g_page.reset_all;
 }
 
 void settings_ui_edit_reset(SettingsUiEdit* edit, SettingLayer scope, const char* key)
@@ -492,21 +486,38 @@ void settings_ui_edit_reset(SettingsUiEdit* edit, SettingLayer scope, const char
     edit->resets.push_back({scope, key});
 }
 
-// A row of a folded section on RESET ALL's frame: reset, not drawn. True
-// when the row is unseen (the caller draws nothing).
-static bool unseen_row(const SettingsUiContext* context, const char* key)
+// What a row shows, before drawing it. False: nothing to draw (no such
+// setting, or a folded section's row on RESET ALL's frame, reset here).
+static bool begin_setting_row(const SettingsUiContext* context, const char* key, SettingRowState* state)
 {
-    if (!g_unseen)
+    bool known = settings_view_row(context->settings, context->strings, context->scope, key, state);
+    if (!g_page.unseen)
     {
-        return false;
+        return known;
     }
-    SettingRowState state = {};
-    if (context->edit != nullptr && settings_view_row(context->settings, context->strings, context->scope, key, &state) &&
-        state.can_reset && state.enabled)
+    if (known && context->edit != nullptr && state->can_reset && state->enabled)
     {
         settings_ui_edit_reset(context->edit, context->scope, key);
     }
-    return true;
+    return false;
+}
+
+void settings_ui_edit_add(SettingsUiEdit* edit, SettingLayer scope, const char* key, const SettingRowAction* action)
+{
+    if (action->edit == SettingRowEdit::reset)
+    {
+        settings_ui_edit_reset(edit, scope, key);   // RESET ALL resets every row at once
+        return;
+    }
+    if (edit->count == SETTINGS_UI_EDITS_MAX)
+    {
+        return;   // a third change in one frame doesn't happen (SETTINGS_UI_EDITS_MAX); the first ones win
+    }
+    SettingsUiEditEntry* entry = &edit->entries[edit->count];
+    edit->count++;
+    entry->scope = scope;
+    std::snprintf(entry->key, sizeof(entry->key), "%s", key);
+    entry->action = *action;
 }
 
 bool settings_ui_box_cleared(SettingLayer* layer)
@@ -534,21 +545,7 @@ static bool finish_row(const SettingsUiContext* context, const char* key, const 
     {
         return false;
     }
-    SettingsUiEdit* edit = context->edit;
-    if (action->edit == SettingRowEdit::reset)
-    {
-        settings_ui_edit_reset(edit, context->scope, key);   // RESET ALL resets every row at once
-        return true;
-    }
-    if (edit->count == SETTINGS_UI_EDITS_MAX)
-    {
-        return true;   // a third change in one frame doesn't happen (SETTINGS_UI_EDITS_MAX); the first ones win
-    }
-    SettingsUiEditEntry* entry = &edit->entries[edit->count];
-    edit->count++;
-    entry->scope = context->scope;
-    std::snprintf(entry->key, sizeof(entry->key), "%s", key);
-    entry->action = *action;
+    settings_ui_edit_add(context->edit, context->scope, key, action);
     return true;
 }
 
@@ -571,9 +568,10 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)
     edit->count = 0;
     SettingRowAction reset;
     reset.edit = SettingRowEdit::reset;
-    for (const SettingsUiReset& entry : edit->resets)
+    for (size_t i = 0; i < edit->resets.size(); i++)
     {
-        if (settings_view_apply(settings, entry.scope, entry.key.c_str(), &reset))
+        const SettingsUiReset* entry = &edit->resets[i];
+        if (settings_view_apply(settings, entry->scope, entry->key.c_str(), &reset))
         {
             changed = true;
         }
@@ -582,28 +580,10 @@ bool settings_ui_apply_edit(Settings* settings, SettingsUiEdit* edit)
     return changed;
 }
 
-// The row's end: its RESET button, RESET (the UI action) on it, or RESET ALL.
-static void end_row(const RetroUiRow* row, const SettingRowState* state, SettingRowAction* action)
-{
-    if (retro_ui_row_end(row))
-    {
-        action->edit = SettingRowEdit::reset;
-    }
-    SettingRowEdit pad = pad_reset(state);
-    if (pad != SettingRowEdit::none)
-    {
-        action->edit = pad;
-    }
-}
-
 static bool row_with(const SettingsUiContext* context, const char* key, const char* hint, const char* note, const char* note_help)
 {
-    if (unseen_row(context, key))
-    {
-        return false;
-    }
     SettingRowState state = {};
-    if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
+    if (!begin_setting_row(context, key, &state))
     {
         return false;
     }
@@ -614,12 +594,8 @@ static bool row_with(const SettingsUiContext* context, const char* key, const ch
 
 bool settings_ui_row_showing(const SettingsUiContext* context, const char* key, int32_t shown)
 {
-    if (unseen_row(context, key))
-    {
-        return false;
-    }
     SettingRowState state = {};
-    if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
+    if (!begin_setting_row(context, key, &state))
     {
         return false;
     }
@@ -645,12 +621,8 @@ bool settings_ui_row_with_note(const SettingsUiContext* context, const char* key
 
 bool settings_ui_folder_row(const SettingsUiContext* context, const char* key, const char* hint)
 {
-    if (unseen_row(context, key))
-    {
-        return false;
-    }
     SettingRowState state = {};
-    if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
+    if (!begin_setting_row(context, key, &state))
     {
         return false;
     }
@@ -670,13 +642,8 @@ bool settings_ui_path_row_with_button(const SettingsUiContext* context, const ch
                                       const char* button, bool* button_clicked)
 {
     *button_clicked = false;
-    if (unseen_row(context, key))
-    {
-        return false;
-    }
     SettingRowState state = {};
-    if (!settings_view_row(context->settings, context->strings, context->scope, key, &state) ||
-        state.descriptor->type != SettingType::path || !state.descriptor->overridable)
+    if (!begin_setting_row(context, key, &state) || state.descriptor->type != SettingType::path || !state.descriptor->overridable)
     {
         return false;   // only for paths every scope can set (no "global only" handling here)
     }
@@ -693,12 +660,8 @@ bool settings_ui_path_row_with_button(const SettingsUiContext* context, const ch
 bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* key, const char* const* choices,
                                  uint32_t choice_count, const char* empty_label, const char* missing_label)
 {
-    if (unseen_row(context, key))
-    {
-        return false;
-    }
     SettingRowState state = {};
-    if (!settings_view_row(context->settings, context->strings, context->scope, key, &state))
+    if (!begin_setting_row(context, key, &state))
     {
         return false;
     }
@@ -761,15 +724,15 @@ static void reset_all_end(RetroUiRow* row)
     retro_ui_row_end(row);
     if (retro_ui_row_end_held())
     {
-        g_reset_all = true;
+        g_page.reset_all = true;
     }
 }
 
 SettingLayer settings_ui_scope(const Settings* settings, const Localization* strings, SettingLayer* scope, bool quick_menu)
 {
-    g_unseen = false;   // a new page: no section folded yet
-    g_scope_page = ImGui::GetID("scope_page");
-    ScopePage* page = &g_scope_pages[g_scope_page];
+    g_page.unseen = false;   // a new page: no section folded yet
+    g_page.scope_page = ImGui::GetID("scope_page");
+    ScopePage* page = &g_page.scope_pages[g_page.scope_page];
     int frame = ImGui::GetFrameCount();
     if (page->frame != frame)
     {
@@ -791,7 +754,7 @@ SettingLayer settings_ui_scope(const Settings* settings, const Localization* str
         reset_all_button(&row, strings, SettingLayer::global);
         retro_ui_row_begin(&row);
         retro_ui_begin_disabled(true);
-        if (retro_ui_begin_choice("value", settings_ui_scope_name(strings, SettingLayer::global)))
+        if (retro_ui_begin_choice("value", settings_view_scope_name(strings, SettingLayer::global)))
         {
             retro_ui_end_choice();
         }
@@ -816,11 +779,11 @@ SettingLayer settings_ui_scope(const Settings* settings, const Localization* str
     }
     reset_all_button(&row, strings, *scope);
     retro_ui_row_begin(&row);
-    if (retro_ui_begin_choice("value", settings_ui_scope_name(strings, layers[current])))
+    if (retro_ui_begin_choice("value", settings_view_scope_name(strings, layers[current])))
     {
         for (uint32_t i = 0; i < count; i++)
         {
-            if (retro_ui_choice_item(i, settings_ui_scope_name(strings, layers[i]), i == current))
+            if (retro_ui_choice_item(i, settings_view_scope_name(strings, layers[i]), i == current))
             {
                 *scope = layers[i];
             }

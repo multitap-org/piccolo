@@ -3,7 +3,6 @@
 #include "bytes_text.h"
 #include "file_manager_layout.h"
 #include "file_name_filter.h"
-#include "net_window.h"
 #include "pairing.h"
 #include "share_paths.h"
 
@@ -20,17 +19,71 @@
 
 // --- State: what the window shows -------------------------------------------
 
-void file_manager_window_state(FileManagerWindowState* state, const Localization* strings, const char* this_name,
+// The name the right pane goes by: THIS PICCOLO, the connected piccolo, or the
+// one picked (a piccolo not connected yet).
+static const char* right_name(const FileManagerWindow* window, const ShareBrowser* browser,
+                              const NetShareLinkStatus* link, bool connected, const Localization* strings)
+{
+    if (browser->right_here)
+    {
+        return piccolo_text(strings, Str::fm_device_this);
+    }
+    if (connected || (link != nullptr && link->state == NetShareLinkState::ready))
+    {
+        return link->host_name.c_str();
+    }
+    if (link != nullptr)
+    {
+        int32_t found = device_pick_found_row(link, &window->connect.pick);
+        if (found >= 0)
+        {
+            return link->found[static_cast<size_t>(found)].name.c_str();
+        }
+        int32_t paired = device_pick_paired_row(link, &window->connect.pick);
+        if (paired >= 0)
+        {
+            return link->paired[static_cast<size_t>(paired)].c_str();
+        }
+    }
+    if (window->connect.pick.kind == DevicePickKind::code)
+    {
+        return piccolo_text(strings, Str::share_pair_internet);
+    }
+    return piccolo_text(strings, Str::share_other_piccolo);
+}
+
+// The shared folder a side has open.
+static void side_folder(const SharePane* pane, const Localization* strings, char* out, size_t size)
+{
+    std::string root = share_paths_root(&pane->path);
+    std::snprintf(out, size, "%s", root.empty() ? piccolo_text(strings, Str::share_shared_folders) : root.c_str());
+}
+
+void file_manager_window_state(FileManagerWindowState* state, const FileManagerWindow* window, const ShareBrowser* browser,
+                               const Localization* strings, const char* this_name,
                                const NetShareLinkStatus* link, const ShareTransferLine* line, bool alternate,
                                bool by_keys)
 {
     state->alternate = alternate;
     state->by_keys = by_keys;
     state->strings = strings;
-    state->this_name = this_name != nullptr ? this_name : "";
     state->link = link;
     state->line = line;
     state->connected = link != nullptr && link->state == NetShareLinkState::ready && (link->caps & NET_CAP_SHARE) != 0;
+    // This side's name (THIS PICCOLO said nothing: Andrés, 2026-12-20): the
+    // DEVICE NAME; with both sides here, each the shared folder it has open.
+    const char* here = this_name != nullptr && this_name[0] != '\0' ? this_name : piccolo_text(strings, Str::fm_device_this);
+    const char* other = browser->right_here ? here : right_name(window, browser, link, state->connected, strings);
+    std::snprintf(state->here, sizeof(state->here), "%s", here);
+    std::snprintf(state->right_device, sizeof(state->right_device), "%s", other);
+    if (browser->right_here)
+    {
+        side_folder(&browser->local, strings, state->left_side, sizeof(state->left_side));
+        side_folder(&browser->remote, strings, state->right_side, sizeof(state->right_side));
+        return;
+    }
+    std::snprintf(state->left_side, sizeof(state->left_side), "%s", here);
+    std::snprintf(state->right_side, sizeof(state->right_side), "%s", other);
 }
 
 // --- Text for a file's detail -----------------------------------------------
@@ -268,53 +321,20 @@ static void draw_pane_lists(const SharePane* pane, const std::vector<NetShareEnt
 
 // --- Drawing: the right pane's device ---------------------------------------
 
-// The name the right pane goes by: THIS PICCOLO, the connected piccolo, or the
-// one picked (a piccolo not connected yet).
-static std::string right_name(const FileManagerWindow* window, const ShareBrowser* browser,
-                              const NetShareLinkStatus* link, bool connected, const Localization* strings)
-{
-    if (browser->right_here)
-    {
-        return piccolo_text(strings, Str::fm_device_this);
-    }
-    if (connected || (link != nullptr && link->state == NetShareLinkState::ready))
-    {
-        return link->host_name;
-    }
-    if (link != nullptr)
-    {
-        int32_t found = device_pick_found_row(link, &window->connect.pick);
-        if (found >= 0)
-        {
-            return link->found[static_cast<size_t>(found)].name;
-        }
-        int32_t paired = device_pick_paired_row(link, &window->connect.pick);
-        if (paired >= 0)
-        {
-            return link->paired[static_cast<size_t>(paired)];
-        }
-    }
-    if (window->connect.pick.kind == DevicePickKind::code)
-    {
-        return piccolo_text(strings, Str::share_pair_internet);
-    }
-    return piccolo_text(strings, Str::share_other_piccolo);
-}
-
 // THIS PICCOLO, the piccolos on this network, the paired ones across the
 // internet, and a piccolo on another network: the lists the connect box had.
 static void draw_device_combo(const FileManagerWindow* window, const ShareBrowser* browser,
-                              const NetShareLinkStatus* link, const std::string* name, const std::string* here, float width,
+                              const NetShareLinkStatus* link, const char* name, const char* here, float width,
                               const Localization* strings, FileManagerWindowAction* action)
 {
     retro_ui_next_width(width);
-    if (!retro_ui_begin_choice("device", name->c_str()))
+    if (!retro_ui_begin_choice("device", name))
     {
         retro_ui_item_tooltip(piccolo_text(strings, Str::fm_device_help));
         return;
     }
     char mine[160] = {};
-    retro_ui_shown_text(here->c_str(), mine, sizeof(mine));
+    retro_ui_shown_text(here, mine, sizeof(mine));
     if (retro_ui_choice_item(0, mine, browser->right_here))
     {
         action->device = FileManagerDevice::here;
@@ -561,8 +581,8 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
 // --- Drawing: the bottom line -----------------------------------------------
 
 // The copy running, or what the last change said.
-static void draw_line(const ShareBrowser* browser, const ShareTransferLine* line, bool connected,
-                      const Localization* strings, float block, FileManagerWindowAction* action)
+static void draw_line(const ShareBrowser* browser, const ShareTransferLine* line, const Localization* strings, float block,
+                       FileManagerWindowAction* action)
 {
     if (line == nullptr || !line->active)
     {
@@ -576,7 +596,6 @@ static void draw_line(const ShareBrowser* browser, const ShareTransferLine* line
         }
         return;
     }
-    (void)connected;
     Str verb_text = line->sending ? Str::share_sending : Str::share_receiving;
     const char* verb = piccolo_text(strings, line->local ? Str::fm_copying : verb_text);
     char what[512] = {};
@@ -978,14 +997,14 @@ void file_manager_window_draw_actions(FileManagerWindow* window, const ShareBrow
 // This side / the other side: a switch of two buttons, and L / R. Each
 // button is its device's name; with both sides here, the folder each has
 // open (they'd have one name: Andrés, 2026-12-20).
-static void draw_side_switch(const ShareBrowser* browser, const std::string* here, const std::string* other,
+static void draw_side_switch(const ShareBrowser* browser, const char* here, const char* other,
                              FileManagerWindowAction* action)
 {
     uint32_t current = browser->focus_remote ? 1u : 0u;
     char mine[160] = {};
     char shown[160] = {};
-    retro_ui_shown_text(here->c_str(), mine, sizeof(mine));
-    retro_ui_shown_text(other->c_str(), shown, sizeof(shown));   // a name from the network: no "##" cut
+    retro_ui_shown_text(here, mine, sizeof(mine));
+    retro_ui_shown_text(other, shown, sizeof(shown));   // a name from the network: no "##" cut
     const char* labels[2] = {mine, shown};
     uint32_t picked = current;
     bool clicked = retro_ui_choice_buttons_equal("sides", labels, 2, &picked, 0.0f);
@@ -1147,23 +1166,6 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
     action->actions_open = alternate;
     bool mark_local = alternate && share_browser_picked_count(browser, false) == 0;
     bool mark_remote = alternate && share_browser_picked_count(browser, true) == 0;
-    std::string name = right_name(window, browser, link, connected, strings);
-    // This side's name (THIS PICCOLO said nothing: Andrés, 2026-12-20): the
-    // DEVICE NAME; with both sides here, each the shared folder it has open.
-    std::string here = state->this_name[0] != '\0' ? state->this_name : piccolo_text(strings, Str::fm_device_this);
-    if (browser->right_here)
-    {
-        name = here;   // the right pane's device (its combo)
-    }
-    std::string left_side = here;   // the one list's switch, COPY TO / MOVE TO
-    std::string right_side = name;
-    if (browser->right_here)
-    {
-        std::string left_root = share_paths_root(&browser->local.path);
-        std::string right_root = share_paths_root(&browser->remote.path);
-        left_side = left_root.empty() ? piccolo_text(strings, Str::share_shared_folders) : left_root;
-        right_side = right_root.empty() ? piccolo_text(strings, Str::share_shared_folders) : right_root;
-    }
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
         if (closed)
@@ -1179,11 +1181,11 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
         if (one_list)
         {
             // The switch, then the side shown: its device (the other side), its list or how it connects.
-            draw_side_switch(browser, &left_side, &right_side, action);
+            draw_side_switch(browser, state->left_side, state->right_side, action);
             bool remote = browser->focus_remote;
             if (remote)
             {
-                draw_device_combo(window, browser, link, &name, &here, retro_ui_width_left(), strings, action);
+                draw_device_combo(window, browser, link, state->right_device, state->here, retro_ui_width_left(), strings, action);
             }
             // (under the list: the path above it, the marks' line, the buttons, the copy line)
             float list = retro_ui_height_left() - retro_ui_text_line_step() * 3.0f - retro_ui_line_step() * 2.0f;
@@ -1244,7 +1246,7 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
             retro_ui_begin_group();
             retro_ui_push_id("remote");
             float half = static_cast<float>(static_cast<int32_t>((layout.width - spacing) * 0.5f));
-            draw_device_combo(window, browser, link, &name, &here, right_shown ? half : layout.width, strings, action);
+            draw_device_combo(window, browser, link, state->right_device, state->here, right_shown ? half : layout.width, strings, action);
             if (right_shown)
             {
                 retro_ui_same_line();
@@ -1308,15 +1310,15 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
                 }
             }
         }
-        draw_line(browser, state->line, connected, strings, block, action);
+        draw_line(browser, state->line, strings, block, action);
         draw_conflict(browser, strings, action);
         const char* device = browser->focus_remote && !browser->right_here && link != nullptr
                                  ? link->host_name.c_str()
-                                 : here.c_str();
+                                 : state->here;
         file_manager_window_draw_delete(browser, device, strings, action);
         file_manager_window_draw_name(window, browser, strings, action);
         // ACTIONS: COPY TO and MOVE TO name the other side.
-        const char* other = browser->focus_remote ? left_side.c_str() : right_side.c_str();
+        const char* other = browser->focus_remote ? state->left_side : state->right_side;
         file_manager_window_draw_actions(window, browser, other, right_shown, connected, strings, action);
     }
     retro_ui_window_end();

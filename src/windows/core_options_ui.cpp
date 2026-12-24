@@ -105,14 +105,16 @@ static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state
     // Labels longer than the column are cut, not drawn over the combo (the
     // whole label is in the tooltip with the core's help).
     const char* label = core_options_ui_option_label(option, in_category);
-    std::string help = option->info != nullptr ? std::string(label) + "\n\n" + option->info : std::string(label);
+    char help[2048] = {};
+    std::snprintf(help, sizeof(help), "%s%s%s", label, !option->info.empty() ? "\n\n" : "",
+                  option->info.c_str());
     // RESET keeps its room while hidden, so the combos line up.
     bool stored_here = core_options_ui_stored_here(ui, state, option);
     RetroUiRow row = {};
-    row.id = option->key;
-    set_marker(state, option->key, &row);
+    row.id = option->key.c_str();
+    set_marker(state, option->key.c_str(), &row);
     row.label = label;
-    row.help = help.c_str();
+    row.help = help;
     row.label_width = label_width;
     row.clip_label = true;
     row.end_button = piccolo_text(state->strings, Str::reset);
@@ -123,19 +125,19 @@ static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state
     if (box >= 0)
     {
         action->clear = box;   // an override box: off that layer
-        action->key = option->key;
+        action->key = option->key.c_str();
     }
 
     uint32_t current = core_options_ui_current(ui, state, option);
     if (retro_ui_begin_choice("value", core_options_ui_value_label(option, current)))
     {
-        for (uint32_t v = 0; v < option->value_count; v++)
+        for (uint32_t v = 0; v < static_cast<uint32_t>(option->values.size()); v++)
         {
             if (retro_ui_choice_item(v, core_options_ui_value_label(option, v), v == current))
             {
                 action->set = true;
-                action->key = option->key;
-                action->value = option->values[v];
+                action->key = option->key.c_str();
+                action->value = option->values[v].c_str();
             }
         }
         retro_ui_end_choice();
@@ -144,7 +146,7 @@ static void draw_option(const CoreOptionsUi* ui, const CoreOptionsUiState* state
     if (retro_ui_row_end(&row) || (stored_here && settings_ui_reset_on_row()))
     {
         action->reset = true;
-        action->key = option->key;
+        action->key = option->key.c_str();
     }
 }
 
@@ -155,18 +157,18 @@ static void draw_section_combo(CoreOptionsUi* ui, const CoreOptionsUiState* stat
 {
     const LibretroOptions* options = state->options;
     bool has_general = core_options_ui_fix_section(ui, options);
-    if (options->category_count == 0)
+    if (options->categories.empty())
     {
         return;
     }
 
     const char* general = piccolo_text(state->strings, Str::core_options_general);
     const char* preview = general;
-    for (uint32_t c = 0; c < options->category_count; c++)
+    for (size_t c = 0; c < options->categories.size(); c++)
     {
         if (ui->section == options->categories[c].key)
         {
-            preview = options->categories[c].label;
+            preview = options->categories[c].label.c_str();
         }
     }
     RetroUiRow row = {};
@@ -182,9 +184,9 @@ static void draw_section_combo(CoreOptionsUi* ui, const CoreOptionsUiState* stat
         {
             ui->section.clear();
         }
-        for (uint32_t c = 0; c < options->category_count; c++)
+        for (uint32_t c = 0; c < static_cast<uint32_t>(options->categories.size()); c++)
         {
-            if (retro_ui_choice_item(c + 1, options->categories[c].label, ui->section == options->categories[c].key))
+            if (retro_ui_choice_item(c + 1, options->categories[c].label.c_str(), ui->section == options->categories[c].key))
             {
                 ui->section = options->categories[c].key;
             }
@@ -201,7 +203,7 @@ static void draw_live(CoreOptionsUi* ui, const CoreOptionsUiState* state, float 
 {
     const LibretroOptions* options = state->options;
     draw_layer_combo(ui, state, label_width);
-    if (options->count == 0)
+    if (options->options.empty())
     {
         retro_ui_dim_text(piccolo_text(state->strings, Str::core_options_none), nullptr);
         return;
@@ -211,10 +213,10 @@ static void draw_live(CoreOptionsUi* ui, const CoreOptionsUiState* state, float 
     // The label column fits this section's labels, up to half the width.
     bool categorized = !ui->section.empty();
     float widest = 0.0f;
-    for (uint32_t i = 0; i < options->count; i++)
+    for (size_t i = 0; i < options->options.size(); i++)
     {
         const LibretroOption* option = &options->options[i];
-        if (option->visible && core_options_ui_in_section(options, option, ui->section))
+        if (option->visible && core_options_ui_in_section(options, option, ui->section.c_str()))
         {
             float width = retro_ui_text_width(core_options_ui_option_label(option, categorized));
             widest = width > widest ? width : widest;
@@ -228,10 +230,10 @@ static void draw_live(CoreOptionsUi* ui, const CoreOptionsUiState* state, float 
     float minimum = retro_ui_line_step() * 4.0f;
     if (retro_ui_begin_scroll_field("options", 0.0f, height > minimum ? height : minimum))
     {
-        for (uint32_t i = 0; i < options->count; i++)
+        for (size_t i = 0; i < options->options.size(); i++)
         {
             const LibretroOption* option = &options->options[i];
-            if (option->visible && core_options_ui_in_section(options, option, ui->section))
+            if (option->visible && core_options_ui_in_section(options, option, ui->section.c_str()))
             {
                 draw_option(ui, state, option, categorized, option_width, action);
             }
@@ -247,12 +249,12 @@ static void draw_stored(CoreOptionsUi* ui, const CoreOptionsUiState* state, Core
 {
     const Localization* strings = state->strings;
     const char* core = ui->selected_core.c_str();
-    std::vector<std::string> sections;
-    core_options_store_sections_of(state->store, core, &sections);
     if (!retro_ui_section_header("stored", piccolo_text(strings, Str::core_options_stored), false))
     {
         return;
     }
+    std::vector<std::string> sections;
+    core_options_store_sections_of(state->store, core, &sections);
     if (sections.empty())
     {
         retro_ui_dim_text(piccolo_text(strings, Str::core_options_stored_none), nullptr);
@@ -286,19 +288,19 @@ static void draw_stored(CoreOptionsUi* ui, const CoreOptionsUiState* state, Core
 
     for (size_t s = 0; s < sections.size() && !changed; s++)
     {
-        const std::string& name = sections[s];
+        const std::string* name = &sections[s];
         // The section's name as its id: a section keeps its open state when
         // another one before it goes away.
-        retro_ui_push_id(name.c_str());
-        bool general = name.size() == std::strlen(core);
+        retro_ui_push_id(name->c_str());
+        bool general = name->size() == std::strlen(core);
         char title[600] = {};
-        core_options_ui_section_title(strings, name.c_str(), core, title, sizeof(title));
+        core_options_ui_section_title(strings, name->c_str(), core, title, sizeof(title));
 
-        int32_t index = settings_file_find_section(&state->store->file, name.c_str());
+        int32_t index = settings_file_find_section(&state->store->file, name->c_str());
         const SettingsFileSection* section =
             index < 0 ? nullptr : &state->store->file.sections[static_cast<size_t>(index)];
         bool has_entries = section != nullptr && !section->entries.empty();
-        bool open_first = has_entries && (game_listed ? name == *game_section : general);
+        bool open_first = has_entries && (game_listed ? *name == *game_section : general);
         bool open = choose ? retro_ui_section_header_open("section", title, open_first)
                            : retro_ui_section_header("section", title, open_first);
         if (!open)
@@ -310,7 +312,7 @@ static void draw_stored(CoreOptionsUi* ui, const CoreOptionsUiState* state, Core
         if (retro_ui_button(reset_text))
         {
             action->press = CoreOptionsManagerPress::delete_section;
-            action->section = name;
+            action->section = *name;
             changed = true;
         }
 
@@ -354,7 +356,7 @@ static void draw_stored(CoreOptionsUi* ui, const CoreOptionsUiState* state, Core
             if (retro_ui_row_end(&row))
             {
                 action->press = CoreOptionsManagerPress::delete_entry;
-                action->section = name;
+                action->section = *name;
                 action->key = entry->key;
                 changed = true;
             }
@@ -495,11 +497,12 @@ void core_options_manager_open(bool* open, CoreOptionsUi* ui)
 static void reapply(const CoreOptionsStore* store, CoreSession* session)
 {
     LibretroHost* host = session->host;
-    for (uint32_t i = 0; i < host->options.count; i++)
+    for (size_t i = 0; i < host->options.options.size(); i++)
     {
         const LibretroOption* option = &host->options.options[i];
-        const char* stored = core_options_store_get(store, option->key, nullptr);
-        libretro_host_set_option(host, option->key, stored != nullptr ? stored : option->values[option->default_index]);
+        const char* stored = core_options_store_get(store, option->key.c_str(), nullptr);
+        libretro_host_set_option(host, option->key.c_str(),
+                                 stored != nullptr ? stored : option->values[option->default_index].c_str());
     }
 }
 

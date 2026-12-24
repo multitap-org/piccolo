@@ -53,9 +53,9 @@ static void start_typing(Pairing* pairing)
     std::snprintf(pairing->try_.host.name, sizeof(pairing->try_.host.name), "%s", "LIVING ROOM");
 }
 
-static NetShareLinkFound found_at(const char* name, const char* ip, uint16_t port)
+static NetFoundDevice found_at(const char* name, const char* ip, uint16_t port)
 {
-    NetShareLinkFound found;
+    NetFoundDevice found;
     found.name = name;
     net_address_from_text(ip, port, &found.address);
     return found;
@@ -231,7 +231,7 @@ static void test_link()
     NetShareLink* link = new NetShareLink();
     // Never written: nothing pairs here (the file is only read, missing = no devices).
     check(net_share_link_start(link, &key, &info, "pairing_test_devices.cfg"), "link: started");
-    NetShareLinkFound found = found_at("LIVING ROOM", "127.0.0.1", 9);
+    NetFoundDevice found = found_at("LIVING ROOM", "127.0.0.1", 9);
 
     Pairing pairing;
     check(pairing_start_with_device(&pairing, &found, link, NOW), "link: PAIR takes the connect");
@@ -636,7 +636,7 @@ static void test_pick()
     link.found.push_back(found_at("PICCOLO", "192.168.1.21", 55421));
     Pairing pairing;
     pairing_pick(&pairing, &link.found[1]);
-    const NetShareLinkFound* picked = pairing_picked(&pairing, &link);
+    const NetFoundDevice* picked = pairing_picked(&pairing, &link);
     check(picked == &link.found[1], "the picked device is found by its address");
 
     // The first device stops answering: the rows move up, the pick stays on its device.

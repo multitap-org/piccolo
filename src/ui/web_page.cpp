@@ -57,11 +57,11 @@ static const char* type_name(WebRowType type)
     return "info";
 }
 
-static void write_if(WebDocument* document, const char* key, const std::string& text)
+static void write_if(WebDocument* document, const char* key, const char* text)
 {
-    if (!text.empty())
+    if (text[0] != '\0')
     {
-        web_document_string(document, key, text.c_str());
+        web_document_string(document, key, text);
     }
 }
 
@@ -81,7 +81,7 @@ static void write_buttons(WebDocument* document, const WebPageRow* row)
         web_document_string(document, "text", button->text.c_str());
         web_document_string(document, "label", button->label.c_str());
         web_document_string(document, "help", button->help.c_str());
-        write_if(document, "confirm", button->confirm);
+        write_if(document, "confirm", button->confirm.c_str());
         web_document_bool(document, "enabled", button->enabled);
         web_document_bool(document, "canvas", button->canvas);
         web_document_close(document, '}');
@@ -96,8 +96,7 @@ static void write_row(WebDocument* document, const WebPageRow* row)
     web_document_string(document, "type", type_name(row->type));
     web_document_string(document, "label", row->label.c_str());
     web_document_string(document, "help", row->help.c_str());
-    write_if(document, "confirm", row->confirm);
-    write_if(document, "copied", row->copied);
+    write_if(document, "confirm", row->confirm.c_str());
     if (row->type == WebRowType::action)
     {
         web_document_int(document, "a", row->a);
@@ -142,8 +141,8 @@ void web_page_write_schema(WebDocument* document, const WebPage* page)
     web_document_string(document, "label", page->label.c_str());
     web_document_bool(document, "form", true);   // no SCOPE and no RESET ALL: there are no settings in it
     web_document_bool(document, "tab", page->tab);
-    write_if(document, "parent", page->parent);
-    write_if(document, "note", page->note);
+    write_if(document, "parent", page->parent.c_str());
+    write_if(document, "note", page->note.c_str());
     web_document_open(document, "sections", '[');
     for (size_t s = 0; s < page->sections.size(); s++)
     {
@@ -151,7 +150,7 @@ void web_page_write_schema(WebDocument* document, const WebPage* page)
         web_document_open(document, nullptr, '{');
         web_document_string(document, "id", section->id.c_str());
         web_document_string(document, "label", section->label.c_str());
-        write_if(document, "note", section->note);
+        write_if(document, "note", section->note.c_str());
         web_document_open(document, "rows", '[');
         for (size_t r = 0; r < section->rows.size(); r++)
         {
@@ -173,9 +172,9 @@ void web_page_write_values(WebDocument* document, const WebPage* page)
             const WebPageRow* row = &page->sections[s].rows[r];
             web_document_open(document, row->key.c_str(), '{');
             web_document_string(document, "value", row->value.c_str());
-            write_if(document, "text", row->shown);
-            write_if(document, "note", row->note);
-            write_if(document, "qr", row->qr);
+            write_if(document, "text", row->shown.c_str());
+            write_if(document, "note", row->note.c_str());
+            write_if(document, "qr", row->qr.c_str());
             web_document_bool(document, "enabled", row->enabled);
             web_document_bool(document, "can_reset", row->can_reset);
             web_document_close(document, '}');

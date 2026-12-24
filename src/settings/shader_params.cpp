@@ -23,9 +23,9 @@ std::string shader_params_shader(const char* preset_path)
     return name;
 }
 
-static std::string key_of(const std::string& shader, const ShaderParam* param)
+static std::string key_of(const char* shader, const ShaderParam* param)
 {
-    return "shader:" + shader + ":" + param->name;
+    return std::string("shader:") + shader + ":" + param->name;
 }
 
 // The layer's section in the file, nullptr: it isn't there (no core, no game).
@@ -47,10 +47,10 @@ static const char* section_of(const Settings* settings, SettingLayer layer)
     return nullptr;
 }
 
-static bool read_layer(const Settings* settings, SettingLayer layer, const std::string& key, float* value)
+static bool read_layer(const Settings* settings, SettingLayer layer, const char* key, float* value)
 {
     const char* section = section_of(settings, layer);
-    const char* text = section != nullptr ? settings_file_get(&settings->file, section, key.c_str()) : nullptr;
+    const char* text = section != nullptr ? settings_file_get(&settings->file, section, key) : nullptr;
     double number = 0.0;
     if (text == nullptr || !settings_parse_real(text, &number))
     {
@@ -60,7 +60,7 @@ static bool read_layer(const Settings* settings, SettingLayer layer, const std::
     return true;
 }
 
-float shader_params_value(const Settings* settings, SettingLayer scope, const std::string& shader, const ShaderParam* param)
+float shader_params_value(const Settings* settings, SettingLayer scope, const char* shader, const ShaderParam* param)
 {
     const SettingLayer layers[4] = {SettingLayer::game, SettingLayer::folder, SettingLayer::core, SettingLayer::global};
     uint32_t first = scope == SettingLayer::game ? 0 : scope == SettingLayer::folder ? 1 : scope == SettingLayer::core ? 2 : 3;
@@ -68,7 +68,7 @@ float shader_params_value(const Settings* settings, SettingLayer scope, const st
     for (uint32_t i = first; i < 4; i++)
     {
         float value = 0.0f;
-        if (read_layer(settings, layers[i], key, &value))
+        if (read_layer(settings, layers[i], key.c_str(), &value))
         {
             return value < param->minimum ? param->minimum : value > param->maximum ? param->maximum : value;
         }
@@ -76,13 +76,13 @@ float shader_params_value(const Settings* settings, SettingLayer scope, const st
     return param->initial;
 }
 
-bool shader_params_set_here(const Settings* settings, SettingLayer scope, const std::string& shader, const ShaderParam* param)
+bool shader_params_set_here(const Settings* settings, SettingLayer scope, const char* shader, const ShaderParam* param)
 {
     float value = 0.0f;
-    return read_layer(settings, scope, key_of(shader, param), &value);
+    return read_layer(settings, scope, key_of(shader, param).c_str(), &value);
 }
 
-void shader_params_set(Settings* settings, SettingLayer scope, const std::string& shader, const ShaderParam* param, float value)
+void shader_params_set(Settings* settings, SettingLayer scope, const char* shader, const ShaderParam* param, float value)
 {
     const char* section = section_of(settings, scope);
     if (section == nullptr)
@@ -96,7 +96,7 @@ void shader_params_set(Settings* settings, SettingLayer scope, const std::string
     settings->revision++;
 }
 
-void shader_params_reset(Settings* settings, SettingLayer scope, const std::string& shader, const ShaderParam* param)
+void shader_params_reset(Settings* settings, SettingLayer scope, const char* shader, const ShaderParam* param)
 {
     const char* section = section_of(settings, scope);
     if (section != nullptr && settings_file_remove(&settings->file, section, key_of(shader, param).c_str()))

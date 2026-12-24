@@ -88,9 +88,6 @@ struct FpsMeterLoop
 };
 void fps_meter_loop(FpsMeter* meter, const FpsMeterLoop* loop);
 
-// Forgets what was counted (a game started or stopped, the meter was shown).
-void fps_meter_reset(FpsMeter* meter);
-
 // The words, in the app's language.
 struct FpsMeterWords
 {

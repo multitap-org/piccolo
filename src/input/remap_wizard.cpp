@@ -56,20 +56,20 @@ static void next_step(RemapWizard* wizard, InputSystem* input, uint64_t now_ms)
 }
 
 bool remap_wizard_open(RemapWizard* wizard, InputSystem* input, uint32_t controller, uint32_t port,
-                       const std::vector<InputAction>& actions, const std::vector<std::string>& labels, bool intro,
+                       const std::vector<InputAction>* actions, const std::vector<std::string>* labels, bool intro,
                        uint64_t now_ms)
 {
-    if (actions.empty() || controller >= input->controllers.size() || port >= INPUT_PORT_COUNT)
+    if (actions->empty() || controller >= input->controllers.size() || port >= INPUT_PORT_COUNT)
     {
         return false;
     }
     stop_listening(wizard, input);
     wizard->controller = controller;
     wizard->port = port;
-    wizard->actions = actions;
-    wizard->labels = labels;
-    wizard->labels.resize(actions.size());
-    wizard->answers.assign(actions.size(), RemapWizardAnswer::none);
+    wizard->actions = *actions;
+    wizard->labels = *labels;
+    wizard->labels.resize(actions->size());
+    wizard->answers.assign(actions->size(), RemapWizardAnswer::none);
     wizard->at = 0;
     wizard->held = 0;
     wizard->finished = false;

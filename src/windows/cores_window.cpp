@@ -65,21 +65,22 @@ static const char* status_text(const Localization* strings, CoreStatus status)
 }
 
 // "Game Boy|Game Boy Color" -> "Game Boy, Game Boy Color".
-static std::string systems_text(const std::string& systems)
+static void systems_text(const char* systems, char* out, size_t size)
 {
-    std::string text;
-    for (size_t i = 0; i < systems.size(); i++)
+    size_t at = 0;
+    for (size_t i = 0; systems[i] != '\0' && at + 3 < size; i++)
     {
         if (systems[i] == '|')
         {
-            text += ", ";
+            out[at++] = ',';
+            out[at++] = ' ';
         }
         else
         {
-            text.push_back(systems[i]);
+            out[at++] = systems[i];
         }
     }
-    return text;
+    out[at] = '\0';
 }
 
 static void press(CoresWindowAction* action, bool pressed, CoresWindowPress what)
@@ -146,7 +147,9 @@ static void draw_list(CoresWindow* window, const CoresWindowState* state, float 
             {
                 window->selected = index;
             }
-            retro_ui_table_cell(systems_text(entry->systems).c_str());
+            char systems[400];
+            systems_text(entry->systems.c_str(), systems, sizeof(systems));
+            retro_ui_table_cell(systems);
             retro_ui_table_cell(entry->version.c_str());
             retro_ui_table_cell(status_text(strings, core_updater_status(updater, index)));
         }

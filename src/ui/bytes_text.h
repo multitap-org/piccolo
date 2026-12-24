@@ -1,6 +1,6 @@
 #pragma once
 
-// Sizes and speeds as every window writes them (FILE MANAGER, CORES,
+// Sizes and speeds as every window writes them (FILE MANAGER, CORE MANAGER,
 // NETWORK), with no GUI.
 
 #include <cstddef>

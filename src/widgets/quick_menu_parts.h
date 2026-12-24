@@ -25,11 +25,8 @@ void quick_running_text(const QuickMenuState* state, char* out, size_t out_size)
 float quick_picture_aspect(const QuickMenu* menu);
 void  quick_fit_picture(float width, float room_height, float aspect, float* out_width, float* out_height);
 // PICTURE: a change goes to `scope` (the app's one SCOPE), through the settings' own edit.
-void quick_edit_setting(SettingLayer scope, const char* key, const SettingRowAction* change, QuickMenuAction* action);
 void quick_set_preset(SettingLayer scope, SettingRowEdit what, const char* path, QuickMenuAction* action);
 void quick_reset_setting(SettingLayer scope, SettingRowEdit what, const char* key, QuickMenuAction* action);
-const char* quick_enum_label(const Localization* strings, const SettingEnumValue* value);
-const char* quick_scope_name(const Localization* strings, SettingLayer layer);
 const char* quick_switch_value(const Localization* strings, bool enabled);   // ENABLED / DISABLED
 const char* quick_preset_help(QuickMenu* menu, const Localization* strings);   // PRESET's, naming RESET's button
 // SAVE STATES' keys: 1-9 pick a slot, S saves (held over a used one), L loads.

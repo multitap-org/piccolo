@@ -32,9 +32,11 @@ static ShaderParam make(const char* name, float initial, float minimum, float ma
 
 static void test_values(const std::string& folder)
 {
-    std::string a = shader_params_shader("/x/presets/crt/crt-easymode.slangp");
-    std::string b = shader_params_shader("C:\\y\\handheld\\crt-easymode.slangp");
-    check(a == "crt/crt-easymode" && b == "handheld/crt-easymode", "the shader's name: its folder and file");
+    std::string shader_a = shader_params_shader("/x/presets/crt/crt-easymode.slangp");
+    std::string shader_b = shader_params_shader("C:\\y\\handheld\\crt-easymode.slangp");
+    const char* a = shader_a.c_str();
+    const char* b = shader_b.c_str();
+    check(shader_a == "crt/crt-easymode" && shader_b == "handheld/crt-easymode", "the shader's name: its folder and file");
     check(shader_params_shader("/x/a=b/c[1].slangp") == "a_b/c_1_", "nothing the file would read as its own");
 
     Settings settings;

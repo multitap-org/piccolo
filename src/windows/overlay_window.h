@@ -1,8 +1,24 @@
 #pragma once
 
 // OVERLAY BUTTON: what a loose button of the touch gamepad plays, or a menu's
-// shape and entries (EDIT LAYOUT's CHANGE, + BUTTON and + MENU). It edits the
-// set in place; EDIT LAYOUT's DONE keeps it.
+// shape and entries (EDIT LAYOUT's CHANGE, + BUTTON and + MENU).
+//
+//   +- MENU -------------------------------------+
+//   | SCOPE   [CORE                          v]  |
+//   |   (glyph)                                  |
+//   | LABEL   [                               ]  |
+//   | GLYPH   [ITS OWN                       v]  |
+//   | SHAPE   [RING                          v]  |   a menu's, then its entries
+//   | -- ENTRIES ------------------------------- |
+//   |  SAVE STATE                                |
+//   | [+ ENTRY] [UP] [DOWN] [DELETE]             |
+//   | PLAYS, WHICH, LABEL, GLYPH: the entry's    |   (a button has only these, its own)
+//   | [DONE]                                     |
+//   +--------------------------------------------+
+//
+// Split like every window: the app fills OverlayWindowState, overlay_window_draw
+// draws it and records what was done, overlay_window_apply changes the set (no
+// GUI); EDIT LAYOUT's DONE keeps it.
 
 #include <cstdint>
 #include <string>
@@ -41,9 +57,27 @@ struct OverlayWindowState
     bool                  game = false;         // a game's name is known: it may have one
 };
 
+// The entries' buttons, on the one being changed (OverlayWindow::entry).
+enum class OverlayEntryPress
+{
+    none,
+    add,      // `entry` at the end
+    up,
+    down,
+    remove,
+};
+
+// What the user did this frame.
 struct OverlayWindowAction
 {
-    bool changed = false;
+    bool              button_set = false;   // the button's (or the menu's) own action is now `button`
+    PadExtraAction    button;
+    bool              shape_set = false;
+    PadExtraShape     shape = PadExtraShape::ring;
+    int32_t           entry_picked = -1;    // an entry of the list picked, to change it
+    OverlayEntryPress entry_press = OverlayEntryPress::none;
+    bool              entry_set = false;    // the entry being changed is now `entry`
+    PadExtraAction    entry;
     bool set_scope = false;
     bool game_scope = false;
     bool close = false;
@@ -55,5 +89,7 @@ PadExtraFace overlay_action_face(const OverlayChoices* choices, const PadExtraAc
 void overlay_faces(const OverlayChoices* choices, const PadExtras* extras, std::vector<PadExtraFaces>* faces);
 
 void overlay_window_open(OverlayWindow* window, int32_t extra);
-void overlay_window_draw(OverlayWindow* window, PadExtras* extras, const OverlayWindowState* state, RetroUiFont* pixel_font,
-                         int32_t scale, OverlayWindowAction* action);
+void overlay_window_draw(OverlayWindow* window, const PadExtras* extras, const OverlayWindowState* state,
+                         RetroUiFont* pixel_font, int32_t scale, OverlayWindowAction* action);
+// Does it to the set.
+void overlay_window_apply(OverlayWindow* window, PadExtras* extras, const OverlayWindowAction* action);

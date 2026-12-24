@@ -43,14 +43,14 @@ static float text_width(const void* user, const char* text)
 }
 
 // The end of `path` that fits in a row `width` wide (touch_ui_row's own room).
-static std::string path_in_row(const TouchUi* ui, const char* path, float width, bool opens)
+static void path_in_row(const TouchUi* ui, const char* path, float width, bool opens, char* out, size_t size)
 {
     float room = width - TOUCH_ROW_PADDING * 1.5f;
     if (opens)
     {
         room -= TOUCH_ROW_PADDING + touch_ui_text_width(ui, PIXEL_FONT_UTF8_ARROW_RIGHT, TouchText::normal);
     }
-    return load_game_path_end(path, room, text_width, ui);
+    load_game_path_end(path, room, text_width, ui, out, size);
 }
 
 // The title's row, the only one with a background of its own (a phone's): its name, ◀ on a
@@ -258,9 +258,13 @@ static void draw_files(FilePicker* picker, const FilePickerState* state, LoadLis
 // A place of FOLDER's list; CHOOSE FOLDER's bar shows the path of the one with the focus.
 static bool place_row(FilePicker* picker, LoadList* list, const char* id, const char* name, const char* path)
 {
-    std::string shown = choosing_folder(picker) ? path_in_row(&list->ui, name, list->width - 4.0f, false) : std::string(name);
+    char end[LIBRETRO_PATH_MAX] = {};
+    if (choosing_folder(picker))
+    {
+        path_in_row(&list->ui, name, list->width - 4.0f, false, end, sizeof(end));
+    }
     TouchRow row;
-    row.name = shown.c_str();
+    row.name = choosing_folder(picker) ? end : name;
     float y = list->y;
     bool tapped = list_row(list, id, &row, ROW) == TouchRowTap::row;
     if (list->focus.has && list->focus.y == y)
@@ -354,10 +358,14 @@ static void draw_choices(const TouchUi* ui, FilePicker* picker, const FilePicker
     touch_ui_field(ui, "##filter", x, y, width, height, piccolo_text(strings, Str::picker_filter), "", picker->filter,
                    sizeof(picker->filter));
     // LOAD GAME says the place we started in; CHOOSE FOLDER the folder that would be used.
-    std::string where = choosing_folder(picker) ? path_in_row(ui, picker->directory, width, true) : std::string(state->folder_preview);
+    char end[LIBRETRO_PATH_MAX] = {};
+    if (choosing_folder(picker))
+    {
+        path_in_row(ui, picker->directory, width, true, end, sizeof(end));
+    }
     TouchRow folder;
     folder.name = piccolo_text(strings, Str::picker_folder);
-    folder.detail = where.c_str();
+    folder.detail = choosing_folder(picker) ? end : state->folder_preview;
     folder.opens = true;
     if (touch_ui_row(ui, "##folder", x, y + height + GAP, width, height, &folder) == TouchRowTap::row)
     {

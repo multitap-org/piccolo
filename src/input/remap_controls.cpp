@@ -17,7 +17,7 @@ static const Str STICK_NAMES[8] = {
     Str::input_action_right_y_plus, Str::input_action_right_y_minus,
 };
 
-static void add(std::vector<RemapControl>* controls, InputAction action, const std::string& label)
+static void add(std::vector<RemapControl>* controls, InputAction action, const char* label)
 {
     for (size_t i = 0; i < controls->size(); i++)
     {
@@ -41,9 +41,9 @@ static void add_axis(std::vector<RemapControl>* controls, bool x, const char* de
 {
     std::string base = description;
     add(controls, x ? InputAction::cursor_right : InputAction::cursor_down,
-        base + " " + piccolo_text(strings, x ? Str::input_action_pad_right : Str::input_action_pad_down));
+        (base + " " + piccolo_text(strings, x ? Str::input_action_pad_right : Str::input_action_pad_down)).c_str());
     add(controls, x ? InputAction::cursor_left : InputAction::cursor_up,
-        base + " " + piccolo_text(strings, x ? Str::input_action_pad_left : Str::input_action_pad_up));
+        (base + " " + piccolo_text(strings, x ? Str::input_action_pad_left : Str::input_action_pad_up)).c_str());
 }
 
 static void add_movement(std::vector<RemapControl>* controls, const Localization* strings)
@@ -159,9 +159,9 @@ static void joypad_described(const LibretroInputInfo* info, uint32_t port, const
             uint32_t plus = first_stick + descriptor->index * 4 + descriptor->id * 2;
             std::string base = descriptor->description;
             add(controls, static_cast<InputAction>(plus),
-                base + " " + piccolo_text(strings, x ? Str::input_action_pad_right : Str::input_action_pad_down));
+                (base + " " + piccolo_text(strings, x ? Str::input_action_pad_right : Str::input_action_pad_down)).c_str());
             add(controls, static_cast<InputAction>(plus + 1),
-                base + " " + piccolo_text(strings, x ? Str::input_action_pad_left : Str::input_action_pad_up));
+                (base + " " + piccolo_text(strings, x ? Str::input_action_pad_left : Str::input_action_pad_up)).c_str());
         }
     }
 }

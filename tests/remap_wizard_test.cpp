@@ -68,7 +68,7 @@ static void rig_create(Rig* rig)
     check(remapper_open(&rig->remapper, rig->input, rig->controller, 0, SNES_JOYPAD), "rig: the remapper opens");
     std::vector<InputAction> actions = {InputAction::pad_b, InputAction::pad_a, InputAction::pad_x};
     std::vector<std::string> labels = {"B", "A", "X"};
-    remapper_set_controls(&rig->remapper, actions, labels);
+    remapper_set_controls(&rig->remapper, &actions, &labels);
 }
 
 static void rig_destroy(Rig* rig)

@@ -109,7 +109,7 @@ void map_result_apply(const MapChoices* choices, InputSystem* input)
     }
 }
 
-bool map_result_not_now(const std::string& guid, InputSystem* input)
+bool map_result_not_now(const char* guid, InputSystem* input)
 {
     InputProfile* profile = input_profile_for(input, guid);
     if (profile->appearance.empty())

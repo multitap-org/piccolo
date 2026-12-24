@@ -1,5 +1,6 @@
 #include "ports_widget.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 
@@ -75,6 +76,11 @@ static uint32_t router_ports(const InputSystem* input, uint32_t controller)
     return ports;
 }
 
+static bool chip_before(const PortsViewChip& a, const PortsViewChip& b)   // (std::stable_sort's)
+{
+    return a.label < b.label;
+}
+
 // MULTIPORT: a device's copies first, alphabetically (Andrés, 2026-12-08);
 // the rest as they joined.
 static void order_copies(PortsViewColumn* column)
@@ -86,21 +92,19 @@ static void order_copies(PortsViewColumn* column)
         const PortsViewChip* chip = &column->chips[i];
         if (chip->linked && !chip->gone)
         {
-            // In among the copies by label, after the equal ones (stable).
-            size_t at = copies.size();
-            while (at > 0 && chip->label < copies[at - 1].label)
-            {
-                at--;
-            }
-            copies.insert(copies.begin() + static_cast<std::ptrdiff_t>(at), *chip);
+            copies.push_back(*chip);
         }
         else
         {
             rest.push_back(*chip);
         }
     }
+    std::stable_sort(copies.begin(), copies.end(), chip_before);
     column->chips = copies;
-    column->chips.insert(column->chips.end(), rest.begin(), rest.end());
+    for (size_t i = 0; i < rest.size(); i++)
+    {
+        column->chips.push_back(rest[i]);
+    }
 }
 
 static uint64_t port_summary(const InputSystem* input, uint32_t port)
@@ -575,6 +579,20 @@ static bool port_empty(const InputSystem* input, int32_t port)
     return true;
 }
 
+// A mouse's move: the copy on `from` to `to`, unless `to` has it already.
+static int32_t move_to(InputSystem* input, uint32_t controller, int32_t from, int32_t to)
+{
+    uint32_t ports = router_ports(input, controller);
+    if (to == from || (to >= 0 && (ports & port_bit(to)) != 0))
+    {
+        return from;
+    }
+    uint32_t next = from >= 0 ? ports & ~port_bit(from) : ports;
+    next |= to >= 0 ? port_bit(to) : 0u;
+    set_ports(input, controller, next);
+    return to == INPUT_NO_PORT && next != 0 ? first_port(next) : to;
+}
+
 // The copy on `from` (-1: OUT) one port to the left or right, over the ports
 // that have it already (Andrés, 2026-12-08: it skips ahead). OUT takes that
 // copy off. Returns the column the pick goes to: the copy's new port, or
@@ -592,24 +610,7 @@ static int32_t move_by(const PortsWidget* widget, InputSystem* input, uint32_t c
     {
         return from;
     }
-    uint32_t next = from >= 0 ? ports & ~port_bit(from) : ports;
-    next |= to >= 0 ? port_bit(to) : 0u;
-    set_ports(input, controller, next);
-    return to == INPUT_NO_PORT && next != 0 ? first_port(next) : to;
-}
-
-// A mouse's move: the copy on `from` to `to`, unless `to` has it already.
-static int32_t move_to(InputSystem* input, uint32_t controller, int32_t from, int32_t to)
-{
-    uint32_t ports = router_ports(input, controller);
-    if (to == from || (to >= 0 && (ports & port_bit(to)) != 0))
-    {
-        return from;
-    }
-    uint32_t next = from >= 0 ? ports & ~port_bit(from) : ports;
-    next |= to >= 0 ? port_bit(to) : 0u;
-    set_ports(input, controller, next);
-    return to == INPUT_NO_PORT && next != 0 ? first_port(next) : to;
+    return move_to(input, controller, from, to);
 }
 
 // LINK: a copy on the next empty port after `from` (round); with none empty,

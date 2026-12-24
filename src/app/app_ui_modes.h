@@ -7,6 +7,7 @@
 
 #include "bind_capture.h"
 #include "core_config_window.h"
+#include "image_window.h"
 #include "libretro.h"
 #include "macro_recorder.h"
 #include "panel_levels.h"
@@ -22,7 +23,9 @@ struct AppModes
     bool quick_menu_presets = false;   // SHADER's presets were read (its tab is up)
     uint32_t    ui_changes_seen = 0;               // ui.changes already followed (ui_follow_changes)
     bool        layers_applied[UI_LAYER_MAX] = {};  // what was open then
+    bool        layers_covered[UI_LAYER_MAX] = {};  // open last frame with something over it: not drawn (ui.h)
     QuickMenu quick_menu;              // F1 while a game runs: the actions (a window widget)
+    ImageWindow image;                 // PICTURE > ADVANCED
     ParamsWindow params;               // PICTURE > PARAMETERS
     CoreConfigWindow core_config;      // CORE CONFIGURATION: the core's options, controls, shader (a MAIN MENU window)
     BindCapture remap_capture;         // ...its remap view's SET / BIND ALL in progress
@@ -44,7 +47,7 @@ void app_enter_main_menu(App* app);
 PanelLevel app_panel_level(const App* app);
 void app_panel_switch(App* app, PanelLevel level);
 void app_panel_close_all(App* app);
-void app_panel_strip(const App* app, PanelStrip* strip);   // SETTINGS' and INPUT's strip
+void app_panel_strip(const App* app, PanelStrip* strip);   // SETTINGS' strip
 void app_panel_quick_page(App* app, int32_t page);         // ... a tab of it tapped: the QUICK MENU on that page
 bool quick_menu_up(const App* app);
 bool quick_menu_drawn_here(const App* app);   // ... and piccolo draws it, not the browser's page
