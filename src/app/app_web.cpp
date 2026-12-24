@@ -31,10 +31,6 @@
 #include "piccolo_window.h"
 #include "platform.h"
 
-// The page has no moment of closing SETTINGS to save at: once the changes
-// stop (a slider sends many).
-constexpr uint64_t SAVE_DELAY_MS = 1000;
-
 void app_web_start(App* app)
 {
     if (!PICCOLO_BROWSER)
@@ -516,7 +512,7 @@ void app_web_press(App* app, UiActions* actions)
 void app_web_update(App* app)
 {
     uint64_t now = SDL_GetTicks();
-    if (!PICCOLO_BROWSER || (!web_shell_busy(&app->web.shell, now) && app->web.save_ms == 0))
+    if (!PICCOLO_BROWSER || !web_shell_busy(&app->web.shell, now))
     {
         return;
     }
@@ -656,15 +652,6 @@ void app_web_update(App* app)
     if (!action.save_theme_name.empty())
     {
         settings_save_theme(app, action.save_theme_name.c_str());
-    }
-    if (action.changed)
-    {
-        app->web.save_ms = now + SAVE_DELAY_MS;
-    }
-    if (app->web.save_ms != 0 && now >= app->web.save_ms)
-    {
-        app->web.save_ms = 0;
-        save_settings(app);
     }
     if (std::strcmp(page, app->web.shell.page) == 0)   // (another page: what it shows is looked up in the next frame)
     {

@@ -23,8 +23,8 @@ struct AppSavestates
     std::vector<uint8_t> undo_load;
     std::vector<uint8_t> undo_load_spare;
     size_t     undo_load_size = 0;            // the state's bytes in undo_load (0: nothing to undo)
-    // UNDO SAVE STATE from the GAME menu, its hotkey or a device: the slot
-    // saved last in this game (the selected one until something is saved).
+    // UNDO SAVE STATE, wherever it's asked: the slot saved last in this
+    // game (the selected one until something is saved).
     // Its undo file is checked with the quick slot (quick_slot_stale) or
     // when that slot changes, never every frame.
     bool       saved_slot_known = false;
@@ -36,11 +36,6 @@ struct AppSavestates
 
 void drop_undos(App* app);
 bool load_state_keeping_undo(App* app);
-bool undo_load_state(App* app);
-uint32_t undo_save_slot(const App* app);
-bool undo_save_state(App* app, uint32_t slot);
-void report_undo_save(App* app, bool undone, uint32_t slot);
-void report_undo_load(App* app, bool undone);
 
 void save_state_on_exit(App* app);
 void resume_state_on_start(App* app);
@@ -50,6 +45,10 @@ bool save_state_with_thumbnail(App* app);
 bool quick_save(App* app);
 bool quick_load(App* app);
 void savestates_update(App* app);
+bool save_slot(App* app);
+bool load_slot(App* app);
+bool undo_save(App* app);
+bool undo_load(App* app);
 void save_state_from(App* app);
 void load_state_from(App* app);
 void undo_save_from(App* app);

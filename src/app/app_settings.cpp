@@ -91,19 +91,6 @@ static void choose_folder_start(App* app, const char* key)
     }
 }
 
-static bool is_game_folder_key(const char* key, uint32_t* slot)
-{
-    for (uint32_t i = 0; i < PICCOLO_GAME_FOLDER_MAX; i++)
-    {
-        if (std::strcmp(key, PICCOLO_PATH_GAMES[i]) == 0)
-        {
-            *slot = i;
-            return true;
-        }
-    }
-    return false;
-}
-
 void choose_folder_done(App* app, const FilePickerChoice* picked)
 {
     const char* key = app->settings_state.choose_folder_key;
@@ -112,29 +99,10 @@ void choose_folder_done(App* app, const FilePickerChoice* picked)
     {
         return;
     }
-    uint32_t wanted = 0;
-    if (!is_game_folder_key(key, &wanted))
+    // (A row may have been removed while the picker was open.)
+    if (!piccolo_settings_set_folder(&app->settings, key, picked->content_path))
     {
-        settings_set(&app->settings, SettingLayer::global, key, picked->content_path);
-    }
-    else
-    {
-        // Into that row, or the first empty one: the slots have no gaps, and
-        // a row may have been removed while the picker was open.
-        uint32_t slot = 0;
-        while (slot < wanted && settings_get_text(&app->settings, PICCOLO_PATH_GAMES[slot])[0] != '\0')
-        {
-            slot++;
-        }
-        for (uint32_t i = 0; i < PICCOLO_GAME_FOLDER_MAX; i++)
-        {
-            if (i != slot &&
-                std::strcmp(settings_get_text(&app->settings, PICCOLO_PATH_GAMES[i]), picked->content_path) == 0)
-            {
-                return;   // already in the list
-            }
-        }
-        settings_set(&app->settings, SettingLayer::global, PICCOLO_PATH_GAMES[slot], picked->content_path);
+        return;   // already in the list
     }
     if (!app->settings_state.settings_window.open)
     {
@@ -402,7 +370,7 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
         net_share_link_status(&app->share.link, &link_status);
         link = &app->share.link;
     }
-    settings_window_apply(action, &app->settings);   // SETTINGS saves on closing
+    settings_window_apply(action, &app->settings);
     net_window_apply(&action->network, &app->settings, network_access, link, &link_status);
     if (network_locked)
     {
@@ -433,7 +401,8 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
         settings_save_theme(app, action->save_theme_name.c_str());
     }
 
-    // Closed (by its button or Esc): apply the folders and save.
+    // Closed (by its button or Esc): apply the folders and save at once
+    // (while it's open, save_changed_settings).
     if (app->settings_state.settings_window_was_open && !open)
     {
         apply_folders(app);

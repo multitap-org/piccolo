@@ -313,7 +313,8 @@ void app_open_file(void* data, const char* path)
 // each in one place. Where the UI goes afterwards is the caller's: the
 // menu goes back to the game, QUICK MENU may stay.
 
-// SOFT RESET: the core's own reset (the console's reset button).
+// SOFT RESET: the core's own reset (the console's reset button), said with a
+// card wherever it was asked (Andrés, 2026-12-23).
 bool soft_reset(App* app)
 {
     if (!game_running(app))
@@ -321,6 +322,7 @@ bool soft_reset(App* app)
         return false;
     }
     libretro_host_reset(app->session.host);
+    set_status(app, piccolo_text(&app->strings, Str::status_reset));
     return true;
 }
 

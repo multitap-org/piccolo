@@ -575,7 +575,7 @@ bool quick_menu_drawn_here(const App* app)
 void app_quick_menu_state(const App* app, QuickMenuState* state)
 {
     quick_menu_state(state, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
-                     app->savestates.undo_load_size > 0);
+                     app->savestates.undo_save_ready, app->savestates.undo_load_size > 0);
     state->foot = app->phone_ui;   // the one panel's other levels at its strip's foot
     // PICTURE's SCREEN LAYOUT and SCREEN GAP: only while the game's views are laid out.
     state->views = app_views_relevant(app);

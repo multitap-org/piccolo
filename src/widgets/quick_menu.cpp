@@ -19,7 +19,6 @@
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "settings_view.h"
 #include "shader_presets.h"
-#include "state_undo.h"
 #include "ui_toolkit.h"
 
 // Room for any thumbnail as saved (the picture at x1: a few hundred pixels across).
@@ -73,19 +72,17 @@ void quick_menu_update(QuickMenu* menu, const CoreSession* session)
     for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)   // the quick slot too (QUICK SAVE)
     {
         core_session_slot_info(session, slot, &menu->slots[slot]);
-        char path[LIBRETRO_PATH_MAX] = {};
-        menu->undo[slot] = core_session_running(session) &&
-                           libretro_host_state_path(session->host, slot, path, sizeof(path)) && state_undo_available(path);
     }
 }
 
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
-                      const char* game_name, bool touch, bool undo_load)
+                      const char* game_name, bool touch, bool undo_save, bool undo_load)
 {
     state->strings = strings;
     state->core_name = core_name;
     state->game_name = game_name;
     state->touch = touch;
+    state->undo_save = undo_save;
     state->undo_load = undo_load;
     if (!menu->open)
     {
@@ -1427,10 +1424,10 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     }
     y += step;
 
-    // The undos (Andrés, 2026-11-26): the picked slot's last save, the last state load.
+    // The undos (Andrés, 2026-11-26): the last save, the last state load.
     SidePanelItem undo_save;
     undo_save.label = piccolo_text(strings, Str::quick_menu_undo_save);
-    undo_save.enabled = menu->undo[menu->slot];
+    undo_save.enabled = state->undo_save;
     undo_save.help = piccolo_text(strings, undo_save.enabled ? Str::quick_menu_undo_save_help : Str::quick_menu_undo_save_none);
     if (quick_item(ui, menu, frame, "##undo_save", x, y, half, &undo_save))
     {
@@ -1748,8 +1745,7 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
         }
         menu->pick_latest = false;
     }
-    bool used = action->press == QuickMenuPress::save || action->press == QuickMenuPress::load ||
-                action->press == QuickMenuPress::undo_save;
+    bool used = action->press == QuickMenuPress::save || action->press == QuickMenuPress::load;
     if (action->slot_picked || used)
     {
         // F2 / F4 follow the picked slot. Only looking at the page changes

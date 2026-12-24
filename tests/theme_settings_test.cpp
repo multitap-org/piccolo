@@ -275,6 +275,25 @@ int main(int argc, char** argv)
     piccolo_settings_compact_game_folders(&settings);
     check(!settings.dirty, "an already compact list is not marked dirty");
 
+    // CHOOSE FOLDER: into its row or the first empty one, never twice, never over another when full.
+    fresh(&settings);
+    check(piccolo_settings_set_folder(&settings, PICCOLO_PATH_GAMES[3], "/games/a") &&
+              std::strcmp(settings_get_text(&settings, PICCOLO_PATH_GAMES[0]), "/games/a") == 0,
+          "a game folder goes into the first empty slot before its row");
+    check(!piccolo_settings_put_game_folder(&settings, PICCOLO_GAME_FOLDER_MAX, "/games/a"), "... not twice");
+    check(piccolo_settings_set_folder(&settings, PICCOLO_PATH_GAMES[0], "/games/b") &&
+              std::strcmp(settings_get_text(&settings, PICCOLO_PATH_GAMES[0]), "/games/b") == 0,
+          "... a row with a folder gets the new one");
+    for (uint32_t i = 1; i < PICCOLO_GAME_FOLDER_MAX; i++)
+    {
+        std::string folder = "/games/" + std::to_string(i);
+        check(piccolo_settings_put_game_folder(&settings, PICCOLO_GAME_FOLDER_MAX, folder.c_str()), "... added at the end");
+    }
+    check(!piccolo_settings_put_game_folder(&settings, PICCOLO_GAME_FOLDER_MAX, "/games/more"), "... no room: refused");
+    check(piccolo_settings_set_folder(&settings, PICCOLO_PATH_SCREENSHOTS, "/shots") &&
+              std::strcmp(settings_get_text(&settings, PICCOLO_PATH_SCREENSHOTS), "/shots") == 0,
+          "another folder setting is set as it is");
+
     // The table's default follows piccolo_settings_set_default_name.
     {
         Settings names;

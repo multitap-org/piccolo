@@ -215,6 +215,30 @@ void save_settings(App* app)
     }
 }
 
+// Every loop: settings changed anywhere (SETTINGS, INPUT, QUICK MENU, the
+// browser's page, another device) are saved once the changes stop (a slider
+// makes many), so a crash doesn't lose them (Andrés, 2026-12-23).
+void save_changed_settings(App* app)
+{
+    constexpr uint64_t SAVE_DELAY_MS = 1000;
+    if (!app->settings.dirty)
+    {
+        app->files.settings_save_ms = 0;
+        return;
+    }
+    uint64_t now = SDL_GetTicks();
+    if (app->files.settings_seen != app->settings.revision)
+    {
+        app->files.settings_seen = app->settings.revision;
+        app->files.settings_save_ms = now + SAVE_DELAY_MS;
+    }
+    if (app->files.settings_save_ms != 0 && now >= app->files.settings_save_ms)
+    {
+        app->files.settings_save_ms = 0;   // a save that fails waits for the next change
+        save_settings(app);
+    }
+}
+
 // The core/game layers follow what runs: core = the core's short name,
 // game = the content file's name (the same names the save files use).
 const char* content_folder_name(const App* app)

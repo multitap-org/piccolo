@@ -89,4 +89,9 @@ void ui_toolkit_clear_keys();
 
 // The size of the screen the toolkit draws on, in its units.
 void ui_toolkit_screen_size(float* width, float* height);
+// A window `retro_width` / `retro_height` retro pixels big at `scale`, in those
+// units: never bigger than the screen less a margin (4 retro pixels a side,
+// 12 above and below).
+float ui_toolkit_window_width(float retro_width, int32_t scale);
+float ui_toolkit_window_height(float retro_height, int32_t scale);
 

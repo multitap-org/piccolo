@@ -807,45 +807,23 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     switch (actions->quick.press)
     {
     case QuickMenuPress::save:
-    {
-        bool saved = save_state_with_thumbnail(app);   // QUICK MENU stays: the slot's new picture shows
-        report_session(app, saved, true);
+        save_slot(app);   // QUICK MENU stays: the slot's new picture shows
         break;
-    }
     case QuickMenuPress::load:
-    {
-        if (app_second_refuse_rewind(app))
+        if (load_slot(app))
         {
-            break;
+            app_enter_game(app);
         }
-        bool loaded = load_state_keeping_undo(app);
-        if (loaded)
-        {
-            app_enter_game(app);   // back to the game
-        }
-        report_session(app, loaded, true);
         break;
-    }
     case QuickMenuPress::undo_save:
-    {
-        uint32_t slot = app->modes.quick_menu.slot;   // the slot selected there
-        report_undo_save(app, undo_save_state(app, slot), slot);   // QUICK MENU stays: the picture shows it
+        undo_save(app);   // QUICK MENU stays, as SAVE
         break;
-    }
     case QuickMenuPress::undo_load:
-    {
-        if (app_second_refuse_rewind(app))
+        if (undo_load(app))
         {
-            break;
+            app_enter_game(app);
         }
-        bool undone = undo_load_state(app);
-        if (undone)
-        {
-            app_enter_game(app);   // back to the game, as LOAD
-        }
-        report_undo_load(app, undone);
         break;
-    }
     case QuickMenuPress::quick_save:
         quick_save(app);   // QUICK MENU stays, as SAVE
         break;
@@ -884,7 +862,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app->modes.params.open = true;
         break;
     case QuickMenuPress::screen_manager:
-        app_views_open_manager_at(app);
+        app_open_widget(app, UiLayer::screen_manager);
         break;
     // GAME's in-game widgets: the same ways in as their hotkeys (over QUICK MENU).
     case QuickMenuPress::port_manager:

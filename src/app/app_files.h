@@ -42,6 +42,8 @@ struct AppFiles
     bool           recent_unreadable = false;         // recent.cfg
     bool           last_used_unreadable = false;      // last_used.cfg
     char           settings_error_files[128] = {};    // "piccolo.cfg, input.cfg": for the dialog, built once at start
+    uint32_t       settings_seen = 0;       // save_changed_settings: the last change it saw (Settings::revision)...
+    uint64_t       settings_save_ms = 0;    // ...and when it's saved (0: nothing to save)
     std::string input_config_path;   // settings/input.cfg
     InputLayouts layouts = {};       // controller layouts (layouts/*.cfg)
     PadPictureTable pad_pictures;    // which drawing shows a core's device (layouts/pad_pictures.cfg)
@@ -98,6 +100,7 @@ void save_input_config(App* app);
 void save_input_window_changes(App* app);
 void build_settings_error_files(App* app);
 void save_settings(App* app);
+void save_changed_settings(App* app);
 void update_settings_context(App* app);
 // The running content's folder, its name only ("": none).
 const char* content_folder_name(const App* app);

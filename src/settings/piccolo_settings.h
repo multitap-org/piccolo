@@ -389,6 +389,14 @@ TimingMode piccolo_settings_timing(const Settings* settings);
 // The game folders that are set, in order (forward slashes).
 void piccolo_settings_game_folders(const Settings* settings, std::vector<std::string>* folders);
 
+// `folder` into game folder `wanted`, or into the first empty one before it
+// (the slots have no gaps; PICCOLO_GAME_FOLDER_MAX: the first empty one).
+// False when it's in the list already, or there's no empty one.
+bool piccolo_settings_put_game_folder(Settings* settings, uint32_t wanted, const char* folder);
+
+// The folder setting `key`, a game folder's (as above) or another.
+bool piccolo_settings_set_folder(Settings* settings, const char* key, const char* folder);
+
 // Removes game folder `index`; the ones after it move up one. True if it
 // was set.
 bool piccolo_settings_remove_game_folder(Settings* settings, uint32_t index);

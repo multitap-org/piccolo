@@ -97,34 +97,17 @@ static void folders_page(const WebSystemView* view, std::vector<WebPage>* pages)
     }
 }
 
-// Into that slot, or the first empty one. Not twice in the list.
-static bool set_game_folder(Settings* settings, uint32_t wanted, const char* folder)
-{
-    for (uint32_t i = 0; i < PICCOLO_GAME_FOLDER_MAX; i++)
-    {
-        if (i != wanted && std::strcmp(settings_get_text(settings, PICCOLO_PATH_GAMES[i]), folder) == 0)
-        {
-            return false;
-        }
-    }
-    return settings_set(settings, SettingLayer::global, PICCOLO_PATH_GAMES[wanted], folder);
-}
-
 static bool set_folder(Settings* settings, const char* key, const char* folder)
 {
     if (folder[0] != '/')
     {
         return false;
     }
-    for (uint32_t i = 0; i < PICCOLO_GAME_FOLDER_MAX; i++)
+    if (std::strcmp(key, ADD_GAME_FOLDER) == 0)
     {
-        bool free = std::strcmp(key, ADD_GAME_FOLDER) == 0 && settings_get_text(settings, PICCOLO_PATH_GAMES[i])[0] == '\0';
-        if (free || std::strcmp(key, PICCOLO_PATH_GAMES[i]) == 0)
-        {
-            return set_game_folder(settings, i, folder);
-        }
+        return piccolo_settings_put_game_folder(settings, PICCOLO_GAME_FOLDER_MAX, folder);
     }
-    return settings_set(settings, SettingLayer::global, key, folder);
+    return piccolo_settings_set_folder(settings, key, folder);
 }
 
 // --- CORE SETTINGS MANAGER -------------------------------------------------------

@@ -89,7 +89,7 @@ bool web_quick_draws(QuickMenuPage page)
 
 static bool uses_slot(QuickMenuPress press)
 {
-    return press == QuickMenuPress::save || press == QuickMenuPress::load || press == QuickMenuPress::undo_save;
+    return press == QuickMenuPress::save || press == QuickMenuPress::load;
 }
 
 // The widgets that refuse to open aren't listed, as in the native menu.
@@ -116,7 +116,7 @@ static bool button_enabled(const WebQuickView* view, const QuickButton* button, 
     case QuickMenuPress::load:
         return view->menu->slots[slot].used;
     case QuickMenuPress::undo_save:
-        return view->menu->undo[slot];
+        return view->state->undo_save;
     case QuickMenuPress::undo_load:
         return view->state->undo_load;
     case QuickMenuPress::shader_params:

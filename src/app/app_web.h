@@ -18,7 +18,6 @@ struct AppWeb
     WebShell shell;
     NetBeaconStatus beacon = NetBeaconStatus::off;   // NETWORK's STATUS, as last looked at
     WebQuickAction quick;   // what the page's QUICK MENU asked this frame (app_web_press)
-    uint64_t save_ms = 0;   // when the page's changes are saved (0: nothing to save)
     bool pairing = false;   // the page shows the pairing process: PairWindow::panel is its
     int32_t go = 0;         // WebShellView's: the page it should show, and how many times it was asked
     const char* go_page = "";

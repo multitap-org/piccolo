@@ -120,7 +120,7 @@ enum class QuickMenuPress
     load,         // load `slot`
     main_menu,    // GAME's widgets: the MAIN MENU (LOAD GAME, SETTINGS)
     dvr,          // GAME DVR: the rewind DVR (a window widget: its ways out go to the game)
-    undo_save,    // UNDO SAVE: `slot` back as before its last save
+    undo_save,    // UNDO SAVE: the slot saved last back as before that save
     undo_load,    // UNDO LOAD: the game back as before the last state load
     image_settings,   // PICTURE: the IMAGE SETTINGS window, at PICTURE's scope
     shader_params,    // PICTURE: the PARAMETERS window, at PICTURE's scope
@@ -217,7 +217,6 @@ struct QuickMenu
     bool          page_changed = false;   // a new page this frame: the focus on its first item
     uint32_t      slot = QUICK_MENU_SLOT_FIRST;   // the selected slot
     StateSlotInfo slots[QUICK_MENU_SLOTS] = {};
-    bool          undo[QUICK_MENU_SLOTS] = {};   // the slot has an undo (UNDO SAVE), read with `slots`
     // The desktop window: a section picked in its list keeps the focus there (PAGE LEFT / RIGHT
     // take it into the section), and REMOTE PLAY's tab up (INVITE, else PAIRING).
     bool          section_picked = false;
@@ -283,6 +282,7 @@ struct QuickMenuState
     bool                foot = false;          // a phone's one panel: MAIN MENU, SETTINGS and TOOLS at the strip's foot
     const CoreConfigWindowState* config = nullptr;   // CORE OPTIONS, CONTROLS, SHADER read it (nullptr: not there)
     const std::vector<ShaderParam>* params = nullptr;   // the preset's own (nullptr: none): PARAMETERS is there
+    bool                undo_save = false;     // the last save can be undone (UNDO SAVE)
     bool                undo_load = false;     // a state load can be undone (UNDO LOAD)
     bool                views = false;         // the game's views are laid out: PICTURE has SCREEN LAYOUT
     bool                views_apart = false;   // ...two or more side by side (not PRIMARY): SCREEN GAP too
@@ -332,7 +332,7 @@ void quick_menu_refresh(QuickMenu* menu);
 // Before drawing, every frame: reads the slots again when asked to.
 void quick_menu_update(QuickMenu* menu, const CoreSession* session);
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
-                      const char* game_name, bool touch, bool undo_load);
+                      const char* game_name, bool touch, bool undo_save, bool undo_load);
 // SHADER's presets: the user's and the shipped ones (shader_presets.h), ending in `extension`.
 void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* folders, const char* extension);
 // A preset's file name without its folder and extension.

@@ -1158,6 +1158,40 @@ void piccolo_settings_game_folders(const Settings* settings, std::vector<std::st
     }
 }
 
+bool piccolo_settings_put_game_folder(Settings* settings, uint32_t wanted, const char* folder)
+{
+    uint32_t slot = 0;
+    while (slot < wanted && slot < PICCOLO_GAME_FOLDER_MAX &&
+           settings_get_text(settings, PICCOLO_PATH_GAMES[slot])[0] != '\0')
+    {
+        slot++;
+    }
+    if (slot >= PICCOLO_GAME_FOLDER_MAX)
+    {
+        return false;
+    }
+    for (uint32_t i = 0; i < PICCOLO_GAME_FOLDER_MAX; i++)
+    {
+        if (i != slot && std::strcmp(settings_get_text(settings, PICCOLO_PATH_GAMES[i]), folder) == 0)
+        {
+            return false;
+        }
+    }
+    return settings_set(settings, SettingLayer::global, PICCOLO_PATH_GAMES[slot], folder);
+}
+
+bool piccolo_settings_set_folder(Settings* settings, const char* key, const char* folder)
+{
+    for (uint32_t i = 0; i < PICCOLO_GAME_FOLDER_MAX; i++)
+    {
+        if (std::strcmp(key, PICCOLO_PATH_GAMES[i]) == 0)
+        {
+            return piccolo_settings_put_game_folder(settings, i, folder);
+        }
+    }
+    return settings_set(settings, SettingLayer::global, key, folder);
+}
+
 bool piccolo_settings_remove_game_folder(Settings* settings, uint32_t index)
 {
     if (index >= PICCOLO_GAME_FOLDER_MAX ||

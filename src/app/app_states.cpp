@@ -88,7 +88,7 @@ bool load_state_keeping_undo(App* app)
 // UNDO LOAD STATE: the game back as before the last load. The state it
 // replaces becomes the undo, so undoing twice is redo. False with nothing to
 // undo, or when the core refused it.
-bool undo_load_state(App* app)
+static bool undo_load_state(App* app)
 {
     if (!game_running(app) || app->savestates.undo_load_size == 0)
     {
@@ -110,16 +110,15 @@ bool undo_load_state(App* app)
     return true;
 }
 
-// The slot GAME > UNDO SAVE STATE, its hotkey and a device undo: the one
-// saved last in this game, the selected one until then. (QUICK MENU's UNDO
-// SAVE undoes the slot selected there.)
-uint32_t undo_save_slot(const App* app)
+// The slot UNDO SAVE undoes, wherever it's asked (Andrés, 2026-12-23: QUICK
+// MENU too): the one saved last in this game, the selected one until then.
+static uint32_t undo_save_slot(const App* app)
 {
     return app->savestates.saved_slot_known ? app->savestates.saved_slot : app->session.state_slot;
 }
 
 // UNDO SAVE STATE: `slot` swapped with its undo files.
-bool undo_save_state(App* app, uint32_t slot)
+static bool undo_save_state(App* app, uint32_t slot)
 {
     char path[LIBRETRO_PATH_MAX] = {};
     if (!game_running(app) || !libretro_host_state_path(app->session.host, slot, path, sizeof(path)))
@@ -134,7 +133,7 @@ bool undo_save_state(App* app, uint32_t slot)
 
 // An undo's card, done or NOTHING TO UNDO, from wherever it was asked (the menus
 // too: Andrés, 2026-12-02).
-void report_undo_save(App* app, bool undone, uint32_t slot)
+static void report_undo_save(App* app, bool undone, uint32_t slot)
 {
     if (!undone)
     {
@@ -148,7 +147,7 @@ void report_undo_save(App* app, bool undone, uint32_t slot)
     }
 }
 
-void report_undo_load(App* app, bool undone)
+static void report_undo_load(App* app, bool undone)
 {
     set_status(app, piccolo_text(&app->strings, undone ? Str::status_undo_load : Str::status_undo_nothing));
 }
@@ -393,66 +392,84 @@ bool quick_load(App* app)
     return loaded;
 }
 
-// SAVE STATE / LOAD STATE in the selected slot (GAME menu, hotkeys, another
-// device): back to the game when it worked, and a card says so wherever it was
-// asked (Andrés, 2026-12-02).
-void save_state_from(App* app)
+// SAVE STATE / LOAD STATE in the selected slot and their undos, each said
+// with a card wherever it was asked (Andrés, 2026-12-02): true when it
+// worked. Where the UI goes afterwards is the caller's: QUICK MENU stays for
+// the saves (the slot's new picture shows) and goes back to the game after
+// the loads.
+bool save_slot(App* app)
 {
     if (!game_running(app))
     {
-        return;   // nothing to save; the session's last message is not about this
+        return false;   // nothing to save; the session's last message is not about this
     }
     bool saved = save_state_with_thumbnail(app);
-    if (saved)
+    report_session(app, saved, true);
+    return saved;
+}
+
+bool load_slot(App* app)
+{
+    if (!game_running(app) || app_second_refuse_rewind(app))
+    {
+        return false;
+    }
+    bool loaded = load_state_keeping_undo(app);
+    report_session(app, loaded, true);
+    return loaded;
+}
+
+bool undo_save(App* app)
+{
+    uint32_t slot = undo_save_slot(app);
+    bool undone = undo_save_state(app, slot);
+    report_undo_save(app, undone, slot);
+    return undone;
+}
+
+bool undo_load(App* app)
+{
+    if (app_second_refuse_rewind(app))
+    {
+        return false;
+    }
+    bool undone = undo_load_state(app);
+    report_undo_load(app, undone);
+    return undone;
+}
+
+// The same from the GAME menu, the hotkeys or another device: back to the
+// game when it worked.
+void save_state_from(App* app)
+{
+    if (save_slot(app))
     {
         app_leave_main_menu(app);
     }
-    report_session(app, saved, true);
 }
 
 void load_state_from(App* app)
 {
-    if (!game_running(app))
-    {
-        return;   // as save_state_from
-    }
-    if (app_second_refuse_rewind(app))
-    {
-        return;
-    }
-    bool loaded = load_state_keeping_undo(app);
-    if (loaded)
+    if (load_slot(app))
     {
         app_leave_main_menu(app);
     }
-    report_session(app, loaded, true);
 }
 
-// UNDO SAVE STATE / UNDO LOAD STATE from the GAME menu, the hotkeys or
-// another device, as SAVE / LOAD STATE: back to the game when it worked.
 void undo_save_from(App* app)
 {
-    uint32_t slot = undo_save_slot(app);
-    bool undone = undo_save_state(app, slot);
-    if (undone)
+    if (undo_save(app))
     {
         app_leave_main_menu(app);
     }
-    report_undo_save(app, undone, slot);
 }
 
 void undo_load_from(App* app)
 {
-    if (app_second_refuse_rewind(app))
-    {
-        return;
-    }
-    bool undone = undo_load_state(app);
-    if (undone)
+    if (undo_load(app))
     {
         app_leave_main_menu(app);
     }
-    report_undo_load(app, undone);
 }
 
 // Every loop: what GAME shows of the quick slot and of UNDO SAVE STATE, read

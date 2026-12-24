@@ -208,11 +208,10 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     {
         statistics_hotkey(app);
     }
-    // RESET (testing round 3; nothing bound by default): the core's own
-    // reset, said with a card (no menu shows it).
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_reset)] && soft_reset(app))
+    // RESET (testing round 3; nothing bound by default): the core's own reset.
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_reset)])
     {
-        set_status(app, piccolo_text(&app->strings, Str::status_reset));
+        soft_reset(app);
     }
     // PAUSE: the player's own pause; what's up stays up.
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_pause)] && game_running(app))

@@ -256,7 +256,7 @@ static void net_do_action(App* app, uint32_t peer, const std::string* key, bool 
     {
         // The USER pause, the same as here: only a player lifts it (this
         // device, another one, or here), even after this device leaves.
-        app->ui.user_paused = game_running(app) && !app->ui.user_paused;
+        toggle_user_pause(app);
         if (app->ui.user_paused)
         {
             char status[256];
@@ -264,22 +264,17 @@ static void net_do_action(App* app, uint32_t peer, const std::string* key, bool 
                           device);
             set_status(app, status);
         }
-        else
-        {
-            app->game.resumed_ms = SDL_GetTicks();   // PLAY, as here
-        }
     }
     else if (*key == "reset")
     {
         if (soft_reset(app))
         {
             app_leave_main_menu(app);
-            set_status(app, piccolo_text(&app->strings, Str::status_reset));   // nothing here showed it
         }
     }
     else if (*key == "close_game")
     {
-        app->game.pending_close_game = true;   // at the top of the next loop, like the quick menu's
+        close_game(app);
     }
 }
 
@@ -416,10 +411,6 @@ static void net_change_port_device(App* app, uint32_t peer, uint8_t pad, uint32_
     libretro_host_set_port_device(app->session.host, static_cast<unsigned>(port), device_id);
     settings_set_int(&app->settings, SettingLayer::core, PICCOLO_INPUT_PORT_DEVICES[port],
                      static_cast<int32_t>(device_id));
-    if (!app->settings_state.settings_window.open)
-    {
-        save_settings(app);
-    }
     SDL_Log("Network: %s set port %d to device %u", device, port + 1, device_id);
 }
 
@@ -631,11 +622,6 @@ void net_remote_message(App* app, const NetAccessEvent* event, const char* devic
         {
             std::snprintf(app->remote.peer_language[event->peer], sizeof(app->remote.peer_language[event->peer]), "%s",
                           language.c_str());
-        }
-        bool changed = event->data[0] == static_cast<uint8_t>(NetSettingsMessage::setting_set);
-        if (changed && !app->settings_state.settings_window.open)
-        {
-            save_settings(app);   // nobody will close SETTINGS to save it
         }
         return;
     }

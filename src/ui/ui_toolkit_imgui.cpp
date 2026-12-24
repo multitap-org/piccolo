@@ -152,3 +152,20 @@ void ui_toolkit_screen_size(float* width, float* height)
     *width = io.DisplaySize.x;
     *height = io.DisplaySize.y;
 }
+
+constexpr float WINDOW_MARGIN_X = 8.0f;    // retro pixels, both sides together
+constexpr float WINDOW_MARGIN_Y = 24.0f;
+
+float ui_toolkit_window_width(float retro_width, int32_t scale)
+{
+    float block = static_cast<float>(scale);
+    float most = ImGui::GetIO().DisplaySize.x - WINDOW_MARGIN_X * block;
+    return retro_width * block < most ? retro_width * block : most;
+}
+
+float ui_toolkit_window_height(float retro_height, int32_t scale)
+{
+    float block = static_cast<float>(scale);
+    float most = ImGui::GetIO().DisplaySize.y - WINDOW_MARGIN_Y * block;
+    return retro_height * block < most ? retro_height * block : most;
+}

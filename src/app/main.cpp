@@ -188,6 +188,7 @@ static bool app_frame(App* app)
     }
     update_pause(app);
     piccolo_window_gamepad_back(ui_takes_gamepad_back(&app->ui));
+    save_changed_settings(app);
     savestates_update(app);
     menus_update(app);
     update_window(app);

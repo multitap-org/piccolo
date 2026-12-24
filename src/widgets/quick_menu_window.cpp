@@ -489,9 +489,9 @@ static void draw_states(QuickMenu* menu, const QuickMenuState* state, float bloc
     {
         action->press = QuickMenuPress::load;
     }
-    bool undo_save = menu->undo[menu->slot];
     if (button(piccolo_text(strings, Str::quick_menu_undo_save),
-               piccolo_text(strings, undo_save ? Str::quick_menu_undo_save_help : Str::quick_menu_undo_save_none), undo_save, half))
+               piccolo_text(strings, state->undo_save ? Str::quick_menu_undo_save_help : Str::quick_menu_undo_save_none),
+               state->undo_save, half))
     {
         action->press = QuickMenuPress::undo_save;
     }
@@ -961,15 +961,14 @@ void quick_menu_window_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const Qu
     float screen_height = 0.0f;
     ui_toolkit_screen_size(&screen_width, &screen_height);
     retro_ui_push_theme(pixel_font, scale);
-    float width = WINDOW_WIDTH * block;
-    width = width < screen_width - 8.0f * block ? width : screen_width - 8.0f * block;
+    float width = ui_toolkit_window_width(WINDOW_WIDTH, scale);
     // The sections' height follows the width (the grids and the pictures
     // keep their shape); around them: the title bar, the padding (4 retro
     // pixels, the theme's), the tabs. What doesn't fit scrolls.
     float padding = 4.0f * block;
     float sections = std::floor((width - 2.0f * padding) * SECTIONS_SHAPE);
     float around = retro_ui_line_height() + 2.0f * padding + retro_ui_item_step();
-    float room = screen_height - 24.0f * block - around;
+    float room = ui_toolkit_window_height(screen_height / block, scale) - around;   // the tallest a window can be
     sections = sections < room ? sections : room;
     RetroUiWindow frame = {};
     frame.id = "quick_menu_window";

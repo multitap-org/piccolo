@@ -634,17 +634,7 @@ void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms)
 
 void app_views_screen_manager(App* app)
 {
-    if (!app->views.manager_open)
-    {
-        app->views.manager_scoped = false;   // its hotkey's rule (app_views_set_layout)
-    }
     app_toggle_widget(app, UiLayer::screen_manager);
-}
-
-void app_views_open_manager_at(App* app)
-{
-    app->views.manager_scoped = true;
-    app_open_widget(app, UiLayer::screen_manager);
 }
 
 bool app_views_relevant(const App* app)
@@ -688,8 +678,8 @@ void app_views_manager_closed(App* app)
     }
 }
 
-// SCREEN LAYOUT written at its layer: opened from PICTURE, the row's SCOPE;
-// from its hotkey, the game's or folder's when it comes from there, else the core's.
+// SCREEN LAYOUT written at its layer, however SCREEN MANAGER was opened
+// (Andrés, 2026-12-23): the game's or folder's when it comes from there, else the core's.
 static void app_views_set_layout(App* app, ScreenLayoutMode mode)
 {
     if (piccolo_settings_screen_layout(&app->settings) == mode)
@@ -699,10 +689,6 @@ static void app_views_set_layout(App* app, ScreenLayoutMode mode)
     SettingLayer source = SettingLayer::defaults;
     settings_get(&app->settings, PICCOLO_SCREEN_LAYOUT, &source);
     SettingLayer layer = source == SettingLayer::game || source == SettingLayer::folder ? source : SettingLayer::core;
-    if (app->views.manager_scoped)
-    {
-        layer = app->settings_state.scope.layer;   // opened from PICTURE: the SCOPE, as the rows around it
-    }
     settings_set(&app->settings, layer, PICCOLO_SCREEN_LAYOUT, piccolo_settings_screen_layout_value(mode));
     app->views.manager_changed = true;
 }
