@@ -1,5 +1,5 @@
 // The QUICK MENU's REMOTE PLAY in the browser's page (web_quick.h): the link
-// for guests, who is in, and one's own devices, as the desktop window has them.
+// for guests and who is in, as the desktop window has them.
 
 #include "web_quick.h"
 
@@ -154,19 +154,6 @@ void web_quick_remote_schema(WebDocument* document, const Localization* strings,
     {
         write_invite(document, strings, remote);
     }
-    if (remote->net != nullptr)
-    {
-        open_section(document, "paired", piccolo_text(strings, Str::net_section_devices),
-                     piccolo_text(strings, Str::quick_menu_pairing_help));
-        for (size_t i = 0; remote->net->devices_known && i < remote->net->devices.size(); i++)
-        {
-            char key[32];
-            std::snprintf(key, sizeof(key), "remote:device:%zu", i);
-            open_row(document, key, "info", remote->net->devices[i].record.name.c_str(), "");
-            web_document_close(document, '}');
-        }
-        close_section(document);
-    }
     web_document_close(document, ']');
 }
 
@@ -243,13 +230,6 @@ void web_quick_remote_values(WebDocument* document, const Localization* strings,
             }
         }
         write_seats_value(document, "remote:failures", static_cast<int32_t>(remote->guest->failures));
-    }
-    for (size_t i = 0; remote->net != nullptr && remote->net->devices_known && i < remote->net->devices.size(); i++)
-    {
-        const NetWindowDevice* device = &remote->net->devices[i];
-        char key[32];
-        std::snprintf(key, sizeof(key), "remote:device:%zu", i);
-        write_text(document, key, device->online == 1 || device->connected ? piccolo_text(strings, Str::net_online) : "");
     }
 }
 

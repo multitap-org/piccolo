@@ -606,19 +606,12 @@ static void test_quick_remote()
     page_open(&page, "core", "game");
     static GuestSession session;
     static GuestWindowState guests;
-    static NetWindowState net;
     guests.network = true;
     guests.network_enabled = true;
     guests.internet = true;
     guests.game = true;
-    net.devices_known = true;
-    NetWindowDevice device;
-    device.record.name = "Pixel 8";
-    device.online = 1;
-    net.devices.push_back(device);
     page.quick.remote.session = &session;
     page.quick.remote.guest = &guests;
-    page.quick.remote.net = &net;
     page.quick.on_top = true;
     page.menu.open = true;
     page.menu.page_draws = true;
@@ -629,7 +622,6 @@ static void test_quick_remote()
     }
     frame(&page);
     check(has(value_of(&page, "remote:link"), "NO LINK YET") && !says(&page, SCHEMA, "remote:copy"), "no link yet");
-    check(says(&page, SCHEMA, "\"label\":\"Pixel 8\"") && has(value_of(&page, "remote:device:0"), "ONLINE"), "a paired device");
     send(&page, WebShellCommand::run, 0, "remote:create", nullptr);
     check(frame(&page).quick.guest.press == GuestWindowPress::make_link, "CREATE LINK");
     page.quick.remote.blocked = "NETWORKING IS OFF";

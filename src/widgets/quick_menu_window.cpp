@@ -23,9 +23,8 @@
 // the same QuickMenu; what an item does is quick_menu_parts.h's, app_ui.cpp's
 // and quick_menu_apply's. The window has the room, so no sublists or lists of
 // values: PICTURE shows SETTINGS and SHADERS as parts, a row's values are a
-// combo. REMOTE PLAY has INVITE and PAIRED DEVICES as sections: INVITE's rows are TOOLS >
-// REMOTE PLAY's (guest_window_draw_invite); PAIRED DEVICES lists the paired devices
-// (pairing is TOOLS > PAIR's).
+// combo. REMOTE PLAY has INVITE's rows, TOOLS > REMOTE PLAY's (guest_window_draw_invite);
+// pairing and the paired devices are TOOLS > PAIR's and DEVICES'.
 //
 // The UI actions: ACCEPT and the arrows are the toolkit's (the d-pad's left
 // reaches the list), CANCEL closes it (Escape at once), PAGE LEFT / RIGHT
@@ -507,49 +506,19 @@ static void draw_states(QuickMenu* menu, const QuickMenuState* state, float bloc
 
 // --- REMOTE PLAY ------------------------------------------------------------
 
-// PAIRED DEVICES: the devices already paired, online or not. Pairing itself is
-// TOOLS > PAIR's, not the QUICK MENU's (Andrés, 2026-12-17).
-static void draw_paired(const QuickMenuState* state)
-{
-    const Localization* strings = state->strings;
-    retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_pairing_help), 0.0f);
-    if (state->net == nullptr || !state->net->devices_known)
-    {
-        return;
-    }
-    for (size_t i = 0; i < state->net->devices.size(); i++)
-    {
-        const NetWindowDevice* device = &state->net->devices[i];
-        retro_ui_text(device->record.name.c_str());
-        if (device->online == 1 || device->connected)
-        {
-            retro_ui_same_line();
-            retro_ui_dim_text(piccolo_text(strings, Str::net_online), nullptr);
-        }
-    }
-}
-
-// INVITE, then PAIRED DEVICES: sections that fold, both open at first (Andrés,
-// 2026-12-17: INVITE first, sections rather than tabs). `select`: it just opened.
+// INVITE's rows. The devices paired with this piccolo aren't here (Andrés,
+// 2026-12-23): they are TOOLS > DEVICES'. `select`: it just opened.
 static void draw_remote(QuickMenu* menu, const QuickMenuState* state, bool select, QuickMenuAction* action)
 {
-    const Localization* strings = state->strings;
     if (select || !menu->invite_tab)
     {
         action->press = QuickMenuPress::invite;   // the session's title and picture (guest_prepare)
     }
     menu->invite_tab = true;
-    if (retro_ui_section_header("invite", piccolo_text(strings, Str::quick_menu_invite), true))
+    retro_ui_dim_text_wrapped_at(piccolo_text(state->strings, Str::quick_menu_invite_help), 0.0f);
+    if (state->session != nullptr)
     {
-        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::quick_menu_invite_help), 0.0f);
-        if (state->session != nullptr)
-        {
-            guest_window_draw_invite(&menu->link_qr, state->session, &state->guest, &action->guest);
-        }
-    }
-    if (retro_ui_section_header("paired", piccolo_text(strings, Str::net_section_devices), true))
-    {
-        draw_paired(state);
+        guest_window_draw_invite(&menu->link_qr, state->session, &state->guest, &action->guest);
     }
 }
 

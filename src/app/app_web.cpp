@@ -82,7 +82,6 @@ static void follow_quick_menu(App* app, const WebQuickAction* action)
 struct RemoteShown
 {
     GuestWindowState guest;
-    NetWindowState   net;
     std::string      qr;
 };
 
@@ -120,7 +119,6 @@ static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
         net_service_lock(&app->net_service);
     }
     guest_window_fill(app, access, &shown->guest);
-    net_shown(app, access, &shown->net);
     if (access != nullptr)
     {
         net_service_unlock(&app->net_service);
@@ -130,7 +128,6 @@ static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
     remote->guest = &shown->guest;
     remote->blocked = guest_window_create_blocked(&app->guest.session, &shown->guest);
     remote->qr = shown->qr.c_str();
-    remote->net = &shown->net;
 }
 
 // CORE SETTINGS and CONTROLS: at once, so the documents written next have it.

@@ -25,7 +25,6 @@ struct WebQuickRemote
     const GuestWindowState* guest = nullptr;
     const char*             blocked = nullptr;   // why there can't be a link now (guest_window_create_blocked)
     const char*             qr = "";             // the link's QR: its rows of 0 and 1, "/" between them
-    const NetWindowState*   net = nullptr;       // the paired devices
 };
 
 // The HUD: STATISTICS' card (fps_meter_card), drawn by the page.
