@@ -1351,8 +1351,8 @@ static float draw_picture(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
     {
         const char* latest = piccolo_text(state->strings, Str::quick_menu_latest);
         float text_width = touch_ui_text_width(ui, latest, TouchText::normal);
-        touch_ui_rect(ui, x + width - text_width - 2.0f * pad, y, text_width + 2.0f * pad, line + 2.0f * pad, palette->highlight);
-        touch_ui_text(ui, x + width - text_width - pad, y + pad, latest, palette->text_highlight, TouchText::normal);
+        touch_ui_rect(ui, x + width - text_width - 2.0f * pad, y, text_width + 2.0f * pad, line + 2.0f * pad, 0xC0000000u);   // (as the date's)
+        touch_ui_text(ui, x + width - text_width - pad, y + pad, latest, palette->text, TouchText::normal);
     }
     if (!info->used)
     {

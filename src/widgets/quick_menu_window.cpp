@@ -157,8 +157,7 @@ static void caption(const QuickMenuState* state, const char* text, bool latest, 
     {
         const char* word = piccolo_text(state->strings, Str::quick_menu_latest);
         float text_width = retro_ui_text_width(word);
-        retro_ui_canvas_rect(width - text_width - 2.0f * pad, 0.0f, text_width + 2.0f * pad, band, palette->highlight);
-        retro_ui_canvas_text(width - text_width - pad, pad, word, palette->text_highlight);
+        retro_ui_canvas_text(width - text_width, pad, word, palette->text);
     }
 }
 
@@ -382,8 +381,8 @@ static void draw_slot(QuickMenu* menu, const QuickMenuState* state, uint32_t slo
     {
         const char* latest = piccolo_text(strings, Str::quick_menu_latest);
         float text_width = retro_ui_text_width(latest);
-        retro_ui_canvas_rect(width - text_width - 2.0f * pad, 0.0f, text_width + 2.0f * pad, band, palette->highlight);
-        retro_ui_canvas_text(width - text_width - pad, pad, latest, palette->text_highlight);
+        retro_ui_canvas_rect(width - text_width - 2.0f * pad, 0.0f, text_width + 2.0f * pad, band, 0xC0000000u);   // (as the number's)
+        retro_ui_canvas_text(width - text_width - pad, pad, latest, palette->text);
     }
     if (chosen || pointed)
     {

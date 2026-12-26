@@ -19,7 +19,6 @@ constexpr float ROW         = 28.0f;   // upright: a card's height (a row), at m
 constexpr float MIN_ROW     = 18.0f;
 constexpr float ROW_PADDING = 3.0f;
 constexpr float ROW_TEXT    = 6.0f;    // ...its name from its picture
-constexpr float CHIP_PADDING = 1.0f;   // LATEST's face around it
 constexpr float BUTTON_GAP  = 3.0f;    // SAVE from LOAD (PORT MANAGER's chips)
 constexpr float TOUCH_BUTTON = 20.0f;  // a button's height for a finger
 constexpr float HELP_ROOM   = 16.0f;   // the help line's row, inside the sheet
@@ -63,8 +62,8 @@ static void draw_picture(const SlotsWindowState* state, const SlotsWindowCard* c
 }
 
 // The line under the picture (centered in (x, width)), or under a row's name
-// (from `x`): LATEST, as QUICK MENU's chip, or when the slot was saved.
-static void draw_when(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, bool row, float block)
+// (from `x`): LATEST or when the slot was saved, all alike (Andrés, 2026-12-26).
+static void draw_when(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, bool row)
 {
     const RetroUiPalette* palette = retro_ui_palette();
     const char* text = card->when;
@@ -72,7 +71,6 @@ static void draw_when(const SlotsWindowState* state, const SlotsWindowCard* card
     if (card->latest)
     {
         text = piccolo_text(state->strings, Str::quick_menu_latest);
-        color = palette->text_highlight;
     }
     else if (row && !card->used)
     {
@@ -81,11 +79,6 @@ static void draw_when(const SlotsWindowState* state, const SlotsWindowCard* card
     }
     float text_width = retro_ui_layer_text_width(text);
     float left = row || text_width > width ? x : x + std::floor((width - text_width) * 0.5f);   // (too narrow: the card cuts it)
-    if (card->latest)
-    {
-        float pad = CHIP_PADDING * block;
-        retro_ui_layer_rect(left - pad, y - pad, text_width + 2.0f * pad, LINE * block + 2.0f * pad, palette->highlight);
-    }
     retro_ui_layer_text(left, y, text, color);
 }
 
@@ -149,7 +142,7 @@ static void draw_row(const SlotsWindowState* state, const SlotsWindowCard* card,
     float line = LINE * block;
     float text_y = y + std::floor((height - 2.0f * line - 2.0f * block) * 0.5f);
     retro_ui_layer_text(text_x, text_y, card->name, text_color);
-    draw_when(state, card, text_x, text_y + line + 2.0f * block, 0.0f, true, block);
+    draw_when(state, card, text_x, text_y + line + 2.0f * block, 0.0f, true);
 
     // Both as wide as the wider one needs (its ring too, so they don't move
     // when the slot fills), no more than what the name leaves.
@@ -188,7 +181,7 @@ static void draw_column(const SlotsWindowState* state, const SlotsWindowCard* ca
     float picture_y = y + padding + line + gap;
     float when_y = buttons->save_y - gap - line;
     draw_picture(state, card, x + padding, picture_y, inner, when_y - gap - picture_y, true);
-    draw_when(state, card, x + padding, when_y, inner, false, block);
+    draw_when(state, card, x + padding, when_y, inner, false);
 }
 
 // SAVE and LOAD: their input and their look. What was pressed goes to `action`.
