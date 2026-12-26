@@ -108,6 +108,15 @@ static const SettingEnumValue STATISTICS_VALUES[] = {
 };
 constexpr uint32_t STATISTICS_COUNT = sizeof(STATISTICS_VALUES) / sizeof(STATISTICS_VALUES[0]);
 
+// SCOPED SAVES (Andrés, 2026-12-25): CORE as before it existed.
+static const SettingEnumValue SAVES_SCOPE_VALUES[] = {
+    {"off", text_id(Str::value_saves_scope_off)},
+    {"folder", text_id(Str::value_saves_scope_folder)},
+    {"core", text_id(Str::value_saves_scope_core)},
+    {"game", text_id(Str::value_saves_scope_game)},
+};
+constexpr uint32_t SAVES_SCOPE_COUNT = sizeof(SAVES_SCOPE_VALUES) / sizeof(SAVES_SCOPE_VALUES[0]);
+
 // LOGGING: LOG LEVEL from the fewest lines to the most (log_level_at);
 // CORE LOG LEVEL the same after OFF.
 static const SettingEnumValue LOG_LEVEL_VALUES[] = {
@@ -348,6 +357,8 @@ static const SettingDescriptor SETTINGS[] = {
      .help = text_id(Str::setting_screensaver_help)},
     {.key = PICCOLO_SAVESTATE_ON_EXIT, .type = SettingType::boolean, .default_value = "true", .overridable = true,
      .label = text_id(Str::setting_savestate_on_exit), .help = text_id(Str::setting_savestate_on_exit_help)},
+    {.key = PICCOLO_SAVES_SCOPE, .type = SettingType::enumeration, .default_value = "core", .values = SAVES_SCOPE_VALUES,
+     .value_count = SAVES_SCOPE_COUNT, .label = text_id(Str::setting_saves_scope), .help = text_id(Str::setting_saves_scope_help)},
     // Input (overridable per core / game; the bindings are per controller, in input.cfg)
     {.key = PICCOLO_INPUT_SHARE_PORT1, .type = SettingType::boolean, .default_value = "true", .overridable = true,
      .label = text_id(Str::setting_input_share_port1), .help = text_id(Str::setting_input_share_port1_help)},

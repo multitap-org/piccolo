@@ -670,6 +670,30 @@ msgctxt "setting_savestate_on_exit_help"
 msgid "Closing a game saves where you are; starting it again continues from there. UNDO LOAD STATE goes back to the start."
 msgstr "Cerrar un juego guarda dónde estás; al abrirlo otra vez sigue desde ahí. DESHACER CARGAR ESTADO vuelve al principio."
 
+msgctxt "setting_saves_scope"
+msgid "SCOPED SAVES"
+msgstr "PARTIDAS SEPARADAS"
+
+msgctxt "setting_saves_scope_help"
+msgid "Where in the SAVES folder games keep their saves. OFF keeps them all in SAVES itself. FOLDER uses a folder named after the game's folder, so the games of one system share their saves whatever core runs them. CORE uses one folder for each core. GAME uses one folder for each game, inside its core's folder. Saves made before a change stay where they were."
+msgstr "Dónde guardan los juegos sus partidas dentro de la carpeta PARTIDAS. APAGADO las deja todas en PARTIDAS. CARPETA usa una carpeta con el nombre de la carpeta del juego, así los juegos de un sistema comparten sus partidas con cualquier core. CORE usa una carpeta para cada core. JUEGO usa una carpeta para cada juego, dentro de la de su core. Las partidas hechas antes de un cambio se quedan donde estaban."
+
+msgctxt "value_saves_scope_off"
+msgid "OFF"
+msgstr "APAGADO"
+
+msgctxt "value_saves_scope_folder"
+msgid "FOLDER"
+msgstr "CARPETA"
+
+msgctxt "value_saves_scope_core"
+msgid "CORE"
+msgstr "CORE"
+
+msgctxt "value_saves_scope_game"
+msgid "GAME"
+msgstr "JUEGO"
+
 msgctxt "setting_path_cores"
 msgid "CORES"
 msgstr "CORES"

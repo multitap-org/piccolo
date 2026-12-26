@@ -35,6 +35,8 @@ constexpr const char* PICCOLO_SCREENSAVER_WHEN_PAUSED = "screensaver_when_paused
 // saves its AUTO state ("<game>.state.auto"), starting it again loads it.
 // May be set per core / game (a core whose states misbehave).
 constexpr const char* PICCOLO_SAVESTATE_ON_EXIT = "savestate_on_exit";
+// SCOPED SAVES: off / folder / core / game, the folder in SAVES a game's saves go in (SavesScope).
+constexpr const char* PICCOLO_SAVES_SCOPE = "saves_scope";
 constexpr const char* PICCOLO_GAME_MODE = "game_mode";
 // STATISTICS (fps_meter.h; Andrés, 2026-12-15, was SHOW FPS, a switch):
 // OFF, FPS, or DETAILED (CORE x/y, SCREEN, MS), and the corner it sits in.

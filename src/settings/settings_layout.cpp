@@ -49,6 +49,7 @@ static void add_general(LayoutPlace* place, const SettingsLayoutSystem* system)
     add_row(place, PICCOLO_HUD_SIZE);
     add_row(place, PICCOLO_SCREENSHOT_MODE);
     begin_section(place, "rewind", Str::section_rewind);
+    add_row(place, PICCOLO_SAVES_SCOPE);
     add_row(place, PICCOLO_SAVESTATE_ON_EXIT);
     add_row(place, PICCOLO_REWIND);
     add_row(place, PICCOLO_REWIND_LENGTH);

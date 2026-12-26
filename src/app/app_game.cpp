@@ -150,6 +150,25 @@ void app_game_ended(App* app)
     ui_follow_changes(app);
 }
 
+// SCOPED SAVES, read at each start: a change counts from the next game.
+static SavesScope saves_scope(const App* app)
+{
+    const char* value = settings_get(&app->settings, PICCOLO_SAVES_SCOPE, nullptr);
+    if (value != nullptr && std::strcmp(value, "off") == 0)
+    {
+        return SavesScope::off;
+    }
+    if (value != nullptr && std::strcmp(value, "folder") == 0)
+    {
+        return SavesScope::folder;
+    }
+    if (value != nullptr && std::strcmp(value, "game") == 0)
+    {
+        return SavesScope::game;
+    }
+    return SavesScope::core;
+}
+
 // --- Starting a game --------------------------------------------------------
 
 // Files extracted from zip / 7z archives (content_cache.h) are kept up to
@@ -186,6 +205,7 @@ bool start_game(App* app, const FilePickerChoice* choice)
     app->files.marker_core_path = choice->core_path;
     app->files.marker_content_path = choice->content_path;
     write_running_marker(app);
+    app->session.saves_scope = saves_scope(app);
     bool started = core_session_start(&app->session, &app->shell, choice->core_path, choice->content_path);
     update_settings_context(app);
     // Its save file there but unreadable (permissions): the game runs as new

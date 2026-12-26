@@ -158,6 +158,7 @@ static void draw_rewind(const SettingsUiContext* ui, const SettingsWindowState* 
     {
         return;
     }
+    settings_ui_row(ui, PICCOLO_SAVES_SCOPE, nullptr);
     settings_ui_row(ui, PICCOLO_SAVESTATE_ON_EXIT, nullptr);
     settings_ui_row_with_note(ui, PICCOLO_REWIND, state->notes.rewind_note, piccolo_text(ui->strings, Str::rewind_note_help));
     settings_ui_row(ui, PICCOLO_REWIND_LENGTH, nullptr);
