@@ -1,11 +1,11 @@
 #pragma once
 
-// The overlay's three squares over the game on a touch screen (Andrés,
-// 2026-12-25): a gamepad shows and hides the touch controls, the card's lines
-// show and hide STATISTICS, ☰ opens the QUICK MENU (2026-12-18). The same
-// ones as in piccoletto's REMOTE PLAY (retroui's stats_hud), but here they are
+// The overlay's four squares over the game on a touch screen (Andrés,
+// 2026-12-25): a gamepad shows and hides the touch controls, ↻ turns the
+// screen (ROTATE, 2026-12-26), the card's lines show and hide STATISTICS, ☰
+// opens the QUICK MENU (2026-12-18). The same ones as in piccoletto's REMOTE PLAY (retroui's stats_hud), but here they are
 // the overlay's: they have the touch pad's opacities, and EDIT LAYOUT moves
-// the three as one block. They stay while the touch pad is hidden.
+// the four as one block. They stay while the touch pad is hidden.
 //
 // Until they are moved, they have a row of their own between the picture and
 // the touch pad on a phone held upright, sideways the bottom right, over a
@@ -29,10 +29,11 @@ enum class PadSquare
 {
     none,
     gamepad,
+    rotate,
     statistics,
     menu,
 };
-constexpr uint32_t PAD_SQUARE_COUNT = 3;
+constexpr uint32_t PAD_SQUARE_COUNT = 4;
 
 struct PadSquares
 {

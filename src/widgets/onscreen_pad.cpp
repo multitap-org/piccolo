@@ -354,7 +354,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
         pad->editor.extras = pad->extras_editable ? &pad->extras : nullptr;
         pad->editor.faces = &pad->faces;
         pad->editor.glyphs = &pad->glyphs;
-        // The three squares move as one.
+        // The four squares move as one.
         const StatsHudRect* row = &pad->squares.row;
         float block = pad->squares.block;
         PadEditorBlock squares;

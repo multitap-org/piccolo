@@ -52,6 +52,7 @@
 #include "app_states.h"
 #include "app_statistics.h"
 #include "app_ui_modes.h"
+#include "app_window.h"   // app_window_rotate
 
 // --- Hotkeys ----------------------------------------------------------------
 
@@ -855,6 +856,9 @@ void app_update_input(App* app)
         {
         case PadSquare::gamepad:
             app_show_touch_controls(app, !squares->touch_pressed);
+            break;
+        case PadSquare::rotate:
+            app_window_rotate(app->shell.window);   // as the QUICK MENU's
             break;
         case PadSquare::statistics:
             statistics_toggle(app);

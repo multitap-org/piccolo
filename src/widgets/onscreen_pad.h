@@ -19,7 +19,7 @@
 //     (EDIT LAYOUT's sliders, or SETTINGS > INPUT > ON-SCREEN GAMEPAD:
 //     touch_pad_look_set), then those win for every theme.
 //   - The middle row is SELECT and START. The menus open with the overlay's
-//     ☰, one of its three squares (pad_squares.h).
+//     ☰, one of its four squares (pad_squares.h).
 //   - SHOW: AUTO (a touch screen: shown until a real gamepad plays, a tap
 //     brings it back), ON, OFF.
 //   - STYLE: AUTO (the default) looks like the game's controller, by its file

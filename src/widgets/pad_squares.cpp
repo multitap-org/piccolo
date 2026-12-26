@@ -98,7 +98,7 @@ static StatsHudRect square_rect(const PadSquares* squares, uint32_t index)
 
 static PadSquare square_at(const PadSquares* squares, float x, float y)
 {
-    static const PadSquare ORDER[PAD_SQUARE_COUNT] = {PadSquare::gamepad, PadSquare::statistics, PadSquare::menu};
+    static const PadSquare ORDER[PAD_SQUARE_COUNT] = {PadSquare::gamepad, PadSquare::rotate, PadSquare::statistics, PadSquare::menu};
     for (uint32_t i = 0; squares->shown && i < PAD_SQUARE_COUNT; i++)
     {
         StatsHudRect rect = square_rect(squares, i);
@@ -113,7 +113,7 @@ static PadSquare square_at(const PadSquares* squares, float x, float y)
 PadSquare pad_squares_update(PadSquares* squares, OnscreenPad* pad)
 {
     // TouchFinger::owner, compared by address: one for each square, so a finger can't press another's.
-    static const char* const OWNERS[] = {"", "touch controls square", "statistics square", "menu square"};
+    static const char* const OWNERS[] = {"", "touch controls square", "rotate square", "statistics square", "menu square"};
     PadSquare pressed = PadSquare::none;
     squares->held = PadSquare::none;
     for (int32_t i = 0; i < pad->fingers.count; i++)
@@ -248,6 +248,13 @@ static void draw_statistics(const StatsHudRect* rect, uint32_t color, float bloc
     }
 }
 
+// One of the pixel font's symbols.
+static void draw_symbol(const StatsHudRect* rect, const char* symbol, uint32_t color, float block)
+{
+    retro_ui_layer_text(rect->x + std::floor((rect->width - retro_ui_layer_text_width(symbol)) * 0.5f),
+                        rect->y + std::floor((rect->height - 9.0f * block) * 0.5f), symbol, color);
+}
+
 void pad_squares_draw(const PadSquares* squares, const PadLook* look, RetroUiFont* pixel_font)
 {
     if (!squares->shown)
@@ -259,10 +266,10 @@ void pad_squares_draw(const PadSquares* squares, const PadLook* look, RetroUiFon
     StatsHudRect rect = square_rect(squares, 0);
     draw_gamepad(&rect, draw_face(&rect, look, squares->touch_shown, squares->held == PadSquare::gamepad, block), block);
     rect = square_rect(squares, 1);
-    draw_statistics(&rect, draw_face(&rect, look, squares->statistics_shown, squares->held == PadSquare::statistics, block), block);
+    draw_symbol(&rect, PIXEL_FONT_UTF8_ROTATE, draw_face(&rect, look, false, squares->held == PadSquare::rotate, block), block);
     rect = square_rect(squares, 2);
-    uint32_t color = draw_face(&rect, look, false, squares->held == PadSquare::menu, block);
-    retro_ui_layer_text(rect.x + std::floor((rect.width - retro_ui_layer_text_width(PIXEL_FONT_UTF8_MENU)) * 0.5f),
-                        rect.y + std::floor((rect.height - 9.0f * block) * 0.5f), PIXEL_FONT_UTF8_MENU, color);
+    draw_statistics(&rect, draw_face(&rect, look, squares->statistics_shown, squares->held == PadSquare::statistics, block), block);
+    rect = square_rect(squares, 3);
+    draw_symbol(&rect, PIXEL_FONT_UTF8_MENU, draw_face(&rect, look, false, squares->held == PadSquare::menu, block), block);
     retro_ui_end_layer();
 }
