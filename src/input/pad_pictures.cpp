@@ -28,6 +28,9 @@ static const BuiltinRow BUILTIN_ROWS[] = {
     {"sameboy", "", "Nintendo/nes", PadPictureKind::pad},
     {"genesis plus gx", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
     {"genesis plus gx wide", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
+    {"melonds ds", "", "", PadPictureKind::ds},
+    {"melonds", "", "", PadPictureKind::ds},
+    {"desmume", "", "", PadPictureKind::ds},
 };
 
 static char lower_char(char c)
@@ -73,7 +76,10 @@ size_t pad_picture_table_parse(PadPictureTable* table, const char* text, size_t 
             }
             else if (entry->key == "picture")
             {
-                row.kind = same_text(entry->value.c_str(), "mouse") ? PadPictureKind::mouse : PadPictureKind::pad;
+                const char* kind = entry->value.c_str();
+                row.kind = same_text(kind, "mouse") ? PadPictureKind::mouse
+                           : same_text(kind, "ds")  ? PadPictureKind::ds
+                                                    : PadPictureKind::pad;
             }
             else if (entry->key == "layout")
             {

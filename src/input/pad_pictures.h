@@ -25,6 +25,7 @@ enum class PadPictureKind
 {
     pad,
     mouse,
+    ds,      // a Nintendo DS, open
 };
 
 // A row's name in one language ("name.es = ...").
@@ -38,8 +39,8 @@ struct PadPictureRow
 {
     std::string core;     // the core's short name ("" any); case doesn't matter
     std::string device;   // the device on the port as the core names it ("" any joypad); case doesn't matter
-    PadPictureKind kind = PadPictureKind::pad;   // "picture = pad | mouse"
-    std::string layout;   // layouts/<id>.cfg (a pad's; a mouse has none)
+    PadPictureKind kind = PadPictureKind::pad;   // "picture = pad | mouse | ds"
+    std::string layout;   // layouts/<id>.cfg (a pad's; the others have none)
     std::string name;     // what the remapper calls the drawing ("" none: the core's own device name)
     std::vector<PadPictureName> names;   // the same in other languages
 };
@@ -52,7 +53,7 @@ struct PadPictureTable
 
 // Fills `table` from the text of a pad_pictures.cfg (settings_file.h's format;
 // one section per row, keys core, device, picture, layout, name, name.<language>).
-// A pad row without a layout is skipped (logged); a mouse row needs none. Returns the rows kept.
+// A pad row without a layout is skipped (logged); the others need none. Returns the rows kept.
 size_t pad_picture_table_parse(PadPictureTable* table, const char* text, size_t size, const char* source_name);
 
 // Reads `path`. False if it can't be read or has no rows: `table` is then

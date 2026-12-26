@@ -29,6 +29,7 @@ int main(int argc, char** argv)
     // A small table from text: order, wildcards, case, names.
     const char* text =
         "# a comment\n"
+        "[ds]\ncore = melonDS DS\npicture = ds\nname = NINTENDO DS\n"
         "[a]\ncore = snes9x\ndevice = SNES Joypad\nlayout = Nintendo/snes\nname = SNES CONTROLLER\nname.es = MANDO DE SNES\n"
         "[b]\ncore = snes9x\nlayout = Nintendo/nes\n"
         "[c]\ncore = FCEUMM\nlayout = Nintendo/nes\nname = NES PAD\n"
@@ -36,7 +37,7 @@ int main(int argc, char** argv)
         "[nolayout]\ncore = x\nname = lost\n"
         "[mouse]\ncore = snes9x\ndevice = SNES Mouse\npicture = Mouse\nname = SNES MOUSE\n";
     PadPictureTable small;
-    check(pad_picture_table_parse(&small, text, std::strlen(text), "test") == 5, "parse: five rows, the pad row without a layout skipped, the mouse row kept");
+    check(pad_picture_table_parse(&small, text, std::strlen(text), "test") == 6, "parse: six rows, the pad row without a layout skipped, the mouse's and the DS's kept");
     check(is(pad_picture_find(&small, "snes9x", "snes joypad", true), "Nintendo/snes"), "the device's case doesn't matter");
     check(is(pad_picture_find(&small, "SNES9X", "SNES Joypad", true), "Nintendo/snes"), "the core's case doesn't matter");
     check(is(pad_picture_find(&small, "snes9x", "Multitap", true), "Nintendo/nes"), "first match wins: the any-joypad row of the same core");
@@ -47,6 +48,9 @@ int main(int argc, char** argv)
     check(pad_picture_find(&small, "snes9x", "Other Mouse", false) == nullptr, "a device-less row takes joypads only");
     check(is(pad_picture_find(&small, "fceumm", nullptr, true), "Nintendo/nes"), "a core row with no device: any joypad");
     check(is(pad_picture_find(&small, "other", "RetroPad", true), "Generic/generic"), "a row without core takes any core's joypad");
+    const PadPictureRow* parsed_ds = pad_picture_find(&small, "melonds ds", "RetroPad", true);
+    check(parsed_ds != nullptr && parsed_ds->kind == PadPictureKind::ds && says(pad_picture_name(parsed_ds, "es"), "NINTENDO DS"),
+          "picture = ds: a DS row with no layout");
     check(pad_picture_find(&small, "other", "Mouse", false) == nullptr, "no row for a non-joypad: nothing");
     check(pad_picture_find(&small, nullptr, nullptr, false) == nullptr, "no core, no joypad: nothing");
     const PadPictureRow* snes_row = pad_picture_find(&small, "snes9x", "SNES Joypad", true);
@@ -75,6 +79,8 @@ int main(int argc, char** argv)
     check(is(pad_picture_find(&fallback, "gambatte", nullptr, true), "Nintendo/nes"), "built in: Game Boy");
     check(is(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 6 Button", true), "Sega/genesis6"), "built in: six-button pad");
     check(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 3 Button", true) == nullptr, "built in: its 3-button pad: the RetroPad");
+    const PadPictureRow* ds_row = pad_picture_find(&fallback, "melonDS DS", "Nintendo DS", true);
+    check(ds_row != nullptr && ds_row->kind == PadPictureKind::ds && ds_row->layout.empty(), "built in: melonDS DS: a DS");
     check(pad_picture_find(&fallback, nullptr, nullptr, true) == nullptr, "built in: no core: the RetroPad");
 
     bool minus = true;
