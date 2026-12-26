@@ -332,7 +332,6 @@ set(PICCOLO_SOURCES
     # platform/: what differs by platform (the per-platform files are added below)
     src/platform/android_activity.cpp
     src/platform/bundled_core.cpp
-    src/platform/crash_log.cpp
     src/platform/headless.cpp
     src/platform/piccolo_window.cpp
     src/platform/platform.cpp
@@ -523,7 +522,7 @@ if(WIN32)
     # A debug build is piccolo-debug.exe: copied to piccolo's folder it sits
     # next to the normal one (Andrés, 2026-12-25). It is a console program: it
     # always opens with its log window, and writes piccolo-debug.log (app_log.cpp).
-    if(MULTITAP_DRMINGW OR CMAKE_BUILD_TYPE STREQUAL "Debug")
+    if(CMAKE_BUILD_TYPE MATCHES "^(Debug|RelWithDebInfo)$")
         set_target_properties(piccolo PROPERTIES OUTPUT_NAME piccolo-debug WIN32_EXECUTABLE OFF)
         target_compile_definitions(piccolo PRIVATE PICCOLO_WINDOWS_DEBUG=1)
     endif()
@@ -534,30 +533,8 @@ if(WIN32)
     set_source_files_properties("${PICCOLO_GENERATED}/piccolo.rc" PROPERTIES OBJECT_DEPENDS "${PICCOLO_ICO}")
 endif()
 
-# MULTITAP_DRMINGW: Dr. Mingw's exchndl in the program (crash_log.h). Its two
-# DLLs go next to the .exe, in the build folder and where piccolo is copied.
-if(WIN32 AND MULTITAP_DRMINGW)
-    find_path(DRMINGW_INCLUDE_DIR exchndl.h)
-    find_library(DRMINGW_EXCHNDL exchndl)
-    if(NOT DRMINGW_INCLUDE_DIR OR NOT DRMINGW_EXCHNDL)
-        message(FATAL_ERROR "MULTITAP_DRMINGW needs Dr. Mingw: pacman -S --needed mingw-w64-ucrt-x86_64-drmingw")
-    endif()
-    target_compile_definitions(piccolo PRIVATE PICCOLO_DRMINGW=1)
-    target_include_directories(piccolo SYSTEM PRIVATE "${DRMINGW_INCLUDE_DIR}")
-    target_link_libraries(piccolo PRIVATE "${DRMINGW_EXCHNDL}")
-    foreach(_dll exchndl.dll mgwhelp.dll)
-        find_file(DRMINGW_${_dll} ${_dll} HINTS "${DRMINGW_INCLUDE_DIR}/../bin" REQUIRED)
-        add_custom_command(TARGET piccolo POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${DRMINGW_${_dll}}" "$<TARGET_FILE_DIR:piccolo>"
-            VERBATIM)
-        if(_piccolo_install)
-            add_custom_command(TARGET piccolo POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E make_directory "${_piccolo_install}"
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${DRMINGW_${_dll}}" "${_piccolo_install}"
-                VERBATIM)
-        endif()
-    endforeach()
-endif()
+# MULTITAP_DRMINGW: Dr. Mingw's two DLLs next to the .exe (frontends-common's app_crash_log.h).
+frontends_common_copy_crash_log(piccolo "${_piccolo_install}")
 
 # piccolo's version: piccolo_version.h,
 # PICCOLO_VERSION. The branch suffix is piccolo's own branch.

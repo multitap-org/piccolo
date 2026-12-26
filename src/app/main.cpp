@@ -32,6 +32,7 @@
 #include "app_links.h"
 #include "app_args.h"
 #include "app_console.h"
+#include "app_crash_log.h"
 #include "app_loop.h"
 #include "app_menus.h"
 #include "app_net.h"
@@ -52,7 +53,6 @@
 #include "app_ui_modes.h"
 #include "app_views.h"
 #include "bundled_files.h"
-#include "crash_log.h"
 #include "continue_card.h"
 #include "core_config_editors.h"
 #include "remap_edit.h"
@@ -868,7 +868,7 @@ static void app_shutdown(App* app)
 int main(int argc, char** argv)
 {
     app_console_attach();   // Windows: a GUI program; the terminal that started it, if any
-    crash_log_start();
+    app_crash_log_start();
     // --help, --version and a wrong option end here, before anything starts.
     AppOptions options;
     int exit_code = parse_options(argc, argv, &options);

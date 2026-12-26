@@ -147,12 +147,12 @@ checked out yet, builds piccolo and librashader and deploys them to
 `%USERPROFILE%\piccolo` with the DLLs they need (`--debug`, `--test`,
 `--no-librashader`; `--help` lists them).
 
-To report a crash, `tools/build-windows.sh --deps --drmingw` builds piccolo with
-Dr. Mingw's crash handler (UCRT64 only) as `piccolo-debug.exe`, next to the
-normal `piccolo.exe` (`--debug` too): when it crashes it leaves
-`piccolo-debug.RPT` there, with the functions and lines it was in. It opens
-with its log window, as `--debug`'s does, and writes `piccolo-debug.log` in
-piccolo's folder on every run (emptied when it starts).
+To test and report bugs, `tools/build-windows.sh --deps --debug` builds
+`piccolo-debug.exe`, next to the normal `piccolo.exe` (`--both` builds the two).
+It is optimized, opens with its log window and writes `piccolo-debug.log` in
+piccolo's folder on every run (emptied when it starts). When it crashes it
+leaves `piccolo-debug.RPT` there, with the functions and lines it was in (Dr.
+Mingw, UCRT64 only).
 
 ### 1. Install MSYS2 and the packages
 

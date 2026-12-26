@@ -6,13 +6,11 @@
 #
 #   tools/build-windows.sh                  Release, deployed
 #   tools/build-windows.sh --deps           first install the packages (pacman)
-#   tools/build-windows.sh --debug          Debug with warnings as errors (local-builds/debug/),
-#                                           as piccolo-debug.exe next to the normal one; it opens
-#                                           with its log window and writes piccolo-debug.log
-#   tools/build-windows.sh --drmingw        piccolo-debug.exe too, and a crash leaves
-#                                           piccolo-debug.RPT with its stack (UCRT64; optimized,
-#                                           with debug information, in local-builds/drmingw/; with
-#                                           --debug not optimized)
+#   tools/build-windows.sh --debug          piccolo-debug.exe, next to the normal one: optimized,
+#                                           with debug information; it opens with its log window
+#                                           and writes piccolo-debug.log, and a crash leaves
+#                                           piccolo-debug.RPT with its stack (Dr. Mingw: not on ARM64)
+#   tools/build-windows.sh --both           the normal build, then the --debug one
 #   tools/build-windows.sh --test           also build and run the tests (ctest)
 #   tools/build-windows.sh --no-librashader skip librashader (no Rust needed)
 #   tools/build-windows.sh --no-update      build what's here, without pulling first
@@ -26,8 +24,8 @@
 #
 # Environment, all optional:
 #   PICCOLO_DIR  where to deploy (default $USERPROFILE/piccolo)
-#   BUILD_DIR    CMake build folder (default local-builds/release, local-builds/debug with
-#                --debug, local-builds/drmingw with --drmingw)
+#   BUILD_DIR    CMake build folder (default local-builds/release, or local-builds/debug
+#                   with --debug); not with --both
 #
 # The build copies piccolo.exe, lang/, layouts/, themes/, shaders/ and
 # cores/test_libretro.dll to PICCOLO_DIR (also from a git worktree: running
@@ -42,31 +40,44 @@ set -eu
 
 build_type=Release
 install_deps=0
-drmingw=0
+debug=0
+both=0
+rest=()
 run_tests=0
 with_librashader=1
 update=1
 for arg in "$@"; do
     case "$arg" in
         --deps) install_deps=1 ;;
-        --debug) build_type=Debug ;;
-        --drmingw) drmingw=1 ;;
+        --debug) debug=1 ;;
+        --both) both=1; continue ;;
+        --drmingw) debug=1 ;;   # its old name
         --test) run_tests=1 ;;
         --no-librashader) with_librashader=0 ;;
         --no-update) update=0 ;;
-        -h|--help) sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "build-windows.sh: unknown option $arg (--help)" >&2; exit 1 ;;
     esac
+    rest+=("$arg")
 done
+
+# --both: the normal build, then the debug one (its own program and build
+# folder, the same place), each a run of this script.
+if [ "$both" = 1 ]; then
+    self="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
+    "$self" ${rest[@]+"${rest[@]}"}
+    exec "$self" ${rest[@]+"${rest[@]}"} --debug --no-update
+fi
 
 case "${MSYSTEM:-}" in
     UCRT64|CLANGARM64) ;;
     *) echo "build-windows.sh: run it from the MSYS2 UCRT64 (or CLANGARM64) shell, not '${MSYSTEM:-none}'" >&2; exit 1 ;;
 esac
 
-if [ "$drmingw" = 1 ] && [ "$MSYSTEM" != UCRT64 ]; then
-    echo "build-windows.sh: --drmingw needs the MSYS2 UCRT64 shell (Dr. Mingw is x86 only)" >&2
-    exit 1
+# The debug build's crash reports: Dr. Mingw is x86 only.
+drmingw=0
+if [ "$debug" = 1 ] && [ "$MSYSTEM" = UCRT64 ]; then
+    drmingw=1
 fi
 
 # The packages, the same list as docs/compilation.md step 1, for this
@@ -117,7 +128,7 @@ if ! ls "$MINGW_PREFIX"/lib/libvulkan*.dll.a >/dev/null 2>&1; then
 fi
 
 if [ "$drmingw" = 1 ] && [ ! -f "$MINGW_PREFIX/include/exchndl.h" ]; then
-    echo "build-windows.sh: no Dr. Mingw: pacman -S --needed $MINGW_PACKAGE_PREFIX-drmingw (or tools/build-windows.sh --deps --drmingw)" >&2
+    echo "build-windows.sh: no Dr. Mingw: pacman -S --needed $MINGW_PACKAGE_PREFIX-drmingw (or tools/build-windows.sh --deps --debug)" >&2
     exit 1
 fi
 
@@ -245,21 +256,17 @@ if [ -z "${PICCOLO_DIR:-}" ] && [ -z "${USERPROFILE:-}" ]; then
 fi
 piccolo_dir=${PICCOLO_DIR:-${USERPROFILE:-}/piccolo}
 piccolo_dir=$(cygpath -u "$piccolo_dir")
-if [ "$build_type" = Debug ]; then
+if [ "$debug" = 1 ]; then
+    # Optimized: a game has to run at full speed while it's tested.
+    build_type=RelWithDebInfo
     build_dir=${BUILD_DIR:-local-builds/debug}
-    warnings_as_errors=ON
 else
     build_dir=${BUILD_DIR:-local-builds/release}
-    # GCC -O2 gives two harmless warnings.
-    warnings_as_errors=OFF
 fi
+warnings_as_errors=OFF   # GCC -O2 gives harmless ones; CI has them on
 with_drmingw=OFF
 if [ "$drmingw" = 1 ]; then
     with_drmingw=ON
-    build_dir=${BUILD_DIR:-local-builds/drmingw}
-    if [ "$build_type" = Release ]; then
-        build_type=RelWithDebInfo
-    fi
 fi
 # The static C/C++ runtime (CI passes the same flags on both environments).
 static_flags="-static -static-libgcc -static-libstdc++"
@@ -303,7 +310,7 @@ echo "== MSYS2 DLLs"
 msys_bin=$(cygpath -w "$MSYSTEM_PREFIX/bin")
 cd "$piccolo_dir"
 program=piccolo.exe
-if [ "$drmingw" = 1 ] || [ "$build_type" = Debug ]; then
+if [ "$debug" = 1 ]; then
     program=piccolo-debug.exe
 fi
 binaries=$program
