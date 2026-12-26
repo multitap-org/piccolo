@@ -637,6 +637,14 @@ void hud_fill(App* app, UiView* view)
     area.right = view->screen_width / block;
     area.top = 0.0f;
     area.bottom = view->screen_height / block - HUD_VIEW_MARGIN;
+    // Over the overlay's squares when they are at the bottom, on the cards' side.
+    const PadSquares* squares = &app->input_state.onscreen_pad.squares;
+    const StatsHudRect* row = &squares->row;
+    if (squares->shown && row->y + 2.0f * row->height > view->screen_height &&
+        row->x + row->width > view->screen_width - (HUD_VIEW_CARD_WIDTH + HUD_VIEW_MARGIN) * block)
+    {
+        area.bottom = row->y / block - HUD_VIEW_GAP;
+    }
     // QUICK MENU covers the right of the screen: the cards go beside it, or
     // over it when there's no room there (a phone held upright).
     view->hud_front = false;

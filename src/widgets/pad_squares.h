@@ -8,9 +8,9 @@
 // the three as one block. They stay while the touch pad is hidden.
 //
 // Until they are moved, they have a row of their own between the picture and
-// the touch pad on a phone held upright, else the top right, moved left until
-// no button of the pad is under them. The touch pad shown or not, the place is
-// the same (Andrés, 2026-12-18: they don't move).
+// the touch pad on a phone held upright, sideways the bottom right, over a
+// tall picture the top right; moved left until no button of the pad is under
+// them. The touch pad shown or not, the place is the same (Andrés, 2026-12-18: they don't move).
 //
 // The fingers are the touch gamepad's (TouchFingers: the mouse too, on a desktop).
 // pad_squares_place says where, pad_squares_update plays the fingers (no GUI),

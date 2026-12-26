@@ -382,15 +382,21 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     if (view->fps_shown)
     {
-        // (Under the touch gamepad's buttons, which keep working. At the top right it goes under the squares, when they are there.)
+        // (Under the touch gamepad's buttons, which keep working. At the right it
+        // goes under the squares, or over them at the bottom, when they are there.)
         float top = view->menu_shown ? retro_ui_menu_bar_height(scale) : 0.0f;
         const StatsHudRect* squares = &view->squares.row;
         if (view->squares.shown && squares->y < squares->height && view->fps_spot.y <= 0.0f && view->fps_spot.x > 0.5f)
         {
             top = squares->y + squares->height;
         }
-        fps_meter_draw(&view->fps_card, &view->fps_spot, pixel_font, view->hud_scale, view->screen_width, view->screen_height,
-                       top, !windows->pad->shown, &actions->fps_places);
+        float bottom = view->screen_height;
+        if (view->squares.shown && squares->y + 2.0f * squares->height > bottom && view->fps_spot.y >= 1.0f && view->fps_spot.x > 0.5f)
+        {
+            bottom = squares->y;
+        }
+        fps_meter_draw(&view->fps_card, &view->fps_spot, pixel_font, view->hud_scale, view->screen_width, bottom, top,
+                       !windows->pad->shown, &actions->fps_places);
     }
     draw_button_guide(view, windows, pixel_font, scale);
     retro_ui_raise_popups();   // the temporary popups over the guide; full widgets stay under it

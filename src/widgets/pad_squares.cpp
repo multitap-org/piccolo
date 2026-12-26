@@ -74,12 +74,15 @@ void pad_squares_place(PadSquares* squares, const OnscreenPad* pad, bool playing
     }
     else
     {
+        // Sideways the bottom: the pads have R2 and R1 at the top, and nothing
+        // under the face buttons (Andrés, 2026-12-26).
+        y = side == 1 ? screen_height - STATS_HUD_SQUARE - STATS_HUD_SQUARE_MARGIN : y;
         float corner = x;
         while (x >= 0.0f && on_pad_button(pad, x, y, screen_width, screen_height))
         {
             x -= STEP;
         }
-        x = x < 0.0f ? corner : x;   // the pad covers the whole top: the corner, where they are looked for
+        x = x < 0.0f ? corner : x;   // the pad covers the whole row: the corner, where they are looked for
     }
     squares->block = block;
     squares->row = StatsHudRect{x * block, y * block, ROW_WIDTH * block, STATS_HUD_SQUARE * block};
