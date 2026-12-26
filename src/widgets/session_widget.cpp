@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "host_utf8.h"
+#include "pixel_font.h"
 #include "port_indicators.h"
 #include "retro_ui.h"
 
@@ -43,6 +44,7 @@ void session_widget_add_player(SessionWidgetPeople* people, uint32_t port, const
     if (port < PORTS_VIEW_MAX_PORTS)
     {
         copy_name(people->players[port], name);
+        people->playing = true;
     }
 }
 
@@ -113,7 +115,8 @@ constexpr float BADGE     = 17.0f;
 constexpr float GAP       = 5.0f;    // under each other
 constexpr float ROW_GAP   = 10.0f;   // side by side
 constexpr float TEXT_GAP  = 4.0f;    // badge to words, and around the words on their plate
-constexpr float LINE      = 7.0f;
+constexpr float LETTER    = static_cast<float>(PIXEL_FONT_GLYPH_HEIGHT);
+constexpr float ABOVE     = static_cast<float>(PIXEL_FONT_MARK_ROWS);   // the accents' rows, over a letter
 constexpr float NAME_ROOM = 96.0f;   // the port and the name: longer, cut
 
 constexpr uint32_t WATCHER_COLOR = 0xFF5C5C5Cu;   // no theme's player has it
@@ -148,8 +151,11 @@ static void draw_badge(const SessionWidgetPlayer* player, uint32_t color, const 
                             retro_ui_color_set_alpha(palette->panel_dark, PLATE_ALPHA));
     }
     retro_ui_layer_face(x, y, badge, badge, retro_ui_color_set_alpha(color, alpha));
-    float initial_x = x + std::floor((badge - retro_ui_layer_text_width(initial)) / 2.0f);
-    float middle = y + std::floor((BADGE - LINE) / 2.0f) * block;
+    // Centered by the letters themselves, in whole blocks: a text's width ends
+    // with the gap to the next letter, and its line starts with the accents' rows.
+    float letters = retro_ui_layer_text_width(initial) - block;
+    float initial_x = x + std::floor((badge - letters) / (2.0f * block)) * block;
+    float middle = y + (std::floor((BADGE - LETTER) / 2.0f) - ABOVE) * block;
     retro_ui_layer_text(initial_x, middle, initial, retro_ui_color_on(color));
     // On the plate as the cards' words; else white over a shadow, on the black or on the picture.
     float words_y = player->remote ? y : middle;

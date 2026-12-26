@@ -766,7 +766,9 @@ UiDerived app_derive(const App* app)
     facts.pause_in_menu = settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU);
     facts.pause_on_focus_loss = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_FOCUS_LOSS);
     facts.focused = app->window_focused;
-    facts.streaming = app->remote.streaming;
+    // (GAMEPAD too: from REMOTE PLAY to GAMEPAD the stream stops and the game
+    // paused with piccolo's window behind: Andrés, 2026-12-25.)
+    facts.played_away = app->remote.streaming || app->remote.people.playing;
     facts.headless = headless_game_away(app);
     facts.pause_on_disconnect = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT);
     facts.played_with_gamepad = app->game.played_with_gamepad;

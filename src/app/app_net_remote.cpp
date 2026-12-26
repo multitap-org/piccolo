@@ -195,19 +195,36 @@ static bool headless_any_asked(const App* app)
     return false;
 }
 
-void headless_peer_gone(App* app, uint32_t peer)
+// A device that leaves stops its stream and then closes: this close to each
+// other, it didn't go to GAMEPAD.
+constexpr uint64_t HEADLESS_LEAVING_MS = 1000;
+
+void headless_peer_gone(App* app, uint32_t peer, bool connected)
 {
-    if (peer >= NET_MAX_PEERS || !app->remote.headless_asked[peer])
+    if (peer >= NET_MAX_PEERS)
     {
         return;
     }
+    uint64_t now_ms = SDL_GetTicks();
+    if (!app->remote.headless_asked[peer])
+    {
+        uint64_t since_ms = app->remote.headless_pad_ms[peer];
+        if (!connected && since_ms != 0 && now_ms - since_ms < HEADLESS_LEAVING_MS && !app_second_linked(app) && game_running(app))
+        {
+            say_back(app, true);
+        }
+        app->remote.headless_pad_ms[peer] = connected ? since_ms : 0;
+        return;
+    }
     app->remote.headless_asked[peer] = false;
+    bool gamepad = connected && input_net_peer_port(&app->net.input_net, &app->input, peer) != INPUT_NO_PORT;
+    app->remote.headless_pad_ms[peer] = gamepad ? now_ms : 0;
     // With the link cable the others may still play: its console comes back
     // (P1 DISCONNECTED). A game alone pauses: nobody plays it.
-    bool nobody = !app_second_linked(app) && !headless_any_asked(app);
+    bool nobody = !app_second_linked(app) && !headless_any_asked(app) && !gamepad;
     if (app->remote.headless.on)
     {
-        if (settings_get_bool(&app->settings, PICCOLO_TRAY_RESTORE))
+        if (gamepad || settings_get_bool(&app->settings, PICCOLO_TRAY_RESTORE))
         {
             headless_back(app, nobody);
         }
@@ -672,7 +689,7 @@ void net_follow_remote(App* app)
         if ((net_peer_caps(app, i) & NET_CAP_STREAM) == 0)
         {
             app->remote.fast_forward[i] = false;
-            headless_peer_gone(app, i);   // remote play (and so the game) needs STREAM
+            headless_peer_gone(app, i, true);   // remote play (and so the game) needs STREAM
             net_service_set_stream(&app->net_service, i, 0);   // remote play needs STREAM
             app->remote.stream_tuning_set[i] = false;
         }
@@ -949,7 +966,7 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
     }
     else if (type == NET_STREAM_STOP && event->size == 1)
     {
-        headless_peer_gone(app, event->peer);   // it no longer sees the game
+        headless_peer_gone(app, event->peer, true);   // it no longer sees the game
         net_service_set_stream(&app->net_service, event->peer, 0);
         if (event->peer < NET_MAX_PEERS)
         {

@@ -46,6 +46,7 @@ struct SessionWidgetPlayer
 struct SessionWidgetPeople
 {
     char     players[PORTS_VIEW_MAX_PORTS][SESSION_WIDGET_NAME_SIZE] = {};   // by port ("": nobody)
+    bool     playing = false;   // one of them has a port
     uint32_t watching = 0;   // those that get the picture and have no port: may be more than the names kept
     char     watchers[SESSION_WIDGET_WATCHERS_MAX][SESSION_WIDGET_NAME_SIZE] = {};
     bool     guests = false;   // an invited guest plays or watches: a lone player isn't the owner

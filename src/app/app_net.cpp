@@ -127,6 +127,7 @@ static void net_peer_forget(App* app, uint32_t peer)
     app->remote.user_name[peer][0] = '\0';
     app->remote.devices_wanted[peer] = false;
     app->remote.headless_asked[peer] = false;
+    app->remote.headless_pad_ms[peer] = 0;
     app->remote.console_offer_sent[peer] = 0;
     app->guest.name[peer][0] = '\0';
     if (app->net.load_waiting && app->net.load_peer == peer)
@@ -320,7 +321,7 @@ static void net_update_locked(App* app)
                 // (that one is closed, no `closed` follows): its pads keep
                 // their ports, on this peer now; the rest of it ends as a
                 // close would (a HEADLESS MODE it had stops, paused).
-                headless_peer_gone(app, event.replaced);
+                headless_peer_gone(app, event.replaced, false);
                 net_service_set_stream(&app->net_service, event.replaced, 0);
                 input_net_move(&app->net.input_net, &app->input, event.replaced, event.peer);
                 net_peer_forget(app, event.replaced);
@@ -354,7 +355,7 @@ static void net_update_locked(App* app)
             // A request's end: it cancelled, or left (a wait that ran out
             // said so first: request_expired). An authorized device's isn't one.
             pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
-            headless_peer_gone(app, event.peer);   // the device that had the game left
+            headless_peer_gone(app, event.peer, false);   // the device that had the game left
             net_service_set_stream(&app->net_service, event.peer, 0);   // its stream ends with it
             SDL_Log("Network: \"%s\" disconnected", device);
             if (event.guest)

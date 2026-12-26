@@ -189,9 +189,9 @@ static void test_derive()
     facts.focused = false;
     facts.pause_on_focus_loss = true;
     check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::focus), "derive: FOCUS");
-    facts.streaming = true;
+    facts.played_away = true;
     check(ui_derive(&state, &facts).pause == 0, "derive: no FOCUS while a device streams");
-    facts.streaming = false;
+    facts.played_away = false;
     facts.focused = true;
 
     facts.pause_on_disconnect = true;

@@ -57,6 +57,7 @@ struct AppRemote
     uint32_t   console_offer_sent[NET_MAX_PEERS] = {};   // the console each streaming device was last offered (0 = none)
     Headless   headless;                      // HEADLESS MODE: piccolo's window away (headless.h)
     bool       headless_asked[NET_MAX_PEERS] = {};   // GO HEADLESS from this device: its console leaves piccolo's screen
+    uint64_t   headless_pad_ms[NET_MAX_PEERS] = {};   // ...it stopped its stream then, its pad still on a port (0: no)
     bool       headless_given_back = false;   // one of them just gave its console back: the window returns
     SessionWidgetPeople people;               // who plays and who watches from another device (the session widget)
     char       user_name[NET_MAX_PEERS][NET_USER_NAME_SIZE] = {};   // each device's USERNAME (user_name; "": it said none)
@@ -87,9 +88,11 @@ void headless_back(App* app, bool pause);
 // The game is played elsewhere only, with piccolo's window away or on white
 // noise: no sound here, and its menus don't pause the game.
 bool headless_game_away(const App* app);
-// This device no longer sees the game (it left, stopped its stream, lost
-// STREAM): its GO HEADLESS ends. A game alone pauses: nobody plays it.
-void headless_peer_gone(App* app, uint32_t peer);
+// This device no longer sees the game (it left, or, still `connected`, it
+// stopped its stream or lost STREAM): its GO HEADLESS ends. A game alone
+// pauses, since nobody plays it, unless the device goes on with its pad
+// (GAMEPAD, on piccolo's screen).
+void headless_peer_gone(App* app, uint32_t peer, bool connected);
 // Every loop: who plays and who watches from another device (AppRemote::people).
 void net_follow_people(App* app);
 // Every loop, after net_follow_stream_sources: GO HEADLESS takes the asking
