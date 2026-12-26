@@ -117,8 +117,10 @@ constexpr float LINE      = 7.0f;
 constexpr float NAME_ROOM = 96.0f;   // the port and the name: longer, cut
 
 constexpr uint32_t WATCHER_COLOR = 0xFF5C5C5Cu;   // no theme's player has it
-constexpr uint32_t OVER_PICTURE_ALPHA = 0xB8;
-constexpr uint32_t PLATE_ALPHA = 0xD0;
+// In the color's top byte (retro_ui_color_set_alpha).
+constexpr uint32_t SOLID_ALPHA = 0xFF000000u;
+constexpr uint32_t OVER_PICTURE_ALPHA = 0xB8000000u;
+constexpr uint32_t PLATE_ALPHA = 0xD0000000u;
 
 // The first character of the name.
 static void initial_of(const char* name, char* out, size_t out_size)
@@ -195,7 +197,7 @@ static void place_badge(Flow* flow, const SessionWidgetPlayer* player, uint32_t 
     }
     bool over_picture = !row && flow->x + width > flow->view->picture_left;
     draw_badge(player, color, initial, words, flow->x, flow->y, words_width, flow->names,
-               over_picture && !flow->names ? OVER_PICTURE_ALPHA : 0xFFu, block);
+               over_picture && !flow->names ? OVER_PICTURE_ALPHA : SOLID_ALPHA, block);
     if (row)
     {
         flow->x += width + (ROW_GAP - TEXT_GAP) * block;
