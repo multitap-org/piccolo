@@ -1,8 +1,9 @@
 #pragma once
 
-// The debug window (MENU > DEBUG): the numbers of STATISTICS' card, EXPERIMENTAL
-// FEATURES and the menu snow (Andrés, 2026-12-22: nothing else). Its own words
-// are in English only: it's for developers.
+// The debug window (MENU > DEBUG): the build's version and commit (Andrés,
+// 2026-12-25), the numbers of STATISTICS' card, EXPERIMENTAL FEATURES and the
+// menu snow (Andrés, 2026-12-22: nothing else). Its own words are in English
+// only: it's for developers.
 //
 // The pattern of every window: the app (src/app/) fills a DebugWindowState (plain
 // data, no GUI), debug_window_draw draws it with retroui and returns what was
@@ -25,6 +26,10 @@ enum class DebugSnow
 
 struct DebugWindowState
 {
+    // The build
+    const char* version = "";   // PICCOLO_VERSION (piccolo_version.h, made by the build)
+    const char* commit  = "";   // PICCOLO_COMMIT (piccolo_commit.h, the same); "" = built without git
+
     // STATISTICS' card at TIMING, whatever its setting
     bool         game_running = false;   // without a game there are no numbers
     FpsMeterCard statistics;

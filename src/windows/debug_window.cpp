@@ -5,6 +5,17 @@
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 
+// Which build this is.
+static void draw_build(const DebugWindowState* state)
+{
+    if (state->commit[0] == '\0')
+    {
+        retro_ui_text_format("piccolo %s", state->version);
+        return;
+    }
+    retro_ui_text_format("piccolo %s, commit %s", state->version, state->commit);
+}
+
 // The lines of STATISTICS' card (fps_meter.h), without its graph.
 static void draw_statistics(const DebugWindowState* state)
 {
@@ -120,6 +131,7 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
     window.y = 80.0f;
     if (retro_ui_window_begin(&window, scale, &action->closed))
     {
+        draw_build(state);
         draw_statistics(state);
         // The sections under the numbers fold away, closed at first (Andrés, testing rounds 1 and 2).
         if (retro_ui_section_header("experimental", "Experimental features", false))

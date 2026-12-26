@@ -523,6 +523,8 @@ endif()
 set(PICCOLO_VERSION_BASE 0.3.5)
 multitap_version(PICCOLO_VERSION ${PICCOLO_VERSION_BASE} "${CMAKE_CURRENT_SOURCE_DIR}")
 multitap_write_version_header("${PICCOLO_GENERATED}" piccolo PICCOLO_VERSION "${PICCOLO_VERSION}")
+# piccolo_commit.h, PICCOLO_COMMIT: the commit, for MENU > DEBUG.
+multitap_write_commit_header("${PICCOLO_GENERATED}" piccolo PICCOLO_COMMIT "${CMAKE_CURRENT_SOURCE_DIR}")
 message(STATUS "piccolo ${PICCOLO_VERSION}")
 
 multitap_set_project_flags(piccolo)

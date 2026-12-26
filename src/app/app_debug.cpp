@@ -4,8 +4,10 @@
 
 #include "app.h"
 
+#include "piccolo_commit.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "piccolo_version.h"
 #include "snow_view.h"
 
 #include "app_game.h"
@@ -16,6 +18,8 @@
 // What the debug window shows (debug_window.h), from the App.
 void debug_window_state(const App* app, DebugWindowState* state)
 {
+    state->version = PICCOLO_VERSION;
+    state->commit = PICCOLO_COMMIT;
     state->game_running = game_running(app);
     if (state->game_running)
     {
