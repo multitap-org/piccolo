@@ -147,6 +147,10 @@ checked out yet, builds piccolo and librashader and deploys them to
 `%USERPROFILE%\piccolo` with the DLLs they need (`--debug`, `--test`,
 `--no-librashader`; `--help` lists them).
 
+To report a crash, `tools/build-windows.sh --deps --drmingw` builds piccolo with
+Dr. Mingw's crash handler (UCRT64 only): when it crashes it leaves
+`piccolo.RPT` next to `piccolo.exe`, with the functions and lines it was in.
+
 ### 1. Install MSYS2 and the packages
 
 Install MSYS2 from <https://www.msys2.org/>, then open the **MSYS2 UCRT64**

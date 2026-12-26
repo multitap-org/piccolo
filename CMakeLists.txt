@@ -33,6 +33,12 @@ option(MULTITAP_SYSTEM_SDL3        "Use the system SDL3 instead of deps/SDL" OFF
 option(MULTITAP_WARNINGS_AS_ERRORS "Treat warnings in our own code as errors"    OFF)
 option(MULTITAP_SANITIZE           "Build our own code with ASan + UBSan"         OFF)
 option(MULTITAP_BUILD_TESTS        "Build tests and register CTest tests"         ON)
+option(MULTITAP_DRMINGW           "Windows (MSYS2 UCRT64): a crash leaves a report with its stack, piccolo.RPT" OFF)
+if(WIN32 AND MULTITAP_DRMINGW)
+    # What the report reads: DWARF line numbers, and the frame pointers to walk
+    # the stack, in the libraries too.
+    add_compile_options(-g -fno-omit-frame-pointer)
+endif()
 # OpenGL ES path (docs/gl.md): the window falls back to GLES when Vulkan isn't usable
 # (MULTITAP_GPU=gl forces it). ImGui's GL backend is built either in its desktop mode
 # (GLES 3 / desktop GL, functions loaded at run time) or, with this ON, for GLES 2:
@@ -324,6 +330,7 @@ set(PICCOLO_SOURCES
     # platform/: what differs by platform (the per-platform files are added below)
     src/platform/android_activity.cpp
     src/platform/bundled_core.cpp
+    src/platform/crash_log.cpp
     src/platform/headless.cpp
     src/platform/piccolo_window.cpp
     src/platform/platform.cpp
@@ -516,6 +523,31 @@ if(WIN32)
     configure_file(src/piccolo.rc.in "${PICCOLO_GENERATED}/piccolo.rc" @ONLY)
     target_sources(piccolo PRIVATE "${PICCOLO_GENERATED}/piccolo.rc")
     set_source_files_properties("${PICCOLO_GENERATED}/piccolo.rc" PROPERTIES OBJECT_DEPENDS "${PICCOLO_ICO}")
+endif()
+
+# MULTITAP_DRMINGW: Dr. Mingw's exchndl in the program (crash_log.h). Its two
+# DLLs go next to the .exe, in the build folder and where piccolo is copied.
+if(WIN32 AND MULTITAP_DRMINGW)
+    find_path(DRMINGW_INCLUDE_DIR exchndl.h)
+    find_library(DRMINGW_EXCHNDL exchndl)
+    if(NOT DRMINGW_INCLUDE_DIR OR NOT DRMINGW_EXCHNDL)
+        message(FATAL_ERROR "MULTITAP_DRMINGW needs Dr. Mingw: pacman -S --needed mingw-w64-ucrt-x86_64-drmingw")
+    endif()
+    target_compile_definitions(piccolo PRIVATE PICCOLO_DRMINGW=1)
+    target_include_directories(piccolo SYSTEM PRIVATE "${DRMINGW_INCLUDE_DIR}")
+    target_link_libraries(piccolo PRIVATE "${DRMINGW_EXCHNDL}")
+    foreach(_dll exchndl.dll mgwhelp.dll)
+        find_file(DRMINGW_${_dll} ${_dll} HINTS "${DRMINGW_INCLUDE_DIR}/../bin" REQUIRED)
+        add_custom_command(TARGET piccolo POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${DRMINGW_${_dll}}" "$<TARGET_FILE_DIR:piccolo>"
+            VERBATIM)
+        if(_piccolo_install)
+            add_custom_command(TARGET piccolo POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${_piccolo_install}"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${DRMINGW_${_dll}}" "${_piccolo_install}"
+                VERBATIM)
+        endif()
+    endforeach()
 endif()
 
 # piccolo's version: piccolo_version.h,
