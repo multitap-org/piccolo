@@ -31,7 +31,6 @@ constexpr uint32_t PREVIEW_CAPACITY = 4096;
 constexpr float NUMBER_GAP = 2.0f;
 constexpr float PICTURE_MIN_HEIGHT = 40.0f;
 constexpr float PICTURE_LONG_TEXT_HEIGHT = 56.0f;   // shorter: an unreadable slot says ERROR only
-constexpr uint32_t SLOT_UNREADABLE_FACE = 0xFF5A2424u;   // an unreadable slot's number
 constexpr float TEXT_LINE = 10.0f;                       // a line of dim text in the list
 
 // The tabs' strip down the panel's left edge, a glyph each.
@@ -1325,7 +1324,7 @@ static float draw_picture(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
         {
             empty = piccolo_text(state->strings, Str::quick_menu_unreadable);
         }
-        uint32_t color = info->unreadable ? 0xFFFF9A8Au : palette->text_disabled;
+        uint32_t color = info->unreadable ? QUICK_MENU_UNREADABLE_TEXT : palette->text_disabled;
         float text_width = touch_ui_text_width(ui, empty, TouchText::normal);
         float text_height = touch_ui_text_wrapped_height(ui, room, empty, TouchText::normal);
         float text_x = text_width < room ? std::floor(x + (width - text_width) * 0.5f) : x + pad;
@@ -1374,7 +1373,7 @@ static float draw_states(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
         entry.focus_now = slot == menu->slot;
         entry.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);   // (keys and gamepads only)
         entry.hold_ring = false;   // no room by a number: its help says so, the bar under it fills
-        entry.face = info->used ? 0u : info->unreadable ? SLOT_UNREADABLE_FACE : ui->palette.field_face;
+        entry.face = info->used ? 0u : info->unreadable ? QUICK_MENU_UNREADABLE_FACE : ui->palette.field_face;
         // Whole pixels, the first at the picture's left edge and the last at its right.
         float index = static_cast<float>(slot - QUICK_MENU_SLOT_FIRST);
         float left = std::floor(index * (width + NUMBER_GAP) / slot_count);

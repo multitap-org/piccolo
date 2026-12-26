@@ -104,7 +104,7 @@ constexpr float GAP       = 5.0f;    // under each other
 constexpr float ROW_GAP   = 10.0f;   // side by side
 constexpr float TEXT_GAP  = 4.0f;    // badge to words, and around the words on their plate
 constexpr float LINE      = 7.0f;
-constexpr float NAME_ROOM = 96.0f;   // a longer name is cut
+constexpr float NAME_ROOM = 96.0f;   // the port and the name: longer, cut
 
 constexpr uint32_t OVER_PICTURE_ALPHA = 0xB8;
 constexpr uint32_t PLATE_ALPHA = 0xD0;
@@ -121,17 +121,6 @@ static void initial_of(const char* name, char* out, size_t out_size)
     }
     std::memcpy(out, name, length);
     out[length] = '\0';
-}
-
-// Shortens `text` until it fits, whole characters at a time.
-static void cut_to(char* text, float width)
-{
-    size_t length = std::strlen(text);
-    while (length > 0 && retro_ui_layer_text_width(text) > width)
-    {
-        length = host_utf8_cut(text, length, length - 1);
-        text[length] = '\0';
-    }
 }
 
 static void draw_player(const SessionWidgetPlayer* player, uint32_t color, const char* words, float x, float y,
@@ -182,14 +171,12 @@ void session_widget_draw(const SessionWidget* widget, const SessionWidgetView* v
         {
             continue;
         }
-        char words[16 + SESSION_WIDGET_NAME_MAX] = {};
-        int written = std::snprintf(words, sizeof(words), view->port, p + 1);
-        if (names && written > 0 && static_cast<size_t>(written) < sizeof(words))
-        {
-            size_t used = static_cast<size_t>(written);
-            std::snprintf(words + used, sizeof(words) - used, " %s", player->name);
-            cut_to(words, NAME_ROOM * block);
-        }
+        char port[16] = {};
+        std::snprintf(port, sizeof(port), view->port, p + 1);
+        char whole[sizeof(port) + SESSION_WIDGET_NAME_MAX] = {};
+        std::snprintf(whole, sizeof(whole), "%s%s%s", port, names ? " " : "", names ? player->name : "");
+        char words[sizeof(whole)] = {};
+        retro_ui_layer_text_fit(whole, NAME_ROOM * block, words, sizeof(words));
         float words_width = std::ceil(retro_ui_layer_text_width(words));
         if (player->remote)
         {

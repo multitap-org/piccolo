@@ -106,6 +106,9 @@ constexpr bool QUICK_MENU_SHOW_ACHIEVEMENTS = false;
 constexpr uint32_t QUICK_MENU_SLOT_FIRST = 1;
 constexpr uint32_t QUICK_MENU_SLOT_LAST = 9;
 constexpr uint32_t QUICK_SLOT = 0;
+// A slot with a savestate that can't be read: its face and its words (SAVE SLOTS' too).
+constexpr uint32_t QUICK_MENU_UNREADABLE_FACE = 0xFF5A2424u;
+constexpr uint32_t QUICK_MENU_UNREADABLE_TEXT = 0xFFFF9A8Au;
 
 enum class QuickMenuPress
 {

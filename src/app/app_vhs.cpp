@@ -2,11 +2,13 @@
 
 #include "app_vhs.h"
 
+#include <cmath>
 #include <cstdio>
 
 #include <SDL3/SDL.h>
 
 #include "app.h"
+#include "app_views.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "ui.h"
@@ -124,24 +126,13 @@ void app_vhs_fill_words(App* app, UiView* view)
     }
     VhsOsd* osd = &view->vhs_words[view->vhs_words_count];
     app_vhs_words(app, &app->vhs.effect, &app->vhs.facts, 0, osd);
-    float left = view->game_image.x;
-    float top = view->game_image.y;
-    float right = left + view->game_image.width;
-    float bottom = top + view->game_image.height;
-    if (app->views.shown)
-    {
-        // The tape is one for all of them, so its words are said once, over everything
-        // (Andrés, 2026-12-25: four consoles had them small on the first one).
-        app_views_bounds(app, &left, &top, &right, &bottom);
-    }
-    // A picture bigger than the screen: on the part that shows.
-    left = left < 0.0f ? 0.0f : left;
-    top = top < 0.0f ? 0.0f : top;
-    right = right > view->screen_width ? view->screen_width : right;
-    bottom = bottom > view->screen_height ? view->screen_height : bottom;
-    osd->x = left;
-    osd->y = top;
-    osd->width = right - left;
-    osd->height = bottom - top;
+    // The tape is one for every view, so its words are said once, over all of
+    // them (Andrés, 2026-12-25: four consoles had them small on the first
+    // one). A picture bigger than the screen: on the part that shows.
+    ScreenRect picture = app_views_picture(app, view);
+    osd->x = std::fmax(picture.x, 0.0f);
+    osd->y = std::fmax(picture.y, 0.0f);
+    osd->width = std::fmin(picture.x + picture.width, view->screen_width) - osd->x;
+    osd->height = std::fmin(picture.y + picture.height, view->screen_height) - osd->y;
     view->vhs_words_count++;
 }

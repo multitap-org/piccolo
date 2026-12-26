@@ -51,7 +51,6 @@
 // sections' height for it.
 constexpr float WINDOW_WIDTH = 520.0f;
 constexpr float SECTIONS_SHAPE = 0.42f;
-constexpr uint32_t SLOT_UNREADABLE_FACE = 0xFF5A2424u;   // an unreadable slot's number (as the panel's)
 constexpr float HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
 
 // --- Pieces -----------------------------------------------------------------
@@ -170,7 +169,7 @@ static void slot_picture(const QuickMenu* menu, const QuickMenuState* state, uin
 {
     const RetroUiPalette* palette = retro_ui_palette();
     const StateSlotInfo* info = &menu->slots[slot];
-    uint32_t face = info->used ? 0xFF000000u : info->unreadable ? SLOT_UNREADABLE_FACE : palette->field_face;
+    uint32_t face = info->used ? 0xFF000000u : info->unreadable ? QUICK_MENU_UNREADABLE_FACE : palette->field_face;
     retro_ui_canvas_rect(x, y, width, height, face);
     const UiPicture* thumb = &menu->thumbs[slot];
     if (info->used && thumb->shown)
@@ -190,7 +189,7 @@ static void slot_picture(const QuickMenu* menu, const QuickMenuState* state, uin
         float text_x = std::floor((width - retro_ui_text_width(why)) * 0.5f);
         float text_y = std::floor((height - retro_ui_font_size()) * 0.5f);
         retro_ui_canvas_text(x + (text_x > 0.0f ? text_x : 0.0f), y + text_y, why,
-                             info->unreadable ? 0xFFFF9A8Au : palette->text_disabled);
+                             info->unreadable ? QUICK_MENU_UNREADABLE_TEXT : palette->text_disabled);
     }
 }
 
@@ -418,11 +417,11 @@ static void draw_picture(QuickMenu* menu, const QuickMenuState* state, float wid
     {
         // The long reason where it fits.
         retro_ui_canvas_rect(0.0f, 0.0f, width, box_height,
-                             info->unreadable ? SLOT_UNREADABLE_FACE : retro_ui_palette()->field_face);
+                             info->unreadable ? QUICK_MENU_UNREADABLE_FACE : retro_ui_palette()->field_face);
         const char* why = piccolo_text(state->strings, info->unreadable ? Str::quick_menu_unreadable_long : Str::quick_menu_empty);
         retro_ui_canvas_text(std::floor((width - retro_ui_text_width(why)) * 0.5f),
                              std::floor((box_height - retro_ui_font_size()) * 0.5f), why,
-                             info->unreadable ? 0xFFFF9A8Au : retro_ui_palette()->text_disabled);
+                             info->unreadable ? QUICK_MENU_UNREADABLE_TEXT : retro_ui_palette()->text_disabled);
         return;
     }
     slot_picture(menu, state, menu->slot, 0.0f, 0.0f, width, box_height);

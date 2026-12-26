@@ -143,6 +143,8 @@ void app_second_stop(App* app, uint32_t console, const char* why);
 void app_second_stop_all(App* app, const char* why);
 
 LinkConsoleState app_second_state(const App* app, uint32_t console);
+// Running or starting (console 1: a game runs).
+bool app_second_runs(const App* app, uint32_t console);
 LinkConsoleError app_second_error(const App* app, uint32_t console);
 // A console other than 1 runs or starts: no DVR (DISABLED WITH CORE
 // LINKING). The host's own gate (libretro_host_linked: states, rewind,

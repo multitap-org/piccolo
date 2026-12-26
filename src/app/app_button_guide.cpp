@@ -264,6 +264,15 @@ static float held_longest(const std::vector<InputTapHold>* buttons)
     return longest;
 }
 
+// The sheets' cards are rows then (UP / DOWN move).
+static bool screen_upright()
+{
+    float width = 0.0f;
+    float height = 0.0f;
+    ui_toolkit_screen_size(&width, &height);
+    return height > width;
+}
+
 // The line for this frame, with a control that isn't touch. Over PORT MANAGER too (its close and REMAP held: the same
 // line on every platform), not over the DVR (its own hints) nor while a control is being read for a binding.
 void button_guide_fill(const App* app, ButtonGuideBarState* state)
@@ -390,19 +399,13 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         // SCREEN MANAGER's line: its arrows (UP / DOWN upright, where the cards
         // are rows), ACCEPT, QUICK SWITCH and its close; a finger or the mouse: where to tap.
         state->place = ButtonGuidePlace::screen_manager;
-        float screen_width = 0.0f;
-        float screen_height = 0.0f;
-        ui_toolkit_screen_size(&screen_width, &screen_height);
-        state->facts.rows = screen_height > screen_width;
+        state->facts.rows = screen_upright();
         std::snprintf(state->note, sizeof(state->note), "%s", piccolo_text(&app->strings, Str::screen_manager_tap));
     }
     else if (top == UiLayer::slots)
     {
         state->place = ButtonGuidePlace::slots;   // as SCREEN MANAGER's
-        float screen_width = 0.0f;
-        float screen_height = 0.0f;
-        ui_toolkit_screen_size(&screen_width, &screen_height);
-        state->facts.rows = screen_height > screen_width;
+        state->facts.rows = screen_upright();
         std::snprintf(state->note, sizeof(state->note), "%s", piccolo_text(&app->strings, Str::slots_tap));
         state->facts.slot_save = app->slots.on == SlotsWindowFocus::save;
         state->facts.slot_save_over = app->slots.on == SlotsWindowFocus::save_over;

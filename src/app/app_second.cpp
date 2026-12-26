@@ -399,6 +399,12 @@ LinkConsoleState app_second_state(const App* app, uint32_t console)
     return one != nullptr ? one->seen_state : LinkConsoleState::stopped;
 }
 
+bool app_second_runs(const App* app, uint32_t console)
+{
+    LinkConsoleState state = app_second_state(app, console);
+    return state == LinkConsoleState::running || state == LinkConsoleState::starting;
+}
+
 LinkConsoleError app_second_error(const App* app, uint32_t console)
 {
     const LinkConsole* one = follower_const(app, console);
@@ -425,8 +431,7 @@ bool app_second_linked(const App* app)
 {
     for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
     {
-        LinkConsoleState state = app_second_state(app, console);
-        if (state == LinkConsoleState::starting || state == LinkConsoleState::running)
+        if (app_second_runs(app, console))
         {
             return true;
         }
@@ -524,8 +529,7 @@ uint32_t app_second_port(const App* app, uint32_t console)
 
 void app_second_set_focus(App* app, uint32_t console)
 {
-    LinkConsoleState state = app_second_state(app, console);
-    if (console == 1 || state == LinkConsoleState::running || state == LinkConsoleState::starting)
+    if (console == 1 || app_second_runs(app, console))
     {
         app->second.focus = console;
     }
@@ -554,9 +558,7 @@ static void focus_one_here(App* app)
     AppSecond* second = &app->second;
     for (uint32_t other = 1; other <= APP_LINK_CONSOLES_MAX; other++)
     {
-        LinkConsoleState state = app_second_state(app, other);
-        bool runs = other == 1 || state == LinkConsoleState::running || state == LinkConsoleState::starting;
-        if (runs && !second->away[other].away)
+        if ((other == 1 || app_second_runs(app, other)) && !second->away[other].away)
         {
             second->focus = other;
             return;
@@ -812,8 +814,7 @@ void app_second_views(App* app)
         bool pictured = false;   // a console besides the game shows one
         for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX && count > 0; console++)
         {
-            LinkConsoleState state = app_second_state(app, console);
-            if (state != LinkConsoleState::running && state != LinkConsoleState::starting)
+            if (!app_second_runs(app, console))
             {
                 continue;
             }

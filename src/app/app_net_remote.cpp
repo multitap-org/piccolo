@@ -238,10 +238,8 @@ static bool headless_all_away(const App* app)
     }
     for (uint32_t console = 1; console <= APP_LINK_CONSOLES_MAX; console++)
     {
-        LinkConsoleState state = console == 1 ? LinkConsoleState::running : app_second_state(app, console);
-        bool runs = state == LinkConsoleState::running || state == LinkConsoleState::starting;
         const LinkAway* away = &app->second.away[console];
-        if (runs && !(away->away && away->wanted))
+        if (app_second_runs(app, console) && !(away->away && away->wanted))
         {
             return false;
         }
@@ -1033,12 +1031,17 @@ void net_follow_silence(App* app)
 void net_follow_join(App* app)
 {
     const NetAccess* access = &app->net_service.access;
+    app->remote.guest_plays = false;
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
         NetAccessPeerState state = access->peers[peer].state;
         if (state != NetAccessPeerState::authorized && state != NetAccessPeerState::guest)
         {
             continue;
+        }
+        if (state == NetAccessPeerState::guest && input_net_peer_port(&app->net.input_net, &app->input, peer) != INPUT_NO_PORT)
+        {
+            app->remote.guest_plays = true;
         }
         bool owner_first = state == NetAccessPeerState::authorized;
         for (uint32_t other = 0; other < NET_MAX_PEERS && owner_first; other++)
@@ -1075,16 +1078,8 @@ static uint32_t port_console(const App* app, uint32_t port)
 // yet, or on a port no console has). Its first pad on a port decides.
 static uint32_t net_peer_played(const App* app, uint32_t peer)
 {
-    for (uint32_t pad = 0; pad < NET_INPUT_MAX_PADS; pad++)
-    {
-        int32_t port = net_pad_port(app, peer, pad);
-        if (port < 0)
-        {
-            continue;
-        }
-        return port_console(app, static_cast<uint32_t>(port));
-    }
-    return 0;
+    int32_t port = input_net_peer_port(&app->net.input_net, &app->input, peer);
+    return port == INPUT_NO_PORT ? 0 : port_console(app, static_cast<uint32_t>(port));
 }
 
 // Whether its pads may take a port: a paired device with GAMEPAD, a guest let
@@ -1107,11 +1102,7 @@ static bool net_peer_may_play(const App* app, uint32_t peer)
 static uint32_t net_peer_console(const App* app, uint32_t peer)
 {
     uint32_t console = net_peer_played(app, peer);
-    bool seated = false;
-    for (uint32_t pad = 0; pad < NET_INPUT_MAX_PADS; pad++)
-    {
-        seated = seated || net_pad_port(app, peer, pad) >= 0;
-    }
+    bool seated = input_net_peer_port(&app->net.input_net, &app->input, peer) != INPUT_NO_PORT;
     if (!seated && net_peer_may_play(app, peer))
     {
         const InputNetJoin* join = &app->net.input_net.join[peer];
@@ -1179,15 +1170,6 @@ static uint32_t console_port(const App* app, uint32_t console)
 // watched. A source that becomes watched is named (stream_console: GBA 2).
 void net_follow_stream_sources(App* app)
 {
-    app->remote.guest_plays = false;
-    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
-    {
-        bool guest = net_access_guest(&app->net_service.access, peer) != nullptr;
-        for (uint32_t pad = 0; guest && pad < NET_INPUT_MAX_PADS; pad++)
-        {
-            app->remote.guest_plays = app->remote.guest_plays || net_pad_port(app, peer, pad) >= 0;
-        }
-    }
     bool watched[NET_SERVICE_MAX_SOURCES] = {};
     bool played[NET_SERVICE_MAX_SOURCES] = {};
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
@@ -1300,19 +1282,11 @@ static uint32_t net_peer_offer(const App* app, uint32_t peer)
     {
         return 0;
     }
-    for (uint32_t pad = 0; pad < NET_INPUT_MAX_PADS; pad++)
-    {
-        int32_t port = net_pad_port(app, peer, pad);
-        if (port < 0)
-        {
-            continue;
-        }
-        uint32_t console = static_cast<uint32_t>(port) + 1;
-        bool free = console >= 2 && console <= app_second_max_consoles(app) &&
-                    app_second_state(app, console) == LinkConsoleState::stopped && net_peer_console(app, peer) == 1;
-        return free ? console : 0;
-    }
-    return 0;
+    int32_t port = input_net_peer_port(&app->net.input_net, &app->input, peer);
+    uint32_t console = port == INPUT_NO_PORT ? 0 : static_cast<uint32_t>(port) + 1;
+    bool free = console >= 2 && console <= app_second_max_consoles(app) &&
+                app_second_state(app, console) == LinkConsoleState::stopped && net_peer_console(app, peer) == 1;
+    return free ? console : 0;
 }
 
 void net_follow_console_offers(App* app)

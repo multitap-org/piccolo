@@ -449,8 +449,7 @@ static void quick_pairing_follow(App* app)
 
 // Who plays over the network (session_widget.h): over the game only, not over
 // a menu, nor on the white noise, which ends in black (app_vhs.h), unless
-// SHOW PLAYERS asked. In the
-// browser the page draws what goes over the game.
+// SHOW PLAYERS asked. In the browser the page draws what goes over the game.
 static void session_view(App* app, UiView* view)
 {
     SessionWidgetView* session = &view->session_view;
@@ -458,16 +457,10 @@ static void session_view(App* app, UiView* view)
     session->shown = !PICCOLO_BROWSER && game_has_keyboard(app) && (!app->remote.headless_noise || view->session->asked);
     session->port = piccolo_text(&app->strings, Str::ports_tab);
     session->width = view->screen_width;
-    float left = view->game_image.x;
-    float top = view->game_image.y;
-    float right = left + view->game_image.width;
-    float bottom = top + view->game_image.height;
-    if (app->views.shown)
-    {
-        app_views_bounds(app, &left, &top, &right, &bottom);
-    }
-    session->picture_left = left;
+    ScreenRect picture = app_views_picture(app, view);
+    session->picture_left = picture.x;
     // Upright: a row under the picture, when the picture leaves the room.
+    float bottom = picture.y + picture.height;
     session->row = view->screen_height > view->screen_width && bottom < 0.9f * view->screen_height;
     session->top = session->row ? bottom : 0.0f;
     // The STATISTICS card, when it is at the top left: under it.

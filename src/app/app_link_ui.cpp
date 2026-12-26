@@ -44,9 +44,7 @@ static uint32_t console_on_port(const App* app, uint32_t port)
     uint32_t max = app_second_max_consoles(app);
     for (uint32_t console = 2; console <= max; console++)
     {
-        LinkConsoleState state = app_second_state(app, console);
-        bool runs = state == LinkConsoleState::running || state == LinkConsoleState::starting;
-        if (runs && app_second_port(app, console) == port)
+        if (app_second_runs(app, console) && app_second_port(app, console) == port)
         {
             return console;
         }
@@ -61,9 +59,7 @@ static bool port_taken(const App* app, uint32_t port, uint32_t console)
     uint32_t max = app_second_max_consoles(app);
     for (uint32_t other = 2; other <= max; other++)
     {
-        LinkConsoleState state = app_second_state(app, other);
-        if (other != console && (state == LinkConsoleState::running || state == LinkConsoleState::starting) &&
-            app_second_port(app, other) == port)
+        if (other != console && app_second_runs(app, other) && app_second_port(app, other) == port)
         {
             return true;
         }
@@ -104,9 +100,7 @@ void app_link_ui_ports(App* app)
         }
         if (console >= 2)
         {
-            LinkConsoleState state = app_second_state(app, console);
-            bool runs = state == LinkConsoleState::running || state == LinkConsoleState::starting;
-            if (runs)
+            if (app_second_runs(app, console))
             {
                 card = PortsViewConsole::owned;
             }
@@ -130,8 +124,7 @@ static uint32_t highest_running(const App* app)
     uint32_t highest = 1;
     for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
     {
-        LinkConsoleState state = app_second_state(app, console);
-        if (state == LinkConsoleState::running || state == LinkConsoleState::starting)
+        if (app_second_runs(app, console))
         {
             highest = console;
         }

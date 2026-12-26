@@ -665,10 +665,14 @@ bool app_views_relevant(const App* app)
     return app->views.shown && app->views.visible >= 2;
 }
 
-void app_views_bounds(const App* app, float* left, float* top, float* right, float* bottom)
+ScreenRect app_views_picture(const App* app, const UiView* view)
 {
     const AppViews* views = &app->views;
-    bool first = true;
+    if (!views->shown)
+    {
+        return ScreenRect{view->game_image.x, view->game_image.y, view->game_image.width, view->game_image.height};
+    }
+    ScreenRect all = {};
     for (uint32_t i = 0; i < views->count; i++)
     {
         const ScreenRect* rect = &views->places.rect[i];
@@ -676,12 +680,19 @@ void app_views_bounds(const App* app, float* left, float* top, float* right, flo
         {
             continue;   // left out, or gone
         }
-        *left = first || rect->x < *left ? rect->x : *left;
-        *top = first || rect->y < *top ? rect->y : *top;
-        *right = first || rect->x + rect->width > *right ? rect->x + rect->width : *right;
-        *bottom = first || rect->y + rect->height > *bottom ? rect->y + rect->height : *bottom;
-        first = false;
+        if (all.width <= 0.0f)
+        {
+            all = *rect;
+            continue;
+        }
+        float right = std::fmax(all.x + all.width, rect->x + rect->width);
+        float bottom = std::fmax(all.y + all.height, rect->y + rect->height);
+        all.x = std::fmin(all.x, rect->x);
+        all.y = std::fmin(all.y, rect->y);
+        all.width = right - all.x;
+        all.height = bottom - all.y;
     }
+    return all;
 }
 
 bool app_views_manager_open(App* app)

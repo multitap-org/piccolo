@@ -3,7 +3,7 @@
 #include <SDL3/SDL.h>
 
 // The tray's entries call back on the main thread (while SDL pumps events):
-// they only ask, app_net.cpp leaves headless at the top of the next loop.
+// they only ask, headless_follow (app_net_remote.cpp) brings the window back.
 static void SDLCALL on_back(void* userdata, SDL_TrayEntry* entry)
 {
     (void)entry;

@@ -7,6 +7,7 @@
 
 #include "input_hold.h"   // INPUT_LONG_PRESS_MS
 #include "piccolo_text.h"
+#include "quick_menu.h"   // an unreadable slot's colors
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "ui_toolkit.h"
@@ -25,8 +26,6 @@ constexpr float HELP_ROOM   = 16.0f;   // the help line's row, inside the sheet
 
 constexpr float HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
 
-constexpr uint32_t UNREADABLE_FACE = 0xFF5A2424u;   // QUICK MENU's
-constexpr uint32_t UNREADABLE_TEXT = 0xFFFF9A8Au;
 
 // The slot's picture in a black box, at its own shape; EMPTY or ERROR without one.
 static void draw_picture(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, float height,
@@ -37,7 +36,7 @@ static void draw_picture(const SlotsWindowState* state, const SlotsWindowCard* c
     {
         return;
     }
-    uint32_t face = card->used ? 0xFF000000u : card->unreadable ? UNREADABLE_FACE : palette->field_face;
+    uint32_t face = card->used ? 0xFF000000u : card->unreadable ? QUICK_MENU_UNREADABLE_FACE : palette->field_face;
     retro_ui_layer_rect(x, y, width, height, face);
     if (card->used && card->picture != 0)
     {
@@ -59,7 +58,7 @@ static void draw_picture(const SlotsWindowState* state, const SlotsWindowCard* c
     {
         const char* why = piccolo_text(state->strings, card->unreadable ? Str::quick_menu_unreadable : Str::quick_menu_empty);
         bottom_sheet_text_centered(x, y + std::floor((height - retro_ui_font_size()) * 0.5f), width, why,
-                                   card->unreadable ? UNREADABLE_TEXT : palette->text_disabled);
+                                   card->unreadable ? QUICK_MENU_UNREADABLE_TEXT : palette->text_disabled);
     }
 }
 
@@ -78,7 +77,7 @@ static void draw_when(const SlotsWindowState* state, const SlotsWindowCard* card
     else if (row && !card->used)
     {
         text = piccolo_text(state->strings, card->unreadable ? Str::quick_menu_unreadable : Str::quick_menu_empty);
-        color = card->unreadable ? UNREADABLE_TEXT : palette->text_disabled;
+        color = card->unreadable ? QUICK_MENU_UNREADABLE_TEXT : palette->text_disabled;
     }
     float text_width = retro_ui_layer_text_width(text);
     float left = row || text_width > width ? x : x + std::floor((width - text_width) * 0.5f);   // (too narrow: the card cuts it)
