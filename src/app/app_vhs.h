@@ -26,7 +26,7 @@ struct AppVhs
 // views are prepared: what plays now (nothing with EFFECTS off).
 void app_vhs_update(App* app, uint64_t now_ms);
 
-// After them: the words, on the picture (or on the main view).
+// After them: the words, once over the whole picture (every view of it).
 void app_vhs_fill_words(App* app, UiView* view);
 
 // The same words for another picture's effect (a link console's).

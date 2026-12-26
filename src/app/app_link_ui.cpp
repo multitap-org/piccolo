@@ -21,6 +21,7 @@
 #include "core_catalog.h"
 #include "file_picker.h"
 #include "input_bindings.h"
+#include "input_devices.h"
 #include "link_names.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
@@ -574,6 +575,35 @@ static int32_t p1_start(const App* app)
     return -1;
 }
 
+// The controller the card names START for: on port 1, the one used last (the
+// keyboard sits there too, before a pad that joined later); the first one when
+// none was used yet. Not a mouse: it has no START. -1: none.
+static int32_t p1_controller(const App* app)
+{
+    int32_t found = -1;
+    uint64_t used_ms = 0;
+    const std::vector<uint32_t>* members = &app->input.ports[0];
+    for (size_t m = 0; m < members->size(); m++)
+    {
+        uint32_t index = (*members)[m];
+        if (index >= app->input.controllers.size())
+        {
+            continue;
+        }
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[index].device_id);
+        if (device == nullptr || !device->connected || device->kind == InputDeviceKind::mouse)
+        {
+            continue;
+        }
+        if (found < 0 || device->active_ms > used_ms)
+        {
+            found = static_cast<int32_t>(index);
+            used_ms = device->active_ms;
+        }
+    }
+    return found;
+}
+
 void app_link_ui_request(App* app)
 {
     AppLinkUi* ui = &app->link_ui;
@@ -609,7 +639,7 @@ void app_link_ui_add_hud(App* app, HudStack* stack, uint64_t now_ms)
     std::snprintf(card.title, sizeof(card.title), "%s", piccolo_text(&app->strings, Str::link_card_title));
     std::snprintf(card.corner, sizeof(card.corner), "%u", link_request_seconds_left(request));
     char key[sizeof(HudCard::key)] = {};
-    int32_t controller = app->input.ports[0].empty() ? -1 : static_cast<int32_t>(app->input.ports[0][0]);
+    int32_t controller = p1_controller(app);
     if (controller >= 0)
     {
         input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, static_cast<uint32_t>(controller),

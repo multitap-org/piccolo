@@ -955,11 +955,10 @@ void net_follow_join(App* app)
     }
 }
 
-// The console a streaming device plays and sees (Andrés, 2026-12-16): the
-// link cable console its port plays; console 1 (the game) when its port
-// plays none (Q1: a guest on port 3 with no GBA 3 sees GBA 1). Its first pad
-// on a port decides.
-static uint32_t net_peer_console(const App* app, uint32_t peer)
+// The console a streaming device plays: port 1's is console 1 (the game),
+// another port's the link cable console it plays. 0: none (no pad on a port
+// yet, or on a port no console has). Its first pad on a port decides.
+static uint32_t net_peer_played(const App* app, uint32_t peer)
 {
     for (uint32_t pad = 0; pad < NET_INPUT_MAX_PADS; pad++)
     {
@@ -976,9 +975,18 @@ static uint32_t net_peer_console(const App* app, uint32_t peer)
                 return console;
             }
         }
-        return 1;
+        return port == 0 ? 1 : 0;
     }
-    return 1;
+    return 0;
+}
+
+// The console a streaming device sees (Andrés, 2026-12-16): the one it plays,
+// or console 1 when it plays none (Q1: a guest on port 3 with no GBA 3 sees
+// GBA 1).
+static uint32_t net_peer_console(const App* app, uint32_t peer)
+{
+    uint32_t played = net_peer_played(app, peer);
+    return played != 0 ? played : 1;
 }
 
 // Whether a gamepad or the keyboard of this machine's own plays on `port`
@@ -1040,6 +1048,7 @@ static uint32_t console_port(const App* app, uint32_t console)
 void net_follow_stream_sources(App* app)
 {
     bool watched[NET_SERVICE_MAX_SOURCES] = {};
+    bool played[NET_SERVICE_MAX_SOURCES] = {};
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
         if (app->net_service.stream.flags[peer] == 0)
@@ -1049,13 +1058,17 @@ void net_follow_stream_sources(App* app)
         uint32_t source = net_peer_console(app, peer) - 1;
         net_service_set_stream_source(&app->net_service, peer, source);
         watched[source] = true;
+        // Only watching (no port yet, a spectator) counts for nobody's screen:
+        // console 1's player never notices who comes and goes (Andrés, 2026-12-25).
+        played[source] = played[source] || net_peer_played(app, peer) == source + 1;
     }
     bool joined[NET_SERVICE_MAX_SOURCES] = {};
     bool left[NET_SERVICE_MAX_SOURCES] = {};
     for (uint32_t source = 0; source < NET_SERVICE_MAX_SOURCES; source++)
     {
-        joined[source] = watched[source] && !app->remote.source_watched[source];
-        left[source] = !watched[source] && app->remote.source_watched[source];
+        joined[source] = played[source] && !app->remote.source_played[source];
+        left[source] = !played[source] && app->remote.source_played[source];
+        app->remote.source_played[source] = played[source];
     }
     for (uint32_t source = 0; source < NET_SERVICE_MAX_SOURCES; source++)
     {
@@ -1081,7 +1094,7 @@ void net_follow_stream_sources(App* app)
         }
         app->remote.source_watched[source] = watched[source];
     }
-    // A console a device streams leaves piccolo's screen, unless a gamepad
+    // A console a device plays leaves piccolo's screen, unless a gamepad
     // here plays it too; only while the link cable runs consoles (a game
     // alone always stays). And only while a gamepad here plays at all: with
     // nobody here playing, piccolo's screen shows every console (Andrés,
@@ -1093,7 +1106,7 @@ void net_follow_stream_sources(App* app)
     }
     for (uint32_t console = 1; console <= APP_LINK_CONSOLES_MAX; console++)
     {
-        bool away = app_second_linked(app) && playing_here && watched[console - 1] &&
+        bool away = app_second_linked(app) && playing_here && played[console - 1] &&
                     !local_pad_on_port(app, console_port(app, console));
         app_second_set_away(app, console, away);
         // A console that stays on piccolo's screen still shows a device

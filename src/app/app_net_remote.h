@@ -50,6 +50,7 @@ struct AppRemote
     // under the lock): which sources someone watches, for net_stream_frame
     // (outside it). Source 0 is console 1 (the game), N console N + 1.
     bool       source_watched[NET_SERVICE_MAX_SOURCES] = {};
+    bool       source_played[NET_SERVICE_MAX_SOURCES] = {};   // ...by a device whose port plays that console
     uint64_t   console_serial[APP_LINK_FOLLOWERS_MAX] = {};   // a link console's frame last handed over
     AppConsoleStream console_stream;                          // a link console's take (reused)
     uint32_t   console_offer_sent[NET_MAX_PEERS] = {};   // the console each streaming device was last offered (0 = none)
