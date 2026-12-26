@@ -5,6 +5,7 @@
 // (app_slots.cpp; each function's comment is at its definition.)
 
 #include "bottom_sheet.h"
+#include "slots_window.h"
 
 struct App;
 struct UiActions;
@@ -15,6 +16,7 @@ struct AppSlots
     bool        open = false;      // UiLayer::slots
     bool        opening = false;   // its first frame: the focus on the slot in use
     BottomSheet sheet;
+    SlotsWindowFocus on = SlotsWindowFocus::card;   // what has the focus there (the button guide's)
 };
 
 void app_slots_open(App* app);

@@ -222,7 +222,7 @@ constexpr const char* PICCOLO_INTERFACE_SIZE = "interface_size";
 // bars and the button guide whole steps from UI SIZE's scale (-2 .. +2, never
 // below 1x; -1, the default). Global only. (Not a ui_* key: those are a theme's.)
 constexpr const char* PICCOLO_HELP_TEXT_SIZE = "help_text_size";
-// INTERFACE > HUD SIZE (Andrés, 2026-12-21): the HUD's cards (the frame
+// GENERAL > HUD SIZE, next to STATISTICS (Andrés, 2026-12-25; INTERFACE's from 2026-12-21): the HUD's cards (the frame
 // rate and statistics, the messages, the state icons) at UI SIZE's scale
 // (AS UI SIZE, the default; one step smaller on a phone) or whole steps smaller or bigger than it (-2 ..
 // +2, never below 1). Global only, as UI SIZE.

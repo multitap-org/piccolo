@@ -6913,6 +6913,14 @@ msgctxt "slots_help_empty"
 msgid "THIS SLOT IS EMPTY. %s SAVES HERE."
 msgstr "ESTA RANURA ESTÁ VACÍA. %s GUARDA AQUÍ."
 
+msgctxt "slots_save_help"
+msgid "SAVES THE GAME IN THIS SLOT."
+msgstr "GUARDA EL JUEGO EN ESTA RANURA."
+
+msgctxt "slots_save_over_help"
+msgid "HOLD IT TO SAVE OVER THIS SLOT."
+msgstr "MANTENLO PARA GUARDAR ENCIMA DE ESTA RANURA."
+
 msgctxt "slots_tap"
 msgid "TAP A SLOT TO USE IT"
 msgstr "TOCA UNA RANURA PARA USARLA"

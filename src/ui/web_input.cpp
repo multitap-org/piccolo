@@ -105,7 +105,10 @@ static void action_rows(const WebInputView* view, WebPageSection* section, uint3
         {
             char label[96] = {};
             input_window_source_label(state->sdl, device, layout, profile, sources[r], label, sizeof(label));
-            row->value = label;
+            char before[64] = {};   // "LEFT SHIFT + "
+            input_window_modifier_label(state->sdl, device, layout, profile, &input->controllers[controller].bindings, action,
+                                        sources[r], before, sizeof(before));
+            row->value = std::string(before) + label;
         }
         else
         {

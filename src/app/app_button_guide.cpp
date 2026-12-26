@@ -404,6 +404,10 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         ui_toolkit_screen_size(&screen_width, &screen_height);
         state->facts.rows = screen_height > screen_width;
         std::snprintf(state->note, sizeof(state->note), "%s", piccolo_text(&app->strings, Str::slots_tap));
+        state->facts.slot_save = app->slots.on == SlotsWindowFocus::save;
+        state->facts.slot_save_over = app->slots.on == SlotsWindowFocus::save_over;
+        state->facts.slot_load = app->slots.on == SlotsWindowFocus::load;
+        state->facts.slot_nothing = app->slots.on == SlotsWindowFocus::none;
     }
     else if (adjust_panel_up(app))
     {
@@ -492,19 +496,14 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     app_input_action_name(app, index, InputAction::ui_alternate, keyboard, state->names.alternate);
     app_input_action_name(app, index, InputAction::ui_reset, keyboard, state->names.reset);
     app_input_action_name(app, index, InputAction::hotkey_remap, keyboard, state->names.remap);
-    app_input_action_name(app, index, InputAction::hotkey_save_state, keyboard, state->names.save_state);
-    app_input_action_name(app, index, InputAction::hotkey_load_state, keyboard, state->names.load_state);
     // The face buttons' colors (r2a074): a gamepad's A / B / X / Y.
     if (!keyboard)
     {
         const ButtonGuideFace faces[5] = {ButtonGuideFace::none, ButtonGuideFace::a, ButtonGuideFace::b, ButtonGuideFace::x,
                                           ButtonGuideFace::y};
-        app_input_action_name(app, index, InputAction::hotkey_enable, false, state->names.hotkey_enable);
         state->names.accept_face = faces[input_window_action_face(&app->input, index, InputAction::ui_accept)];
         state->names.back_face = faces[input_window_action_face(&app->input, index, InputAction::ui_back)];
         state->names.alternate_face = faces[input_window_action_face(&app->input, index, InputAction::ui_alternate)];
         state->names.reset_face = faces[input_window_action_face(&app->input, index, InputAction::ui_reset)];
-        state->names.save_state_face = faces[input_window_action_face(&app->input, index, InputAction::hotkey_save_state)];
-        state->names.load_state_face = faces[input_window_action_face(&app->input, index, InputAction::hotkey_load_state)];
     }
 }

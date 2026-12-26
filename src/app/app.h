@@ -62,7 +62,7 @@ struct App
     bool window_focused     = true;
     RetroUiFont* pixel_font = nullptr;   // piccolo's pixel font, as the GUI toolkit holds it (ui_toolkit_start)
     int32_t ui_scale   = 1;         // window pixels per retro pixel
-    int32_t hud_scale  = 1;         // ... the HUD's (INTERFACE > HUD SIZE, from ui_scale)
+    int32_t hud_scale  = 1;         // ... the HUD's (GENERAL > HUD SIZE, from ui_scale)
     SizeStepLabels size_step_labels;   // HUD SIZE's choices by scale (main.cpp, every frame)
     SizeStepLabels help_step_labels;   // UI HELP SIZE's: the same, its default as it is drawn
     UiSizeLabels ui_size_labels;    // UI SIZE's choices by the scale each gives now (main.cpp, every frame)

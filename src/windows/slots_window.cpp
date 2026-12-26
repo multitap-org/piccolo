@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "input_hold.h"   // INPUT_LONG_PRESS_MS
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
@@ -18,6 +19,11 @@ constexpr float MIN_ROW     = 18.0f;
 constexpr float ROW_PADDING = 3.0f;
 constexpr float ROW_TEXT    = 6.0f;    // ...its name from its picture
 constexpr float CHIP_PADDING = 1.0f;   // LATEST's face around it
+constexpr float BUTTON_GAP  = 3.0f;    // SAVE from LOAD (PORT MANAGER's chips)
+constexpr float TOUCH_BUTTON = 20.0f;  // a button's height for a finger
+constexpr float HELP_ROOM   = 16.0f;   // the help line's row, inside the sheet
+
+constexpr float HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
 
 constexpr uint32_t UNREADABLE_FACE = 0xFF5A2424u;   // QUICK MENU's
 constexpr uint32_t UNREADABLE_TEXT = 0xFFFF9A8Au;
@@ -57,9 +63,8 @@ static void draw_picture(const SlotsWindowState* state, const SlotsWindowCard* c
     }
 }
 
-// The line under the picture, or a row's right end: LATEST, as QUICK MENU's
-// chip, or when the slot was saved. Where it goes: from `x` in a row (its right
-// end), centered in (x, width) in a column.
+// The line under the picture (centered in (x, width)), or under a row's name
+// (from `x`): LATEST, as QUICK MENU's chip, or when the slot was saved.
 static void draw_when(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, bool row, float block)
 {
     const RetroUiPalette* palette = retro_ui_palette();
@@ -76,8 +81,7 @@ static void draw_when(const SlotsWindowState* state, const SlotsWindowCard* card
         color = card->unreadable ? UNREADABLE_TEXT : palette->text_disabled;
     }
     float text_width = retro_ui_layer_text_width(text);
-    float left = row ? x - text_width : x + std::floor((width - text_width) * 0.5f);
-    left = !row && left < x ? x : left;   // (too narrow: from its start, the card cuts it)
+    float left = row || text_width > width ? x : x + std::floor((width - text_width) * 0.5f);   // (too narrow: the card cuts it)
     if (card->latest)
     {
         float pad = CHIP_PADDING * block;
@@ -107,29 +111,137 @@ static void card_help(const SlotsWindowState* state, const SlotsWindowCard* card
     }
 }
 
+// Where a card's buttons go, one beside the other (a row) or stacked.
+struct CardButtons
+{
+    float save_x = 0.0f;
+    float save_y = 0.0f;
+    float load_x = 0.0f;
+    float load_y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+};
+
+static BottomSheetButton save_button(const SlotsWindowState* state, const SlotsWindowCard* card)
+{
+    BottomSheetButton button;
+    button.label = piccolo_text(state->strings, Str::quick_menu_save);
+    button.hold = card->used;   // over a save there: held, as QUICK MENU's
+    return button;
+}
+
+static BottomSheetButton load_button(const SlotsWindowState* state, const SlotsWindowCard* card)
+{
+    BottomSheetButton button;
+    button.label = piccolo_text(state->strings, Str::quick_menu_load);
+    button.usable = card->used;
+    return button;
+}
+
+// A row: the picture, the name over when it was saved, the buttons at the right end.
 static void draw_row(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, float height,
-                     float block, uint32_t text_color)
+                     float block, uint32_t text_color, CardButtons* buttons)
 {
     float padding = ROW_PADDING * block;
-    float picture_height = height - 2.0f * padding;
-    float picture_width = std::floor(picture_height * 3.0f / 2.0f);
-    draw_picture(state, card, x + padding, y + padding, picture_width, picture_height, false);
-    float text_y = y + std::floor((height - LINE * block) * 0.5f);
-    retro_ui_layer_text(x + padding + picture_width + ROW_TEXT * block, text_y, card->name, text_color);
-    draw_when(state, card, x + width - ROW_TEXT * block, text_y, 0.0f, true, block);
+    float inner = height - 2.0f * padding;
+    float picture_width = std::floor(inner * 3.0f / 2.0f);
+    draw_picture(state, card, x + padding, y + padding, picture_width, inner, false);
+    float text_x = x + padding + picture_width + ROW_TEXT * block;
+    float line = LINE * block;
+    float text_y = y + std::floor((height - 2.0f * line - 2.0f * block) * 0.5f);
+    retro_ui_layer_text(text_x, text_y, card->name, text_color);
+    draw_when(state, card, text_x, text_y + line + 2.0f * block, 0.0f, true, block);
+
+    // Both as wide as the wider one needs (its ring too, so they don't move
+    // when the slot fills), no more than what the name leaves.
+    SlotsWindowCard used;
+    used.used = true;
+    BottomSheetButton save = save_button(state, &used);
+    BottomSheetButton load = load_button(state, &used);
+    float save_width = bottom_sheet_button_width(&save, block);
+    float load_width = bottom_sheet_button_width(&load, block);
+    float gap = BUTTON_GAP * block;
+    float right = x + width - padding;
+    float room = std::floor((right - text_x - retro_ui_layer_text_width(card->name) - ROW_TEXT * block - gap) * 0.5f);
+    buttons->width = save_width > load_width ? save_width : load_width;
+    buttons->width = buttons->width > room ? room : buttons->width;
+    buttons->height = inner;
+    buttons->load_x = right - buttons->width;
+    buttons->save_x = buttons->load_x - gap - buttons->width;
+    buttons->save_y = y + padding;
+    buttons->load_y = buttons->save_y;
 }
 
 static void draw_column(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, float height,
-                        float block, float gap, uint32_t text_color)
+                        float block, float gap, uint32_t text_color, CardButtons* buttons)
 {
     float padding = BOTTOM_SHEET_CARD_PADDING * block;
     float line = LINE * block;
     float inner = width - 2.0f * padding;
+    buttons->width = inner;
+    buttons->height = (state->touch ? TOUCH_BUTTON : BOTTOM_SHEET_BUTTON) * block;
+    buttons->save_x = x + padding;
+    buttons->load_x = x + padding;
+    buttons->load_y = y + height - padding - buttons->height;
+    buttons->save_y = buttons->load_y - BUTTON_GAP * block - buttons->height;
+
     bottom_sheet_text_centered(x + padding, y + padding, inner, card->name, text_color);
     float picture_y = y + padding + line + gap;
-    float when_y = y + height - padding - line;
+    float when_y = buttons->save_y - gap - line;
     draw_picture(state, card, x + padding, picture_y, inner, when_y - gap - picture_y, true);
     draw_when(state, card, x + padding, when_y, inner, false, block);
+}
+
+// SAVE and LOAD: their input and their look. What was pressed goes to `action`.
+static void card_buttons(const SlotsWindowState* state, const SlotsWindowCard* card, const CardButtons* place, float block,
+                         SlotsWindowAction* action, bool* focused, bool* pressed)
+{
+    const Localization* strings = state->strings;
+    *focused = false;
+    *pressed = false;
+    BottomSheetCardInput input;
+    BottomSheetButton save = save_button(state, card);
+    save.x = place->save_x;
+    save.y = place->save_y;
+    save.width = place->width;
+    save.height = place->height;
+    bottom_sheet_card("##save", save.x, save.y, save.width, save.height, false, &input);
+    bool done = input.pressed && !card->used;
+    if (card->used)
+    {
+        save.held = retro_ui_item_hold(HOLD_SECONDS, &done);
+    }
+    Str save_help = card->used ? Str::slots_save_over_help : Str::slots_save_help;
+    retro_ui_item_help(save.label, piccolo_text(strings, save_help));
+    save.focused = input.focused && retro_ui_help_bar_on();
+    if (input.focused || done)
+    {
+        action->on = card->used ? SlotsWindowFocus::save_over : SlotsWindowFocus::save;
+        action->save = action->save || done;
+        *focused = true;
+        *pressed = done;
+    }
+    bottom_sheet_draw_button(&save, block);
+
+    BottomSheetButton load = load_button(state, card);
+    load.x = place->load_x;
+    load.y = place->load_y;
+    load.width = place->width;
+    load.height = place->height;
+    bottom_sheet_card("##load", load.x, load.y, load.width, load.height, false, &input);
+    Str load_help = card->used         ? Str::quick_menu_load_help
+                    : card->unreadable ? Str::quick_menu_load_unreadable
+                                       : Str::quick_menu_load_empty;
+    retro_ui_item_help(load.label, piccolo_text(strings, load_help));
+    load.focused = input.focused && retro_ui_help_bar_on();
+    if (input.focused || input.pressed)
+    {
+        action->on = card->used ? SlotsWindowFocus::load : SlotsWindowFocus::none;
+        action->load = action->load || (input.pressed && card->used);
+        *focused = true;
+        *pressed = *pressed || input.pressed;
+    }
+    bottom_sheet_draw_button(&load, block);
 }
 
 void slots_window_draw(const SlotsWindowState* state, BottomSheet* sheet, RetroUiFont* pixel_font, int32_t scale, bool opening,
@@ -148,7 +260,9 @@ void slots_window_draw(const SlotsWindowState* state, BottomSheet* sheet, RetroU
     bool rows = screen_height > screen_width;   // upright (a phone held so), as SCREEN MANAGER's
     constexpr float COUNT = static_cast<float>(SLOTS_WINDOW_COUNT);
     float content = rows ? COUNT * ROW + (COUNT - 1.0f) * BOTTOM_SHEET_GAP
-                         : 2.0f * BOTTOM_SHEET_CARD_PADDING + 2.0f * LINE + 2.0f * BOTTOM_SHEET_GAP + MIN_PICTURE;
+                         : 2.0f * BOTTOM_SHEET_CARD_PADDING + 2.0f * LINE + 3.0f * BOTTOM_SHEET_GAP + MIN_PICTURE +
+                               2.0f * (state->touch ? TOUCH_BUTTON : BOTTOM_SHEET_BUTTON) + BUTTON_GAP;
+    content += retro_ui_help_bar_on() ? HELP_ROOM : 0.0f;
     float needed = 2.0f * BOTTOM_SHEET_MARGIN + BOTTOM_SHEET_HEADER + BOTTOM_SHEET_GAP + content;
     BottomSheetPlace place;
     bottom_sheet_place(sheet, needed, retro_ui_guide_height(), scale, state->now_ms, &place);
@@ -167,6 +281,7 @@ void slots_window_draw(const SlotsWindowState* state, BottomSheet* sheet, RetroU
         height = height < MIN_ROW * block ? MIN_ROW * block : height;
     }
     retro_ui_layer_clip(place.margin, place.content_y, place.inner_width, place.content_height);
+    bool pressed = false;   // a press this frame names the card, over the one with the focus
     for (uint32_t c = 0; c < SLOTS_WINDOW_COUNT; c++)
     {
         const SlotsWindowCard* card = &state->cards[c];
@@ -176,29 +291,40 @@ void slots_window_draw(const SlotsWindowState* state, BottomSheet* sheet, RetroU
         bool picked = c == state->picked;
         bottom_sheet_draw_card(x, y, width, height, picked, block);
         uint32_t text_color = picked ? palette->text_highlight : palette->text;
+        CardButtons buttons;
         retro_ui_layer_clip(x, y, width, height);   // (a narrow card cuts its own text, never the next one's)
         if (rows)
         {
-            draw_row(state, card, x, y, width, height, block, text_color);
+            draw_row(state, card, x, y, width, height, block, text_color, &buttons);
         }
         else
         {
-            draw_column(state, card, x, y, width, height, block, gap, text_color);
+            draw_column(state, card, x, y, width, height, block, gap, text_color, &buttons);
         }
         retro_ui_layer_unclip();
         retro_ui_push_index(c);
+        // The card itself: all but its buttons.
+        float card_width = rows ? buttons.save_x - x : width;
+        float card_height = rows ? height : buttons.save_y - y;
         BottomSheetCardInput input;
-        bottom_sheet_card("##card", x, y, width, height, opening && picked, &input);
+        bottom_sheet_card("##card", x, y, card_width, card_height, opening && picked, &input);
         char help[256] = {};
         card_help(state, card, help, sizeof(help));
         retro_ui_item_help(card->name, help);
+        SlotsWindowAction here;
+        bool button_focused = false;
+        bool button_pressed = false;
+        card_buttons(state, card, &buttons, block, &here, &button_focused, &button_pressed);
         retro_ui_pop_id();
-        if (input.focused || input.pressed)
+        here.close = input.pressed;
+        here.card = c;
+        here.focused = true;
+        bool press = input.pressed || button_pressed;
+        if (press || (!pressed && (input.focused || button_focused)))
         {
-            action->focused = true;
-            action->card = c;
+            *action = here;
+            pressed = press;
         }
-        action->close = action->close || input.pressed;
     }
     retro_ui_layer_unclip();
     bottom_sheet_end_window();

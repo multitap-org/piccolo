@@ -438,6 +438,17 @@ bool undo_load(App* app)
     return undone;
 }
 
+// After a load or its undo: MAIN MENU and SAVE SLOTS give way to the game (a
+// save leaves SAVE SLOTS up, its new picture shows).
+static void leave_for_game(App* app)
+{
+    app_leave_main_menu(app);
+    if (ui_top(&app->ui) == UiLayer::slots)
+    {
+        app_close(app, UiLayer::slots);
+    }
+}
+
 // The same from the GAME menu, the hotkeys or another device: back to the
 // game when it worked.
 void save_state_from(App* app)
@@ -452,11 +463,7 @@ void load_state_from(App* app)
 {
     if (load_slot(app))
     {
-        app_leave_main_menu(app);
-        if (ui_top(&app->ui) == UiLayer::slots)
-        {
-            app_close(app, UiLayer::slots);   // back to the game; a save stays, its new picture shows
-        }
+        leave_for_game(app);
     }
 }
 
@@ -472,7 +479,7 @@ void undo_load_from(App* app)
 {
     if (undo_load(app))
     {
-        app_leave_main_menu(app);
+        leave_for_game(app);
     }
 }
 

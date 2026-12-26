@@ -10,13 +10,16 @@
 //   | |SLOT 1 | |SLOT 2 | |SLOT 3 | |SLOT 4 | |SLOT 5 |  ...      |
 //   | |[ pic ]| |[ pic ]| |[ pic ]| |[ pic ]| | EMPTY |           |
 //   | | 18:02 | | 12-24 | | 19:15 | |LATEST | |       |           |
+//   | |[O SAVE| |[O SAVE| |[O SAVE| |[O SAVE| |[SAVE ]|           |
+//   | |[LOAD ]| |[LOAD ]| |[LOAD ]| |[LOAD ]| |[LOAD ]|           |
 //   | +-------+ +-------+ +-------+ +-------+ +-------+           |
 //   +-------------------------------------------------------------+
 //
 // The slot the focus reaches is the one in use at once, as SCREEN MANAGER's
-// layouts: what SAVE STATE and LOAD STATE act on, their keys here too. ACCEPT,
-// a click or a tap, its hotkey or BACK closes it; a load goes back to the
-// game. The quick slot isn't here (QUICK SAVE, QUICK LOAD). On an upright
+// layouts: what SAVE STATE and LOAD STATE act on, their keys here too. Under
+// its picture, SAVE and LOAD (PORT MANAGER's buttons; Andrés, 2026-12-25):
+// SAVE over a used slot is held, as QUICK MENU's; LOAD goes back to the game.
+// ACCEPT, a click or a tap on the picture, its hotkey or BACK closes it. The quick slot isn't here (QUICK SAVE, QUICK LOAD). On an upright
 // screen the cards are rows.
 //
 // The app fills its state (app_slots_view, from the QUICK MENU's slots and
@@ -51,14 +54,28 @@ struct SlotsWindowState
     uint32_t            picked = 0;        // the card of the slot in use: it has the focus when it opens
     char                save_key[72] = {}; // SAVE STATE's and LOAD STATE's on what drives: "F2", "SELECT + RB" ("": a finger or the mouse)
     char                load_key[72] = {};
+    bool                touch = false;     // taller buttons
     uint64_t            now_ms = 0;        // (the sheet slides up)
+};
+
+// What has the focus on a card: the button guide names what ACCEPT does there.
+enum class SlotsWindowFocus
+{
+    card,
+    save,        // a press saves (an empty slot)
+    save_over,   // held
+    load,
+    none,        // LOAD on an empty slot: ACCEPT does nothing
 };
 
 struct SlotsWindowAction
 {
     bool     focused = false;   // a card has the focus: `card` is its slot (in use at once)
     uint32_t card = 0;
+    SlotsWindowFocus on = SlotsWindowFocus::card;
     bool     close = false;     // ACCEPT, a click or a tap on a card
+    bool     save = false;      // its SAVE
+    bool     load = false;      // its LOAD
 };
 
 void slots_window_draw(const SlotsWindowState* state, BottomSheet* sheet, RetroUiFont* pixel_font, int32_t scale, bool opening,

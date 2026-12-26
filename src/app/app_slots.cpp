@@ -17,6 +17,7 @@
 #include "video_texture.h"
 
 #include "app_button_guide.h"
+#include "app_states.h"
 #include "app_ui_modes.h"
 
 static_assert(SLOTS_WINDOW_COUNT == QUICK_MENU_SLOT_LAST - QUICK_MENU_SLOT_FIRST + 1, "a card for every slot");
@@ -31,6 +32,7 @@ void app_slots_open(App* app)
     }
     slots->open = true;
     slots->opening = true;
+    slots->on = SlotsWindowFocus::card;
     app->modes.quick_menu.slots_shown = true;
     quick_menu_refresh(&app->modes.quick_menu);
 }
@@ -94,6 +96,7 @@ void app_slots_view(App* app, UiView* view)
     state->strings = &app->strings;
     state->picked = slot_in_use(app) - QUICK_MENU_SLOT_FIRST;
     state->now_ms = SDL_GetTicks();
+    state->touch = app->phone_ui;
     uint32_t latest = quick_menu_latest_slot(menu, QUICK_SLOT);   // (the quick slot may be it: then none here, as in QUICK MENU)
     for (uint32_t c = 0; c < SLOTS_WINDOW_COUNT; c++)
     {
@@ -127,8 +130,17 @@ void app_slots_apply(App* app, const UiActions* actions)
     if (action->focused)
     {
         app->session.state_slot = QUICK_MENU_SLOT_FIRST + action->card;   // F2 / F4 follow it
+        app->slots.on = action->on;
     }
-    if (action->close)
+    if (action->save)
+    {
+        save_state_from(app);   // it stays: the new picture shows
+    }
+    else if (action->load)
+    {
+        load_state_from(app);   // (closes it)
+    }
+    else if (action->close)
     {
         app_close(app, UiLayer::slots);
     }

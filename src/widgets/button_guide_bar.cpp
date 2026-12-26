@@ -73,6 +73,7 @@ static float item_held(const ButtonGuideBarState* state, const ButtonGuideItem* 
         return state->gui_held;
     }
     if (!item->hold || item->word == ButtonGuideWord::preview || item->word == ButtonGuideWord::defaults ||
+        item->word == ButtonGuideWord::save_state ||   // (its ring fills on the button)
         item->word == ButtonGuideWord::reset || item->word == ButtonGuideWord::reset_all)
     {
         return 0.0f;

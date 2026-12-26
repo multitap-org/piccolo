@@ -46,6 +46,7 @@ static void add_general(LayoutPlace* place, const SettingsLayoutSystem* system)
     }
     add_row(place, PICCOLO_STATISTICS);
     add_row(place, PICCOLO_STATISTICS_POSITION);
+    add_row(place, PICCOLO_HUD_SIZE);
     add_row(place, PICCOLO_SCREENSHOT_MODE);
     begin_section(place, "rewind", Str::section_rewind);
     add_row(place, PICCOLO_SAVESTATE_ON_EXIT);
@@ -63,7 +64,6 @@ static void add_interface(LayoutPlace* place, const SettingsLayoutSystem* system
 {
     begin_page(place, "interface", Str::tab_interface, SETTING_NO_TEXT);
     add_row(place, PICCOLO_INTERFACE_SIZE);
-    add_row(place, PICCOLO_HUD_SIZE);
     add_row(place, PICCOLO_HELP_TEXT_SIZE);
     add_row(place, PICCOLO_UI_MENU_BOXES);
     add_row(place, PICCOLO_UI_SHADOWS);

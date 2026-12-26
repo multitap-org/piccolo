@@ -470,6 +470,21 @@ uint32_t input_window_mapped_controller(InputWindow* window, const InputSystem* 
     return window->mapping;
 }
 
+void input_window_modifier_label(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
+                                 const InputProfile* profile, const InputBindingSet* bindings, InputAction action,
+                                 InputSource source, char* out, size_t out_size)
+{
+    out[0] = '\0';
+    InputSource modifier = bindings->sources[static_cast<uint32_t>(InputAction::hotkey_enable)][0];
+    if (modifier.type == InputSourceType::none || !input_binding_takes_modifier(bindings, action, source))
+    {
+        return;
+    }
+    char name[48] = {};
+    input_window_source_label(sdl, device, layout, profile, modifier, name, sizeof(name));
+    std::snprintf(out, out_size, "%s + ", name);
+}
+
 void input_window_draw_sources(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
                                const InputProfile* profile, const InputSource* sources, float width, const Localization* strings)
 {
@@ -607,9 +622,19 @@ static void binding_row(InputWindow* window, const BindCapture* capture, const I
         {
             InputSource one[INPUT_SOURCES_PER_ACTION] = {};
             one[0] = r < count ? sources[r] : InputSource{};
-            input_window_draw_sources(state->sdl, device, layout,
-                                      input_profile(input, input_controller_profile_id(input, controller_index).c_str()), one,
-                                      buttons_x - retro_ui_cursor_x() - spacing, strings);
+            const InputProfile* profile = input_profile(input, input_controller_profile_id(input, controller_index).c_str());
+            char before[64] = {};   // "LEFT SHIFT + "
+            input_window_modifier_label(state->sdl, device, layout, profile, &controller->bindings, input_action, one[0], before,
+                                        sizeof(before));
+            float before_width = 0.0f;
+            if (before[0] != '\0')
+            {
+                before_width = retro_ui_text_width(before);
+                float before_x = retro_ui_cursor_x();
+                retro_ui_text(before);
+                retro_ui_same_line_at(before_x + before_width);
+            }
+            input_window_draw_sources(state->sdl, device, layout, profile, one, buttons_x - retro_ui_cursor_x() - spacing, strings);
         }
         retro_ui_same_line_at(buttons_x > retro_ui_cursor_x() ? buttons_x : 0.0f);
         bool usable = !capture->active && device != nullptr && device->connected;

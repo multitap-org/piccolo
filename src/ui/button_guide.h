@@ -83,17 +83,12 @@ struct ButtonGuideNames
     char page_right[BUTTON_GUIDE_NAME_MAX] = {};
     char alternate[BUTTON_GUIDE_NAME_MAX] = {};   // ALTERNATE's (PICTURE SETTINGS' and PARAMETERS' compare, a screen's secondary action)
     char reset[BUTTON_GUIDE_NAME_MAX] = {};      // RESET's
-    char save_state[BUTTON_GUIDE_NAME_MAX] = {};   // SAVE STATE's and LOAD STATE's (a pad's: with HOTKEY ENABLE held)
-    char load_state[BUTTON_GUIDE_NAME_MAX] = {};
-    char hotkey_enable[BUTTON_GUIDE_NAME_MAX] = {};   // HOTKEY ENABLE's (SELECT on a pad; none on the keyboard: its hotkeys work alone)
     char remap[BUTTON_GUIDE_NAME_MAX] = {};      // REMAP's (hotkey_remap: START on a pad; none on the keyboard)
     // The face buttons among them (a gamepad's; none on the keyboard).
     ButtonGuideFace accept_face = ButtonGuideFace::none;
     ButtonGuideFace back_face = ButtonGuideFace::none;
     ButtonGuideFace alternate_face = ButtonGuideFace::none;
     ButtonGuideFace reset_face = ButtonGuideFace::none;
-    ButtonGuideFace save_state_face = ButtonGuideFace::none;
-    ButtonGuideFace load_state_face = ButtonGuideFace::none;
 };
 
 // The keyboard's names as they're written on its keys, short: ENTER, ESC, PG UP, PG DN.
@@ -110,7 +105,7 @@ enum class ButtonGuidePlace
     adjust_panel,   // PICTURE SETTINGS, PARAMETERS
     ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
     screen_manager, // SCREEN MANAGER: the arrows pick a layout, QUICK SWITCH, its close (PORT MANAGER's line)
-    slots,          // SAVE SLOTS: the arrows pick a slot, SAVE, LOAD, its close
+    slots,          // SAVE SLOTS: the arrows pick a slot, ACCEPT on it or on its buttons, its close
     mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
     remapper_menu,  // the remapper widget's menu: OK, BACK, CLOSE (HOLD), RESTART
     remapper_intro, // REMAP ALL's INTRO: START NOW, BACK, CLOSE (HOLD)
@@ -157,8 +152,8 @@ enum class ButtonGuideWord
     start_console,       // ...ACCEPT on a console card: START
     stop_console,        // ...ACCEPT held on a console card: STOP
     slot,                // SAVE SLOTS: the arrows pick a slot
-    save_state,          // ...SAVE STATE's key, or a pad's HOTKEY ENABLE and its button
-    load_state,          // ...LOAD STATE's
+    save_state,          // ...ACCEPT on a card's SAVE (held over a used slot)
+    load_state,          // ...on its LOAD
     test,                // the remapper: REMAP held goes to the game to try it (and back)
 };
 
@@ -187,6 +182,10 @@ struct ButtonGuideFacts
     bool console_start = false;  // ...the cursor on a console card that can start: ACCEPT STARTs it
     bool console_stop = false;   // ...on one that runs: ACCEPT held STOPs it
     bool remapped = false;  // remapper_step: the pad being remapped drives (its buttons are answers)
+    bool slot_save = false;       // slots: the focus on a card's SAVE
+    bool slot_save_over = false;  // ...which is held (a used slot)
+    bool slot_load = false;       // ...on its LOAD
+    bool slot_nothing = false;    // ...on one with nothing to load
     bool rows = false;      // screen_manager, slots: the cards one under the other (upright): UP / DOWN move
 };
 

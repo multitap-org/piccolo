@@ -174,6 +174,24 @@ static void draw_rewind(const SettingsUiContext* ui, const SettingsWindowState* 
     }
 }
 
+// A row whose choices are named by the scale each step gives.
+static void size_steps_row(const SettingsUiContext* global, const SizeStepLabels* labels, const char* key)
+{
+    SettingsUiContext steps = *global;
+    const char* names[SIZE_STEPS] = {};
+    if (labels != nullptr)
+    {
+        for (uint32_t i = 0; i < SIZE_STEPS; i++)
+        {
+            names[i] = labels->text[i];
+        }
+        steps.labels = names;
+        steps.labels_as = labels->as;
+    }
+    steps.labels_key = key;
+    settings_ui_row(&steps, key, nullptr);
+}
+
 static void draw_general(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
 {
     settings_ui_row(ui, PICCOLO_LANGUAGE, nullptr);
@@ -190,6 +208,8 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
     {
         settings_ui_row(ui, PICCOLO_STATISTICS_POSITION, nullptr);   // only while there is something to place
     }
+    // HUD SIZE, with them (Andrés, 2026-12-25); it is the messages' and the icons' too: always there.
+    size_steps_row(ui, state->size_steps, PICCOLO_HUD_SIZE);
     settings_ui_row(ui, PICCOLO_SCREENSHOT_MODE, nullptr);
     // FOLDERS, then SAVING, then LOGGING (Andrés, 2026-12-20).
     // FOLDERS: rarely changed, closed until opened (open while there's no
@@ -717,24 +737,6 @@ static void draw_save_theme(SettingsWindow* window, const SettingsUiContext* ui,
 
 // --- Drawing: INTERFACE -----------------------------------------------------
 
-// A row whose choices are named by the scale each step gives.
-static void size_steps_row(const SettingsUiContext* global, const SizeStepLabels* labels, const char* key)
-{
-    SettingsUiContext steps = *global;
-    const char* names[SIZE_STEPS] = {};
-    if (labels != nullptr)
-    {
-        for (uint32_t i = 0; i < SIZE_STEPS; i++)
-        {
-            names[i] = labels->text[i];
-        }
-        steps.labels = names;
-        steps.labels_as = labels->as;
-    }
-    steps.labels_key = key;
-    settings_ui_row(&steps, key, nullptr);
-}
-
 // The interface settings are global only, so this tab edits the global
 // layer whatever the scope (on a core or game scope everything here would
 // be disabled).
@@ -756,8 +758,7 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
     }
     const SettingsUiContext* ui = &global;
     settings_ui_row(ui, PICCOLO_INTERFACE_SIZE, nullptr);
-    // HUD SIZE and UI HELP SIZE by the scale each step gives (UI SIZE's metric).
-    size_steps_row(&global, state->size_steps, PICCOLO_HUD_SIZE);
+    // By the scale each step gives (UI SIZE's metric).
     size_steps_row(&global, state->help_steps, PICCOLO_HELP_TEXT_SIZE);
     draw_theme_preset(window, ui, state->themes, action);
     draw_save_theme(window, ui, state->themes, action);
