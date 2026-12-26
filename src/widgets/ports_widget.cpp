@@ -23,7 +23,9 @@ constexpr uint8_t HELD_ACCEPT = 32;
 // State (no GUI): who is where
 // ---------------------------------------------------------------------------
 
-// A controller the view shows: its device connected, not a mouse, not ignored.
+// A controller the view shows: its device connected, not ignored. The mouse
+// is a chip like the keyboard: on port 1 by default, moved, linked and taken
+// off like any other (Andrés, 2026-12-25).
 static const InputDevice* shown_device(const InputSystem* input, uint32_t controller)
 {
     if (controller >= input->controllers.size())
@@ -31,7 +33,7 @@ static const InputDevice* shown_device(const InputSystem* input, uint32_t contro
         return nullptr;
     }
     const InputDevice* device = input_devices_find_const(&input->devices, input->controllers[controller].device_id);
-    if (device == nullptr || !device->connected || device->kind == InputDeviceKind::mouse || input_devices_ignored(device))
+    if (device == nullptr || !device->connected || input_devices_ignored(device))
     {
         return nullptr;
     }
@@ -168,8 +170,9 @@ static void add_chip(PortsViewColumn* column, const std::vector<PortsViewChip>* 
     chip.linked = count_ports(ports) > 1;
     chip.adds = device->kind == InputDeviceKind::keyboard;   // no LINK: SPLIT
     chip.no_remap = touch_device_screen_pad(device);          // its EDIT LAYOUT instead
-    // GUI's flag; dimmed on what always drives the UI (the keyboard, the touch pad).
-    chip.gui = input_controller_drives_ui(input, controller);
+    // GUI's flag; dimmed on what always drives the UI (the keyboard, the
+    // touch pad, the mouse: its pointer).
+    chip.gui = input_controller_drives_ui(input, controller) || device->kind == InputDeviceKind::mouse;
     chip.gui_dim = chip.gui && !input_controller_in_gui(input, controller);
     chip.shows_activity = true;   // lit while used (set_activity), as in INPUT's lists
     uint32_t peer = 0;
