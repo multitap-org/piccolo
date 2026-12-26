@@ -1546,6 +1546,7 @@ pad_edit_group_face = BUTTONS
 pad_edit_group_center = SELECT / START
 pad_edit_group_left_stick = LEFT STICK
 pad_edit_group_right_stick = RIGHT STICK
+pad_edit_squares = MENU ROW
 setting_ui_background_transparency = BACKGROUND TRANSPARENCY
 setting_ui_background_transparency_help = While the menu or a window is open, the theme's BACKGROUND color covers what's behind them (the game too), so the text reads well over any picture. This much of the game still shows through (100: not covered). Saved with the theme.
 setting_ui_pad_fill = PAD FILL OPACITY

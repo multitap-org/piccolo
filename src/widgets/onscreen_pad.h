@@ -143,7 +143,7 @@ bool onscreen_pad_has(OnscreenPad* pad, float x, float y);
 struct OnscreenPadState
 {
     PadEditorText editor_text;             // EDIT LAYOUT's words
-    PadLook     look;                      // FILL / BORDER / LABEL / BACKGROUND OPACITY, 0..1; ROUNDING and SMOOTH
+    PadLook     look;                      // FILL / BORDER / LABEL / BACKGROUND OPACITY, 0..1, and SMOOTH
     bool        vibrate = false;           // a buzz on each press (and the slides' ticks, the grace's pulse)
     uint32_t    slide_grace_ms = 0;        // SLIDE GRACE: a button slid off stays held this long (0: off)
 };

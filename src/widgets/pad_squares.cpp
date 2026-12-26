@@ -90,11 +90,12 @@ PadSquare pad_squares_update(PadSquares* squares, OnscreenPad* pad)
 // --- Drawing ----------------------------------------------------------------
 
 // The face; returns the icon's color, dimmed when what it shows or hides is hidden.
-static uint32_t draw_face(const StatsHudRect* rect, const PadLook* look, bool on, bool held, float block)
+static uint32_t draw_face(const PadSquares* squares, const StatsHudRect* rect, const PadLook* look, bool on, bool held)
 {
     const RetroUiPalette* palette = retro_ui_palette();
+    PadCorners corners = {squares->place.rounding, look->smooth};
     float fill = held ? std::fmax(look->fill, HELD_FILL_LEAST) : look->fill;
-    PadShape shape = pad_shape(rect->x, rect->y, rect->width, rect->height, block, look, PadSide::none);
+    PadShape shape = pad_shape(rect->x, rect->y, rect->width, rect->height, squares->block, corners, PadSide::none);
     pad_shape_fill(&shape, retro_ui_color_with_alpha(held ? palette->pad_center_held : palette->pad_center, fill));
     if (look->border > 0.0f)
     {
@@ -113,13 +114,13 @@ void pad_squares_draw(const PadSquares* squares, const PadLook* look, RetroUiFon
     float block = squares->block;
     retro_ui_begin_layer("##pad_squares", pixel_font, static_cast<int32_t>(block), false);
     StatsHudRect rect = square_rect(squares, 0);
-    stats_hud_icon_draw(&rect, block, UiIcon::gamepad, draw_face(&rect, look, squares->touch_shown, squares->held == PadSquare::gamepad, block));
+    stats_hud_icon_draw(&rect, block, UiIcon::gamepad, draw_face(squares, &rect, look, squares->touch_shown, squares->held == PadSquare::gamepad));
     rect = square_rect(squares, 1);
-    stats_hud_icon_draw(&rect, block, UiIcon::rotate, draw_face(&rect, look, true, squares->held == PadSquare::rotate, block));
+    stats_hud_icon_draw(&rect, block, UiIcon::rotate, draw_face(squares, &rect, look, true, squares->held == PadSquare::rotate));
     rect = square_rect(squares, 2);
     // All four: there is no connection to show here (Andrés, 2026-12-26: piccoletto's bars).
-    stats_hud_bars_draw(&rect, block, STATS_HUD_BARS, draw_face(&rect, look, squares->statistics_shown, squares->held == PadSquare::statistics, block));
+    stats_hud_bars_draw(&rect, block, STATS_HUD_BARS, draw_face(squares, &rect, look, squares->statistics_shown, squares->held == PadSquare::statistics));
     rect = square_rect(squares, 3);
-    stats_hud_icon_draw(&rect, block, UiIcon::menu, draw_face(&rect, look, true, squares->held == PadSquare::menu, block));
+    stats_hud_icon_draw(&rect, block, UiIcon::menu, draw_face(squares, &rect, look, true, squares->held == PadSquare::menu));
     retro_ui_end_layer();
 }

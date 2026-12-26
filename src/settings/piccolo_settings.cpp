@@ -386,7 +386,6 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY, .type = SettingType::integer, .default_value = "100", .overridable = true, .min = 0, .max = 100, .step = 5,
      .label = text_id(Str::setting_touch_pad_background_opacity), .help = text_id(Str::setting_touch_pad_background_opacity_help)},
     {.key = PICCOLO_TOUCH_PAD_LOOK_SET, .type = SettingType::boolean, .default_value = "false"},
-    {.key = PICCOLO_TOUCH_PAD_ROUNDING, .type = SettingType::integer, .default_value = "0", .min = 0, .max = 100},
     {.key = PICCOLO_TOUCH_PAD_SMOOTH, .type = SettingType::boolean, .default_value = "false"},
     {.key = PICCOLO_TOUCH_PAD_VIBRATE, .type = SettingType::boolean, .default_value = "true", .overridable = true,
      .label = text_id(Str::setting_touch_pad_vibrate), .help = text_id(Str::setting_touch_pad_vibrate_help)},

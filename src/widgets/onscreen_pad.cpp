@@ -250,7 +250,6 @@ PadLook onscreen_pad_look(const Settings* settings)
     look.border = static_cast<float>(settings_get_int(settings, border)) / 100.0f;
     look.labels = static_cast<float>(settings_get_int(settings, labels)) / 100.0f;
     look.background = static_cast<float>(settings_get_int(settings, background)) / 100.0f;
-    look.rounding = static_cast<float>(settings_get_int(settings, PICCOLO_TOUCH_PAD_ROUNDING)) / 100.0f;
     look.smooth = settings_get_bool(settings, PICCOLO_TOUCH_PAD_SMOOTH);
     return look;
 }
@@ -275,6 +274,7 @@ void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const
     words->add_area = piccolo_text(strings, Str::overlay_add_area);
     words->change = piccolo_text(strings, Str::overlay_edit);
     words->remove = piccolo_text(strings, Str::overlay_delete);
+    words->block = piccolo_text(strings, Str::pad_edit_squares);
     // In PadGroup's order.
     const Str GROUPS[PAD_GROUP_COUNT] = {Str::pad_edit_group_left_shoulders, Str::pad_edit_group_right_shoulders,
                                          Str::pad_edit_group_dpad,           Str::pad_edit_group_face,
@@ -349,7 +349,9 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     // once set, which EDIT LAYOUT's sliders change (they reach the settings
     // in onscreen_pad_apply).
     pad->look = state->look;
+    pad->look.rounding = pad->layouts.rounding;
     pad->editor.look = &pad->look;
+    pad->editor.rounding = pad->layouts.rounding;
     for (int32_t i = 0; i < PAD_LAYOUT_COUNT; i++)
     {
         pad->layouts.layouts[i].look = &pad->look;
@@ -376,6 +378,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
         float block = pad->squares.block;
         PadEditorBlock squares;
         squares.rect = PadExtraRect{row->x / block, row->y / block, row->width / block, row->height / block};
+        squares.rounding = &pad->squares.place.rounding;
         pad->editor.block = pad->squares.shown ? &squares : nullptr;
         if (pad_editor_draw(&pad->editor, &ui, &frame, layout))
         {
@@ -471,11 +474,9 @@ void onscreen_pad_apply(OnscreenPad* pad, const OnscreenPadAction* action, Setti
         }
         if (levels)
         {
-            // From now on these win for every theme (ROUNDING and SMOOTH alone leave the theme's).
+            // From now on these win for every theme (SMOOTH alone leaves the theme's).
             settings_set_bool(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_LOOK_SET, true);
         }
-        settings_set_int(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_ROUNDING,
-                         static_cast<int32_t>(std::lround(action->look.rounding * 100.0f)));
         settings_set_bool(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_SMOOTH, action->look.smooth);
     }
     // The theme's look in force: the settings rows show its values.

@@ -4877,6 +4877,10 @@ msgctxt "pad_edit_group_right_stick"
 msgid "RIGHT STICK"
 msgstr "STICK DER."
 
+msgctxt "pad_edit_squares"
+msgid "MENU ROW"
+msgstr "FILA DE MENÚ"
+
 msgctxt "setting_touch_pad_style"
 msgid "STYLE"
 msgstr "ESTILO"
