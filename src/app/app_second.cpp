@@ -740,7 +740,7 @@ void app_second_upload(App* app)
 // ---------------------------------------------------------------------------
 // The consoles on screen
 
-// Console `console`'s P2 JOINED or P2 LEFT this frame, following its signal.
+// Console `console`'s P2 CONNECTED or P2 DISCONNECTED this frame, following its signal.
 static void update_signal(App* app, uint32_t console, uint64_t now_ms, AppViewSource* source)
 {
     AppSecond* second = &app->second;
@@ -834,7 +834,7 @@ void app_second_views(App* app)
         {
             sources[0].excluded = true;
         }
-        // Each one's P2 JOINED or P2 LEFT.
+        // Each one's P2 CONNECTED or P2 DISCONNECTED.
         for (uint32_t i = 0; i < count; i++)
         {
             update_signal(app, i + 1, now_ms, &sources[i]);

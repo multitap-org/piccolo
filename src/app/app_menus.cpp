@@ -86,7 +86,7 @@ static bool menu_item_enabled(MenuShown shown, bool running, bool ports, bool vi
 
 bool menu_pauses_game(const App* app)
 {
-    return settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU) && !app->remote.headless.on;
+    return settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU) && !headless_game_away(app);
 }
 
 // piccolo's menus (menus.h) as retroui's menu bar takes them: RECENT first

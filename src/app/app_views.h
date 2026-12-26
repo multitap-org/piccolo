@@ -13,8 +13,8 @@
 // chain and are drawn plain with SHARP BILINEAR (Andrés, 2026-12-16). Where
 // the stages can't run, a view is drawn plain with FILTER. Integer VIDEO
 // SCALING sizes the primary (screen_layout.h). A view's screen effect comes
-// with its source (AppViewSource::effect: a link console's P2 JOINED and
-// P2 LEFT); the picture's own effects (SNAP, SHUTTER) aren't drawn on views.
+// with its source (AppViewSource::effect: a link console's P2 CONNECTED and
+// P2 DISCONNECTED); the picture's own effects (SNAP, SHUTTER) aren't drawn on views.
 
 #include <cstdint>
 
@@ -43,7 +43,7 @@ struct AppViewSource
     float    v_max = 1.0f;
     float    aspect = 0.0f;    // display aspect (width / height), > 0
     bool     excluded = false; // not drawn here: a console with no picture (starting, or stopped between others)
-    VhsParams vhs = {};        // its P2 JOINED or P2 LEFT this frame (at rest: none)
+    VhsParams vhs = {};        // its P2 CONNECTED or P2 DISCONNECTED this frame (at rest: none)
     VhsOsd    words = {};      // and their words (alpha 0: none)
 };
 

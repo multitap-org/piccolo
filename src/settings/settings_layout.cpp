@@ -175,6 +175,7 @@ static void add_network(LayoutPlace* place, const SettingsLayoutSystem* system)
     if (!system->browser)   // it has no UDP to listen with
     {
         add_row(place, PICCOLO_NET_PORT);
+        add_row(place, PICCOLO_MINIMIZE_TO_TRAY);
     }
     begin_section(place, "internet", Str::net_section_internet);
     if (!system->browser)   // always on there: the beacon is its only way

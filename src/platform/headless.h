@@ -1,7 +1,8 @@
 #pragma once
 
-// HEADLESS MODE (Andrés, 2026-11-20): a device in remote play takes the game.
-// piccolo's window goes away while the game keeps running for the stream:
+// HEADLESS MODE (Andrés, 2026-11-20): the game is played on other devices.
+// piccolo's window goes away while it keeps running for their streams (when,
+// and for which consoles: headless_follow, app_net_remote.cpp):
 // the window is hidden and a tray icon (SHOW PICCOLO, PLAY HERE AGAIN) brings
 // it back. Where there's no tray (GNOME without the AppIndicator extension,
 // for one) the window is minimized instead, so the taskbar brings it back.
@@ -23,7 +24,6 @@ struct SDL_Window;
 struct Headless
 {
     bool      on = false;
-    uint32_t  peer = 0;            // the device that took the game (a NetAccess peer)
     SDL_Tray* tray = nullptr;      // while on, if the desktop has a tray
     bool      minimized = false;   // no tray: minimized instead of hidden
     bool      back_asked = false;  // SHOW PICCOLO / PLAY HERE AGAIN (set by the tray's callbacks)
@@ -32,7 +32,7 @@ struct Headless
 
 // Hides the window behind a tray icon (or minimizes it). `icon` is one PNG of
 // the app's icon; `show` / `play_here` / `tooltip` are the tray's texts.
-void headless_enter(Headless* headless, SDL_Window* window, uint32_t peer, const AppShellIcon* icon,
+void headless_enter(Headless* headless, SDL_Window* window, const AppShellIcon* icon,
                     const char* tooltip, const char* show, const char* play_here);
 // No tray: true once the user restored the minimized window (taskbar), which
 // is the way back there. False with a tray, and until the minimize has taken effect.

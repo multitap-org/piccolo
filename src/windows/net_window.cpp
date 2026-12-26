@@ -360,6 +360,7 @@ void net_window_draw_tab(NetWindow* window, const NetWindowState* state, float l
     settings_ui_row(&rows, PICCOLO_NET_ENABLED, nullptr);
     settings_ui_row(&rows, PICCOLO_NET_NAME, nullptr);
     settings_ui_row(&rows, PICCOLO_NET_PORT, nullptr);
+    settings_ui_row(&rows, PICCOLO_MINIMIZE_TO_TRAY, nullptr);
     draw_internet(window, state, &rows, action);
 }
 

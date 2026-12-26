@@ -12,7 +12,7 @@
 //            that fades (Andrés, 2026-12-25: 70 + 180 ms and no flash was easy
 //            to miss).
 //
-// The VHS look (P2 JOINED, REWIND...) is app_vhs.h's.
+// The VHS look (P2 CONNECTED, REWIND...) is app_vhs.h's.
 //
 // SETTINGS > INTERFACE > EFFECTS turns them all off, or each one. Pure CPU, no clock of
 // its own: the caller passes the time (tests/screen_effects_test.cpp).

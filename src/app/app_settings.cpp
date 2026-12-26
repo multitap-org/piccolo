@@ -479,7 +479,7 @@ void session_update_settings(App* app)
                                         (stream_delay_overrides(app) &&
                                          app->remote.stream_tuning.delay != NetStreamDelay::off)));
     piccolo_settings_audio(&app->settings, &app->session.audio_config);
-    if (app->remote.headless.on)
+    if (headless_game_away(app))
     {
         app->session.audio_config.muted = true;   // the device plays it
     }

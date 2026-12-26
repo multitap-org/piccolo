@@ -456,6 +456,8 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_NET_NAME, .type = SettingType::text, .default_value = g_default_net_name,
      .max = static_cast<int32_t>(NET_DEVICE_NAME_TYPED_MAX),   // typed names' limit, as piccoletto's
      .label = text_id(Str::setting_net_name), .help = text_id(Str::setting_net_name_help)},
+    {.key = PICCOLO_MINIMIZE_TO_TRAY, .type = SettingType::boolean, .default_value = "true",
+     .label = text_id(Str::setting_minimize_to_tray), .help = text_id(Str::setting_minimize_to_tray_help)},
     // Off by default: on, piccolo tells the beacon server it's here (Andrés
     // decides the default). beacon.get-piccolo.app = NET_BEACON_DEFAULT_SERVER.
     // (The browser: always on, the beacon is its only way; the row shows it checked and greyed.)

@@ -2,7 +2,7 @@
 
 // The VHS look on piccolo's game picture (Andrés, 2026-12-18; piccolo-agents
 // docs/mockups/vhs-tracking): REWIND while the REWIND hotkey goes back and FAST
-// FORWARD while the game runs ahead. A link console's P2 JOINED and P2 LEFT are app_second.h's; both
+// FORWARD while the game runs ahead. A link console's P2 CONNECTED and P2 DISCONNECTED are app_second.h's; both
 // are drawn the same way: the picture's part under the shader preset
 // (vhs_params.h), the words over everything (vhs_osd.h).
 

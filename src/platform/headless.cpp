@@ -42,7 +42,7 @@ static SDL_Tray* create_tray(Headless* headless, const AppShellIcon* icon, const
     return tray;
 }
 
-void headless_enter(Headless* headless, SDL_Window* window, uint32_t peer, const AppShellIcon* icon,
+void headless_enter(Headless* headless, SDL_Window* window, const AppShellIcon* icon,
                     const char* tooltip, const char* show, const char* play_here)
 {
     if (headless->on)
@@ -50,7 +50,6 @@ void headless_enter(Headless* headless, SDL_Window* window, uint32_t peer, const
         return;
     }
     headless->on = true;
-    headless->peer = peer;
     headless->back_asked = false;
     headless->seen_minimized = false;
     headless->tray = create_tray(headless, icon, tooltip, show, play_here);

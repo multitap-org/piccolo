@@ -183,11 +183,11 @@ uint32_t app_second_port(const App* app, uint32_t console);
 // or moves away. Console 1 too (Q2), unless that would leave the screen
 // empty. Focus on a console that goes away returns to the first one still
 // here. The network decides which (net_follow_stream_sources), every loop.
-// Going, it first plays P2 JOINED on its view and leaves when that ends
+// Going, it first plays P2 CONNECTED on its view and leaves when that ends
 // (Andrés, 2026-12-08); coming back, the others reflow at once and it
-// plays P2 LEFT. With EFFECTS off it goes and comes at once.
+// plays P2 DISCONNECTED. With EFFECTS off it goes and comes at once.
 void app_second_set_away(App* app, uint32_t console, bool away);
-// A device joined (P2 JOINED) or left (P2 LEFT) a console that
+// A device joined (P2 CONNECTED) or left (P2 DISCONNECTED) a console that
 // stays on piccolo's screen: the animation plays on its view all the same.
 void app_second_pulse(App* app, uint32_t console, LinkConsoleSignal signal);
 bool app_second_away(const App* app, uint32_t console);

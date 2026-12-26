@@ -610,7 +610,7 @@ void app_link_ui_request(App* app)
     LinkRequestInput input = {};
     input.wanted = app->second.session_made ? libretro_link_session_wanted(&app->second.session) : 0;
     input.may_ask = game_running(app) && app_second_supported(app) && most_consoles(app) >= 2 && highest_running(app) == 1 &&
-                    !ui->open && ui->picking_console == 0 && !app->remote.headless.on;
+                    !ui->open && ui->picking_console == 0 && !headless_game_away(app);
     input.in_game = game_running(app) && ui_top(&app->ui) == UiLayer::none;
     input.blocked = !app->input_state.remap_prompt.cards.empty();
     input.start_held = p1_start(app) >= 0 || app->input_state.hud_finger == HUD_PRESS_LINK;   // or a finger on the card

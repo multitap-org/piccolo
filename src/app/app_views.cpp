@@ -249,7 +249,7 @@ static void view_image_at(const ScreenRect* now, const ViewportResult* viewport,
 static void set_view_vhs(App* app, uint32_t index)
 {
     const VhsParams* params = &app->vhs.params;
-    if (app->views.external_count >= 2 && index < app->views.external_count &&
+    if (!app->remote.headless_noise && app->views.external_count >= 2 && index < app->views.external_count &&
         !vhs_params_at_rest(&app->views.external[index].vhs))
     {
         params = &app->views.external[index].vhs;
@@ -491,7 +491,7 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
             labels->touch_alpha = alpha;
         }
     }
-    // A link console's P2 JOINED or P2 LEFT: its words (drawn even where
+    // A link console's P2 CONNECTED or P2 DISCONNECTED: its words (drawn even where
     // the pass can't run: then they alone tell it).
     for (uint32_t i = 0; views->shown && external && i < views->count; i++)
     {

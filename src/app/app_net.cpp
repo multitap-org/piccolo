@@ -125,6 +125,7 @@ static void net_peer_forget(App* app, uint32_t peer)
     app->remote.fast_forward[peer] = false;    // a dropped device doesn't keep it held
     app->remote.peer_language[peer][0] = '\0';
     app->remote.devices_wanted[peer] = false;
+    app->remote.headless_asked[peer] = false;
     app->remote.console_offer_sent[peer] = 0;
     app->guest.name[peer][0] = '\0';
     if (app->net.load_waiting && app->net.load_peer == peer)
@@ -283,10 +284,11 @@ static void net_update_locked(App* app)
         app->remote.headless_local_asked = false;
         headless_go_local(app);
     }
-    // HEADLESS MODE ends from the tray, or when no game runs any more.
-    // (Without a tray the taskbar restoring the window asks as well.) And when
-    // a link cable's console comes back from its device (headless_allowed).
-    if (app->remote.headless.on &&
+    // SCREEN MANAGER's HEADLESS ends from the tray, or when no game runs any
+    // more (without a tray the taskbar restoring the window asks as well), and
+    // when a link cable's console comes back from its device (headless_allowed).
+    // A device's GO HEADLESS: headless_follow.
+    if (app->remote.headless_by_hand &&
         (app->remote.headless.back_asked || !game_running(app) || !headless_allowed(app) ||
          headless_window_restored(&app->remote.headless, app->shell.window)))
     {
@@ -333,11 +335,7 @@ static void net_update_locked(App* app)
                 // (that one is closed, no `closed` follows): its pads keep
                 // their ports, on this peer now; the rest of it ends as a
                 // close would (a HEADLESS MODE it had stops, paused).
-                if (app->remote.headless.on && app->remote.headless.peer == event.replaced)
-                {
-                    headless_back(app, true);
-                    headless_tell(app);
-                }
+                headless_peer_gone(app, event.replaced);
                 net_service_set_stream(&app->net_service, event.replaced, 0);
                 input_net_move(&app->net.input_net, &app->input, event.replaced, event.peer);
                 net_peer_forget(app, event.replaced);
@@ -371,11 +369,7 @@ static void net_update_locked(App* app)
             // A request's end: it cancelled, or left (a wait that ran out
             // said so first: request_expired). An authorized device's isn't one.
             pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
-            if (app->remote.headless.on && app->remote.headless.peer == event.peer)
-            {
-                headless_back(app, true);   // the device that had the game left
-                headless_tell(app);
-            }
+            headless_peer_gone(app, event.peer);   // the device that had the game left
             net_service_set_stream(&app->net_service, event.peer, 0);   // its stream ends with it
             SDL_Log("Network: \"%s\" disconnected", device);
             if (event.guest)
@@ -513,6 +507,7 @@ static void net_update_locked(App* app)
     net_follow_join(app);
     net_follow_silence(app);
     net_follow_stream_sources(app);
+    headless_follow(app);
     net_follow_console_offers(app);
     net_speed_update(app);
     // Remote play: frames and audio are handed over only while someone streams.
@@ -559,6 +554,7 @@ void net_update(App* app)
     }
     if (!app->net.running)
     {
+        app->remote.headless_noise = false;
         headless_back(app, false);   // networking went off: nobody streams
         return;
     }

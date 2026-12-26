@@ -767,7 +767,7 @@ UiDerived app_derive(const App* app)
     facts.pause_on_focus_loss = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_FOCUS_LOSS);
     facts.focused = app->window_focused;
     facts.streaming = app->remote.streaming;
-    facts.headless = app->remote.headless.on;
+    facts.headless = headless_game_away(app);
     facts.pause_on_disconnect = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT);
     facts.played_with_gamepad = app->game.played_with_gamepad;
     facts.gamepad_on_port = gamepad_on_a_port(app);

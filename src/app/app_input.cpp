@@ -139,7 +139,14 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     // that fits (QUICK MENU had a hotkey of its own before).
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_menu)])
     {
-        app_menu_key(app);
+        if (app->remote.headless_noise)
+        {
+            app->remote.headless.back_asked = true;   // white noise: MENU brings the game back here first
+        }
+        else
+        {
+            app_menu_key(app);
+        }
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_ports)] && app->input_state.ports_widget.port_count > 0)
     {
@@ -926,7 +933,7 @@ void app_update_input(App* app)
     // HOLD START TO REMAP: its cards watch REMAP held (in GAME); holding it
     // opens the remapper widget for that controller (Andrés, 2026-12-02).
     RemapPromptResult remap = remap_prompt_update(&app->input_state.remap_prompt, &app->input, game_running(app),
-                                                  ui_top(&app->ui) == UiLayer::none, app->remote.headless.on, SDL_GetTicks());
+                                                  ui_top(&app->ui) == UiLayer::none, headless_game_away(app), SDL_GetTicks());
     if (remap.save)
     {
         save_input_config(app);   // a RetroPad remembered as decided

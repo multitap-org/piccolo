@@ -28,6 +28,17 @@ static void rewind_facts(AppVhs* vhs, const CoreRewind* rewind)
 void app_vhs_update(App* app, uint64_t now_ms)
 {
     AppVhs* vhs = &app->vhs;
+    if (app->remote.headless_noise)
+    {
+        // Every console is played on a device: only white noise here, EFFECTS
+        // off or not, since it hides the picture (Andrés, 2026-12-25).
+        vhs_effect_stop(&vhs->effect);
+        vhs->params = VhsParams{};
+        vhs->params.level = 1.0f;
+        vhs->params.noise = 1.0f;
+        vhs->params.seed = static_cast<float>(now_ms / 16 % 256);
+        return;
+    }
     if (!settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS))
     {
         vhs_effect_stop(&vhs->effect);
@@ -59,13 +70,13 @@ void app_vhs_update(App* app, uint64_t now_ms)
 
 // `player` (1..): whose console it is, for a device joining it or leaving it
 // (Andrés, 2026-12-25: on piccolo's screen nothing is connecting nor comes
-// back, a player joins or leaves; piccoletto's own says CONNECTING). 0: none.
+// back, a player does; piccoletto's own says CONNECTING). 0: none.
 void app_vhs_words(const App* app, const VhsEffect* effect, const VhsOsdFacts* facts, uint32_t player, VhsOsd* osd)
 {
     char joined[sizeof(osd->bottom_left)] = {};
     char left[sizeof(osd->bottom_left)] = {};
-    std::snprintf(joined, sizeof(joined), piccolo_text(&app->strings, Str::vhs_player_joined), static_cast<unsigned>(player));
-    std::snprintf(left, sizeof(left), piccolo_text(&app->strings, Str::vhs_player_left), static_cast<unsigned>(player));
+    std::snprintf(joined, sizeof(joined), piccolo_text(&app->strings, Str::vhs_player_connected), static_cast<unsigned>(player));
+    std::snprintf(left, sizeof(left), piccolo_text(&app->strings, Str::vhs_player_disconnected), static_cast<unsigned>(player));
     VhsOsdWords words = {};
     words.play = piccolo_text(&app->strings, Str::vhs_play);
     words.pause = piccolo_text(&app->strings, Str::vhs_pause);
