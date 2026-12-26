@@ -341,7 +341,7 @@ static void draw_entries(const OverlayWindow* window, const PadExtra* extra, con
     buttons[3].id = "delete";
     buttons[3].label = piccolo_text(strings, Str::overlay_delete);
     buttons[3].enabled = at < count;
-    int32_t pressed = retro_ui_equal_buttons(buttons, 4, 0.0f);
+    int32_t pressed = retro_ui_fitting_buttons(buttons, 4);
     if (pressed >= 0)
     {
         static const OverlayEntryPress PRESSES[4] = {OverlayEntryPress::add, OverlayEntryPress::up, OverlayEntryPress::down,
@@ -394,16 +394,17 @@ static bool draw_extra(const OverlayWindow* window, const PadExtra* extra, const
     retro_ui_text_wrapped(piccolo_text(strings, Str::overlay_icon_folder));
     size_t at = pad_extras_keep_index(state->elements, extra);
     bool saved = at < state->elements->extras.size() && pad_extra_same(&state->elements->extras[at], extra);
-    RetroUiRowButton buttons[2];
-    buttons[0].id = "save_element";
-    buttons[0].label = piccolo_text(strings, saved ? Str::overlay_element_saved : Str::overlay_save_element);
-    buttons[0].enabled = !saved && at < PAD_EXTRAS_MAX;
-    buttons[0].help = piccolo_text(strings, Str::overlay_save_element_help);
-    buttons[1].id = "done";
-    buttons[1].label = piccolo_text(strings, Str::pad_edit_done);
-    int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);
-    action->save_element = pressed == 0;
-    return pressed == 1;
+    // One under the other, the whole width each (Andrés, 2026-12-26).
+    RetroUiRowButton save;
+    save.id = "save_element";
+    save.label = piccolo_text(strings, saved ? Str::overlay_element_saved : Str::overlay_save_element);
+    save.enabled = !saved && at < PAD_EXTRAS_MAX;
+    save.help = piccolo_text(strings, Str::overlay_save_element_help);
+    action->save_element = retro_ui_equal_buttons(&save, 1, 0.0f) == 0;
+    RetroUiRowButton done;
+    done.id = "done";
+    done.label = piccolo_text(strings, Str::pad_edit_done);
+    return retro_ui_equal_buttons(&done, 1, 0.0f) == 0;
 }
 
 // A global element's name and icon in the list: a menu without a label has its entries' names.
@@ -467,7 +468,7 @@ static bool draw_elements(const OverlayWindow* window, const PadExtras* extras, 
     buttons[1].enabled = at < count;
     buttons[2].id = "done";
     buttons[2].label = piccolo_text(strings, Str::pad_edit_done);
-    int32_t pressed = retro_ui_equal_buttons(buttons, 3, 0.0f);
+    int32_t pressed = retro_ui_fitting_buttons(buttons, 3);
     action->element_press = pressed == 0   ? OverlayElementPress::add
                             : pressed == 1 ? OverlayElementPress::remove
                                            : OverlayElementPress::none;

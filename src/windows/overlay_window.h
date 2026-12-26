@@ -12,7 +12,8 @@
 //   | ENTRY  (i)  [2. SAVE STATE             v]  |   the one being changed
 //   | [+ ENTRY] [UP] [DOWN] [DELETE]             |
 //   | ICON, TYPE, ACTION, LABEL: the entry's     |   (a button has only these, its own)
-//   | [SAVE AS GLOBAL ELEMENT] [DONE]            |
+//   | [         SAVE AS GLOBAL ELEMENT         ] |
+//   | [                  DONE                  ] |
 //   +--------------------------------------------+
 //
 // GLOBAL ELEMENTS (ELEMENTS' button; Andrés, 2026-12-26) is the same window with
