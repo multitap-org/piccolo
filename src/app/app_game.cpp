@@ -169,6 +169,29 @@ static SavesScope saves_scope(const App* app)
     return SavesScope::core;
 }
 
+// The emulated device on each port, as kept for this core (or game); the
+// core's own when it doesn't list the kept one (the plain joypad until another
+// is chosen). The remaps made while such a core played as a RetroPad go along.
+static void plug_port_devices(App* app)
+{
+    LibretroHost* host = app->session.host;
+    for (unsigned port = 0; port < LIBRETRO_MAX_PORTS; port++)
+    {
+        int32_t kept = settings_get_int(&app->settings, PICCOLO_INPUT_PORT_DEVICES[port]);
+        unsigned device = kept >= 0 ? libretro_input_port_device(&host->input_info, port, static_cast<unsigned>(kept))
+                                    : host->port_devices[port];
+        if (device != host->port_devices[port])
+        {
+            libretro_host_set_port_device(host, port, device);
+        }
+    }
+    unsigned own = libretro_input_port_device(&host->input_info, 0, RETRO_DEVICE_JOYPAD);
+    if (own != RETRO_DEVICE_JOYPAD)
+    {
+        input_core_profiles_move(&app->input, app->game.core_name, RETRO_DEVICE_JOYPAD, own);
+    }
+}
+
 // --- Starting a game --------------------------------------------------------
 
 // Files extracted from zip / 7z archives (content_cache.h) are kept up to
@@ -216,15 +239,7 @@ bool start_game(App* app, const FilePickerChoice* choice)
         rewind_setup_start(&app->game.rewind, &app->session, &app->settings);   // the game's REWIND settings
         remap_prompt_game_started(&app->input_state.remap_prompt);   // nothing asked yet for this game
         app_link_ui_game_changed(app);   // the link cable's card asks again
-        // The emulated device on each port, as kept for this core (or game).
-        for (unsigned port = 0; port < LIBRETRO_MAX_PORTS; port++)
-        {
-            int32_t device = settings_get_int(&app->settings, PICCOLO_INPUT_PORT_DEVICES[port]);
-            if (device >= 0 && static_cast<unsigned>(device) != app->session.host->port_devices[port])
-            {
-                libretro_host_set_port_device(app->session.host, port, static_cast<unsigned>(device));
-            }
-        }
+        plug_port_devices(app);
         if (resume)
         {
             resume_state_on_start(app);

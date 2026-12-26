@@ -829,10 +829,10 @@ static float draw_controls(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     {
         char* label = quick_frame_text(menu);
         std::snprintf(label, QUICK_MENU_TEXT_MAX, "%s %u", piccolo_text(strings, Str::quick_menu_device), p + 1);
-        const char* current = libretro_input_controller_name(&host->input_info, p, host->port_devices[p]);
+        const char* current = libretro_input_port_name(&host->input_info, p, host->port_devices[p]);
         if (host->input_info.ports[p].count >= 2)
         {
-            y = choice_row(ui, menu, frame, QuickMenuPicker::device, p, label, current != nullptr ? current : "?",
+            y = choice_row(ui, menu, frame, QuickMenuPicker::device, p, label, current,
                            piccolo_text(strings, Str::quick_menu_device_help), first, x, width, y);
         }
         else
@@ -841,7 +841,7 @@ static float draw_controls(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
             std::snprintf(id, sizeof(id), "##device%u", p);
             SidePanelItem entry;   // as a choice row, greyed: it takes the focus, its help says why
             entry.label = label;
-            entry.value = current != nullptr ? current : "?";
+            entry.value = current;
             entry.help = piccolo_text(strings, Str::quick_menu_device_only);
             entry.enabled = false;
             entry.focus_now = first && menu->back_to == QuickMenuPicker::none && menu->sub_from == QuickMenuSub::none;

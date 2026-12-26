@@ -542,10 +542,10 @@ static void draw_controls(const QuickMenuState* quick, float label_width, QuickM
         std::snprintf(label, sizeof(label), "%s %u", piccolo_text(strings, Str::quick_menu_device), p + 1);
         retro_ui_begin_disabled(!choice);
         row_label(label, row_help, label_width);
-        const char* current = libretro_input_controller_name(&host->input_info, p, host->port_devices[p]);
+        const char* current = libretro_input_port_name(&host->input_info, p, host->port_devices[p]);
         retro_ui_push_index(p);
         retro_ui_next_width(retro_ui_width_left());
-        if (retro_ui_begin_choice("device", current != nullptr ? current : "?"))
+        if (retro_ui_begin_choice("device", current))
         {
             for (uint32_t t = 0; t < types->count; t++)
             {

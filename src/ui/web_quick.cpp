@@ -410,14 +410,14 @@ static void write_device_values(WebDocument* document, const WebQuickView* view)
     for (uint32_t p = 0; p < ports; p++)
     {
         unsigned device = view->host->port_devices[p];
-        const char* name = libretro_input_controller_name(&view->host->input_info, p, device);
+        const char* name = libretro_input_port_name(&view->host->input_info, p, device);
         char key[32];
         char id[16];
         std::snprintf(key, sizeof(key), "%s%u", DEVICE, p);
         std::snprintf(id, sizeof(id), "%u", device);
         web_document_open(document, key, '{');
         web_document_string(document, "value", id);
-        web_document_string(document, "text", name != nullptr ? name : "?");
+        web_document_string(document, "text", name);
         web_document_bool(document, "enabled", view->host->input_info.ports[p].count >= 2);
         web_document_close(document, '}');
     }

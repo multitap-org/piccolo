@@ -203,7 +203,7 @@ void app_remapper_view(App* app, UiView* view)
         state->devices = &host->input_info.ports[port];
         state->device_id = core_device;
     }
-    std::snprintf(state->device, sizeof(state->device), "%s", device_name != nullptr ? device_name : "RETROPAD");
+    std::snprintf(state->device, sizeof(state->device), "%s", libretro_input_port_name(&host->input_info, port, host->port_devices[port]));
     // Its drawing (pad_pictures.h's table, else the RetroPad's).
     const PadPictureRow* picture = pad_picture_find(&app->files.pad_pictures, input->core_name.c_str(), device_name, joypad);
     state->emulated = picture != nullptr ? input_layouts_find(&app->files.layouts, picture->layout.c_str()) : nullptr;

@@ -222,14 +222,14 @@ void core_config_draw_device_combo(const CoreConfigWindowState* state, uint32_t 
     // At least `label_width`, wider if the label (in this language) needs it.
     float needed = start + retro_ui_text_width(label) + retro_ui_item_spacing() * 2.0f;
     retro_ui_same_line_at(needed > label_width ? needed : label_width);
-    const char* current = libretro_input_controller_name(&host->input_info, p, host->port_devices[p]);
+    const char* current = libretro_input_port_name(&host->input_info, p, host->port_devices[p]);
     if (types->count < 2)
     {
-        retro_ui_text(current != nullptr ? current : "RETROPAD");   // nothing to choose
+        retro_ui_text(current);   // nothing to choose
         retro_ui_pop_id();
         return;
     }
-    if (retro_ui_begin_choice("device", current != nullptr ? current : "?"))
+    if (retro_ui_begin_choice("device", current))
     {
         for (uint32_t t = 0; t < types->count; t++)
         {
@@ -862,10 +862,10 @@ void core_config_draw_remap(CoreConfigWindow* config, const BindCapture* capture
     core_config_remap_view_controls(config, host, strings, &controls);
 
     // <controller> -> <core device> MAPPING: what the controller is mapped to, not what it is.
-    const char* device = libretro_input_controller_name(&host->input_info, config->remap_port, host->port_devices[config->remap_port]);
+    const char* device = libretro_input_port_name(&host->input_info, config->remap_port, host->port_devices[config->remap_port]);
     char title[300] = {};
     std::snprintf(title, sizeof(title), piccolo_text(strings, Str::remap_title),
-                  input_controller_label(input, config->remap_controller).c_str(), device != nullptr ? device : "RETROPAD");
+                  input_controller_label(input, config->remap_controller).c_str(), device);
     retro_ui_begin_disabled(capture->active);
     bool back = retro_ui_button(piccolo_text(strings, Str::map_back));
     retro_ui_item_tooltip(piccolo_text(strings, Str::remap_back_help));
