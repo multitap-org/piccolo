@@ -26,7 +26,7 @@ void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir)
         pad->path = std::string(settings_dir) + "/touch_layouts.cfg";
         settings_file_load(&pad->file, pad->path.c_str());   // (none yet: the defaults)
         pad_layouts_load_file(&pad->layouts, &pad->file);
-        pad_squares_load(&pad->squares, &pad->file);
+        hud_squares_load(&pad->squares.place, &pad->file);
     }
     haptics_open(&pad->haptics);
     // A touch screen (AUTO): asked once here (SDL allocates the list); a
@@ -183,7 +183,7 @@ void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing
     // tall picture (retroui decides, the same as piccoletto's REMOTE PLAY).
     float block = static_cast<float>(touch_ui_scale_for(width, height));
     pad->placement = pad_layouts_place(&pad->layouts, width / block, height / block, aspect,
-                                       pad_squares_gap(&pad->squares), pad->minimal);
+                                       hud_squares_gap(&pad->squares.place), pad->minimal);
     pad->layout = pad->placement.id;
     pad->below = pad->shown && pad->placement.below;
     pad->picture_height = pad->below ? pad->placement.picture_height * block : height;
@@ -244,7 +244,6 @@ void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const
 {
     PadEditorText* words = &state->editor_text;
     words->title = piccolo_text(strings, Str::input_touch_pad_edit);
-    words->size = piccolo_text(strings, Str::pad_edit_size);
     words->opacity = piccolo_text(strings, Str::pad_edit_opacity);
     words->fill = piccolo_text(strings, Str::pad_edit_fill);
     words->border = piccolo_text(strings, Str::pad_edit_border);
@@ -367,11 +366,11 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
         pad->editor.block = nullptr;
         if (squares.reset)
         {
-            pad_squares_reset(&pad->squares, screen_width, screen_height);
+            hud_squares_reset(&pad->squares.place, screen_width, screen_height);
         }
         else if (squares.dx != 0.0f || squares.dy != 0.0f)
         {
-            pad_squares_move(&pad->squares, squares.dx, squares.dy, screen_width, screen_height);
+            hud_squares_move(&pad->squares.place, row, squares.dx, squares.dy, screen_width, screen_height);
         }
         if (pad->editor.look_changed)
         {
@@ -404,7 +403,7 @@ static void save_layouts(OnscreenPad* pad)
         return;
     }
     pad_layouts_save_file(&pad->layouts, &pad->file);
-    pad_squares_save(&pad->squares, &pad->file);
+    hud_squares_save(&pad->squares.place, &pad->file);
     settings_file_save(&pad->file, pad->path.c_str(), "piccolo's on-screen gamepad layouts (EDIT LAYOUT)");
 }
 
