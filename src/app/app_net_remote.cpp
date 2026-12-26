@@ -1126,6 +1126,18 @@ static uint32_t net_peer_played(const App* app, uint32_t peer)
     return 0;
 }
 
+// Whether its pads may take a port: a paired device with GAMEPAD, a guest let
+// in to play (it has no caps: net_access_peer_caps is a paired device's).
+static bool net_peer_may_play(const App* app, uint32_t peer)
+{
+    const NetAccessPeer* guest = net_access_guest(&app->net_service.access, peer);
+    if (guest != nullptr)
+    {
+        return guest->guest_level == NetGuestLevel::play;
+    }
+    return (net_peer_caps(app, peer) & NET_CAP_GAMEPAD) != 0;
+}
+
 // The console a streaming device sees (Andrés, 2026-12-16): the one it plays,
 // or console 1 when it plays none (Q1: a guest on port 3 with no GBA 3 sees
 // GBA 1). One that may play and has no port yet sees the console of the port
@@ -1139,7 +1151,7 @@ static uint32_t net_peer_console(const App* app, uint32_t peer)
     {
         seated = seated || net_pad_port(app, peer, pad) >= 0;
     }
-    if (!seated && (net_peer_caps(app, peer) & NET_CAP_GAMEPAD) != 0)
+    if (!seated && net_peer_may_play(app, peer))
     {
         const InputNetJoin* join = &app->net.input_net.join[peer];
         int32_t port = join->beside ? static_cast<int32_t>(join->from) : input_ports_next_free(&app->input, join->from);
