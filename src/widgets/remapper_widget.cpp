@@ -486,7 +486,7 @@ static PadPictureMouseLit mouse_lit_of(const PadPictureLit* set)
     return mouse;
 }
 
-// The height of a drawing `width` retro pixels wide: a pad's and a mouse's 46 units of its 100, a DS's 60.
+// The height of a drawing `width` retro pixels wide: a pad's and a mouse's 46 units of its 100, a DS's 63.
 static float picture_height(PadPictureKind kind, float width)
 {
     return kind == PadPictureKind::ds ? std::floor(width * PAD_PICTURE_DS_HEIGHT / 100.0f) : pad_height(width);
