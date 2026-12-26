@@ -135,6 +135,7 @@ enum class QuickMenuPress
     port_manager,     // GAME's widgets: PORT MANAGER, as its hotkey (over the menu)
     screen_manager_widget,   // ... SCREEN MANAGER, as its hotkey (over the menu)
     touch_controls,   // a phone's GAME: SHOW / HIDE TOUCH CONTROLS
+    edit_layout,           // EDIT LAYOUT: the touch controls' editor
     rotate,           // ... ROTATE
     statistics,       // ... STATISTICS on (its last level) or off
 };

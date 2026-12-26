@@ -979,6 +979,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_show_touch_controls(app, !touch_device_visible(&app->input_state.touch_device));
         app_enter_game(app);
         break;
+    case QuickMenuPress::edit_layout:
+        app_enter_game(app);
+        onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);   // (its DONE: the game)
+        break;
     case QuickMenuPress::rotate:
         app_window_rotate(app->shell.window);   // as HOME's
         break;

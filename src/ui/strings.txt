@@ -358,6 +358,7 @@ quick_menu_dvr_help = GO BACK IN TIME AND PLAY FROM THERE.
 quick_menu_show_touch = SHOW TOUCH CONTROLS
 quick_menu_hide_touch = HIDE TOUCH CONTROLS
 quick_menu_touch_help = THE GAMEPAD ON THE SCREEN. ITS SQUARE OVER THE GAME DOES THE SAME.
+quick_menu_edit_layout_help = MOVES AND RESIZES THE TOUCH CONTROLS, AND MOVES THEIR SQUARES.
 quick_menu_rotate = ROTATE
 quick_menu_rotate_help = TURNS THE SCREEN UPRIGHT OR SIDEWAYS.
 quick_menu_statistics_help = SHOWS OR HIDES THE CARD. THE SMALL BUTTON ON IT CHANGES HOW MUCH IT SAYS.

@@ -260,6 +260,14 @@ static float draw_phone_rows(const TouchUi* ui, QuickMenu* menu, const QuickMenu
         action->press = QuickMenuPress::touch_controls;
     }
     y += step;
+    SidePanelItem edit;
+    edit.label = piccolo_text(strings, Str::input_touch_pad_edit);
+    edit.help = piccolo_text(strings, Str::quick_menu_edit_layout_help);
+    if (quick_item(ui, menu, frame, "##edit_layout", x, y, width, &edit))
+    {
+        action->press = QuickMenuPress::edit_layout;
+    }
+    y += step;
     SidePanelItem rotate;
     rotate.label = piccolo_text(strings, Str::quick_menu_rotate);
     rotate.help = piccolo_text(strings, Str::quick_menu_rotate_help);

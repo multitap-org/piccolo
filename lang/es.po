@@ -6397,6 +6397,10 @@ msgctxt "quick_menu_touch_help"
 msgid "THE GAMEPAD ON THE SCREEN. ITS SQUARE OVER THE GAME DOES THE SAME."
 msgstr "EL MANDO EN LA PANTALLA. SU CUADRO SOBRE EL JUEGO HACE LO MISMO."
 
+msgctxt "quick_menu_edit_layout_help"
+msgid "MOVES AND RESIZES THE TOUCH CONTROLS, AND MOVES THEIR SQUARES."
+msgstr "MUEVE Y CAMBIA EL TAMAÑO DEL MANDO EN LA PANTALLA, Y MUEVE SUS CUADROS."
+
 msgctxt "quick_menu_rotate"
 msgid "ROTATE"
 msgstr "ROTAR"
