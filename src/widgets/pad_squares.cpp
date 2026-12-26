@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "onscreen_pad.h"
+#include "pad_shape.h"
 #include "retro_ui.h"
 #include "touch_ui.h"
 
@@ -93,12 +94,11 @@ static uint32_t draw_face(const StatsHudRect* rect, const PadLook* look, bool on
 {
     const RetroUiPalette* palette = retro_ui_palette();
     float fill = held ? std::fmax(look->fill, HELD_FILL_LEAST) : look->fill;
-    retro_ui_layer_rect(rect->x, rect->y, rect->width, rect->height,
-                        retro_ui_color_with_alpha(held ? palette->pad_center_held : palette->pad_center, fill));
+    PadShape shape = pad_shape(rect->x, rect->y, rect->width, rect->height, block, look, PadSide::none);
+    pad_shape_fill(&shape, retro_ui_color_with_alpha(held ? palette->pad_center_held : palette->pad_center, fill));
     if (look->border > 0.0f)
     {
-        retro_ui_layer_outline(rect->x, rect->y, rect->width, rect->height, block,
-                               retro_ui_color_with_alpha(palette->pad_border, look->border));
+        pad_shape_outline(&shape, retro_ui_color_with_alpha(palette->pad_border, look->border));
     }
     float opacity = held ? 1.0f : look->labels;
     return retro_ui_color_with_alpha(palette->pad_center_text, on ? opacity : opacity * STATS_HUD_ICON_OFF);

@@ -92,7 +92,7 @@ struct OnscreenPad
     bool         styled = false;   // false: the whole RetroPad
     std::string  style_name;       // the setting's value it was made from (AUTO: with the layout it picked)
     PadMinimal   minimal = PadMinimal::none;   // the style's MINIMAL arrangement (its layout's touch =)
-    PadLook      look;             // this frame's opacities (the theme's, the settings, or EDIT LAYOUT's sliders)
+    PadLook      look;             // this frame's opacities and corners (the theme's, the settings, or EDIT LAYOUT's sliders)
     // The loose buttons and menus of the core or game that runs (app_overlay.h keeps them).
     PadExtras                  extras;
     bool                       extras_editable = false;   // a core runs: there is a set to edit
@@ -143,7 +143,7 @@ bool onscreen_pad_has(OnscreenPad* pad, float x, float y);
 struct OnscreenPadState
 {
     PadEditorText editor_text;             // EDIT LAYOUT's words
-    PadLook     look;                      // FILL / BORDER / LABEL / BACKGROUND OPACITY, 0..1
+    PadLook     look;                      // FILL / BORDER / LABEL / BACKGROUND OPACITY, 0..1; ROUNDING and SMOOTH
     bool        vibrate = false;           // a buzz on each press (and the slides' ticks, the grace's pulse)
     uint32_t    slide_grace_ms = 0;        // SLIDE GRACE: a button slid off stays held this long (0: off)
 };

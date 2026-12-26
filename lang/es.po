@@ -4809,6 +4809,10 @@ msgctxt "pad_edit_opacity"
 msgid "OPACITY"
 msgstr "OPACIDAD"
 
+msgctxt "pad_edit_look"
+msgid "LOOK"
+msgstr "ASPECTO"
+
 msgctxt "pad_edit_fill"
 msgid "FILL"
 msgstr "RELLENO"
@@ -4824,6 +4828,14 @@ msgstr "ETIQUETAS"
 msgctxt "pad_edit_background"
 msgid "BACKGROUND"
 msgstr "FONDO"
+
+msgctxt "pad_edit_rounding"
+msgid "ROUNDING"
+msgstr "REDONDEO"
+
+msgctxt "pad_edit_smooth"
+msgid "SMOOTH"
+msgstr "SUAVE"
 
 msgctxt "pad_edit_snap"
 msgid "SNAP"

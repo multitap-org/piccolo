@@ -87,6 +87,9 @@ constexpr const char* PICCOLO_TOUCH_PAD_BORDER_OPACITY = "touch_pad_border_opaci
 constexpr const char* PICCOLO_TOUCH_PAD_LABEL_OPACITY = "touch_pad_label_opacity";
 constexpr const char* PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY = "touch_pad_background_opacity";
 constexpr const char* PICCOLO_TOUCH_PAD_LOOK_SET = "touch_pad_look_set";
+// EDIT LAYOUT's ROUNDING (percent) and SMOOTH, the user's in every theme (Andrés, 2026-12-26: only there, no rows).
+constexpr const char* PICCOLO_TOUCH_PAD_ROUNDING = "touch_pad_rounding";
+constexpr const char* PICCOLO_TOUCH_PAD_SMOOTH = "touch_pad_smooth";
 constexpr const char* PICCOLO_TOUCH_PAD_VIBRATE = "touch_pad_vibrate";
 // SLIDE GRACE (retroui's pad_grace.h): how long, in ms, a button a finger slid
 // off stays pressed; 0 = off.

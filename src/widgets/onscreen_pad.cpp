@@ -250,6 +250,8 @@ PadLook onscreen_pad_look(const Settings* settings)
     look.border = static_cast<float>(settings_get_int(settings, border)) / 100.0f;
     look.labels = static_cast<float>(settings_get_int(settings, labels)) / 100.0f;
     look.background = static_cast<float>(settings_get_int(settings, background)) / 100.0f;
+    look.rounding = static_cast<float>(settings_get_int(settings, PICCOLO_TOUCH_PAD_ROUNDING)) / 100.0f;
+    look.smooth = settings_get_bool(settings, PICCOLO_TOUCH_PAD_SMOOTH);
     return look;
 }
 
@@ -258,10 +260,13 @@ void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const
     PadEditorText* words = &state->editor_text;
     words->title = piccolo_text(strings, Str::input_touch_pad_edit);
     words->opacity = piccolo_text(strings, Str::pad_edit_opacity);
+    words->look = piccolo_text(strings, Str::pad_edit_look);
     words->fill = piccolo_text(strings, Str::pad_edit_fill);
     words->border = piccolo_text(strings, Str::pad_edit_border);
     words->labels = piccolo_text(strings, Str::pad_edit_labels);
     words->background = piccolo_text(strings, Str::pad_edit_background);
+    words->rounding = piccolo_text(strings, Str::pad_edit_rounding);
+    words->smooth = piccolo_text(strings, Str::pad_edit_smooth);
     words->snap = piccolo_text(strings, Str::pad_edit_snap);
     words->reset = piccolo_text(strings, Str::pad_edit_reset);
     words->done = piccolo_text(strings, Str::pad_edit_done);
@@ -451,16 +456,27 @@ void onscreen_pad_apply(OnscreenPad* pad, const OnscreenPadAction* action, Setti
 {
     if (action->look_changed)
     {
-        settings_set_int(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_OPACITY,
-                         static_cast<int32_t>(std::lround(action->look.fill * 100.0f)));
-        settings_set_int(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_BORDER_OPACITY,
-                         static_cast<int32_t>(std::lround(action->look.border * 100.0f)));
-        settings_set_int(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_LABEL_OPACITY,
-                         static_cast<int32_t>(std::lround(action->look.labels * 100.0f)));
-        settings_set_int(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY,
-                         static_cast<int32_t>(std::lround(action->look.background * 100.0f)));
-        // From now on these win for every theme.
-        settings_set_bool(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_LOOK_SET, true);
+        const char* const keys[] = {PICCOLO_TOUCH_PAD_OPACITY, PICCOLO_TOUCH_PAD_BORDER_OPACITY, PICCOLO_TOUCH_PAD_LABEL_OPACITY,
+                                    PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY};
+        const float values[] = {action->look.fill, action->look.border, action->look.labels, action->look.background};
+        bool levels = false;
+        for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+        {
+            int32_t level = static_cast<int32_t>(std::lround(values[i] * 100.0f));
+            if (settings_get_int(settings, keys[i]) != level)
+            {
+                settings_set_int(settings, SettingLayer::global, keys[i], level);
+                levels = true;
+            }
+        }
+        if (levels)
+        {
+            // From now on these win for every theme (ROUNDING and SMOOTH alone leave the theme's).
+            settings_set_bool(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_LOOK_SET, true);
+        }
+        settings_set_int(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_ROUNDING,
+                         static_cast<int32_t>(std::lround(action->look.rounding * 100.0f)));
+        settings_set_bool(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_SMOOTH, action->look.smooth);
     }
     // The theme's look in force: the settings rows show its values.
     if (!settings_get_bool(settings, PICCOLO_TOUCH_PAD_LOOK_SET))
