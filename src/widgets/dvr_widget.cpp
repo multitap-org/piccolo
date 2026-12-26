@@ -728,7 +728,7 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
     }
     // The holds. Only a press in here starts one (the button that opened the
     // DVR may still be down). A pad's ALTERNATE plays or pauses from here (a
-    // tap); the keyboard's (F10) does nothing: Space is WATCH REPLAY (dvr_widget_apply).
+    // tap); the keyboard's (Space) does nothing here: held, it is WATCH REPLAY (dvr_widget_apply).
     bool alternate_press = pressed(frame, InputAction::ui_alternate) &&
                            !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_alternate)];
     bool by_buttons = widget->hold_by == DvrHoldBy::buttons;

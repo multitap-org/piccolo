@@ -237,8 +237,8 @@ core_options_marker_core_help = SET FOR THIS CORE
 core_options_marker_folder_help = SET FOR THIS FOLDER
 core_options_marker_game_help = SET FOR THIS GAME
 core_options_none = THIS CORE HAS NO SETTINGS
-core_options_not_running = START A GAME ON THIS CORE AND OPEN THE QUICK MENU (F1) TO CHANGE ITS SETTINGS. WHAT IS STORED FOR IT CAN BE DELETED HERE, EVEN IF THE CORE DOESN'T START.
-core_options_running_note = THIS CORE IS RUNNING: CHANGE ITS SETTINGS IN THE QUICK MENU (F1). WHAT IS STORED FOR IT CAN BE DELETED HERE.
+core_options_not_running = START A GAME ON THIS CORE AND OPEN THE QUICK MENU (ESC) TO CHANGE ITS SETTINGS. WHAT IS STORED FOR IT CAN BE DELETED HERE, EVEN IF THE CORE DOESN'T START.
+core_options_running_note = THIS CORE IS RUNNING: CHANGE ITS SETTINGS IN THE QUICK MENU (ESC). WHAT IS STORED FOR IT CAN BE DELETED HERE.
 core_options_manager_title = CORE SETTINGS MANAGER
 
 # TOOLS > CORE MANAGER (the core downloader)
@@ -669,7 +669,7 @@ setting_screen_effect_rewind_help = The picture looks like a worn video tape whi
 setting_screen_effect_fast_forward = FAST FORWARD
 setting_screen_effect_fast_forward_help = The picture looks like a video tape, softer than with REWIND, for as long as the game fast forwards.
 setting_screen_effect_screenshot = SCREENSHOT
-setting_screen_effect_screenshot_help = When a screenshot is taken: black closes from the top and the bottom and opens again, like a camera shutter.
+setting_screen_effect_screenshot_help = When a screenshot is taken: black closes from the top and the bottom and opens again on a white flash, like a camera.
 setting_ui_color_background = BACKGROUND
 setting_ui_color_background_help = Behind the game and the menu.
 setting_ui_color_title = TITLE BARS (TOP)

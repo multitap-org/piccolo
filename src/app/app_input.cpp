@@ -129,8 +129,8 @@ static void step_zoom(App* app, int32_t direction)
     level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());
 }
 
-// The hotkeys of this frame (input_bindings: the keyboard's F1 / F2 / F3 /
-// F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
+// The hotkeys of this frame (input_bindings: the keyboard's F2 / F4 /
+// Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
 // without Shift in MAIN MENU).
 static void app_handle_hotkeys(App* app, const InputFrame* frame)
 {
@@ -1076,6 +1076,31 @@ bool app_hud_touch(const App* app)
     return app->input_state.onscreen_pad.touch_screen && driver != ButtonGuideDriver::gamepad && driver != ButtonGuideDriver::keyboard;
 }
 
+// Space's press isn't the toolkit's when it is the keyboard's ALTERNATE: there
+// it also pressed what has the focus (Enter does that). A field being typed in
+// gets it, and the DVR (WATCH REPLAY, held).
+static bool space_is_alternate(const App* app, const SDL_Event* event)
+{
+    if (event->type != SDL_EVENT_KEY_DOWN || event->key.scancode != SDL_SCANCODE_SPACE || ui_toolkit_wants_text() ||
+        ui_top(&app->ui) == UiLayer::dvr)
+    {
+        return false;
+    }
+    InputSource space = {};
+    space.type = InputSourceType::key;
+    space.code = input_sdl_key_code(static_cast<uint32_t>(SDL_SCANCODE_SPACE));
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+        if (device != nullptr && device->kind == InputDeviceKind::keyboard &&
+            input_is_bound(&app->input.controllers[c].bindings, InputAction::ui_alternate, space))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void app_handle_events(App* app)
 {
     SDL_Event event;
@@ -1139,7 +1164,8 @@ void app_handle_events(App* app)
         }
         // While INPUT waits for a key (SET), keys are the binding's, not the menus'.
         bool key_event = event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP || event.type == SDL_EVENT_TEXT_INPUT;
-        if (!(key_event && (app->input_state.bind_capture.active || app->modes.remap_capture.active || rewind_measuring(app))))
+        bool binding = app->input_state.bind_capture.active || app->modes.remap_capture.active || rewind_measuring(app);
+        if (!(key_event && binding) && !space_is_alternate(app, &event))
         {
             app_shell_process_event(&app->shell, &event);
         }

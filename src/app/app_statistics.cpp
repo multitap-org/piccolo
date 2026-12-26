@@ -126,7 +126,7 @@ static void statistics_next_level(App* app)
     set_statistics(app, statistics_of(fps_meter_next_level(statistics_level(piccolo_settings_statistics(&app->settings)))));
 }
 
-// The hotkey (F6): OFF, FPS, DETAILED, TIMING and OFF again (Andrés, 2026-12-20: "el hotkey sí tiene off").
+// The hotkey (nothing bound by default): OFF, FPS, DETAILED, TIMING and OFF again (Andrés, 2026-12-20: "el hotkey sí tiene off").
 void statistics_hotkey(App* app)
 {
     uint32_t statistics = piccolo_settings_statistics(&app->settings);

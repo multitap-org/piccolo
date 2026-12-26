@@ -37,14 +37,16 @@ static void test_shutter()
     screen_effects_shutter(&effects, 100);
     screen_effects_update(&effects, 0, 100, true, &params);
     check(params.bars <= 0.0f, "0 ms: open");
-    screen_effects_update(&effects, 0, 135, true, &params);
-    check(params.bars > 0.24f && params.bars < 0.26f, "35 ms: half closed");
-    screen_effects_update(&effects, 0, 170, true, &params);
-    check(params.bars > 0.49f, "70 ms: closed");
-    screen_effects_update(&effects, 0, 260, true, &params);
-    check(params.bars > 0.0f && params.bars < 0.5f, "160 ms: opening");
-    screen_effects_update(&effects, 0, 350, true, &params);
-    check(screen_effect_params_at_rest(&params), "250 ms: at rest");
+    screen_effects_update(&effects, 0, 145, true, &params);
+    check(params.bars > 0.24f && params.bars < 0.26f && params.flash <= 0.0f, "45 ms: half closed");
+    screen_effects_update(&effects, 0, 190, true, &params);
+    check(params.bars > 0.49f, "90 ms: closed");
+    screen_effects_update(&effects, 0, 265, true, &params);
+    check(params.bars > 0.49f && params.flash <= 0.0f, "165 ms: still closed");
+    screen_effects_update(&effects, 0, 320, true, &params);
+    check(params.bars > 0.0f && params.bars < 0.5f && params.flash > 0.5f, "220 ms: opening on the flash");
+    screen_effects_update(&effects, 0, 530, true, &params);
+    check(screen_effect_params_at_rest(&params), "430 ms: at rest");
 }
 
 static void test_switch()

@@ -388,10 +388,21 @@ void app_remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_ms)
 
 // --- TEST ----------------------------------------------------------------------
 
-// To the game and back (Andrés, 2026-12-17): REMAP held (a pad's START, the
-// keyboard's F9) by who drives the UI, on the remapper's pages that don't read
-// the buttons themselves, closes everything to try it; F9 held in the game
-// opens it again where it was. (A pad's START in the game is the game's.)
+// What goes back from the game: a pad's REMAP (START), a keyboard's START
+// (it has no REMAP: Andrés, 2026-12-25).
+InputAction app_remap_back_action(const App* app, uint32_t controller)
+{
+    const InputDevice* device = controller < app->input.controllers.size()
+                                    ? input_devices_find_const(&app->input.devices, app->input.controllers[controller].device_id)
+                                    : nullptr;
+    return device != nullptr && device->kind == InputDeviceKind::keyboard ? InputAction::pad_start : InputAction::hotkey_remap;
+}
+
+// To the game and back (Andrés, 2026-12-17): REMAP held (a pad's START) by who
+// drives the UI, on the remapper's pages that don't read the buttons
+// themselves, or its TEST, closes everything to try it; held in the game
+// (app_remap_back_action), it opens again where it was. (Watched only then: a
+// START in the game is the game's.)
 void app_remap_trip(App* app, bool remapper_top)
 {
     Remapper* remapper = &app->input_state.remapper;
@@ -409,11 +420,12 @@ void app_remap_trip(App* app, bool remapper_top)
             continue;
         }
         bool keyboard = device->kind == InputDeviceKind::keyboard;
-        // In the game: the keyboard (F9), a pad driving the UI or the one being
+        // In the game: the keyboard, a pad driving the UI or the one being
         // remapped (its START: the game gets it too, fine; Andrés, 2026-12-17).
         bool may = remapper_top ? input_controller_drives_ui(&app->input, c)
                                 : (!ui_up && (keyboard || input_controller_drives_ui(&app->input, c) || c == remapper->controller));
-        held = held || (may && input_controller_action_held(&app->input, c, InputAction::hotkey_remap));
+        InputAction key = remapper_top ? InputAction::hotkey_remap : app_remap_back_action(app, c);
+        held = held || (may && input_controller_action_held(&app->input, c, key));
     }
     if (remapper_top)
     {

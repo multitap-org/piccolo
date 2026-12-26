@@ -41,6 +41,7 @@
 #include "app_input.h"   // app_hud_touch
 #include "app_game.h"
 #include "app_pair.h"
+#include "app_remapper.h"
 #include "app_shaders.h"
 #include "app_share.h"
 #include "app_ui_modes.h"
@@ -582,7 +583,7 @@ void hud_fill(App* app, UiView* view)
     if (app->input_state.remap_trip && game_running(app) && ui_top(&app->ui) == UiLayer::none)
     {
         input_window_action_label(&app->input, &app->input_state.input_sdl, &app->files.layouts, app->input_state.remapper.controller,
-                                  InputAction::hotkey_remap, test_key, sizeof(test_key));
+                                  app_remap_back_action(app, app->input_state.remapper.controller), test_key, sizeof(test_key));
         facts.test_key = test_key[0] != '\0' ? test_key : "START";
     }
     state_widget_add_hud(&facts, &app->picture.hud, now_ms);

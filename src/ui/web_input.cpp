@@ -203,7 +203,10 @@ static void bindings_page(const WebInputView* view, WebPage* page)
     WebPageSection* rows = web_page_section(page, "bindings", page->label.c_str());
     for (uint32_t a = static_cast<uint32_t>(range.first); a <= static_cast<uint32_t>(range.last); a++)
     {
-        action_rows(view, rows, controller, &defaults, static_cast<InputAction>(a));
+        if (input_window_action_listed(input, controller, static_cast<InputAction>(a)))
+        {
+            action_rows(view, rows, controller, &defaults, static_cast<InputAction>(a));
+        }
     }
 }
 

@@ -208,6 +208,10 @@ bool input_window_extra_button(const InputWindowState* state, uint32_t controlle
 void input_window_source_label(const InputSdl* sdl, const InputDevice* device, const InputLayout* layout,
                                const InputProfile* profile, InputSource source, char* out, size_t out_size);
 
+// Whether INPUT lists `action` for that controller: REMAP is held on a
+// gamepad, and nothing on a keyboard (Andrés, 2026-12-25).
+bool input_window_action_listed(const InputSystem* input, uint32_t controller, InputAction action);
+
 // A gamepad with no layout whose faces SDL doesn't name: its hints use the
 // RetroPad's letters, and the button guide says "(RetroPad layout)".
 bool input_window_retropad_names(const InputSystem* input, const InputSdl* sdl, const InputLayouts* layouts,

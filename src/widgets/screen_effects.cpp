@@ -40,20 +40,27 @@ bool screen_effects_snap_at(uint64_t ms, ScreenEffectParams* params)
 
 bool screen_effects_shutter_at(uint64_t ms, ScreenEffectParams* params)
 {
-    uint64_t total = SCREEN_EFFECTS_SHUTTER_CLOSE_MS + SCREEN_EFFECTS_SHUTTER_OPEN_MS;
-    if (ms >= total)
+    constexpr uint64_t OPENS_MS = SCREEN_EFFECTS_SHUTTER_CLOSE_MS + SCREEN_EFFECTS_SHUTTER_CLOSED_MS;
+    constexpr float FLASH = 0.7f;   // when it starts to open
+    if (ms >= OPENS_MS + SCREEN_EFFECTS_SHUTTER_OPEN_MS)
     {
         return false;
     }
     // Each bar covers up to half the height: fully closed at 0.5.
-    float closed = 0.0f;
+    float closed = 1.0f;
     if (ms < SCREEN_EFFECTS_SHUTTER_CLOSE_MS)
     {
         closed = static_cast<float>(ms) / static_cast<float>(SCREEN_EFFECTS_SHUTTER_CLOSE_MS);
     }
-    else
+    else if (ms >= OPENS_MS)
     {
-        closed = 1.0f - ease_out(ms - SCREEN_EFFECTS_SHUTTER_CLOSE_MS, SCREEN_EFFECTS_SHUTTER_OPEN_MS);
+        uint64_t opening = ms - OPENS_MS;
+        closed = 1.0f - ease_out(opening, SCREEN_EFFECTS_SHUTTER_OPEN_MS);
+        float left = 1.0f - static_cast<float>(opening) / static_cast<float>(SCREEN_EFFECTS_SHUTTER_OPEN_MS);
+        params->flash = max_of(params->flash, FLASH * left);
+        params->flash_red = 1.0f;
+        params->flash_green = 1.0f;
+        params->flash_blue = 1.0f;
     }
     params->bars = max_of(params->bars, 0.5f * closed);
     return true;

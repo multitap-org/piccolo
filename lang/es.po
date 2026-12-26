@@ -1519,8 +1519,8 @@ msgid "THIS CORE HAS NO SETTINGS"
 msgstr "ESTE CORE NO TIENE AJUSTES"
 
 msgctxt "core_options_not_running"
-msgid "START A GAME ON THIS CORE AND OPEN THE QUICK MENU (F1) TO CHANGE ITS SETTINGS. WHAT IS STORED FOR IT CAN BE DELETED HERE, EVEN IF THE CORE DOESN'T START."
-msgstr "INICIA UN JUEGO EN ESTE CORE Y ABRE EL MENÚ RÁPIDO (F1) PARA CAMBIAR SUS AJUSTES. LO GUARDADO PARA ÉL SE PUEDE BORRAR AQUÍ, AUNQUE EL CORE NO ARRANQUE."
+msgid "START A GAME ON THIS CORE AND OPEN THE QUICK MENU (ESC) TO CHANGE ITS SETTINGS. WHAT IS STORED FOR IT CAN BE DELETED HERE, EVEN IF THE CORE DOESN'T START."
+msgstr "INICIA UN JUEGO EN ESTE CORE Y ABRE EL MENÚ RÁPIDO (ESC) PARA CAMBIAR SUS AJUSTES. LO GUARDADO PARA ÉL SE PUEDE BORRAR AQUÍ, AUNQUE EL CORE NO ARRANQUE."
 
 msgctxt "core_options_no_cores"
 msgid "NO CORE HAS RUN YET"
@@ -1719,8 +1719,8 @@ msgid "SAVE STATES"
 msgstr "SAVESTATES"
 
 msgctxt "core_options_running_note"
-msgid "THIS CORE IS RUNNING: CHANGE ITS SETTINGS IN THE QUICK MENU (F1). WHAT IS STORED FOR IT CAN BE DELETED HERE."
-msgstr "ESTE CORE ESTÁ CORRIENDO: CAMBIA SUS AJUSTES EN EL MENÚ RÁPIDO (F1). LO GUARDADO PARA ÉL SE PUEDE BORRAR AQUÍ."
+msgid "THIS CORE IS RUNNING: CHANGE ITS SETTINGS IN THE QUICK MENU (ESC). WHAT IS STORED FOR IT CAN BE DELETED HERE."
+msgstr "ESTE CORE ESTÁ CORRIENDO: CAMBIA SUS AJUSTES EN EL MENÚ RÁPIDO (ESC). LO GUARDADO PARA ÉL SE PUEDE BORRAR AQUÍ."
 
 msgctxt "core_options_manager_title"
 msgid "CORE SETTINGS MANAGER"
@@ -2075,8 +2075,8 @@ msgid "SCREENSHOT"
 msgstr "CAPTURA"
 
 msgctxt "setting_screen_effect_screenshot_help"
-msgid "When a screenshot is taken: black closes from the top and the bottom and opens again, like a camera shutter."
-msgstr "Al sacar una captura: el negro se cierra desde arriba y abajo y se vuelve a abrir, como el obturador de una cámara."
+msgid "When a screenshot is taken: black closes from the top and the bottom and opens again on a white flash, like a camera."
+msgstr "Al sacar una captura: el negro se cierra desde arriba y abajo y se vuelve a abrir con un destello blanco, como una cámara."
 
 msgctxt "setting_ui_color_background"
 msgid "BACKGROUND"

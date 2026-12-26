@@ -24,7 +24,7 @@ struct AppModes
     uint32_t    ui_changes_seen = 0;               // ui.changes already followed (ui_follow_changes)
     bool        layers_applied[UI_LAYER_MAX] = {};  // what was open then
     bool        layers_covered[UI_LAYER_MAX] = {};  // open last frame with something over it: not drawn (ui.h)
-    QuickMenu quick_menu;              // F1 while a game runs: the actions (a window widget)
+    QuickMenu quick_menu;              // MENU (Escape) while a game runs: the actions (a window widget)
     ImageWindow image;                 // PICTURE > ADVANCED
     ParamsWindow params;               // PICTURE > PARAMETERS
     CoreConfigWindow core_config;      // CORE CONFIGURATION: the core's options, controls, shader (a MAIN MENU window)

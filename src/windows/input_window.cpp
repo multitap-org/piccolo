@@ -264,6 +264,11 @@ static bool is_keyboard(const InputSystem* input, uint32_t controller)
     return device != nullptr && device->kind == InputDeviceKind::keyboard;
 }
 
+bool input_window_action_listed(const InputSystem* input, uint32_t controller, InputAction action)
+{
+    return action != InputAction::hotkey_remap || !is_keyboard(input, controller);
+}
+
 // A SET (`last` is `action`) or BIND ALL (`action` to `last`, in the order of
 // InputAction) on `controller`.
 static void start_capture(InputWindow* window, BindCapture* capture, InputSystem* input, uint64_t now_ms,
@@ -284,8 +289,11 @@ static void start_capture(InputWindow* window, BindCapture* capture, InputSystem
     uint32_t count = 0;
     for (uint32_t a = static_cast<uint32_t>(action); a <= static_cast<uint32_t>(last) && count < INPUT_ACTION_COUNT; a++)
     {
-        actions[count] = static_cast<InputAction>(a);
-        count++;
+        if (input_window_action_listed(input, controller, static_cast<InputAction>(a)))
+        {
+            actions[count] = static_cast<InputAction>(a);
+            count++;
+        }
     }
     if (count == 0)
     {
@@ -773,7 +781,10 @@ static void draw_bindings(InputWindow* window, const BindCapture* capture, const
     retro_ui_begin_scroll_area("rows", 0.0f, 0.0f);
     for (uint32_t a = static_cast<uint32_t>(first); a <= static_cast<uint32_t>(last); a++)
     {
-        binding_row(window, capture, state, controller, &defaults, static_cast<InputAction>(a), label_width, action);
+        if (input_window_action_listed(input, controller, static_cast<InputAction>(a)))
+        {
+            binding_row(window, capture, state, controller, &defaults, static_cast<InputAction>(a), label_width, action);
+        }
     }
     retro_ui_end_scroll_area();
     if (device != nullptr && device->kind == InputDeviceKind::gamepad)

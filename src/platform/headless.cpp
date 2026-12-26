@@ -89,11 +89,9 @@ void headless_leave(Headless* headless, SDL_Window* window)
     {
         return;
     }
-    if (headless->tray != nullptr)
-    {
-        SDL_DestroyTray(headless->tray);
-        headless->tray = nullptr;
-    }
+    // The window first: SDL asks the app to quit when its last tray icon goes
+    // and no window shows (SDL_UnregisterTray), and piccolo closed (Andrés,
+    // 2026-12-25).
     if (headless->minimized)
     {
         SDL_RestoreWindow(window);
@@ -101,6 +99,11 @@ void headless_leave(Headless* headless, SDL_Window* window)
     else
     {
         SDL_ShowWindow(window);
+    }
+    if (headless->tray != nullptr)
+    {
+        SDL_DestroyTray(headless->tray);
+        headless->tray = nullptr;
     }
     SDL_RaiseWindow(window);
     headless->on = false;

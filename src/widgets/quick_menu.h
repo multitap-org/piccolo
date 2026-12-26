@@ -1,6 +1,6 @@
 #pragma once
 
-// QUICK MENU (F1, START with HOTKEY, BACK on a pad, MENU on the touch pad,
+// QUICK MENU (Escape, START with HOTKEY, BACK on a pad, MENU on the touch pad,
 // while a game runs): the actions on the running game, a panel from the right
 // edge over the game, the same on the desktop, a TV, a phone and the browser
 // (B19, Andrés 2026-12-01; mockup https://claude.ai/artifact/DDbbL7SGu1FMnC7w6xdUMn,

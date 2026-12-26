@@ -8,7 +8,9 @@
 //            grey, 5% zoomed in, with a faint white flash, and settles back
 //            in 400 ms. Started when AppGame::played_from_ms changes.
 //   SHUTTER  a screenshot: black closes from the top and the bottom in
-//            70 ms and opens in 180 ms.
+//            90 ms, stays closed 80 ms and opens in 260 ms on a white flash
+//            that fades (Andrés, 2026-12-25: 70 + 180 ms and no flash was easy
+//            to miss).
 //
 // The VHS look (CONNECTING, REWIND...) is app_vhs.h's.
 //
@@ -21,8 +23,9 @@
 
 constexpr uint64_t SCREEN_EFFECTS_SNAP_MS = 400;
 constexpr uint64_t SCREEN_EFFECTS_SNAP_FLASH_MS = 150;
-constexpr uint64_t SCREEN_EFFECTS_SHUTTER_CLOSE_MS = 70;
-constexpr uint64_t SCREEN_EFFECTS_SHUTTER_OPEN_MS = 180;
+constexpr uint64_t SCREEN_EFFECTS_SHUTTER_CLOSE_MS = 90;
+constexpr uint64_t SCREEN_EFFECTS_SHUTTER_CLOSED_MS = 80;
+constexpr uint64_t SCREEN_EFFECTS_SHUTTER_OPEN_MS = 260;
 
 struct ScreenEffects
 {
