@@ -236,9 +236,9 @@ static float draw_line(const TouchUi* ui, float x, float width, float y)
     return y + 1.0f + SIDE_PANEL_GAP;
 }
 
-// A phone's own rows, under the widgets: what is on the screen, as
-// piccoletto's quick menu (Andrés, 2026-12-25). Returns the y under them.
-static float draw_phone_rows(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
+// What is on the screen, under the widgets, as piccoletto's quick menu
+// (Andrés, 2026-12-25 on a phone; everywhere, 2026-12-26). Returns the y under them.
+static float draw_screen_rows(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                              float width, float y, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
@@ -263,6 +263,7 @@ static float draw_phone_rows(const TouchUi* ui, QuickMenu* menu, const QuickMenu
     SidePanelItem rotate;
     rotate.label = piccolo_text(strings, Str::quick_menu_rotate);
     rotate.help = piccolo_text(strings, Str::quick_menu_rotate_help);
+    rotate.enabled = state->rotates;
     if (quick_item(ui, menu, frame, "##rotate", x, y, width, &rotate))
     {
         action->press = QuickMenuPress::rotate;
@@ -417,20 +418,18 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
         action->press = QuickMenuPress::dvr;
     }
     y += step;
-    if (state->foot)
+    if (!state->foot)   // (a phone's is a tab at the strip's foot)
     {
-        return draw_phone_rows(ui, menu, state, frame, x, width, y, action);   // (MAIN MENU is a tab at the strip's foot)
+        SidePanelItem main_menu;
+        main_menu.label = piccolo_text(strings, Str::map_role_menu);
+        main_menu.help = piccolo_text(strings, Str::quick_menu_main_menu_help);
+        if (quick_item(ui, menu, frame, "##main_menu", x, y, width, &main_menu))
+        {
+            action->press = QuickMenuPress::main_menu;
+        }
+        y += step;
     }
-    // The way to LOAD GAME and SETTINGS with only a touch screen.
-    SidePanelItem main_menu;
-    main_menu.label = piccolo_text(strings, Str::map_role_menu);
-    main_menu.help = piccolo_text(strings, Str::quick_menu_main_menu_help);
-    if (quick_item(ui, menu, frame, "##main_menu", x, y, width, &main_menu))
-    {
-        action->press = QuickMenuPress::main_menu;
-    }
-    y += step;
-    return y;
+    return draw_screen_rows(ui, menu, state, frame, x, width, y, action);
 }
 
 QuickTabInfo quick_tab_info(QuickMenuPage page)

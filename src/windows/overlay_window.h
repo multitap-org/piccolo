@@ -1,10 +1,10 @@
 #pragma once
 
 // OVERLAY BUTTON: what a loose button of the touch gamepad plays, or a menu's
-// shape and entries (EDIT LAYOUT's CHANGE, + BUTTON and + MENU).
+// shape and entries (EDIT LAYOUT's EDIT, + BUTTON and + MENU). Whose layout it is in is
+// EDIT LAYOUT's SCOPE.
 //
 //   +- MENU -------------------------------------+
-//   | SCOPE       [CORE                      v]  |
 //   | ICON   (i)  [AUTO                      v]  |
 //   | LABEL       [                           ]  |
 //   | TYPE        [RADIAL                    v]  |   a menu's, then its entries
@@ -54,8 +54,6 @@ struct OverlayWindowState
     const Localization*   strings = nullptr;
     const OverlayChoices* choices = nullptr;
     const PadGlyphs*      glyphs = nullptr;
-    bool                  game_scope = false;   // the game has its own set
-    bool                  game = false;         // a game's name is known: it may have one
 };
 
 // The entries' buttons, on the one being changed (OverlayWindow::entry).
@@ -79,8 +77,6 @@ struct OverlayWindowAction
     OverlayEntryPress entry_press = OverlayEntryPress::none;
     bool              entry_set = false;    // the entry being changed is now `entry`
     PadExtraAction    entry;
-    bool set_scope = false;
-    bool game_scope = false;
     bool close = false;
 };
 

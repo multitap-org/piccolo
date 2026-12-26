@@ -12,6 +12,9 @@
 //   | [CLOSE GAME o]                             +-------------+  |
 //   | WIDGETS                                    2026-12-16 LATEST|
 //   | [PORT MGR  ][SCREEN MGR][GAME DVR  ]                        |
+//   | SCREEN                                                      |
+//   | [SHOW TOUCH CONTROLS   ][EDIT LAYOUT]                       |
+//   | [ROTATE    ][STATISTICS]                                    |
 //   +-------------------------------------------------------------+
 //
 // SAVE STATES: the nine slots as a 3 x 3 grid of their pictures at the left,
@@ -296,6 +299,30 @@ static void draw_game(QuickMenu* menu, const QuickMenuState* state, QuickMenuAct
     if (button(piccolo_text(strings, Str::map_role_menu), piccolo_text(strings, Str::quick_menu_main_menu_help), true, cell))
     {
         action->press = QuickMenuPress::main_menu;
+    }
+    // What is on the screen, as the panel's (Andrés, 2026-12-26). The first takes two
+    // columns: its name is the longest one.
+    group_header(piccolo_text(strings, Str::quick_menu_screen));
+    if (button(piccolo_text(strings, state->touch_shown ? Str::quick_menu_hide_touch : Str::quick_menu_show_touch),
+               piccolo_text(strings, Str::quick_menu_touch_help), true, 2.0f * cell + gap))
+    {
+        action->press = QuickMenuPress::touch_controls;
+    }
+    index = 2;
+    grid_place(index++);
+    if (button(piccolo_text(strings, Str::input_touch_pad_edit), piccolo_text(strings, Str::quick_menu_edit_layout_help), true, cell))
+    {
+        action->press = QuickMenuPress::edit_layout;
+    }
+    grid_place(index++);
+    if (button(piccolo_text(strings, Str::quick_menu_rotate), piccolo_text(strings, Str::quick_menu_rotate_help), state->rotates, cell))
+    {
+        action->press = QuickMenuPress::rotate;
+    }
+    grid_place(index++);
+    if (button(piccolo_text(strings, Str::setting_statistics), piccolo_text(strings, Str::quick_menu_statistics_help), true, cell))
+    {
+        action->press = QuickMenuPress::statistics;
     }
     retro_ui_end_group();
 

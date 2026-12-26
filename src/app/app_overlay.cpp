@@ -2,20 +2,18 @@
 
 #include "app_overlay.h"
 
-#include <cmath>
 #include <string>
 #include <vector>
 
 #include <SDL3/SDL.h>
 
 #include "app.h"
+#include "app_files.h"
 #include "core_config_editors.h"
 #include "core_config_remap.h"
 #include "host_fs.h"
 #include "input_window.h"
 #include "piccolo_text.h"
-#include "touch_ui.h"
-#include "ui_toolkit.h"
 
 // The keys a button may play, in the list's order (letters, digits and F keys are added by number).
 static const SDL_Keycode KEYS[] = {
@@ -120,102 +118,10 @@ static void list_choices(App* app, OverlayChoices* choices)
     add_choice(choices, PadExtraKind::mouse, "middle", piccolo_text(strings, Str::input_action_mouse_middle), "");
 }
 
-// ---------------------------------------------------------------------------
-// The file
-
-static std::string section_of(const AppOverlay* overlay, bool game)
-{
-    return "buttons:" + overlay->core + (game ? "/" + overlay->game : std::string());
-}
-
-// A hotkey under its name before (hotkey.quick_menu: MENU's since
-// 2026-12-21) gets today's, so the editor finds its choice, label and glyph.
-static void current_hotkey_name(PadExtraAction* action)
-{
-    InputAction hotkey = InputAction::count;
-    if (action->kind == PadExtraKind::hotkey && input_action_parse(action->id.c_str(), &hotkey))
-    {
-        action->id = input_action_name(hotkey);
-    }
-}
-
-// No button on another, upright nor sideways: the one just `added` (the last)
-// gets a free place in both, else those stacked in the file do.
-static void place_extras(PadExtras* extras, bool added)
-{
-    float across = 0.0f;
-    float down = 0.0f;
-    ui_toolkit_screen_size(&across, &down);
-    if (across <= 0.0f || down <= 0.0f)
-    {
-        return;
-    }
-    // In the pad's retro pixels, the same size either way up.
-    float block = static_cast<float>(touch_ui_scale_for(across, down));
-    float shorter = std::floor(std::fmin(across, down) / block);
-    float longer = std::floor(std::fmax(across, down) / block);
-    if (added)
-    {
-        pad_extras_find_place(extras, extras->extras.size() - 1, shorter, longer);
-        pad_extras_find_place(extras, extras->extras.size() - 1, longer, shorter);
-    }
-    else
-    {
-        pad_extras_unstack(extras, shorter, longer);
-        pad_extras_unstack(extras, longer, shorter);
-    }
-}
-
-static void load_set(App* app)
-{
-    AppOverlay* overlay = &app->input_state.overlay;
-    OnscreenPad* pad = &app->input_state.onscreen_pad;
-    // GAME: its section says so, even with every button deleted.
-    overlay->game_scope = !overlay->game.empty() &&
-                          settings_file_get(&overlay->file, section_of(overlay, true).c_str(), "scope") != nullptr;
-    pad_extras_load(&pad->extras, &overlay->file, section_of(overlay, overlay->game_scope).c_str());
-    for (size_t e = 0; e < pad->extras.extras.size(); e++)
-    {
-        PadExtra* extra = &pad->extras.extras[e];
-        current_hotkey_name(&extra->action);
-        for (size_t n = 0; n < extra->entries.size(); n++)
-        {
-            current_hotkey_name(&extra->entries[n]);
-        }
-    }
-    place_extras(&pad->extras, false);
-    overlay_run_clear(&pad->run);
-}
-
-static void save_set(App* app)
-{
-    AppOverlay* overlay = &app->input_state.overlay;
-    if (overlay->core.empty())
-    {
-        return;
-    }
-    std::string section = section_of(overlay, overlay->game_scope);
-    pad_extras_save(&app->input_state.onscreen_pad.extras, &overlay->file, section.c_str());
-    if (overlay->game_scope)
-    {
-        settings_file_set(&overlay->file, section.c_str(), "scope", "game");
-    }
-    if (!overlay->path.empty())
-    {
-        settings_file_save(&overlay->file, overlay->path.c_str(), "piccolo's loose buttons and menus on the touch gamepad (EDIT LAYOUT)");
-    }
-}
-
-// Once, with the folders known: the file and the glyphs.
+// Once, with the folders known: the glyphs.
 void app_overlay_init(App* app)
 {
-    AppOverlay* overlay = &app->input_state.overlay;
     std::string glyphs;
-    if (!app->paths.settings.empty())
-    {
-        overlay->path = app->paths.settings + "/overlay_buttons.cfg";
-        settings_file_load(&overlay->file, overlay->path.c_str());   // (none yet: no buttons)
-    }
     if (!app->paths.root.empty())
     {
         glyphs = app->paths.root + "/glyphs";
@@ -227,42 +133,39 @@ void app_overlay_init(App* app)
 // ---------------------------------------------------------------------------
 // Every frame
 
-// Before the pad is played: the set follows the core and the game; its names
-// are made again as play starts and while it's edited, never during play. The
-// editor closed: the set is saved.
+// Before the pad is played: its layout follows the core, the folder and the
+// game; its buttons' names are made again as play starts and while it's edited,
+// never during play. What a finger changed in EDIT LAYOUT is kept as it lifts.
 void app_overlay_update(App* app)
 {
     AppOverlay* overlay = &app->input_state.overlay;
     OnscreenPad* pad = &app->input_state.onscreen_pad;
-    bool followed = false;
-    if (overlay->core != app->input.core_name || overlay->game != app->input.game_name)
+    const char* folder = app->input.game_name.empty() ? "" : content_folder_name(app);
+    if (overlay->scopes.core != app->input.core_name || overlay->scopes.game != app->input.game_name || overlay->scopes.folder != folder)
     {
-        if (overlay->editing)
-        {
-            save_set(app);   // (the game closed under the editor)
-        }
-        overlay->core = app->input.core_name;
-        overlay->game = app->input.game_name;
-        load_set(app);
-        pad->editor.picked = -1;
-        pad->button_window.open = false;
-        followed = true;
+        overlay->scopes.core = app->input.core_name;
+        overlay->scopes.game = app->input.game_name;
+        overlay->scopes.folder = folder;
+        onscreen_pad_set_scopes(pad, &overlay->scopes);
     }
-    pad->extras_editable = !overlay->core.empty();
+    for (int32_t f = 0; pad->editor.active && f < pad->fingers.count; f++)
+    {
+        if (pad->fingers.fingers[f].lifted)
+        {
+            onscreen_pad_keep_changes(pad);
+            break;
+        }
+    }
+    pad->extras_editable = !overlay->scopes.core.empty();
     bool playing = app->ui_derived.overlay_active;
     bool started = playing && !overlay->playing;
     overlay->playing = playing;
-    if (pad->extras_editable && (followed || started || pad->editor.active))
+    bool unnamed = pad->faces.size() != pad->extras.extras.size();   // (another layout came)
+    if (pad->extras_editable && (unnamed || started || pad->editor.active))
     {
         list_choices(app, &overlay->choices);
         overlay_faces(&overlay->choices, &pad->extras, &pad->faces);
     }
-    if (overlay->editing && !pad->editor.active)
-    {
-        pad->button_window.open = false;
-        save_set(app);
-    }
-    overlay->editing = pad->editor.active;
 }
 
 static void send_key(App* app, const std::string* name, bool down)
@@ -333,7 +236,7 @@ static void add_extra(App* app, PadExtraShape shape)
     }
     pad->extras.extras.push_back(extra);
     pad->editor.picked = static_cast<int32_t>(pad->extras.extras.size()) - 1;
-    place_extras(&pad->extras, true);
+    onscreen_pad_place_extras(pad, true);
     if (shape != PadExtraShape::mouse_area)
     {
         overlay_window_open(&pad->button_window, pad->editor.picked);
@@ -342,7 +245,6 @@ static void add_extra(App* app, PadExtraShape shape)
 
 void app_overlay_apply(App* app, const OverlayWindowAction* action)
 {
-    AppOverlay* overlay = &app->input_state.overlay;
     OnscreenPad* pad = &app->input_state.onscreen_pad;
     overlay_window_apply(&pad->button_window, &pad->extras, action);   // (saved when the editor closes)
     PadEditorRequest request = pad->editor.active ? pad->editor.request : PadEditorRequest::none;
@@ -366,24 +268,7 @@ void app_overlay_apply(App* app, const OverlayWindowAction* action)
         }
         break;
     case PadEditorRequest::none:
+    case PadEditorRequest::reset:   // (onscreen_pad_apply's)
         break;
-    }
-    if (action->set_scope && action->game_scope != overlay->game_scope)
-    {
-        if (action->game_scope)
-        {
-            overlay->game_scope = true;   // the game starts with the core's buttons, as they are now
-            save_set(app);
-        }
-        else
-        {
-            // The core's again: the game's own go.
-            PadExtras none;
-            pad_extras_save(&none, &overlay->file, section_of(overlay, true).c_str());
-            load_set(app);
-            save_set(app);
-            pad->editor.picked = -1;
-            pad->button_window.open = false;
-        }
     }
 }

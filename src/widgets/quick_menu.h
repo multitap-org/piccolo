@@ -134,7 +134,7 @@ enum class QuickMenuPress
     screen_manager,   // PICTURE > SCREEN LAYOUT: SCREEN MANAGER (over the menu), writing at SCOPE
     port_manager,     // GAME's widgets: PORT MANAGER, as its hotkey (over the menu)
     screen_manager_widget,   // ... SCREEN MANAGER, as its hotkey (over the menu)
-    touch_controls,   // a phone's GAME: SHOW / HIDE TOUCH CONTROLS
+    touch_controls,   // GAME: SHOW / HIDE TOUCH CONTROLS
     edit_layout,           // EDIT LAYOUT: the touch controls' editor
     rotate,           // ... ROTATE
     statistics,       // ... STATISTICS on (its last level) or off
@@ -294,8 +294,9 @@ struct QuickMenuState
     bool                views = false;         // the game's views are laid out: PICTURE has SCREEN LAYOUT
     bool                views_apart = false;   // ...two or more side by side (not PRIMARY): SCREEN GAP too
     bool                ports = false;         // the core has ports to show: GAME has PORT MANAGER
-    bool                touch_shown = false;   // the touch controls show (a phone's GAME)
-    const char*         statistics = "";       // STATISTICS' level, in words (a phone's GAME)
+    bool                touch_shown = false;   // the touch controls show (GAME)
+    bool                rotates = false;       // the screen can turn: a phone, or a window (not a full screen)
+    const char*         statistics = "";       // STATISTICS' level, in words (the panel's GAME)
     uint32_t            latest = QUICK_MENU_SLOTS;   // the slot saved last (QUICK_MENU_SLOTS: none)
     char                labels[QUICK_MENU_SLOTS][QUICK_MENU_LABEL_MAX] = {};   // "3 · 00:30" (today), "1 · 11-24", "2"
     char                numbers[QUICK_MENU_SLOTS][4] = {};   // "3": SAVE STATES' row

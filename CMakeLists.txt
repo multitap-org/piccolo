@@ -388,6 +388,7 @@ add_custom_command(
 # stays in the piccolo target.
 add_library(piccolo_logic STATIC
     src/settings/settings_view.cpp
+    src/settings/touch_scopes.cpp
     src/ui/piccolo_text.cpp
     src/ui/ui_mode.cpp
     src/ui/menus.cpp
@@ -937,6 +938,9 @@ if(MULTITAP_BUILD_TESTS)
     # The touch pad's STYLEs that ship: their buttons and places, and which one AUTO gives.
     piccolo_add_test(touch_styles SOURCES tests/touch_styles_test.cpp LIBS frontend_common retroui
                      ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts" PASS "touch styles: all checks passed")
+
+    # EDIT LAYOUT's SCOPE: each core's, folder's and game's layout in one file, and which one plays. No GUI.
+    piccolo_add_test(touch_scopes SOURCES tests/touch_scopes_test.cpp LIBS piccolo_logic PASS "touch scopes: all checks passed")
 
     # What a finished MAP CONTROLLER writes into the profile (mapping, type, roles, L4 / R4 names), no GUI and no SDL.
     piccolo_add_test(map_result SOURCES tests/map_result_test.cpp src/input/map_result.cpp LIBS frontend_common

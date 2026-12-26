@@ -873,6 +873,10 @@ void app_update_input(App* app)
         case PadSquare::menu:
             app_open_widget(app, UiLayer::quick_menu);
             break;
+        case PadSquare::arrow:
+            settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_TOUCH_SQUARES_FOLDED, !squares->place.folded);
+            save_settings(app);
+            break;
         case PadSquare::none:
             break;
         }

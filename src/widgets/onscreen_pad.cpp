@@ -1,10 +1,12 @@
 #include "onscreen_pad.h"
 
 #include <cmath>
-#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 #include <SDL3/SDL.h>
 
+#include "host_fs.h"
 #include "input_devices.h"
 #include "pad_layout.h"
 #include "pixel_font_imgui.h"
@@ -16,6 +18,241 @@
 #include "ui_toolkit.h"
 
 // ---------------------------------------------------------------------------
+// The layout: whose it is, loaded and kept
+
+static const char* const EXTRAS_SECTION = "buttons";
+
+// What is on the screen now as a layout's file.
+static void collect(const OnscreenPad* pad, SettingsFile* layout)
+{
+    *layout = pad->file;   // (the styles that aren't shown stay in it)
+    pad_layouts_save_file(&pad->layouts, layout);
+    hud_squares_save(&pad->squares.place, layout);
+    pad_extras_save(&pad->extras, layout, EXTRAS_SECTION);
+}
+
+static std::string layout_text(const SettingsFile* layout)
+{
+    std::string text;
+    settings_file_to_text(layout, nullptr, &text);
+    return text;
+}
+
+static void remember_loaded(OnscreenPad* pad)
+{
+    SettingsFile layout;
+    collect(pad, &layout);
+    pad->loaded = layout_text(&layout);
+}
+
+// A hotkey under its name before (hotkey.quick_menu: MENU's since
+// 2026-12-21) gets today's, so the editor finds its choice, label and glyph.
+static void current_hotkey_name(PadExtraAction* action)
+{
+    InputAction hotkey = InputAction::count;
+    if (action->kind == PadExtraKind::hotkey && input_action_parse(action->id.c_str(), &hotkey))
+    {
+        action->id = input_action_name(hotkey);
+    }
+}
+
+// The layout `layer` sees: its own, or the most specific one under it.
+static void load_layout(OnscreenPad* pad, SettingLayer layer)
+{
+    touch_scope_read(&pad->store, &pad->scopes, touch_scope_in_force(&pad->store, &pad->scopes, layer), &pad->file);
+    pad_layouts_load_file(&pad->layouts, &pad->file);
+    hud_squares_load(&pad->squares.place, &pad->file);
+    pad_extras_load(&pad->extras, &pad->file, EXTRAS_SECTION);
+    for (size_t e = 0; e < pad->extras.extras.size(); e++)
+    {
+        PadExtra* extra = &pad->extras.extras[e];
+        current_hotkey_name(&extra->action);
+        for (size_t n = 0; n < extra->entries.size(); n++)
+        {
+            current_hotkey_name(&extra->entries[n]);
+        }
+    }
+    onscreen_pad_place_extras(pad, false);
+    pad->extras_play = PadExtrasPlay{};
+    overlay_run_clear(&pad->run);
+    pad_editor_unpick(&pad->editor);
+    pad->button_window.open = false;
+    pad->faces.clear();   // (another set's: the app names this one's)
+    remember_loaded(pad);
+}
+
+static void save_store(OnscreenPad* pad)
+{
+    if (pad->unsaved && !pad->path.empty())
+    {
+        settings_file_save(&pad->store, pad->path.c_str(), "piccolo's on-screen gamepad layouts (EDIT LAYOUT)");
+    }
+    pad->unsaved = false;
+}
+
+void onscreen_pad_place_extras(OnscreenPad* pad, bool added)
+{
+    float across = 0.0f;
+    float down = 0.0f;
+    ui_toolkit_screen_size(&across, &down);
+    if (across <= 0.0f || down <= 0.0f)
+    {
+        return;
+    }
+    // In the pad's retro pixels, the same size either way up.
+    float block = static_cast<float>(touch_ui_scale_for(across, down));
+    float shorter = std::floor(std::fmin(across, down) / block);
+    float longer = std::floor(std::fmax(across, down) / block);
+    if (added)
+    {
+        pad_extras_find_place(&pad->extras, pad->extras.extras.size() - 1, shorter, longer);
+        pad_extras_find_place(&pad->extras, pad->extras.extras.size() - 1, longer, shorter);
+    }
+    else
+    {
+        pad_extras_unstack(&pad->extras, shorter, longer);
+        pad_extras_unstack(&pad->extras, longer, shorter);
+    }
+}
+
+void onscreen_pad_keep_changes(OnscreenPad* pad)
+{
+    SettingsFile layout;
+    collect(pad, &layout);
+    std::string text = layout_text(&layout);
+    if (text == pad->loaded)
+    {
+        return;
+    }
+    touch_scope_write(&pad->store, &pad->scopes, pad->scope, &layout);
+    pad->file = layout;
+    pad->loaded = text;
+    pad->unsaved = true;
+}
+
+void onscreen_pad_set_scopes(OnscreenPad* pad, const TouchScopes* scopes)
+{
+    if (pad->editor.active)
+    {
+        onscreen_pad_keep_changes(pad);   // (the game closed under the editor)
+        save_store(pad);
+    }
+    pad->scopes = *scopes;
+    pad->scope = touch_scope_in_force(&pad->store, &pad->scopes, SettingLayer::game);
+    load_layout(pad, SettingLayer::game);
+}
+
+void onscreen_pad_pick_scope(OnscreenPad* pad, SettingLayer layer)
+{
+    onscreen_pad_keep_changes(pad);
+    pad->scope = layer;
+    load_layout(pad, layer);
+}
+
+static const char* const LOOK_KEYS[] = {PICCOLO_TOUCH_PAD_OPACITY, PICCOLO_TOUCH_PAD_BORDER_OPACITY, PICCOLO_TOUCH_PAD_LABEL_OPACITY,
+                                        PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY};
+static const char* const OTHER_LOOK_KEYS[] = {PICCOLO_TOUCH_PAD_LOOK_SET, PICCOLO_TOUCH_PAD_SMOOTH, PICCOLO_TOUCH_BUTTONS_FILL,
+                                              PICCOLO_TOUCH_BUTTONS_BORDER, PICCOLO_TOUCH_BUTTONS_LABELS, PICCOLO_TOUCH_BUTTONS_SIZE,
+                                              PICCOLO_TOUCH_BUTTONS_ROUNDING};
+constexpr size_t LOOK_KEY_COUNT = sizeof(LOOK_KEYS) / sizeof(LOOK_KEYS[0]);
+constexpr size_t OTHER_LOOK_KEY_COUNT = sizeof(OTHER_LOOK_KEYS) / sizeof(OTHER_LOOK_KEYS[0]);
+
+void onscreen_pad_reset_scope(OnscreenPad* pad, Settings* settings)
+{
+    for (size_t i = 0; i < LOOK_KEY_COUNT; i++)
+    {
+        settings_reset(settings, pad->scope, LOOK_KEYS[i]);
+    }
+    for (size_t i = 0; i < OTHER_LOOK_KEY_COUNT; i++)
+    {
+        settings_reset(settings, pad->scope, OTHER_LOOK_KEYS[i]);
+    }
+    if (pad->scope != SettingLayer::global)
+    {
+        touch_scope_drop(&pad->store, &pad->scopes, pad->scope);
+        pad->unsaved = true;
+        load_layout(pad, pad->scope);
+        return;
+    }
+    // GLOBAL has nothing under it: this STYLE's first places, and nothing added.
+    for (int32_t i = 0; i < PAD_LAYOUT_COUNT; i++)
+    {
+        pad_layout_reset(&pad->layouts.layouts[i]);
+    }
+    for (int32_t g = 0; g < PAD_GROUP_COUNT; g++)
+    {
+        pad->layouts.rounding[g] = 0.0f;
+    }
+    hud_squares_reset(&pad->squares.place);
+    pad->extras.extras.clear();
+    pad->faces.clear();
+    pad_editor_unpick(&pad->editor);
+    onscreen_pad_keep_changes(pad);
+}
+
+bool onscreen_pad_scope_own(const OnscreenPad* pad, const Settings* settings, SettingLayer layer)
+{
+    if (touch_scope_has(&pad->store, &pad->scopes, layer))
+    {
+        return true;
+    }
+    bool own = false;
+    for (size_t i = 0; i < LOOK_KEY_COUNT; i++)
+    {
+        own = own || settings_get_layer(settings, layer, LOOK_KEYS[i]) != nullptr;
+    }
+    for (size_t i = 0; i < OTHER_LOOK_KEY_COUNT; i++)
+    {
+        own = own || settings_get_layer(settings, layer, OTHER_LOOK_KEYS[i]) != nullptr;
+    }
+    return own;
+}
+
+// The loose buttons were in a file of their own, by core and game, until
+// EDIT LAYOUT had its SCOPE (2026-12-26): each set goes into a layout of that
+// scope, a copy of GLOBAL's with it. Once: the old file gets another name.
+static void take_old_buttons(OnscreenPad* pad, const char* settings_dir)
+{
+    constexpr const char* OLD = "buttons:";
+    std::string path = std::string(settings_dir) + "/overlay_buttons.cfg";
+    SettingsFile old;
+    if (!host_fs_exists(path.c_str()) || !settings_file_load(&old, path.c_str()))
+    {
+        return;
+    }
+    for (size_t s = 0; s < old.sections.size(); s++)
+    {
+        const std::string* name = &old.sections[s].name;
+        if (name->compare(0, std::strlen(OLD), OLD) != 0)
+        {
+            continue;
+        }
+        TouchScopes scopes;
+        scopes.core = name->substr(std::strlen(OLD));
+        size_t slash = scopes.core.find('/');
+        SettingLayer layer = SettingLayer::core;
+        if (slash != std::string::npos)
+        {
+            layer = SettingLayer::game;
+            scopes.game = scopes.core.substr(slash + 1);
+            scopes.core.erase(slash);
+        }
+        SettingsFile layout;
+        touch_scope_read(&pad->store, &scopes, SettingLayer::global, &layout);
+        PadExtras extras;
+        pad_extras_load(&extras, &old, name->c_str());
+        pad_extras_save(&extras, &layout, EXTRAS_SECTION);
+        touch_scope_write(&pad->store, &scopes, layer, &layout);
+        pad->unsaved = true;
+    }
+    if (!pad->unsaved || settings_file_save(&pad->store, pad->path.c_str(), "piccolo's on-screen gamepad layouts (EDIT LAYOUT)"))
+    {
+        pad->unsaved = false;
+        host_fs_rename(path.c_str(), (path + ".old").c_str());
+    }
+}
+
+// ---------------------------------------------------------------------------
 // State
 
 void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir)
@@ -24,9 +261,9 @@ void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir)
     if (settings_dir[0] != '\0')
     {
         pad->path = std::string(settings_dir) + "/touch_layouts.cfg";
-        settings_file_load(&pad->file, pad->path.c_str());   // (none yet: the defaults)
-        pad_layouts_load_file(&pad->layouts, &pad->file);
-        hud_squares_load(&pad->squares.place, &pad->file);
+        settings_file_load(&pad->store, pad->path.c_str());   // (none yet: the defaults)
+        take_old_buttons(pad, settings_dir);
+        load_layout(pad, SettingLayer::global);
     }
     haptics_open(&pad->haptics);
     // A touch screen (AUTO): asked once here (SDL allocates the list); a
@@ -235,36 +472,111 @@ bool onscreen_pad_has(OnscreenPad* pad, float x, float y)
     return pad_layout_part_at(&pad->placement.frame, pad_layouts_get(&pad->layouts, pad->layout), x / block, y / block);
 }
 
-// The theme's levels (ui_pad_*, in the settings with the rest of the palette)
-// or the user's own (touch_pad_*), whichever is in force (touch_pad_look_set).
-PadLook onscreen_pad_look(const Settings* settings)
+// A percent setting as it is at `layer`, 0..1; `own` (may be nullptr): some layer has it, not only its default.
+static float share_at(const Settings* settings, SettingLayer layer, const char* key, bool* own)
 {
-    const char* fill = PICCOLO_UI_PAD_FILL;
-    const char* border = PICCOLO_UI_PAD_BORDER;
-    const char* labels = PICCOLO_UI_PAD_LABELS;
-    const char* background = PICCOLO_UI_PAD_BACKGROUND;
-    if (settings_get_bool(settings, PICCOLO_TOUCH_PAD_LOOK_SET))
+    SettingLayer source = SettingLayer::defaults;
+    const char* text = settings_get_at(settings, layer, key, &source);
+    if (own != nullptr)
     {
-        fill = PICCOLO_TOUCH_PAD_OPACITY;
-        border = PICCOLO_TOUCH_PAD_BORDER_OPACITY;
-        labels = PICCOLO_TOUCH_PAD_LABEL_OPACITY;
-        background = PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY;
+        *own = source != SettingLayer::defaults;
     }
+    return text != nullptr ? static_cast<float>(std::strtol(text, nullptr, 10)) / 100.0f : 0.0f;
+}
+
+static bool on_at(const Settings* settings, SettingLayer layer, const char* key)
+{
+    const char* text = settings_get_at(settings, layer, key, nullptr);
+    return text != nullptr && std::strcmp(text, "true") == 0;
+}
+
+// The theme's levels (ui_pad_*, in the settings with the rest of the palette)
+// or the user's own (touch_pad_*), whichever is in force there (touch_pad_look_set).
+PadLook onscreen_pad_look(const Settings* settings, SettingLayer layer)
+{
+    static const char* const THEME_KEYS[LOOK_KEY_COUNT] = {PICCOLO_UI_PAD_FILL, PICCOLO_UI_PAD_BORDER, PICCOLO_UI_PAD_LABELS,
+                                                           PICCOLO_UI_PAD_BACKGROUND};
+    const char* const* keys = on_at(settings, layer, PICCOLO_TOUCH_PAD_LOOK_SET) ? LOOK_KEYS : THEME_KEYS;
     PadLook look;
-    look.fill = static_cast<float>(settings_get_int(settings, fill)) / 100.0f;
-    look.border = static_cast<float>(settings_get_int(settings, border)) / 100.0f;
-    look.labels = static_cast<float>(settings_get_int(settings, labels)) / 100.0f;
-    look.background = static_cast<float>(settings_get_int(settings, background)) / 100.0f;
-    look.smooth = settings_get_bool(settings, PICCOLO_TOUCH_PAD_SMOOTH);
+    look.fill = share_at(settings, layer, keys[0], nullptr);
+    look.border = share_at(settings, layer, keys[1], nullptr);
+    look.labels = share_at(settings, layer, keys[2], nullptr);
+    look.background = share_at(settings, layer, keys[3], nullptr);
+    look.smooth = on_at(settings, layer, PICCOLO_TOUCH_PAD_SMOOTH);
     return look;
 }
 
-void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const Localization* strings)
+SettingLayer onscreen_pad_look_layer(const OnscreenPad* pad)
+{
+    return pad->editor.active ? pad->scope : SettingLayer::game;
+}
+
+// The added buttons' and squares': the gamepad's opacities until they have their own.
+static PadButtonsLook buttons_look(const Settings* settings, SettingLayer layer)
+{
+    PadLook pad = onscreen_pad_look(settings, layer);
+    PadButtonsLook look;
+    bool own = false;
+    look.fill = share_at(settings, layer, PICCOLO_TOUCH_BUTTONS_FILL, &own);
+    look.border = share_at(settings, layer, PICCOLO_TOUCH_BUTTONS_BORDER, nullptr);
+    look.labels = share_at(settings, layer, PICCOLO_TOUCH_BUTTONS_LABELS, nullptr);
+    if (!own)   // (the three are set together)
+    {
+        look.fill = pad.fill;
+        look.border = pad.border;
+        look.labels = pad.labels;
+    }
+    look.size = share_at(settings, layer, PICCOLO_TOUCH_BUTTONS_SIZE, nullptr);
+    look.rounding = share_at(settings, layer, PICCOLO_TOUCH_BUTTONS_ROUNDING, nullptr);
+    return look;
+}
+
+void onscreen_pad_follow(OnscreenPad* pad, const Settings* settings)
+{
+    pad->buttons = buttons_look(settings, onscreen_pad_look_layer(pad));
+    pad->squares.place.size = pad->buttons.size;
+    pad->squares.place.folded = settings_get_bool(settings, PICCOLO_TOUCH_SQUARES_FOLDED);
+    pad_extras_share(&pad->extras, pad->buttons.size, pad->buttons.rounding);
+}
+
+// EDIT LAYOUT's SCOPE row: the layers there are now, with the theme's colors for them.
+static void scope_state(OnscreenPadState* state, const OnscreenPad* pad, const Settings* settings, const Localization* strings)
+{
+    const RetroUiPalette* palette = retro_ui_palette();
+    const TouchScopes* scopes = &pad->scopes;
+    state->scope_count = 0;
+    for (uint32_t i = 0; i < SETTINGS_SCOPES; i++)
+    {
+        SettingLayer layer = SETTINGS_SCOPE_LAYERS[i];
+        if (!settings_view_scope_exists(layer, !scopes->core.empty(), !scopes->folder.empty(), !scopes->game.empty()))
+        {
+            continue;
+        }
+        PadEditorScope* scope = &state->scopes[state->scope_count];
+        scope->name = settings_view_scope_name(strings, layer);
+        scope->color = layer == SettingLayer::core     ? palette->override_core
+                       : layer == SettingLayer::folder ? palette->override_folder
+                       : layer == SettingLayer::game   ? palette->override_game
+                                                       : 0;
+        scope->own = onscreen_pad_scope_own(pad, settings, layer);
+        state->scope_layers[state->scope_count] = layer;
+        state->scope = layer == pad->scope ? state->scope_count : state->scope;
+        state->scope_count++;
+    }
+}
+
+void onscreen_pad_state(OnscreenPadState* state, const OnscreenPad* pad, const Settings* settings, const Localization* strings)
 {
     PadEditorText* words = &state->editor_text;
     words->title = piccolo_text(strings, Str::input_touch_pad_edit);
-    words->opacity = piccolo_text(strings, Str::pad_edit_opacity);
-    words->look = piccolo_text(strings, Str::pad_edit_look);
+    words->elements = piccolo_text(strings, Str::pad_edit_elements);
+    words->pixel = piccolo_text(strings, Str::pad_edit_pixel);
+    words->current = piccolo_text(strings, Str::pad_edit_current);
+    words->common = piccolo_text(strings, Str::pad_edit_common);
+    words->size = piccolo_text(strings, Str::pad_edit_size);
+    words->add = piccolo_text(strings, Str::pad_edit_add);
+    words->show = piccolo_text(strings, Str::pad_edit_show);
+    words->area = piccolo_text(strings, Str::pad_edit_area);
     words->fill = piccolo_text(strings, Str::pad_edit_fill);
     words->border = piccolo_text(strings, Str::pad_edit_border);
     words->labels = piccolo_text(strings, Str::pad_edit_labels);
@@ -290,7 +602,11 @@ void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const
     {
         words->groups[g] = piccolo_text(strings, GROUPS[g]);
     }
-    state->look = onscreen_pad_look(settings);
+    state->look = onscreen_pad_look(settings, onscreen_pad_look_layer(pad));
+    if (pad->editor.active)
+    {
+        scope_state(state, pad, settings, strings);
+    }
     state->vibrate = settings_get_bool(settings, PICCOLO_TOUCH_PAD_VIBRATE);
     state->slide_grace_ms = static_cast<uint32_t>(settings_get_int(settings, PICCOLO_TOUCH_PAD_SLIDE_GRACE));
 }
@@ -358,6 +674,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     pad->look.rounding = pad->layouts.rounding;
     pad->editor.look = &pad->look;
     pad->editor.rounding = pad->layouts.rounding;
+    pad->editor.buttons = &pad->buttons;
     for (int32_t i = 0; i < PAD_LAYOUT_COUNT; i++)
     {
         pad->layouts.layouts[i].look = &pad->look;
@@ -382,25 +699,41 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
         pad->editor.extras = pad->extras_editable ? &pad->extras : nullptr;
         pad->editor.faces = &pad->faces;
         pad->editor.glyphs = &pad->glyphs;
-        // The four squares move as one.
-        const StatsHudRect* row = &pad->squares.row;
-        float block = pad->squares.block;
+        pad->editor.scope_count = state->scope_count;
+        pad->editor.scope = state->scope;
+        for (uint32_t i = 0; i < state->scope_count; i++)
+        {
+            pad->editor.scopes[i] = state->scopes[i];
+        }
+        // The squares move as one (folded, the arrow that shows is what is dragged).
+        const StatsHudRect* whole = &pad->squares.whole;
+        float width = touch_ui_width(&ui);
+        float height = touch_ui_height(&ui);
+        StatsHudRect row = hud_squares_shown(&pad->squares.place, whole, width);
         PadEditorBlock squares;
-        squares.rect = PadExtraRect{row->x / block, row->y / block, row->width / block, row->height / block};
-        squares.rounding = &pad->squares.place.rounding;
+        squares.rect = PadExtraRect{row.x, row.y, row.width, row.height};
         pad->editor.block = pad->squares.shown ? &squares : nullptr;
         if (pad_editor_draw(&pad->editor, &ui, &frame, layout))
         {
             action->edit_done = true;
         }
         pad->editor.block = nullptr;
-        if (squares.reset)
+        if (squares.dx != 0.0f || squares.dy != 0.0f)
         {
-            hud_squares_reset(&pad->squares.place, screen_width, screen_height);
+            float block = static_cast<float>(ui.scale);
+            hud_squares_move(&pad->squares.place, whole, squares.dx / block, squares.dy / block, width, height);
         }
-        else if (squares.dx != 0.0f || squares.dy != 0.0f)
+        action->reset = pad->editor.request == PadEditorRequest::reset;
+        if (pad->editor.scope_picked >= 0)
         {
-            hud_squares_move(&pad->squares.place, row, squares.dx, squares.dy, screen_width, screen_height);
+            action->scope_picked = true;
+            action->scope = state->scope_layers[pad->editor.scope_picked];
+        }
+        if (pad->editor.buttons_changed)
+        {
+            pad->editor.buttons_changed = false;
+            action->buttons_changed = true;
+            action->buttons = pad->buttons;
         }
         if (pad->editor.look_changed)
         {
@@ -412,7 +745,8 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     else
     {
         pad_layout_draw(&ui, &frame, layout);
-        pad_extras_draw(&ui, &pad->extras, &pad->faces, &pad->glyphs, &pad->extras_play, &pad->look);
+        PadLook buttons = pad_buttons_look(&pad->buttons, pad->look.smooth);
+        pad_extras_draw(&ui, &pad->extras, &pad->faces, &pad->glyphs, &pad->extras_play, &buttons);
         // A slide onto another button ticks instead of buzzing (its new
         // button counts as a press too).
         action->cross = state->vibrate && pad->fingers.crossings > 0;
@@ -426,30 +760,33 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
 // ---------------------------------------------------------------------------
 // Apply
 
-static void save_layouts(OnscreenPad* pad)
+void onscreen_pad_edit_end(OnscreenPad* pad)
 {
-    if (pad->path.empty())
+    if (!pad->editor.active)
     {
         return;
     }
-    pad_layouts_save_file(&pad->layouts, &pad->file);
-    hud_squares_save(&pad->squares.place, &pad->file);
-    settings_file_save(&pad->file, pad->path.c_str(), "piccolo's on-screen gamepad layouts (EDIT LAYOUT)");
+    onscreen_pad_keep_changes(pad);
+    save_store(pad);
+    pad->editor.active = false;
+    // The one in force from now on, whatever scope was edited last.
+    pad->scope = touch_scope_in_force(&pad->store, &pad->scopes, SettingLayer::game);
+    load_layout(pad, SettingLayer::game);
 }
 
-void onscreen_pad_edit_end(OnscreenPad* pad)
+void onscreen_pad_edit(OnscreenPad* pad, TouchDevice* touch, const Settings* settings)
 {
-    if (pad->editor.active)
+    pad_editor_open(&pad->editor);
+    // On what plays: the most specific scope with a layout or a look of its own.
+    pad->scope = SettingLayer::global;
+    for (uint32_t i = 0; i < SETTINGS_SCOPES; i++)
     {
-        pad->editor.active = false;
-        save_layouts(pad);
+        SettingLayer layer = SETTINGS_SCOPE_LAYERS[i];
+        const TouchScopes* scopes = &pad->scopes;
+        bool there = settings_view_scope_exists(layer, !scopes->core.empty(), !scopes->folder.empty(), !scopes->game.empty());
+        pad->scope = there && onscreen_pad_scope_own(pad, settings, layer) ? layer : pad->scope;
     }
-}
-
-void onscreen_pad_edit(OnscreenPad* pad, TouchDevice* touch)
-{
-    pad->editor = PadEditor{};
-    pad->editor.active = true;
+    remember_loaded(pad);   // (another STYLE's places may have come since)
     touch_device_show(touch);
 }
 
@@ -464,29 +801,68 @@ static void follow_level(Settings* settings, const char* key, const char* theme_
     }
 }
 
+static void set_share(Settings* settings, SettingLayer layer, const char* key, float share)
+{
+    settings_set_int(settings, layer, key, static_cast<int32_t>(std::lround(share * 100.0f)));
+}
+
+// EDIT LAYOUT's gamepad look into the scope's layer. A level that moved sets the
+// four: from then on they win there for every theme (SMOOTH alone leaves the theme's).
+static void keep_look(Settings* settings, SettingLayer layer, const PadLook* look)
+{
+    const PadLook before = onscreen_pad_look(settings, layer);
+    if (look->fill != before.fill || look->border != before.border || look->labels != before.labels || look->background != before.background)
+    {
+        const float values[LOOK_KEY_COUNT] = {look->fill, look->border, look->labels, look->background};
+        for (size_t i = 0; i < LOOK_KEY_COUNT; i++)
+        {
+            set_share(settings, layer, LOOK_KEYS[i], values[i]);
+        }
+        settings_set_bool(settings, layer, PICCOLO_TOUCH_PAD_LOOK_SET, true);
+    }
+    if (look->smooth != before.smooth)
+    {
+        settings_set_bool(settings, layer, PICCOLO_TOUCH_PAD_SMOOTH, look->smooth);
+    }
+}
+
+// The buttons' the same way: their three opacities together, the size and the corners each on its own.
+static void keep_buttons_look(Settings* settings, SettingLayer layer, const PadButtonsLook* look)
+{
+    const PadButtonsLook before = buttons_look(settings, layer);
+    if (look->fill != before.fill || look->border != before.border || look->labels != before.labels)
+    {
+        set_share(settings, layer, PICCOLO_TOUCH_BUTTONS_FILL, look->fill);
+        set_share(settings, layer, PICCOLO_TOUCH_BUTTONS_BORDER, look->border);
+        set_share(settings, layer, PICCOLO_TOUCH_BUTTONS_LABELS, look->labels);
+    }
+    if (look->size != before.size)
+    {
+        set_share(settings, layer, PICCOLO_TOUCH_BUTTONS_SIZE, look->size);
+    }
+    if (look->rounding != before.rounding)
+    {
+        set_share(settings, layer, PICCOLO_TOUCH_BUTTONS_ROUNDING, look->rounding);
+    }
+}
+
 void onscreen_pad_apply(OnscreenPad* pad, const OnscreenPadAction* action, Settings* settings)
 {
     if (action->look_changed)
     {
-        const char* const keys[] = {PICCOLO_TOUCH_PAD_OPACITY, PICCOLO_TOUCH_PAD_BORDER_OPACITY, PICCOLO_TOUCH_PAD_LABEL_OPACITY,
-                                    PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY};
-        const float values[] = {action->look.fill, action->look.border, action->look.labels, action->look.background};
-        bool levels = false;
-        for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
-        {
-            int32_t level = static_cast<int32_t>(std::lround(values[i] * 100.0f));
-            if (settings_get_int(settings, keys[i]) != level)
-            {
-                settings_set_int(settings, SettingLayer::global, keys[i], level);
-                levels = true;
-            }
-        }
-        if (levels)
-        {
-            // From now on these win for every theme (SMOOTH alone leaves the theme's).
-            settings_set_bool(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_LOOK_SET, true);
-        }
-        settings_set_bool(settings, SettingLayer::global, PICCOLO_TOUCH_PAD_SMOOTH, action->look.smooth);
+        keep_look(settings, pad->scope, &action->look);
+    }
+    if (action->buttons_changed)
+    {
+        keep_buttons_look(settings, pad->scope, &action->buttons);
+    }
+    if (action->reset)
+    {
+        onscreen_pad_reset_scope(pad, settings);
+    }
+    if (action->scope_picked)
+    {
+        onscreen_pad_pick_scope(pad, action->scope);
     }
     // The theme's look in force: the settings rows show its values.
     if (!settings_get_bool(settings, PICCOLO_TOUCH_PAD_LOOK_SET))

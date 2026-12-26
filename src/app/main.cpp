@@ -206,7 +206,7 @@ static bool app_frame(App* app)
     ui_toolkit_set_palette(&palette);
     {
         // The browser's page wears the theme too (a no-op elsewhere).
-        PadLook pad_look = onscreen_pad_look(&app->settings);
+        PadLook pad_look = onscreen_pad_look(&app->settings, SettingLayer::game);
         const float look[4] = {pad_look.fill, pad_look.border, pad_look.labels, pad_look.background};
         web_page_set_theme(&palette, look);
     }

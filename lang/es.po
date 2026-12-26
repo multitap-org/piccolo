@@ -4802,16 +4802,40 @@ msgid "EDIT LAYOUT"
 msgstr "EDITAR LAYOUT"
 
 msgctxt "input_touch_pad_edit_help"
-msgid "Move and resize the touch gamepad's buttons (drag a group, pinch or - and +, RESET, DONE). Upright and sideways have their own layouts."
-msgstr "Mueve y cambia el tamaño de los botones del control táctil (arrastra un grupo, pellizca o usa - y +, RESTAURAR, LISTO). Vertical y horizontal tienen su propio layout."
+msgid "Move, resize and add the touch gamepad's buttons. Tap one to change it, drag it to move it. SCOPE says which games the layout is for. Upright and sideways have their own places."
+msgstr "Mueve, cambia de tamaño y agrega botones al control táctil. Toca uno para cambiarlo y arrástralo para moverlo. ÁMBITO dice para qué juegos es el layout. Vertical y horizontal tienen sus propios lugares."
 
-msgctxt "pad_edit_opacity"
-msgid "OPACITY"
-msgstr "OPACIDAD"
+msgctxt "pad_edit_elements"
+msgid "ELEMENTS"
+msgstr "ELEMENTOS"
 
-msgctxt "pad_edit_look"
-msgid "LOOK"
-msgstr "ASPECTO"
+msgctxt "pad_edit_pixel"
+msgid "PIXEL"
+msgstr "PIXEL"
+
+msgctxt "pad_edit_current"
+msgid "CURRENT ELEMENT"
+msgstr "ELEMENTO ACTUAL"
+
+msgctxt "pad_edit_common"
+msgid "COMMON"
+msgstr "COMÚN"
+
+msgctxt "pad_edit_size"
+msgid "SIZE"
+msgstr "TAMAÑO"
+
+msgctxt "pad_edit_add"
+msgid "ADD"
+msgstr "AGREGAR"
+
+msgctxt "pad_edit_show"
+msgid "SHOW ON THE GAMEPAD"
+msgstr "MOSTRAR EN EL CONTROL"
+
+msgctxt "pad_edit_area"
+msgid "MOUSE AREA"
+msgstr "ÁREA DE MOUSE"
 
 msgctxt "pad_edit_fill"
 msgid "FILL"
@@ -7181,6 +7205,10 @@ msgctxt "quick_menu_widgets"
 msgid "WIDGETS"
 msgstr "WIDGETS"
 
+msgctxt "quick_menu_screen"
+msgid "SCREEN"
+msgstr "PANTALLA"
+
 msgctxt "quick_menu_quick_slot"
 msgid "QUICK SLOT"
 msgstr "RANURA RÁPIDA"
@@ -7220,10 +7248,6 @@ msgstr "BOTÓN DEL OVERLAY"
 msgctxt "overlay_menu_title"
 msgid "OVERLAY MENU"
 msgstr "MENÚ DEL OVERLAY"
-
-msgctxt "overlay_scope"
-msgid "SCOPE"
-msgstr "ÁMBITO"
 
 msgctxt "overlay_type"
 msgid "TYPE"

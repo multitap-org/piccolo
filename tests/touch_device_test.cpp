@@ -124,6 +124,7 @@ static void test_auto_hide()
     input_devices_set_code(&rig.input->devices, shared, HID_BUTTON_SOUTH, true);
     update(&rig, true, true, false, true);
     check(rig.touch.hidden && !touch_device_visible(&rig.touch), "auto: a gamepad on its port played: hidden");
+    check(!touch_device_in_use(&rig.touch), "auto: ... and not what is played with");
     check(touch_input_device(&rig)->retropad_buttons == 0, "auto: hidden, the router gets nothing");
     input_devices_set_code(&rig.input->devices, shared, HID_BUTTON_SOUTH, false);
     update(&rig, true, true, false, true);
@@ -172,6 +173,7 @@ static void test_show_modes()
     check(!rig.touch.hidden && touch_device_visible(&rig.touch), "show: EDIT LAYOUT shows it");
     touch_device_put_away(&rig.touch);
     check(rig.touch.plugged && !touch_device_visible(&rig.touch), "put away: the player hid it");
+    check(touch_device_in_use(&rig.touch), "put away: the overlay's squares stay");
     touch_device_show(&rig.touch);
     check(touch_device_visible(&rig.touch), "put away: and brings it back");
     // Unplugged while hidden: hiding needs it plugged.

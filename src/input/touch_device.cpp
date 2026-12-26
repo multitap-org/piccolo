@@ -106,9 +106,14 @@ void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, b
     }
 }
 
+bool touch_device_in_use(const TouchDevice* touch)
+{
+    return touch->plugged && !touch->hidden;
+}
+
 bool touch_device_visible(const TouchDevice* touch)
 {
-    return touch->plugged && !touch->hidden && !touch->put_away;
+    return touch_device_in_use(touch) && !touch->put_away;
 }
 
 void touch_device_show(TouchDevice* touch)

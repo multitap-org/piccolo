@@ -27,8 +27,10 @@
 //     its buttons, where it has them (the file's [touch]: retroui's
 //     pad_arrangement.h); with none, the RetroPad. RETROPAD or a layout by name
 //     otherwise.
-//   - EDIT LAYOUT (SETTINGS > INPUT > OVERLAY): piccoletto's editor; saved in
-//     <settings>/touch_layouts.cfg, its sliders in the settings.
+//   - EDIT LAYOUT (SETTINGS > INPUT > OVERLAY): piccoletto's editor. SCOPE says
+//     whose layout it is (touch_scopes.h): a whole one, the places and what was
+//     added, in <settings>/touch_layouts.cfg; its sliders in the settings, in
+//     the same layer. What plays is the most specific one there is.
 //
 // Fingers come from SDL's finger events (touch_fingers); with the mouse on
 // a desktop (left button held), so it can be tried there too.
@@ -55,8 +57,10 @@
 #include "retropad.h"
 #include "settings.h"
 #include "settings_file.h"
+#include "settings_view.h"   // SETTINGS_SCOPES
 #include "touch_device.h"
 #include "touch_fingers.h"
+#include "touch_scopes.h"
 
 union SDL_Event;
 #include "retro_ui_font.h"
@@ -74,8 +78,13 @@ struct OnscreenPad
     PadLayouts   layouts;
     PadEditor    editor;
     Haptics      haptics;
-    SettingsFile file;          // touch_layouts.cfg
+    SettingsFile store;         // touch_layouts.cfg, every scope's
     std::string  path;
+    TouchScopes  scopes;        // what runs
+    SettingLayer scope = SettingLayer::global;   // the one in force, or the one EDIT LAYOUT is on
+    SettingsFile file;          // its layout, as pad_layouts.h reads it
+    std::string  loaded;        // ... as text when it was loaded or last kept: EDIT LAYOUT keeps only what changed
+    bool         unsaved = false;   // `store` has something the file doesn't
     RetroPad     pad;           // what the fingers held at the last draw: the router's next frame
     bool         touch_screen = false;   // there is one (at start, or a finger came since)
     // Where it goes this frame (onscreen_pad_place): under the picture
@@ -92,9 +101,9 @@ struct OnscreenPad
     bool         styled = false;   // false: the whole RetroPad
     std::string  style_name;       // the setting's value it was made from (AUTO: with the layout it picked)
     PadLook      look;             // this frame's opacities and corners (the theme's, the settings, or EDIT LAYOUT's sliders)
-    // The loose buttons and menus of the core or game that runs (app_overlay.h keeps them).
-    PadExtras                  extras;
-    bool                       extras_editable = false;   // a core runs: there is a set to edit
+    PadButtonsLook buttons;        // the added buttons', menus' and squares' (onscreen_pad_follow, or EDIT LAYOUT's sliders)
+    PadExtras                  extras;             // the loose buttons and menus of the layout
+    bool                       extras_editable = false;   // a core runs: their names are known
     PadExtrasPlay              extras_play;
     OverlayRun                 run;
     std::vector<PadExtraFaces> faces;
@@ -113,13 +122,32 @@ void onscreen_pad_set_style(OnscreenPad* pad, const InputLayout* layout, const c
 void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir);
 void onscreen_pad_shutdown(OnscreenPad* pad);
 
+// Another core, folder or game runs: its layout, the most specific there is.
+// (One being edited is kept first.) What was held is let go.
+void onscreen_pad_set_scopes(OnscreenPad* pad, const TouchScopes* scopes);
+// EDIT LAYOUT's SCOPE: what was changed stays with the scope it was changed in,
+// and `layer`'s layout (or the one under it) is edited from now on.
+void onscreen_pad_pick_scope(OnscreenPad* pad, SettingLayer layer);
+// Its RESET: the scope's own layout and look go, the ones under it show; GLOBAL's are the first ones again.
+void onscreen_pad_reset_scope(OnscreenPad* pad, Settings* settings);
+// No added button on another, upright nor sideways: the one just `added` (the
+// last) gets a free place in both, else those stacked do.
+void onscreen_pad_place_extras(OnscreenPad* pad, bool added);
+// While it is edited, a finger lifted: what it changed is the scope's from then on.
+void onscreen_pad_keep_changes(OnscreenPad* pad);
+// Whether the layer has a layout or a look of its own.
+bool onscreen_pad_scope_own(const OnscreenPad* pad, const Settings* settings, SettingLayer layer);
+
 // Every SDL event (fingers; the toolkit's screen size for their positions).
 void onscreen_pad_event(OnscreenPad* pad, const SDL_Event* event, float display_width, float display_height);
 
 // SHOW resolved: AUTO = a touch screen (seen at start, or a finger since).
 bool onscreen_pad_enabled(const OnscreenPad* pad, OnscreenPadShow show);
 
-// EDIT LAYOUT off (Escape, DONE): saved.
+// Every frame before it is placed: the added buttons' and squares' look and size, and the squares folded or not.
+void onscreen_pad_follow(OnscreenPad* pad, const Settings* settings);
+
+// EDIT LAYOUT off (Escape, DONE): saved, and the layout in force shows.
 void onscreen_pad_edit_end(OnscreenPad* pad);
 
 // Every frame before input_update: the touch device (touch_device.h) in the
@@ -142,6 +170,10 @@ struct OnscreenPadState
 {
     PadEditorText editor_text;             // EDIT LAYOUT's words
     PadLook     look;                      // FILL / BORDER / LABEL / BACKGROUND OPACITY, 0..1, and SMOOTH
+    PadEditorScope scopes[SETTINGS_SCOPES];   // EDIT LAYOUT's SCOPE row: the ones there are now
+    SettingLayer   scope_layers[SETTINGS_SCOPES] = {};
+    uint32_t       scope_count = 0;
+    uint32_t       scope = 0;               // the one edited
     bool        vibrate = false;           // a buzz on each press (and the slides' ticks, the grace's pulse)
     uint32_t    slide_grace_ms = 0;        // SLIDE GRACE: a button slid off stays held this long (0: off)
 };
@@ -149,8 +181,13 @@ struct OnscreenPadState
 struct OnscreenPadAction
 {
     bool edit_done = false;      // EDIT LAYOUT's DONE
-    bool look_changed = false;   // EDIT LAYOUT's sliders moved: `look` goes to the settings
+    bool look_changed = false;   // EDIT LAYOUT's sliders moved: `look` goes to the settings, in the scope's layer
     PadLook look;
+    bool buttons_changed = false;   // ... and `buttons`
+    PadButtonsLook buttons;
+    bool reset = false;             // its RESET
+    bool scope_picked = false;      // its SCOPE: `scope` from now on
+    SettingLayer scope = SettingLayer::global;
     // With VIBRATE on (haptics.h): a press, a slide onto another button
     // (instead of the press's buzz), a button held by SLIDE GRACE (the pulse),
     // a finger that stays on a button, the d-pad's too (light ticks).
@@ -160,24 +197,26 @@ struct OnscreenPadAction
     bool button_held = false;
 };
 
-// The look in force (the theme's levels, or the settings' once the user set
-// them): the pad's, and the browser page's.
-PadLook onscreen_pad_look(const Settings* settings);
+// The look as it is at `layer` (the theme's levels, or the settings' once the
+// user set them): the pad's, and the browser page's. SettingLayer::game: the one in force.
+PadLook onscreen_pad_look(const Settings* settings, SettingLayer layer);
+// The layer whose look shows now: EDIT LAYOUT's scope, else the one in force.
+SettingLayer onscreen_pad_look_layer(const OnscreenPad* pad);
 
-void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const Localization* strings);
+void onscreen_pad_state(OnscreenPadState* state, const OnscreenPad* pad, const Settings* settings, const Localization* strings);
 
 // The pad (or EDIT LAYOUT), over the game.
 void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiFont* pixel_font,
                        OnscreenPadAction* action);
 
-// EDIT LAYOUT's DONE (saved), its sliders (into `settings`, global, and
-// touch_pad_look_set), the buzz; while the look is the theme's, the settings
-// rows are kept showing the theme's values.
+// EDIT LAYOUT's DONE (saved), its SCOPE and RESET, its sliders (into `settings`,
+// the scope's layer, and touch_pad_look_set), the buzz; while the look is the
+// theme's, the settings rows are kept showing the theme's values.
 void onscreen_pad_apply(OnscreenPad* pad, const OnscreenPadAction* action, Settings* settings);
 
 // After the frame: the fingers' frame ends.
 void onscreen_pad_end_frame(OnscreenPad* pad);
 
-// EDIT LAYOUT on (the layout shown now); saved when DONE. The pad shows even
-// if AUTO had hidden it.
-void onscreen_pad_edit(OnscreenPad* pad, TouchDevice* touch);
+// EDIT LAYOUT on (the layout shown now, its SCOPE on the one it comes from);
+// saved when DONE. The pad shows even if AUTO had hidden it.
+void onscreen_pad_edit(OnscreenPad* pad, TouchDevice* touch, const Settings* settings);

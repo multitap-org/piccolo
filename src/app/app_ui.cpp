@@ -111,11 +111,12 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         float aspect = geometry->aspect_ratio > 0.0f ? geometry->aspect_ratio
                      : geometry->base_height > 0 ? static_cast<float>(geometry->base_width) / static_cast<float>(geometry->base_height)
                                                  : 4.0f / 3.0f;
+        onscreen_pad_follow(&app->input_state.onscreen_pad, &app->settings);
         onscreen_pad_place(&app->input_state.onscreen_pad, &app->input_state.touch_device, app->ui_derived.overlay_active, aspect,
                            view->screen_width, view->screen_height);
         PadSquares* squares = &app->input_state.onscreen_pad.squares;
         pad_squares_place(squares, &app->input_state.onscreen_pad, app->ui_derived.overlay_active && !PICCOLO_BROWSER, app->phone_ui,
-                          view->screen_width, view->screen_height);
+                          touch_device_in_use(&app->input_state.touch_device), view->screen_width, view->screen_height);
         squares->touch_shown = touch_device_visible(&app->input_state.touch_device);
         squares->statistics_shown = piccolo_settings_statistics(&app->settings) != PICCOLO_STATISTICS_OFF;
     }
@@ -485,13 +486,11 @@ static void session_view(App* app, UiView* view)
 void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
 {
     view->game_alone = rewind_measuring(app);
-    onscreen_pad_state(&view->pad, &app->settings, &app->strings);
+    onscreen_pad_state(&view->pad, &app->input_state.onscreen_pad, &app->settings, &app->strings);
     view->squares = app->input_state.onscreen_pad.squares;
     view->overlay.strings = &app->strings;
     view->overlay.choices = &app->input_state.overlay.choices;
     view->overlay.glyphs = &app->input_state.onscreen_pad.glyphs;
-    view->overlay.game_scope = app->input_state.overlay.game_scope;
-    view->overlay.game = !app->input_state.overlay.game.empty();
     // ROTATE during play: gone once the time is up, the window matches the
     // device or play stops.
     {
@@ -979,7 +978,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         break;
     case QuickMenuPress::edit_layout:
         app_enter_game(app);
-        onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);   // (its DONE: the game)
+        onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->settings);   // (its DONE: the game)
         break;
     case QuickMenuPress::rotate:
         piccolo_window_rotate(&app->window, app->shell.window);   // as HOME's
@@ -1045,7 +1044,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     {
         // EDIT LAYOUT: INPUT closes, the touch gamepad's editor takes the screen.
         app->input_state.input_window.open = false;
-        onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);
+        onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->settings);
         app->input_state.pad_edit_from_input = true;
     }
     // Its editor closed (DONE, or BACK): INPUT > OVERLAY again, where it was

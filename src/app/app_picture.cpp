@@ -508,7 +508,8 @@ uint32_t screen_color(const App* app, const RetroUiPalette* palette)
 {
     if (app->input_state.onscreen_pad.shown)
     {
-        PadLook look = onscreen_pad_look(&app->settings);
+        const OnscreenPad* pad = &app->input_state.onscreen_pad;
+        PadLook look = onscreen_pad_look(&app->settings, onscreen_pad_look_layer(pad));
         return color_over_black(palette->pad_background, static_cast<uint32_t>(look.background * 100.0f + 0.5f));
     }
     if (game_running(app))

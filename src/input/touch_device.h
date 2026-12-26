@@ -54,6 +54,9 @@ void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, b
 
 // The pad is there for the player: plugged, not hidden by a real gamepad nor put away.
 bool touch_device_visible(const TouchDevice* touch);
+// The same, put away or not: the touch screen is what is played with (SHOW on
+// ON, or on AUTO with no gamepad playing). The overlay's squares go by it.
+bool touch_device_in_use(const TouchDevice* touch);
 
 // Shows it again whatever AUTO or the player decided (EDIT LAYOUT starts).
 void touch_device_show(TouchDevice* touch);

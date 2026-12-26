@@ -87,8 +87,17 @@ constexpr const char* PICCOLO_TOUCH_PAD_BORDER_OPACITY = "touch_pad_border_opaci
 constexpr const char* PICCOLO_TOUCH_PAD_LABEL_OPACITY = "touch_pad_label_opacity";
 constexpr const char* PICCOLO_TOUCH_PAD_BACKGROUND_OPACITY = "touch_pad_background_opacity";
 constexpr const char* PICCOLO_TOUCH_PAD_LOOK_SET = "touch_pad_look_set";
-// EDIT LAYOUT's SMOOTH, the user's in every theme (Andrés, 2026-12-26: only there, no row; ROUNDING is in touch_layouts.cfg).
+// EDIT LAYOUT's SMOOTH, the user's in every theme (Andrés, 2026-12-26: only there, no row; the gamepad's ROUNDING is in touch_layouts.cfg).
 constexpr const char* PICCOLO_TOUCH_PAD_SMOOTH = "touch_pad_smooth";
+// The added buttons', menus' and squares' look, percent (EDIT LAYOUT's COMMON
+// for them, no rows): until one of the three opacities is set they are the gamepad's.
+constexpr const char* PICCOLO_TOUCH_BUTTONS_FILL = "touch_buttons_fill";
+constexpr const char* PICCOLO_TOUCH_BUTTONS_BORDER = "touch_buttons_border";
+constexpr const char* PICCOLO_TOUCH_BUTTONS_LABELS = "touch_buttons_labels";
+constexpr const char* PICCOLO_TOUCH_BUTTONS_SIZE = "touch_buttons_size";
+constexpr const char* PICCOLO_TOUCH_BUTTONS_ROUNDING = "touch_buttons_rounding";
+// The overlay's squares folded into their arrow (pad_squares.h). Global only.
+constexpr const char* PICCOLO_TOUCH_SQUARES_FOLDED = "touch_squares_folded";
 constexpr const char* PICCOLO_TOUCH_PAD_VIBRATE = "touch_pad_vibrate";
 // SLIDE GRACE (retroui's pad_grace.h): how long, in ms, a button a finger slid
 // off stays pressed; 0 = off.

@@ -376,31 +376,12 @@ void overlay_window_draw(OverlayWindow* window, const PadExtras* extras, const O
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
-        const Str labels[] = {Str::overlay_scope, Str::overlay_icon, Str::overlay_type,
-                              Str::overlay_action, Str::overlay_label, Str::overlay_entry};
+        const Str labels[] = {Str::overlay_icon, Str::overlay_type, Str::overlay_action, Str::overlay_label, Str::overlay_entry};
         float label_width = 0.0f;
         for (size_t i = 0; i < sizeof(labels) / sizeof(labels[0]); i++)
         {
             float wide = retro_ui_text_width(piccolo_text(strings, labels[i])) + retro_ui_font_size();
             label_width = wide > label_width ? wide : label_width;
-        }
-        if (state->game)
-        {
-            RetroUiRow row = begin_row(strings, "scope", Str::overlay_scope, label_width);
-            bool game = state->game_scope;
-            bool want = game;
-            retro_ui_next_choice_arrows(game, !game);
-            if (retro_ui_begin_choice("scope", piccolo_text(strings, game ? Str::scope_game : Str::scope_core)))
-            {
-                want = !retro_ui_choice_item(0, piccolo_text(strings, Str::scope_core), !game) && want;
-                want = retro_ui_choice_item(1, piccolo_text(strings, Str::scope_game), game) || want;
-                retro_ui_end_choice();
-            }
-            int32_t step = retro_ui_choice_step();
-            want = step < 0 ? false : step > 0 ? true : want;
-            retro_ui_row_end(&row);
-            action->set_scope = want != game;
-            action->game_scope = want;
         }
         action->button = extra->action;
         if (menu)

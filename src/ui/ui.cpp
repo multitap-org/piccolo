@@ -208,7 +208,8 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         overlay_window_draw(&windows->pad->button_window, &windows->pad->extras, &view->overlay, pixel_font, scale, &actions->overlay);
     }
-    pad_squares_draw(&view->squares, &view->pad.look, pixel_font);
+    StatsHudSquaresLook squares_look = {windows->pad->buttons, view->pad.look.smooth};
+    pad_squares_draw(&view->squares, &squares_look, pixel_font);
     // ROTATE for a few seconds after the phone was turned, over the pad.
     HudChip rotate = view->rotate;
     actions->rotate = rotate_widget_draw(&rotate, pixel_font, scale, view->rotate_now_ms);
