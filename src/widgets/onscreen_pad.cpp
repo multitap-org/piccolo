@@ -77,6 +77,18 @@ bool onscreen_pad_enabled(const OnscreenPad* pad, OnscreenPadShow show)
     return pad->touch_screen;   // AUTO
 }
 
+// The menus' entries that go on (FAST FORWARD): lit when the menu opens again.
+static void follow_entries(OnscreenPad* pad)
+{
+    for (size_t i = 0; i < pad->faces.size(); i++)
+    {
+        for (size_t e = 0; e < pad->faces[i].entries.size(); e++)
+        {
+            pad->faces[i].entries[e].on = overlay_run_goes_on(&pad->run, i, e);
+        }
+    }
+}
+
 void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* input, bool enabled, OnscreenPadShow show,
                          bool playing)
 {
@@ -114,6 +126,7 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
         pad->extras_play = PadExtrasPlay{};
         overlay_run_clear(&pad->run);
     }
+    follow_entries(pad);
     touch_device_update(touch, input, enabled, show == OnscreenPadShow::automatic, finger_began,
                         playing && !pad->editor.active, &pad->pad);
 }

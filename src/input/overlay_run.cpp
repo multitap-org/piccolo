@@ -177,6 +177,12 @@ void overlay_run_update(OverlayRun* run, const PadExtras* extras, const PadExtra
     }
 }
 
+bool overlay_run_goes_on(const OverlayRun* run, size_t extra, size_t entry)
+{
+    size_t slot = extra < run->first.size() ? run->first[extra] + 1 + entry : run->slots.size();
+    return slot < run->slots.size() && run->slots[slot].on;
+}
+
 void overlay_run_merge(OverlayRun* run, InputFrame* frame)
 {
     for (uint32_t a = 0; a < INPUT_ACTION_COUNT; a++)

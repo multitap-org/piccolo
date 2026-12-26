@@ -48,5 +48,8 @@ void overlay_run_clear(OverlayRun* run);
 // One frame, after pad_extras_play.
 void overlay_run_update(OverlayRun* run, const PadExtras* extras, const PadExtrasPlay* play, const InputSystem* input);
 
+// Whether `entry` of the menu `extra` goes on since it was picked.
+bool overlay_run_goes_on(const OverlayRun* run, size_t extra, size_t entry);
+
 // The hotkeys and the mouse into the router's frame (port 1's).
 void overlay_run_merge(OverlayRun* run, InputFrame* frame);

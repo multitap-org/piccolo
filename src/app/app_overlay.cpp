@@ -2,6 +2,7 @@
 
 #include "app_overlay.h"
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,8 @@
 #include "host_fs.h"
 #include "input_window.h"
 #include "piccolo_text.h"
+#include "touch_ui.h"
+#include "ui_toolkit.h"
 
 // The keys a button may play, in the list's order (letters, digits and F keys are added by number).
 static const SDL_Keycode KEYS[] = {
@@ -136,6 +139,33 @@ static void current_hotkey_name(PadExtraAction* action)
     }
 }
 
+// No button on another, upright nor sideways: the one just `added` (the last)
+// gets a free place in both, else those stacked in the file do.
+static void place_extras(PadExtras* extras, bool added)
+{
+    float across = 0.0f;
+    float down = 0.0f;
+    ui_toolkit_screen_size(&across, &down);
+    if (across <= 0.0f || down <= 0.0f)
+    {
+        return;
+    }
+    // In the pad's retro pixels, the same size either way up.
+    float block = static_cast<float>(touch_ui_scale_for(across, down));
+    float shorter = std::floor(std::fmin(across, down) / block);
+    float longer = std::floor(std::fmax(across, down) / block);
+    if (added)
+    {
+        pad_extras_find_place(extras, extras->extras.size() - 1, shorter, longer);
+        pad_extras_find_place(extras, extras->extras.size() - 1, longer, shorter);
+    }
+    else
+    {
+        pad_extras_unstack(extras, shorter, longer);
+        pad_extras_unstack(extras, longer, shorter);
+    }
+}
+
 static void load_set(App* app)
 {
     AppOverlay* overlay = &app->input_state.overlay;
@@ -153,6 +183,7 @@ static void load_set(App* app)
             current_hotkey_name(&extra->entries[n]);
         }
     }
+    place_extras(&pad->extras, false);
     overlay_run_clear(&pad->run);
 }
 
@@ -302,6 +333,7 @@ static void add_extra(App* app, PadExtraShape shape)
     }
     pad->extras.extras.push_back(extra);
     pad->editor.picked = static_cast<int32_t>(pad->extras.extras.size()) - 1;
+    place_extras(&pad->extras, true);
     if (shape != PadExtraShape::mouse_area)
     {
         overlay_window_open(&pad->button_window, pad->editor.picked);

@@ -80,9 +80,10 @@ int main()
         overlay_run_update(&run, &extras, &play, &input);
     }
     check(run.hotkey_held[forward] && run.key_count == 0, "FAST FORWARD goes on");
+    check(overlay_run_goes_on(&run, 4, 0) && !overlay_run_goes_on(&run, 4, 1), "the menu can say so");
     play.plays[4].picked = 0;
     overlay_run_update(&run, &extras, &play, &input);
-    check(!run.hotkey_held[forward], "until it's picked again");
+    check(!run.hotkey_held[forward] && !overlay_run_goes_on(&run, 4, 0), "until it's picked again");
     play.plays[4].picked = 1;
     uint32_t saves = 0;
     for (uint32_t f = 0; f < 10; f++)

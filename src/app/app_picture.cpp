@@ -544,6 +544,13 @@ uint32_t menu_backdrop(const App* app)
     {
         return 0;
     }
+    // EDIT LAYOUT: the pad as it is in play, or its opacities can't be judged
+    // (Andrés, 2026-12-26). OVERLAY BUTTON, a window over it, dims as any.
+    const OnscreenPad* pad = &app->input_state.onscreen_pad;
+    if (pad->editor.active && !pad->button_window.open)
+    {
+        return 0;
+    }
     // The DVR is about the game's picture: never dimmed under it (Andrés,
     // 2026-11-25: "the game darkens a lot on DVR"), on every platform; nor
     // beside PICTURE SETTINGS and PARAMETERS.
