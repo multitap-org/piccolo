@@ -1,15 +1,5 @@
 #include "panel_levels.h"
 
-// The glyphs, drawn for piccolo ('#' lit), 9 x 9 as the QUICK MENU's.
-static const char* const GLYPH_MAIN_MENU[PANEL_GLYPH_SIZE] = {
-    ".........", "#########", "#########", ".........", "#########", "#########", ".........", "#########", "#########"};
-static const char* const GLYPH_SETTINGS[PANEL_GLYPH_SIZE] = {
-    "...###...", ".#.###.#.", "..#####..", "###...###", "###...###", "###...###", "..#####..", ".#.###.#.", "...###..."};
-const char* const PANEL_GLYPH_TOGGLE[PANEL_GLYPH_SIZE] = {
-    "..#......", ".###.....", "#.#.#....", "..#...#..", "..#...#..", "..#...#..", "....#.#.#", ".....###.", "......#.."};
-static const char* const GLYPH_TOOLS[PANEL_GLYPH_SIZE] = {
-    ".....###.", "....##...", "....#..##", "....#####", "...###...", "..###....", ".###.....", "###......", "##......."};
-
 PanelFootTab panel_foot_tab(uint32_t index)
 {
     PanelFootTab tab;
@@ -19,19 +9,19 @@ PanelFootTab panel_foot_tab(uint32_t index)
             tab.level = PanelLevel::main_menu;
             tab.name = Str::panel_main_menu;
             tab.help = Str::panel_main_menu_help;
-            tab.glyph = GLYPH_MAIN_MENU;
+            tab.glyph = UiIcon::main_menu;
             break;
         case 1:
             tab.level = PanelLevel::settings;
             tab.name = Str::menu_config;
             tab.help = Str::panel_settings_help;
-            tab.glyph = GLYPH_SETTINGS;
+            tab.glyph = UiIcon::settings;
             break;
         default:
             tab.level = PanelLevel::tools;
             tab.name = Str::menu_tools;
             tab.help = Str::panel_tools_help;
-            tab.glyph = GLYPH_TOOLS;
+            tab.glyph = UiIcon::tools;
             break;
     }
     return tab;

@@ -8,7 +8,6 @@
 
 constexpr char NO_GLYPH[] = "none";
 constexpr float ICON_SIDE = 16.0f;   // retro pixels, a button's own size
-static_assert(PAD_GLYPH_SIDE == RETRO_UI_ICON_SIDE);
 
 static const Str KIND_LABELS[PAD_EXTRA_KIND_COUNT] = {Str::overlay_kind_combo,  Str::overlay_kind_macro,
                                                       Str::overlay_kind_turbo,  Str::overlay_kind_hotkey,
@@ -89,24 +88,24 @@ static void set_kind(const OverlayChoices* choices, PadExtraAction* action, int3
     action->id = choices->kinds[kind].empty() ? "" : choices->kinds[kind][0].id;
 }
 
-// The rows of the glyph `id`; nullptr: there's none.
-static const uint32_t* icon_rows(const OverlayWindowState* state, const char* id)
+// The picture of the glyph `id`; nullptr: there's none.
+static const UiPicture* icon_picture(const OverlayWindowState* state, const char* id)
 {
     const PadGlyph* glyph = pad_glyphs_find(state->glyphs, id);
-    return glyph != nullptr ? glyph->rows : nullptr;
+    return glyph != nullptr ? &glyph->picture : nullptr;
 }
 
 // An icon before a row's control, on its line; an empty box where there is none.
-static void draw_icon(const uint32_t* rows, int32_t scale)
+static void draw_icon(const UiPicture* picture, int32_t scale)
 {
     float block = static_cast<float>(scale);
     float side = ICON_SIDE * block;
     float height = retro_ui_line_height();
     float top = static_cast<float>(static_cast<int32_t>((height - side) * 0.5f));
     retro_ui_canvas(side, height);
-    if (rows != nullptr)
+    if (picture != nullptr)
     {
-        retro_ui_canvas_icon(0.0f, top, side, rows, retro_ui_palette()->text);
+        retro_ui_canvas_picture(0.0f, top, side, picture, retro_ui_palette()->text);
     }
     else
     {
@@ -137,7 +136,7 @@ static bool draw_icon_row(PadExtraAction* action, const char* own, const Overlay
         now = (*glyphs)[g - 2].id == action->glyph ? g : now;
     }
     RetroUiRow row = begin_row(strings, "icon", Str::overlay_icon, label_width);
-    draw_icon(icon_rows(state, action->glyph.empty() ? own : action->glyph.c_str()), scale);
+    draw_icon(icon_picture(state, action->glyph.empty() ? own : action->glyph.c_str()), scale);
     const char* names[2] = {piccolo_text(strings, Str::overlay_icon_auto), piccolo_text(strings, Str::overlay_icon_text)};
     char name[64] = {};
     if (now >= 2)
@@ -154,7 +153,7 @@ static bool draw_icon_row(PadExtraAction* action, const char* own, const Overlay
             {
                 icon_name(&(*glyphs)[g - 2].id, name, sizeof(name));
             }
-            retro_ui_next_choice_icon(g == 0 ? icon_rows(state, own) : g == 1 ? nullptr : (*glyphs)[g - 2].rows);
+            retro_ui_next_choice_picture(g == 0 ? icon_picture(state, own) : g == 1 ? nullptr : &(*glyphs)[g - 2].picture);
             chosen = retro_ui_choice_item(g, g < 2 ? names[g] : name, g == now) ? g : chosen;
         }
         retro_ui_end_choice();
@@ -281,12 +280,12 @@ static void draw_entry_row(const PadExtra* extra, size_t at, const OverlayWindow
     size_t count = extra->entries.size();
     RetroUiRow row = begin_row(state->strings, "entry", Str::overlay_entry, label_width);
     char name[128] = "-";
-    const uint32_t* icon = nullptr;
+    const UiPicture* icon = nullptr;
     if (at < count)
     {
         PadExtraFace face = overlay_action_face(state->choices, &extra->entries[at]);
         std::snprintf(name, sizeof(name), "%u. %s", static_cast<uint32_t>(at) + 1, face.label.c_str());
-        icon = icon_rows(state, face.glyph.c_str());
+        icon = icon_picture(state, face.glyph.c_str());
     }
     draw_icon(icon, scale);
     retro_ui_next_choice_arrows(at > 0 && at < count, at + 1 < count);
@@ -296,7 +295,7 @@ static void draw_entry_row(const PadExtra* extra, size_t at, const OverlayWindow
         {
             PadExtraFace face = overlay_action_face(state->choices, &extra->entries[e]);
             std::snprintf(name, sizeof(name), "%u. %s", static_cast<uint32_t>(e) + 1, face.label.c_str());
-            retro_ui_next_choice_icon(icon_rows(state, face.glyph.c_str()));
+            retro_ui_next_choice_picture(icon_picture(state, face.glyph.c_str()));
             if (retro_ui_choice_item(static_cast<uint32_t>(e), name, e == at))
             {
                 action->entry_picked = static_cast<int32_t>(e);

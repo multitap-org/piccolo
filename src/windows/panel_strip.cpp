@@ -96,7 +96,7 @@ void panel_strip_draw_foot(const TouchUi* ui, SidePanel* panel, SidePanelFrame* 
     tab.name = piccolo_text(strings, Str::panel_toggle);
     tab.help = piccolo_text(strings, plan->foot_group ? Str::panel_toggle_help_quick : Str::panel_toggle_help_foot);
     if (side_panel_glyph_tab(ui, panel, frame, "##strip_toggle", frame->x + 1.0f, y, plan->width - 1.0f, plan->tab_height,
-                             PANEL_GLYPH_TOGGLE, &tab))
+                             UiIcon::toggle, &tab))
     {
         group->foot = !plan->foot_group;
     }

@@ -36,19 +36,11 @@ constexpr float TEXT_LINE = 10.0f;                       // a line of dim text i
 // The tabs' strip down the panel's left edge, a glyph each.
 constexpr float STRIP_WIDTH = 24.0f;   // retro pixels (touch: PANEL_STRIP_TOUCH, PANEL_TAB_TOUCH)
 constexpr float TAB_HEIGHT = 20.0f;
-constexpr uint32_t GLYPH_SIZE = PANEL_GLYPH_SIZE;   // a glyph is 9 x 9 retro pixels
 
-// The tabs' glyphs, drawn for piccolo ('#' lit), in QuickMenuPage's order.
-static const char* const GLYPHS[static_cast<uint32_t>(QuickMenuPage::count)][GLYPH_SIZE] = {
-    {"..#......", "..##.....", "..###....", "..####...", "..#####..", "..####...", "..###....", "..##.....", "..#......"},
-    {"####.####", "#..#.#..#", "####.####", ".........", "####.####", "#..#.#..#", "####.####", ".........", "........."},
-    {".##...##.", "#..#.#..#", "#..#.#..#", ".##...##.", ".........", "####.####", "#..#.#..#", "#..#.#..#", "........."},
-    {"..#####..", ".#..#..#.", "#..#.#..#", "#########", "#..#.#..#", "#########", "#..#.#..#", ".#..#..#.", "..#####.."},
-    {"....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##.", ".#.....#."},
-    {"#########", "#.#####.#", "#.#####.#", ".#######.", "..#####..", "...###...", "....#....", "...###...", "..#####.."},
-    {"...###...", "...#.#...", "...#.#...", "####.####", "#.......#", "####.####", "...#.#...", "...#.#...", "...###..."},
-    {"#########", "#.......#", "#.#####.#", "#.......#", "#.#####.#", "#.......#", "#########", "...###...", ".#######."},
-    {".#.......", "#########", ".#.......", ".....#...", "#########", ".....#...", "..#......", "#########", "..#......"},
+// The tabs' icons, in QuickMenuPage's order.
+static constexpr UiIcon GLYPHS[static_cast<uint32_t>(QuickMenuPage::count)] = {
+    UiIcon::game,         UiIcon::states, UiIcon::remote,  UiIcon::netplay, UiIcon::cheats,
+    UiIcon::achievements, UiIcon::input,  UiIcon::picture, UiIcon::core,
 };
 
 // ---------------------------------------------------------------------------

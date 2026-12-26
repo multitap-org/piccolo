@@ -400,7 +400,7 @@ add_library(piccolo_logic STATIC
 # (src/ itself has app_icon.h and piccolo.rc.in: hosts-common's make_app_icon.py writes them there.)
 set(PICCOLO_SOURCE_FOLDERS "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/src/app" "${CMAKE_CURRENT_SOURCE_DIR}/src/windows" "${CMAKE_CURRENT_SOURCE_DIR}/src/widgets" "${CMAKE_CURRENT_SOURCE_DIR}/src/net" "${CMAKE_CURRENT_SOURCE_DIR}/src/input" "${CMAKE_CURRENT_SOURCE_DIR}/src/settings" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui" "${CMAKE_CURRENT_SOURCE_DIR}/src/platform")
 target_include_directories(piccolo_logic PUBLIC ${PICCOLO_SOURCE_FOLDERS} "${PICCOLO_GENERATED}")
-target_link_libraries(piccolo_logic PUBLIC frontend_settings libretro_api)
+target_link_libraries(piccolo_logic PUBLIC frontend_settings libretro_api retroui_core)   # retroui_core: the icons' names (panel_levels.h)
 multitap_set_project_flags(piccolo_logic)
 target_link_libraries(piccolo PRIVATE piccolo_logic)
 

@@ -104,35 +104,6 @@ static uint32_t draw_face(const StatsHudRect* rect, const PadLook* look, bool on
     return retro_ui_color_with_alpha(palette->pad_center_text, on ? opacity : opacity * STATS_HUD_ICON_OFF);
 }
 
-static void draw_icon(const StatsHudRect* rect, const StatsHudIcon* icon, uint32_t color, float block)
-{
-    float left = rect->x + std::floor((STATS_HUD_SQUARE - static_cast<float>(icon->width)) * 0.5f) * block;
-    float top = rect->y + std::floor((STATS_HUD_SQUARE - static_cast<float>(icon->height)) * 0.5f) * block;
-    for (uint32_t y = 0; y < icon->height; y++)
-    {
-        for (uint32_t x = 0; x < icon->width; x++)
-        {
-            if (icon->rows[y][x] == '#')
-            {
-                retro_ui_layer_rect(left + static_cast<float>(x) * block, top + static_cast<float>(y) * block, block, block, color);
-            }
-        }
-    }
-}
-
-// piccoletto's four bars (Andrés, 2026-12-26), always all of them: no connection to show here.
-static void draw_statistics(const StatsHudRect* rect, uint32_t color, float block)
-{
-    float left = rect->x + std::floor((STATS_HUD_SQUARE - STATS_HUD_BARS_WIDTH) * 0.5f) * block;
-    float bottom = rect->y + std::floor((STATS_HUD_SQUARE + STATS_HUD_BARS_HEIGHT) * 0.5f) * block;
-    for (uint32_t i = 0; i < STATS_HUD_BARS; i++)
-    {
-        float at = static_cast<float>(i);
-        float height = (STATS_HUD_BAR_LOWEST + STATS_HUD_BAR_STEP * at) * block;
-        retro_ui_layer_rect(left + at * (STATS_HUD_BAR_WIDTH + STATS_HUD_BAR_GAP) * block, bottom - height, STATS_HUD_BAR_WIDTH * block, height, color);
-    }
-}
-
 void pad_squares_draw(const PadSquares* squares, const PadLook* look, RetroUiFont* pixel_font)
 {
     if (!squares->shown)
@@ -142,12 +113,13 @@ void pad_squares_draw(const PadSquares* squares, const PadLook* look, RetroUiFon
     float block = squares->block;
     retro_ui_begin_layer("##pad_squares", pixel_font, static_cast<int32_t>(block), false);
     StatsHudRect rect = square_rect(squares, 0);
-    draw_icon(&rect, &STATS_HUD_GAMEPAD_ICON, draw_face(&rect, look, squares->touch_shown, squares->held == PadSquare::gamepad, block), block);
+    stats_hud_icon_draw(&rect, block, UiIcon::gamepad, draw_face(&rect, look, squares->touch_shown, squares->held == PadSquare::gamepad, block));
     rect = square_rect(squares, 1);
-    draw_icon(&rect, &STATS_HUD_ROTATE_ICON, draw_face(&rect, look, true, squares->held == PadSquare::rotate, block), block);
+    stats_hud_icon_draw(&rect, block, UiIcon::rotate, draw_face(&rect, look, true, squares->held == PadSquare::rotate, block));
     rect = square_rect(squares, 2);
-    draw_statistics(&rect, draw_face(&rect, look, squares->statistics_shown, squares->held == PadSquare::statistics, block), block);
+    // All four: there is no connection to show here (Andrés, 2026-12-26: piccoletto's bars).
+    stats_hud_bars_draw(&rect, block, STATS_HUD_BARS, draw_face(&rect, look, squares->statistics_shown, squares->held == PadSquare::statistics, block));
     rect = square_rect(squares, 3);
-    draw_icon(&rect, &STATS_HUD_MENU_ICON, draw_face(&rect, look, true, squares->held == PadSquare::menu, block), block);
+    stats_hud_icon_draw(&rect, block, UiIcon::menu, draw_face(&rect, look, true, squares->held == PadSquare::menu, block));
     retro_ui_end_layer();
 }

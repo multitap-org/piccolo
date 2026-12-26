@@ -40,6 +40,7 @@
 
 #include "menus.h"          // MenuAction
 #include "piccolo_text.h"   // Str
+#include "ui_icons.h"
 
 enum class PanelLevel
 {
@@ -51,14 +52,13 @@ enum class PanelLevel
 };
 
 constexpr uint32_t PANEL_FOOT_TABS = 3;   // MAIN MENU, SETTINGS, TOOLS
-constexpr uint32_t PANEL_GLYPH_SIZE = 9;  // a glyph's rows (and columns)
 
 struct PanelFootTab
 {
-    PanelLevel         level = PanelLevel::none;
-    Str                name = Str::panel_main_menu;
-    Str                help = Str::panel_main_menu_help;
-    const char* const* glyph = nullptr;   // 9 rows of 9, '#' lit
+    PanelLevel level = PanelLevel::none;
+    Str        name = Str::panel_main_menu;
+    Str        help = Str::panel_main_menu_help;
+    UiIcon     glyph = UiIcon::none;
 };
 
 // The tabs up SETTINGS' strip: those of the level it came from (the QUICK MENU's,
@@ -68,9 +68,9 @@ constexpr uint32_t PANEL_STRIP_TABS_MAX = 12;
 
 struct PanelStripTab
 {
-    const char* const* glyph = nullptr;   // 9 rows of 9, '#' lit
-    bool               enabled = true;
-    int32_t            page = 0;
+    UiIcon  glyph = UiIcon::none;
+    bool    enabled = true;
+    int32_t page = 0;
 };
 
 struct PanelStrip
@@ -78,10 +78,6 @@ struct PanelStrip
     PanelStripTab tabs[PANEL_STRIP_TABS_MAX];
     uint32_t      count = 0;
 };
-
-// The strip's toggle (⇅): at its foot in place of the three tabs when they
-// and the tabs above don't fit (panel_strip.h).
-extern const char* const PANEL_GLYPH_TOGGLE[PANEL_GLYPH_SIZE];
 
 // The foot's tab at `index` (0 .. PANEL_FOOT_TABS - 1), top to bottom.
 PanelFootTab panel_foot_tab(uint32_t index);
