@@ -51,7 +51,8 @@ constexpr uint32_t ANSWER_ROWS = 8;
 constexpr float ANSWER_ROW = 9.0f;
 constexpr float DOT = 6.0f;
 constexpr float ROW = 19.0f;            // EDIT MAPPING's rows
-constexpr float ROW_NAME = 76.0f;
+constexpr float ROW_NAME = 76.0f;   // a row's name, at least (names_width)
+constexpr float ROW_INPUTS = 60.0f;   // ...what it leaves for the inputs beside it
 constexpr float SMALL = 13.0f;          // a row's small buttons, a chip
 constexpr float CELL = 20.0f;           // COMBO CREATOR's grid
 constexpr uint32_t GRID_COLUMNS = 6;
@@ -825,6 +826,7 @@ struct List
     float top = 0.0f;   // the list's content top on screen (scrolled), retro pixels
     float w = 0.0f;
     float y = 0.0f;     // the next row, from the content top
+    float name_w = ROW_NAME;   // the names' column
 };
 
 static void list_begin(const Screen* s, List* list, const char* id, float x, float y, float w, float h)
@@ -905,14 +907,14 @@ static int32_t row_frame(const Screen* s, const List* list, const char* id, floa
     float sy = list->top + y;
     float height = card_height(s);
     face(s, list->x, sy, list->w, height, p->panel_face);
-    text_in(s, list->x + 6.0f, sy, ROW_NAME, ROW, short_label(s, name, ROW_NAME), lit ? p->lit : p->text_highlight);
+    text_in(s, list->x + 6.0f, sy, list->name_w, ROW, short_label(s, name, list->name_w), lit ? p->lit : p->text_highlight);
     float bx = list->x + list->w - 4.0f;
     for (uint32_t b = 0; b < buttons->count; b++)
     {
         bx -= small_width(s, buttons->labels[b]) + 2.0f;
     }
     float chips_end = s->split ? bx : list->x + list->w - 4.0f;
-    *chips_w = chips_end - (list->x + 6.0f + ROW_NAME + 5.0f) - 3.0f;
+    *chips_w = chips_end - (list->x + 6.0f + list->name_w + 5.0f) - 3.0f;
     float buttons_y = s->split ? sy : sy + ROW;
     ImGuiID card = ImGui::GetID(id);
     bool picked = g_picked_card == card;
@@ -952,6 +954,32 @@ static int32_t row_frame(const Screen* s, const List* list, const char* id, floa
         outline(s, list->x, sy, list->w, height, p->edge);
     }
     return tapped;
+}
+
+// The names' column of MAPPING and TURBO: as wide as the widest name (a core's
+// own can be long: melonDS DS's TOUCH JOYSTICK...; Andrés, 2026-12-25), while
+// the inputs and MAPPING's buttons still fit beside it.
+static float names_width(const Screen* s, const List* list, const std::vector<RemapControl>* controls, const Localization* strings)
+{
+    float widest = ROW_NAME;
+    for (size_t i = 0; i < controls->size(); i++)
+    {
+        float w = text_width(s, short_label(s, (*controls)[i].label.c_str(), ROW_NAME));
+        widest = w > widest ? w : widest;
+    }
+    float buttons = 0.0f;
+    if (s->split)   // (else they're on the card's second line)
+    {
+        const char* labels[4] = {"+", piccolo_text(strings, Str::input_set), piccolo_text(strings, Str::remap_reset_row),
+                                 piccolo_text(strings, Str::input_clear)};
+        for (uint32_t b = 0; b < 4; b++)
+        {
+            buttons += small_width(s, labels[b]) + 2.0f;
+        }
+    }
+    float most = std::floor(list->w - 6.0f - 5.0f - ROW_INPUTS - 3.0f - buttons - 4.0f);
+    widest = widest < most ? std::ceil(widest) : most;
+    return widest > ROW_NAME ? widest : ROW_NAME;
 }
 
 // MAPPING: a row per control, its own inputs (not the turbo ones) as chips, + / SET / RESET / CLEAR.
@@ -1000,7 +1028,7 @@ static void mapping_rows(const Screen* s, List* list, CoreConfigWindow* config, 
         bool focused = false;
         float chips_w = 0.0f;
         int32_t tapped = row_frame(s, list, id, list->y, (*controls)[i].label.c_str(), waits, &buttons, &focused, &chips_w);
-        float cx = list->x + 6.0f + ROW_NAME + 5.0f;
+        float cx = list->x + 6.0f + list->name_w + 5.0f;
         if (waits)
         {
             waiting(s, state, capture, cx, list->top + list->y);
@@ -1107,7 +1135,7 @@ static void turbo_rows(const Screen* s, List* list, CoreConfigWindow* config, co
         bool focused = false;
         float chips_w = 0.0f;
         int32_t tapped = row_frame(s, list, id, list->y, (*controls)[i].label.c_str(), waits, &buttons, &focused, &chips_w);
-        float cx = list->x + 6.0f + ROW_NAME + 5.0f;
+        float cx = list->x + 6.0f + list->name_w + 5.0f;
         if (waits)
         {
             waiting(s, state, capture, cx, list->top + list->y);
@@ -1256,7 +1284,7 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
         bool focused = false;
         float chips_w = 0.0f;
         int32_t tapped = row_frame(s, list, id->c_str(), list->y, name, waits, &buttons, &focused, &chips_w);
-        float cx = list->x + 6.0f + ROW_NAME + 5.0f;
+        float cx = list->x + 6.0f + list->name_w + 5.0f;
         float does_w = std::floor(chips_w * 0.5f);
         text_in(s, cx, list->top + list->y, does_w - 4.0f, ROW, does, p->text);
         if (waits)
@@ -1552,6 +1580,10 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         retro_ui_focus_next();   // the first row's first button
     }
     uint32_t tab = pointer_device ? 0 : remapper->edit_tab;
+    if (tab < 2)
+    {
+        list.name_w = names_width(s, &list, &controls, strings);
+    }
     switch (tab)
     {
         case 0:
