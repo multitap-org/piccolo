@@ -129,8 +129,8 @@ static void step_zoom(App* app, int32_t direction)
     level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());
 }
 
-// The hotkeys of this frame (input_bindings: the keyboard's F2 / F4 /
-// Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
+// The hotkeys of this frame (input_bindings: the keyboard's F2 / F3 /
+// F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
 // without Shift in MAIN MENU).
 static void app_handle_hotkeys(App* app, const InputFrame* frame)
 {
@@ -158,6 +158,10 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_load_state)])
     {
         load_state_from(app);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_slots)])
+    {
+        app_toggle_widget(app, UiLayer::slots);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_save_state)])
     {
@@ -787,7 +791,7 @@ void app_update_input(App* app)
     app->input_state.map_window.press_ms = press_ms;
     app->modes.remap_capture.press_ms = press_ms;
     app->input.settings.ui_active = ui_up;   // the INTERFACE layer: the core gets no input
-    app->input.settings.keyboard_hotkeys_free = app->ui_derived.keyboard_hotkeys_free;   // MAIN MENU: no Shift
+    app->input.settings.keyboard_hotkeys_free = app->ui_derived.keyboard_hotkeys_free;   // MAIN MENU, the sheets: no Shift
     follow_game_focus(app);
     app->input.settings.keyboard_game_focus = game_focus_now(app);
     text_input_set_osk(&app->shell.text_input, piccolo_settings_osk(&app->settings) ? TextInputOsk::on : TextInputOsk::off);

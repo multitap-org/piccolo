@@ -396,6 +396,15 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         state->facts.rows = screen_height > screen_width;
         std::snprintf(state->note, sizeof(state->note), "%s", piccolo_text(&app->strings, Str::screen_manager_tap));
     }
+    else if (top == UiLayer::slots)
+    {
+        state->place = ButtonGuidePlace::slots;   // as SCREEN MANAGER's
+        float screen_width = 0.0f;
+        float screen_height = 0.0f;
+        ui_toolkit_screen_size(&screen_width, &screen_height);
+        state->facts.rows = screen_height > screen_width;
+        std::snprintf(state->note, sizeof(state->note), "%s", piccolo_text(&app->strings, Str::slots_tap));
+    }
     else if (adjust_panel_up(app))
     {
         state->place = ButtonGuidePlace::adjust_panel;
@@ -483,6 +492,11 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     app_input_action_name(app, index, InputAction::ui_alternate, keyboard, state->names.alternate);
     app_input_action_name(app, index, InputAction::ui_reset, keyboard, state->names.reset);
     app_input_action_name(app, index, InputAction::hotkey_remap, keyboard, state->names.remap);
+    if (keyboard)
+    {
+        app_input_action_name(app, index, InputAction::hotkey_save_state, true, state->names.save_state);
+        app_input_action_name(app, index, InputAction::hotkey_load_state, true, state->names.load_state);
+    }
     // The face buttons' colors (r2a074): a gamepad's A / B / X / Y.
     if (!keyboard)
     {

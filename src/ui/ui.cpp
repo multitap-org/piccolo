@@ -332,6 +332,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
         screen_manager_window_draw(&view->screen_manager, windows->screen_sheet, pixel_font, scale, view->screen_manager_opening,
                                    &actions->screen_manager);
     }
+    if (view->slots_shown)
+    {
+        slots_window_draw(&view->slots, windows->slots_sheet, pixel_font, scale, view->slots_opening, &actions->slots);
+    }
     if (window_shown(view, UiLayer::continue_window))
     {
         continue_window_draw(windows->continue_window, &view->continue_window, pixel_font, scale, &actions->continue_window);

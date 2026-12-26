@@ -1,0 +1,205 @@
+// SAVE SLOTS' sheet (slots_window.h).
+
+#include "slots_window.h"
+
+#include <cmath>
+#include <cstdio>
+
+#include "piccolo_text.h"
+#include "retro_ui.h"
+#include "retro_ui_controls.h"
+#include "ui_toolkit.h"
+
+// Retro pixels (SCREEN MANAGER's).
+constexpr float LINE        = 7.0f;    // a line of the pixel font
+constexpr float MIN_PICTURE = 36.0f;   // a card's picture, at least (the sheet grows for it)
+constexpr float ROW         = 28.0f;   // upright: a card's height (a row), at most: nine have to fit
+constexpr float MIN_ROW     = 18.0f;
+constexpr float ROW_PADDING = 3.0f;
+constexpr float ROW_TEXT    = 6.0f;    // ...its name from its picture
+constexpr float CHIP_PADDING = 1.0f;   // LATEST's face around it
+
+constexpr uint32_t UNREADABLE_FACE = 0xFF5A2424u;   // QUICK MENU's
+constexpr uint32_t UNREADABLE_TEXT = 0xFFFF9A8Au;
+
+// The slot's picture in a black box, at its own shape; EMPTY or ERROR without one.
+static void draw_picture(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, float height,
+                         bool words)
+{
+    const RetroUiPalette* palette = retro_ui_palette();
+    if (width <= 0.0f || height <= 0.0f)
+    {
+        return;
+    }
+    uint32_t face = card->used ? 0xFF000000u : card->unreadable ? UNREADABLE_FACE : palette->field_face;
+    retro_ui_layer_rect(x, y, width, height, face);
+    if (card->used && card->picture != 0)
+    {
+        float picture_width = width;
+        float picture_height = width / card->aspect;
+        if (picture_height > height)
+        {
+            picture_height = height;
+            picture_width = height * card->aspect;
+        }
+        picture_width = std::floor(picture_width);
+        picture_height = std::floor(picture_height);
+        retro_ui_layer_image(card->picture, x + std::floor((width - picture_width) * 0.5f),
+                             y + std::floor((height - picture_height) * 0.5f), picture_width, picture_height, card->u_max, card->v_max,
+                             0xFFFFFFFFu);
+        return;
+    }
+    if (!card->used && words)
+    {
+        const char* why = piccolo_text(state->strings, card->unreadable ? Str::quick_menu_unreadable : Str::quick_menu_empty);
+        bottom_sheet_text_centered(x, y + std::floor((height - retro_ui_font_size()) * 0.5f), width, why,
+                                   card->unreadable ? UNREADABLE_TEXT : palette->text_disabled);
+    }
+}
+
+// The line under the picture, or a row's right end: LATEST, as QUICK MENU's
+// chip, or when the slot was saved. Where it goes: from `x` in a row (its right
+// end), centered in (x, width) in a column.
+static void draw_when(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, bool row, float block)
+{
+    const RetroUiPalette* palette = retro_ui_palette();
+    const char* text = card->when;
+    uint32_t color = palette->text_disabled;
+    if (card->latest)
+    {
+        text = piccolo_text(state->strings, Str::quick_menu_latest);
+        color = palette->text_highlight;
+    }
+    else if (row && !card->used)
+    {
+        text = piccolo_text(state->strings, card->unreadable ? Str::quick_menu_unreadable : Str::quick_menu_empty);
+        color = card->unreadable ? UNREADABLE_TEXT : palette->text_disabled;
+    }
+    float text_width = retro_ui_layer_text_width(text);
+    float left = row ? x - text_width : x + std::floor((width - text_width) * 0.5f);
+    left = !row && left < x ? x : left;   // (too narrow: from its start, the card cuts it)
+    if (card->latest)
+    {
+        float pad = CHIP_PADDING * block;
+        retro_ui_layer_rect(left - pad, y - pad, text_width + 2.0f * pad, LINE * block + 2.0f * pad, palette->highlight);
+    }
+    retro_ui_layer_text(left, y, text, color);
+}
+
+// A card's help: what the two keys do there.
+static void card_help(const SlotsWindowState* state, const SlotsWindowCard* card, char* out, size_t out_size)
+{
+    if (card->unreadable)
+    {
+        std::snprintf(out, out_size, "%s", piccolo_text(state->strings, Str::quick_menu_load_unreadable));
+    }
+    else if (state->save_key[0] == '\0' || state->load_key[0] == '\0')
+    {
+        std::snprintf(out, out_size, "%s", piccolo_text(state->strings, Str::slots_help));
+    }
+    else if (card->used)
+    {
+        std::snprintf(out, out_size, piccolo_text(state->strings, Str::slots_help_used), state->save_key, state->load_key);
+    }
+    else
+    {
+        std::snprintf(out, out_size, piccolo_text(state->strings, Str::slots_help_empty), state->save_key);
+    }
+}
+
+static void draw_row(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, float height,
+                     float block, uint32_t text_color)
+{
+    float padding = ROW_PADDING * block;
+    float picture_height = height - 2.0f * padding;
+    float picture_width = std::floor(picture_height * 3.0f / 2.0f);
+    draw_picture(state, card, x + padding, y + padding, picture_width, picture_height, false);
+    float text_y = y + std::floor((height - LINE * block) * 0.5f);
+    retro_ui_layer_text(x + padding + picture_width + ROW_TEXT * block, text_y, card->name, text_color);
+    draw_when(state, card, x + width - ROW_TEXT * block, text_y, 0.0f, true, block);
+}
+
+static void draw_column(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, float height,
+                        float block, float gap, uint32_t text_color)
+{
+    float padding = BOTTOM_SHEET_CARD_PADDING * block;
+    float line = LINE * block;
+    float inner = width - 2.0f * padding;
+    bottom_sheet_text_centered(x + padding, y + padding, inner, card->name, text_color);
+    float picture_y = y + padding + line + gap;
+    float when_y = y + height - padding - line;
+    draw_picture(state, card, x + padding, picture_y, inner, when_y - gap - picture_y, true);
+    draw_when(state, card, x + padding, when_y, inner, false, block);
+}
+
+void slots_window_draw(const SlotsWindowState* state, BottomSheet* sheet, RetroUiFont* pixel_font, int32_t scale, bool opening,
+                       SlotsWindowAction* action)
+{
+    *action = {};
+    if (opening)
+    {
+        bottom_sheet_open(sheet);
+    }
+    const RetroUiPalette* palette = retro_ui_palette();
+    float block = static_cast<float>(scale > 0 ? scale : 1);
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    bool rows = screen_height > screen_width;   // upright (a phone held so), as SCREEN MANAGER's
+    constexpr float COUNT = static_cast<float>(SLOTS_WINDOW_COUNT);
+    float content = rows ? COUNT * ROW + (COUNT - 1.0f) * BOTTOM_SHEET_GAP
+                         : 2.0f * BOTTOM_SHEET_CARD_PADDING + 2.0f * LINE + 2.0f * BOTTOM_SHEET_GAP + MIN_PICTURE;
+    float needed = 2.0f * BOTTOM_SHEET_MARGIN + BOTTOM_SHEET_HEADER + BOTTOM_SHEET_GAP + content;
+    BottomSheetPlace place;
+    bottom_sheet_place(sheet, needed, retro_ui_guide_height(), scale, state->now_ms, &place);
+    bottom_sheet_begin_window("##slots", &place, pixel_font, scale, opening);
+    bottom_sheet_draw_backdrop(&place);
+    bottom_sheet_draw_title(&place, place.inner_width, piccolo_text(state->strings, Str::slots_title), nullptr);
+
+    float gap = place.gap;
+    float width = rows ? place.inner_width : std::floor((place.inner_width - (COUNT - 1.0f) * gap) / COUNT);
+    float height = place.content_height;
+    if (rows)
+    {
+        // The sheet has a tallest: the nine rows share what there is.
+        height = std::floor((place.content_height - (COUNT - 1.0f) * gap) / COUNT);
+        height = height > ROW * block ? ROW * block : height;
+        height = height < MIN_ROW * block ? MIN_ROW * block : height;
+    }
+    retro_ui_layer_clip(place.margin, place.content_y, place.inner_width, place.content_height);
+    for (uint32_t c = 0; c < SLOTS_WINDOW_COUNT; c++)
+    {
+        const SlotsWindowCard* card = &state->cards[c];
+        float at = static_cast<float>(c);
+        float x = rows ? place.margin : place.margin + at * (width + gap);
+        float y = rows ? place.content_y + at * (height + gap) : place.content_y;
+        bool picked = c == state->picked;
+        bottom_sheet_draw_card(x, y, width, height, picked, block);
+        uint32_t text_color = picked ? palette->text_highlight : palette->text;
+        retro_ui_layer_clip(x, y, width, height);   // (a narrow card cuts its own text, never the next one's)
+        if (rows)
+        {
+            draw_row(state, card, x, y, width, height, block, text_color);
+        }
+        else
+        {
+            draw_column(state, card, x, y, width, height, block, gap, text_color);
+        }
+        retro_ui_layer_unclip();
+        retro_ui_push_index(c);
+        BottomSheetCardInput input;
+        bottom_sheet_card("##card", x, y, width, height, opening && picked, &input);
+        char help[256] = {};
+        card_help(state, card, help, sizeof(help));
+        retro_ui_item_help(card->name, help);
+        retro_ui_pop_id();
+        if (input.focused || input.pressed)
+        {
+            action->focused = true;
+            action->card = c;
+        }
+        action->close = action->close || input.pressed;
+    }
+    retro_ui_layer_unclip();
+    bottom_sheet_end_window();
+}

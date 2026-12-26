@@ -4,7 +4,7 @@ bool ui_layer_needs_game(UiLayer layer)
 {
     return layer == UiLayer::quick_menu || layer == UiLayer::ports || layer == UiLayer::text_input ||
            layer == UiLayer::shader_check || layer == UiLayer::dvr || layer == UiLayer::remapper ||
-           layer == UiLayer::link_cable || layer == UiLayer::screen_manager;
+           layer == UiLayer::link_cable || layer == UiLayer::screen_manager || layer == UiLayer::slots;
 }
 
 bool ui_is_open(const UiState* state, UiLayer layer)
@@ -242,13 +242,21 @@ static bool keeps_game_running(UiLayer layer)
     return layer == UiLayer::text_input || layer == UiLayer::shader_check || layer == UiLayer::dvr;
 }
 
+// PORT MANAGER, SCREEN MANAGER and SAVE SLOTS, sheets over the game: the
+// keyboard's hotkeys work there without Shift, their own closes them, and
+// SAVE STATE and LOAD STATE act on the slot picked (Andrés, 2026-12-25).
+static bool is_sheet(UiLayer layer)
+{
+    return layer == UiLayer::ports || layer == UiLayer::screen_manager || layer == UiLayer::slots;
+}
+
 UiDerived ui_derive(const UiState* state, const UiFacts* facts)
 {
     UiDerived derived = {};
     UiLayer context = ui_context(state);
     bool in_game = context == UiLayer::none;
     derived.interface_layer = !in_game;   // any window that isn't a HUD stops the core's input
-    derived.keyboard_hotkeys_free = context == UiLayer::main_menu;
+    derived.keyboard_hotkeys_free = context == UiLayer::main_menu || is_sheet(context);
     derived.overlay_active = in_game;
 
     if (state->game_running)

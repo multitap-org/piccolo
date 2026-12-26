@@ -34,6 +34,7 @@
 #include "app_input.h"
 #include "app_pair.h"
 #include "app_shaders.h"
+#include "app_slots.h"
 #include "app_web.h"
 #include "app_remapper.h"
 
@@ -79,6 +80,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app_link_ui_open(app);
         case UiLayer::screen_manager:
             return app->views.manager_open;
+        case UiLayer::slots:
+            return app->slots.open;
         case UiLayer::choose_shader:
             return app->shaders.picker.open;
         case UiLayer::settings_error:
@@ -169,6 +172,9 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::screen_manager:
             app_views_manager_closed(app);   // the layout chosen stays (and is saved)
+            break;
+        case UiLayer::slots:
+            app_slots_closed(app);   // the slot picked stays
             break;
         case UiLayer::choose_shader:
             app->shaders.picker.open = false;
@@ -607,6 +613,10 @@ void app_open_widget(App* app, UiLayer layer)
     if (layer == UiLayer::screen_manager && !app_views_manager_open(app))
     {
         return;   // no views in this game: nothing to lay out
+    }
+    if (layer == UiLayer::slots)
+    {
+        app_slots_open(app);
     }
     if (layer == UiLayer::ports && !app->input_state.ports_widget.open)
     {

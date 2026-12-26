@@ -151,7 +151,7 @@ RECENT list), `settings/imgui.ini` (window layout) and `core_info_cache.cfg`.
 
 ## Quick menu
 
-F1 while a game runs opens the quick menu (F1 or Esc closes it; with
+Esc while a game runs opens the quick menu (Esc closes it; with
 GENERAL > PAUSE WHILE THE MENU IS OPEN, the game pauses). Its buttons:
 PAUSE / RESUME, QUICK SAVE, QUICK LOAD, SCREENSHOT, SOFT RESET, HARD RESET,
 CORE CONFIG and CLOSE GAME.
@@ -160,7 +160,8 @@ CORE CONFIG and CLOSE GAME.
   do), whatever slot is picked below.
 - **SAVE STATES** (a section, closed at first): slots 0 to 9 with their
   thumbnails, and a big preview of the picked one. Arrows, the keys 0-9 or the
-  mouse pick a slot (it's also the slot F2 / F4 use). SAVE (S) and LOAD (L)
+  mouse pick a slot (it's also the slot F2 / F4 use, and F3 shows them
+  over the game to pick one). SAVE (S) and LOAD (L)
   act on it; Enter only picks a slot, so nothing is loaded or overwritten by
   accident. LOAD and QUICK LOAD are greyed for an empty slot.
 

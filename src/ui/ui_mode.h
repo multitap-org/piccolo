@@ -38,6 +38,7 @@ enum class UiLayer
     remapper,          // the remapper widget (HOLD START in PORT MANAGER): REMAP ALL, EDIT MAPPING, the creators
     link_cable,        // LINK CABLE: the link cable's consoles to add (link_cable_window.h)
     screen_manager,    // SCREEN MANAGER: the game's views' layout (F7, app_views.h)
+    slots,             // SAVE SLOTS: the slot SAVE STATE and LOAD STATE use (F3, app_slots.h)
     // Windows:
     load_game,
     choose_folder,     // CHOOSE FOLDER (the file picker, from SETTINGS)
@@ -173,7 +174,7 @@ struct UiFacts
 struct UiDerived
 {
     bool     interface_layer = false;         // the router's INTERFACE layer: the core gets no input
-    bool     keyboard_hotkeys_free = false;   // the keyboard's hotkeys without the modifier (MAIN MENU)
+    bool     keyboard_hotkeys_free = false;   // the keyboard's hotkeys without the modifier (MAIN MENU, the sheets over the game)
     bool     overlay_active = false;          // the on-screen pad takes touches (GAME only)
     uint32_t pause = 0;                       // UiPause bits; 0 = runs
     bool     frame_delay_interrupt = false;   // AUTO FRAME DELAY stops measuring

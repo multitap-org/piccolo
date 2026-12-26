@@ -207,6 +207,7 @@ set(PICCOLO_SOURCES
     src/app/app_settings.cpp
     src/app/app_shaders.cpp
     src/app/app_share.cpp
+    src/app/app_slots.cpp
     src/app/app_states.cpp
     src/app/app_statistics.cpp
     src/app/app_ui.cpp
@@ -249,6 +250,7 @@ set(PICCOLO_SOURCES
     src/windows/settings_ui.cpp
     src/windows/settings_pages.cpp
     src/windows/settings_window.cpp
+    src/windows/slots_window.cpp
     src/windows/text_input_window.cpp
     # widgets/: what draws over the game or the empty screen
     src/widgets/continue_panel.cpp

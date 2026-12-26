@@ -220,6 +220,7 @@ struct QuickMenu
     StateSlotInfo slots[QUICK_MENU_SLOTS] = {};
     bool          invite_tab = false;   // the desktop window: REMOTE PLAY's tab up (INVITE, else PAIRING)
     bool          refresh = true;   // read the slots again on the next update
+    bool          slots_shown = false;   // SAVE SLOTS (F3) is up: the slots and their pictures are read for it too
     bool          pick_latest = false;   // SAVE STATES just opened: pick the slot saved last once they're read
     SidePanel     panel;
     PanelStripGroup strip_group;
@@ -327,6 +328,11 @@ void quick_menu_open(QuickMenu* menu, uint32_t slot);
 
 // The slots changed on disk (a state was saved): read them again.
 void quick_menu_refresh(QuickMenu* menu);
+// The slot saved last, from `first` on (QUICK_MENU_SLOTS: none is used).
+uint32_t quick_menu_latest_slot(const QuickMenu* menu, uint32_t first);
+// When a slot was saved, short: "18:02" today, "12-24" another day ("": empty).
+constexpr size_t QUICK_MENU_WHEN_MAX = 16;
+void quick_menu_slot_when(const StateSlotInfo* info, char* out, size_t out_size);
 
 // Can this button be pressed now (else it's greyed): the panel's, the desktop window's, the
 // page's. `slot`: the one SAVE STATES' LOAD acts on.

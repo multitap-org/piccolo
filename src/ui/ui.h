@@ -51,6 +51,7 @@
 #include "safe_start_window.h"
 #include "link_cable_window.h"
 #include "screen_manager_window.h"
+#include "slots_window.h"
 #include "vhs_osd.h"
 #include "settings_error_window.h"
 #include "settings_window.h"
@@ -181,6 +182,9 @@ struct UiView
     bool                    screen_manager_shown = false;   // SCREEN MANAGER (F7)
     bool                    screen_manager_opening = false; // its first frame: the focus on the layout in use
     ScreenManagerWindowState screen_manager = {};
+    bool                    slots_shown = false;     // SAVE SLOTS (F3)
+    bool                    slots_opening = false;   // its first frame: the focus on the slot in use
+    SlotsWindowState        slots = {};
     ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
     bool                    fps_shown = false;          // STATISTICS isn't OFF
     FpsMeterSpot            fps_spot = {};              // where
@@ -225,6 +229,7 @@ struct UiWindows
     AboutWindow*       about = nullptr;
     ContinueWindow*    continue_window = nullptr;
     BottomSheet*       screen_sheet = nullptr;   // SCREEN MANAGER's sheet
+    BottomSheet*       slots_sheet = nullptr;    // SAVE SLOTS'
     LinkCableWindowMemory* link_cable = nullptr;   // LINK CABLE's sheet and focus
 };
 
@@ -267,6 +272,7 @@ struct UiActions
     LinkCableWindowAction    link_cable = {};
     bool                     link_cable_drawn = false;   // LINK CABLE was drawn this frame (its action is an answer)
     ScreenManagerWindowAction screen_manager = {};
+    SlotsWindowAction        slots = {};
     ContinueWindowAction     continue_window = {};
 };
 

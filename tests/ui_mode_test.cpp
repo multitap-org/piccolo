@@ -172,6 +172,11 @@ static void test_derive()
     check(ui_derive(&state, &facts).pause == 0, "derive: the DVR doesn't pause");
     ui_open(&state, UiLayer::ports);
     check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::menu), "derive: DEVICES pauses with PAUSE IN MENU");
+    check(ui_derive(&state, &facts).keyboard_hotkeys_free, "derive: PORT MANAGER, a sheet: its hotkey needs no Shift");
+    ui_open(&state, UiLayer::slots);
+    check(ui_derive(&state, &facts).keyboard_hotkeys_free && ui_derive(&state, &facts).interface_layer,
+          "derive: SAVE SLOTS: F2 / F4 work, the game gets no input");
+    ui_close(&state, UiLayer::slots);
     facts.headless = true;
     check(ui_derive(&state, &facts).pause == 0, "derive: headless: no MENU cause");
     facts.headless = false;

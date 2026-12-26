@@ -83,6 +83,8 @@ struct ButtonGuideNames
     char page_right[BUTTON_GUIDE_NAME_MAX] = {};
     char alternate[BUTTON_GUIDE_NAME_MAX] = {};   // ALTERNATE's (PICTURE SETTINGS' and PARAMETERS' compare, a screen's secondary action)
     char reset[BUTTON_GUIDE_NAME_MAX] = {};      // RESET's
+    char save_state[BUTTON_GUIDE_NAME_MAX] = {};   // SAVE STATE's and LOAD STATE's (the keyboard's; a pad's take HOTKEY ENABLE: none)
+    char load_state[BUTTON_GUIDE_NAME_MAX] = {};
     char remap[BUTTON_GUIDE_NAME_MAX] = {};      // REMAP's (hotkey_remap: START on a pad; none on the keyboard)
     // The face buttons among them (a gamepad's; none on the keyboard).
     ButtonGuideFace accept_face = ButtonGuideFace::none;
@@ -105,6 +107,7 @@ enum class ButtonGuidePlace
     adjust_panel,   // PICTURE SETTINGS, PARAMETERS
     ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
     screen_manager, // SCREEN MANAGER: the arrows pick a layout, QUICK SWITCH, its close (PORT MANAGER's line)
+    slots,          // SAVE SLOTS: the arrows pick a slot, SAVE, LOAD, its close
     mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
     remapper_menu,  // the remapper widget's menu: OK, BACK, CLOSE (HOLD), RESTART
     remapper_intro, // REMAP ALL's INTRO: START NOW, BACK, CLOSE (HOLD)
@@ -150,6 +153,8 @@ enum class ButtonGuideWord
     drop,                // ...ACCEPT drops the one carried
     start_console,       // ...ACCEPT on a console card: START
     stop_console,        // ...ACCEPT held on a console card: STOP
+    save_state,          // SAVE SLOTS: SAVE STATE's key
+    load_state,          // ...LOAD STATE's
     test,                // the remapper: REMAP held goes to the game to try it (and back)
 };
 
@@ -178,7 +183,7 @@ struct ButtonGuideFacts
     bool console_start = false;  // ...the cursor on a console card that can start: ACCEPT STARTs it
     bool console_stop = false;   // ...on one that runs: ACCEPT held STOPs it
     bool remapped = false;  // remapper_step: the pad being remapped drives (its buttons are answers)
-    bool rows = false;      // screen_manager: its cards one under the other (upright): UP / DOWN move
+    bool rows = false;      // screen_manager, slots: the cards one under the other (upright): UP / DOWN move
 };
 
 enum class ButtonGuideGlyph

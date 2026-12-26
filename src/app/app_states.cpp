@@ -453,6 +453,10 @@ void load_state_from(App* app)
     if (load_slot(app))
     {
         app_leave_main_menu(app);
+        if (ui_top(&app->ui) == UiLayer::slots)
+        {
+            app_close(app, UiLayer::slots);   // back to the game; a save stays, its new picture shows
+        }
     }
 }
 

@@ -44,7 +44,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
     Str::input_action_hotkey_grab_mouse, Str::input_action_hotkey_ports, Str::input_action_hotkey_pause,
     Str::input_action_hotkey_rewind, Str::input_action_hotkey_dvr, Str::input_action_hotkey_remap, Str::input_action_hotkey_screenshot,
     Str::input_action_hotkey_reset, Str::input_action_hotkey_undo_save_state,
-    Str::input_action_hotkey_undo_load_state, Str::input_action_hotkey_volume_up, Str::input_action_hotkey_volume_down,
+    Str::input_action_hotkey_undo_load_state, Str::slots_title, Str::input_action_hotkey_volume_up, Str::input_action_hotkey_volume_down,
     Str::input_action_hotkey_zoom_in, Str::input_action_hotkey_zoom_out, Str::input_action_hotkey_zoom_auto,
     Str::input_action_hotkey_screen_manager, Str::input_action_hotkey_quick_switch_previous, Str::input_action_hotkey_quick_switch_next,
     Str::input_action_hotkey_statistics,

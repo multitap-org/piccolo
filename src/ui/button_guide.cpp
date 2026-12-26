@@ -130,7 +130,8 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
     {
         return 0;
     }
-    if (driver == ButtonGuideDriver::mouse && (place == ButtonGuidePlace::ports || place == ButtonGuidePlace::screen_manager))
+    bool sheet = place == ButtonGuidePlace::ports || place == ButtonGuidePlace::screen_manager || place == ButtonGuidePlace::slots;
+    if (driver == ButtonGuideDriver::mouse && sheet)
     {
         return 0;   // a finger or the mouse: the note says where to tap (r2a046)
     }
@@ -266,6 +267,14 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         add_key(items, &count, facts->rows ? BUTTON_GUIDE_UP_DOWN : BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::select, false);
         add_key(items, &count, names->accept, ButtonGuideWord::pick, false);
         add_pages(items, &count, names, ButtonGuideWord::quick_switch);
+        add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        break;
+    case ButtonGuidePlace::slots:
+        // SAVE SLOTS' line, SCREEN MANAGER's with SAVE and LOAD (Andrés, 2026-12-25).
+        add_key(items, &count, facts->rows ? BUTTON_GUIDE_UP_DOWN : BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::select, false);
+        add_key(items, &count, names->save_state, ButtonGuideWord::save_state, false);
+        add_key(items, &count, names->load_state, ButtonGuideWord::load_state, false);
+        add_key(items, &count, names->accept, ButtonGuideWord::pick, false);
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
         break;
     case ButtonGuidePlace::remapper_menu:

@@ -62,7 +62,7 @@ void quick_menu_refresh(QuickMenu* menu)
 
 void quick_menu_update(QuickMenu* menu, const CoreSession* session)
 {
-    if (!menu->open || !menu->refresh)
+    if ((!menu->open && !menu->slots_shown) || !menu->refresh)
     {
         return;
     }
@@ -74,7 +74,7 @@ void quick_menu_update(QuickMenu* menu, const CoreSession* session)
 }
 
 // The slot saved last, from `first` on (QUICK_MENU_SLOTS: none is used).
-static uint32_t latest_slot(const QuickMenu* menu, uint32_t first)
+uint32_t quick_menu_latest_slot(const QuickMenu* menu, uint32_t first)
 {
     uint32_t latest = QUICK_MENU_SLOTS;
     for (uint32_t slot = first; slot <= QUICK_MENU_SLOT_LAST; slot++)
@@ -86,6 +86,29 @@ static uint32_t latest_slot(const QuickMenu* menu, uint32_t first)
         }
     }
     return latest;
+}
+
+void quick_menu_slot_when(const StateSlotInfo* info, char* out, size_t out_size)
+{
+    out[0] = '\0';
+    if (!info->used)
+    {
+        return;
+    }
+    SDL_Time now = 0;
+    SDL_GetCurrentTime(&now);
+    SDL_DateTime today = {};
+    SDL_TimeToDateTime(now, &today, true);
+    SDL_DateTime date = {};
+    SDL_TimeToDateTime(info->modified, &date, true);
+    if (date.year == today.year && date.month == today.month && date.day == today.day)
+    {
+        std::snprintf(out, out_size, "%02d:%02d", date.hour, date.minute);
+    }
+    else
+    {
+        std::snprintf(out, out_size, "%02d-%02d", date.month, date.day);
+    }
 }
 
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
@@ -111,31 +134,20 @@ void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Locali
                       piccolo_text(strings, Str::quick_menu_slot), slot);
     }
     // The slot saved last, the quick slot too: marked LATEST.
-    state->latest = latest_slot(menu, QUICK_SLOT);
-    // Each slot's label: its number, and when it was saved (the time if
-    // today, the day otherwise: a slot is narrow).
-    SDL_Time now = 0;
-    SDL_GetCurrentTime(&now);
-    SDL_DateTime today = {};
-    SDL_TimeToDateTime(now, &today, true);
+    state->latest = quick_menu_latest_slot(menu, QUICK_SLOT);
+    // Each slot's label: its number, and when it was saved.
     for (uint32_t slot = QUICK_MENU_SLOT_FIRST; slot <= QUICK_MENU_SLOT_LAST; slot++)
     {
         char* label = state->labels[slot];
-        const StateSlotInfo* info = &menu->slots[slot];
-        if (!info->used)
+        char when[QUICK_MENU_WHEN_MAX] = {};
+        quick_menu_slot_when(&menu->slots[slot], when, sizeof(when));
+        if (when[0] != '\0')
         {
-            std::snprintf(label, QUICK_MENU_LABEL_MAX, "%u", slot);
-            continue;
-        }
-        SDL_DateTime date = {};
-        SDL_TimeToDateTime(info->modified, &date, true);
-        if (date.year == today.year && date.month == today.month && date.day == today.day)
-        {
-            std::snprintf(label, QUICK_MENU_LABEL_MAX, "%u \xC2\xB7 %02d:%02d", slot, date.hour, date.minute);
+            std::snprintf(label, QUICK_MENU_LABEL_MAX, "%u \xC2\xB7 %s", slot, when);
         }
         else
         {
-            std::snprintf(label, QUICK_MENU_LABEL_MAX, "%u \xC2\xB7 %02d-%02d", slot, date.month, date.day);
+            std::snprintf(label, QUICK_MENU_LABEL_MAX, "%u", slot);
         }
     }
     // The selected slot's full date, on its big picture (a tile's label has
@@ -1709,7 +1721,7 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
     if (menu->pick_latest && !menu->refresh)
     {
         // SAVE STATES opens on the slot saved last (none saved: the one selected).
-        uint32_t latest = latest_slot(menu, QUICK_MENU_SLOT_FIRST);
+        uint32_t latest = quick_menu_latest_slot(menu, QUICK_MENU_SLOT_FIRST);
         if (latest < QUICK_MENU_SLOTS)
         {
             menu->slot = latest;
@@ -1723,14 +1735,17 @@ void quick_menu_apply(QuickMenu* menu, const QuickMenuAction* action, CoreSessio
         // nothing: they stay on the quick slot until a slot is picked or used.
         session->state_slot = menu->slot;
     }
-    if (menu->open && !menu->page_draws)   // (the page reads the files itself)
+    if ((menu->open && !menu->page_draws) || menu->slots_shown)   // (the page reads the files itself)
     {
         // The pictures this frame asks for, uploaded later in the frame.
         for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)   // the quick slot's too (GAME's picture)
         {
             load_thumbnail(menu, slot);
         }
-        build_preview(menu);
+        if (menu->open)
+        {
+            build_preview(menu);
+        }
     }
 }
 

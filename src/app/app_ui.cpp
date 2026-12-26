@@ -620,6 +620,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
     app_link_ui_view(app, view);
     app_views_view(app, view);
+    app_slots_view(app, view);
     view->debug_shown = app->debug.show_debug_window && !view->game_alone;
     if (view->debug_shown)
     {
@@ -697,6 +698,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->about = &app->debug.about_window;
     windows->continue_window = &app->continue_card.window;
     windows->screen_sheet = &app->views.manager_sheet;
+    windows->slots_sheet = &app->slots.sheet;
     windows->link_cable = &app->link_ui.memory;
 }
 
@@ -1056,6 +1058,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     about_window_apply(&app->debug.about_window, &actions->about);
     app_link_ui_apply(app, actions);
     app_views_apply(app, actions);
+    app_slots_apply(app, actions);
     // RECENT GAMES: its buttons start the card's game (which closes it), a
     // tile goes into the card, the arrows change the page.
     const ContinueWindowAction* recent = &actions->continue_window;

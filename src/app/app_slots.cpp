@@ -1,0 +1,113 @@
+// SAVE SLOTS in the app (app_slots.h). The slots and their pictures are the
+// QUICK MENU's: read and uploaded in one place, whichever shows them.
+
+#include "app_slots.h"
+
+#include <cstdio>
+
+#include <SDL3/SDL.h>
+
+#include "app.h"
+#include "button_guide.h"
+#include "piccolo_text.h"
+#include "quick_menu.h"
+#include "slots_window.h"
+#include "ui.h"
+#include "ui_mode.h"
+#include "video_texture.h"
+
+#include "app_button_guide.h"
+#include "app_ui_modes.h"
+
+static_assert(SLOTS_WINDOW_COUNT == QUICK_MENU_SLOT_LAST - QUICK_MENU_SLOT_FIRST + 1, "a card for every slot");
+
+// app_open_widget's: a game runs.
+void app_slots_open(App* app)
+{
+    AppSlots* slots = &app->slots;
+    if (slots->open)
+    {
+        return;
+    }
+    slots->open = true;
+    slots->opening = true;
+    app->modes.quick_menu.slots_shown = true;
+    quick_menu_refresh(&app->modes.quick_menu);
+}
+
+void app_slots_closed(App* app)
+{
+    app->slots.open = false;
+    app->modes.quick_menu.slots_shown = false;
+}
+
+// The slot in use; with the quick slot in use (nothing picked yet), the one
+// saved last, else the first.
+static uint32_t slot_in_use(const App* app)
+{
+    uint32_t slot = app->session.state_slot;
+    if (slot < QUICK_MENU_SLOT_FIRST || slot > QUICK_MENU_SLOT_LAST)
+    {
+        slot = quick_menu_latest_slot(&app->modes.quick_menu, QUICK_MENU_SLOT_FIRST);
+    }
+    return slot < QUICK_MENU_SLOT_FIRST || slot > QUICK_MENU_SLOT_LAST ? QUICK_MENU_SLOT_FIRST : slot;
+}
+
+void app_slots_view(App* app, UiView* view)
+{
+    AppSlots* slots = &app->slots;
+    view->slots_shown = slots->open && ui_top(&app->ui) == UiLayer::slots;   // (under anything else: out of sight)
+    view->slots_opening = slots->opening;
+    slots->opening = false;
+    if (!view->slots_shown)
+    {
+        return;
+    }
+    const QuickMenu* menu = &app->modes.quick_menu;
+    SlotsWindowState* state = &view->slots;
+    *state = {};
+    state->strings = &app->strings;
+    state->picked = slot_in_use(app) - QUICK_MENU_SLOT_FIRST;
+    state->now_ms = SDL_GetTicks();
+    uint32_t latest = quick_menu_latest_slot(menu, QUICK_SLOT);   // (the quick slot may be it: then none here, as in QUICK MENU)
+    for (uint32_t c = 0; c < SLOTS_WINDOW_COUNT; c++)
+    {
+        uint32_t slot = QUICK_MENU_SLOT_FIRST + c;
+        const StateSlotInfo* info = &menu->slots[slot];
+        const UiPicture* thumb = &menu->thumbs[slot];
+        SlotsWindowCard* card = &state->cards[c];
+        std::snprintf(card->name, sizeof(card->name), "%s %u", piccolo_text(&app->strings, Str::quick_menu_slot), slot);
+        quick_menu_slot_when(info, card->when, sizeof(card->when));
+        card->used = info->used;
+        card->unreadable = info->unreadable;
+        card->latest = slot == latest;
+        if (info->used && thumb->shown && thumb->width > 0 && thumb->height > 0)
+        {
+            card->picture = thumb->texture.ui_texture;
+            card->aspect = static_cast<float>(thumb->width) / static_cast<float>(thumb->height);
+            video_texture_uv_max(&thumb->texture, &card->u_max, &card->v_max);
+        }
+    }
+    if (app->input_state.button_guide.driver == ButtonGuideDriver::keyboard)
+    {
+        app_input_keyboard_key_name(app, InputAction::hotkey_save_state, state->save_key, sizeof(state->save_key));
+        app_input_keyboard_key_name(app, InputAction::hotkey_load_state, state->load_key, sizeof(state->load_key));
+    }
+}
+
+void app_slots_apply(App* app, const UiActions* actions)
+{
+    if (!app->slots.open)
+    {
+        return;
+    }
+    const SlotsWindowAction* action = &actions->slots;
+    if (action->focused)
+    {
+        app->session.state_slot = QUICK_MENU_SLOT_FIRST + action->card;   // F2 / F4 follow it
+    }
+    if (action->close)
+    {
+        app_close(app, UiLayer::slots);
+    }
+}
