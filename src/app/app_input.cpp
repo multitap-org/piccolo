@@ -929,7 +929,8 @@ void app_update_input(App* app)
     // (While the remapper is open, other controllers' joins and leaves show no card.)
     bool quiet = remapper_open_now(&app->input_state.remapper);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());
-    session_widget_update(&app->input_state.session_widget, &app->input_state.ports_widget.view, app->remote.guest_plays, SDL_GetTicks());
+    session_widget_update(&app->input_state.session_widget, &app->input_state.ports_widget.view, &app->remote.people,
+                          app_user_name(app), SDL_GetTicks());
     if (app->input_state.ports_widget.held_closed)
     {
         app->input_state.ports_widget.held_closed = false;

@@ -10,59 +10,69 @@
 
 // --- State ------------------------------------------------------------------
 
-// Whose name a port gets: a remote device's before the pads here, a pad's
-// before the keyboard's (which sits on port 1 beside whoever plays there).
-static uint32_t chip_rank(const PortsViewChip* chip)
+static void copy_name(char* out, const char* name)
 {
-    if (chip->gone)
-    {
-        return 0;
-    }
-    if (chip->has_ping)
-    {
-        return 3;
-    }
-    return chip->adds ? 1 : 2;   // (`adds`: the keyboard)
+    size_t length = host_utf8_cut(name, std::strlen(name), SESSION_WIDGET_NAME_SIZE - 1);
+    std::memcpy(out, name, length);
+    out[length] = '\0';
 }
 
-static void player_of(const PortsViewColumn* column, SessionWidgetPlayer* player)
+// Who a port shows: a remote device, before whoever plays there from here.
+static void player_of(const PortsViewColumn* column, const char* remote_name, const char* here, SessionWidgetPlayer* player)
 {
-    *player = SessionWidgetPlayer{};
-    const PortsViewChip* best = nullptr;
-    uint32_t best_rank = 0;
-    for (size_t i = 0; i < column->chips.size(); i++)
+    for (size_t i = 0; i < column->chips.size() && !player->remote; i++)
     {
-        uint32_t rank = chip_rank(&column->chips[i]);
-        if (rank > best_rank)
+        const PortsViewChip* chip = &column->chips[i];
+        if (chip->gone)
         {
-            best = &column->chips[i];
-            best_rank = rank;
+            continue;
         }
+        player->plays = true;
+        player->remote = chip->has_ping;
+        player->ping_known = chip->ping_known;
+        player->ping_ms = chip->ping_ms;
     }
-    if (best == nullptr)
+    if (player->plays)
     {
-        return;
+        copy_name(player->name, player->remote ? remote_name : here);
     }
-    player->plays = true;
-    player->remote = best->has_ping;
-    player->ping_known = best->ping_known;
-    player->ping_ms = best->ping_ms;
-    size_t length = host_utf8_cut(best->label.c_str(), best->label.size(), sizeof(player->name) - 1);
-    std::memcpy(player->name, best->label.c_str(), length);
-    player->name[length] = '\0';
 }
 
-void session_widget_update(SessionWidget* widget, const PortsView* ports, bool guests, uint64_t now_ms)
+void session_widget_add_player(SessionWidgetPeople* people, uint32_t port, const char* name)
 {
-    bool remote = false;
-    bool changed = false;
+    if (port < PORTS_VIEW_MAX_PORTS)
+    {
+        copy_name(people->players[port], name);
+    }
+}
+
+void session_widget_add_watcher(SessionWidgetPeople* people, const char* name)
+{
+    if (people->watching < SESSION_WIDGET_WATCHERS_MAX)
+    {
+        copy_name(people->watchers[people->watching], name);
+    }
+    people->watching++;
+}
+
+void session_widget_update(SessionWidget* widget, const PortsView* ports, const SessionWidgetPeople* people, const char* here,
+                           uint64_t now_ms)
+{
+    bool remote = people->watching > 0;
+    bool changed = people->watching != widget->watching;
+    widget->watching = people->watching;
+    for (uint32_t w = 0; w < SESSION_WIDGET_WATCHERS_MAX; w++)
+    {
+        changed = changed || std::strcmp(people->watchers[w], widget->watchers[w]) != 0;
+        copy_name(widget->watchers[w], people->watchers[w]);
+    }
     uint32_t count = 0;
     for (uint32_t p = 0; p < PORTS_VIEW_MAX_PORTS; p++)
     {
         SessionWidgetPlayer player;
         if (p < ports->port_count)
         {
-            player_of(&ports->ports[p], &player);
+            player_of(&ports->ports[p], people->players[p], here, &player);
         }
         const SessionWidgetPlayer* before = &widget->players[p];
         changed = changed || player.plays != before->plays || player.remote != before->remote ||
@@ -83,7 +93,7 @@ void session_widget_update(SessionWidget* widget, const PortsView* ports, bool g
     {
         widget->asked_ms = 0;
     }
-    bool alone = count == 1 && !guests;   // the owner, on another device
+    bool alone = count <= 1 && !people->guests;   // the owner, on another device
     bool stays = remote && (!alone || changed_for < SESSION_WIDGET_NAMES_MS + SESSION_WIDGET_SMALL_MS);
     widget->shown = stays || widget->asked;
     widget->names = (remote && changed_for < SESSION_WIDGET_NAMES_MS) || (widget->asked && asked_for < SESSION_WIDGET_NAMES_MS);
@@ -106,10 +116,11 @@ constexpr float TEXT_GAP  = 4.0f;    // badge to words, and around the words on 
 constexpr float LINE      = 7.0f;
 constexpr float NAME_ROOM = 96.0f;   // the port and the name: longer, cut
 
+constexpr uint32_t WATCHER_COLOR = 0xFF5C5C5Cu;   // no theme's player has it
 constexpr uint32_t OVER_PICTURE_ALPHA = 0xB8;
 constexpr uint32_t PLATE_ALPHA = 0xD0;
 
-// The first character of the device's name.
+// The first character of the name.
 static void initial_of(const char* name, char* out, size_t out_size)
 {
     const char* end = name;
@@ -123,8 +134,8 @@ static void initial_of(const char* name, char* out, size_t out_size)
     out[length] = '\0';
 }
 
-static void draw_player(const SessionWidgetPlayer* player, uint32_t color, const char* words, float x, float y,
-                        float words_width, bool plate, uint32_t alpha, float block)
+static void draw_badge(const SessionWidgetPlayer* player, uint32_t color, const char* initial, const char* words, float x,
+                       float y, float words_width, bool plate, uint32_t alpha, float block)
 {
     const RetroUiPalette* palette = retro_ui_palette();
     float badge = BADGE * block;
@@ -135,8 +146,6 @@ static void draw_player(const SessionWidgetPlayer* player, uint32_t color, const
                             retro_ui_color_set_alpha(palette->panel_dark, PLATE_ALPHA));
     }
     retro_ui_layer_face(x, y, badge, badge, retro_ui_color_set_alpha(color, alpha));
-    char initial[8] = {};
-    initial_of(player->name, initial, sizeof(initial));
     float initial_x = x + std::floor((badge - retro_ui_layer_text_width(initial)) / 2.0f);
     float middle = y + std::floor((BADGE - LINE) / 2.0f) * block;
     retro_ui_layer_text(initial_x, middle, initial, retro_ui_color_on(color));
@@ -153,52 +162,89 @@ static void draw_player(const SessionWidgetPlayer* player, uint32_t color, const
     }
 }
 
+// One frame's drawing: where the next badge goes.
+struct Flow
+{
+    const SessionWidgetView* view = nullptr;
+    float block = 1.0f;
+    bool  names = false;
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+// The next badge, `label` beside it (and the name, while they show).
+static void place_badge(Flow* flow, const SessionWidgetPlayer* player, uint32_t color, const char* initial, const char* label)
+{
+    float block = flow->block;
+    bool named = flow->names && player->name[0] != '\0';
+    char whole[16 + SESSION_WIDGET_NAME_SIZE] = {};
+    std::snprintf(whole, sizeof(whole), "%s%s%s", label, named ? " " : "", named ? player->name : "");
+    char words[sizeof(whole)] = {};
+    retro_ui_layer_text_fit(whole, NAME_ROOM * block, words, sizeof(words));
+    float words_width = std::ceil(retro_ui_layer_text_width(words));
+    if (player->remote)
+    {
+        words_width = std::fmax(words_width, port_indicators_ping_width(block));
+    }
+    float width = (BADGE + 2.0f * TEXT_GAP) * block + words_width;
+    bool row = flow->view->row;
+    if (row && flow->x > MARGIN_X * block && flow->x + width > flow->view->width)
+    {
+        flow->x = MARGIN_X * block;   // it doesn't fit beside the others: the next line
+        flow->y += (BADGE + GAP) * block;
+    }
+    bool over_picture = !row && flow->x + width > flow->view->picture_left;
+    draw_badge(player, color, initial, words, flow->x, flow->y, words_width, flow->names,
+               over_picture && !flow->names ? OVER_PICTURE_ALPHA : 0xFFu, block);
+    if (row)
+    {
+        flow->x += width + (ROW_GAP - TEXT_GAP) * block;
+    }
+    else
+    {
+        flow->y += (BADGE + GAP) * block;
+    }
+}
+
 void session_widget_draw(const SessionWidget* widget, const SessionWidgetView* view, RetroUiFont* pixel_font, int32_t scale)
 {
     if (!view->shown || !widget->shown)
     {
         return;
     }
-    float block = static_cast<float>(scale > 0 ? scale : 1);
-    bool names = widget->names;
+    Flow flow;
+    flow.view = view;
+    flow.block = static_cast<float>(scale > 0 ? scale : 1);
+    flow.names = widget->names;
+    flow.x = MARGIN_X * flow.block;
+    flow.y = view->top + MARGIN_Y * flow.block;
     retro_ui_begin_layer("##session_widget", pixel_font, scale, false);
-    float x = MARGIN_X * block;
-    float y = view->top + MARGIN_Y * block;
+    char initial[8] = {};
     for (uint32_t p = 0; p < PORTS_VIEW_MAX_PORTS; p++)
     {
         const SessionWidgetPlayer* player = &widget->players[p];
-        if (!player->plays)
+        if (player->plays)
         {
-            continue;
+            char port[16] = {};
+            std::snprintf(port, sizeof(port), view->port, p + 1);
+            initial_of(player->name, initial, sizeof(initial));
+            place_badge(&flow, player, retro_ui_player_color(p), initial, port);
         }
-        char port[16] = {};
-        std::snprintf(port, sizeof(port), view->port, p + 1);
-        char whole[sizeof(port) + SESSION_WIDGET_NAME_MAX] = {};
-        std::snprintf(whole, sizeof(whole), "%s%s%s", port, names ? " " : "", names ? player->name : "");
-        char words[sizeof(whole)] = {};
-        retro_ui_layer_text_fit(whole, NAME_ROOM * block, words, sizeof(words));
-        float words_width = std::ceil(retro_ui_layer_text_width(words));
-        if (player->remote)
+    }
+    uint32_t watching = widget->watching;
+    for (uint32_t w = 0; w < watching && w < SESSION_WIDGET_WATCHERS_MAX; w++)
+    {
+        SessionWidgetPlayer watcher;   // no port, no bars
+        if (w + 1 == SESSION_WIDGET_WATCHERS_MAX && watching > SESSION_WIDGET_WATCHERS_MAX)
         {
-            words_width = std::fmax(words_width, port_indicators_ping_width(block));
-        }
-        float width = (BADGE + 2.0f * TEXT_GAP) * block + words_width;
-        if (view->row && x > MARGIN_X * block && x + width > view->width)
-        {
-            x = MARGIN_X * block;   // it doesn't fit beside the others: the next line
-            y += (BADGE + GAP) * block;
-        }
-        bool over_picture = !view->row && x + width > view->picture_left;
-        draw_player(player, retro_ui_player_color(p), words, x, y, words_width, names,
-                    over_picture && !names ? OVER_PICTURE_ALPHA : 0xFFu, block);
-        if (view->row)
-        {
-            x += width + (ROW_GAP - TEXT_GAP) * block;
+            std::snprintf(initial, sizeof(initial), "+%u", watching - w);   // the rest, together
         }
         else
         {
-            y += (BADGE + GAP) * block;
+            copy_name(watcher.name, widget->watchers[w]);
+            initial_of(watcher.name, initial, sizeof(initial));
         }
+        place_badge(&flow, &watcher, WATCHER_COLOR, initial, view->watching);
     }
     retro_ui_end_layer();
 }

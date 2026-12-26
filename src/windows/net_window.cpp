@@ -359,6 +359,7 @@ void net_window_draw_tab(NetWindow* window, const NetWindowState* state, float l
     rows.label_width = label_width;
     settings_ui_row(&rows, PICCOLO_NET_ENABLED, nullptr);
     settings_ui_row(&rows, PICCOLO_NET_NAME, nullptr);
+    settings_ui_row(&rows, PICCOLO_NET_USER_NAME, nullptr);
     settings_ui_row(&rows, PICCOLO_NET_PORT, nullptr);
     draw_internet(window, state, &rows, action);
 }

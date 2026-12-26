@@ -124,6 +124,7 @@ static void net_peer_forget(App* app, uint32_t peer)
     app->remote.stream_tuning_set[peer] = false;   // what it asked for
     app->remote.fast_forward[peer] = false;    // a dropped device doesn't keep it held
     app->remote.peer_language[peer][0] = '\0';
+    app->remote.user_name[peer][0] = '\0';
     app->remote.devices_wanted[peer] = false;
     app->remote.headless_asked[peer] = false;
     app->remote.console_offer_sent[peer] = 0;
@@ -491,6 +492,7 @@ static void net_update_locked(App* app)
     net_follow_join(app);
     net_follow_silence(app);
     net_follow_stream_sources(app);
+    net_follow_people(app);
     headless_follow(app);
     net_follow_console_offers(app);
     net_speed_update(app);
@@ -539,6 +541,7 @@ void net_update(App* app)
     if (!app->net.running)
     {
         app->remote.headless_noise = false;
+        app->remote.people = SessionWidgetPeople{};
         headless_back(app, false);   // networking went off: nobody streams
         return;
     }

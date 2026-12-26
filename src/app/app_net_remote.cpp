@@ -939,6 +939,7 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
     uint8_t type = event->data[0];
     uint8_t flags = 0;
     bool headless_on = false;
+    std::string user_name;
     if (net_stream_read_start(event->data, event->size, &flags))
     {
         net_service_set_stream(&app->net_service, event->peer, flags);
@@ -955,6 +956,13 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
             app->remote.stream_tuning_set[event->peer] = false;
         }
         SDL_Log("Network: %s stopped remote play", device);
+    }
+    else if (net_stream_read_user_name(event->data, event->size, &user_name))
+    {
+        if (event->peer < NET_MAX_PEERS)
+        {
+            std::snprintf(app->remote.user_name[event->peer], sizeof(app->remote.user_name[event->peer]), "%s", user_name.c_str());
+        }
     }
     else if (type == NET_STREAM_KEYFRAME_REQUEST && event->size == 1)
     {
@@ -1031,17 +1039,12 @@ void net_follow_silence(App* app)
 void net_follow_join(App* app)
 {
     const NetAccess* access = &app->net_service.access;
-    app->remote.guest_plays = false;
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
         NetAccessPeerState state = access->peers[peer].state;
         if (state != NetAccessPeerState::authorized && state != NetAccessPeerState::guest)
         {
             continue;
-        }
-        if (state == NetAccessPeerState::guest && input_net_peer_port(&app->net.input_net, &app->input, peer) != INPUT_NO_PORT)
-        {
-            app->remote.guest_plays = true;
         }
         bool owner_first = state == NetAccessPeerState::authorized;
         for (uint32_t other = 0; other < NET_MAX_PEERS && owner_first; other++)
@@ -1161,6 +1164,44 @@ static bool local_pad_on_port(const App* app, uint32_t port)
 static uint32_t console_port(const App* app, uint32_t console)
 {
     return console == 1 ? 0 : app_second_port(app, console);
+}
+
+void net_follow_people(App* app)
+{
+    const NetAccess* access = &app->net_service.access;
+    SessionWidgetPeople* people = &app->remote.people;
+    *people = SessionWidgetPeople{};
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        const NetAccessPeer* guest = net_access_guest(access, peer);
+        int32_t device = access->peers[peer].device;
+        bool paired = access->peers[peer].state == NetAccessPeerState::authorized && device >= 0 &&
+                      static_cast<size_t>(device) < access->paired.trust.devices.size();
+        if (guest == nullptr && !paired)
+        {
+            continue;
+        }
+        people->guests = people->guests || guest != nullptr;
+        const char* name = app->remote.user_name[peer];
+        if (name[0] == '\0')
+        {
+            name = guest != nullptr ? guest->guest_name : access->paired.trust.devices[static_cast<size_t>(device)].name.c_str();
+        }
+        bool plays = false;
+        for (uint32_t pad = 0; pad < NET_INPUT_MAX_PADS; pad++)
+        {
+            int32_t port = net_pad_port(app, peer, pad);
+            if (port >= 0)
+            {
+                session_widget_add_player(people, static_cast<uint32_t>(port), name);
+                plays = true;
+            }
+        }
+        if (!plays && app->net_service.stream.flags[peer] != 0)
+        {
+            session_widget_add_watcher(people, name);
+        }
+    }
 }
 
 // Under the lock, once a loop: each streaming device on the source of its

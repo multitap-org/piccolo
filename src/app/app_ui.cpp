@@ -456,6 +456,7 @@ static void session_view(App* app, UiView* view)
     view->session = &app->input_state.session_widget;
     session->shown = !PICCOLO_BROWSER && game_has_keyboard(app) && (!app->remote.headless_noise || view->session->asked);
     session->port = piccolo_text(&app->strings, Str::ports_tab);
+    session->watching = piccolo_text(&app->strings, Str::session_watching);
     session->width = view->screen_width;
     ScreenRect picture = app_views_picture(app, view);
     session->picture_left = picture.x;

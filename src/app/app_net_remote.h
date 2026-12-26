@@ -11,6 +11,7 @@
 
 #include "app_second.h"
 #include "frame_delay.h"
+#include "device_name.h"
 #include "headless.h"
 #include "libretro.h"
 #include "net_access.h"
@@ -21,6 +22,7 @@
 #include "net_stream.h"
 #include "net_trust.h"
 #include "net_window.h"
+#include "session_widget.h"
 
 struct App;
 
@@ -56,7 +58,8 @@ struct AppRemote
     Headless   headless;                      // HEADLESS MODE: piccolo's window away (headless.h)
     bool       headless_asked[NET_MAX_PEERS] = {};   // GO HEADLESS from this device: its console leaves piccolo's screen
     bool       headless_given_back = false;   // one of them just gave its console back: the window returns
-    bool       guest_plays = false;           // an invited guest holds a port (the session widget)
+    SessionWidgetPeople people;               // who plays and who watches from another device (the session widget)
+    char       user_name[NET_MAX_PEERS][NET_USER_NAME_SIZE] = {};   // each device's USERNAME (user_name; "": it said none)
     bool       headless_noise = false;        // every console is away and MINIMIZE TO TRAY is off: white noise
     char       peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
     bool       fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer
@@ -87,6 +90,8 @@ bool headless_game_away(const App* app);
 // This device no longer sees the game (it left, stopped its stream, lost
 // STREAM): its GO HEADLESS ends. A game alone pauses: nobody plays it.
 void headless_peer_gone(App* app, uint32_t peer);
+// Every loop: who plays and who watches from another device (AppRemote::people).
+void net_follow_people(App* app);
 // Every loop, after net_follow_stream_sources: GO HEADLESS takes the asking
 // device's console off piccolo's screen (Andrés, 2026-12-25); once they are
 // all away, the window goes to the tray, or shows white noise with MINIMIZE

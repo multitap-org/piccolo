@@ -428,6 +428,12 @@ void open_cores_window(App* app)
     cores_window_open(&app->settings_state.cores_window, &app->settings_state.core_updater, &app->settings_state.update_all);
 }
 
+const char* app_user_name(const App* app)
+{
+    const char* name = settings_get_text(&app->settings, PICCOLO_NET_USER_NAME);
+    return name[0] != '\0' ? name : settings_get_text(&app->settings, PICCOLO_NET_NAME);
+}
+
 // TESTING AID (Andrés, 2026-12-05: every theme captured quickly on the
 // desktop): F6, when piccolo started with --testing, applies the next
 // built-in theme as THEME's preset does, saves it, and says which.

@@ -899,7 +899,7 @@ if(MULTITAP_BUILD_TESTS)
 
     # Who the session widget shows, and when its names come back, no window.
     piccolo_add_test(session_widget SOURCES tests/session_widget_test.cpp src/widgets/session_widget.cpp
-                     LIBS piccolo_logic retroui PASS "session widget: all checks passed")
+                     LIBS piccolo_logic frontend_net retroui PASS "session widget: all checks passed")
 
     # Every HUD card with an action: [KEY]o VERB or the finger's words, fitting the card in every language.
     piccolo_add_test(hud_action SOURCES tests/hud_action_test.cpp src/widgets/hud_action.cpp LIBS piccolo_logic retroui

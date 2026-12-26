@@ -172,6 +172,7 @@ static void add_network(LayoutPlace* place, const SettingsLayoutSystem* system)
     begin_page(place, "network", Str::net_title, SETTING_NO_TEXT);
     add_row(place, PICCOLO_NET_ENABLED);
     add_row(place, PICCOLO_NET_NAME);
+    add_row(place, PICCOLO_NET_USER_NAME);
     if (!system->browser)   // it has no UDP to listen with
     {
         add_row(place, PICCOLO_NET_PORT);

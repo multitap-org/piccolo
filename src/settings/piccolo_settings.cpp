@@ -456,6 +456,9 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_NET_NAME, .type = SettingType::text, .default_value = g_default_net_name,
      .max = static_cast<int32_t>(NET_DEVICE_NAME_TYPED_MAX),   // typed names' limit, as piccoletto's
      .label = text_id(Str::setting_net_name), .help = text_id(Str::setting_net_name_help)},
+    {.key = PICCOLO_NET_USER_NAME, .type = SettingType::text, .default_value = "",
+     .max = static_cast<int32_t>(NET_DEVICE_NAME_TYPED_MAX),
+     .label = text_id(Str::setting_net_user_name), .help = text_id(Str::setting_net_user_name_help)},
     {.key = PICCOLO_MINIMIZE_TO_TRAY, .type = SettingType::boolean, .default_value = "true",
      .label = text_id(Str::setting_minimize_to_tray), .help = text_id(Str::setting_minimize_to_tray_help)},
     {.key = PICCOLO_TRAY_MUTE, .type = SettingType::boolean, .default_value = "true",

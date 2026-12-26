@@ -3778,6 +3778,14 @@ msgctxt "setting_net_name_help"
 msgid "What other devices see when they look for this one."
 msgstr "Lo que ven los otros dispositivos cuando buscan este."
 
+msgctxt "setting_net_user_name"
+msgid "USERNAME"
+msgstr "NOMBRE DE USUARIO"
+
+msgctxt "setting_net_user_name_help"
+msgid "The name of whoever plays here, in the list of who plays over the network. When it is empty, the device's name shows."
+msgstr "El nombre de quien juega aquí, en la lista de quienes juegan por la red. Si está vacío, sale el nombre del dispositivo."
+
 msgctxt "setting_net_port"
 msgid "PORT"
 msgstr "PUERTO"
@@ -4643,6 +4651,10 @@ msgstr "PAUSA"
 msgctxt "ports_tab"
 msgid "P%u"
 msgstr "P%u"
+
+msgctxt "session_watching"
+msgid "TV"
+msgstr "TV"
 
 msgctxt "ports_port"
 msgid "PORT %u"

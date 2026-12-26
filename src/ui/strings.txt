@@ -1217,6 +1217,8 @@ setting_net_enabled = ENABLE NETWORKING
 setting_net_enabled_help = Lets paired devices (PICCOLETTO, another PICCOLO) connect to this one over the network. Off: nothing listens.
 setting_net_name = DEVICE NAME
 setting_net_name_help = What other devices see when they look for this one.
+setting_net_user_name = USERNAME
+setting_net_user_name_help = The name of whoever plays here, in the list of who plays over the network. When it is empty, the device's name shows.
 setting_net_port = PORT
 setting_net_port_help = The UDP port devices connect to. Change it only if another program uses it. Finding devices on this network always uses port 25600.
 tab_streaming = STREAMING
@@ -1476,6 +1478,8 @@ fm_copying = COPYING
 input_action_hotkey_ports = DEVICES
 input_action_hotkey_pause = PAUSE
 ports_tab = P%u
+# Who plays over the network (session_widget.h): in a port's place, a device that only watches
+session_watching = TV
 ports_port = PORT %u
 ports_ping = %u MS
 ports_nobody = DISABLED

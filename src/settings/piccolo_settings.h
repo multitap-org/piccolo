@@ -102,6 +102,7 @@ constexpr const char* PICCOLO_INPUT_PORT_DEVICES[8] = {"input_port1_device", "in
 constexpr const char* PICCOLO_NET_ENABLED = "net_enabled";
 constexpr const char* PICCOLO_NET_PORT = "net_port";
 constexpr const char* PICCOLO_NET_NAME = "net_name";   // what discovery shows
+constexpr const char* PICCOLO_NET_USER_NAME = "net_user_name";   // who plays here ("": the device's name; app_user_name)
 // NETWORK > STREAMING (Andrés, 2026-12-25): every console played on other
 // devices (GO HEADLESS), the window goes to the tray; off, it stays with
 // white noise. There, with no sound, and back by itself once they're gone.
