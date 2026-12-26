@@ -236,15 +236,16 @@ static void draw_gamepad(const StatsHudRect* rect, uint32_t color, float block)
     }
 }
 
-// The card in small, as its level's button (stats_hud.h).
+// piccoletto's four bars (Andrés, 2026-12-26), always all of them: no connection to show here.
 static void draw_statistics(const StatsHudRect* rect, uint32_t color, float block)
 {
-    float left = rect->x + std::floor((STATS_HUD_SQUARE - STATS_HUD_BUTTON_WIDTHS[0]) * 0.5f) * block;
-    float lines = 2.0f * static_cast<float>(STATS_HUD_BUTTON_LINES) - 1.0f;
-    float top = rect->y + std::floor((STATS_HUD_SQUARE - lines) * 0.5f) * block;
-    for (uint32_t i = 0; i < STATS_HUD_BUTTON_LINES; i++)
+    float left = rect->x + std::floor((STATS_HUD_SQUARE - STATS_HUD_BARS_WIDTH) * 0.5f) * block;
+    float bottom = rect->y + std::floor((STATS_HUD_SQUARE + STATS_HUD_BARS_HEIGHT) * 0.5f) * block;
+    for (uint32_t i = 0; i < STATS_HUD_BARS; i++)
     {
-        retro_ui_layer_rect(left, top + 2.0f * static_cast<float>(i) * block, STATS_HUD_BUTTON_WIDTHS[i] * block, block, color);
+        float at = static_cast<float>(i);
+        float height = (STATS_HUD_BAR_LOWEST + STATS_HUD_BAR_STEP * at) * block;
+        retro_ui_layer_rect(left + at * (STATS_HUD_BAR_WIDTH + STATS_HUD_BAR_GAP) * block, bottom - height, STATS_HUD_BAR_WIDTH * block, height, color);
     }
 }
 

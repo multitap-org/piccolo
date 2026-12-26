@@ -323,12 +323,13 @@ static void draw_level_button(const FpsMeterCard* card, const CardColors* colors
 {
     float size = STATS_HUD_BUTTON * block;
     retro_ui_layer_rect(x, y, size, size, card->level_held ? colors->button_held : colors->button);
-    uint32_t lines = card->level == FpsMeterLevel::fps ? 1u : card->level == FpsMeterLevel::timing ? STATS_HUD_BUTTON_LINES : 3u;
+    uint32_t lines = card->level == FpsMeterLevel::fps ? 1u : card->level == FpsMeterLevel::timing ? 3u : 2u;
     float left = (STATS_HUD_BUTTON - STATS_HUD_BUTTON_WIDTHS[0]) / 2.0f;
-    float top = (STATS_HUD_BUTTON - (2.0f * static_cast<float>(lines) - 1.0f)) / 2.0f;   // one block each, one between them
+    float height = STATS_HUD_BUTTON_LINE_STEP * static_cast<float>(lines - 1) + 1.0f;
+    float top = std::floor((STATS_HUD_BUTTON - height) / 2.0f);
     for (uint32_t i = 0; i < lines; i++)
     {
-        retro_ui_layer_rect(x + left * block, y + (top + 2.0f * static_cast<float>(i)) * block,
+        retro_ui_layer_rect(x + left * block, y + (top + STATS_HUD_BUTTON_LINE_STEP * static_cast<float>(i)) * block,
                             STATS_HUD_BUTTON_WIDTHS[i] * block, block, colors->text);
     }
 }
