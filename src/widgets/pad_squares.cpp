@@ -3,7 +3,6 @@
 #include <cmath>
 
 #include "onscreen_pad.h"
-#include "pixel_font_imgui.h"
 #include "retro_ui.h"
 #include "touch_ui.h"
 
@@ -89,30 +88,31 @@ PadSquare pad_squares_update(PadSquares* squares, OnscreenPad* pad)
 
 // --- Drawing ----------------------------------------------------------------
 
-// The face; returns the glyph's color.
-static uint32_t draw_face(const StatsHudRect* rect, const PadLook* look, bool lit, bool held, float block)
+// The face; returns the icon's color, dimmed when what it shows or hides is hidden.
+static uint32_t draw_face(const StatsHudRect* rect, const PadLook* look, bool on, bool held, float block)
 {
     const RetroUiPalette* palette = retro_ui_palette();
     float fill = held ? std::fmax(look->fill, HELD_FILL_LEAST) : look->fill;
     retro_ui_layer_rect(rect->x, rect->y, rect->width, rect->height,
-                        retro_ui_color_with_alpha(held || lit ? palette->pad_center_held : palette->pad_center, fill));
+                        retro_ui_color_with_alpha(held ? palette->pad_center_held : palette->pad_center, fill));
     if (look->border > 0.0f)
     {
         retro_ui_layer_outline(rect->x, rect->y, rect->width, rect->height, block,
                                retro_ui_color_with_alpha(palette->pad_border, look->border));
     }
-    return retro_ui_color_with_alpha(palette->pad_center_text, held ? 1.0f : look->labels);
+    float opacity = held ? 1.0f : look->labels;
+    return retro_ui_color_with_alpha(palette->pad_center_text, on ? opacity : opacity * STATS_HUD_ICON_OFF);
 }
 
-static void draw_gamepad(const StatsHudRect* rect, uint32_t color, float block)
+static void draw_icon(const StatsHudRect* rect, const StatsHudIcon* icon, uint32_t color, float block)
 {
-    float left = rect->x + std::floor((STATS_HUD_SQUARE - static_cast<float>(STATS_HUD_PAD_ICON_WIDTH)) * 0.5f) * block;
-    float top = rect->y + std::floor((STATS_HUD_SQUARE - static_cast<float>(STATS_HUD_PAD_ICON_HEIGHT)) * 0.5f) * block;
-    for (uint32_t y = 0; y < STATS_HUD_PAD_ICON_HEIGHT; y++)
+    float left = rect->x + std::floor((STATS_HUD_SQUARE - static_cast<float>(icon->width)) * 0.5f) * block;
+    float top = rect->y + std::floor((STATS_HUD_SQUARE - static_cast<float>(icon->height)) * 0.5f) * block;
+    for (uint32_t y = 0; y < icon->height; y++)
     {
-        for (uint32_t x = 0; x < STATS_HUD_PAD_ICON_WIDTH; x++)
+        for (uint32_t x = 0; x < icon->width; x++)
         {
-            if (STATS_HUD_PAD_ICON[y][x] == '#')
+            if (icon->rows[y][x] == '#')
             {
                 retro_ui_layer_rect(left + static_cast<float>(x) * block, top + static_cast<float>(y) * block, block, block, color);
             }
@@ -133,13 +133,6 @@ static void draw_statistics(const StatsHudRect* rect, uint32_t color, float bloc
     }
 }
 
-// One of the pixel font's symbols.
-static void draw_symbol(const StatsHudRect* rect, const char* symbol, uint32_t color, float block)
-{
-    retro_ui_layer_text(rect->x + std::floor((rect->width - retro_ui_layer_text_width(symbol)) * 0.5f),
-                        rect->y + std::floor((rect->height - 9.0f * block) * 0.5f), symbol, color);
-}
-
 void pad_squares_draw(const PadSquares* squares, const PadLook* look, RetroUiFont* pixel_font)
 {
     if (!squares->shown)
@@ -149,12 +142,12 @@ void pad_squares_draw(const PadSquares* squares, const PadLook* look, RetroUiFon
     float block = squares->block;
     retro_ui_begin_layer("##pad_squares", pixel_font, static_cast<int32_t>(block), false);
     StatsHudRect rect = square_rect(squares, 0);
-    draw_gamepad(&rect, draw_face(&rect, look, squares->touch_shown, squares->held == PadSquare::gamepad, block), block);
+    draw_icon(&rect, &STATS_HUD_GAMEPAD_ICON, draw_face(&rect, look, squares->touch_shown, squares->held == PadSquare::gamepad, block), block);
     rect = square_rect(squares, 1);
-    draw_symbol(&rect, PIXEL_FONT_UTF8_ROTATE, draw_face(&rect, look, false, squares->held == PadSquare::rotate, block), block);
+    draw_icon(&rect, &STATS_HUD_ROTATE_ICON, draw_face(&rect, look, true, squares->held == PadSquare::rotate, block), block);
     rect = square_rect(squares, 2);
     draw_statistics(&rect, draw_face(&rect, look, squares->statistics_shown, squares->held == PadSquare::statistics, block), block);
     rect = square_rect(squares, 3);
-    draw_symbol(&rect, PIXEL_FONT_UTF8_MENU, draw_face(&rect, look, false, squares->held == PadSquare::menu, block), block);
+    draw_icon(&rect, &STATS_HUD_MENU_ICON, draw_face(&rect, look, true, squares->held == PadSquare::menu, block), block);
     retro_ui_end_layer();
 }

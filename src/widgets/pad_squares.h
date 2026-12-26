@@ -40,7 +40,7 @@ struct PadSquares
     PadSquare    held = PadSquare::none;   // a finger is on it
     StatsHudRect row;                      // window pixels
     float        block = 1.0f;             // window pixels per retro pixel
-    bool         touch_shown = false;      // the touch controls show: the gamepad is lit
+    bool         touch_shown = false;      // the touch controls show (else the gamepad is dimmed)
     bool         statistics_shown = false;
     bool         touch_pressed = false;    // ...they did when the finger went down (it brings back what AUTO hid)
     HudSquaresPlace place;                 // where EDIT LAYOUT left them
