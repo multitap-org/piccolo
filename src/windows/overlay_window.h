@@ -4,17 +4,18 @@
 // shape and entries (EDIT LAYOUT's CHANGE, + BUTTON and + MENU).
 //
 //   +- MENU -------------------------------------+
-//   | SCOPE   [CORE                          v]  |
-//   |   (glyph)                                  |
-//   | LABEL   [                               ]  |
-//   | GLYPH   [ITS OWN                       v]  |
-//   | SHAPE   [RING                          v]  |   a menu's, then its entries
+//   | SCOPE       [CORE                      v]  |
+//   | ICON   (i)  [AUTO                      v]  |
+//   | LABEL       [                           ]  |
+//   | TYPE        [RADIAL                    v]  |   a menu's, then its entries
 //   | -- ENTRIES ------------------------------- |
-//   |  SAVE STATE                                |
+//   | ENTRY  (i)  [2. SAVE STATE             v]  |   the one being changed
 //   | [+ ENTRY] [UP] [DOWN] [DELETE]             |
-//   | PLAYS, WHICH, LABEL, GLYPH: the entry's    |   (a button has only these, its own)
+//   | ICON, TYPE, ACTION, LABEL: the entry's     |   (a button has only these, its own)
 //   | [DONE]                                     |
 //   +--------------------------------------------+
+//
+// (Andrés, 2026-12-26: the icon first, in its own row; the entries in a choice.)
 //
 // Split like every window: the app fills OverlayWindowState, overlay_window_draw
 // draws it and records what was done, overlay_window_apply changes the set (no
@@ -74,7 +75,7 @@ struct OverlayWindowAction
     PadExtraAction    button;
     bool              shape_set = false;
     PadExtraShape     shape = PadExtraShape::ring;
-    int32_t           entry_picked = -1;    // an entry of the list picked, to change it
+    int32_t           entry_picked = -1;    // an entry picked in ENTRY, to change it
     OverlayEntryPress entry_press = OverlayEntryPress::none;
     bool              entry_set = false;    // the entry being changed is now `entry`
     PadExtraAction    entry;

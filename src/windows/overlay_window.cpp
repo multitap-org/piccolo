@@ -1,13 +1,14 @@
 #include "overlay_window.h"
 
 #include <cstdio>
-#include <cstring>
 
 #include "piccolo_text.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 
 constexpr char NO_GLYPH[] = "none";
+constexpr float ICON_SIDE = 16.0f;   // retro pixels, a button's own size
+static_assert(PAD_GLYPH_SIDE == RETRO_UI_ICON_SIDE);
 
 static const Str KIND_LABELS[PAD_EXTRA_KIND_COUNT] = {Str::overlay_kind_combo,  Str::overlay_kind_macro,
                                                       Str::overlay_kind_turbo,  Str::overlay_kind_hotkey,
@@ -35,12 +36,10 @@ PadExtraFace overlay_action_face(const OverlayChoices* choices, const PadExtraAc
     return face;
 }
 
-// A menu's glyph: the user's, else its shape's.
-static const char* menu_glyph(const PadExtra* extra)
+// A menu's glyph while the user picks none: its shape's.
+static const char* shape_glyph(PadExtraShape shape)
 {
-    return !extra->action.glyph.empty() ? extra->action.glyph.c_str()
-           : extra->shape == PadExtraShape::ring ? "menu_radial"
-           : extra->shape == PadExtraShape::list ? "menu_list" : "";
+    return shape == PadExtraShape::ring ? "menu_radial" : shape == PadExtraShape::list ? "menu_list" : "";
 }
 
 void overlay_faces(const OverlayChoices* choices, const PadExtras* extras, std::vector<PadExtraFaces>* faces)
@@ -54,7 +53,7 @@ void overlay_faces(const OverlayChoices* choices, const PadExtras* extras, std::
         if (extra->shape != PadExtraShape::button)
         {
             face.button.label = extra->action.label;
-            face.button.glyph = menu_glyph(extra);
+            face.button.glyph = !extra->action.glyph.empty() ? extra->action.glyph : shape_glyph(extra->shape);
         }
         for (size_t e = 0; e < extra->entries.size(); e++)
         {
@@ -90,79 +89,46 @@ static void set_kind(const OverlayChoices* choices, PadExtraAction* action, int3
     action->id = choices->kinds[kind].empty() ? "" : choices->kinds[kind][0].id;
 }
 
-// PLAYS, what it plays of that kind, LABEL and GLYPH. True when something changed.
-static bool draw_action(PadExtraAction* action, const OverlayWindowState* state, bool plays, float label_width)
+// The rows of the glyph `id`; nullptr: there's none.
+static const uint32_t* icon_rows(const OverlayWindowState* state, const char* id)
+{
+    const PadGlyph* glyph = pad_glyphs_find(state->glyphs, id);
+    return glyph != nullptr ? glyph->rows : nullptr;
+}
+
+// An icon before a row's control, on its line; an empty box where there is none.
+static void draw_icon(const uint32_t* rows, int32_t scale)
+{
+    float block = static_cast<float>(scale);
+    float side = ICON_SIDE * block;
+    float height = retro_ui_line_height();
+    float top = static_cast<float>(static_cast<int32_t>((height - side) * 0.5f));
+    retro_ui_canvas(side, height);
+    if (rows != nullptr)
+    {
+        retro_ui_canvas_icon(0.0f, top, side, rows, retro_ui_palette()->text);
+    }
+    else
+    {
+        retro_ui_canvas_outline(0.0f, top, side, side, retro_ui_palette()->text_disabled, block);
+    }
+    retro_ui_same_line();
+}
+
+// "fast_forward" as FAST FORWARD.
+static void icon_name(const std::string* id, char* out, size_t out_size)
+{
+    std::snprintf(out, out_size, "%s", id->c_str());
+    for (size_t i = 0; out[i] != '\0'; i++)
+    {
+        out[i] = out[i] == '_' ? ' ' : out[i];
+    }
+}
+
+// ICON: its own (`own`, "" for none), only the text, or any of them. True when it changed.
+static bool draw_icon_row(PadExtraAction* action, const char* own, const OverlayWindowState* state, int32_t scale, float label_width)
 {
     const Localization* strings = state->strings;
-    const OverlayChoices* choices = state->choices;
-    bool changed = false;
-    if (plays)
-    {
-        int32_t kind = static_cast<int32_t>(action->kind);
-        RetroUiRow row = begin_row(strings, "plays", Str::overlay_plays, label_width);
-        retro_ui_next_choice_arrows(kind > 0, kind + 1 < PAD_EXTRA_KIND_COUNT);
-        int32_t picked = kind;
-        if (retro_ui_begin_choice("kind", piccolo_text(strings, KIND_LABELS[kind])))
-        {
-            for (int32_t k = 0; k < PAD_EXTRA_KIND_COUNT; k++)
-            {
-                picked = retro_ui_choice_item(static_cast<uint32_t>(k), piccolo_text(strings, KIND_LABELS[k]), k == kind) ? k : picked;
-            }
-            retro_ui_end_choice();
-        }
-        picked += retro_ui_choice_step();
-        retro_ui_row_end(&row);
-        if (picked != kind && picked >= 0 && picked < PAD_EXTRA_KIND_COUNT)
-        {
-            set_kind(choices, action, picked);
-            changed = true;
-        }
-        const std::vector<OverlayChoice>* list = &choices->kinds[static_cast<int32_t>(action->kind)];
-        if (list->empty())
-        {
-            retro_ui_text_wrapped(piccolo_text(strings, action->kind == PadExtraKind::macro ? Str::overlay_no_macros
-                                                                                            : Str::overlay_no_combos));
-        }
-        else
-        {
-            size_t at = list->size();
-            for (size_t i = 0; i < list->size(); i++)
-            {
-                at = (*list)[i].id == action->id ? i : at;
-            }
-            row = begin_row(strings, "which", Str::overlay_which, label_width);
-            retro_ui_next_choice_arrows(at > 0 && at < list->size(), at + 1 < list->size());
-            size_t chosen = at;
-            if (retro_ui_begin_choice("which", at < list->size() ? (*list)[at].label.c_str() : "-"))
-            {
-                for (size_t i = 0; i < list->size(); i++)
-                {
-                    chosen = retro_ui_choice_item(static_cast<uint32_t>(i), (*list)[i].label.c_str(), i == at) ? i : chosen;
-                }
-                retro_ui_end_choice();
-            }
-            int32_t step = retro_ui_choice_step();
-            chosen = step < 0 && at > 0 ? at - 1 : step > 0 ? at + 1 : chosen;
-            retro_ui_row_end(&row);
-            if (chosen != at && chosen < list->size())
-            {
-                action->id = (*list)[chosen].id;
-                changed = true;
-            }
-        }
-    }
-    RetroUiRow row = begin_row(strings, "label", Str::overlay_label, label_width);
-    char edited[64] = {};
-    const OverlayChoice* own = plays ? find_choice(choices, action) : nullptr;
-    if (retro_ui_text_field_max("label", own != nullptr ? own->label.c_str() : "", action->label.c_str(), edited, sizeof(edited), 16))
-    {
-        action->label = edited;
-        changed = true;
-    }
-    retro_ui_row_end(&row);
-
-    // GLYPH: its own, only the text, or any of them.
-    row = begin_row(strings, "glyph", Str::overlay_glyph, label_width);
     const std::vector<PadGlyph>* glyphs = &state->glyphs->glyphs;
     uint32_t count = static_cast<uint32_t>(glyphs->size()) + 2;
     uint32_t now = action->glyph == NO_GLYPH ? 1 : 0;
@@ -170,60 +136,132 @@ static bool draw_action(PadExtraAction* action, const OverlayWindowState* state,
     {
         now = (*glyphs)[g - 2].id == action->glyph ? g : now;
     }
-    const char* names[2] = {piccolo_text(strings, Str::overlay_glyph_own), piccolo_text(strings, Str::overlay_glyph_text)};
+    RetroUiRow row = begin_row(strings, "icon", Str::overlay_icon, label_width);
+    draw_icon(icon_rows(state, action->glyph.empty() ? own : action->glyph.c_str()), scale);
+    const char* names[2] = {piccolo_text(strings, Str::overlay_icon_auto), piccolo_text(strings, Str::overlay_icon_text)};
+    char name[64] = {};
+    if (now >= 2)
+    {
+        icon_name(&(*glyphs)[now - 2].id, name, sizeof(name));
+    }
     retro_ui_next_choice_arrows(now > 0, now + 1 < count);
     uint32_t chosen = now;
-    if (retro_ui_begin_choice("glyph", now < 2 ? names[now] : (*glyphs)[now - 2].id.c_str()))
+    if (retro_ui_begin_choice("icon", now < 2 ? names[now] : name))
     {
         for (uint32_t g = 0; g < count; g++)
         {
-            chosen = retro_ui_choice_item(g, g < 2 ? names[g] : (*glyphs)[g - 2].id.c_str(), g == now) ? g : chosen;
+            if (g >= 2)
+            {
+                icon_name(&(*glyphs)[g - 2].id, name, sizeof(name));
+            }
+            retro_ui_next_choice_icon(g == 0 ? icon_rows(state, own) : g == 1 ? nullptr : (*glyphs)[g - 2].rows);
+            chosen = retro_ui_choice_item(g, g < 2 ? names[g] : name, g == now) ? g : chosen;
         }
         retro_ui_end_choice();
     }
     chosen = static_cast<uint32_t>(static_cast<int32_t>(chosen) + retro_ui_choice_step());
     retro_ui_row_end(&row);
-    if (chosen != now && chosen < count)
+    if (chosen == now || chosen >= count)
     {
-        action->glyph = chosen == 0 ? "" : chosen == 1 ? NO_GLYPH : (*glyphs)[chosen - 2].id;
+        return false;
+    }
+    action->glyph = chosen == 0 ? "" : chosen == 1 ? NO_GLYPH : (*glyphs)[chosen - 2].id;
+    return true;
+}
+
+// LABEL, `own` while the user writes none. True when it changed.
+static bool draw_label_row(PadExtraAction* action, const char* own, const Localization* strings, float label_width)
+{
+    RetroUiRow row = begin_row(strings, "label", Str::overlay_label, label_width);
+    char edited[64] = {};
+    bool changed = retro_ui_text_field_max("label", own, action->label.c_str(), edited, sizeof(edited), 16);
+    if (changed)
+    {
+        action->label = edited;
+    }
+    retro_ui_row_end(&row);
+    return changed;
+}
+
+// TYPE and ACTION: the kind of thing it plays, and which. True when something changed.
+static bool draw_action_rows(PadExtraAction* action, const OverlayWindowState* state, float label_width)
+{
+    const Localization* strings = state->strings;
+    const OverlayChoices* choices = state->choices;
+    int32_t kind = static_cast<int32_t>(action->kind);
+    RetroUiRow row = begin_row(strings, "type", Str::overlay_type, label_width);
+    retro_ui_next_choice_arrows(kind > 0, kind + 1 < PAD_EXTRA_KIND_COUNT);
+    int32_t picked = kind;
+    if (retro_ui_begin_choice("type", piccolo_text(strings, KIND_LABELS[kind])))
+    {
+        for (int32_t k = 0; k < PAD_EXTRA_KIND_COUNT; k++)
+        {
+            picked = retro_ui_choice_item(static_cast<uint32_t>(k), piccolo_text(strings, KIND_LABELS[k]), k == kind) ? k : picked;
+        }
+        retro_ui_end_choice();
+    }
+    picked += retro_ui_choice_step();
+    retro_ui_row_end(&row);
+    bool changed = picked != kind && picked >= 0 && picked < PAD_EXTRA_KIND_COUNT;
+    if (changed)
+    {
+        set_kind(choices, action, picked);
+    }
+    const std::vector<OverlayChoice>* list = &choices->kinds[static_cast<int32_t>(action->kind)];
+    if (list->empty())
+    {
+        retro_ui_text_wrapped(piccolo_text(strings, action->kind == PadExtraKind::macro ? Str::overlay_no_macros : Str::overlay_no_combos));
+        return changed;
+    }
+    size_t at = list->size();
+    for (size_t i = 0; i < list->size(); i++)
+    {
+        at = (*list)[i].id == action->id ? i : at;
+    }
+    row = begin_row(strings, "action", Str::overlay_action, label_width);
+    retro_ui_next_choice_arrows(at > 0 && at < list->size(), at + 1 < list->size());
+    size_t chosen = at;
+    if (retro_ui_begin_choice("action", at < list->size() ? (*list)[at].label.c_str() : "-"))
+    {
+        for (size_t i = 0; i < list->size(); i++)
+        {
+            chosen = retro_ui_choice_item(static_cast<uint32_t>(i), (*list)[i].label.c_str(), i == at) ? i : chosen;
+        }
+        retro_ui_end_choice();
+    }
+    int32_t step = retro_ui_choice_step();
+    chosen = step < 0 && at > 0 ? at - 1 : step > 0 ? at + 1 : chosen;
+    retro_ui_row_end(&row);
+    if (chosen != at && chosen < list->size())
+    {
+        action->id = (*list)[chosen].id;
         changed = true;
     }
     return changed;
 }
 
-// A glyph big, in the theme's text color.
-static void draw_glyph(const PadGlyph* glyph)
+// ICON, TYPE, ACTION and LABEL: a button's, or a menu's entry's. True when something changed.
+static bool draw_action(PadExtraAction* action, const OverlayWindowState* state, int32_t scale, float label_width)
 {
-    float pixel = static_cast<float>(static_cast<int32_t>(retro_ui_font_size() * 2.0f / static_cast<float>(PAD_GLYPH_SIDE)) + 1);
-    float side = pixel * static_cast<float>(PAD_GLYPH_SIDE);
-    retro_ui_canvas(side, side);
-    for (uint32_t y = 0; glyph != nullptr && y < PAD_GLYPH_SIDE; y++)
-    {
-        for (uint32_t x = 0; x < PAD_GLYPH_SIDE; x++)
-        {
-            if ((glyph->rows[y] & (0x80000000u >> x)) != 0)
-            {
-                retro_ui_canvas_rect(static_cast<float>(x) * pixel, static_cast<float>(y) * pixel, pixel, pixel,
-                                     retro_ui_palette()->text);
-            }
-        }
-    }
+    const OverlayChoice* own = find_choice(state->choices, action);
+    bool changed = draw_icon_row(action, own != nullptr ? own->glyph.c_str() : "", state, scale, label_width);
+    changed = draw_action_rows(action, state, label_width) || changed;
+    own = find_choice(state->choices, action);
+    return draw_label_row(action, own != nullptr ? own->label.c_str() : "", state->strings, label_width) || changed;
 }
 
-// A menu's SHAPE, its entries and the one being changed.
-static void draw_menu(const OverlayWindow* window, const PadExtra* extra, const OverlayWindowState* state, float label_width,
-                      OverlayWindowAction* action)
+// A menu's TYPE: radial or linear.
+static void draw_shape_row(const PadExtra* extra, const Localization* strings, float label_width, OverlayWindowAction* action)
 {
-    const Localization* strings = state->strings;
-    RetroUiRow row = begin_row(strings, "shape", Str::overlay_shape, label_width);
+    RetroUiRow row = begin_row(strings, "shape", Str::overlay_type, label_width);
     bool ring = extra->shape == PadExtraShape::ring;
-    bool list_too_long = extra->entries.size() > PAD_EXTRA_RING_MAX;   // a ring takes fewer
+    bool list_too_long = extra->entries.size() > PAD_EXTRA_RING_MAX;   // a radial one takes fewer
     retro_ui_next_choice_arrows(!ring && !list_too_long, ring);
     bool want_ring = ring;
-    if (retro_ui_begin_choice("shape", piccolo_text(strings, ring ? Str::overlay_ring : Str::overlay_list)))
+    if (retro_ui_begin_choice("shape", piccolo_text(strings, ring ? Str::overlay_radial : Str::overlay_linear)))
     {
-        want_ring = retro_ui_choice_item(0, piccolo_text(strings, Str::overlay_ring), ring) || want_ring;
-        want_ring = !retro_ui_choice_item(1, piccolo_text(strings, Str::overlay_list), !ring) && want_ring;
+        want_ring = retro_ui_choice_item(0, piccolo_text(strings, Str::overlay_radial), ring) || want_ring;
+        want_ring = !retro_ui_choice_item(1, piccolo_text(strings, Str::overlay_linear), !ring) && want_ring;
         retro_ui_end_choice();
     }
     int32_t step = retro_ui_choice_step();
@@ -234,26 +272,64 @@ static void draw_menu(const OverlayWindow* window, const PadExtra* extra, const 
         action->shape_set = true;
         action->shape = want_ring ? PadExtraShape::ring : PadExtraShape::list;
     }
-    retro_ui_separator_text(piccolo_text(strings, Str::overlay_entries));
-    for (size_t e = 0; e < extra->entries.size(); e++)
+}
+
+// ENTRY: which one is being changed, "2. SAVE STATE" (`at`; the count: none).
+static void draw_entry_row(const PadExtra* extra, size_t at, const OverlayWindowState* state, int32_t scale, float label_width,
+                           OverlayWindowAction* action)
+{
+    size_t count = extra->entries.size();
+    RetroUiRow row = begin_row(state->strings, "entry", Str::overlay_entry, label_width);
+    char name[128] = "-";
+    const uint32_t* icon = nullptr;
+    if (at < count)
     {
-        PadExtraFace face = overlay_action_face(state->choices, &extra->entries[e]);
-        if (retro_ui_list_item(static_cast<uint32_t>(e), face.label.c_str(), static_cast<int32_t>(e) == window->entry, nullptr))
-        {
-            action->entry_picked = static_cast<int32_t>(e);
-        }
+        PadExtraFace face = overlay_action_face(state->choices, &extra->entries[at]);
+        std::snprintf(name, sizeof(name), "%u. %s", static_cast<uint32_t>(at) + 1, face.label.c_str());
+        icon = icon_rows(state, face.glyph.c_str());
     }
+    draw_icon(icon, scale);
+    retro_ui_next_choice_arrows(at > 0 && at < count, at + 1 < count);
+    if (retro_ui_begin_choice("entry", name))
+    {
+        for (size_t e = 0; e < count; e++)
+        {
+            PadExtraFace face = overlay_action_face(state->choices, &extra->entries[e]);
+            std::snprintf(name, sizeof(name), "%u. %s", static_cast<uint32_t>(e) + 1, face.label.c_str());
+            retro_ui_next_choice_icon(icon_rows(state, face.glyph.c_str()));
+            if (retro_ui_choice_item(static_cast<uint32_t>(e), name, e == at))
+            {
+                action->entry_picked = static_cast<int32_t>(e);
+            }
+        }
+        retro_ui_end_choice();
+    }
+    int32_t step = retro_ui_choice_step();
+    if (step != 0 && at < count)
+    {
+        action->entry_picked = static_cast<int32_t>(at) + step;
+    }
+    retro_ui_row_end(&row);
+}
+
+// A menu's entries: which one, what is done to it, and its own rows.
+static void draw_entries(const OverlayWindow* window, const PadExtra* extra, const OverlayWindowState* state, int32_t scale,
+                         float label_width, OverlayWindowAction* action)
+{
+    const Localization* strings = state->strings;
     size_t count = extra->entries.size();
     size_t at = window->entry >= 0 && static_cast<size_t>(window->entry) < count ? static_cast<size_t>(window->entry) : count;
+    retro_ui_separator_text(piccolo_text(strings, Str::overlay_entries));
+    draw_entry_row(extra, at, state, scale, label_width, action);
     RetroUiRowButton buttons[4];
     buttons[0].id = "add";
     buttons[0].label = piccolo_text(strings, Str::overlay_add_entry);
     buttons[0].enabled = count < pad_extra_entries_max(extra->shape);
     buttons[1].id = "up";
-    buttons[1].label = piccolo_text(strings, Str::overlay_move_up);
+    buttons[1].label = piccolo_text(strings, Str::overlay_up);
     buttons[1].enabled = at > 0 && at < count;
     buttons[2].id = "down";
-    buttons[2].label = piccolo_text(strings, Str::overlay_move_down);
+    buttons[2].label = piccolo_text(strings, Str::overlay_down);
     buttons[2].enabled = at + 1 < count;
     buttons[3].id = "delete";
     buttons[3].label = piccolo_text(strings, Str::overlay_delete);
@@ -265,13 +341,13 @@ static void draw_menu(const OverlayWindow* window, const PadExtra* extra, const 
                                                      OverlayEntryPress::remove};
         action->entry_press = PRESSES[pressed];
         set_kind(state->choices, &action->entry, static_cast<int32_t>(PadExtraKind::hotkey));   // a new one's (add)
-        return;   // (the list changes: the picked one's rows from the next frame)
+        return;   // (the entries change: the picked one's rows from the next frame)
     }
     if (at < count)
     {
         action->entry = extra->entries[at];
-        retro_ui_push_id("entry");
-        action->entry_set = draw_action(&action->entry, state, true, label_width);
+        retro_ui_push_id("entry_rows");
+        action->entry_set = draw_action(&action->entry, state, scale, label_width);
         retro_ui_pop_id();
     }
 }
@@ -301,8 +377,8 @@ void overlay_window_draw(OverlayWindow* window, const PadExtras* extras, const O
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
-        const Str labels[] = {Str::overlay_scope, Str::overlay_plays, Str::overlay_which,
-                              Str::overlay_label, Str::overlay_glyph, Str::overlay_shape};
+        const Str labels[] = {Str::overlay_scope, Str::overlay_icon, Str::overlay_type,
+                              Str::overlay_action, Str::overlay_label, Str::overlay_entry};
         float label_width = 0.0f;
         for (size_t i = 0; i < sizeof(labels) / sizeof(labels[0]); i++)
         {
@@ -327,15 +403,19 @@ void overlay_window_draw(OverlayWindow* window, const PadExtras* extras, const O
             action->set_scope = want != game;
             action->game_scope = want;
         }
-        PadExtraFace face = overlay_action_face(state->choices, &extra->action);
-        draw_glyph(pad_glyphs_find(state->glyphs, menu ? menu_glyph(extra) : face.glyph.c_str()));
         action->button = extra->action;
-        action->button_set = draw_action(&action->button, state, !menu, label_width);
         if (menu)
         {
-            draw_menu(window, extra, state, label_width, action);
+            action->button_set = draw_icon_row(&action->button, shape_glyph(extra->shape), state, scale, label_width);
+            action->button_set = draw_label_row(&action->button, "", strings, label_width) || action->button_set;
+            draw_shape_row(extra, strings, label_width, action);
+            draw_entries(window, extra, state, scale, label_width, action);
         }
-        retro_ui_text_wrapped(piccolo_text(strings, Str::overlay_glyph_folder));
+        else
+        {
+            action->button_set = draw_action(&action->button, state, scale, label_width);
+        }
+        retro_ui_text_wrapped(piccolo_text(strings, Str::overlay_icon_folder));
         RetroUiRowButton done;
         done.id = "done";
         done.label = piccolo_text(strings, Str::pad_edit_done);

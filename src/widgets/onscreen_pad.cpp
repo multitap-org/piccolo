@@ -255,7 +255,7 @@ void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const
     words->add_button = piccolo_text(strings, Str::overlay_add_button);
     words->add_menu = piccolo_text(strings, Str::overlay_add_menu);
     words->add_area = piccolo_text(strings, Str::overlay_add_area);
-    words->change = piccolo_text(strings, Str::overlay_change);
+    words->change = piccolo_text(strings, Str::overlay_edit);
     words->remove = piccolo_text(strings, Str::overlay_delete);
     // In PadGroup's order.
     const Str GROUPS[PAD_GROUP_COUNT] = {Str::pad_edit_group_left_shoulders, Str::pad_edit_group_right_shoulders,
