@@ -86,7 +86,13 @@ int main(int argc, char** argv)
         }
         check(!layout->touch_only || !layout->touch.empty(), "a layout only for the touch pad has its buttons");
     }
-    check(styles == 18, "the 18 styles");
+    check(styles == 20, "the 20 styles");
+
+    check(is(input_layouts_for_controller(&layouts, "MD Joypad 3 Button"), "Sega/genesis3"), "AUTO: the core has a 3-button pad");
+    check(is(input_layouts_for_controller(&layouts, "PlayStation Controller"), "Sony/playstation"), "AUTO: the first PlayStation's");
+    check(is(input_layouts_for_controller(&layouts, "DualShock"), "Sony/dualshock"), "AUTO: a DualShock");
+    check(is(input_layouts_for_controller(&layouts, "Avenue Pad 6"), "NEC/pcengine6"), "AUTO: PC Engine's 6 buttons");
+    check(input_layouts_for_controller(&layouts, "Joypad Auto") == nullptr, "AUTO: a name that says nothing");
 
     check(is(input_layouts_for_extension(&layouts, "gba"), "Nintendo/gba"), "AUTO: a GBA game");
     check(is(input_layouts_for_extension(&layouts, "gbc"), "Nintendo/nes"), "AUTO: a Game Boy Color game");

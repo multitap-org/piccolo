@@ -711,7 +711,9 @@ const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* 
     return nullptr;
 }
 
-// STYLE's AUTO ("", the default): the layout listing the running game's
+// STYLE's AUTO ("", the default): the layout listing the controller the core has
+// on port 1, by the core's own name (Andrés, 2026-12-26: a DualShock and the
+// first PlayStation's pad are two), else the one listing the running game's
 // extension (layouts/*.cfg extensions =; "Game.sfc", or the file inside an
 // archive, "snes.7z#USA/Game.sfc"), else the one listing the core (a bin, cue
 // or chd says nothing), or nullptr (the RetroPad).
@@ -722,7 +724,14 @@ const InputLayout* auto_layout(const App* app)
         return nullptr;
     }
     // (Every frame: no strings made.)
-    const char* path = !app->files.marker_content_path.empty() ? app->files.marker_content_path.c_str() : app->session.host->content_path;
+    const LibretroHost* host = app->session.host;
+    const InputLayout* named =
+        input_layouts_for_controller(&app->files.layouts, libretro_input_controller_name(&host->input_info, 0, host->port_devices[0]));
+    if (named != nullptr)
+    {
+        return named;
+    }
+    const char* path = !app->files.marker_content_path.empty() ? app->files.marker_content_path.c_str() : host->content_path;
     const char* dot = nullptr;   // the file name's last
     for (const char* at = path; *at != '\0'; at++)
     {
