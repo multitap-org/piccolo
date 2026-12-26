@@ -7297,10 +7297,6 @@ msgctxt "overlay_icon_text"
 msgid "ONLY TEXT"
 msgstr "SOLO TEXTO"
 
-msgctxt "overlay_icon_folder"
-msgid "A 32 × 32 PNG in piccolo's glyphs folder shows up here the next time piccolo starts."
-msgstr "Un PNG de 32 × 32 en la carpeta glyphs de piccolo aparece aquí la próxima vez que piccolo arranca."
-
 msgctxt "overlay_radial"
 msgid "RADIAL"
 msgstr "RADIAL"

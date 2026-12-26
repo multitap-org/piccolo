@@ -1891,7 +1891,6 @@ overlay_label = LABEL
 overlay_icon = ICON
 overlay_icon_auto = AUTO
 overlay_icon_text = ONLY TEXT
-overlay_icon_folder = A 32 × 32 PNG in piccolo's glyphs folder shows up here the next time piccolo starts.
 overlay_radial = RADIAL
 overlay_linear = LINEAR
 overlay_entries = ENTRIES

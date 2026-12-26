@@ -391,7 +391,6 @@ static bool draw_extra(const OverlayWindow* window, const PadExtra* extra, const
     {
         action->button_set = draw_action(&action->button, state, scale, label_width);
     }
-    retro_ui_text_wrapped(piccolo_text(strings, Str::overlay_icon_folder));
     size_t at = pad_extras_keep_index(state->elements, extra);
     bool saved = at < state->elements->extras.size() && pad_extra_same(&state->elements->extras[at], extra);
     // One under the other, the whole width each (Andrés, 2026-12-26).
