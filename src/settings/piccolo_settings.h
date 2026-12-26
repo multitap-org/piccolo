@@ -109,6 +109,9 @@ constexpr const char* PICCOLO_NET_USER_NAME = "net_user_name";   // who plays he
 constexpr const char* PICCOLO_MINIMIZE_TO_TRAY = "minimize_to_tray";
 constexpr const char* PICCOLO_TRAY_MUTE = "tray_mute";
 constexpr const char* PICCOLO_TRAY_RESTORE = "tray_restore";
+// REMOTE PLAY's PLAYERS and SPECTATORS, as last left there (no rows in SETTINGS).
+constexpr const char* PICCOLO_GUEST_PLAYERS = "guest_players";
+constexpr const char* PICCOLO_GUEST_SPECTATORS = "guest_spectators";
 constexpr const char* PICCOLO_NET_INTERNET = "net_internet";   // paired devices from outside, through the beacon
 constexpr const char* PICCOLO_NET_BEACON = "net_beacon";       // the beacon server (net_beacon.h)
 // FILE MANAGER: copies land at the same path in the other side's shared

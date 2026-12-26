@@ -465,6 +465,9 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_tray_mute), .help = text_id(Str::setting_tray_mute_help)},
     {.key = PICCOLO_TRAY_RESTORE, .type = SettingType::boolean, .default_value = "true",
      .label = text_id(Str::setting_tray_restore), .help = text_id(Str::setting_tray_restore_help)},
+    // (At most NET_GUEST_MAX_SEATS together: guest_session_set_seats.)
+    {.key = PICCOLO_GUEST_PLAYERS, .type = SettingType::integer, .default_value = "2", .min = 0, .max = 8},
+    {.key = PICCOLO_GUEST_SPECTATORS, .type = SettingType::integer, .default_value = "0", .min = 0, .max = 8},
     // Off by default: on, piccolo tells the beacon server it's here (Andrés
     // decides the default). beacon.get-piccolo.app = NET_BEACON_DEFAULT_SERVER.
     // (The browser: always on, the beacon is its only way; the row shows it checked and greyed.)

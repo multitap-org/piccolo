@@ -84,6 +84,13 @@ void guest_prepare(App* app)
     }
 }
 
+// PLAYERS and SPECTATORS as they were last left (guest_apply keeps them). At start, with no link yet.
+void guest_load_seats(App* app)
+{
+    guest_session_set_seats(&app->guest.session, nullptr, settings_get_int(&app->settings, PICCOLO_GUEST_PLAYERS),
+                            settings_get_int(&app->settings, PICCOLO_GUEST_SPECTATORS));
+}
+
 // REMOTE PLAY's window state, here and in the QUICK MENU and the browser's page.
 // Under the network lock when `access` isn't nullptr (the network is off).
 void guest_window_fill(App* app, const NetAccess* access, GuestWindowState* state)
@@ -192,6 +199,13 @@ void guest_apply(App* app, const GuestWindowAction* action)
     if (access != nullptr)
     {
         net_service_unlock(&app->net_service);
+    }
+    if (action->seats_changed)
+    {
+        // (The session's: what fits, not what was typed.)
+        settings_set_int(&app->settings, SettingLayer::global, PICCOLO_GUEST_PLAYERS, app->guest.session.players);
+        settings_set_int(&app->settings, SettingLayer::global, PICCOLO_GUEST_SPECTATORS, app->guest.session.spectators);
+        save_settings(app);
     }
 }
 
