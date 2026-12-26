@@ -76,6 +76,7 @@ void link_console_run(void* user)
     config.language = one->language;
     config.system_directory = one->system_directory.c_str();
     config.saves_directory = one->saves_directory.c_str();
+    config.save_directory = one->saves_directory.c_str();   // its own, as each console's SRAM
     config.states_directory = one->states_directory.c_str();
     config.files_core_name = one->files_core_name.c_str();
     if (!libretro_host_load_core(host, one->core_copy.c_str(), &config))
