@@ -20,6 +20,8 @@ struct PiccoloWindow
     // The phone UI on the desktop (--mobile): a phone-shaped window that the
     // Display settings leave alone (no full screen, no window modes).
     bool     phone_window       = false;
+    int32_t  zoom_width         = 0;   // --resolution: the phone's screen in pixels, as it is held now (0: none)
+    int32_t  zoom_height        = 0;
 
     // What was applied last (to notice changes).
     bool     applied            = false;
@@ -59,6 +61,15 @@ struct PiccoloWindow
 // window is always full screen at the display's mode, so DISPLAY (fullscreen,
 // the window modes) is hidden and F11 / Alt+Enter do nothing. After SDL_Init.
 bool piccolo_window_kms_drm();
+
+// --resolution: the phone's screen in its own pixels, laid out at that size
+// and shown in a window that fits this screen, with the same shape (the
+// zoom: debug_ui_set_zoom; Andrés, 2026-12-21: "se renderice a la resolución
+// nativa y se haga zoom para que quepa en mi pantalla").
+void piccolo_window_zoom_phone(PiccoloWindow* state, SDL_Window* window, int32_t width, int32_t height);
+
+// The phone UI's ROTATE: app_window_rotate, or the zoomed phone on its other side.
+void piccolo_window_rotate(PiccoloWindow* state, SDL_Window* window);
 
 // At startup, after the window exists and the settings are loaded: the
 // remembered size and position, if that setting is on.

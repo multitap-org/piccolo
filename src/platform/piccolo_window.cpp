@@ -5,6 +5,8 @@
 #include <SDL3/SDL.h>
 
 #include "android_activity.h"
+#include "app_window.h"   // app_window_rotate
+#include "debug_ui.h"     // debug_ui_set_zoom
 #include "piccolo_settings.h"
 #include "platform.h"
 #include "window_size.h"
@@ -97,6 +99,42 @@ bool piccolo_window_kms_drm()
 {
     const char* driver = SDL_GetCurrentVideoDriver();
     return driver != nullptr && SDL_strcmp(driver, "kmsdrm") == 0;
+}
+
+void piccolo_window_zoom_phone(PiccoloWindow* state, SDL_Window* window, int32_t width, int32_t height)
+{
+    state->zoom_width = width;
+    state->zoom_height = height;
+    float density = SDL_GetWindowPixelDensity(window);
+    density = density > 0.0f ? density : 1.0f;
+    float points_x = static_cast<float>(width) / density;
+    float points_y = static_cast<float>(height) / density;
+    float shrink = 1.0f;
+    SDL_Rect room = {};
+    if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room) && room.w > 0 && room.h > 0)
+    {
+        float fit_x = static_cast<float>(room.w) * 0.9f / points_x;   // (room for the window's frame)
+        float fit_y = static_cast<float>(room.h) * 0.9f / points_y;
+        shrink = fit_x < shrink ? fit_x : shrink;
+        shrink = fit_y < shrink ? fit_y : shrink;
+    }
+    SDL_SetWindowAspectRatio(window, 0.0f, 0.0f);   // turned: SDL would keep the new size in the old shape
+    SDL_SetWindowSize(window, static_cast<int>(std::lround(points_x * shrink)), static_cast<int>(std::lround(points_y * shrink)));
+    float aspect = static_cast<float>(width) / static_cast<float>(height);
+    SDL_SetWindowAspectRatio(window, aspect, aspect);   // a resize keeps the phone's shape
+    debug_ui_set_zoom(static_cast<float>(width), static_cast<float>(height));
+    SDL_Log("Phone UI: %dx%d, shown at %.0f%%", static_cast<int>(width), static_cast<int>(height),
+            static_cast<double>(shrink * 100.0f));
+}
+
+void piccolo_window_rotate(PiccoloWindow* state, SDL_Window* window)
+{
+    if (state->zoom_width > 0)
+    {
+        piccolo_window_zoom_phone(state, window, state->zoom_height, state->zoom_width);
+        return;
+    }
+    app_window_rotate(window);
 }
 
 void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Settings* settings)

@@ -16,7 +16,6 @@
 
 #include "about_window.h"
 #include "continue_window.h"
-#include "app_window.h"
 #include "continue_panel.h"
 #include "core_catalog.h"
 #include "core_config_window.h"
@@ -773,7 +772,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (actions->rotate && game_has_keyboard(app))
     {
         rotate_widget_hide(&app->input_state.rotate_widget);
-        app_window_rotate(app->shell.window);   // the phone's ROTATE, as HOME's
+        piccolo_window_rotate(&app->window, app->shell.window);   // the phone's ROTATE, as HOME's
     }
 
     if (view->menu_shown)
@@ -787,7 +786,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         mobile_home_apply(&app->input_state.mobile_home, phone);
         if (phone->rotate)
         {
-            app_window_rotate(app->shell.window);
+            piccolo_window_rotate(&app->window, app->shell.window);
         }
         if (phone->close_menu && (view->mobile_home.menu_in_game || view->mobile_home.hosted))
         {
@@ -984,7 +983,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device);   // (its DONE: the game)
         break;
     case QuickMenuPress::rotate:
-        app_window_rotate(app->shell.window);   // as HOME's
+        piccolo_window_rotate(&app->window, app->shell.window);   // as HOME's
         break;
     case QuickMenuPress::statistics:
         statistics_toggle(app);

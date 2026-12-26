@@ -12,7 +12,6 @@
 #include "android_activity.h"
 #include "app.h"
 
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -46,7 +45,6 @@
 #include "app_settings.h"
 #include "app_shaders.h"
 #include "app_shell.h"
-#include "debug_ui.h"   // debug_ui_set_zoom: --resolution
 #include "app_states.h"
 #include "app_storage.h"
 #include "app_ui.h"
@@ -461,33 +459,6 @@ static int parse_options(int argc, char** argv, AppOptions* options)
     return -1;
 }
 
-// --resolution: the phone's screen in its own pixels, laid out at that size
-// and shown in a window that fits this screen, with the same shape (the
-// zoom: debug_ui_set_zoom; Andrés, 2026-12-21: "se renderice a la resolución
-// nativa y se haga zoom para que quepa en mi pantalla").
-static void zoom_phone_window(SDL_Window* window, int32_t width, int32_t height)
-{
-    float density = SDL_GetWindowPixelDensity(window);
-    density = density > 0.0f ? density : 1.0f;
-    float points_x = static_cast<float>(width) / density;
-    float points_y = static_cast<float>(height) / density;
-    float shrink = 1.0f;
-    SDL_Rect room = {};
-    if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room) && room.w > 0 && room.h > 0)
-    {
-        float fit_x = static_cast<float>(room.w) * 0.9f / points_x;   // (room for the window's frame)
-        float fit_y = static_cast<float>(room.h) * 0.9f / points_y;
-        shrink = fit_x < shrink ? fit_x : shrink;
-        shrink = fit_y < shrink ? fit_y : shrink;
-    }
-    SDL_SetWindowSize(window, static_cast<int>(std::lround(points_x * shrink)), static_cast<int>(std::lround(points_y * shrink)));
-    float aspect = static_cast<float>(width) / static_cast<float>(height);
-    SDL_SetWindowAspectRatio(window, aspect, aspect);   // a resize keeps the phone's shape
-    debug_ui_set_zoom(static_cast<float>(width), static_cast<float>(height));
-    SDL_Log("Phone UI: %dx%d, shown at %.0f%%", static_cast<int>(width), static_cast<int>(height),
-            static_cast<double>(shrink * 100.0f));
-}
-
 // Everything piccolo needs before its loop: the link hand-over, the window,
 // the settings and the other files, shaders, controllers, sound. False when
 // piccolo can't go on (or handed its link to the copy already running:
@@ -557,7 +528,7 @@ static bool app_startup(App* app, const AppOptions* options)
     app_loop_prepare_window(app->shell.window);
     if (app->window.phone_window && options->phone_width > 0)
     {
-        zoom_phone_window(app->shell.window, options->phone_width, options->phone_height);
+        piccolo_window_zoom_phone(&app->window, app->shell.window, options->phone_width, options->phone_height);
     }
     app->pixel_font = ui_toolkit_start();
     // A console or a phone, once: it's the device. (--console pretends on the desktop.)
