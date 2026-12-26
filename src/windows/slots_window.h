@@ -49,8 +49,8 @@ struct SlotsWindowState
     const Localization* strings = nullptr;
     SlotsWindowCard     cards[SLOTS_WINDOW_COUNT];
     uint32_t            picked = 0;        // the card of the slot in use: it has the focus when it opens
-    char                save_key[32] = {}; // SAVE STATE's and LOAD STATE's keys as the keyboard names them ("": another control drives)
-    char                load_key[32] = {};
+    char                save_key[72] = {}; // SAVE STATE's and LOAD STATE's on what drives: "F2", "SELECT + RB" ("": a finger or the mouse)
+    char                load_key[72] = {};
     uint64_t            now_ms = 0;        // (the sheet slides up)
 };
 

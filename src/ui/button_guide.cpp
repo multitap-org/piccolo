@@ -107,6 +107,28 @@ static void add_key(ButtonGuideItem* items, uint32_t* count, const char* key, Bu
     add_item(items, count, &item);
 }
 
+// A hotkey: its key, or on a gamepad HOTKEY ENABLE and its button (nothing
+// when either has no button).
+static void add_hotkey(ButtonGuideItem* items, uint32_t* count, ButtonGuideDriver driver, const char* enable, const char* key,
+                       ButtonGuideWord word)
+{
+    if (driver != ButtonGuideDriver::gamepad)
+    {
+        add_key(items, count, key, word, false);
+        return;
+    }
+    if (enable[0] == '\0' || key[0] == '\0')
+    {
+        return;
+    }
+    ButtonGuideItem item;
+    item.keys[0] = enable;
+    item.keys[1] = key;
+    item.key_count = 2;
+    item.word = word;
+    add_item(items, count, &item);
+}
+
 static void add_pages(ButtonGuideItem* items, uint32_t* count, const ButtonGuideNames* names, ButtonGuideWord word)
 {
     if (names->page_left[0] == '\0' || names->page_right[0] == '\0')
@@ -270,10 +292,11 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
         break;
     case ButtonGuidePlace::slots:
-        // SAVE SLOTS' line, SCREEN MANAGER's with SAVE and LOAD (Andrés, 2026-12-25).
-        add_key(items, &count, facts->rows ? BUTTON_GUIDE_UP_DOWN : BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::select, false);
-        add_key(items, &count, names->save_state, ButtonGuideWord::save_state, false);
-        add_key(items, &count, names->load_state, ButtonGuideWord::load_state, false);
+        // SAVE SLOTS' line, SCREEN MANAGER's with SAVE and LOAD, a pad's
+        // buttons when one drives (Andrés, 2026-12-25).
+        add_key(items, &count, facts->rows ? BUTTON_GUIDE_UP_DOWN : BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::slot, false);
+        add_hotkey(items, &count, driver, names->hotkey_enable, names->save_state, ButtonGuideWord::save_state);
+        add_hotkey(items, &count, driver, names->hotkey_enable, names->load_state, ButtonGuideWord::load_state);
         add_key(items, &count, names->accept, ButtonGuideWord::pick, false);
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
         break;
@@ -335,6 +358,8 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
                                 : key == names->back     ? names->back_face
                                 : key == names->alternate ? names->alternate_face
                                 : key == names->reset    ? names->reset_face
+                                : key == names->save_state ? names->save_state_face
+                                : key == names->load_state ? names->load_state_face
                                                          : ButtonGuideFace::none;
         }
     }

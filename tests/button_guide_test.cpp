@@ -148,16 +148,24 @@ static void test_items()
           "screen manager upright, the keyboard: UP / DOWN, ESC closes at once");
     count = button_guide_items(ButtonGuideDriver::mouse, &esc, ButtonGuidePlace::screen_manager, &screens, items);
     check(count == 0, "screen manager: a finger or the mouse: the note");
-    // SAVE SLOTS (Andrés, 2026-12-25): the keyboard's SAVE and LOAD too; a pad has none (HOTKEY ENABLE + a button).
+    // SAVE SLOTS (Andrés, 2026-12-25): SAVE and LOAD too, a pad's with HOTKEY ENABLE.
     ButtonGuideFacts slots;
     std::snprintf(esc.save_state, sizeof(esc.save_state), "F2");
     std::snprintf(esc.load_state, sizeof(esc.load_state), "F4");
     count = button_guide_items(ButtonGuideDriver::keyboard, &esc, ButtonGuidePlace::slots, &slots, items);
     check(count == 5 && items[1].word == ButtonGuideWord::save_state && items[2].word == ButtonGuideWord::load_state &&
               items[4].word == ButtonGuideWord::close && !items[4].hold,
-          "slots, the keyboard: SELECT, SAVE, LOAD, PICK, CLOSE");
+          "slots, the keyboard: SLOT, SAVE, LOAD, PICK, CLOSE");
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::slots, &slots, items);
-    check(count == 3 && items[2].hold, "slots, a pad: SELECT, PICK, CLOSE held");
+    check(count == 3 && items[2].hold, "slots, a pad with no HOTKEY ENABLE: SLOT, PICK, CLOSE held");
+    ButtonGuideNames pad = xbox;
+    std::snprintf(pad.hotkey_enable, sizeof(pad.hotkey_enable), "BACK");
+    std::snprintf(pad.save_state, sizeof(pad.save_state), "RB");
+    std::snprintf(pad.load_state, sizeof(pad.load_state), "LB");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &pad, ButtonGuidePlace::slots, &slots, items);
+    check(count == 5 && items[1].key_count == 2 && std::strcmp(items[1].keys[0], "BACK") == 0 &&
+              std::strcmp(items[1].keys[1], "RB") == 0 && std::strcmp(items[2].keys[1], "LB") == 0 && items[4].hold,
+          "slots, a pad: SLOT, BACK RB SAVE, BACK LB LOAD, PICK, CLOSE held");
     count = button_guide_items(ButtonGuideDriver::mouse, &esc, ButtonGuidePlace::slots, &slots, items);
     check(count == 0, "slots: a finger or the mouse: the note");
     // MAP CONTROLLER taking inputs: a pad gets no items (the line's note

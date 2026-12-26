@@ -492,19 +492,19 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     app_input_action_name(app, index, InputAction::ui_alternate, keyboard, state->names.alternate);
     app_input_action_name(app, index, InputAction::ui_reset, keyboard, state->names.reset);
     app_input_action_name(app, index, InputAction::hotkey_remap, keyboard, state->names.remap);
-    if (keyboard)
-    {
-        app_input_action_name(app, index, InputAction::hotkey_save_state, true, state->names.save_state);
-        app_input_action_name(app, index, InputAction::hotkey_load_state, true, state->names.load_state);
-    }
+    app_input_action_name(app, index, InputAction::hotkey_save_state, keyboard, state->names.save_state);
+    app_input_action_name(app, index, InputAction::hotkey_load_state, keyboard, state->names.load_state);
     // The face buttons' colors (r2a074): a gamepad's A / B / X / Y.
     if (!keyboard)
     {
         const ButtonGuideFace faces[5] = {ButtonGuideFace::none, ButtonGuideFace::a, ButtonGuideFace::b, ButtonGuideFace::x,
                                           ButtonGuideFace::y};
+        app_input_action_name(app, index, InputAction::hotkey_enable, false, state->names.hotkey_enable);
         state->names.accept_face = faces[input_window_action_face(&app->input, index, InputAction::ui_accept)];
         state->names.back_face = faces[input_window_action_face(&app->input, index, InputAction::ui_back)];
         state->names.alternate_face = faces[input_window_action_face(&app->input, index, InputAction::ui_alternate)];
         state->names.reset_face = faces[input_window_action_face(&app->input, index, InputAction::ui_reset)];
+        state->names.save_state_face = faces[input_window_action_face(&app->input, index, InputAction::hotkey_save_state)];
+        state->names.load_state_face = faces[input_window_action_face(&app->input, index, InputAction::hotkey_load_state)];
     }
 }

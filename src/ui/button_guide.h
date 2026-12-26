@@ -83,14 +83,17 @@ struct ButtonGuideNames
     char page_right[BUTTON_GUIDE_NAME_MAX] = {};
     char alternate[BUTTON_GUIDE_NAME_MAX] = {};   // ALTERNATE's (PICTURE SETTINGS' and PARAMETERS' compare, a screen's secondary action)
     char reset[BUTTON_GUIDE_NAME_MAX] = {};      // RESET's
-    char save_state[BUTTON_GUIDE_NAME_MAX] = {};   // SAVE STATE's and LOAD STATE's (the keyboard's; a pad's take HOTKEY ENABLE: none)
+    char save_state[BUTTON_GUIDE_NAME_MAX] = {};   // SAVE STATE's and LOAD STATE's (a pad's: with HOTKEY ENABLE held)
     char load_state[BUTTON_GUIDE_NAME_MAX] = {};
+    char hotkey_enable[BUTTON_GUIDE_NAME_MAX] = {};   // HOTKEY ENABLE's (SELECT on a pad; none on the keyboard: its hotkeys work alone)
     char remap[BUTTON_GUIDE_NAME_MAX] = {};      // REMAP's (hotkey_remap: START on a pad; none on the keyboard)
     // The face buttons among them (a gamepad's; none on the keyboard).
     ButtonGuideFace accept_face = ButtonGuideFace::none;
     ButtonGuideFace back_face = ButtonGuideFace::none;
     ButtonGuideFace alternate_face = ButtonGuideFace::none;
     ButtonGuideFace reset_face = ButtonGuideFace::none;
+    ButtonGuideFace save_state_face = ButtonGuideFace::none;
+    ButtonGuideFace load_state_face = ButtonGuideFace::none;
 };
 
 // The keyboard's names as they're written on its keys, short: ENTER, ESC, PG UP, PG DN.
@@ -153,7 +156,8 @@ enum class ButtonGuideWord
     drop,                // ...ACCEPT drops the one carried
     start_console,       // ...ACCEPT on a console card: START
     stop_console,        // ...ACCEPT held on a console card: STOP
-    save_state,          // SAVE SLOTS: SAVE STATE's key
+    slot,                // SAVE SLOTS: the arrows pick a slot
+    save_state,          // ...SAVE STATE's key, or a pad's HOTKEY ENABLE and its button
     load_state,          // ...LOAD STATE's
     test,                // the remapper: REMAP held goes to the game to try it (and back)
 };
