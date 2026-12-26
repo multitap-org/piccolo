@@ -93,6 +93,8 @@ struct UiView
     uint32_t   vhs_words_count = 0;
     VhsOsd     vhs_words[SCREEN_LAYOUT_MAX_VIEWS] = {};
 
+    uint32_t   game_cover = 0;   // a color over the whole screen, under everything else but the game (0: none): the white noise gone black
+
     // The menu snow over it (behind every window and the menu bar), when it falls.
     const SnowView* snow = nullptr;
 

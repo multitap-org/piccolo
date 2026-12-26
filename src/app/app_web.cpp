@@ -333,7 +333,8 @@ static void save_input_changes(App* app)
 
 // --- The windows the page has in their place --------------------------------------
 
-static const char* const SETTINGS_PAGE_IDS[] = {"general", "interface", "picture", "display", "latency", "sound", "network"};
+static const char* const SETTINGS_PAGE_IDS[] = {"general", "interface", "picture", "display", "latency", "sound", "network",
+                                                 "network"};   // (STREAMING is about the tray: not in the browser)
 
 void app_web_take_windows(App* app)
 {

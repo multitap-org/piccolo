@@ -20,6 +20,7 @@ struct AppVhs
     VhsParams   params = {};          // this frame's (at rest: none)
     VhsOsdFacts facts = {};           // kept while it goes out
     uint64_t    frames_from = 0;      // the core's frames when FAST FORWARD came in
+    uint64_t    noise_ms = 0;         // since when it shows white noise (every console on a device; 0: it doesn't)
 };
 
 // Once a frame while a game's picture shows, before the picture and its

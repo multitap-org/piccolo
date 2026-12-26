@@ -4,10 +4,17 @@
 
 #include <cstdio>
 
+#include <SDL3/SDL.h>
+
 #include "app.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "ui.h"
+
+// White noise, every console on a device: at full strength for a while, then
+// slowly to black, so it isn't tiring (Andrés, 2026-12-25).
+constexpr uint64_t NOISE_MS = 10000;
+constexpr uint64_t NOISE_FADE_MS = 5000;
 
 // Where the rewind is: the time gone back from NOW, and the cursor's place in the history.
 static void rewind_facts(AppVhs* vhs, const CoreRewind* rewind)
@@ -37,8 +44,10 @@ void app_vhs_update(App* app, uint64_t now_ms)
         vhs->params.level = 1.0f;
         vhs->params.noise = 1.0f;
         vhs->params.seed = static_cast<float>(now_ms / 16 % 256);
+        vhs->noise_ms = vhs->noise_ms != 0 ? vhs->noise_ms : now_ms;
         return;
     }
+    vhs->noise_ms = 0;
     if (!settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECTS))
     {
         vhs_effect_stop(&vhs->effect);
@@ -113,6 +122,12 @@ static void views_bounds(const AppViews* views, float* left, float* top, float* 
 
 void app_vhs_fill_words(App* app, UiView* view)
 {
+    uint64_t noise = app->vhs.noise_ms != 0 ? SDL_GetTicks() - app->vhs.noise_ms : 0;
+    if (noise > NOISE_MS)
+    {
+        uint64_t gone = noise - NOISE_MS < NOISE_FADE_MS ? noise - NOISE_MS : NOISE_FADE_MS;
+        view->game_cover = static_cast<uint32_t>(gone * 255 / NOISE_FADE_MS) << 24;   // black, over the noise
+    }
     if (!view->game_shown || app->vhs.effect.mode == VhsMode::none || view->vhs_words_count >= SCREEN_LAYOUT_MAX_VIEWS)
     {
         return;

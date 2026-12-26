@@ -223,6 +223,7 @@ int main()
     compare_page(&rows, "latency", SettingsPage::latency, false);
     compare_page(&rows, "sound", SettingsPage::sound, false);
     compare_page(&rows, "network", SettingsPage::network, false);
+    compare_page(&rows, "streaming", SettingsPage::streaming, false);
 
     // INPUT's page of the layout is two of the window's tabs, without the rows
     // that are only for the pad drawn in the window.

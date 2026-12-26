@@ -204,7 +204,6 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
     {
         settings_ui_row_with_note(ui, PICCOLO_GAME_MODE, state->notes.game_mode, nullptr);
     }
-    settings_ui_row(ui, PICCOLO_MINIMIZE_TO_TRAY, nullptr);
     settings_ui_row(ui, PICCOLO_STATISTICS, nullptr);
     if (piccolo_settings_statistics(ui->settings) != PICCOLO_STATISTICS_OFF)
     {
@@ -802,6 +801,19 @@ static void draw_interface(SettingsWindow* window, const SettingsUiContext* cont
 
 // --- Drawing: the window and its pages --------------------------------------
 
+// NETWORK's STREAMING (Andrés, 2026-12-25): what the window does while every
+// player is on another device. Global only, as NETWORK's own page.
+static void draw_streaming(const SettingsUiContext* context)
+{
+    SettingsUiContext ui = *context;
+    ui.scope = SettingLayer::global;
+    settings_ui_row(&ui, PICCOLO_MINIMIZE_TO_TRAY, nullptr);
+    retro_ui_begin_disabled(!settings_layout_usable(ui.settings, ui.scope, PICCOLO_TRAY_MUTE));
+    settings_ui_row(&ui, PICCOLO_TRAY_MUTE, nullptr);
+    settings_ui_row(&ui, PICCOLO_TRAY_RESTORE, nullptr);
+    retro_ui_end_disabled();
+}
+
 static const char* page_id(SettingsPage page)
 {
     switch (page)
@@ -813,6 +825,7 @@ static const char* page_id(SettingsPage page)
         case SettingsPage::latency:   return "settings_latency";
         case SettingsPage::sound:     return "settings_sound";
         case SettingsPage::network:   return "settings_network";
+        case SettingsPage::streaming: return "settings_streaming";
     }
     return "settings_general";
 }
@@ -849,6 +862,9 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
                 net_window_draw_tab(network_window, state->network, ui->label_width, &action->network);
             }
             break;
+        case SettingsPage::streaming:
+            draw_streaming(ui);
+            break;
     }
 }
 
@@ -861,7 +877,7 @@ static void draw_page_with_scope(SettingsWindow* window, NetWindow* network_wind
     draw_page(window, network_window, &ui, state, action);
 }
 
-// A page of a group with several (VIDEO: PICTURE, DISPLAY) is a tab of
+// A page of a group with several (VIDEO: PICTURE, DISPLAY; NETWORK: GENERAL, STREAMING) is a tab of
 // the group's window (Andrés, 2026-12-15): the same rule as INPUT's tabs.
 // Returns the group's pages (`count`); none: the page stands alone.
 static uint32_t page_group(SettingsPage page, SettingsPage* pages)
@@ -886,7 +902,7 @@ static void draw_panel_page(SettingsWindow* window, NetWindow* network_window, c
     for (uint32_t i = 0; i < count; i++)
     {
         current = group[i] == window->page ? static_cast<int32_t>(i) : current;
-        names[i] = piccolo_text(state->strings, settings_page_title(group[i]));
+        names[i] = piccolo_text(state->strings, settings_page_tab(group[i]));
     }
     int32_t picked = -1;
     if (count > 1)
@@ -925,7 +941,7 @@ static void draw_page_tabs(SettingsWindow* window, NetWindow* network_window, co
     for (uint32_t i = 0; i < count; i++)
     {
         SettingsPage page = pages[i];
-        if (!retro_ui_begin_tab(page_id(page), piccolo_text(state->strings, settings_page_title(page)),
+        if (!retro_ui_begin_tab(page_id(page), piccolo_text(state->strings, settings_page_tab(page)),
                                 target == static_cast<int>(i)))
         {
             continue;
@@ -961,8 +977,9 @@ void settings_window_draw(SettingsWindow* window, NetWindow* network_window, con
     SettingsPage pages[SETTINGS_PAGES_MAX] = {};
     uint32_t page_count = page_group(window->page, pages);
     RetroUiWindow frame = {};
-    frame.id = page_count > 0 ? "settings_video" : page_id(window->page);
-    frame.title = piccolo_text(state->strings, page_count > 0 ? Str::menu_video : settings_page_title(window->page));
+    bool video = window->page == SettingsPage::picture || window->page == SettingsPage::display;
+    frame.id = page_count == 0 ? page_id(window->page) : (video ? "settings_video" : "settings_network_tabs");
+    frame.title = piccolo_text(state->strings, page_count > 0 ? settings_pages_group_title(window->page) : settings_page_title(window->page));
     settings_ui_window_size(static_cast<float>(scale), SETTINGS_UI_WINDOW_WIDTH, SETTINGS_UI_WINDOW_HEIGHT, &frame.width,
                             &frame.height);
     frame.centered_on_open = true;

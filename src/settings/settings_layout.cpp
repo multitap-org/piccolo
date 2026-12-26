@@ -44,10 +44,6 @@ static void add_general(LayoutPlace* place, const SettingsLayoutSystem* system)
     {
         add_row(place, PICCOLO_GAME_MODE);
     }
-    if (!system->browser)   // it has no tray
-    {
-        add_row(place, PICCOLO_MINIMIZE_TO_TRAY);
-    }
     add_row(place, PICCOLO_STATISTICS);
     add_row(place, PICCOLO_STATISTICS_POSITION);
     add_row(place, PICCOLO_HUD_SIZE);
@@ -186,6 +182,13 @@ static void add_network(LayoutPlace* place, const SettingsLayoutSystem* system)
         add_row(place, PICCOLO_NET_INTERNET);
     }
     add_row(place, PICCOLO_NET_BEACON);
+    if (!system->browser)   // it has no tray
+    {
+        begin_page(place, "streaming", Str::tab_streaming, text_id(Str::net_title));
+        add_row(place, PICCOLO_MINIMIZE_TO_TRAY);
+        add_row(place, PICCOLO_TRAY_MUTE);
+        add_row(place, PICCOLO_TRAY_RESTORE);
+    }
 }
 
 // INPUT's GENERAL and OVERLAY tabs as one page; its devices and bindings stay
@@ -263,6 +266,10 @@ bool settings_layout_usable(const Settings* settings, SettingLayer layer, const 
              std::strcmp(key, PICCOLO_SCREEN_EFFECT_SCREENSHOT) == 0)
     {
         needs = PICCOLO_SCREEN_EFFECTS;
+    }
+    else if (std::strcmp(key, PICCOLO_TRAY_MUTE) == 0 || std::strcmp(key, PICCOLO_TRAY_RESTORE) == 0)
+    {
+        needs = PICCOLO_MINIMIZE_TO_TRAY;
     }
     if (needs == nullptr)
     {

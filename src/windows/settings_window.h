@@ -44,7 +44,8 @@ enum class SettingsPage
     display,
     latency,
     sound,
-    network,
+    network,     // NETWORK's GENERAL
+    streaming,   // ...and STREAMING: the tray (Andrés, 2026-12-25)
 };
 
 // What the window keeps between frames (the drawing may change it).

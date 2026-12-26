@@ -3754,13 +3754,33 @@ msgctxt "setting_net_port_help"
 msgid "The UDP port devices connect to. Change it only if another program uses it. Finding devices on this network always uses port 25600."
 msgstr "El puerto UDP al que se conectan los dispositivos. Cámbialo solo si otro programa lo usa. Buscar dispositivos en esta red usa siempre el puerto 25600."
 
+msgctxt "tab_streaming"
+msgid "STREAMING"
+msgstr "STREAMING"
+
 msgctxt "setting_minimize_to_tray"
-msgid "MINIMIZE TO TRAY"
-msgstr "MINIMIZAR A LA BANDEJA"
+msgid "MINIMIZE TO TRAY WHEN ALL PLAYERS ARE REMOTE"
+msgstr "MINIMIZAR A LA BANDEJA CUANDO TODOS LOS JUGADORES SON REMOTOS"
 
 msgctxt "setting_minimize_to_tray_help"
-msgid "When every console is played on another device and one of them used GO HEADLESS, piccolo's window goes to the tray. When this is off, the window stays and shows white noise. MENU brings the game back here."
+msgid "When every console is being played on another device and one of them used GO HEADLESS, piccolo's window goes to the tray. When this is off, the window stays and shows white noise. MENU brings the game back here."
 msgstr "Cuando todas las consolas se juegan en otros dispositivos y alguno usó GO HEADLESS, la ventana de piccolo se va a la bandeja. Si está apagado, la ventana se queda y muestra ruido blanco. MENU trae el juego de vuelta aquí."
+
+msgctxt "setting_tray_mute"
+msgid "MUTE SOUND WHEN MINIMIZED TO TRAY"
+msgstr "SILENCIAR EL SONIDO EN LA BANDEJA"
+
+msgctxt "setting_tray_mute_help"
+msgid "The game makes no sound on this computer while piccolo is in the tray. The other devices always hear it."
+msgstr "El juego no suena en esta computadora mientras piccolo está en la bandeja. Los otros dispositivos siempre lo oyen."
+
+msgctxt "setting_tray_restore"
+msgid "RESTORE AUTOMATICALLY WHEN ALL REMOTE PLAYERS DISCONNECT"
+msgstr "RESTAURAR AL DESCONECTARSE TODOS LOS JUGADORES REMOTOS"
+
+msgctxt "setting_tray_restore_help"
+msgid "piccolo's window comes back from the tray when every remote player is gone, or when the paired device that used GO HEADLESS disconnects. When this is off, it stays in the tray until you choose SHOW PICCOLO."
+msgstr "La ventana de piccolo vuelve de la bandeja cuando ya no queda ningún jugador remoto, o cuando se desconecta el dispositivo emparejado que usó GO HEADLESS. Si está apagado, se queda en la bandeja hasta que elijas MOSTRAR PICCOLO."
 
 msgctxt "setting_net_internet"
 msgid "ENABLE CONNECTIONS OVER INTERNET"
@@ -3869,10 +3889,6 @@ msgstr "PICCOLO: EL JUEGO ESTÁ EN UN DISPOSITIVO"
 msgctxt "status_headless_back"
 msgid "BACK ON PICCOLO"
 msgstr "DE VUELTA EN PICCOLO"
-
-msgctxt "status_headless_consoles"
-msgid "HEADLESS MODE NEEDS EVERY CONSOLE PLAYED ON A DEVICE"
-msgstr "HEADLESS MODE NECESITA QUE TODAS LAS CONSOLAS SE JUEGUEN EN UN DISPOSITIVO"
 
 msgctxt "status_headless_paused"
 msgid "THE DEVICE WITH THE GAME LEFT: PAUSED"
@@ -4085,8 +4101,8 @@ msgid "EXPERIMENTAL FEATURES"
 msgstr "FUNCIONES EXPERIMENTALES"
 
 msgctxt "experimental_features_help"
-msgid "Turns on features that aren't finished yet: the LINK CABLE (a second console of the same game, joined by cable), and HEADLESS MODE in SCREEN MANAGER (piccolo's window hidden, the game running on for remote play). Off: none of their buttons or rows show, and a second console that runs stops."
-msgstr "Activa funciones que todavía no están terminadas: el CABLE LINK (una segunda consola del mismo juego, unida por cable) y HEADLESS MODE en SCREEN MANAGER (la ventana de piccolo oculta, el juego sigue para el juego remoto). Apagado: ninguno de sus botones ni filas se muestra, y una segunda consola en marcha se detiene."
+msgid "Turns on features that aren't finished yet: the LINK CABLE (a second console of the same game, joined by cable). Off: none of their buttons or rows show, and a second console that runs stops."
+msgstr "Activa funciones que todavía no están terminadas: el CABLE LINK (una segunda consola del mismo juego, unida por cable). Apagado: ninguno de sus botones ni filas se muestra, y una segunda consola en marcha se detiene."
 
 msgctxt "cores_legacy_note"
 msgid "AN OLDER VERSION OF A CORE: FOR WEAK DEVICES OR OLD GAME SETS."
@@ -6964,14 +6980,6 @@ msgstr "TOCA UNA RANURA PARA USARLA"
 msgctxt "screen_manager_title"
 msgid "SCREEN MANAGER"
 msgstr "ADMINISTRADOR DE PANTALLAS"
-
-msgctxt "screen_manager_headless"
-msgid "HEADLESS MODE"
-msgstr "HEADLESS MODE"
-
-msgctxt "screen_manager_help_headless"
-msgid "EXPERIMENTAL. HIDES PICCOLO'S WINDOW: THE GAME RUNS ON FOR REMOTE PLAY, WITH NO PICTURE OR SOUND HERE. THE TRAY ICON (OR THE TASKBAR) OR A PAIRED DEVICE BRINGS IT BACK."
-msgstr "EXPERIMENTAL. OCULTA LA VENTANA DE PICCOLO: EL JUEGO SIGUE PARA EL JUEGO REMOTO, SIN IMAGEN NI SONIDO AQUÍ. EL ICONO DE LA BANDEJA (O LA BARRA DE TAREAS) O UN DISPOSITIVO EMPAREJADO LA TRAE DE VUELTA."
 
 msgctxt "screen_manager_tap"
 msgid "TAP A LAYOUT TO USE IT"

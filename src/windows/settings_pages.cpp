@@ -14,8 +14,14 @@ Str settings_page_title(SettingsPage page)
         case SettingsPage::latency:   return Str::section_latency;
         case SettingsPage::sound:     return Str::tab_sound;
         case SettingsPage::network:   return Str::net_title;
+        case SettingsPage::streaming: return Str::tab_streaming;
     }
     return Str::settings_title;
+}
+
+Str settings_page_tab(SettingsPage page)
+{
+    return page == SettingsPage::network ? Str::tab_general : settings_page_title(page);
 }
 
 uint32_t settings_pages_group(SettingsPage page, SettingsPage* pages)
@@ -26,14 +32,28 @@ uint32_t settings_pages_group(SettingsPage page, SettingsPage* pages)
         pages[1] = SettingsPage::display;
         return 2;
     }
+    if (page == SettingsPage::network || page == SettingsPage::streaming)
+    {
+        pages[0] = SettingsPage::network;
+        pages[1] = SettingsPage::streaming;
+        return 2;
+    }
     pages[0] = page;
     return 1;
 }
 
 Str settings_pages_group_title(SettingsPage page)
 {
-    SettingsPage pages[SETTINGS_PAGES_MAX] = {};
-    return settings_pages_group(page, pages) > 1 ? Str::menu_video : settings_page_title(page);
+    switch (page)
+    {
+        case SettingsPage::picture:
+        case SettingsPage::display:
+            return Str::menu_video;
+        case SettingsPage::streaming:
+            return Str::net_title;
+        default:
+            return settings_page_title(page);
+    }
 }
 
 int32_t settings_pages_row(const Localization* strings, const char* const* names, uint32_t count, int32_t current)

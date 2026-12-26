@@ -43,7 +43,6 @@ struct AppRemote
     bool            stream_tuning_told[NET_MAX_PEERS] = {};
     uint32_t   stream_loop = 0;          // the loop number the stream carries
     uint64_t   stream_serial = 0;        // the core frame last handed over (a repeat isn't sent again)
-    bool       headless_local_asked = false;   // SCREEN MANAGER's HEADLESS: entered at the next loop's start (net_update)
     bool       stream_frame_owed = false;   // a stream started or asked for a keyframe: the shown frame goes again
                                             // even if no core frame runs (paused), or that device gets nothing
     // Each device streams the console of its port (net_follow_stream_sources,
@@ -56,7 +55,7 @@ struct AppRemote
     uint32_t   console_offer_sent[NET_MAX_PEERS] = {};   // the console each streaming device was last offered (0 = none)
     Headless   headless;                      // HEADLESS MODE: piccolo's window away (headless.h)
     bool       headless_asked[NET_MAX_PEERS] = {};   // GO HEADLESS from this device: its console leaves piccolo's screen
-    bool       headless_by_hand = false;      // `headless` is SCREEN MANAGER's: no device holds it
+    bool       headless_given_back = false;   // one of them just gave its console back: the window returns
     bool       headless_noise = false;        // every console is away and MINIMIZE TO TRAY is off: white noise
     char       peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
     bool       fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer
@@ -81,7 +80,6 @@ void net_follow_game_state(App* app);
 // HEADLESS MODE
 void headless_tell(App* app);
 void headless_back(App* app, bool pause);
-bool headless_allowed(const App* app);
 // The game is played elsewhere only, with piccolo's window away or on white
 // noise: no sound here, and its menus don't pause the game.
 bool headless_game_away(const App* app);
@@ -91,17 +89,10 @@ void headless_peer_gone(App* app, uint32_t peer);
 // Every loop, after net_follow_stream_sources: GO HEADLESS takes the asking
 // device's console off piccolo's screen (Andrés, 2026-12-25); once they are
 // all away, the window goes to the tray, or shows white noise with MINIMIZE
-// TO TRAY off. One coming back brings it back.
+// TO TRAY off (SETTINGS > NETWORK > STREAMING). It comes back when asked
+// here, when a device gives its console back, and, with RESTORE
+// AUTOMATICALLY, when the device that used GO HEADLESS disconnects.
 void headless_follow(App* app);
-// SCREEN MANAGER's HEADLESS (EXPERIMENTAL FEATURES, Andrés 2026-12-17): the
-// window away, asked here, so held by no device (`headless_by_hand`): no
-// device leaving pauses it. Back from the tray (or
-// the taskbar), when the game ends or networking stops, or when any paired
-// device that streams gives it back (its PLAY HERE AGAIN). Asked from the
-// UI (`headless_local_asked`), entered at the next loop's start, between
-// frames as a device's is: hiding the window in the middle of a frame left
-// that frame to present on a hidden window, and coming back crashed.
-void headless_go_local(App* app);
 
 // Actions
 void net_send_actions(App* app, uint32_t peer, uint32_t id);

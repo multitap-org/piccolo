@@ -279,22 +279,6 @@ static bool pair_window_shown_for_net(const App* app)
 static void net_update_locked(App* app)
 {
     guest_update_locked(app);
-    if (app->remote.headless_local_asked)
-    {
-        app->remote.headless_local_asked = false;
-        headless_go_local(app);
-    }
-    // SCREEN MANAGER's HEADLESS ends from the tray, or when no game runs any
-    // more (without a tray the taskbar restoring the window asks as well), and
-    // when a link cable's console comes back from its device (headless_allowed).
-    // A device's GO HEADLESS: headless_follow.
-    if (app->remote.headless_by_hand &&
-        (app->remote.headless.back_asked || !game_running(app) || !headless_allowed(app) ||
-         headless_window_restored(&app->remote.headless, app->shell.window)))
-    {
-        headless_back(app, false);
-        headless_tell(app);
-    }
     // A new NAME is used at once (discovery and pairing show it).
     const char* name = settings_get_text(&app->settings, PICCOLO_NET_NAME);
     if (app->net_service.access.name != name)

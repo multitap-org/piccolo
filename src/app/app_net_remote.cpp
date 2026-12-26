@@ -128,8 +128,7 @@ static NetCaps net_peer_caps(const App* app, uint32_t peer)
 // --- HEADLESS MODE ----------------------------------------------------------
 
 // HEADLESS MODE (headless.h, net_stream.h): the state, to every authorized
-// device that may stream: whether it took its own console (GO HEADLESS), or
-// piccolo's window was sent away from here.
+// device that may stream: whether it took its own console (GO HEADLESS).
 void headless_tell(App* app)
 {
     for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
@@ -141,7 +140,7 @@ void headless_tell(App* app)
         }
         uint8_t out[4];
         bool yours = app->remote.headless_asked[i];
-        size_t size = net_stream_write_headless_state(out, sizeof(out), yours || app->remote.headless_by_hand, yours);
+        size_t size = net_stream_write_headless_state(out, sizeof(out), yours, yours);
         net_access_send(&app->net_service.access, i, NetChannel::control, out, size);
     }
 }
@@ -176,47 +175,7 @@ void headless_back(App* app, bool pause)
         return;
     }
     headless_leave(&app->remote.headless, app->shell.window);
-    app->remote.headless_by_hand = false;
     say_back(app, pause);
-}
-
-// With the link cable, piccolo's window goes away only once every console it
-// shows is played on a device: one still played or watched here needs it
-// (Andrés, 2026-12-25: "headless solo cierra la ventana si todos los viewport
-// se fueron"). A game alone: always.
-bool headless_allowed(const App* app)
-{
-    if (!app_second_linked(app))
-    {
-        return true;
-    }
-    for (uint32_t console = 1; console <= APP_LINK_CONSOLES_MAX && console <= NET_SERVICE_MAX_SOURCES; console++)
-    {
-        LinkConsoleState state = console == 1 ? LinkConsoleState::running : app_second_state(app, console);
-        bool runs = state == LinkConsoleState::running || state == LinkConsoleState::starting;
-        if (runs && !app->remote.source_played[console - 1])
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-void headless_go_local(App* app)
-{
-    if (app->remote.headless.on || !game_running(app) || !app->net.running)
-    {
-        return;
-    }
-    if (!headless_allowed(app))
-    {
-        set_status(app, piccolo_text(&app->strings, Str::status_headless_consoles));
-        return;
-    }
-    app->remote.headless_by_hand = true;
-    headless_window_away(app);
-    headless_tell(app);
-    SDL_Log("Headless: started here (SCREEN MANAGER)");
 }
 
 bool headless_game_away(const App* app)
@@ -243,26 +202,31 @@ void headless_peer_gone(App* app, uint32_t peer)
         return;
     }
     app->remote.headless_asked[peer] = false;
-    // With the link cable the others may still play: its console comes back (P1 DISCONNECTED).
-    if (!app_second_linked(app) && !headless_any_asked(app) && !app->remote.headless_by_hand)
+    // With the link cable the others may still play: its console comes back
+    // (P1 DISCONNECTED). A game alone pauses: nobody plays it.
+    bool nobody = !app_second_linked(app) && !headless_any_asked(app);
+    if (app->remote.headless.on)
     {
-        if (app->remote.headless.on)
+        if (settings_get_bool(&app->settings, PICCOLO_TRAY_RESTORE))
         {
-            headless_back(app, true);
+            headless_back(app, nobody);
         }
-        else if (app->remote.headless_noise)
+        else if (nobody && game_running(app))
         {
-            app->remote.headless_noise = false;
-            say_back(app, true);
+            app->ui.user_paused = true;   // in the tray still, until SHOW PICCOLO
         }
+    }
+    else if (nobody && app->remote.headless_noise)
+    {
+        app->remote.headless_noise = false;
+        say_back(app, true);
     }
     headless_tell(app);
 }
 
-// Whether every console that runs is off piccolo's screen, at least one by
-// GO HEADLESS. `leaving`: those still playing P1 CONNECTED count too (`wanted`);
-// the window away draws nothing, so only that says one came back.
-static bool headless_all_away(const App* app, bool leaving)
+// Whether every console that runs is off piccolo's screen (P1 CONNECTED has
+// played), at least one by GO HEADLESS.
+static bool headless_all_away(const App* app)
 {
     if (!game_running(app) || !headless_any_asked(app))
     {
@@ -277,7 +241,7 @@ static bool headless_all_away(const App* app, bool leaving)
         LinkConsoleState state = console == 1 ? LinkConsoleState::running : app_second_state(app, console);
         bool runs = state == LinkConsoleState::running || state == LinkConsoleState::starting;
         const LinkAway* away = &app->second.away[console];
-        if (runs && !(leaving ? away->wanted : away->away && away->wanted))
+        if (runs && !(away->away && away->wanted))
         {
             return false;
         }
@@ -288,11 +252,6 @@ static bool headless_all_away(const App* app, bool leaving)
 void headless_follow(App* app)
 {
     AppRemote* remote = &app->remote;
-    if (remote->headless_by_hand)
-    {
-        remote->headless_noise = false;
-        return;
-    }
     bool back = remote->headless.back_asked || !game_running(app) || headless_window_restored(&remote->headless, app->shell.window);
     remote->headless.back_asked = false;
     if (back && headless_any_asked(app))
@@ -304,15 +263,20 @@ void headless_follow(App* app)
         }
         headless_tell(app);
     }
+    bool given_back = remote->headless_given_back;
+    remote->headless_given_back = false;
     if (remote->headless.on)
     {
-        if (!headless_all_away(app, true))
+        // In the tray until asked back, here or by a device that gives its
+        // console back; who disconnects: headless_peer_gone. A guest leaving
+        // changes nothing while the owner still plays (Andrés, 2026-12-25).
+        if (back || given_back)
         {
             headless_back(app, false);
         }
         return;
     }
-    bool away = headless_all_away(app, false);
+    bool away = headless_all_away(app);
     bool tray = settings_get_bool(&app->settings, PICCOLO_MINIMIZE_TO_TRAY);
     if (away && tray)
     {
@@ -1008,18 +972,15 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
         bool streaming = event->peer < NET_MAX_PEERS && app->net_service.stream.flags[event->peer] != 0;
         bool owner = event->peer < NET_MAX_PEERS &&
                      app->net_service.access.peers[event->peer].state == NetAccessPeerState::authorized;
-        if (headless_on && game_running(app) && streaming && owner && !app->remote.headless_by_hand)
+        if (headless_on && game_running(app) && streaming && owner)
         {
             app->remote.headless_asked[event->peer] = true;
             SDL_Log("Headless: %s took its console", device);
         }
-        else if (!headless_on && owner && app->remote.headless_by_hand)
-        {
-            headless_back(app, false);
-        }
-        else if (!headless_on && event->peer < NET_MAX_PEERS)
+        else if (!headless_on && event->peer < NET_MAX_PEERS && app->remote.headless_asked[event->peer])
         {
             app->remote.headless_asked[event->peer] = false;
+            app->remote.headless_given_back = true;
         }
         headless_tell(app);   // the asker learns the result either way
     }

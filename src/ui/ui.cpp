@@ -61,6 +61,18 @@ static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale
     }
 }
 
+// Over the game, behind the HUD and every window.
+static void draw_game_cover(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
+{
+    if ((view->game_cover >> 24) == 0)
+    {
+        return;
+    }
+    retro_ui_begin_layer("##game_cover", pixel_font, scale, false);
+    retro_ui_layer_rect(0.0f, 0.0f, view->screen_width, view->screen_height, view->game_cover);
+    retro_ui_end_layer();
+}
+
 // The HUD widgets' state icons and notification cards (retroui's hud_view),
 // behind every window.
 // At HUD SIZE's scale (UiView::hud_scale), not the windows'.
@@ -156,6 +168,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     float guide_lines = retro_ui_guide_height() > 0.0f ? retro_ui_guide_height() : SIDE_PANEL_GUIDE;
     retro_ui_set_bottom_reserved(strip ? guide_lines * static_cast<float>(scale) : 0.0f);
     draw_game(view, pixel_font, scale);   // background, behind everything
+    draw_game_cover(view, pixel_font, scale);
     if (view->game_alone)
     {
         draw_hud(view, pixel_font);

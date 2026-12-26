@@ -479,9 +479,9 @@ void session_update_settings(App* app)
                                         (stream_delay_overrides(app) &&
                                          app->remote.stream_tuning.delay != NetStreamDelay::off)));
     piccolo_settings_audio(&app->settings, &app->session.audio_config);
-    if (headless_game_away(app))
+    if (app->remote.headless_noise || (app->remote.headless.on && settings_get_bool(&app->settings, PICCOLO_TRAY_MUTE)))
     {
-        app->session.audio_config.muted = true;   // the device plays it
+        app->session.audio_config.muted = true;   // the devices play it
     }
     apply_learned_latency(app);
 }
