@@ -44,6 +44,10 @@ static void add_general(LayoutPlace* place, const SettingsLayoutSystem* system)
     {
         add_row(place, PICCOLO_GAME_MODE);
     }
+    if (!system->browser)   // it has no tray
+    {
+        add_row(place, PICCOLO_MINIMIZE_TO_TRAY);
+    }
     add_row(place, PICCOLO_STATISTICS);
     add_row(place, PICCOLO_STATISTICS_POSITION);
     add_row(place, PICCOLO_HUD_SIZE);
@@ -175,7 +179,6 @@ static void add_network(LayoutPlace* place, const SettingsLayoutSystem* system)
     if (!system->browser)   // it has no UDP to listen with
     {
         add_row(place, PICCOLO_NET_PORT);
-        add_row(place, PICCOLO_MINIMIZE_TO_TRAY);
     }
     begin_section(place, "internet", Str::net_section_internet);
     if (!system->browser)   // always on there: the beacon is its only way

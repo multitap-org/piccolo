@@ -102,8 +102,9 @@ constexpr const char* PICCOLO_INPUT_PORT_DEVICES[8] = {"input_port1_device", "in
 constexpr const char* PICCOLO_NET_ENABLED = "net_enabled";
 constexpr const char* PICCOLO_NET_PORT = "net_port";
 constexpr const char* PICCOLO_NET_NAME = "net_name";   // what discovery shows
-// Every console played on other devices (GO HEADLESS): the window to the tray,
-// or white noise in it (Andrés, 2026-12-25).
+// GENERAL > MINIMIZE TO TRAY (Andrés, 2026-12-25): every console played on
+// other devices (GO HEADLESS), the window goes to the tray; off, it stays with
+// white noise.
 constexpr const char* PICCOLO_MINIMIZE_TO_TRAY = "minimize_to_tray";
 constexpr const char* PICCOLO_NET_INTERNET = "net_internet";   // paired devices from outside, through the beacon
 constexpr const char* PICCOLO_NET_BEACON = "net_beacon";       // the beacon server (net_beacon.h)

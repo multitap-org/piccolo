@@ -204,6 +204,7 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
     {
         settings_ui_row_with_note(ui, PICCOLO_GAME_MODE, state->notes.game_mode, nullptr);
     }
+    settings_ui_row(ui, PICCOLO_MINIMIZE_TO_TRAY, nullptr);
     settings_ui_row(ui, PICCOLO_STATISTICS, nullptr);
     if (piccolo_settings_statistics(ui->settings) != PICCOLO_STATISTICS_OFF)
     {
