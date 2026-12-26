@@ -34,7 +34,7 @@ macOS builds but isn't tested.
   QUICK LOAD, TAKE SCREENSHOT, SOFT / HARD RESET, CORE CONFIGURATION, CLOSE
   GAME.
 - Save RAM and **savestates** (slots 0-9, each with a thumbnail; slot 0 is
-  the quick slot) kept automatically. **Fast forward**. **Run-ahead** (one
+  the quick slot) kept automatically. **Fast forward** and **slow motion**. **Run-ahead** (one
   setting, for cores with their own run-ahead). **GAME DVR** (TOOLS): rewind
   with scrub and snapshots.
 - **TOOLS > CORE MANAGER**: a core downloader from a signed index (non-free

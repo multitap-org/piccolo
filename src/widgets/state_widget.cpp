@@ -28,6 +28,10 @@ void state_widget_add_hud(const StateFacts* facts, HudStack* stack, uint64_t now
     {
         hud_view_add_icon(stack, HudIcon::fast_forward, "");
     }
+    if (facts->slow_motion)
+    {
+        hud_view_add_icon(stack, HudIcon::slow_motion, "");
+    }
     if (facts->test_key != nullptr)
     {
         char label[16] = {};

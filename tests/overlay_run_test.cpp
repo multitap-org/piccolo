@@ -84,6 +84,24 @@ int main()
     play.plays[4].picked = 0;
     overlay_run_update(&run, &extras, &play, &input);
     check(!run.hotkey_held[forward] && !overlay_run_goes_on(&run, 4, 0), "until it's picked again");
+    play.plays[4].picked = 0;
+    overlay_run_update(&run, &extras, &play, &input);
+    play.plays[4].picked = -1;
+    InputFrame key;
+    key.held[forward] = true;
+    key.pressed[forward] = true;
+    overlay_run_merge(&run, &key);
+    check(!key.held[forward] && !key.pressed[forward] && !overlay_run_goes_on(&run, 4, 0), "or until its key is pressed");
+    key.held[forward] = true;
+    overlay_run_update(&run, &extras, &play, &input);
+    overlay_run_merge(&run, &key);
+    check(!key.held[forward], "that press does nothing else");
+    key = InputFrame{};
+    overlay_run_merge(&run, &key);
+    key.held[forward] = true;
+    key.pressed[forward] = true;
+    overlay_run_merge(&run, &key);
+    check(key.held[forward] && key.pressed[forward], "the next one is FAST FORWARD again");
     play.plays[4].picked = 1;
     uint32_t saves = 0;
     for (uint32_t f = 0; f < 10; f++)

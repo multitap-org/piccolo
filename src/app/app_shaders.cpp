@@ -264,7 +264,7 @@ void shader_check_end(App* app)
 
 // Once per loop that ran core frames: times the loop for the check. The
 // target is a display refresh in Vsync timing (each loop presents one), a
-// core frame in Exact. Fast forward is fast on purpose: not a sample.
+// core frame in Exact. Fast forward and slow motion have their own pace: not a sample.
 void measure_shader_check(App* app)
 {
     const FrameTiming* timing = &app->session.timing;
@@ -273,7 +273,7 @@ void measure_shader_check(App* app)
     {
         return;
     }
-    bool sample = !core_session_fast_forwarding(&app->session);
+    bool sample = core_session_own_speed(&app->session);
     if (shader_check_loop(&app->shaders.check, sample, SDL_GetTicksNS(), 1e9 / hz))
     {
         app->shaders.check_asked_ms = SDL_GetTicks();

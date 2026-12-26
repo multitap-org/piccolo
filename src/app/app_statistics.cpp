@@ -60,8 +60,9 @@ void app_statistics_card(const App* app, uint32_t statistics, FpsMeterCard* card
         facts.latency_preset = piccolo_text(&app->strings, piccolo_settings_latency_preset_name(preset));
     }
     const CoreSession* session = &app->session;
-    facts.target_fps = session->host->av_info.timing.fps;
-    facts.period_ms = fps_meter_period_ms(session->timing.effective == TimingMode::vsync, facts.target_fps, session->timing.display_hz);
+    facts.target_fps = core_session_target_fps(session);
+    facts.period_ms = fps_meter_period_ms(session->timing.effective == TimingMode::vsync, session->host->av_info.timing.fps,
+                                          session->timing.display_hz);
     facts.audio_queued_ms = audio_output_level_ms(&session->audio);
     facts.audio_target_ms = static_cast<uint32_t>(session->audio.rate.target_ms);
     facts.audio_automatic = session->audio.rate.automatic;

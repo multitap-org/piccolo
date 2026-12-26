@@ -6,7 +6,9 @@
 //
 // A loose button plays while it's held. A menu's entry plays once when it's
 // picked: a short press, a macro to its end. What only acts while held (FAST
-// FORWARD, REWIND, a turbo) goes on until the entry is picked again.
+// FORWARD, REWIND, SLOW MOTION, a turbo) goes on until the entry is picked
+// again or, for a hotkey, its own key is pressed (Andrés, 2026-12-26: Space
+// didn't stop the menu's FAST FORWARD); that press does nothing else.
 
 #include <cstdint>
 #include <vector>
@@ -21,6 +23,7 @@ struct OverlaySlot
 {
     bool     down = false;       // last frame
     bool     on = false;         // picked and going on (FAST FORWARD)
+    InputAction hotkey = InputAction::count;   // what goes on, when it's a hotkey
     uint32_t tap_left = 0;
     uint32_t held_frames = 0;    // a turbo's phase
     bool     playing = false;    // a macro
@@ -38,6 +41,7 @@ struct OverlayRun
     uint32_t           mouse_tap_left = 0;
     bool               hotkey_held[INPUT_ACTION_COUNT] = {};
     bool               hotkey_pressed[INPUT_ACTION_COUNT] = {};
+    bool               key_stopped[INPUT_ACTION_COUNT] = {};   // its key stopped a menu's; nothing more until it's let go
     const std::string* keys[OVERLAY_KEYS_MAX] = {};   // held now, by name (into the set)
     uint32_t           key_count = 0;
 };

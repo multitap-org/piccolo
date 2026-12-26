@@ -335,7 +335,7 @@ static void stream_frame_delay(App* app)
 {
     auto_frame_delay_interrupt(&app->picture.auto_delay);
     app->picture.frame_delay_ms = 0;
-    bool applies = game_running(app) && !app->session.paused && !core_session_fast_forwarding(&app->session) &&
+    bool applies = game_running(app) && !app->session.paused && core_session_own_speed(&app->session) &&
                    app->session.timing.effective == TimingMode::vsync &&
                    app->remote.stream_tuning.delay != NetStreamDelay::off;
     if (!applies)
@@ -386,11 +386,11 @@ void frame_delay(App* app)
     int32_t manual_ms = settings_get_int(&app->settings, PICCOLO_LATENCY_FRAME_DELAY);
     bool waits = settings_get_bool(&app->settings, PICCOLO_LATENCY_WAIT_FOR_PRESENT);
     app->picture.frame_delay_ms = 0;
-    // Not while fast-forwarding: the delay would eat the time fast forward runs
-    // extra frames in, and those loops say nothing about this game's pacing
+    // Not while fast-forwarding or in slow motion: the delay would eat the time
+    // fast forward runs extra frames in, and those loops say nothing about this game's pacing
     // (AUTO's step starts over, like a pause; the delay comes back after).
     bool applies = waits && game_running(app) && !app->session.paused &&
-                   !core_session_fast_forwarding(&app->session) &&
+                   core_session_own_speed(&app->session) &&
                    app->session.timing.effective == TimingMode::vsync && (automatic || manual_ms > 0);
     if (!applies)
     {
@@ -594,7 +594,7 @@ void hud_fill(App* app, UiView* view)
     hud_view_clear(&app->picture.hud);
     StateFacts facts = {};
     facts.paused = game_running(app) && app->session.paused;
-    // (REWIND and FAST FORWARD: the VHS look's words say it, when they show.)
+    // (REWIND, FAST FORWARD and SLOW MOTION: the VHS look's words say it, when they show.)
     bool words = app->vhs.effect.mode != VhsMode::none;
     facts.rewinding = app->game.dvr.rewinding && !words;   // (not the DVR: its strip says it)
     uint64_t measure_left = 0;
@@ -604,6 +604,7 @@ void hud_fill(App* app, UiView* view)
     }
     facts.no_input_ms = measure_left;
     facts.fast_forwarding = game_running(app) && core_session_fast_forwarding(&app->session) && !words;
+    facts.slow_motion = game_running(app) && core_session_slow_motion(&app->session) && !words;
     facts.played_from_ms = app->game.played_from_ms;
     facts.resumed_ms = app->game.resumed_ms;
     // TEST: trying a remap; its key held (the ring) goes back (Andrés, 2026-12-17).

@@ -2075,8 +2075,8 @@ msgid "SCREEN EFFECTS"
 msgstr "EFECTOS EN PANTALLA"
 
 msgctxt "setting_screen_effects_help"
-msgid "The game picture looks like a video tape while the game rewinds or fast forwards, loses its signal for a moment when a device connects or leaves, and closes like a shutter when a screenshot is taken. Some of these effects flash."
-msgstr "La imagen del juego parece una cinta de video mientras el juego retrocede o avanza rápido, pierde la señal un momento cuando un dispositivo se conecta o se va, y se cierra como un obturador al sacar una captura. Algunos de estos efectos parpadean."
+msgid "The game picture looks like a video tape while the game rewinds, fast forwards or plays in slow motion, loses its signal for a moment when a device connects or leaves, and closes like a shutter when a screenshot is taken. Some of these effects flash."
+msgstr "La imagen del juego parece una cinta de video mientras el juego retrocede, avanza rápido o va en cámara lenta, pierde la señal un momento cuando un dispositivo se conecta o se va, y se cierra como un obturador al sacar una captura. Algunos de estos efectos parpadean."
 
 msgctxt "setting_screen_effect_rewind"
 msgid "REWIND"
@@ -2093,6 +2093,14 @@ msgstr "AVANCE RÁPIDO"
 msgctxt "setting_screen_effect_fast_forward_help"
 msgid "The picture looks like a video tape, softer than with REWIND, for as long as the game fast forwards."
 msgstr "La imagen parece una cinta de video, más suave que con REBOBINAR, mientras el juego avanza rápido."
+
+msgctxt "setting_screen_effect_slow_motion"
+msgid "SLOW MOTION"
+msgstr "CÁMARA LENTA"
+
+msgctxt "setting_screen_effect_slow_motion_help"
+msgid "The picture looks like a video tape, as soft as with FAST FORWARD, for as long as the game plays in slow motion."
+msgstr "La imagen parece una cinta de video, igual de suave que con AVANCE RÁPIDO, mientras el juego va en cámara lenta."
 
 msgctxt "setting_screen_effect_screenshot"
 msgid "SCREENSHOT"
@@ -7152,6 +7160,14 @@ msgstr "AVANCE RÁPIDO"
 msgctxt "input_action_hotkey_screen_manager"
 msgid "SCREEN MANAGER"
 msgstr "ADMINISTRADOR DE PANTALLAS"
+
+msgctxt "vhs_slow_motion"
+msgid "SLOW MOTION"
+msgstr "CÁMARA LENTA"
+
+msgctxt "input_action_hotkey_slow_motion"
+msgid "SLOW MOTION"
+msgstr "CÁMARA LENTA"
 
 msgctxt "input_action_hotkey_session"
 msgid "SHOW PLAYERS"

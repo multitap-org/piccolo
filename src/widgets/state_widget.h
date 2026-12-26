@@ -44,6 +44,7 @@ struct StateFacts
     bool     rewinding = false;        // the REWIND hotkey rewinds
     uint64_t no_input_ms = 0;          // no input is taken for this long still (MEASURE AGAIN; 0 = it is)
     bool     fast_forwarding = false;
+    bool     slow_motion = false;
     uint64_t played_from_ms = 0;       // the DVR's last FORK FROM HERE (0 = none)
     uint64_t resumed_ms = 0;           // the player's pause last lifted (0 = never)
     const char* test_key = nullptr;    // the remapper's TEST: the key held to go back (nullptr = not testing)

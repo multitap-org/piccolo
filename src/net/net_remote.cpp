@@ -242,6 +242,7 @@ static const ActionInfo ACTIONS[] = {
     {"slot_previous", Str::action_slot_previous, NetActionKind::press, NET_CAP_STREAM},
     {"slot_next", Str::action_slot_next, NetActionKind::press, NET_CAP_STREAM},
     {"fast_forward", Str::input_action_hotkey_fast_forward, NetActionKind::hold, NET_CAP_STREAM},
+    {"slow_motion", Str::input_action_hotkey_slow_motion, NetActionKind::hold, NET_CAP_STREAM},
     {"pause", Str::action_pause, NetActionKind::toggle, NET_CAP_STREAM},
     {"reset", Str::action_reset, NetActionKind::press, NET_CAP_SETTINGS},
     {"close_game", Str::quick_menu_close_game, NetActionKind::press, NET_CAP_SETTINGS},

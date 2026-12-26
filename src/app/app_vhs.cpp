@@ -73,12 +73,15 @@ void app_vhs_update(App* app, uint64_t now_ms)
     bool rewinding = app->game.dvr.rewinding && settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_REWIND);
     bool forwarding = !rewinding && core_session_fast_forwarding(session) &&
                       settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_FAST_FORWARD);
+    bool slow = !rewinding && core_session_slow_motion(session) &&
+                settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_SLOW_MOTION);
     if (forwarding && (vhs->effect.mode != VhsMode::fast_forward || vhs->effect.releasing))
     {
         vhs->frames_from = session->stats.frames;
     }
     vhs_effect_hold(&vhs->effect, VhsMode::rewind, rewinding, now_ms);
     vhs_effect_hold(&vhs->effect, VhsMode::fast_forward, forwarding, now_ms);
+    vhs_effect_hold(&vhs->effect, VhsMode::slow_motion, slow, now_ms);
     if (rewinding)
     {
         rewind_facts(vhs, &app->game.rewind);
@@ -106,6 +109,7 @@ void app_vhs_words(const App* app, const VhsEffect* effect, const VhsOsdFacts* f
     words.pause = piccolo_text(&app->strings, Str::vhs_pause);
     words.rewind = piccolo_text(&app->strings, Str::vhs_rewind);
     words.fast_forward = piccolo_text(&app->strings, Str::vhs_fast_forward);
+    words.slow_motion = piccolo_text(&app->strings, Str::vhs_slow_motion);
     words.connecting = joined;
     words.signal_back = left;
     words.reconnecting = piccolo_text(&app->strings, Str::vhs_reconnecting);

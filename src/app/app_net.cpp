@@ -123,6 +123,7 @@ static void net_peer_forget(App* app, uint32_t peer)
     }
     app->remote.stream_tuning_set[peer] = false;   // what it asked for
     app->remote.fast_forward[peer] = false;    // a dropped device doesn't keep it held
+    app->remote.slow_motion[peer] = false;
     app->remote.peer_language[peer][0] = '\0';
     app->remote.user_name[peer][0] = '\0';
     app->remote.devices_wanted[peer] = false;

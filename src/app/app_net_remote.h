@@ -54,6 +54,7 @@ struct AppRemote
     bool       source_played[NET_SERVICE_MAX_SOURCES] = {};   // ...by a device whose port plays that console
     uint64_t   console_serial[APP_LINK_FOLLOWERS_MAX] = {};   // a link console's frame last handed over
     AppConsoleStream console_stream;                          // a link console's take (reused)
+    std::vector<int16_t> console_slowed;                      // ... its sound in slow motion (reused)
     uint32_t   console_offer_sent[NET_MAX_PEERS] = {};   // the console each streaming device was last offered (0 = none)
     Headless   headless;                      // HEADLESS MODE: piccolo's window away (headless.h)
     bool       headless_asked[NET_MAX_PEERS] = {};   // GO HEADLESS from this device: its console leaves piccolo's screen
@@ -64,6 +65,7 @@ struct AppRemote
     bool       headless_noise = false;        // every console is away and MINIMIZE TO TRAY is off: white noise
     char       peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
     bool       fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer
+    bool       slow_motion[NET_MAX_PEERS] = {};    // ... and SLOW MOTION
     NetRemoteGame actions_sent;      // what the action lists last said (sent again when it changes)
     uint64_t   controllers_sent[NET_MAX_PEERS] = {};   // a summary of the controllers each device was last sent
     bool       devices_wanted[NET_MAX_PEERS] = {};     // asked for `devices` once: gets it again on changes

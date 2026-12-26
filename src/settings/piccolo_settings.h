@@ -236,6 +236,7 @@ constexpr const char* PICCOLO_SCREEN_EFFECT_SCREENSHOT = "screen_effect_screensh
 // FAST FORWARD's VHS look (Andrés, 2026-12-18): a switch of its own because it
 // can stay on for minutes. REWIND's tape goes with REWIND's switch.
 constexpr const char* PICCOLO_SCREEN_EFFECT_FAST_FORWARD = "screen_effect_fast_forward";
+constexpr const char* PICCOLO_SCREEN_EFFECT_SLOW_MOTION = "screen_effect_slow_motion";
 // INTERFACE > UI SIZE: AUTO (the scale that fits the window,
 // retro_ui_scale_for_window), or a step smaller or bigger (-1, +1, +2; never
 // below 1). Global only; the ZOOM IN / OUT / AUTO hotkeys change it too. Not part of

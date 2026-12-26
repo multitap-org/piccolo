@@ -89,6 +89,7 @@ static void add_interface(LayoutPlace* place, const SettingsLayoutSystem* system
     add_row(place, PICCOLO_SCREEN_EFFECTS);
     add_row(place, PICCOLO_SCREEN_EFFECT_REWIND);
     add_row(place, PICCOLO_SCREEN_EFFECT_FAST_FORWARD);
+    add_row(place, PICCOLO_SCREEN_EFFECT_SLOW_MOTION);
     add_row(place, PICCOLO_SCREEN_EFFECT_SCREENSHOT);
 }
 
@@ -264,7 +265,7 @@ bool settings_layout_usable(const Settings* settings, SettingLayer layer, const 
         needs = PICCOLO_AUDIO_RATE_CONTROL;
     }
     else if (std::strcmp(key, PICCOLO_SCREEN_EFFECT_REWIND) == 0 || std::strcmp(key, PICCOLO_SCREEN_EFFECT_FAST_FORWARD) == 0 ||
-             std::strcmp(key, PICCOLO_SCREEN_EFFECT_SCREENSHOT) == 0)
+             std::strcmp(key, PICCOLO_SCREEN_EFFECT_SLOW_MOTION) == 0 || std::strcmp(key, PICCOLO_SCREEN_EFFECT_SCREENSHOT) == 0)
     {
         needs = PICCOLO_SCREEN_EFFECTS;
     }

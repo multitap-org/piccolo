@@ -35,7 +35,8 @@ static bool goes_on(const PadExtraAction* action)
     InputAction hotkey = InputAction::count;
     if (action->kind == PadExtraKind::hotkey && input_action_parse(action->id.c_str(), &hotkey))
     {
-        return hotkey == InputAction::hotkey_fast_forward || hotkey == InputAction::hotkey_rewind;
+        return hotkey == InputAction::hotkey_fast_forward || hotkey == InputAction::hotkey_rewind ||
+               hotkey == InputAction::hotkey_slow_motion;
     }
     return action->kind == PadExtraKind::turbo;
 }
@@ -103,6 +104,7 @@ static void play_action(OverlayRun* run, OverlaySlot* slot, const PadExtraAction
         InputAction hotkey = InputAction::count;
         if (down && input_action_parse(action->id.c_str(), &hotkey) && input_action_is_fired_hotkey(hotkey))
         {
+            slot->hotkey = hotkey;
             run->hotkey_held[static_cast<uint32_t>(hotkey)] = true;
             run->hotkey_pressed[static_cast<uint32_t>(hotkey)] |= !slot->down;
         }
@@ -183,8 +185,32 @@ bool overlay_run_goes_on(const OverlayRun* run, size_t extra, size_t entry)
     return slot < run->slots.size() && run->slots[slot].on;
 }
 
+// A key pressed whose hotkey a menu keeps going stops it.
+static void stop_by_key(OverlayRun* run, InputFrame* frame)
+{
+    for (size_t i = 0; i < run->slots.size(); i++)
+    {
+        OverlaySlot* slot = &run->slots[i];
+        uint32_t a = static_cast<uint32_t>(slot->hotkey);
+        if (slot->on && a < INPUT_ACTION_COUNT && frame->pressed[a])
+        {
+            slot->on = false;
+            run->hotkey_held[a] = false;
+            run->hotkey_pressed[a] = false;
+            run->key_stopped[a] = true;
+        }
+    }
+    for (uint32_t a = 0; a < INPUT_ACTION_COUNT; a++)
+    {
+        run->key_stopped[a] = run->key_stopped[a] && frame->held[a];
+        frame->held[a] = frame->held[a] && !run->key_stopped[a];
+        frame->pressed[a] = frame->pressed[a] && !run->key_stopped[a];
+    }
+}
+
 void overlay_run_merge(OverlayRun* run, InputFrame* frame)
 {
+    stop_by_key(run, frame);
     for (uint32_t a = 0; a < INPUT_ACTION_COUNT; a++)
     {
         frame->held[a] = frame->held[a] || run->hotkey_held[a];

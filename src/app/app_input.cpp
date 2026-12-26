@@ -64,7 +64,8 @@ static void handle_rewind(App* app, const InputFrame* frame)
     for (uint32_t a = static_cast<uint32_t>(InputAction::hotkey_enable) + 1; a < INPUT_ACTION_COUNT; a++)
     {
         InputAction action = static_cast<InputAction>(a);
-        other = other || (frame->pressed[a] && action != InputAction::hotkey_rewind && action != InputAction::hotkey_fast_forward);
+        other = other || (frame->pressed[a] && action != InputAction::hotkey_rewind &&
+                          action != InputAction::hotkey_fast_forward && action != InputAction::hotkey_slow_motion);
     }
     bool held = frame->held[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app) && !other;
     if (app_second_rewind_off(app))
@@ -1120,12 +1121,16 @@ void app_update_input(App* app)
     ui_toolkit_page_request(page);
     core_session_set_pads(&app->session, frame.pad_buttons, frame.analog);
     bool net_fast_forward = false;
+    bool net_slow_motion = false;
     for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
     {
         net_fast_forward = net_fast_forward || app->remote.fast_forward[i];
+        net_slow_motion = net_slow_motion || app->remote.slow_motion[i];
     }
     app->session.fast_forward_held =
         game_running(app) && (frame.held[static_cast<uint32_t>(InputAction::hotkey_fast_forward)] || net_fast_forward);
+    app->session.slow_motion_held =
+        game_running(app) && (frame.held[static_cast<uint32_t>(InputAction::hotkey_slow_motion)] || net_slow_motion);
     if (app->session.host != nullptr)
     {
         input_sdl_rumble(&app->input_state.input_sdl, &app->input, app->session.host->rumble, LIBRETRO_MAX_PORTS);

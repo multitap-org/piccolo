@@ -344,6 +344,11 @@ static void net_do_action(App* app, uint32_t peer, const std::string* key, bool 
         app->remote.fast_forward[peer] = pressed;   // held until released (or the device leaves)
         return;
     }
+    if (*key == "slow_motion")
+    {
+        app->remote.slow_motion[peer] = pressed;
+        return;
+    }
     if (!pressed)
     {
         return;   // the others act on the press
@@ -689,6 +694,7 @@ void net_follow_remote(App* app)
         if ((net_peer_caps(app, i) & NET_CAP_STREAM) == 0)
         {
             app->remote.fast_forward[i] = false;
+            app->remote.slow_motion[i] = false;
             headless_peer_gone(app, i, true);   // remote play (and so the game) needs STREAM
             net_service_set_stream(&app->net_service, i, 0);   // remote play needs STREAM
             app->remote.stream_tuning_set[i] = false;
@@ -1401,8 +1407,14 @@ static void net_stream_consoles(App* app, bool owed)
         }
         if (!take->sound.empty())
         {
-            net_service_submit_audio(&app->net_service, source, take->sound.data(), take->sound.size() / 2,
-                                     app->remote.stream_loop);
+            const std::vector<int16_t>* sound = &take->sound;
+            if (core_session_slow_motion(&app->session))
+            {
+                app->remote.console_slowed.clear();
+                core_session_add_slowed(take->sound.data(), take->sound.size() / 2, &app->remote.console_slowed);
+                sound = &app->remote.console_slowed;
+            }
+            net_service_submit_audio(&app->net_service, source, sound->data(), sound->size() / 2, app->remote.stream_loop);
         }
         if (!take->new_picture)
         {
