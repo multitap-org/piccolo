@@ -150,7 +150,9 @@ checked out yet, builds piccolo and librashader and deploys them to
 To report a crash, `tools/build-windows.sh --deps --drmingw` builds piccolo with
 Dr. Mingw's crash handler (UCRT64 only) as `piccolo-debug.exe`, next to the
 normal `piccolo.exe` (`--debug` too): when it crashes it leaves
-`piccolo-debug.RPT` there, with the functions and lines it was in.
+`piccolo-debug.RPT` there, with the functions and lines it was in. It opens
+with its log window, as `--debug`'s does, and writes `piccolo-debug.log` in
+piccolo's folder on every run (emptied when it starts).
 
 ### 1. Install MSYS2 and the packages
 

@@ -7,7 +7,8 @@
 #   tools/build-windows.sh                  Release, deployed
 #   tools/build-windows.sh --deps           first install the packages (pacman)
 #   tools/build-windows.sh --debug          Debug with warnings as errors (local-builds/debug/),
-#                                           as piccolo-debug.exe next to the normal one
+#                                           as piccolo-debug.exe next to the normal one; it opens
+#                                           with its log window and writes piccolo-debug.log
 #   tools/build-windows.sh --drmingw        piccolo-debug.exe too, and a crash leaves
 #                                           piccolo-debug.RPT with its stack (UCRT64; optimized,
 #                                           with debug information, in local-builds/drmingw/; with
@@ -53,7 +54,7 @@ for arg in "$@"; do
         --test) run_tests=1 ;;
         --no-librashader) with_librashader=0 ;;
         --no-update) update=0 ;;
-        -h|--help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "build-windows.sh: unknown option $arg (--help)" >&2; exit 1 ;;
     esac
 done

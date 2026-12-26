@@ -521,9 +521,11 @@ if(WIN32)
     # app_console_attach (frontends-common) shows its text there.
     set_target_properties(piccolo PROPERTIES WIN32_EXECUTABLE ON)
     # A debug build is piccolo-debug.exe: copied to piccolo's folder it sits
-    # next to the normal one (Andrés, 2026-12-25).
+    # next to the normal one (Andrés, 2026-12-25). It is a console program: it
+    # always opens with its log window, and writes piccolo-debug.log (app_log.cpp).
     if(MULTITAP_DRMINGW OR CMAKE_BUILD_TYPE STREQUAL "Debug")
-        set_target_properties(piccolo PROPERTIES OUTPUT_NAME piccolo-debug)
+        set_target_properties(piccolo PROPERTIES OUTPUT_NAME piccolo-debug WIN32_EXECUTABLE OFF)
+        target_compile_definitions(piccolo PRIVATE PICCOLO_WINDOWS_DEBUG=1)
     endif()
     enable_language(RC)
     set(PICCOLO_ICO "${CMAKE_CURRENT_SOURCE_DIR}/assets/windows/piccolo.ico")

@@ -10,6 +10,16 @@
 #include "host_log.h"
 #include "piccolo_settings.h"
 
+// Windows' debug build (piccolo-debug.exe): the log file always, whatever LOG
+// TO FILE says, under its own name next to the normal piccolo's (Andrés, 2026-12-25).
+#if defined(PICCOLO_WINDOWS_DEBUG)
+constexpr bool ALWAYS_TO_FILE = true;
+constexpr const char* LOG_FILE = "/piccolo-debug.log";
+#else
+constexpr bool ALWAYS_TO_FILE = false;
+constexpr const char* LOG_FILE = "/piccolo.log";
+#endif
+
 static const char* priority_name(SDL_LogPriority priority)
 {
     switch (priority)
@@ -63,7 +73,7 @@ void app_log_start(App* app)
     }
     if (!app->paths.root.empty())
     {
-        log->file_path = app->paths.root + "/piccolo.log";
+        log->file_path = app->paths.root + LOG_FILE;
     }
     app_log_apply(app);
 }
@@ -74,7 +84,7 @@ void app_log_apply(App* app)
     LogLevel level = piccolo_settings_log_level(&app->settings);
     LogLevel core_level = LogLevel::warning;
     bool core_off = !piccolo_settings_core_log_level(&app->settings, &core_level);
-    bool to_file = settings_get_bool(&app->settings, PICCOLO_LOG_TO_FILE) && !log->file_path.empty();
+    bool to_file = (ALWAYS_TO_FILE || settings_get_bool(&app->settings, PICCOLO_LOG_TO_FILE)) && !log->file_path.empty();
     if (!log->applied || log->level != static_cast<int32_t>(level))
     {
         host_log_set_min_level(level);
