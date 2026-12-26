@@ -21,6 +21,7 @@
 // The layout: whose it is, loaded and kept
 
 static const char* const EXTRAS_SECTION = "buttons";
+static const char* const FILE_COMMENT = "piccolo's on-screen gamepad layouts (EDIT LAYOUT)";
 
 // What is on the screen now as a layout's file.
 static void collect(const OnscreenPad* pad, SettingsFile* layout)
@@ -85,7 +86,7 @@ static void save_store(OnscreenPad* pad)
 {
     if (pad->unsaved && !pad->path.empty())
     {
-        settings_file_save(&pad->store, pad->path.c_str(), "piccolo's on-screen gamepad layouts (EDIT LAYOUT)");
+        settings_file_save(&pad->store, pad->path.c_str(), FILE_COMMENT);
     }
     pad->unsaved = false;
 }
@@ -175,14 +176,7 @@ void onscreen_pad_reset_scope(OnscreenPad* pad, Settings* settings)
         return;
     }
     // GLOBAL has nothing under it: this STYLE's first places, and nothing added.
-    for (int32_t i = 0; i < PAD_LAYOUT_COUNT; i++)
-    {
-        pad_layout_reset(&pad->layouts.layouts[i]);
-    }
-    for (int32_t g = 0; g < PAD_GROUP_COUNT; g++)
-    {
-        pad->layouts.rounding[g] = 0.0f;
-    }
+    pad_layouts_reset(&pad->layouts);
     hud_squares_reset(&pad->squares.place);
     pad->extras.extras.clear();
     pad->faces.clear();
@@ -245,7 +239,7 @@ static void take_old_buttons(OnscreenPad* pad, const char* settings_dir)
         touch_scope_write(&pad->store, &scopes, layer, &layout);
         pad->unsaved = true;
     }
-    if (!pad->unsaved || settings_file_save(&pad->store, pad->path.c_str(), "piccolo's on-screen gamepad layouts (EDIT LAYOUT)"))
+    if (!pad->unsaved || settings_file_save(&pad->store, pad->path.c_str(), FILE_COMMENT))
     {
         pad->unsaved = false;
         host_fs_rename(path.c_str(), (path + ".old").c_str());
@@ -543,12 +537,11 @@ void onscreen_pad_follow(OnscreenPad* pad, const Settings* settings)
 static void scope_state(OnscreenPadState* state, const OnscreenPad* pad, const Settings* settings, const Localization* strings)
 {
     const RetroUiPalette* palette = retro_ui_palette();
-    const TouchScopes* scopes = &pad->scopes;
     state->scope_count = 0;
     for (uint32_t i = 0; i < SETTINGS_SCOPES; i++)
     {
         SettingLayer layer = SETTINGS_SCOPE_LAYERS[i];
-        if (!settings_view_scope_exists(layer, !scopes->core.empty(), !scopes->folder.empty(), !scopes->game.empty()))
+        if (!touch_scope_exists(&pad->scopes, layer))
         {
             continue;
         }
@@ -692,9 +685,6 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     if (pad->editor.active)
     {
         retro_ui_bring_window_to_front();   // EDIT LAYOUT: above everything
-    }
-    if (pad->editor.active)
-    {
         pad->editor.text = state->editor_text;
         pad->editor.extras = pad->extras_editable ? &pad->extras : nullptr;
         pad->editor.faces = &pad->faces;
@@ -782,9 +772,8 @@ void onscreen_pad_edit(OnscreenPad* pad, TouchDevice* touch, const Settings* set
     for (uint32_t i = 0; i < SETTINGS_SCOPES; i++)
     {
         SettingLayer layer = SETTINGS_SCOPE_LAYERS[i];
-        const TouchScopes* scopes = &pad->scopes;
-        bool there = settings_view_scope_exists(layer, !scopes->core.empty(), !scopes->folder.empty(), !scopes->game.empty());
-        pad->scope = there && onscreen_pad_scope_own(pad, settings, layer) ? layer : pad->scope;
+        bool own = touch_scope_exists(&pad->scopes, layer) && onscreen_pad_scope_own(pad, settings, layer);
+        pad->scope = own ? layer : pad->scope;
     }
     remember_loaded(pad);   // (another STYLE's places may have come since)
     touch_device_show(touch);

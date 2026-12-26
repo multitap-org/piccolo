@@ -4,7 +4,7 @@
 
 constexpr char MARK = '@';   // no pad's section starts with it
 
-static bool layer_exists(const TouchScopes* scopes, SettingLayer layer)
+bool touch_scope_exists(const TouchScopes* scopes, SettingLayer layer)
 {
     return settings_view_scope_exists(layer, !scopes->core.empty(), !scopes->folder.empty(), !scopes->game.empty());
 }
@@ -55,7 +55,7 @@ SettingLayer touch_scope_in_force(const SettingsFile* store, const TouchScopes* 
     for (uint32_t i = 0; i < SETTINGS_SCOPES; i++)
     {
         SettingLayer layer = SETTINGS_SCOPE_LAYERS[i];
-        if (layer_exists(scopes, layer) && touch_scope_has(store, scopes, layer))
+        if (touch_scope_exists(scopes, layer) && touch_scope_has(store, scopes, layer))
         {
             found = layer;
         }

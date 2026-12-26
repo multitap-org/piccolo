@@ -54,6 +54,7 @@
 #include "pad_editor.h"
 #include "pad_layouts.h"
 #include "pad_squares.h"
+#include "retro_ui_font.h"
 #include "retropad.h"
 #include "settings.h"
 #include "settings_file.h"
@@ -63,7 +64,6 @@
 #include "touch_scopes.h"
 
 union SDL_Event;
-#include "retro_ui_font.h"
 
 enum class OnscreenPadShow
 {

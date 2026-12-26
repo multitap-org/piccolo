@@ -23,6 +23,9 @@ struct TouchScopes
     std::string game;
 };
 
+// Whether there is such a layer now (no core runs: only GLOBAL).
+bool touch_scope_exists(const TouchScopes* scopes, SettingLayer layer);
+
 // What goes before the layer's section names: "" for GLOBAL.
 std::string touch_scope_prefix(const TouchScopes* scopes, SettingLayer layer);
 
