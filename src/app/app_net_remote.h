@@ -56,6 +56,7 @@ struct AppRemote
     Headless   headless;                      // HEADLESS MODE: piccolo's window away (headless.h)
     bool       headless_asked[NET_MAX_PEERS] = {};   // GO HEADLESS from this device: its console leaves piccolo's screen
     bool       headless_given_back = false;   // one of them just gave its console back: the window returns
+    bool       guest_plays = false;           // an invited guest holds a port (the session widget)
     bool       headless_noise = false;        // every console is away and MINIMIZE TO TRAY is off: white noise
     char       peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
     bool       fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer

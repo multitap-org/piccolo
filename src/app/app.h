@@ -57,7 +57,7 @@ struct App
     bool     link_handed_over = false;   // the copy already running took this launch's link: nothing else was made
     bool     shell_tried = false;        // app_shell_create was called (it may have failed half way)
     bool     started = false;            // the whole startup ran
-    bool     testing = false;            // --testing: the testing aids are on (F12: the next theme)
+    bool     testing = false;            // --testing: the testing aids are on (F6: the next theme)
     PiccoloWindow window = {};   // Display settings applied to the window
     bool window_focused     = true;
     RetroUiFont* pixel_font = nullptr;   // piccolo's pixel font, as the GUI toolkit holds it (ui_toolkit_start)

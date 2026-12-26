@@ -215,6 +215,10 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     {
         take_screenshot(app);   // the menus stay as they are (they're not in the picture)
     }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_session)] && game_running(app))
+    {
+        session_widget_show(&app->input_state.session_widget, SDL_GetTicks());
+    }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_statistics)] && game_running(app))
     {
         statistics_hotkey(app);
@@ -925,7 +929,7 @@ void app_update_input(App* app)
     // (While the remapper is open, other controllers' joins and leaves show no card.)
     bool quiet = remapper_open_now(&app->input_state.remapper);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());
-    session_widget_update(&app->input_state.session_widget, &app->input_state.ports_widget.view, SDL_GetTicks());
+    session_widget_update(&app->input_state.session_widget, &app->input_state.ports_widget.view, app->remote.guest_plays, SDL_GetTicks());
     if (app->input_state.ports_widget.held_closed)
     {
         app->input_state.ports_widget.held_closed = false;
@@ -1247,7 +1251,7 @@ void app_handle_events(App* app)
                 case SDLK_F11:
                     toggle_fullscreen(app);
                     break;
-                case SDLK_F12:
+                case SDLK_F6:
                     if (app->testing)
                     {
                         app_next_theme(app);   // TESTING AID (--testing; Andrés, 2026-12-05): the next built-in theme

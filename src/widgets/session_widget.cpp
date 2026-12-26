@@ -52,10 +52,11 @@ static void player_of(const PortsViewColumn* column, SessionWidgetPlayer* player
     player->name[length] = '\0';
 }
 
-void session_widget_update(SessionWidget* widget, const PortsView* ports, uint64_t now_ms)
+void session_widget_update(SessionWidget* widget, const PortsView* ports, bool guests, uint64_t now_ms)
 {
     bool remote = false;
     bool changed = false;
+    uint32_t count = 0;
     for (uint32_t p = 0; p < PORTS_VIEW_MAX_PORTS; p++)
     {
         SessionWidgetPlayer player;
@@ -67,13 +68,30 @@ void session_widget_update(SessionWidget* widget, const PortsView* ports, uint64
         changed = changed || player.plays != before->plays || player.remote != before->remote ||
                   std::strcmp(player.name, before->name) != 0;
         remote = remote || player.remote;
+        count += player.plays ? 1 : 0;
         widget->players[p] = player;
     }
-    if (remote && (changed || !widget->shown))
+    if (remote && (changed || !widget->session))
     {
         widget->changed_ms = now_ms;
     }
-    widget->shown = remote;
+    widget->session = remote;
+    uint64_t changed_for = now_ms - widget->changed_ms;
+    uint64_t asked_for = now_ms - widget->asked_ms;
+    widget->asked = widget->asked_ms != 0 && asked_for < SESSION_WIDGET_NAMES_MS + SESSION_WIDGET_SMALL_MS;
+    if (!widget->asked)
+    {
+        widget->asked_ms = 0;
+    }
+    bool alone = count == 1 && !guests;   // the owner, on another device
+    bool stays = remote && (!alone || changed_for < SESSION_WIDGET_NAMES_MS + SESSION_WIDGET_SMALL_MS);
+    widget->shown = stays || widget->asked;
+    widget->names = (remote && changed_for < SESSION_WIDGET_NAMES_MS) || (widget->asked && asked_for < SESSION_WIDGET_NAMES_MS);
+}
+
+void session_widget_show(SessionWidget* widget, uint64_t now_ms)
+{
+    widget->asked_ms = now_ms;
 }
 
 // --- Drawing ----------------------------------------------------------------
@@ -90,11 +108,6 @@ constexpr float NAME_ROOM = 96.0f;   // a longer name is cut
 
 constexpr uint32_t OVER_PICTURE_ALPHA = 0xB8;
 constexpr uint32_t PLATE_ALPHA = 0xD0;
-
-// The ports' colors, the same in every theme (like the port LEDs' green).
-constexpr uint32_t PORT_COLORS[PORTS_VIEW_MAX_PORTS] = {
-    0xFFD8433Bu, 0xFF3F6FD8u, 0xFFC98A1Cu, 0xFF8A4FD0u, 0xFF2F9A56u, 0xFFD0559Au, 0xFF2A97A8u, 0xFF7A6A5Au,
-};
 
 // The first character of the device's name.
 static void initial_of(const char* name, char* out, size_t out_size)
@@ -158,7 +171,7 @@ void session_widget_draw(const SessionWidget* widget, const SessionWidgetView* v
         return;
     }
     float block = static_cast<float>(scale > 0 ? scale : 1);
-    bool names = view->now_ms - widget->changed_ms < SESSION_WIDGET_NAMES_MS;
+    bool names = widget->names;
     retro_ui_begin_layer("##session_widget", pixel_font, scale, false);
     float x = MARGIN_X * block;
     float y = view->top + MARGIN_Y * block;
@@ -189,7 +202,7 @@ void session_widget_draw(const SessionWidget* widget, const SessionWidgetView* v
             y += (BADGE + GAP) * block;
         }
         bool over_picture = !view->row && x + width > view->picture_left;
-        draw_player(player, PORT_COLORS[p], words, x, y, words_width, names,
+        draw_player(player, retro_ui_player_color(p), words, x, y, words_width, names,
                     over_picture && !names ? OVER_PICTURE_ALPHA : 0xFFu, block);
         if (view->row)
         {

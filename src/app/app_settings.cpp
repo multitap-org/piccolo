@@ -429,7 +429,7 @@ void open_cores_window(App* app)
 }
 
 // TESTING AID (Andrés, 2026-12-05: every theme captured quickly on the
-// desktop): F12, when piccolo started with --testing, applies the next
+// desktop): F6, when piccolo started with --testing, applies the next
 // built-in theme as THEME's preset does, saves it, and says which.
 void app_next_theme(App* app)
 {

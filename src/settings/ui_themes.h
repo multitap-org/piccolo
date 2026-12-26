@@ -66,7 +66,7 @@ bool ui_themes_save(const Settings* settings, const char* name, const char* dire
 bool ui_themes_palette_is(const Settings* settings, const RetroUiPalette* palette);
 bool ui_themes_apply_palette(Settings* settings, const RetroUiPalette* palette);
 
-// TESTING AID (Andrés, 2026-12-05: every theme captured quickly; F12 with
+// TESTING AID (Andrés, 2026-12-05: every theme captured quickly; F6 with
 // --testing): the built-in theme after the current one (after the
 // last, or a theme file, the first), applied as THEME's preset does (its
 // colors and ui_theme). Returns it.

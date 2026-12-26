@@ -448,15 +448,15 @@ static void quick_pairing_follow(App* app)
 }
 
 // Who plays over the network (session_widget.h): over the game only, not over
-// a menu, nor on the white noise, which ends in black (app_vhs.h). In the
+// a menu, nor on the white noise, which ends in black (app_vhs.h), unless
+// SHOW PLAYERS asked. In the
 // browser the page draws what goes over the game.
 static void session_view(App* app, UiView* view)
 {
     SessionWidgetView* session = &view->session_view;
     view->session = &app->input_state.session_widget;
-    session->shown = !PICCOLO_BROWSER && game_has_keyboard(app) && !app->remote.headless_noise;
+    session->shown = !PICCOLO_BROWSER && game_has_keyboard(app) && (!app->remote.headless_noise || view->session->asked);
     session->port = piccolo_text(&app->strings, Str::ports_tab);
-    session->now_ms = SDL_GetTicks();
     session->width = view->screen_width;
     float left = view->game_image.x;
     float top = view->game_image.y;

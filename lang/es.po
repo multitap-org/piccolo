@@ -2530,6 +2530,38 @@ msgctxt "setting_ui_color_override_game_help"
 msgid "Marks a setting that has its own value for a game."
 msgstr "Marca un ajuste que tiene su propio valor para un juego."
 
+msgctxt "setting_ui_color_player_1"
+msgid "PLAYER 1"
+msgstr "JUGADOR 1"
+
+msgctxt "setting_ui_color_player_1_help"
+msgid "The first player's color, as in the list of who plays over the network. Player 5 has a lighter one."
+msgstr "El color del primer jugador, como en la lista de quienes juegan por la red. El jugador 5 tiene uno más claro."
+
+msgctxt "setting_ui_color_player_2"
+msgid "PLAYER 2"
+msgstr "JUGADOR 2"
+
+msgctxt "setting_ui_color_player_2_help"
+msgid "The second player's color, as in the list of who plays over the network. Player 6 has a lighter one."
+msgstr "El color del segundo jugador, como en la lista de quienes juegan por la red. El jugador 6 tiene uno más claro."
+
+msgctxt "setting_ui_color_player_3"
+msgid "PLAYER 3"
+msgstr "JUGADOR 3"
+
+msgctxt "setting_ui_color_player_3_help"
+msgid "The third player's color, as in the list of who plays over the network. Player 7 has a lighter one."
+msgstr "El color del tercer jugador, como en la lista de quienes juegan por la red. El jugador 7 tiene uno más claro."
+
+msgctxt "setting_ui_color_player_4"
+msgid "PLAYER 4"
+msgstr "JUGADOR 4"
+
+msgctxt "setting_ui_color_player_4_help"
+msgid "The fourth player's color, as in the list of who plays over the network. Player 8 has a lighter one."
+msgstr "El color del cuarto jugador, como en la lista de quienes juegan por la red. El jugador 8 tiene uno más claro."
+
 msgctxt "input_title"
 msgid "INPUT"
 msgstr "CONTROLES"
@@ -7036,6 +7068,10 @@ msgstr "AVANCE RÁPIDO"
 msgctxt "input_action_hotkey_screen_manager"
 msgid "SCREEN MANAGER"
 msgstr "ADMINISTRADOR DE PANTALLAS"
+
+msgctxt "input_action_hotkey_session"
+msgid "SHOW PLAYERS"
+msgstr "MOSTRAR JUGADORES"
 
 msgctxt "input_action_hotkey_quick_switch_previous"
 msgid "QUICK SWITCH BACK"

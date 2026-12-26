@@ -22,7 +22,7 @@ static BindingRange range_of(const char* page)
 {
     if (std::strcmp(page, WEB_PAGE_INPUT_HOTKEYS) == 0)
     {
-        return BindingRange{InputAction::hotkey_enable, InputAction::hotkey_statistics};
+        return BindingRange{InputAction::hotkey_enable, InputAction::hotkey_session};
     }
     return BindingRange{InputAction::ui_up, InputAction::ui_reset};
 }

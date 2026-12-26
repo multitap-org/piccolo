@@ -1179,6 +1179,15 @@ static uint32_t console_port(const App* app, uint32_t console)
 // watched. A source that becomes watched is named (stream_console: GBA 2).
 void net_follow_stream_sources(App* app)
 {
+    app->remote.guest_plays = false;
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        bool guest = net_access_guest(&app->net_service.access, peer) != nullptr;
+        for (uint32_t pad = 0; guest && pad < NET_INPUT_MAX_PADS; pad++)
+        {
+            app->remote.guest_plays = app->remote.guest_plays || net_pad_port(app, peer, pad) >= 0;
+        }
+    }
     bool watched[NET_SERVICE_MAX_SOURCES] = {};
     bool played[NET_SERVICE_MAX_SOURCES] = {};
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)

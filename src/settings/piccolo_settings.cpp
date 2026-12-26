@@ -830,6 +830,14 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_ui_color_override_folder), .help = text_id(Str::setting_ui_color_override_folder_help)},
     {.key = PICCOLO_UI_COLOR_OVERRIDE_GAME, .type = SettingType::color, .default_value = "#E6F0FF",
      .label = text_id(Str::setting_ui_color_override_game), .help = text_id(Str::setting_ui_color_override_game_help)},
+    {.key = PICCOLO_UI_COLOR_PLAYER_1, .type = SettingType::color, .default_value = "#2A5AB0",
+     .label = text_id(Str::setting_ui_color_player_1), .help = text_id(Str::setting_ui_color_player_1_help)},
+    {.key = PICCOLO_UI_COLOR_PLAYER_2, .type = SettingType::color, .default_value = "#6096E6",
+     .label = text_id(Str::setting_ui_color_player_2), .help = text_id(Str::setting_ui_color_player_2_help)},
+    {.key = PICCOLO_UI_COLOR_PLAYER_3, .type = SettingType::color, .default_value = "#A2C6F8",
+     .label = text_id(Str::setting_ui_color_player_3), .help = text_id(Str::setting_ui_color_player_3_help)},
+    {.key = PICCOLO_UI_COLOR_PLAYER_4, .type = SettingType::color, .default_value = "#EAF2FF",
+     .label = text_id(Str::setting_ui_color_player_4), .help = text_id(Str::setting_ui_color_player_4_help)},
 
     // Sound. Volume and latency overridable per core / game; the device and the advanced ones are global.
     {.key = PICCOLO_AUDIO_DEVICE, .type = SettingType::text, .default_value = "",

@@ -956,7 +956,7 @@ static void test_input()
     run(&page, "input:bind_all", 0, "0/7");
     action = frame(&page);
     check(action.input.press == InputWindowPress::bind_all && action.input.input_action == InputAction::hotkey_enable &&
-          action.input.last == InputAction::hotkey_statistics, "BIND ALL");
+          action.input.last == InputAction::hotkey_session, "BIND ALL");
     input_window_apply(&window, &capture, &action.input, &input, &page.settings, 1000);
     later(&page);
     check(capture.active && has(row_of(&page, "input:cancel"), "CANCEL"), "... under way");

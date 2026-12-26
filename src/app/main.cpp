@@ -381,7 +381,7 @@ struct AppOptions
     const char* start_menu = nullptr;         // --menu NAME
     bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
     const char* game_core = nullptr;          // --game CORE CONTENT: that game started first (screenshots)
-    bool        testing = false;              // --testing: the testing aids (F12 cycles the themes)
+    bool        testing = false;              // --testing: the testing aids (F6 cycles the themes)
     const char* game_content = nullptr;
     int32_t     phone_width = 0;              // --resolution WxH: the phone window in pixels (0: a phone's
     int32_t     phone_height = 0;             // shape at 2 per retro pixel), to try UI SIZE at a TV's or a phone's
@@ -408,7 +408,7 @@ static const AppArgOption APP_OPTIONS[] = {
     {"--phone-menu", nullptr, 0, "with --mobile: open the menu at start"},
     {"--resolution", "WxH", 1, "with --mobile: the phone's screen in pixels (as 1080x2400), shrunk to fit this one"},
     {"--menu", "NAME", 1, "run a menu item at start, by its log name (SOUND, LOAD_GAME...)"},
-    {"--testing", nullptr, 0, "the testing aids (F12 cycles the themes)"},
+    {"--testing", nullptr, 0, "the testing aids (F6 cycles the themes)"},
 };
 
 // Reads the arguments (pointers into argv: they last as long as the program).
