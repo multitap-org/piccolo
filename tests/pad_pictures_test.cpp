@@ -48,7 +48,7 @@ int main(int argc, char** argv)
     check(pad_picture_find(&small, "snes9x", "Other Mouse", false) == nullptr, "a device-less row takes joypads only");
     check(is(pad_picture_find(&small, "fceumm", nullptr, true), "Nintendo/nes"), "a core row with no device: any joypad");
     check(is(pad_picture_find(&small, "other", "RetroPad", true), "Generic/generic"), "a row without core takes any core's joypad");
-    const PadPictureRow* parsed_ds = pad_picture_find(&small, "melonds ds", "RetroPad", true);
+    const PadPictureRow* parsed_ds = pad_picture_find(&small, "melondsds", "RetroPad", true);
     check(parsed_ds != nullptr && parsed_ds->kind == PadPictureKind::ds && says(pad_picture_name(parsed_ds, "es"), "NINTENDO DS"),
           "picture = ds: a DS row with no layout");
     check(pad_picture_find(&small, "other", "Mouse", false) == nullptr, "no row for a non-joypad: nothing");
@@ -78,8 +78,10 @@ int main(int argc, char** argv)
     check(pad_picture_find(&fallback, "fceumm", "Zapper", false) == nullptr, "built in: a Zapper: no pad drawing");
     check(is(pad_picture_find(&fallback, "gambatte", nullptr, true), "Nintendo/nes"), "built in: Game Boy");
     check(is(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 6 Button", true), "Sega/genesis6"), "built in: six-button pad");
+    check(is(pad_picture_find(&fallback, "genesis_plus_gx", "MD Joypad 6 Button", true), "Sega/genesis6"), "built in: ...by its file's name");
+    check(pad_picture_find(&fallback, "genesis_plus", nullptr, true) == nullptr, "built in: part of a core's name is another core");
     check(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 3 Button", true) == nullptr, "built in: its 3-button pad: the RetroPad");
-    const PadPictureRow* ds_row = pad_picture_find(&fallback, "melonDS DS", "Nintendo DS", true);
+    const PadPictureRow* ds_row = pad_picture_find(&fallback, "melondsds", "Nintendo DS", true);
     check(ds_row != nullptr && ds_row->kind == PadPictureKind::ds && ds_row->layout.empty(), "built in: melonDS DS: a DS");
     check(pad_picture_find(&fallback, nullptr, nullptr, true) == nullptr, "built in: no core: the RetroPad");
 

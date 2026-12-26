@@ -37,7 +37,7 @@ struct PadPictureName
 
 struct PadPictureRow
 {
-    std::string core;     // the core's short name ("" any); case doesn't matter
+    std::string core;     // the core's short name, its file's without _libretro ("" any); case, spaces, _ and - don't matter
     std::string device;   // the device on the port as the core names it ("" any joypad); case doesn't matter
     PadPictureKind kind = PadPictureKind::pad;   // "picture = pad | mouse | ds"
     std::string layout;   // layouts/<id>.cfg (a pad's; the others have none)
