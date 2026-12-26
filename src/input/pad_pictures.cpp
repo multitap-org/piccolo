@@ -28,6 +28,8 @@ static const BuiltinRow BUILTIN_ROWS[] = {
     {"sameboy", "", "Nintendo/nes", PadPictureKind::pad},
     {"genesis plus gx", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
     {"genesis plus gx wide", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
+    {"genesis plus gx", "MD Joypad 3 Button", "Sega/genesis3", PadPictureKind::pad},
+    {"genesis plus gx wide", "MD Joypad 3 Button", "Sega/genesis3", PadPictureKind::pad},
     {"melondsds", "", "", PadPictureKind::ds},
     {"melonds", "", "", PadPictureKind::ds},
     {"desmume", "", "", PadPictureKind::ds},

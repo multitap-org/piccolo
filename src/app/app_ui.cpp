@@ -131,8 +131,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     // only in GAME), or its EDIT LAYOUT (MAIN MENU's top window, drawn by
     // the overlay). Its ☰ opens the QUICK MENU, with or without it.
     // STYLE (per core / game): made again only when it changes. AUTO ("",
-    // the default) is the game's controller (auto_layout: NES / Game Boy,
-    // SUPER NINTENDO in their MINIMAL arrangement), else the RetroPad.
+    // the default) is the game's controller (auto_layout: NES / Game Boy and
+    // SUPER NINTENDO in their MINIMAL arrangement, GENESIS), else the RetroPad.
     {
         const char* style = settings_get_text(&app->settings, PICCOLO_TOUCH_PAD_STYLE);
         const InputLayout* layout = style[0] == '\0' ? auto_layout(app) : find_layout_by_name(&app->files.layouts, style);

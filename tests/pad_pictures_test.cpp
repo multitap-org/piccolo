@@ -80,7 +80,7 @@ int main(int argc, char** argv)
     check(is(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 6 Button", true), "Sega/genesis6"), "built in: six-button pad");
     check(is(pad_picture_find(&fallback, "genesis_plus_gx", "MD Joypad 6 Button", true), "Sega/genesis6"), "built in: ...by its file's name");
     check(pad_picture_find(&fallback, "genesis_plus", nullptr, true) == nullptr, "built in: part of a core's name is another core");
-    check(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 3 Button", true) == nullptr, "built in: its 3-button pad: the RetroPad");
+    check(is(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 3 Button", true), "Sega/genesis3"), "built in: three-button pad");
     const PadPictureRow* ds_row = pad_picture_find(&fallback, "melondsds", "Nintendo DS", true);
     check(ds_row != nullptr && ds_row->kind == PadPictureKind::ds && ds_row->layout.empty(), "built in: melonDS DS: a DS");
     check(pad_picture_find(&fallback, nullptr, nullptr, true) == nullptr, "built in: no core: the RetroPad");
