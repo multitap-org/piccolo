@@ -89,14 +89,14 @@ static void set_kind(const OverlayChoices* choices, PadExtraAction* action, int3
 }
 
 // The picture of the glyph `id`; nullptr: there's none.
-static const UiPicture* icon_picture(const OverlayWindowState* state, const char* id)
+static const UiIconPicture* icon_picture(const OverlayWindowState* state, const char* id)
 {
     const PadGlyph* glyph = pad_glyphs_find(state->glyphs, id);
     return glyph != nullptr ? &glyph->picture : nullptr;
 }
 
 // An icon before a row's control, on its line; an empty box where there is none.
-static void draw_icon(const UiPicture* picture, int32_t scale)
+static void draw_icon(const UiIconPicture* picture, int32_t scale)
 {
     float block = static_cast<float>(scale);
     float side = ICON_SIDE * block;
@@ -280,7 +280,7 @@ static void draw_entry_row(const PadExtra* extra, size_t at, const OverlayWindow
     size_t count = extra->entries.size();
     RetroUiRow row = begin_row(state->strings, "entry", Str::overlay_entry, label_width);
     char name[128] = "-";
-    const UiPicture* icon = nullptr;
+    const UiIconPicture* icon = nullptr;
     if (at < count)
     {
         PadExtraFace face = overlay_action_face(state->choices, &extra->entries[at]);
