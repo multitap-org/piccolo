@@ -45,6 +45,7 @@ struct AppViewSource
     bool     excluded = false; // not drawn here: a console with no picture (starting, or stopped between others)
     VhsParams vhs = {};        // its P2 CONNECTED or P2 DISCONNECTED this frame (at rest: none)
     VhsOsd    words = {};      // and their words (alpha 0: none)
+    uint64_t  noise_ms = 0;    // GO HEADLESS took it: on white noise since then, never the primary (0: it isn't)
 };
 
 struct AppViews

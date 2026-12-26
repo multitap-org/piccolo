@@ -11,10 +11,8 @@
 #include "piccolo_text.h"
 #include "ui.h"
 
-// White noise, every console on a device: at full strength for a while, then
-// slowly to black, so it isn't tiring (Andrés, 2026-12-25).
-constexpr uint64_t NOISE_MS = 10000;
-constexpr uint64_t NOISE_FADE_MS = 5000;
+constexpr uint64_t NOISE_MS = 10000;       // white noise at full strength...
+constexpr uint64_t NOISE_FADE_MS = 5000;   // ...then covered this slowly
 
 // Where the rewind is: the time gone back from NOW, and the cursor's place in the history.
 static void rewind_facts(AppVhs* vhs, const CoreRewind* rewind)
@@ -32,18 +30,33 @@ static void rewind_facts(AppVhs* vhs, const CoreRewind* rewind)
     vhs->effect.marker = static_cast<float>(static_cast<double>(gone) / static_cast<double>(newest - position.oldest));
 }
 
+void app_vhs_white_noise(uint64_t now_ms, VhsParams* params)
+{
+    *params = VhsParams{};
+    params->level = 1.0f;
+    params->noise = 1.0f;
+    params->seed = static_cast<float>(now_ms / 16 % 256);
+}
+
+uint32_t app_vhs_noise_cover(uint64_t since_ms, uint64_t now_ms, uint32_t most)
+{
+    uint64_t shown = now_ms - since_ms;
+    if (shown <= NOISE_MS)
+    {
+        return 0;
+    }
+    uint64_t gone = shown - NOISE_MS < NOISE_FADE_MS ? shown - NOISE_MS : NOISE_FADE_MS;
+    return static_cast<uint32_t>(gone * most / NOISE_FADE_MS);
+}
+
 void app_vhs_update(App* app, uint64_t now_ms)
 {
     AppVhs* vhs = &app->vhs;
     if (app->remote.headless_noise)
     {
-        // Every console is played on a device: only white noise here, EFFECTS
-        // off or not, since it hides the picture (Andrés, 2026-12-25).
+        // Every console is played on a device: only white noise here.
         vhs_effect_stop(&vhs->effect);
-        vhs->params = VhsParams{};
-        vhs->params.level = 1.0f;
-        vhs->params.noise = 1.0f;
-        vhs->params.seed = static_cast<float>(now_ms / 16 % 256);
+        app_vhs_white_noise(now_ms, &vhs->params);
         vhs->noise_ms = vhs->noise_ms != 0 ? vhs->noise_ms : now_ms;
         return;
     }
@@ -101,11 +114,9 @@ void app_vhs_words(const App* app, const VhsEffect* effect, const VhsOsdFacts* f
 
 void app_vhs_fill_words(App* app, UiView* view)
 {
-    uint64_t noise = app->vhs.noise_ms != 0 ? SDL_GetTicks() - app->vhs.noise_ms : 0;
-    if (noise > NOISE_MS)
+    if (app->vhs.noise_ms != 0)
     {
-        uint64_t gone = noise - NOISE_MS < NOISE_FADE_MS ? noise - NOISE_MS : NOISE_FADE_MS;
-        view->game_cover = static_cast<uint32_t>(gone * 255 / NOISE_FADE_MS) << 24;   // black, over the noise
+        view->game_cover = app_vhs_noise_cover(app->vhs.noise_ms, SDL_GetTicks(), 0xFF) << 24;   // to black
     }
     if (!view->game_shown || app->vhs.effect.mode == VhsMode::none || view->vhs_words_count >= SCREEN_LAYOUT_MAX_VIEWS)
     {

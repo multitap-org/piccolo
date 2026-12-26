@@ -531,11 +531,12 @@ void app_second_set_focus(App* app, uint32_t console)
     }
 }
 
-void app_second_set_away(App* app, uint32_t console, bool away)
+void app_second_set_away(App* app, uint32_t console, bool away, bool noise)
 {
     if (console >= 1 && console <= APP_LINK_CONSOLES_MAX)
     {
         app->second.away[console].wanted = away;
+        app->second.away_noise[console] = noise;
     }
 }
 
@@ -577,7 +578,7 @@ static void follow_away(App* app, uint64_t now_ms)
             continue;
         }
         bool gone = move == LinkAwayMove::gone;
-        SDL_Log("Link console %u: %s", console, gone ? "played on a device away, off piccolo's screen" : "back on piccolo's screen");
+        SDL_Log("Link console %u: %s", console, gone ? "played on a device away" : "back on piccolo's screen");
         if (gone && second->focus == console)
         {
             focus_one_here(app);
@@ -766,6 +767,23 @@ static void update_signal(App* app, uint32_t console, uint64_t now_ms, AppViewSo
     }
 }
 
+// Whether console `console`, away, keeps its place on white noise. Not when
+// every one is away: then the whole picture is noise (app_vhs.h).
+static bool follow_noise(App* app, uint32_t console, uint64_t now_ms)
+{
+    AppSecond* second = &app->second;
+    bool noise = second->away[console].away && second->away_noise[console] && !app->remote.headless_noise;
+    if (!noise)
+    {
+        second->noise_ms[console] = 0;
+    }
+    else if (second->noise_ms[console] == 0)
+    {
+        second->noise_ms[console] = now_ms;
+    }
+    return noise;
+}
+
 void app_second_views(App* app)
 {
     // View N - 1 is console N, always (app_views takes a view's place as its
@@ -819,18 +837,22 @@ void app_second_views(App* app)
         }
         // Views only once a console besides the game has a picture.
         count = pictured ? count : 0;
-        // Consoles played on a device away are left out (the others reflow);
-        // console 1 stays when nothing else would be left.
+        // Consoles played on a device away are left out (the others reflow),
+        // or stay on white noise; console 1 stays when nothing else would be left.
         bool any_here = false;
+        for (uint32_t i = 0; i < count; i++)
+        {
+            sources[i].noise_ms = follow_noise(app, i + 1, now_ms) ? app->second.noise_ms[i + 1] : 0;
+        }
         for (uint32_t i = 1; i < count; i++)
         {
-            if (app->second.away[i + 1].away)
+            if (app->second.away[i + 1].away && sources[i].noise_ms == 0)
             {
                 sources[i].excluded = true;
             }
             any_here = any_here || !sources[i].excluded;
         }
-        if (count > 0 && app->second.away[1].away && any_here)
+        if (count > 0 && app->second.away[1].away && sources[0].noise_ms == 0 && any_here)
         {
             sources[0].excluded = true;
         }
@@ -838,6 +860,10 @@ void app_second_views(App* app)
         for (uint32_t i = 0; i < count; i++)
         {
             update_signal(app, i + 1, now_ms, &sources[i]);
+            if (sources[i].noise_ms != 0)
+            {
+                app_vhs_white_noise(now_ms, &sources[i].vhs);
+            }
         }
         // Places left by stopped consoles below the last one: left out too.
         for (uint32_t i = 1; i < count; i++)

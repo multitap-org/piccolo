@@ -27,6 +27,13 @@ struct AppVhs
 // views are prepared: what plays now (nothing with EFFECTS off).
 void app_vhs_update(App* app, uint64_t now_ms);
 
+// White noise that hides the picture, for whoever plays it on a device away,
+// EFFECTS off or not: at full strength for a while, then a black cover goes
+// over it little by little so it isn't tiring (Andrés, 2026-12-25). The cover's
+// opacity (0..255) `since_ms` later, up to `most`.
+void app_vhs_white_noise(uint64_t now_ms, VhsParams* params);
+uint32_t app_vhs_noise_cover(uint64_t since_ms, uint64_t now_ms, uint32_t most);
+
 // After them: the words, once over the whole picture (every view of it).
 void app_vhs_fill_words(App* app, UiView* view);
 

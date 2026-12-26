@@ -1226,7 +1226,7 @@ void net_follow_stream_sources(App* app)
         }
         app->remote.source_watched[source] = watched[source];
     }
-    // GO HEADLESS takes the asking device's console off piccolo's screen,
+    // GO HEADLESS takes the asking device's console from piccolo's screen,
     // whoever else plays it here; the others a device plays go too, as with
     // a player here (Andrés, 2026-12-25).
     bool taken[APP_LINK_CONSOLES_MAX + 1] = {};
@@ -1255,7 +1255,10 @@ void net_follow_stream_sources(App* app)
         bool away = app_second_linked(app) &&
                     (taken[console] || ((playing_here || any_taken) && played[console - 1] &&
                                         !local_pad_on_port(app, console_port(app, console))));
-        app_second_set_away(app, console, away);
+        // GO HEADLESS's stay as white noise, so whoever is left here sees the
+        // player is still there (Andrés, 2026-12-25). With a player here, the
+        // guests' leave as without it: only their own console shows.
+        app_second_set_away(app, console, away, taken[console] || !playing_here);
         // A console that stays on piccolo's screen still shows a device
         // joining or leaving it (Andrés, 2026-12-18: "cuando no estoy
         // jugando y estoy dejando todos los slots libres igual quiero que en

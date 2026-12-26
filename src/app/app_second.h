@@ -98,6 +98,9 @@ struct AppSecond
     // Played on a device away (app_second_set_away): left out of piccolo's
     // screen, by console number (index 0 unused).
     LinkAway     away[APP_LINK_CONSOLES_MAX + 1] = {};
+    // ...or kept in its place on white noise (GO HEADLESS), and since when (0: not now).
+    bool         away_noise[APP_LINK_CONSOLES_MAX + 1] = {};
+    uint64_t     noise_ms[APP_LINK_CONSOLES_MAX + 1] = {};
     VhsEffect    vhs[APP_LINK_CONSOLES_MAX + 1] = {};   // how it looks, following `away`'s signal
     AppLinkAudio audio = AppLinkAudio::focus_only;
 };
@@ -186,7 +189,9 @@ uint32_t app_second_port(const App* app, uint32_t console);
 // Going, it first plays P2 CONNECTED on its view and leaves when that ends
 // (Andrés, 2026-12-08); coming back, the others reflow at once and it
 // plays P2 DISCONNECTED. With EFFECTS off it goes and comes at once.
-void app_second_set_away(App* app, uint32_t console, bool away);
+// `noise`: its place stays, on white noise that turns very faint, so it shows
+// that its player is still there (GO HEADLESS; Andrés, 2026-12-25).
+void app_second_set_away(App* app, uint32_t console, bool away, bool noise);
 // A device joined (P2 CONNECTED) or left (P2 DISCONNECTED) a console that
 // stays on piccolo's screen: the animation plays on its view all the same.
 void app_second_pulse(App* app, uint32_t console, LinkConsoleSignal signal);

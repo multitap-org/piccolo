@@ -13,8 +13,10 @@
 #include "app_button_guide.h"
 #include "app_input.h"
 #include "app_net_remote.h"
+#include "app_vhs.h"
 #include "hud_view.h"
 #include "piccolo_text.h"
+#include "retro_ui.h"
 #include "ui.h"
 #include "video_output.h"
 #include "video_texture.h"
@@ -104,7 +106,8 @@ static float aspect_of(const App* app, uint32_t screen)
     return source[3] > 0 ? static_cast<float>(source[2]) / static_cast<float>(source[3]) : 0.0f;
 }
 
-// A view with a picture now (a link console starting, or stopped between others, has none).
+// A view with a picture now (a link console starting, or stopped between
+// others, has none; one on white noise shows none).
 static bool has_picture(const App* app, uint32_t view)
 {
     const AppViews* views = &app->views;
@@ -112,7 +115,7 @@ static bool has_picture(const App* app, uint32_t view)
     {
         return false;
     }
-    if (views->external_count >= 2 && views->external[view].excluded)
+    if (views->external_count >= 2 && (views->external[view].excluded || views->external[view].noise_ms != 0))
     {
         return false;
     }
@@ -301,6 +304,22 @@ static bool plain_view(App* app, uint32_t index, ViewportFilter filter, ShownIma
     return true;
 }
 
+// A console on white noise is still there, very faint in the end (Andrés, 2026-12-25).
+constexpr uint32_t NOISE_COVER_MOST = 0xDC;
+
+// The black over view `index`'s white noise this frame. Where the noise
+// couldn't be drawn, all black: the picture is only for who plays it.
+static uint32_t noise_cover(const App* app, uint32_t index, bool passed, uint64_t now_ms)
+{
+    const AppViews* views = &app->views;
+    if (views->external_count < 2 || views->external[index].noise_ms == 0)
+    {
+        return 0;
+    }
+    uint32_t alpha = passed ? app_vhs_noise_cover(views->external[index].noise_ms, now_ms, NOISE_COVER_MOST) : 0xFF;
+    return retro_ui_color_with_alpha(alpha << 24, views->places.alpha[index]);
+}
+
 // The views' chains go: all of them (`from` 0, the views went) or those past the last view.
 static void free_view_chains(App* app, uint32_t from)
 {
@@ -441,12 +460,15 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
             views->chained[i] = false;
         }
         ShownImage drawn = {};
+        bool passed = false;
         if ((full && shaded_view(app, input, i, &drawn)) ||
             plain_view(app, i, full ? input->filter : ViewportFilter::sharp_bilinear, &drawn))
         {
             drawn.alpha = image->alpha;
             *image = drawn;
+            passed = true;
         }
+        view->view_cover[view->view_count] = noise_cover(app, i, passed, now_ms);
         // A console without a picture (stopped between two that run, still
         // starting) fades out of its place with nothing to draw: texture 0
         // would reach the renderer as no descriptor set at all (Andrés,

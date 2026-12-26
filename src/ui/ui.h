@@ -89,6 +89,7 @@ struct UiView
     // Or, when the game's views are laid out (app_views.h), one image per view in game_image's place.
     uint32_t   view_count = 0;
     ShownImage view_images[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    uint32_t   view_cover[SCREEN_LAYOUT_MAX_VIEWS] = {};   // a color over each (0: none): a console on white noise, dimmed
     ScreenLabelsView view_labels = {};   // their names and TOUCH, for a moment
     // The VHS look's words over the pictures (app_vhs.h, a link console's P2 CONNECTED).
     uint32_t   vhs_words_count = 0;

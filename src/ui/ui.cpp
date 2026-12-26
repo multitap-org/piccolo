@@ -29,6 +29,21 @@ static void draw_vhs_words(const UiView* view, RetroUiFont* pixel_font, int32_t 
     retro_ui_end_layer();
 }
 
+// Over the views, under their labels and words.
+static void draw_view_covers(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
+{
+    retro_ui_begin_layer("##view_covers", pixel_font, scale, false);
+    for (uint32_t i = 0; i < view->view_count; i++)
+    {
+        const ShownImage* image = &view->view_images[i];
+        if ((view->view_cover[i] >> 24) != 0)
+        {
+            retro_ui_layer_rect(image->x, image->y, image->width, image->height, view->view_cover[i]);
+        }
+    }
+    retro_ui_end_layer();
+}
+
 // The game view widget: behind every window, menu bar included.
 static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
 {
@@ -41,6 +56,7 @@ static void draw_game(const UiView* view, RetroUiFont* pixel_font, int32_t scale
                 game_view_draw(&view->view_images[i]);
             }
         }
+        draw_view_covers(view, pixel_font, scale);
         screen_labels_draw(&view->view_labels, pixel_font, scale);
         draw_vhs_words(view, pixel_font, scale);
         return;
