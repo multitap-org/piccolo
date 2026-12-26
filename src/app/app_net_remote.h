@@ -78,6 +78,7 @@ void net_follow_game_state(App* app);
 // HEADLESS MODE
 void headless_tell(App* app);
 void headless_back(App* app, bool pause);
+bool headless_allowed(const App* app);
 // SCREEN MANAGER's HEADLESS (EXPERIMENTAL FEATURES, Andrés 2026-12-17): the
 // same as a device's HEADLESS MODE, started here, so held by no device
 // (peer NET_NO_PEER): no device leaving pauses it. Back from the tray (or

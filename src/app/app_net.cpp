@@ -284,9 +284,11 @@ static void net_update_locked(App* app)
         headless_go_local(app);
     }
     // HEADLESS MODE ends from the tray, or when no game runs any more.
-    // (Without a tray the taskbar restoring the window asks as well.)
+    // (Without a tray the taskbar restoring the window asks as well.) And when
+    // a link cable's console comes back from its device (headless_allowed).
     if (app->remote.headless.on &&
-        (app->remote.headless.back_asked || !game_running(app) || headless_window_restored(&app->remote.headless, app->shell.window)))
+        (app->remote.headless.back_asked || !game_running(app) || !headless_allowed(app) ||
+         headless_window_restored(&app->remote.headless, app->shell.window)))
     {
         headless_back(app, false);
         headless_tell(app);

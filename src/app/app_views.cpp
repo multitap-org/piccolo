@@ -491,7 +491,7 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
             labels->touch_alpha = alpha;
         }
     }
-    // A link console's CONNECTING or SIGNAL BACK: its words (drawn even where
+    // A link console's P2 JOINED or P2 LEFT: its words (drawn even where
     // the pass can't run: then they alone tell it).
     for (uint32_t i = 0; views->shown && external && i < views->count; i++)
     {

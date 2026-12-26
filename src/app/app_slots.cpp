@@ -17,6 +17,7 @@
 #include "video_texture.h"
 
 #include "app_button_guide.h"
+#include "app_second.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
 
@@ -97,6 +98,7 @@ void app_slots_view(App* app, UiView* view)
     state->picked = slot_in_use(app) - QUICK_MENU_SLOT_FIRST;
     state->now_ms = SDL_GetTicks();
     state->touch = app->phone_ui;
+    state->no_load = app_second_rewind_off(app);
     uint32_t latest = quick_menu_latest_slot(menu, QUICK_SLOT);   // (the quick slot may be it: then none here, as in QUICK MENU)
     for (uint32_t c = 0; c < SLOTS_WINDOW_COUNT; c++)
     {

@@ -134,7 +134,7 @@ static BottomSheetButton load_button(const SlotsWindowState* state, const SlotsW
 {
     BottomSheetButton button;
     button.label = piccolo_text(state->strings, Str::quick_menu_load);
-    button.usable = card->used;
+    button.usable = card->used && !state->no_load;
     return button;
 }
 
@@ -229,7 +229,8 @@ static void card_buttons(const SlotsWindowState* state, const SlotsWindowCard* c
     load.width = place->width;
     load.height = place->height;
     bottom_sheet_card("##load", load.x, load.y, load.width, load.height, false, &input);
-    Str load_help = card->used         ? Str::quick_menu_load_help
+    Str load_help = state->no_load     ? Str::second_no_rewind
+                    : card->used       ? Str::quick_menu_load_help
                     : card->unreadable ? Str::quick_menu_load_unreadable
                                        : Str::quick_menu_load_empty;
     retro_ui_item_help(load.label, piccolo_text(strings, load_help));

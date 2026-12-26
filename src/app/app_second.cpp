@@ -740,7 +740,7 @@ void app_second_upload(App* app)
 // ---------------------------------------------------------------------------
 // The consoles on screen
 
-// Console `console`'s CONNECTING or SIGNAL BACK this frame, following its signal.
+// Console `console`'s P2 JOINED or P2 LEFT this frame, following its signal.
 static void update_signal(App* app, uint32_t console, uint64_t now_ms, AppViewSource* source)
 {
     AppSecond* second = &app->second;
@@ -758,7 +758,12 @@ static void update_signal(App* app, uint32_t console, uint64_t now_ms, AppViewSo
     }
     vhs_effect_update(vhs, now_ms, &source->vhs);
     VhsOsdFacts facts = {};
-    app_vhs_words(app, vhs, &facts, &source->words);
+    uint32_t port = console == 1 ? 0 : app_second_port(app, console);
+    app_vhs_words(app, vhs, &facts, port + 1, &source->words);
+    if (mode == VhsMode::signal_back && app->remote.source_played[console - 1])
+    {
+        source->words.bottom_left[0] = '\0';   // it shows here again (nobody here plays), but its player is still there
+    }
 }
 
 void app_second_views(App* app)
@@ -829,7 +834,7 @@ void app_second_views(App* app)
         {
             sources[0].excluded = true;
         }
-        // Each one's CONNECTING or SIGNAL BACK.
+        // Each one's P2 JOINED or P2 LEFT.
         for (uint32_t i = 0; i < count; i++)
         {
             update_signal(app, i + 1, now_ms, &sources[i]);

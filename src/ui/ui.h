@@ -89,7 +89,7 @@ struct UiView
     uint32_t   view_count = 0;
     ShownImage view_images[SCREEN_LAYOUT_MAX_VIEWS] = {};
     ScreenLabelsView view_labels = {};   // their names and TOUCH, for a moment
-    // The VHS look's words over the pictures (app_vhs.h, a link console's CONNECTING).
+    // The VHS look's words over the pictures (app_vhs.h, a link console's P2 JOINED).
     uint32_t   vhs_words_count = 0;
     VhsOsd     vhs_words[SCREEN_LAYOUT_MAX_VIEWS] = {};
 

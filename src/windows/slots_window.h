@@ -55,6 +55,7 @@ struct SlotsWindowState
     char                save_key[72] = {}; // SAVE STATE's and LOAD STATE's on what drives: "F2", "SELECT + RB" ("": a finger or the mouse)
     char                load_key[72] = {};
     bool                touch = false;     // taller buttons
+    bool                no_load = false;   // the link cable runs consoles: LOAD greyed (a press says why)
     uint64_t            now_ms = 0;        // (the sheet slides up)
 };
 

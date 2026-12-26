@@ -2,7 +2,7 @@
 
 // The VHS look on piccolo's game picture (Andrés, 2026-12-18; piccolo-agents
 // docs/mockups/vhs-tracking): REWIND while the REWIND hotkey goes back and FAST
-// FORWARD while the game runs ahead. A link console's CONNECTING and SIGNAL BACK are app_second.h's; both
+// FORWARD while the game runs ahead. A link console's P2 JOINED and P2 LEFT are app_second.h's; both
 // are drawn the same way: the picture's part under the shader preset
 // (vhs_params.h), the words over everything (vhs_osd.h).
 
@@ -30,4 +30,4 @@ void app_vhs_update(App* app, uint64_t now_ms);
 void app_vhs_fill_words(App* app, UiView* view);
 
 // The same words for another picture's effect (a link console's).
-void app_vhs_words(const App* app, const VhsEffect* effect, const VhsOsdFacts* facts, VhsOsd* osd);
+void app_vhs_words(const App* app, const VhsEffect* effect, const VhsOsdFacts* facts, uint32_t player, VhsOsd* osd);

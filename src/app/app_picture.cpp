@@ -558,8 +558,28 @@ uint32_t menu_backdrop(const App* app)
     return (alpha << 24) | (palette.background & 0xFFFFFFu);
 }
 
+// The sheet over the game now (PORT MANAGER, SCREEN MANAGER, SAVE SLOTS, LINK
+// CABLE), or nullptr.
+static const BottomSheet* sheet_up(const App* app)
+{
+    switch (ui_top(&app->ui))
+    {
+    case UiLayer::ports:
+        return &app->input_state.ports_widget.view.sheet;
+    case UiLayer::screen_manager:
+        return &app->views.manager_sheet;
+    case UiLayer::slots:
+        return &app->slots.sheet;
+    case UiLayer::link_cable:
+        return &app->link_ui.memory.sheet;
+    default:
+        return nullptr;
+    }
+}
+
 // The HUD widgets' state icons and notification cards (retroui's hud_view),
-// behind every window. The cards stand above the DVR's strip while it's open.
+// behind every window. The cards stand above the DVR's strip while it's open,
+// and above a sheet over the game (Andrés, 2026-12-25: SAVE SLOTS hid them).
 void hud_fill(App* app, UiView* view)
 {
     uint64_t now_ms = SDL_GetTicks();
@@ -645,6 +665,11 @@ void hud_fill(App* app, UiView* view)
     if (strip > 0.0f && view->screen_height / block - strip - HUD_VIEW_GAP < area.bottom)
     {
         area.bottom = view->screen_height / block - strip - HUD_VIEW_GAP;
+    }
+    const BottomSheet* sheet = sheet_up(app);
+    if (sheet != nullptr && sheet->last_ms != 0 && sheet->top / block - HUD_VIEW_GAP < area.bottom)
+    {
+        area.bottom = sheet->top / block - HUD_VIEW_GAP;
     }
     view->hud = &app->picture.hud;
     view->hud_area = area;

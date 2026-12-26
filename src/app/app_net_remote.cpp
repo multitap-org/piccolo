@@ -166,10 +166,37 @@ void headless_back(App* app, bool pause)
     SDL_Log("Headless: back on the window%s", pause ? " (paused)" : "");
 }
 
+// With the link cable, piccolo's window goes away only once every console it
+// shows is played on a device: one still played or watched here needs it
+// (Andrés, 2026-12-25: "headless solo cierra la ventana si todos los viewport
+// se fueron"). A game alone: always.
+bool headless_allowed(const App* app)
+{
+    if (!app_second_linked(app))
+    {
+        return true;
+    }
+    for (uint32_t console = 1; console <= APP_LINK_CONSOLES_MAX && console <= NET_SERVICE_MAX_SOURCES; console++)
+    {
+        LinkConsoleState state = console == 1 ? LinkConsoleState::running : app_second_state(app, console);
+        bool runs = state == LinkConsoleState::running || state == LinkConsoleState::starting;
+        if (runs && !app->remote.source_played[console - 1])
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 void headless_go_local(App* app)
 {
     if (app->remote.headless.on || !game_running(app) || !app->net.running)
     {
+        return;
+    }
+    if (!headless_allowed(app))
+    {
+        set_status(app, piccolo_text(&app->strings, Str::status_headless_consoles));
         return;
     }
     headless_enter(&app->remote.headless, app->shell.window, NET_NO_PEER, &app_icon_images[2],
@@ -867,7 +894,12 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
         bool streaming = event->peer < NET_MAX_PEERS && app->net_service.stream.flags[event->peer] != 0;
         bool owner = event->peer < NET_MAX_PEERS &&
                      app->net_service.access.peers[event->peer].state == NetAccessPeerState::authorized;
-        if (headless_on && !app->remote.headless.on && game_running(app) && streaming && owner)
+        if (headless_on && !app->remote.headless.on && game_running(app) && streaming && owner && !headless_allowed(app))
+        {
+            SDL_Log("Headless: %s asked, but a console is still on piccolo's window", device);
+            set_status(app, piccolo_text(&app->strings, Str::status_headless_consoles));
+        }
+        else if (headless_on && !app->remote.headless.on && game_running(app) && streaming && owner)
         {
             headless_enter(&app->remote.headless, app->shell.window, event->peer, &app_icon_images[2],
                            piccolo_text(&app->strings, Str::headless_tooltip),
@@ -955,6 +987,19 @@ void net_follow_join(App* app)
     }
 }
 
+// The console `port` plays (0-based), port 1's console 1 (the game). 0: none.
+static uint32_t port_console(const App* app, uint32_t port)
+{
+    for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
+    {
+        if (app_second_state(app, console) == LinkConsoleState::running && app_second_port(app, console) == port)
+        {
+            return console;
+        }
+    }
+    return port == 0 ? 1 : 0;
+}
+
 // The console a streaming device plays: port 1's is console 1 (the game),
 // another port's the link cable console it plays. 0: none (no pad on a port
 // yet, or on a port no console has). Its first pad on a port decides.
@@ -967,26 +1012,31 @@ static uint32_t net_peer_played(const App* app, uint32_t peer)
         {
             continue;
         }
-        for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
-        {
-            if (app_second_state(app, console) == LinkConsoleState::running &&
-                app_second_port(app, console) == static_cast<uint32_t>(port))
-            {
-                return console;
-            }
-        }
-        return port == 0 ? 1 : 0;
+        return port_console(app, static_cast<uint32_t>(port));
     }
     return 0;
 }
 
 // The console a streaming device sees (Andrés, 2026-12-16): the one it plays,
 // or console 1 when it plays none (Q1: a guest on port 3 with no GBA 3 sees
-// GBA 1).
+// GBA 1). One that may play and has no port yet sees the console of the port
+// START will give it: the picture is already its own (Andrés, 2026-12-25: "por
+// defecto debe conectarse a la pantalla 2 si es que va a ser p2").
 static uint32_t net_peer_console(const App* app, uint32_t peer)
 {
-    uint32_t played = net_peer_played(app, peer);
-    return played != 0 ? played : 1;
+    uint32_t console = net_peer_played(app, peer);
+    bool seated = false;
+    for (uint32_t pad = 0; pad < NET_INPUT_MAX_PADS; pad++)
+    {
+        seated = seated || net_pad_port(app, peer, pad) >= 0;
+    }
+    if (!seated && (net_peer_caps(app, peer) & NET_CAP_GAMEPAD) != 0)
+    {
+        const InputNetJoin* join = &app->net.input_net.join[peer];
+        int32_t port = join->beside ? static_cast<int32_t>(join->from) : input_ports_next_free(&app->input, join->from);
+        console = port >= 0 ? port_console(app, static_cast<uint32_t>(port)) : 0;
+    }
+    return console != 0 ? console : 1;
 }
 
 // Whether a gamepad or the keyboard of this machine's own plays on `port`

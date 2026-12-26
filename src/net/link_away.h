@@ -2,8 +2,9 @@
 
 // A link cable's console played on a device away (Andrés, 2026-12-16): it
 // leaves piccolo's screen, and comes back when the device leaves. Going, it
-// first plays CONNECTING and leaves when that ends (Andrés, 2026-12-08);
-// coming back, it's there at once and plays SIGNAL BACK. With EFFECTS off it
+// first plays P2 JOINED and leaves when that ends (Andrés, 2026-12-08; its
+// words, 2026-12-25: they were CONNECTING and SIGNAL BACK);
+// coming back, it's there at once and plays P2 LEFT. With EFFECTS off it
 // goes and comes at once. A pulse plays either one on a console that stays.
 // No SDL, no GUI (tests/link_away_test.cpp).
 
@@ -14,15 +15,15 @@
 enum class LinkConsoleSignal
 {
     none,
-    connecting,   // going: it leaves piccolo's screen when this ends
-    back,         // SIGNAL BACK: the device left, or it's on piccolo's screen again
+    connecting,   // going: P2 JOINED: it leaves piccolo's screen when this ends
+    back,         // P2 LEFT: the device left, or it's on piccolo's screen again
 };
 
 // One console's.
 struct LinkAway
 {
     bool     wanted = false;   // what the network asks
-    bool     away = false;     // it follows `wanted`, once CONNECTING has played
+    bool     away = false;     // it follows `wanted`, once P2 JOINED has played
     LinkConsoleSignal signal = LinkConsoleSignal::none;
     uint64_t signal_start_ms = 0;
     bool     pulse = false;    // the signal is a pulse's: no move behind it

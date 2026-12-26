@@ -36,7 +36,7 @@ LinkAwayMove link_away_update(LinkAway* state, bool effects, uint64_t now_ms)
         set_signal(state, effects ? LinkConsoleSignal::back : LinkConsoleSignal::none, now_ms);
         return LinkAwayMove::back;
     }
-    // Staying where it is: a CONNECTING called off ends, and each ends in its time.
+    // Staying where it is: a P2 JOINED called off ends, and each ends in its time.
     bool called_off = state->signal == LinkConsoleSignal::connecting && !state->pulse;
     bool over = state->signal != LinkConsoleSignal::none && ms >= VHS_CONNECTING_MS;   // (both last the same)
     if (called_off || over)

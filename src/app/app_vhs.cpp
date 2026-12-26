@@ -2,6 +2,8 @@
 
 #include "app_vhs.h"
 
+#include <cstdio>
+
 #include "app.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
@@ -55,15 +57,22 @@ void app_vhs_update(App* app, uint64_t now_ms)
     vhs_effect_update(&vhs->effect, now_ms, &vhs->params);
 }
 
-void app_vhs_words(const App* app, const VhsEffect* effect, const VhsOsdFacts* facts, VhsOsd* osd)
+// `player` (1..): whose console it is, for a device joining it or leaving it
+// (Andrés, 2026-12-25: on piccolo's screen nothing is connecting nor comes
+// back, a player joins or leaves; piccoletto's own says CONNECTING). 0: none.
+void app_vhs_words(const App* app, const VhsEffect* effect, const VhsOsdFacts* facts, uint32_t player, VhsOsd* osd)
 {
+    char joined[sizeof(osd->bottom_left)] = {};
+    char left[sizeof(osd->bottom_left)] = {};
+    std::snprintf(joined, sizeof(joined), piccolo_text(&app->strings, Str::vhs_player_joined), static_cast<unsigned>(player));
+    std::snprintf(left, sizeof(left), piccolo_text(&app->strings, Str::vhs_player_left), static_cast<unsigned>(player));
     VhsOsdWords words = {};
     words.play = piccolo_text(&app->strings, Str::vhs_play);
     words.pause = piccolo_text(&app->strings, Str::vhs_pause);
     words.rewind = piccolo_text(&app->strings, Str::vhs_rewind);
     words.fast_forward = piccolo_text(&app->strings, Str::vhs_fast_forward);
-    words.connecting = piccolo_text(&app->strings, Str::view_connecting);
-    words.signal_back = piccolo_text(&app->strings, Str::vhs_signal_back);
+    words.connecting = joined;
+    words.signal_back = left;
     words.reconnecting = piccolo_text(&app->strings, Str::vhs_reconnecting);
     words.weak_signal = piccolo_text(&app->strings, Str::vhs_weak_signal);
     words.ping = piccolo_text(&app->strings, Str::vhs_ping);
@@ -98,7 +107,7 @@ void app_vhs_fill_words(App* app, UiView* view)
         return;
     }
     VhsOsd* osd = &view->vhs_words[view->vhs_words_count];
-    app_vhs_words(app, &app->vhs.effect, &app->vhs.facts, osd);
+    app_vhs_words(app, &app->vhs.effect, &app->vhs.facts, 0, osd);
     float left = view->game_image.x;
     float top = view->game_image.y;
     float right = left + view->game_image.width;
