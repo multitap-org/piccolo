@@ -934,6 +934,10 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(overlay_run SOURCES tests/overlay_run_test.cpp src/input/overlay_run.cpp
                      LIBS frontend_common retroui_core PASS "overlay run: all checks passed")
 
+    # The touch pad's STYLEs that ship: their buttons and places, and which one AUTO gives.
+    piccolo_add_test(touch_styles SOURCES tests/touch_styles_test.cpp LIBS frontend_common retroui
+                     ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts" PASS "touch styles: all checks passed")
+
     # What a finished MAP CONTROLLER writes into the profile (mapping, type, roles, L4 / R4 names), no GUI and no SDL.
     piccolo_add_test(map_result SOURCES tests/map_result_test.cpp src/input/map_result.cpp LIBS frontend_common
                      PASS "map result: all checks passed")

@@ -154,19 +154,24 @@ void onscreen_pad_set_style(OnscreenPad* pad, const InputLayout* layout, const c
     pad->style_name = name;
     pad->style = PadStyle{};
     pad->styled = layout != nullptr;
-    // MINIMAL: the layout file's touch arrangement (touch = two / snes), else
-    // the whole RetroPad's places (FULL).
-    pad->minimal = PadMinimal::none;
-    if (layout != nullptr && layout->touch == "two")
+    // The layout file's own buttons and places ([touch]), else the whole RetroPad's.
+    PadArrangement arrangement;
+    if (layout != nullptr)
     {
-        pad->minimal = PadMinimal::two;
+        arrangement.edits = layout->id.substr(layout->id.rfind('/') + 1);   // (the model's name, unless the file says another)
+        for (size_t r = 0; r < layout->touch.size(); r++)
+        {
+            pad_arrangement_set(&arrangement, layout->touch[r].key.c_str(), layout->touch[r].value.c_str());
+        }
     }
-    else if (layout != nullptr && layout->touch == "snes")
-    {
-        pad->minimal = PadMinimal::snes;
-    }
+    pad_layouts_arrange(&pad->layouts, &arrangement, &pad->file);
     if (layout == nullptr)
     {
+        return;
+    }
+    if (arrangement.face != PadFace::none)
+    {
+        pad_arrangement_style(&pad->layouts.arrangement, &pad->style);   // for a tall picture: the RetroPad with its letters
         return;
     }
     for (size_t i = 0; i < sizeof(STYLE_BUTTONS) / sizeof(STYLE_BUTTONS[0]); i++)
@@ -196,7 +201,7 @@ void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing
     // tall picture (retroui decides, the same as piccoletto's REMOTE PLAY).
     float block = static_cast<float>(touch_ui_scale_for(width, height));
     pad->placement = pad_layouts_place(&pad->layouts, width / block, height / block, aspect,
-                                       hud_squares_gap(&pad->squares.place), pad->minimal);
+                                       hud_squares_gap(&pad->squares.place));
     pad->layout = pad->placement.id;
     pad->below = pad->shown && pad->placement.below;
     pad->picture_height = pad->below ? pad->placement.picture_height * block : height;
@@ -279,7 +284,8 @@ void onscreen_pad_state(OnscreenPadState* state, const Settings* settings, const
     const Str GROUPS[PAD_GROUP_COUNT] = {Str::pad_edit_group_left_shoulders, Str::pad_edit_group_right_shoulders,
                                          Str::pad_edit_group_dpad,           Str::pad_edit_group_face,
                                          Str::pad_edit_group_center,         Str::pad_edit_group_left_stick,
-                                         Str::pad_edit_group_right_stick};
+                                         Str::pad_edit_group_right_stick,    Str::pad_edit_group_second_dpad,
+                                         Str::pad_edit_group_keypad};
     for (int32_t g = 0; g < PAD_GROUP_COUNT; g++)
     {
         words->groups[g] = piccolo_text(strings, GROUPS[g]);
@@ -355,7 +361,10 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     for (int32_t i = 0; i < PAD_LAYOUT_COUNT; i++)
     {
         pad->layouts.layouts[i].look = &pad->look;
-        pad->layouts.layouts[i].style = pad->styled ? &pad->style : nullptr;
+        // (An arranged layout has only its controller's parts, with their letters.)
+        PadLayoutId id = static_cast<PadLayoutId>(i);
+        bool arranged = id == PadLayoutId::arranged_below || id == PadLayoutId::arranged_overlay_landscape;
+        pad->layouts.layouts[i].style = pad->styled && !arranged ? &pad->style : nullptr;
     }
     PadLayout* layout = pad_layouts_get(&pad->layouts, pad->layout);
     layout->menu_label = nullptr;     // (no menu nor action button: the ☰ is pad_squares.h's)

@@ -713,7 +713,8 @@ const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* 
 
 // STYLE's AUTO ("", the default): the layout listing the running game's
 // extension (layouts/*.cfg extensions =; "Game.sfc", or the file inside an
-// archive, "snes.7z#USA/Game.sfc"), or nullptr (the RetroPad).
+// archive, "snes.7z#USA/Game.sfc"), else the one listing the core (a bin, cue
+// or chd says nothing), or nullptr (the RetroPad).
 const InputLayout* auto_layout(const App* app)
 {
     if (!core_session_running(&app->session))
@@ -735,15 +736,13 @@ const InputLayout* auto_layout(const App* app)
         }
     }
     char extension[32] = {};
-    if (dot == nullptr || std::strlen(dot + 1) >= sizeof(extension))
-    {
-        return nullptr;   // (no layout lists one that long)
-    }
-    for (size_t i = 0; dot[1 + i] != '\0'; i++)
+    bool known = dot != nullptr && std::strlen(dot + 1) < sizeof(extension);   // (no layout lists one that long)
+    for (size_t i = 0; known && dot[1 + i] != '\0'; i++)
     {
         extension[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(dot[1 + i])));
     }
-    return input_layouts_for_extension(&app->files.layouts, extension);
+    const InputLayout* layout = input_layouts_for_extension(&app->files.layouts, extension);
+    return layout != nullptr ? layout : input_layouts_for_core(&app->files.layouts, app->input.core_name.c_str());
 }
 
 // --- GAME FOCUS (the keyboard's) ---------------------------------------------

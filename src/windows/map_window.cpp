@@ -810,7 +810,7 @@ static void draw_type(MapWindow* window, const MapWindowState* state, float bloc
                 // The folder's first layout.
                 for (size_t l = 0; l < state->layouts->layouts.size(); l++)
                 {
-                    if (state->layouts->layouts[l].maker == makers[m])
+                    if (state->layouts->layouts[l].maker == makers[m] && !state->layouts->layouts[l].touch_only)
                     {
                         window->layout = state->layouts->layouts[l].id;
                         break;
@@ -828,7 +828,7 @@ static void draw_type(MapWindow* window, const MapWindowState* state, float bloc
         for (size_t l = 0; layout != nullptr && l < state->layouts->layouts.size(); l++)
         {
             const InputLayout* candidate = &state->layouts->layouts[l];
-            if (candidate->maker != layout->maker)
+            if (candidate->maker != layout->maker || candidate->touch_only)
             {
                 continue;
             }

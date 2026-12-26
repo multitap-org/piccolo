@@ -22,11 +22,11 @@
 //     ☰, one of its four squares (pad_squares.h).
 //   - SHOW: AUTO (a touch screen: shown until a real gamepad plays, a tap
 //     brings it back), ON, OFF.
-//   - STYLE: AUTO (the default) looks like the game's controller, by its file
-//     extension (layouts/*.cfg extensions =): a NES or Game Boy game the NES /
-//     GAME BOY pad, a Super Nintendo game the SUPER NINTENDO one, each in its
-//     MINIMAL arrangement (only its buttons, bigger: retroui PadMinimal), any
-//     other game the RetroPad (FULL). RETROPAD or a layout by name otherwise.
+//   - STYLE: AUTO (the default) looks like the game's controller, by its file's
+//     extension, else by the core (layouts/*.cfg extensions =, cores =): only
+//     its buttons, where it has them (the file's [touch]: retroui's
+//     pad_arrangement.h); with none, the RetroPad. RETROPAD or a layout by name
+//     otherwise.
 //   - EDIT LAYOUT (SETTINGS > INPUT > OVERLAY): piccoletto's editor; saved in
 //     <settings>/touch_layouts.cfg, its sliders in the settings.
 //
@@ -91,7 +91,6 @@ struct OnscreenPad
     PadStyle     style;
     bool         styled = false;   // false: the whole RetroPad
     std::string  style_name;       // the setting's value it was made from (AUTO: with the layout it picked)
-    PadMinimal   minimal = PadMinimal::none;   // the style's MINIMAL arrangement (its layout's touch =)
     PadLook      look;             // this frame's opacities and corners (the theme's, the settings, or EDIT LAYOUT's sliders)
     // The loose buttons and menus of the core or game that runs (app_overlay.h keeps them).
     PadExtras                  extras;
@@ -106,9 +105,8 @@ struct OnscreenPad
 };
 
 // STYLE: look like `layout` (a controller layout from layouts/: only its
-// buttons, with its names; its sticks only if it has them; in its MINIMAL
-// arrangement if it names one, touch = two / snes); nullptr = the whole
-// RetroPad. `name` is what it was made from, kept to see it change.
+// buttons, with its names, in its [touch] places if it has them, else the
+// RetroPad's); nullptr = the whole RetroPad. `name` is what it was made from, kept to see it change.
 void onscreen_pad_set_style(OnscreenPad* pad, const InputLayout* layout, const char* name);
 
 // Loads the layouts (`settings_dir` "" = nothing saved) and opens the vibrator.

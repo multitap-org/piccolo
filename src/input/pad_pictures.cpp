@@ -5,6 +5,7 @@
 
 #include "host_fs.h"
 #include "host_log.h"
+#include "input_layouts.h"   // input_same_core
 #include "settings_file.h"
 
 // The rows built in (the file's contents, docs/pad-pictures.md): first match
@@ -50,33 +51,6 @@ static bool same_text(const char* a, const char* b)
         }
     }
     return *a == *b;
-}
-
-// Is `core`, the core's short name (its file's: genesis_plus_gx, melondsds),
-// the row's? Case, spaces, _ and - don't matter: "genesis plus gx" is too.
-static bool same_core(const char* row, const char* core)
-{
-    for (;;)
-    {
-        while (*row == ' ' || *row == '_' || *row == '-')
-        {
-            row++;
-        }
-        while (*core == ' ' || *core == '_' || *core == '-')
-        {
-            core++;
-        }
-        if (*row == '\0' || *core == '\0')
-        {
-            return *row == *core;
-        }
-        if (lower_char(*row) != lower_char(*core))
-        {
-            return false;
-        }
-        row++;
-        core++;
-    }
 }
 
 size_t pad_picture_table_parse(PadPictureTable* table, const char* text, size_t size, const char* source_name)
@@ -180,7 +154,7 @@ const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* 
     for (size_t i = 0; i < table->rows.size(); i++)
     {
         const PadPictureRow* row = &table->rows[i];
-        bool core_ok = row->core.empty() || same_core(row->core.c_str(), core);
+        bool core_ok = row->core.empty() || input_same_core(row->core.c_str(), core);
         bool device_ok = row->device.empty() ? joypad : same_text(row->device.c_str(), device_name);
         if (core_ok && device_ok)
         {
