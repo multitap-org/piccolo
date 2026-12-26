@@ -6,11 +6,12 @@
 #
 #   tools/build-windows.sh                  Release, deployed
 #   tools/build-windows.sh --deps           first install the packages (pacman)
-#   tools/build-windows.sh --debug          Debug with warnings as errors (local-builds/debug/)
-#   tools/build-windows.sh --drmingw        a crash leaves piccolo.RPT, with its stack, next to
-#                                           piccolo.exe (UCRT64; optimized, with debug
-#                                           information, in local-builds/drmingw/; with --debug
-#                                           not optimized)
+#   tools/build-windows.sh --debug          Debug with warnings as errors (local-builds/debug/),
+#                                           as piccolo-debug.exe next to the normal one
+#   tools/build-windows.sh --drmingw        piccolo-debug.exe too, and a crash leaves
+#                                           piccolo-debug.RPT with its stack (UCRT64; optimized,
+#                                           with debug information, in local-builds/drmingw/; with
+#                                           --debug not optimized)
 #   tools/build-windows.sh --test           also build and run the tests (ctest)
 #   tools/build-windows.sh --no-librashader skip librashader (no Rust needed)
 #   tools/build-windows.sh --no-update      build what's here, without pulling first
@@ -52,7 +53,7 @@ for arg in "$@"; do
         --test) run_tests=1 ;;
         --no-librashader) with_librashader=0 ;;
         --no-update) update=0 ;;
-        -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "build-windows.sh: unknown option $arg (--help)" >&2; exit 1 ;;
     esac
 done
@@ -300,7 +301,11 @@ fi
 echo "== MSYS2 DLLs"
 msys_bin=$(cygpath -w "$MSYSTEM_PREFIX/bin")
 cd "$piccolo_dir"
-binaries=piccolo.exe
+program=piccolo.exe
+if [ "$drmingw" = 1 ] || [ "$build_type" = Debug ]; then
+    program=piccolo-debug.exe
+fi
+binaries=$program
 if [ -f librashader.dll ]; then
     binaries="$binaries librashader.dll"
 fi
@@ -323,4 +328,4 @@ if [ -n "$missing" ]; then
     exit 1
 fi
 
-echo "== done: $(cygpath -w "$piccolo_dir")\\piccolo.exe"
+echo "== done: $(cygpath -w "$piccolo_dir")\\$program"

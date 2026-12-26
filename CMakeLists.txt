@@ -33,7 +33,7 @@ option(MULTITAP_SYSTEM_SDL3        "Use the system SDL3 instead of deps/SDL" OFF
 option(MULTITAP_WARNINGS_AS_ERRORS "Treat warnings in our own code as errors"    OFF)
 option(MULTITAP_SANITIZE           "Build our own code with ASan + UBSan"         OFF)
 option(MULTITAP_BUILD_TESTS        "Build tests and register CTest tests"         ON)
-option(MULTITAP_DRMINGW           "Windows (MSYS2 UCRT64): a crash leaves a report with its stack, piccolo.RPT" OFF)
+option(MULTITAP_DRMINGW           "Windows (MSYS2 UCRT64): a crash leaves a report with its stack, piccolo-debug.RPT" OFF)
 if(WIN32 AND MULTITAP_DRMINGW)
     # What the report reads: DWARF line numbers, and the frame pointers to walk
     # the stack, in the libraries too.
@@ -518,6 +518,11 @@ if(WIN32)
     # A GUI program: no console window on a double click. From a terminal,
     # app_console_attach (frontends-common) shows its text there.
     set_target_properties(piccolo PROPERTIES WIN32_EXECUTABLE ON)
+    # A debug build is piccolo-debug.exe: copied to piccolo's folder it sits
+    # next to the normal one (Andrés, 2026-12-25).
+    if(MULTITAP_DRMINGW OR CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set_target_properties(piccolo PROPERTIES OUTPUT_NAME piccolo-debug)
+    endif()
     enable_language(RC)
     set(PICCOLO_ICO "${CMAKE_CURRENT_SOURCE_DIR}/assets/windows/piccolo.ico")
     configure_file(src/piccolo.rc.in "${PICCOLO_GENERATED}/piccolo.rc" @ONLY)

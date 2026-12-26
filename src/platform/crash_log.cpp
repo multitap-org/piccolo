@@ -11,7 +11,7 @@
 void crash_log_start()
 {
     ExcHndlInit();
-    SDL_Log("Crash log: a crash writes piccolo.RPT next to piccolo.exe (Dr. Mingw)");
+    SDL_Log("Crash log: a crash writes piccolo-debug.RPT next to piccolo-debug.exe (Dr. Mingw)");
 }
 
 #else
