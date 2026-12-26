@@ -68,7 +68,7 @@ void net_caps_ui_draw_chips(const Localization* strings, NetAppKind kind, bool s
 }
 
 bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps choices, bool signed_build,
-                            NetCaps* value, NetCaps* asked, NetCaps shown_caps, const char* greyed_help)
+                            NetCaps* value, NetCaps* asked, NetCaps shown_caps, const char* greyed_help, uint32_t per_row)
 {
     if (shown_caps == 0)
     {
@@ -87,7 +87,7 @@ bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps
             continue;
         }
         bool greyed = (choices & bit) == 0;
-        if (shown % 2 == 1)
+        if (shown % per_row != 0)
         {
             retro_ui_same_line_at(left + half + retro_ui_item_spacing());
         }

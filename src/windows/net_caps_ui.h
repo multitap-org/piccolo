@@ -28,8 +28,8 @@ constexpr uint32_t NET_CAPS_UI_UNSIGNED_TEXT = 0xFFF0A8B4u;   // UNSIGNED BUILD'
 // (What a kind of device offers and uses: multitap-net's net_app_kind_offers
 // and net_app_kind_uses, net_trust.h.)
 
-// The PERMISSIONS checkboxes: one per capability in `choices`, two to a
-// row, in bit order. Unticking applies at once (`*value` changes, true is
+// The PERMISSIONS checkboxes: one per capability in `choices`, `per_row` (1
+// or 2) to a row, in bit order. Unticking applies at once (`*value` changes, true is
 // returned). Ticking FILE TRANSFER or SETTINGS for an unsigned device
 // (`signed_build` false) doesn't: `*asked` gets that bit, for the caller to
 // ask with net_caps_ui_unsigned (and tick it only on GRANT ANYWAY).
@@ -38,7 +38,7 @@ constexpr uint32_t NET_CAPS_UI_UNSIGNED_TEXT = 0xFFF0A8B4u;   // UNSIGNED BUILD'
 // DEVICES shows all four, Andrés 2026-12-17: "no se ven todos los
 // settings posibles").
 bool net_caps_ui_checkboxes(const char* id, const Localization* strings, NetCaps choices, bool signed_build,
-                            NetCaps* value, NetCaps* asked, NetCaps shown = 0, const char* greyed_help = nullptr);
+                            NetCaps* value, NetCaps* asked, NetCaps shown = 0, const char* greyed_help = nullptr, uint32_t per_row = 2);
 
 // What it asks, for `cap` on the device `name` (the window and the web page).
 void net_caps_ui_unsigned_text(const Localization* strings, const char* name, NetCaps cap, char* out, size_t size);

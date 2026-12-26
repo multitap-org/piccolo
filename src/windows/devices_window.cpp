@@ -165,6 +165,41 @@ static void connected_help(const NetWindowState* state, const NetWindowPeer* ent
     }
 }
 
+// Permissions, one to a line (Andrés, 2026-12-25: in one line they ran over the
+// other column).
+static uint32_t caps_lines(NetCaps caps)
+{
+    uint32_t lines = 0;
+    for (uint32_t i = 0; i < NET_CAP_COUNT; i++)
+    {
+        lines += (caps & (1u << i)) != 0 ? 1u : 0u;
+    }
+    return lines > 0 ? lines : 1u;   // (NONE)
+}
+
+static void draw_caps(const Localization* strings, NetCaps caps, float x, const char* help)
+{
+    if (caps == 0)
+    {
+        retro_ui_dim_text(net_caps_ui_label(strings, 0), help);
+        retro_ui_set_cursor_x(x);
+    }
+    for (uint32_t i = 0; i < NET_CAP_COUNT; i++)
+    {
+        if ((caps & (1u << i)) != 0)
+        {
+            retro_ui_dim_text(net_caps_ui_label(strings, 1u << i), help);
+            retro_ui_set_cursor_x(x);
+        }
+    }
+}
+
+// The lines a connection's card has under its name: what it uses, the round trip.
+static uint32_t connection_lines(NetCaps caps, const NetWindowPeer* entry)
+{
+    return caps_lines(caps) + (entry != nullptr && entry->has_stats ? 1u : 0u);
+}
+
 // One CONNECTED NOW card: name, what it uses (and the round trip), DISCONNECT.
 static bool draw_connection_card(const DeviceColumns* columns, const NetWindowState* state, uint32_t index,
                                  const char* name, NetCaps caps, const NetWindowPeer* entry)
@@ -172,24 +207,23 @@ static bool draw_connection_card(const DeviceColumns* columns, const NetWindowSt
     const Localization* strings = state->strings;
     float width = begin_card(columns, 0, index);
     draw_card_name(NET_LIGHT_GOOD, name, width);
-    char list[200];
-    net_caps_ui_list(strings, caps, list, sizeof(list));
-    char detail[256] = {};
     char help[300] = {};
-    if (entry != nullptr && entry->has_stats)
-    {
-        std::snprintf(detail, sizeof(detail), "%s · %u MS", list, entry->stats.round_trip_ms);
-    }
-    else
-    {
-        std::snprintf(detail, sizeof(detail), "%s", list);
-    }
     if (entry != nullptr)
     {
         connected_help(state, entry, help, sizeof(help));
     }
+    const char* tooltip = help[0] != '\0' ? help : nullptr;
     float x = retro_ui_cursor_x();
-    retro_ui_dim_text(detail, help[0] != '\0' ? help : nullptr);
+    draw_caps(strings, caps, x, tooltip);
+    if (entry != nullptr && entry->has_stats)
+    {
+        char ping[32];
+        std::snprintf(ping, sizeof(ping), "%u MS", entry->stats.round_trip_ms);
+        retro_ui_dim_text(ping, tooltip);
+        retro_ui_set_cursor_x(x);
+    }
+    // The cards are as tall as the one with the most lines: the button at the bottom of each.
+    retro_ui_down_to(card_y(columns, 0, index) + columns->card[0] - columns->pad - retro_ui_line_height());
     retro_ui_set_cursor_x(x);
     RetroUiRowButton disconnect = {};
     disconnect.id = "disconnect";
@@ -244,9 +278,10 @@ static void draw_connected(const DeviceColumns* columns, const NetWindowState* s
 //
 //   KITCHEN PC  PICCOLO  UNSIGNED BUILD  (a link glyph: its own beacon)
 //   PERMISSIONS GRANTED HERE
-//   [x] FILE TRANSFER   [x] SETTINGS
-//   PERMISSIONS GRANTED ON KITCHEN PC
-//   FILE TRANSFER, SETTINGS (LAST KNOWN)
+//   [x] FILE TRANSFER
+//   [x] SETTINGS
+//   PERMISSIONS GRANTED ON KITCHEN PC (LAST KNOWN)
+//   FILE TRANSFER
 //   [ CONNECT ][ FORGET ]
 static void draw_device_card(DevicesWindow* window, const DeviceColumns* columns, const NetWindowState* state,
                              uint32_t index, NetWindowAction* action)
@@ -306,7 +341,7 @@ static void draw_device_card(DevicesWindow* window, const DeviceColumns* columns
         retro_ui_set_cursor_x(x);
         retro_ui_begin_group();   // every row of checkboxes at the card's left, not only the first
         if (net_caps_ui_checkboxes("grants", strings, choices, record->signed_build, &value, &asked, NET_CAPS_ALL,
-                                   greyed_help))
+                                   greyed_help, 1))
         {
             action->set_grants = true;
             action->grants = value;   // every granted bit is among the choices: nothing is hidden
@@ -322,33 +357,29 @@ static void draw_device_card(DevicesWindow* window, const DeviceColumns* columns
         }
     }
     retro_ui_down_to(card_y(columns, 1, index) + columns->pad + 2.0f * retro_ui_text_line_step() +
-                     2.0f * retro_ui_line_step());
+                     static_cast<float>(NET_CAP_COUNT) * retro_ui_line_step());
     retro_ui_set_cursor_x(x);
     // GRANTED ON <NAME>: read only, the other device decides.
     char heading[256];
-    std::snprintf(heading, sizeof(heading), "%s %s", piccolo_text(strings, Str::pair_granted_on), record->name.c_str());
+    bool last_known = record->granted != 0 && !device->connected;
+    std::snprintf(heading, sizeof(heading), "%s %s%s%s", piccolo_text(strings, Str::pair_granted_on), record->name.c_str(),
+                  last_known ? " " : "", last_known ? piccolo_text(strings, Str::net_last_known) : "");
     draw_card_heading(heading, width);
     // The heading may be cut: the whole name in its tooltip.
     char granted_help[768];
     std::snprintf(granted_help, sizeof(granted_help), "%s\n%s", heading, piccolo_text(strings, Str::net_device_granted_help));
     retro_ui_item_tooltip(granted_help);
-    char list[200];
-    net_caps_ui_list(strings, record->granted, list, sizeof(list));
-    char granted[256];
     if (record->granted == 0)
     {
         // Nothing, or never told (an older build, never connected since).
-        std::snprintf(granted, sizeof(granted), "%s", piccolo_text(strings, Str::net_granted_unknown));
-    }
-    else if (device->connected)
-    {
-        std::snprintf(granted, sizeof(granted), "%s", list);
+        retro_ui_text_fit(piccolo_text(strings, Str::net_granted_unknown), width);
+        retro_ui_set_cursor_x(x);
     }
     else
     {
-        std::snprintf(granted, sizeof(granted), "%s %s", list, piccolo_text(strings, Str::net_last_known));
+        draw_caps(strings, record->granted, x, nullptr);
     }
-    retro_ui_text_fit(granted, width);
+    retro_ui_down_to(card_y(columns, 1, index) + columns->card[1] - columns->pad - retro_ui_line_height());
     retro_ui_set_cursor_x(x);
     // CONNECT: FILE MANAGER with it; greyed when we use nothing there.
     bool can_connect = state->link_known && (net_app_kind_offers(record->kind) & state->uses) != 0;
@@ -433,9 +464,11 @@ static void draw_paired(DevicesWindow* window, const DeviceColumns* columns, con
 //   +---------------+    +--------------------------------+
 //   | * KITCHEN PC  |    | KITCHEN PC  PICCOLO            |
 //   | FILE TRANSFER |    | PERMISSIONS GRANTED HERE       |
-//   | · 12 MS       |    | [x] FILE TRANSFER [x] SETTINGS |
-//   | [DISCONNECT ] |    | PERMISSIONS GRANTED ON ...     |
-//   +---------------+    | [ CONNECT ][ FORGET ]          |
+//   | 12 MS         |    | [x] FILE TRANSFER              |
+//   | [DISCONNECT ] |    | [x] SETTINGS ...               |
+//   +---------------+    | PERMISSIONS GRANTED ON ...     |
+//                        | FILE TRANSFER                  |
+//                        | [ CONNECT ][ FORGET ]          |
 //                        +--------------------------------+
 //
 // A device both connected and paired shows in both. TOOLS > DEVICES, a
@@ -474,11 +507,24 @@ static void draw_devices(DevicesWindow* window, const NetWindowState* state, Net
         retro_ui_text_wrapped(piccolo_text(strings, Str::net_devices_unreadable));
     }
     uint32_t connected = state->link_connected ? 1u : 0u;
+    uint32_t used = state->link_connected ? connection_lines(state->link_caps, nullptr) : 1u;   // the most lines of a card
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
-        connected += state->peers[peer].connected ? 1u : 0u;
+        const NetWindowPeer* entry = &state->peers[peer];
+        if (entry->connected)
+        {
+            connected++;
+            uint32_t lines = connection_lines(entry->caps, entry);
+            used = lines > used ? lines : used;
+        }
     }
     uint32_t paired = static_cast<uint32_t>(state->devices.size());
+    uint32_t granted = 1;
+    for (uint32_t i = 0; i < paired; i++)
+    {
+        uint32_t lines = caps_lines(state->devices[i].record.granted);
+        granted = lines > granted ? lines : granted;
+    }
 
     DeviceColumns columns = {};
     columns.top = retro_ui_cursor_y();
@@ -490,10 +536,11 @@ static void draw_devices(DevicesWindow* window, const NetWindowState* state, Net
     columns.pad = std::floor(columns.gap * 0.5f) > 1.0f ? std::floor(columns.gap * 0.5f) : 1.0f;
     columns.header = retro_ui_text_line_step();
     float text = retro_ui_text_line_step();
-    // A connection: name, detail, the button. A paired device: name,
-    // heading, two rows of checkboxes, heading, list, the buttons.
-    columns.card[0] = 2.0f * text + retro_ui_line_height() + 2.0f * columns.pad;
-    columns.card[1] = 4.0f * text + 2.0f * retro_ui_line_step() + retro_ui_line_height() + 2.0f * columns.pad;
+    // A connection: name, what it uses, the button. A paired device: name,
+    // heading, the checkboxes, heading, what it grants, the buttons.
+    columns.card[0] = static_cast<float>(1 + used) * text + retro_ui_line_height() + 2.0f * columns.pad;
+    columns.card[1] = static_cast<float>(3 + granted) * text + static_cast<float>(NET_CAP_COUNT) * retro_ui_line_step() +
+                      retro_ui_line_height() + 2.0f * columns.pad;
     columns.card_gap = columns.pad;
     float tall[2] = {};
     uint32_t counts[2] = {connected > 0 ? connected : 1u, paired > 0 ? paired : 1u};

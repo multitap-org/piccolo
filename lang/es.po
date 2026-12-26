@@ -6037,8 +6037,8 @@ msgid "A %s DOESN'T USE THIS PERMISSION, OR THIS PICCOLO DOESN'T OFFER IT"
 msgstr "UN %s NO USA ESTE PERMISO, O ESTE PICCOLO NO LO OFRECE"
 
 msgctxt "net_granted_unknown"
-msgid "NONE, OR NOT TOLD YET"
-msgstr "NINGUNO, O AÚN NO LO HA DICHO"
+msgid "--"
+msgstr "--"
 
 msgctxt "kind_piccolo"
 msgid "PICCOLO"
