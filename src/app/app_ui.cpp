@@ -114,8 +114,11 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
                                                  : 4.0f / 3.0f;
         onscreen_pad_place(&app->input_state.onscreen_pad, &app->input_state.touch_device, app->ui_derived.overlay_active, aspect,
                            view->screen_width, view->screen_height);
-        menu_button_place(&app->input_state.menu_button, &app->input_state.onscreen_pad,
-                          app->ui_derived.overlay_active && !PICCOLO_BROWSER, view->screen_width, view->screen_height);
+        PadSquares* squares = &app->input_state.onscreen_pad.squares;
+        pad_squares_place(squares, &app->input_state.onscreen_pad, app->ui_derived.overlay_active && !PICCOLO_BROWSER, app->phone_ui,
+                          view->screen_width, view->screen_height);
+        squares->touch_shown = touch_device_visible(&app->input_state.touch_device);
+        squares->statistics_shown = piccolo_settings_statistics(&app->settings) != PICCOLO_STATISTICS_OFF;
     }
     prepare_game_picture(app, view);   // background, behind everything
     continue_card_update(app, view);
@@ -127,7 +130,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     web_pad_set_vibrate(settings_get_bool(&app->settings, PICCOLO_TOUCH_PAD_VIBRATE));
     // The touch gamepad over the game, a GAME-mode device (it takes touches
     // only in GAME), or its EDIT LAYOUT (MAIN MENU's top window, drawn by
-    // the overlay). The floating ☰ opens the QUICK MENU, with or without it.
+    // the overlay). Its ☰ opens the QUICK MENU, with or without it.
     // STYLE (per core / game): made again only when it changes. AUTO ("",
     // the default) is the game's controller (auto_layout: NES / Game Boy,
     // SUPER NINTENDO in their MINIMAL arrangement), else the RetroPad.
@@ -457,6 +460,8 @@ static void session_view(App* app, UiView* view)
     session->shown = !PICCOLO_BROWSER && game_has_keyboard(app) && (!app->remote.headless_noise || view->session->asked);
     session->port = piccolo_text(&app->strings, Str::ports_tab);
     session->watching = piccolo_text(&app->strings, Str::session_watching);
+    // (The overlay's squares, in the same row at its right end.)
+    const StatsHudRect* squares = &view->squares.row;
     session->width = view->screen_width;
     ScreenRect picture = app_views_picture(app, view);
     session->picture_left = picture.x;
@@ -464,6 +469,10 @@ static void session_view(App* app, UiView* view)
     float bottom = picture.y + picture.height;
     session->row = view->screen_height > view->screen_width && bottom < 0.9f * view->screen_height;
     session->top = session->row ? bottom : 0.0f;
+    if (session->row && view->squares.shown && squares->y >= bottom && squares->y < bottom + 2.0f * squares->height)
+    {
+        session->width = squares->x;
+    }
     // The STATISTICS card, when it is at the top left: under it.
     const FpsMeterRect* card = &app->picture.fps_places.card;
     if (!session->row && view->fps_shown && card->width > 0.0f && card->x < 0.1f * view->screen_width &&
@@ -479,7 +488,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
 {
     view->game_alone = rewind_measuring(app);
     onscreen_pad_state(&view->pad, &app->settings, &app->strings);
-    view->menu_button = app->input_state.menu_button;
+    view->squares = app->input_state.onscreen_pad.squares;
     view->overlay.strings = &app->strings;
     view->overlay.choices = &app->input_state.overlay.choices;
     view->overlay.glyphs = &app->input_state.onscreen_pad.glyphs;
@@ -965,6 +974,17 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         break;
     case QuickMenuPress::dvr:
         app_open_widget(app, UiLayer::dvr);
+        break;
+    case QuickMenuPress::touch_controls:
+        app_show_touch_controls(app, !touch_device_visible(&app->input_state.touch_device));
+        app_enter_game(app);
+        break;
+    case QuickMenuPress::rotate:
+        app_window_rotate(app->shell.window);   // as HOME's
+        break;
+    case QuickMenuPress::statistics:
+        statistics_toggle(app);
+        app_enter_game(app);
         break;
     case QuickMenuPress::none:
         break;

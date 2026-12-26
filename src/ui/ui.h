@@ -37,7 +37,6 @@
 #include "devices_window.h"
 #include "net_window.h"
 #include "onscreen_pad.h"
-#include "menu_button.h"
 #include "overlay_window.h"
 #include "rotate_widget.h"
 #include "session_widget.h"
@@ -103,7 +102,7 @@ struct UiView
     // The touch gamepad over the game, the ports' tabs, the HUD.
     OnscreenPadState pad = {};
     OverlayWindowState overlay = {};    // OVERLAY BUTTON, over EDIT LAYOUT
-    MenuButton       menu_button = {};  // the floating ☰ over the game
+    PadSquares       squares = {};      // the overlay's: the touch controls', STATISTICS' and ☰
     HudChip          rotate = {};       // ROTATE during play on the phone UI (over the pad): RotateWidget's chip
     uint64_t         rotate_now_ms = 0;
     PortsWidgetState ports_tabs = {};

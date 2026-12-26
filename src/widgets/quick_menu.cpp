@@ -237,6 +237,48 @@ float quick_text(const TouchUi* ui, const char* text, uint32_t color, float x, f
     return y + (height > TEXT_LINE ? height : TEXT_LINE) + SIDE_PANEL_GAP;
 }
 
+// The line between the list's groups. Returns the y under it.
+static float draw_line(const TouchUi* ui, float x, float width, float y)
+{
+    touch_ui_rect(ui, x, y, width, 1.0f, ui->palette.panel_light);
+    return y + 1.0f + SIDE_PANEL_GAP;
+}
+
+// A phone's own rows, under the widgets: what is on the screen, as
+// piccoletto's quick menu (Andrés, 2026-12-25). Returns the y under them.
+static float draw_phone_rows(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
+                             float width, float y, QuickMenuAction* action)
+{
+    const Localization* strings = state->strings;
+    float step = SIDE_PANEL_ROW + SIDE_PANEL_GAP;
+    y = draw_line(ui, x, width, y);
+    SidePanelItem touch;
+    touch.label = piccolo_text(strings, state->touch_shown ? Str::quick_menu_hide_touch : Str::quick_menu_show_touch);
+    touch.help = piccolo_text(strings, Str::quick_menu_touch_help);
+    if (quick_item(ui, menu, frame, "##touch_controls", x, y, width, &touch))
+    {
+        action->press = QuickMenuPress::touch_controls;
+    }
+    y += step;
+    SidePanelItem rotate;
+    rotate.label = piccolo_text(strings, Str::quick_menu_rotate);
+    rotate.help = piccolo_text(strings, Str::quick_menu_rotate_help);
+    if (quick_item(ui, menu, frame, "##rotate", x, y, width, &rotate))
+    {
+        action->press = QuickMenuPress::rotate;
+    }
+    y += step;
+    SidePanelItem statistics;
+    statistics.label = piccolo_text(strings, Str::setting_statistics);
+    statistics.detail = state->statistics;
+    statistics.help = piccolo_text(strings, Str::quick_menu_statistics_help);
+    if (quick_item(ui, menu, frame, "##statistics", x, y, width, &statistics))
+    {
+        action->press = QuickMenuPress::statistics;
+    }
+    return y + step;
+}
+
 // The main list. Returns the y under it.
 static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame,
                          float x, float width, float y, QuickMenuAction* action)
@@ -339,8 +381,7 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     y += step;
 
     // The in-game widgets, under a line: each opens over QUICK MENU, as its hotkey.
-    touch_ui_rect(ui, x, y, width, 1.0f, ui->palette.panel_light);
-    y += 1.0f + SIDE_PANEL_GAP;
+    y = draw_line(ui, x, width, y);
     if (state->ports)
     {
         SidePanelItem ports;
@@ -378,7 +419,7 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     y += step;
     if (state->foot)
     {
-        return y;   // a phone: MAIN MENU is a tab at the strip's foot
+        return draw_phone_rows(ui, menu, state, frame, x, width, y, action);   // (MAIN MENU is a tab at the strip's foot)
     }
     // The way to LOAD GAME and SETTINGS with only a touch screen.
     SidePanelItem main_menu;

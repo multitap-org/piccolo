@@ -101,17 +101,23 @@ void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, b
     if (touch->plugged)
     {
         RetroPad none;
-        const RetroPad* state = playing && !touch->hidden ? pad : &none;
+        const RetroPad* state = playing && touch_device_visible(touch) ? pad : &none;
         input_devices_set_retropad(&input->devices, touch->device, state->buttons, state->analog);
     }
 }
 
 bool touch_device_visible(const TouchDevice* touch)
 {
-    return touch->plugged && !touch->hidden;
+    return touch->plugged && !touch->hidden && !touch->put_away;
 }
 
 void touch_device_show(TouchDevice* touch)
 {
     touch->hidden = false;
+    touch->put_away = false;
+}
+
+void touch_device_put_away(TouchDevice* touch)
+{
+    touch->put_away = true;
 }

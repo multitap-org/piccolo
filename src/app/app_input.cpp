@@ -651,6 +651,26 @@ static void follow_what_plays(App* app)
     }
 }
 
+// The touch controls shown or hidden by the player (their square, the QUICK
+// MENU). SHOW on OFF, or on AUTO with no touch screen seen, changes too, or
+// they couldn't show.
+void app_show_touch_controls(App* app, bool shown)
+{
+    OnscreenPad* pad = &app->input_state.onscreen_pad;
+    if (!shown)
+    {
+        touch_device_put_away(&app->input_state.touch_device);
+        return;
+    }
+    touch_device_show(&app->input_state.touch_device);
+    if (!onscreen_pad_enabled(pad, static_cast<OnscreenPadShow>(piccolo_settings_touch_pad(&app->settings))))
+    {
+        OnscreenPadShow show = pad->touch_screen ? OnscreenPadShow::automatic : OnscreenPadShow::on;
+        settings_set_enum(&app->settings, SettingLayer::global, PICCOLO_TOUCH_PAD, static_cast<uint32_t>(show));
+        save_settings(app);
+    }
+}
+
 // The remote pads' ping in the ports' tabs, DEVICES and the session widget: read from the
 // network (ENet's round trip) twice a second while they show.
 constexpr uint64_t PORT_PING_EVERY_MS = 500;
@@ -830,9 +850,20 @@ void app_update_input(App* app)
         float block = static_cast<float>(app->hud_scale > 0 ? app->hud_scale : 1);   // HUD SIZE's
         app->input_state.hud_finger = hud_view_finger_hold(&app->picture.hud, &app->picture.hud_area,
                                                            &app->input_state.onscreen_pad.fingers, block);
-        if (menu_button_update(&app->input_state.menu_button, &app->input_state.onscreen_pad))
+        PadSquares* squares = &app->input_state.onscreen_pad.squares;
+        switch (pad_squares_update(squares, &app->input_state.onscreen_pad))
         {
+        case PadSquare::gamepad:
+            app_show_touch_controls(app, !squares->touch_pressed);
+            break;
+        case PadSquare::statistics:
+            statistics_toggle(app);
+            break;
+        case PadSquare::menu:
             app_open_widget(app, UiLayer::quick_menu);
+            break;
+        case PadSquare::none:
+            break;
         }
         statistics_fingers_update(app);
     }

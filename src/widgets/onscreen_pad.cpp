@@ -15,8 +15,6 @@
 #include "touch_ui.h"
 #include "ui_toolkit.h"
 
-constexpr float BELOW_GAP = 4.0f;   // retro pixels between the picture and the pad (pad_layouts_place)
-
 // ---------------------------------------------------------------------------
 // State
 
@@ -28,6 +26,7 @@ void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir)
         pad->path = std::string(settings_dir) + "/touch_layouts.cfg";
         settings_file_load(&pad->file, pad->path.c_str());   // (none yet: the defaults)
         pad_layouts_load_file(&pad->layouts, &pad->file);
+        pad_squares_load(&pad->squares, &pad->file);
     }
     haptics_open(&pad->haptics);
     // A touch screen (AUTO): asked once here (SDL allocates the list); a
@@ -183,7 +182,8 @@ void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing
     // Landscape over the picture; upright under it if it fits, else over a
     // tall picture (retroui decides, the same as piccoletto's REMOTE PLAY).
     float block = static_cast<float>(touch_ui_scale_for(width, height));
-    pad->placement = pad_layouts_place(&pad->layouts, width / block, height / block, aspect, BELOW_GAP, pad->minimal);
+    pad->placement = pad_layouts_place(&pad->layouts, width / block, height / block, aspect,
+                                       pad_squares_gap(&pad->squares), pad->minimal);
     pad->layout = pad->placement.id;
     pad->below = pad->shown && pad->placement.below;
     pad->picture_height = pad->below ? pad->placement.picture_height * block : height;
@@ -339,7 +339,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
         pad->layouts.layouts[i].style = pad->styled ? &pad->style : nullptr;
     }
     PadLayout* layout = pad_layouts_get(&pad->layouts, pad->layout);
-    layout->menu_label = nullptr;     // (no menu nor action button: the ☰ is menu_button.h's)
+    layout->menu_label = nullptr;     // (no menu nor action button: the ☰ is pad_squares.h's)
     layout->action_label = nullptr;
     PadFrame frame = pad->placement.frame;
     // The overlay window takes the taps meanwhile (nothing under it reacts).
@@ -354,9 +354,24 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
         pad->editor.extras = pad->extras_editable ? &pad->extras : nullptr;
         pad->editor.faces = &pad->faces;
         pad->editor.glyphs = &pad->glyphs;
+        // The three squares move as one.
+        const StatsHudRect* row = &pad->squares.row;
+        float block = pad->squares.block;
+        PadEditorBlock squares;
+        squares.rect = PadExtraRect{row->x / block, row->y / block, row->width / block, row->height / block};
+        pad->editor.block = pad->squares.shown ? &squares : nullptr;
         if (pad_editor_draw(&pad->editor, &ui, &frame, layout))
         {
             action->edit_done = true;
+        }
+        pad->editor.block = nullptr;
+        if (squares.reset)
+        {
+            pad_squares_reset(&pad->squares, screen_width, screen_height);
+        }
+        else if (squares.dx != 0.0f || squares.dy != 0.0f)
+        {
+            pad_squares_move(&pad->squares, squares.dx, squares.dy, screen_width, screen_height);
         }
         if (pad->editor.look_changed)
         {
@@ -389,6 +404,7 @@ static void save_layouts(OnscreenPad* pad)
         return;
     }
     pad_layouts_save_file(&pad->layouts, &pad->file);
+    pad_squares_save(&pad->squares, &pad->file);
     settings_file_save(&pad->file, pad->path.c_str(), "piccolo's on-screen gamepad layouts (EDIT LAYOUT)");
 }
 

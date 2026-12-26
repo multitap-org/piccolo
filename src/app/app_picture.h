@@ -17,6 +17,7 @@
 #include "state_widget.h"
 #include "ui.h"
 #include "video_output.h"
+#include "piccolo_settings.h"   // PICCOLO_STATISTICS_FPS
 
 struct App;
 struct AdjustPanel;
@@ -47,6 +48,7 @@ struct AppPicture
     bool               fps_search_held = false;  // a finger or the mouse is on OPTIMIZE...
     bool               fps_level_held = false;   // ... on the level's
     StatisticsDrag     fps_drag = {};
+    uint32_t           fps_last_level = PICCOLO_STATISTICS_FPS;   // the one statistics_toggle brings back
     bool               fps_from_env = false;     // PICCOLO_SHOW_FPS=1 (the page's DEV channel)
     // AUTO FRAME DELAY (frame_delay.h): the delay it found, for this game.
     AutoFrameDelay auto_delay = {};

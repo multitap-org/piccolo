@@ -585,6 +585,11 @@ void app_quick_menu_state(const App* app, QuickMenuState* state)
     state->views = app_views_relevant(app);
     state->views_apart = state->views && piccolo_settings_screen_layout(&app->settings) != ScreenLayoutMode::primary;
     state->ports = app->input_state.ports_widget.port_count > 0;   // as PORT MANAGER's hotkey
+    state->touch_shown = touch_device_visible(&app->input_state.touch_device);
+    static const Str LEVELS[] = {Str::value_statistics_off, Str::value_statistics_fps, Str::value_statistics_detailed,
+                                 Str::value_statistics_timing};
+    uint32_t statistics = piccolo_settings_statistics(&app->settings);
+    state->statistics = piccolo_text(&app->strings, LEVELS[statistics < 4 ? statistics : 0]);
 }
 
 // What needs a game (ui_layer_needs_game), opened by the player. QUICK MENU

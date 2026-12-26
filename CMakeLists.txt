@@ -261,7 +261,7 @@ set(PICCOLO_SOURCES
     src/widgets/loading_screen.cpp
     src/widgets/fps_meter.cpp
     src/widgets/level_widget.cpp
-    src/widgets/menu_button.cpp
+    src/widgets/pad_squares.cpp
     src/widgets/message_widget.cpp
     src/widgets/onscreen_pad.cpp
     src/widgets/ports_widget.cpp

@@ -26,7 +26,6 @@
 #include "macro_recorder.h"
 #include "remapper.h"
 #include "remapper_widget.h"
-#include "menu_button.h"
 #include "app_overlay.h"
 #include "rotate_widget.h"
 #include "session_widget.h"
@@ -72,7 +71,6 @@ struct AppInputState
     uint64_t    ports_ping_ms = 0;     // when the tabs' pings were last read
     OnscreenPad onscreen_pad;          // the touch gamepad over the game (onscreen_pad.h)
     AppOverlay  overlay;               // the pad's loose buttons and menus (app_overlay.h)
-    MenuButton  menu_button;           // the floating ☰ over the game (menu_button.h)
     TouchDevice touch_device;          // its device in the router, and AUTO hiding it (touch_device.h)
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
     RotateWidget rotate_widget;        // ROTATE during play on the phone UI, a few seconds after a turn (rotate_widget.h)
@@ -97,6 +95,7 @@ bool gamepad_on_a_port(const App* app);
 const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* name);
 const InputLayout* auto_layout(const App* app);
 void app_update_input(App* app);
+void app_show_touch_controls(App* app, bool shown);
 void app_input_release_ui_keys(App* app);   // the keys gamepads hold in the toolkit, let go
 
 // Events

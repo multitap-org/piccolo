@@ -170,6 +170,10 @@ static void test_show_modes()
     check(rig.touch.hidden, "show: AUTO again");
     touch_device_show(&rig.touch);
     check(!rig.touch.hidden && touch_device_visible(&rig.touch), "show: EDIT LAYOUT shows it");
+    touch_device_put_away(&rig.touch);
+    check(rig.touch.plugged && !touch_device_visible(&rig.touch), "put away: the player hid it");
+    touch_device_show(&rig.touch);
+    check(touch_device_visible(&rig.touch), "put away: and brings it back");
     // Unplugged while hidden: hiding needs it plugged.
     update(&rig, false, true, false, true);
     check(!rig.touch.plugged, "show: SHOW off while a gamepad plays");

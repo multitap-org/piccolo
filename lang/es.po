@@ -6389,6 +6389,30 @@ msgctxt "quick_menu_dvr_help"
 msgid "GO BACK IN TIME AND PLAY FROM THERE."
 msgstr "VUELVE ATRÁS EN EL TIEMPO Y JUEGA DESDE AHÍ."
 
+msgctxt "quick_menu_show_touch"
+msgid "SHOW TOUCH CONTROLS"
+msgstr "MOSTRAR CONTROLES TÁCTILES"
+
+msgctxt "quick_menu_hide_touch"
+msgid "HIDE TOUCH CONTROLS"
+msgstr "OCULTAR CONTROLES TÁCTILES"
+
+msgctxt "quick_menu_touch_help"
+msgid "THE GAMEPAD ON THE SCREEN. ITS SQUARE OVER THE GAME DOES THE SAME."
+msgstr "EL MANDO EN LA PANTALLA. SU CUADRO SOBRE EL JUEGO HACE LO MISMO."
+
+msgctxt "quick_menu_rotate"
+msgid "ROTATE"
+msgstr "ROTAR"
+
+msgctxt "quick_menu_rotate_help"
+msgid "TURNS THE SCREEN UPRIGHT OR SIDEWAYS."
+msgstr "PONE LA PANTALLA EN VERTICAL O EN HORIZONTAL."
+
+msgctxt "quick_menu_statistics_help"
+msgid "SHOWS OR HIDES THE CARD. THE SMALL BUTTON ON IT CHANGES HOW MUCH IT SAYS."
+msgstr "MUESTRA U OCULTA LA TARJETA. SU BOTÓN PEQUEÑO CAMBIA CUÁNTO DICE."
+
 msgctxt "quick_menu_screenshot_help"
 msgid "THE GAME'S PICTURE AS A PNG, IN THE SCREENSHOTS FOLDER."
 msgstr "LA IMAGEN DEL JUEGO COMO PNG, EN LA CARPETA DE CAPTURAS."

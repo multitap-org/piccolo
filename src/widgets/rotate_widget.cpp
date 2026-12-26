@@ -1,5 +1,6 @@
 #include "rotate_widget.h"
 
+#include "pad_squares.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_ROTATE
 #include "retro_ui.h"
 #include "stats_hud.h"
@@ -51,8 +52,9 @@ bool rotate_widget_draw(HudChip* chip, RetroUiFont* pixel_font, int32_t scale, u
     ui.scale = scale;
     ui.palette = *retro_ui_palette();
     touch_ui_begin_overlay(&ui, "##rotate_widget");
-    // Where HOME's ROTATE is (the header's right icon), left of the game's ☰ (menu_button.h).
-    float x = touch_ui_width(&ui) - TOUCH_HEADER_MARGIN - HUD_CHIP_SIZE - STATS_HUD_SQUARE - STATS_HUD_SQUARE_GAP;
+    // Where HOME's ROTATE is (the header's right icon), left of the game's squares (pad_squares.h).
+    constexpr float SQUARES = static_cast<float>(PAD_SQUARE_COUNT) * (STATS_HUD_SQUARE + STATS_HUD_SQUARE_GAP);
+    float x = touch_ui_width(&ui) - TOUCH_HEADER_MARGIN - HUD_CHIP_SIZE - SQUARES;
     float y = touch_header_y(&ui);
     bool tapped = hud_chip_draw(chip, &ui, "##rotate_chip", PIXEL_FONT_UTF8_ROTATE, x, y, now_ms);
     touch_ui_end_screen();

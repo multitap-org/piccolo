@@ -133,6 +133,20 @@ void statistics_hotkey(App* app)
     set_statistics(app, statistics >= PICCOLO_STATISTICS_TIMING ? PICCOLO_STATISTICS_OFF : statistics + 1);
 }
 
+// The overlay's square and the QUICK MENU: OFF, or the level it had (FPS, whose
+// card has the level's button, before any).
+void statistics_toggle(App* app)
+{
+    uint32_t statistics = piccolo_settings_statistics(&app->settings);
+    if (statistics != PICCOLO_STATISTICS_OFF)
+    {
+        app->picture.fps_last_level = statistics;
+        set_statistics(app, PICCOLO_STATISTICS_OFF);
+        return;
+    }
+    set_statistics(app, app->picture.fps_last_level);
+}
+
 constexpr float STATISTICS_DRAG_FROM = 3.0f;   // retro pixels a finger moves before the card follows (else a tap)
 
 // A finger that goes down on the card, off its buttons, has it until it comes up: the game doesn't get it. Let go

@@ -18,8 +18,8 @@
 //     opacities are the theme's own (ui_pad_*) until the user sets theirs
 //     (EDIT LAYOUT's sliders, or SETTINGS > INPUT > ON-SCREEN GAMEPAD:
 //     touch_pad_look_set), then those win for every theme.
-//   - The middle row is SELECT and START. The menus open with the floating ☰
-//     (menu_button.h), which isn't a part of the pad (Andrés, 2026-12-18).
+//   - The middle row is SELECT and START. The menus open with the overlay's
+//     ☰, one of its three squares (pad_squares.h).
 //   - SHOW: AUTO (a touch screen: shown until a real gamepad plays, a tap
 //     brings it back), ON, OFF.
 //   - STYLE: AUTO (the default) looks like the game's controller, by its file
@@ -51,6 +51,7 @@
 #include "overlay_window.h"
 #include "pad_editor.h"
 #include "pad_layouts.h"
+#include "pad_squares.h"
 #include "retropad.h"
 #include "settings.h"
 #include "settings_file.h"
@@ -100,6 +101,7 @@ struct OnscreenPad
     std::vector<PadExtraFaces> faces;
     PadGlyphs                  glyphs;
     OverlayWindow              button_window;   // OVERLAY BUTTON, over EDIT LAYOUT
+    PadSquares   squares;         // the touch controls', STATISTICS' and ☰, pad or not
     uint32_t     grace_ms = 0;     // SLIDE GRACE (touch_pad_slide_grace), from the last draw's state
 };
 

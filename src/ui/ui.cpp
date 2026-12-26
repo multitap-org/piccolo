@@ -208,7 +208,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         overlay_window_draw(&windows->pad->button_window, &windows->pad->extras, &view->overlay, pixel_font, scale, &actions->overlay);
     }
-    menu_button_draw(&view->menu_button, &view->pad.look, pixel_font);
+    pad_squares_draw(&view->squares, &view->pad.look, pixel_font);
     // ROTATE for a few seconds after the phone was turned, over the pad.
     HudChip rotate = view->rotate;
     actions->rotate = rotate_widget_draw(&rotate, pixel_font, scale, view->rotate_now_ms);
@@ -382,11 +382,12 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     if (view->fps_shown)
     {
-        // (Under the touch gamepad's buttons, which keep working. At the top right it goes under the ☰.)
+        // (Under the touch gamepad's buttons, which keep working. At the top right it goes under the squares, when they are there.)
         float top = view->menu_shown ? retro_ui_menu_bar_height(scale) : 0.0f;
-        if (view->menu_button.shown && view->fps_spot.y <= 0.0f && view->fps_spot.x > 0.5f)
+        const StatsHudRect* squares = &view->squares.row;
+        if (view->squares.shown && squares->y < squares->height && view->fps_spot.y <= 0.0f && view->fps_spot.x > 0.5f)
         {
-            top = view->menu_button.y + view->menu_button.size;
+            top = squares->y + squares->height;
         }
         fps_meter_draw(&view->fps_card, &view->fps_spot, pixel_font, view->hud_scale, view->screen_width, view->screen_height,
                        top, !windows->pad->shown, &actions->fps_places);

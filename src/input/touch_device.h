@@ -40,6 +40,7 @@ struct TouchDevice
     bool     plugged = false;
     uint32_t device = 0;      // in the router while plugged
     bool     hidden = false;  // AUTO: a real gamepad played (a finger touching the screen shows it again)
+    bool     put_away = false;   // the player hid it (its square, the QUICK MENU): only they bring it back
 };
 
 // Every frame before input_update: plugs or unplugs the device as `enabled`;
@@ -51,11 +52,13 @@ struct TouchDevice
 void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, bool automatic, bool finger_began,
                          bool playing, const RetroPad* pad);
 
-// The pad is there for the player: plugged and not hidden by a real gamepad.
+// The pad is there for the player: plugged, not hidden by a real gamepad nor put away.
 bool touch_device_visible(const TouchDevice* touch);
 
-// Shows it again whatever AUTO decided (EDIT LAYOUT starts).
+// Shows it again whatever AUTO or the player decided (EDIT LAYOUT starts).
 void touch_device_show(TouchDevice* touch);
+// The player hides it.
+void touch_device_put_away(TouchDevice* touch);
 
 // A gamepad that hands a RetroPad (the touch pad, the browser page's pad) put
 // into the router under `key` / `name`: on port 1 at once (shares_port1, a
