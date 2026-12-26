@@ -18,8 +18,9 @@
 // The slot the focus reaches is the one in use at once, as SCREEN MANAGER's
 // layouts: what SAVE STATE and LOAD STATE act on, their keys here too. Under
 // its picture, SAVE and LOAD (PORT MANAGER's buttons; Andrés, 2026-12-25):
-// SAVE over a used slot is held, as QUICK MENU's; LOAD goes back to the game.
-// ACCEPT, a click or a tap on the picture, its hotkey or BACK closes it. The quick slot isn't here (QUICK SAVE, QUICK LOAD). On an upright
+// SAVE over a used slot is held, as QUICK MENU's. Either goes back to the game.
+// ACCEPT, a click or a tap on the picture or over the sheet, its hotkey or BACK
+// closes it. The quick slot isn't here (QUICK SAVE, QUICK LOAD). On an upright
 // screen the cards are rows.
 //
 // The app fills its state (app_slots_view, from the QUICK MENU's slots and
@@ -74,7 +75,7 @@ struct SlotsWindowAction
     bool     focused = false;   // a card has the focus: `card` is its slot (in use at once)
     uint32_t card = 0;
     SlotsWindowFocus on = SlotsWindowFocus::card;
-    bool     close = false;     // ACCEPT, a click or a tap on a card
+    bool     close = false;     // ACCEPT, a click or a tap on a card or over the sheet
     bool     save = false;      // its SAVE
     bool     load = false;      // its LOAD
 };

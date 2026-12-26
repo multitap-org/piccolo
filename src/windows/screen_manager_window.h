@@ -22,7 +22,7 @@
 // this game's views; the views move live as the focus goes through them
 // (that's the choice). PAGE LEFT / RIGHT (QUICK SWITCH's: LB / RB, Page Up /
 // Page Down) change the primary view on PRIMARY / SECONDARY and PRIMARY.
-// ACCEPT, a click or a tap on a card, its hotkey or BACK held closes it (a
+// ACCEPT, a click or a tap on a card or over the sheet, its hotkey or BACK held closes it (a
 // tap of BACK goes up a page, and it has none: ui_mode.h's one rule). On an
 // upright screen (a phone held so) the cards are rows, one under the other,
 // as PORT MANAGER's ports there.
@@ -56,7 +56,7 @@ struct ScreenManagerWindowAction
 {
     bool             focused = false;   // a tile has the focus: `mode` is its layout (applied live)
     ScreenLayoutMode mode = ScreenLayoutMode::automatic;
-    bool             close = false;     // ACCEPT on a tile, or the X
+    bool             close = false;     // ACCEPT, a click or a tap on a card or over the sheet
 };
 
 // The views' labels over the game, for a moment after the views show or

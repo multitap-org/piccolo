@@ -438,8 +438,7 @@ bool undo_load(App* app)
     return undone;
 }
 
-// After a load or its undo: MAIN MENU and SAVE SLOTS give way to the game (a
-// save leaves SAVE SLOTS up, its new picture shows).
+// After a save, a load or their undos: MAIN MENU and SAVE SLOTS give way to the game.
 static void leave_for_game(App* app)
 {
     app_leave_main_menu(app);
@@ -455,7 +454,7 @@ void save_state_from(App* app)
 {
     if (save_slot(app))
     {
-        app_leave_main_menu(app);
+        leave_for_game(app);
     }
 }
 
@@ -471,7 +470,7 @@ void undo_save_from(App* app)
 {
     if (undo_save(app))
     {
-        app_leave_main_menu(app);
+        leave_for_game(app);
     }
 }
 

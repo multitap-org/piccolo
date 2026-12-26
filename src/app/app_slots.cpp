@@ -136,7 +136,7 @@ void app_slots_apply(App* app, const UiActions* actions)
     }
     if (action->save)
     {
-        save_state_from(app);   // it stays: the new picture shows
+        save_state_from(app);   // (closes it)
     }
     else if (action->load)
     {

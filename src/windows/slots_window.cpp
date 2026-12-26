@@ -326,6 +326,7 @@ void slots_window_draw(const SlotsWindowState* state, BottomSheet* sheet, RetroU
             pressed = press;
         }
     }
+    action->close = action->close || bottom_sheet_tapped_over(sheet);
     retro_ui_layer_unclip();
     bottom_sheet_end_window();
 }

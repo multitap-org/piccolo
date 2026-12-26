@@ -261,6 +261,7 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
         }
         action->close = action->close || input.pressed;
     }
+    action->close = action->close || bottom_sheet_tapped_over(sheet);
     retro_ui_layer_unclip();
     bottom_sheet_end_window();
 }
