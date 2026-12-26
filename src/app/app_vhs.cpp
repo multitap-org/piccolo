@@ -99,27 +99,6 @@ void app_vhs_words(const App* app, const VhsEffect* effect, const VhsOsdFacts* f
     vhs_osd_fill(osd, effect, &words, facts);
 }
 
-// The whole picture when it is laid out in views: around all that show. The
-// tape is one for all of them, so its words are said once, over everything
-// (Andrés, 2026-12-25: four consoles had them small on the first one).
-static void views_bounds(const AppViews* views, float* left, float* top, float* right, float* bottom)
-{
-    bool first = true;
-    for (uint32_t i = 0; i < views->count; i++)
-    {
-        const ScreenRect* rect = &views->places.rect[i];
-        if (rect->width <= 0.0f || rect->height <= 0.0f || views->places.alpha[i] <= 0.0f)
-        {
-            continue;   // left out, or gone
-        }
-        *left = first || rect->x < *left ? rect->x : *left;
-        *top = first || rect->y < *top ? rect->y : *top;
-        *right = first || rect->x + rect->width > *right ? rect->x + rect->width : *right;
-        *bottom = first || rect->y + rect->height > *bottom ? rect->y + rect->height : *bottom;
-        first = false;
-    }
-}
-
 void app_vhs_fill_words(App* app, UiView* view)
 {
     uint64_t noise = app->vhs.noise_ms != 0 ? SDL_GetTicks() - app->vhs.noise_ms : 0;
@@ -140,7 +119,9 @@ void app_vhs_fill_words(App* app, UiView* view)
     float bottom = top + view->game_image.height;
     if (app->views.shown)
     {
-        views_bounds(&app->views, &left, &top, &right, &bottom);
+        // The tape is one for all of them, so its words are said once, over everything
+        // (Andrés, 2026-12-25: four consoles had them small on the first one).
+        app_views_bounds(app, &left, &top, &right, &bottom);
     }
     // A picture bigger than the screen: on the part that shows.
     left = left < 0.0f ? 0.0f : left;

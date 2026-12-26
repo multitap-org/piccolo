@@ -647,14 +647,15 @@ static void follow_what_plays(App* app)
     }
 }
 
-// The remote pads' ping in the ports' tabs and DEVICES: read from the
+// The remote pads' ping in the ports' tabs, DEVICES and the session widget: read from the
 // network (ENet's round trip) twice a second while they show.
 constexpr uint64_t PORT_PING_EVERY_MS = 500;
 
 static void update_port_pings(App* app)
 {
     uint64_t now = SDL_GetTicks();
-    if (!ports_widget_showing(&app->input_state.ports_widget) || !app->net.running || now - app->input_state.ports_ping_ms < PORT_PING_EVERY_MS)
+    bool showing = ports_widget_showing(&app->input_state.ports_widget) || app->input_state.session_widget.shown;
+    if (!showing || !app->net.running || now - app->input_state.ports_ping_ms < PORT_PING_EVERY_MS)
     {
         return;
     }
@@ -924,6 +925,7 @@ void app_update_input(App* app)
     // (While the remapper is open, other controllers' joins and leaves show no card.)
     bool quiet = remapper_open_now(&app->input_state.remapper);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());
+    session_widget_update(&app->input_state.session_widget, &app->input_state.ports_widget.view, SDL_GetTicks());
     if (app->input_state.ports_widget.held_closed)
     {
         app->input_state.ports_widget.held_closed = false;

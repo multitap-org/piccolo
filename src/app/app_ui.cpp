@@ -93,6 +93,7 @@
 #include "app_states.h"
 #include "app_statistics.h"
 #include "app_ui_modes.h"
+#include "app_views.h"
 
 // ---------------------------------------------------------------------------
 // The frame's UI: updates, view, (ui_draw), apply. None of these draw: a
@@ -446,6 +447,38 @@ static void quick_pairing_follow(App* app)
     }
 }
 
+// Who plays over the network (session_widget.h): over the game only, not over
+// a menu, nor on the white noise, which ends in black (app_vhs.h). In the
+// browser the page draws what goes over the game.
+static void session_view(App* app, UiView* view)
+{
+    SessionWidgetView* session = &view->session_view;
+    view->session = &app->input_state.session_widget;
+    session->shown = !PICCOLO_BROWSER && game_has_keyboard(app) && !app->remote.headless_noise;
+    session->port = piccolo_text(&app->strings, Str::ports_tab);
+    session->now_ms = SDL_GetTicks();
+    session->width = view->screen_width;
+    float left = view->game_image.x;
+    float top = view->game_image.y;
+    float right = left + view->game_image.width;
+    float bottom = top + view->game_image.height;
+    if (app->views.shown)
+    {
+        app_views_bounds(app, &left, &top, &right, &bottom);
+    }
+    session->picture_left = left;
+    // Upright: a row under the picture, when the picture leaves the room.
+    session->row = view->screen_height > view->screen_width && bottom < 0.9f * view->screen_height;
+    session->top = session->row ? bottom : 0.0f;
+    // The STATISTICS card, when it is at the top left: under it.
+    const FpsMeterRect* card = &app->picture.fps_places.card;
+    if (!session->row && view->fps_shown && card->width > 0.0f && card->x < 0.1f * view->screen_width &&
+        card->y < 0.5f * view->screen_height)
+    {
+        session->top = card->y + card->height;
+    }
+}
+
 // Everything the frame shows, as plain data (ui.h), after the updates: no
 // GUI calls, nothing changes but what the states themselves fill in.
 void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
@@ -656,6 +689,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         view->fps_card.button_held = app->picture.fps_search_held;
         view->fps_card.level_held = app->picture.fps_level_held;
     }
+    session_view(app, view);
     view->cursor_shown = ui_is_up(app);
     app_web_question(app, view);
 }

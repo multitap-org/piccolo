@@ -40,6 +40,7 @@
 #include "menu_button.h"
 #include "overlay_window.h"
 #include "rotate_widget.h"
+#include "session_widget.h"
 #include "pair_window.h"
 #include "pairing.h"
 #include "ports_widget.h"
@@ -105,6 +106,8 @@ struct UiView
     HudChip          rotate = {};       // ROTATE during play on the phone UI (over the pad): RotateWidget's chip
     uint64_t         rotate_now_ms = 0;
     PortsWidgetState ports_tabs = {};
+    const SessionWidget* session = nullptr;   // the App's: who plays while a network session is on
+    SessionWidgetView    session_view = {};
     const HudStack*  hud = nullptr;     // the App's, built this frame
     bool    hud_front = false;   // over the windows (QUICK MENU covers where the cards go)
     HudArea          hud_area = {};     // retro pixels

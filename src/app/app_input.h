@@ -29,6 +29,7 @@
 #include "menu_button.h"
 #include "app_overlay.h"
 #include "rotate_widget.h"
+#include "session_widget.h"
 #include "button_guide_bar.h"
 #include "ui_toolkit.h"
 
@@ -75,6 +76,7 @@ struct AppInputState
     TouchDevice touch_device;          // its device in the router, and AUTO hiding it (touch_device.h)
     MobileHome  mobile_home;           // the phone UI's HOME and ☰ (app->phone_ui; mobile_home.h)
     RotateWidget rotate_widget;        // ROTATE during play on the phone UI, a few seconds after a turn (rotate_widget.h)
+    SessionWidget session_widget;      // who plays while a network session is on (session_widget.h)
     RemapPrompt remap_prompt;          // HOLD START TO REMAP: a card per undecided controller (remap_prompt.h)
     uint32_t    hud_finger = 0;        // the HUD card a finger or the mouse holds this frame (hud_action.h's press ids; 0: none)
     // The remapper widget (remapper.h): its flow, and the CONTROLS instance its

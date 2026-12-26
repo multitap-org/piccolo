@@ -257,6 +257,7 @@ set(PICCOLO_SOURCES
     src/widgets/button_guide_bar.cpp
     src/widgets/dvr_widget.cpp
     src/widgets/rotate_widget.cpp
+    src/widgets/session_widget.cpp
     src/widgets/loading_screen.cpp
     src/widgets/fps_meter.cpp
     src/widgets/level_widget.cpp
@@ -895,6 +896,10 @@ if(MULTITAP_BUILD_TESTS)
     # PORT MANAGER's MULTIPORT rules (link, unlink, skip, cycle, ADD MAPPING), no window.
     piccolo_add_test(ports_widget SOURCES tests/ports_widget_test.cpp src/widgets/ports_widget.cpp src/ui/button_names.cpp
                      LIBS piccolo_logic frontend_net retroui PASS "ports widget: all checks passed")
+
+    # Who the session widget shows, and when its names come back, no window.
+    piccolo_add_test(session_widget SOURCES tests/session_widget_test.cpp src/widgets/session_widget.cpp
+                     LIBS piccolo_logic retroui PASS "session widget: all checks passed")
 
     # Every HUD card with an action: [KEY]o VERB or the finger's words, fitting the card in every language.
     piccolo_add_test(hud_action SOURCES tests/hud_action_test.cpp src/widgets/hud_action.cpp LIBS piccolo_logic retroui

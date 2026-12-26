@@ -181,6 +181,11 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         snow_view_draw(view->snow, 0.0f, 0.0f, scale);
     }
+    // Who plays over the network, under the touch gamepad.
+    if (view->session != nullptr)
+    {
+        session_widget_draw(view->session, &view->session_view, pixel_font, view->hud_scale);
+    }
     // The touch gamepad over the game (or its EDIT LAYOUT).
     onscreen_pad_draw(windows->pad, &view->pad, pixel_font, &actions->pad);
     if (windows->pad->editor.active)

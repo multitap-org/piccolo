@@ -112,6 +112,10 @@ bool app_views_cursor(const App* app, float x, float y, float* frame_x, float* f
 // SWITCH and the peek skip the excluded ones.
 void app_views_set_sources(App* app, const AppViewSource* sources, uint32_t count);
 
+// The whole picture while it is laid out in views: around all that show
+// (untouched while none does), in window pixels.
+void app_views_bounds(const App* app, float* left, float* top, float* right, float* bottom);
+
 // The view under (x, y) in window pixels and the point on it (0..1 each way),
 // or -1: for the link cable's consoles, whose input isn't one core's frame.
 int32_t app_views_hit(const App* app, float x, float y, float* view_x, float* view_y);

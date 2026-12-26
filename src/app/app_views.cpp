@@ -643,6 +643,25 @@ bool app_views_relevant(const App* app)
     return app->views.shown && app->views.visible >= 2;
 }
 
+void app_views_bounds(const App* app, float* left, float* top, float* right, float* bottom)
+{
+    const AppViews* views = &app->views;
+    bool first = true;
+    for (uint32_t i = 0; i < views->count; i++)
+    {
+        const ScreenRect* rect = &views->places.rect[i];
+        if (rect->width <= 0.0f || rect->height <= 0.0f || views->places.alpha[i] <= 0.0f)
+        {
+            continue;   // left out, or gone
+        }
+        *left = first || rect->x < *left ? rect->x : *left;
+        *top = first || rect->y < *top ? rect->y : *top;
+        *right = first || rect->x + rect->width > *right ? rect->x + rect->width : *right;
+        *bottom = first || rect->y + rect->height > *bottom ? rect->y + rect->height : *bottom;
+        first = false;
+    }
+}
+
 bool app_views_manager_open(App* app)
 {
     AppViews* views = &app->views;
