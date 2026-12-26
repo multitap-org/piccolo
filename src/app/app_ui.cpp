@@ -491,6 +491,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->overlay.strings = &app->strings;
     view->overlay.choices = &app->input_state.overlay.choices;
     view->overlay.glyphs = &app->input_state.onscreen_pad.glyphs;
+    view->overlay.elements = &app->input_state.onscreen_pad.elements;
     // ROTATE during play: gone once the time is up, the window matches the
     // device or play stops.
     {

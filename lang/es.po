@@ -7249,6 +7249,30 @@ msgctxt "overlay_menu_title"
 msgid "OVERLAY MENU"
 msgstr "MENÚ DEL OVERLAY"
 
+msgctxt "overlay_save_element"
+msgid "SAVE AS GLOBAL ELEMENT"
+msgstr "GUARDAR COMO ELEMENTO GLOBAL"
+
+msgctxt "overlay_element_saved"
+msgid "SAVED AS GLOBAL ELEMENT"
+msgstr "GUARDADO COMO ELEMENTO GLOBAL"
+
+msgctxt "overlay_save_element_help"
+msgid "Keeps it in ELEMENTS, to add a copy of it to any layout."
+msgstr "Lo guarda en ELEMENTOS para agregar una copia a cualquier layout."
+
+msgctxt "overlay_elements_title"
+msgid "GLOBAL ELEMENTS"
+msgstr "ELEMENTOS GLOBALES"
+
+msgctxt "overlay_elements_none"
+msgid "There are no global elements yet. SAVE AS GLOBAL ELEMENT keeps a button or a menu here when you edit it."
+msgstr "Todavía no hay elementos globales. GUARDAR COMO ELEMENTO GLOBAL guarda aquí un botón o un menú cuando lo editas."
+
+msgctxt "overlay_element"
+msgid "ELEMENT"
+msgstr "ELEMENTO"
+
 msgctxt "overlay_type"
 msgid "TYPE"
 msgstr "TIPO"

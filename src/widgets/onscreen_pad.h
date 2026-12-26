@@ -103,6 +103,7 @@ struct OnscreenPad
     PadLook      look;             // this frame's opacities and corners (the theme's, the settings, or EDIT LAYOUT's sliders)
     PadButtonsLook buttons;        // the added buttons', menus' and squares' (onscreen_pad_follow, or EDIT LAYOUT's sliders)
     PadExtras                  extras;             // the loose buttons and menus of the layout
+    PadExtras                  elements;           // the global elements (touch_scopes.h): copies of them go into any layout
     bool                       extras_editable = false;   // a core runs: their names are known
     PadExtrasPlay              extras_play;
     OverlayRun                 run;
@@ -133,6 +134,10 @@ void onscreen_pad_reset_scope(OnscreenPad* pad, Settings* settings);
 // No added button on another, upright nor sideways: the one just `added` (the
 // last) gets a free place in both, else those stacked do.
 void onscreen_pad_place_extras(OnscreenPad* pad, bool added);
+// The global elements: the layout's `extra` into them, one of them into the layout (picked there), one away.
+void onscreen_pad_save_element(OnscreenPad* pad, size_t extra);
+void onscreen_pad_add_element(OnscreenPad* pad, size_t element);
+void onscreen_pad_remove_element(OnscreenPad* pad, size_t element);
 // While it is edited, a finger lifted: what it changed is the scope's from then on.
 void onscreen_pad_keep_changes(OnscreenPad* pad);
 // Whether the layer has a layout or a look of its own.

@@ -9,11 +9,16 @@
 // ("[remote_below]", as from before there were scopes), the others' after
 // "@core:<core>/", "@folder:<folder>/" and "@game:<core>/<game>/". The opacities
 // and SMOOTH are settings, in the settings' own layers. No GUI.
+//
+// The file also has the global elements (Andrés, 2026-12-26): buttons and menus
+// saved to put a copy of them in any layout. They are in no scope.
 
 #include <string>
 
 #include "settings.h"
 #include "settings_file.h"
+
+constexpr const char* TOUCH_ELEMENTS_SECTION = "@elements";   // (the @: not GLOBAL's either, so no RESET drops it)
 
 // What runs now ("" for none).
 struct TouchScopes

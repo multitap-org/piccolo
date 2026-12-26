@@ -247,6 +247,23 @@ void app_overlay_apply(App* app, const OverlayWindowAction* action)
 {
     OnscreenPad* pad = &app->input_state.onscreen_pad;
     overlay_window_apply(&pad->button_window, &pad->extras, action);   // (saved when the editor closes)
+    if (action->save_element)
+    {
+        onscreen_pad_save_element(pad, static_cast<size_t>(pad->button_window.extra));
+    }
+    switch (action->element_press)
+    {
+    case OverlayElementPress::add:
+        onscreen_pad_add_element(pad, static_cast<size_t>(pad->button_window.element));
+        pad->button_window.open = false;   // (it is picked in the layout)
+        break;
+    case OverlayElementPress::remove:
+        onscreen_pad_remove_element(pad, static_cast<size_t>(pad->button_window.element));
+        pad->button_window.element = pad->button_window.element > 0 ? pad->button_window.element - 1 : 0;
+        break;
+    case OverlayElementPress::none:
+        break;
+    }
     PadEditorRequest request = pad->editor.active ? pad->editor.request : PadEditorRequest::none;
     pad->editor.request = PadEditorRequest::none;
     switch (request)
@@ -259,6 +276,9 @@ void app_overlay_apply(App* app, const OverlayWindowAction* action)
         break;
     case PadEditorRequest::add_area:
         add_extra(app, PadExtraShape::mouse_area);
+        break;
+    case PadEditorRequest::add_kept:
+        overlay_window_open_elements(&pad->button_window);
         break;
     case PadEditorRequest::change:
         if (pad->editor.picked >= 0 && static_cast<size_t>(pad->editor.picked) < pad->extras.extras.size() &&

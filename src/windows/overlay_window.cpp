@@ -67,6 +67,14 @@ void overlay_window_open(OverlayWindow* window, int32_t extra)
     window->open = true;
     window->extra = extra;
     window->entry = 0;
+    window->elements = false;
+}
+
+void overlay_window_open_elements(OverlayWindow* window)
+{
+    window->open = true;
+    window->elements = true;
+    window->element = 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -351,6 +359,121 @@ static void draw_entries(const OverlayWindow* window, const PadExtra* extra, con
     }
 }
 
+// The labels' column: as wide as the widest of them.
+static float labels_width(const Localization* strings)
+{
+    const Str labels[] = {Str::overlay_icon,  Str::overlay_type,  Str::overlay_action,
+                          Str::overlay_label, Str::overlay_entry, Str::overlay_element};
+    float width = 0.0f;
+    for (size_t i = 0; i < sizeof(labels) / sizeof(labels[0]); i++)
+    {
+        float wide = retro_ui_text_width(piccolo_text(strings, labels[i])) + retro_ui_font_size();
+        width = wide > width ? wide : width;
+    }
+    return width;
+}
+
+// A button's or a menu's rows; true when DONE was pressed.
+static bool draw_extra(const OverlayWindow* window, const PadExtra* extra, const OverlayWindowState* state, int32_t scale,
+                       OverlayWindowAction* action)
+{
+    const Localization* strings = state->strings;
+    float label_width = labels_width(strings);
+    action->button = extra->action;
+    if (pad_extra_is_menu(extra))
+    {
+        action->button_set = draw_icon_row(&action->button, shape_glyph(extra->shape), state, scale, label_width);
+        action->button_set = draw_label_row(&action->button, "", strings, label_width) || action->button_set;
+        draw_shape_row(extra, strings, label_width, action);
+        draw_entries(window, extra, state, scale, label_width, action);
+    }
+    else
+    {
+        action->button_set = draw_action(&action->button, state, scale, label_width);
+    }
+    retro_ui_text_wrapped(piccolo_text(strings, Str::overlay_icon_folder));
+    size_t at = pad_extras_keep_index(state->elements, extra);
+    bool saved = at < state->elements->extras.size() && pad_extra_same(&state->elements->extras[at], extra);
+    RetroUiRowButton buttons[2];
+    buttons[0].id = "save_element";
+    buttons[0].label = piccolo_text(strings, saved ? Str::overlay_element_saved : Str::overlay_save_element);
+    buttons[0].enabled = !saved && at < PAD_EXTRAS_MAX;
+    buttons[0].help = piccolo_text(strings, Str::overlay_save_element_help);
+    buttons[1].id = "done";
+    buttons[1].label = piccolo_text(strings, Str::pad_edit_done);
+    int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);
+    action->save_element = pressed == 0;
+    return pressed == 1;
+}
+
+// A global element's name and icon in the list: a menu without a label has its entries' names.
+static PadExtraFace element_face(const OverlayChoices* choices, const PadExtra* element)
+{
+    PadExtraFace face = overlay_action_face(choices, &element->action);
+    if (!pad_extra_is_menu(element))
+    {
+        return face;
+    }
+    face.label = element->action.label;
+    face.glyph = !element->action.glyph.empty() ? element->action.glyph : shape_glyph(element->shape);
+    for (size_t e = 0; element->action.label.empty() && e < element->entries.size(); e++)
+    {
+        face.label += (e > 0 ? ", " : "") + overlay_action_face(choices, &element->entries[e]).label;
+    }
+    return face;
+}
+
+// GLOBAL ELEMENTS; true when DONE was pressed.
+static bool draw_elements(const OverlayWindow* window, const PadExtras* extras, const OverlayWindowState* state, int32_t scale,
+                          OverlayWindowAction* action)
+{
+    const Localization* strings = state->strings;
+    const std::vector<PadExtra>* elements = &state->elements->extras;
+    size_t count = elements->size();
+    size_t at = static_cast<size_t>(window->element);
+    if (at < count)
+    {
+        RetroUiRow row = begin_row(strings, "element", Str::overlay_element, labels_width(strings));
+        PadExtraFace face = element_face(state->choices, &(*elements)[at]);
+        draw_icon(icon_picture(state, face.glyph.c_str()), scale);
+        retro_ui_next_choice_arrows(at > 0, at + 1 < count);
+        if (retro_ui_begin_choice("element", face.label.c_str()))
+        {
+            for (size_t i = 0; i < count; i++)
+            {
+                face = element_face(state->choices, &(*elements)[i]);
+                retro_ui_next_choice_picture(icon_picture(state, face.glyph.c_str()));
+                if (retro_ui_choice_item(static_cast<uint32_t>(i), face.label.c_str(), i == at))
+                {
+                    action->element_picked = static_cast<int32_t>(i);
+                }
+            }
+            retro_ui_end_choice();
+        }
+        int32_t step = retro_ui_choice_step();
+        action->element_picked = step != 0 ? window->element + step : action->element_picked;
+        retro_ui_row_end(&row);
+    }
+    else
+    {
+        retro_ui_text_wrapped(piccolo_text(strings, Str::overlay_elements_none));
+    }
+    RetroUiRowButton buttons[3];
+    buttons[0].id = "add";
+    buttons[0].label = piccolo_text(strings, Str::pad_edit_add);
+    buttons[0].enabled = at < count && extras->extras.size() < PAD_EXTRAS_MAX;
+    buttons[1].id = "delete";
+    buttons[1].label = piccolo_text(strings, Str::overlay_delete);
+    buttons[1].enabled = at < count;
+    buttons[2].id = "done";
+    buttons[2].label = piccolo_text(strings, Str::pad_edit_done);
+    int32_t pressed = retro_ui_equal_buttons(buttons, 3, 0.0f);
+    action->element_press = pressed == 0   ? OverlayElementPress::add
+                            : pressed == 1 ? OverlayElementPress::remove
+                                           : OverlayElementPress::none;
+    return pressed == 2;
+}
+
 void overlay_window_draw(OverlayWindow* window, const PadExtras* extras, const OverlayWindowState* state,
                          RetroUiFont* pixel_font, int32_t scale, OverlayWindowAction* action)
 {
@@ -358,48 +481,27 @@ void overlay_window_draw(OverlayWindow* window, const PadExtras* extras, const O
     {
         return;
     }
-    if (window->extra < 0 || static_cast<size_t>(window->extra) >= extras->extras.size())
+    if (!window->elements && (window->extra < 0 || static_cast<size_t>(window->extra) >= extras->extras.size()))
     {
         window->open = false;
         return;
     }
-    const Localization* strings = state->strings;
-    const PadExtra* extra = &extras->extras[static_cast<size_t>(window->extra)];
-    bool menu = pad_extra_is_menu(extra);
+    const PadExtra* extra = window->elements ? nullptr : &extras->extras[static_cast<size_t>(window->extra)];
+    Str title = extra == nullptr             ? Str::overlay_elements_title
+                : pad_extra_is_menu(extra) ? Str::overlay_menu_title
+                                           : Str::overlay_button_title;
     retro_ui_push_theme(pixel_font, scale);
     RetroUiWindow frame;
     frame.id = "overlay_button";
-    frame.title = piccolo_text(strings, menu ? Str::overlay_menu_title : Str::overlay_button_title);
+    frame.title = piccolo_text(state->strings, title);
     frame.width = retro_ui_font_size() * 40.0f;
     frame.centered = true;
     frame.focus_on_open = true;
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
-        const Str labels[] = {Str::overlay_icon, Str::overlay_type, Str::overlay_action, Str::overlay_label, Str::overlay_entry};
-        float label_width = 0.0f;
-        for (size_t i = 0; i < sizeof(labels) / sizeof(labels[0]); i++)
-        {
-            float wide = retro_ui_text_width(piccolo_text(strings, labels[i])) + retro_ui_font_size();
-            label_width = wide > label_width ? wide : label_width;
-        }
-        action->button = extra->action;
-        if (menu)
-        {
-            action->button_set = draw_icon_row(&action->button, shape_glyph(extra->shape), state, scale, label_width);
-            action->button_set = draw_label_row(&action->button, "", strings, label_width) || action->button_set;
-            draw_shape_row(extra, strings, label_width, action);
-            draw_entries(window, extra, state, scale, label_width, action);
-        }
-        else
-        {
-            action->button_set = draw_action(&action->button, state, scale, label_width);
-        }
-        retro_ui_text_wrapped(piccolo_text(strings, Str::overlay_icon_folder));
-        RetroUiRowButton done;
-        done.id = "done";
-        done.label = piccolo_text(strings, Str::pad_edit_done);
-        closed = retro_ui_equal_buttons(&done, 1, 0.0f) == 0 || closed;
+        bool done = extra != nullptr ? draw_extra(window, extra, state, scale, action) : draw_elements(window, extras, state, scale, action);
+        closed = done || closed;
     }
     retro_ui_window_end();
     retro_ui_pop_theme();
@@ -415,6 +517,11 @@ void overlay_window_draw(OverlayWindow* window, const PadExtras* extras, const O
 
 void overlay_window_apply(OverlayWindow* window, PadExtras* extras, const OverlayWindowAction* action)
 {
+    if (window->elements)
+    {
+        window->element = action->element_picked >= 0 ? action->element_picked : window->element;
+        return;
+    }
     if (window->extra < 0 || static_cast<size_t>(window->extra) >= extras->extras.size())
     {
         return;

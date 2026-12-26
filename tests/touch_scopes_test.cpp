@@ -20,6 +20,7 @@ int main()
     settings_file_set(&store, "remote_below", "dpad.x", "1.0");   // a file from before there were scopes
     check(touch_scope_in_force(&store, &scopes, SettingLayer::game) == SettingLayer::global, "none of its own: GLOBAL's");
 
+    settings_file_set(&store, TOUCH_ELEMENTS_SECTION, "1.shape", "ring");
     SettingsFile layout;
     touch_scope_read(&store, &scopes, SettingLayer::global, &layout);
     check(layout.sections.size() == 1 && holds(&layout, "remote_below", "dpad.x", "1.0"), "GLOBAL: the plain sections");
@@ -38,6 +39,9 @@ int main()
     settings_file_parse(&again, text.c_str(), text.size(), "test");
     touch_scope_read(&again, &scopes, SettingLayer::game, &layout);
     check(layout.sections.size() == 1 && holds(&layout, "remote_below", "dpad.x", "2.0"), "the game's comes back");
+
+    touch_scope_drop(&again, &scopes, SettingLayer::global);
+    check(holds(&again, TOUCH_ELEMENTS_SECTION, "1.shape", "ring"), "the global elements are in no scope");
 
     TouchScopes other = scopes;
     other.game = "Pang";

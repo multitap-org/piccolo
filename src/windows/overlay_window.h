@@ -12,8 +12,12 @@
 //   | ENTRY  (i)  [2. SAVE STATE             v]  |   the one being changed
 //   | [+ ENTRY] [UP] [DOWN] [DELETE]             |
 //   | ICON, TYPE, ACTION, LABEL: the entry's     |   (a button has only these, its own)
-//   | [DONE]                                     |
+//   | [SAVE AS GLOBAL ELEMENT] [DONE]            |
 //   +--------------------------------------------+
+//
+// GLOBAL ELEMENTS (ELEMENTS' button; Andrés, 2026-12-26) is the same window with
+// the ones saved from any layout: ELEMENT picks one, ADD puts a copy of it in this
+// layout, DELETE forgets it.
 //
 // (Andrés, 2026-12-26: the icon first, in its own row; the entries in a choice.)
 //
@@ -47,6 +51,8 @@ struct OverlayWindow
     bool    open = false;
     int32_t extra = 0;    // the one being changed
     int32_t entry = 0;    // a menu's entry being changed
+    bool    elements = false;   // GLOBAL ELEMENTS instead, on `element`
+    int32_t element = 0;
 };
 
 struct OverlayWindowState
@@ -54,6 +60,7 @@ struct OverlayWindowState
     const Localization*   strings = nullptr;
     const OverlayChoices* choices = nullptr;
     const PadGlyphs*      glyphs = nullptr;
+    const PadExtras*      elements = nullptr;   // the global ones
 };
 
 // The entries' buttons, on the one being changed (OverlayWindow::entry).
@@ -63,6 +70,14 @@ enum class OverlayEntryPress
     add,      // `entry` at the end
     up,
     down,
+    remove,
+};
+
+// GLOBAL ELEMENTS' buttons, on the one picked (OverlayWindow::element).
+enum class OverlayElementPress
+{
+    none,
+    add,
     remove,
 };
 
@@ -77,6 +92,9 @@ struct OverlayWindowAction
     OverlayEntryPress entry_press = OverlayEntryPress::none;
     bool              entry_set = false;    // the entry being changed is now `entry`
     PadExtraAction    entry;
+    bool                save_element = false;   // SAVE AS GLOBAL ELEMENT
+    int32_t             element_picked = -1;
+    OverlayElementPress element_press = OverlayElementPress::none;
     bool close = false;
 };
 
@@ -86,7 +104,8 @@ PadExtraFace overlay_action_face(const OverlayChoices* choices, const PadExtraAc
 void overlay_faces(const OverlayChoices* choices, const PadExtras* extras, std::vector<PadExtraFaces>* faces);
 
 void overlay_window_open(OverlayWindow* window, int32_t extra);
+void overlay_window_open_elements(OverlayWindow* window);
 void overlay_window_draw(OverlayWindow* window, const PadExtras* extras, const OverlayWindowState* state,
                          RetroUiFont* pixel_font, int32_t scale, OverlayWindowAction* action);
-// Does it to the set.
+// Does it to the set (the global elements are onscreen_pad.h's).
 void overlay_window_apply(OverlayWindow* window, PadExtras* extras, const OverlayWindowAction* action);

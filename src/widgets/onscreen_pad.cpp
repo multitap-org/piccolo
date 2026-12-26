@@ -116,6 +116,53 @@ void onscreen_pad_place_extras(OnscreenPad* pad, bool added)
     }
 }
 
+static void keep_elements(OnscreenPad* pad)
+{
+    pad_extras_save(&pad->elements, &pad->store, TOUCH_ELEMENTS_SECTION);
+    pad->unsaved = true;
+}
+
+void onscreen_pad_save_element(OnscreenPad* pad, size_t extra)
+{
+    std::vector<PadExtra>* elements = &pad->elements.extras;
+    if (extra >= pad->extras.extras.size())
+    {
+        return;
+    }
+    size_t at = pad_extras_keep_index(&pad->elements, &pad->extras.extras[extra]);
+    if (at < elements->size())
+    {
+        (*elements)[at] = pad->extras.extras[extra];
+    }
+    else if (at < PAD_EXTRAS_MAX)
+    {
+        elements->push_back(pad->extras.extras[extra]);
+    }
+    keep_elements(pad);
+}
+
+void onscreen_pad_add_element(OnscreenPad* pad, size_t element)
+{
+    if (element >= pad->elements.extras.size() || pad->extras.extras.size() >= PAD_EXTRAS_MAX)
+    {
+        return;
+    }
+    pad->extras.extras.push_back(pad->elements.extras[element]);
+    pad_extras_share(&pad->extras, pad->buttons.size, pad->buttons.rounding);   // (this layout's size, before it gets a place)
+    onscreen_pad_place_extras(pad, true);
+    pad_editor_unpick(&pad->editor);
+    pad->editor.picked = static_cast<int32_t>(pad->extras.extras.size()) - 1;
+}
+
+void onscreen_pad_remove_element(OnscreenPad* pad, size_t element)
+{
+    if (element < pad->elements.extras.size())
+    {
+        pad->elements.extras.erase(pad->elements.extras.begin() + static_cast<long>(element));
+        keep_elements(pad);
+    }
+}
+
 void onscreen_pad_keep_changes(OnscreenPad* pad)
 {
     SettingsFile layout;
@@ -257,6 +304,7 @@ void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir)
         pad->path = std::string(settings_dir) + "/touch_layouts.cfg";
         settings_file_load(&pad->store, pad->path.c_str());   // (none yet: the defaults)
         take_old_buttons(pad, settings_dir);
+        pad_extras_load(&pad->elements, &pad->store, TOUCH_ELEMENTS_SECTION);
         load_layout(pad, SettingLayer::global);
     }
     haptics_open(&pad->haptics);
@@ -582,6 +630,7 @@ void onscreen_pad_state(OnscreenPadState* state, const OnscreenPad* pad, const S
     words->add_button = piccolo_text(strings, Str::overlay_add_button);
     words->add_menu = piccolo_text(strings, Str::overlay_add_menu);
     words->add_area = piccolo_text(strings, Str::overlay_add_area);
+    words->kept = piccolo_text(strings, Str::overlay_elements_title);
     words->change = piccolo_text(strings, Str::overlay_edit);
     words->remove = piccolo_text(strings, Str::overlay_delete);
     words->block = piccolo_text(strings, Str::pad_edit_squares);
