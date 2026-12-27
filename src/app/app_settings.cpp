@@ -463,9 +463,12 @@ void session_update_settings(App* app)
     app->session.timing.catch_up = settings_get_bool(&app->settings, PICCOLO_VIDEO_CATCH_UP);
     app_shell_set_frames_in_flight(&app->shell, piccolo_settings_frames_in_flight(&app->settings));
     // RUN-AHEAD: the setting, or a streaming device's tuning (in memory
-    // only) when it isn't "host's".
+    // only) when it isn't "host's". The setting counts only with
+    // EXPERIMENTAL FEATURES > INTERNAL RUN-AHEAD CALLBACK; off, it's kept.
     {
-        int32_t run_ahead = settings_get_int(&app->settings, PICCOLO_LATENCY_RUN_AHEAD);
+        int32_t run_ahead = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_RUN_AHEAD)
+                                ? settings_get_int(&app->settings, PICCOLO_LATENCY_RUN_AHEAD)
+                                : 0;
         if (stream_delay_overrides(app))
         {
             run_ahead = app->remote.stream_tuning.run_ahead;

@@ -329,7 +329,7 @@ static void test_other_pages()
               says(&page, SCHEMA, PICCOLO_VIDEO_TIMING) && says(&page, SCHEMA, PICCOLO_VIDEO_CATCH_UP) &&
               !says(&page, SCHEMA, PICCOLO_LATENCY_WAIT_FOR_PRESENT),
           "DISPLAY in the browser: VIDEO TIMING and CATCH UP");
-    check(!says(&page, SCHEMA, PICCOLO_LATENCY_RUN_AHEAD), "RUN-AHEAD only with EXPERIMENTAL FEATURES");
+    check(!says(&page, SCHEMA, PICCOLO_LATENCY_RUN_AHEAD), "RUN-AHEAD only with INTERNAL RUN-AHEAD CALLBACK");
 
     check(has(row_of(&page, PICCOLO_AUDIO_DEVICE), "\"type\":\"enum\"") &&
               has(row_of(&page, PICCOLO_AUDIO_DEVICE), "{\"value\":\"SPEAKERS\",\"label\":\"SPEAKERS\"}]"),

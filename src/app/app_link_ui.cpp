@@ -83,7 +83,7 @@ void app_link_ui_ports(App* app)
     // start: the console before it runs). None over a port nobody is on
     // (DISABLED), nor past the cable's consoles; no cable, no cards.
     PortsWidget* widget = &app->input_state.ports_widget;
-    uint32_t max = app_second_max_consoles(app);   // 0: not supported (EXPERIMENTAL FEATURES off, no cable)
+    uint32_t max = app_second_max_consoles(app);   // 0: not supported (its EXPERIMENTAL check off, no cable)
     for (uint32_t port = 0; port < INPUT_PORT_COUNT; port++)
     {
         PortsViewConsole card = PortsViewConsole::none;
@@ -396,7 +396,7 @@ void app_link_ui_follow(App* app)
     widget->console_stop_port = -1;
     widget->console_hint_port = -1;
 
-    // LINK CABLE and LOAD GAME go with the cable (EXPERIMENTAL FEATURES off,
+    // LINK CABLE and LOAD GAME go with the cable (EXPERIMENTAL FEATURES > LINK CABLE off,
     // the game ended); LOAD GAME closed without a pick ends its round.
     if (!supported)
     {

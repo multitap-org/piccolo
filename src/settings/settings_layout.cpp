@@ -148,7 +148,7 @@ static void add_latency(LayoutPlace* place, const SettingsLayoutSystem* system)
     }
     begin_section(place, "audio", Str::section_audio);
     add_row(place, PICCOLO_AUDIO_LATENCY);
-    if (system->experimental)   // there's no run-ahead yet (Andrés, 2026-12-20)
+    if (system->run_ahead)   // there's no run-ahead yet (Andrés, 2026-12-20)
     {
         begin_section(place, "run_ahead", Str::setting_run_ahead);
         add_row(place, PICCOLO_LATENCY_RUN_AHEAD);

@@ -377,9 +377,8 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     if (view->debug_shown && window_shown(view, UiLayer::debug))
     {
-        // At 1x on the desktop and the TV whatever UI SIZE says (Andrés: too
-        // big). A phone's page keeps the phone's.
-        debug_window_draw(&view->debug, pixel_font, view->phone ? scale : 1, &actions->debug);
+        // At UI HELP SIZE, as the help (Andrés, 2026-12-27; UI SIZE was too big).
+        debug_window_draw(&view->debug, pixel_font, retro_ui_help_scale(scale), &actions->debug);
     }
     if (view->fps_shown)
     {

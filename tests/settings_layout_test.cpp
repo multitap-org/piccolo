@@ -73,7 +73,7 @@ static void set_everything()
         settings_set(&g_settings, SettingLayer::global, descriptor->key, value[0] != '\0' ? value : "x");
     }
     settings_set_enum(&g_settings, SettingLayer::global, PICCOLO_STATISTICS, PICCOLO_STATISTICS_FPS);
-    settings_set_bool(&g_settings, SettingLayer::global, PICCOLO_EXPERIMENTAL_FEATURES, true);
+    settings_set_bool(&g_settings, SettingLayer::global, PICCOLO_EXPERIMENTAL_RUN_AHEAD, true);
 }
 
 static void begin_frame()
@@ -208,7 +208,7 @@ int main()
     system.game_mode = game_mode_supported();
     system.network = true;
     system.input = true;
-    system.experimental = true;
+    system.run_ahead = true;
     std::vector<SettingsLayoutRow> rows;
     settings_layout(&system, &rows);
     for (int fixed = 0; fixed < 2; fixed++)

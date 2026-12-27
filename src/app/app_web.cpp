@@ -43,7 +43,7 @@ void app_web_start(App* app)
     system.kms_drm = piccolo_window_kms_drm();
     system.network = true;
     system.input = true;
-    system.experimental = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES);   // (read once: the page asks again on a reload)
+    system.run_ahead = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_RUN_AHEAD);   // (read once: the page asks again on a reload)
     web_shell_init(&app->web.shell, &system);
     web_shell_attach(&app->web.shell);
 }

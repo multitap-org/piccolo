@@ -381,10 +381,10 @@ void app_second_shutdown(App* app)
 
 void app_second_experimental_changed(App* app)
 {
-    app->second.experimental = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES);
+    app->second.experimental = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_LINK_CABLE);
     if (!app->second.experimental)
     {
-        app_second_stop_all(app, "EXPERIMENTAL FEATURES was turned off");
+        app_second_stop_all(app, "EXPERIMENTAL FEATURES > LINK CABLE was turned off");
     }
 }
 
@@ -703,7 +703,7 @@ uint32_t app_second_ports(const App* app)
 void app_second_frame(App* app)
 {
     AppSecond* second = &app->second;
-    second->experimental = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES);
+    second->experimental = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_LINK_CABLE);
     second->leader = second->session_made ? libretro_link_session_leader_info(&second->session) : LibretroLinkLeaderInfo{};
     // Each console's port as the input layer set it this loop
     // (core_session_set_pads), before the game's frame k runs: the link lets

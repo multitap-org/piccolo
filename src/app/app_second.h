@@ -92,7 +92,7 @@ struct AppSecond
 
     // What the game's core said of its cable, read each loop (app_second_frame).
     LibretroLinkLeaderInfo leader = {};
-    bool experimental = false;     // EXPERIMENTAL FEATURES, read each loop
+    bool experimental = false;     // EXPERIMENTAL FEATURES > LINK CABLE, read each loop
 
     uint32_t     focus = 1;        // the console in focus (heard; console 1 drives the menus anyway)
     // Played on a device away (app_second_set_away): left out of piccolo's
@@ -118,7 +118,7 @@ void app_second_shutdown(App* app);
 // --- The link UI's API --------------------------------------------------------
 
 // The game's core takes the link cable (it asked for the link interface,
-// env 109), a game runs and EXPERIMENTAL FEATURES is on: the one check the UI
+// env 109), a game runs and EXPERIMENTAL FEATURES > LINK CABLE is on: the one check the UI
 // needs before it shows any of the link's buttons or rows.
 bool app_second_supported(const App* app);
 // The most consoles the UI may offer, console 1 included: the core's cable's
@@ -144,7 +144,7 @@ bool app_second_start(App* app, uint32_t console, const char* game_path);
 // `why` is for the log. It waits for the console's run to end: at its next
 // frame start, or once its load is done when it still loads.
 void app_second_stop(App* app, uint32_t console, const char* why);
-// Stops every console but the game (the game ending, EXPERIMENTAL FEATURES off).
+// Stops every console but the game (the game ending, EXPERIMENTAL FEATURES > LINK CABLE off).
 void app_second_stop_all(App* app, const char* why);
 // After app_second_stop_all, when the game ends: closes the stopped
 // consoles' core libraries, newest first (libretro_host_unload_core_keep_library).
@@ -227,7 +227,7 @@ bool app_second_audio_offered(AppLinkAudio audio);
 // while it isn't running.
 LibretroHost* app_second_host(App* app, uint32_t console);
 
-// After MENU > DEBUG > EXPERIMENTAL FEATURES changed: off stops every console
+// After MENU > DEBUG > EXPERIMENTAL FEATURES > LINK CABLE changed: off stops every console
 // but the game.
 void app_second_experimental_changed(App* app);
 

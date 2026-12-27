@@ -62,12 +62,17 @@ static void snow_slider_int(const char* label, const char* id, int32_t* value, i
     retro_ui_slider_int(id, value, min, max, format);
 }
 
-// EXPERIMENTAL FEATURES: one saved switch, its help under it (as SHOW
-// EXPERIMENTAL CORES in CORE MANAGER).
+// EXPERIMENTAL FEATURES: a line on what they are, then a saved check per
+// feature with its help under it (as SHOW EXPERIMENTAL CORES in CORE MANAGER).
 static void draw_experimental(const DebugWindowState* state, DebugWindowAction* action)
 {
-    retro_ui_check("experimental_features", state->experimental_label, &action->experimental_features);
+    static const char* const IDS[DEBUG_EXPERIMENTAL_COUNT] = {"experimental_link_cable", "experimental_run_ahead"};
     retro_ui_dim_text(state->experimental_help, nullptr);
+    for (uint32_t i = 0; i < DEBUG_EXPERIMENTAL_COUNT; i++)
+    {
+        retro_ui_check(IDS[i], state->experimental[i].label, &action->experimental[i]);
+        retro_ui_dim_text(state->experimental[i].help, nullptr);
+    }
 }
 
 // The menu snow and its sleigh, an easter egg (retroui's snow_view).
@@ -121,7 +126,10 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
     *action = {};
     action->drawn = true;
     action->snow = state->snow;
-    action->experimental_features = state->experimental_features;
+    for (uint32_t i = 0; i < DEBUG_EXPERIMENTAL_COUNT; i++)
+    {
+        action->experimental[i] = state->experimental[i].on;
+    }
     action->snow_params = state->snow_params;
 
     retro_ui_push_theme(pixel_font, scale);
@@ -135,7 +143,7 @@ void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, i
         draw_build(state);
         draw_statistics(state);
         // The sections under the numbers fold away, closed at first (Andrés, testing rounds 1 and 2).
-        if (retro_ui_section_header("experimental", "Experimental features", false))
+        if (retro_ui_section_header("experimental", state->experimental_title, false))
         {
             draw_experimental(state, action);
         }

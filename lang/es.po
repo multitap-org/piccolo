@@ -4121,8 +4121,24 @@ msgid "EXPERIMENTAL FEATURES"
 msgstr "FUNCIONES EXPERIMENTALES"
 
 msgctxt "experimental_features_help"
-msgid "Turns on features that aren't finished yet: the LINK CABLE (a second console of the same game, joined by cable). Off: none of their buttons or rows show, and a second console that runs stops."
-msgstr "Activa funciones que todavía no están terminadas: el CABLE LINK (una segunda consola del mismo juego, unida por cable). Apagado: ninguno de sus botones ni filas se muestra, y una segunda consola en marcha se detiene."
+msgid "These features are not finished yet. Each one turns on by itself."
+msgstr "Estas funciones todavía no están terminadas. Cada una se activa por separado."
+
+msgctxt "experimental_link_cable_setting"
+msgid "LINK CABLE"
+msgstr "CABLE LINK"
+
+msgctxt "experimental_link_cable_help"
+msgid "Plays a second console of the same game, joined to the first one by cable. Turning it off stops the second console."
+msgstr "Juega una segunda consola del mismo juego, unida a la primera por cable. Al apagarlo, la segunda consola se detiene."
+
+msgctxt "experimental_run_ahead_setting"
+msgid "INTERNAL RUN-AHEAD CALLBACK"
+msgstr "CALLBACK INTERNO DE RUN-AHEAD"
+
+msgctxt "experimental_run_ahead_help"
+msgid "Passes the RUN-AHEAD setting to cores that have a run-ahead of their own. Its row shows in SETTINGS > LATENCY, in the app and on the web page."
+msgstr "Pasa el ajuste RUN-AHEAD a los cores que tienen un run-ahead propio. Su fila aparece en AJUSTES > LATENCIA, en la app y en la página web."
 
 msgctxt "cores_legacy_note"
 msgid "AN OLDER VERSION OF A CORE: FOR WEAK DEVICES OR OLD GAME SETS."
