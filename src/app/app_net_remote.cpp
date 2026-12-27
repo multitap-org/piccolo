@@ -1046,8 +1046,9 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
 // interface (Q10: "como entra al slot uno le damos permiso de interfaz");
 // only one at a time: another paired device of the owner, with one already
 // on port 1, takes the first free port (Q11), as invited guests do: port 1
-// too when nobody plays there (Andrés, 2026-12-17; the keyboard, mouse and
-// touch pad seated there by themselves don't count).
+// too when nobody plays there (Andrés, 2026-12-17). This machine's keyboard
+// on port 1 plays there (Andrés, 2026-12-27: "Sí, que cuente"), even seated
+// by itself; the mouse and the touch pad don't.
 void net_follow_silence(App* app)
 {
     const NetAccess* access = &app->net_service.access;
@@ -1058,6 +1059,8 @@ void net_follow_silence(App* app)
         input_net_set_silent(&app->net.input_net, &app->input, peer, silent);
     }
 }
+
+static bool local_pad_on_port(const App* app, uint32_t port);
 
 void net_follow_join(App* app)
 {
@@ -1079,9 +1082,15 @@ void net_follow_join(App* app)
             }
         }
         InputNetJoin join;
-        join.from = 0;   // the first free port, port 1 too when nobody plays there (Andrés, 2026-12-17)
+        // The first free port: port 1 too when no gamepad or keyboard of this
+        // machine plays there. A device that goes beside someone keeps port 1.
+        join.from = local_pad_on_port(app, 0) ? 1 : 0;
         // The page's ?invite (TRY NOW): its guests play the game, a one-player one too.
         join.beside = owner_first || (state == NetAccessPeerState::guest && app->guest.beside);
+        if (join.beside)
+        {
+            join.from = 0;
+        }
         join.interface = owner_first;
         input_net_set_join(&app->net.input_net, &app->input, peer, &join);
     }
