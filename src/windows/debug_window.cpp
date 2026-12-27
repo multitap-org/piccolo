@@ -64,14 +64,16 @@ static void snow_slider_int(const char* label, const char* id, int32_t* value, i
 
 // EXPERIMENTAL FEATURES: a line on what they are, then a saved check per
 // feature with its help under it (as SHOW EXPERIMENTAL CORES in CORE MANAGER).
+// The sentences wrap at the window's edge: the window is as wide as its
+// other lines, at any UI size (Andrés, 2026-12-27).
 static void draw_experimental(const DebugWindowState* state, DebugWindowAction* action)
 {
     static const char* const IDS[DEBUG_EXPERIMENTAL_COUNT] = {"experimental_link_cable", "experimental_run_ahead"};
-    retro_ui_dim_text(state->experimental_help, nullptr);
+    retro_ui_dim_text_wrapped_at(state->experimental_help, 0.0f);
     for (uint32_t i = 0; i < DEBUG_EXPERIMENTAL_COUNT; i++)
     {
         retro_ui_check(IDS[i], state->experimental[i].label, &action->experimental[i]);
-        retro_ui_dim_text(state->experimental[i].help, nullptr);
+        retro_ui_dim_text_wrapped_at(state->experimental[i].help, 0.0f);
     }
 }
 
