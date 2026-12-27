@@ -16,7 +16,7 @@
 //   |  +---------+ +---------+ +---------+                          |   greyed up to the consoles running
 //   |  WHICH GAME?                                                  |
 //   |  +-----------------------+ +-----------------------+          |
-//   |  | PICCOBOTS             | | LOAD A DIFFERENT GAME |          |
+//   |  | CURRENT GAME          | | LOAD A DIFFERENT GAME |          |
 //   |  +-----------------------+ +-----------------------+          |
 //   |  [ ] COPY GBA 1'S SAVE TO THE OTHERS                          |   the game's own, GBA 1 has a save;
 //   |  GBA 2 HAS ITS OWN SAVE: COPYING REPLACES IT.                 |   off by default
@@ -48,7 +48,6 @@ struct LinkCableWindowState
     const Localization* strings = nullptr;
     char     long_name[64] = {};    // GAME BOY ADVANCE (the title's)
     char     names[LINK_CABLE_CONSOLES + 1][32] = {};   // [n]: console n's short name, GBA 1 .. GBA 4
-    char     game_name[96] = {};    // the game's own (its file's name), the first choice
     char     lead[192] = {};        // the line under the title
     uint32_t running = 1;           // the highest console running (1: the game alone): the count starts past it
     uint32_t most = 2;              // the most consoles the cable joins (2..LINK_CABLE_CONSOLES)

@@ -83,7 +83,7 @@ void link_cable_list(const LinkCableWindowState* state, uint32_t first, uint32_t
     }
 }
 
-// What START does with these choices: "GBA 2 AND GBA 3 START WITH PICCOBOTS."
+// What START does with these choices: "GBA 2 AND GBA 3 START WITH THE CURRENT GAME."
 // (and the save's copy), or LOAD GAME for them; the consoles running keep on.
 static void start_help(const LinkCableWindowState* state, uint32_t count, uint32_t game, bool copy, char* out, size_t out_size)
 {
@@ -97,7 +97,7 @@ static void start_help(const LinkCableWindowState* state, uint32_t count, uint32
         char subject[256] = {};
         link_cable_join(list, piccolo_text(strings, many ? Str::link_cable_starts_many : Str::link_cable_starts_one), subject,
                         sizeof(subject));
-        std::snprintf(text, sizeof(text), "%s %s.", subject, state->game_name);
+        std::snprintf(text, sizeof(text), "%s %s.", subject, piccolo_text(strings, Str::link_cable_current_help));
         if (copy && state->copy_offered)
         {
             size_t used = std::strlen(text);
@@ -321,7 +321,8 @@ void link_cable_window_draw(const LinkCableWindowState* state, LinkCableWindowMe
         float tile_x = x + static_cast<float>(g) * (game_width + tile_gap);
         bool picked = g == state->game;
         draw_tile(tile_x, y, game_width, game_height, picked, memory->focused == id, false, block);
-        const char* label = g == 0 ? state->game_name : piccolo_text(strings, Str::link_cable_different);
+        // The running game by role, not by its file's name (Andrés, 2026-12-27).
+        const char* label = piccolo_text(strings, g == 0 ? Str::link_cable_current : Str::link_cable_different);
         retro_ui_layer_clip(tile_x + 2.0f * block, y, game_width - 4.0f * block, game_height);
         bottom_sheet_text_centered(tile_x + 2.0f * block, y + std::floor((game_height - line) * 0.5f), game_width - 4.0f * block, label,
                       tile_text(picked, false));

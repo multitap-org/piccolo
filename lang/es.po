@@ -5660,6 +5660,14 @@ msgctxt "link_cable_game"
 msgid "WHICH GAME?"
 msgstr "¿QUÉ JUEGO?"
 
+msgctxt "link_cable_current"
+msgid "CURRENT GAME"
+msgstr "JUEGO ACTUAL"
+
+msgctxt "link_cable_current_help"
+msgid "THE CURRENT GAME"
+msgstr "EL JUEGO ACTUAL"
+
 msgctxt "link_cable_different"
 msgid "LOAD A DIFFERENT GAME"
 msgstr "CARGAR OTRO JUEGO"

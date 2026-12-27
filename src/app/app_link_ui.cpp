@@ -204,19 +204,6 @@ static void copy_save(App* app, uint32_t console)
     }
 }
 
-// The game's own name on its tile: its file's, upper-cased (the font's).
-static void game_name(const App* app, char* out, size_t out_size)
-{
-    std::snprintf(out, out_size, "%s", app->session.host->game_name);
-    for (size_t i = 0; out[i] != '\0'; i++)
-    {
-        if (out[i] >= 'a' && out[i] <= 'z')
-        {
-            out[i] = static_cast<char>(out[i] - 'a' + 'A');
-        }
-    }
-}
-
 // LINK CABLE opens with `count` picked: from the card (`asked`), or START on
 // `port` (0-based; -1: none) by `controller` (-1: touch, the mouse).
 static void open_link_cable(App* app, uint32_t count, bool asked, int32_t port, int32_t controller)
@@ -442,7 +429,6 @@ static void fill_state(App* app, LinkCableWindowState* state)
         link_names_console(&names, n, false, state->names[n], sizeof(state->names[n]));
         state->own_save[n] = ui->own_save[n];
     }
-    game_name(app, state->game_name, sizeof(state->game_name));
     std::snprintf(state->lead, sizeof(state->lead), "%s", ui->lead);
     state->running = ui->running;
     state->most = most_consoles(app);
