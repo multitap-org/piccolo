@@ -3,9 +3,13 @@
 #include <cstdio>
 #include <string>
 
-#include "piccolo_settings.h"
 #include "bytes_text.h"
+#include "libretro_host.h"   // libretro_core_short_name
+#include "net_caps_ui.h"     // NET_LIGHT_GOOD
+#include "pad_picture.h"
+#include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_ARROW_RIGHT
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "settings_ui.h"
@@ -23,26 +27,25 @@ CoresShow cores_window_show(const Settings* settings)
     return show;
 }
 
-void cores_window_update(CoresWindow* window, CoreUpdater* updater)
+void cores_window_update(CoresWindow* window, const CoreUpdater* updater)
 {
-    // `selected` is an index into the entries, and a new index comes sorted
-    // anew: the old number would point at another core. After a refresh that
-    // worked the selection goes to the first core; draw_selected's bounds check
-    // drops it when the list is empty or that core is hidden.
     bool refreshing = updater->state == CoreUpdaterState::refreshing;
     if (window->was_refreshing && !refreshing && !updater->message_is_error)
     {
-        window->selected = 0;
+        window->focus_first = true;
     }
     window->was_refreshing = refreshing;
 }
 
 void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const CoreCatalog* catalog,
-                        const Settings* settings, const Localization* strings, const char* running_file)
+                        const PadPictureTable* pictures, const InputLayouts* layouts, const Settings* settings,
+                        const Localization* strings)
 {
     state->strings = strings;
     state->updater = updater;
-    state->running_file = running_file;
+    state->catalog = catalog;
+    state->pictures = pictures;
+    state->layouts = layouts;
     state->available = core_updater_available();
     state->show = cores_window_show(settings);
     core_updater_progress(updater, &state->received, &state->total);
@@ -52,11 +55,16 @@ void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const Cor
 // ---------------------------------------------------------------------------
 // Drawing
 
+constexpr float PICTURE_WIDTH = 50.0f;   // retro pixels: the drawing is 100 units, so half a pixel each
+constexpr float CARD_GAP      = 6.0f;    // between the picture, the text and the buttons
+constexpr float TAG_PAD       = 2.0f;
+
+// What the card says over its buttons; "" for a core that isn't installed (INSTALL says it).
 static const char* status_text(const Localization* strings, CoreStatus status)
 {
     switch (status)
     {
-        case CoreStatus::not_installed:     return piccolo_text(strings, Str::cores_status_not_installed);
+        case CoreStatus::not_installed:     return "";
         case CoreStatus::installed:         return piccolo_text(strings, Str::cores_status_installed);
         case CoreStatus::update:            return piccolo_text(strings, Str::cores_status_update);
         case CoreStatus::installed_by_hand: return piccolo_text(strings, Str::cores_status_by_hand);
@@ -64,23 +72,31 @@ static const char* status_text(const Localization* strings, CoreStatus status)
     return "";
 }
 
-// "Game Boy|Game Boy Color" -> "Game Boy, Game Boy Color".
-static void systems_text(const char* systems, char* out, size_t size)
+// Green, the theme's accent, or plain where that can't be read on the card.
+static uint32_t status_color(CoreStatus status)
 {
-    size_t at = 0;
-    for (size_t i = 0; systems[i] != '\0' && at + 3 < size; i++)
+    uint32_t card = retro_ui_palette()->panel_face;
+    uint32_t color = status == CoreStatus::installed ? NET_LIGHT_GOOD : retro_ui_section_color();
+    bool plain = status == CoreStatus::installed_by_hand || !retro_ui_color_reads_on(color, card);
+    return plain ? retro_ui_text_on(card) : color;
+}
+
+// "Game Boy|Game Boy Color" with ", " between: "Game Boy, Game Boy Color".
+static std::string joined(const char* list, const char* between)
+{
+    std::string text;
+    for (size_t i = 0; list[i] != '\0'; i++)
     {
-        if (systems[i] == '|')
+        if (list[i] == '|')
         {
-            out[at++] = ',';
-            out[at++] = ' ';
+            text += between;
         }
         else
         {
-            out[at++] = systems[i];
+            text += list[i];
         }
     }
-    out[at] = '\0';
+    return text;
 }
 
 static void press(CoresWindowAction* action, bool pressed, CoresWindowPress what)
@@ -117,114 +133,345 @@ static void draw_unusable(const CoresWindowState* state)
     }
 }
 
-static void draw_list(CoresWindow* window, const CoresWindowState* state, float block, float height)
+// A small label on its own face, on the line of the name; `help` with the mouse on it.
+static void draw_tag(const char* text, uint32_t face, const char* help, float block)
+{
+    float width = retro_ui_text_width(text) + 2.0f * TAG_PAD * block;
+    float height = retro_ui_font_size();
+    retro_ui_canvas(width, height);
+    retro_ui_canvas_rect(0.0f, 0.0f, width, height, face);
+    retro_ui_canvas_text(TAG_PAD * block, 0.0f, text, retro_ui_color_on(face));
+    retro_ui_item_tooltip(help);
+}
+
+// The name and its tags: beside it, or on lines of their own on an upright phone.
+static void draw_name(const Localization* strings, const CoreIndexEntry* entry, float wrap_x, float block)
+{
+    bool upright = retro_ui_page_upright();
+    retro_ui_text_wrapped_at(entry->name.c_str(), wrap_x);
+    uint32_t face = retro_ui_palette()->text_disabled;
+    if (entry->type != CoreType::main)
+    {
+        bool older = entry->type == CoreType::legacy;
+        if (!upright)
+        {
+            retro_ui_same_line();
+        }
+        draw_tag(piccolo_text(strings, older ? Str::cores_tag_older : Str::cores_tag_experimental), face,
+                 piccolo_text(strings, older ? Str::cores_legacy_note : Str::cores_experimental_note), block);
+    }
+    if (!entry->free)
+    {
+        if (!upright)
+        {
+            retro_ui_same_line();
+        }
+        draw_tag(piccolo_text(strings, Str::cores_non_free), retro_ui_section_color(),
+                 piccolo_text(strings, Str::cores_non_free_note), block);
+    }
+}
+
+// Its systems, then version, license and size, then what it opens once installed.
+static void draw_facts(const CoresWindowState* state, int32_t index, CoreStatus status, float wrap_x)
+{
+    const CoreUpdater* updater = state->updater;
+    const CoreIndexEntry* entry = &updater->index.entries[static_cast<size_t>(index)];
+    retro_ui_text_wrapped_at(joined(entry->systems.c_str(), ", ").c_str(), wrap_x);
+
+    std::string line;
+    if (status == CoreStatus::update)
+    {
+        line = core_updater_installed_version(updater, entry->file.c_str()) + " " + PIXEL_FONT_UTF8_ARROW_RIGHT + " ";
+    }
+    char size[32];
+    bytes_text(static_cast<uint64_t>(entry->size), size, sizeof(size));
+    line += entry->version + "   " + entry->license + "   " + size;
+    retro_ui_dim_text_wrapped_at(line.c_str(), wrap_x);
+
+    if (status == CoreStatus::not_installed)
+    {
+        return;
+    }
+    for (int32_t i = 0; i < state->catalog->count; i++)
+    {
+        const CoreCatalogEntry* core = &state->catalog->entries[i];
+        if (entry->file == core->file_name && core->info.usable && core->info.extensions[0] != '\0')
+        {
+            std::string opens = std::string(piccolo_text(state->strings, Str::cores_opens)) + " " +
+                                joined(core->info.extensions, " ");
+            if (opens.size() > 2 && opens.compare(opens.size() - 2, 2, " /") == 0)
+            {
+                opens.resize(opens.size() - 2);   // the MS-DOS cores' last one: a folder
+            }
+            retro_ui_dim_text_wrapped_at(opens.c_str(), wrap_x);
+            break;
+        }
+    }
+}
+
+// Which controller its console has.
+static PadPictureOfCore core_picture(const CoresWindowState* state, const CoreIndexEntry* entry)
+{
+    char core[256] = {};
+    libretro_core_short_name(entry->file.c_str(), core, sizeof(core));
+    return pad_picture_of_core(state->pictures, state->layouts, core);
+}
+
+// It, as the remapper draws it.
+static void draw_picture(const PadPictureOfCore* picture, float block)
+{
+    float unit = PICTURE_WIDTH * block / 100.0f;
+    if (picture->kind == PadPictureKind::ds)
+    {
+        pad_picture_draw_ds_on_card(unit);
+    }
+    else
+    {
+        pad_picture_draw_on_card(picture->layout, unit);
+    }
+}
+
+static float picture_height(const PadPictureOfCore* picture, float block)
+{
+    float units = picture->kind == PadPictureKind::ds ? PAD_PICTURE_DS_HEIGHT : PAD_PICTURE_HEIGHT;
+    return units * PICTURE_WIDTH * block / 100.0f;
+}
+
+// The download's progress where the card's buttons are.
+static void draw_progress(const CoresWindowState* state, float width, float height)
+{
+    int percent = state->total > 0 ? static_cast<int>(state->received * 100 / state->total) : 0;
+    const RetroUiPalette* palette = retro_ui_palette();
+    float done = width * static_cast<float>(percent) / 100.0f;
+    char text[16];
+    std::snprintf(text, sizeof(text), "%d%%", percent);
+    retro_ui_canvas(width, height);
+    retro_ui_canvas_rect(0.0f, 0.0f, width, height, palette->field_face);
+    retro_ui_canvas_rect(0.0f, 0.0f, done, height, palette->highlight);
+    float text_width = retro_ui_text_width(text);
+    // On the part done once the bar reaches the middle, where the text is.
+    uint32_t under = percent > 50 ? palette->highlight : palette->field_face;
+    retro_ui_canvas_text((width - text_width) * 0.5f, (height - retro_ui_font_size()) * 0.5f, text, retro_ui_text_on(under));
+}
+
+// What a card's button explains: the file it would replace, or why the core is set apart ("" nothing).
+static const char* install_help(const Localization* strings, const CoreIndexEntry* entry, CoreStatus status)
+{
+    if (status == CoreStatus::installed_by_hand)
+    {
+        return piccolo_text(strings, Str::cores_by_hand_note);
+    }
+    if (!entry->free)
+    {
+        return piccolo_text(strings, Str::cores_non_free_note);
+    }
+    switch (entry->type)
+    {
+        case CoreType::main:         break;
+        case CoreType::legacy:       return piccolo_text(strings, Str::cores_legacy_note);
+        case CoreType::experimental: return piccolo_text(strings, Str::cores_experimental_note);
+    }
+    return "";
+}
+
+static Str install_label(CoreStatus status)
+{
+    switch (status)
+    {
+        case CoreStatus::update:            return Str::cores_update;
+        case CoreStatus::installed_by_hand: return Str::cores_replace;
+        case CoreStatus::not_installed:
+        case CoreStatus::installed:         break;
+    }
+    return Str::cores_install;
+}
+
+// A page's are as tall as a finger needs.
+static float button_height()
+{
+    return retro_ui_page_mode() ? retro_ui_item_height() : retro_ui_line_height();
+}
+
+// The card's buttons, one under the other in `width` or, on an upright phone,
+// side by side across it. True while the keys' focus is on one of them.
+static bool draw_buttons(const CoresWindowState* state, int32_t index, CoreStatus status, float width,
+                         CoresWindowAction* action)
 {
     const CoreUpdater* updater = state->updater;
     const Localization* strings = state->strings;
-    retro_ui_begin_list("cores", 0.0f, height);
-    RetroUiColumn columns[4] = {};
-    columns[0].label = piccolo_text(strings, Str::cores_column_core);
-    columns[0].width = 80.0f * block;
-    columns[1].label = piccolo_text(strings, Str::cores_column_systems);   // the rest
-    columns[2].label = piccolo_text(strings, Str::cores_column_version);
-    columns[2].width = 50.0f * block;
-    columns[3].label = piccolo_text(strings, Str::cores_column_status);
-    columns[3].width = 60.0f * block;
-    // A gap between columns, so a long SYSTEMS text doesn't run into VERSION.
-    if (retro_ui_begin_table("cores_table", columns, 4, 4.0f * block))
+    const CoreIndexEntry* entry = &updater->index.entries[static_cast<size_t>(index)];
+    float height = button_height();
+    if (updater->state == CoreUpdaterState::installing && updater->task_entry.file == entry->file)
     {
-        for (size_t i = 0; i < updater->index.entries.size(); i++)
+        draw_progress(state, width, height);
+        return false;
+    }
+    bool install = status != CoreStatus::installed;
+    bool remove = status != CoreStatus::not_installed;
+    bool side_by_side = retro_ui_page_upright();
+    if (side_by_side && install && remove)
+    {
+        width = (width - retro_ui_item_spacing()) * 0.5f;
+    }
+    CoresWindowPress pressed = CoresWindowPress::none;
+    bool focused = false;
+    retro_ui_begin_disabled(updater->state != CoreUpdaterState::idle);
+    if (install)
+    {
+        if (retro_ui_button_sized(piccolo_text(strings, install_label(status)), width, height))
         {
-            const CoreIndexEntry* entry = &updater->index.entries[i];
-            int32_t index = static_cast<int32_t>(i);
-            if (!core_update_all_listed(&state->show, updater, index))
-            {
-                continue;
-            }
-            char label[300];
-            std::snprintf(label, sizeof(label), "%s%s", entry->name.c_str(), entry->free ? "" : " *");
-            if (retro_ui_table_row(static_cast<uint32_t>(index), label, window->selected == index))
-            {
-                window->selected = index;
-            }
-            char systems[400];
-            systems_text(entry->systems.c_str(), systems, sizeof(systems));
-            retro_ui_table_cell(systems);
-            retro_ui_table_cell(entry->version.c_str());
-            retro_ui_table_cell(status_text(strings, core_updater_status(updater, index)));
+            pressed = CoresWindowPress::install;
         }
-        retro_ui_end_table();
+        focused = retro_ui_item_focused();
+        const char* help = install_help(strings, entry, status);
+        if (help[0] != '\0')
+        {
+            retro_ui_item_tooltip(help);
+        }
+        if (remove && side_by_side)
+        {
+            retro_ui_same_line();
+        }
+    }
+    if (remove)
+    {
+        if (retro_ui_button_sized(piccolo_text(strings, Str::cores_remove), width, height))
+        {
+            pressed = CoresWindowPress::remove;
+        }
+        focused = focused || retro_ui_item_focused();
+    }
+    retro_ui_end_disabled();
+    if (pressed != CoresWindowPress::none)
+    {
+        action->press = pressed;
+        action->entry = index;
+    }
+    return focused;
+}
+
+// The width every card's buttons take: the widest label they or the status can have.
+static float buttons_width(const Localization* strings)
+{
+    static const Str LABELS[] = {Str::cores_install, Str::cores_update, Str::cores_replace, Str::cores_remove,
+                                 Str::cores_status_installed, Str::cores_status_by_hand};
+    float widest = 0.0f;
+    for (size_t i = 0; i < sizeof(LABELS) / sizeof(LABELS[0]); i++)
+    {
+        float width = retro_ui_button_width(piccolo_text(strings, LABELS[i]));
+        widest = width > widest ? width : widest;
+    }
+    return widest;
+}
+
+// Between an item and the one under it.
+static float space_under()
+{
+    return retro_ui_line_step() - retro_ui_line_height();
+}
+
+// The next item, `inside` tall, goes in the middle of a line `outside` tall.
+static void middle_of(float outside, float inside)
+{
+    float room = (outside - inside) * 0.5f - space_under();   // the space is an item too
+    if (room > 0.0f)
+    {
+        retro_ui_space(0.0f, room);
+    }
+}
+
+static bool draw_card_wide(const CoresWindowState* state, int32_t index, float block, CoresWindowAction* action)
+{
+    const CoreIndexEntry* entry = &state->updater->index.entries[static_cast<size_t>(index)];
+    CoreStatus status = core_updater_status(state->updater, index);
+    float left = retro_ui_cursor_x();
+    float right = left + retro_ui_width_left();
+    float gap = CARD_GAP * block;
+    float buttons = buttons_width(state->strings);
+    float top = retro_ui_cursor_y();
+
+    // The text first: the picture and the buttons go in the middle of its height.
+    retro_ui_set_cursor_x(left + PICTURE_WIDTH * block + gap);
+    retro_ui_begin_group();
+    draw_name(state->strings, entry, right - buttons - gap, block);
+    draw_facts(state, index, status, right - buttons - gap);
+    retro_ui_end_group();
+    float height = retro_ui_cursor_y() - top - space_under();
+
+    PadPictureOfCore picture = core_picture(state, entry);
+    retro_ui_same_line_at(left);
+    retro_ui_begin_group();
+    middle_of(height, picture_height(&picture, block));
+    draw_picture(&picture, block);
+    retro_ui_end_group();
+
+    retro_ui_same_line_at(right - buttons);
+    retro_ui_begin_group();
+    const char* text = status_text(state->strings, status);
+    bool one_button = status == CoreStatus::not_installed || status == CoreStatus::installed;
+    float buttons_height = one_button ? button_height() : 2.0f * button_height() + space_under();
+    middle_of(height, buttons_height + (text[0] != '\0' ? retro_ui_text_line_step() : 0.0f));
+    if (text[0] != '\0')
+    {
+        retro_ui_set_cursor_x(right - (buttons + retro_ui_text_width(text)) * 0.5f);
+        retro_ui_text_colored(status_color(status), text);
+    }
+    bool focused = draw_buttons(state, index, status, buttons, action);
+    retro_ui_end_group();
+    return focused;
+}
+
+static bool draw_card_upright(const CoresWindowState* state, int32_t index, float block, CoresWindowAction* action)
+{
+    const CoreIndexEntry* entry = &state->updater->index.entries[static_cast<size_t>(index)];
+    CoreStatus status = core_updater_status(state->updater, index);
+    float left = retro_ui_cursor_x();
+    float width = retro_ui_width_left();
+    PadPictureOfCore picture = core_picture(state, entry);
+    draw_picture(&picture, block);
+    retro_ui_same_line_at(left + (PICTURE_WIDTH + CARD_GAP) * block);
+    retro_ui_begin_group();
+    draw_name(state->strings, entry, left + width, block);
+    const char* text = status_text(state->strings, status);
+    if (text[0] != '\0')
+    {
+        retro_ui_text_colored(status_color(status), text);
+    }
+    retro_ui_end_group();
+    draw_facts(state, index, status, left + width);
+    return draw_buttons(state, index, status, width, action);
+}
+
+static void draw_list(CoresWindow* window, const CoresWindowState* state, float block, float height,
+                      CoresWindowAction* action)
+{
+    const CoreUpdater* updater = state->updater;
+    retro_ui_begin_list("cores", 0.0f, height);
+    if (updater->index.entries.empty())
+    {
+        retro_ui_dim_text_wrapped_at(piccolo_text(state->strings, Str::cores_empty), 0.0f);
+    }
+    for (size_t i = 0; i < updater->index.entries.size(); i++)
+    {
+        int32_t index = static_cast<int32_t>(i);
+        if (!core_update_all_listed(&state->show, updater, index))
+        {
+            continue;
+        }
+        if (window->focus_first && retro_ui_help_bar_on())   // the keys or a gamepad drive the UI
+        {
+            retro_ui_focus_next();
+        }
+        window->focus_first = false;
+        retro_ui_push_id(updater->index.entries[i].file.c_str());
+        retro_ui_begin_card();
+        bool focused = retro_ui_page_upright() ? draw_card_upright(state, index, block, action)
+                                               : draw_card_wide(state, index, block, action);
+        retro_ui_end_card(focused);
+        retro_ui_pop_id();
     }
     draw_unusable(state);
     retro_ui_end_list();
-}
-
-static void draw_selected(CoresWindow* window, const CoresWindowState* state, CoresWindowAction* action)
-{
-    const CoreUpdater* updater = state->updater;
-    const Localization* strings = state->strings;
-    bool busy = updater->state != CoreUpdaterState::idle;
-    if (window->selected >= static_cast<int32_t>(updater->index.entries.size()) ||
-        (window->selected >= 0 && !core_update_all_listed(&state->show, updater, window->selected)))
-    {
-        window->selected = -1;   // hidden by a SHOW switch, or a shorter list
-    }
-    if (window->selected < 0)
-    {
-        retro_ui_dim_text(piccolo_text(strings, updater->index.entries.empty() ? Str::cores_empty : Str::cores_none_selected),
-                          nullptr);
-        return;
-    }
-    const CoreIndexEntry* entry = &updater->index.entries[static_cast<size_t>(window->selected)];
-    CoreStatus status = core_updater_status(updater, window->selected);
-    char size[32];
-    bytes_text(static_cast<uint64_t>(entry->size), size, sizeof(size));
-    retro_ui_text_format("%s %s (%s)   %s %s", piccolo_text(strings, Str::cores_license), entry->license.c_str(),
-                         piccolo_text(strings, entry->free ? Str::cores_free : Str::cores_non_free),
-                         piccolo_text(strings, Str::cores_size), size);
-    if (status == CoreStatus::installed || status == CoreStatus::update)
-    {
-        retro_ui_same_line();
-        retro_ui_text_format("   %s %s", piccolo_text(strings, Str::cores_installed_version),
-                             core_updater_installed_version(updater, entry->file.c_str()).c_str());
-    }
-    // The notes wrap at the window's edge.
-    if (!entry->free)
-    {
-        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::cores_non_free_note), 0.0f);
-    }
-    if (entry->type == CoreType::legacy)
-    {
-        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::cores_legacy_note), 0.0f);
-    }
-    else if (entry->type == CoreType::experimental)
-    {
-        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::cores_experimental_note), 0.0f);
-    }
-    if (status == CoreStatus::installed_by_hand)
-    {
-        retro_ui_dim_text_wrapped_at(piccolo_text(strings, Str::cores_by_hand_note), 0.0f);
-    }
-
-    retro_ui_begin_disabled(busy);
-    if (status != CoreStatus::installed)
-    {
-        Str install = Str::cores_install;
-        if (status == CoreStatus::update)
-        {
-            install = Str::cores_update;
-        }
-        else if (status == CoreStatus::installed_by_hand)
-        {
-            install = Str::cores_replace;
-        }
-        press(action, retro_ui_button(piccolo_text(strings, install)), CoresWindowPress::install);
-        retro_ui_same_line();
-    }
-    press(action, status != CoreStatus::not_installed && retro_ui_button(piccolo_text(strings, Str::cores_remove)),
-          CoresWindowPress::remove);
-    retro_ui_end_disabled();
-    action->entry = window->selected;
 }
 
 // NON-FREE, and the confirmation turning it on asks for.
@@ -282,15 +529,22 @@ static void draw_show_row(CoresWindow* window, const CoresWindowState* state, Co
 {
     const Localization* strings = state->strings;
     retro_ui_label(piccolo_text(strings, Str::cores_show));
+    bool upright = retro_ui_page_upright();   // one under the other: they don't fit on a line
+    retro_ui_same_line();
     if (!state->updater->free_only)
     {
-        retro_ui_same_line();
         draw_non_free_switch(window, strings, action);
+        if (!upright)
+        {
+            retro_ui_same_line();
+        }
     }
-    retro_ui_same_line();
     draw_show_switch(strings, "legacy", Str::cores_show_legacy, Str::cores_show_legacy_help, &action->show.legacy,
                      action);
-    retro_ui_same_line();
+    if (!upright)
+    {
+        retro_ui_same_line();
+    }
     draw_show_switch(strings, "experimental", Str::cores_show_experimental, Str::cores_show_experimental_help,
                      &action->show.experimental, action);
 }
@@ -330,16 +584,13 @@ void cores_window_draw(CoresWindow* window, const CoresWindowState* state, Retro
         }
         else
         {
-            // The list takes what's left above the details, buttons and status,
-            // measured last frame (their height changes with notes and buttons;
-            // the first frame guesses 4 lines).
+            // The list takes what's left above the buttons and the status,
+            // measured last frame (the first frame guesses 4 lines).
             float line = retro_ui_line_step();
             float bottom = window->bottom_height > 0.0f ? window->bottom_height : line * 4.0f;
             float list_height = retro_ui_height_left() - bottom;
-            draw_list(window, state, block, list_height > line * 3.0f ? list_height : line * 3.0f);
+            draw_list(window, state, block, list_height > line * 3.0f ? list_height : line * 3.0f, action);
             float bottom_start = retro_ui_cursor_y();
-            draw_selected(window, state, action);
-
             bool busy = updater->state != CoreUpdaterState::idle;
             retro_ui_begin_disabled(busy);
             press(action, retro_ui_button(piccolo_text(strings, Str::cores_refresh)), CoresWindowPress::refresh);
@@ -383,7 +634,6 @@ void cores_window_draw(CoresWindow* window, const CoresWindowState* state, Retro
 void cores_window_open(CoresWindow* window, CoreUpdater* updater, CoreUpdateAll* job)
 {
     window->open = true;
-    window->selected = -1;
     core_update_all_stop(job);
     core_updater_refresh(updater);
 }

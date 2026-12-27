@@ -575,8 +575,8 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     dvr_widget_state(&view->dvr, &app->game.dvr, &app->game.rewind, &app->strings, app->phone_ui, game_aspect);
     app_remapper_view(app, view);
     core_options_state(app, &view->manager);
-    cores_window_state(&view->cores, &app->settings_state.core_updater, &app->game.catalog, &app->settings, &app->strings,
-                       app->game.running_core_file);
+    cores_window_state(&view->cores, &app->settings_state.core_updater, &app->game.catalog, &app->files.pad_pictures,
+                       &app->files.layouts, &app->settings, &app->strings);
 
     view->share_shown = app->share.file_manager_window.open;
     if (view->share_shown)

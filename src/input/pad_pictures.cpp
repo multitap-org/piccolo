@@ -5,7 +5,6 @@
 
 #include "host_fs.h"
 #include "host_log.h"
-#include "input_layouts.h"   // input_same_core
 #include "settings_file.h"
 
 // The rows built in (the file's contents, docs/pad-pictures.md): first match
@@ -162,6 +161,22 @@ const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* 
         }
     }
     return nullptr;
+}
+
+PadPictureOfCore pad_picture_of_core(const PadPictureTable* table, const InputLayouts* layouts, const char* core)
+{
+    PadPictureOfCore picture;
+    const PadPictureRow* row = pad_picture_find(table, core, "", true);
+    if (row != nullptr)
+    {
+        picture.kind = row->kind;
+        picture.layout = input_layouts_find(layouts, row->layout.c_str());
+    }
+    if (picture.kind == PadPictureKind::pad && picture.layout == nullptr)
+    {
+        picture.layout = input_layouts_for_core(layouts, core);
+    }
+    return picture;
 }
 
 const char* pad_picture_name(const PadPictureRow* row, const char* language)

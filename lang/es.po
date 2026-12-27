@@ -3670,22 +3670,6 @@ msgctxt "cores_cancel"
 msgid "CANCEL"
 msgstr "CANCELAR"
 
-msgctxt "cores_column_core"
-msgid "CORE"
-msgstr "CORE"
-
-msgctxt "cores_column_systems"
-msgid "SYSTEMS"
-msgstr "SISTEMAS"
-
-msgctxt "cores_column_version"
-msgid "VERSION"
-msgstr "VERSIÓN"
-
-msgctxt "cores_column_status"
-msgid "STATUS"
-msgstr "ESTADO"
-
 msgctxt "cores_status_installed"
 msgid "INSTALLED"
 msgstr "INSTALADO"
@@ -3694,37 +3678,25 @@ msgctxt "cores_status_update"
 msgid "UPDATE"
 msgstr "ACTUALIZAR"
 
-msgctxt "cores_status_not_installed"
-msgid "-"
-msgstr "-"
-
 msgctxt "cores_status_by_hand"
-msgid "N/A"
-msgstr "N/D"
-
-msgctxt "cores_free"
-msgid "FREE"
-msgstr "LIBRE"
+msgid "BY HAND"
+msgstr "A MANO"
 
 msgctxt "cores_non_free"
 msgid "NON-FREE"
 msgstr "NO LIBRE"
 
-msgctxt "cores_license"
-msgid "LICENSE"
-msgstr "LICENCIA"
+msgctxt "cores_tag_older"
+msgid "OLDER VERSION"
+msgstr "VERSIÓN VIEJA"
 
-msgctxt "cores_size"
-msgid "DOWNLOAD"
-msgstr "DESCARGA"
+msgctxt "cores_tag_experimental"
+msgid "EXPERIMENTAL"
+msgstr "EXPERIMENTAL"
 
-msgctxt "cores_installed_version"
-msgid "INSTALLED"
-msgstr "INSTALADO"
-
-msgctxt "cores_none_selected"
-msgid "PICK A CORE IN THE LIST."
-msgstr "ELIGE UN CORE DE LA LISTA."
+msgctxt "cores_opens"
+msgid "OPENS"
+msgstr "ABRE"
 
 msgctxt "cores_empty"
 msgid "NO LIST YET: REFRESH TO GET IT."
@@ -3735,8 +3707,8 @@ msgid "CORE DOWNLOADS AREN'T PART OF THIS BUILD."
 msgstr "LAS DESCARGAS DE CORES NO SON PARTE DE ESTA VERSIÓN."
 
 msgctxt "cores_non_free_note"
-msgid "* NON-FREE: FREE TO USE, BUT ITS LICENSE ISN'T FREE SOFTWARE (FOR EXAMPLE, NO COMMERCIAL USE)."
-msgstr "* NO LIBRE: SE PUEDE USAR GRATIS, PERO SU LICENCIA NO ES DE SOFTWARE LIBRE (POR EJEMPLO, NO PERMITE USO COMERCIAL)."
+msgid "FREE TO USE, BUT ITS LICENSE ISN'T FREE SOFTWARE (FOR EXAMPLE, NO COMMERCIAL USE)."
+msgstr "SE PUEDE USAR GRATIS, PERO SU LICENCIA NO ES DE SOFTWARE LIBRE (POR EJEMPLO, NO PERMITE USO COMERCIAL)."
 
 msgctxt "cores_by_hand_note"
 msgid "THIS FILE WAS PUT THERE BY HAND. REPLACE INSTALLS THE DOWNLOAD OVER IT."
@@ -4101,8 +4073,8 @@ msgid "SHOW NON-FREE CORES"
 msgstr "MOSTRAR CORES NO LIBRES"
 
 msgctxt "cores_show_non_free_help"
-msgid "Also lists cores whose license isn't free software (marked *). Off: only free-licensed cores, plus non-free ones already installed."
-msgstr "También lista los cores cuya licencia no es de software libre (marcados con *). Apagado: solo cores con licencia libre, más los no libres ya instalados."
+msgid "Also lists cores whose license isn't free software (marked NON-FREE). Off: only free-licensed cores, plus non-free ones already installed."
+msgstr "También lista los cores cuya licencia no es de software libre (marcados NO LIBRE). Apagado: solo cores con licencia libre, más los no libres ya instalados."
 
 msgctxt "cores_non_free_confirm_title"
 msgid "NON-FREE CORES"

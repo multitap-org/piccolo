@@ -120,6 +120,25 @@ int main(int argc, char** argv)
     }
     if (argc > 1)
     {
+        // What CORE MANAGER draws for a core: the table's row, else its layout, else the RetroPad.
+        InputLayouts layouts;
+        input_layouts_load_directory(&layouts, argv[1]);
+        PadPictureTable table;
+        pad_picture_table_builtin(&table);
+        PadPictureOfCore nes = pad_picture_of_core(&table, &layouts, "nestopia");
+        check(nes.kind == PadPictureKind::pad && nes.layout != nullptr && nes.layout->id == "Nintendo/nes", "of a core: its row's");
+        check(pad_picture_of_core(&table, &layouts, "melondsds").kind == PadPictureKind::ds, "of a core: the DS");
+        PadPictureOfCore snes = pad_picture_of_core(&table, &layouts, "snes9x");
+        check(snes.kind == PadPictureKind::pad && snes.layout != nullptr && snes.layout->id == "Nintendo/snes",
+              "of a core: a row for one device isn't the core's, its layout is");
+        PadPictureOfCore gba = pad_picture_of_core(&table, &layouts, "mgba_link");
+        check(gba.layout != nullptr && gba.layout->id == "Nintendo/gba" && input_layout_has(gba.layout, InputMapControl::left_shoulder) &&
+                  !input_layout_has(gba.layout, InputMapControl::north),
+              "of a core: a touch pad only layout is drawn with its own buttons");
+        check(pad_picture_of_core(&table, &layouts, "piccobots").layout == nullptr, "of a core: the RetroPad for the others");
+    }
+    if (argc > 1)
+    {
         // The shipped table: parses, every row's layout is a file in layouts/, and it says what the built-in rows do.
         std::string path = std::string(argv[1]) + "/pad_pictures.cfg";
         PadPictureTable shipped;

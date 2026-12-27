@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "input_bindings.h"
+#include "input_layouts.h"
 #include "input_sdl_mapping.h"
 
 // What a row draws: the pad (its layout) or another device. More kinds come
@@ -67,6 +68,16 @@ void pad_picture_table_builtin(PadPictureTable* table);
 // part). `joypad`: the device is a joypad (rows that name no device take only
 // those).
 const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* core, const char* device_name, bool joypad);
+
+// The drawing of a core that isn't running (CORE MANAGER's cards): its row in
+// the table, whatever device it would have, else the controller the layouts say
+// it has (their `cores`, the touch pad STYLE's), else the RetroPad (`layout` nullptr).
+struct PadPictureOfCore
+{
+    PadPictureKind     kind = PadPictureKind::pad;
+    const InputLayout* layout = nullptr;
+};
+PadPictureOfCore pad_picture_of_core(const PadPictureTable* table, const InputLayouts* layouts, const char* core);
 
 // The row's name in `language` (a code: "es"; nullptr or "" none), else its
 // plain name; "" if it has none.

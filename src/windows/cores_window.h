@@ -3,13 +3,27 @@
 // TOOLS > CORE MANAGER: the core downloader's window (core_updater.h in
 // frontend-libretro does the work).
 //
-//   CORE         SYSTEMS              VERSION   STATUS
-//   SameBoy      Game Boy, Game Bo... v1.0.5    INSTALLED
-//   ...                                          (non-free cores marked)
-//   ---------------------------------------------------------------
-//   LICENSE MIT (FREE)   DOWNLOAD 119 KB   INSTALLED v1.0.5
-//   [INSTALL / UPDATE / REPLACE] [REMOVE]        [REFRESH] [UPDATE ALL]
+// A card per core (Andrés, 2026-12-27: "con tarjetas como otras cosas en lugar
+// de una lista simple"; mockup: piccolo-agents docs/mockups/core-manager, A):
+//
+//   +---------------------------------------------------------------+
+//   | [its       ]  SameBoy  (EXPERIMENTAL) (NON-FREE)    INSTALLED |
+//   | [controller]  Game Boy, Game Boy Color, Super...    [REMOVE ] |
+//   |               v1.0.5   MIT   126 KB                           |
+//   |               OPENS gb gbc                                    |
+//   +---------------------------------------------------------------+
+//   ...
+//   [REFRESH] [UPDATE ALL]
+//   SHOW: [ ] NON-FREE  [ ] OLDER VERSIONS  [ ] EXPERIMENTAL
 //   status: what the downloader did last, or the download's progress
+//
+// The buttons are the card's own, so nothing has to be picked first; while its
+// core downloads, the progress takes their place. The controller is the
+// remapper's drawing (pad_pictures.h). On an upright phone the card is stacked:
+// the controller beside the name, the rest under them, the buttons as wide as
+// the card. An update shows both versions; an installed core says which files
+// it opens (the catalog asked it). The notes (what NON-FREE means, a file put
+// there by hand) are the help of the tags and of the buttons.
 //
 // Opening it gets the list (REFRESH); the list only lives while piccolo
 // runs. The running core can't be updated or removed (the downloader
@@ -45,6 +59,7 @@
 #include "core_update_all.h"
 #include "core_updater.h"
 #include "localization.h"
+#include "pad_pictures.h"
 #include "settings.h"
 
 #include "retro_ui_font.h"
@@ -52,8 +67,8 @@
 struct CoresWindow
 {
     bool    open = false;
-    int32_t selected = -1;      // index into the updater's index entries
-    bool    was_refreshing = false;   // last frame's updater state: a refresh that just ended replaced (and re-sorted) the index
+    bool    was_refreshing = false;   // last frame's updater state
+    bool    focus_first = false;      // a refresh just ended: the keys start at the first core
     float   bottom_height = 0.0f;   // what's under the list, measured last frame (the list takes the rest)
     bool    confirm_non_free = false;   // the NON-FREE confirmation is up
 };
@@ -62,7 +77,9 @@ struct CoresWindowState
 {
     const Localization* strings = nullptr;
     const CoreUpdater*  updater = nullptr;   // the index and what the downloader does; only read
-    const char*         running_file = "";   // the running core's file name, "" = none
+    const CoreCatalog*  catalog = nullptr;   // the cores folder: what an installed core opens
+    const PadPictureTable* pictures = nullptr;   // the controllers drawn on the cards
+    const InputLayouts* layouts = nullptr;
     CoreUnusable        unusable[CORE_CATALOG_MAX] = {};   // CAN'T BE USED (points into the catalog)
     int32_t             unusable_count = 0;
     bool                available = false;   // this build has a downloader
@@ -84,7 +101,7 @@ enum class CoresWindowPress
 struct CoresWindowAction
 {
     CoresWindowPress press = CoresWindowPress::none;
-    int32_t          entry = -1;           // the selected core, for install and remove
+    int32_t          entry = -1;           // the card's core, for install and remove
     CoresShow        show;                 // the SHOW switches after this frame
     bool             show_changed = false;
 };
@@ -95,12 +112,13 @@ void cores_window_open(CoresWindow* window, CoreUpdater* updater, CoreUpdateAll*
 // The SHOW switches as the settings have them (the window's list and UPDATE ALL use the same).
 CoresShow cores_window_show(const Settings* settings);
 
-// Before drawing, every frame: a refresh that just ended goes back to the first core.
-void cores_window_update(CoresWindow* window, CoreUpdater* updater);
+// Before drawing, every frame: after a refresh the keys go back to the first core.
+void cores_window_update(CoresWindow* window, const CoreUpdater* updater);
 // `updater` isn't changed: core_updater_progress only takes it non-const.
-// `catalog`: the cores folder's, for CAN'T BE USED.
+// `catalog`: the cores folder's. `pictures` and `layouts`: which controller each core has.
 void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const CoreCatalog* catalog,
-                        const Settings* settings, const Localization* strings, const char* running_file);
+                        const PadPictureTable* pictures, const InputLayouts* layouts, const Settings* settings,
+                        const Localization* strings);
 void cores_window_draw(CoresWindow* window, const CoresWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                        CoresWindowAction* action);
 // Starts the job pressed (UPDATE ALL's is `job`) and stores changed SHOW
