@@ -373,9 +373,9 @@ static void draw_settings(const InputWindowState* state, InputWindowAction* acti
     static const char* const KEYS[] = {PICCOLO_INPUT_SHARE_PORT1, PICCOLO_INPUT_FULLSCREEN_GRAB, PICCOLO_INPUT_PORTS, PICCOLO_INPUT_OSK};
     for (uint32_t k = 0; k < sizeof(KEYS) / sizeof(KEYS[0]); k++)
     {
-        if (PICCOLO_MOBILE && std::strcmp(KEYS[k], PICCOLO_INPUT_FULLSCREEN_GRAB) == 0)
+        if ((PICCOLO_MOBILE || PICCOLO_BROWSER) && std::strcmp(KEYS[k], PICCOLO_INPUT_FULLSCREEN_GRAB) == 0)
         {
-            continue;   // always full screen, and touched
+            continue;   // (app_mice.cpp, fullscreen_grab)
         }
         settings_ui_row(&ui, KEYS[k], nullptr);
     }

@@ -1,9 +1,9 @@
 #pragma once
 
-// The mice (Andrés, 2026-12-27): one is free, the system's pointer. With two on
-// ports piccolo grabs them, the only way the system tells them apart, and each
-// has a pointer of its own, in its player's color: over the game (player_pointers,
-// app_ui.cpp) and over the menus.
+// The mice (Andrés, 2026-12-27): in a window one is free, the system's pointer.
+// In full screen, or with two on ports, piccolo grabs them, the only way the
+// system tells them apart, and each has a pointer of its own, in its player's
+// color: over the game and over the menus (player_pointers, app_ui.cpp).
 
 #include <cstdint>
 
@@ -13,7 +13,7 @@
 
 struct App;
 
-// Over a menu, with two mice: where each port's pointer is (screen pixels).
+// Over a menu, while grabbed: where each port's pointer is (screen pixels).
 struct MenuMice
 {
     bool     shown = false;
@@ -24,6 +24,8 @@ struct MenuMice
 };
 
 bool mouse_on_port(const App* app, uint32_t port);
+// A pointer to draw over the menu for this port: its mouse's, or port 1's while none has joined.
+bool menu_mouse_on_port(const App* app, uint32_t port);
 // The linked console a port's mouse is for; 0: any.
 uint32_t cursor_console(const App* app, uint32_t port);
 

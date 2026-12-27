@@ -145,45 +145,80 @@ void place_new_mice(App* app)
     }
 }
 
-// The menus' pointers, one a port with a mouse, start where its cursor is.
-static void follow_menu_mice(App* app, bool shown)
+// The first port with a mouse; port 1 with none.
+static uint32_t first_mouse_port(const App* app)
 {
-    MenuMice* menu = &app->input_state.menu_mice;
-    if (shown == menu->shown)
-    {
-        return;
-    }
-    *menu = MenuMice{};
-    menu->shown = shown;
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
-        menu->x[p] = app->input.view_x + (app->input.cursor_x[p] + 1.0f) * 0.5f * app->input.view_width;
-        menu->y[p] = app->input.view_y + (app->input.cursor_y[p] + 1.0f) * 0.5f * app->input.view_height;
+        if (mouse_on_port(app, p))
+        {
+            return p;
+        }
+    }
+    return 0;
+}
+
+bool menu_mouse_on_port(const App* app, uint32_t port)
+{
+    return app->input_state.menu_mice.shown && (mouse_on_port(app, port) || port == first_mouse_port(app));
+}
+
+// The menus' pointers, one a port with a mouse, start where its cursor is, or
+// where the system's was if it was free until now (`grabbed_now`).
+static void follow_menu_mice(App* app, const InputFrame* frame, bool shown, bool grabbed_now)
+{
+    MenuMice* menu = &app->input_state.menu_mice;
+    if (shown != menu->shown)
+    {
+        *menu = MenuMice{};
+        menu->shown = shown;
+        // At the speed of the system's pointer over a menu; the game gets the motion as it is.
+        SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, shown ? "1" : "0");
+        float x = 0.0f;
+        float y = 0.0f;
+        SDL_GetMouseState(&x, &y);
+        for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
+        {
+            menu->x[p] = grabbed_now ? x : app->input.view_x + (app->input.cursor_x[p] + 1.0f) * 0.5f * app->input.view_width;
+            menu->y[p] = grabbed_now ? y : app->input.view_y + (app->input.cursor_y[p] + 1.0f) * 0.5f * app->input.view_height;
+        }
+        return;
+    }
+    // One that joins starts at the pointer it was moving until then.
+    bool joined = shown && frame->joined_controller >= 0 && is_mouse(app, static_cast<uint32_t>(frame->joined_controller));
+    for (uint32_t p = 0; joined && p < INPUT_PORT_COUNT; p++)
+    {
+        uint32_t port = static_cast<uint32_t>(frame->joined_port);
+        if (p != port && mouse_on_port(app, p))
+        {
+            menu->x[port] = menu->x[p];
+            menu->y[port] = menu->y[p];
+            break;
+        }
     }
 }
 
 // GRAB THE MOUSE IN FULLSCREEN (Andrés, 2026-12-27: "asi no hace falta presionar
 // F1"). Not while the touch controls are on the screen, for the mouse to press.
+// A phone is touched, and a browser never tells two mice apart.
 static bool fullscreen_grab(const App* app)
 {
     bool fullscreen = (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_FULLSCREEN) != 0 || piccolo_window_kms_drm();
-    return !PICCOLO_MOBILE && fullscreen && settings_get_bool(&app->settings, PICCOLO_INPUT_FULLSCREEN_GRAB) &&
+    return !PICCOLO_MOBILE && !PICCOLO_BROWSER && fullscreen && settings_get_bool(&app->settings, PICCOLO_INPUT_FULLSCREEN_GRAB) &&
            !touch_device_visible(&app->input_state.touch_device);
 }
 
-// The mouse is grabbed (the window in front) with no UI up in full screen, or
-// while a port's core device is a mouse with a mouse on it; and while two mice
-// play, in the menus too: the system only tells them apart then. In a window
-// one mouse for a pointer stays free (Andrés, 2026-12-27). MOUSE GRAB lets it
-// go, or grabs it: that is how a second mouse comes in, as until then it is
-// the same one to piccolo.
+// The system only tells two mice apart while the window has them grabbed. So
+// they are, over the menus and with no game too, for any click to join a second
+// one at any time (Andrés, 2026-12-27): in full screen, after MOUSE GRAB's key
+// (which also lets go), and with two on ports. And in the game alone while a
+// port's core device is a mouse with a mouse on it. Else, in a window, the
+// only mouse stays free. Always with the window in front.
 void update_mouse_grab(App* app, const InputFrame* frame, bool ui_up)
 {
     AppInputState* state = &app->input_state;
     bool playing = game_running(app);
-    state->mouse_asked = state->mouse_asked && playing;
-    bool several = mice_playing(app) >= 2;
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)] && playing && (!ui_up || several))
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)])
     {
         state->mouse_released = state->mouse_grabbed;
         state->mouse_asked = !state->mouse_grabbed;
@@ -200,59 +235,55 @@ void update_mouse_grab(App* app, const InputFrame* frame, bool ui_up)
             set_status(app, piccolo_text(&app->strings, Str::status_mouse_free));
         }
     }
-    bool wanted = state->mouse_asked || (playing && fullscreen_grab(app));
+    bool game_wants = false;
     for (uint32_t p = 0; playing && p < INPUT_PORT_COUNT; p++)
     {
         bool core_mouse = (app->session.host->port_devices[p] & RETRO_DEVICE_MASK) == RETRO_DEVICE_MOUSE;
-        wanted = wanted || (core_mouse && mouse_on_port(app, p));
+        game_wants = game_wants || (core_mouse && mouse_on_port(app, p));
         if (frame->mouse_dx[p] != 0 || frame->mouse_dy[p] != 0 || frame->mouse_buttons[p] != 0)
         {
             state->pointer_moved_ms[p] = SDL_GetTicks();
         }
     }
-    bool grab = playing && ((wanted && !ui_up) || several) && !state->mouse_released && app->window_focused;
+    bool any_time = state->mouse_asked || fullscreen_grab(app) || mice_playing(app) >= 2;
+    bool grab = (any_time || (game_wants && !ui_up)) && !state->mouse_released && app->window_focused;
+    bool grabbed_now = grab && !state->mouse_grabbed;
     if (grab != state->mouse_grabbed)
     {
         SDL_SetWindowRelativeMouseMode(app->shell.window, grab);
         state->mouse_grabbed = grab;
         app->input.settings.mouse_grabbed = grab;
     }
-    follow_menu_mice(app, grab && ui_up);
+    follow_menu_mice(app, frame, grab && (ui_up || !playing), grabbed_now);
 }
 
-// The port of the mouse an event came from; one on no port moves the first there is.
-static uint32_t event_port(const App* app, SDL_MouseID which)
+// The port of the mouse an event came from; INPUT_NO_PORT: it hasn't joined.
+static int32_t event_port(const App* app, SDL_MouseID which)
 {
     const InputSdl* sdl = &app->input_state.input_sdl;
-    uint32_t first = 0;
-    while (first + 1 < INPUT_PORT_COUNT && !mouse_on_port(app, first))
-    {
-        first++;
-    }
     for (size_t m = 0; m < sdl->mice.size(); m++)
     {
-        if (sdl->mice[m].which != which)
-        {
-            continue;
-        }
-        for (size_t c = 0; c < app->input.controllers.size(); c++)
+        for (size_t c = 0; sdl->mice[m].which == which && c < app->input.controllers.size(); c++)
         {
             int32_t port = input_controller_port(&app->input, static_cast<uint32_t>(c));
             if (app->input.controllers[c].device_id == sdl->mice[m].device && port != INPUT_NO_PORT)
             {
-                return static_cast<uint32_t>(port);
+                return port;
             }
         }
     }
-    return first;
+    return INPUT_NO_PORT;
 }
 
 // Over a menu: the toolkit has one mouse, so it gets whichever is used, at its
 // own pointer's place. While one holds a button the others only move theirs.
+// One that hasn't joined moves the first pointer; its click joins it, and is
+// the menu's too only if no other mouse has.
 static uint32_t menu_mouse_events(App* app, SDL_MouseID which, const SDL_Event* event, SDL_Event* out)
 {
     MenuMice* menu = &app->input_state.menu_mice;
-    uint32_t  port = event_port(app, which);
+    int32_t   joined = event_port(app, which);
+    uint32_t  port = joined != INPUT_NO_PORT ? static_cast<uint32_t>(joined) : first_mouse_port(app);
     if (event->type == SDL_EVENT_MOUSE_MOTION)
     {
         float width = 0.0f;
@@ -261,11 +292,14 @@ static uint32_t menu_mouse_events(App* app, SDL_MouseID which, const SDL_Event* 
         menu->x[port] = std::clamp(menu->x[port] + event->motion.xrel, 0.0f, std::max(width - 1.0f, 0.0f));
         menu->y[port] = std::clamp(menu->y[port] + event->motion.yrel, 0.0f, std::max(height - 1.0f, 0.0f));
     }
-    if (menu->held != 0 && menu->held_port != port && mouse_on_port(app, menu->held_port))
+    bool button_event = event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_BUTTON_UP;
+    bool only_joins = button_event && joined == INPUT_NO_PORT && mouse_on_port(app, port);
+    bool other_holds = menu->held != 0 && menu->held_port != port && menu_mouse_on_port(app, menu->held_port);
+    if (only_joins || other_holds)
     {
         return 0;
     }
-    if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_BUTTON_UP)
+    if (button_event)
     {
         SDL_MouseButtonFlags button = SDL_BUTTON_MASK(event->button.button);
         menu->held_port = port;

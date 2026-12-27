@@ -175,8 +175,8 @@ msgid "NOTHING TO UNDO"
 msgstr "NADA QUE DESHACER"
 
 msgctxt "status_mouse_grabbed"
-msgid "THE GAME HAS THE MOUSE. A SECOND MOUSE JOINS WITH A CLICK. PRESS %s TO LET GO."
-msgstr "EL JUEGO TIENE EL MOUSE. UN SEGUNDO MOUSE ENTRA CON UN CLIC. PULSA %s PARA SOLTARLO."
+msgid "PICCOLO HAS THE MOUSE. A SECOND MOUSE JOINS WITH A CLICK. PRESS %s TO LET GO."
+msgstr "PICCOLO TIENE EL MOUSE. UN SEGUNDO MOUSE ENTRA CON UN CLIC. PULSA %s PARA SOLTARLO."
 
 msgctxt "status_mouse_free"
 msgid "THE MOUSE IS FREE AGAIN."
@@ -2975,8 +2975,8 @@ msgid "GRAB THE MOUSE IN FULLSCREEN"
 msgstr "ATRAPAR EL MOUSE EN PANTALLA COMPLETA"
 
 msgctxt "setting_input_fullscreen_grab_help"
-msgid "In fullscreen the game keeps the mouse and the pointer is hidden, so a second mouse can join with a click. A menu or the MOUSE GRAB hotkey lets it go."
-msgstr "En pantalla completa el juego se queda con el mouse y el puntero se oculta, así un segundo mouse puede unirse con un clic. Un menú o la tecla ATRAPAR MOUSE lo sueltan."
+msgid "In fullscreen piccolo keeps the mouse: each one has its own pointer, and any click joins a second one. The MOUSE GRAB hotkey lets it go."
+msgstr "En pantalla completa piccolo se queda con el mouse: cada uno tiene su propio puntero y cualquier clic une a un segundo. La tecla ATRAPAR MOUSE lo suelta."
 
 msgctxt "setting_input_ports"
 msgid "PORTS"

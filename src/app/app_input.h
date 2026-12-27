@@ -69,7 +69,7 @@ struct AppInputState
     uint32_t            pressed_console[INPUT_PORT_COUNT] = {};
     bool               mouse_grabbed = false;
     bool               mouse_released = false;   // MOUSE GRAB let it go
-    bool               mouse_asked = false;      // MOUSE GRAB grabbed it in this game (so a second mouse can play)
+    bool               mouse_asked = false;      // MOUSE GRAB grabbed it (so a second mouse can join)
     uint64_t           pointer_moved_ms[INPUT_PORT_COUNT] = {};   // when each port's mouse was last used
     MenuMice           menu_mice;                // each mouse's pointer over the menus (app_mice.h)
     uint64_t    last_input_ms = 0;     // the last key, button, stick, mouse or touch
