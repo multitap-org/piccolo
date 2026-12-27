@@ -343,6 +343,23 @@ void app_second_stop(App* app, uint32_t console, const char* why)
 
 void app_second_stop_all(App* app, const char* why)
 {
+    // Told all at once, they end together: one by one, the ones still
+    // running waited for each before them. A DS in a game's multiplayer
+    // spends its last frame waiting for its host (25 ms a try), and four DS
+    // took most of a minute to close (Andrés, 2026-12-27). Taking turns,
+    // only the console whose turn it is may be told (finish_console does).
+    if (app->second.session_made &&
+        libretro_link_session_follower_run(&app->second.session) != LibretroLinkRun::turns)
+    {
+        for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
+        {
+            LinkConsole* one = follower(app, console);
+            if (one != nullptr && one->running)
+            {
+                libretro_link_session_stop_console(&app->second.session, one->link_console);
+            }
+        }
+    }
     for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
     {
         app_second_stop(app, console, why);
