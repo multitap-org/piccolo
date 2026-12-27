@@ -140,7 +140,7 @@ void place_new_mice(App* app)
         uint32_t controller = static_cast<uint32_t>(c);
         if (is_mouse(app, controller) && input_controller_port(&app->input, controller) == INPUT_NO_PORT)
         {
-            input_devices_find(&app->input.devices, app->input.controllers[c].device_id)->join_from = port;
+            input_devices_find(&app->input.devices, app->input.controllers[c].device_id)->join_from = static_cast<uint8_t>(port);
         }
     }
 }
