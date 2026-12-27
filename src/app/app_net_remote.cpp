@@ -1139,6 +1139,58 @@ static uint32_t net_peer_played(const App* app, uint32_t peer)
     return port == INPUT_NO_PORT ? 0 : port_console(app, static_cast<uint32_t>(port));
 }
 
+static uint16_t cursor_bit(LibretroCursorButton button)
+{
+    return static_cast<uint16_t>(1u << static_cast<uint32_t>(button));
+}
+
+static uint16_t cursor_buttons(uint16_t buttons)
+{
+    static const LibretroCursorButton CURSOR_BUTTONS[] = {LibretroCursorButton::left, LibretroCursorButton::right,
+                                                          LibretroCursorButton::middle};   // in NetPointerButton's order
+    uint16_t bits = 0;
+    for (uint32_t b = 0; b < static_cast<uint32_t>(NetPointerButton::count); b++)
+    {
+        if ((buttons & (1u << b)) != 0)
+        {
+            bits = static_cast<uint16_t>(bits | cursor_bit(CURSOR_BUTTONS[b]));
+        }
+    }
+    return bits;
+}
+
+void net_apply_pointers(App* app)
+{
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        InputNetCursor pointer;
+        const uint32_t* frame = app->picture.view_frame;
+        if (!input_net_take_pointer(&app->net.input_net, peer, frame[0], frame[1], &pointer))
+        {
+            continue;
+        }
+        int32_t port = input_net_peer_port(&app->net.input_net, &app->input, peer);
+        if (port < 0 || port >= static_cast<int32_t>(LIBRETRO_MAX_PORTS))
+        {
+            continue;
+        }
+        uint32_t console = net_peer_played(app, peer);
+        bool linked = console >= 2;
+        LibretroCursorState* cursor = linked ? &app->input_state.console_cursor[console] : &app->input_state.cursor_input.cursor[port];
+        uint16_t buttons = cursor_buttons(pointer.buttons);
+        if (!cursor->off_screen && cursor->buttons != 0 && buttons == 0)
+        {
+            continue;   // a mouse here presses: one that only points doesn't take it away
+        }
+        cursor->off_screen = false;
+        cursor->x = pointer.x;
+        cursor->y = pointer.y;
+        cursor->buttons = buttons;
+        cursor->mouse_dx = linked ? static_cast<int16_t>(0) : pointer.dx;   // (each of its frames would count the motion again)
+        cursor->mouse_dy = linked ? static_cast<int16_t>(0) : pointer.dy;
+    }
+}
+
 // Whether its pads may take a port: a paired device with GAMEPAD, a guest let
 // in to play (it has no caps: net_access_peer_caps is a paired device's).
 static bool net_peer_may_play(const App* app, uint32_t peer)

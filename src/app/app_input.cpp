@@ -965,6 +965,7 @@ void app_update_input(App* app)
     app->input_state.someone_joined = app->input_state.someone_joined || frame.joined_port != INPUT_NO_PORT;
     offer_mapping(app, &frame);
     update_cursors(app, &frame);
+    net_apply_pointers(app);
     update_mouse_grab(app, &frame, ui_up);
     if (frame.profiles_changed)
     {

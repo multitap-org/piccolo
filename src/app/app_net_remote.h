@@ -130,6 +130,11 @@ void net_follow_join(App* app);
 // under the service's lock.
 void net_follow_silence(App* app);
 void net_follow_stream_sources(App* app);
+// Each loop, after this machine's own cursors: a device's finger or mouse on
+// the picture it is streamed is the cursor of the port its pad plays on (the
+// DS's touch screen), on the console that port plays. One with no port moves
+// nothing.
+void net_apply_pointers(App* app);
 // Each streaming device's ▶ GBA N: the console it may start on its port (console_offer).
 void net_follow_console_offers(App* app);
 void net_stream_frame(App* app);
