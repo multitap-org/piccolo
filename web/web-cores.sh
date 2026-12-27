@@ -17,6 +17,9 @@
 
 set -eu
 
+# TEST BRANCH ONLY (test-web-invite-sameboy): SameBoy alone, Codeberg times out.
+if [ $# -eq 0 ]; then echo sameboy; exit 0; fi
+
 here=$(cd "$(dirname "$0")" && pwd)
 cores_dir=${MULTITAP_CORES_DIR:-$here/../deps/cores}
 if [ ! -d "$cores_dir/cores" ]; then
