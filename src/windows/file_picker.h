@@ -3,13 +3,14 @@
 // piccolo's "load game" window, in the retro style (retro_ui theme):
 //
 //   +- LOAD GAME ------------------------------------------+
+//   | FILTER [ mario                                     ] |
 //   | CORE   [ Snes9x 1.63                             v ] |
 //   | FOLDER [ /home/user/roms                         v ] |
-//   | FILTER [ mario                                     ] |
-//   | +- files -----------------------+ +- folders -----+ |
-//   | | Super Mario World (USA).sfc   | | ..            | |
-//   | | ...                           | | Nintendo - .. | |
-//   | +-------------------------------+ +---------------+ |
+//   | +--------------------------------------------------+ |
+//   | | ..                                               | |
+//   | | Super Mario hacks             (a folder)         | |
+//   | | Super Mario World (USA).sfc                      | |
+//   | +--------------------------------------------------+ |
 //   | /home/user/Downloads/...                             |
 //   | [x] SHOW ALL FILES                   [BROWSE] [LOAD] |
 //   +-------------------------------------------------------+
@@ -19,13 +20,13 @@
 // load games are offered (load_game_rules.h): a standalone core starts from
 // GAME > START CORE, and one that does both (DOSBox) is here only to load a
 // game (Andrés, 2026-12-15). FILTER narrows
-// both lists to the names with its text in them. A phone held upright has
-// the folders above the files (a fifth of the room) instead of beside them. Double-click a
-// file or press LOAD to start it; click a folder to open it.
+// the list to the names with its text in them. Folders come first, then files,
+// in one list as wide as the window (Andrés, 2026-12-26). Double-click a file or
+// press LOAD to start it; click a folder to open it.
 //
 // Zip and 7z archives are always in the file list (never filtered: what's
 // inside isn't known until one is opened). Selecting one peeks at its index
-// and the line under the lists says what LOAD will do (content_archive.h):
+// and the line under the list says what LOAD will do (content_archive.h):
 //   - the core takes archives whole (arcade cores, block_extract): the archive;
 //   - else, exactly one file inside the core can load: that file
 //     ("a.7z#dir/Game.sfc", extracted by the core session);
@@ -116,6 +117,7 @@ struct FilePicker
     std::vector<uint32_t> shown_folders;              // indices into folders / files
     std::vector<uint32_t> shown_files;
     bool    listing_stale = true;
+    bool    list_from_top = false;   // another folder: the window's list shows from its first row (taken by the drawing)
     // ALTERNATE's tap (a gamepad, the keyboard's key): FILTER takes the focus (not typed in: A or a click types).
     // Set by the app, taken by the drawing.
     bool    focus_filter = false;
@@ -204,7 +206,7 @@ struct FilePickerState
     char        folder_text[LIBRETRO_PATH_MAX] = {};   // ...where we are, as shown (an archive's '#' as a '/')
     bool        standalone = false;          // some core starts alone: STANDALONE CORES shows (on_page)
     bool        selected_archive = false;    // the selected file is an archive (BROWSE)
-    char        where[LIBRETRO_PATH_MAX + 300] = {};   // the line under the lists
+    char        where[LIBRETRO_PATH_MAX + 300] = {};   // the line under the list
 };
 
 enum class FilePickerPress

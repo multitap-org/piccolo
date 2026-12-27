@@ -2,7 +2,6 @@
 #include "file_name_filter.h"
 
 #include <algorithm>   // std::sort (the names)
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -340,6 +339,7 @@ static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
     {
         picker->filter[0] = '\0';
         picker->page_scroll = 0.0f;
+        picker->list_from_top = true;
         picker->columns = TouchColumns{};
         picker->columns.focus_list = picker->on_page && !picker->page_opened;   // its first row (a list that comes up focuses its own)
         std::snprintf(picker->filter_folder, sizeof(picker->filter_folder), "%s", picker->directory);
@@ -526,7 +526,7 @@ static bool selected_archive(const FilePicker* picker)
            !split_archive_path(picker->directory, &archive, &folder);
 }
 
-// The line under the lists: where we are, or what LOAD does with the
+// The line under the list: where we are, or what LOAD does with the
 // selected archive.
 static void where_text(const FilePicker* picker, const LibretroCoreInfo* core, const Localization* strings, char* where,
                        size_t where_size)
@@ -702,66 +702,82 @@ static void draw_start_core(const FilePicker* picker, const FilePickerState* sta
     }
 }
 
-// The files that match FILTER (`width` 0: the whole width). Only the rows in
-// view are drawn (thousands of files stay smooth; keyboard / gamepad
-// navigation still reaches them all).
-static void draw_files(const FilePicker* picker, const Localization* strings, float width, float height,
-                       FilePickerAction* action)
+static void draw_folder_row(const FilePicker* picker, uint32_t folder, FilePickerAction* action)
 {
-    retro_ui_begin_list("files", width, height);
-    uint32_t first = 0;
-    uint32_t end = 0;
-    retro_ui_begin_clipped(static_cast<uint32_t>(picker->shown_files.size()));
-    while (retro_ui_clipped_step(&first, &end))
+    // One click opens it. The second one of a double click does nothing: it
+    // falls on whatever the folder just opened shows there.
+    std::string shown = file_picker_row_name(picker->folders[folder].c_str(), true);
+    if (retro_ui_list_item_click(folder, shown.c_str(), false) == RetroUiClick::once)
     {
-        for (uint32_t row = first; row < end; row++)
-        {
-            uint32_t i = picker->shown_files[row];
-            int32_t index = static_cast<int32_t>(i);
-            std::string shown = file_picker_row_name(picker->files[i].c_str(), false);
-            RetroUiClick click = retro_ui_list_item_click(i, shown.c_str(), index == picker->selected_file);
-            if (click != RetroUiClick::none && picker->selected_file != index)
-            {
-                action->select_file = index;
-            }
-            if (click == RetroUiClick::twice)
-            {
-                action->press = FilePickerPress::load;
-            }
-        }
+        action->press = FilePickerPress::open_folder;
+        action->index = static_cast<int32_t>(folder);
     }
-    if (picker->shown_files.empty())
-    {
-        retro_ui_dim_text(piccolo_text(strings, Str::picker_nothing_here), nullptr);
-    }
-    retro_ui_end_list();
 }
 
-// ".." and the folders that match FILTER.
-static void draw_folders(const FilePicker* picker, float width, float height, FilePickerAction* action)
+static void draw_file_row(const FilePicker* picker, uint32_t file, FilePickerAction* action)
 {
-    retro_ui_begin_list("folders", width, height);
+    int32_t index = static_cast<int32_t>(file);
+    bool selected = index == picker->selected_file;
+    std::string shown = file_picker_row_name(picker->files[file].c_str(), false);
+    RetroUiClick click = retro_ui_list_item_click(file, shown.c_str(), selected);
+    if (click != RetroUiClick::none && !selected)
+    {
+        action->select_file = index;   // (a double click whose first one opened this folder only selects)
+    }
+    else if (click == RetroUiClick::twice)
+    {
+        action->press = FilePickerPress::load;
+    }
+}
+
+// "..", the folders, then the files, those that match FILTER, in one list so
+// the names have the whole width (Andrés, 2026-12-26; the folders had a list of
+// their own at the right). Only the rows in view are drawn (thousands of files
+// stay smooth; keyboard / gamepad navigation still reaches them all).
+static void draw_list(FilePicker* picker, const Localization* strings, float height, FilePickerAction* action)
+{
+    bool from_top = picker->list_from_top;
+    picker->list_from_top = false;
+    if (from_top)
+    {
+        retro_ui_next_list_from_top();
+    }
+    retro_ui_begin_list("files", 0.0f, height);
+    if (from_top && retro_ui_help_bar_on())
+    {
+        retro_ui_focus_next();   // the keys go on from the first row
+    }
     retro_ui_push_id("parent");
     if (retro_ui_list_item(0, "..", false, nullptr))
     {
         action->press = FilePickerPress::parent;
     }
     retro_ui_pop_id();
+    uint32_t folders = static_cast<uint32_t>(picker->shown_folders.size());
+    uint32_t files = static_cast<uint32_t>(picker->shown_files.size());   // (CHOOSE FOLDER lists none)
     uint32_t first = 0;
     uint32_t end = 0;
-    retro_ui_begin_clipped(static_cast<uint32_t>(picker->shown_folders.size()));
+    retro_ui_begin_clipped(folders + files);
     while (retro_ui_clipped_step(&first, &end))
     {
         for (uint32_t row = first; row < end; row++)
         {
-            uint32_t i = picker->shown_folders[row];
-            std::string shown = file_picker_row_name(picker->folders[i].c_str(), true);
-            if (retro_ui_list_item(i, shown.c_str(), false, nullptr))
+            bool folder = row < folders;
+            retro_ui_push_id(folder ? "folder" : "file");
+            if (folder)
             {
-                action->press = FilePickerPress::open_folder;
-                action->index = static_cast<int32_t>(i);
+                draw_folder_row(picker, picker->shown_folders[row], action);
             }
+            else
+            {
+                draw_file_row(picker, picker->shown_files[row - folders], action);
+            }
+            retro_ui_pop_id();
         }
+    }
+    if (folders + files == 0 && picker->mode != FilePickerMode::folder)
+    {
+        retro_ui_dim_text(piccolo_text(strings, Str::picker_nothing_here), nullptr);
     }
     retro_ui_end_list();
 }
@@ -844,7 +860,7 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
         label_width = label_width > folder_label_width ? label_width : folder_label_width;
         label_width = (label_width > filter_label_width ? label_width : filter_label_width) + retro_ui_item_spacing();
 
-        // FILTER: both lists narrowed to the names with this text in them.
+        // FILTER: the list narrowed to the names with this text in them.
         RetroUiRow filter_row = {};
         filter_row.id = "filter";
         filter_row.marker_column = false;
@@ -934,30 +950,10 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
             retro_ui_end_choice();
         }
         retro_ui_row_end(&folder_row);
-        retro_ui_focus_past_here();   // the window opens with the focus in the lists, not FILTER
+        retro_ui_focus_past_here();   // the window opens with the focus in the list, not FILTER
 
-        // Files (left) and folders (right), leaving room for two rows below.
-        // A phone held upright: the folders above the files, each the whole
-        // width, the folders a fifth of the room (Andrés, 2026-11-25).
-        float row = retro_ui_line_step();
-        float list_height = retro_ui_height_left() - row * 2.0f;
-        if (choosing_folder)   // folders only: the whole room
-        {
-            draw_folders(picker, 0.0f, list_height, action);
-        }
-        else if (retro_ui_page_upright())
-        {
-            // (A row's height goes to the gap between them.)
-            float folders_height = std::floor((list_height - row) * 0.2f);
-            draw_folders(picker, 0.0f, folders_height, action);
-            draw_files(picker, strings, 0.0f, list_height - row - folders_height, action);
-        }
-        else
-        {
-            draw_files(picker, strings, retro_ui_width_left() * 0.62f, list_height, action);
-            retro_ui_same_line();
-            draw_folders(picker, 0.0f, list_height, action);
-        }
+        // Leaving room for two rows below.
+        draw_list(picker, strings, retro_ui_height_left() - retro_ui_line_step() * 2.0f, action);
 
         // Where we are, or what LOAD does with the selected archive.
         retro_ui_dim_text(state->where, nullptr);
