@@ -182,6 +182,9 @@ struct OnscreenPadState
     uint32_t       scope = 0;               // the one edited
     bool        vibrate = false;           // a buzz on each press (and the slides' ticks, the grace's pulse)
     uint32_t    slide_grace_ms = 0;        // SLIDE GRACE: a button slid off stays held this long (0: off)
+    // What the game gets on the pad's port, from a gamepad or the keyboard too:
+    // those parts light as under a finger (Andrés, 2026-12-26).
+    RetroPad    lit;
 };
 
 struct OnscreenPadAction

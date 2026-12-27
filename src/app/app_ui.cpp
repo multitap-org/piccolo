@@ -481,12 +481,30 @@ static void session_view(App* app, UiView* view)
     }
 }
 
+// What the core gets on the touch gamepad's port this frame, whoever holds it.
+static void touch_pad_lit(const App* app, RetroPad* lit)
+{
+    const InputSystem* input = &app->input;
+    const TouchDevice* touch = &app->input_state.touch_device;
+    int32_t controller = touch->plugged ? input_first_controller(input, touch->device) : -1;
+    int32_t port = controller >= 0 ? input_controller_port(input, static_cast<uint32_t>(controller)) : INPUT_NO_PORT;
+    size_t at = port == INPUT_NO_PORT ? 0 : static_cast<size_t>(port);
+    const LibretroInputState* pads = &app->session.pads;
+    lit->buttons = pads->joypad_buttons[at];
+    for (int32_t stick = 0; stick < 2; stick++)
+    {
+        lit->analog[stick][0] = pads->analog[at][stick][0];
+        lit->analog[stick][1] = pads->analog[at][stick][1];
+    }
+}
+
 // Everything the frame shows, as plain data (ui.h), after the updates: no
 // GUI calls, nothing changes but what the states themselves fill in.
 void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
 {
     view->game_alone = rewind_measuring(app);
     onscreen_pad_state(&view->pad, &app->input_state.onscreen_pad, &app->settings, &app->strings);
+    touch_pad_lit(app, &view->pad.lit);
     view->squares = app->input_state.onscreen_pad.squares;
     view->overlay.strings = &app->strings;
     view->overlay.choices = &app->input_state.overlay.choices;

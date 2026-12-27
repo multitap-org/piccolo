@@ -712,6 +712,7 @@ void onscreen_pad_draw(OnscreenPad* pad, const OnscreenPadState* state, RetroUiF
     ui.palette = *retro_ui_palette();
     ui.fingers = &pad->fingers;
     ui.pad = &pad->pad;
+    ui.lit = pad->editor.active ? nullptr : &state->lit;
     pad->grace_ms = state->slide_grace_ms;   // for the next onscreen_pad_update
     // The same look in every layout, upright or sideways, under the picture
     // or over it (Andrés, 2026-11-26): the theme's levels, or the settings'
