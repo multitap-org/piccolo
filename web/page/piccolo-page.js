@@ -170,10 +170,11 @@ function piccolo_page_invite() {
       typeof Module._piccolo_web_invite !== 'function') {
     return;
   }
-  Module.ccall('piccolo_web_invite', null, [], []);
+  let armed = false;   // piccolo took the ask (not before main() runs: asked again)
   const asked = Date.now();
   const timer = setInterval(function () {
-    const link = Module.ccall('piccolo_web_invite_link', 'string', [], []);
+    armed = armed || Module.ccall('piccolo_web_invite', 'number', [], []) === 1;
+    const link = armed ? Module.ccall('piccolo_web_invite_link', 'string', [], []) : '';
     if (link !== '') {
       clearInterval(timer);
       const qr = Module.ccall('piccolo_web_invite_qr', 'string', [], []);
