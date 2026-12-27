@@ -507,14 +507,21 @@ void app_web_press(App* app, UiActions* actions)
 }
 
 // The page's ?invite (the home page's TRY NOW: piccoletto beside it joins
-// as the guest). Once the game runs: the network on for this run (nothing
-// saved), a link with one player and no spectators, its guest beside port 1;
-// the page reads the link when it shows (WebShell::invite_link).
+// as a guest, and a phone can scan the link's QR to join as the other).
+// Once the game runs: the network on for this run (nothing saved), a link
+// with two players and no spectators, its guests beside port 1; the page
+// reads the link and its QR when they show (WebShell::invite_link, invite_qr).
 static void follow_invite(App* app)
 {
     WebShell* shell = &app->web.shell;
     GuestSession* session = &app->guest.session;
-    shell->invite_link = session->live && !session->preparing ? session->link_text : "";
+    bool shown = session->live && !session->preparing;
+    if (shown && app->web.invite_qr.empty() && app->guest.beside)
+    {
+        link_qr(&app->modes.quick_menu.link_qr, session, &app->web.invite_qr);
+    }
+    shell->invite_link = shown ? session->link_text : "";
+    shell->invite_qr = shown ? app->web.invite_qr.c_str() : "";
     if (!shell->invite || !game_running(app) || session->live)
     {
         return;
@@ -541,7 +548,7 @@ static void follow_invite(App* app)
         return;
     }
     guest_prepare(app);
-    guest_session_set_seats(session, nullptr, 1, 0);   // (not saved: PLAYERS and SPECTATORS stay as left)
+    guest_session_set_seats(session, nullptr, 2, 0);   // (not saved: PLAYERS and SPECTATORS stay as left)
     app->guest.beside = true;
     GuestWindowAction action;
     action.press = GuestWindowPress::make_link;

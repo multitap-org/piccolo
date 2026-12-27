@@ -5,6 +5,7 @@
 // other platforms.
 
 #include <cstdint>
+#include <string>
 
 #include "net_access.h"
 #include "web_shell.h"
@@ -23,6 +24,7 @@ struct AppWeb
     const char* go_page = "";
     WebQuestion question;   // what the windows over everything ask, for the page (app_web_question)
     WebAnswer answer;       // ... and what it answered (app_web_press)
+    std::string invite_qr;  // the page's ?invite: its link's QR, as the page draws it ("": none yet)
 };
 
 void app_web_start(App* app);

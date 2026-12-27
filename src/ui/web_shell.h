@@ -81,6 +81,7 @@ struct WebShell
     // and the link the page reads when it shows ("": none yet).
     bool              invite = false;
     const char*       invite_link = "";
+    const char*       invite_qr = "";      // its QR ("0101/1100/...": dark modules, rows by /)
 };
 
 // What the documents tell, this frame.
