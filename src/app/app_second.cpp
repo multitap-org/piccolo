@@ -21,6 +21,9 @@
 
 // A cable that didn't say how many consoles it joins: two, as every cable does.
 constexpr uint32_t LINK_CONSOLES_UNSAID = 2;
+// Netpacket says no count (a DS joins up to 16): as many as LINK CABLE runs
+// (Andrés, 2026-12-27: "ponle 4").
+constexpr uint32_t LINK_CONSOLES_NETPACKET = APP_LINK_CONSOLES_MAX;
 // The texture's first size: a Game Boy Advance's screen and smaller fit.
 constexpr uint32_t PICTURE_FIRST_WIDTH = 256;
 constexpr uint32_t PICTURE_FIRST_HEIGHT = 224;
@@ -410,7 +413,9 @@ uint32_t app_second_max_consoles(const App* app)
     {
         return 0;
     }
-    uint32_t cable = app->second.leader.max_consoles != 0 ? app->second.leader.max_consoles : LINK_CONSOLES_UNSAID;
+    uint32_t unsaid = app->second.leader.netpacket_given && !app->second.leader.interface_given ? LINK_CONSOLES_NETPACKET
+                                                                                                 : LINK_CONSOLES_UNSAID;
+    uint32_t cable = app->second.leader.max_consoles != 0 ? app->second.leader.max_consoles : unsaid;
     // The direct link pairs the game with one console.
     if (libretro_link_session_follower_run(&app->second.session) == LibretroLinkRun::turns)
     {
