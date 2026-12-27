@@ -23,6 +23,10 @@ struct PiccoloWindow
     int32_t  zoom_width         = 0;   // --resolution: the phone's screen in pixels, as it is held now (0: none)
     int32_t  zoom_height        = 0;
 
+    // --resolution without --mobile: the size asked for this run. The window's
+    // settings only apply once one is changed, and nothing is remembered.
+    bool     size_asked         = false;
+
     // What was applied last (to notice changes).
     bool     applied            = false;
     bool     fullscreen         = false;
@@ -75,6 +79,12 @@ void piccolo_window_rotate(PiccoloWindow* state, SDL_Window* window);
 // remembered size and position, if that setting is on.
 void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Settings* settings);
 
+// --resolution on the desktop (Andrés, 2026-12-26: screenshots and videos):
+// what's inside the window is width x height pixels, whatever the settings and
+// the remembered size say. Not shrunk to fit the screen; when the system gives
+// another size, the log says so. After piccolo_window_restore.
+void piccolo_window_ask_size(PiccoloWindow* state, SDL_Window* window, const Settings* settings, int32_t width, int32_t height);
+
 // Every frame. `picture` = the running game's frame and Picture settings
 // (window fields unused), or nullptr when no game runs. On Android it tells
 // PiccoloActivity FULLSCREEN TYPE's NATIVE PANEL when it changes, and keeps
@@ -83,5 +93,6 @@ void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settin
                           const ViewportInput* picture);
 
 // Before saving the "last used" file: the window's current windowed size and
-// position (skipped while fullscreen, so the windowed ones are kept).
+// position (skipped while fullscreen, so the windowed ones are kept, and
+// after piccolo_window_ask_size).
 void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window);

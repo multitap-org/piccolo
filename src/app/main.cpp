@@ -382,8 +382,8 @@ struct AppOptions
     bool        testing = false;              // --testing: the testing aids (F6 cycles the themes)
     bool        borderless = false;           // --borderless: no title bar nor frame, for screenshots and videos (Andrés, 2026-12-26)
     const char* game_content = nullptr;
-    int32_t     phone_width = 0;              // --resolution WxH: the phone window in pixels (0: a phone's
-    int32_t     phone_height = 0;             // shape at 2 per retro pixel), to try UI SIZE at a TV's or a phone's
+    int32_t     window_width = 0;             // --resolution WxH: what's inside the window in pixels (0: the settings';
+    int32_t     window_height = 0;            // with --mobile, a phone's shape at 2 per retro pixel)
 };
 
 // The options, for app_args (and its --help): one line each, in APP_OPTIONS's order.
@@ -406,7 +406,7 @@ static const AppArgOption APP_OPTIONS[] = {
     {"--mobile", nullptr, 0, "the phone UI in a phone-shaped window (HOME, the menu, pages)"},
     {"--landscape", nullptr, 0, "with --mobile: the phone on its side"},
     {"--phone-menu", nullptr, 0, "with --mobile: open the menu at start"},
-    {"--resolution", "WxH", 1, "with --mobile: the phone's screen in pixels (as 1080x2400), shrunk to fit this one"},
+    {"--resolution", "WxH", 1, "what is inside the window, in pixels (1920x1080); with --mobile, the phone's screen, shrunk to fit this one"},
     {"--menu", "NAME", 1, "run a menu item at start, by its log name (SOUND, LOAD_GAME...)"},
     {"--testing", nullptr, 0, "the testing aids (F6 cycles the themes)"},
     {"--borderless", nullptr, 0, "the window without its title bar and frame, for screenshots and videos"},
@@ -453,8 +453,8 @@ static int parse_options(int argc, char** argv, AppOptions* options)
                 int height = 0;
                 if (std::sscanf(found->values[0], "%dx%d", &width, &height) == 2 && width > 0 && height > 0)
                 {
-                    options->phone_width = width;
-                    options->phone_height = height;
+                    options->window_width = width;
+                    options->window_height = height;
                 }
                 break;
             }
@@ -503,10 +503,10 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         // A phone's shape, the same window as piccoletto's (retroui).
         touch_ui_phone_window_size(landscape, &config.window_width, &config.window_height);
-        if (options->phone_width > 0)
+        if (options->window_width > 0)
         {
-            config.window_width = options->phone_width;
-            config.window_height = options->phone_height;
+            config.window_width = options->window_width;
+            config.window_height = options->window_height;
         }
         SDL_Log("Phone UI: %s window", landscape ? "landscape" : "portrait");
     }
@@ -534,9 +534,9 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "--borderless: %s", SDL_GetError());
     }
-    if (app->window.phone_window && options->phone_width > 0)
+    if (app->window.phone_window && options->window_width > 0)
     {
-        piccolo_window_zoom_phone(&app->window, app->shell.window, options->phone_width, options->phone_height);
+        piccolo_window_zoom_phone(&app->window, app->shell.window, options->window_width, options->window_height);
     }
     app->pixel_font = ui_toolkit_start();
     // A console or a phone, once: it's the device. (--console pretends on the desktop.)
@@ -642,6 +642,10 @@ static bool app_startup(App* app, const AppOptions* options)
     else
     {
         ui_toolkit_set_layout_file(nullptr);   // nowhere to keep it
+    }
+    if (options->window_width > 0)
+    {
+        piccolo_window_ask_size(&app->window, app->shell.window, &app->settings, options->window_width, options->window_height);
     }
     app_log_start(app);   // LOGGING (the defaults without a settings file)
 

@@ -201,6 +201,30 @@ void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Sett
     state->applied = true;
 }
 
+void piccolo_window_ask_size(PiccoloWindow* state, SDL_Window* window, const Settings* settings, int32_t width, int32_t height)
+{
+    if (state->phone_window || PICCOLO_MOBILE || piccolo_window_kms_drm())
+    {
+        return;
+    }
+    float density = SDL_GetWindowPixelDensity(window);
+    set_window_pixels(window, static_cast<uint32_t>(width), static_cast<uint32_t>(height), density > 0.0f ? density : 1.0f);
+    SDL_SyncWindow(window);
+    int real_width = 0;
+    int real_height = 0;
+    if (SDL_GetWindowSizeInPixels(window, &real_width, &real_height) && (real_width != width || real_height != height))
+    {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "--resolution %dx%d: the window is %dx%d", static_cast<int>(width),
+                    static_cast<int>(height), real_width, real_height);
+    }
+    // Counts as applied, as a remembered size.
+    state->size_asked = true;
+    state->mode = settings_get_enum(settings, PICCOLO_WINDOW_MODE);
+    state->fixed_aspect = piccolo_settings_window_aspect(settings);
+    state->fixed_height = piccolo_settings_window_height(settings);
+    state->applied = true;
+}
+
 // Android: FULLSCREEN TYPE's NATIVE PANEL to PiccoloActivity when it changes (it
 // sizes the surface and logs both sizes), and whether the row is worth
 // showing, asked again when the window's size changes. Nothing elsewhere.
@@ -309,7 +333,7 @@ void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settin
             state->fixed_height = height;
         }
     }
-    else if (state->target_width > 0)
+    else if (state->target_width > 0 && (mode_changed || !state->size_asked))
     {
         if (mode_changed || state->target_width != state->dynamic_width || state->target_height != state->dynamic_height)
         {
@@ -325,9 +349,9 @@ void piccolo_window_apply(PiccoloWindow* state, SDL_Window* window, const Settin
 void piccolo_window_capture(PiccoloWindow* state, SDL_Window* window)
 {
     SDL_WindowFlags flags = SDL_GetWindowFlags(window);
-    if (state->phone_window || (flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED)))
+    if (state->phone_window || state->size_asked || (flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED)))
     {
-        return;   // keep the windowed size we had (not --mobile's phone)
+        return;   // keep the windowed size we had (not --mobile's phone nor --resolution's)
     }
     int width = 0;
     int height = 0;
