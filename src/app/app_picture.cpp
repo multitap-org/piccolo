@@ -199,7 +199,9 @@ void prepare_game_picture(App* app, UiView* view)
     // A phone held upright: the picture always at the top, centered, menu up
     // or not (Andrés, 2026-11-25: opening the menu hid the pad and the picture
     // moved to the middle; the top left corner looked lost).
-    if (app->phone_ui && screen_height > screen_width)
+    // The same with the touch gamepad under it: the room above the pad may be
+    // taller than the picture (Andrés, 2026-12-26).
+    if ((app->phone_ui && screen_height > screen_width) || app->input_state.onscreen_pad.below)
     {
         input.anchor = ViewportAnchor::top;
     }

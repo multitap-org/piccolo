@@ -227,7 +227,7 @@ void session_widget_draw(const SessionWidget* widget, const SessionWidgetView* v
     flow.x = MARGIN_X * flow.block;
     flow.y = view->top + MARGIN_Y * flow.block;
     retro_ui_begin_layer("##session_widget", pixel_font, scale, false);
-    char initial[8] = {};
+    char initial[12] = {};   // "+" and any count
     for (uint32_t p = 0; p < PORTS_VIEW_MAX_PORTS; p++)
     {
         const SessionWidgetPlayer* player = &widget->players[p];

@@ -346,6 +346,28 @@ static ScreenLayoutScaling layout_scaling(ViewportScaling scaling)
     return ScreenLayoutScaling::fill;
 }
 
+// The views moved up as one, to the area's top (they're laid out centred in
+// it): upright with the touch gamepad under them, as the single picture.
+static void keep_top(ScreenLayoutResult* result)
+{
+    float top = -1.0f;
+    for (uint32_t i = 0; i < result->view_count; i++)
+    {
+        if (result->shown[i] && (top < 0.0f || result->rect[i].y < top))
+        {
+            top = result->rect[i].y;
+        }
+    }
+    if (top <= 0.0f)
+    {
+        return;   // at the top already, or past it (integer scaling's OVER)
+    }
+    for (uint32_t i = 0; i < result->view_count; i++)
+    {
+        result->rect[i].y -= top;
+    }
+}
+
 bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
 {
     AppViews* views = &app->views;
@@ -384,6 +406,10 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
     views->visible = screen_layout_shown_count(&layout);
     ScreenLayoutResult result = {};
     screen_layout_compute_gap_share(&layout, piccolo_settings_screen_gap_share(&app->settings), &result);
+    if (input->anchor == ViewportAnchor::top)
+    {
+        keep_top(&result);
+    }
     // PRIMARY's view changing (QUICK SWITCH, the peek) cross fades in place; anything else slides.
     ScreenReflowStyle style = ScreenReflowStyle::slide;
     if (mode == ScreenLayoutMode::primary && views->was_shown && result.primary != views->drawn_primary)
