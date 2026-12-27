@@ -100,6 +100,12 @@ function piccolo_page_open(file) {
 }
 
 function piccolo_page_start() {
+  // In a frame (the home page's demo game), the strip's links leave the frame.
+  if (window.top !== window) {
+    for (const link of document.querySelectorAll('#strip a')) {
+      link.target = '_top';
+    }
+  }
   // The dev channel says so, with its commit; a release says nothing.
   const dev = document.body.dataset.channel === 'dev';
   if (dev) {
@@ -123,8 +129,34 @@ function piccolo_page_start() {
       piccolo_settings_start();
       piccolo_quick_start();
       piccolo_files_start();
+      piccolo_page_open_linked_game();
     },
   });
+}
+
+// A game named in the page's link (?game=../games/name.gb), from this same
+// site only: get-piccolo.app's home page plays its demo game this way, in a
+// frame. It opens once piccolo is running, like a dropped file.
+async function piccolo_page_open_linked_game() {
+  const wanted = new URLSearchParams(location.search).get('game');
+  if (wanted === null) {
+    return;
+  }
+  const url = new URL(wanted, location.href);
+  if (url.origin !== location.origin) {
+    console.log('piccolo: not opening ' + url.href + ', it is not on this site');
+    return;
+  }
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(response.status + ' ' + response.statusText);
+    }
+    const name = decodeURIComponent(url.pathname.split('/').pop());
+    multitap_page_open(new File([await response.blob()], name));
+  } catch (error) {
+    console.log('piccolo: could not open ' + url.href + ': ' + error.message);
+  }
 }
 
 // ---- The theme: piccolo's own (the one chosen in its settings) on the page ----
