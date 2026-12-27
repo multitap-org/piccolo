@@ -4,7 +4,7 @@
 // console or a TV: settings_pages.h):
 //
 //   GENERAL    the input settings, with the SCOPE selector (GLOBAL / THIS
-//              CORE / THIS GAME): SHARE PORT 1, PORTS, ON-SCREEN KEYBOARD,
+//              CORE / THIS GAME): PORTS, ON-SCREEN KEYBOARD,
 //              TIMERS last. (HOTKEYS has the hotkey mode the same way, above
 //              its bindings.)
 //   INTERFACE  the bindings of one controller (MAPPING: the one on port 1

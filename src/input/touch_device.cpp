@@ -4,6 +4,19 @@
 
 #include "input_devices.h"
 
+// One of the device's controllers is on a port.
+static bool on_a_port(const InputSystem* input, uint32_t device)
+{
+    for (size_t c = 0; c < input->controllers.size(); c++)
+    {
+        if (input->controllers[c].device_id == device && input_controller_port(input, static_cast<uint32_t>(c)) != INPUT_NO_PORT)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Whether two devices' controllers share a port (any port either is on).
 static bool share_a_port(const InputSystem* input, uint32_t device_a, uint32_t device_b)
 {
@@ -41,7 +54,7 @@ static bool real_gamepad_played(const TouchDevice* touch, const InputSystem* inp
     {
         const InputDevice* device = &input->devices.devices[i];
         if (device->kind != InputDeviceKind::gamepad || !device->connected || device->game_only || device->retropad ||
-            device->id == touch->device || !share_a_port(input, device->id, touch->device))
+            device->id == touch->device || (on_a_port(input, device->id) && !share_a_port(input, device->id, touch->device)))
         {
             continue;
         }
@@ -63,7 +76,8 @@ uint32_t touch_device_plug_retropad(InputSystem* input, const char* key, const c
     if (device != nullptr)
     {
         device->retropad = true;               // hands a RetroPad (the layouts' parts)
-        device->shares_port1 = true;           // on port 1 at once, a gamepad's START still takes port 1
+        device->screen_pad = true;
+        device->aside = false;
         device->ignore = InputIgnore::no;      // (a finger held on a stick isn't a stuck receiver)
     }
     input_add_controllers_for_device(input, id);
@@ -105,6 +119,11 @@ void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, b
         RetroPad none;
         const RetroPad* state = playing && touch_device_visible(touch) ? pad : &none;
         input_devices_set_retropad(&input->devices, touch->device, state->buttons, state->analog);
+        InputDevice* device = input_devices_find(&input->devices, touch->device);
+        if (device != nullptr)
+        {
+            device->aside = !touch_device_visible(touch);
+        }
     }
 }
 

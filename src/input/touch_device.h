@@ -8,10 +8,11 @@
 //
 //   - Plugged while the SHOW setting allows it, unplugged otherwise (plugged
 //     again later, the same device comes back: its port and remaps stay).
-//   - On port 1 from the moment it is there (shares_port1), a gamepad's START
-//     still takes port 1.
-//   - AUTO hides it when a real gamepad on a port it shares is played; a
-//     finger that touches the screen brings it back.
+//   - It joins a port with its START, as any other (Andrés, 2026-12-27: "para
+//     usar un device se presione algo, incluso el touchpad").
+//   - AUTO hides it when a real gamepad that shares its port, or is on none
+//     yet, is played; a finger that touches the screen brings it back. Hidden,
+//     its place on the port is that gamepad's for START.
 //   - The player shows or hides it by hand (the overlay's square, the QUICK
 //     MENU, the hotkey) for this game only, whatever SHOW says and without
 //     changing it (Andrés, 2026-12-26).
@@ -83,8 +84,7 @@ void touch_device_forget(TouchDevice* touch);
 void touch_device_unhide(TouchDevice* touch);
 
 // A gamepad that hands a RetroPad (the touch pad, the browser page's pad) put
-// into the router under `key` / `name`: on port 1 at once (shares_port1, a
-// gamepad's START still takes port 1), its controllers added, a finger held
+// into the router under `key` / `name` as a screen_pad, its controllers added, a finger held
 // on a stick not taken for a stuck receiver. Returns its device id; unplug it
 // with input_devices_disconnect (the same device comes back when plugged again).
 uint32_t touch_device_plug_retropad(InputSystem* input, const char* key, const char* name);

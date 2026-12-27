@@ -12,9 +12,12 @@
 
 struct App;
 struct ButtonGuideBarState;
+struct HudStack;
 
 void button_guide_update(App* app, const InputFrame* frame);
 void button_guide_fill(const App* app, ButtonGuideBarState* state);
+// PRESS START TO PLAY, a card over the game while nobody is on a port.
+void app_press_start_add_hud(App* app, HudStack* stack, uint64_t now_ms);
 RemapperDriver app_remapper_driver(const App* app, uint32_t* controller);
 
 // Names (`out` in app_input_action_name: BUTTON_GUIDE_NAME_MAX)

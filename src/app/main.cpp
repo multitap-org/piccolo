@@ -215,7 +215,7 @@ static bool app_frame(App* app)
     // that may block, so not on every pause and resume.
     game_mode_set(&app->game.game_mode, game_running(app) && settings_get_bool(&app->settings, PICCOLO_GAME_MODE));
     app_log_apply(app);   // LOGGING changed: at once
-    core_session_update(&app->session, &app->shell, game_has_keyboard(app));
+    core_session_update(&app->session, &app->shell, keyboard_plays(app));
     if (app->files.option_cache.dirty)
     {
         save_core_options(app);   // a core declared new options: on disk before it can crash

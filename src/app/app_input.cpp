@@ -848,10 +848,32 @@ static void follow_game_focus(App* app)
     }
 }
 
-// GAME FOCUS is on and the game has the keyboard: every key is the game's.
+bool keyboard_plays(const App* app)
+{
+    if (!game_has_keyboard(app))
+    {
+        return false;
+    }
+    if (piccolo_settings_osk(&app->settings) && app->session.host->text_input.mode == RETRO_EXT_TEXT_INPUT_KEYS)
+    {
+        return true;
+    }
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+        if (device != nullptr && device->kind == InputDeviceKind::keyboard &&
+            input_controller_port(&app->input, static_cast<uint32_t>(c)) != INPUT_NO_PORT)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// GAME FOCUS is on and the keyboard plays: every key is the game's.
 static bool game_focus_now(const App* app)
 {
-    return app->input_state.game_focus && game_has_keyboard(app);
+    return app->input_state.game_focus && keyboard_plays(app);
 }
 
 // Once per loop, after the events: what the controllers say (ports,
@@ -952,7 +974,6 @@ void app_update_input(App* app)
     }
     button_guide_update(app, &frame);
     app_link_ui_start(app, &frame, ui_up);   // START on a link console's port: its choice
-    // A join by START: the keyboard, the mouse and the touch pad sit on port 1 from the start without one.
     app->input_state.someone_joined = app->input_state.someone_joined || frame.joined_port != INPUT_NO_PORT;
     offer_mapping(app, &frame);
     update_cursors(app, &frame, ui_up);

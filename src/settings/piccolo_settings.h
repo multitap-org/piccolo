@@ -62,7 +62,6 @@ constexpr const char* PICCOLO_REWIND_LENGTH = "rewind_length";
 constexpr const char* PICCOLO_REWIND_SNAPSHOT_FREQUENCY = "rewind_snapshot_frequency";
 constexpr const char* PICCOLO_REWIND_MEMORY = "rewind_memory";
 constexpr const char* PICCOLO_REWIND_KNOWN = "rewind_known";
-constexpr const char* PICCOLO_INPUT_SHARE_PORT1 = "input_keyboard_shares_port1";
 constexpr const char* PICCOLO_INPUT_PRESS_TIME = "input_press_seconds";   // binding: wait for a press this long, then go on
 constexpr const char* PICCOLO_INPUT_HOLD_TIME = "input_hold_seconds";     // binding with SET / MAP CONTROLLER: hold this long
 constexpr const char* PICCOLO_INPUT_CLOSE_TIME = "input_close_seconds";   // BACK held this long closes a window

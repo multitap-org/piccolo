@@ -127,6 +127,39 @@ static NetCaps net_peer_caps(const App* app, uint32_t peer)
 
 // --- HEADLESS MODE ----------------------------------------------------------
 
+// GO HEADLESS in a game alone (no consoles linked): whoever played port 1 here
+// goes on playing on that device, so the controllers of this machine leave
+// port 1 and the device's pads take it (one not joined yet: with its START).
+// Not when another device plays there.
+static void take_port1(App* app, uint32_t peer)
+{
+    if (app_second_linked(app))
+    {
+        return;   // each console has its own port
+    }
+    for (uint32_t other = 0; other < NET_MAX_PEERS; other++)
+    {
+        if (other != peer && input_net_peer_port(&app->net.input_net, &app->input, other) == 0)
+        {
+            return;
+        }
+    }
+    int32_t port = input_net_peer_port(&app->net.input_net, &app->input, peer);
+    if (port == 0)
+    {
+        return;
+    }
+    std::vector<uint32_t> here = app->input.ports[0];
+    for (size_t m = 0; m < here.size(); m++)
+    {
+        input_port_remove(&app->input, 0, here[m]);
+    }
+    if (port != INPUT_NO_PORT)
+    {
+        input_swap_ports(&app->input, 0, static_cast<uint32_t>(port));
+    }
+}
+
 // HEADLESS MODE (headless.h, net_stream.h): the state, to every authorized
 // device that may stream: whether it took its own console (GO HEADLESS).
 void headless_tell(App* app)
@@ -1004,6 +1037,7 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
         if (headless_on && game_running(app) && streaming && owner)
         {
             app->remote.headless_asked[event->peer] = true;
+            take_port1(app, event->peer);
             SDL_Log("Headless: %s took its console", device);
         }
         else if (!headless_on && event->peer < NET_MAX_PEERS && app->remote.headless_asked[event->peer])
@@ -1040,15 +1074,6 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
     }
 }
 
-// Under the lock, once a loop: where each device's pads join and whether
-// they drive the menus (Andrés, 2026-12-16). The owner's own device (a
-// paired one) goes on port 1 beside whoever plays there and may drive the
-// interface (Q10: "como entra al slot uno le damos permiso de interfaz");
-// only one at a time: another paired device of the owner, with one already
-// on port 1, takes the first free port (Q11), as invited guests do: port 1
-// too when nobody plays there (Andrés, 2026-12-17). This machine's keyboard
-// on port 1 plays there (Andrés, 2026-12-27: "Sí, que cuente"), even seated
-// by itself; the mouse and the touch pad don't.
 void net_follow_silence(App* app)
 {
     const NetAccess* access = &app->net_service.access;
@@ -1060,8 +1085,12 @@ void net_follow_silence(App* app)
     }
 }
 
-static bool local_pad_on_port(const App* app, uint32_t port);
-
+// Under the lock, once a loop: where each device's pads join with START and
+// whether they drive the menus. The owner's own (paired) devices join as the
+// ones here, on the first free port ("si entra un piccoletto owner es igual");
+// invited guests from port 2 ("siempre entra en puerto 2, 3, 4"; Andrés,
+// 2026-12-27): port 1 is the owner's, played or not. One of the owner's
+// devices at a time may drive the menus (Andrés, 2026-12-16).
 void net_follow_join(App* app)
 {
     const NetAccess* access = &app->net_service.access;
@@ -1072,26 +1101,17 @@ void net_follow_join(App* app)
         {
             continue;
         }
-        bool owner_first = state == NetAccessPeerState::authorized;
-        for (uint32_t other = 0; other < NET_MAX_PEERS && owner_first; other++)
-        {
-            if (other != peer && access->peers[other].state == NetAccessPeerState::authorized &&
-                input_net_peer_port(&app->net.input_net, &app->input, other) == 0)
-            {
-                owner_first = false;   // another of the owner's devices has port 1
-            }
-        }
+        bool owner = state == NetAccessPeerState::authorized;
         InputNetJoin join;
-        // The first free port: port 1 too when no gamepad or keyboard of this
-        // machine plays there. A device that goes beside someone keeps port 1.
-        join.from = local_pad_on_port(app, 0) ? 1 : 0;
         // The page's ?invite (TRY NOW): its guests play the game, a one-player one too.
-        join.beside = owner_first || (state == NetAccessPeerState::guest && app->guest.beside);
-        if (join.beside)
+        join.beside = !owner && app->guest.beside;
+        join.from = owner || join.beside ? 0 : 1;
+        join.interface = owner;
+        for (uint32_t other = 0; other < NET_MAX_PEERS && join.interface; other++)
         {
-            join.from = 0;
+            join.interface = other == peer || access->peers[other].state != NetAccessPeerState::authorized ||
+                             !app->net.input_net.join[other].interface;
         }
-        join.interface = owner_first;
         input_net_set_join(&app->net.input_net, &app->input, peer, &join);
     }
 }
@@ -1149,10 +1169,9 @@ static uint32_t net_peer_console(const App* app, uint32_t peer)
 }
 
 // Whether a gamepad or the keyboard of this machine's own plays on `port`
-// (Q2: a console a device streams stays on piccolo's screen only then). The
-// keyboard counts too, seated on port 1 by itself or not (Andrés, 2026-12-17:
-// "solo funciona cuando tengo un gamepad conectado, con teclado no"); to
-// watch every console, it goes to DISABLED in PORT MANAGER. The mouse and
+// (Q2: a console a device streams stays on piccolo's screen only then;
+// Andrés, 2026-12-17: "solo funciona cuando tengo un gamepad conectado, con
+// teclado no": the keyboard counts, once it joined). The mouse and
 // the touch pad don't count, nor do the network's pads.
 static bool local_pad_on_port(const App* app, uint32_t port)
 {

@@ -39,6 +39,7 @@
 #include "viewport.h"
 
 #include "app_files.h"
+#include "app_button_guide.h"   // app_press_start_add_hud
 #include "app_input.h"   // app_hud_touch
 #include "app_game.h"
 #include "app_pair.h"
@@ -642,6 +643,7 @@ void hud_fill(App* app, UiView* view)
     level_widget_watch(&app->picture.levels, &levels, now_ms);
     level_widget_add_hud(&app->picture.levels, &levels, &app->strings, &app->picture.hud, now_ms);
     app_views_add_hud(app, &app->picture.hud, now_ms);
+    app_press_start_add_hud(app, &app->picture.hud, now_ms);
     message_widget_add_hud(&app->game.messages, &app->picture.hud, now_ms);
 
     float block = static_cast<float>(app->hud_scale > 0 ? app->hud_scale : 1);   // HUD SIZE's

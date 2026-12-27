@@ -199,7 +199,6 @@ static void add_network(LayoutPlace* place, const SettingsLayoutSystem* system)
 static void add_input(LayoutPlace* place)
 {
     begin_page(place, "input", Str::input_title, SETTING_NO_TEXT);
-    add_row(place, PICCOLO_INPUT_SHARE_PORT1);
     add_row(place, PICCOLO_INPUT_PORTS);
     add_row(place, PICCOLO_INPUT_OSK);
     begin_section(place, "touch_pad", Str::input_section_touch_pad);

@@ -2962,10 +2962,6 @@ msgctxt "input_column_key"
 msgid "KEY"
 msgstr "TECLA"
 
-msgctxt "setting_input_share_port1"
-msgid "GAMEPAD 1 AND KEYBOARD SHARE PORT 1"
-msgstr "GAMEPAD 1 Y TECLADO COMPARTEN EL PUERTO 1"
-
 msgctxt "setting_input_ports"
 msgid "PORTS"
 msgstr "PUERTOS"
@@ -2981,10 +2977,6 @@ msgstr "TECLADO EN PANTALLA"
 msgctxt "setting_input_osk_help"
 msgid "Show the system's on-screen keyboard when a text field is chosen, or when a core asks for the keyboard. AUTO: on for phones, TVs and handhelds (Steam Deck), off on a PC. On a PC it shows only where the system has one (Steam's keyboard; on Wayland the desktop decides)."
 msgstr "Muestra el teclado en pantalla del sistema al elegir un campo de texto, o cuando un core pide el teclado. AUTO: activado en teléfonos, TVs y portátiles (Steam Deck), desactivado en un PC. En un PC solo aparece donde el sistema tiene uno (el teclado de Steam; en Wayland decide el escritorio)."
-
-msgctxt "setting_input_share_port1_help"
-msgid "The keyboard starts on port 1, and the first gamepad to press START joins it there (QUICK MENU > CONTROLS can take it off). Off: the keyboard joins its own port with START."
-msgstr "El teclado empieza en el puerto 1, y el primer gamepad que presione START se une ahí con él (MENÚ RÁPIDO > CONTROLES puede sacarlo). Apagado: el teclado se une a su propio puerto con START."
 
 msgctxt "setting_input_press_time"
 msgid "INPUT TIMEOUT"
@@ -6772,6 +6764,10 @@ msgstr "MENÚ"
 msgctxt "guide_play_both"
 msgid "PRESS %s OR %s TO PLAY"
 msgstr "PULSA %s O %s PARA JUGAR"
+
+msgctxt "hud_nobody_joined"
+msgid "NOBODY IS PLAYING YET"
+msgstr "TODAVÍA NADIE JUEGA"
 
 msgctxt "guide_play"
 msgid "PRESS %s TO PLAY"

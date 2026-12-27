@@ -69,6 +69,7 @@ struct AppInputState
     bool               mouse_grabbed = false;
     bool               mouse_released = false;   // MOUSE GRAB let it go
     uint64_t    last_input_ms = 0;     // the last key, button, stick, mouse or touch
+    uint64_t    nobody_since_ms = 0;      // a game plays and nobody is on a port, since then (0: not now)
     bool        someone_joined = false;   // a controller joined a port with START since the start (button_guide_play)
     bool        keyboard_there = false;   // the phone UI: a real keyboard (asked now and then)
     uint64_t    keyboard_asked_ms = 0;    // when it is asked next
@@ -100,6 +101,11 @@ struct AppInputState
 bool gamepad_on_a_port(const App* app);
 const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* name);
 const InputLayout* auto_layout(const App* app);
+// The keys go to the core (one that reads a keyboard): the game has the input
+// and the keyboard joined a port, as any device must (Andrés, 2026-12-27: "ni
+// dosbox se salta la regla"); or the core asked for the system's on-screen
+// keyboard, which only then can be typed on.
+bool keyboard_plays(const App* app);
 // The running game's file extension, lowercase and with no dot ("sfc"; the file
 // inside an archive: "snes.7z#USA/Game.sfc"), or "" (none, or one too long for a layout to list).
 constexpr size_t CONTENT_EXTENSION_MAX = 32;

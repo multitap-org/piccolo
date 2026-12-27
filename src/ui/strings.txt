@@ -1058,12 +1058,10 @@ input_player = PLAYER
 input_column_action = ACTION
 input_column_pad = GAMEPAD
 input_column_key = KEY
-setting_input_share_port1 = GAMEPAD 1 AND KEYBOARD SHARE PORT 1
 setting_input_ports = PORTS
 setting_input_ports_help = How many of the core's ports QUICK MENU > CONTROLS shows (1 to 8; per core: 2 for a SNES core, say). A controller on a port not shown stays there.
 setting_input_osk = ON-SCREEN KEYBOARD
 setting_input_osk_help = Show the system's on-screen keyboard when a text field is chosen, or when a core asks for the keyboard. AUTO: on for phones, TVs and handhelds (Steam Deck), off on a PC. On a PC it shows only where the system has one (Steam's keyboard; on Wayland the desktop decides).
-setting_input_share_port1_help = The keyboard starts on port 1, and the first gamepad to press START joins it there (QUICK MENU > CONTROLS can take it off). Off: the keyboard joins its own port with START.
 setting_input_press_time = INPUT TIMEOUT
 setting_input_press_time_help = Seconds each control waits for a press (BIND ALL, SET, MAP CONTROLLER's optional buttons) before going on.
 setting_input_hold_time = HOLD TO BIND
@@ -1852,6 +1850,7 @@ guide_map_note = HOLD EACH BUTTON UNTIL THE RING CLOSES
 # Nothing pressed for a while: the keyboard's and the gamepad's START.
 guide_play_both = PRESS %s OR %s TO PLAY
 guide_play = PRESS %s TO PLAY
+hud_nobody_joined = NOBODY IS PLAYING YET
 # A game under the menu bar: the keyboard's menu key, the hold ring and the gamepad's back held.
 guide_resume_both = PRESS %s OR %s %s TO RESUME
 guide_resume = PRESS %s TO RESUME
