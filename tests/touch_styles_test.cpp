@@ -103,8 +103,9 @@ int main(int argc, char** argv)
     check(is(input_layouts_for_core(&layouts, "mednafen_saturn"), "Sega/saturn"), "AUTO: Beetle Saturn");
     check(is(input_layouts_for_core(&layouts, "mednafen_psx"), "Sony/dualshock"), "AUTO: Beetle PSX, with its sticks");
     check(is(input_layouts_for_core(&layouts, "geartowns"), "Fujitsu/fmtowns"), "AUTO: Geartowns");
-    check(input_layouts_for_core(&layouts, "dosbox_pure") == nullptr && input_layouts_for_core(&layouts, "mgba") == nullptr,
-          "AUTO: a core that doesn't say it: the RetroPad");
+    // (Its Game Boy games say so by their extension, checked first; a zip doesn't.)
+    check(is(input_layouts_for_core(&layouts, "mgba"), "Nintendo/gba"), "AUTO: a zip on mGBA");
+    check(input_layouts_for_core(&layouts, "dosbox_pure") == nullptr, "AUTO: a core that doesn't say it: the RetroPad");
 
     std::vector<std::string> makers;
     input_layouts_makers(&layouts, &makers);
