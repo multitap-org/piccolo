@@ -113,8 +113,22 @@ void piccolo_window_zoom_phone(PiccoloWindow* state, SDL_Window* window, int32_t
     SDL_Rect room = {};
     if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room) && room.w > 0 && room.h > 0)
     {
-        float fit_x = static_cast<float>(room.w) * 0.9f / points_x;   // (room for the window's frame)
-        float fit_y = static_cast<float>(room.h) * 0.9f / points_y;
+        // The size is the client area's: it shrinks only when it and the window's
+        // frame don't fit. Where the frame isn't known (Wayland) a tenth is left for it.
+        float room_x = static_cast<float>(room.w) * 0.9f;
+        float room_y = static_cast<float>(room.h) * 0.9f;
+        int top = 0;
+        int left = 0;
+        int bottom = 0;
+        int right = 0;
+        if (SDL_GetWindowBordersSize(window, &top, &left, &bottom, &right) && top > 0 && room.w > left + right &&
+            room.h > top + bottom)
+        {
+            room_x = static_cast<float>(room.w - left - right);
+            room_y = static_cast<float>(room.h - top - bottom);
+        }
+        float fit_x = room_x / points_x;
+        float fit_y = room_y / points_y;
         shrink = fit_x < shrink ? fit_x : shrink;
         shrink = fit_y < shrink ? fit_y : shrink;
     }
