@@ -12,7 +12,11 @@
 #include "input_sdl.h"
 #include "libretro.h"
 #include "libretro_host.h"
+#include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "piccolo_window.h"
+#include "settings.h"
+#include "touch_device.h"
 #include "ui_toolkit.h"
 
 #include "app_button_guide.h"
@@ -158,11 +162,21 @@ static void follow_menu_mice(App* app, bool shown)
     }
 }
 
-// The mouse is grabbed (the window in front) while a port's core device is a
-// mouse with a mouse on it and no UI is up, or while two mice play, in the
-// menus too: the system only tells them apart then. One mouse for a pointer
-// stays free (Andrés, 2026-12-27). MOUSE GRAB lets it go, or grabs it: that is
-// how a second mouse comes in, as until then it is the same one to piccolo.
+// GRAB THE MOUSE IN FULLSCREEN (Andrés, 2026-12-27: "asi no hace falta presionar
+// F1"). Not while the touch controls are on the screen, for the mouse to press.
+static bool fullscreen_grab(const App* app)
+{
+    bool fullscreen = (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_FULLSCREEN) != 0 || piccolo_window_kms_drm();
+    return !PICCOLO_MOBILE && fullscreen && settings_get_bool(&app->settings, PICCOLO_INPUT_FULLSCREEN_GRAB) &&
+           !touch_device_visible(&app->input_state.touch_device);
+}
+
+// The mouse is grabbed (the window in front) with no UI up in full screen, or
+// while a port's core device is a mouse with a mouse on it; and while two mice
+// play, in the menus too: the system only tells them apart then. In a window
+// one mouse for a pointer stays free (Andrés, 2026-12-27). MOUSE GRAB lets it
+// go, or grabs it: that is how a second mouse comes in, as until then it is
+// the same one to piccolo.
 void update_mouse_grab(App* app, const InputFrame* frame, bool ui_up)
 {
     AppInputState* state = &app->input_state;
@@ -186,7 +200,7 @@ void update_mouse_grab(App* app, const InputFrame* frame, bool ui_up)
             set_status(app, piccolo_text(&app->strings, Str::status_mouse_free));
         }
     }
-    bool wanted = state->mouse_asked;
+    bool wanted = state->mouse_asked || (playing && fullscreen_grab(app));
     for (uint32_t p = 0; playing && p < INPUT_PORT_COUNT; p++)
     {
         bool core_mouse = (app->session.host->port_devices[p] & RETRO_DEVICE_MASK) == RETRO_DEVICE_MOUSE;

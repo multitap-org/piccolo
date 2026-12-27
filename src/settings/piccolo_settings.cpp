@@ -378,6 +378,8 @@ static const SettingDescriptor SETTINGS[] = {
     // Input (overridable per core / game; the bindings are per controller, in input.cfg)
     {.key = PICCOLO_INPUT_SHARE_PORT1, .type = SettingType::boolean, .default_value = "true", .overridable = true,
      .label = text_id(Str::setting_input_share_port1), .help = text_id(Str::setting_input_share_port1_help)},
+    {.key = PICCOLO_INPUT_FULLSCREEN_GRAB, .type = SettingType::boolean, .default_value = "true", .overridable = true,
+     .label = text_id(Str::setting_input_fullscreen_grab), .help = text_id(Str::setting_input_fullscreen_grab_help)},
     {.key = PICCOLO_INPUT_PRESS_TIME, .type = SettingType::real, .default_value = "5", .min_real = 1.0, .max_real = 15.0,
      .step_real = 0.5, .label = text_id(Str::setting_input_press_time),
      .help = text_id(Str::setting_input_press_time_help), .real_format = "%.1f S"},
