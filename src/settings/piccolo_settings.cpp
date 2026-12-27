@@ -376,6 +376,8 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_SAVES_SCOPE, .type = SettingType::enumeration, .default_value = "core", .values = SAVES_SCOPE_VALUES,
      .value_count = SAVES_SCOPE_COUNT, .label = text_id(Str::setting_saves_scope), .help = text_id(Str::setting_saves_scope_help)},
     // Input (overridable per core / game; the bindings are per controller, in input.cfg)
+    {.key = PICCOLO_INPUT_SHARE_PORT1, .type = SettingType::boolean, .default_value = "true", .overridable = true,
+     .label = text_id(Str::setting_input_share_port1), .help = text_id(Str::setting_input_share_port1_help)},
     {.key = PICCOLO_INPUT_PRESS_TIME, .type = SettingType::real, .default_value = "5", .min_real = 1.0, .max_real = 15.0,
      .step_real = 0.5, .label = text_id(Str::setting_input_press_time),
      .help = text_id(Str::setting_input_press_time_help), .real_format = "%.1f S"},
@@ -1499,6 +1501,7 @@ uint32_t piccolo_settings_language(const Settings* settings)
 
 void piccolo_settings_input(const Settings* settings, InputSettings* input)
 {
+    input->keyboard_shares_port1 = settings_get_bool(settings, PICCOLO_INPUT_SHARE_PORT1);
     input->hold_ms = static_cast<uint64_t>(settings_get_real(settings, PICCOLO_INPUT_HOLD_TIME) * 1000.0 + 0.5);
 }
 

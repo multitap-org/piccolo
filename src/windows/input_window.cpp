@@ -370,7 +370,7 @@ static SettingsUiContext settings_context(const InputWindowState* state, InputWi
 static void draw_settings(const InputWindowState* state, InputWindowAction* action)
 {
     SettingsUiContext ui = settings_context(state, action);
-    static const char* const KEYS[] = {PICCOLO_INPUT_PORTS, PICCOLO_INPUT_OSK};
+    static const char* const KEYS[] = {PICCOLO_INPUT_SHARE_PORT1, PICCOLO_INPUT_PORTS, PICCOLO_INPUT_OSK};
     for (uint32_t k = 0; k < sizeof(KEYS) / sizeof(KEYS[0]); k++)
     {
         settings_ui_row(&ui, KEYS[k], nullptr);

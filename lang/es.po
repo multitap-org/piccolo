@@ -2962,6 +2962,14 @@ msgctxt "input_column_key"
 msgid "KEY"
 msgstr "TECLA"
 
+msgctxt "setting_input_share_port1"
+msgid "GAMEPAD 1 AND KEYBOARD SHARE PORT 1"
+msgstr "GAMEPAD 1 Y TECLADO COMPARTEN EL PUERTO 1"
+
+msgctxt "setting_input_share_port1_help"
+msgid "The keyboard and the first gamepad are one player: each joins port 1 with START, beside the other. Off: the keyboard takes a port of its own."
+msgstr "El teclado y el primer mando son un solo jugador: cada uno entra al puerto 1 con START, junto al otro. Apagado: el teclado toma su propio puerto."
+
 msgctxt "setting_input_ports"
 msgid "PORTS"
 msgstr "PUERTOS"

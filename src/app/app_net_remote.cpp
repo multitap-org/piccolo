@@ -1087,7 +1087,8 @@ void net_follow_silence(App* app)
 
 // Under the lock, once a loop: where each device's pads join with START and
 // whether they drive the menus. The owner's own (paired) devices join as the
-// ones here, on the first free port ("si entra un piccoletto owner es igual");
+// ones here, on the first free port ("si entra un piccoletto owner es igual"),
+// so port 1 beside the keyboard when it shares it;
 // invited guests from port 2 ("siempre entra en puerto 2, 3, 4"; Andrés,
 // 2026-12-27): port 1 is the owner's, played or not. One of the owner's
 // devices at a time may drive the menus (Andrés, 2026-12-16).
