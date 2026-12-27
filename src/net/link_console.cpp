@@ -65,6 +65,16 @@ static void keep_sound(LinkConsole* one)
     std::memcpy(one->sound.data() + kept, audio->samples, count * sizeof(int16_t));
 }
 
+// Option values every link console's copy starts with, over the core's
+// defaults (applied when the core declares the option). melonDS DS takes a
+// console's MAC address from its firmware, the same file for every console:
+// two consoles with one address never see each other's local wireless. A
+// copy makes its address from its username instead (LinkConsole::username).
+// Console 1 keeps its firmware's: some games tie their saves to it (Pokémon).
+static const LibretroOptionValue LINK_CONSOLE_OPTIONS[] = {
+    {"melonds_mac_address_mode", "from-username"},
+};
+
 // Its run: on its own thread, taking turns with the main thread when the
 // core takes the direct link (libretro_link_session_start_console).
 void link_console_run(void* user)
@@ -79,6 +89,9 @@ void link_console_run(void* user)
     config.save_directory = one->saves_directory.c_str();   // its own, as each console's SRAM
     config.states_directory = one->states_directory.c_str();
     config.files_core_name = one->files_core_name.c_str();
+    config.username = one->username.c_str();
+    config.saved_options = LINK_CONSOLE_OPTIONS;
+    config.saved_option_count = static_cast<uint32_t>(sizeof(LINK_CONSOLE_OPTIONS) / sizeof(LINK_CONSOLE_OPTIONS[0]));
     if (!libretro_host_load_core(host, one->core_copy.c_str(), &config))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: could not load the core copy %s",
@@ -95,7 +108,7 @@ void link_console_run(void* user)
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: the core refused the game %s", one->link_console,
                      one->game_path.c_str());
-        libretro_host_unload_core(host);
+        libretro_host_unload_core_keep_library(host, &one->kept_library);   // (see below)
         libretro_link_session_leave(one->session, one->link_console);
         set_state(one, LinkConsoleState::failed, LinkConsoleError::game_load);
         return;
@@ -128,7 +141,9 @@ void link_console_run(void* user)
 
     libretro_host_unload_game(host);   // its SRAM goes to its own saves folder
     libretro_link_session_leave(one->session, one->link_console);
-    libretro_host_unload_core(host);
+    // Its library stays open until the game ends (app_second_close_kept):
+    // melonDS's crash handler goes through every copy loaded after console 1's.
+    libretro_host_unload_core_keep_library(host, &one->kept_library);
     // Ended: by a stop (app_second_stop sets it stopped too), or on its own
     // (its core shut down), which app_second_frame then finishes.
     set_state(one, LinkConsoleState::stopped, LinkConsoleError::none);

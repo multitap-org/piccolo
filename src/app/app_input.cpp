@@ -1127,8 +1127,11 @@ void app_update_input(App* app)
         net_fast_forward = net_fast_forward || app->remote.fast_forward[i];
         net_slow_motion = net_slow_motion || app->remote.slow_motion[i];
     }
-    app->session.fast_forward_held =
+    bool fast_forward =
         game_running(app) && (frame.held[static_cast<uint32_t>(InputAction::hotkey_fast_forward)] || net_fast_forward);
+    // A linked core may forbid it (melonDS DS: its consoles wait for each
+    // other in real time).
+    app->session.fast_forward_held = fast_forward && !app_second_refuse_fast_forward(app);
     app->session.slow_motion_held =
         game_running(app) && (frame.held[static_cast<uint32_t>(InputAction::hotkey_slow_motion)] || net_slow_motion);
     if (app->session.host != nullptr)

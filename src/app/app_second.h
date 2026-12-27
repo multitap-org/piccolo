@@ -103,6 +103,11 @@ struct AppSecond
     uint64_t     noise_ms[APP_LINK_CONSOLES_MAX + 1] = {};
     VhsEffect    vhs[APP_LINK_CONSOLES_MAX + 1] = {};   // how it looks, following `away`'s signal
     AppLinkAudio audio = AppLinkAudio::focus_only;
+    // The stopped consoles' core libraries, still open (link_console.h,
+    // kept_library), in the order they stopped: closed when the game ends.
+    std::vector<DynamicLibrary> kept_libraries;
+    std::vector<std::string>    kept_copies;   // their files, deleted once they are closed
+    uint32_t copies_made = 0;                   // names each copy of the core apart
 };
 
 // At startup, after core_session_create: the game's host joins the link
@@ -141,6 +146,9 @@ bool app_second_start(App* app, uint32_t console, const char* game_path);
 void app_second_stop(App* app, uint32_t console, const char* why);
 // Stops every console but the game (the game ending, EXPERIMENTAL FEATURES off).
 void app_second_stop_all(App* app, const char* why);
+// After app_second_stop_all, when the game ends: closes the stopped
+// consoles' core libraries, newest first (libretro_host_unload_core_keep_library).
+void app_second_close_kept(App* app);
 
 LinkConsoleState app_second_state(const App* app, uint32_t console);
 // Running or starting (console 1: a game runs).
@@ -157,6 +165,9 @@ bool app_second_linked(const App* app);
 // more (no card of its own).
 bool app_second_rewind_off(const App* app);
 bool app_second_refuse_rewind(App* app);
+// Fast forward while linked, when the core asked the frontend not to
+// (SET_FASTFORWARDING_OVERRIDE): refused with rewind's notice, true.
+bool app_second_refuse_fast_forward(App* app);
 
 // Console `console`'s picture and sound for remote play (a piccoletto guest
 // plays the console of its port, Andrés 2026-12-16): copied out under its

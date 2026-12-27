@@ -79,7 +79,11 @@ static bool copy_core(App* app, LinkConsole* one)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console: could not make %s", folder.c_str());
         return false;
     }
-    std::string copy = folder + "/" + std::to_string(one->link_console) + "-" + host_fs_file_name(core_path);
+    // A file of its own each start: an earlier copy may still be loaded
+    // (AppSecond::kept_libraries), and a loaded library can't be written over.
+    app->second.copies_made++;
+    std::string copy = folder + "/" + std::to_string(one->link_console) + "-" + std::to_string(app->second.copies_made) +
+                       "-" + host_fs_file_name(core_path);
     if (!host_fs_copy(core_path, copy.c_str()))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console: could not copy %s to %s", core_path, copy.c_str());
@@ -226,6 +230,10 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     one->states_directory = link_saves_own_directory(app->session.states_directory, console);
     one->system_directory = app->session.system_directory;
     one->language = app->session.language;
+    // Its own name: melonDS DS makes each console's MAC address from it
+    // (link_console.cpp), and two consoles with one address can't find each
+    // other. Not shown in piccolo: it is the console's.
+    one->username = "PLAYER " + std::to_string(console);
     one->options_version = app->session.options_version;
     if (!host_fs_make_directories(one->saves_directory.c_str()) || !host_fs_make_directories(one->states_directory.c_str()))
     {
@@ -290,7 +298,18 @@ void app_second_stop(App* app, uint32_t console, const char* why)
         one->running = false;
         delete one->host;
         one->host = nullptr;
-        host_fs_remove_file(one->core_copy.c_str());
+        if (one->kept_library.handle != nullptr)
+        {
+            // Still open: its file goes once it is closed (Windows can't
+            // delete a loaded library).
+            second->kept_libraries.push_back(one->kept_library);
+            second->kept_copies.push_back(one->core_copy);
+            one->kept_library = DynamicLibrary{};
+        }
+        else
+        {
+            host_fs_remove_file(one->core_copy.c_str());
+        }
         one->core_copy.clear();
         retire_texture(app, one);
     }
@@ -324,9 +343,27 @@ void app_second_stop_all(App* app, const char* why)
     }
 }
 
+void app_second_close_kept(App* app)
+{
+    // Newest first: each copy's crash handler (melonDS's JIT) goes on to the
+    // ones loaded before it.
+    std::vector<DynamicLibrary>* kept = &app->second.kept_libraries;
+    for (size_t i = kept->size(); i > 0; i--)
+    {
+        dynamic_library_close(&(*kept)[i - 1]);
+    }
+    kept->clear();
+    for (size_t i = 0; i < app->second.kept_copies.size(); i++)
+    {
+        host_fs_remove_file(app->second.kept_copies[i].c_str());
+    }
+    app->second.kept_copies.clear();
+}
+
 void app_second_shutdown(App* app)
 {
     app_second_stop_all(app, "piccolo is shutting down");
+    app_second_close_kept(app);
     for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
     {
         destroy_retired(app, &app->second.consoles[i]);   // nothing draws any more
@@ -356,9 +393,10 @@ void app_second_experimental_changed(App* app)
 
 bool app_second_supported(const App* app)
 {
-    // The link bus's interface, or the direct link (EXT_GET_DIRECT_LINK: the
-    // test cores take it instead of the bus).
-    bool cable = app->second.leader.interface_given ||
+    // The link bus's interface, netpacket (melonDS DS, gpSP: joined by
+    // host-libretro, libretro_netpacket.h), or the direct link
+    // (EXT_GET_DIRECT_LINK: the test cores take it instead of the bus).
+    bool cable = app->second.leader.interface_given || app->second.leader.netpacket_given ||
                  (app->second.session_made && libretro_link_session_follower_run(&app->second.session) == LibretroLinkRun::turns);
     return app->second.experimental && app->second.session_made && game_running(app) && cable;
 }
@@ -420,6 +458,17 @@ bool app_second_rewind_off(const App* app)
 bool app_second_refuse_rewind(App* app)
 {
     if (!app_second_rewind_off(app))
+    {
+        return false;
+    }
+    set_status(app, piccolo_text(&app->strings, Str::second_no_rewind));
+    return true;
+}
+
+bool app_second_refuse_fast_forward(App* app)
+{
+    if (!app_second_linked(app) || app->session.host == nullptr ||
+        !libretro_host_fast_forward_inhibited(app->session.host))
     {
         return false;
     }

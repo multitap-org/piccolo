@@ -59,8 +59,12 @@ struct LinkConsole
     bool          game_saves = false;  // it keeps its game's normal save (saves_directory is <saves>)
     std::string   system_directory;    // the game's (BIOS files are shared)
     uint32_t      language = 0;
+    std::string   username;            // GET_USERNAME: "PLAYER N", so each console has its own name
     uint32_t      options_version = 2;
     void*         game_library = nullptr;   // the game's core library handle, to check the copy differs
+    // Its core's library, left open by its run's unload
+    // (libretro_host_unload_core_keep_library); app_second keeps it until the game ends.
+    DynamicLibrary kept_library = {};
     // The main thread's copies of what its run says (refreshed each loop
     // by app_second_frame, and by start and stop), so the UI reads them
     // without the lock.

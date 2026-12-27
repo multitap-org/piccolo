@@ -4,6 +4,7 @@
 #include "app_game.h"
 
 #include "app.h"
+#include "app_settings.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -128,6 +129,7 @@ void update_pause(App* app)
 void app_game_ending(App* app)
 {
     app_second_stop_all(app, "the game is ending");   // between game frames: they stand at a frame edge
+    app_second_close_kept(app);
     shader_check_end(app);
     save_core_options(app);
     if (game_running(app))
@@ -141,6 +143,7 @@ void app_game_ending(App* app)
 void app_game_ended(App* app)
 {
     app_second_stop_all(app, "the game ended");   // (the core may have shut down by itself)
+    app_second_close_kept(app);
     app->game.running_core_file[0] = '\0';
     drop_undos(app);
     remove_running_marker(app);   // a proper end
@@ -230,6 +233,9 @@ bool start_game(App* app, const FilePickerChoice* choice)
     app->files.marker_content_path = choice->content_path;
     write_running_marker(app);
     app->session.saves_scope = saves_scope(app);
+    // Who plays here, for cores that name the console after its player
+    // (melonDS DS: also its MAC address, so linked consoles tell each other apart).
+    std::snprintf(app->session.username, sizeof(app->session.username), "%s", app_user_name(app));
     bool started = core_session_start(&app->session, &app->shell, choice->core_path, choice->content_path);
     update_settings_context(app);
     // Its save file there but unreadable (permissions): the game runs as new
