@@ -121,7 +121,8 @@ void piccolo_window_zoom_phone(PiccoloWindow* state, SDL_Window* window, int32_t
         int left = 0;
         int bottom = 0;
         int right = 0;
-        if (SDL_GetWindowBordersSize(window, &top, &left, &bottom, &right) && top > 0 && room.w > left + right &&
+        bool borderless = (SDL_GetWindowFlags(window) & SDL_WINDOW_BORDERLESS) != 0;   // (--borderless)
+        if (SDL_GetWindowBordersSize(window, &top, &left, &bottom, &right) && (top > 0 || borderless) && room.w > left + right &&
             room.h > top + bottom)
         {
             room_x = static_cast<float>(room.w - left - right);

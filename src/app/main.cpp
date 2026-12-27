@@ -380,6 +380,7 @@ struct AppOptions
     bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
     const char* game_core = nullptr;          // --game CORE CONTENT: that game started first (screenshots)
     bool        testing = false;              // --testing: the testing aids (F6 cycles the themes)
+    bool        borderless = false;           // --borderless: no title bar nor frame, for screenshots and videos (Andrés, 2026-12-26)
     const char* game_content = nullptr;
     int32_t     phone_width = 0;              // --resolution WxH: the phone window in pixels (0: a phone's
     int32_t     phone_height = 0;             // shape at 2 per retro pixel), to try UI SIZE at a TV's or a phone's
@@ -396,6 +397,7 @@ enum class AppOption : uint32_t
     resolution,
     menu,
     testing,
+    borderless,
 };
 
 static const AppArgOption APP_OPTIONS[] = {
@@ -407,6 +409,7 @@ static const AppArgOption APP_OPTIONS[] = {
     {"--resolution", "WxH", 1, "with --mobile: the phone's screen in pixels (as 1080x2400), shrunk to fit this one"},
     {"--menu", "NAME", 1, "run a menu item at start, by its log name (SOUND, LOAD_GAME...)"},
     {"--testing", nullptr, 0, "the testing aids (F6 cycles the themes)"},
+    {"--borderless", nullptr, 0, "the window without its title bar and frame, for screenshots and videos"},
 };
 
 // Reads the arguments (pointers into argv: they last as long as the program).
@@ -439,6 +442,7 @@ static int parse_options(int argc, char** argv, AppOptions* options)
             case AppOption::menu:             options->start_menu = found->values[0]; break;
             case AppOption::console:          options->console = true; break;
             case AppOption::testing:          options->testing = true; break;   // the switch for every testing aid
+            case AppOption::borderless:       options->borderless = true; break;
             case AppOption::game:
                 options->game_core = found->values[0];
                 options->game_content = found->values[1];
@@ -526,6 +530,10 @@ static bool app_startup(App* app, const AppOptions* options)
         SDL_SetWindowTitle(app->shell.window, "piccolo " PICCOLO_VERSION);
     }
     app_loop_prepare_window(app->shell.window);
+    if (options->borderless && !SDL_SetWindowBordered(app->shell.window, false))
+    {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "--borderless: %s", SDL_GetError());
+    }
     if (app->window.phone_window && options->phone_width > 0)
     {
         piccolo_window_zoom_phone(&app->window, app->shell.window, options->phone_width, options->phone_height);
