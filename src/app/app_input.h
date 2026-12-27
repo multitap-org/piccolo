@@ -95,7 +95,9 @@ bool gamepad_on_a_port(const App* app);
 const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* name);
 const InputLayout* auto_layout(const App* app);
 void app_update_input(App* app);
-void app_show_touch_controls(App* app, bool shown);
+// The touch controls shown or hidden by the player, for this game only: SHOW
+// stays as it is (Andrés, 2026-12-26). `squares_stay`: from the overlay's own square.
+void app_show_touch_controls(App* app, bool shown, bool squares_stay);
 void app_input_release_ui_keys(App* app);   // the keys gamepads hold in the toolkit, let go
 
 // Events

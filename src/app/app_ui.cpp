@@ -974,7 +974,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_open_widget(app, UiLayer::dvr);
         break;
     case QuickMenuPress::touch_controls:
-        app_show_touch_controls(app, !touch_device_visible(&app->input_state.touch_device));
+        app_show_touch_controls(app, !touch_device_visible(&app->input_state.touch_device), false);
         app_enter_game(app);
         break;
     case QuickMenuPress::edit_layout:

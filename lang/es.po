@@ -7165,6 +7165,10 @@ msgctxt "vhs_slow_motion"
 msgid "SLOW MOTION"
 msgstr "CÁMARA LENTA"
 
+msgctxt "input_action_hotkey_touch_controls"
+msgid "SHOW / HIDE TOUCH CONTROLS"
+msgstr "MOSTRAR / OCULTAR CONTROLES TÁCTILES"
+
 msgctxt "input_action_hotkey_slow_motion"
 msgid "SLOW MOTION"
 msgstr "CÁMARA LENTA"

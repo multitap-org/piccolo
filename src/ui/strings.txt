@@ -1652,6 +1652,7 @@ input_action_hotkey_quick_switch_next = QUICK SWITCH
 input_action_hotkey_statistics = STATISTICS
 input_action_hotkey_session = SHOW PLAYERS
 input_action_hotkey_slow_motion = SLOW MOTION
+input_action_hotkey_touch_controls = SHOW / HIDE TOUCH CONTROLS
 level_volume = VOLUME
 level_mute = MUTE
 level_zoom = ZOOM

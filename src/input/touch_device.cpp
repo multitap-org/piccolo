@@ -73,13 +73,15 @@ uint32_t touch_device_plug_retropad(InputSystem* input, const char* key, const c
 void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, bool automatic, bool finger_began,
                          bool playing, const RetroPad* pad)
 {
-    if (enabled && !touch->plugged)
+    touch->allowed = enabled;
+    bool wanted = enabled || touch->by_hand == TouchByHand::shown;
+    if (wanted && !touch->plugged)
     {
         touch->device = touch_device_plug_retropad(input, TOUCH_DEVICE_KEY, "TOUCH PAD");
         touch->plugged = true;
         SDL_Log("Touch pad: plugged in");
     }
-    else if (!enabled && touch->plugged)
+    else if (!wanted && touch->plugged)
     {
         input_devices_disconnect(&input->devices, touch->device);   // (plugged again later: the same device comes back)
         touch->plugged = false;
@@ -108,21 +110,36 @@ void touch_device_update(TouchDevice* touch, InputSystem* input, bool enabled, b
 
 bool touch_device_in_use(const TouchDevice* touch)
 {
-    return touch->plugged && !touch->hidden;
+    return (touch->allowed && !touch->hidden) || touch->squares_by_hand;
 }
 
 bool touch_device_visible(const TouchDevice* touch)
 {
-    return touch_device_in_use(touch) && !touch->put_away;
+    bool by_show = touch->by_hand == TouchByHand::none && touch->allowed && !touch->hidden;
+    return touch->plugged && (by_show || touch->by_hand == TouchByHand::shown);
 }
 
 void touch_device_show(TouchDevice* touch)
 {
-    touch->hidden = false;
-    touch->put_away = false;
+    bool by_show = touch->allowed && !touch->hidden;
+    touch->by_hand = by_show ? TouchByHand::none : TouchByHand::shown;
+    touch->squares_by_hand = !by_show;
 }
 
-void touch_device_put_away(TouchDevice* touch)
+void touch_device_hide(TouchDevice* touch, bool squares_stay)
 {
-    touch->put_away = true;
+    touch->by_hand = TouchByHand::hidden;
+    touch->squares_by_hand = touch->squares_by_hand && squares_stay;
+}
+
+void touch_device_forget(TouchDevice* touch)
+{
+    touch->by_hand = TouchByHand::none;
+    touch->squares_by_hand = false;
+}
+
+void touch_device_unhide(TouchDevice* touch)
+{
+    touch->hidden = false;
+    touch->by_hand = touch->by_hand == TouchByHand::hidden ? TouchByHand::none : touch->by_hand;
 }

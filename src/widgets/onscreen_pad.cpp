@@ -406,6 +406,11 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
         overlay_run_clear(&pad->run);
     }
     follow_entries(pad);
+    if (show != pad->show)
+    {
+        pad->show = show;
+        touch_device_forget(touch);
+    }
     touch_device_update(touch, input, enabled, show == OnscreenPadShow::automatic, finger_began,
                         playing && !pad->editor.active, &pad->pad);
 }
@@ -825,7 +830,7 @@ void onscreen_pad_edit(OnscreenPad* pad, TouchDevice* touch, const Settings* set
         pad->scope = own ? layer : pad->scope;
     }
     remember_loaded(pad);   // (another STYLE's places may have come since)
-    touch_device_show(touch);
+    touch_device_unhide(touch);
 }
 
 // `key` takes `theme_key`'s value (only when it differs: a set marks the

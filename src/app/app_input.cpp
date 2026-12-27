@@ -224,6 +224,10 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     {
         statistics_hotkey(app);
     }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_touch_controls)] && game_running(app))
+    {
+        app_show_touch_controls(app, !touch_device_visible(&app->input_state.touch_device), false);
+    }
     // RESET (testing round 3; nothing bound by default): the core's own reset.
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_reset)])
     {
@@ -652,23 +656,19 @@ static void follow_what_plays(App* app)
     }
 }
 
-// The touch controls shown or hidden by the player (their square, the QUICK
-// MENU). SHOW on OFF, or on AUTO with no touch screen seen, changes too, or
-// they couldn't show.
-void app_show_touch_controls(App* app, bool shown)
+void app_show_touch_controls(App* app, bool shown, bool squares_stay)
 {
-    OnscreenPad* pad = &app->input_state.onscreen_pad;
-    if (!shown)
+    if (PICCOLO_BROWSER)
     {
-        touch_device_put_away(&app->input_state.touch_device);
-        return;
+        return;   // the page has its own pad, with a button of its own
     }
-    touch_device_show(&app->input_state.touch_device);
-    if (!onscreen_pad_enabled(pad, static_cast<OnscreenPadShow>(piccolo_settings_touch_pad(&app->settings))))
+    if (shown)
     {
-        OnscreenPadShow show = pad->touch_screen ? OnscreenPadShow::automatic : OnscreenPadShow::on;
-        settings_set_enum(&app->settings, SettingLayer::global, PICCOLO_TOUCH_PAD, static_cast<uint32_t>(show));
-        save_settings(app);
+        touch_device_show(&app->input_state.touch_device);
+    }
+    else
+    {
+        touch_device_hide(&app->input_state.touch_device, squares_stay);
     }
 }
 
@@ -863,7 +863,7 @@ void app_update_input(App* app)
         switch (pad_squares_update(squares, &app->input_state.onscreen_pad))
         {
         case PadSquare::gamepad:
-            app_show_touch_controls(app, !squares->touch_pressed);
+            app_show_touch_controls(app, !squares->touch_pressed, true);
             break;
         case PadSquare::rotate:
             piccolo_window_rotate(&app->window, app->shell.window);   // as the QUICK MENU's

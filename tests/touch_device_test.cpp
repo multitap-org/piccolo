@@ -169,17 +169,53 @@ static void test_show_modes()
           "show: ON (not AUTO) shows it again and never hides it");
     update(&rig, true, true, false, true);
     check(rig.touch.hidden, "show: AUTO again");
-    touch_device_show(&rig.touch);
+    touch_device_unhide(&rig.touch);
     check(!rig.touch.hidden && touch_device_visible(&rig.touch), "show: EDIT LAYOUT shows it");
-    touch_device_put_away(&rig.touch);
-    check(rig.touch.plugged && !touch_device_visible(&rig.touch), "put away: the player hid it");
-    check(touch_device_in_use(&rig.touch), "put away: the overlay's squares stay");
-    touch_device_show(&rig.touch);
-    check(touch_device_visible(&rig.touch), "put away: and brings it back");
     // Unplugged while hidden: hiding needs it plugged.
     update(&rig, false, true, false, true);
     check(!rig.touch.plugged, "show: SHOW off while a gamepad plays");
     input_devices_set_code(&rig.input->devices, shared, HID_BUTTON_SOUTH, false);
+    rig_destroy(&rig);
+}
+
+// Shown or hidden by the player: for the game, whatever SHOW says.
+static void test_by_hand()
+{
+    Rig rig;
+    rig_create(&rig);
+    update(&rig, true, true, true, true);
+    touch_device_hide(&rig.touch, false);
+    update(&rig, true, true, true, true);
+    check(rig.touch.plugged && !touch_device_visible(&rig.touch), "by hand: hidden, a finger doesn't bring it back");
+    check(touch_device_in_use(&rig.touch), "by hand: hidden, the squares stay where SHOW has them");
+    touch_device_show(&rig.touch);
+    check(touch_device_visible(&rig.touch) && rig.touch.by_hand == TouchByHand::none, "by hand: shown where SHOW shows it: SHOW's again");
+
+    uint32_t shared = add_gamepad(&rig, "pad-shared", 0);
+    input_devices_set_code(&rig.input->devices, shared, HID_BUTTON_SOUTH, true);
+    update(&rig, true, true, false, true);
+    check(!touch_device_visible(&rig.touch) && !touch_device_in_use(&rig.touch), "by hand: AUTO still gives way to a gamepad");
+    touch_device_show(&rig.touch);
+    update(&rig, true, true, false, true);
+    check(touch_device_visible(&rig.touch) && touch_device_in_use(&rig.touch), "by hand: shown, the gamepad doesn't hide it");
+    touch_device_hide(&rig.touch, false);
+    check(!touch_device_visible(&rig.touch) && !touch_device_in_use(&rig.touch), "by hand: hidden from a menu, the squares go too");
+    touch_device_forget(&rig.touch);
+
+    // SHOW OFF.
+    update(&rig, false, false, false, true);
+    check(!rig.touch.plugged, "by hand: SHOW OFF, unplugged");
+    touch_device_show(&rig.touch);
+    update(&rig, false, false, false, true);
+    check(rig.touch.plugged && touch_device_visible(&rig.touch) && touch_input_device(&rig)->retropad_buttons == rig.pad.buttons,
+          "by hand: shown with SHOW OFF, and it plays");
+    touch_device_hide(&rig.touch, true);
+    update(&rig, false, false, false, true);
+    check(!rig.touch.plugged && touch_device_in_use(&rig.touch), "by hand: hidden from its square, the squares stay");
+    touch_device_show(&rig.touch);
+    touch_device_forget(&rig.touch);
+    update(&rig, false, false, false, true);
+    check(!rig.touch.plugged && !touch_device_in_use(&rig.touch), "by hand: the game over, SHOW OFF again");
     rig_destroy(&rig);
 }
 
@@ -202,6 +238,7 @@ int main()
     test_retropad();
     test_auto_hide();
     test_show_modes();
+    test_by_hand();
     test_plug_retropad();
     return test_result("touch device");
 }

@@ -48,7 +48,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
     Str::input_action_hotkey_zoom_in, Str::input_action_hotkey_zoom_out, Str::input_action_hotkey_zoom_auto,
     Str::input_action_hotkey_screen_manager, Str::input_action_hotkey_quick_switch_previous, Str::input_action_hotkey_quick_switch_next,
     Str::input_action_hotkey_statistics, Str::input_action_hotkey_session,
-    Str::input_action_hotkey_slow_motion,
+    Str::input_action_hotkey_slow_motion, Str::input_action_hotkey_touch_controls,
 };
 
 // --- Names of sources, actions and controllers; a controller's defaults -----
@@ -1303,7 +1303,7 @@ static void draw_tab(InputWindow* window, const BindCapture* capture, const Inpu
         draw_bindings(window, capture, state, InputAction::ui_up, InputAction::ui_reset, label_width, action);
         return;
     case INPUT_TAB_HOTKEYS:
-        draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_slow_motion, label_width, action);
+        draw_bindings(window, capture, state, InputAction::hotkey_enable, InputAction::hotkey_touch_controls, label_width, action);
         return;
     default:
         break;

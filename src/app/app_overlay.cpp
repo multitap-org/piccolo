@@ -32,7 +32,7 @@ static const HotkeyGlyph HOTKEY_GLYPHS[] = {
     {InputAction::hotkey_menu, "quick_menu"}, {InputAction::hotkey_save_state, "save_state"},
     {InputAction::hotkey_load_state, "load_state"}, {InputAction::hotkey_slots, "states"},
     {InputAction::hotkey_fast_forward, "fast_forward"}, {InputAction::hotkey_rewind, "rewind"},
-    {InputAction::hotkey_slow_motion, "slow_motion"},
+    {InputAction::hotkey_slow_motion, "slow_motion"}, {InputAction::hotkey_touch_controls, "gamepad"},
     {InputAction::hotkey_pause, "pause"}, {InputAction::hotkey_screenshot, "screenshot"},
     {InputAction::hotkey_reset, "reset"}, {InputAction::hotkey_dvr, "record"},
 };

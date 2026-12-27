@@ -87,6 +87,7 @@ struct OnscreenPad
     bool         unsaved = false;   // `store` has something the file doesn't
     RetroPad     pad;           // what the fingers held at the last draw: the router's next frame
     bool         touch_screen = false;   // there is one (at start, or a finger came since)
+    OnscreenPadShow show = OnscreenPadShow::automatic;   // SHOW last frame: a change undoes what the player did by hand
     // Where it goes this frame (onscreen_pad_place): under the picture
     // (`below`, the picture keeps `picture_height` window pixels at the top)
     // or over it.
