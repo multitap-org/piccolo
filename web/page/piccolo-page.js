@@ -161,9 +161,10 @@ async function piccolo_page_open_linked_game() {
 }
 
 // ?invite (with ?game, in a frame of this same site): piccolo makes a guest
-// link once the game runs (one player, beside port 1) and the page that holds
-// the frame gets it, as { piccolo_invite: link }. The home page's TRY NOW
-// opens piccoletto beside it with that link, joined as the guest.
+// link once the game runs (two players, beside port 1) and the page that holds
+// the frame gets it with its QR, as { piccolo_invite: link, qr: "0101/1100/..." }.
+// The home page's TRY NOW opens piccoletto beside it with that link, joined as
+// a guest, and shows the QR for a phone to join as the other.
 function piccolo_page_invite() {
   if (!new URLSearchParams(location.search).has('invite') || window.parent === window ||
       typeof Module._piccolo_web_invite !== 'function') {
@@ -175,7 +176,8 @@ function piccolo_page_invite() {
     const link = Module.ccall('piccolo_web_invite_link', 'string', [], []);
     if (link !== '') {
       clearInterval(timer);
-      window.parent.postMessage({ piccolo_invite: link }, location.origin);
+      const qr = Module.ccall('piccolo_web_invite_qr', 'string', [], []);
+      window.parent.postMessage({ piccolo_invite: link, qr: qr }, location.origin);
     } else if (Date.now() - asked > 60000) {
       clearInterval(timer);
       console.log('piccolo: no guest link for the invite after a minute');

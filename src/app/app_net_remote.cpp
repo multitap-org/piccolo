@@ -1080,7 +1080,7 @@ void net_follow_join(App* app)
         }
         InputNetJoin join;
         join.from = 0;   // the first free port, port 1 too when nobody plays there (Andrés, 2026-12-17)
-        // The page's ?invite (TRY NOW): its one guest plays the game, a one-player one too.
+        // The page's ?invite (TRY NOW): its guests play the game, a one-player one too.
         join.beside = owner_first || (state == NetAccessPeerState::guest && app->guest.beside);
         join.interface = owner_first;
         input_net_set_join(&app->net.input_net, &app->input, peer, &join);

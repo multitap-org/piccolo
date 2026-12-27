@@ -36,6 +36,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE const char* piccolo_web_invite_link()
     return shell != nullptr ? shell->invite_link : "";
 }
 
+extern "C" EMSCRIPTEN_KEEPALIVE const char* piccolo_web_invite_qr()
+{
+    const WebShell* shell = web_shell_attached();
+    return shell != nullptr ? shell->invite_qr : "";
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_command(int32_t command, int32_t a, int32_t b, const char* key,
                                                            const char* text)
 {
