@@ -111,6 +111,7 @@ struct DvrWidget
     uint64_t              thumb_frame[DVR_VIEW_MAX_THUMBS] = {};   // the preview each holds
     bool                  thumb_kept[DVR_VIEW_MAX_THUMBS] = {};    // made on PREVIOUS (frames before the fork: both)
     bool                  thumb_used[DVR_VIEW_MAX_THUMBS] = {};
+    bool                  thumb_empty[DVR_VIEW_MAX_THUMBS] = {};   // it couldn't be made: not tried again, or the others would wait for it
 
     // LEFT / RIGHT: the last one pressed and since when (CONTINUOUS: 2x while
     // held; SNAPSHOTS: the next repeat).

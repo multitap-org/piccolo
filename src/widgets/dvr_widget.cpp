@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "app_shell.h"
 #include "button_guide.h"
 #include "button_names.h"
 #include "core_session.h"
@@ -844,9 +845,9 @@ static int32_t thumb_for(const DvrWidget* widget, const CoreRewind* rewind, uint
 void dvr_widget_upload(DvrWidget* widget, CoreRewind* rewind, CoreSession* session, AppShell* shell)
 {
     follow_history(widget, rewind);
-    // Only when the core may be moved and put back: not while WATCHING, and
-    // not after it (the core is then the game at the cursor, kept for B).
-    if (!widget->open || rewind->playing || rewind->synced)
+    // Only when the core may be moved and put back: not while WATCHING (where
+    // it stopped, core_rewind_dvr_peek keeps the game at the cursor for B).
+    if (!widget->open || rewind->playing)
     {
         return;
     }
@@ -892,21 +893,23 @@ void dvr_widget_upload(DvrWidget* widget, CoreRewind* rewind, CoreSession* sessi
         return;
     }
     uint64_t now_ms = SDL_GetTicks();
-    if (now_ms < widget->next_thumb_ms)
+    if (now_ms < widget->next_thumb_ms || !app_shell_acquire(shell))
     {
-        return;
+        return;   // (no frame to upload in this time)
     }
     // Its picture: the core goes there and comes back to the cursor.
     uint64_t started = SDL_GetTicksNS();
     uint64_t frame = widget->previews[first + static_cast<uint32_t>(want)];
-    if (core_rewind_dvr_seek(rewind, frame) &&
-        core_session_copy_picture(session, shell, &widget->thumbs[slot]))
+    bool made = core_rewind_dvr_peek(rewind, frame) && core_session_copy_picture(session, shell, &widget->thumbs[slot]);
+    widget->thumb_used[slot] = true;
+    widget->thumb_empty[slot] = !made;
+    widget->thumb_frame[slot] = frame;
+    widget->thumb_kept[slot] = rewind->on_kept;
+    core_rewind_dvr_peek_end(rewind);
+    if (!made)
     {
-        widget->thumb_used[slot] = true;
-        widget->thumb_frame[slot] = frame;
-        widget->thumb_kept[slot] = rewind->on_kept;
+        SDL_Log("DVR: no preview for frame %llu", static_cast<unsigned long long>(frame));
     }
-    core_rewind_dvr_seek(rewind, position.cursor);
     uint64_t cost = SDL_GetTicksNS() - started;
     widget->next_thumb_ms = cost > THUMB_SLOW_NS ? now_ms + cost * THUMB_SPACING / 1000000 : 0;
 }
@@ -1108,6 +1111,7 @@ void dvr_widget_prepare(DvrWidget* widget, const CoreRewind* rewind, const Local
         format_time(thumb->label, sizeof(thumb->label), frame, position.newest, fps, false, now_word);
         thumb->after = frame > position.cursor;
         int32_t t = thumb_for(widget, rewind, frame);
+        t = t >= 0 && widget->thumb_empty[t] ? -1 : t;
         thumb->texture = t >= 0 ? widget->thumbs[t].ui_texture : 0;
         if (t >= 0)
         {
