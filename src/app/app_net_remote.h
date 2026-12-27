@@ -61,7 +61,7 @@ struct AppRemote
     uint64_t   headless_pad_ms[NET_MAX_PEERS] = {};   // ...it stopped its stream then, its pad still on a port (0: no)
     bool       headless_given_back = false;   // one of them just gave its console back: the window returns
     SessionWidgetPeople people;               // who plays and who watches from another device (the session widget)
-    char       user_name[NET_MAX_PEERS][NET_USER_NAME_SIZE] = {};   // each device's USERNAME (user_name; "": it said none)
+    char       user_name[NET_MAX_PEERS][NET_USER_NAME_SIZE] = {};   // each device's NICKNAME (user_name; "": it said none)
     bool       headless_noise = false;        // every console is away and MINIMIZE TO TRAY is off: white noise
     char       peer_language[NET_MAX_PEERS][8] = {};   // what each device asked for ("" = English)
     bool       fast_forward[NET_MAX_PEERS] = {};   // FAST FORWARD held, per peer

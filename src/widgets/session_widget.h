@@ -16,7 +16,7 @@
 //
 // Who is where and the pings are PORT MANAGER's own columns (ports_view.h), so
 // both say the same. The names are people's, not controllers' (Andrés,
-// 2026-12-25): each device's USERNAME, or its own name without one. No
+// 2026-12-25): each device's NICKNAME, or its own name without one. No
 // avatars: arbitrary pictures invite abuse.
 //
 // Split like every widget: session_widget_update follows the ports and the

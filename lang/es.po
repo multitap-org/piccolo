@@ -3787,8 +3787,8 @@ msgid "What other devices see when they look for this one."
 msgstr "Lo que ven los otros dispositivos cuando buscan este."
 
 msgctxt "setting_net_user_name"
-msgid "USERNAME"
-msgstr "NOMBRE DE USUARIO"
+msgid "NICKNAME"
+msgstr "APODO"
 
 msgctxt "setting_net_user_name_help"
 msgid "The name of whoever plays here, in the list of who plays over the network. When it is empty, the device's name shows."
