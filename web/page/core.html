@@ -91,9 +91,18 @@
                      letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
   #pad-menu button:hover, #pad-menu button:focus-visible { background: var(--pad-center-held, var(--accent));
                                                           color: var(--pad-center-text, var(--on-accent)); outline: none; }
+
+  /* piccolo's sites bar on top, like every page of get-piccolo.app; it steps
+     aside with the strip while a game is played. */
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  body > .sites-bar { flex: none; }
+  #app { flex: 1; min-height: 0; height: auto; }
+  body.playing > .sites-bar { display: none; }
 </style>
 </head>
-<body data-channel="@CHANNEL@" data-pad="@PAD@" data-drop-hint="">
+<body data-site="play" data-channel="@CHANNEL@" data-pad="@PAD@" data-drop-hint="">
+<!-- sites-header filled in by web/package.sh -->
+<!-- /sites-header -->
 <div id="app">
   <div id="strip">
     <a class="home" href="../" data-i18n-title="web_choose_emulator"><img src="../icon-32.png" alt=""><span class="wide">piccolo <small><span data-i18n="web_play"></span> / @CORE_NAME@</small></span><span class="narrow">piccolo</span></a>

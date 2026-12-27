@@ -96,7 +96,8 @@ else
 fi
 mkdir -p "$dist/_site"
 cp -r "$site_copy" "$dist/_site/v1"
-"$here/site/sync-snippets.sh" "$dist/_site/v1" "$dist/index.html"
+# The start page and every core's page carry the sites bar.
+"$here/site/sync-snippets.sh" "$dist/_site/v1" "$dist/index.html" $(for core in $cores; do echo "$dist/$core/index.html"; done)
 
 # The pages' placeholders: each core's name, the channel and the commit.
 channel=${PICCOLO_WEB_CHANNEL:-dev}
