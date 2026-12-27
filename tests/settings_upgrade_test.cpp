@@ -3,6 +3,7 @@
 // On the desktop the old key just goes (FULLSCREEN TYPE has no NATIVE PANEL
 // there); Android's mapping to NATIVE PANEL is built by its CI only.
 // show_fps (SHOW FPS, a switch) moved into STATISTICS: on = DETAILED.
+// Also that MENU > DEBUG > SNOW is kept in the file.
 //
 // Usage: piccolo_settings_upgrade_test <scratch directory>
 // Exit code 0 = all checks passed. Each failure is printed.
@@ -54,6 +55,22 @@ static void test_latency_presets(const std::string& path)
     check(std::strcmp(preset_at(&settings, SettingLayer::global), "custom") == 0, "one changed: CUSTOM");
 }
 
+// MENU > DEBUG > SNOW has no row in SETTINGS, but it's kept in the file.
+static void test_debug_snow(const std::string& path)
+{
+    Settings settings;
+    check(load(&settings, path, ""), "an empty file loads");
+    check(settings_get_enum(&settings, PICCOLO_DEBUG_SNOW) == 0, "nothing set: SNOW is AUTO");
+    check(settings_set_enum(&settings, SettingLayer::global, PICCOLO_DEBUG_SNOW, 2), "SNOW is set to OFF");
+    check(piccolo_settings_save(&settings, path.c_str()), "the settings are saved");
+
+    Settings again;
+    check(settings_init(&again, piccolo_settings_table(), piccolo_settings_count()), "the table is valid");
+    check(settings_load(&again, path.c_str()), "the saved file loads");
+    check(settings_get_enum(&again, PICCOLO_DEBUG_SNOW) == 2, "SNOW is still OFF");
+    check(std::strcmp(settings_get(&again, PICCOLO_DEBUG_SNOW, nullptr), "off") == 0, "saved by its key");
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -66,6 +83,7 @@ int main(int argc, char** argv)
     std::string path = scratch + "/piccolo.cfg";
 
     test_latency_presets(path);
+    test_debug_snow(path);
 
     Settings settings;
     check(load(&settings, path, "display_native_panel = true\n"), "a file with the old key loads");

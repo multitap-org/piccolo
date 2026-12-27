@@ -156,6 +156,9 @@ constexpr const char* PICCOLO_CORES_SHOW_EXPERIMENTAL = "cores_show_experimental
 // for everyone (the link cable's consoles, app_second.h). Off: none of their
 // buttons or rows show. Global only.
 constexpr const char* PICCOLO_EXPERIMENTAL_FEATURES = "experimental_features";
+// MENU > DEBUG > SNOW (debug_window.h's DebugSnow), no row in SETTINGS. Its
+// other knobs aren't kept. Global only.
+constexpr const char* PICCOLO_DEBUG_SNOW = "debug_snow";
 // Game folders (SETTINGS > GENERAL, "+" adds one): LOAD GAME offers them as
 // places to start, and they're the only folders a network client may browse
 // and load games from. Global only; kept in order, no gaps (an emptied slot

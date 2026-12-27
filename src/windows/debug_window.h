@@ -16,7 +16,8 @@
 #include "snow_view.h"
 
 // MENU > DEBUG > SNOW: the menu snow (an easter egg with no setting) forced
-// on or off, or left to the season. Kept in memory only, never saved.
+// on or off, or left to the season. Saved (PICCOLO_DEBUG_SNOW, whose values
+// are in this order).
 enum class DebugSnow
 {
     automatic,   // AUTO: December 24 to 28, local date
@@ -55,6 +56,9 @@ enum class DebugWindowPress
 
 struct DebugWindowAction
 {
+    // False while another window covers it: it isn't drawn then, and what is
+    // below says nothing (it would save SNOW back to AUTO).
+    bool       drawn = false;
     DebugWindowPress press = DebugWindowPress::none;
     bool       closed = false;
     DebugSnow  snow = DebugSnow::automatic;      // SNOW after this frame

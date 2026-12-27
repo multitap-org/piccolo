@@ -6,7 +6,6 @@
 
 #include <cstdint>
 
-#include "debug_window.h"
 #include "fps_meter.h"
 #include "frame_delay.h"
 #include "hud_view.h"
@@ -57,11 +56,10 @@ struct AppPicture
     uint32_t       frame_delay_ms = 0;     // the delay used last loop
     // The menu snow (retroui's snow_view), an easter egg with no setting
     // (Andrés, 2026-11-25): it falls by itself in season on the empty
-    // background and MAIN MENU. MENU > DEBUG forces it (memory only).
+    // background and MAIN MENU. MENU > DEBUG forces it (PICCOLO_DEBUG_SNOW).
     SnowView  snow = {};
     bool      snow_started = false;          // snow_view_start done once
     bool      snow_was_shown = false;        // it showed last frame
-    DebugSnow snow_debug = DebugSnow::automatic;
     bool      snow_in_season = false;        // the local date, checked once a minute
     bool      snow_sleigh_day = false;
     uint64_t  snow_date_checked_ms = 0;

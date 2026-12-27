@@ -91,7 +91,7 @@ static void draw_snow(const DebugWindowState* state, DebugWindowAction* action)
     retro_ui_dim_text(state->snow_in_season ? "AUTO: in season (December 24 to 28), it falls."
                                             : "AUTO: out of season (December 24 to 28), no snow.",
                       nullptr);
-    retro_ui_dim_text("It falls in MAIN MENU and over widgets, never in GAME; not saved.", nullptr);
+    retro_ui_dim_text("It falls in MAIN MENU and over widgets, never in GAME.", nullptr);
     retro_ui_begin_disabled(!state->snow_falling);
     press(action, retro_ui_button("SLEIGH NOW"), DebugWindowPress::sleigh_now);
     retro_ui_end_disabled();
@@ -119,6 +119,7 @@ static void draw_snow(const DebugWindowState* state, DebugWindowAction* action)
 void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, int32_t scale, DebugWindowAction* action)
 {
     *action = {};
+    action->drawn = true;
     action->snow = state->snow;
     action->experimental_features = state->experimental_features;
     action->snow_params = state->snow_params;

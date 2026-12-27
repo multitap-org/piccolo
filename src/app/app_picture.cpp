@@ -16,6 +16,7 @@
 #include "app_loop.h"
 #include "adjust_panel.h"
 #include "core_session.h"
+#include "debug_window.h"   // DebugSnow
 #include "dvr_widget.h"
 #include "frame_timing.h"
 #include "guest_window.h"
@@ -719,11 +720,12 @@ void snow_fill(App* app, UiView* view)
         }
     }
     bool wanted = app->picture.snow_in_season;
-    if (app->picture.snow_debug == DebugSnow::on)
+    DebugSnow forced = static_cast<DebugSnow>(settings_get_enum(&app->settings, PICCOLO_DEBUG_SNOW));
+    if (forced == DebugSnow::on)
     {
         wanted = true;
     }
-    else if (app->picture.snow_debug == DebugSnow::off)
+    else if (forced == DebugSnow::off)
     {
         wanted = false;
     }

@@ -28,7 +28,7 @@ void debug_window_state(const App* app, DebugWindowState* state)
     state->experimental_features = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES);
     state->experimental_label = piccolo_text(&app->strings, Str::experimental_features_setting);
     state->experimental_help = piccolo_text(&app->strings, Str::experimental_features_help);
-    state->snow = app->picture.snow_debug;
+    state->snow = static_cast<DebugSnow>(settings_get_enum(&app->settings, PICCOLO_DEBUG_SNOW));
     state->snow_in_season = app->picture.snow_in_season;
     state->snow_falling = app->picture.snow_was_shown;
     state->snow_params = app->picture.snow.params;
@@ -37,11 +37,20 @@ void debug_window_state(const App* app, DebugWindowState* state)
 // What was pressed in the debug window.
 void debug_window_apply(App* app, const DebugWindowAction* action)
 {
+    if (!action->drawn)
+    {
+        return;
+    }
     if (action->closed)
     {
         app->debug.show_debug_window = false;
     }
-    app->picture.snow_debug = action->snow;
+    uint32_t snow = static_cast<uint32_t>(action->snow);
+    if (snow != settings_get_enum(&app->settings, PICCOLO_DEBUG_SNOW) &&
+        settings_set_enum(&app->settings, SettingLayer::global, PICCOLO_DEBUG_SNOW, snow))
+    {
+        save_settings(app);
+    }
     if (action->experimental_features != settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_FEATURES) &&
         settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_EXPERIMENTAL_FEATURES,
                           action->experimental_features))

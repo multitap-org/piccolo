@@ -239,6 +239,14 @@ static const SettingEnumValue TOUCH_PAD_VALUES[] = {
 };
 constexpr uint32_t TOUCH_PAD_COUNT = sizeof(TOUCH_PAD_VALUES) / sizeof(TOUCH_PAD_VALUES[0]);
 
+// In DebugSnow's order (debug_window.h). No labels: MENU > DEBUG has its own words.
+static const SettingEnumValue DEBUG_SNOW_VALUES[] = {
+    {"auto"},
+    {"on"},
+    {"off"},
+};
+constexpr uint32_t DEBUG_SNOW_COUNT = sizeof(DEBUG_SNOW_VALUES) / sizeof(DEBUG_SNOW_VALUES[0]);
+
 static const SettingEnumValue FRAMES_IN_FLIGHT_VALUES[] = {
     {"2", text_id(Str::value_frames_2)},
     {"1", text_id(Str::value_frames_1)},
@@ -508,6 +516,8 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::cores_show_experimental_setting), .help = text_id(Str::cores_show_experimental_help)},
     {.key = PICCOLO_EXPERIMENTAL_FEATURES, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::experimental_features_setting), .help = text_id(Str::experimental_features_help)},
+    {.key = PICCOLO_DEBUG_SNOW, .type = SettingType::enumeration, .default_value = "auto", .values = DEBUG_SNOW_VALUES,
+     .value_count = DEBUG_SNOW_COUNT},
     {.key = PICCOLO_PATH_GAMES[0], .type = SettingType::path, .default_value = "", .label = text_id(Str::setting_path_games),
      .help = text_id(Str::setting_path_games_help)},
     {.key = PICCOLO_PATH_GAMES[1], .type = SettingType::path, .default_value = "", .label = text_id(Str::setting_path_games),
