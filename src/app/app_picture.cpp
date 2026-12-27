@@ -51,7 +51,7 @@
 
 // --- The window and the picture ---------------------------------------------
 
-// F11 / Alt+Enter: the global fullscreen setting, saved on exit. Not on
+// FULLSCREEN (a hotkey, F11) / Alt+Enter: the global fullscreen setting, saved on exit. Not on
 // KMS/DRM: always full screen there (piccolo_window_kms_drm).
 void toggle_fullscreen(App* app)
 {

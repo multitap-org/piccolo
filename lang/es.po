@@ -1043,8 +1043,8 @@ msgid "FULLSCREEN"
 msgstr "PANTALLA COMPLETA"
 
 msgctxt "setting_fullscreen_help"
-msgid "F11 or Alt+Enter switch it too."
-msgstr "F11 o Alt+Enter también la activan."
+msgid "The FULLSCREEN hotkey (F11) and Alt+Enter switch it too."
+msgstr "La tecla rápida PANTALLA COMPLETA (F11) y Alt+Enter también la activan."
 
 msgctxt "setting_fullscreen_type"
 msgid "FULLSCREEN TYPE"
@@ -7186,8 +7186,8 @@ msgid "SLOW MOTION"
 msgstr "CÁMARA LENTA"
 
 msgctxt "input_action_hotkey_touch_controls"
-msgid "SHOW / HIDE TOUCH CONTROLS"
-msgstr "MOSTRAR / OCULTAR CONTROLES TÁCTILES"
+msgid "TOGGLE TOUCH CONTROLS"
+msgstr "ALTERNAR CONTROLES TÁCTILES"
 
 msgctxt "input_action_hotkey_slow_motion"
 msgid "SLOW MOTION"

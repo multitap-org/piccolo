@@ -876,7 +876,7 @@ setting_ui_color_text_shadow_help = The shadow under menu and status text.
 
 # Settings: Display
 setting_fullscreen = FULLSCREEN
-setting_fullscreen_help = F11 or Alt+Enter switch it too.
+setting_fullscreen_help = The FULLSCREEN hotkey (F11) and Alt+Enter switch it too.
 setting_fullscreen_type = FULLSCREEN TYPE
 setting_fullscreen_type_help = Borderless: a window covering the screen (quick to switch). Exclusive: the display is piccolo's, at its current resolution.
 setting_fullscreen_type_help_android = STANDARD: at Android's resolution. NATIVE PANEL: at the screen's own resolution while Android's is set to another one (a display size override), so shaders look as they should.
@@ -1656,7 +1656,7 @@ input_action_hotkey_quick_switch_next = QUICK SWITCH
 input_action_hotkey_statistics = STATISTICS
 input_action_hotkey_session = SHOW PLAYERS
 input_action_hotkey_slow_motion = SLOW MOTION
-input_action_hotkey_touch_controls = SHOW / HIDE TOUCH CONTROLS
+input_action_hotkey_touch_controls = TOGGLE TOUCH CONTROLS
 level_volume = VOLUME
 level_mute = MUTE
 level_zoom = ZOOM

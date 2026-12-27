@@ -229,6 +229,11 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     {
         app_show_touch_controls(app, !touch_device_visible(&app->input_state.touch_device), false);
     }
+    // (Not a letter typed in a text field.)
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_fullscreen)] && !ui_toolkit_wants_text())
+    {
+        toggle_fullscreen(app);
+    }
     // RESET (testing round 3; nothing bound by default): the core's own reset.
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_reset)])
     {
@@ -1532,9 +1537,6 @@ void app_handle_events(App* app)
         {
             switch (rewind_measuring(app) ? SDLK_UNKNOWN : event.key.key)
             {
-                case SDLK_F11:
-                    toggle_fullscreen(app);
-                    break;
                 case SDLK_F6:
                     if (app->testing)
                     {
