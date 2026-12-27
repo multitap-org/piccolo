@@ -1,4 +1,4 @@
-// REWIND's and FAST FORWARD's tape on the game picture (app_vhs.h).
+// REWIND's, FAST FORWARD's, SLOW MOTION's and the DVR's tape on the game picture (app_vhs.h).
 
 #include "app_vhs.h"
 
@@ -70,10 +70,14 @@ void app_vhs_update(App* app, uint64_t now_ms)
         return;
     }
     const CoreSession* session = &app->session;
-    bool rewinding = app->game.dvr.rewinding && settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_REWIND);
-    bool forwarding = !rewinding && core_session_fast_forwarding(session) &&
-                      settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_FAST_FORWARD);
-    bool slow = !rewinding && core_session_slow_motion(session) &&
+    // The DVR moves the tape too (Andrés, 2026-12-26), its playback as softly as fast forward.
+    DvrTape tape = dvr_widget_tape(&app->game.dvr, &app->game.rewind, now_ms);
+    bool forward_effect = settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_FAST_FORWARD);
+    bool dvr = app->game.dvr.open;
+    bool rewinding = tape == DvrTape::back && settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_REWIND);
+    bool forwarding = forward_effect && (dvr ? tape == DvrTape::forward : tape == DvrTape::still && core_session_fast_forwarding(session));
+    bool playing = forward_effect && tape == DvrTape::play;
+    bool slow = tape == DvrTape::still && core_session_slow_motion(session) &&
                 settings_get_bool(&app->settings, PICCOLO_SCREEN_EFFECT_SLOW_MOTION);
     if (forwarding && (vhs->effect.mode != VhsMode::fast_forward || vhs->effect.releasing))
     {
@@ -82,6 +86,7 @@ void app_vhs_update(App* app, uint64_t now_ms)
     vhs_effect_hold(&vhs->effect, VhsMode::rewind, rewinding, now_ms);
     vhs_effect_hold(&vhs->effect, VhsMode::fast_forward, forwarding, now_ms);
     vhs_effect_hold(&vhs->effect, VhsMode::slow_motion, slow, now_ms);
+    vhs_effect_hold(&vhs->effect, VhsMode::play, playing, now_ms);
     if (rewinding)
     {
         rewind_facts(vhs, &app->game.rewind);
@@ -124,7 +129,8 @@ void app_vhs_fill_words(App* app, UiView* view)
     {
         view->game_cover = app_vhs_noise_cover(app->vhs.noise_ms, SDL_GetTicks(), 0xFF) << 24;   // to black
     }
-    if (!view->game_shown || app->vhs.effect.mode == VhsMode::none || view->vhs_words_count >= SCREEN_LAYOUT_MAX_VIEWS)
+    // (The DVR's strip says what it does and where: no words over it.)
+    if (!view->game_shown || app->game.dvr.open || app->vhs.effect.mode == VhsMode::none || view->vhs_words_count >= SCREEN_LAYOUT_MAX_VIEWS)
     {
         return;
     }

@@ -914,6 +914,34 @@ void dvr_widget_upload(DvrWidget* widget, CoreRewind* rewind, CoreSession* sessi
     widget->next_thumb_ms = cost > THUMB_SLOW_NS ? now_ms + cost * THUMB_SPACING / 1000000 : 0;
 }
 
+DvrTape dvr_widget_tape(const DvrWidget* widget, const CoreRewind* rewind, uint64_t now_ms)
+{
+    if (widget->rewinding)
+    {
+        return DvrTape::back;
+    }
+    if (!widget->open)
+    {
+        return DvrTape::still;
+    }
+    int32_t direction = widget->play_direction;
+    if (!scrubbing(rewind))
+    {
+        bool held = widget->held_direction != 0 && now_ms - widget->held_since_ms >= SCRUB_FAST_AFTER_MS;
+        direction = held ? widget->held_direction : 0;   // (a tap is one step)
+        if (direction == 0)
+        {
+            return rewind->playing ? DvrTape::play : DvrTape::still;
+        }
+        return direction < 0 ? DvrTape::back : DvrTape::forward;
+    }
+    if (direction == 0)
+    {
+        return DvrTape::still;
+    }
+    return direction < 0 ? DvrTape::back : (widget->play_stepping ? DvrTape::forward : DvrTape::play);
+}
+
 void dvr_widget_new_game(DvrWidget* widget)
 {
     widget->replace_confirmed = false;

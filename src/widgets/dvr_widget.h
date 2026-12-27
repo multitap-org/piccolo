@@ -226,6 +226,17 @@ void dvr_widget_name_keys(DvrWidget* widget, const InputSystem* input, const Inp
 // upload): makes the next missing thumbnail.
 void dvr_widget_upload(DvrWidget* widget, CoreRewind* rewind, CoreSession* session, AppShell* shell);
 
+// What moves the picture in the DVR now, for the screen effects (the REWIND
+// hotkey too: `rewinding`).
+enum class DvrTape : uint8_t
+{
+    still,
+    back,      // LEFT: played back at either speed, or snapshot after snapshot while held
+    play,      // the recording watched at its own speed
+    forward,   // RIGHT held: 2x, or snapshot after snapshot
+};
+DvrTape dvr_widget_tape(const DvrWidget* widget, const CoreRewind* rewind, uint64_t now_ms);
+
 // Window pixels the strip takes at the bottom (0 when closed): the game is
 // drawn above it.
 float dvr_widget_strip_height(const DvrWidget* widget, const CoreRewind* rewind, int32_t scale);

@@ -315,6 +315,32 @@ static void test_watch(LibretroHost* host, const Localization* strings, RewindMo
     delete widget;
 }
 
+// What the screen effects follow.
+static void test_tape(LibretroHost* host, const Localization* strings, RewindMode mode)
+{
+    DvrWidget* widget = new DvrWidget{};
+    CoreRewind rewind = {};
+    start(&rewind, host, mode, 600);
+    check(dvr_widget_tape(widget, &rewind, 900) == DvrTape::still, "tape: still with the DVR closed");
+    dvr_widget_open(widget, &rewind, strings, 1000);
+    core_rewind_dvr_seek(&rewind, 300);
+    check(dvr_widget_tape(widget, &rewind, 1000) == DvrTape::still, "tape: still when it opens");
+    step(widget, &rewind, InputAction::ui_alternate, true, false, 1000);
+    check(dvr_widget_tape(widget, &rewind, 1000) == DvrTape::play, "tape: the recording plays");
+    step(widget, &rewind, InputAction::ui_alternate, true, false, 1100);
+    check(dvr_widget_tape(widget, &rewind, 1100) == DvrTape::still, "tape: paused");
+    step(widget, &rewind, InputAction::ui_right, true, false, 1200);
+    step(widget, &rewind, InputAction::ui_right, false, false, 1600);
+    check(dvr_widget_tape(widget, &rewind, 1600) == DvrTape::forward, "tape: RIGHT held");
+    step(widget, &rewind, InputAction::ui_left, true, false, 1700);
+    step(widget, &rewind, InputAction::ui_left, false, false, 2100);
+    check(dvr_widget_tape(widget, &rewind, 2100) == DvrTape::back, "tape: LEFT held");
+    dvr_widget_close(widget, &rewind);
+    check(dvr_widget_tape(widget, &rewind, 2200) == DvrTape::still, "tape: closed again");
+    core_rewind_stop(&rewind);
+    delete widget;
+}
+
 // The words of the buttons: alone by touch, with the control's name by buttons.
 static void test_names(LibretroHost* host, const Localization* strings)
 {
@@ -446,6 +472,8 @@ int main(int argc, char** argv)
     test_names(host, &strings);
     test_watch(host, &strings, RewindMode::scrub);
     test_watch(host, &strings, RewindMode::snapshots);
+    test_tape(host, &strings, RewindMode::scrub);
+    test_tape(host, &strings, RewindMode::snapshots);
     test_question(host, &strings);
     libretro_host_unload_core(host);
     delete host;

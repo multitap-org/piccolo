@@ -2091,8 +2091,8 @@ msgid "FAST FORWARD"
 msgstr "AVANCE RÁPIDO"
 
 msgctxt "setting_screen_effect_fast_forward_help"
-msgid "The picture looks like a video tape, softer than with REWIND, for as long as the game fast forwards."
-msgstr "La imagen parece una cinta de video, más suave que con REBOBINAR, mientras el juego avanza rápido."
+msgid "The picture looks like a video tape, softer than with REWIND, for as long as the game fast forwards or the DVR plays a recording."
+msgstr "La imagen parece una cinta de video, más suave que con REBOBINAR, mientras el juego avanza rápido o el DVR reproduce una grabación."
 
 msgctxt "setting_screen_effect_slow_motion"
 msgid "SLOW MOTION"
