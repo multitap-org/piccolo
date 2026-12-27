@@ -36,15 +36,9 @@ if [ $# -eq 1 ]; then
     exit 0
 fi
 
-# Left out for now (Andrés, 2026-12-27: "skip pure for now"): DOSBox Pure,
-# whose source on Codeberg kept failing to clone (504) and stopped every
-# build. Take it out of this list to have it back.
-skipped="dosbox-pure"
-
 for cfg in "$cores_dir"/cores/*/core.cfg; do
     pad=$(cfg_get "$cfg" web)
     [ -n "$pad" ] || continue
-    case " $skipped " in *" $(basename "$(dirname "$cfg")") "*) continue ;; esac
     case "$(cfg_get "$cfg" type)" in
         legacy) rank=2 ;;
         experimental) rank=3 ;;
