@@ -8,6 +8,13 @@
 // SCREEN MANAGER's tiles, AUTO is the grid that makes every view biggest, and
 // the reflow is the ~350 ms eased move between two layouts.
 //
+// Consoles with several screens each (two linked DS; Andrés, 2026-12-27: "la C";
+// mockup: multi-console-screens): their views come one console after another,
+// `group_size` each, and a console's screens stay together. The modes lay out
+// the consoles; inside each, its screens go one over the other or side by side,
+// whichever makes them bigger (SIDE BY SIDE keeps each one over the other, as
+// the real ones; TOP / BOTTOM puts them side by side). PRIMARY is a whole console.
+//
 // Pure math, no window and no clock: the caller passes the area and the time.
 // Mockup: docs/mockups/ds-viewports (piccolo-agents).
 
@@ -24,6 +31,15 @@ enum class ScreenLayoutMode
     stacked,             // one column (TOP / BOTTOM for a DS)
     primary_secondary,   // the primary large, the others small beside it
     primary,             // the primary alone
+};
+
+// SCREENS, in SCREEN MANAGER while consoles with several screens are linked:
+// which of each console's show.
+enum class ScreensShown
+{
+    both,
+    top,
+    bottom,
 };
 
 // VIDEO SCALING on the views (Andrés, 2026-12-16): `fill` makes each view as
@@ -54,8 +70,9 @@ struct ScreenLayoutInput
     uint32_t view_count = 0;                       // 1..SCREEN_LAYOUT_MAX_VIEWS
     float aspect[SCREEN_LAYOUT_MAX_VIEWS] = {};    // each view's display aspect (width / height), > 0
     bool excluded[SCREEN_LAYOUT_MAX_VIEWS] = {};   // not drawn here (hidden information, a remote seat)
+    uint32_t group_size = 1;                       // views per console: view i is of console i / group_size
     ScreenLayoutMode mode = ScreenLayoutMode::automatic;
-    uint32_t primary = 0;                          // the large view of primary_secondary and primary
+    uint32_t primary = 0;                          // the large view of primary_secondary and primary (its console's, with groups)
     float gap = 0.0f;                              // SCREEN GAP, pixels between neighbouring views
     ScreenLayoutScaling scaling = ScreenLayoutScaling::fill;
     float base_height[SCREEN_LAYOUT_MAX_VIEWS] = {};   // each view's lines in the core's pixels (0: unknown, no integer)
@@ -79,9 +96,6 @@ void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* r
 // asks for (close enough: the gap is small next to a view). PRIMARY has no
 // gap. The game's views and SCREEN MANAGER's minis both lay out this way.
 void screen_layout_compute_gap_share(const ScreenLayoutInput* input, float gap_share, ScreenLayoutResult* result);
-
-// How many of the views are shown somewhere (not excluded, with a picture).
-uint32_t screen_layout_shown_count(const ScreenLayoutInput* input);
 
 // The view under a point, or -1. A later view wins where two overlap.
 int32_t screen_layout_hit(const ScreenRect* rects, const float* alpha, uint32_t view_count, float x, float y);

@@ -533,18 +533,25 @@ static void offer_mapping(App* app, const InputFrame* frame)
 // with MOUSE GRAB).
 static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
 {
+    for (uint32_t c = 0; c <= APP_LINK_CONSOLES_MAX; c++)
+    {
+        app->input_state.console_cursor[c] = LibretroCursorState{};
+        app->input_state.console_cursor[c].off_screen = true;
+    }
     for (uint32_t p = 0; p < INPUT_PORT_COUNT && p < LIBRETRO_MAX_PORTS; p++)
     {
         LibretroCursorState* cursor = &app->input_state.cursor_input.cursor[p];
         float x = (static_cast<float>(frame->cursor_x[p]) / 32767.0f + 1.0f) * 0.5f;
         float y = (static_cast<float>(frame->cursor_y[p]) / 32767.0f + 1.0f) * 0.5f;
         bool on_view = true;
+        uint32_t console = 1;
         if (app->views.shown)
         {
-            // The game's views: the point on whichever view is under it, in the core's frame.
+            // The views: the point on whichever is under it, in the frame of the
+            // console it belongs to (the game's, or a linked one's).
             float window_x = app->input.view_x + x * app->input.view_width;
             float window_y = app->input.view_y + y * app->input.view_height;
-            on_view = app_views_cursor(app, window_x, window_y, &x, &y);
+            on_view = app_views_point(app, window_x, window_y, &console, &x, &y);
         }
         else if (app->picture.view_frame[0] > 0 && app->picture.view_frame[1] > 0 && app->picture.view_source[2] > 0 && app->picture.view_source[3] > 0)
         {
@@ -560,6 +567,30 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
         cursor->mouse_dy = frame->mouse_dy[p];
         bool on_card = app->picture.fps_search_held || app->picture.fps_level_held || app->picture.fps_drag.held;
         cursor->buttons = on_card ? 0 : frame->mouse_buttons[p];   // (the same bits: left, right, middle, wheel, reload, the lightgun's)
+        uint32_t* pressed = &app->input_state.pressed_console[p];
+        if (cursor->buttons == 0)
+        {
+            *pressed = on_view ? console : 0;
+        }
+        else if (*pressed != 0 && *pressed != console)
+        {
+            console = *pressed;   // dragged out of the console it began on
+            cursor->off_screen = true;
+        }
+        if (console == 1)
+        {
+            continue;
+        }
+        // Over a linked console: its cursor (several ports over one: the one that presses), and nothing for the game.
+        LibretroCursorState* theirs = &app->input_state.console_cursor[console];
+        if (theirs->off_screen || (theirs->buttons == 0 && cursor->buttons != 0))
+        {
+            *theirs = *cursor;
+            theirs->mouse_dx = 0;   // (each of its frames would count the motion again)
+            theirs->mouse_dy = 0;
+        }
+        cursor->off_screen = true;
+        cursor->buttons = 0;
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)])
     {

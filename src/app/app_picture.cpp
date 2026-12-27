@@ -211,7 +211,7 @@ void prepare_game_picture(App* app, UiView* view)
     update_shader_stages(app, input.filter, false);
 
     // A game whose views piccolo lays out (a DS's screens): one image per view, each through its
-    // own chain; the cursors live on the whole area and find their view (app_views_cursor).
+    // own chain; the cursors live on the whole area and find their view (app_views_point).
     app_vhs_update(app, SDL_GetTicks());   // REWIND, FAST FORWARD: on the picture or on every view
     app_second_views(app);   // the link cable's consoles, when they show
     if (app_views_prepare(app, &input, view))

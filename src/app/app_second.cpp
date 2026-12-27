@@ -243,6 +243,7 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     one->host = new LibretroHost();
     one->host->link = &second->session;
     one->host->link_console = one->link_console;
+    one->host->views_presented = true;   // piccolo lays its screens out, as the game's (app_views.h)
     {
         std::lock_guard<std::mutex> guard(one->lock);
         one->input = LibretroInputState{};
@@ -252,6 +253,7 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
         one->frame_width = 0;
         one->frame_height = 0;
         one->frame_aspect = 0.0f;
+        one->frame_views = LibretroVideoViews{};
         one->state = LinkConsoleState::starting;
         one->thread_error = LinkConsoleError::none;
     }
@@ -260,6 +262,7 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     one->uploaded_width = 0;
     one->uploaded_height = 0;
     one->uploaded_aspect = 0.0f;
+    one->uploaded_views = LibretroVideoViews{};
     one->session = &second->session;
     // Each on a thread of its own: a core on the direct link takes turns with
     // this thread (one console only); any other runs at once with the rest,
@@ -546,7 +549,6 @@ static bool app_second_picture(const App* app, uint32_t console, AppConsolePictu
     picture->width = one->uploaded_width;
     picture->height = one->uploaded_height;
     picture->aspect = one->uploaded_aspect;
-    video_texture_uv_max(&one->texture, &picture->u_max, &picture->v_max);
     picture->texture = one->texture.ui_texture;
     return true;
 }
@@ -730,6 +732,7 @@ void app_second_frame(App* app)
         {
             std::memset(one->input.analog[0], 0, sizeof(one->input.analog[0]));
         }
+        one->input.cursor[0] = app->input_state.console_cursor[i + 2];
         one->seen_state = one->state;
         if (one->thread_error != LinkConsoleError::none)
         {
@@ -775,6 +778,7 @@ static void upload_one(App* app, LinkConsole* one)
         one->uploaded_width = one->frame_width;
         one->uploaded_height = one->frame_height;
         one->uploaded_aspect = one->frame_aspect;
+        one->uploaded_views = one->frame_views;
     }
 }
 
@@ -835,11 +839,46 @@ static bool follow_noise(App* app, uint32_t console, uint64_t now_ms)
     return noise;
 }
 
+// Console `console`'s picture as `count` views: its whole frame, or one per
+// screen where its core says (a frame that says otherwise is left out until
+// it says the same as the game's).
+static void split_screens(const AppViewSource* console, const LibretroVideoViews* map, uint32_t count, AppViewSource* views)
+{
+    uint32_t width = console->texture != nullptr ? console->texture->content_width : 0;
+    uint32_t height = console->texture != nullptr ? console->texture->content_height : 0;
+    AppScreens screens = {};
+    if (count >= 2)
+    {
+        app_views_screens(map, width, height, &screens);
+    }
+    for (uint32_t s = 0; s < count; s++)
+    {
+        AppViewSource* view = &views[s];
+        *view = *console;
+        view->place[2] = width;
+        view->place[3] = height;
+        if (count < 2)
+        {
+            continue;
+        }
+        if (screens.count != count)
+        {
+            view->excluded = true;
+            view->aspect = 1.0f;
+            view->ui_texture = 0;
+            view->texture = nullptr;
+            continue;
+        }
+        view->aspect = screens.aspect[s];
+        std::memcpy(view->place, screens.place[s], sizeof(view->place));
+    }
+}
+
 void app_second_views(App* app)
 {
-    // View N - 1 is console N, always (app_views takes a view's place as its
-    // identity: its name, the primary): console 1 is the game's own picture,
-    // then one view per console up to the last one running or starting. A
+    // sources[N - 1] is console N, always (app_views takes a view's place as
+    // its identity: its name, the primary): console 1 is the game's own
+    // picture, then each console up to the last one running or starting. A
     // console without a picture (still starting, or stopped between two
     // that run) is left out of the layout (excluded) and keeps its place.
     uint64_t now_ms = SDL_GetTicks();
@@ -852,8 +891,6 @@ void app_second_views(App* app)
         AppViewSource* game = &sources[0];
         game->ui_texture = texture->ui_texture;
         game->texture = &app->session.texture;
-        game->u_max = static_cast<float>(texture->content_width) / static_cast<float>(texture->capacity_width);
-        game->v_max = static_cast<float>(texture->content_height) / static_cast<float>(texture->capacity_height);
         game->aspect = app->session.host->av_info.geometry.aspect_ratio;
         if (game->aspect <= 0.0f && texture->content_height > 0)
         {
@@ -873,8 +910,6 @@ void app_second_views(App* app)
             {
                 source->ui_texture = picture.texture;
                 source->texture = &follower(app, console)->texture;   // (there: app_second_picture found it)
-                source->u_max = picture.u_max;
-                source->v_max = picture.v_max;
                 source->aspect = picture.aspect;
                 pictured = true;
             }
@@ -925,5 +960,23 @@ void app_second_views(App* app)
             }
         }
     }
-    app_views_set_sources(app, sources, count);
+    // A core of several screens (a DS): each console's as views of their own, as
+    // many as the game's (every console runs the game's core).
+    const LibretroVideoViews empty = {};
+    uint32_t screens = 1;
+    if (count > 0)
+    {
+        const LibretroVideoViews* map = &app->session.host->video.views;
+        AppScreens game = {};
+        app_views_screens(map, texture->content_width, texture->content_height, &game);
+        screens = game.count >= 2 && game.count * count <= SCREEN_LAYOUT_MAX_VIEWS ? game.count : 1;
+    }
+    AppViewSource views[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const LinkConsole* one = i > 0 ? follower_const(app, i + 1) : nullptr;
+        const LibretroVideoViews* map = i == 0 ? &app->session.host->video.views : (one != nullptr ? &one->uploaded_views : &empty);
+        split_screens(&sources[i], map, screens, &views[i * screens]);
+    }
+    app_views_set_sources(app, views, count * screens, screens);
 }

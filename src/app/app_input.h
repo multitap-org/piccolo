@@ -27,6 +27,7 @@
 #include "remapper.h"
 #include "remapper_widget.h"
 #include "app_overlay.h"
+#include "app_second.h"   // APP_LINK_CONSOLES_MAX
 #include "rotate_widget.h"
 #include "session_widget.h"
 #include "button_guide_bar.h"
@@ -60,6 +61,11 @@ struct AppInputState
     MapWindow   map_window = {};     // MAP CONTROLLER
     std::vector<uint32_t> map_offered;   // joysticks offered MAP CONTROLLER this session
     LibretroInputState cursor_input = {};
+    // The cursor over a linked console's screens (by console number; 0 and 1
+    // unused: the game's are cursor_input's), and the console each port's press
+    // began on (0: none): the press is that console's until it lets go.
+    LibretroCursorState console_cursor[APP_LINK_CONSOLES_MAX + 1] = {};
+    uint32_t            pressed_console[INPUT_PORT_COUNT] = {};
     bool               mouse_grabbed = false;
     bool               mouse_released = false;   // MOUSE GRAB let it go
     uint64_t    last_input_ms = 0;     // the last key, button, stick, mouse or touch

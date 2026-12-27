@@ -18,6 +18,10 @@
 //   | +---------+ +---------+ +---------+ +---------+ +---------+ |
 //   +-------------------------------------------------------------+
 //
+// With linked consoles of several screens (two DS), a row over the cards picks
+// which of each console's show: SCREENS  [BOTH] [TOP] [BOTTOM] (Andrés,
+// 2026-12-27; mockup: multi-console-screens, C). A press picks; it doesn't close.
+//
 // Five cards, SCREEN LAYOUT's values, each with a mini of that layout for
 // this game's views; the views move live as the focus goes through them
 // (that's the choice). PAGE LEFT / RIGHT (QUICK SWITCH's: LB / RB, Page Up /
@@ -44,6 +48,8 @@ struct ScreenManagerWindowState
     uint32_t            view_count = 2;
     float               aspect[SCREEN_LAYOUT_MAX_VIEWS] = {};
     bool                excluded[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    uint32_t            screens = 1;    // per console: view i is console i / screens's; 2 or more: the SCREENS row
+    ScreensShown        screens_shown = ScreensShown::both;
     uint32_t            primary = 0;
     float               gap_share = 0.0f;   // SCREEN GAP, a share of a view's height
     float               screen_aspect = 16.0f / 9.0f;   // the window's, for the minis
@@ -56,6 +62,8 @@ struct ScreenManagerWindowAction
 {
     bool             focused = false;   // a tile has the focus: `mode` is its layout (applied live)
     ScreenLayoutMode mode = ScreenLayoutMode::automatic;
+    bool             screens_picked = false;   // one of SCREENS was pressed: `screens_shown`
+    ScreensShown     screens_shown = ScreensShown::both;
     bool             close = false;     // ACCEPT, a click or a tap on a card or over the sheet
 };
 
@@ -67,9 +75,9 @@ struct ScreenLabelsView
     uint32_t   count = 0;
     ScreenRect rect[SCREEN_LAYOUT_MAX_VIEWS] = {};   // window pixels (the views as drawn now)
     float      view_alpha[SCREEN_LAYOUT_MAX_VIEWS] = {};
-    char       name[SCREEN_LAYOUT_MAX_VIEWS][16] = {};
+    char       name[SCREEN_LAYOUT_MAX_VIEWS][32] = {};
     float      alpha = 0.0f;         // the names'
-    int32_t    touch = -1;           // the touch screen's view, or -1
+    bool       touch[SCREEN_LAYOUT_MAX_VIEWS] = {};   // the touch screens' views
     char       touch_text[16] = {};  // TOUCH
     float      touch_alpha = 0.0f;
 };

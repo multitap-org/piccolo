@@ -50,6 +50,14 @@ static const SettingEnumValue SCREEN_LAYOUT_VALUES[] = {
 };
 constexpr uint32_t SCREEN_LAYOUT_COUNT = sizeof(SCREEN_LAYOUT_VALUES) / sizeof(SCREEN_LAYOUT_VALUES[0]);
 
+// In ScreensShown's order.
+static const SettingEnumValue SCREENS_SHOWN_VALUES[] = {
+    {"both", text_id(Str::value_screens_both)},
+    {"top", text_id(Str::view_top)},
+    {"bottom", text_id(Str::view_bottom)},
+};
+static_assert(sizeof(SCREENS_SHOWN_VALUES) / sizeof(SCREENS_SHOWN_VALUES[0]) == PICCOLO_SCREENS_SHOWN_COUNT, "one per ScreensShown");
+
 static const SettingEnumValue SCREEN_GAP_VALUES[] = {
     {"none", text_id(Str::value_screen_gap_none)},
     {"small", text_id(Str::value_screen_gap_small)},
@@ -555,6 +563,9 @@ static const SettingDescriptor SETTINGS[] = {
     {.key = PICCOLO_SCREEN_GAP, .type = SettingType::enumeration, .default_value = "none", .overridable = true,
      .values = SCREEN_GAP_VALUES, .value_count = SCREEN_GAP_COUNT, .label = text_id(Str::setting_screen_gap),
      .help = text_id(Str::setting_screen_gap_help)},
+    {.key = PICCOLO_SCREENS_SHOWN, .type = SettingType::enumeration, .default_value = "both", .overridable = true,
+     .values = SCREENS_SHOWN_VALUES, .value_count = PICCOLO_SCREENS_SHOWN_COUNT, .label = text_id(Str::setting_screens_shown),
+     .help = text_id(Str::setting_screens_shown_help)},
     // SHARP BILINEAR by default (with FULL, above), on every platform.
     {.key = PICCOLO_VIDEO_FILTER, .type = SettingType::enumeration, .default_value = "sharp_bilinear", .overridable = true,
      .values = FILTER_VALUES, .value_count = FILTER_COUNT, .label = text_id(Str::setting_filter),
@@ -945,6 +956,22 @@ float piccolo_settings_screen_gap_share(const Settings* settings)
 {
     uint32_t index = settings_get_enum(settings, PICCOLO_SCREEN_GAP);
     return SCREEN_GAP_SHARES[index < SCREEN_GAP_COUNT ? index : 0];
+}
+
+ScreensShown piccolo_settings_screens_shown(const Settings* settings)
+{
+    uint32_t index = settings_get_enum(settings, PICCOLO_SCREENS_SHOWN);
+    return static_cast<ScreensShown>(index < PICCOLO_SCREENS_SHOWN_COUNT ? index : 0);
+}
+
+const char* piccolo_settings_screens_shown_value(ScreensShown shown)
+{
+    return SCREENS_SHOWN_VALUES[static_cast<uint32_t>(shown)].key;
+}
+
+Str piccolo_settings_screens_shown_label(ScreensShown shown)
+{
+    return static_cast<Str>(SCREENS_SHOWN_VALUES[static_cast<uint32_t>(shown)].label);
 }
 
 uint32_t piccolo_settings_screen_layout_count()

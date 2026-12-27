@@ -73,12 +73,13 @@ struct LinkConsole
 
     // Shared with its run.
     std::mutex           lock;
-    LibretroInputState   input = {};        // its port 1: piccolo's `port`
+    LibretroInputState   input = {};        // its port 1: piccolo's `port`, and the mouse or finger over its screens
     std::vector<uint8_t> frame;             // its last picture, XRGB8888, tightly packed
     uint32_t             frame_width = 0;
     uint32_t             frame_height = 0;
     float                frame_aspect = 0.0f;
     uint64_t             frame_serial = 0;
+    LibretroVideoViews   frame_views = {};   // where its screens are in it (a DS's two), as its core said
     // Its sound while a device streams it (app_second_set_stream_sound):
     // stereo pairs since the main thread last took them, reserved at start
     // and never grown by its run (what doesn't fit is dropped).
@@ -94,6 +95,7 @@ struct LinkConsole
     uint32_t     uploaded_width = 0;
     uint32_t     uploaded_height = 0;
     float        uploaded_aspect = 0.0f;
+    LibretroVideoViews uploaded_views = {};
 };
 
 // Its run, for libretro_link_session_start_console: `user` is the LinkConsole,

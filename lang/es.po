@@ -7029,6 +7029,14 @@ msgctxt "setting_screen_layout_help"
 msgid "How the game's screens share yours. The SCREEN MANAGER hotkey changes it during the game (INPUT > HOTKEYS)."
 msgstr "Cómo comparten tu pantalla las pantallas del juego. El hotkey ADMINISTRADOR DE PANTALLAS lo cambia durante el juego (CONTROLES > HOTKEYS)."
 
+msgctxt "setting_screens_shown"
+msgid "SCREENS"
+msgstr "PANTALLAS"
+
+msgctxt "setting_screens_shown_help"
+msgid "Which screens of each linked console show, for games where one of them says little."
+msgstr "Qué pantallas de cada consola enlazada se ven, para juegos donde una de ellas dice poco."
+
 msgctxt "setting_screen_gap"
 msgid "SCREEN GAP"
 msgstr "SEPARACIÓN"
@@ -7056,6 +7064,10 @@ msgstr "PRINCIPAL / SECUNDARIA"
 msgctxt "value_screen_layout_primary"
 msgid "PRIMARY"
 msgstr "PRINCIPAL"
+
+msgctxt "value_screens_both"
+msgid "BOTH"
+msgstr "AMBAS"
 
 msgctxt "value_screen_gap_none"
 msgid "NONE"

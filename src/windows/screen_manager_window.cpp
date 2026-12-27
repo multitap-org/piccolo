@@ -16,6 +16,7 @@ constexpr float LINE_GAP    = 2.0f;    // between a label's two lines
 constexpr float MIN_PICTURE = 36.0f;   // a card's mini, at least (the sheet grows for it)
 constexpr float ROW         = 28.0f;   // upright: a card's height (a row)
 constexpr float ROW_TEXT    = 6.0f;    // ...its label from its mini
+constexpr float SCREENS_ROW = BOTTOM_SHEET_BUTTON;   // SCREENS' buttons
 
 // The layout `mode` of this game's views, drawn small in (x, y, width,
 // height): the window as a dark box, each view a block with its letter.
@@ -50,6 +51,7 @@ static void draw_mini(const ScreenManagerWindowState* state, ScreenLayoutMode mo
         input.aspect[i] = state->aspect[i];
         input.excluded[i] = state->excluded[i];
     }
+    input.group_size = state->screens;
     input.mode = mode;
     input.primary = state->primary;
     ScreenLayoutResult result = {};
@@ -69,11 +71,16 @@ static void draw_mini(const ScreenManagerWindowState* state, ScreenLayoutMode mo
         {
             continue;
         }
-        retro_ui_layer_rect(a_x, a_y, b_x - a_x, b_y - a_y, i == result.primary ? palette->highlight : palette->field_face);
-        char name[12] = {};   // room for any uint32_t, so -Wformat-truncation stays quiet
+        uint32_t face = i / state->screens == result.primary / state->screens ? palette->highlight : palette->field_face;
+        retro_ui_layer_rect(a_x, a_y, b_x - a_x, b_y - a_y, face);
+        char name[16] = {};   // room for any uint32_t, so -Wformat-truncation stays quiet
         if (state->ds && state->view_count == 2)
         {
             std::snprintf(name, sizeof(name), "%s", i == 0 ? "T" : "B");
+        }
+        else if (state->screens == 2)
+        {
+            std::snprintf(name, sizeof(name), "%u%s", i / 2 + 1, i % 2 == 0 ? "T" : "B");
         }
         else
         {
@@ -82,8 +89,8 @@ static void draw_mini(const ScreenManagerWindowState* state, ScreenLayoutMode mo
         float name_width = retro_ui_layer_text_width(name);
         if (name_width < b_x - a_x && LINE * block < b_y - a_y)
         {
-            uint32_t color = i == result.primary ? retro_ui_color_on(palette->highlight) : retro_ui_color_on(palette->field_face);
-            retro_ui_layer_text(std::floor((a_x + b_x - name_width) * 0.5f), std::floor((a_y + b_y - LINE * block) * 0.5f), name, color);
+            retro_ui_layer_text(std::floor((a_x + b_x - name_width) * 0.5f), std::floor((a_y + b_y - LINE * block) * 0.5f), name,
+                                retro_ui_color_on(face));
         }
     }
 }
@@ -161,6 +168,50 @@ static bool split_label(const char* label, float width, char* first, char* secon
     return true;
 }
 
+// SCREENS, over the cards: its name (when it all fits) and a button per value,
+// the one in use in the highlight.
+static void draw_screens_row(const ScreenManagerWindowState* state, const BottomSheetPlace* place, ScreenManagerWindowAction* action)
+{
+    float block = place->block;
+    BottomSheetButton buttons[PICCOLO_SCREENS_SHOWN_COUNT];
+    float total = 0.0f;
+    for (uint32_t i = 0; i < PICCOLO_SCREENS_SHOWN_COUNT; i++)
+    {
+        ScreensShown shown = static_cast<ScreensShown>(i);
+        buttons[i].label = piccolo_text(state->strings, piccolo_settings_screens_shown_label(shown));
+        buttons[i].primary = shown == state->screens_shown;
+        buttons[i].y = place->content_y;
+        buttons[i].height = SCREENS_ROW * block;
+        buttons[i].width = bottom_sheet_button_width(&buttons[i], block);
+        total += buttons[i].width + (i > 0 ? place->gap : 0.0f);
+    }
+    const char* title = piccolo_text(state->strings, Str::setting_screens_shown);
+    float title_width = retro_ui_layer_text_width(title) + 2.0f * place->gap;
+    float x = place->margin;
+    if (title_width + total <= place->inner_width)
+    {
+        retro_ui_layer_text(x, place->content_y + std::floor((SCREENS_ROW - LINE) * 0.5f * block), title, retro_ui_palette()->text);
+        x += title_width;
+    }
+    for (uint32_t i = 0; i < PICCOLO_SCREENS_SHOWN_COUNT; i++)
+    {
+        buttons[i].x = x;
+        x += buttons[i].width + place->gap;
+        retro_ui_push_index(i);
+        BottomSheetCardInput input;
+        bottom_sheet_card("##screens", buttons[i].x, buttons[i].y, buttons[i].width, buttons[i].height, false, &input);
+        retro_ui_item_help(title, piccolo_text(state->strings, Str::setting_screens_shown_help));
+        retro_ui_pop_id();
+        buttons[i].focused = input.focused;
+        bottom_sheet_draw_button(&buttons[i], block);
+        if (input.pressed)
+        {
+            action->screens_picked = true;
+            action->screens_shown = static_cast<ScreensShown>(i);
+        }
+    }
+}
+
 void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomSheet* sheet, RetroUiFont* pixel_font,
                                 int32_t scale, bool opening, ScreenManagerWindowAction* action)
 {
@@ -180,7 +231,9 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
     float pad = BOTTOM_SHEET_CARD_PADDING;
     float content = rows ? static_cast<float>(cards) * ROW + static_cast<float>(cards - 1) * BOTTOM_SHEET_GAP
                          : 2.0f * pad + 2.0f * LINE + LINE_GAP + BOTTOM_SHEET_GAP + MIN_PICTURE;
-    float needed = 2.0f * BOTTOM_SHEET_MARGIN + BOTTOM_SHEET_HEADER + BOTTOM_SHEET_GAP + content;
+    bool screens_row = state->screens >= 2;
+    float above = screens_row ? SCREENS_ROW + BOTTOM_SHEET_GAP : 0.0f;   // what is over the cards
+    float needed = 2.0f * BOTTOM_SHEET_MARGIN + BOTTOM_SHEET_HEADER + BOTTOM_SHEET_GAP + above + content;
     BottomSheetPlace place;
     bottom_sheet_place(sheet, needed, retro_ui_guide_height(), scale, state->now_ms, &place);
     bottom_sheet_begin_window("##screen_manager", &place, pixel_font, scale, opening);
@@ -192,7 +245,8 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
     float line = LINE * block;
     float card_width = rows ? place.inner_width
                             : std::floor((place.inner_width - static_cast<float>(cards - 1) * gap) / static_cast<float>(cards));
-    float card_height = rows ? ROW * block : place.content_height;
+    float cards_y = place.content_y + above * block;
+    float card_height = rows ? ROW * block : place.content_height - above * block;
     // Columns: the labels' lines, the same on every card so the minis line up.
     bool two_lines = false;
     for (uint32_t c = 0; c < cards && !rows; c++)
@@ -203,12 +257,17 @@ void screen_manager_window_draw(const ScreenManagerWindowState* state, BottomShe
         two_lines = two_lines || split_label(label, card_width - 2.0f * padding, first, second, sizeof(first));
     }
     float label_height = two_lines ? 2.0f * line + LINE_GAP * block : line;
-    retro_ui_layer_clip(place.margin, place.content_y, place.inner_width, place.content_height);
+    // (A block more around: the outline of SCREENS' focused button.)
+    retro_ui_layer_clip(place.margin - block, place.content_y - block, place.inner_width + 2.0f * block, place.content_height + block);
+    if (screens_row)
+    {
+        draw_screens_row(state, &place, action);
+    }
     for (uint32_t c = 0; c < cards; c++)
     {
         ScreenLayoutMode mode = piccolo_settings_screen_layout_at(c);
         float x = rows ? place.margin : place.margin + static_cast<float>(c) * (card_width + gap);
-        float y = rows ? place.content_y + static_cast<float>(c) * (card_height + gap) : place.content_y;
+        float y = rows ? cards_y + static_cast<float>(c) * (card_height + gap) : cards_y;
         bool picked = mode == state->mode;
         bottom_sheet_draw_card(x, y, card_width, card_height, picked, block);
         const char* label = piccolo_text(state->strings, piccolo_settings_screen_layout_label(mode));
@@ -286,7 +345,7 @@ void screen_labels_draw(const ScreenLabelsView* labels, RetroUiFont* pixel_font,
             continue;
         }
         // TOUCH: the whole touch screen dimmed, the word in its middle.
-        if (static_cast<int32_t>(i) == labels->touch && labels->touch_alpha > 0.0f && labels->touch_text[0] != '\0')
+        if (labels->touch[i] && labels->touch_alpha > 0.0f && labels->touch_text[0] != '\0')
         {
             float alpha = labels->touch_alpha * shown;
             retro_ui_layer_rect(rect->x, rect->y, rect->width, rect->height, retro_ui_color_with_alpha(0x80000000u, alpha));

@@ -105,6 +105,94 @@ static void test_modes()
     check(rect_is(&result.rect[1], 160.0f, 0.0f, 960.0f, 720.0f), "PRIMARY: 960 × 720, centred");
 }
 
+// `consoles` linked DS on a screen of that size: each one's TOP, then its BOTTOM.
+static ScreenLayoutInput linked(uint32_t consoles, float width, float height, ScreenLayoutMode mode)
+{
+    ScreenLayoutInput input = ds(width, height, mode);
+    input.view_count = consoles * 2;
+    input.group_size = 2;
+    for (uint32_t i = 0; i < input.view_count; i++)
+    {
+        input.aspect[i] = 4.0f / 3.0f;
+        input.base_height[i] = 192.0f;
+    }
+    return input;
+}
+
+static void test_consoles()
+{
+    ScreenLayoutResult result = {};
+    ScreenLayoutInput two = linked(2, 1920.0f, 1080.0f, ScreenLayoutMode::automatic);
+    screen_layout_compute(&two, &result);
+    check(rect_is(&result.rect[0], 240.0f, 0.0f, 720.0f, 540.0f) && rect_is(&result.rect[1], 240.0f, 540.0f, 720.0f, 540.0f) &&
+              rect_is(&result.rect[2], 960.0f, 0.0f, 720.0f, 540.0f) && rect_is(&result.rect[3], 960.0f, 540.0f, 720.0f, 540.0f),
+          "two DS, AUTO on 16:9: each one's TOP over its BOTTOM, the two side by side");
+
+    two.mode = ScreenLayoutMode::stacked;
+    screen_layout_compute(&two, &result);
+    check(rect_is(&result.rect[0], 240.0f, 0.0f, 720.0f, 540.0f) && rect_is(&result.rect[1], 960.0f, 0.0f, 720.0f, 540.0f) &&
+              rect_is(&result.rect[2], 240.0f, 540.0f, 720.0f, 540.0f),
+          "two DS, TOP / BOTTOM: a console over the other, its screens side by side");
+
+    two.mode = ScreenLayoutMode::primary;
+    two.primary = 2;
+    screen_layout_compute(&two, &result);
+    check(!result.shown[0] && !result.shown[1] && rect_is(&result.rect[2], 0.0f, 180.0f, 960.0f, 720.0f) &&
+              rect_is(&result.rect[3], 960.0f, 180.0f, 960.0f, 720.0f),
+          "two DS, PRIMARY: both screens of the second one");
+
+    two.mode = ScreenLayoutMode::primary_secondary;
+    screen_layout_compute(&two, &result);
+    check(near(result.rect[2].width, 720.0f) && near(result.rect[3].width, 720.0f) && near(result.rect[0].width, 240.0f) &&
+              near(result.rect[1].width, 240.0f),
+          "two DS, PRIMARY / SECONDARY: one console large, the other small");
+
+    // SCREENS: TOP: one screen each, laid out as any two views.
+    ScreenLayoutInput top = linked(2, 1920.0f, 1080.0f, ScreenLayoutMode::automatic);
+    top.excluded[1] = true;
+    top.excluded[3] = true;
+    screen_layout_compute(&top, &result);
+    check(rect_is(&result.rect[0], 0.0f, 180.0f, 960.0f, 720.0f) && rect_is(&result.rect[2], 960.0f, 180.0f, 960.0f, 720.0f) &&
+              !result.shown[1] && !result.shown[3],
+          "two DS, only TOP: 960 × 720 each");
+    ScreenLayoutInput bottom = linked(2, 1920.0f, 1080.0f, ScreenLayoutMode::primary);
+    bottom.excluded[0] = true;
+    bottom.excluded[2] = true;
+    bottom.primary = 2;
+    screen_layout_compute(&bottom, &result);
+    check(result.primary == 3 && result.shown[3] && !result.shown[1], "only BOTTOM: the primary stays on its console");
+
+    // The other console away: the one left, as a lone DS.
+    ScreenLayoutInput left = linked(2, 1920.0f, 1080.0f, ScreenLayoutMode::automatic);
+    left.excluded[2] = true;
+    left.excluded[3] = true;
+    screen_layout_compute(&left, &result);
+    check(rect_is(&result.rect[0], 0.0f, 180.0f, 960.0f, 720.0f) && rect_is(&result.rect[1], 960.0f, 180.0f, 960.0f, 720.0f),
+          "one console left: its screens as a lone DS's");
+
+    // A gap between the screens and between the consoles; everything stays on the screen.
+    ScreenLayoutInput gapped = linked(3, 1280.0f, 720.0f, ScreenLayoutMode::automatic);
+    screen_layout_compute_gap_share(&gapped, 0.4f, &result);
+    bool inside = true;
+    for (uint32_t i = 0; i < 6; i++)
+    {
+        const ScreenRect* rect = &result.rect[i];
+        inside = inside && result.shown[i] && rect->x > -0.6f && rect->y > -0.6f && rect->x + rect->width < 1280.6f &&
+                 rect->y + rect->height < 720.6f && near(rect->width, rect->height * 4.0f / 3.0f);
+    }
+    check(inside, "three DS with a gap: all on the screen, 4:3");
+    check(result.rect[1].y - (result.rect[0].y + result.rect[0].height) > 10.0f ||
+              result.rect[1].x - (result.rect[0].x + result.rect[0].width) > 10.0f,
+          "...and a gap between a console's screens");
+
+    // Integer scaling: whole multiples of 192 lines, on whole pixels.
+    ScreenLayoutInput integer = linked(2, 1920.0f, 1080.0f, ScreenLayoutMode::automatic);
+    integer.scaling = ScreenLayoutScaling::integer_under;
+    screen_layout_compute(&integer, &result);
+    check(result.rect[0].height == 384.0f && result.rect[0].width == 512.0f && result.rect[1].y == result.rect[0].y + 384.0f,
+          "two DS, INTEGER (UNDER): 2x each screen, touching");
+}
+
 static void test_gap_and_excluded()
 {
     ScreenLayoutResult result = {};
@@ -396,6 +484,7 @@ int main()
     test_review_fixes();
     test_auto();
     test_modes();
+    test_consoles();
     test_gap_and_excluded();
     test_hit();
     test_reflow();

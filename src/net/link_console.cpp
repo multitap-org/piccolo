@@ -42,6 +42,7 @@ static void keep_picture(LinkConsole* one)
     one->frame_height = video->height;
     one->frame_aspect = aspect;
     one->frame_serial = video->serial;
+    one->frame_views = video->views;
 }
 
 // Its sound, for a device that streams it: added to what the main thread
@@ -125,6 +126,7 @@ void link_console_run(void* user)
             std::lock_guard<std::mutex> guard(one->lock);
             input.joypad_buttons[0] = one->input.joypad_buttons[0];
             std::memcpy(input.analog[0], one->input.analog[0], sizeof(input.analog[0]));
+            input.cursor[0] = one->input.cursor[0];
         }
         libretro_host_set_input(host, &input);
         if (!libretro_host_run_frame(host))

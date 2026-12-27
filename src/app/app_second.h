@@ -76,8 +76,6 @@ enum class AppLinkAudio
 struct AppConsolePicture
 {
     uint64_t texture = 0;     // the UI's texture id (as an image widget takes it)
-    float    u_max = 1.0f;    // the picture's part of the texture
-    float    v_max = 1.0f;
     uint32_t width = 0;       // the core's frame, in pixels
     uint32_t height = 0;
     float    aspect = 0.0f;   // its display aspect (the core's, else width / height)
@@ -244,7 +242,8 @@ uint32_t app_second_ports(const App* app);
 void app_second_upload(App* app);
 
 // Before the picture is laid out (app_views_prepare): the game's picture and
-// each console's as the views, console N as view N - 1, while a console
-// besides the game shows one (none otherwise). One without a picture keeps
+// each console's as the views, in the consoles' order, while a console
+// besides the game shows one (none otherwise). A core of several screens (a
+// DS) gives each console that many views, one after another. One without a picture keeps
 // its place, left out of the layout (AppViewSource::excluded).
 void app_second_views(App* app);

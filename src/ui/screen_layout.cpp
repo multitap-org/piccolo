@@ -313,7 +313,40 @@ static void place_primary_secondary(const ScreenLayoutInput* input, const uint32
     result->rect[primary] = big;
 }
 
-void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* result)
+static bool view_shown(const ScreenLayoutInput* input, uint32_t view)
+{
+    return view < input->view_count && view < SCREEN_LAYOUT_MAX_VIEWS && !input->excluded[view] && input->aspect[view] > 0.0f;
+}
+
+// An excluded (or missing) primary moves on: to its console's next view, else
+// to the first view shown.
+static uint32_t shown_primary(const ScreenLayoutInput* input)
+{
+    if (view_shown(input, input->primary))
+    {
+        return input->primary;
+    }
+    uint32_t size = input->group_size > 0 ? input->group_size : 1;
+    uint32_t start = input->primary / size * size;
+    for (uint32_t i = 0; i < size; i++)
+    {
+        if (view_shown(input, start + i))
+        {
+            return start + i;
+        }
+    }
+    for (uint32_t i = 0; i < input->view_count; i++)
+    {
+        if (view_shown(input, i))
+        {
+            return i;
+        }
+    }
+    return 0;
+}
+
+// Every view on its own.
+static void compute_views(const ScreenLayoutInput* input, ScreenLayoutResult* result)
 {
     *result = {};
     uint32_t count = input->view_count < SCREEN_LAYOUT_MAX_VIEWS ? input->view_count : SCREEN_LAYOUT_MAX_VIEWS;
@@ -324,7 +357,7 @@ void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* r
     uint32_t shown = 0;
     for (uint32_t i = 0; i < count; i++)
     {
-        if (!input->excluded[i] && input->aspect[i] > 0.0f)
+        if (view_shown(input, i))
         {
             order[shown] = i;
             shown++;
@@ -335,15 +368,7 @@ void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* r
         return;
     }
 
-    // An excluded (or missing) primary moves on to the first view shown.
-    uint32_t primary = order[0];
-    for (uint32_t i = 0; i < shown; i++)
-    {
-        if (order[i] == input->primary)
-        {
-            primary = input->primary;
-        }
-    }
+    uint32_t primary = shown_primary(input);
     result->primary = primary;
 
     if (input->mode == ScreenLayoutMode::primary || shown == 1)
@@ -382,12 +407,177 @@ void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* r
     place_grid(input, order, shown, cols, rows, primary, result);
 }
 
+// --- Consoles with several screens --------------------------------------------
+
+// A console's screens that show, in their order.
+struct ConsoleBlock
+{
+    uint32_t view[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    uint32_t count = 0;
+};
+
+// A console's screens, one over the other or side by side, as one view for the
+// modes: its aspect, and the lines integer scaling multiplies (a whole multiple
+// of them is one of the first screen's). `height`: the block's as last placed,
+// which says how much of it SCREEN GAP takes (0: not known yet, no gap).
+static void block_outline(const ScreenLayoutInput* input, const ConsoleBlock* block, bool stacked, float height, float* aspect,
+                          float* lines)
+{
+    uint32_t first = block->view[0];
+    float gaps = height > 0.0f ? input->gap * static_cast<float>(block->count - 1) / height : 0.0f;   // a share of the height
+    float sum = 0.0f;
+    for (uint32_t i = 0; i < block->count; i++)
+    {
+        float one = input->aspect[block->view[i]];
+        sum += stacked ? 1.0f / one : one;
+    }
+    if (!stacked)
+    {
+        *aspect = sum + gaps;
+        *lines = input->base_height[first];
+        return;
+    }
+    *aspect = std::fmax(1.0f - gaps, 0.1f) / sum;
+    *lines = input->base_height[first] * input->aspect[first] / *aspect;
+}
+
+// The screens in the block's place, centred.
+static void place_block(const ScreenLayoutInput* input, const ConsoleBlock* block, bool stacked, const ScreenRect* place,
+                        ScreenLayoutResult* result)
+{
+    float gaps = input->gap * static_cast<float>(block->count - 1);
+    float sum = 0.0f;
+    for (uint32_t i = 0; i < block->count; i++)
+    {
+        float one = input->aspect[block->view[i]];
+        sum += stacked ? 1.0f / one : one;
+    }
+    // They share one side: the width when stacked, the height side by side.
+    float shared = stacked ? std::fmin(place->width, std::fmax(place->height - gaps, 0.0f) / sum)
+                           : std::fmin(place->height, std::fmax(place->width - gaps, 0.0f) / sum);
+    float length = shared * sum + gaps;
+    float at = stacked ? place->y + (place->height - length) * 0.5f : place->x + (place->width - length) * 0.5f;
+    bool whole = input->scaling != ScreenLayoutScaling::fill;   // whole pixels, as integer_rect's
+    for (uint32_t i = 0; i < block->count; i++)
+    {
+        float aspect = input->aspect[block->view[i]];
+        ScreenRect rect = {};
+        rect.width = stacked ? shared : shared * aspect;
+        rect.height = stacked ? shared / aspect : shared;
+        rect.x = stacked ? place->x + (place->width - rect.width) * 0.5f : at;
+        rect.y = stacked ? at : place->y + (place->height - rect.height) * 0.5f;
+        at += (stacked ? rect.height : rect.width) + input->gap;
+        if (whole)
+        {
+            rect.width = std::round(rect.width);
+            rect.height = std::round(rect.height);
+            rect.x = std::round(rect.x);
+            rect.y = std::round(rect.y);
+        }
+        result->rect[block->view[i]] = rect;
+        result->shown[block->view[i]] = true;
+    }
+}
+
+// The modes over the consoles, each one a block of its screens. AUTO, PRIMARY
+// and PRIMARY / SECONDARY try both ways inside and keep the bigger one.
+static void compute_consoles(const ScreenLayoutInput* input, const ConsoleBlock* blocks, uint32_t consoles, ScreenLayoutResult* result)
+{
+    uint32_t primary = shown_primary(input);
+    float best = -1.0f;
+    for (uint32_t way = 0; way < 2; way++)
+    {
+        bool stacked = way == 0;
+        if ((input->mode == ScreenLayoutMode::side_by_side && !stacked) || (input->mode == ScreenLayoutMode::stacked && stacked))
+        {
+            continue;
+        }
+        ScreenLayoutInput outer = *input;
+        outer.group_size = 1;
+        outer.view_count = consoles;
+        outer.primary = primary / input->group_size;
+        ScreenLayoutResult placed = {};
+        // With a gap, the blocks' shape follows their size: placed, then twice more.
+        for (uint32_t pass = 0; pass < (input->gap > 0.0f ? 3u : 1u); pass++)
+        {
+            for (uint32_t c = 0; c < consoles; c++)
+            {
+                outer.excluded[c] = blocks[c].count == 0;
+                outer.aspect[c] = 1.0f;
+                if (blocks[c].count > 0)
+                {
+                    block_outline(input, &blocks[c], stacked, placed.rect[c].height, &outer.aspect[c], &outer.base_height[c]);
+                }
+            }
+            compute_views(&outer, &placed);
+        }
+        ScreenLayoutResult made = {};
+        made.view_count = input->view_count < SCREEN_LAYOUT_MAX_VIEWS ? input->view_count : SCREEN_LAYOUT_MAX_VIEWS;
+        made.primary = primary;
+        made.columns = placed.columns;
+        made.rows = placed.rows;
+        for (uint32_t c = 0; c < consoles; c++)
+        {
+            if (placed.shown[c])
+            {
+                place_block(input, &blocks[c], stacked, &placed.rect[c], &made);
+            }
+        }
+        if (made.rect[primary].width > best + AUTO_BETTER_BY)
+        {
+            best = made.rect[primary].width;
+            *result = made;
+        }
+    }
+}
+
+// Two or more consoles with several screens showing.
+static bool lays_out_consoles(const ScreenLayoutInput* input, ConsoleBlock* blocks, uint32_t* consoles)
+{
+    uint32_t size = input->group_size;
+    if (size < 2)
+    {
+        return false;
+    }
+    uint32_t count = input->view_count < SCREEN_LAYOUT_MAX_VIEWS ? input->view_count : SCREEN_LAYOUT_MAX_VIEWS;
+    *consoles = (count + size - 1) / size;
+    uint32_t shown = 0;
+    bool several = false;
+    for (uint32_t c = 0; c < *consoles; c++)
+    {
+        for (uint32_t s = 0; s < size; s++)
+        {
+            if (view_shown(input, c * size + s))
+            {
+                blocks[c].view[blocks[c].count] = c * size + s;
+                blocks[c].count++;
+            }
+        }
+        shown += blocks[c].count > 0 ? 1u : 0u;
+        several = several || blocks[c].count > 1;
+    }
+    return shown > 1 && several;
+}
+
+void screen_layout_compute(const ScreenLayoutInput* input, ScreenLayoutResult* result)
+{
+    ConsoleBlock blocks[SCREEN_LAYOUT_MAX_VIEWS] = {};
+    uint32_t consoles = 0;
+    if (input->area.width > 0.0f && input->area.height > 0.0f && lays_out_consoles(input, blocks, &consoles))
+    {
+        *result = {};
+        compute_consoles(input, blocks, consoles, result);
+        return;
+    }
+    compute_views(input, result);   // one console left with its screens: as a lone DS
+}
+
 void screen_layout_compute_gap_share(const ScreenLayoutInput* input, float gap_share, ScreenLayoutResult* result)
 {
     ScreenLayoutInput gapped = *input;
     gapped.gap = 0.0f;
     screen_layout_compute(&gapped, result);
-    if (gap_share <= 0.0f || input->mode == ScreenLayoutMode::primary)
+    if (gap_share <= 0.0f || (input->mode == ScreenLayoutMode::primary && input->group_size < 2))
     {
         return;
     }
@@ -397,17 +587,6 @@ void screen_layout_compute_gap_share(const ScreenLayoutInput* input, float gap_s
         screen_layout_compute(&gapped, result);
     }
 }
-
-uint32_t screen_layout_shown_count(const ScreenLayoutInput* input)
-{
-    uint32_t shown = 0;
-    for (uint32_t i = 0; i < input->view_count && i < SCREEN_LAYOUT_MAX_VIEWS; i++)
-    {
-        shown += !input->excluded[i] && input->aspect[i] > 0.0f ? 1u : 0u;
-    }
-    return shown;
-}
-
 
 int32_t screen_layout_hit(const ScreenRect* rects, const float* alpha, uint32_t view_count, float x, float y)
 {

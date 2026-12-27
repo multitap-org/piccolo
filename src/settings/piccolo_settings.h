@@ -183,6 +183,9 @@ constexpr const char* PICCOLO_VIDEO_FILTER = "video_filter";
 // PICTURE rows show only while a game has views.
 constexpr const char* PICCOLO_SCREEN_LAYOUT = "screen_layout";
 constexpr const char* PICCOLO_SCREEN_GAP = "screen_gap";
+// SCREENS (SCREEN MANAGER only, while consoles with several screens are linked):
+// both, or only the top or the bottom one, for games where the other says little.
+constexpr const char* PICCOLO_SCREENS_SHOWN = "screens_shown";
 constexpr const char* PICCOLO_VIDEO_POSITION = "video_position";
 constexpr const char* PICCOLO_VIDEO_SHADER_PRESET = "video_shader_preset";   // a .slangp; empty = none
 // Pass 0 (shaders/pass0.slang): the picture controls, each one of its parameters.
@@ -413,6 +416,11 @@ void piccolo_settings_viewport(const Settings* settings, ViewportInput* input);
 // SCREEN LAYOUT's mode, and SCREEN GAP as a share of a view's height (0: NONE).
 ScreenLayoutMode piccolo_settings_screen_layout(const Settings* settings);
 float piccolo_settings_screen_gap_share(const Settings* settings);
+// SCREENS, its values in SCREEN MANAGER's order, and their label.
+constexpr uint32_t PICCOLO_SCREENS_SHOWN_COUNT = 3;
+ScreensShown piccolo_settings_screens_shown(const Settings* settings);
+const char* piccolo_settings_screens_shown_value(ScreensShown shown);
+Str piccolo_settings_screens_shown_label(ScreensShown shown);
 // SCREEN LAYOUT's modes in the setting's order (SCREEN MANAGER's tiles).
 uint32_t piccolo_settings_screen_layout_count();
 ScreenLayoutMode piccolo_settings_screen_layout_at(uint32_t index);
