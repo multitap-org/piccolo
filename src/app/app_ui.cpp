@@ -449,6 +449,34 @@ static void quick_pairing_follow(App* app)
     }
 }
 
+constexpr uint64_t POINTER_SHOWN_MS = 3000;   // a player's pointer goes this long after its mouse was last used
+
+// Each player's mouse over the game, an arrow in the player's color (Andrés,
+// 2026-12-27: "así nunca se ve el puntero del sistema"). Not where the core's
+// device is a mouse: that game draws its own.
+static void player_pointers(const App* app, UiView* view)
+{
+    if (view->cursor_shown || !game_running(app) || app->input.view_width <= 1.0f)
+    {
+        return;
+    }
+    uint64_t now = SDL_GetTicks();
+    for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
+    {
+        uint64_t moved = app->input_state.pointer_moved_ms[p];
+        bool     core_draws = (app->session.host->port_devices[p] & RETRO_DEVICE_MASK) == RETRO_DEVICE_MOUSE;
+        if (!mouse_on_port(app, p) || app->input.cursor_off[p] || core_draws || moved == 0 || now - moved > POINTER_SHOWN_MS)
+        {
+            continue;
+        }
+        PlayerPointer* pointer = &view->pointers[view->pointer_count];
+        pointer->x = app->input.view_x + (app->input.cursor_x[p] + 1.0f) * 0.5f * app->input.view_width;
+        pointer->y = app->input.view_y + (app->input.cursor_y[p] + 1.0f) * 0.5f * app->input.view_height;
+        pointer->player = p;
+        view->pointer_count++;
+    }
+}
+
 // Who plays over the network (session_widget.h): over the game only, not over
 // a menu, nor on the white noise, which ends in black (app_vhs.h), unless
 // SHOW PLAYERS asked. In the browser the page draws what goes over the game.
@@ -710,6 +738,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     }
     session_view(app, view);
     view->cursor_shown = ui_is_up(app);
+    player_pointers(app, view);
     app_web_question(app, view);
 }
 

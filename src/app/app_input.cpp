@@ -528,10 +528,8 @@ static void offer_mapping(App* app, const InputFrame* frame)
 }
 
 // The ports' cursors for the core: from the part of the frame on screen to
-// the whole frame (a crop shows less of it). And the mouse grabbed while a
-// port's core device is a mouse with a mouse on it (no UI up, not let go
-// with MOUSE GRAB).
-static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
+// the whole frame (a crop shows less of it).
+static void update_cursors(App* app, const InputFrame* frame)
 {
     for (uint32_t c = 0; c <= APP_LINK_CONSOLES_MAX; c++)
     {
@@ -592,30 +590,118 @@ static void update_cursors(App* app, const InputFrame* frame, bool ui_up)
         cursor->off_screen = true;
         cursor->buttons = 0;
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)])
+}
+
+static bool is_mouse(const App* app, uint32_t controller)
+{
+    const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[controller].device_id);
+    return device != nullptr && device->connected && device->kind == InputDeviceKind::mouse;
+}
+
+bool mouse_on_port(const App* app, uint32_t port)
+{
+    for (size_t m = 0; m < app->input.ports[port].size(); m++)
     {
-        app->input_state.mouse_released = !app->input_state.mouse_released;
+        if (is_mouse(app, app->input.ports[port][m]))
+        {
+            return true;
+        }
     }
-    bool mouse_port = false;
-    for (uint32_t p = 0; game_running(app) && p < INPUT_PORT_COUNT; p++)
+    return false;
+}
+
+// Where the next mouse's click joins: the first port without a mouse, of the
+// linked consoles' when there are (each DS its own); port 1 with none left.
+static uint32_t next_mouse_port(const App* app)
+{
+    bool linked = app_second_linked(app);
+    uint32_t count = linked ? APP_LINK_CONSOLES_MAX : INPUT_PORT_COUNT;
+    for (uint32_t i = 0; i < count; i++)
     {
-        if ((app->session.host->port_devices[p] & RETRO_DEVICE_MASK) != RETRO_DEVICE_MOUSE)
+        uint32_t console = i + 1;
+        if (linked && console > 1 && !app_second_runs(app, console))
         {
             continue;
         }
-        for (size_t m = 0; m < app->input.ports[p].size(); m++)
+        uint32_t port = linked && console > 1 ? app_second_port(app, console) : i;
+        if (port < INPUT_PORT_COUNT && !mouse_on_port(app, port))
         {
-            uint32_t controller = app->input.ports[p][m];
-            const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[controller].device_id);
-            mouse_port = mouse_port || (device != nullptr && device->kind == InputDeviceKind::mouse);
+            return port;
         }
     }
-    bool grab = mouse_port && !ui_up && !app->input_state.mouse_released && app->window_focused;
-    if (grab != app->input_state.mouse_grabbed)
+    return 0;
+}
+
+static void place_new_mice(App* app)
+{
+    uint32_t port = next_mouse_port(app);
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        uint32_t controller = static_cast<uint32_t>(c);
+        if (is_mouse(app, controller) && input_controller_port(&app->input, controller) == INPUT_NO_PORT)
+        {
+            input_devices_find(&app->input.devices, app->input.controllers[c].device_id)->join_from = port;
+        }
+    }
+}
+
+// The mouse is grabbed (no UI up, the window in front) while a port's core
+// device is a mouse with a mouse on it, or two mice play: the system only
+// tells them apart then. One mouse for a pointer stays free (Andrés,
+// 2026-12-27). MOUSE GRAB lets it go, or grabs it: that is how a second mouse
+// comes in, as until then it is the same one to piccolo.
+static void update_mouse_grab(App* app, const InputFrame* frame, bool ui_up)
+{
+    AppInputState* state = &app->input_state;
+    bool playing = game_running(app);
+    state->mouse_asked = state->mouse_asked && playing;
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)] && playing && !ui_up)
+    {
+        state->mouse_released = state->mouse_grabbed;
+        state->mouse_asked = !state->mouse_grabbed;
+        if (state->mouse_asked)
+        {
+            char key[BUTTON_GUIDE_NAME_MAX] = {};
+            char text[160] = {};
+            app_input_keyboard_key_name(app, InputAction::hotkey_grab_mouse, key, sizeof(key));
+            std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::status_mouse_grabbed), key);
+            set_status(app, text);
+        }
+        else
+        {
+            set_status(app, piccolo_text(&app->strings, Str::status_mouse_free));
+        }
+    }
+    uint32_t mice = 0;
+    bool wanted = state->mouse_asked;
+    for (uint32_t p = 0; playing && p < INPUT_PORT_COUNT; p++)
+    {
+        if (mouse_on_port(app, p))
+        {
+            mice++;
+            wanted = wanted || (app->session.host->port_devices[p] & RETRO_DEVICE_MASK) == RETRO_DEVICE_MOUSE;
+        }
+        if (frame->mouse_dx[p] != 0 || frame->mouse_dy[p] != 0 || frame->mouse_buttons[p] != 0)
+        {
+            state->pointer_moved_ms[p] = SDL_GetTicks();
+        }
+    }
+    bool grab = playing && (wanted || mice >= 2) && !ui_up && !state->mouse_released && app->window_focused;
+    if (grab != state->mouse_grabbed)
     {
         SDL_SetWindowRelativeMouseMode(app->shell.window, grab);
-        app->input_state.mouse_grabbed = grab;
+        state->mouse_grabbed = grab;
+        app->input.settings.mouse_grabbed = grab;
     }
+}
+
+// The grabbed mouse is only the game's: where the system thinks it is, unseen,
+// it would press the cards and buttons over the picture. (A release goes on:
+// what it pressed before lets go.)
+static bool grabbed_mouse_event(const App* app, const SDL_Event* event)
+{
+    return app->input_state.mouse_grabbed && (event->type == SDL_EVENT_MOUSE_MOTION ||
+                                              event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_WHEEL);
 }
 
 constexpr int16_t  GUIDE_STICK = 8000;          // a stick past this is input
@@ -966,6 +1052,7 @@ void app_update_input(App* app)
         }
     }
     InputFrame frame = {};
+    place_new_mice(app);
     input_update(&app->input, SDL_GetTicks(), &frame);
     app_overlay_merge(app, &frame);   // the touch gamepad's loose buttons and menus
     if (rewind_measuring(app))
@@ -976,7 +1063,8 @@ void app_update_input(App* app)
     app_link_ui_start(app, &frame, ui_up);   // START on a link console's port: its choice
     app->input_state.someone_joined = app->input_state.someone_joined || frame.joined_port != INPUT_NO_PORT;
     offer_mapping(app, &frame);
-    update_cursors(app, &frame, ui_up);
+    update_cursors(app, &frame);
+    update_mouse_grab(app, &frame, ui_up);
     if (frame.profiles_changed)
     {
         save_input_config(app);   // a turbo's speed, by taps (in the game)
@@ -1302,7 +1390,8 @@ void app_handle_events(App* app)
         // While INPUT waits for a key (SET), keys are the binding's, not the menus'.
         bool key_event = event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP || event.type == SDL_EVENT_TEXT_INPUT;
         bool binding = app->input_state.bind_capture.active || app->modes.remap_capture.active || rewind_measuring(app);
-        if (!(key_event && binding) && !space_is_alternate(app, &event))
+        bool grabbed = grabbed_mouse_event(app, &event);
+        if (!(key_event && binding) && !space_is_alternate(app, &event) && !grabbed)
         {
             app_shell_process_event(&app->shell, &event);
         }
@@ -1310,7 +1399,10 @@ void app_handle_events(App* app)
         float screen_width = 0.0f;
         float screen_height = 0.0f;
         ui_toolkit_screen_size(&screen_width, &screen_height);
-        onscreen_pad_event(&app->input_state.onscreen_pad, &event, screen_width, screen_height);
+        if (!grabbed)
+        {
+            onscreen_pad_event(&app->input_state.onscreen_pad, &event, screen_width, screen_height);
+        }
 
         if ((event.type == SDL_EVENT_AUDIO_DEVICE_ADDED || event.type == SDL_EVENT_AUDIO_DEVICE_REMOVED) &&
             !event.adevice.recording)

@@ -401,5 +401,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     draw_button_guide(view, windows, pixel_font, scale);
     retro_ui_raise_popups();   // the temporary popups over the guide; full widgets stay under it
     retro_ui_scrollbars(scale);
+    for (uint32_t p = 0; p < view->pointer_count; p++)
+    {
+        const PlayerPointer* pointer = &view->pointers[p];
+        retro_ui_player_cursor(scale, pointer->x, pointer->y, retro_ui_player_color(pointer->player));
+    }
     retro_ui_cursor(scale, view->cursor_shown);   // the theme's cursor, on top of everything
 }

@@ -75,6 +75,14 @@ struct UiSettingsText
 
 // Everything the frame shows, in drawing order. Filled by app_ui.cpp
 // (app_ui_view) after the frame's updates; read only by ui_draw.
+// A player's mouse over the game, in the player's color.
+struct PlayerPointer
+{
+    float    x = 0.0f;   // its tip (screen pixels)
+    float    y = 0.0f;
+    uint32_t player = 0; // the port, from 0
+};
+
 struct UiView
 {
     float screen_width = 0.0f;   // the toolkit's units (ui_toolkit_screen_size)
@@ -196,6 +204,8 @@ struct UiView
     FpsMeterCard            fps_card = {};              // what it says
     ButtonGuideBarState     guide;                  // the line with what the buttons do
     bool                    cursor_shown = false;   // the theme's cursor (a menu or window is up)
+    uint32_t                pointer_count = 0;      // the players' mice over the game
+    PlayerPointer           pointers[INPUT_PORT_COUNT] = {};
 };
 
 // The windows' own state (owned by the App): the drawing may change it.
