@@ -204,7 +204,7 @@ struct UiView
     FpsMeterCard            fps_card = {};              // what it says
     ButtonGuideBarState     guide;                  // the line with what the buttons do
     bool                    cursor_shown = false;   // the theme's cursor (a menu or window is up)
-    uint32_t                pointer_count = 0;      // the players' mice over the game
+    uint32_t                pointer_count = 0;      // the players' mice, over the game or a menu
     PlayerPointer           pointers[INPUT_PORT_COUNT] = {};
 };
 

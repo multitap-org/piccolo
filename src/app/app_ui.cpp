@@ -451,12 +451,23 @@ static void quick_pairing_follow(App* app)
 
 constexpr uint64_t POINTER_SHOWN_MS = 3000;   // a player's pointer goes this long after its mouse was last used
 
-// Each player's mouse over the game, an arrow in the player's color (Andrés,
-// 2026-12-27: "así nunca se ve el puntero del sistema"). Not where the core's
-// device is a mouse: that game draws its own.
+// Each player's mouse, an arrow in the player's color (Andrés, 2026-12-27:
+// "así nunca se ve el puntero del sistema"): over the menus while several play,
+// and over the game, but not where the core's device is a mouse: that game
+// draws its own.
 static void player_pointers(const App* app, UiView* view)
 {
-    if (view->cursor_shown || !game_running(app) || app->input.view_width <= 1.0f)
+    const MenuMice* menu = &app->input_state.menu_mice;
+    for (uint32_t p = 0; menu->shown && p < INPUT_PORT_COUNT; p++)
+    {
+        if (mouse_on_port(app, p))
+        {
+            view->pointers[view->pointer_count] = PlayerPointer{menu->x[p], menu->y[p], p};
+            view->pointer_count++;
+            view->cursor_shown = false;   // each its own, not the theme's one
+        }
+    }
+    if (menu->shown || view->cursor_shown || !game_running(app) || app->input.view_width <= 1.0f)
     {
         return;
     }

@@ -26,6 +26,7 @@
 #include "macro_recorder.h"
 #include "remapper.h"
 #include "remapper_widget.h"
+#include "app_mice.h"
 #include "app_overlay.h"
 #include "app_second.h"   // APP_LINK_CONSOLES_MAX
 #include "rotate_widget.h"
@@ -70,6 +71,7 @@ struct AppInputState
     bool               mouse_released = false;   // MOUSE GRAB let it go
     bool               mouse_asked = false;      // MOUSE GRAB grabbed it in this game (so a second mouse can play)
     uint64_t           pointer_moved_ms[INPUT_PORT_COUNT] = {};   // when each port's mouse was last used
+    MenuMice           menu_mice;                // each mouse's pointer over the menus (app_mice.h)
     uint64_t    last_input_ms = 0;     // the last key, button, stick, mouse or touch
     uint64_t    nobody_since_ms = 0;      // a game plays and nobody is on a port, since then (0: not now)
     bool        someone_joined = false;   // a controller joined a port with START since the start (button_guide_play)
@@ -108,7 +110,6 @@ const InputLayout* auto_layout(const App* app);
 // dosbox se salta la regla"); or the core asked for the system's on-screen
 // keyboard, which only then can be typed on.
 bool keyboard_plays(const App* app);
-bool mouse_on_port(const App* app, uint32_t port);
 // The running game's file extension, lowercase and with no dot ("sfc"; the file
 // inside an archive: "snes.7z#USA/Game.sfc"), or "" (none, or one too long for a layout to list).
 constexpr size_t CONTENT_EXTENSION_MAX = 32;

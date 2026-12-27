@@ -533,92 +533,6 @@ static void offer_mapping(App* app, const InputFrame* frame)
     }
 }
 
-static bool is_mouse(const App* app, uint32_t controller)
-{
-    const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[controller].device_id);
-    return device != nullptr && device->connected && device->kind == InputDeviceKind::mouse;
-}
-
-bool mouse_on_port(const App* app, uint32_t port)
-{
-    for (size_t m = 0; m < app->input.ports[port].size(); m++)
-    {
-        if (is_mouse(app, app->input.ports[port][m]))
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-// The ports with a mouse.
-static uint32_t mice_playing(const App* app)
-{
-    uint32_t mice = 0;
-    for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
-    {
-        mice += mouse_on_port(app, p) ? 1u : 0u;
-    }
-    return mice;
-}
-
-// The linked console a port's mouse is for, its own player's (Andrés,
-// 2026-12-27: with two mice, each acted on both). 0: any, for the only mouse,
-// a free one (one pointer for all of them) or a finger.
-static uint32_t cursor_console(const App* app, uint32_t port)
-{
-    if (!app->input_state.mouse_grabbed || !app_second_linked(app) || !mouse_on_port(app, port) || mice_playing(app) < 2)
-    {
-        return 0;
-    }
-    if (port == 0)
-    {
-        return 1;
-    }
-    for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
-    {
-        if (app_second_runs(app, console) && app_second_port(app, console) == port)
-        {
-            return console;
-        }
-    }
-    return 0;
-}
-
-// Each of those mice stays on its console's screens; one that isn't there (it
-// just joined, or the layout changed) goes to their middle.
-static void keep_cursors_on_consoles(App* app)
-{
-    InputSystem* input = &app->input;
-    for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
-    {
-        input->cursor_area[p] = InputCursorArea{};
-        uint32_t console = cursor_console(app, p);
-        ScreenRect screens = {};
-        if (console == 0 || input->view_width <= 1.0f || input->view_height <= 1.0f ||
-            !app_views_console_area(app, console, &screens))
-        {
-            continue;
-        }
-        // Half a pixel in: on the edge itself it would be off the screen, or on the next console's.
-        screens = ScreenRect{screens.x + 0.5f, screens.y + 0.5f, screens.width - 1.0f, screens.height - 1.0f};
-        InputCursorArea area = {};
-        area.left = std::clamp((screens.x - input->view_x) / input->view_width * 2.0f - 1.0f, -1.0f, 1.0f);
-        area.top = std::clamp((screens.y - input->view_y) / input->view_height * 2.0f - 1.0f, -1.0f, 1.0f);
-        area.right = std::clamp((screens.x + screens.width - input->view_x) / input->view_width * 2.0f - 1.0f, -1.0f, 1.0f);
-        area.bottom = std::clamp((screens.y + screens.height - input->view_y) / input->view_height * 2.0f - 1.0f, -1.0f, 1.0f);
-        input->cursor_area[p] = area;
-        bool inside = input->cursor_x[p] >= area.left && input->cursor_x[p] <= area.right && input->cursor_y[p] >= area.top &&
-                      input->cursor_y[p] <= area.bottom;
-        if (!inside)
-        {
-            input->cursor_x[p] = (area.left + area.right) * 0.5f;
-            input->cursor_y[p] = (area.top + area.bottom) * 0.5f;
-            input->cursor_off[p] = false;
-        }
-    }
-}
-
 // The ports' cursors for the core: from the part of the frame on screen to
 // the whole frame (a crop shows less of it).
 static void update_cursors(App* app, const InputFrame* frame)
@@ -688,96 +602,6 @@ static void update_cursors(App* app, const InputFrame* frame)
         cursor->off_screen = true;
         cursor->buttons = 0;
     }
-}
-
-// Where the next mouse's click joins: the first port without a mouse, of the
-// linked consoles' when there are (each DS its own); port 1 with none left.
-static uint32_t next_mouse_port(const App* app)
-{
-    bool linked = app_second_linked(app);
-    uint32_t count = linked ? APP_LINK_CONSOLES_MAX : INPUT_PORT_COUNT;
-    for (uint32_t i = 0; i < count; i++)
-    {
-        uint32_t console = i + 1;
-        if (linked && console > 1 && !app_second_runs(app, console))
-        {
-            continue;
-        }
-        uint32_t port = linked && console > 1 ? app_second_port(app, console) : i;
-        if (port < INPUT_PORT_COUNT && !mouse_on_port(app, port))
-        {
-            return port;
-        }
-    }
-    return 0;
-}
-
-static void place_new_mice(App* app)
-{
-    uint32_t port = next_mouse_port(app);
-    for (size_t c = 0; c < app->input.controllers.size(); c++)
-    {
-        uint32_t controller = static_cast<uint32_t>(c);
-        if (is_mouse(app, controller) && input_controller_port(&app->input, controller) == INPUT_NO_PORT)
-        {
-            input_devices_find(&app->input.devices, app->input.controllers[c].device_id)->join_from = port;
-        }
-    }
-}
-
-// The mouse is grabbed (no UI up, the window in front) while a port's core
-// device is a mouse with a mouse on it, or two mice play: the system only
-// tells them apart then. One mouse for a pointer stays free (Andrés,
-// 2026-12-27). MOUSE GRAB lets it go, or grabs it: that is how a second mouse
-// comes in, as until then it is the same one to piccolo.
-static void update_mouse_grab(App* app, const InputFrame* frame, bool ui_up)
-{
-    AppInputState* state = &app->input_state;
-    bool playing = game_running(app);
-    state->mouse_asked = state->mouse_asked && playing;
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)] && playing && !ui_up)
-    {
-        state->mouse_released = state->mouse_grabbed;
-        state->mouse_asked = !state->mouse_grabbed;
-        if (state->mouse_asked)
-        {
-            char key[BUTTON_GUIDE_NAME_MAX] = {};
-            char text[160] = {};
-            app_input_keyboard_key_name(app, InputAction::hotkey_grab_mouse, key, sizeof(key));
-            std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::status_mouse_grabbed), key);
-            set_status(app, text);
-        }
-        else
-        {
-            set_status(app, piccolo_text(&app->strings, Str::status_mouse_free));
-        }
-    }
-    bool wanted = state->mouse_asked;
-    for (uint32_t p = 0; playing && p < INPUT_PORT_COUNT; p++)
-    {
-        bool core_mouse = (app->session.host->port_devices[p] & RETRO_DEVICE_MASK) == RETRO_DEVICE_MOUSE;
-        wanted = wanted || (core_mouse && mouse_on_port(app, p));
-        if (frame->mouse_dx[p] != 0 || frame->mouse_dy[p] != 0 || frame->mouse_buttons[p] != 0)
-        {
-            state->pointer_moved_ms[p] = SDL_GetTicks();
-        }
-    }
-    bool grab = playing && (wanted || mice_playing(app) >= 2) && !ui_up && !state->mouse_released && app->window_focused;
-    if (grab != state->mouse_grabbed)
-    {
-        SDL_SetWindowRelativeMouseMode(app->shell.window, grab);
-        state->mouse_grabbed = grab;
-        app->input.settings.mouse_grabbed = grab;
-    }
-}
-
-// The grabbed mouse is only the game's: where the system thinks it is, unseen,
-// it would press the cards and buttons over the picture. (A release goes on:
-// what it pressed before lets go.)
-static bool grabbed_mouse_event(const App* app, const SDL_Event* event)
-{
-    return app->input_state.mouse_grabbed && (event->type == SDL_EVENT_MOUSE_MOTION ||
-                                              event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_WHEEL);
 }
 
 constexpr int16_t  GUIDE_STICK = 8000;          // a stick past this is input
@@ -1467,18 +1291,19 @@ void app_handle_events(App* app)
         // While INPUT waits for a key (SET), keys are the binding's, not the menus'.
         bool key_event = event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP || event.type == SDL_EVENT_TEXT_INPUT;
         bool binding = app->input_state.bind_capture.active || app->modes.remap_capture.active || rewind_measuring(app);
-        bool grabbed = grabbed_mouse_event(app, &event);
-        if (!(key_event && binding) && !space_is_alternate(app, &event) && !grabbed)
+        SDL_Event ui_events[MICE_UI_EVENTS_MAX];
+        uint32_t  ui_event_count = mice_ui_events(app, &event, ui_events);   // several mice, each at its own pointer
+        for (uint32_t e = 0; e < ui_event_count && !(key_event && binding) && !space_is_alternate(app, &event); e++)
         {
-            app_shell_process_event(&app->shell, &event);
+            app_shell_process_event(&app->shell, &ui_events[e]);
         }
         input_sdl_handle_event(&app->input_state.input_sdl, &app->input, &event);
         float screen_width = 0.0f;
         float screen_height = 0.0f;
         ui_toolkit_screen_size(&screen_width, &screen_height);
-        if (!grabbed)
+        for (uint32_t e = 0; e < ui_event_count; e++)
         {
-            onscreen_pad_event(&app->input_state.onscreen_pad, &event, screen_width, screen_height);
+            onscreen_pad_event(&app->input_state.onscreen_pad, &ui_events[e], screen_width, screen_height);
         }
 
         if ((event.type == SDL_EVENT_AUDIO_DEVICE_ADDED || event.type == SDL_EVENT_AUDIO_DEVICE_REMOVED) &&

@@ -109,6 +109,7 @@
 #include "ui_themes.h"
 #include "ui_toolkit.h"
 #include "video_output.h"
+#include "wayland_seats.h"
 #include "web_pad.h"
 
 #include <SDL3/SDL_main.h>
@@ -518,6 +519,7 @@ static bool app_startup(App* app, const AppOptions* options)
     }
     app_second_startup(app);
     app->shell_tried = true;
+    wayland_seats_pick_driver();
     if (!app_shell_create(&app->shell, &config))
     {
         return false;

@@ -196,6 +196,7 @@ set(PICCOLO_SOURCES
     src/app/app_guest.cpp
     src/app/app_input.cpp
     src/app/app_menus.cpp
+    src/app/app_mice.cpp
     src/app/app_overlay.cpp
     src/app/app_net.cpp
     src/app/app_net_remote.cpp
@@ -336,6 +337,7 @@ set(PICCOLO_SOURCES
     src/platform/headless.cpp
     src/platform/piccolo_window.cpp
     src/platform/platform.cpp
+    src/platform/wayland_seats.cpp
 )
 if(ANDROID)
     # Android (hosts-common's cmake/android-toolchain.cmake, android/build-apk.sh):

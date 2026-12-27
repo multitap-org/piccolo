@@ -289,7 +289,6 @@ constexpr const char* PICCOLO_UI_COLOR_BUTTON_DARK = "ui_color_button_dark";
 constexpr const char* PICCOLO_UI_COLOR_BUTTON_TEXT = "ui_color_button_text";
 constexpr const char* PICCOLO_UI_COLOR_FIELD_TEXT = "ui_color_field_text";
 constexpr const char* PICCOLO_UI_COLOR_CURSOR = "ui_color_cursor";
-constexpr const char* PICCOLO_UI_COLOR_CURSOR_EDGE = "ui_color_cursor_edge";
 // The touch gamepad's colors (RetroUiPalette pad_*): each kind of part has its face, its face
 // while held and its label; PAD_BACKGROUND is the empty space around the game.
 constexpr const char* PICCOLO_UI_COLOR_PAD_BACKGROUND = "ui_color_pad_background";
