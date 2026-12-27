@@ -1,9 +1,10 @@
 #pragma once
 
 // The debug window (MENU > DEBUG): the build's version and commit (Andrés,
-// 2026-12-25), the numbers of STATISTICS' card, EXPERIMENTAL FEATURES and the
-// menu snow (Andrés, 2026-12-22: nothing else). Its own words are in English
-// only: it's for developers.
+// 2026-12-25), the numbers of STATISTICS' card, EXPERIMENTAL FEATURES (a
+// check per feature, Andrés 2026-12-27) and the menu snow (Andrés,
+// 2026-12-22: nothing else). Its own words are in English only: it's for
+// developers. It's drawn at UI HELP SIZE (Andrés, 2026-12-27).
 //
 // The pattern of every window: the app (src/app/) fills a DebugWindowState (plain
 // data, no GUI), debug_window_draw draws it with retroui and returns what was
@@ -25,6 +26,23 @@ enum class DebugSnow
     off,
 };
 
+// EXPERIMENTAL FEATURES' checks, in this order (each a saved setting,
+// piccolo_settings.h's PICCOLO_EXPERIMENTAL_*).
+enum class DebugExperimental : uint32_t
+{
+    link_cable,
+    run_ahead,   // INTERNAL RUN-AHEAD CALLBACK
+};
+constexpr uint32_t DEBUG_EXPERIMENTAL_COUNT = 2;
+
+// One check: its SETTINGS label and help, translated.
+struct DebugExperimentalCheck
+{
+    bool        on = false;
+    const char* label = "";
+    const char* help  = "";
+};
+
 struct DebugWindowState
 {
     // The build
@@ -35,10 +53,11 @@ struct DebugWindowState
     bool         game_running = false;   // without a game there are no numbers
     FpsMeterCard statistics;
 
-    // EXPERIMENTAL FEATURES (a saved setting, PICCOLO_EXPERIMENTAL_FEATURES)
-    bool        experimental_features = false;
-    const char* experimental_label = "";   // its SETTINGS label and help, translated
-    const char* experimental_help  = "";
+    // EXPERIMENTAL FEATURES: its title and the line under it, translated, and a
+    // check per feature (DebugExperimental's order)
+    const char*            experimental_title = "";
+    const char*            experimental_help  = "";
+    DebugExperimentalCheck experimental[DEBUG_EXPERIMENTAL_COUNT];
 
     // SNOW
     DebugSnow  snow = DebugSnow::automatic;
@@ -62,10 +81,10 @@ struct DebugWindowAction
     DebugWindowPress press = DebugWindowPress::none;
     bool       closed = false;
     DebugSnow  snow = DebugSnow::automatic;      // SNOW after this frame
-    bool       experimental_features = false;    // EXPERIMENTAL FEATURES after this frame
+    bool       experimental[DEBUG_EXPERIMENTAL_COUNT] = {};   // EXPERIMENTAL FEATURES' checks after this frame
     SnowParams snow_params = {};                 // the knobs after this frame
 };
 
 // Draws the window (inside the retro theme's push / pop, done here).
-// action->snow, experimental_features and snow_params start as the state's.
+// action->snow, experimental and snow_params start as the state's.
 void debug_window_draw(const DebugWindowState* state, RetroUiFont* pixel_font, int32_t scale, DebugWindowAction* action);

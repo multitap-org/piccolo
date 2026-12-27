@@ -2,7 +2,7 @@
 
 // The link cable's UI (design-notes, "PORT MANAGER: link cable consoles";
 // Andrés, 2026-12-08 / 2026-12-13), on app_second.h's API, behind MENU >
-// DEBUG > EXPERIMENTAL FEATURES (app_second_supported):
+// DEBUG > EXPERIMENTAL FEATURES > LINK CABLE (app_second_supported):
 //
 //   - PORT MANAGER: no ADD CONSOLE row. When the game's core takes the cable,
 //     a row of console cards sits above the ports (2026-12-16): GBA 1 over

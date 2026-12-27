@@ -514,8 +514,10 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::cores_show_legacy_setting), .help = text_id(Str::cores_show_legacy_help)},
     {.key = PICCOLO_CORES_SHOW_EXPERIMENTAL, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::cores_show_experimental_setting), .help = text_id(Str::cores_show_experimental_help)},
-    {.key = PICCOLO_EXPERIMENTAL_FEATURES, .type = SettingType::boolean, .default_value = "false",
-     .label = text_id(Str::experimental_features_setting), .help = text_id(Str::experimental_features_help)},
+    {.key = PICCOLO_EXPERIMENTAL_LINK_CABLE, .type = SettingType::boolean, .default_value = "false",
+     .label = text_id(Str::experimental_link_cable_setting), .help = text_id(Str::experimental_link_cable_help)},
+    {.key = PICCOLO_EXPERIMENTAL_RUN_AHEAD, .type = SettingType::boolean, .default_value = "false",
+     .label = text_id(Str::experimental_run_ahead_setting), .help = text_id(Str::experimental_run_ahead_help)},
     {.key = PICCOLO_DEBUG_SNOW, .type = SettingType::enumeration, .default_value = "auto", .values = DEBUG_SNOW_VALUES,
      .value_count = DEBUG_SNOW_COUNT},
     {.key = PICCOLO_PATH_GAMES[0], .type = SettingType::path, .default_value = "", .label = text_id(Str::setting_path_games),
@@ -1303,10 +1305,31 @@ static void upgrade_show_fps(Settings* settings)
     SDL_Log("Settings: %s = %s moved to STATISTICS", OLD_SHOW_FPS, on ? "true" : "false");
 }
 
+// experimental_features -> a check per feature: on turned them all on (see
+// piccolo_settings_upgrade).
+static void upgrade_experimental_features(Settings* settings)
+{
+    constexpr const char* OLD_EXPERIMENTAL = "experimental_features";
+    const char* experimental = settings_get_layer(settings, SettingLayer::global, OLD_EXPERIMENTAL);
+    if (experimental == nullptr)
+    {
+        return;
+    }
+    bool on = std::strcmp(experimental, "true") == 0;
+    if (on)
+    {
+        settings_set_bool(settings, SettingLayer::global, PICCOLO_EXPERIMENTAL_LINK_CABLE, true);
+        settings_set_bool(settings, SettingLayer::global, PICCOLO_EXPERIMENTAL_RUN_AHEAD, true);
+    }
+    settings_reset(settings, SettingLayer::global, OLD_EXPERIMENTAL);
+    SDL_Log("Settings: %s = %s moved to a check per experimental feature", OLD_EXPERIMENTAL, on ? "true" : "false");
+}
+
 void piccolo_settings_upgrade(Settings* settings)
 {
     upgrade_native_panel(settings);
     upgrade_show_fps(settings);
+    upgrade_experimental_features(settings);
 }
 
 uint32_t piccolo_settings_statistics(const Settings* settings)

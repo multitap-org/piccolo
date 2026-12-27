@@ -449,8 +449,9 @@ static void draw_latency(const SettingsUiContext* ui, const SettingsWindowState*
             retro_ui_dim_text(state->notes.audio_latency, nullptr);
         }
     }
-    // There's no run-ahead yet: only with MENU > DEBUG > EXPERIMENTAL FEATURES (Andrés, 2026-12-20).
-    if (settings_get_bool(ui->settings, PICCOLO_EXPERIMENTAL_FEATURES) &&
+    // There's no run-ahead yet: only with MENU > DEBUG > EXPERIMENTAL FEATURES >
+    // INTERNAL RUN-AHEAD CALLBACK (Andrés, 2026-12-20 and 2026-12-27).
+    if (settings_get_bool(ui->settings, PICCOLO_EXPERIMENTAL_RUN_AHEAD) &&
         settings_ui_section("run_ahead", piccolo_text(ui->strings, Str::setting_run_ahead), nullptr, true))
     {
         settings_ui_row(ui, PICCOLO_LATENCY_RUN_AHEAD, nullptr);

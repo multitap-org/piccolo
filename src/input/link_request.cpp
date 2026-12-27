@@ -42,7 +42,7 @@ LinkRequestResult link_request_update(LinkRequest* request, const LinkRequestInp
 
     if (request->card)
     {
-        // The card goes with what let it ask (EXPERIMENTAL FEATURES off, a
+        // The card goes with what let it ask (EXPERIMENTAL FEATURES > LINK CABLE off, a
         // console started from PORT MANAGER meanwhile).
         if (!input->may_ask)
         {

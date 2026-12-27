@@ -981,7 +981,7 @@ void app_update_input(App* app)
                                              : piccolo_settings_ports(&app->settings, 0);
     // A link console's port (console N on port N at first): shown even when the core has fewer ports.
     uint32_t second_ports = app_second_ports(app);
-    // With a cable (EXPERIMENTAL FEATURES), as many ports as it has consoles:
+    // With a cable (EXPERIMENTAL FEATURES > LINK CABLE), as many ports as it has consoles:
     // a one-port core (a GBA) still shows PORT 2, where a pad starts GBA 2.
     uint32_t cable_ports = app_second_max_consoles(app);
     second_ports = second_ports < cable_ports ? cable_ports : second_ports;

@@ -3,6 +3,8 @@
 // On the desktop the old key just goes (FULLSCREEN TYPE has no NATIVE PANEL
 // there); Android's mapping to NATIVE PANEL is built by its CI only.
 // show_fps (SHOW FPS, a switch) moved into STATISTICS: on = DETAILED.
+// experimental_features (one switch) became a check per experimental feature:
+// on turns them all on.
 // Also that MENU > DEBUG > SNOW is kept in the file.
 //
 // Usage: piccolo_settings_upgrade_test <scratch directory>
@@ -129,6 +131,24 @@ int main(int argc, char** argv)
     piccolo_settings_set_statistics_spot(&settings, false, 1.0f, 0.0f);
     piccolo_settings_statistics_spot(&settings, true, &x, &y);
     check(x > 0.249f && x < 0.251f && y > 0.499f && y < 0.501f, "each way up keeps its own");
+
+    check(load(&settings, path, "experimental_features = true\n"), "a file with EXPERIMENTAL FEATURES on loads");
+    settings.dirty = false;
+    piccolo_settings_upgrade(&settings);
+    check(settings_get_layer(&settings, SettingLayer::global, "experimental_features") == nullptr,
+          "experimental_features is gone");
+    check(settings.dirty, "its move marks the file to be saved");
+    check(settings_get_bool(&settings, PICCOLO_EXPERIMENTAL_LINK_CABLE) &&
+              settings_get_bool(&settings, PICCOLO_EXPERIMENTAL_RUN_AHEAD),
+          "EXPERIMENTAL FEATURES on: every check on");
+
+    check(load(&settings, path, "experimental_features = false\n"), "a file with EXPERIMENTAL FEATURES off loads");
+    piccolo_settings_upgrade(&settings);
+    check(settings_get_layer(&settings, SettingLayer::global, "experimental_features") == nullptr,
+          "experimental_features off is gone too");
+    check(!settings_get_bool(&settings, PICCOLO_EXPERIMENTAL_LINK_CABLE) &&
+              !settings_get_bool(&settings, PICCOLO_EXPERIMENTAL_RUN_AHEAD),
+          "EXPERIMENTAL FEATURES off: every check off");
 
     return test_result("settings upgrade");
 }

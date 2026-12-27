@@ -153,9 +153,14 @@ constexpr const char* PICCOLO_CORES_SHOW_NON_FREE = "cores_show_non_free";   // 
 constexpr const char* PICCOLO_CORES_SHOW_LEGACY = "cores_show_legacy";
 constexpr const char* PICCOLO_CORES_SHOW_EXPERIMENTAL = "cores_show_experimental";
 // MENU > DEBUG > EXPERIMENTAL FEATURES (Andrés, 2026-12-09): features not ready
-// for everyone (the link cable's consoles, app_second.h). Off: none of their
-// buttons or rows show. Global only.
-constexpr const char* PICCOLO_EXPERIMENTAL_FEATURES = "experimental_features";
+// for everyone, one check each (Andrés, 2026-12-27). Off: none of the
+// feature's buttons or rows show, and what it runs stops. Global only.
+// LINK CABLE: the link cable's consoles (app_second.h).
+constexpr const char* PICCOLO_EXPERIMENTAL_LINK_CABLE = "experimental_link_cable";
+// INTERNAL RUN-AHEAD CALLBACK: SETTINGS > LATENCY > RUN-AHEAD, which only
+// cores with a run-ahead of their own apply (piccolo has none yet). Off: no
+// row, and the cores run with none (the value is kept).
+constexpr const char* PICCOLO_EXPERIMENTAL_RUN_AHEAD = "experimental_run_ahead";
 // MENU > DEBUG > SNOW (debug_window.h's DebugSnow), no row in SETTINGS. Its
 // other knobs aren't kept. Global only.
 constexpr const char* PICCOLO_DEBUG_SNOW = "debug_snow";
@@ -441,7 +446,9 @@ void piccolo_settings_compact_game_folders(Settings* settings);
 // display_native_panel (Android, December 2026) became FULLSCREEN TYPE's
 // NATIVE PANEL: "true" sets it on Android; the old key goes everywhere.
 // show_fps (SHOW FPS, a switch) became STATISTICS: "true" sets DETAILED
-// (what it showed). Writes only when there was something to move.
+// (what it showed). experimental_features (one switch for every experimental
+// feature) became a check per feature: "true" turns them all on. Writes only
+// when there was something to move.
 void piccolo_settings_upgrade(Settings* settings);
 
 // STATISTICS (PICCOLO_STATISTICS_OFF / _FPS / _DETAILED) and its corner
