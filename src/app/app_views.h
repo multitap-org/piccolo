@@ -114,6 +114,8 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view);
 // it (1: the game's), and the point in that console's frame (0..1 each way).
 // False: on no view (off screen).
 bool app_views_point(const App* app, float x, float y, uint32_t* console, float* frame_x, float* frame_y);
+// The window's part with a linked console's screens (all of them inside it). False: it shows none.
+bool app_views_console_area(const App* app, uint32_t console, ScreenRect* area);
 
 // The link cable's consoles as views in a fixed order: `screens` views per
 // console (view i is console i / screens + 1, always; one with no picture yet,

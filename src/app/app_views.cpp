@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -694,6 +695,27 @@ bool app_views_point(const App* app, float x, float y, uint32_t* console, float*
     *frame_x = (static_cast<float>(place[0]) + u * static_cast<float>(place[2])) / static_cast<float>(width);
     *frame_y = (static_cast<float>(place[1]) + v * static_cast<float>(place[3])) / static_cast<float>(height);
     return true;
+}
+
+bool app_views_console_area(const App* app, uint32_t console, ScreenRect* area)
+{
+    const AppViews* views = &app->views;
+    bool found = false;
+    for (uint32_t view = 0; views->shown && views->external_count >= 2 && view < views->count; view++)
+    {
+        const ScreenRect* rect = &views->places.rect[view];
+        if (view / views->screens + 1 != console || views->places.alpha[view] <= 0.0f || rect->width <= 0.0f || rect->height <= 0.0f)
+        {
+            continue;
+        }
+        float left = found ? std::min(area->x, rect->x) : rect->x;
+        float top = found ? std::min(area->y, rect->y) : rect->y;
+        float right = found ? std::max(area->x + area->width, rect->x + rect->width) : rect->x + rect->width;
+        float bottom = found ? std::max(area->y + area->height, rect->y + rect->height) : rect->y + rect->height;
+        *area = ScreenRect{left, top, right - left, bottom - top};
+        found = true;
+    }
+    return found;
 }
 
 bool app_views_apart(const App* app)
