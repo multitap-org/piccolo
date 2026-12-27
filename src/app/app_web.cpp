@@ -506,9 +506,58 @@ void app_web_press(App* app, UiActions* actions)
     app->web.quick = WebQuickAction{};
 }
 
+// The page's ?invite (the home page's TRY NOW: piccoletto beside it joins
+// as the guest). Once the game runs: the network on for this run (nothing
+// saved), a link with one player and no spectators, its guest beside port 1;
+// the page reads the link when it shows (WebShell::invite_link).
+static void follow_invite(App* app)
+{
+    WebShell* shell = &app->web.shell;
+    GuestSession* session = &app->guest.session;
+    shell->invite_link = session->live && !session->preparing ? session->link_text : "";
+    if (!shell->invite || !game_running(app) || session->live)
+    {
+        return;
+    }
+    if (!net_enabled_now(app))
+    {
+        net_enable_for_session(app);
+    }
+    if (!net_internet_now(app))
+    {
+        net_internet_for_session(app);
+    }
+    NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
+    if (access == nullptr)
+    {
+        return;   // the network starts in this frame's net_update: the next one
+    }
+    GuestWindowState state;
+    net_service_lock(&app->net_service);
+    guest_window_fill(app, access, &state);
+    net_service_unlock(&app->net_service);
+    if (!state.network || !state.game || !state.internet)
+    {
+        return;
+    }
+    guest_prepare(app);
+    guest_session_set_seats(session, nullptr, 1, 0);   // (not saved: PLAYERS and SPECTATORS stay as left)
+    app->guest.beside = true;
+    GuestWindowAction action;
+    action.press = GuestWindowPress::make_link;
+    guest_apply(app, &action);
+    session->copy_when_ready = false;   // the page takes it, not the clipboard
+    shell->invite = false;
+    SDL_Log("Guest link: made for the page's invite");
+}
+
 void app_web_update(App* app)
 {
     uint64_t now = SDL_GetTicks();
+    if (PICCOLO_BROWSER)
+    {
+        follow_invite(app);
+    }
     if (!PICCOLO_BROWSER || !web_shell_busy(&app->web.shell, now))
     {
         return;

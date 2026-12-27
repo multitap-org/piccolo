@@ -22,6 +22,7 @@ struct AppGuest
     GuestWindow    guest_window;       // TOOLS > REMOTE PLAY (guest links)
     char       name[NET_MAX_PEERS][NET_GUEST_MAX_NAME + 1] = {};   // each guest's name: `closed` comes after
                                                                               // the peer was reset, with no name
+    bool       beside = false;         // the page's ?invite: its guest plays port 1 beside whoever is there
 };
 
 // The link and its card

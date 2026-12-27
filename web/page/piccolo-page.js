@@ -130,6 +130,7 @@ function piccolo_page_start() {
       piccolo_quick_start();
       piccolo_files_start();
       piccolo_page_open_linked_game();
+      piccolo_page_invite();
     },
   });
 }
@@ -157,6 +158,29 @@ async function piccolo_page_open_linked_game() {
   } catch (error) {
     console.log('piccolo: could not open ' + url.href + ': ' + error.message);
   }
+}
+
+// ?invite (with ?game, in a frame of this same site): piccolo makes a guest
+// link once the game runs (one player, beside port 1) and the page that holds
+// the frame gets it, as { piccolo_invite: link }. The home page's TRY NOW
+// opens piccoletto beside it with that link, joined as the guest.
+function piccolo_page_invite() {
+  if (!new URLSearchParams(location.search).has('invite') || window.parent === window ||
+      typeof Module._piccolo_web_invite !== 'function') {
+    return;
+  }
+  Module.ccall('piccolo_web_invite', null, [], []);
+  const asked = Date.now();
+  const timer = setInterval(function () {
+    const link = Module.ccall('piccolo_web_invite_link', 'string', [], []);
+    if (link !== '') {
+      clearInterval(timer);
+      window.parent.postMessage({ piccolo_invite: link }, location.origin);
+    } else if (Date.now() - asked > 60000) {
+      clearInterval(timer);
+      console.log('piccolo: no guest link for the invite after a minute');
+    }
+  }, 500);
 }
 
 // ---- The theme: piccolo's own (the one chosen in its settings) on the page ----
