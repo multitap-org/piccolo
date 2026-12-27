@@ -19,6 +19,11 @@ static bool is(const PadPictureRow* row, const char* id)
     return row != nullptr && row->layout == id;
 }
 
+static bool is_layout(const InputLayout* layout, const char* id)
+{
+    return layout != nullptr && layout->id == id;
+}
+
 static bool says(const char* text, const char* expected)
 {
     return text != nullptr && std::strcmp(text, expected) == 0;
@@ -76,7 +81,7 @@ int main(int argc, char** argv)
     check(pad_picture_find(&fallback, "snes9x", "Multitap", true) == nullptr, "built in: snes9x's Multitap: not listed yet");
     check(is(pad_picture_find(&fallback, "fceumm", "RetroPad", true), "Nintendo/nes"), "built in: a NES core's joypad");
     check(pad_picture_find(&fallback, "fceumm", "Zapper", false) == nullptr, "built in: a Zapper: no pad drawing");
-    check(is(pad_picture_find(&fallback, "gambatte", nullptr, true), "Nintendo/nes"), "built in: Game Boy");
+    check(is(pad_picture_find(&fallback, "gambatte", nullptr, true), "Nintendo/gameboy"), "built in: Game Boy");
     check(is(pad_picture_find(&fallback, "Genesis Plus GX", "MD Joypad 6 Button", true), "Sega/genesis6"), "built in: six-button pad");
     check(is(pad_picture_find(&fallback, "genesis_plus_gx", "MD Joypad 6 Button", true), "Sega/genesis6"), "built in: ...by its file's name");
     check(pad_picture_find(&fallback, "genesis_plus", nullptr, true) == nullptr, "built in: part of a core's name is another core");
@@ -125,17 +130,44 @@ int main(int argc, char** argv)
         input_layouts_load_directory(&layouts, argv[1]);
         PadPictureTable table;
         pad_picture_table_builtin(&table);
-        PadPictureOfCore nes = pad_picture_of_core(&table, &layouts, "nestopia");
+        PadPictureChoice nes = pad_picture_of_core(&table, &layouts, "nestopia");
         check(nes.kind == PadPictureKind::pad && nes.layout != nullptr && nes.layout->id == "Nintendo/nes", "of a core: its row's");
         check(pad_picture_of_core(&table, &layouts, "melondsds").kind == PadPictureKind::ds, "of a core: the DS");
-        PadPictureOfCore snes = pad_picture_of_core(&table, &layouts, "snes9x");
+        PadPictureChoice snes = pad_picture_of_core(&table, &layouts, "snes9x");
         check(snes.kind == PadPictureKind::pad && snes.layout != nullptr && snes.layout->id == "Nintendo/snes",
               "of a core: a row for one device isn't the core's, its layout is");
-        PadPictureOfCore gba = pad_picture_of_core(&table, &layouts, "mgba_link");
+        PadPictureChoice gba = pad_picture_of_core(&table, &layouts, "mgba_link");
         check(gba.layout != nullptr && gba.layout->id == "Nintendo/gba" && input_layout_has(gba.layout, InputMapControl::left_shoulder) &&
                   !input_layout_has(gba.layout, InputMapControl::north),
               "of a core: a touch pad only layout is drawn with its own buttons");
         check(pad_picture_of_core(&table, &layouts, "piccobots").layout == nullptr, "of a core: the RetroPad for the others");
+        check(is_layout(pad_picture_of_core(&table, &layouts, "gearboy").layout, "Nintendo/gameboy") &&
+                  is_layout(pad_picture_of_core(&table, &layouts, "gambatte").layout, "Nintendo/gameboy"),
+              "of a core: a Game Boy core, with a row or without");
+        check(is_layout(pad_picture_of_core(&table, &layouts, "dosbox_pure").layout, "PC/gravis") &&
+                  is_layout(pad_picture_of_core(&table, &layouts, "geardox").layout, "PC/gravis"),
+              "of a core: the MS-DOS cores' Gravis");
+        check(is_layout(pad_picture_of_core(&table, &layouts, "genesis_plus_gx").layout, "Sega/genesis6") &&
+                  is_layout(pad_picture_of_core(&table, &layouts, "gearsystem").layout, "Sega/mastersystem"),
+              "of a core with several systems: its first one's");
+
+        // The running game's.
+        check(is_layout(pad_picture_of_game(&table, &layouts, "mgba", "Nintendo Game Boy Advance", true, "gb").layout, "Nintendo/gameboy") &&
+                  is_layout(pad_picture_of_game(&table, &layouts, "mgba", "Nintendo Game Boy Advance", true, "gba").layout, "Nintendo/gba"),
+              "of a game: mGBA draws the game's console");
+        PadPictureChoice gear = pad_picture_of_game(&table, &layouts, "genesis_plus_gx", "MD Joypad 6 Button", true, "gg");
+        check(is_layout(gear.layout, "Sega/gamegear") && gear.row == nullptr, "of a game: a .gg is a Game Gear whatever the pad's name");
+        PadPictureChoice drive = pad_picture_of_game(&table, &layouts, "genesis_plus_gx", "MD Joypad 3 Button", true, "md");
+        check(is_layout(drive.layout, "Sega/genesis3") && drive.row != nullptr, "of a game: a Mega Drive's by its device's row");
+        check(is_layout(pad_picture_of_game(&table, &layouts, "genesis_plus_gx", "MS Joypad 2 Button", true, "sms").layout, "Sega/mastersystem"),
+              "of a game: by the core's name for the device");
+        check(pad_picture_of_game(&table, &layouts, "snes9x", "SNES Mouse", false, "sfc").kind == PadPictureKind::mouse,
+              "of a game: a mouse on the port is a mouse");
+        PadPictureChoice boy = pad_picture_of_game(&table, &layouts, "gambatte", nullptr, true, "gbc");
+        check(is_layout(boy.layout, "Nintendo/gameboy") && boy.row != nullptr, "of a game: the core's row names the same drawing");
+        check(pad_picture_of_game(&table, &layouts, "melondsds", "Nintendo DS", true, "nds").kind == PadPictureKind::ds, "of a game: a DS");
+        check(pad_picture_of_game(&table, &layouts, "dosbox_pure", "Keyboard", false, "zip").layout == nullptr, "of a game: no joypad: nothing");
+        check(pad_picture_of_game(&table, &layouts, "piccobots", "RetroPad", true, "").layout == nullptr, "of a game: the RetroPad for the others");
     }
     if (argc > 1)
     {

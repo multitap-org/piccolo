@@ -84,7 +84,8 @@ int main(int argc, char** argv)
             check_style(layout);
             styles++;
         }
-        check(!layout->touch_only || !layout->touch.empty(), "a layout only for the touch pad has its buttons");
+        check(!layout->touch_only || !layout->touch.empty() || !layout->picture.empty(),
+              "a layout nobody maps has its touch buttons, or is a drawing");
     }
     check(styles == 23, "the 23 styles");
 

@@ -58,6 +58,9 @@ void cores_window_state(CoresWindowState* state, CoreUpdater* updater, const Cor
 constexpr float PICTURE_WIDTH = 50.0f;   // retro pixels: the drawing is 100 units, so half a pixel each
 constexpr float CARD_GAP      = 6.0f;    // between the picture, the text and the buttons
 constexpr float TAG_PAD       = 2.0f;
+// What a card holds is at least as tall as a Game Boy, the tallest drawing, so
+// they are all as tall ("hacemos las tarjetas mas altas nada mas", Andrés, 2026-12-27).
+constexpr float CARD_HEIGHT   = 42.0f;
 
 // What the card says over its buttons; "" for a core that isn't installed (INSTALL says it).
 static const char* status_text(const Localization* strings, CoreStatus status)
@@ -171,46 +174,54 @@ static void draw_name(const Localization* strings, const CoreIndexEntry* entry, 
     }
 }
 
-// Its systems, then version, license and size, then what it opens once installed.
-static void draw_facts(const CoresWindowState* state, int32_t index, CoreStatus status, float wrap_x)
+// What a card says under the name.
+struct CardFacts
 {
-    const CoreUpdater* updater = state->updater;
-    const CoreIndexEntry* entry = &updater->index.entries[static_cast<size_t>(index)];
-    retro_ui_text_wrapped_at(joined(entry->systems.c_str(), ", ").c_str(), wrap_x);
+    std::string systems;
+    std::string details;   // version (both, for an update), license and size
+    std::string opens;     // the files an installed core opens ("" not installed, or it says none)
+};
 
-    std::string line;
+static CardFacts card_facts(const CoresWindowState* state, const CoreIndexEntry* entry, CoreStatus status)
+{
+    CardFacts facts;
+    facts.systems = joined(entry->systems.c_str(), ", ");
     if (status == CoreStatus::update)
     {
-        line = core_updater_installed_version(updater, entry->file.c_str()) + " " + PIXEL_FONT_UTF8_ARROW_RIGHT + " ";
+        facts.details = core_updater_installed_version(state->updater, entry->file.c_str()) + " " + PIXEL_FONT_UTF8_ARROW_RIGHT + " ";
     }
     char size[32];
     bytes_text(static_cast<uint64_t>(entry->size), size, sizeof(size));
-    line += entry->version + "   " + entry->license + "   " + size;
-    retro_ui_dim_text_wrapped_at(line.c_str(), wrap_x);
-
-    if (status == CoreStatus::not_installed)
-    {
-        return;
-    }
-    for (int32_t i = 0; i < state->catalog->count; i++)
+    facts.details += entry->version + "   " + entry->license + "   " + size;
+    for (int32_t i = 0; status != CoreStatus::not_installed && i < state->catalog->count; i++)
     {
         const CoreCatalogEntry* core = &state->catalog->entries[i];
         if (entry->file == core->file_name && core->info.usable && core->info.extensions[0] != '\0')
         {
-            std::string opens = std::string(piccolo_text(state->strings, Str::cores_opens)) + " " +
-                                joined(core->info.extensions, " ");
-            if (opens.size() > 2 && opens.compare(opens.size() - 2, 2, " /") == 0)
+            facts.opens = std::string(piccolo_text(state->strings, Str::cores_opens)) + " " + joined(core->info.extensions, " ");
+            size_t length = facts.opens.size();
+            if (length > 2 && facts.opens.compare(length - 2, 2, " /") == 0)
             {
-                opens.resize(opens.size() - 2);   // the MS-DOS cores' last one: a folder
+                facts.opens.resize(length - 2);   // the MS-DOS cores' last one: a folder
             }
-            retro_ui_dim_text_wrapped_at(opens.c_str(), wrap_x);
             break;
         }
+    }
+    return facts;
+}
+
+static void draw_facts(const CardFacts* facts, float wrap_x)
+{
+    retro_ui_text_wrapped_at(facts->systems.c_str(), wrap_x);
+    retro_ui_dim_text_wrapped_at(facts->details.c_str(), wrap_x);
+    if (!facts->opens.empty())
+    {
+        retro_ui_dim_text_wrapped_at(facts->opens.c_str(), wrap_x);
     }
 }
 
 // Which controller its console has.
-static PadPictureOfCore core_picture(const CoresWindowState* state, const CoreIndexEntry* entry)
+static PadPictureChoice core_picture(const CoresWindowState* state, const CoreIndexEntry* entry)
 {
     char core[256] = {};
     libretro_core_short_name(entry->file.c_str(), core, sizeof(core));
@@ -218,7 +229,7 @@ static PadPictureOfCore core_picture(const CoresWindowState* state, const CoreIn
 }
 
 // It, as the remapper draws it.
-static void draw_picture(const PadPictureOfCore* picture, float block)
+static void draw_picture(const PadPictureChoice* picture, float block)
 {
     float unit = PICTURE_WIDTH * block / 100.0f;
     if (picture->kind == PadPictureKind::ds)
@@ -231,9 +242,9 @@ static void draw_picture(const PadPictureOfCore* picture, float block)
     }
 }
 
-static float picture_height(const PadPictureOfCore* picture, float block)
+static float picture_height(const PadPictureChoice* picture, float block)
 {
-    float units = picture->kind == PadPictureKind::ds ? PAD_PICTURE_DS_HEIGHT : PAD_PICTURE_HEIGHT;
+    float units = picture->kind == PadPictureKind::ds ? PAD_PICTURE_DS_HEIGHT : pad_picture_height(picture->layout);
     return units * PICTURE_WIDTH * block / 100.0f;
 }
 
@@ -380,29 +391,46 @@ static void middle_of(float outside, float inside)
     }
 }
 
+// The name, the facts and the spaces between them, `width` wide.
+static float text_height(const CoreIndexEntry* entry, const CardFacts* facts, float width)
+{
+    float height = retro_ui_text_height(entry->name.c_str(), width) + space_under() +
+                   retro_ui_text_height(facts->systems.c_str(), width) + space_under() +
+                   retro_ui_text_height(facts->details.c_str(), width);
+    if (!facts->opens.empty())
+    {
+        height += space_under() + retro_ui_text_height(facts->opens.c_str(), width);
+    }
+    return height;
+}
+
+// Three columns, each in the middle of the card's height: the controller, the
+// text, the buttons.
 static bool draw_card_wide(const CoresWindowState* state, int32_t index, float block, CoresWindowAction* action)
 {
     const CoreIndexEntry* entry = &state->updater->index.entries[static_cast<size_t>(index)];
     CoreStatus status = core_updater_status(state->updater, index);
+    CardFacts facts = card_facts(state, entry, status);
     float left = retro_ui_cursor_x();
     float right = left + retro_ui_width_left();
     float gap = CARD_GAP * block;
     float buttons = buttons_width(state->strings);
-    float top = retro_ui_cursor_y();
+    float text_x = left + PICTURE_WIDTH * block + gap;
+    float text_right = right - buttons - gap;
+    float text_tall = text_height(entry, &facts, text_right - text_x);
+    float height = text_tall > CARD_HEIGHT * block ? text_tall : CARD_HEIGHT * block;
 
-    // The text first: the picture and the buttons go in the middle of its height.
-    retro_ui_set_cursor_x(left + PICTURE_WIDTH * block + gap);
-    retro_ui_begin_group();
-    draw_name(state->strings, entry, right - buttons - gap, block);
-    draw_facts(state, index, status, right - buttons - gap);
-    retro_ui_end_group();
-    float height = retro_ui_cursor_y() - top - space_under();
-
-    PadPictureOfCore picture = core_picture(state, entry);
-    retro_ui_same_line_at(left);
+    PadPictureChoice picture = core_picture(state, entry);
     retro_ui_begin_group();
     middle_of(height, picture_height(&picture, block));
     draw_picture(&picture, block);
+    retro_ui_end_group();
+
+    retro_ui_same_line_at(text_x);
+    retro_ui_begin_group();
+    middle_of(height, text_tall);
+    draw_name(state->strings, entry, text_right, block);
+    draw_facts(&facts, text_right);
     retro_ui_end_group();
 
     retro_ui_same_line_at(right - buttons);
@@ -418,6 +446,9 @@ static bool draw_card_wide(const CoresWindowState* state, int32_t index, float b
     }
     bool focused = draw_buttons(state, index, status, buttons, action);
     retro_ui_end_group();
+    // As tall as the others, whatever it holds.
+    retro_ui_same_line_at(left);
+    retro_ui_space(0.0f, height);
     return focused;
 }
 
@@ -427,7 +458,7 @@ static bool draw_card_upright(const CoresWindowState* state, int32_t index, floa
     CoreStatus status = core_updater_status(state->updater, index);
     float left = retro_ui_cursor_x();
     float width = retro_ui_width_left();
-    PadPictureOfCore picture = core_picture(state, entry);
+    PadPictureChoice picture = core_picture(state, entry);
     draw_picture(&picture, block);
     retro_ui_same_line_at(left + (PICTURE_WIDTH + CARD_GAP) * block);
     retro_ui_begin_group();
@@ -438,7 +469,8 @@ static bool draw_card_upright(const CoresWindowState* state, int32_t index, floa
         retro_ui_text_colored(status_color(status), text);
     }
     retro_ui_end_group();
-    draw_facts(state, index, status, left + width);
+    CardFacts facts = card_facts(state, entry, status);
+    draw_facts(&facts, left + width);
     return draw_buttons(state, index, status, width, action);
 }
 

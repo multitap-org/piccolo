@@ -6,7 +6,8 @@
 // de cores"). One table, PAD_PICTURES in pad_pictures.cpp: a core (its short
 // name, "" any) and the device it has on the port (as SET_CONTROLLER_INFO
 // names it, "" any joypad) give a layout from layouts/ (its parts only: the
-// SNES pad has no sticks or triggers). Not listed: the RetroPad drawing.
+// SNES pad has no sticks or triggers). Not listed: the layout the touch pad's
+// STYLE would take (pad_picture_of_game), else the RetroPad drawing.
 // Adding a row is the only change a new pairing needs, and no rebuild: the
 // file is text. A row may also carry a name for the drawing ("name = SNES
 // CONTROLLER", "name.es = MANDO DE SNES"): `name.<language code>` replaces
@@ -69,15 +70,26 @@ void pad_picture_table_builtin(PadPictureTable* table);
 // those).
 const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* core, const char* device_name, bool joypad);
 
-// The drawing of a core that isn't running (CORE MANAGER's cards): its row in
-// the table, whatever device it would have, else the controller the layouts say
-// it has (their `cores`, the touch pad STYLE's), else the RetroPad (`layout` nullptr).
-struct PadPictureOfCore
+// What is drawn, and the row that said so (nullptr: a layout did; the core's own
+// name for the device stays). No layout: the RetroPad, or `kind`'s drawing.
+struct PadPictureChoice
 {
-    PadPictureKind     kind = PadPictureKind::pad;
-    const InputLayout* layout = nullptr;
+    PadPictureKind       kind = PadPictureKind::pad;
+    const InputLayout*   layout = nullptr;
+    const PadPictureRow* row = nullptr;
 };
-PadPictureOfCore pad_picture_of_core(const PadPictureTable* table, const InputLayouts* layouts, const char* core);
+
+// The controller of a port of the running game (Andrés, 2026-12-27: a core with
+// several systems shows the game's). In order: a console with its own screen by
+// the game's file (`extension`, lowercase: a .gg is played on a Game Gear,
+// whatever pad the core names), the core's and device's row, the layout of the
+// device as the core names it, the game's, the core's. Else the RetroPad.
+PadPictureChoice pad_picture_of_game(const PadPictureTable* table, const InputLayouts* layouts, const char* core,
+                                     const char* device_name, bool joypad, const char* extension);
+
+// The one of a core that isn't running (CORE MANAGER's cards): its first
+// system's. Its first row in the table, whatever the device, else its layout.
+PadPictureChoice pad_picture_of_core(const PadPictureTable* table, const InputLayouts* layouts, const char* core);
 
 // The row's name in `language` (a code: "es"; nullptr or "" none), else its
 // plain name; "" if it has none.

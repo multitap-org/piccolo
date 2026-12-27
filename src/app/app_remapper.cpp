@@ -204,15 +204,18 @@ void app_remapper_view(App* app, UiView* view)
         state->device_id = core_device;
     }
     std::snprintf(state->device, sizeof(state->device), "%s", libretro_input_port_name(&host->input_info, port, host->port_devices[port]));
-    // Its drawing (pad_pictures.h's table, else the RetroPad's).
-    const PadPictureRow* picture = pad_picture_find(&app->files.pad_pictures, input->core_name.c_str(), device_name, joypad);
-    state->emulated = picture != nullptr ? input_layouts_find(&app->files.layouts, picture->layout.c_str()) : nullptr;
-    state->picture_kind = picture != nullptr ? picture->kind : PadPictureKind::pad;
-    if (picture != nullptr)
+    // Its drawing: the game's (pad_pictures.h).
+    char extension[CONTENT_EXTENSION_MAX] = {};
+    content_extension(app, extension, sizeof(extension));
+    PadPictureChoice picture = pad_picture_of_game(&app->files.pad_pictures, &app->files.layouts, input->core_name.c_str(), device_name,
+                                                   joypad, extension);
+    state->emulated = picture.layout;
+    state->picture_kind = picture.kind;
+    if (picture.row != nullptr)
     {
         // The row's name for the TO: caption, in piccolo's language.
         const char* language = piccolo_language_code(piccolo_settings_language(&app->settings));
-        std::snprintf(state->picture_name, sizeof(state->picture_name), "%s", pad_picture_name(picture, language));
+        std::snprintf(state->picture_name, sizeof(state->picture_name), "%s", pad_picture_name(picture.row, language));
     }
     state->has_game = !input->game_name.empty();
     state->game_scope = remapper_game_scope(remapper, input);

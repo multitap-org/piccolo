@@ -486,14 +486,27 @@ static PadPictureMouseLit mouse_lit_of(const PadPictureLit* set)
     return mouse;
 }
 
-// The height of a drawing `width` retro pixels wide: a pad's and a mouse's 46 units of its 100, a DS's 63.
-static float picture_height(PadPictureKind kind, float width)
+// Retro pixels per unit of a drawing `width` wide (100 units). One taller than
+// the DS (an upright Game Boy) is drawn smaller: no taller than it.
+static float picture_unit(const InputLayout* layout, float width)
 {
-    return kind == PadPictureKind::ds ? std::floor(width * PAD_PICTURE_DS_HEIGHT / 100.0f) : pad_height(width);
+    float height = pad_picture_height(layout);
+    return width / 100.0f * (height > PAD_PICTURE_DS_HEIGHT ? PAD_PICTURE_DS_HEIGHT / height : 1.0f);
+}
+
+// The height of a drawing `width` retro pixels wide: a mouse's is a pad's.
+static float picture_height(PadPictureKind kind, const InputLayout* layout, float width)
+{
+    if (kind == PadPictureKind::ds)
+    {
+        return std::floor(width * PAD_PICTURE_DS_HEIGHT / 100.0f);
+    }
+    return std::ceil(picture_unit(kind == PadPictureKind::pad ? layout : nullptr, width) *
+                     pad_picture_height(kind == PadPictureKind::pad ? layout : nullptr));
 }
 
 // A pad `width` retro pixels wide with its top left at (x, y) (100 x 46 units);
-// the core's mouse or DS (`kind`) is drawn in its place (picture_height).
+// the core's console, mouse or DS (`kind`) is drawn in its place (picture_height).
 static void pad_set_at(const Screen* s, PadPictureKind kind, const InputLayout* layout, const PadPictureLit* set, float x, float y,
                        float width)
 {
@@ -510,7 +523,7 @@ static void pad_set_at(const Screen* s, PadPictureKind kind, const InputLayout* 
         pad_picture_draw_ds_on_dark(set, width / 100.0f * block, width * block);
         return;
     }
-    pad_picture_draw_on_dark_set(layout, PadView::front, set, width / 100.0f * block, width * block);
+    pad_picture_draw_on_dark_set(layout, PadView::front, set, picture_unit(layout, width) * block, width * block);
 }
 
 // The core's pad lighting RetroPad buttons (bit = button): a combo's.
@@ -536,7 +549,7 @@ static float core_pad(const Screen* s, const RemapperWidgetState* state, const P
     }
     PadPictureLit none;
     pad_set_at(s, state->picture_kind, state->emulated, set != nullptr ? set : &none, pad_x(), s->top, PAD);
-    return s->top + picture_height(state->picture_kind, PAD) + 5.0f;
+    return s->top + picture_height(state->picture_kind, state->emulated, PAD) + 5.0f;
 }
 
 // "MAPPING: <controller>" / "TO: <core device>" under the pad, at its body's
@@ -1478,7 +1491,7 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         edit_pads_lit(config, parts->capture, c, remapper->edit_tab, &physical, &emulated);
         float px = pad_x();
         float y = s->top;
-        float two = pad_height(PAD) + 8.0f + picture_height(state->picture_kind, PAD);
+        float two = pad_height(PAD) + 8.0f + picture_height(state->picture_kind, state->emulated, PAD);
         if (state->physical_pad)
         {
             pad_set_at(s, PadPictureKind::pad, state->physical, &physical, px, y, PAD);
@@ -1487,7 +1500,7 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         if (!state->physical_pad || s->bottom - s->top >= two)
         {
             pad_set_at(s, state->picture_kind, state->emulated, &emulated, px, y, PAD);
-            y += picture_height(state->picture_kind, PAD) + 8.0f;
+            y += picture_height(state->picture_kind, state->emulated, PAD) + 8.0f;
         }
         // SCOPE, the menu's own (one scope, drawn in both; Andrés, 2026-12-17).
         float box = text_width(s, "W") + 4.0f;

@@ -72,7 +72,7 @@ struct RemapperWidgetState
     const InputLayout*  physical = nullptr;                   // the controller's drawing (nullptr: every part)
     bool                physical_pad = false;                 // a gamepad: its drawing shows
     PadPictureKind      picture_kind = PadPictureKind::pad;   // what the core's device is drawn as (a mouse has no layout)
-    const InputLayout*  emulated = nullptr;                   // the core's pad (pad_pictures.h; nullptr: the RetroPad)
+    const InputLayout*  emulated = nullptr;                   // the core's pad, or the console it is drawn as (pad_pictures.h; nullptr: the RetroPad)
     // MENU
     bool                has_game = false;                     // GAME scope possible
     bool                game_scope = false;

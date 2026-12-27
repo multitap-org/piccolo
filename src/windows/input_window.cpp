@@ -412,8 +412,11 @@ static void draw_overlay(const InputWindowState* state, InputWindowAction* actio
         uint32_t name_count = 1;
         for (size_t i = 0; i < state->layouts->layouts.size() && name_count < MAX_STYLES; i++)
         {
-            names[name_count] = state->layouts->layouts[i].name.c_str();
-            name_count++;
+            if (!state->layouts->layouts[i].drawing_only)
+            {
+                names[name_count] = state->layouts->layouts[i].name.c_str();
+                name_count++;
+            }
         }
         settings_ui_text_choice_row(&ui, PICCOLO_TOUCH_PAD_STYLE, names, name_count,
                                     piccolo_text(state->strings, Str::touch_pad_style_auto),

@@ -24,8 +24,8 @@ static const BuiltinRow BUILTIN_ROWS[] = {
     {"fceumm", "", "Nintendo/nes", PadPictureKind::pad},
     {"nestopia", "", "Nintendo/nes", PadPictureKind::pad},
     {"mesen", "", "Nintendo/nes", PadPictureKind::pad},
-    {"gambatte", "", "Nintendo/nes", PadPictureKind::pad},
-    {"sameboy", "", "Nintendo/nes", PadPictureKind::pad},
+    {"gambatte", "", "Nintendo/gameboy", PadPictureKind::pad},
+    {"sameboy", "", "Nintendo/gameboy", PadPictureKind::pad},
     {"genesis plus gx", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
     {"genesis plus gx wide", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
     {"genesis plus gx", "MD Joypad 3 Button", "Sega/genesis3", PadPictureKind::pad},
@@ -33,6 +33,8 @@ static const BuiltinRow BUILTIN_ROWS[] = {
     {"melondsds", "", "", PadPictureKind::ds},
     {"melonds", "", "", PadPictureKind::ds},
     {"desmume", "", "", PadPictureKind::ds},
+    {"dosbox_pure", "Gravis Gamepad (4 Buttons)", "PC/gravis", PadPictureKind::pad},
+    {"geardox", "PC Joystick", "PC/gravis", PadPictureKind::pad},
 };
 
 static char lower_char(char c)
@@ -163,20 +165,61 @@ const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* 
     return nullptr;
 }
 
-PadPictureOfCore pad_picture_of_core(const PadPictureTable* table, const InputLayouts* layouts, const char* core)
+static PadPictureChoice choice_of_row(const PadPictureRow* row, const InputLayouts* layouts)
 {
-    PadPictureOfCore picture;
-    const PadPictureRow* row = pad_picture_find(table, core, "", true);
-    if (row != nullptr)
+    PadPictureChoice choice;
+    choice.kind = row->kind;
+    choice.layout = input_layouts_find(layouts, row->layout.c_str());
+    choice.row = row;
+    return choice;
+}
+
+PadPictureChoice pad_picture_of_game(const PadPictureTable* table, const InputLayouts* layouts, const char* core,
+                                     const char* device_name, bool joypad, const char* extension)
+{
+    const PadPictureRow* row = pad_picture_find(table, core, device_name, joypad);
+    const InputLayout* console = joypad ? input_layouts_picture_for(layouts, extension, nullptr) : nullptr;
+    if (row != nullptr && (console == nullptr || row->layout == console->id))
     {
-        picture.kind = row->kind;
-        picture.layout = input_layouts_find(layouts, row->layout.c_str());
+        return choice_of_row(row, layouts);   // (the same drawing: the row's name for it)
     }
-    if (picture.kind == PadPictureKind::pad && picture.layout == nullptr)
+    PadPictureChoice choice;
+    choice.layout = console;
+    if (choice.layout == nullptr && joypad)
     {
-        picture.layout = input_layouts_for_core(layouts, core);
+        choice.layout = input_layouts_for_controller(layouts, device_name);
     }
-    return picture;
+    if (choice.layout == nullptr && joypad)
+    {
+        choice.layout = input_layouts_for_extension(layouts, extension);
+    }
+    if (choice.layout == nullptr && joypad)
+    {
+        choice.layout = input_layouts_picture_for(layouts, nullptr, core);
+    }
+    if (choice.layout == nullptr && joypad)
+    {
+        choice.layout = input_layouts_for_core(layouts, core);
+    }
+    return choice;
+}
+
+PadPictureChoice pad_picture_of_core(const PadPictureTable* table, const InputLayouts* layouts, const char* core)
+{
+    for (size_t i = 0; i < table->rows.size(); i++)
+    {
+        if (!table->rows[i].core.empty() && input_same_core(table->rows[i].core.c_str(), core))
+        {
+            return choice_of_row(&table->rows[i], layouts);
+        }
+    }
+    PadPictureChoice choice;
+    choice.layout = input_layouts_picture_for(layouts, nullptr, core);
+    if (choice.layout == nullptr)
+    {
+        choice.layout = input_layouts_for_core(layouts, core);
+    }
+    return choice;
 }
 
 const char* pad_picture_name(const PadPictureRow* row, const char* language)

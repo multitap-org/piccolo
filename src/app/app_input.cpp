@@ -712,6 +712,36 @@ const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* 
     return nullptr;
 }
 
+void content_extension(const App* app, char* out, size_t out_size)
+{
+    out[0] = '\0';
+    if (!core_session_running(&app->session))
+    {
+        return;
+    }
+    const char* path = !app->files.marker_content_path.empty() ? app->files.marker_content_path.c_str() : app->session.host->content_path;
+    const char* dot = nullptr;   // the file name's last
+    for (const char* at = path; *at != '\0'; at++)
+    {
+        if (*at == '/' || *at == '\\' || *at == '#')
+        {
+            dot = nullptr;
+        }
+        else if (*at == '.')
+        {
+            dot = at;
+        }
+    }
+    bool known = dot != nullptr && std::strlen(dot + 1) < out_size;   // (no layout lists one that long)
+    size_t length = 0;
+    for (size_t i = 0; known && dot[1 + i] != '\0'; i++)
+    {
+        out[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(dot[1 + i])));
+        length = i + 1;
+    }
+    out[length] = '\0';
+}
+
 // STYLE's AUTO ("", the default): the layout listing the controller the core has
 // on port 1, by the core's own name (Andrés, 2026-12-26: a DualShock and the
 // first PlayStation's pad are two), else the one listing the running game's
@@ -732,25 +762,8 @@ const InputLayout* auto_layout(const App* app)
     {
         return named;
     }
-    const char* path = !app->files.marker_content_path.empty() ? app->files.marker_content_path.c_str() : host->content_path;
-    const char* dot = nullptr;   // the file name's last
-    for (const char* at = path; *at != '\0'; at++)
-    {
-        if (*at == '/' || *at == '\\' || *at == '#')
-        {
-            dot = nullptr;
-        }
-        else if (*at == '.')
-        {
-            dot = at;
-        }
-    }
-    char extension[32] = {};
-    bool known = dot != nullptr && std::strlen(dot + 1) < sizeof(extension);   // (no layout lists one that long)
-    for (size_t i = 0; known && dot[1 + i] != '\0'; i++)
-    {
-        extension[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(dot[1 + i])));
-    }
+    char extension[CONTENT_EXTENSION_MAX] = {};
+    content_extension(app, extension, sizeof(extension));
     const InputLayout* layout = input_layouts_for_extension(&app->files.layouts, extension);
     return layout != nullptr ? layout : input_layouts_for_core(&app->files.layouts, app->input.core_name.c_str());
 }

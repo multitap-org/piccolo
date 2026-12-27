@@ -94,6 +94,10 @@ struct AppInputState
 bool gamepad_on_a_port(const App* app);
 const InputLayout* find_layout_by_name(const InputLayouts* layouts, const char* name);
 const InputLayout* auto_layout(const App* app);
+// The running game's file extension, lowercase and with no dot ("sfc"; the file
+// inside an archive: "snes.7z#USA/Game.sfc"), or "" (none, or one too long for a layout to list).
+constexpr size_t CONTENT_EXTENSION_MAX = 32;
+void content_extension(const App* app, char* out, size_t out_size);
 void app_update_input(App* app);
 // The touch controls shown or hidden by the player, for this game only: SHOW
 // stays as it is (Andrés, 2026-12-26). `squares_stay`: from the overlay's own square.
