@@ -479,8 +479,9 @@ static void place_block(const ScreenLayoutInput* input, const ConsoleBlock* bloc
     }
 }
 
-// The modes over the consoles, each one a block of its screens. AUTO, PRIMARY
-// and PRIMARY / SECONDARY try both ways inside and keep the bigger one.
+// The modes over the consoles, each one a block of its screens. SIDE BY SIDE
+// and TOP / BOTTOM are the way inside, and the consoles go the other way. AUTO,
+// PRIMARY and PRIMARY / SECONDARY try both ways inside and keep the bigger one.
 static void compute_consoles(const ScreenLayoutInput* input, const ConsoleBlock* blocks, uint32_t consoles, ScreenLayoutResult* result)
 {
     uint32_t primary = shown_primary(input);
@@ -488,11 +489,19 @@ static void compute_consoles(const ScreenLayoutInput* input, const ConsoleBlock*
     for (uint32_t way = 0; way < 2; way++)
     {
         bool stacked = way == 0;
-        if ((input->mode == ScreenLayoutMode::side_by_side && !stacked) || (input->mode == ScreenLayoutMode::stacked && stacked))
+        if ((input->mode == ScreenLayoutMode::side_by_side && stacked) || (input->mode == ScreenLayoutMode::stacked && !stacked))
         {
             continue;
         }
         ScreenLayoutInput outer = *input;
+        if (input->mode == ScreenLayoutMode::side_by_side)
+        {
+            outer.mode = ScreenLayoutMode::stacked;
+        }
+        else if (input->mode == ScreenLayoutMode::stacked)
+        {
+            outer.mode = ScreenLayoutMode::side_by_side;
+        }
         outer.group_size = 1;
         outer.view_count = consoles;
         outer.primary = primary / input->group_size;

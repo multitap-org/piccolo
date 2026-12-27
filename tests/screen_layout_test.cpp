@@ -130,9 +130,15 @@ static void test_consoles()
 
     two.mode = ScreenLayoutMode::stacked;
     screen_layout_compute(&two, &result);
+    check(rect_is(&result.rect[0], 240.0f, 0.0f, 720.0f, 540.0f) && rect_is(&result.rect[1], 240.0f, 540.0f, 720.0f, 540.0f) &&
+              rect_is(&result.rect[2], 960.0f, 0.0f, 720.0f, 540.0f),
+          "two DS, TOP / BOTTOM: each one's TOP over its BOTTOM, the two side by side");
+
+    two.mode = ScreenLayoutMode::side_by_side;
+    screen_layout_compute(&two, &result);
     check(rect_is(&result.rect[0], 240.0f, 0.0f, 720.0f, 540.0f) && rect_is(&result.rect[1], 960.0f, 0.0f, 720.0f, 540.0f) &&
               rect_is(&result.rect[2], 240.0f, 540.0f, 720.0f, 540.0f),
-          "two DS, TOP / BOTTOM: a console over the other, its screens side by side");
+          "two DS, SIDE BY SIDE: each one's screens side by side, a console over the other");
 
     two.mode = ScreenLayoutMode::primary;
     two.primary = 2;

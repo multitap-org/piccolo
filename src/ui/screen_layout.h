@@ -10,10 +10,12 @@
 //
 // Consoles with several screens each (two linked DS; Andrés, 2026-12-27: "la C";
 // mockup: multi-console-screens): their views come one console after another,
-// `group_size` each, and a console's screens stay together. The modes lay out
-// the consoles; inside each, its screens go one over the other or side by side,
-// whichever makes them bigger (SIDE BY SIDE keeps each one over the other, as
-// the real ones; TOP / BOTTOM puts them side by side). PRIMARY is a whole console.
+// `group_size` each, and a console's screens stay together. SIDE BY SIDE and
+// TOP / BOTTOM say how each console's own screens go, as with one console, and
+// the consoles go the other way (Andrés, 2026-12-27: TOP / BOTTOM turned into
+// side by side when a second DS came in). The other modes lay out the consoles;
+// inside each, its screens go whichever way makes them bigger. PRIMARY is a
+// whole console.
 //
 // Pure math, no window and no clock: the caller passes the area and the time.
 // Mockup: docs/mockups/ds-viewports (piccolo-agents).
