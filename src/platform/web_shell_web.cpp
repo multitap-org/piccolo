@@ -19,6 +19,23 @@ extern "C" EMSCRIPTEN_KEEPALIVE const char* piccolo_web_document(int32_t documen
     return shell != nullptr ? web_shell_document(shell, document) : "";
 }
 
+// The page's ?invite: a guest link is wanted (app_web.cpp makes it once the
+// game runs), and the link once it shows ("" until then).
+extern "C" EMSCRIPTEN_KEEPALIVE void piccolo_web_invite()
+{
+    WebShell* shell = web_shell_attached();
+    if (shell != nullptr)
+    {
+        shell->invite = true;
+    }
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE const char* piccolo_web_invite_link()
+{
+    const WebShell* shell = web_shell_attached();
+    return shell != nullptr ? shell->invite_link : "";
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_command(int32_t command, int32_t a, int32_t b, const char* key,
                                                            const char* text)
 {

@@ -76,6 +76,11 @@ struct WebShell
     uint32_t          settings_revision = 0;   // Settings::revision when last written
     uint64_t          next_ms = 0;
     char              page[32] = {};       // the page the sidebar is on ("": none, or the quick menu's)
+    // The page's ?invite (the home page's TRY NOW, piccoletto beside it as
+    // the guest): a guest link is wanted once the game runs (app_web.cpp),
+    // and the link the page reads when it shows ("": none yet).
+    bool              invite = false;
+    const char*       invite_link = "";
 };
 
 // What the documents tell, this frame.
