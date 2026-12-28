@@ -4244,6 +4244,18 @@ msgctxt "net_refused_guest_kicked"
 msgid "THE HOST REMOVED YOU FROM THIS SESSION"
 msgstr "EL ANFITRIÓN TE SACÓ DE ESTA SESIÓN"
 
+msgctxt "net_refused_guest_netplay_app"
+msgid "THIS NETPLAY ROOM IS FOR PICCOLO ONLY."
+msgstr "ESTA SALA DE NETPLAY ES SOLO PARA PICCOLO."
+
+msgctxt "net_refused_guest_netplay_core"
+msgid "THE HOST PLAYS WITH ANOTHER CORE OR VERSION."
+msgstr "EL ANFITRIÓN JUEGA CON OTRO CORE U OTRA VERSIÓN."
+
+msgctxt "net_refused_guest_netplay_build"
+msgid "THE HOST PLAYS WITH ANOTHER BUILD OF THIS CORE."
+msgstr "EL ANFITRIÓN JUEGA CON OTRA COMPILACIÓN DE ESTE CORE."
+
 msgctxt "share_internet"
 msgid "PAIRED, ACROSS THE INTERNET"
 msgstr "VINCULADOS, POR INTERNET"

@@ -419,6 +419,12 @@ static void net_update_locked(App* app)
         case NetAccessEventType::guest_full:
             SDL_Log("Network: guest \"%s\" turned away: every seat is taken", event.info.name);
             break;
+        case NetAccessEventType::netplay_core_ok:
+        case NetAccessEventType::netplay_stopped:
+        case NetAccessEventType::netplay_refused:
+            // A netplay room's guests (net_access_guest_set_netplay): no room is opened yet.
+            SDL_Log("Network: netplay event %d from \"%s\"", static_cast<int>(event.type), device);
+            break;
         case NetAccessEventType::granted:
             // A paired device says what we may use on it (stored as granted):
             // the DONE screen shows it, TOOLS > DEVICES too.
