@@ -23,6 +23,7 @@
 #include "piccolo_text.h"
 #include "ports_widget.h"
 #include "quick_menu.h"
+#include "remap_controls.h"
 #include "remap_wizard.h"
 #include "remapper.h"
 #include "settings.h"
@@ -166,13 +167,24 @@ static void guide_hint_names(const App* app, bool keyboard, int32_t gamepad, Inp
     }
 }
 
-// Nobody plays: no connected device on any port, here or over the network.
+// Nobody plays: no connected device on any port, here or over the network. A
+// mouse alone plays only what is played with one (Andrés, 2026-12-28: "solo
+// funcionaria si el control es de tipo mouse, como snes mouse"): anywhere else
+// its click joins it and the game still waits for somebody.
 static bool nobody_on_a_port(const App* app)
 {
+    const LibretroHost* host = app->session.host;
     for (size_t c = 0; c < app->input.controllers.size(); c++)
     {
         const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
-        if (device != nullptr && device->connected && input_controller_port(&app->input, static_cast<uint32_t>(c)) != INPUT_NO_PORT)
+        int32_t port = input_controller_port(&app->input, static_cast<uint32_t>(c));
+        if (device == nullptr || !device->connected || port == INPUT_NO_PORT)
+        {
+            continue;
+        }
+        uint32_t p = static_cast<uint32_t>(port);
+        if (device->kind != InputDeviceKind::mouse ||
+            (p < LIBRETRO_MAX_PORTS && remap_controls_mouse_plays(&host->input_info, host->port_devices[p], p)))
         {
             return false;
         }
@@ -210,9 +222,21 @@ void app_press_start_add_hud(App* app, HudStack* stack, uint64_t now_ms)
         return;
     }
     HudCard card = {};
+    // Both ways in (Andrés, 2026-12-28), the keyboard's where there is one.
     char start[16] = {};
     key_text_mark(start, sizeof(start), "START");
-    std::snprintf(card.title, sizeof(card.title), piccolo_text(&app->strings, Str::guide_play), start);
+    char enter[BUTTON_GUIDE_NAME_MAX] = {};
+    app_input_keyboard_key_name(app, InputAction::pad_start, enter, sizeof(enter));
+    if (enter[0] != '\0')
+    {
+        char key[BUTTON_GUIDE_NAME_MAX + 2] = {};
+        key_text_mark(key, sizeof(key), enter);
+        std::snprintf(card.title, sizeof(card.title), piccolo_text(&app->strings, Str::guide_play_both), start, key);
+    }
+    else
+    {
+        std::snprintf(card.title, sizeof(card.title), piccolo_text(&app->strings, Str::guide_play), start);
+    }
     std::snprintf(card.before, sizeof(card.before), "%s", piccolo_text(&app->strings, Str::hud_no_devices));
     card.since_ms = *since;
     card.alpha = hud_view_fade(now_ms - *since, PRESS_START_MS, HUD_VIEW_CARD_FADE_MS);

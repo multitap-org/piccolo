@@ -35,6 +35,10 @@ struct RemapControl
 // The core describes the device on the port (`device`: its id, subclass included).
 bool remap_controls_described(const LibretroInputInfo* info, unsigned device, uint32_t port);
 
+// A mouse alone plays it: a mouse, a lightgun or a pointer (the SNES Mouse), or
+// a console with a touch screen (the DS). Any other control needs buttons.
+bool remap_controls_mouse_plays(const LibretroInputInfo* info, unsigned device, uint32_t port);
+
 // What a remap lists (CONTROLS, EDIT MAPPING).
 void remap_controls_list(const LibretroInputInfo* info, unsigned device, uint32_t port, const Localization* strings,
                          std::vector<RemapControl>* controls);

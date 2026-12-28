@@ -134,6 +134,22 @@ bool remap_controls_described(const LibretroInputInfo* info, unsigned device, ui
     return false;
 }
 
+bool remap_controls_mouse_plays(const LibretroInputInfo* info, unsigned device, uint32_t port)
+{
+    if (cursor_device(device & RETRO_DEVICE_MASK))
+    {
+        return true;
+    }
+    for (uint32_t d = 0; info != nullptr && d < info->descriptor_count; d++)
+    {
+        if (matches(&info->descriptors[d], RETRO_DEVICE_POINTER, port))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The joypad's parts by its descriptors (each button once, each stick axis as
 // its two directions: libretro's +Y is down), and the pointer a console has
 // besides its buttons (the DS's touch screen), described on the same port.

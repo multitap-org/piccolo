@@ -84,6 +84,10 @@ int main()
     remap_controls_list(info, RETRO_DEVICE_JOYPAD, 0, &strings, &controls);
     check(controls.size() == 2 && controls[0].label == "B", "joypad described: exactly its buttons, by its names");
 
+    check(remap_controls_mouse_plays(info, snes_mouse, 1) && remap_controls_mouse_plays(info, scope, 1) &&
+              !remap_controls_mouse_plays(info, RETRO_DEVICE_JOYPAD, 0),
+          "a mouse alone plays the SNES Mouse and a lightgun, not a joypad");
+
     // A console with a touch screen besides its buttons (the DS).
     describe(info, 0, RETRO_DEVICE_POINTER, RETRO_DEVICE_ID_POINTER_X, "AIM");
     describe(info, 0, RETRO_DEVICE_POINTER, RETRO_DEVICE_ID_POINTER_Y, "AIM");
@@ -92,6 +96,9 @@ int main()
     check(controls.size() == 7 && has(controls, InputAction::cursor_left) && has(controls, InputAction::cursor_down) &&
               has(controls, InputAction::mouse_left),
           "joypad and pointer described: its buttons, the aim and the touch");
+
+    check(remap_controls_mouse_plays(info, RETRO_DEVICE_JOYPAD, 0) && !remap_controls_mouse_plays(info, RETRO_DEVICE_JOYPAD, 1),
+          "... and a mouse alone plays that port");
 
     delete info;
     return test_result("remap controls");
