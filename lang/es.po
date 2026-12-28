@@ -4061,8 +4061,8 @@ msgid "These features are not finished yet. Each one turns on by itself."
 msgstr "Estas funciones todavía no están terminadas. Cada una se activa por separado."
 
 msgctxt "experimental_link_cable_setting"
-msgid "LINK CABLE"
-msgstr "CABLE LINK"
+msgid "LOCAL LINK CABLE"
+msgstr "CABLE LINK LOCAL"
 
 msgctxt "experimental_link_cable_help"
 msgid "Plays a second console of the same game, joined to the first one by cable. Turning it off stops the second console."
