@@ -54,6 +54,7 @@ constexpr float DOT = 6.0f;
 constexpr float ROW = 19.0f;            // EDIT MAPPING's rows
 constexpr float ROW_NAME = 76.0f;   // a row's name, at least (names_width)
 constexpr float ROW_INPUTS = 60.0f;   // ...what it leaves for the inputs beside it
+constexpr float PRESET = 30.0f;         // a preset's card, at least: its name, then its line
 constexpr float SMALL = 13.0f;          // a row's small buttons, a chip
 constexpr float CELL = 20.0f;           // COMBO CREATOR's grid
 constexpr uint32_t GRID_COLUMNS = 6;
@@ -579,9 +580,10 @@ static float captions(const Screen* s, const RemapperWidgetState* state, float y
 // --- MENU --------------------------------------------------------------------
 
 static const Str ITEM_LABELS[static_cast<uint32_t>(RemapperItem::count)] = {
-    Str::remapper_remap_all, Str::remapper_edit_mapping, Str::remapper_combo_creator, Str::remapper_macro_creator};
+    Str::remapper_remap_all, Str::remapper_presets, Str::remapper_edit_mapping, Str::remapper_combo_creator,
+    Str::remapper_macro_creator};
 static const Str ITEM_HELP[static_cast<uint32_t>(RemapperItem::count)] = {
-    Str::remapper_remap_all_help, Str::remapper_edit_mapping_help, Str::remapper_combo_creator_help,
+    Str::remapper_remap_all_help, Str::remapper_presets_help, Str::remapper_edit_mapping_help, Str::remapper_combo_creator_help,
     Str::remapper_macro_creator_help};
 
 static void test_button(const Screen* s, const RemapperWidgetState* state, float right, RemapperWidgetAction* action);
@@ -637,7 +639,7 @@ static void draw_menu(Remapper* remapper, const Screen* s, const RemapperWidgetS
         action->device = devices->types[at].id;
     }
     y += SELECTOR + 4.0f + 6.0f;
-    // The four, stacked, all as wide.
+    // The buttons, stacked, all as wide.
     uint32_t count = static_cast<uint32_t>(RemapperItem::count);
     float room = s->bottom - y;
     float tall = ITEM;
@@ -655,7 +657,9 @@ static void draw_menu(Remapper* remapper, const Screen* s, const RemapperWidgetS
         {
             retro_ui_focus_next();   // where it was (REMAP ALL at first)
         }
-        Pressed b = big_button(s, id, x, y, w, tall, piccolo_text(strings, ITEM_LABELS[i]), true, false,
+        // (A keyboard, or a device no preset fits: greyed.)
+        bool enabled = static_cast<RemapperItem>(i) != RemapperItem::presets || !state->presets.empty();
+        Pressed b = big_button(s, id, x, y, w, tall, piccolo_text(strings, ITEM_LABELS[i]), enabled, false,
                                piccolo_text(strings, ITEM_HELP[i]));
         if (b.tapped)
         {
@@ -1391,6 +1395,38 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
     list->y += ROW + 3.0f;
 }
 
+// An action's inputs lit on the controller (`turbo`: its turbo ones, else the others).
+static void sources_lit(const InputSource* sources, bool turbo, PadPictureLit* physical)
+{
+    for (uint32_t k = 0; k < INPUT_SOURCES_PER_ACTION; k++)
+    {
+        if (sources[k].type != InputSourceType::none && (sources[k].turbo > 0) == turbo)
+        {
+            pad_picture_lit_add(physical, input_map_control_for_source(sources[k]), sources[k].type == InputSourceType::axis_minus);
+        }
+    }
+}
+
+// The left column's two pads: the controller in the hands over the core's
+// (only the first where both don't fit). Returns the y under them.
+static float two_pads(const Screen* s, const RemapperWidgetState* state, const PadPictureLit* physical,
+                      const PadPictureLit* emulated)
+{
+    float y = s->top;
+    float two = pad_height(PAD) + 8.0f + picture_height(state->picture_kind, state->emulated, PAD);
+    if (state->physical_pad)
+    {
+        pad_set_at(s, PadPictureKind::pad, state->physical, physical, pad_x(), y, PAD);
+        y += pad_height(PAD) + 8.0f;
+    }
+    if (!state->physical_pad || s->bottom - s->top >= two)
+    {
+        pad_set_at(s, state->picture_kind, state->emulated, emulated, pad_x(), y, PAD);
+        y += picture_height(state->picture_kind, state->emulated, PAD) + 8.0f;
+    }
+    return y;
+}
+
 // What EDIT MAPPING's pads light: while a SET waits, the core's button and
 // the control being held; else the focused row's (last frame's) every input on
 // the controller (TURBO's dedicated rows: their turbo one, MAPPING: the
@@ -1425,14 +1461,9 @@ static void edit_pads_lit(const CoreConfigWindow* config, const BindCapture* cap
         bool minus = false;
         pad_picture_lit_add(emulated, pad_picture_control_on(kind, config->pad_action, &minus), minus);
     }
-    bool turbo_rows = tab == 1 && config->pad_action != InputAction::pad_turbo && config->pad_combo.empty();
-    for (uint32_t k = 0; sources != nullptr && k < INPUT_SOURCES_PER_ACTION; k++)
+    if (sources != nullptr)
     {
-        if (sources[k].type == InputSourceType::none || (sources[k].turbo > 0) != turbo_rows)
-        {
-            continue;
-        }
-        pad_picture_lit_add(physical, input_map_control_for_source(sources[k]), sources[k].type == InputSourceType::axis_minus);
+        sources_lit(sources, tab == 1 && config->pad_action != InputAction::pad_turbo && config->pad_combo.empty(), physical);
     }
 }
 
@@ -1491,18 +1522,7 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
         PadPictureLit emulated;
         edit_pads_lit(config, parts->capture, c, remapper->edit_tab, state->picture_kind, &physical, &emulated);
         float px = pad_x();
-        float y = s->top;
-        float two = pad_height(PAD) + 8.0f + picture_height(state->picture_kind, state->emulated, PAD);
-        if (state->physical_pad)
-        {
-            pad_set_at(s, PadPictureKind::pad, state->physical, &physical, px, y, PAD);
-            y += pad_height(PAD) + 8.0f;
-        }
-        if (!state->physical_pad || s->bottom - s->top >= two)
-        {
-            pad_set_at(s, state->picture_kind, state->emulated, &emulated, px, y, PAD);
-            y += picture_height(state->picture_kind, state->emulated, PAD) + 8.0f;
-        }
+        float y = two_pads(s, state, &physical, &emulated);
         // SCOPE, the menu's own (one scope, drawn in both; Andrés, 2026-12-17).
         float box = text_width(s, "W") + 4.0f;
         float row_x = px + 2.0f * (box + 2.0f) + 4.0f;
@@ -2081,6 +2101,85 @@ static void draw_creator(Remapper* remapper, const RemapperWidgetParts* parts, c
     }
 }
 
+// --- PRESETS -------------------------------------------------------------------
+
+// What a preset reads on the controller and moves on the core's pad (not what it only unbinds).
+static void preset_lit(const RemapPreset* preset, PadPictureKind kind, PadPictureLit* physical, PadPictureLit* emulated)
+{
+    for (size_t c = 0; c < preset->changes.size(); c++)
+    {
+        const InputBindingOverride* change = &preset->changes[c];
+        if (input_sources_count(change->sources) > 0)
+        {
+            bool minus = false;
+            sources_lit(change->sources, false, physical);
+            pad_picture_lit_add(emulated, pad_picture_control_on(kind, change->action, &minus), minus);
+        }
+    }
+}
+
+// A card per preset (remap_presets.h), the whole card its button: APPLY at its
+// right, or on a line of its own on a narrow screen (a phone upright).
+static void draw_presets(const Screen* s, const RemapperWidgetState* state, bool appeared, RemapperWidgetAction* action)
+{
+    const RetroUiPalette* p = &s->ui.palette;
+    float x = page_x(s);
+    List list;
+    list_begin(s, &list, "##presets", x, s->top, s->width - SIDE - x + 6.0f, s->bottom - s->top);
+    if (appeared)
+    {
+        retro_ui_focus_next();
+    }
+    const RemapPreset* focused = nullptr;
+    for (size_t i = 0; i < state->presets.size(); i++)
+    {
+        const RemapperPresetRow* row = &state->presets[i];
+        float y = list.top + list.y;
+        const char* mark = piccolo_text(state->strings, row->in_use ? Str::remapper_preset_in_use : Str::remapper_preset_apply);
+        float mark_w = small_width(s, mark);
+        float text_w = list.w - 12.0f - (s->split ? mark_w + 6.0f : 0.0f);
+        float name_h = touch_ui_text_wrapped_height(&s->ui, text_w, row->name, TouchText::normal);
+        float text_h = std::ceil(name_h + 3.0f + touch_ui_text_wrapped_height(&s->ui, text_w, row->help, TouchText::normal));
+        float height = text_h + 10.0f + (s->split ? 0.0f : SMALL + 4.0f);
+        height = height > PRESET ? height : PRESET;
+        char id[24] = {};
+        std::snprintf(id, sizeof(id), "##preset%u", static_cast<unsigned>(i));
+        Pressed card = area(s, id, list.x, y, list.w, height, true);
+        face(s, list.x, y, list.w, height, card.focused ? p->button_face : p->panel_face);
+        if (card.focused)
+        {
+            outline(s, list.x, y, list.w, height, p->edge);
+            focused = row->preset;
+        }
+        touch_ui_text_wrapped(&s->ui, list.x + 6.0f, y + 5.0f, text_w, row->name, p->text_highlight, TouchText::normal);
+        touch_ui_text_wrapped(&s->ui, list.x + 6.0f, y + 5.0f + name_h + 3.0f, text_w, row->help, p->text, TouchText::normal);
+        float mark_x = list.x + list.w - mark_w - 6.0f;
+        float mark_y = s->split ? y + std::floor((height - SMALL) * 0.5f) : y + height - SMALL - 5.0f;
+        if (!row->in_use)
+        {
+            lipped(s, mark_x, mark_y, mark_w, SMALL, 1.0f, card.focused ? p->highlight : p->button_idle, p->button_dark);
+        }
+        text_in(s, mark_x + 4.0f, mark_y, mark_w - 4.0f, SMALL - 1.0f, mark,
+                row->in_use ? p->lit : (card.focused ? p->text_highlight : p->button_idle_text));
+        if (card.tapped)
+        {
+            action->preset = row->preset;
+        }
+        list.y += height + 4.0f;
+    }
+    list_end(s, &list);
+    if (s->split)
+    {
+        PadPictureLit physical;
+        PadPictureLit emulated;
+        if (focused != nullptr)
+        {
+            preset_lit(focused, state->picture_kind, &physical, &emulated);
+        }
+        captions(s, state, two_pads(s, state, &physical, &emulated));
+    }
+}
+
 // --- The widget ----------------------------------------------------------------
 
 // The title (r2a051): INPUT REMAPPING (menu, REMAP ALL, EDIT MAPPING); a
@@ -2095,6 +2194,11 @@ static void title_of(const Remapper* remapper, const RemapperWidgetState* state,
         Str name = remapper->page == RemapperPage::combo ? Str::remapper_combo_creator : Str::remapper_macro_creator;
         std::snprintf(base, sizeof(base), piccolo_text(strings, Str::remapper_heading_creator), piccolo_text(strings, name),
                       state->device);
+    }
+    else if (remapper->page == RemapperPage::presets)
+    {
+        std::snprintf(base, sizeof(base), piccolo_text(strings, Str::remapper_heading_creator),
+                      piccolo_text(strings, Str::remapper_heading), piccolo_text(strings, Str::remapper_presets));
     }
     else
     {
@@ -2167,6 +2271,9 @@ void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, 
                 draw_step(remapper, &s, state);
             }
             break;
+        case RemapperPage::presets:
+            draw_presets(&s, state, appeared, action);
+            break;
         case RemapperPage::edit:
             draw_edit(remapper, parts, &s, state, appeared, action);
             break;
@@ -2177,10 +2284,10 @@ void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, 
         case RemapperPage::closed:
             break;
     }
-    // EDIT MAPPING and the creators: BACK in the title with the mouse or a finger,
+    // PRESETS, EDIT MAPPING and the creators: BACK in the title with the mouse or a finger,
     // where the menu has CLOSE (a pad's CANCEL is in the button guide) (Andrés, 2026-12-17).
-    bool sub_page = remapper->page == RemapperPage::edit || remapper->page == RemapperPage::combo ||
-                    remapper->page == RemapperPage::macro;
+    bool sub_page = remapper->page == RemapperPage::presets || remapper->page == RemapperPage::edit ||
+                    remapper->page == RemapperPage::combo || remapper->page == RemapperPage::macro;
     if (sub_page && state->driver == RemapperDriver::pointer)
     {
         float bw = 0.0f;

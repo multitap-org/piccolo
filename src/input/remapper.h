@@ -8,12 +8,14 @@
 //
 //   MENU    SCOPE (CORE or GAME, never GLOBAL; CORE at first) and CORE
 //           DEVICE (the core's devices for the port, the same value as
-//           QUICK MENU > CONTROLLERS), then REMAP ALL, EDIT MAPPING, COMBO
-//           CREATOR, MACRO CREATOR. CANCEL tapped goes back to PORT MANAGER,
+//           QUICK MENU > CONTROLLERS), then REMAP ALL, PRESETS, EDIT MAPPING,
+//           COMBO CREATOR, MACRO CREATOR. CANCEL tapped goes back to PORT MANAGER,
 //           held it closes; ALTERNATE is RESTART (REMAP ALL again from its
 //           first step).
 //   WIZARD  REMAP ALL (remap_wizard.h): INTRO, a step per button; its end
 //           and INTRO's BACK go back to the menu.
+//   PRESETS ready-made mappings, each applied over the remap with one press
+//           (remap_presets.h). BACK: the menu.
 //   EDIT    EDIT MAPPING: MAPPING / TURBO / COMBOS / MACROS, standard
 //           navigation (CONTROLS' rows).
 //   COMBO   COMBO CREATOR, MACRO: MACRO CREATOR (they only create; what
@@ -36,15 +38,17 @@ enum class RemapperPage
     closed,
     menu,
     wizard,   // REMAP ALL
+    presets,  // PRESETS
     edit,     // EDIT MAPPING
     combo,    // COMBO CREATOR
     macro,    // MACRO CREATOR
 };
 
-// The menu's four buttons, in order.
+// The menu's buttons, in order.
 enum class RemapperItem
 {
     remap_all,
+    presets,
     edit_mapping,
     combo_creator,
     macro_creator,

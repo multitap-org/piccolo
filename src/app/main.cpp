@@ -717,6 +717,14 @@ static bool app_startup(App* app, const AppOptions* options)
             host_log(LogLevel::warning, "layouts/pad_pictures.cfg is missing or unreadable: using the built-in pad pictures");
             pad_picture_table_builtin(&app->files.pad_pictures);
         }
+        // The remapper's presets, the same way; none built in (PRESETS is then greyed).
+        std::string user_presets = app->paths.root.empty() ? "" : app->paths.root + "/layouts/remap_presets.cfg";
+        if ((user_presets.empty() || !host_fs_exists(user_presets.c_str()) ||
+             !remap_presets_load(&app->files.remap_presets, user_presets.c_str())) &&
+            !remap_presets_load(&app->files.remap_presets, (bundled_layouts + "/remap_presets.cfg").c_str()))
+        {
+            host_log(LogLevel::warning, "layouts/remap_presets.cfg is missing or unreadable: no remapping presets");
+        }
     }
     // Interface themes from files: the ones next to the program, then piccolo's
     // folder's (the same name there wins). The built-in ones are in retro_ui_palette.cpp.

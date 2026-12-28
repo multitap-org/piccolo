@@ -8,14 +8,15 @@
 //   | [ the controller ]     SCOPE        [ CORE v ]                    |
 //   |  MAPPING: SHIELD       CORE DEVICE  [ SNES JOYPAD v ]             |
 //   | [ the core's pad ]     [ REMAP ALL                ]               |
-//   |  TO: SNES JOYPAD       [ EDIT MAPPING             ]               |
+//   |  TO: SNES JOYPAD       [ PRESETS                  ]               |
+//   |                        [ EDIT MAPPING             ]               |
 //   |                        [ COMBO CREATOR            ]               |
 //   |                        [ MACRO CREATOR            ]               |
 //   |                        EVERY BUTTON OF THE SNES JOYPAD, ONE AT ... |
 //   +--------------------------------------------------------------------+
 //
 //   MENU     the two pads at the left (where there's room), SCOPE and CORE
-//            DEVICE, the four buttons and what the focused one does. The
+//            DEVICE, the five buttons and what the focused one does. The
 //            hints (A OK, B BACK, B CLOSE with the hold ring, X RESTART) are the button guide's; with the mouse or touch a
 //            CLOSE button.
 //   WIZARD   INTRO (STARTING IN 3, its ring) and the steps: the core's pad
@@ -24,6 +25,10 @@
 //            ring; a notice when the pad being remapped drives the menus. No
 //            buttons on a step (touch too); INTRO's START NOW and BACK for
 //            the mouse and touch.
+//   PRESETS  a card per preset that fits the core's device: its name, a line
+//            about it, APPLY (IN USE when it's what plays now); the whole card
+//            is the button. At the left the two pads light what the focused
+//            one reads and what it moves.
 //   EDIT     EDIT MAPPING: the controller (top) and the core's pad under it
 //            at the left where there's room, tabs MAPPING / TURBO / COMBOS /
 //            MACROS (PAGE LEFT / RIGHT) with CONTROLS' rows: standard
@@ -39,12 +44,14 @@
 // was pressed, the app applies it (remapper.h, core_config_window_apply).
 
 #include <cstdint>
+#include <vector>
 
 #include "core_config_window.h"
 #include "input_layouts.h"
 #include "libretro_input.h"
 #include "localization.h"
 #include "pad_pictures.h"
+#include "remap_presets.h"
 #include "remapper.h"
 
 #include "retro_ui_font.h"
@@ -58,6 +65,15 @@ enum class RemapperDriver
     pointer,    // the mouse or a finger (or nothing yet): buttons
     remapped,   // the pad being remapped: a step shows the notice, the guide only the count
     keys,       // the keyboard or another pad: its keys in the guide
+};
+
+// A preset that fits the core's device, in piccolo's language.
+struct RemapperPresetRow
+{
+    const RemapPreset* preset = nullptr;
+    const char*        name = "";
+    const char*        help = "";
+    bool               in_use = false;
 };
 
 struct RemapperWidgetState
@@ -80,6 +96,7 @@ struct RemapperWidgetState
     bool                game_remap = false;    // this game has its own remap (its G box lit)
     const LibretroPortControllers* devices = nullptr;         // CORE DEVICE's list (nullptr / none: its name only)
     unsigned            device_id = 0;
+    std::vector<RemapperPresetRow> presets;                   // PRESETS' (none: its button is greyed)
     // WIZARD
     InputMapControl     lit = InputMapControl::count;         // the step's RetroPad button on the core's pad
     bool                minus = false;
@@ -106,6 +123,7 @@ struct RemapperWidgetAction
     int32_t          controller_step = 0;               // CONTROLLER: the next (1) or previous (-1) one
     bool             set_device = false;
     unsigned         device = 0;
+    const RemapPreset* preset = nullptr;             // PRESETS: this one applied
     RemapWizardPress wizard = RemapWizardPress::none;   // INTRO's START NOW / BACK (mouse, touch)
     bool             close = false;                     // CLOSE (mouse, touch)
     bool             back = false;                      // BACK: up a page, as the pad's CANCEL (mouse, touch)

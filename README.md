@@ -160,7 +160,8 @@ game pauses). On a phone or a TV, and in the browser, the same things are in the
   UNDO SAVE STATE and UNDO LOAD STATE take back the last one.
 - **CORE SETTINGS**: the core's options (see [Core options](#core-options)).
 - **CONTROLS**: the core's device on each port. Mapping, turbo, combos and
-  macros are in PORT MANAGER (hold START to remap).
+  macros are in PORT MANAGER (hold START to remap), with ready-made
+  mappings to apply (PRESETS; `layouts/remap_presets.cfg`).
 - **PICTURE**: the filter, the scaling and the shader, for the SCOPE picked
   there.
 - **SCREEN**: the touch controls, EDIT LAYOUT, ROTATE and STATISTICS.

@@ -23,6 +23,7 @@
 #include "ports_widget.h"
 #include "remap_controls.h"
 #include "remap_edit.h"
+#include "remap_presets.h"
 #include "remapper.h"
 #include "remapper_widget.h"
 #include "touch_device.h"   // an on-screen pad has no remap
@@ -213,7 +214,7 @@ void app_remapper_view(App* app, UiView* view)
     {
         // The row's name for the TO: caption, in piccolo's language.
         const char* language = piccolo_language_code(piccolo_settings_language(&app->settings));
-        std::snprintf(state->picture_name, sizeof(state->picture_name), "%s", pad_picture_name(picture.row, language));
+        std::snprintf(state->picture_name, sizeof(state->picture_name), "%s", text_by_language(&picture.row->name, language));
     }
     state->has_game = !input->game_name.empty();
     state->game_scope = remapper_game_scope(remapper, input);
@@ -272,6 +273,27 @@ void app_remapper_view(App* app, UiView* view)
         state->intro_progress = remap_wizard_intro_progress(wizard, now_ms);
         state->bind_progress = remap_wizard_bind_progress(wizard, input, now_ms);
     }
+    // PRESETS: a gamepad's, the ones the core's device has the controls for.
+    if ((remapper->page == RemapperPage::menu || remapper->page == RemapperPage::presets) && state->physical_pad)
+    {
+        InputBindingSet effective = {};
+        input_effective_bindings(input, controller, port, &effective);
+        const char* language = piccolo_language_code(piccolo_settings_language(&app->settings));
+        for (size_t p = 0; p < app->files.remap_presets.list.size(); p++)
+        {
+            const RemapPreset* preset = &app->files.remap_presets.list[p];
+            if (!remap_preset_fits(preset, &remapper->actions))
+            {
+                continue;
+            }
+            RemapperPresetRow row;
+            row.preset = preset;
+            row.name = text_by_language(&preset->name, language);
+            row.help = text_by_language(&preset->help, language);
+            row.in_use = remap_preset_in_use(preset, &effective);
+            state->presets.push_back(row);
+        }
+    }
     // EDIT MAPPING and the creators: CONTROLS' state of the remapper's instance.
     if (remapper->page == RemapperPage::edit || remapper->page == RemapperPage::combo || remapper->page == RemapperPage::macro)
     {
@@ -314,6 +336,11 @@ void app_remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_ms)
                 core_config_open_combo_editor(config, nullptr);
             }
         }
+    }
+    if (action->preset != nullptr)
+    {
+        remap_preset_apply(action->preset, &app->input, remapper->controller, remapper->port);
+        remapper->dirty = true;
     }
     if (action->set_scope)
     {

@@ -18,6 +18,7 @@
 #include "libretro.h"
 #include "libretro_host.h"
 #include "pad_pictures.h"
+#include "remap_presets.h"
 #include "piccolo_settings.h"
 #include "settings_file.h"
 #include "ui_themes.h"
@@ -48,6 +49,7 @@ struct AppFiles
     std::string input_config_path;   // settings/input.cfg
     InputLayouts layouts = {};       // controller layouts (layouts/*.cfg)
     PadPictureTable pad_pictures;    // which drawing shows a core's device (layouts/pad_pictures.cfg)
+    RemapPresets remap_presets;      // INPUT REMAPPING's PRESETS (layouts/remap_presets.cfg)
     std::vector<UiThemeFile> themes;   // interface themes from files (themes/*.cfg)
     // AUTO audio latency learned per core (<settings>/audio_latency.cfg,
     // "core = ms"): state, not a setting. A game on that core starts its

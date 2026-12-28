@@ -5246,6 +5246,22 @@ msgctxt "remapper_remap_all_help"
 msgid "REMAP EVERY BUTTON OF THE CORE DEVICE"
 msgstr "REMAPEAR CADA BOTÓN DEL DISPOSITIVO DEL CORE"
 
+msgctxt "remapper_presets"
+msgid "PRESETS"
+msgstr "PRESETS"
+
+msgctxt "remapper_presets_help"
+msgid "APPLY A READY-MADE MAPPING OVER YOUR OWN"
+msgstr "APLICAR UN MAPEO YA HECHO ENCIMA DEL TUYO"
+
+msgctxt "remapper_preset_apply"
+msgid "APPLY"
+msgstr "APLICAR"
+
+msgctxt "remapper_preset_in_use"
+msgid "IN USE"
+msgstr "EN USO"
+
 msgctxt "remapper_edit_mapping"
 msgid "EDIT MAPPING"
 msgstr "EDITAR MAPEO"

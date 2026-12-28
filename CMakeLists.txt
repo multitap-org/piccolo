@@ -298,6 +298,8 @@ set(PICCOLO_SOURCES
     src/input/pad_pictures.cpp
     src/input/remap_controls.cpp
     src/input/remap_edit.cpp
+    src/input/remap_presets.cpp
+    src/input/text_by_language.cpp
     src/input/remap_prompt.cpp
     src/input/remap_wizard.cpp
     src/input/remapper.cpp
@@ -920,7 +922,8 @@ if(MULTITAP_BUILD_TESTS)
                      PASS "macro steps: all checks passed")
 
     # Which drawing shows a core's emulated controller (the table, the fallback, the lit part).
-    piccolo_add_test(pad_pictures SOURCES tests/pad_pictures_test.cpp src/input/pad_pictures.cpp LIBS frontend_common
+    piccolo_add_test(pad_pictures SOURCES tests/pad_pictures_test.cpp src/input/pad_pictures.cpp src/input/text_by_language.cpp
+                     LIBS frontend_common
                      ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts" PASS "pad pictures: all checks passed")
 
     # The remapper's wizard (its steps, listening, time-out, the UI actions, what it writes and in which scope), no GUI and no SDL.
@@ -928,6 +931,12 @@ if(MULTITAP_BUILD_TESTS)
                      SOURCES tests/remap_wizard_test.cpp src/input/remap_wizard.cpp src/input/remapper.cpp src/input/remap_edit.cpp
                              src/input/bind_capture.cpp src/ui/button_names.cpp
                      LIBS frontend_common retroui_font PASS "remap wizard: all checks passed")
+
+    # The remapper's PRESETS: the shipped file, which device each fits, applied over a remap. No GUI.
+    piccolo_add_test(remap_presets
+                     SOURCES tests/remap_presets_test.cpp src/input/remap_presets.cpp src/input/text_by_language.cpp
+                             src/input/remap_edit.cpp
+                     LIBS frontend_common ARGS "${CMAKE_CURRENT_SOURCE_DIR}/layouts" PASS "remap presets: all checks passed")
 
     # The touch pad as a router device (plugging, AUTO hiding, the RetroPad handed over), no GUI and no SDL window.
     piccolo_add_test(touch_device SOURCES tests/touch_device_test.cpp src/input/touch_device.cpp

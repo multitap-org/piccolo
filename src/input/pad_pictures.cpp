@@ -89,19 +89,9 @@ size_t pad_picture_table_parse(PadPictureTable* table, const char* text, size_t 
             {
                 row.layout = entry->value;
             }
-            else if (entry->key == "name")
+            else
             {
-                row.name = entry->value;
-            }
-            else if (entry->key.compare(0, 5, "name.") == 0 && entry->key.size() > 5)
-            {
-                PadPictureName translated;
-                for (size_t i = 5; i < entry->key.size(); i++)
-                {
-                    translated.language += lower_char(entry->key[i]);
-                }
-                translated.text = entry->value;
-                row.names.push_back(translated);
+                text_by_language_read(&row.name, "name", entry);
             }
         }
         if (row.layout.empty() && row.kind == PadPictureKind::pad)
@@ -220,18 +210,6 @@ PadPictureChoice pad_picture_of_core(const PadPictureTable* table, const InputLa
         choice.layout = input_layouts_for_core(layouts, core);
     }
     return choice;
-}
-
-const char* pad_picture_name(const PadPictureRow* row, const char* language)
-{
-    for (size_t i = 0; language != nullptr && language[0] != '\0' && i < row->names.size(); i++)
-    {
-        if (same_text(row->names[i].language.c_str(), language))
-        {
-            return row->names[i].text.c_str();
-        }
-    }
-    return row->name.c_str();
 }
 
 InputMapControl pad_picture_control(InputAction action, bool* minus)

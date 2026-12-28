@@ -137,6 +137,9 @@ void remapper_choose(Remapper* remapper, InputSystem* input, RemapperItem item, 
         case RemapperItem::remap_all:
             start_wizard(remapper, input, true, now_ms);
             break;
+        case RemapperItem::presets:
+            remapper->page = RemapperPage::presets;
+            break;
         case RemapperItem::edit_mapping:
             remapper->page = RemapperPage::edit;
             break;
@@ -170,6 +173,7 @@ void remapper_back(Remapper* remapper, InputSystem* input)
             remap_wizard_close(&remapper->wizard, input);
             remapper->page = RemapperPage::menu;
             break;
+        case RemapperPage::presets:
         case RemapperPage::edit:
         case RemapperPage::combo:
         case RemapperPage::macro:

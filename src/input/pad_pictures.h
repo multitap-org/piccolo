@@ -20,6 +20,7 @@
 #include "input_bindings.h"
 #include "input_layouts.h"
 #include "input_sdl_mapping.h"
+#include "text_by_language.h"
 
 // What a row draws: the pad (its layout) or another device. More kinds come
 // with their drawings (a lightgun).
@@ -30,21 +31,13 @@ enum class PadPictureKind
     ds,      // a Nintendo DS, open
 };
 
-// A row's name in one language ("name.es = ...").
-struct PadPictureName
-{
-    std::string language;   // the code, lower case ("es")
-    std::string text;
-};
-
 struct PadPictureRow
 {
     std::string core;     // the core's short name, its file's without _libretro ("" any); case, spaces, _ and - don't matter
     std::string device;   // the device on the port as the core names it ("" any joypad); case doesn't matter
     PadPictureKind kind = PadPictureKind::pad;   // "picture = pad | mouse | ds"
     std::string layout;   // layouts/<id>.cfg (a pad's; the others have none)
-    std::string name;     // what the remapper calls the drawing ("" none: the core's own device name)
-    std::vector<PadPictureName> names;   // the same in other languages
+    TextByLanguage name;  // what the remapper calls the drawing (none: the core's own device name)
 };
 
 // The rows in file order; the first that matches wins.
@@ -90,10 +83,6 @@ PadPictureChoice pad_picture_of_game(const PadPictureTable* table, const InputLa
 // The one of a core that isn't running (CORE MANAGER's cards): its first
 // system's. Its first row in the table, whatever the device, else its layout.
 PadPictureChoice pad_picture_of_core(const PadPictureTable* table, const InputLayouts* layouts, const char* core);
-
-// The row's name in `language` (a code: "es"; nullptr or "" none), else its
-// plain name; "" if it has none.
-const char* pad_picture_name(const PadPictureRow* row, const char* language);
 
 // Where a RetroPad action is on the drawing (B: the bottom face button, L:
 // the left shoulder...), and for a stick direction whether it's pushed left

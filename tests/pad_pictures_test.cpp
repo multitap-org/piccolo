@@ -54,19 +54,19 @@ int main(int argc, char** argv)
     check(is(pad_picture_find(&small, "fceumm", nullptr, true), "Nintendo/nes"), "a core row with no device: any joypad");
     check(is(pad_picture_find(&small, "other", "RetroPad", true), "Generic/generic"), "a row without core takes any core's joypad");
     const PadPictureRow* parsed_ds = pad_picture_find(&small, "melondsds", "RetroPad", true);
-    check(parsed_ds != nullptr && parsed_ds->kind == PadPictureKind::ds && says(pad_picture_name(parsed_ds, "es"), "NINTENDO DS"),
+    check(parsed_ds != nullptr && parsed_ds->kind == PadPictureKind::ds && says(text_by_language(&parsed_ds->name, "es"), "NINTENDO DS"),
           "picture = ds: a DS row with no layout");
     check(pad_picture_find(&small, "other", "Mouse", false) == nullptr, "no row for a non-joypad: nothing");
     check(pad_picture_find(&small, nullptr, nullptr, false) == nullptr, "no core, no joypad: nothing");
     const PadPictureRow* snes_row = pad_picture_find(&small, "snes9x", "SNES Joypad", true);
-    check(snes_row != nullptr && says(pad_picture_name(snes_row, "es"), "MANDO DE SNES"), "name.es for es");
-    check(snes_row != nullptr && says(pad_picture_name(snes_row, "ES"), "MANDO DE SNES"), "the language code's case doesn't matter");
-    check(snes_row != nullptr && says(pad_picture_name(snes_row, "en"), "SNES CONTROLLER"), "name for another language");
-    check(snes_row != nullptr && says(pad_picture_name(snes_row, nullptr), "SNES CONTROLLER"), "name for no language");
+    check(snes_row != nullptr && says(text_by_language(&snes_row->name, "es"), "MANDO DE SNES"), "name.es for es");
+    check(snes_row != nullptr && says(text_by_language(&snes_row->name, "ES"), "MANDO DE SNES"), "the language code's case doesn't matter");
+    check(snes_row != nullptr && says(text_by_language(&snes_row->name, "en"), "SNES CONTROLLER"), "name for another language");
+    check(snes_row != nullptr && says(text_by_language(&snes_row->name, nullptr), "SNES CONTROLLER"), "name for no language");
     const PadPictureRow* nameless = pad_picture_find(&small, "snes9x", "Multitap", true);
-    check(nameless != nullptr && says(pad_picture_name(nameless, "es"), ""), "no name: empty");
+    check(nameless != nullptr && says(text_by_language(&nameless->name, "es"), ""), "no name: empty");
     const PadPictureRow* any = pad_picture_find(&small, "other", "RetroPad", true);
-    check(any != nullptr && says(pad_picture_name(any, "es"), "ANY PAD") && says(pad_picture_name(any, "en"), ""),
+    check(any != nullptr && says(text_by_language(&any->name, "es"), "ANY PAD") && says(text_by_language(&any->name, "en"), ""),
           "a translation without a plain name");
 
     // Nothing loads: the built-in rows stand in.
@@ -187,7 +187,7 @@ int main(int argc, char** argv)
         {
             std::string layout_file = std::string(argv[1]) + "/" + shipped.rows[i].layout + ".cfg";
             check(shipped.rows[i].kind != PadPictureKind::pad || host_fs_exists(layout_file.c_str()), "shipped: the pad row's layout file exists");
-            check(!shipped.rows[i].name.empty() && !shipped.rows[i].names.empty(), "shipped: the row has a name and a Spanish one");
+            check(!shipped.rows[i].name.text.empty() && !shipped.rows[i].name.others.empty(), "shipped: the row has a name and a Spanish one");
             if (i < builtin.rows.size())
             {
                 check(shipped.rows[i].core == builtin.rows[i].core && shipped.rows[i].device == builtin.rows[i].device &&
