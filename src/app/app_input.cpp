@@ -26,6 +26,7 @@
 #include "hud_action.h"
 #include "hud_view.h"
 #include "input_devices.h"
+#include "key_text.h"
 #include "libretro_input.h"
 #include "net_access.h"
 #include "net_host.h"
@@ -50,6 +51,7 @@
 #include "app_screenshots.h"
 #include "app_settings.h"
 #include "app_share.h"
+#include "app_slots.h"
 #include "app_states.h"
 #include "app_statistics.h"
 #include "app_ui_modes.h"
@@ -131,6 +133,28 @@ static void step_zoom(App* app, int32_t direction)
     level_widget_show(&app->picture.levels, LevelKind::zoom, SDL_GetTicks());
 }
 
+// GAME FOCUS on or off (app_input.h), said on the HUD with the key that turns it off.
+static void set_game_focus(App* app, bool on)
+{
+    if (app->input_state.game_focus == on)
+    {
+        return;
+    }
+    app->input_state.game_focus = on;
+    char key[BUTTON_GUIDE_NAME_MAX] = {};
+    app_input_keyboard_key_name(app, InputAction::hotkey_game_focus, key, sizeof(key));
+    if (!on || key[0] == '\0')
+    {
+        set_status(app, piccolo_text(&app->strings, on ? Str::status_game_focus_on : Str::status_game_focus_off));
+        return;
+    }
+    char marked[BUTTON_GUIDE_NAME_MAX + 2] = {};
+    char text[192] = {};
+    key_text_mark(marked, sizeof(marked), key);
+    std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::status_game_focus_on_key), marked);
+    set_status(app, text);
+}
+
 // The hotkeys of this frame (input_bindings: the keyboard's F2 / F3 /
 // F4 / Escape, or HOTKEY ENABLE + a button on a gamepad; the keyboard's
 // without Shift in MAIN MENU).
@@ -171,6 +195,19 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_slots)])
     {
         app_toggle_widget(app, UiLayer::slots);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_slot_previous)])
+    {
+        app_slots_step(app, -1);
+    }
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_slot_next)])
+    {
+        app_slots_step(app, 1);
+    }
+    // (A gamepad's: the keyboard's key never gets this far while the game has it, app_handle_events.)
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_game_focus)] && game_has_keyboard(app))
+    {
+        set_game_focus(app, !app->input_state.game_focus);
     }
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_save_state)])
     {
@@ -811,18 +848,9 @@ static bool core_wants_keyboard(const App* app)
     return false;
 }
 
-static void set_game_focus(App* app, bool on)
-{
-    if (app->input_state.game_focus == on)
-    {
-        return;
-    }
-    app->input_state.game_focus = on;
-    set_status(app, piccolo_text(&app->strings, on ? Str::status_game_focus_on : Str::status_game_focus_off));
-}
-
 // On by itself as the core starts asking for a keyboard, off as it stops;
-// off without a word when the game closes.
+// off without a word when the game closes. Not with no key for it: nothing
+// would give the keyboard its hotkeys back.
 static void follow_game_focus(App* app)
 {
     AppInputState* state = &app->input_state;
@@ -832,7 +860,9 @@ static void follow_game_focus(App* app)
         state->game_focus_wanted = false;
         return;
     }
-    bool wanted = core_wants_keyboard(app);
+    char key[BUTTON_GUIDE_NAME_MAX] = {};
+    app_input_keyboard_key_name(app, InputAction::hotkey_game_focus, key, sizeof(key));
+    bool wanted = core_wants_keyboard(app) && key[0] != '\0';
     if (wanted != state->game_focus_wanted)
     {
         state->game_focus_wanted = wanted;
@@ -1208,6 +1238,24 @@ bool app_hud_touch(const App* app)
     return app->input_state.onscreen_pad.touch_screen && driver != ButtonGuideDriver::gamepad && driver != ButtonGuideDriver::keyboard;
 }
 
+// The key is `action`'s on a keyboard.
+static bool key_is_bound(const App* app, SDL_Scancode scancode, InputAction action)
+{
+    InputSource source = {};
+    source.type = InputSourceType::key;
+    source.code = input_sdl_key_code(static_cast<uint32_t>(scancode));
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
+        if (device != nullptr && device->kind == InputDeviceKind::keyboard &&
+            input_is_bound(&app->input.controllers[c].bindings, action, source))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Space's press isn't the toolkit's when it is the keyboard's ALTERNATE: there
 // it also pressed what has the focus (Enter does that). A field being typed in
 // gets it, and the DVR (WATCH REPLAY, held).
@@ -1218,19 +1266,7 @@ static bool space_is_alternate(const App* app, const SDL_Event* event)
     {
         return false;
     }
-    InputSource space = {};
-    space.type = InputSourceType::key;
-    space.code = input_sdl_key_code(static_cast<uint32_t>(SDL_SCANCODE_SPACE));
-    for (size_t c = 0; c < app->input.controllers.size(); c++)
-    {
-        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
-        if (device != nullptr && device->kind == InputDeviceKind::keyboard &&
-            input_is_bound(&app->input.controllers[c].bindings, InputAction::ui_alternate, space))
-        {
-            return true;
-        }
-    }
-    return false;
+    return key_is_bound(app, SDL_SCANCODE_SPACE, InputAction::ui_alternate);
 }
 
 void app_handle_events(App* app)
@@ -1277,14 +1313,14 @@ void app_handle_events(App* app)
         {
             continue;
         }
-        // GAME FOCUS's key, Scroll Lock: never the game's (nor the router's,
-        // unless a binding waits for a key); turns it on and off while the game
-        // has the keyboard.
-        bool scroll_lock = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
-                           event.key.scancode == SDL_SCANCODE_SCROLLLOCK;
-        if (scroll_lock && grab_now(app) == UiGrab::none)
+        // GAME FOCUS's key while the game has the keyboard: never the game's
+        // nor the router's (it fires no hotkey with the focus on), unless a
+        // binding waits for a key.
+        bool focus_key = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) && game_has_keyboard(app) &&
+                         key_is_bound(app, event.key.scancode, InputAction::hotkey_game_focus);
+        if (focus_key && grab_now(app) == UiGrab::none)
         {
-            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && game_has_keyboard(app))
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
             {
                 set_game_focus(app, !app->input_state.game_focus);
             }

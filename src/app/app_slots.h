@@ -21,5 +21,6 @@ struct AppSlots
 
 void app_slots_open(App* app);
 void app_slots_closed(App* app);
+void app_slots_step(App* app, int32_t direction);
 void app_slots_view(App* app, UiView* view);
 void app_slots_apply(App* app, const UiActions* actions);

@@ -179,12 +179,20 @@ msgid "THE MOUSE IS FREE AGAIN."
 msgstr "EL MOUSE ESTÁ LIBRE OTRA VEZ."
 
 msgctxt "status_game_focus_on"
-msgid "GAME FOCUS ON: ALL KEYS TO THE GAME (SCROLL LOCK)"
-msgstr "FOCO EN EL JUEGO: TODAS LAS TECLAS AL JUEGO (BLOQ DESPL)"
+msgid "GAME FOCUS IS ON. THE GAME GETS EVERY KEY."
+msgstr "EL FOCO EN EL JUEGO ESTÁ ACTIVO. TODAS LAS TECLAS VAN AL JUEGO."
+
+msgctxt "status_game_focus_on_key"
+msgid "GAME FOCUS IS ON. THE GAME GETS EVERY KEY. PRESS %s TO TURN IT OFF."
+msgstr "EL FOCO EN EL JUEGO ESTÁ ACTIVO. TODAS LAS TECLAS VAN AL JUEGO. PRESIONA %s PARA QUITARLO."
+
+msgctxt "status_slot"
+msgid "SLOT %u SELECTED"
+msgstr "SLOT %u ELEGIDO"
 
 msgctxt "status_game_focus_off"
-msgid "GAME FOCUS OFF: HOTKEYS BACK"
-msgstr "SIN FOCO EN EL JUEGO: VUELVEN LOS ATAJOS"
+msgid "GAME FOCUS IS OFF. HOTKEYS WORK AGAIN."
+msgstr "EL FOCO EN EL JUEGO ESTÁ APAGADO. LOS ATAJOS VUELVEN A FUNCIONAR."
 
 msgctxt "status_resumed"
 msgid "RESUMED WHERE YOU LEFT OFF"
@@ -2917,6 +2925,18 @@ msgstr "AVANCE RÁPIDO"
 msgctxt "input_action_hotkey_grab_mouse"
 msgid "MOUSE GRAB"
 msgstr "ATRAPAR MOUSE"
+
+msgctxt "input_action_hotkey_game_focus"
+msgid "GAME FOCUS"
+msgstr "FOCO EN EL JUEGO"
+
+msgctxt "input_action_hotkey_slot_previous"
+msgid "PREVIOUS SLOT"
+msgstr "SLOT ANTERIOR"
+
+msgctxt "input_action_hotkey_slot_next"
+msgid "NEXT SLOT"
+msgstr "SLOT SIGUIENTE"
 
 
 

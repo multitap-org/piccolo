@@ -56,6 +56,23 @@ static uint32_t slot_in_use(const App* app)
     return slot < QUICK_MENU_SLOT_FIRST || slot > QUICK_MENU_SLOT_LAST ? QUICK_MENU_SLOT_FIRST : slot;
 }
 
+// PREVIOUS SLOT / NEXT SLOT (hotkeys): the slot before or after the one in
+// use, around at the ends. Only in the game: SAVE SLOTS and QUICK MENU have
+// their own way to pick one.
+void app_slots_step(App* app, int32_t direction)
+{
+    if (!game_has_keyboard(app))
+    {
+        return;
+    }
+    uint32_t card = slot_in_use(app) - QUICK_MENU_SLOT_FIRST;
+    card = (card + (direction < 0 ? SLOTS_WINDOW_COUNT - 1u : 1u)) % SLOTS_WINDOW_COUNT;
+    app->session.state_slot = QUICK_MENU_SLOT_FIRST + card;
+    char text[64] = {};
+    std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::status_slot), app->session.state_slot);
+    set_status(app, text);
+}
+
 // A hotkey as the help names it, on what drives now: "F2", a gamepad's
 // "SELECT + RB"; nothing for a finger or the mouse.
 static void hotkey_text(const App* app, InputAction action, char* out, size_t out_size)
