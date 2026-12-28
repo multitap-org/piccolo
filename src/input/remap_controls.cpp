@@ -135,7 +135,8 @@ bool remap_controls_described(const LibretroInputInfo* info, unsigned device, ui
 }
 
 // The joypad's parts by its descriptors (each button once, each stick axis as
-// its two directions: libretro's +Y is down).
+// its two directions: libretro's +Y is down), and the pointer a console has
+// besides its buttons (the DS's touch screen), described on the same port.
 static void joypad_described(const LibretroInputInfo* info, uint32_t port, const Localization* strings,
                              std::vector<RemapControl>* controls)
 {
@@ -143,6 +144,11 @@ static void joypad_described(const LibretroInputInfo* info, uint32_t port, const
     for (uint32_t d = 0; d < info->descriptor_count; d++)
     {
         const LibretroInputDescriptor* descriptor = &info->descriptors[d];
+        if (matches(descriptor, RETRO_DEVICE_POINTER, port))
+        {
+            add_cursor_part(controls, RETRO_DEVICE_POINTER, descriptor, strings);
+            continue;
+        }
         if (!matches(descriptor, RETRO_DEVICE_JOYPAD, port))
         {
             continue;

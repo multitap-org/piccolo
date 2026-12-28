@@ -7,7 +7,8 @@
 //   - The core describes the device (SET_INPUT_DESCRIPTORS, any device:
 //     the joypad and its analog sticks, a mouse, a lightgun, a pointer, their
 //     subclasses): exactly those parts, by its names (Andrés, 2026-12-04: the
-//     SNES Mouse has no wheel). Both lists are the same.
+//     SNES Mouse has no wheel). Both lists are the same. A joypad's has the
+//     pointer described on its port too (the DS's touch screen).
 //   - It describes nothing: a joypad, the whole RetroPad (buttons and both
 //     sticks); a mouse, movement, LEFT, RIGHT, MIDDLE and the wheel, REMAP
 //     ALL walking only movement, LEFT and RIGHT; a lightgun, aim and its
