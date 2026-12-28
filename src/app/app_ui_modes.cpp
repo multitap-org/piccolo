@@ -257,6 +257,8 @@ static void layer_close(App* app, UiLayer layer)
             save_settings(app);                           // its FILL / BORDER / LABELS
             break;
         case UiLayer::main_menu:
+            ui_toolkit_close_popups();   // the bar's dropdowns: they'd be open when it shows again
+            break;
         case UiLayer::none:
         case UiLayer::count:
             break;
@@ -552,12 +554,32 @@ void app_panel_quick_page(App* app, int32_t page)
     quick_menu_show_page(&app->modes.quick_menu, static_cast<QuickMenuPage>(page));
 }
 
+// The desktop's menu for the running game is the bar's GAME, not the QUICK
+// MENU's panel, whose pages are windows there (Andrés, 2026-12-27). The
+// browser has the bar too, but its page draws the QUICK MENU.
+bool app_game_menu_on_bar(const App* app)
+{
+    return app_desktop_ui(app) && !PICCOLO_BROWSER;
+}
+
+// Leaving the running game's menu resumes it, also from the player's own pause
+// (Andrés, 2026-12-02: "salir del menú es un resume forzoso"): the QUICK
+// MENU's is ui_mode.cpp's.
+static void game_menu_left(App* app)
+{
+    if (app_game_menu_on_bar(app) && ui_is_open(&app->ui, UiLayer::main_menu) && app->ui.user_paused)
+    {
+        toggle_user_pause(app);
+    }
+}
+
 // The panel's ×: every level closes, back to the game (or to HOME).
 void app_panel_close_all(App* app)
 {
     close_settings_level(app);
     if (game_running(app))
     {
+        game_menu_left(app);
         app_enter_game(app);
         return;
     }
@@ -576,6 +598,12 @@ bool quick_menu_drawn_here(const App* app)
     return quick_menu_up(app) && !app->modes.quick_menu.page_draws;
 }
 
+// ROTATE does something: a phone, or a window.
+bool app_screen_rotates(const App* app)
+{
+    return app->phone_ui || (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_FULLSCREEN) == 0;
+}
+
 void app_quick_menu_state(const App* app, QuickMenuState* state)
 {
     quick_menu_state(state, &app->modes.quick_menu, &app->strings, app->game.core_name, app->game.game_name, app->phone_ui,
@@ -586,7 +614,7 @@ void app_quick_menu_state(const App* app, QuickMenuState* state)
     state->views_apart = app_views_apart(app);
     state->ports = app->input_state.ports_widget.port_count > 0;   // as PORT MANAGER's hotkey
     state->touch_shown = touch_device_visible(&app->input_state.touch_device);
-    state->rotates = app->phone_ui || (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_FULLSCREEN) == 0;
+    state->rotates = app_screen_rotates(app);
     static const Str LEVELS[] = {Str::value_statistics_off, Str::value_statistics_fps, Str::value_statistics_detailed,
                                  Str::value_statistics_timing};
     uint32_t statistics = piccolo_settings_statistics(&app->settings);
@@ -668,17 +696,15 @@ void app_toggle_widget(App* app, UiLayer layer)
     app_open_widget(app, layer);
 }
 
-// GAME > CORE CONFIGURATION.
-void app_open_core_config(App* app)
+// GAME > CORE SETTINGS, CONTROLS, PICTURE: that page of the QUICK MENU (on
+// the desktop a window with it alone).
+void app_open_quick_page(App* app, QuickMenuPage page)
 {
-    if (!game_running(app))
+    app_open_widget(app, UiLayer::quick_menu);
+    if (quick_menu_up(app))
     {
-        return;
+        quick_menu_show_page(&app->modes.quick_menu, page);
     }
-    core_config_window_open(&app->modes.core_config);
-    app->settings_state.core_options_ui.choose_layer = true;   // SAVE TO: the core's
-    ui_open(&app->ui, UiLayer::core_config);
-    ui_follow_changes(app);
 }
 
 // --- Once per loop: following what opened and closed ------------------------
@@ -823,7 +849,8 @@ bool ui_top_has_tabs(const App* app)
 {
     UiLayer top = ui_top(&app->ui);
     // (The QUICK MENU's L / R change tabs inside its sub-lists too: the help says so there.)
-    return top == UiLayer::input || (top == UiLayer::settings && !app_desktop_ui(app)) || top == UiLayer::core_config || top == UiLayer::quick_menu ||
+    return top == UiLayer::input || (top == UiLayer::settings && !app_desktop_ui(app)) || top == UiLayer::core_config ||
+           (top == UiLayer::quick_menu && !app->modes.quick_menu.window) ||
            (top == UiLayer::remapper && app->input_state.remapper.page == RemapperPage::edit);
 }
 
@@ -865,6 +892,14 @@ bool app_desktop_ui(const App* app)
     return !app->phone_ui && !ui_toolkit_console();   // the QUICK MENU window's test too
 }
 
+// Over a game the bar shows for its open dropdown: BACK closes both, so one
+// tap goes back to the game (a menu inside it closes first, by itself).
+bool app_menu_bar_only(const App* app)
+{
+    return ui_top(&app->ui) == UiLayer::main_menu && game_running(app) && app_game_menu_on_bar(app) &&
+           ui_toolkit_popup_count() == 1;
+}
+
 // Returns false when nothing was there for it.
 static bool do_back(App* app, UiBack back, bool close_only)
 {
@@ -892,9 +927,13 @@ static bool do_back(App* app, UiBack back, bool close_only)
             ui_toolkit_nav_key(UiNavKey::back, false);
             return true;
         case UiBack::top:
+            if (app_menu_bar_only(app))
+            {
+                game_menu_left(app);
+            }
             return (!close_only && ui_top_page_up(app)) || close_top(app);
         case UiBack::open_quick_menu:
-            app_open_widget(app, UiLayer::quick_menu);
+            app_open_game_menu(app);
             return true;
     }
     return false;
@@ -912,7 +951,20 @@ void app_toggle_main_menu(App* app)
     app_enter_main_menu(app);
 }
 
-// The menu key: in a game, the QUICK MENU, or back to the game from whatever
+// The menu of the running game: the bar with GAME dropped down, the focus on
+// RESUME; the QUICK MENU's panel where there is no bar.
+void app_open_game_menu(App* app)
+{
+    if (!app_game_menu_on_bar(app))
+    {
+        app_open_widget(app, UiLayer::quick_menu);
+        return;
+    }
+    app_enter_main_menu(app);
+    app->menus.open_menu = MENU_BAR_GAME;
+}
+
+// The menu key: in a game, its menu, or back to the game from whatever
 // is up (RESUME); without one, MAIN MENU opens and closes.
 void app_menu_key(App* app)
 {
@@ -930,7 +982,7 @@ void app_menu_key(App* app)
         app_panel_close_all(app);
         return;
     }
-    app_open_widget(app, UiLayer::quick_menu);
+    app_open_game_menu(app);
 }
 
 // Escape: as a tap of the pad's CANCEL, a page up, else the top closes

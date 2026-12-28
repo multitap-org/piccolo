@@ -433,7 +433,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::remapper_menu;
     }
-    else if (ui_toolkit_has_popup())
+    else if (ui_toolkit_has_popup() && !app_menu_bar_only(app))
     {
         state->place = ButtonGuidePlace::list_open;
     }
@@ -493,7 +493,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     // ALTERNATE, named where it does something (Andrés, 2026-12-04): the desktop's
     // menu bar, the phone's ☰ from HOME, FILE MANAGER's ACTIONS.
     bool bar = state->place == ButtonGuidePlace::menu_bar || state->place == ButtonGuidePlace::menu_bar_game;
-    if (bar && top == UiLayer::main_menu)
+    if (bar && top == UiLayer::main_menu && !ui_toolkit_has_popup())
     {
         state->facts.alternate = true;
         state->facts.alternate_word = ButtonGuideWord::menu;

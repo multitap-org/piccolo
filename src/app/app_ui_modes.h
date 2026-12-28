@@ -56,9 +56,13 @@ void app_open_widget(App* app, UiLayer layer);
 void app_close(App* app, UiLayer layer);
 void app_toggle_main_menu(App* app);
 void app_menu_key(App* app);
+void app_open_game_menu(App* app);
+void app_open_quick_page(App* app, QuickMenuPage page);
+bool app_game_menu_on_bar(const App* app);
+bool app_menu_bar_only(const App* app);
+bool app_screen_rotates(const App* app);
 void app_close_to_under(App* app, UiLayer layer);
 void app_toggle_widget(App* app, UiLayer layer);
-void app_open_core_config(App* app);
 
 // Once per loop: following what opened and closed
 void ui_sync_windows(App* app);

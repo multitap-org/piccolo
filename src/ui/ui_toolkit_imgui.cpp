@@ -109,6 +109,19 @@ bool ui_toolkit_has_popup()
     return ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 }
 
+int32_t ui_toolkit_popup_count()
+{
+    return ImGui::GetCurrentContext()->OpenPopupStack.Size;
+}
+
+void ui_toolkit_close_popups()
+{
+    if (ui_toolkit_popup_count() > 0)
+    {
+        ImGui::ClosePopupToLevel(0, false);
+    }
+}
+
 bool ui_toolkit_wants_text()
 {
     return ImGui::GetIO().WantTextInput;

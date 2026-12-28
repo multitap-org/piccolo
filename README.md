@@ -30,9 +30,8 @@ macOS builds but isn't tested.
   or a folder in it. Game folders of your own (SETTINGS > GENERAL) show up in
   the picker.
 - **RECENT** (the first menu): the last 10 games started; CLEAR ALL empties
-  it. The **GAME** menu shows what the running game allows: PAUSE, QUICK SAVE /
-  QUICK LOAD, TAKE SCREENSHOT, SOFT / HARD RESET, CORE CONFIGURATION, CLOSE
-  GAME.
+  it. The **GAME** menu shows what the running game allows (see
+  [The game's menu](#the-games-menu)).
 - Save RAM and **savestates** (slots 0-9, each with a thumbnail; slot 0 is
   the quick slot) kept automatically. **Fast forward** and **slow motion**. **Run-ahead** (one
   setting, for cores with their own run-ahead). **GAME DVR** (TOOLS): rewind
@@ -52,7 +51,7 @@ macOS builds but isn't tested.
 - **Shaders**: a curated list of presets through librashader (loaded at run
   time; without it the plain picture is drawn), plus piccolo's own first pass:
   picture controls and color profiles (GBA, GBC, DS, PSP, NTSC...). Picked in
-  the quick menu's SHADER tab; a preset too slow for the machine asks KEEP /
+  PICTURE in the game's menu; a preset too slow for the machine asks KEEP /
   REVERT. On OpenGL ES, piccolo's own GL presets.
 - Low latency out of the box: Vsync or exact timing, frame delay that tunes
   itself, audio latency that tunes itself, catch-up of missed frames, GameMode
@@ -149,29 +148,23 @@ Other state piccolo keeps (not per core or game): `settings/last_used.cfg`
 (last core and folder, window size and position), `settings/recent.cfg` (the
 RECENT list), `settings/imgui.ini` (window layout) and `core_info_cache.cfg`.
 
-## Quick menu
+## The game's menu
 
-Esc while a game runs opens the quick menu (Esc closes it; with
-GENERAL > PAUSE WHILE THE MENU IS OPEN, the game pauses). Its buttons:
-PAUSE / RESUME, QUICK SAVE, QUICK LOAD, SCREENSHOT, SOFT RESET, HARD RESET,
-CORE CONFIG and CLOSE GAME.
+Esc while a game runs opens the menu bar's **GAME** menu, on RESUME (Esc
+again goes back to the game; with GENERAL > PAUSE WHILE THE MENU IS OPEN, the
+game pauses). On a phone or a TV, and in the browser, the same things are in the
+**QUICK MENU**, a panel at the right.
 
-- **QUICK SAVE / QUICK LOAD** use slot 0, the quick slot (as the GAME menu's
-  do), whatever slot is picked below.
-- **SAVE STATES** (a section, closed at first): slots 0 to 9 with their
-  thumbnails, and a big preview of the picked one. Arrows, the keys 0-9 or the
-  mouse pick a slot (it's also the slot F2 / F4 use, and F3 shows them
-  over the game to pick one). SAVE (S) and LOAD (L)
-  act on it; Enter only picks a slot, so nothing is loaded or overwritten by
-  accident. LOAD and QUICK LOAD are greyed for an empty slot.
-
-**CORE CONFIG** (also GAME > CORE CONFIGURATION...) opens the running core's
-window, with tabs:
-
-- **OPTIONS**: the core's options (see [Core options](#core-options)).
-- **CONTROLS**: who is on which port, the core's device per port, REMAP
-  (mapping, turbo, combos, macros, mouse / lightgun).
-- **SHADER**: the preset for the core or the game (CHOOSE), and FILTER.
+- **QUICK SAVE / QUICK LOAD** use slot 0, the quick slot. **SAVE SLOTS** (F3)
+  shows the slots with their pictures, to save into one or load it.
+  UNDO SAVE STATE and UNDO LOAD STATE take back the last one.
+- **CORE SETTINGS**: the core's options (see [Core options](#core-options)).
+- **CONTROLS**: the core's device on each port. Mapping, turbo, combos and
+  macros are in PORT MANAGER (hold START to remap).
+- **PICTURE**: the filter, the scaling and the shader, for the SCOPE picked
+  there.
+- **SCREEN**: the touch controls, EDIT LAYOUT, ROTATE and STATISTICS.
+- **RELOAD** and **CLOSE GAME** are held to act.
 
 Each state is `states/<core>/<game>.state<N>`, with a thumbnail next to it,
 `<game>.state<N>.png` (also written by F2): the picture as it is shown (the
@@ -180,7 +173,7 @@ slot 0 existed are in slot 1.
 
 ## Core options
 
-CORE CONFIGURATION's OPTIONS tab edits the running core's options live.
+GAME > CORE SETTINGS edits the running core's options live.
 SAVE TO picks where a change is kept, like the SCOPE of SETTINGS but with a
 folder layer:
 

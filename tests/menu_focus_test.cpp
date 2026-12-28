@@ -43,13 +43,15 @@ static const RetroUiMenuItem FEW[] = {{"ABOUT", id_of(MenuAction::about), false}
                                       {"DEEPER", 0, true, 3}};
 static const RetroUiMenuItem INNER[] = {{"FIRST", 1007, true}, {"INMOST", 0, true, 4}};
 static const RetroUiMenuItem INMOST[] = {{"LAST", 1008, true}};
+static const RetroUiMenuItem HELD[] = {{"RESUME", id_of(MenuAction::resume), true},
+                                       {"CLOSE GAME", id_of(MenuAction::close_game), true, 0, 0.5f}};
 
 struct Page
 {
     bool       desktop = false;
     MobileHome home;
     RetroUiMenu menus[5] = {};   // three on the bar, two that items open
-    bool       open_first = false;
+    int32_t    open_menu = RETRO_UI_MENU_NONE;
     int32_t    picked = RETRO_UI_MENU_NONE;   // kept until read
     PanelLevel foot = PanelLevel::none;       // ... and the foot tab
     bool       hosted = false;   // a page drawn in the panel: two buttons
@@ -64,8 +66,8 @@ static void frame(Page* page)
     ImGui::NewFrame();
     if (page->desktop)
     {
-        int32_t picked = retro_ui_menu_bar(ImGui::GetFont(), 1, page->menus, 3, page->open_first);
-        page->open_first = false;
+        int32_t picked = retro_ui_menu_bar(ImGui::GetFont(), 1, page->menus, 3, page->open_menu);
+        page->open_menu = RETRO_UI_MENU_NONE;
         page->picked = picked != RETRO_UI_MENU_NONE ? picked : page->picked;
     }
     else
@@ -187,7 +189,7 @@ int main()
               panel_main_menu_listed(MenuAction::quit) && panel_main_menu_listed(MenuAction::about) &&
               panel_main_menu_listed(MenuAction::debug_window),
           "levels: MAIN MENU keeps LOAD GAME, CLOSE GAME, QUIT and PICCOLO's rows");
-    check(!panel_main_menu_listed(MenuAction::reset) && !panel_main_menu_listed(MenuAction::core_config) &&
+    check(!panel_main_menu_listed(MenuAction::reset) && !panel_main_menu_listed(MenuAction::game_core_settings) &&
               !panel_main_menu_listed(MenuAction::general),
           "levels: MAIN MENU drops the game's actions, CORE SETTINGS and the settings (the QUICK MENU and SETTINGS have them)");
     check(panel_tool_listed(MenuAction::cores) && !panel_tool_listed(MenuAction::pair),
@@ -322,7 +324,7 @@ int main()
     page.picked = RETRO_UI_MENU_NONE;
     page.menus[0] = page.menus[1];
     page.menus[1] = page.menus[2];
-    page.open_first = true;
+    page.open_menu = 0;
     for (int i = 0; i < 6; i++)
     {
         frame(&page);
@@ -337,7 +339,7 @@ int main()
     // A menu inside a menu on the bar.
     page.picked = RETRO_UI_MENU_NONE;
     page.menus[0] = page.menus[1];   // the one with DEEPER first
-    page.open_first = true;
+    page.open_menu = 0;
     for (int i = 0; i < 6; i++)
     {
         frame(&page);
@@ -348,6 +350,43 @@ int main()
     press(&page, ImGuiKey_RightArrow);   // into INMOST
     press(&page, ImGuiKey_Space);
     check(page.picked == 1008, "desktop: a menu inside a menu inside a menu");
+
+    // Another menu than the first, opened at once on its first item (the menu key's GAME).
+    page.menus[2].label = "GAME";
+    page.menus[2].items = HELD;
+    page.menus[2].item_count = 2;
+    page.picked = RETRO_UI_MENU_NONE;
+    page.open_menu = 2;
+    for (int i = 0; i < 6; i++)
+    {
+        frame(&page);
+    }
+    press(&page, ImGuiKey_Space);
+    check(page.picked == id_of(MenuAction::resume), "desktop: any menu opens at once, on its first item");
+
+    // An item to hold: a press does nothing and the menu stays, half a second held picks it.
+    page.picked = RETRO_UI_MENU_NONE;
+    page.open_menu = 2;
+    for (int i = 0; i < 6; i++)
+    {
+        frame(&page);
+    }
+    press(&page, ImGuiKey_DownArrow);
+    press(&page, ImGuiKey_Space);
+    check(page.picked == RETRO_UI_MENU_NONE && ImGui::GetCurrentContext()->OpenPopupStack.Size == 1,
+          "desktop: a press on an item to hold picks nothing, the menu stays open");
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Space, true);
+    for (int i = 0; i < 40; i++)   // 0.64 s
+    {
+        frame(&page);
+    }
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Space, false);
+    for (int i = 0; i < 6; i++)
+    {
+        frame(&page);
+    }
+    check(page.picked == id_of(MenuAction::close_game) && ImGui::GetCurrentContext()->OpenPopupStack.Size == 0,
+          "desktop: held, it is picked and the menu closes");
 
     ImGui::DestroyContext();
     return test_result("menu focus");

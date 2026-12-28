@@ -70,6 +70,8 @@ enum class UiNavKey
 
 // A list or popup is open: it takes BACK / Escape before any window does.
 bool ui_toolkit_has_popup();
+int32_t ui_toolkit_popup_count();   // open one inside another: a menu and the one its item opened are two
+void ui_toolkit_close_popups();
 
 // A text field is being typed in: keys are text, not commands.
 bool ui_toolkit_wants_text();

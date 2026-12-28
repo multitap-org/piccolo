@@ -11,6 +11,7 @@ struct MenuItem
 // The menus items open, after the bar's in MENUS.
 constexpr int32_t MENU_VIDEO = 4;
 constexpr int32_t MENU_INPUT = 5;
+constexpr int32_t MENU_SCREEN = 6;
 
 struct Menu
 {
@@ -19,23 +20,38 @@ struct Menu
     int32_t         item_count;
 };
 
-// The game first, a line, the running core's, a line, QUIT (Andrés, 2026-12-15).
+// The running game's first, RESUME at the top: the menu key opens this menu in
+// a game (Andrés, 2026-12-27). Then loading, closing, QUIT.
 static const MenuItem GAME_ITEMS[] = {
+    { Str::menu_resume,      MenuAction::resume,      MenuShown::with_game },
+    { Str::menu_quick_save,  MenuAction::quick_save,  MenuShown::with_game },
+    { Str::menu_quick_load,  MenuAction::quick_load,  MenuShown::with_game },
+    { Str::menu_save_slots,  MenuAction::save_slots,  MenuShown::with_game },
+    { Str::menu_undo_save_state, MenuAction::undo_save_state, MenuShown::with_game },   // greyed with nothing to undo (app_menus)
+    { Str::menu_undo_load_state, MenuAction::undo_load_state, MenuShown::with_game },
+    { Str::menu_screenshot,  MenuAction::screenshot,  MenuShown::with_game },
+    { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
+    { Str::menu_core_config, MenuAction::game_core_settings, MenuShown::with_game },
+    { Str::menu_controls,    MenuAction::game_controls, MenuShown::with_game },
+    { Str::menu_picture,     MenuAction::game_picture, MenuShown::with_game },
+    { Str::quick_menu_screen, MenuAction::submenu,    MenuShown::with_game, MENU_SCREEN },
+    { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
+    { Str::menu_reset,       MenuAction::reset,       MenuShown::with_game },
+    { Str::menu_hard_reset,  MenuAction::hard_reset,  MenuShown::with_game },
+    { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
     { Str::menu_load_game,   MenuAction::load_game,   MenuShown::always },
     { Str::menu_start_core,  MenuAction::start_core,  MenuShown::desktop },
     { Str::menu_close_game,  MenuAction::close_game,  MenuShown::greyed_no_game },
     { Str::menu_game,        MenuAction::separator,   MenuShown::always },
-    { Str::menu_pause,       MenuAction::pause,       MenuShown::with_game },   // reads RESUME while paused (app_menus)
-    { Str::menu_quick_save,  MenuAction::quick_save,  MenuShown::with_game },
-    { Str::menu_quick_load,  MenuAction::quick_load,  MenuShown::with_game },
-    { Str::menu_undo_save_state, MenuAction::undo_save_state, MenuShown::with_game },   // greyed with nothing to undo (app_menus)
-    { Str::menu_undo_load_state, MenuAction::undo_load_state, MenuShown::with_game },
-    { Str::menu_screenshot,  MenuAction::screenshot,  MenuShown::with_game },
-    { Str::menu_reset,       MenuAction::reset,       MenuShown::with_game },
-    { Str::menu_hard_reset,  MenuAction::hard_reset,  MenuShown::with_game },
-    { Str::menu_core_config, MenuAction::core_config, MenuShown::with_game },
-    { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
     { Str::menu_quit,        MenuAction::quit,        MenuShown::always },
+};
+
+// What is on the screen, as the QUICK MENU's.
+static const MenuItem SCREEN_ITEMS[] = {
+    { Str::quick_menu_show_touch, MenuAction::touch_controls, MenuShown::with_game },   // or HIDE (app_menus)
+    { Str::input_touch_pad_edit,  MenuAction::edit_layout,    MenuShown::with_game },
+    { Str::quick_menu_rotate,     MenuAction::rotate,         MenuShown::greyed_no_rotate },
+    { Str::setting_statistics,    MenuAction::statistics,     MenuShown::with_game },
 };
 
 // INPUT stays here: a menu of its own would confuse people once a game runs.
@@ -96,6 +112,7 @@ static const Menu MENUS[] = {
     { Str::menu_misc,   MISC_ITEMS,   static_cast<int32_t>(sizeof(MISC_ITEMS) / sizeof(MISC_ITEMS[0])) },
     { Str::menu_video,  VIDEO_ITEMS,  static_cast<int32_t>(sizeof(VIDEO_ITEMS) / sizeof(VIDEO_ITEMS[0])) },   // MENU_VIDEO
     { Str::menu_input,  INPUT_ITEMS,  static_cast<int32_t>(sizeof(INPUT_ITEMS) / sizeof(INPUT_ITEMS[0])) },   // MENU_INPUT
+    { Str::quick_menu_screen, SCREEN_ITEMS, static_cast<int32_t>(sizeof(SCREEN_ITEMS) / sizeof(SCREEN_ITEMS[0])) },   // MENU_SCREEN
 };
 
 constexpr int32_t MENU_TOTAL = static_cast<int32_t>(sizeof(MENUS) / sizeof(MENUS[0]));
@@ -145,7 +162,7 @@ const char* menu_action_name(MenuAction action)
     switch (action)
     {
         case MenuAction::none:       return "NONE";
-        case MenuAction::pause:      return "PAUSE";
+        case MenuAction::resume:     return "RESUME";
         case MenuAction::load_game:  return "LOAD GAME";
         case MenuAction::start_core: return "START CORE";
         case MenuAction::close_game: return "CLOSE GAME";
@@ -155,6 +172,7 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::quick_load: return "QUICK LOAD";
         case MenuAction::save_state: return "SAVE STATE";
         case MenuAction::load_state: return "LOAD STATE";
+        case MenuAction::save_slots: return "SAVE SLOTS";
         case MenuAction::undo_save_state: return "UNDO SAVE STATE";
         case MenuAction::undo_load_state: return "UNDO LOAD STATE";
         case MenuAction::screenshot: return "TAKE SCREENSHOT";
@@ -179,7 +197,13 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::port_manager: return "PORT MANAGER";
         case MenuAction::screen_manager: return "SCREEN MANAGER";
         case MenuAction::options_manager: return "CORE SETTINGS MANAGER";
-        case MenuAction::core_config: return "CORE SETTINGS";
+        case MenuAction::game_core_settings: return "CORE SETTINGS";
+        case MenuAction::game_controls: return "CONTROLS";
+        case MenuAction::game_picture: return "GAME > PICTURE";
+        case MenuAction::touch_controls: return "TOUCH CONTROLS";
+        case MenuAction::edit_layout: return "EDIT LAYOUT";
+        case MenuAction::rotate:     return "ROTATE";
+        case MenuAction::statistics: return "STATISTICS";
         case MenuAction::cores:      return "CORE MANAGER";
         case MenuAction::share:      return "FILE MANAGER";
         case MenuAction::pair:       return "PAIR";

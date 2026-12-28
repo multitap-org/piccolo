@@ -106,20 +106,10 @@ static void test_typing()
     check(window.typed[0] == '\0', "nothing to delete, and not a digit");
 }
 
-// The desktop's window; the panel on a phone, a console or a TV.
-static void test_style()
-{
-    check(quick_menu_window_style(false, false), "style: the desktop has the window");
-    check(!quick_menu_window_style(true, false), "style: the phone UI has the panel");
-    check(!quick_menu_window_style(false, true), "style: a console or TV has the panel");
-    check(!quick_menu_window_style(true, true), "style: a phone UI on a console, the panel");
-}
-
 int main()
 {
     test_back();
     test_pairing();
     test_typing();
-    test_style();
     return test_result("quick menu pages");
 }

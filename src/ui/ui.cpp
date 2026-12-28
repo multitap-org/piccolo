@@ -120,7 +120,7 @@ static int32_t draw_menu_bar(const UiView* view, RetroUiFont* pixel_font, int32_
     {
         return -1;
     }
-    return retro_ui_menu_bar(pixel_font, scale, view->menus, view->menu_count, view->open_first_menu);
+    return retro_ui_menu_bar(pixel_font, scale, view->menus, view->menu_count, view->open_menu);
 }
 
 // The CONTINUE card on the empty screen: a panel behind every window and

@@ -157,11 +157,6 @@ void quick_menu_type_delete(PairWindow* window)
     }
 }
 
-bool quick_menu_window_style(bool phone_ui, bool console)
-{
-    return !phone_ui && !console;
-}
-
 // A preset's file name without its folder and extension.
 std::string quick_menu_preset_label(const char* path)
 {

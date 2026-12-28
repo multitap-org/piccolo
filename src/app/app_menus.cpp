@@ -31,6 +31,7 @@
 #include "app_settings.h"
 #include "app_share.h"
 #include "app_states.h"
+#include "app_statistics.h"
 #include "app_ui_modes.h"
 #include "app_views.h"
 
@@ -68,8 +69,8 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool desk
 
 // An item listed is enabled unless what it needs isn't there: a game, the
 // core's ports (PORT MANAGER), the game's views laid out (SCREEN MANAGER),
-// as the QUICK MENU's rows (which hide instead).
-static bool menu_item_enabled(MenuShown shown, bool running, bool ports, bool views)
+// as the QUICK MENU's rows (which hide instead), a screen that turns (ROTATE).
+static bool menu_item_enabled(MenuShown shown, bool running, bool ports, bool views, bool rotates)
 {
     switch (shown)
     {
@@ -79,30 +80,34 @@ static bool menu_item_enabled(MenuShown shown, bool running, bool ports, bool vi
         return running && ports;
     case MenuShown::greyed_no_views:
         return running && views;
+    case MenuShown::greyed_no_rotate:
+        return rotates;
     default:
         return true;
     }
 }
 
-bool menu_pauses_game(const App* app)
+// What would lose the game's progress is held, as in the QUICK MENU.
+static float menu_item_hold(MenuAction action)
 {
-    return settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU) && !headless_game_away(app);
+    bool held = action == MenuAction::hard_reset || action == MenuAction::close_game;
+    return held ? static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f : 0.0f;
 }
 
 // piccolo's menus (menus.h) as retroui's menu bar takes them: RECENT first
 // (the hamburger glyph: on the desktop with no game SHOW RECENTS, the
 // CONTINUE card; the games; then CLEAR ALL), then the menus in the
 // current language, with the items that show while a game runs (or not).
-// Built when the labels change, the pause and whether a game runs, never
-// per frame.
+// Built when the labels change and whether a game runs, never per frame.
 void build_menus(App* app)
 {
     app->menus.texts.clear();
     app->menus.items.clear();
     app->menus.bar.clear();
-    app->menus.built_paused = app->ui.user_paused;
-    bool menu_pauses = menu_pauses_game(app);
-    app->menus.built_menu_pauses = menu_pauses;
+    bool touch_shown = touch_device_visible(&app->input_state.touch_device);
+    app->menus.built_touch_shown = touch_shown;
+    bool rotates = app_screen_rotates(app);
+    app->menus.built_rotates = rotates;
     bool ports = app->input_state.ports_widget.port_count > 0;
     app->menus.built_ports = ports;
     bool views = app_views_relevant(app);
@@ -124,9 +129,9 @@ void build_menus(App* app)
                 continue;
             }
             Str label = menus_item_label(menu, item);
-            if (menus_item_action(menu, item) == MenuAction::pause && (app->ui.user_paused || menu_pauses))
+            if (menus_item_action(menu, item) == MenuAction::touch_controls && touch_shown)
             {
-                label = Str::menu_resume;   // GAME > PAUSE reads RESUME while the game is paused anyway
+                label = Str::quick_menu_hide_touch;
             }
             app->menus.texts.push_back(piccolo_text(&app->strings, label));
         }
@@ -165,7 +170,7 @@ void build_menus(App* app)
             }
             MenuAction action = menus_item_action(menu, item);
             int32_t id = action == MenuAction::separator ? RETRO_UI_MENU_SEPARATOR : static_cast<int32_t>(action);
-            bool enabled = menu_item_enabled(menus_item_shown(menu, item), running, ports, views);
+            bool enabled = menu_item_enabled(menus_item_shown(menu, item), running, ports, views, rotates);
             if (action == MenuAction::quick_load && !app->savestates.quick_slot_used)
             {
                 enabled = false;   // as QUICK MENU's QUICK LOAD and LOAD: an empty slot has nothing to load
@@ -176,7 +181,8 @@ void build_menus(App* app)
                 enabled = false;   // nothing to undo
             }
             int32_t submenu = menus_item_submenu(menu, item);
-            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1});   // (RECENT is 0 in the bar)
+            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1,   // (RECENT is 0 in the bar)
+                                                      menu_item_hold(action)});
             text++;
             count++;
         }
@@ -289,12 +295,11 @@ void handle_menu_action(App* app, MenuAction action)
             }
             break;
         }
-        case MenuAction::pause:
-            // PAUSE: the player's pause, back to the (paused) game; RESUME
-            // lifts it. Either way everything closes and any input grab is
-            // cancelled: the way out when something holds the input. With
-            // the menu pausing the game it reads RESUME and only goes back.
-            if (app->ui.user_paused || !menu_pauses_game(app))
+        case MenuAction::resume:
+            // Back to the game, running: the player's pause is lifted,
+            // everything closes and any input grab is cancelled (the way out
+            // when something holds the input).
+            if (app->ui.user_paused)
             {
                 toggle_user_pause(app);
             }
@@ -374,6 +379,9 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::load_state:
             load_state_from(app);
             break;
+        case MenuAction::save_slots:
+            app_open_widget(app, UiLayer::slots);
+            break;
         case MenuAction::undo_save_state:
             undo_save_from(app);
             break;
@@ -425,8 +433,29 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::options_manager:
             core_options_manager_open(&app->settings_state.core_options_manager, &app->settings_state.core_options_ui);
             break;
-        case MenuAction::core_config:
-            app_open_core_config(app);
+        case MenuAction::game_core_settings:
+            app_open_quick_page(app, QuickMenuPage::options);
+            break;
+        case MenuAction::game_controls:
+            app_open_quick_page(app, QuickMenuPage::controls);
+            break;
+        case MenuAction::game_picture:
+            app_open_quick_page(app, QuickMenuPage::picture);
+            break;
+        case MenuAction::touch_controls:
+            app_show_touch_controls(app, !touch_device_visible(&app->input_state.touch_device), false);
+            app_enter_game(app);
+            break;
+        case MenuAction::edit_layout:
+            app_enter_game(app);
+            onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->settings);   // (its DONE: the game)
+            break;
+        case MenuAction::rotate:
+            piccolo_window_rotate(&app->window, app->shell.window);   // as HOME's
+            break;
+        case MenuAction::statistics:
+            statistics_toggle(app);
+            app_enter_game(app);
             break;
         case MenuAction::cores:
             open_cores_window(app);
@@ -487,12 +516,13 @@ void apply_menu_pick(App* app, int32_t picked)
 // Every loop: the menus built again when something they show changed.
 void menus_update(App* app)
 {
-    if (app->menus.built_paused != app->ui.user_paused || app->menus.built_running != game_running(app) ||
+    if (app->menus.built_running != game_running(app) ||
         app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
         app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
-        app->menus.built_menu_pauses != menu_pauses_game(app) ||
+        app->menus.built_touch_shown != touch_device_visible(&app->input_state.touch_device) ||
+        app->menus.built_rotates != app_screen_rotates(app) ||
         app->menus.built_ports != (app->input_state.ports_widget.port_count > 0) || app->menus.built_views != app_views_relevant(app))
     {
-        build_menus(app);   // GAME > PAUSE / RESUME, what shows with a game, TOOLS' widgets
+        build_menus(app);   // what shows with a game, GAME > SCREEN's, TOOLS' widgets
     }
 }

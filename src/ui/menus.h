@@ -6,10 +6,15 @@
 //
 //   GAME, no game     LOAD GAME, START CORE (the desktop), CLOSE GAME (greyed),
 //                     ---, QUIT
-//   GAME, a game      LOAD GAME, START CORE, CLOSE GAME, ---, PAUSE / RESUME,
-//                     QUICK SAVE, QUICK LOAD, UNDO SAVE STATE, UNDO LOAD STATE
-//                     (greyed with nothing to undo), TAKE SCREENSHOT, RESET,
-//                     RELOAD, CORE SETTINGS, ---, QUIT
+//   GAME, a game      RESUME, QUICK SAVE, QUICK LOAD, SAVE SLOTS, UNDO SAVE
+//                     STATE, UNDO LOAD STATE (greyed with nothing to undo), TAKE
+//                     SCREENSHOT, ---, CORE SETTINGS, CONTROLS, PICTURE (the
+//                     QUICK MENU's pages, a window each on the desktop), SCREEN
+//                     (a menu: the touch controls, EDIT LAYOUT, ROTATE,
+//                     STATISTICS), ---, RESET, RELOAD (held), ---, LOAD GAME,
+//                     START CORE, CLOSE GAME (held), ---, QUIT. On the desktop
+//                     this is what the menu key opens, in the QUICK MENU's place
+//                     (Andrés, 2026-12-27)
 //   SETTINGS          GENERAL, INTERFACE, VIDEO (a menu of its own: PICTURE,
 //                     DISPLAY with SYNC's rows), LATENCY, SOUND, NETWORK, INPUT:
 //                     a window each. A phone, a console or a TV has one SETTINGS
@@ -30,7 +35,7 @@
 enum class MenuAction
 {
     none,
-    pause,         // GAME > PAUSE / RESUME (the USER pause): back to the game, everything else closed
+    resume,        // GAME > RESUME: back to the game, running, everything else closed
     load_game,
     start_core,    // GAME > START CORE (the desktop): STANDALONE CORES, a core started without a game
     close_game,    // GAME > CLOSE GAME (also QUICK MENU's)
@@ -40,6 +45,7 @@ enum class MenuAction
     quick_load,    // GAME > QUICK LOAD
     save_state,    // the selected slot (the save / load hotkeys, a remote device's)
     load_state,
+    save_slots,    // GAME > SAVE SLOTS (as its hotkey)
     undo_save_state,   // GAME > UNDO SAVE STATE: the slot saved last back as before (also its hotkey, a device's)
     undo_load_state,   // GAME > UNDO LOAD STATE: the game back as before the last state load
     screenshot,    // GAME > TAKE SCREENSHOT (also the screenshot hotkey)
@@ -70,7 +76,13 @@ enum class MenuAction
     guests,        // TOOLS > REMOTE PLAY (a guest link for the running game)
     devices,       // TOOLS > DEVICES (connected and paired devices; was in SETTINGS > NETWORK)
     network,       // SETTINGS > NETWORK (listener, pairing, paired devices)
-    core_config,   // GAME > CORE SETTINGS (the running core's options, controls, shader)
+    game_core_settings,   // GAME > CORE SETTINGS, CONTROLS, PICTURE: the QUICK MENU's pages, for the game that runs
+    game_controls,
+    game_picture,
+    touch_controls,   // GAME > SCREEN > SHOW / HIDE TOUCH CONTROLS (also QUICK MENU's, as the three below)
+    edit_layout,
+    rotate,
+    statistics,
     submenu,       // not an action: opens a menu (menus_item_submenu)
     separator,     // not an action: a line between items (its label isn't shown)
 };
@@ -85,9 +97,11 @@ enum class MenuShown
     desktop,             // listed only on the desktop (not the phone's ☰, a console's or a TV's menu)
     pages,               // listed only where `desktop` isn't (the phone's ☰, a console's or a TV's menu)
     greyed_no_ports,     // greyed out while the core has no ports to show (PORT MANAGER's hotkey refuses then too)
+    greyed_no_rotate,    // greyed out while the screen can't turn (a full screen on the desktop)
     greyed_no_views,     // greyed out unless the game's views are laid out (SCREEN MANAGER's hotkey refuses then too)
 };
 
+constexpr int32_t MENU_GAME = 0;   // the menu key's on the desktop
 int32_t     menus_count();       // on the bar: the first ones
 int32_t     menus_total();       // and the ones their items open
 Str         menus_label(int32_t menu);

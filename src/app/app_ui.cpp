@@ -188,7 +188,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         settings_view_scope_quick_menu(&app->settings, &app->settings_state.scope);   // it never offers GLOBAL
     }
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
-    app->modes.quick_menu.window = quick_menu_window_style(app->phone_ui, ui_toolkit_console());   // the desktop's window, or the panel
+    app->modes.quick_menu.window = app_game_menu_on_bar(app);   // a page in a window of its own, or the panel
     quick_menu_update(&app->modes.quick_menu, &app->session);
     if (quick_menu_up(app))
     {
@@ -375,7 +375,7 @@ static void quick_remote_view(App* app, UiView* view)
         net_service_lock(&app->net_service);
     }
     guest_window_fill(app, access, &quick->guest);
-    if (quick_menu_pairing_up(menu) || menu->window)   // (the window lists the paired devices on the tab)
+    if (quick_menu_pairing_up(menu))
     {
         net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
                          net_discovery_failed_port(app),
@@ -586,7 +586,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->backdrop = menu_backdrop(app);
     view->menus = app->menus.bar.data();
     view->menu_count = 1 + menus_count();
-    view->open_first_menu = app->menus.open_first_menu;
+    view->open_menu = app->menus.open_menu;
 
     settings_view(app, view, frame);
     file_picker_state(&view->picker, &app->settings_state.picker, &app->game.catalog, &app->strings);
@@ -834,7 +834,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
 
     if (view->menu_shown)
     {
-        app->menus.open_first_menu = false;
+        app->menus.open_menu = RETRO_UI_MENU_NONE;
         apply_menu_pick(app, actions->menu_picked);
     }
     if (view->phone)
@@ -1009,16 +1009,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::pair_device:
     {
         PairMode mode = actions->quick.press == QuickMenuPress::pair_code ? PairMode::code : PairMode::device;
-        if (app->modes.quick_menu.window)
-        {
-            // The desktop: TOOLS > PAIR in that mode, over QUICK MENU.
-            pair_window_open(&app->pair.window, &app->pair.pairing);
-            app->pair.window.mode = mode;
-        }
-        else
-        {
-            pair_window_open_panel(&app->pair.window, &app->pair.pairing, mode);
-        }
+        pair_window_open_panel(&app->pair.window, &app->pair.pairing, mode);
         break;
     }
     case QuickMenuPress::invite:
@@ -1032,19 +1023,16 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app_open_widget(app, UiLayer::dvr);
         break;
     case QuickMenuPress::touch_controls:
-        app_show_touch_controls(app, !touch_device_visible(&app->input_state.touch_device), false);
-        app_enter_game(app);
+        handle_menu_action(app, MenuAction::touch_controls);
         break;
     case QuickMenuPress::edit_layout:
-        app_enter_game(app);
-        onscreen_pad_edit(&app->input_state.onscreen_pad, &app->input_state.touch_device, &app->settings);   // (its DONE: the game)
+        handle_menu_action(app, MenuAction::edit_layout);
         break;
     case QuickMenuPress::rotate:
-        piccolo_window_rotate(&app->window, app->shell.window);   // as HOME's
+        handle_menu_action(app, MenuAction::rotate);
         break;
     case QuickMenuPress::statistics:
-        statistics_toggle(app);
-        app_enter_game(app);
+        handle_menu_action(app, MenuAction::statistics);
         break;
     case QuickMenuPress::none:
         break;

@@ -132,7 +132,7 @@ struct UiView
     bool               menu_shown = false;   // the MAIN MENU's bar (not during EDIT LAYOUT)
     const RetroUiMenu* menus = nullptr;
     int32_t            menu_count = 0;
-    bool               open_first_menu = false;
+    int32_t            open_menu = RETRO_UI_MENU_NONE;   // the bar's menu to open now
 
     // The phone UI (PICCOLO_MOBILE, --mobile): HOME and the ☰ sidebar in
     // place of the menu bar (mobile_home.h); the windows are pages.

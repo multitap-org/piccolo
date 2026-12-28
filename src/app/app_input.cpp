@@ -293,13 +293,14 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // CANCEL (ui_back; the east face button, RetroPad A), the one rule
     // (ui_mode.h): a tap closes an open list, else goes up a page in what is on
     // top; held (or SELECT by itself), HOLD TO CLOSE WINDOW, it closes what is on top.
+    // The desktop's menu bar over a game leaves with its dropdown (app_menu_bar_only).
     uint32_t back = static_cast<uint32_t>(InputAction::ui_back);
     bool back_down = ui_up && frame->gamepad_held[back];
     bool hold_down = ui_up && (back_down || frame->gamepad_enable_alone);
     uint64_t now = SDL_GetTicks();
     if (back_down && !app->input_state.ui_back_down)
     {
-        if (ui_toolkit_has_popup())
+        if (ui_toolkit_has_popup() && !app_menu_bar_only(app))
         {
             ui_toolkit_nav_key(UiNavKey::back, true);   // a list or popup closes first
             ui_toolkit_nav_key(UiNavKey::back, false);
@@ -407,12 +408,12 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     bool rows_up = ui_up && (!quick_up || quick->window) && !image_up && !params_up;
     settings_ui_set_reset(rows_up && reset_tap, rows_up && reset_held);
 
-    // ALTERNATE on the desktop's menu bar: its first menu, when the bar is up
-    // and nothing else is open on top of it. Not for the START that just joined a port.
+    // ALTERNATE on the desktop's menu bar: GAME in a game, else its first menu, when the
+    // bar is up and nothing else is open on top of it. Not for the START that just joined a port.
     bool bar_alone = ui_top(&app->ui) == UiLayer::main_menu && !ui_toolkit_has_popup();
     if (bar_alone && frame->joined_port == INPUT_NO_PORT && alternate_pressed && !app->phone_ui)
     {
-        app->menus.open_first_menu = true;
+        app->menus.open_menu = game_running(app) ? MENU_BAR_GAME : MENU_BAR_RECENT;
     }
     // ...on the phone's HOME it opens ☰ (as its button does).
     MobileHome* home = &app->input_state.mobile_home;
@@ -924,7 +925,7 @@ void app_update_input(App* app)
             statistics_toggle(app);
             break;
         case PadSquare::menu:
-            app_open_widget(app, UiLayer::quick_menu);
+            app_open_game_menu(app);
             break;
         case PadSquare::arrow:
             settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_TOUCH_SQUARES_FOLDED, !squares->place.folded);
@@ -1143,7 +1144,7 @@ void app_update_input(App* app)
     uint32_t back_index = static_cast<uint32_t>(InputAction::ui_back);
     // (The wizard reads its own BACK; a field being typed in takes Escape.)
     if (frame.keyboard_pressed[back_index] && !board_was_open && !dvr_was_open && !wizard_was_open &&
-        !ui_toolkit_has_popup() && !ui_toolkit_wants_text())
+        (!ui_toolkit_has_popup() || app_menu_bar_only(app)) && !ui_toolkit_wants_text())
     {
         ui_do_back(app);
     }

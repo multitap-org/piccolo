@@ -441,11 +441,11 @@ bool undo_load(App* app)
 // After a save, a load or their undos: MAIN MENU and SAVE SLOTS give way to the game.
 static void leave_for_game(App* app)
 {
-    app_leave_main_menu(app);
     if (ui_top(&app->ui) == UiLayer::slots)
     {
-        app_close(app, UiLayer::slots);
+        app_close(app, UiLayer::slots);   // (opened from GAME, MAIN MENU is under it)
     }
+    app_leave_main_menu(app);
 }
 
 // The same from the GAME menu, the hotkeys or another device: back to the

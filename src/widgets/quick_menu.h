@@ -2,7 +2,7 @@
 
 // QUICK MENU (Escape, START with HOTKEY, BACK on a pad, MENU on the touch pad,
 // while a game runs): the actions on the running game, a panel from the right
-// edge over the game, the same on the desktop, a TV, a phone and the browser
+// edge over the game, the same on a TV, a phone and the browser
 // (B19, Andrés 2026-12-01; mockup https://claude.ai/artifact/DDbbL7SGu1FMnC7w6xdUMn,
 // vertical tabs, glyphs only). retroui's side panel draws it
 // (side_panel.h: how wide by the screen's size, tooltips with the mouse, the
@@ -43,8 +43,7 @@
 // PICTURE SETTINGS) and SHADERS (PRESET, PARAMETERS, GEOMETRY SETTINGS and COLOR
 // SETTINGS, each ENABLED or DISABLED). RESET on PRESET leaves the scope
 // without shaders. A row's values are a list in its
-// place. Remapping, the preset browser and the rest stay in CORE
-// CONFIGURATION (GAME menu) until they have their own screens.
+// place. Remapping is PORT MANAGER's (HOLD START TO REMAP).
 //
 // Leaving it always resumes the game, however it closes (Andrés, 2026-12-02:
 // "salir del menú es un resume forzoso"): RESUME, Escape, CANCEL held, its ✕,
@@ -58,12 +57,12 @@
 // The arrows and the d-pad: side_panel.h (LEFT: the neighbour, then the open
 // tab; RIGHT: the list; UP / DOWN stay in their column).
 //
-// The desktop (neither the phone UI nor a console or TV: Andrés, 2026-12-02,
-// "Desktop keeps windows") draws the same QUICK MENU as a traditional
-// retroui window instead (quick_menu_window.cpp): the same tabs, items,
-// names and options, its tabs across the top, and every row's values in a
-// combo in its place. What an item does is shared (quick_menu_parts.h, the
-// action, quick_menu_apply); only the drawing differs.
+// The desktop (neither the phone UI nor a console or TV) has the menu bar's
+// GAME instead (menus.h; Andrés, 2026-12-27): the menu key opens it, and its
+// CORE SETTINGS, CONTROLS and PICTURE open that page of this menu alone, in a
+// window (quick_menu_window.cpp): the same items, names and options, every
+// row's values in a combo in its place. What an item does is shared
+// (quick_menu_parts.h, the action, quick_menu_apply); only the drawing differs.
 //
 // Split like every window: quick_menu_update reads the slots and
 // quick_menu_state fills what the panel shows (no GUI), quick_menu_draw
@@ -205,19 +204,10 @@ constexpr uint32_t QUICK_MENU_PRESETS_MAX = 64;    // SHADER's list
 constexpr uint32_t QUICK_MENU_TEXTS = 48;          // texts made while drawing a frame
 constexpr size_t   QUICK_MENU_TEXT_MAX = 320;
 
-// The desktop window's buttons held to act (a 1 s hold): their rings.
-enum class QuickMenuHold
-{
-    hard_reset,
-    close_game,
-    save,
-    count,
-};
-
 struct QuickMenu
 {
     bool          open = false;
-    bool          window = false;    // drawn as the desktop window (quick_menu_window_style), not the panel
+    bool          window = false;    // the desktop: its page in a window of its own (quick_menu_window.cpp), not the panel
     bool          page_draws = false;   // the browser's page opened it and draws it (web_quick.h), not piccolo
     bool          covered = false;   // something was over it: back, the focus is where it was
     bool          opening = false;   // opened since the last draw: the panel slides in, the focus on RESUME
@@ -225,7 +215,6 @@ struct QuickMenu
     bool          page_changed = false;   // a new page this frame: the focus on its first item
     uint32_t      slot = QUICK_MENU_SLOT_FIRST;   // the selected slot
     StateSlotInfo slots[QUICK_MENU_SLOTS] = {};
-    bool          invite_tab = false;   // the desktop window: REMOTE PLAY's tab up (INVITE, else PAIRING)
     bool          refresh = true;   // read the slots again on the next update
     bool          slots_shown = false;   // SAVE SLOTS (F3) is up: the slots and their pictures are read for it too
     bool          pick_latest = false;   // SAVE STATES just opened: pick the slot saved last once they're read
@@ -262,8 +251,6 @@ struct QuickMenu
     char          reset_button[32] = {};   // RESET's name on the pad that drives ("": none drives; PRESET's help names no button)
     bool          preset_focused = false;   // the focus was on PRESET at the last draw
     bool          config_used = false;   // something was changed: saved when it closes
-    float         holds[static_cast<uint32_t>(QuickMenuHold::count)] = {};   // the window's holds, 0..1 at the last draw
-    float         tile_hold = 0.0f;   // the window's picked slot held, 0..1 at the last draw (-1: it saved, until let go)
     char          texts[QUICK_MENU_TEXTS][QUICK_MENU_TEXT_MAX] = {};
     uint32_t      text_count = 0;
 
@@ -328,10 +315,6 @@ struct QuickMenuAction
     // CORE OPTIONS, CONTROLS, SHADER: CORE CONFIGURATION's own action, applied by its apply.
     CoreConfigWindowAction config;
 };
-
-// How it is drawn: the window on the desktop (`phone_ui` and `console` both
-// false); the panel everywhere else.
-bool quick_menu_window_style(bool phone_ui, bool console);
 
 // Opens on `slot` (the session's current slot), on its main list.
 void quick_menu_open(QuickMenu* menu, uint32_t slot);

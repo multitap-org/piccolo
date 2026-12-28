@@ -21,10 +21,14 @@ struct App;
 // a game in RECENT.
 constexpr int32_t MENU_ID_RECENT = 1000;
 
+// Where they are on the bar: RECENT, then menus.h's.
+constexpr int32_t MENU_BAR_RECENT = 0;
+constexpr int32_t MENU_BAR_GAME = 1 + MENU_GAME;
+
 // The menu bar and RECENT: what app_menus.cpp keeps between frames (app->menus.bar).
 struct AppMenus
 {
-    bool        open_first_menu = false;
+    int32_t     open_menu = RETRO_UI_MENU_NONE;   // the bar's menu to open now (MENU_BAR_...)
     // The RECENT menu: the games (<settings>/recent.cfg) and their labels,
     // rebuilt when the list or the language changes (not every frame).
     RecentGames              recent = {};
@@ -39,8 +43,8 @@ struct AppMenus
     std::vector<std::string>     texts;   // the translated labels the items point to
     std::vector<RetroUiMenuItem> items;   // every menu's items, back to back
     std::vector<RetroUiMenu>     bar;     // the bar's (1 + menus_count()), then the menus their items open
-    bool       built_paused = false;    // GAME > PAUSE read RESUME when the menus were built
-    bool       built_menu_pauses = false;   // ...the menu paused the game (PAUSE WHILE THE MENU IS OPEN)
+    bool       built_touch_shown = false;   // the touch controls showed when the menus were built (GAME > SCREEN's HIDE)
+    bool       built_rotates = false;       // the screen could turn then (ROTATE enabled)
     bool       built_ports = false;     // the core had ports to show (TOOLS > PORT MANAGER enabled)
     bool       built_views = false;     // the game's views were laid out (TOOLS > SCREEN MANAGER enabled)
     bool       built_running = false;   // a game ran when the menus were built (GAME's items, GAME DVR)
@@ -54,9 +58,6 @@ void build_menus(App* app);
 void menus_update(App* app);
 // VIDEO > DISPLAY's full screen rows show (`panel_differs`: PiccoloWindow's).
 bool display_screen_rows(bool panel_differs);
-// The menu pauses the game (PAUSE WHILE THE MENU IS OPEN; not when headless):
-// GAME > PAUSE reads RESUME then and only goes back (Andrés, 2026-12-15).
-bool menu_pauses_game(const App* app);
 void refresh_recent_labels(App* app);
 void remember_recent(App* app, const char* core_path, const char* content_path);
 

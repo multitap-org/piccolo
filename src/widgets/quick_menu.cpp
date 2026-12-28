@@ -159,7 +159,7 @@ void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Locali
 
 // The aspect the pictures are drawn at: the selected slot's, else any slot's
 // (one game: they're all the same), else 4:3.
-float quick_picture_aspect(const QuickMenu* menu)
+static float quick_picture_aspect(const QuickMenu* menu)
 {
     const UiPicture* selected = &menu->thumbs[menu->slot];
     if (selected->modified != 0 && selected->width > 0 && selected->height > 0)
@@ -179,7 +179,7 @@ float quick_picture_aspect(const QuickMenu* menu)
 
 // `width` across at `aspect`, no taller than `room_height` (narrower then):
 // bounded horizontally, so a widescreen picture is shorter.
-void quick_fit_picture(float width, float room_height, float aspect, float* out_width, float* out_height)
+static void quick_fit_picture(float width, float room_height, float aspect, float* out_width, float* out_height)
 {
     float picture_width = width;
     float picture_height = width / aspect;
@@ -1491,7 +1491,7 @@ void quick_menu_read_presets(QuickMenu* menu, const std::vector<std::string>* fo
 }
 
 // The keyboard's keys on SAVE STATES: 1-9 pick a slot, S saves, L loads.
-void quick_handle_keys(QuickMenu* menu, const QuickMenuState* state, uint64_t now_ms, QuickMenuAction* action)
+static void quick_handle_keys(QuickMenu* menu, const QuickMenuState* state, uint64_t now_ms, QuickMenuAction* action)
 {
     if (state->touch || menu->page != QuickMenuPage::states || ui_toolkit_wants_text())
     {
@@ -1655,7 +1655,6 @@ void quick_menu_open(QuickMenu* menu, uint32_t slot)
     menu->config_used = false;
     // The page it was on when it closed stays (Andrés, 2026-12-17: after a
     // LOAD, SAVE STATES again); the first time, the list.
-    menu->invite_tab = false;
     menu->slot = slot >= QUICK_MENU_SLOT_FIRST && slot <= QUICK_MENU_SLOT_LAST ? slot : QUICK_MENU_SLOT_FIRST;
     menu->refresh = true;
 }
