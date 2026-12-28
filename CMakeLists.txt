@@ -289,6 +289,7 @@ set(PICCOLO_SOURCES
     src/net/link_console.cpp
     src/net/net_games.cpp
     src/net/net_remote.cpp
+    src/net/netplay_link.cpp
     src/net/pairing.cpp
     src/net/session_switch.cpp
     src/net/share_browser.cpp

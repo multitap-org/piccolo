@@ -47,6 +47,9 @@ void guest_window_state(GuestWindowState* state, const NetAccess* access, const 
         NetLinkStats stats;
         row->ping_known = net_access_peer_stats(access, peer, &stats);
         row->round_trip_ms = row->ping_known ? stats.round_trip_ms : 0;
+        row->netplay_seat = net_access_guest_netplay_seat(access, peer);
+        row->netplay_ready = net_access_guest_netplay_ready(access, peer);
+        row->netplay_unverified = guest->netplay_unverified;
     }
     state->failures = access->guest_failures;
 }
@@ -362,9 +365,156 @@ static GuestWindowPress stop_button(const GuestSession* session, const GuestWind
     return GuestWindowPress::end;
 }
 
+bool guest_window_shows_link(const GuestSession* session, const GuestWindowState* state)
+{
+    if (session->live)
+    {
+        return session->netplay;
+    }
+    return guest_session_mode_now(session, state->link_offered) == GuestSessionMode::link;
+}
+
+// MODE: STREAM or LINK (only offered while NETPLAY is on and the core gave
+// netpacket). The help says what each does; with a link live, that changing
+// it makes a new one.
+static void draw_mode_row(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
+{
+    const Localization* strings = state->strings;
+    GuestSessionMode mode = guest_session_mode_now(session, state->link_offered);
+    if (session->live)
+    {
+        mode = session->netplay ? GuestSessionMode::link : GuestSessionMode::stream;
+    }
+    const char* names[2] = {piccolo_text(strings, Str::guests_mode_stream), piccolo_text(strings, Str::guests_mode_link)};
+    retro_ui_label(piccolo_text(strings, Str::guests_mode));
+    retro_ui_same_line_at(retro_ui_font_size() * 8.0f);
+    retro_ui_next_width(number_width() * 2.0f);
+    uint32_t shown = mode == GuestSessionMode::link ? 1u : 0u;
+    if (retro_ui_begin_choice("guest_mode", names[shown]))
+    {
+        for (uint32_t i = 0; i < 2; i++)
+        {
+            if (retro_ui_choice_item(i, names[i], i == shown) && i != shown)
+            {
+                action->mode_changed = true;
+                action->mode = i == 1 ? GuestSessionMode::link : GuestSessionMode::stream;
+            }
+        }
+        retro_ui_end_choice();
+    }
+    char help[384] = {};
+    std::snprintf(help, sizeof(help), "%s%s%s",
+                  piccolo_text(strings, mode == GuestSessionMode::link ? Str::guests_mode_link_help : Str::guests_mode_stream_help),
+                  session->live ? " " : "", session->live ? piccolo_text(strings, Str::guests_mode_live_help) : "");
+    retro_ui_item_tooltip(help);
+}
+
+// "GUESTS 1 OF 3", and FULL when every seat is taken.
+static void link_count(const GuestWindowState* state, char* out, size_t out_size)
+{
+    uint32_t seated = 0;
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        seated += state->guests[peer].present && state->guests[peer].netplay_seat != 0 ? 1u : 0u;
+    }
+    const Localization* strings = state->strings;
+    bool full = seated >= NET_GUEST_NETPLAY_SEATS;
+    std::snprintf(out, out_size, "%s %u %s %u%s%s", piccolo_text(strings, Str::guests_section), static_cast<unsigned>(seated),
+                  piccolo_text(strings, Str::guests_of), static_cast<unsigned>(NET_GUEST_NETPLAY_SEATS), full ? "   " : "",
+                  full ? piccolo_text(strings, Str::guests_full) : "");
+}
+
+// A LINK room's consoles: CONSOLE 1 is this device, then each seat's guest
+// (its name, whether it plays yet, the ping, KICK and BAN) or FREE.
+static void draw_link_guests(const GuestWindowState* state, GuestWindowAction* action)
+{
+    const Localization* strings = state->strings;
+    float font = retro_ui_font_size();
+    if (!retro_ui_begin_list("##link_guests", 0.0f, retro_ui_list_height(2u + NET_GUEST_NETPLAY_SEATS)))
+    {
+        retro_ui_end_list();
+        return;
+    }
+    char count[128] = {};
+    link_count(state, count, sizeof(count));
+    retro_ui_dim_text(piccolo_text(strings, Str::guests_in_now), nullptr);
+    retro_ui_same_line_at(retro_ui_right_edge() - retro_ui_text_width(count));
+    retro_ui_dim_text(count, nullptr);
+    const char* console = piccolo_text(strings, Str::guests_console);
+    retro_ui_text_format("%s 1", console);
+    retro_ui_same_line_at(font * 9.0f);
+    retro_ui_dim_text(piccolo_text(strings, Str::guests_this_device), nullptr);
+    for (uint32_t seat = 1; seat <= NET_GUEST_NETPLAY_SEATS; seat++)
+    {
+        uint32_t found = NET_MAX_PEERS;
+        for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+        {
+            if (state->guests[peer].present && state->guests[peer].netplay_seat == seat)
+            {
+                found = peer;
+                break;
+            }
+        }
+        retro_ui_text_format("%s %u", console, static_cast<unsigned>(seat + 1));
+        retro_ui_same_line_at(font * 9.0f);
+        if (found == NET_MAX_PEERS)
+        {
+            retro_ui_dim_text(piccolo_text(strings, Str::guests_seat_free), nullptr);
+            continue;
+        }
+        const GuestWindowGuest* guest = &state->guests[found];
+        retro_ui_push_index(found);
+        retro_ui_label(guest->name[0] != '\0' ? guest->name : "?");
+        retro_ui_same_line_at(font * 24.0f);
+        if (guest->netplay_ready)
+        {
+            retro_ui_label(piccolo_text(strings, Str::guests_link_playing));
+            if (guest->netplay_unverified)
+            {
+                retro_ui_item_tooltip(piccolo_text(strings, Str::guests_link_unverified_tip));
+            }
+        }
+        else
+        {
+            retro_ui_dim_text(piccolo_text(strings, Str::guests_link_picking), nullptr);
+        }
+        float block = std::floor(font / 7.0f);
+        block = block < 1.0f ? 1.0f : block;
+        float kick_width = retro_ui_button_width(piccolo_text(strings, Str::guests_kick));
+        float ban_width = retro_ui_button_width(piccolo_text(strings, Str::guests_ban));
+        float buttons = kick_width + retro_ui_item_spacing() + ban_width;
+        float right = retro_ui_right_edge();
+        retro_ui_same_line_at(right - buttons - port_indicators_ping_width(block) - font);
+        retro_ui_ping_bars(guest->ping_known, guest->round_trip_ms, block);
+        retro_ui_same_line_at(right - buttons);
+        if (retro_ui_button(piccolo_text(strings, Str::guests_kick)))
+        {
+            action->kick = true;
+            action->kick_peer = found;
+            std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
+        }
+        retro_ui_item_tooltip(piccolo_text(strings, Str::guests_kick_tip));
+        retro_ui_same_line_at(right - ban_width);
+        if (retro_ui_button(piccolo_text(strings, Str::guests_ban)))
+        {
+            action->ban = true;
+            action->kick_peer = found;
+            std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
+        }
+        retro_ui_item_tooltip(piccolo_text(strings, Str::guests_ban_tip));
+        retro_ui_pop_id();
+    }
+    retro_ui_end_list();
+}
+
 static void draw_guest_section(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
 {
     retro_ui_separator_text(piccolo_text(state->strings, Str::guests_section));
+    if (guest_window_shows_link(session, state))
+    {
+        draw_link_guests(state, action);
+        return;
+    }
     int32_t players = session->players;
     int32_t spectators = session->spectators;
     draw_seats_row(&players, &spectators, state->strings, action);
@@ -399,6 +549,10 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
         retro_ui_dim_text(piccolo_text(strings, Str::guests_game), nullptr);
         retro_ui_text_wrapped(session->title);
         retro_ui_end_group();
+        if (state->link_offered || session->netplay)
+        {
+            draw_mode_row(session, state, action);
+        }
         draw_invite(&window->qr, session, state, action);
         draw_guest_section(session, state, action);
         retro_ui_spacing();

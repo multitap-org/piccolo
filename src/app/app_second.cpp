@@ -411,6 +411,15 @@ void app_second_experimental_changed(App* app)
     }
 }
 
+void app_second_set_netplay(App* app, bool on)
+{
+    if (on && !app->second.netplay)
+    {
+        app_second_stop_all(app, "netplay's LINK mode has the game's netpacket");
+    }
+    app->second.netplay = on;
+}
+
 // ---------------------------------------------------------------------------
 // What the UI asks
 
@@ -421,7 +430,7 @@ bool app_second_supported(const App* app)
     // (EXT_GET_DIRECT_LINK: the test cores take it instead of the bus).
     bool cable = app->second.leader.interface_given || app->second.leader.netpacket_given ||
                  (app->second.session_made && libretro_link_session_follower_run(&app->second.session) == LibretroLinkRun::turns);
-    return app->second.experimental && app->second.session_made && game_running(app) && cable;
+    return app->second.experimental && !app->second.netplay && app->second.session_made && game_running(app) && cable;
 }
 
 uint32_t app_second_max_consoles(const App* app)

@@ -5892,6 +5892,78 @@ msgctxt "status_guest_link"
 msgid "REMOTE PLAY UNSUPPORTED, USE PICCOLETTO"
 msgstr "JUEGO REMOTO NO DISPONIBLE, USA PICCOLETTO"
 
+msgctxt "guests_mode"
+msgid "MODE"
+msgstr "MODO"
+
+msgctxt "guests_mode_stream"
+msgid "STREAM"
+msgstr "STREAM"
+
+msgctxt "guests_mode_link"
+msgid "LINK"
+msgstr "LINK"
+
+msgctxt "guests_mode_stream_help"
+msgid "GUESTS WATCH THE GAME AND PLAY IT ON THEIR OWN DEVICE WITH PICCOLETTO."
+msgstr "LOS INVITADOS VEN EL JUEGO Y LO JUEGAN EN SU PROPIO DISPOSITIVO CON PICCOLETTO."
+
+msgctxt "guests_mode_link_help"
+msgid "EACH PLAYER RUNS THE GAME ON THEIR OWN DEVICE, WITH THEIR OWN SAVE."
+msgstr "CADA JUGADOR CORRE EL JUEGO EN SU PROPIO DISPOSITIVO, CON SU PROPIA PARTIDA GUARDADA."
+
+msgctxt "guests_mode_live_help"
+msgid "CHANGING IT ENDS THIS LINK AND MAKES A NEW ONE."
+msgstr "CAMBIARLO TERMINA ESTE ENLACE Y CREA UNO NUEVO."
+
+msgctxt "guests_console"
+msgid "CONSOLE"
+msgstr "CONSOLA"
+
+msgctxt "guests_this_device"
+msgid "THIS DEVICE"
+msgstr "ESTE DISPOSITIVO"
+
+msgctxt "guests_seat_free"
+msgid "FREE"
+msgstr "LIBRE"
+
+msgctxt "guests_link_picking"
+msgid "PICKING A GAME"
+msgstr "ELIGIENDO UN JUEGO"
+
+msgctxt "guests_link_playing"
+msgid "PLAYING"
+msgstr "JUGANDO"
+
+msgctxt "guests_link_unverified_tip"
+msgid "ITS CORE'S BUILD COULDN'T BE CHECKED, SO THE LINK MAY FAIL."
+msgstr "NO SE PUDO COMPROBAR LA COMPILACIÓN DE SU CORE, ASÍ QUE EL ENLACE PUEDE FALLAR."
+
+msgctxt "status_netplay_joined"
+msgid "%s JOINED AS CONSOLE %d"
+msgstr "%s SE UNIÓ COMO CONSOLA %d"
+
+msgctxt "status_netplay_unverified"
+msgid "%s JOINED AS CONSOLE %d. ITS CORE'S BUILD COULDN'T BE CHECKED, SO THE LINK MAY FAIL."
+msgstr "%s SE UNIÓ COMO CONSOLA %d. NO SE PUDO COMPROBAR LA COMPILACIÓN DE SU CORE, ASÍ QUE EL ENLACE PUEDE FALLAR."
+
+msgctxt "status_netplay_stopped"
+msgid "%s STOPPED ITS GAME"
+msgstr "%s DETUVO SU JUEGO"
+
+msgctxt "status_netplay_refused_app"
+msgid "%s USES ANOTHER APP, SO IT CAN'T JOIN THIS ROOM"
+msgstr "%s USA OTRA APP, ASÍ QUE NO PUEDE UNIRSE A ESTA SALA"
+
+msgctxt "status_netplay_refused_core"
+msgid "%s PLAYS WITH ANOTHER CORE OR VERSION, SO IT CAN'T JOIN"
+msgstr "%s JUEGA CON OTRO CORE U OTRA VERSIÓN, ASÍ QUE NO PUEDE UNIRSE"
+
+msgctxt "status_netplay_refused_build"
+msgid "%s PLAYS WITH ANOTHER BUILD OF THE CORE, SO IT CAN'T JOIN"
+msgstr "%s JUEGA CON OTRA COMPILACIÓN DEL CORE, ASÍ QUE NO PUEDE UNIRSE"
+
 msgctxt "menu_pair"
 msgid "PAIR..."
 msgstr "VINCULAR..."

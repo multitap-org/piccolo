@@ -422,8 +422,7 @@ static void net_update_locked(App* app)
         case NetAccessEventType::netplay_core_ok:
         case NetAccessEventType::netplay_stopped:
         case NetAccessEventType::netplay_refused:
-            // A netplay room's guests (net_access_guest_set_netplay): no room is opened yet.
-            SDL_Log("Network: netplay event %d from \"%s\"", static_cast<int>(event.type), device);
+            guest_netplay_event(app, &event, device);   // a LINK room's guests (app_guest.cpp)
             break;
         case NetAccessEventType::granted:
             // A paired device says what we may use on it (stored as granted):

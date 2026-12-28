@@ -42,6 +42,12 @@
 // GUI). CREATE LINK, REFRESH LINK and STOP REMOTE PLAY need the frame and the
 // card upload: apply hands them back to app_ui.cpp.
 //
+// MODE (EXPERIMENTAL FEATURES > NETPLAY, only while the running core gave
+// netpacket; Andrés, 2026-12-28): STREAM or LINK, under the game, as in the
+// mockup (docs/mockups/netplay, 1A). In LINK the GUESTS part lists the
+// consoles instead of PLAYERS and SPECTATORS: CONSOLE 1 is THIS DEVICE, each
+// seat's guest is the next console (or FREE), with KICK and BAN.
+//
 // The window keeps only what it shows: whether it is open, the preview and the
 // link's QR.
 
@@ -93,6 +99,9 @@ struct GuestWindowGuest
     int32_t  port = INPUT_NO_PORT;               // where it plays (the router)
     bool     ping_known = false;
     uint32_t round_trip_ms = 0;
+    uint8_t  netplay_seat = 0;                   // a LINK room's seat (its console is seat + 1), 0: none yet
+    bool     netplay_ready = false;              // its game runs our core: linked
+    bool     netplay_unverified = false;         // ...with a build id unknown (a warning)
 };
 
 struct GuestWindowState
@@ -104,6 +113,7 @@ struct GuestWindowState
     bool             game = false;               // a game runs (a link needs one)
     bool             internet = false;           // the beacon is on (a link needs it)
     bool             clipboard = true;           // there's one to copy the link to
+    bool             link_offered = false;       // MODE shows: NETPLAY is on and the core gave netpacket
     GuestWindowGuest guests[NET_MAX_PEERS];
     uint32_t         failures = 0;               // COULDN'T CONNECT
 };
@@ -114,6 +124,8 @@ struct GuestWindowAction
     bool     seats_changed = false;              // PLAYERS or SPECTATORS changed (a live link takes them at once)
     int32_t  players = 0;
     int32_t  spectators = 0;
+    bool     mode_changed = false;               // MODE was picked (`mode`)
+    GuestSessionMode mode = GuestSessionMode::stream;
     bool     copy_link = false;                  // the link field was clicked: it goes to the clipboard
     bool     share_link = false;                 // QUICK MENU's QR: Android's share sheet, else the clipboard
     bool     kick = false;                       // KICK on `kick_peer`, if it's still `kick_key`
@@ -138,6 +150,9 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
 // "PLAYERS 1 OF 2   SPECTATORS 0 OF 2", and FULL when nobody else fits.
 void guest_window_count(const GuestWindowState* state, int32_t players, int32_t spectators, char* out, size_t out_size);
+// The GUESTS part lists a LINK room's consoles: the live link is one, or
+// with none LINK is the mode CREATE LINK opens.
+bool guest_window_shows_link(const GuestSession* session, const GuestWindowState* state);
 // Under the network lock (`access` nullptr: the network is off): guests,
 // role, KICK, and the link copied when its field was clicked (the card says
 // so from `now_ms`). Returns what app_ui.cpp does itself.

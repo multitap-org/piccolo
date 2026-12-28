@@ -101,13 +101,14 @@ static void test_preparing_and_refresh()
     check(guest_session_update(&session, &g_access, "beacon.example.org", NOW) == GuestSessionUpdate::idle,
           "no link: nothing to do");
 
-    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/a.so", "/games/x.bin", NOW),
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/a.so", "/games/x.bin", nullptr, NOW),
           "a link is made");
     check(session.live && session.preparing && !session.prepare_sent, "the new link is preparing");
     check(session.prepare_started_ms == NOW, "preparing started now");
     check(session.core_path == "/cores/a.so" && session.content_path == "/games/x.bin", "the session belongs to the game");
     check(g_access.guest_open && g_access.guest_players == 1 && g_access.guest_spectators == 2,
           "the NetAccess has the link with PLAYERS and SPECTATORS");
+    check(!g_access.netplay && !session.netplay, "STREAM: not a netplay room");
     check(std::strstr(session.link_text, "beacon.example.org") != nullptr, "the link names the beacon");
 
     // Its room is never joined here: only the time-out gets it going.
@@ -150,7 +151,8 @@ static void test_preparing_and_refresh()
     check(!guest_session_wants_frame(&session, &g_access, due + 1), "live: just sent, not due");
 
     // A new link keeps the game it started with, and prepares again.
-    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/other.so", "/games/other.bin", due + 2),
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/other.so", "/games/other.bin", nullptr,
+                                  due + 2),
           "REFRESH LINK makes a new link");
     check(session.core_path == "/cores/a.so" && session.content_path == "/games/x.bin",
           "a live session keeps the game it started with");
@@ -162,6 +164,57 @@ static void test_preparing_and_refresh()
     check(session.link_text[0] == '\0', "end: no link text");
     check(!g_access.guest_open, "end: the NetAccess's link is closed");
     check(!guest_session_wants_frame(&session, &g_access, due + 3), "ended: no frame wanted");
+}
+
+// MODE (EXPERIMENTAL FEATURES > NETPLAY): LINK offered only with NETPLAY on
+// and a core that gave netpacket; a LINK room on the NetAccess; a mode
+// changed with a link live asks for a new link.
+static void test_mode()
+{
+    check(guest_session_link_offered(true, true), "LINK offered: NETPLAY on, the core gives netpacket");
+    check(!guest_session_link_offered(false, true), "NETPLAY off: no LINK");
+    check(!guest_session_link_offered(true, false), "a core without netpacket: no LINK");
+
+    GuestSession session;
+    check(guest_session_mode_now(&session, true) == GuestSessionMode::stream, "STREAM by default");
+    check(!guest_session_set_mode(&session, GuestSessionMode::link, false) && session.mode == GuestSessionMode::stream,
+          "LINK not offered: it can't be chosen");
+    check(!guest_session_set_mode(&session, GuestSessionMode::link, true) && session.mode == GuestSessionMode::link,
+          "LINK chosen with no link: kept for CREATE LINK, nothing to remake");
+    check(guest_session_mode_now(&session, true) == GuestSessionMode::link, "CREATE LINK opens LINK");
+    check(guest_session_mode_now(&session, false) == GuestSessionMode::stream,
+          "LINK chosen, then not offered (another core): CREATE LINK opens STREAM");
+
+    g_access = NetAccess();
+    NetGuestNetplayRoom room;
+    check(net_guest_core_set(&room.core, "melonDS DS", "1.4.0", "a1b2"), "the room's core");
+    session.players = 1;
+    session.spectators = 2;
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", &room, NOW),
+          "a LINK room is made");
+    check(session.live && session.netplay, "the session is a LINK room");
+    check(g_access.guest_open && g_access.netplay && g_access.netplay_room.seats == NET_GUEST_NETPLAY_SEATS &&
+              std::strcmp(g_access.netplay_room.core.library_name, "melonDS DS") == 0,
+          "the NetAccess has the room with our core and its seats");
+    check(g_access.guest_players == NET_GUEST_NETPLAY_SEATS && g_access.guest_spectators == 0,
+          "a room's seats, whatever PLAYERS and SPECTATORS say");
+    check(session.players == 1 && session.spectators == 2, "PLAYERS and SPECTATORS are kept for STREAM");
+    check(!guest_session_set_mode(&session, GuestSessionMode::link, true), "LINK again on a LINK room: nothing");
+    check(!guest_session_netplay_lost(&session, true), "NETPLAY on: the room stays");
+    check(guest_session_netplay_lost(&session, false), "NETPLAY off: the room must end");
+    check(guest_session_set_mode(&session, GuestSessionMode::stream, true) && session.mode == GuestSessionMode::stream,
+          "STREAM with a LINK room live: a new link is due");
+    guest_session_end(&session, &g_access);
+    guest_card_finish(&session.card);
+    check(!session.netplay && !g_access.netplay && !g_access.guest_open, "end: the room is gone with the link");
+    check(!guest_session_netplay_lost(&session, false), "no link: nothing lost");
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", nullptr,
+                                  NOW + 1),
+          "then a STREAM link");
+    check(!session.netplay && !g_access.netplay && g_access.guest_players == 1, "STREAM: PLAYERS again, no room");
+    check(guest_session_set_mode(&session, GuestSessionMode::link, true), "LINK with a STREAM link live: a new link is due");
+    guest_session_end(&session, &g_access);
+    guest_card_finish(&session.card);
 }
 
 static void test_end()
@@ -277,6 +330,7 @@ int main()
     test_beacon_host();
     test_same_game();
     test_preparing_and_refresh();
+    test_mode();
     test_end();
     test_seats_without_link();
     test_kick_and_ban();

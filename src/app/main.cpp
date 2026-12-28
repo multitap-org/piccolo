@@ -165,6 +165,7 @@ static bool app_frame(App* app)
     app_handle_events(app);
     handle_links(app);
     net_update(app);
+    guest_netplay_follow(app);   // a LINK room's netpacket on the network, or taken back
     if (app->game.pending_close_game)
     {
         app->game.pending_close_game = false;
