@@ -43,7 +43,8 @@ struct AppMenus
     std::vector<std::string>     texts;   // the translated labels the items point to
     std::vector<RetroUiMenuItem> items;   // every menu's items, back to back
     std::vector<RetroUiMenu>     bar;     // the bar's (1 + menus_count()), then the menus their items open
-    bool       built_touch_shown = false;   // the touch controls showed when the menus were built (GAME > SCREEN's HIDE)
+    bool       built_touch_shown = false;   // the touch controls showed when the menus were built (GAME's HIDE INPUT OVERLAY)
+    bool       built_statistics_shown = false;   // STATISTICS too (GAME's HIDE STATISTICS)
     bool       built_rotates = false;       // the screen could turn then (ROTATE enabled)
     bool       built_ports = false;     // the core had ports to show (TOOLS > PORT MANAGER enabled)
     bool       built_views = false;     // the game's views were laid out (TOOLS > SCREEN MANAGER enabled)

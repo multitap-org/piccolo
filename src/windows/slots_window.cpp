@@ -23,8 +23,9 @@ constexpr float BUTTON_GAP  = 3.0f;    // SAVE from LOAD (PORT MANAGER's chips)
 constexpr float TOUCH_BUTTON = 20.0f;  // a button's height for a finger
 constexpr float HELP_ROOM   = 16.0f;   // the help line's row, inside the sheet
 
-constexpr float HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
+constexpr float BIG_PADDING = 3.0f;    // the big picture's frame
 
+constexpr float HOLD_SECONDS = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
 
 // The slot's picture in a black box, at its own shape; EMPTY or ERROR without one.
 static void draw_picture(const SlotsWindowState* state, const SlotsWindowCard* card, float x, float y, float width, float height,
@@ -39,12 +40,13 @@ static void draw_picture(const SlotsWindowState* state, const SlotsWindowCard* c
     retro_ui_layer_rect(x, y, width, height, face);
     if (card->used && card->picture != 0)
     {
+        float aspect = static_cast<float>(card->picture_width) / static_cast<float>(card->picture_height);
         float picture_width = width;
-        float picture_height = width / card->aspect;
+        float picture_height = width / aspect;
         if (picture_height > height)
         {
             picture_height = height;
-            picture_width = height * card->aspect;
+            picture_width = height * aspect;
         }
         picture_width = std::floor(picture_width);
         picture_height = std::floor(picture_height);
@@ -237,6 +239,38 @@ static void card_buttons(const SlotsWindowState* state, const SlotsWindowCard* c
     bottom_sheet_draw_button(&load, block);
 }
 
+// The picked slot's picture, big, in a card over the sheet that rises with it:
+// centered on `center`, inside the sheet's margins. Its pixels a whole number
+// of times (sharp), or less where not even one fits. An empty slot has none.
+static void draw_big_picture(const SlotsWindowCard* card, const BottomSheet* sheet, const BottomSheetPlace* place, float center)
+{
+    float padding = BIG_PADDING * place->block;
+    float settled_top = place->top - (1.0f - sheet->rise) * place->height;
+    float room_width = std::floor(place->inner_width * 0.5f) - 2.0f * padding;
+    float room_height = settled_top - place->margin - place->gap - 2.0f * padding;
+    if (card->picture == 0 || room_height < MIN_PICTURE * place->block)
+    {
+        return;
+    }
+    float width = static_cast<float>(card->picture_width);
+    float height = static_cast<float>(card->picture_height);
+    float fit = room_width / width < room_height / height ? room_width / width : room_height / height;
+    fit = fit >= 1.0f ? std::floor(fit) : fit;
+    width = std::floor(width * fit);
+    height = std::floor(height * fit);
+    float card_width = width + 2.0f * padding;
+    float card_height = height + 2.0f * padding;
+    float x = std::floor(center - card_width * 0.5f);
+    float right = place->margin + place->inner_width - card_width;
+    x = x > right ? right : x;
+    x = x < place->margin ? place->margin : x;
+    float y = place->top - place->gap - card_height;
+    retro_ui_layer_clip_screen();
+    bottom_sheet_draw_card(x, y, card_width, card_height, true, place->block);
+    retro_ui_layer_image(card->picture, x + padding, y + padding, width, height, card->u_max, card->v_max, 0xFFFFFFFFu);
+    retro_ui_layer_unclip();
+}
+
 void slots_window_draw(const SlotsWindowState* state, BottomSheet* sheet, RetroUiFont* pixel_font, int32_t scale, bool opening,
                        SlotsWindowAction* action)
 {
@@ -259,12 +293,14 @@ void slots_window_draw(const SlotsWindowState* state, BottomSheet* sheet, RetroU
     float needed = 2.0f * BOTTOM_SHEET_MARGIN + BOTTOM_SHEET_HEADER + BOTTOM_SHEET_GAP + content;
     BottomSheetPlace place;
     bottom_sheet_place(sheet, needed, retro_ui_guide_height(), scale, state->now_ms, &place);
+    float gap = place.gap;
+    float width = rows ? place.inner_width : std::floor((place.inner_width - (COUNT - 1.0f) * gap) / COUNT);
     bottom_sheet_begin_window("##slots", &place, pixel_font, scale, opening);
     bottom_sheet_draw_backdrop(&place);
     bottom_sheet_draw_title(&place, place.inner_width, piccolo_text(state->strings, Str::slots_title), nullptr);
+    float picked_x = place.margin + (rows ? 0.0f : static_cast<float>(state->picked) * (width + gap));
+    draw_big_picture(&state->cards[state->picked], sheet, &place, picked_x + width * 0.5f);
 
-    float gap = place.gap;
-    float width = rows ? place.inner_width : std::floor((place.inner_width - (COUNT - 1.0f) * gap) / COUNT);
     float height = place.content_height;
     if (rows)
     {

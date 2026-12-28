@@ -4,6 +4,11 @@
 // 2026-12-25): the nine slots on SCREEN MANAGER's sheet, over the game.
 // Mockup: slot-manager.
 //
+//                       +-------------+
+//                       |             |
+//                       | [ picture ] |
+//                       |             |
+//                       +-------------+
 //   +-------------------------------------------------------------+
 //   | ### SAVE SLOTS ############################################ |
 //   | +-------+ +-------+ +-------+ +-------+ +-------+           |
@@ -16,7 +21,8 @@
 //   +-------------------------------------------------------------+
 //
 // The slot the focus reaches is the one in use at once, as SCREEN MANAGER's
-// layouts: what SAVE STATE and LOAD STATE act on, their keys here too. Under
+// layouts: what SAVE STATE and LOAD STATE act on, their keys here too. Its
+// picture shows big over the sheet (Andrés, 2026-12-28). Under
 // its picture, SAVE and LOAD (PORT MANAGER's buttons; Andrés, 2026-12-25):
 // SAVE over a used slot is held, as QUICK MENU's. Either goes back to the game.
 // ACCEPT, a click or a tap on the picture or over the sheet, its hotkey or BACK
@@ -45,7 +51,8 @@ struct SlotsWindowCard
     uint64_t picture = 0;       // the GUI's texture; 0: none
     float    u_max = 0.0f;
     float    v_max = 0.0f;
-    float    aspect = 4.0f / 3.0f;
+    uint32_t picture_width = 0;    // its pixels, as it is seen
+    uint32_t picture_height = 0;
 };
 
 struct SlotsWindowState

@@ -8,10 +8,10 @@
 //                     ---, QUIT
 //   GAME, a game      RESUME, QUICK SAVE, QUICK LOAD, SAVE SLOTS, UNDO SAVE
 //                     STATE, UNDO LOAD STATE (greyed with nothing to undo), TAKE
-//                     SCREENSHOT, ---, CORE SETTINGS, CONTROLS, PICTURE (the
-//                     QUICK MENU's pages, a window each on the desktop), SCREEN
-//                     (a menu: the touch controls, EDIT LAYOUT, ROTATE,
-//                     STATISTICS), ---, RESET, RELOAD, ---, LOAD GAME,
+//                     SCREENSHOT, ---, SHOW / HIDE STATISTICS, SHOW / HIDE INPUT
+//                     OVERLAY, ROTATE (Andrés, 2026-12-28), ---, CORE SETTINGS,
+//                     CONTROLS, PICTURE (the QUICK MENU's pages, a window each
+//                     on the desktop), ---, RESET, RELOAD, ---, LOAD GAME,
 //                     START CORE, CLOSE GAME, ---, QUIT. On the desktop
 //                     this is what the menu key opens, in the QUICK MENU's place
 //                     (Andrés, 2026-12-27)
@@ -19,9 +19,9 @@
 //                     DISPLAY with SYNC's rows), LATENCY, SOUND, NETWORK, INPUT:
 //                     a window each. A phone, a console or a TV has one SETTINGS
 //                     item, which opens its list of pages (panel_levels.h)
-//   TOOLS             PORT MANAGER, SCREEN MANAGER, GAME DVR (the game's
-//                     widgets, greyed when they don't apply: the QUICK MENU's
-//                     rules), ---, CORE MANAGER, CORE SETTINGS MANAGER, FILE
+//   TOOLS             PORT MANAGER, SCREEN MANAGER, GAME DVR, INPUT OVERLAY
+//                     MANAGER (the overlay's editor): the game's, greyed when
+//                     they don't apply (the QUICK MENU's rules), ---, CORE MANAGER, CORE SETTINGS MANAGER, FILE
 //                     MANAGER, ---, PAIR, REMOTE PLAY
 //   MISC              DEBUG, ABOUT
 //
@@ -79,8 +79,8 @@ enum class MenuAction
     game_core_settings,   // GAME > CORE SETTINGS, CONTROLS, PICTURE: the QUICK MENU's pages, for the game that runs
     game_controls,
     game_picture,
-    touch_controls,   // GAME > SCREEN > SHOW / HIDE TOUCH CONTROLS (also QUICK MENU's, as the three below)
-    edit_layout,
+    touch_controls,   // GAME > SHOW / HIDE INPUT OVERLAY (also QUICK MENU's, as the three below)
+    edit_layout,      // TOOLS > INPUT OVERLAY MANAGER
     rotate,
     statistics,
     submenu,       // not an action: opens a menu (menus_item_submenu)

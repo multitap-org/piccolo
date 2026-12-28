@@ -269,8 +269,7 @@ static float draw_screen_rows(const TouchUi* ui, QuickMenu* menu, const QuickMen
     }
     y += step;
     SidePanelItem statistics;
-    statistics.label = piccolo_text(strings, Str::setting_statistics);
-    statistics.detail = state->statistics;
+    statistics.label = piccolo_text(strings, state->statistics_shown ? Str::quick_menu_hide_statistics : Str::quick_menu_show_statistics);
     statistics.help = piccolo_text(strings, Str::quick_menu_statistics_help);
     if (quick_item(ui, menu, frame, "##statistics", x, y, width, &statistics))
     {

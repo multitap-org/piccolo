@@ -114,7 +114,8 @@ void app_slots_view(App* app, UiView* view)
         if (info->used && thumb->shown && thumb->width > 0 && thumb->height > 0)
         {
             card->picture = thumb->texture.ui_texture;
-            card->aspect = static_cast<float>(thumb->width) / static_cast<float>(thumb->height);
+            card->picture_width = thumb->width;
+            card->picture_height = thumb->height;
             video_texture_uv_max(&thumb->texture, &card->u_max, &card->v_max);
         }
     }

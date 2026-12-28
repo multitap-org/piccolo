@@ -164,7 +164,9 @@ game pauses). On a phone or a TV, and in the browser, the same things are in the
   mappings to apply (PRESETS; `layouts/remap_presets.cfg`).
 - **PICTURE**: the filter, the scaling and the shader, for the SCOPE picked
   there.
-- **SCREEN**: the touch controls, EDIT LAYOUT, ROTATE and STATISTICS.
+- **SHOW / HIDE STATISTICS**, **SHOW / HIDE INPUT OVERLAY** (the touch
+  controls) and **ROTATE**. The overlay's editor is **TOOLS > INPUT OVERLAY
+  MANAGER**.
 
 Each state is `states/<core>/<game>.state<N>`, with a thumbnail next to it,
 `<game>.state<N>.png` (also written by F2): the picture as it is shown (the

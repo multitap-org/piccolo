@@ -11,7 +11,6 @@ struct MenuItem
 // The menus items open, after the bar's in MENUS.
 constexpr int32_t MENU_VIDEO = 4;
 constexpr int32_t MENU_INPUT = 5;
-constexpr int32_t MENU_SCREEN = 6;
 
 struct Menu
 {
@@ -30,11 +29,14 @@ static const MenuItem GAME_ITEMS[] = {
     { Str::menu_undo_save_state, MenuAction::undo_save_state, MenuShown::with_game },   // greyed with nothing to undo (app_menus)
     { Str::menu_undo_load_state, MenuAction::undo_load_state, MenuShown::with_game },
     { Str::menu_screenshot,  MenuAction::screenshot,  MenuShown::with_game },
+    { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },   // what is on the screen: SHOW, or HIDE (app_menus)
+    { Str::quick_menu_show_statistics, MenuAction::statistics, MenuShown::with_game },
+    { Str::quick_menu_show_touch, MenuAction::touch_controls, MenuShown::with_game },
+    { Str::quick_menu_rotate, MenuAction::rotate,     MenuShown::greyed_no_rotate },
     { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
     { Str::menu_core_config, MenuAction::game_core_settings, MenuShown::with_game },
     { Str::menu_controls,    MenuAction::game_controls, MenuShown::with_game },
     { Str::menu_picture,     MenuAction::game_picture, MenuShown::with_game },
-    { Str::quick_menu_screen, MenuAction::submenu,    MenuShown::with_game, MENU_SCREEN },
     { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
     { Str::menu_reset,       MenuAction::reset,       MenuShown::with_game },
     { Str::menu_hard_reset,  MenuAction::hard_reset,  MenuShown::with_game },
@@ -44,14 +46,6 @@ static const MenuItem GAME_ITEMS[] = {
     { Str::menu_close_game,  MenuAction::close_game,  MenuShown::greyed_no_game },
     { Str::menu_game,        MenuAction::separator,   MenuShown::always },
     { Str::menu_quit,        MenuAction::quit,        MenuShown::always },
-};
-
-// What is on the screen, as the QUICK MENU's.
-static const MenuItem SCREEN_ITEMS[] = {
-    { Str::quick_menu_show_touch, MenuAction::touch_controls, MenuShown::with_game },   // or HIDE (app_menus)
-    { Str::input_touch_pad_edit,  MenuAction::edit_layout,    MenuShown::with_game },
-    { Str::quick_menu_rotate,     MenuAction::rotate,         MenuShown::greyed_no_rotate },
-    { Str::setting_statistics,    MenuAction::statistics,     MenuShown::with_game },
 };
 
 // INPUT stays here: a menu of its own would confuse people once a game runs.
@@ -90,6 +84,7 @@ static const MenuItem TOOLS_ITEMS[] = {
     { Str::menu_port_manager,    MenuAction::port_manager,    MenuShown::greyed_no_ports },
     { Str::menu_screen_manager,  MenuAction::screen_manager,  MenuShown::greyed_no_views },
     { Str::menu_game_dvr,        MenuAction::game_dvr,        MenuShown::greyed_no_game },
+    { Str::menu_overlay_manager, MenuAction::edit_layout,     MenuShown::greyed_no_game },
     { Str::menu_tools,           MenuAction::separator,       MenuShown::always },
     { Str::menu_cores,           MenuAction::cores,           MenuShown::with_core_manager },
     { Str::menu_options_manager, MenuAction::options_manager, MenuShown::always },
@@ -112,7 +107,6 @@ static const Menu MENUS[] = {
     { Str::menu_misc,   MISC_ITEMS,   static_cast<int32_t>(sizeof(MISC_ITEMS) / sizeof(MISC_ITEMS[0])) },
     { Str::menu_video,  VIDEO_ITEMS,  static_cast<int32_t>(sizeof(VIDEO_ITEMS) / sizeof(VIDEO_ITEMS[0])) },   // MENU_VIDEO
     { Str::menu_input,  INPUT_ITEMS,  static_cast<int32_t>(sizeof(INPUT_ITEMS) / sizeof(INPUT_ITEMS[0])) },   // MENU_INPUT
-    { Str::quick_menu_screen, SCREEN_ITEMS, static_cast<int32_t>(sizeof(SCREEN_ITEMS) / sizeof(SCREEN_ITEMS[0])) },   // MENU_SCREEN
 };
 
 constexpr int32_t MENU_TOTAL = static_cast<int32_t>(sizeof(MENUS) / sizeof(MENUS[0]));
@@ -200,8 +194,8 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::game_core_settings: return "CORE SETTINGS";
         case MenuAction::game_controls: return "CONTROLS";
         case MenuAction::game_picture: return "GAME > PICTURE";
-        case MenuAction::touch_controls: return "TOUCH CONTROLS";
-        case MenuAction::edit_layout: return "EDIT LAYOUT";
+        case MenuAction::touch_controls: return "INPUT OVERLAY";
+        case MenuAction::edit_layout: return "INPUT OVERLAY MANAGER";
         case MenuAction::rotate:     return "ROTATE";
         case MenuAction::statistics: return "STATISTICS";
         case MenuAction::cores:      return "CORE MANAGER";

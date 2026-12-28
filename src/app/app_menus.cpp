@@ -99,6 +99,8 @@ void build_menus(App* app)
     app->menus.bar.clear();
     bool touch_shown = touch_device_visible(&app->input_state.touch_device);
     app->menus.built_touch_shown = touch_shown;
+    bool statistics_on = statistics_shown(app);
+    app->menus.built_statistics_shown = statistics_on;
     bool rotates = app_screen_rotates(app);
     app->menus.built_rotates = rotates;
     bool ports = app->input_state.ports_widget.port_count > 0;
@@ -125,6 +127,10 @@ void build_menus(App* app)
             if (menus_item_action(menu, item) == MenuAction::touch_controls && touch_shown)
             {
                 label = Str::quick_menu_hide_touch;
+            }
+            else if (menus_item_action(menu, item) == MenuAction::statistics && statistics_on)
+            {
+                label = Str::quick_menu_hide_statistics;
             }
             app->menus.texts.push_back(piccolo_text(&app->strings, label));
         }
@@ -512,9 +518,9 @@ void menus_update(App* app)
         app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
         app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
         app->menus.built_touch_shown != touch_device_visible(&app->input_state.touch_device) ||
-        app->menus.built_rotates != app_screen_rotates(app) ||
+        app->menus.built_statistics_shown != statistics_shown(app) || app->menus.built_rotates != app_screen_rotates(app) ||
         app->menus.built_ports != (app->input_state.ports_widget.port_count > 0) || app->menus.built_views != app_views_relevant(app))
     {
-        build_menus(app);   // what shows with a game, GAME > SCREEN's, TOOLS' widgets
+        build_menus(app);   // what shows with a game, GAME's SHOW or HIDE, TOOLS' widgets
     }
 }

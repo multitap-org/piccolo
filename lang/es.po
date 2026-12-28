@@ -6362,19 +6362,31 @@ msgid "GO BACK IN TIME AND PLAY FROM THERE."
 msgstr "VUELVE ATRÁS EN EL TIEMPO Y JUEGA DESDE AHÍ."
 
 msgctxt "quick_menu_show_touch"
-msgid "SHOW TOUCH CONTROLS"
-msgstr "MOSTRAR CONTROLES TÁCTILES"
+msgid "SHOW INPUT OVERLAY"
+msgstr "MOSTRAR OVERLAY"
 
 msgctxt "quick_menu_hide_touch"
-msgid "HIDE TOUCH CONTROLS"
-msgstr "OCULTAR CONTROLES TÁCTILES"
+msgid "HIDE INPUT OVERLAY"
+msgstr "OCULTAR OVERLAY"
+
+msgctxt "quick_menu_show_statistics"
+msgid "SHOW STATISTICS"
+msgstr "MOSTRAR ESTADÍSTICAS"
+
+msgctxt "quick_menu_hide_statistics"
+msgid "HIDE STATISTICS"
+msgstr "OCULTAR ESTADÍSTICAS"
+
+msgctxt "menu_overlay_manager"
+msgid "INPUT OVERLAY MANAGER..."
+msgstr "GESTOR DEL OVERLAY..."
 
 msgctxt "quick_menu_touch_help"
 msgid "THE GAMEPAD ON THE SCREEN. ITS SQUARE OVER THE GAME DOES THE SAME."
 msgstr "EL MANDO EN LA PANTALLA. SU CUADRO SOBRE EL JUEGO HACE LO MISMO."
 
 msgctxt "quick_menu_edit_layout_help"
-msgid "MOVES AND RESIZES THE TOUCH CONTROLS, AND MOVES THEIR SQUARES."
+msgid "MOVES AND RESIZES THE INPUT OVERLAY, AND MOVES ITS SQUARES."
 msgstr "MUEVE Y CAMBIA EL TAMAÑO DEL MANDO EN LA PANTALLA, Y MUEVE SUS CUADROS."
 
 msgctxt "quick_menu_rotate"
@@ -7160,10 +7172,6 @@ msgstr "UNA SOLA PANTALLA: NADA QUE ORGANIZAR"
 msgctxt "quick_menu_widgets"
 msgid "WIDGETS"
 msgstr "WIDGETS"
-
-msgctxt "quick_menu_screen"
-msgid "SCREEN"
-msgstr "PANTALLA"
 
 msgctxt "overlay_add_button"
 msgid "+ BUTTON"

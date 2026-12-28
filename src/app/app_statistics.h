@@ -13,4 +13,5 @@ struct FpsMeterCard;
 void app_statistics_card(const App* app, uint32_t statistics, FpsMeterCard* card);
 void statistics_fingers_update(App* app);
 void statistics_hotkey(App* app);
+bool statistics_shown(const App* app);   // not OFF
 void statistics_toggle(App* app);
