@@ -54,6 +54,7 @@
 #include "app_slots.h"
 #include "app_states.h"
 #include "app_statistics.h"
+#include "app_tour.h"
 #include "app_ui_modes.h"
 
 // --- Hotkeys ----------------------------------------------------------------
@@ -275,6 +276,18 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_next_theme)] && !ui_toolkit_wants_text())
     {
         app_next_theme(app);
+    }
+    // HELP, and its own key closes it.
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_help)] && !ui_toolkit_wants_text())
+    {
+        if (ui_top(&app->ui) == UiLayer::help)
+        {
+            app->debug.help_window.open = false;
+        }
+        else
+        {
+            handle_menu_action(app, MenuAction::help);
+        }
     }
     // RESET (testing round 3; nothing bound by default): the core's own reset.
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_reset)])
@@ -908,6 +921,7 @@ void app_update_input(App* app)
     {
         ui_game_stopped(&app->ui);
     }
+    app_tour_follow(app);
     ui_sync_windows(app);
     ui_follow_grabs(app);
     app->ui_derived = app_derive(app);
@@ -996,6 +1010,7 @@ void app_update_input(App* app)
         frame = InputFrame{};   // MEASURE AGAIN: no input is taken
     }
     button_guide_update(app, &frame);
+    app_tour_input(app, &frame);   // its keys, and nothing for what it covers
     app_link_ui_start(app, &frame, ui_up);   // START on a link console's port: its choice
     app->input_state.someone_joined = app->input_state.someone_joined || frame.joined_port != INPUT_NO_PORT;
     offer_mapping(app, &frame);
@@ -1332,7 +1347,7 @@ void app_handle_events(App* app)
         }
         // While INPUT waits for a key (SET), keys are the binding's, not the menus'.
         bool key_event = event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP || event.type == SDL_EVENT_TEXT_INPUT;
-        bool binding = app->input_state.bind_capture.active || rewind_measuring(app);
+        bool binding = app->input_state.bind_capture.active || rewind_measuring(app) || ui_top(&app->ui) == UiLayer::tour;
         SDL_Event ui_events[MICE_UI_EVENTS_MAX];
         uint32_t  ui_event_count = mice_ui_events(app, &event, ui_events);   // several mice, each at its own pointer
         for (uint32_t e = 0; e < ui_event_count && !(key_event && binding) && !space_is_alternate(app, &event); e++)

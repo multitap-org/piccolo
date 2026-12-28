@@ -1,13 +1,14 @@
 #pragma once
 
 // The sidebar's pages for what the native interface has outside its settings
-// rows: RECENT, FOLDERS, the CORE SETTINGS MANAGER and ABOUT. The same texts
+// rows: RECENT, FOLDERS, the CORE SETTINGS MANAGER, HELP and ABOUT. The same texts
 // and rules as their windows; no GUI here.
 
 #include <string>
 #include <vector>
 
 #include "core_options_ui.h"
+#include "help_sections.h"
 #include "localization.h"
 #include "settings.h"
 #include "web_page.h"
@@ -21,6 +22,7 @@ struct WebSystemView
     const char* states_folder = "";
     const char* screenshots_folder = "";
     const char* version = "";
+    HelpKeys    help_keys;                 // HELP's tables
     CoreOptionsUi*            options_ui = nullptr;   // the manager's CORE, the window's own
     const CoreOptionsUiState* options = nullptr;
 };

@@ -4,6 +4,7 @@
 // (app_debug.cpp; each function's comment is at its definition.)
 
 #include "about_window.h"
+#include "help_window.h"
 #include "debug_window.h"
 
 struct App;
@@ -13,6 +14,7 @@ struct AppDebug
 {
     bool        show_debug_window = false;
     AboutWindow about_window = {};   // MISC > ABOUT
+    HelpWindow  help_window;         // MISC > HELP
 };
 
 // The debug window

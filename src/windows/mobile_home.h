@@ -77,6 +77,7 @@ struct MobileHome
     RetroUiHost host;                 // a page drawn in it this frame (MobileHomeState::hosted): where, and what it said
     bool panel_begun = false;         // ... the panel is begun, mobile_home_draw_end ends it
     SidePanelFrame frame;             // ... its frame meanwhile
+    RetroUiSpot spot;                 // where MobileHomeState::point is, this frame
 };
 
 // A recent game's two lines.
@@ -84,6 +85,15 @@ struct MobileGameRow
 {
     const char* name = "";   // "Super Mario World (USA)", or NO GAME for a core alone
     const char* core = "";   // "snes9x"
+};
+
+// What a tour's arrow points at here (MobileHomeState::point).
+enum class MobileHomePoint
+{
+    none,
+    rotate,
+    menu,   // ☰
+    item,   // LOAD GAME's button or a row of the panel, by its id
 };
 
 struct MobileHomeState
@@ -116,6 +126,8 @@ struct MobileHomeState
     const ContinueViewCard* card = nullptr;
     bool front = false;  // nothing over HOME: the arrows are its own
     bool keys = false;   // a gamepad or a keyboard drives: HOME gives the focus (a finger has none)
+    MobileHomePoint point = MobileHomePoint::none;   // ... its place goes to MobileHome::spot
+    int32_t point_id = 0;
 };
 
 struct MobileHomeAction

@@ -64,4 +64,5 @@ void remember_recent(App* app, const char* core_path, const char* content_path);
 
 // What a pick does
 void handle_menu_action(App* app, MenuAction action);
+bool menu_action_usable(const App* app, MenuAction action);
 void apply_menu_pick(App* app, int32_t picked);

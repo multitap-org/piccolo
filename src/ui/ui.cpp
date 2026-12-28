@@ -114,13 +114,15 @@ static void draw_menu_backdrop(const UiView* view, RetroUiFont* pixel_font, int3
 
 // The menu bar, while it shows (no status line: messages, and why a game
 // is paused, are HUD cards). Returns its pick (-1: none).
-static int32_t draw_menu_bar(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
+static int32_t draw_menu_bar(const UiView* view, const UiWindows* windows, RetroUiFont* pixel_font, int32_t scale)
 {
     if (!view->menu_shown)
     {
         return -1;
     }
-    return retro_ui_menu_bar(pixel_font, scale, view->menus, view->menu_count, view->open_menu);
+    bool pointed = view->tour_shown && view->tour.target == TourTarget::menu_item;
+    return retro_ui_menu_bar(pixel_font, scale, view->menus, view->menu_count, view->open_menu,
+                             pointed ? view->tour.item : RETRO_UI_MENU_NONE, pointed ? &windows->tour->spot : nullptr);
 }
 
 // The CONTINUE card on the empty screen: a panel behind every window and
@@ -144,8 +146,9 @@ static const QuickMenu* quick_menu_drawn(const UiView* view, const UiWindows* wi
     return view->quick_shown && !windows->quick->window ? windows->quick : nullptr;
 }
 
-// The button guide: the QUICK MENU panel's last row, else right of the ports' tabs.
-static void draw_button_guide(const UiView* view, const UiWindows* windows, RetroUiFont* pixel_font, int32_t scale)
+// The button guide: the QUICK MENU panel's last row, else right of the ports'
+// tabs. Returns where its line starts (retro pixels).
+static float draw_button_guide(const UiView* view, const UiWindows* windows, RetroUiFont* pixel_font, int32_t scale)
 {
     float block = static_cast<float>(scale > 0 ? scale : 1);
     float left = view->ports_tabs.menu_shown && !view->guide.strip ? ports_view_tabs_right(&windows->ports->view) : 0.0f;
@@ -153,13 +156,54 @@ static void draw_button_guide(const UiView* view, const UiWindows* windows, Retr
     const QuickMenu* quick = quick_menu_drawn(view, windows);
     if (quick != nullptr && view->quick.touch && !view->guide.strip)
     {
-        return;   // a finger drives it: the panel keeps no row for the line
+        return right;   // a finger drives it: the panel keeps no row for the line
     }
     if (quick != nullptr)
     {
         left = quick->panel_left;
     }
-    button_guide_bar_draw(&view->guide, pixel_font, scale, left, right, view->screen_height / block, quick != nullptr);
+    return button_guide_bar_draw(&view->guide, pixel_font, scale, left, right, view->screen_height / block, quick != nullptr);
+}
+
+// Where what the tour points at is, this frame.
+static RetroUiSpot tour_spot(const UiView* view, const UiWindows* windows, int32_t scale)
+{
+    float block = static_cast<float>(scale);
+    const TourBox* box = &view->tour.box;
+    switch (view->tour.target)
+    {
+    case TourTarget::none:
+        break;
+    case TourTarget::menu_bar:
+        return RetroUiSpot{view->menu_shown, 0.0f, 0.0f, view->screen_width, retro_ui_menu_bar_height(scale)};
+    case TourTarget::menu_item:
+        return view->menu_shown ? windows->tour->spot : RetroUiSpot{};
+    case TourTarget::guide:
+    {
+        float left = windows->tour->guide_left * block;
+        float height = retro_ui_guide_height() * block;
+        return RetroUiSpot{height > 0.0f && left < view->screen_width, left, view->screen_height - height, view->screen_width - left, height};
+    }
+    case TourTarget::phone_menu:
+    case TourTarget::phone_rotate:
+    case TourTarget::phone_load:
+    case TourTarget::phone_item:
+        return windows->mobile_home->spot;
+    case TourTarget::tabs:
+    case TourTarget::pad:
+    case TourTarget::squares:
+        return RetroUiSpot{box->width > 0.0f && box->height > 0.0f, box->x, box->y, box->width, box->height};
+    }
+    return RetroUiSpot{};
+}
+
+// The tour over everything the frame drew, and the button guide with its keys over that.
+static void draw_tour(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, int32_t scale, UiActions* actions)
+{
+    RetroUiSpot spot = tour_spot(view, windows, scale);
+    actions->tour = tour_widget_draw(&view->tour, &spot, &windows->tour->pointer, pixel_font, scale, view->screen_width, view->screen_height);
+    windows->tour->guide_left = draw_button_guide(view, windows, pixel_font, scale);
+    ui_toolkit_return_pointer(&windows->tour->pointer);   // for the cursor
 }
 
 // To draw this window now (UiView::stack)? Not under another one; back on top
@@ -191,6 +235,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
         retro_ui_cursor(scale, false);
         return;
     }
+    if (view->tour_shown)
+    {
+        ui_toolkit_take_pointer(&windows->tour->pointer);   // nothing under it is pressed
+    }
     // The menu snow, on the same background list after the game: over the
     // picture, behind every window and the menu bar.
     if (view->snow != nullptr)
@@ -221,7 +269,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     actions->continue_tile = continue_action.tile_chosen;
     actions->continue_page = continue_action.page_delta;
     draw_menu_backdrop(view, pixel_font, scale);   // (after the tabs and the card: behind them and every window)
-    actions->menu_picked = draw_menu_bar(view, pixel_font, scale);
+    actions->menu_picked = draw_menu_bar(view, windows, pixel_font, scale);
     // The phone: HOME behind every window (a page covers it), the ☰ sidebar
     // over it (never up with a window). SETTINGS' pages and INPUT's are drawn
     // inside it, a level of the one panel (mobile_home.h): the panel, the
@@ -351,6 +399,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         about_window_draw(windows->about, &view->about, pixel_font, scale, &actions->about);
     }
+    if (window_shown(view, UiLayer::help))
+    {
+        help_window_draw(windows->help, &view->help, pixel_font, scale, &actions->help);
+    }
     if (view->link_cable_shown)
     {
         link_cable_window_draw(&view->link_cable, windows->link_cable, pixel_font, scale, view->link_cable_opening,
@@ -393,8 +445,15 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
         fps_meter_draw(&view->fps_card, &view->fps_spot, pixel_font, view->hud_scale, view->screen_width, bottom, top,
                        !windows->pad->shown, &actions->fps_places);
     }
-    draw_button_guide(view, windows, pixel_font, scale);
+    if (!view->tour_shown)
+    {
+        draw_button_guide(view, windows, pixel_font, scale);
+    }
     retro_ui_raise_popups();   // the temporary popups over the guide; full widgets stay under it
+    if (view->tour_shown)
+    {
+        draw_tour(view, windows, pixel_font, scale, actions);
+    }
     retro_ui_scrollbars(scale);
     for (uint32_t p = 0; p < view->pointer_count; p++)
     {

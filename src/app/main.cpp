@@ -381,6 +381,7 @@ struct AppOptions
     bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
     const char* game_core = nullptr;          // --game CORE CONTENT: that game started first (screenshots)
     bool        borderless = false;           // --borderless: no title bar nor frame, for screenshots and videos (Andrés, 2026-12-26)
+    bool        skip_tutorial = false;        // --skip-tutorial: the first start's tour doesn't show (Andrés, 2026-12-28)
     const char* game_content = nullptr;
     int32_t     window_width = 0;             // --resolution WxH: what's inside the window in pixels (0: the settings';
     int32_t     window_height = 0;            // with --mobile, a phone's shape at 2 per retro pixel)
@@ -397,6 +398,7 @@ enum class AppOption : uint32_t
     resolution,
     menu,
     borderless,
+    skip_tutorial,
 };
 
 static const AppArgOption APP_OPTIONS[] = {
@@ -408,6 +410,7 @@ static const AppArgOption APP_OPTIONS[] = {
     {"--resolution", "WxH", 1, "what is inside the window, in pixels (1920x1080); with --mobile, the phone's screen, shrunk to fit this one"},
     {"--menu", "NAME", 1, "run a menu item at start, by its log name (SOUND, LOAD_GAME...)"},
     {"--borderless", nullptr, 0, "the window without its title bar and frame, for screenshots and videos"},
+    {"--skip-tutorial", nullptr, 0, "without the tour of the first start"},
 };
 
 // Reads the arguments (pointers into argv: they last as long as the program).
@@ -440,6 +443,7 @@ static int parse_options(int argc, char** argv, AppOptions* options)
             case AppOption::menu:             options->start_menu = found->values[0]; break;
             case AppOption::console:          options->console = true; break;
             case AppOption::borderless:       options->borderless = true; break;
+            case AppOption::skip_tutorial:    options->skip_tutorial = true; break;
             case AppOption::game:
                 options->game_core = found->values[0];
                 options->game_content = found->values[1];
@@ -467,6 +471,7 @@ static int parse_options(int argc, char** argv, AppOptions* options)
 static bool app_startup(App* app, const AppOptions* options)
 {
     app->startup_began_ns = SDL_GetTicksNS();
+    app->tour.skipped = options->skip_tutorial;
     // A launch with a piccolo:// link hands it to the copy already running
     // and quits before any window; otherwise this copy takes the links.
     if (!app_links_start(&app->links, "piccolo", options->link))

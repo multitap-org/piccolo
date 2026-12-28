@@ -177,6 +177,12 @@ static void test_derive()
     check(ui_derive(&state, &facts).keyboard_hotkeys_free && ui_derive(&state, &facts).interface_layer,
           "derive: SAVE SLOTS: F2 / F4 work, the game gets no input");
     ui_close(&state, UiLayer::slots);
+    facts.pause_in_menu = false;
+    ui_open(&state, UiLayer::tour);
+    check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::menu) && ui_derive(&state, &facts).interface_layer,
+          "derive: the tour: the game waits, also without PAUSE IN MENU");
+    ui_close(&state, UiLayer::tour);
+    facts.pause_in_menu = true;
     facts.headless = true;
     check(ui_derive(&state, &facts).pause == 0, "derive: headless: no MENU cause");
     facts.headless = false;

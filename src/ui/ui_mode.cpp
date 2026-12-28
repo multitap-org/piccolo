@@ -261,7 +261,8 @@ UiDerived ui_derive(const UiState* state, const UiFacts* facts)
 
     if (state->game_running)
     {
-        bool menu = !in_game && facts->pause_in_menu && !facts->headless && !keeps_game_running(context);
+        bool waits = facts->pause_in_menu || ui_top(state) == UiLayer::tour;
+        bool menu = !in_game && waits && !facts->headless && !keeps_game_running(context);
         if (menu)
         {
             derived.pause |= ui_pause_bit(UiPause::menu);

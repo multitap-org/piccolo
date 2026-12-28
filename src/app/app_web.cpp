@@ -13,6 +13,7 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_guest.h"
+#include "app_help.h"
 #include "app_menus.h"
 #include "app_net.h"
 #include "app_pair.h"
@@ -363,6 +364,11 @@ void app_web_take_windows(App* app)
         app->debug.about_window.open = false;
         go_to(app, "about");
     }
+    if (app->debug.help_window.open)
+    {
+        app->debug.help_window.open = false;
+        go_to(app, "help");
+    }
     // PAIR, from the menu or because a device asked. (While a request waits
     // the process opens its window each frame: the page is asked once.)
     PairWindow* pair = &app->pair.window;
@@ -641,6 +647,7 @@ void app_web_update(App* app)
     system.states_folder = app->paths.states.c_str();
     system.screenshots_folder = app->paths.screenshots.c_str();
     system.version = PICCOLO_VERSION;
+    app_help_keys(app, &system.help_keys);
     system.options_ui = &app->settings_state.core_options_ui;
     system.options = &options;
     view.system = &system;

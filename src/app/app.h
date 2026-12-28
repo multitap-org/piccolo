@@ -44,6 +44,7 @@
 #include "app_states.h"
 #include "app_ui_modes.h"
 #include "app_slots.h"
+#include "app_tour.h"
 #include "app_vhs.h"
 #include "app_views.h"
 #include "app_web.h"
@@ -109,6 +110,7 @@ struct App
     AppInputState    input_state;
     AppSettingsState settings_state;
     AppDebug         debug;
+    AppTour          tour;            // the first start's (app_tour.h)
     AppNet           net;
     AppRemote        remote;
     AppSecond        second;          // the link cable's consoles (app_second.h)

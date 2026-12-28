@@ -67,6 +67,22 @@ static void focus_first(MobileHome* home, bool show)
 
 // No recent games: one card that says so, LOAD GAME as its button
 // (piccoletto's NO DEVICES YET).
+// The last thing drawn is what somebody points at (MobileHomeState::point).
+static void keep_spot(MobileHome* home)
+{
+    ImVec2 top = ImGui::GetItemRectMin();
+    ImVec2 bottom = ImGui::GetItemRectMax();
+    home->spot = RetroUiSpot{true, top.x, top.y, bottom.x - top.x, bottom.y - top.y};
+}
+
+static void keep_load_spot(MobileHome* home, const MobileHomeState* state)
+{
+    if (state->point == MobileHomePoint::item && state->point_id == state->load_game_id)
+    {
+        keep_spot(home);
+    }
+}
+
 static bool draw_empty(MobileHome* home, const TouchUi* ui, bool keys, const Localization* strings, float x, float y, float width, float height)
 {
     const RetroUiPalette* palette = &ui->palette;
@@ -252,9 +268,17 @@ static void draw_home(MobileHome* home, const TouchUi* screen, const MobileHomeS
     {
         action->rotate = true;
     }
+    if (state->point == MobileHomePoint::rotate)
+    {
+        keep_spot(home);
+    }
     if (touch_header_icon(ui, "##home_menu", 1, HEADER_ICONS, PIXEL_FONT_UTF8_MENU))
     {
         action->open_menu = true;
+    }
+    if (state->point == MobileHomePoint::menu)
+    {
+        keep_spot(home);
     }
 
     float content_y = wide ? wide_content_y() : touch_header_bottom(ui) + 12.0f;
@@ -265,6 +289,7 @@ static void draw_home(MobileHome* home, const TouchUi* screen, const MobileHomeS
         {
             action->picked = state->load_game_id;
         }
+        keep_load_spot(home, state);
         return;
     }
 
@@ -346,6 +371,7 @@ static void draw_home(MobileHome* home, const TouchUi* screen, const MobileHomeS
     {
         action->picked = state->load_game_id;
     }
+    keep_load_spot(home, state);
     if (by_columns)
     {
         shift_spots(&home->columns, load_spot, KEYS_APART);   // ... and under every row
@@ -637,6 +663,13 @@ static void draw_panel(MobileHome* home, const TouchUi* ui, const MobileHomeStat
         {
             action->picked = rows[i].item->id;
         }
+        if (state->point == MobileHomePoint::item && state->point_id == rows[i].item->id)
+        {
+            keep_spot(home);
+            // (Below the list's end: it scrolls there for the next frame.)
+            float under = y + MENU_ROW - frame.list_bottom;
+            home->panel.scroll += under > 0.0f ? std::ceil(under) : 0.0f;
+        }
         y += MENU_ROW + ROW_GAP;
     }
     side_panel_list_end(ui, &home->panel, &frame, y);
@@ -656,6 +689,7 @@ void mobile_home_draw(MobileHome* home, const MobileHomeState* state, RetroUiFon
         home->scroll = 0.0f;
     }
     home->home_was_shown = state->home_shown;
+    home->spot = RetroUiSpot{};
     home->focus_moving = home->focus_first;   // this frame a row of the list may still have it
     // The panel slides in whenever it starts showing: from ☰ or over
     // a paused game. In place of another level of

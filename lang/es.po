@@ -7384,3 +7384,507 @@ msgstr "DESACTIVADO"
 msgctxt "quick_menu_screen_manager_one"
 msgid "THIS GAME HAS ONE SCREEN, SO THERE IS NOTHING TO ARRANGE."
 msgstr "ESTE JUEGO TIENE UNA SOLA PANTALLA, ASÍ QUE NO HAY NADA QUE ORDENAR."
+
+msgctxt "help_title"
+msgid "HELP"
+msgstr "AYUDA"
+
+msgctxt "help_sections"
+msgid "SECTIONS"
+msgstr "SECCIONES"
+
+msgctxt "help_column_keyboard"
+msgid "KEYBOARD"
+msgstr "TECLADO"
+
+msgctxt "help_section_start"
+msgid "START HERE"
+msgstr "EMPEZAR AQUÍ"
+
+msgctxt "help_section_screen"
+msgid "THE SCREEN"
+msgstr "LA PANTALLA"
+
+msgctxt "help_section_hotkeys"
+msgid "HOTKEYS"
+msgstr "TECLAS RÁPIDAS"
+
+msgctxt "help_section_menu_keys"
+msgid "MENU KEYS"
+msgstr "TECLAS DE MENÚ"
+
+msgctxt "help_section_players"
+msgid "PLAYERS"
+msgstr "JUGADORES"
+
+msgctxt "help_section_saving"
+msgid "SAVING"
+msgstr "GUARDAR"
+
+msgctxt "help_section_touch"
+msgid "TOUCH CONTROLS"
+msgstr "CONTROLES TÁCTILES"
+
+msgctxt "help_section_devices"
+msgid "OTHER DEVICES"
+msgstr "OTROS DISPOSITIVOS"
+
+msgctxt "help_section_problems"
+msgid "PROBLEMS"
+msgstr "PROBLEMAS"
+
+msgctxt "help_install_title"
+msgid "1. INSTALL A CORE"
+msgstr "1. INSTALAR UN CORE"
+
+msgctxt "help_install"
+msgid "A core is the program that runs the games of a system. CORE MANAGER lists them and shows which files each one opens."
+msgstr "Un core es el programa que ejecuta los juegos de un sistema. ADMINISTRAR CORES los lista y muestra qué archivos abre cada uno."
+
+msgctxt "help_load_title"
+msgid "2. LOAD A GAME"
+msgstr "2. CARGAR UN JUEGO"
+
+msgctxt "help_load"
+msgid "LOAD GAME opens a game file. piccolo picks a core that can open it, and asks when there are several."
+msgstr "CARGAR JUEGO abre el archivo de un juego. piccolo elige un core que pueda abrirlo, y pregunta cuando hay varios."
+
+msgctxt "help_join_title"
+msgid "3. JOIN A PORT"
+msgstr "3. UNIRSE A UN PUERTO"
+
+msgctxt "help_join"
+msgid "Press START on a gamepad or ENTER on the keyboard. Nothing plays until it joins."
+msgstr "Se une con START en un gamepad o ENTER en el teclado. Nada juega hasta que se une."
+
+msgctxt "help_tour_title"
+msgid "THE TOUR"
+msgstr "EL RECORRIDO"
+
+msgctxt "help_tour"
+msgid "The arrows of the first start can be shown again."
+msgstr "Las flechas del primer inicio se pueden ver otra vez."
+
+msgctxt "help_menu_bar_name"
+msgid "MENU BAR"
+msgstr "BARRA DE MENÚS"
+
+msgctxt "help_menu_bar"
+msgid "The menus of piccolo. It shows with no game, or when the menu opens."
+msgstr "Los menús de piccolo. Se ve cuando no hay juego, o cuando se abre el menú."
+
+msgctxt "help_tabs_name"
+msgid "PORT TABS"
+msgstr "PESTAÑAS DE PUERTOS"
+
+msgctxt "help_tabs"
+msgid "One for each player, at the bottom left. They rise when somebody joins or leaves."
+msgstr "Una para cada jugador, abajo a la izquierda. Suben cuando alguien se une o sale."
+
+msgctxt "help_guide_name"
+msgid "BUTTON GUIDE"
+msgstr "GUÍA DE BOTONES"
+
+msgctxt "help_guide"
+msgid "What each key or button does now, at the bottom right."
+msgstr "Lo que hace ahora cada tecla o botón, abajo a la derecha."
+
+msgctxt "help_cards_name"
+msgid "CARDS"
+msgstr "TARJETAS"
+
+msgctxt "help_cards"
+msgid "Short messages about the game, like a saved state. They go away by themselves."
+msgstr "Mensajes cortos sobre el juego, como un estado guardado. Se van solos."
+
+msgctxt "help_lines_name"
+msgid "HELP LINES"
+msgstr "LÍNEAS DE AYUDA"
+
+msgctxt "help_lines"
+msgid "What the selected setting does, at the bottom of its window."
+msgstr "Lo que hace el ajuste seleccionado, al pie de su ventana."
+
+msgctxt "help_hotkeys"
+msgid "These work during a game."
+msgstr "Funcionan durante un juego."
+
+msgctxt "help_hotkeys_pad"
+msgid "On a gamepad, hold %s and press the button."
+msgstr "En un gamepad se mantiene %s y se presiona el botón."
+
+msgctxt "help_menu_keys"
+msgid "These work in the menus and windows."
+msgstr "Funcionan en los menús y las ventanas."
+
+msgctxt "help_hold_title"
+msgid "HOLD A BUTTON"
+msgstr "MANTENER UN BOTÓN"
+
+msgctxt "help_hold"
+msgid "A ring means that the button has to be held until the ring is full. Holding CANCEL on a gamepad closes the whole window."
+msgstr "Un anillo indica que el botón se mantiene hasta que el anillo se llena. Mantener CANCELAR en un gamepad cierra toda la ventana."
+
+msgctxt "help_key_move"
+msgid "MOVE"
+msgstr "MOVERSE"
+
+msgctxt "help_key_tab"
+msgid "CHANGE TAB"
+msgstr "CAMBIAR PESTAÑA"
+
+msgctxt "help_key_reset"
+msgid "RESET A SETTING"
+msgstr "RESTABLECER UN AJUSTE"
+
+msgctxt "help_key_arrows"
+msgid "ARROWS"
+msgstr "FLECHAS"
+
+msgctxt "help_players"
+msgid "A device plays after it joins. START on a gamepad and ENTER on the keyboard take the first free port."
+msgstr "Un dispositivo juega después de unirse. START en un gamepad y ENTER en el teclado toman el primer puerto libre."
+
+msgctxt "help_move_title"
+msgid "MOVE A PLAYER"
+msgstr "MOVER A UN JUGADOR"
+
+msgctxt "help_move"
+msgid "PORT MANAGER shows who is on each port. Pick a device and move it to another port, or out of the game."
+msgstr "ADMINISTRADOR DE PUERTOS muestra quién está en cada puerto. Cada dispositivo se puede mover a otro puerto, o fuera del juego."
+
+msgctxt "help_buttons_title"
+msgid "CHANGE THE BUTTONS"
+msgstr "CAMBIAR LOS BOTONES"
+
+msgctxt "help_buttons"
+msgid "GAME, CONTROLS changes what each button does. PRESETS has common changes that are ready to use."
+msgstr "JUEGO, CONTROLES cambia lo que hace cada botón. PRESETS tiene cambios comunes listos para usar."
+
+msgctxt "help_map_title"
+msgid "A GAMEPAD THAT ISN'T RECOGNIZED"
+msgstr "UN GAMEPAD QUE NO SE RECONOCE"
+
+msgctxt "help_map"
+msgid "MAP CONTROLLER opens when it is connected and asks for each button."
+msgstr "MAPEAR CONTROL se abre al conectarlo y pide cada botón."
+
+msgctxt "help_states_title"
+msgid "SAVE STATES"
+msgstr "ESTADOS GUARDADOS"
+
+msgctxt "help_states"
+msgid "A state keeps the exact moment of the game. There are nine slots, and QUICK SAVE has its own."
+msgstr "Un estado guarda el momento exacto del juego. Hay nueve ranuras, y GUARDADO RÁPIDO tiene la suya."
+
+msgctxt "help_undo_title"
+msgid "UNDO"
+msgstr "DESHACER"
+
+msgctxt "help_undo"
+msgid "UNDO SAVE STATE brings back the state that was replaced. UNDO LOAD STATE goes back to the moment before loading."
+msgstr "DESHACER GUARDAR ESTADO recupera el estado reemplazado. DESHACER CARGAR ESTADO vuelve al momento antes de cargar."
+
+msgctxt "help_saves_title"
+msgid "SAVES OF THE GAME"
+msgstr "PARTIDAS DEL JUEGO"
+
+msgctxt "help_saves"
+msgid "Games that save by themselves keep doing it. Those saves are separate from the states."
+msgstr "Los juegos que guardan por su cuenta lo siguen haciendo. Esas partidas son aparte de los estados."
+
+msgctxt "help_continue_title"
+msgid "CONTINUE LATER"
+msgstr "CONTINUAR DESPUÉS"
+
+msgctxt "help_continue"
+msgid "SAVE STATE ON EXIT saves when a game closes, and the next start continues from there."
+msgstr "GUARDAR ESTADO AL SALIR guarda cuando se cierra un juego, y el siguiente inicio continúa desde ahí."
+
+msgctxt "help_touch"
+msgid "The gamepad on the screen shows when the screen is touched. It hides when a real gamepad is used."
+msgstr "El gamepad en pantalla aparece al tocar la pantalla. Se oculta cuando se usa un gamepad real."
+
+msgctxt "help_squares_title"
+msgid "THE FOUR BUTTONS"
+msgstr "LOS CUATRO BOTONES"
+
+msgctxt "help_squares"
+msgid "They hide the controls, turn the screen, show the statistics and open the menu. The arrow folds them into one."
+msgstr "Ocultan los controles, giran la pantalla, muestran las estadísticas y abren el menú. La flecha los pliega en uno."
+
+msgctxt "help_layout_title"
+msgid "CHANGE THE LAYOUT"
+msgstr "CAMBIAR LA DISTRIBUCIÓN"
+
+msgctxt "help_layout"
+msgid "INPUT OVERLAY MANAGER moves each part and changes its size. It can add buttons and menus with their own actions."
+msgstr "GESTOR DEL OVERLAY mueve cada parte y cambia su tamaño. Puede agregar botones y menús con sus propias acciones."
+
+msgctxt "help_pair_title"
+msgid "PAIR"
+msgstr "VINCULAR"
+
+msgctxt "help_pair"
+msgid "PAIR connects a phone or another computer with a code. It can then play from there with piccoletto."
+msgstr "VINCULAR conecta un teléfono u otra computadora con un código. Después se puede jugar desde ahí con piccoletto."
+
+msgctxt "help_remote_title"
+msgid "REMOTE PLAY"
+msgstr "JUGAR A DISTANCIA"
+
+msgctxt "help_remote"
+msgid "REMOTE PLAY creates a link to invite other people. They join from a browser and nothing has to be installed."
+msgstr "JUGAR A DISTANCIA crea un enlace para invitar a otras personas. Se unen desde un navegador y no hay que instalar nada."
+
+msgctxt "help_devices_title"
+msgid "DEVICES"
+msgstr "DISPOSITIVOS"
+
+msgctxt "help_devices"
+msgid "DEVICES lists what is paired and what each one is allowed to do."
+msgstr "DISPOSITIVOS lista lo que está vinculado y lo que cada uno puede hacer."
+
+msgctxt "help_no_core_title"
+msgid "NO CORE FOUND FOR THIS FILE TYPE"
+msgstr "NO HAY UN CORE PARA ESTE TIPO DE ARCHIVO"
+
+msgctxt "help_no_core"
+msgid "Install a core for that system in CORE MANAGER."
+msgstr "ADMINISTRAR CORES permite instalar un core para ese sistema."
+
+msgctxt "help_no_controls_title"
+msgid "THE CONTROLS DO NOTHING"
+msgstr "LOS CONTROLES NO HACEN NADA"
+
+msgctxt "help_no_controls"
+msgid "The device has not joined yet. Press START or ENTER."
+msgstr "El dispositivo todavía no se ha unido. Se une con START o ENTER."
+
+msgctxt "help_no_hotkeys_title"
+msgid "THE HOTKEYS DO NOTHING"
+msgstr "LAS TECLAS RÁPIDAS NO HACEN NADA"
+
+msgctxt "help_no_hotkeys"
+msgid "GAME FOCUS gives every key to the game."
+msgstr "FOCO EN EL JUEGO le da todas las teclas al juego."
+
+msgctxt "help_no_hotkeys_key"
+msgid "%s turns it off."
+msgstr "%s lo apaga."
+
+msgctxt "help_mouse_title"
+msgid "THE MOUSE CAN'T LEAVE THE WINDOW"
+msgstr "EL MOUSE NO SALE DE LA VENTANA"
+
+msgctxt "help_mouse"
+msgid "MOUSE GRAB keeps it inside."
+msgstr "ATRAPAR MOUSE lo mantiene dentro."
+
+msgctxt "help_mouse_key"
+msgid "%s lets it go."
+msgstr "%s lo suelta."
+
+msgctxt "help_no_sound_title"
+msgid "THERE IS NO SOUND"
+msgstr "NO HAY SONIDO"
+
+msgctxt "help_no_sound"
+msgid "Check the volume and the output in SOUND."
+msgstr "El volumen y la salida se revisan en SONIDO."
+
+msgctxt "help_open_cores"
+msgid "OPEN CORE MANAGER"
+msgstr "ABRIR ADMINISTRAR CORES"
+
+msgctxt "help_open_load"
+msgid "OPEN LOAD GAME"
+msgstr "ABRIR CARGAR JUEGO"
+
+msgctxt "help_tour_again"
+msgid "SHOW THE TOUR AGAIN"
+msgstr "VER EL RECORRIDO OTRA VEZ"
+
+msgctxt "help_change_hotkeys"
+msgid "CHANGE THE HOTKEYS"
+msgstr "CAMBIAR LAS TECLAS RÁPIDAS"
+
+msgctxt "help_change_menu_keys"
+msgid "CHANGE THE MENU KEYS"
+msgstr "CAMBIAR LAS TECLAS DE MENÚ"
+
+msgctxt "help_open_ports"
+msgid "OPEN PORT MANAGER"
+msgstr "ABRIR ADMINISTRADOR DE PUERTOS"
+
+msgctxt "help_open_general"
+msgid "OPEN GENERAL SETTINGS"
+msgstr "ABRIR AJUSTES GENERALES"
+
+msgctxt "help_open_overlay"
+msgid "OPEN INPUT OVERLAY MANAGER"
+msgstr "ABRIR GESTOR DEL OVERLAY"
+
+msgctxt "help_open_pair"
+msgid "OPEN PAIR"
+msgstr "ABRIR VINCULAR"
+
+msgctxt "help_open_remote"
+msgid "OPEN REMOTE PLAY"
+msgstr "ABRIR JUGAR A DISTANCIA"
+
+msgctxt "help_open_sound"
+msgid "OPEN SOUND SETTINGS"
+msgstr "ABRIR AJUSTES DE SONIDO"
+
+msgctxt "tour_welcome_title"
+msgid "WELCOME TO PICCOLO"
+msgstr "PRIMEROS PASOS EN PICCOLO"
+
+msgctxt "tour_welcome"
+msgid "This short tour shows what is on the screen.\nIt can be skipped, and HELP shows it again."
+msgstr "Este recorrido corto muestra lo que hay en la pantalla.\nSe puede saltar, y AYUDA lo muestra otra vez."
+
+msgctxt "tour_bar"
+msgid "Everything starts here. Move through it with the arrows or the mouse, and open a menu with %s."
+msgstr "Todo empieza aquí. Se recorre con las flechas o el mouse, y un menú se abre con %s."
+
+msgctxt "tour_bar_pad"
+msgid "Everything starts here. Move through it with the d-pad or the mouse, and open a menu with %s."
+msgstr "Todo empieza aquí. Se recorre con la cruceta o el mouse, y un menú se abre con %s."
+
+msgctxt "tour_bar_plain"
+msgid "Everything starts here. Open a menu to see what it has."
+msgstr "Todo empieza aquí. Cada menú muestra lo que tiene al abrirse."
+
+msgctxt "tour_cores_title"
+msgid "CORE MANAGER"
+msgstr "ADMINISTRAR CORES"
+
+msgctxt "tour_cores"
+msgid "A core is the program that runs the games of a system. Install one here before loading a game."
+msgstr "Un core es el programa que ejecuta los juegos de un sistema. Aquí se instala uno antes de cargar un juego."
+
+msgctxt "tour_load_title"
+msgid "LOAD GAME"
+msgstr "CARGAR JUEGO"
+
+msgctxt "tour_load"
+msgid "Pick a game file here and piccolo starts it with a core that can open it."
+msgstr "Aquí se elige el archivo de un juego y piccolo lo inicia con un core que pueda abrirlo."
+
+msgctxt "tour_guide_title"
+msgid "THE BUTTON GUIDE"
+msgstr "LA GUÍA DE BOTONES"
+
+msgctxt "tour_guide"
+msgid "This line shows what each key does right now."
+msgstr "Esta línea muestra lo que hace cada tecla en este momento."
+
+msgctxt "tour_guide_pad"
+msgid "This line shows what each button does right now."
+msgstr "Esta línea muestra lo que hace cada botón en este momento."
+
+msgctxt "tour_ring"
+msgid "A ring means that the button has to be held until the ring is full."
+msgstr "Un anillo indica que el botón se mantiene hasta que el anillo se llena."
+
+msgctxt "tour_help"
+msgid "HELP explains each part in more detail.\n%s opens it at any time."
+msgstr "AYUDA explica cada parte con más detalle.\n%s la abre en cualquier momento."
+
+msgctxt "tour_help_plain"
+msgid "HELP explains each part in more detail. It is always here."
+msgstr "AYUDA explica cada parte con más detalle. Siempre está aquí."
+
+msgctxt "tour_players_title"
+msgid "THE PLAYERS"
+msgstr "LOS JUGADORES"
+
+msgctxt "tour_players"
+msgid "Each tab is a port for one player. Press %s to join. The first free port is taken, and the tab shows the device."
+msgstr "Cada pestaña es el puerto de un jugador. %s se une al juego. Toma el primer puerto libre, y la pestaña muestra el dispositivo."
+
+msgctxt "tour_players_plain"
+msgid "Each tab is a port for one player, and shows the device that plays there."
+msgstr "Cada pestaña es el puerto de un jugador, y muestra el dispositivo que juega ahí."
+
+msgctxt "tour_back_title"
+msgid "BACK TO THE MENU"
+msgstr "VOLVER AL MENÚ"
+
+msgctxt "tour_back"
+msgid "%s opens this menu during a game. RESUME goes back to the game."
+msgstr "%s abre este menú durante un juego. CONTINUAR vuelve al juego."
+
+msgctxt "tour_back_plain"
+msgid "This menu opens during a game. RESUME goes back to the game."
+msgstr "Este menú se abre durante un juego. CONTINUAR vuelve al juego."
+
+msgctxt "tour_save_title"
+msgid "SAVE AND LOAD"
+msgstr "GUARDAR Y CARGAR"
+
+msgctxt "tour_save"
+msgid "%s saves the game and %s loads it. %s shows the nine slots with a picture of each one."
+msgstr "%s guarda el juego y %s lo carga. %s muestra las nueve ranuras con una imagen de cada una."
+
+msgctxt "tour_save_pad"
+msgid "Hold %s and press %s to save or %s to load. Left and right on the d-pad change the slot."
+msgstr "Manteniendo %s, %s guarda y %s carga. Izquierda y derecha en la cruceta cambian la ranura."
+
+msgctxt "tour_save_plain"
+msgid "SAVE SLOTS shows the nine slots with a picture of each one. The game can be saved and loaded there."
+msgstr "RANURAS DE GUARDADO muestra las nueve ranuras con una imagen de cada una. Ahí se puede guardar y cargar el juego."
+
+msgctxt "tour_controls_title"
+msgid "CONTROLS"
+msgstr "CONTROLES"
+
+msgctxt "tour_controls"
+msgid "Change what each button does here. The change can be for one game or for every game of the core."
+msgstr "Aquí se cambia lo que hace cada botón. El cambio puede ser para un juego o para todos los juegos del core."
+
+msgctxt "tour_phone_menu_title"
+msgid "THE MENU"
+msgstr "EL MENÚ"
+
+msgctxt "tour_phone_menu"
+msgid "The tools and the settings are in this menu."
+msgstr "Las herramientas y los ajustes están en este menú."
+
+msgctxt "tour_phone_load"
+msgid "Pick a game file here. The last games played show on this screen."
+msgstr "Aquí se elige el archivo de un juego. Los últimos juegos se ven en esta pantalla."
+
+msgctxt "tour_phone_rotate"
+msgid "This turns the screen upright or sideways."
+msgstr "Pone la pantalla en vertical o en horizontal."
+
+msgctxt "tour_pad_title"
+msgid "THE CONTROLS"
+msgstr "LOS CONTROLES"
+
+msgctxt "tour_pad"
+msgid "Touch any button to join as player 1. A gamepad can be used too."
+msgstr "Tocar cualquier botón se une como jugador 1. También se puede usar un gamepad."
+
+msgctxt "tour_done"
+msgid "DONE"
+msgstr "LISTO"
+
+msgctxt "guide_section"
+msgid "SECTION"
+msgstr "SECCIÓN"
+
+msgctxt "guide_next"
+msgid "NEXT"
+msgstr "SIGUIENTE"
+
+msgctxt "menu_help"
+msgid "HELP..."
+msgstr "AYUDA..."
+
+msgctxt "input_action_hotkey_help"
+msgid "HELP"
+msgstr "AYUDA"

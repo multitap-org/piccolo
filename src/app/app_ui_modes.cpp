@@ -35,6 +35,7 @@
 #include "app_shaders.h"
 #include "app_slots.h"
 #include "app_statistics.h"
+#include "app_tour.h"
 #include "app_web.h"
 #include "app_remapper.h"
 
@@ -118,6 +119,10 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->debug.show_debug_window;
         case UiLayer::about:
             return app->debug.about_window.open;
+        case UiLayer::help:
+            return app->debug.help_window.open;
+        case UiLayer::tour:
+            return app->tour.widget.open;
         case UiLayer::continue_window:
             return app->continue_card.window.open;
         case UiLayer::pad_editor:
@@ -238,6 +243,12 @@ static void layer_close(App* app, UiLayer layer)
         case UiLayer::about:
             app->debug.about_window.open = false;
             break;
+        case UiLayer::help:
+            app->debug.help_window.open = false;
+            break;
+        case UiLayer::tour:
+            app_tour_end(app);
+            break;
         case UiLayer::continue_window:
             continue_window_close(&app->continue_card.window);
             break;
@@ -283,6 +294,10 @@ static bool layer_has_page(const App* app, UiLayer layer)
             const ShareBrowser* browser = &app->share.browser;
             return !(browser->focus_remote ? browser->remote.path : browser->local.path).empty();
         }
+        case UiLayer::help:
+            return app->phone_ui && app->debug.help_window.reading;   // a page: the sections again
+        case UiLayer::tour:
+            return app->tour.widget.at > 0;
         default:
             return false;
     }
@@ -331,6 +346,8 @@ static bool layer_page_up(App* app, UiLayer layer)
         case UiLayer::share:
             share_browser_go_up(&app->share.browser, app->share.browser.focus_remote);   // up a folder
             return true;
+        case UiLayer::help:
+            return help_window_back(&app->debug.help_window);
         default:
             return false;
     }
@@ -998,6 +1015,11 @@ void app_back_button(App* app)
     if (rewind_measuring(app))
     {
         return;   // no input is taken
+    }
+    if (ui_top(&app->ui) == UiLayer::tour)
+    {
+        app_tour_back(app);   // (the open menu under it is the tour's)
+        return;
     }
     if (!do_back(app, ui_back(&app->ui, list_open(app), true), false))
     {

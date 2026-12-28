@@ -66,7 +66,7 @@ static void frame(Page* page)
     ImGui::NewFrame();
     if (page->desktop)
     {
-        int32_t picked = retro_ui_menu_bar(ImGui::GetFont(), 1, page->menus, 3, page->open_menu);
+        int32_t picked = retro_ui_menu_bar(ImGui::GetFont(), 1, page->menus, 3, page->open_menu, RETRO_UI_MENU_NONE, nullptr);
         page->open_menu = RETRO_UI_MENU_NONE;
         page->picked = picked != RETRO_UI_MENU_NONE ? picked : page->picked;
     }
@@ -187,6 +187,7 @@ int main()
     // The levels' lists: MAIN MENU's and TOOLS' rows on a phone, SETTINGS' pages.
     check(panel_main_menu_listed(MenuAction::load_game) && panel_main_menu_listed(MenuAction::close_game) &&
               panel_main_menu_listed(MenuAction::quit) && panel_main_menu_listed(MenuAction::about) &&
+              panel_main_menu_listed(MenuAction::help) &&
               panel_main_menu_listed(MenuAction::debug_window),
           "levels: MAIN MENU keeps LOAD GAME, CLOSE GAME, QUIT and PICCOLO's rows");
     check(!panel_main_menu_listed(MenuAction::reset) && !panel_main_menu_listed(MenuAction::game_core_settings) &&

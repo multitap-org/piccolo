@@ -368,6 +368,52 @@ static void follow_entries(OnscreenPad* pad)
     }
 }
 
+void onscreen_pad_bounds(const OnscreenPad* pad, float* x, float* y, float* width, float* height)
+{
+    *x = 0.0f;
+    *y = 0.0f;
+    *width = 0.0f;
+    *height = 0.0f;
+    if (!pad->shown)
+    {
+        return;
+    }
+    float screen_width = 0.0f;
+    float screen_height = 0.0f;
+    ui_toolkit_screen_size(&screen_width, &screen_height);
+    float block = static_cast<float>(touch_ui_scale_for(screen_width, screen_height));
+    const PadLayout* layout = &pad->layouts.layouts[static_cast<int32_t>(pad->layout)];
+    const PadFrame* frame = &pad->placement.frame;
+    float left = screen_width;
+    float top = screen_height;
+    float right = 0.0f;
+    float bottom = 0.0f;
+    for (int32_t g = 0; g < PAD_GROUP_COUNT; g++)
+    {
+        PadGroup group = static_cast<PadGroup>(g);
+        if (!pad_layout_has_group(layout, group))
+        {
+            continue;
+        }
+        float group_x = 0.0f;
+        float group_y = 0.0f;
+        float group_width = 0.0f;
+        float group_height = 0.0f;
+        pad_layout_group_rect(layout, group, &group_x, &group_y, &group_width, &group_height);
+        left = std::fmin(left, pad_x(frame, group_x) * block);
+        top = std::fmin(top, pad_y(frame, group_y) * block);
+        right = std::fmax(right, pad_x(frame, group_x + group_width) * block);
+        bottom = std::fmax(bottom, pad_y(frame, group_y + group_height) * block);
+    }
+    if (right > left && bottom > top)
+    {
+        *x = left;
+        *y = top;
+        *width = right - left;
+        *height = bottom - top;
+    }
+}
+
 void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* input, bool enabled, OnscreenPadShow show,
                          bool playing)
 {
@@ -380,7 +426,7 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
     // (retroui's pad_layout_play): the pad never waits a frame for the
     // drawing, and a frame that isn't drawn lets go of what it held.
     // onscreen_pad_draw only draws what this found.
-    if (pad->shown && !pad->editor.active)
+    if (pad->shown && playing && !pad->editor.active)
     {
         float screen_width = 0.0f;
         float screen_height = 0.0f;

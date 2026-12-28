@@ -78,6 +78,7 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_guest.h"
+#include "app_help.h"
 #include "app_input.h"
 #include "app_menus.h"
 #include "app_net.h"
@@ -91,6 +92,7 @@
 #include "app_share.h"
 #include "app_states.h"
 #include "app_statistics.h"
+#include "app_tour.h"
 #include "app_ui_modes.h"
 #include "app_views.h"
 
@@ -112,10 +114,11 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
                      : geometry->base_height > 0 ? static_cast<float>(geometry->base_width) / static_cast<float>(geometry->base_height)
                                                  : 4.0f / 3.0f;
         onscreen_pad_follow(&app->input_state.onscreen_pad, &app->settings);
-        onscreen_pad_place(&app->input_state.onscreen_pad, &app->input_state.touch_device, app->ui_derived.overlay_active, aspect,
+        bool over_game = app->ui_derived.overlay_active || app_tour_shows_pad(app);
+        onscreen_pad_place(&app->input_state.onscreen_pad, &app->input_state.touch_device, over_game, aspect,
                            view->screen_width, view->screen_height);
         PadSquares* squares = &app->input_state.onscreen_pad.squares;
-        pad_squares_place(squares, &app->input_state.onscreen_pad, app->ui_derived.overlay_active && !PICCOLO_BROWSER, app->phone_ui,
+        pad_squares_place(squares, &app->input_state.onscreen_pad, over_game && !PICCOLO_BROWSER, app->phone_ui,
                           touch_device_in_use(&app->input_state.touch_device), view->screen_width, view->screen_height);
         squares->touch_shown = touch_device_visible(&app->input_state.touch_device);
         squares->statistics_shown = piccolo_settings_statistics(&app->settings) != PICCOLO_STATISTICS_OFF;
@@ -704,6 +707,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         text_input_window_update(&app->game.text_input_window, &view->text_input);
     }
     about_window_state(&view->about, &app->strings, PICCOLO_VERSION);
+    app_help_view(app, &view->help);
     app_link_ui_view(app, view);
     app_views_view(app, view);
     app_slots_view(app, view);
@@ -746,6 +750,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     view->cursor_shown = ui_is_up(app);
     player_pointers(app, view);
     app_web_question(app, view);
+    app_tour_view(app, view);   // last: it opens what it points into
 }
 
 // The windows' own state, which the drawing may change (all the App's).
@@ -781,6 +786,8 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->map = &app->input_state.map_window;
     windows->text_input = &app->game.text_input_window;
     windows->about = &app->debug.about_window;
+    windows->help = &app->debug.help_window;
+    windows->tour = &app->tour.widget;
     windows->continue_window = &app->continue_card.window;
     windows->screen_sheet = &app->views.manager_sheet;
     windows->slots_sheet = &app->slots.sheet;
@@ -1143,6 +1150,8 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         debug_window_apply(app, &actions->debug);
     }
     about_window_apply(&app->debug.about_window, &actions->about);
+    app_help_apply(app, &actions->help);
+    app_tour_apply(app, actions->tour);
     app_link_ui_apply(app, actions);
     app_views_apply(app, actions);
     app_slots_apply(app, actions);

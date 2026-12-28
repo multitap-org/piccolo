@@ -10,6 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include "about_window.h"
+#include "help_window.h"
 #include "bundled_files.h"
 #include "continue_panel.h"
 #include "continue_window.h"
@@ -30,6 +31,7 @@
 #include "app_screenshots.h"
 #include "app_settings.h"
 #include "app_share.h"
+#include "app_tour.h"
 #include "app_states.h"
 #include "app_statistics.h"
 #include "app_ui_modes.h"
@@ -85,6 +87,25 @@ static bool menu_item_enabled(MenuShown shown, bool running, bool ports, bool vi
     default:
         return true;
     }
+}
+
+// The bar has this item and it does something now (HELP's buttons).
+bool menu_action_usable(const App* app, MenuAction action)
+{
+    for (int32_t menu = 0; menu < menus_total(); menu++)
+    {
+        for (int32_t item = 0; item < menus_item_count(menu); item++)
+        {
+            MenuShown shown = menus_item_shown(menu, item);
+            if (menus_item_action(menu, item) == action)
+            {
+                return (shown != MenuShown::with_core_manager || PICCOLO_HAS_CORE_MANAGER) &&
+                       menu_item_enabled(shown, game_running(app), app->input_state.ports_widget.port_count > 0,
+                                         app_views_relevant(app), app_screen_rotates(app));
+            }
+        }
+    }
+    return true;   // not on the bar
 }
 
 // piccolo's menus (menus.h) as retroui's menu bar takes them: RECENT first
@@ -360,6 +381,12 @@ void handle_menu_action(App* app, MenuAction action)
                 recent_games_save(&app->menus.recent, app->menus.recent_path.c_str());
             }
             refresh_recent_labels(app);
+            break;
+        case MenuAction::help:
+            help_window_open(&app->debug.help_window);
+            break;
+        case MenuAction::tour:
+            app_tour_again(app);
             break;
         case MenuAction::about:
             about_window_open(&app->debug.about_window);

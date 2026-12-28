@@ -2,6 +2,7 @@
 
 #include "ui_toolkit.h"
 
+#include <cfloat>
 #include <string>
 
 #include "imgui.h"
@@ -142,6 +143,28 @@ bool ui_toolkit_mouse_used()
     const ImGuiIO& io = ImGui::GetIO();
     return io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f || io.MouseWheel != 0.0f ||
            ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+}
+
+void ui_toolkit_take_pointer(UiPointer* pointer)
+{
+    ImGuiIO& io = ImGui::GetIO();
+    pointer->there = ImGui::IsMousePosValid();
+    pointer->pressed = io.MouseClicked[ImGuiMouseButton_Left];
+    pointer->x = io.MousePos.x;
+    pointer->y = io.MousePos.y;
+    io.MousePos = ImVec2(-FLT_MAX, -FLT_MAX);
+    io.MouseWheel = 0.0f;
+    for (int button = 0; button < ImGuiMouseButton_COUNT; button++)
+    {
+        io.MouseClicked[button] = false;   // (at the frame's end too: a click outside an open menu closes it)
+        io.MouseReleased[button] = false;
+    }
+    ImGui::GetCurrentContext()->HoveredWindow = nullptr;   // found before this frame's drawing
+}
+
+void ui_toolkit_return_pointer(const UiPointer* pointer)
+{
+    ImGui::GetIO().MousePos = ImVec2(pointer->x, pointer->y);
 }
 
 void ui_toolkit_set_help_bar(bool on)

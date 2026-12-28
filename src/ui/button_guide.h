@@ -106,6 +106,8 @@ enum class ButtonGuidePlace
     ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
     screen_manager, // SCREEN MANAGER: the arrows pick a layout, QUICK SWITCH, its close (PORT MANAGER's line)
     slots,          // SAVE SLOTS: the arrows pick a slot, ACCEPT on it or on its buttons, its close
+    help,           // HELP: the arrows go through its sections
+    tour,           // the first start's tour: NEXT, BACK, SKIP
     mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
     remapper_menu,  // the remapper widget's menu: OK, BACK, CLOSE (HOLD), RESTART
     remapper_intro, // REMAP ALL's INTRO: START NOW, BACK, CLOSE (HOLD)
@@ -154,6 +156,8 @@ enum class ButtonGuideWord
     slot,                // SAVE SLOTS: the arrows pick a slot
     save_state,          // ...ACCEPT on a card's SAVE (held over a used slot)
     load_state,          // ...on its LOAD
+    section,             // HELP: the arrows pick a section
+    next,                // the tour
     test,                // the remapper: REMAP held goes to the game to try it (and back)
 };
 
@@ -186,6 +190,7 @@ struct ButtonGuideFacts
     bool slot_save_over = false;  // ...which is held (a used slot)
     bool slot_load = false;       // ...on its LOAD
     bool slot_nothing = false;    // ...on one with nothing to load
+    bool last = false;      // tour: its last step, ACCEPT closes it
     bool rows = false;      // screen_manager, slots: the cards one under the other (upright): UP / DOWN move
 };
 
@@ -215,6 +220,8 @@ constexpr uint32_t BUTTON_GUIDE_ITEMS_MAX = 6;   // (PORT MANAGER: GRAB, CYCLE L
 constexpr const char* BUTTON_GUIDE_LEFT_RIGHT = "\xE2\x97\x80\xE2\x96\xB6";
 // The D-pad's up and down as one key (SCREEN MANAGER upright): the pixel font's triangles.
 constexpr const char* BUTTON_GUIDE_UP_DOWN = "\xE2\x96\xB2\xE2\x96\xBC";
+// The D-pad's left (the tour's BACK): the pixel font's triangle.
+constexpr const char* BUTTON_GUIDE_LEFT = "\xE2\x97\x80";
 // The D-pad's up (PORT MANAGER's GUI, held): the pixel font's triangle.
 constexpr const char* BUTTON_GUIDE_UP = "\xE2\x96\xB2";
 

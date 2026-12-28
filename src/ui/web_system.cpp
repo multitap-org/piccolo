@@ -243,6 +243,67 @@ static bool run_manager(const WebSystemView* view, const char* key, const char* 
     return true;
 }
 
+// --- HELP ------------------------------------------------------------------------
+
+// A section's texts are rows to read, a heading each; its buttons stay out:
+// what they open is in this same list.
+static void help_section(const WebSystemView* view, HelpSection which, WebPage* page)
+{
+    const Localization* strings = view->strings;
+    std::string id = "help" + std::to_string(static_cast<uint32_t>(which));
+    WebPageSection* section = web_page_section(page, id.c_str(), piccolo_text(strings, help_section_name(which)));
+    uint32_t count = 0;
+    const HelpPart* parts = help_section_parts(which, &count);
+    const char* title = "";
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const HelpPart* part = &parts[i];
+        std::string key = id + ":" + std::to_string(i);
+        bool table = part->type == HelpPartType::hotkeys || part->type == HelpPartType::menu_keys;
+        if (part->type == HelpPartType::action || part->app_only)
+        {
+            continue;
+        }
+        if (part->type == HelpPartType::heading)
+        {
+            title = piccolo_text(strings, part->text);
+        }
+        else if (table)
+        {
+            uint32_t rows = 0;
+            const InputAction* actions = part->type == HelpPartType::hotkeys ? help_hotkeys(&rows) : help_menu_keys(&rows);
+            for (uint32_t r = 0; r < rows; r++)
+            {
+                const HelpKeyNames* names = &view->help_keys.names[static_cast<uint32_t>(actions[r])];
+                std::string row_key = key + ":" + std::to_string(r);
+                web_page_row(section, WebRowType::info, row_key.c_str(), help_key_label(strings, actions[r]), "")->value =
+                    names->keyboard[0] != '\0' ? names->keyboard : "--";
+            }
+        }
+        else if (part->type == HelpPartType::term)
+        {
+            web_page_row(section, WebRowType::info, key.c_str(), piccolo_text(strings, part->text), "")->note =
+                piccolo_text(strings, part->more);
+        }
+        else
+        {
+            char text[512] = {};
+            help_part_text(strings, &view->help_keys, part, false, text, sizeof(text));
+            web_page_row(section, WebRowType::info, key.c_str(), title, "")->note = text;
+            title = "";
+        }
+    }
+}
+
+static void help_page(const WebSystemView* view, std::vector<WebPage>* pages)
+{
+    WebPage* page = web_page_add(pages, "help", piccolo_text(view->strings, Str::help_title));
+    for (uint32_t s = 0; s < HELP_SECTION_COUNT; s++)
+    {
+        help_section(view, static_cast<HelpSection>(s), page);
+    }
+}
+
 // --- ABOUT -----------------------------------------------------------------------
 
 static void about_page(const WebSystemView* view, std::vector<WebPage>* pages)
@@ -261,6 +322,7 @@ void web_system_pages(const WebSystemView* view, std::vector<WebPage>* pages)
     recent_page(view, pages);
     folders_page(view, pages);
     manager_page(view, pages);
+    help_page(view, pages);
     about_page(view, pages);
 }
 

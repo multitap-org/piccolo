@@ -56,6 +56,8 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::slot:       return piccolo_text(strings, Str::quick_menu_slot);
     case ButtonGuideWord::save_state: return piccolo_text(strings, Str::quick_menu_save);
     case ButtonGuideWord::load_state: return piccolo_text(strings, Str::quick_menu_load);
+    case ButtonGuideWord::section:    return piccolo_text(strings, Str::guide_section);
+    case ButtonGuideWord::next:       return piccolo_text(strings, Str::guide_next);
     case ButtonGuideWord::stop_console:  return piccolo_text(strings, Str::ports_stop);
     }
     return "";
@@ -153,8 +155,8 @@ static void play_texts(const ButtonGuideBarState* state, char* long_text, char* 
     }
 }
 
-void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
-                           float right, float screen_height, bool row)
+float button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
+                            float right, float screen_height, bool row)
 {
     GuideBar bar;
     bar.shown = state->shown;
@@ -191,5 +193,5 @@ void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_
         bar.note = state->note;
         bar.note_ring = state->note_ring;
     }
-    guide_bar_draw(&bar, pixel_font, scale, left, right, screen_height, row);
+    return guide_bar_draw(&bar, pixel_font, scale, left, right, screen_height, row);
 }

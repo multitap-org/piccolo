@@ -77,6 +77,17 @@ void ui_toolkit_close_popups();
 bool ui_toolkit_wants_text();
 // The mouse moved, clicked or turned its wheel this frame (a finger counts).
 bool ui_toolkit_mouse_used();
+// The pointer kept from everything drawn after this, until it is given back
+// (the tour, over the menus it shows). Inside the frame.
+struct UiPointer
+{
+    bool  there = false;
+    bool  pressed = false;   // its button (or a finger) went down this frame
+    float x = 0.0f;
+    float y = 0.0f;
+};
+void ui_toolkit_take_pointer(UiPointer* pointer);
+void ui_toolkit_return_pointer(const UiPointer* pointer);
 // The device is a console, not a phone (once, at the start).
 void ui_toolkit_set_console(bool on);
 bool ui_toolkit_console();   // ...as it was set

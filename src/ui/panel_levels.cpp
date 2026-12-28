@@ -49,6 +49,7 @@ bool panel_main_menu_listed(MenuAction action)
         case MenuAction::load_game:
         case MenuAction::close_game:
         case MenuAction::quit:
+        case MenuAction::help:
         case MenuAction::debug_window:
         case MenuAction::about:
             return true;

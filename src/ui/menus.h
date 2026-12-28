@@ -23,7 +23,7 @@
 //                     MANAGER (the overlay's editor): the game's, greyed when
 //                     they don't apply (the QUICK MENU's rules), ---, CORE MANAGER, CORE SETTINGS MANAGER, FILE
 //                     MANAGER, ---, PAIR, REMOTE PLAY
-//   MISC              DEBUG, ABOUT
+//   MISC              HELP, DEBUG, ABOUT
 //
 // A --- is a line between items.
 // RECENT (app_menus.cpp builds it: the games, then CLEAR ALL) comes first.
@@ -61,6 +61,8 @@ enum class MenuAction
     input_hotkeys,
     input_devices,
     input_overlay,
+    help,          // MISC > HELP (F1)
+    tour,          // HELP's SHOW THE TOUR AGAIN
     about,
     debug_window,  // MISC > DEBUG
     recent_game,   // from the RECENT menu (see retro_ui_menu_bar)

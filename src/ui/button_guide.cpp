@@ -287,6 +287,19 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         }
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
         break;
+    case ButtonGuidePlace::help:
+        add_key(items, &count, BUTTON_GUIDE_UP_DOWN, ButtonGuideWord::section, false);
+        add_key(items, &count, names->accept, ButtonGuideWord::open, false);
+        add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        break;
+    case ButtonGuidePlace::tour:
+        add_key(items, &count, names->accept, facts->last ? ButtonGuideWord::close : ButtonGuideWord::next, false);
+        if (facts->page_up)
+        {
+            add_key(items, &count, BUTTON_GUIDE_LEFT, ButtonGuideWord::back, false);
+        }
+        add_key(items, &count, names->back, ButtonGuideWord::skip, held);
+        break;
     case ButtonGuidePlace::remapper_menu:
         // The remapper's menu (mockup v4, Andrés 2026-12-04; nothing to reset there, 2026-12-05).
         add_key(items, &count, names->accept, ButtonGuideWord::ok, false);

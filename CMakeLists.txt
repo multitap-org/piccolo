@@ -194,6 +194,7 @@ set(PICCOLO_SOURCES
     src/app/app_files.cpp
     src/app/app_game.cpp
     src/app/app_guest.cpp
+    src/app/app_help.cpp
     src/app/app_input.cpp
     src/app/app_menus.cpp
     src/app/app_mice.cpp
@@ -211,12 +212,14 @@ set(PICCOLO_SOURCES
     src/app/app_slots.cpp
     src/app/app_states.cpp
     src/app/app_statistics.cpp
+    src/app/app_tour.cpp
     src/app/app_ui.cpp
     src/app/app_ui_modes.cpp
     src/app/app_vhs.cpp
     src/app/app_views.cpp
     # windows/: the windows and what only they use
     src/windows/about_window.cpp
+    src/windows/help_window.cpp
     src/windows/continue_window.cpp
     src/windows/core_config_editors.cpp
     src/windows/core_config_remap.cpp
@@ -259,6 +262,7 @@ set(PICCOLO_SOURCES
     src/widgets/dvr_widget.cpp
     src/widgets/rotate_widget.cpp
     src/widgets/session_widget.cpp
+    src/widgets/tour_widget.cpp
     src/widgets/loading_screen.cpp
     src/widgets/fps_meter.cpp
     src/widgets/level_widget.cpp
@@ -322,6 +326,7 @@ set(PICCOLO_SOURCES
     src/ui/button_names.cpp
     src/ui/bytes_text.cpp
     src/ui/file_name_filter.cpp
+    src/ui/help_sections.cpp
     src/ui/ui.cpp
     src/ui/ui_picture.cpp
     src/ui/ui_toolkit_imgui.cpp
@@ -396,6 +401,7 @@ add_library(piccolo_logic STATIC
     src/ui/piccolo_text.cpp
     src/ui/ui_mode.cpp
     src/ui/menus.cpp
+    src/ui/tour.cpp
     src/ui/panel_levels.cpp
     src/widgets/screen_effects.cpp
     src/ui/screen_layout.cpp
@@ -670,6 +676,9 @@ if(MULTITAP_BUILD_TESTS)
 
     # The UI modes' pure core (ui_mode.h): modes, windows and widgets opening and closing, no GUI.
     piccolo_add_test(ui_mode SOURCES tests/ui_mode_test.cpp LIBS piccolo_logic)
+    # The first start's tour (tour.h): its texts with their keys, and the card always whole and clear of its target.
+    piccolo_add_test(tour SOURCES tests/tour_test.cpp LIBS piccolo_logic ARGS "${CMAKE_CURRENT_SOURCE_DIR}"
+                     PASS "tour: all checks passed")
     piccolo_add_test(idle_pace SOURCES tests/idle_pace_test.cpp LIBS frontend_common_core PASS "idle pace: all checks passed")
 
     # The link cable's console names (link_names.h): GBA 2, GAME BOY ADVANCE 2.
@@ -704,7 +713,7 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(web_shell
                      SOURCES tests/web_shell_test.cpp src/ui/web_page.cpp src/ui/web_quick.cpp src/ui/web_quick_remote.cpp src/ui/web_shell.cpp
                              src/ui/web_input.cpp src/ui/web_network.cpp src/ui/web_question.cpp
-                             src/ui/web_system.cpp src/widgets/quick_menu_pages.cpp
+                             src/ui/web_system.cpp src/ui/help_sections.cpp src/widgets/quick_menu_pages.cpp
                              src/windows/input_window.cpp src/windows/settings_pages.cpp src/windows/panel_strip.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
                              src/windows/pair_window.cpp src/windows/settings_ui.cpp src/net/pairing.cpp src/net/device_pick.cpp src/net/speed_summary.cpp
                              src/input/bind_capture.cpp src/ui/button_names.cpp src/ui/bytes_text.cpp src/widgets/hud_action.cpp src/ui/ui_toolkit_imgui.cpp

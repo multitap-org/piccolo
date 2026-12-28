@@ -96,6 +96,7 @@ static const MenuItem TOOLS_ITEMS[] = {
 };
 
 static const MenuItem MISC_ITEMS[] = {
+    { Str::menu_help,         MenuAction::help,         MenuShown::always },
     { Str::menu_debug_window, MenuAction::debug_window, MenuShown::always },
     { Str::menu_about,        MenuAction::about,        MenuShown::always },
 };
@@ -182,6 +183,8 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::input_hotkeys:   return "INPUT > HOTKEYS";
         case MenuAction::input_devices:   return "INPUT > DEVICES";
         case MenuAction::input_overlay:   return "INPUT > OVERLAY";
+        case MenuAction::help:       return "HELP";
+        case MenuAction::tour:       return "HELP > THE TOUR";
         case MenuAction::about:      return "ABOUT";
         case MenuAction::debug_window: return "DEBUG";
         case MenuAction::recent_game:  return "RECENT GAME";

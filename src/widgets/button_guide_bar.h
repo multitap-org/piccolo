@@ -35,6 +35,6 @@ struct ButtonGuideBarState
 
 // From `left` to `right` (retro pixels), right aligned, over everything at
 // the screen's bottom. `row`: the QUICK MENU's row is already drawn under it. Nothing shown on
-// the phone UI: the strip alone, so nothing moves.
-void button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
-                           float right, float screen_height, bool row);
+// the phone UI: the strip alone, so nothing moves. Returns where the line starts.
+float button_guide_bar_draw(const ButtonGuideBarState* state, RetroUiFont* pixel_font, int32_t scale, float left,
+                            float right, float screen_height, bool row);

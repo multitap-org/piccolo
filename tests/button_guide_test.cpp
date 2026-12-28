@@ -240,6 +240,18 @@ static void test_items()
     plain.page_up = false;
     count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &facts, items);
     check(count == 1, "the bar with no game: only OPEN");
+    ButtonGuideFacts tour;
+    count = button_guide_items(ButtonGuideDriver::keyboard, &xbox, ButtonGuidePlace::tour, &tour, items);
+    check(count == 2 && items[0].word == ButtonGuideWord::next && items[1].word == ButtonGuideWord::skip && !items[1].hold,
+          "the tour's first step: NEXT, SKIP");
+    tour.page_up = true;
+    tour.last = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::tour, &tour, items);
+    check(count == 3 && items[0].word == ButtonGuideWord::close && items[1].word == ButtonGuideWord::back &&
+              items[2].word == ButtonGuideWord::skip && items[2].hold,
+          "... its last: CLOSE, BACK, SKIP (HOLD)");
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::help, &plain, items);
+    check(count == 3 && items[0].word == ButtonGuideWord::section && items[2].hold, "HELP: SECTION, OPEN, CLOSE (HOLD)");
     ButtonGuideFacts home;
     home.home = true;
     button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::menu_bar, &home, items);

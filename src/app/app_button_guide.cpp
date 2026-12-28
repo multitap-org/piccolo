@@ -12,6 +12,7 @@
 
 #include "button_guide.h"
 #include "button_guide_bar.h"
+#include "button_names.h"
 #include "file_picker.h"
 #include "hud_view.h"
 #include "input_devices.h"
@@ -297,6 +298,97 @@ void app_input_driver_key_name(const App* app, InputAction action, char* out, si
     std::snprintf(out, out_size, "%s", name);
 }
 
+// "SHIFT + ENTER": two names pressed together, or `second` alone; each one
+// as a chip with `marks` (key_text.h).
+static void join_keys(const char* first, const char* second, bool marks, char* out, size_t out_size)
+{
+    char held[BUTTON_GUIDE_NAME_MAX + 2] = {};
+    char pressed[BUTTON_GUIDE_NAME_MAX + 2] = {};
+    std::snprintf(held, sizeof(held), "%s", first);
+    std::snprintf(pressed, sizeof(pressed), "%s", second);
+    if (marks)
+    {
+        key_text_mark(held, sizeof(held), first);
+        key_text_mark(pressed, sizeof(pressed), second);
+    }
+    if (first[0] != '\0')
+    {
+        std::snprintf(out, out_size, "%s + %s", held, pressed);
+        return;
+    }
+    std::snprintf(out, out_size, "%s", pressed);
+}
+
+// What to press on the keyboard for `action`, its modifier included when it
+// needs it during a game; nothing when nothing is bound.
+void app_input_keyboard_keys(const App* app, InputAction action, bool marks, char* out, size_t out_size)
+{
+    out[0] = '\0';
+    char name[BUTTON_GUIDE_NAME_MAX] = {};
+    app_input_keyboard_key_name(app, action, name, sizeof(name));
+    int32_t keyboard = keyboard_controller(app);
+    if (name[0] == '\0' || keyboard < 0)
+    {
+        return;
+    }
+    char modifier[BUTTON_GUIDE_NAME_MAX] = {};
+    const InputBindingSet* bindings = &app->input.controllers[static_cast<size_t>(keyboard)].bindings;
+    InputSource source = {};
+    if (button_names_first_source(bindings, action, &source) && input_binding_takes_modifier(bindings, action, source))
+    {
+        app_input_keyboard_key_name(app, InputAction::hotkey_enable, modifier, sizeof(modifier));
+    }
+    join_keys(modifier, name, marks, out, out_size);
+}
+
+// `action`'s name on the gamepad connected here; with none, what a RetroPad
+// has by default.
+void app_input_gamepad_key_name(const App* app, InputAction action, char* out, size_t out_size)
+{
+    out[0] = '\0';
+    char name[BUTTON_GUIDE_NAME_MAX] = {};
+    int32_t pad = physical_gamepad(app);
+    if (pad >= 0)
+    {
+        app_input_action_name(app, static_cast<uint32_t>(pad), action, false, name);
+        std::snprintf(out, out_size, "%s", name);
+        return;
+    }
+    InputBindingSet bindings = {};
+    input_default_gamepad_bindings(&bindings);
+    InputSource source = {};
+    if (button_names_first_source(&bindings, action, &source))
+    {
+        ButtonNamesPad letters;
+        letters.retropad = true;
+        button_names_source(nullptr, nullptr, &letters, source, out, out_size);
+    }
+}
+
+// What to press for `action` on what drives the menus now: "F2", a gamepad's
+// "SELECT + RB" for a hotkey; the keyboard's for the mouse.
+void app_input_driver_keys(const App* app, InputAction action, bool marks, char* out, size_t out_size)
+{
+    if (app->input_state.button_guide.driver != ButtonGuideDriver::gamepad)
+    {
+        app_input_keyboard_keys(app, action, marks, out, out_size);
+        return;
+    }
+    out[0] = '\0';
+    char name[BUTTON_GUIDE_NAME_MAX] = {};
+    char enable[BUTTON_GUIDE_NAME_MAX] = {};
+    app_input_driver_key_name(app, action, name, sizeof(name));
+    bool hotkey = action > InputAction::hotkey_enable;
+    if (hotkey)
+    {
+        app_input_driver_key_name(app, InputAction::hotkey_enable, enable, sizeof(enable));
+    }
+    if (name[0] != '\0' && (!hotkey || enable[0] != '\0'))
+    {
+        join_keys(enable, name, marks, out, out_size);
+    }
+}
+
 // How far a hold is, 0.01 .. 1: its ring shows at once.
 static float hold_ring(uint64_t since_ms, uint64_t total_ms)
 {
@@ -372,6 +464,10 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         pad = shown_pad;   // a pad that drives the menus counts too, whatever it looks like
     }
+    if (top == UiLayer::tour && state->driver == ButtonGuideDriver::mouse && keyboard_there)
+    {
+        state->driver = ButtonGuideDriver::keyboard;   // the tour says which keys these are
+    }
     int32_t waiting = waiting_gamepad(app);
     ButtonGuideHint hint = button_guide_hint(SDL_GetTicks(), app->input_state.last_input_ms, game_running(app),
                                              top == UiLayer::main_menu, keyboard_there || pad >= 0, !app->input_state.someone_joined,
@@ -424,6 +520,10 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     {
         state->place = ButtonGuidePlace::remapper_menu;
     }
+    else if (top == UiLayer::tour)
+    {
+        state->place = ButtonGuidePlace::tour;   // (over the menu it opened)
+    }
     else if (ui_toolkit_has_popup() && !app_menu_bar_only(app))
     {
         state->place = ButtonGuidePlace::list_open;
@@ -468,6 +568,10 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         state->facts.slot_load = app->slots.on == SlotsWindowFocus::load;
         state->facts.slot_nothing = app->slots.on == SlotsWindowFocus::none;
     }
+    else if (top == UiLayer::help && !app->phone_ui)
+    {
+        state->place = ButtonGuidePlace::help;
+    }
     else if (adjust_panel_up(app))
     {
         state->place = ButtonGuidePlace::adjust_panel;
@@ -504,12 +608,14 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     state->facts.no_shader = state->place == ButtonGuidePlace::quick_menu && quick_menu_drawn_here(app) &&
                              app->modes.quick_menu.preset_focused;
     state->facts.page_up = ui_top_has_page(app);
-    state->facts.opens = top == UiLayer::choose_folder && app->settings_state.picker.folder_focused;
+    state->facts.last = app->tour.widget.at + 1 == app->tour.widget.count;
+    state->facts.opens = (top == UiLayer::choose_folder && app->settings_state.picker.folder_focused) || top == UiLayer::help;
     state->facts.tabs = ui_top_has_tabs(app) || (top == UiLayer::share && app->share.file_manager_window.one_list);
     state->facts.over = app->ui.count > 1;
     // HOLD TO CLOSE WINDOW, as drive_ui_with_gamepads; PORT MANAGER reads its own CANCEL hold (ports_widget_board_update).
     uint64_t back_since_ms = top == UiLayer::ports && app->input_state.ports_widget.back_since_ms != 0
                                  ? app->input_state.ports_widget.back_since_ms
+                             : top == UiLayer::tour           ? app->tour.skip_since_ms
                              : !app->input_state.ui_back_done ? app->input_state.ui_back_since_ms
                                                               : 0;
     if (back_since_ms != 0)

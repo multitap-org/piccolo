@@ -62,6 +62,9 @@ constexpr const char* PICCOLO_REWIND_LENGTH = "rewind_length";
 constexpr const char* PICCOLO_REWIND_SNAPSHOT_FREQUENCY = "rewind_snapshot_frequency";
 constexpr const char* PICCOLO_REWIND_MEMORY = "rewind_memory";
 constexpr const char* PICCOLO_REWIND_KNOWN = "rewind_known";
+// The first start's tours were shown (tour.h; not in SETTINGS): with no game, with one.
+constexpr const char* PICCOLO_TOUR_SEEN = "tour_seen";
+constexpr const char* PICCOLO_PLAY_TOUR_SEEN = "tour_play_seen";
 constexpr const char* PICCOLO_INPUT_SHARE_PORT1 = "input_keyboard_shares_port1";
 constexpr const char* PICCOLO_INPUT_FULLSCREEN_GRAB = "input_fullscreen_grab";   // the game has the mouse in full screen (app_mice.h)
 constexpr const char* PICCOLO_INPUT_PRESS_TIME = "input_press_seconds";   // binding: wait for a press this long, then go on

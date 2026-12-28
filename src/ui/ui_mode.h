@@ -55,11 +55,13 @@ enum class UiLayer
     pad_editor,        // the on-screen pad's EDIT LAYOUT (drawn by the overlay)
     choose_shader,     // GAME > PICTURE > PRESET > CHOOSE: the shader picker
     about,             // MISC > ABOUT
+    help,              // MISC > HELP (F1)
     continue_window,   // RECENT GAMES: the desktop's CONTINUE (RECENT > SHOW RECENTS)
     settings_error,    // SETTINGS COULD NOT BE READ
     guest,             // REMOTE PLAY
     pair,              // TOOLS > PAIR, also a device asking to pair
     devices,           // TOOLS > DEVICES: connected and paired devices
+    tour,              // the first start's tour (tour.h), over what it explains; a game waits for it
     count,
 };
 

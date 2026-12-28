@@ -473,6 +473,8 @@ static const SettingDescriptor SETTINGS[] = {
      .help = text_id(Str::setting_rewind_memory_help)},
     {.key = PICCOLO_REWIND_KNOWN, .type = SettingType::enumeration, .default_value = "auto", .overridable = true,
      .values = REWIND_KNOWN_VALUES, .value_count = REWIND_KNOWN_COUNT, .label = text_id(Str::setting_rewind)},
+    {.key = PICCOLO_TOUR_SEEN, .type = SettingType::boolean, .default_value = "false", .label = text_id(Str::help_tour_title)},
+    {.key = PICCOLO_PLAY_TOUR_SEEN, .type = SettingType::boolean, .default_value = "false", .label = text_id(Str::help_tour_title)},
     // Network (SETTINGS > NETWORK); 25601 = NET_DEFAULT_PORT (discovery: NET_DISCOVERY_PORT, not a setting).
     {.key = PICCOLO_NET_ENABLED, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::setting_net_enabled), .help = text_id(Str::setting_net_enabled_help)},

@@ -165,6 +165,8 @@ void onscreen_pad_update(OnscreenPad* pad, TouchDevice* touch, InputSystem* inpu
 // Before the game is drawn: shown or not (`playing`: a game runs with no
 // menu up, or EDIT LAYOUT), and where, for a picture of `aspect` (width /
 // height) in a `width` x `height` window.
+// Where its parts are, window pixels (all 0: not shown).
+void onscreen_pad_bounds(const OnscreenPad* pad, float* x, float* y, float* width, float* height);
 void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing, float aspect, float width, float height);
 
 // Whether a finger at (x, y), window pixels, is the pad's: on one of its

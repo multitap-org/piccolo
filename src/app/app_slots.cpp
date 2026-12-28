@@ -73,31 +73,6 @@ void app_slots_step(App* app, int32_t direction)
     set_status(app, text);
 }
 
-// A hotkey as the help names it, on what drives now: "F2", a gamepad's
-// "SELECT + RB"; nothing for a finger or the mouse.
-static void hotkey_text(const App* app, InputAction action, char* out, size_t out_size)
-{
-    out[0] = '\0';
-    ButtonGuideDriver driver = app->input_state.button_guide.driver;
-    if (driver == ButtonGuideDriver::mouse)
-    {
-        return;
-    }
-    char name[BUTTON_GUIDE_NAME_MAX] = {};
-    app_input_driver_key_name(app, action, name, sizeof(name));
-    if (driver != ButtonGuideDriver::gamepad)
-    {
-        std::snprintf(out, out_size, "%s", name);
-        return;
-    }
-    char enable[BUTTON_GUIDE_NAME_MAX] = {};
-    app_input_driver_key_name(app, InputAction::hotkey_enable, enable, sizeof(enable));
-    if (name[0] != '\0' && enable[0] != '\0')
-    {
-        std::snprintf(out, out_size, "%s + %s", enable, name);
-    }
-}
-
 void app_slots_view(App* app, UiView* view)
 {
     AppSlots* slots = &app->slots;
@@ -136,8 +111,11 @@ void app_slots_view(App* app, UiView* view)
             video_texture_uv_max(&thumb->texture, &card->u_max, &card->v_max);
         }
     }
-    hotkey_text(app, InputAction::hotkey_save_state, state->save_key, sizeof(state->save_key));
-    hotkey_text(app, InputAction::hotkey_load_state, state->load_key, sizeof(state->load_key));
+    if (app->input_state.button_guide.driver != ButtonGuideDriver::mouse)   // (a finger or the mouse: nothing to name)
+    {
+        app_input_driver_keys(app, InputAction::hotkey_save_state, false, state->save_key, sizeof(state->save_key));
+        app_input_driver_keys(app, InputAction::hotkey_load_state, false, state->load_key, sizeof(state->load_key));
+    }
 }
 
 void app_slots_apply(App* app, const UiActions* actions)

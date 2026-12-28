@@ -730,6 +730,7 @@ static void test_system()
     system.recents = &recents;
     system.saves_folder = "/piccolo/saves";
     system.version = "1.2";
+    std::snprintf(system.help_keys.names[static_cast<uint32_t>(InputAction::hotkey_save_state)].keyboard, sizeof(HelpKeyNames::keyboard), "F2");
     system.options_ui = &options_ui;
     system.options = &options;
     page.view.system = &system;
@@ -741,6 +742,9 @@ static void test_system()
     check(has(row_of(&page, "recent:1"), "\"label\":\"Mario\"") && says(&page, SCHEMA, "\"tab\":true"), "RECENT's games");
     send(&page, WebShellCommand::run, 1, "recent:1", "Mario");
     check(frame(&page).system.recent == 1, "a game picked in RECENT");
+    check(says(&page, VALUES, "CORE MANAGER lists them") && says(&page, VALUES, "\"value\":\"F2\""), "HELP: its texts and the keys bound now");
+    check(!says(&page, SCHEMA, "THE TOUR") && !says(&page, VALUES, "The arrows of the first start"),
+          "... without the tour: the browser has none");
     send(&page, WebShellCommand::run, 0, "recent:0", "Mario");
     check(frame(&page).system.recent == -1, "another game there by now: nothing starts");
     send(&page, WebShellCommand::run, 0, "recents:clear", nullptr);
@@ -955,7 +959,7 @@ static void test_input()
     run(&page, "input:bind_all", 0, "0/7");
     action = frame(&page);
     check(action.input.press == InputWindowPress::bind_all && action.input.input_action == InputAction::hotkey_enable &&
-          action.input.last == InputAction::hotkey_next_theme, "BIND ALL");
+          action.input.last == InputAction::hotkey_help, "BIND ALL");
     input_window_apply(&window, &capture, &action.input, &input, &page.settings, 1000);
     later(&page);
     check(capture.active && has(row_of(&page, "input:cancel"), "CANCEL"), "... under way");

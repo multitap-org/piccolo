@@ -16,6 +16,7 @@
 #include <string>
 
 #include "about_window.h"
+#include "help_window.h"
 #include "continue_window.h"
 #include "button_guide_bar.h"
 #include "core_config_window.h"
@@ -61,6 +62,7 @@
 #include "snow_view.h"
 #include "shown_image.h"
 #include "text_input_window.h"
+#include "tour_widget.h"
 #include "ui_mode.h"
 
 constexpr size_t UI_NOTE_MAX = 200;
@@ -189,6 +191,7 @@ struct UiView
     bool                    debug_shown = false;
     DebugWindowState        debug = {};
     AboutWindowState        about = {};
+    HelpWindowState         help;
     bool                    link_cable_shown = false;     // LINK CABLE (the link cable's consoles)
     bool                    link_cable_opening = false;   // its first frame
     LinkCableWindowState    link_cable = {};
@@ -202,6 +205,8 @@ struct UiView
     bool                    fps_shown = false;          // STATISTICS isn't OFF
     FpsMeterSpot            fps_spot = {};              // where
     FpsMeterCard            fps_card = {};              // what it says
+    bool                    tour_shown = false;
+    TourWidgetState         tour;                   // the first start's tour, over everything
     ButtonGuideBarState     guide;                  // the line with what the buttons do
     bool                    cursor_shown = false;   // the theme's cursor (a menu or window is up)
     uint32_t                pointer_count = 0;      // the players' mice, over the game or a menu
@@ -239,6 +244,8 @@ struct UiWindows
     MapWindow*         map = nullptr;
     TextInputWindow*   text_input = nullptr;
     AboutWindow*       about = nullptr;
+    HelpWindow*        help = nullptr;
+    TourWidget*        tour = nullptr;
     ContinueWindow*    continue_window = nullptr;
     BottomSheet*       screen_sheet = nullptr;   // SCREEN MANAGER's sheet
     BottomSheet*       slots_sheet = nullptr;    // SAVE SLOTS'
@@ -280,6 +287,8 @@ struct UiActions
     TextInputWindowAction    text_input = {};
     DebugWindowAction        debug = {};
     AboutWindowAction        about = {};
+    HelpWindowAction         help;
+    TourPress                tour = TourPress::none;
     LinkCableWindowAction    link_cable = {};
     bool                     link_cable_drawn = false;   // LINK CABLE was drawn this frame (its action is an answer)
     ScreenManagerWindowAction screen_manager = {};
