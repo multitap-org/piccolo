@@ -4072,6 +4072,14 @@ msgctxt "experimental_run_ahead_setting"
 msgid "INTERNAL RUN-AHEAD CALLBACK"
 msgstr "CALLBACK INTERNO DE RUN-AHEAD"
 
+msgctxt "experimental_netplay_setting"
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgctxt "experimental_netplay_help"
+msgid "Plays a game with other devices over the network, each one running its own console. REMOTE PLAY gets a LINK mode, and an invite link opens JOIN."
+msgstr "Juega con otros dispositivos por la red, cada uno con su propia consola. JUGAR A DISTANCIA gana un modo LINK, y un enlace de invitación abre UNIRSE."
+
 msgctxt "experimental_run_ahead_help"
 msgid "Passes the RUN-AHEAD setting to cores that have a run-ahead of their own. Its row shows in SETTINGS > LATENCY, in the app and on the web page."
 msgstr "Pasa el ajuste RUN-AHEAD a los cores que tienen un run-ahead propio. Su fila aparece en AJUSTES > LATENCIA, en la app y en la página web."
