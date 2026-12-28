@@ -131,10 +131,10 @@ enum class LinkJoinGameAction
     stopped,     // our game stopped: say so to the host, take the packets back, leave
     leave,       // the core can't link (no_netpacket): leave the room
 };
-// Every loop from `starting` on: whether a game runs, with which core (its
-// file) and whether that core gave netpacket.
-LinkJoinGameAction link_join_game(LinkJoin* join, bool game_running, const char* core_path, bool netpacket,
-                                  uint64_t now_ms);
+// Every loop from `starting` on: whether a game runs with the room's core
+// (the one at `core_path`: the app compares the running core's file), and
+// whether that core gave netpacket.
+LinkJoinGameAction link_join_game(LinkJoin* join, bool ours_running, bool netpacket, uint64_t now_ms);
 
 // The host took our core (netplay_core_ok).
 void link_join_core_ok(LinkJoin* join, bool unverified, uint64_t now_ms);

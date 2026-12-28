@@ -194,6 +194,7 @@ set(PICCOLO_SOURCES
     src/app/app_files.cpp
     src/app/app_game.cpp
     src/app/app_guest.cpp
+    src/app/app_join.cpp
     src/app/app_help.cpp
     src/app/app_input.cpp
     src/app/app_menus.cpp
@@ -234,6 +235,7 @@ set(PICCOLO_SOURCES
     src/windows/load_game_page.cpp
     src/windows/load_game_rules.cpp
     src/windows/guest_window.cpp
+    src/windows/join_window.cpp
     src/windows/adjust_panel.cpp
     src/windows/image_window.cpp
     src/windows/image_window_state.cpp

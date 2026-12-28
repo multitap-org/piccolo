@@ -100,20 +100,20 @@ static void test_to_playing()
     check(link_join_may_join(&join), "a game picked: JOIN");
     check(link_join_press_join(&join, NOW + 40) && join.step == LinkJoinStep::starting, "JOIN: starting");
     // The previous game may still run (SAFE START asks first): it doesn't count.
-    check(link_join_game(&join, true, "/cores/snes9x_libretro.so", true, NOW + 50) == LinkJoinGameAction::none &&
+    check(link_join_game(&join, false, true, NOW + 50) == LinkJoinGameAction::none &&
               join.step == LinkJoinStep::starting,
           "starting: another core running is not ours");
-    check(link_join_game(&join, false, "", false, NOW + 60) == LinkJoinGameAction::none, "starting: nothing runs yet");
-    check(link_join_game(&join, true, "/cores/melondsds_libretro.so", true, NOW + 70) == LinkJoinGameAction::send_core &&
+    check(link_join_game(&join, false, false, NOW + 60) == LinkJoinGameAction::none, "starting: nothing runs yet");
+    check(link_join_game(&join, true, true, NOW + 70) == LinkJoinGameAction::send_core &&
               join.step == LinkJoinStep::checking && link_join_in_game(&join),
           "our game runs with netpacket: say its core");
-    check(link_join_game(&join, true, "/cores/melondsds_libretro.so", true, NOW + 80) == LinkJoinGameAction::none,
+    check(link_join_game(&join, true, true, NOW + 80) == LinkJoinGameAction::none,
           "checking: said once");
     link_join_core_ok(&join, false, NOW + 90);
     check(join.step == LinkJoinStep::playing && !join.unverified, "the host took it: playing");
     check(!link_join_cancel(&join, NOW + 100) && join.step == LinkJoinStep::playing,
           "CANCEL while playing only closes the window");
-    check(link_join_game(&join, false, "", false, NOW + 110) == LinkJoinGameAction::stopped &&
+    check(link_join_game(&join, false, false, NOW + 110) == LinkJoinGameAction::stopped &&
               join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::game_stopped,
           "the game stopped: say so, ended");
     link_join_reset(&join);
@@ -128,10 +128,10 @@ static void test_another_game_loaded()
     check(join.core == LinkJoinCore::unverified, "a core without build ids: unverified");
     link_join_pick_game(&join, "/games/a.gba");
     link_join_press_join(&join, NOW + 30);
-    link_join_game(&join, true, "/cores/gpsp_libretro.so", true, NOW + 40);
+    link_join_game(&join, true, true, NOW + 40);
     link_join_core_ok(&join, true, NOW + 50);
     check(join.step == LinkJoinStep::playing && join.unverified, "the host warns: unverified");
-    check(link_join_game(&join, true, "/cores/mgba_libretro.so", true, NOW + 60) == LinkJoinGameAction::stopped,
+    check(link_join_game(&join, false, true, NOW + 60) == LinkJoinGameAction::stopped,
           "another core's game loaded: our game stopped");
 }
 
@@ -142,7 +142,7 @@ static void test_no_netpacket()
     LinkJoin join = choosing(&room, &cores);
     link_join_pick_game(&join, "/games/a.gba");
     link_join_press_join(&join, NOW + 30);
-    check(link_join_game(&join, true, "/cores/gpsp_libretro.so", false, NOW + 40) == LinkJoinGameAction::leave &&
+    check(link_join_game(&join, true, false, NOW + 40) == LinkJoinGameAction::leave &&
               join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::no_netpacket,
           "a core that gives no netpacket: leave the room");
 }
@@ -196,11 +196,11 @@ static void test_refusals()
     LinkJoin join = choosing(&room, &cores);
     link_join_pick_game(&join, "/games/a.nds");
     link_join_press_join(&join, NOW + 30);
-    link_join_game(&join, true, "/cores/melondsds_libretro.so", true, NOW + 40);
+    link_join_game(&join, true, true, NOW + 40);
     link_join_closed(&join, false, NetClientRefusal::none, NetGuestBye::netplay_build, NOW + 50);
     check(join.step == LinkJoinStep::ended && join.refusal == NetClientRefusal::guest_netplay_build,
           "the host refused our core's build: ended, with its words");
-    check(link_join_game(&join, false, "", false, NOW + 60) == LinkJoinGameAction::none,
+    check(link_join_game(&join, false, false, NOW + 60) == LinkJoinGameAction::none,
           "ended: the game stopping later says nothing");
     LinkJoin choosing_closed = choosing(&room, &cores);
     link_join_closed(&choosing_closed, false, NetClientRefusal::none, NetGuestBye::ended, NOW + 50);
@@ -219,28 +219,28 @@ static void test_host_left()
     LinkJoin join = choosing(&room, &cores);
     link_join_pick_game(&join, "/games/a.nds");
     link_join_press_join(&join, NOW + 30);
-    link_join_game(&join, true, "/cores/melondsds_libretro.so", true, NOW + 40);
+    link_join_game(&join, true, true, NOW + 40);
     link_join_core_ok(&join, false, NOW + 50);
     link_join_closed(&join, false, NetClientRefusal::none, NetGuestBye::ended, NOW + 60);
     check(join.step == LinkJoinStep::host_left && link_join_in_game(&join) && !link_join_connected(&join),
           "the host left while playing: the game runs on alone");
     link_join_closed(&join, false, NetClientRefusal::none, NetGuestBye::none, NOW + 70);
     check(join.step == LinkJoinStep::host_left, "host left: a second close changes nothing");
-    check(link_join_game(&join, false, "", false, NOW + 80) == LinkJoinGameAction::none &&
+    check(link_join_game(&join, false, false, NOW + 80) == LinkJoinGameAction::none &&
               join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::game_stopped,
           "host left, then the game stopped: nobody to tell, ended");
     // Silent before the OK, our game running: the same.
     LinkJoin silent = choosing(&room, &cores);
     link_join_pick_game(&silent, "/games/a.nds");
     link_join_press_join(&silent, NOW + 30);
-    link_join_game(&silent, true, "/cores/melondsds_libretro.so", true, NOW + 40);
+    link_join_game(&silent, true, true, NOW + 40);
     link_join_closed(&silent, false, NetClientRefusal::none, NetGuestBye::none, NOW + 50);
     check(silent.step == LinkJoinStep::host_left, "the host went silent while checking: host left");
     // Kicked while playing: ended with the host's words (the game still runs).
     LinkJoin kicked = choosing(&room, &cores);
     link_join_pick_game(&kicked, "/games/a.nds");
     link_join_press_join(&kicked, NOW + 30);
-    link_join_game(&kicked, true, "/cores/melondsds_libretro.so", true, NOW + 40);
+    link_join_game(&kicked, true, true, NOW + 40);
     link_join_core_ok(&kicked, false, NOW + 50);
     link_join_closed(&kicked, false, NetClientRefusal::none, NetGuestBye::kicked, NOW + 60);
     check(kicked.step == LinkJoinStep::ended && kicked.refusal == NetClientRefusal::guest_kicked, "kicked: ended");

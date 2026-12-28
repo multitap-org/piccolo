@@ -127,10 +127,9 @@ bool link_join_press_join(LinkJoin* join, uint64_t now_ms)
     return true;
 }
 
-LinkJoinGameAction link_join_game(LinkJoin* join, bool game_running, const char* core_path, bool netpacket,
-                                  uint64_t now_ms)
+LinkJoinGameAction link_join_game(LinkJoin* join, bool ours_running, bool netpacket, uint64_t now_ms)
 {
-    bool ours = game_running && core_path != nullptr && join->core_path == core_path;
+    bool ours = ours_running;
     if (join->step == LinkJoinStep::starting)
     {
         // The start may still be on its way (SAFE START asks first): only

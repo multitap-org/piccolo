@@ -5964,6 +5964,134 @@ msgctxt "status_netplay_refused_build"
 msgid "%s PLAYS WITH ANOTHER BUILD OF THE CORE, SO IT CAN'T JOIN"
 msgstr "%s JUEGA CON OTRA COMPILACIÓN DEL CORE, ASÍ QUE NO PUEDE UNIRSE"
 
+msgctxt "join_title"
+msgid "JOIN"
+msgstr "UNIRSE"
+
+msgctxt "join_connecting"
+msgid "CONNECTING TO THE ROOM..."
+msgstr "CONECTANDO CON LA SALA..."
+
+msgctxt "join_room"
+msgid "ROOM"
+msgstr "SALA"
+
+msgctxt "join_room_help"
+msgid "THE HOST'S CORE. THIS DEVICE PLAYS CONSOLE %d."
+msgstr "EL CORE DEL ANFITRIÓN. ESTE DISPOSITIVO JUEGA COMO CONSOLA %d."
+
+msgctxt "join_core"
+msgid "CORE"
+msgstr "CORE"
+
+msgctxt "join_core_same"
+msgid "%s IS INSTALLED."
+msgstr "%s ESTÁ INSTALADO."
+
+msgctxt "join_core_same_help"
+msgid "THIS DEVICE HAS THE SAME BUILD OF THE CORE AS THE HOST."
+msgstr "ESTE DISPOSITIVO TIENE LA MISMA COMPILACIÓN DEL CORE QUE EL ANFITRIÓN."
+
+msgctxt "join_core_unverified"
+msgid "%s IS INSTALLED, BUT ITS BUILD CAN'T BE CHECKED."
+msgstr "%s ESTÁ INSTALADO, PERO SU COMPILACIÓN NO SE PUEDE COMPROBAR."
+
+msgctxt "join_core_unverified_help"
+msgid "ONE OF THE TWO CORES WAS INSTALLED BY HAND, SO THE LINK MAY FAIL IF THE BUILDS DIFFER."
+msgstr "UNO DE LOS DOS CORES SE INSTALÓ A MANO, ASÍ QUE EL ENLACE PUEDE FALLAR SI LAS COMPILACIONES SON DISTINTAS."
+
+msgctxt "join_core_missing"
+msgid "%s IS NOT INSTALLED."
+msgstr "%s NO ESTÁ INSTALADO."
+
+msgctxt "join_core_missing_help"
+msgid "THE CORE CAN BE INSTALLED IN TOOLS > CORE MANAGER, AND THIS WINDOW FINDS IT THEN."
+msgstr "EL CORE SE PUEDE INSTALAR EN HERRAMIENTAS > ADMINISTRAR CORES, Y ENTONCES ESTA VENTANA LO ENCUENTRA."
+
+msgctxt "join_core_other_version"
+msgid "THIS DEVICE HAS ANOTHER VERSION OF %s."
+msgstr "ESTE DISPOSITIVO TIENE OTRA VERSIÓN DE %s."
+
+msgctxt "join_core_other_version_help"
+msgid "THE HOST PLAYS VERSION %s. THE SAME VERSION CAN BE INSTALLED IN TOOLS > CORE MANAGER."
+msgstr "EL ANFITRIÓN JUEGA CON LA VERSIÓN %s. LA MISMA VERSIÓN SE PUEDE INSTALAR EN HERRAMIENTAS > ADMINISTRAR CORES."
+
+msgctxt "join_core_other_build"
+msgid "THIS DEVICE HAS ANOTHER BUILD OF %s."
+msgstr "ESTE DISPOSITIVO TIENE OTRA COMPILACIÓN DE %s."
+
+msgctxt "join_core_other_build_help"
+msgid "THE HOST'S BUILD CAN BE INSTALLED IN TOOLS > CORE MANAGER."
+msgstr "LA COMPILACIÓN DEL ANFITRIÓN SE PUEDE INSTALAR EN HERRAMIENTAS > ADMINISTRAR CORES."
+
+msgctxt "join_game"
+msgid "GAME"
+msgstr "JUEGO"
+
+msgctxt "join_no_game"
+msgid "NO GAME PICKED YET."
+msgstr "AÚN NO SE ELIGIÓ UN JUEGO."
+
+msgctxt "join_pick"
+msgid "PICK GAME"
+msgstr "ELEGIR JUEGO"
+
+msgctxt "join_pick_help"
+msgid "PICKS THE GAME THIS DEVICE PLAYS, WITH ITS OWN SAVE."
+msgstr "ELIGE EL JUEGO QUE JUEGA ESTE DISPOSITIVO, CON SU PROPIA PARTIDA GUARDADA."
+
+msgctxt "join_pick_blocked"
+msgid "THE ROOM'S CORE MUST BE INSTALLED FIRST."
+msgstr "PRIMERO HAY QUE INSTALAR EL CORE DE LA SALA."
+
+msgctxt "join_join"
+msgid "JOIN"
+msgstr "UNIRSE"
+
+msgctxt "join_join_help"
+msgid "STARTS THE GAME AND JOINS THE ROOM."
+msgstr "INICIA EL JUEGO Y SE UNE A LA SALA."
+
+msgctxt "join_join_blocked"
+msgid "PICK A GAME FIRST."
+msgstr "PRIMERO ELIGE UN JUEGO."
+
+msgctxt "join_cancel"
+msgid "CANCEL"
+msgstr "CANCELAR"
+
+msgctxt "join_cancel_help"
+msgid "LEAVES THE ROOM."
+msgstr "SALE DE LA SALA."
+
+msgctxt "status_join_linked"
+msgid "JOINED THE ROOM AS CONSOLE %d"
+msgstr "UNIDO A LA SALA COMO CONSOLA %d"
+
+msgctxt "status_join_unverified"
+msgid "JOINED THE ROOM AS CONSOLE %d. THE CORE'S BUILD COULDN'T BE CHECKED, SO THE LINK MAY FAIL."
+msgstr "UNIDO A LA SALA COMO CONSOLA %d. NO SE PUDO COMPROBAR LA COMPILACIÓN DEL CORE, ASÍ QUE EL ENLACE PUEDE FALLAR."
+
+msgctxt "status_join_host_left"
+msgid "THE HOST LEFT, SO THE GAME RUNS ON ALONE"
+msgstr "EL ANFITRIÓN SE FUE, ASÍ QUE EL JUEGO SIGUE SOLO"
+
+msgctxt "status_join_stream_room"
+msgid "THIS ROOM STREAMS THE GAME, SO IT IS JOINED WITH PICCOLETTO"
+msgstr "ESTA SALA TRANSMITE EL JUEGO, ASÍ QUE SE ENTRA CON PICCOLETTO"
+
+msgctxt "status_join_no_netpacket"
+msgid "THIS CORE CAN'T LINK OVER THE NETWORK"
+msgstr "ESTE CORE NO SE PUEDE ENLAZAR POR LA RED"
+
+msgctxt "status_join_left"
+msgid "LEFT THE ROOM"
+msgstr "SALISTE DE LA SALA"
+
+msgctxt "status_join_no_network"
+msgid "THE NETWORK COULDN'T START, SO THE ROOM CAN'T BE JOINED"
+msgstr "LA RED NO PUDO INICIARSE, ASÍ QUE NO SE PUEDE ENTRAR A LA SALA"
+
 msgctxt "menu_pair"
 msgid "PAIR..."
 msgstr "VINCULAR..."

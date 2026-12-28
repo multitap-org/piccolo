@@ -29,6 +29,7 @@
 
 #include "app_files.h"
 #include "app_guest.h"
+#include "app_join.h"
 #include "app_menus.h"
 #include "app_shaders.h"
 #include "app_states.h"
@@ -130,6 +131,7 @@ void update_pause(App* app)
 void app_game_ending(App* app)
 {
     guest_netplay_game_ending(app);   // a LINK room's netpacket off the network before the core goes
+    app_join_game_ending(app);        // ...and a joined room's: its host is told
     app_second_stop_all(app, "the game is ending");   // between game frames: they stand at a frame edge
     app_second_close_kept(app);
     shader_check_end(app);
