@@ -7,6 +7,7 @@
 #include <cstdio>
 
 #include "guide_bar.h"
+#include "key_text.h"
 #include "piccolo_text.h"
 #include "pixel_font_imgui.h"   // the hold ring
 
@@ -118,33 +119,37 @@ static void play_texts(const ButtonGuideBarState* state, char* long_text, char* 
     // Formats without the ring's %s leave it out.
     char ring[4] = {};
     pixel_font_imgui_hold_ring(state->held, ring);
+    char keyboard_key[BUTTON_GUIDE_NAME_MAX + 2] = {};
+    char gamepad_key[BUTTON_GUIDE_NAME_MAX + 2] = {};
+    key_text_mark(keyboard_key, sizeof(keyboard_key), state->play_keyboard);
+    key_text_mark(gamepad_key, sizeof(gamepad_key), state->play_gamepad);
     Str both = state->resume ? Str::guide_resume_both : Str::guide_play_both;
     long_text[0] = '\0';
     if (keyboard && gamepad)
     {
         if (state->resume)
         {
-            std::snprintf(long_text, size, piccolo_text(state->strings, both), state->play_keyboard, ring, state->play_gamepad);
+            std::snprintf(long_text, size, piccolo_text(state->strings, both), keyboard_key, ring, gamepad_key);
         }
         else
         {
-            std::snprintf(long_text, size, piccolo_text(state->strings, both), state->play_keyboard, state->play_gamepad);
+            std::snprintf(long_text, size, piccolo_text(state->strings, both), keyboard_key, gamepad_key);
         }
     }
     if (state->resume)
     {
         if (gamepad)
         {
-            std::snprintf(short_text, size, piccolo_text(state->strings, Str::guide_resume_hold), ring, state->play_gamepad);
+            std::snprintf(short_text, size, piccolo_text(state->strings, Str::guide_resume_hold), ring, gamepad_key);
         }
         else
         {
-            std::snprintf(short_text, size, piccolo_text(state->strings, Str::guide_resume), state->play_keyboard);
+            std::snprintf(short_text, size, piccolo_text(state->strings, Str::guide_resume), keyboard_key);
         }
     }
     else
     {
-        std::snprintf(short_text, size, piccolo_text(state->strings, Str::guide_play), gamepad ? state->play_gamepad : state->play_keyboard);
+        std::snprintf(short_text, size, piccolo_text(state->strings, Str::guide_play), gamepad ? gamepad_key : keyboard_key);
     }
 }
 

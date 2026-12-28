@@ -10,6 +10,7 @@
 
 #include "input_devices.h"
 #include "input_sdl.h"
+#include "key_text.h"
 #include "libretro.h"
 #include "libretro_host.h"
 #include "piccolo_settings.h"
@@ -227,7 +228,9 @@ void update_mouse_grab(App* app, const InputFrame* frame, bool ui_up)
             char key[BUTTON_GUIDE_NAME_MAX] = {};
             char text[160] = {};
             app_input_keyboard_key_name(app, InputAction::hotkey_grab_mouse, key, sizeof(key));
-            std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::status_mouse_grabbed), key);
+            char marked[BUTTON_GUIDE_NAME_MAX + 2] = {};
+            key_text_mark(marked, sizeof(marked), key);
+            std::snprintf(text, sizeof(text), piccolo_text(&app->strings, Str::status_mouse_grabbed), marked);
             set_status(app, text);
         }
         else

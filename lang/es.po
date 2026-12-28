@@ -6709,10 +6709,6 @@ msgctxt "guide_play_both"
 msgid "PRESS %s OR %s TO PLAY"
 msgstr "PULSA %s O %s PARA JUGAR"
 
-msgctxt "hud_press_start"
-msgid "PRESS START TO PLAY"
-msgstr "PULSA START PARA JUGAR"
-
 msgctxt "hud_no_devices"
 msgid "NO DEVICES ASSIGNED"
 msgstr "NINGÚN DISPOSITIVO ASIGNADO"

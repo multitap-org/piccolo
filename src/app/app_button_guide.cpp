@@ -17,6 +17,7 @@
 #include "input_devices.h"
 #include "input_hold.h"
 #include "input_window.h"
+#include "key_text.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "ports_widget.h"
@@ -208,7 +209,9 @@ void app_press_start_add_hud(App* app, HudStack* stack, uint64_t now_ms)
         return;
     }
     HudCard card = {};
-    std::snprintf(card.title, sizeof(card.title), "%s", piccolo_text(&app->strings, Str::hud_press_start));
+    char start[16] = {};
+    key_text_mark(start, sizeof(start), "START");
+    std::snprintf(card.title, sizeof(card.title), piccolo_text(&app->strings, Str::guide_play), start);
     std::snprintf(card.before, sizeof(card.before), "%s", piccolo_text(&app->strings, Str::hud_no_devices));
     card.since_ms = *since;
     card.alpha = hud_view_fade(now_ms - *since, PRESS_START_MS, HUD_VIEW_CARD_FADE_MS);
