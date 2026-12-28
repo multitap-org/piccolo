@@ -2842,22 +2842,6 @@ msgctxt "remap_mapping"
 msgid "MAPPING"
 msgstr "MAPEO"
 
-msgctxt "remap_mouse"
-msgid "MOUSE"
-msgstr "MOUSE"
-
-msgctxt "remap_lightgun"
-msgid "LIGHTGUN"
-msgstr "PISTOLA"
-
-msgctxt "remap_back_help"
-msgid "Back to the ports. The remap is kept, and the REMAP card won't ask about it again."
-msgstr "Vuelve a los puertos. El remapeo se guarda, y la tarjeta de REMAPEAR no vuelve a preguntar por él."
-
-msgctxt "remap_cursor_help"
-msgid "The port's cursor: whatever the core asks for (a mouse, a touch pointer or a lightgun) comes from it. A mouse moves it; these move it with a stick and press its buttons. The lightgun's other buttons are the RetroPad's (A, B, Y, START, SELECT, D-PAD)."
-msgstr "El cursor del puerto: lo que el core pida (un mouse, un puntero táctil o una pistola) sale de él. Un mouse lo mueve; estas filas lo mueven con un stick y presionan sus botones. Los otros botones de la pistola son los del RetroPad (A, B, Y, START, SELECT, D-PAD)."
-
 msgctxt "remap_turbo"
 msgid "TURBO"
 msgstr "TURBO"
@@ -3050,10 +3034,6 @@ msgctxt "input_add_help"
 msgid "Another button for the same action, on a new row: any of them does it."
 msgstr "Otro botón para la misma acción, en una fila nueva: cualquiera de ellos la hace."
 
-msgctxt "remap_percent_help"
-msgid "How far this key or button pushes the stick: 20 % walks where 100 % runs."
-msgstr "Cuánto empuja el stick esta tecla o botón: con un 20 %, se camina; con un 100 %, se corre."
-
 msgctxt "input_reset"
 msgid "RESET"
 msgstr "RESET"
@@ -3074,41 +3054,13 @@ msgctxt "quick_menu_tab_controls"
 msgid "CONTROLS"
 msgstr "CONTROLES"
 
-msgctxt "quick_menu_tab_shader"
-msgid "SHADER"
-msgstr "SHADER"
-
 msgctxt "quick_menu_tab_picture"
 msgid "PICTURE"
 msgstr "IMAGEN"
 
-msgctxt "quick_menu_no_ports"
-msgid "NOBODY HAS JOINED: PRESS START ON A CONTROLLER"
-msgstr "NADIE SE UNIÓ: PRESIONA START EN UN CONTROL"
-
-msgctxt "input_port"
-msgid "PORT"
-msgstr "PUERTO"
-
-msgctxt "input_port_empty"
-msgid "PRESS START TO JOIN"
-msgstr "PRESIONA START PARA UNIRTE"
-
 msgctxt "input_leave"
 msgid "UNASSIGN"
 msgstr "DESASIGNAR"
-
-msgctxt "input_leave_help"
-msgid "Takes it off this port only (it stays on any other)."
-msgstr "Lo saca solo de este puerto (sigue en los demás)."
-
-msgctxt "input_move_up"
-msgid "MOVE UP"
-msgstr "SUBIR"
-
-msgctxt "input_move_down"
-msgid "MOVE DOWN"
-msgstr "BAJAR"
 
 msgctxt "input_port_add"
 msgid "+ ADD CONTROLLER"
@@ -3125,22 +3077,6 @@ msgstr "Lo que el core emula en este puerto (su propia lista: joypad, mouse, mul
 msgctxt "quick_menu_device"
 msgid "CORE DEVICE"
 msgstr "DISPOSITIVO DEL CORE"
-
-msgctxt "quick_menu_remap"
-msgid "REMAP"
-msgstr "REMAPEAR"
-
-msgctxt "remap_title"
-msgid "%s -> %s MAPPING"
-msgstr "ASIGNACIÓN %s -> %s"
-
-msgctxt "remap_use_retropad"
-msgid "DEFAULT ALL"
-msgstr "TODO POR DEFECTO"
-
-msgctxt "remap_use_retropad_help"
-msgid "Every control back to this controller's RetroPad bindings, unchanged, for this core."
-msgstr "Todos los controles vuelven a las asignaciones de RetroPad de este control, sin cambios, para este core."
 
 msgctxt "remap_scope_help"
 msgid "WHOSE REMAP THIS IS: THE CORE'S (EVERY GAME OF IT) OR THIS GAME'S OWN. THIS GAME STARTS AS A COPY OF THE CORE'S; BACK TO THIS CORE DROPS IT."
@@ -3169,10 +3105,6 @@ msgstr "Varios botones presionados con una sola entrada (TRES GOLPES). Se guarda
 msgctxt "remap_combo_new"
 msgid "+ NEW COMBO"
 msgstr "+ NUEVO COMBO"
-
-msgctxt "remap_combo_edit"
-msgid "EDIT"
-msgstr "EDITAR"
 
 msgctxt "remap_combo_name"
 msgid "NAME"
@@ -3214,10 +3146,6 @@ msgctxt "remap_macro_repeat_help"
 msgid "On: it plays again and again while its input is held, each time to the end. Off: once per press."
 msgstr "Activado: se repite mientras se sostiene su entrada, cada vez hasta el final. Apagado: una vez por pulsación."
 
-msgctxt "remap_macro_steps"
-msgid "STEPS"
-msgstr "PASOS"
-
 msgctxt "remap_macro_pause"
 msgid "PAUSE"
 msgstr "PAUSA"
@@ -3253,18 +3181,6 @@ msgstr "GRABANDO: TOCA LA SECUENCIA"
 msgctxt "remap_macro_stop"
 msgid "STOP"
 msgstr "PARAR"
-
-msgctxt "remap_macro_change_steps"
-msgid "CHANGE STEPS TO"
-msgstr "CAMBIAR PASOS A"
-
-msgctxt "remap_macro_change_pauses"
-msgid "CHANGE PAUSES TO"
-msgstr "CAMBIAR PAUSAS A"
-
-msgctxt "remap_macro_apply"
-msgid "APPLY"
-msgstr "APLICAR"
 
 msgctxt "remap_macro_delete_help"
 msgid "Deletes the macro from this core, and from every remap that binds it."
@@ -4969,10 +4885,6 @@ msgctxt "quick_menu_resume"
 msgid "RESUME"
 msgstr "CONTINUAR"
 
-msgctxt "quick_menu_tab_options"
-msgid "SETTINGS"
-msgstr "AJUSTES"
-
 msgctxt "input_action_hotkey_dvr"
 msgid "GAME DVR"
 msgstr "GAME DVR"
@@ -5591,10 +5503,6 @@ msgstr "SILENCIO"
 msgctxt "level_zoom"
 msgid "ZOOM"
 msgstr "ZOOM"
-
-msgctxt "core_config_title"
-msgid "CORE SETTINGS"
-msgstr "AJUSTES DEL CORE"
 
 msgctxt "menu_core_config"
 msgid "CORE SETTINGS..."

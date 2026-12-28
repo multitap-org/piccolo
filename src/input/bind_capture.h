@@ -1,8 +1,8 @@
 #pragma once
 
 // SET and BIND ALL with no GUI: waiting for the key or button a binding takes,
-// one action or a list of them in turn. INPUT and CORE CONFIGURATION's remap
-// view both run their SET / BIND ALL through this; each keeps only what is
+// one action or a list of them in turn. INPUT and the remapper's EDIT MAPPING
+// both run their SET / BIND ALL through this; each keeps only what is
 // its own (which controller or combo is the target, the backup CANCEL goes
 // back to, and writing the control that was taken).
 //

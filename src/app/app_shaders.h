@@ -55,7 +55,7 @@ struct AppShaders
     bool          params_stale = true;        // set them all (the preset was just loaded)
     std::string   params_shader;              // whose they are ("" : no preset, or none)
     bool          pass0_stale = true;         // set them all (pass 0 was just loaded)
-    FilePicker  picker = {};   // CORE CONFIGURATION > SHADER > CHOOSE
+    FilePicker  picker = {};   // GAME > PICTURE > PRESET > CHOOSE
     SettingLayer picker_scope = SettingLayer::global;   // where its pick goes
 };
 

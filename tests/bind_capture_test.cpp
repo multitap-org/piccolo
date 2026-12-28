@@ -1,4 +1,4 @@
-// Checks the SET / BIND ALL process of INPUT and CORE CONFIGURATION's remap
+// Checks the SET / BIND ALL process of INPUT and EDIT MAPPING
 // view (bind_capture.h) with no window and no SDL: a SET taking a control,
 // Escape, the time-out (and no time-out while a gamepad's control is held),
 // BIND ALL's cool-off, order and end, and the countdown. The input devices are

@@ -1,32 +1,19 @@
 #pragma once
 
-// CORE SETTINGS (decided by Andrés, 2026-11-22): the running core's
-// settings, split out of QUICK MENU (which keeps the actions). A window
-// opened from GAME > CORE SETTINGS:
+// The running core's settings, without a window of their own: what the QUICK
+// MENU's CORE SETTINGS, CONTROLS and PICTURE show and record
+// (CoreConfigWindowState and CoreConfigWindowAction), and the mapping of one
+// port's controller that the remapper edits (CoreConfigWindow: EDIT MAPPING and
+// the combo and macro creators, remapper_widget.h). The window it was, CORE
+// SETTINGS with its three tabs, went away with the desktop's GAME menu (Andrés,
+// 2026-12-27).
 //
-//   +- CORE SETTINGS -----------------------------------------+
-//   | SNES9X - SUPER METROID                                   |
-//   | [CORE OPTIONS] [CONTROLS] [SHADER]                       |
-//   |  ...the tab...                                            |
-//   +----------------------------------------------------------+
-//
-//   CORE OPTIONS  the running core's options, live (core_options_ui)
-//   CONTROLS      who plays on which port, each port's core device, and the
-//                 remap of one port's controller (the advanced mode: SET,
-//                 BIND ALL, combos, macros, turbo, mouse / lightgun)
-//   SHADER        the preset (CHOOSE: piccolo opens the shader picker) and
-//                 FILTER, at the app's one SCOPE (GLOBAL / CORE / FOLDER / GAME)
-//
-// PAGE LEFT / RIGHT switch tabs. Core options and remaps are saved when it
-// closes (app_files.cpp), so an option that crashes the core at once isn't kept.
-//
-// Split like every window: core_config_window_update runs the SET / BIND ALL
-// and the macro recording in progress (bind_capture.h, macro_recorder.h: the
-// window keeps the target and what is written) (no GUI),
-// core_config_window_state fills what the window shows,
-// core_config_window_draw draws it and records what was pressed, and
-// core_config_window_apply changes the ports, the remaps, the combos and
-// macros, the core devices and the shader settings (no GUI).
+// Split like every window: core_config_window_update runs the SET and the
+// macro recording in progress (bind_capture.h, macro_recorder.h: the mapping
+// keeps the target and what is written), core_config_window_state fills what
+// is shown, the widgets draw it and record what was pressed, and
+// core_config_window_apply changes the mapping, the combos and macros and the
+// core device (no GUI in any of them).
 
 #include <cstdint>
 #include <string>
@@ -43,36 +30,17 @@
 #include "settings.h"
 #include "settings_ui.h"
 
-#include "retro_ui_font.h"
-
-enum class CoreConfigTab
-{
-    options,
-    controls,
-    shader,
-    count,
-};
-
-// What the window keeps between frames (the drawing may change it).
+// The mapping being edited, between frames (the drawing may change it): one
+// port's controller for the running core and that port's device, the core's or
+// THIS GAME's when the game has its own (SCOPE). Changes mark input_dirty
+// (piccolo saves input.cfg).
 struct CoreConfigWindow
 {
-    bool          open = false;
-    CoreConfigTab tab = CoreConfigTab::options;
-    bool          select_tab = false;   // select `tab` on the next draw (opened on it, PAGE LEFT / RIGHT)
-
-    // CONTROLS can show the remap of one port's controller for the running
-    // core and that port's device: its controls by the game's names, SET,
-    // BIND ALL, DEFAULT ALL, and the core's combos bound to inputs. It is the
-    // core's remap, or THIS GAME's when the game has its own (SCOPE). Changes
-    // mark input_dirty (piccolo saves input.cfg).
-    bool          remap = false;
+    bool          remap = false;        // one is being edited
     uint32_t      remap_port = 0;
-    uint32_t      ports_selected = UINT32_MAX;   // CONTROLS: the port open (UINT32_MAX: none, at first)
-    int32_t       remap_section = -1;   // the remap's open section (one at a time; -1 none, at first)
     uint32_t      remap_controller = 0;
-    // The SET / BIND ALL in progress is the BindCapture handed to the
-    // functions (its row is the one being set; its count = a new row (+)).
-    InputCoreProfile capture_backup;    // the remap as the SET / BIND ALL began (CANCEL)
+    // The SET in progress is the BindCapture handed to the functions (its row is
+    // the one being set; its count = a new row (+)).
     std::string   capture_combo;        // SET on a combo's row: its id ("" = on the capture's action)
     bool          capture_turbo = false;   // SET on TURBO's dedicated row: the control taken is the action's turbo input
     InputAction   pad_action = InputAction::count;   // the row the drawn pad shows when not capturing (focused or hovered)
@@ -135,19 +103,8 @@ enum class CoreConfigPress
 {
     none,
     port_device,          // CORE DEVICE picked: `port`'s core device is `device`
-    unassign,             // UNASSIGN: `controller` leaves `port`
-    add,                  // ADD: `controller` joins `port`
-    move_port,            // MOVE UP / DOWN: `port` swaps with `other_port`
-    remap_back,           // the remap's BACK: kept as it is, and seen (not asked again)
-    remap_scope_core,     // SCOPE: THIS CORE (the game's own remap is dropped)
-    remap_scope_game,     // SCOPE: THIS GAME (a copy of the core's)
-    bind_all,             // BIND ALL: through `bind_all_actions`
-    use_retropad,         // DEFAULT ALL: the remap back to the RetroPad's
-    cancel_capture,       // CANCEL: the SET / BIND ALL stops, its changes put back
     set,                  // SET or +: `input_action`'s `row` takes the next control
     clear,                // CLEAR: `row` of `input_action` removed
-    percent,              // a stick direction's `row` pushes it `percent`
-    turbo,                // TURBO box: `row` of `input_action` gets `turbo`
     reset_row,            // RESET on a row: `input_action` back to the controller's own binding
     turbo_set,            // TURBO's dedicated row: SET (the next control is `input_action`'s turbo input)
     turbo_clear,          // ...CLEAR (no turbo input)
@@ -160,7 +117,6 @@ enum class CoreConfigPress
     macro_delete,         // the macro editor's DELETE
     macro_record,         // RECORD: get ready, then record
     macro_stop,           // STOP: a recording ends (getting ready: cancelled)
-    macro_cancel_record,  // Escape while recording: cancelled
 };
 
 // What the user did this frame (zeroed before drawing).
@@ -171,67 +127,32 @@ struct CoreConfigWindowAction
     bool                choose_shader = false;   // SHADER's CHOOSE
     CoreConfigPress     press = CoreConfigPress::none;
     uint32_t            port = 0;
-    uint32_t            other_port = 0;
-    uint32_t            controller = 0;
     unsigned            device = 0;
     InputAction         input_action = InputAction::pad_b;
-    std::vector<InputAction> bind_all_actions;   // BIND ALL: the controls to go through, in order
     uint32_t            row = 0;
     uint8_t             percent = 0;
-    bool                turbo = false;
     std::string         combo;               // the combo's or macro's id
 };
 
-// What app_ui.cpp does itself after core_config_window_apply.
-enum class CoreConfigRequest
-{
-    none,
-    choose_shader,   // open the shader picker for the SCOPE
-    remap_wizard,    // BIND ALL: open the remapper's wizard on remap_port / remap_controller
-};
-
-// Opens on the tab it was last closed on (the remap view closed; a SET still waiting is cancelled
-// by the next core_config_window_apply).
-void core_config_window_open(CoreConfigWindow* config);
-
-// The remap view shows (the window open on CONTROLS, on a controller's
-// remap): where its SET / BIND ALL lives. With the macro editor up too: where
-// the macro recorder lives. The app ends a capture or a recording whose view
-// no longer shows (ui_follow_grabs): left on, it would keep every action and
-// the game from the controller.
-bool core_config_window_shows_remap(const CoreConfigWindow* config);
-bool core_config_window_shows_macro_editor(const CoreConfigWindow* config);
-// The remap view is up (not while a SET waits): BACK leaves it first.
-bool core_config_window_sub_view(const CoreConfigWindow* config, const BindCapture* capture);
-// BACK out of the remap view.
-void core_config_window_close_sub_view(CoreConfigWindow* config);
-
-// Every frame, before the state: a remap whose controller or core is gone
-// closes, and a SET / BIND ALL or a macro recording in progress runs.
+// Every frame, before the state: a mapping whose controller or core is gone
+// closes, and a SET or a macro recording in progress runs.
 void core_config_window_update(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
                                InputSystem* input, const LibretroHost* host, uint64_t now_ms);
 
+// `config`: nullptr without a mapping being edited (the QUICK MENU).
 void core_config_window_state(CoreConfigWindowState* state, const CoreConfigWindow* config,
                               const Localization* strings, const CoreOptionsUiState* options, const InputSystem* input,
                               const LibretroHost* host, const Settings* settings, const InputSdl* sdl,
                               const InputLayouts* layouts, const char* core_name, const char* game_name,
                               bool shaders_available, uint64_t now_ms);
 
-// Draws the window while open (its X closes it: open = false). OPTIONS is
-// drawn with `options_ui`, the core options panel's own state.
-void core_config_window_draw(CoreConfigWindow* config, const BindCapture* capture, const MacroRecorder* recorder,
-                             CoreOptionsUi* options_ui, const CoreConfigWindowState* state, RetroUiFont* pixel_font,
-                             int32_t scale, CoreConfigWindowAction* action);
-
-// The core device on a port: told to the core, and kept for it (CONTROLS here,
+// The core device on a port: told to the core, and kept for it (CONTROLS,
 // another device's port_device). The device is one the core offers there.
 void core_config_set_port_device(LibretroHost* host, Settings* settings, uint32_t port, uint32_t device);
 
-// The press and SHADER's row edit: ports, core devices, remaps, combos and
-// macros, a SET / BIND ALL started or cancelled, a recording started or
-// stopped. Also drops a SET or a macro recording nobody looks at any more:
-// call every frame. Changes to the input mark input_dirty. (OPTIONS' action
-// is applied by piccolo.)
-CoreConfigRequest core_config_window_apply(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
-                                           const CoreConfigWindowAction* action, InputSystem* input, LibretroHost* host,
-                                           Settings* settings, uint64_t now_ms);
+// The press: the mapping, combos and macros, a SET started, a recording started
+// or stopped, the port's core device. Also drops a macro recording nobody looks
+// at any more: call every frame. Changes to the input mark input_dirty.
+void core_config_window_apply(CoreConfigWindow* config, BindCapture* capture, MacroRecorder* recorder,
+                              const CoreConfigWindowAction* action, InputSystem* input, LibretroHost* host,
+                              Settings* settings, uint64_t now_ms);

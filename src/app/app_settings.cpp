@@ -399,7 +399,7 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
 
 // --- CORE OPTIONS and CORE MANAGER ------------------------------------------
 
-// What the core options UI (CORE CONFIGURATION's options, the manager) shows this frame.
+// What the core options UI (CORE SETTINGS, the manager) shows this frame.
 void core_options_state(App* app, CoreOptionsUiState* state)
 {
     core_options_ui_state(state, &app->strings, &app->session, &app->files.option_store, &app->files.option_cache,

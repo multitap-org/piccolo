@@ -3,7 +3,7 @@
 // The macro recorder with no GUI: GET READY (a countdown with the router
 // suspended, so the presses only go here), then the controller's RetroPad
 // changes until it rests, turned into a macro's steps (frames at the core's
-// rate). CORE CONFIGURATION's macro editor starts it and takes the steps.
+// rate). The remapper's macro creator starts it and takes the steps.
 
 #include <cstdint>
 #include <vector>

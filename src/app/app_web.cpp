@@ -132,21 +132,16 @@ static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
 
 // CORE SETTINGS and CONTROLS: at once, so the documents written next have it.
 // Saved when the menu closes, as from the native one (save_after_options_windows).
-static void apply_core_rows(App* app, const WebQuickAction* action, uint64_t now)
+static void apply_core_rows(App* app, const WebQuickAction* action)
 {
     if (action->option.set || action->option.clear >= 0)
     {
         core_options_ui_apply(&app->settings_state.core_options_ui, &action->option, &app->session);
         app->modes.quick_menu.config_used = true;
     }
-    if (action->device_picked)
+    if (action->device_picked && app->session.host != nullptr)
     {
-        CoreConfigWindowAction change;
-        change.press = CoreConfigPress::port_device;
-        change.port = action->port;
-        change.device = action->device;
-        core_config_window_apply(&app->modes.core_config, &app->modes.remap_capture, &app->modes.macro_recorder, &change,
-                                 &app->input, app->session.host, &app->settings, now);
+        core_config_set_port_device(app->session.host, &app->settings, action->port, action->device);
         app->modes.quick_menu.config_used = true;
     }
 }
@@ -680,7 +675,7 @@ void app_web_update(App* app)
     WebShellAction action;
     web_shell_run(&app->web.shell, &view, &app->settings, &app->settings_state.scope, &action);
     follow_quick_menu(app, &action.quick);
-    apply_core_rows(app, &action.quick, now);
+    apply_core_rows(app, &action.quick);
     apply_system(app, &action.system);
     apply_devices(app, &action.network.net);
     apply_pair(app, &action.network);

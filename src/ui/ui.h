@@ -221,10 +221,7 @@ struct UiWindows
     QuickMenu*         quick = nullptr;
     ImageWindow*       image = nullptr;     // QUICK MENU > PICTURE > ADVANCED
     ParamsWindow*      params = nullptr;
-    CoreConfigWindow*  config = nullptr;
-    const BindCapture* remap_capture = nullptr;      // ...its SET / BIND ALL in progress
-    const MacroRecorder* macro_recorder = nullptr;   // ...and its macro recording
-    CoreOptionsUi*     options_ui = nullptr;   // shared by CORE CONFIGURATION and the manager
+    CoreOptionsUi*     options_ui = nullptr;   // shared by CORE SETTINGS and the manager
     FilePicker*        shader_picker = nullptr;
     DvrWidget*         dvr = nullptr;
     Remapper*          remapper = nullptr;
@@ -266,7 +263,6 @@ struct UiActions
     QuickMenuAction          quick = {};
     ImageWindowAction        image = {};
     ParamsWindowAction       params = {};
-    CoreConfigWindowAction   config = {};
     FilePickerAction         shader_picker = {};
     PortsWidgetAction        ports = {};
     DvrWidgetAction          dvr = {};

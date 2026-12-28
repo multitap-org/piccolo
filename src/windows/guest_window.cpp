@@ -371,18 +371,6 @@ static void draw_guest_section(const GuestSession* session, const GuestWindowSta
     draw_guests(players, spectators, state, action);
 }
 
-void guest_window_draw_invite(QrView* qr, const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
-{
-    draw_invite(qr, session, state, action);
-    draw_guest_section(session, state, action);
-    RetroUiRowButton stop;
-    GuestWindowPress press = stop_button(session, state, &stop);
-    if (retro_ui_equal_buttons(&stop, 1, 0.0f) == 0)
-    {
-        action->press = press;
-    }
-}
-
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action)
 {

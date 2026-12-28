@@ -349,7 +349,7 @@ static void draw_options(CoreOptionsUi* options_ui, const QuickMenuState* quick,
         retro_ui_dim_text_wrapped_at(piccolo_text(quick->strings, Str::core_options_none), 0.0f);
         return;
     }
-    // SAVE TO / SECTION; the options size their own column (as CORE CONFIGURATION's).
+    // SAVE TO / SECTION; the options size their own column (as the manager's).
     core_options_ui_draw_running(options_ui, state, 80.0f * block, &action->config.options);
 }
 

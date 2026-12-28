@@ -279,12 +279,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         params_window_draw(windows->params, &view->params, pixel_font, scale, &actions->params);
     }
-    if (window_shown(view, UiLayer::core_config))
-    {
-        core_config_window_draw(windows->config, windows->remap_capture, windows->macro_recorder, windows->options_ui,
-                                &view->config, pixel_font, scale, &actions->config);
-    }
-    // CORE CONFIGURATION > SHADER > CHOOSE's picker.
+    // PICTURE > PRESET > CHOOSE's picker.
     if (window_shown(view, UiLayer::choose_shader))
     {
         file_picker_draw(windows->shader_picker, &view->shader_picker, pixel_font, scale, &actions->shader_picker);

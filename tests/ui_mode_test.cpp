@@ -83,7 +83,7 @@ static void test_context()
     check(state.changes == 0 && ui_menu_shown(&state), "a window over MAIN MENU: the same hands, the menu shows");
     ui_game_started(&state);
     check(ui_context(&state) == UiLayer::none && !ui_menu_shown(&state), "the game has the input");
-    ui_open(&state, UiLayer::core_config);
+    ui_open(&state, UiLayer::image_settings);
     check(ui_context(&state) == UiLayer::main_menu && !ui_menu_shown(&state), "a window over the game: no menu");
     ui_open(&state, UiLayer::quick_menu);
     uint32_t changes = state.changes;
@@ -130,7 +130,7 @@ static void test_grabs()
     ui_grab_end(&state);
     check(!ui_grab_orphaned(&state) && state.grab == UiGrab::none, "grab: ended");
     uint32_t changes = state.changes;
-    ui_open(&state, UiLayer::core_config);
+    ui_open(&state, UiLayer::image_settings);
     ui_grab_begin(&state, UiGrab::macro);
     ui_to_game(&state);
     check(state.grab == UiGrab::none && state.changes == changes + 1, "grab: the input changing hands ends it");
@@ -241,9 +241,9 @@ static void test_quick_menu_resumes()
     // Something opened from it isn't leaving it: the pause stays until it closes.
     state.user_paused = true;
     ui_open(&state, UiLayer::quick_menu);
-    ui_open(&state, UiLayer::core_config);
-    ui_close(&state, UiLayer::core_config);
-    check(state.user_paused && ui_top(&state) == UiLayer::quick_menu, "quick menu: back from CORE CONFIGURATION, still paused");
+    ui_open(&state, UiLayer::image_settings);
+    ui_close(&state, UiLayer::image_settings);
+    check(state.user_paused && ui_top(&state) == UiLayer::quick_menu, "quick menu: back from PICTURE SETTINGS, still paused");
     ui_open(&state, UiLayer::main_menu);
     ui_close(&state, UiLayer::quick_menu);
     check(state.user_paused, "quick menu: closing under MAIN MENU isn't leaving to the game");

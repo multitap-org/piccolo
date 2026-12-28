@@ -21,7 +21,6 @@
 #include "pairing.h"
 #include "piccolo_settings.h"
 #include "ports_widget.h"
-#include "core_config_remap.h"
 #include "remap_controls.h"
 #include "remap_prompt.h"
 #include "remapper.h"
@@ -104,8 +103,6 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->modes.params.open;
         case UiLayer::core_options:
             return app->settings_state.core_options_manager;
-        case UiLayer::core_config:
-            return app->modes.core_config.open;
         case UiLayer::cores:
             return app->settings_state.cores_window.open;
         case UiLayer::share:
@@ -216,10 +213,6 @@ static void layer_close(App* app, UiLayer layer)
         case UiLayer::core_options:
             app->settings_state.core_options_manager = false;
             break;
-        case UiLayer::core_config:
-            app->modes.core_config.open = false;
-            app->shaders.picker.open = false;   // its CHOOSE
-            break;
         case UiLayer::cores:
             app->settings_state.cores_window.open = false;
             break;
@@ -279,8 +272,6 @@ static bool layer_has_page(const App* app, UiLayer layer)
             return adjust_panel_takes_back(&app->modes.image.panel);
         case UiLayer::shader_params:
             return adjust_panel_takes_back(&app->modes.params.panel);
-        case UiLayer::core_config:
-            return core_config_window_sub_view(&app->modes.core_config, &app->modes.remap_capture);
         case UiLayer::remapper:
             // A tap of CANCEL: a page up (a creator or EDIT MAPPING: the menu;
             // the menu: PORT MANAGER again). Not while a SET waits (that's cancelled first).
@@ -313,9 +304,6 @@ static bool layer_page_up(App* app, UiLayer layer)
         case UiLayer::image_settings:
         case UiLayer::shader_params:
             adjust_panel_back();   // the slider taken is let go
-            return true;
-        case UiLayer::core_config:
-            core_config_window_close_sub_view(&app->modes.core_config);
             return true;
         case UiLayer::remapper:
         {
@@ -350,7 +338,7 @@ static bool layer_page_up(App* app, UiLayer layer)
 // What grabs the input now, from the modules' own state.
 UiGrab grab_now(const App* app)
 {
-    if (app->modes.macro_recorder.state != MacroRecording::off || app->input_state.remapper_recorder.state != MacroRecording::off)
+    if (app->input_state.remapper_recorder.state != MacroRecording::off)
     {
         return UiGrab::macro;
     }
@@ -374,7 +362,6 @@ void cancel_grabs(App* app)
     {
         map_window_close(&app->input_state.map_window, &app->input);
     }
-    macro_recorder_cancel(&app->modes.macro_recorder, &app->input);
     // The remapper's wizard listening (Escape, BACK): it closes, nothing kept
     // (it would listen again on its own otherwise).
     if (remap_wizard_listening(&app->input_state.remapper.wizard))
@@ -384,7 +371,6 @@ void cancel_grabs(App* app)
     bind_capture_end(&app->input_state.remapper_capture, &app->input);
     macro_recorder_cancel(&app->input_state.remapper_recorder, &app->input);
     bind_capture_end(&app->input_state.bind_capture, &app->input);
-    bind_capture_end(&app->modes.remap_capture, &app->input);
     input_capture_cancel(&app->input);
     app->input.suspended = false;
     ui_grab_end(&app->ui);
@@ -736,8 +722,8 @@ void ui_sync_windows(App* app)
 }
 
 // A grab belongs to the view that started it: INPUT's SET / BIND ALL to
-// INPUT, the remap's to CORE CONFIGURATION's remap view, the macro recorder
-// to the macro editor. One whose view no longer shows (the window closed by
+// INPUT, the remap's to EDIT MAPPING, the macro recorder to the macro
+// creator. One whose view no longer shows (the window closed by
 // any of its ways, another tab, out of the remap view) ends here, in one
 // place: left on, it would keep every action and the game from the
 // controller, and a recording keeps the router suspended.
@@ -746,15 +732,6 @@ static void end_grabs_without_view(App* app)
     if (app->input_state.bind_capture.active && !app->input_state.input_window.open && !app_web_input_up(app))
     {
         bind_capture_end(&app->input_state.bind_capture, &app->input);
-    }
-    if (app->modes.remap_capture.active && !core_config_window_shows_remap(&app->modes.core_config))
-    {
-        bind_capture_end(&app->modes.remap_capture, &app->input);
-    }
-    if (app->modes.macro_recorder.state != MacroRecording::off &&
-        !core_config_window_shows_macro_editor(&app->modes.core_config))
-    {
-        macro_recorder_cancel(&app->modes.macro_recorder, &app->input);
     }
     // The remapper's: EDIT MAPPING's SET off that page; the macro creator's
     // (or MACROS' editor) recording with no macro editor up.
@@ -849,7 +826,7 @@ bool ui_top_has_tabs(const App* app)
 {
     UiLayer top = ui_top(&app->ui);
     // (The QUICK MENU's L / R change tabs inside its sub-lists too: the help says so there.)
-    return top == UiLayer::input || (top == UiLayer::settings && !app_desktop_ui(app)) || top == UiLayer::core_config ||
+    return top == UiLayer::input || (top == UiLayer::settings && !app_desktop_ui(app)) ||
            (top == UiLayer::quick_menu && !app->modes.quick_menu.window) ||
            (top == UiLayer::remapper && app->input_state.remapper.page == RemapperPage::edit);
 }

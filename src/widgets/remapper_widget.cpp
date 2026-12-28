@@ -16,6 +16,7 @@
 #include "piccolo_text.h"
 #include "pixel_font.h"
 #include "pixel_font_imgui.h"
+#include "remap_edit.h"
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "side_panel.h"

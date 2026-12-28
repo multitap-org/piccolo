@@ -148,7 +148,7 @@ enum class QuickMenuPage
     netplay,        // placeholders (QUICK_MENU_SHOW_*): greyed, IN DEVELOPMENT
     cheats,
     achievements,
-    controls,       // the ports' core devices; the rest is CORE CONFIGURATION's
+    controls,       // the ports' core devices; the rest is PORT MANAGER's
     picture,        // the shader, the filter, COLOR and GEOMETRY
     options,
     count,
@@ -312,7 +312,7 @@ struct QuickMenuAction
     int32_t           type_digit = -1;          // ... typed in the code
     bool              type_delete = false;
     NetWindowAction   net;                   // PAIRING's devices (net_window_apply)
-    // CORE OPTIONS, CONTROLS, SHADER: CORE CONFIGURATION's own action, applied by its apply.
+    // CORE OPTIONS, CONTROLS, SHADER: what was picked there (app_ui.cpp applies it).
     CoreConfigWindowAction config;
 };
 
@@ -343,7 +343,7 @@ std::string quick_menu_preset_label(const char* path);
 // `options_ui`: CORE OPTIONS' SAVE TO and SECTION (the window's own).
 void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
                      int32_t scale, QuickMenuAction* action);
-// The same as the desktop window (quick_menu_window.cpp; menu->window).
+// The desktop's window with the open page alone (quick_menu_window.cpp; menu->window).
 void quick_menu_window_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenuState* state, RetroUiFont* pixel_font,
                             int32_t scale, QuickMenuAction* action);
 // BACK with a row's list of values up: the list closes, true; in a sublist: up,

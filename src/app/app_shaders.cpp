@@ -284,9 +284,9 @@ void measure_shader_check(App* app)
 
 // --- The preset picker ------------------------------------------------------
 
-// CORE CONFIGURATION > SHADER > CHOOSE: the picker opens in the
+// GAME > PICTURE > PRESET > CHOOSE: the picker opens in the
 // chosen preset's folder, else in the curated presets. What's picked goes to
-// `scope`, the scope the QUICK MENU's SHADER tab edits.
+// `scope`, the scope PICTURE edits.
 void open_shader_picker(App* app, SettingLayer scope)
 {
     std::string folder = settings_get_at(&app->settings, scope, PICCOLO_VIDEO_SHADER_PRESET, nullptr);
@@ -307,7 +307,7 @@ void open_shader_picker(App* app, SettingLayer scope)
     app->shaders.picker.game_folders.push_back(app->shaders.presets_folder);
 }
 
-// CORE CONFIGURATION > SHADER > CHOOSE's picker (drawn over that window):
+// GAME > PICTURE > PRESET > CHOOSE's picker (drawn over that window):
 // the pick goes to the scope it was opened for, and is saved (App's).
 void shader_picker_apply(App* app, const FilePickerAction* action)
 {

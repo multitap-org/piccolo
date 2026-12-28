@@ -883,7 +883,6 @@ void app_update_input(App* app)
     app->input_state.remapper_capture.press_ms = press_ms;
     app->input_state.remapper.wizard.capture.press_ms = press_ms;
     app->input_state.map_window.press_ms = press_ms;
-    app->modes.remap_capture.press_ms = press_ms;
     app->input.settings.ui_active = ui_up;   // the INTERFACE layer: the core gets no input
     app->input.settings.keyboard_hotkeys_free = app->ui_derived.keyboard_hotkeys_free;   // MAIN MENU, the sheets: no Shift
     follow_game_focus(app);
@@ -1292,7 +1291,7 @@ void app_handle_events(App* app)
         }
         // While INPUT waits for a key (SET), keys are the binding's, not the menus'.
         bool key_event = event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP || event.type == SDL_EVENT_TEXT_INPUT;
-        bool binding = app->input_state.bind_capture.active || app->modes.remap_capture.active || rewind_measuring(app);
+        bool binding = app->input_state.bind_capture.active || rewind_measuring(app);
         SDL_Event ui_events[MICE_UI_EVENTS_MAX];
         uint32_t  ui_event_count = mice_ui_events(app, &event, ui_events);   // several mice, each at its own pointer
         for (uint32_t e = 0; e < ui_event_count && !(key_event && binding) && !space_is_alternate(app, &event); e++)

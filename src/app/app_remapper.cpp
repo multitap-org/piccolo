@@ -101,8 +101,6 @@ void app_open_remapper(App* app, uint32_t port, uint32_t controller, bool remap_
     set_controls(app);
     CoreConfigWindow* config = &app->input_state.remapper_config;
     *config = CoreConfigWindow{};
-    config->open = true;   // (drawn by the widget, never as a window)
-    config->tab = CoreConfigTab::controls;
     config->remap = true;
     config->remap_port = port;
     config->remap_controller = controller;
@@ -289,8 +287,7 @@ void app_remapper_view(App* app, UiView* view)
 // What the remapper widget recorded: a menu button (a creator opens its
 // editor on a new one), SCOPE, CORE DEVICE (the same press as QUICK MENU >
 // CONTROLLERS'), INTRO's START NOW / BACK, CLOSE, and EDIT MAPPING's and the
-// creators' presses (CONTROLS' apply on the remapper's instance; BIND ALL
-// there is REMAP ALL). A creator whose editor closed (SAVE, CANCEL): its
+// creators' presses (core_config_window_apply). A creator whose editor closed (SAVE, CANCEL): its
 // list when it opened on one, else the menu.
 void app_remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_ms)
 {
@@ -332,18 +329,13 @@ void app_remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_ms)
     {
         remap_wizard_press(&remapper->wizard, &app->input, action->wizard, now_ms);
     }
-    CoreConfigRequest request = core_config_window_apply(config, &app->input_state.remapper_capture,
+    core_config_window_apply(config, &app->input_state.remapper_capture,
                                                          &app->input_state.remapper_recorder, &action->config, &app->input,
                                                          app->session.host, &app->settings, now_ms);
     if (action->set_device)
     {
         set_controls(app);   // the new device's buttons
         remapper_device_changed(remapper, app->session.host->port_devices[remapper->port]);   // (its place goes)
-    }
-    if (request == CoreConfigRequest::remap_wizard && remapper->page == RemapperPage::edit)
-    {
-        remapper->page = RemapperPage::menu;   // BIND ALL: REMAP ALL
-        remapper_choose(remapper, &app->input, RemapperItem::remap_all, now_ms);
     }
     if (((remapper->page == RemapperPage::combo && !config->combo_editing) ||
          (remapper->page == RemapperPage::macro && !config->macro_editing)) &&

@@ -136,9 +136,6 @@ void guest_window_state(GuestWindowState* state, const NetAccess* access, const 
 const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state);
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
-// INVITE, GUESTS and STOP REMOTE PLAY inside another window (QUICK MENU's INVITE
-// on the desktop), across the width left. `qr`: the caller's, kept between frames.
-void guest_window_draw_invite(QrView* qr, const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action);
 // "PLAYERS 1 OF 2   SPECTATORS 0 OF 2", and FULL when nobody else fits.
 void guest_window_count(const GuestWindowState* state, int32_t players, int32_t spectators, char* out, size_t out_size);
 // Under the network lock (`access` nullptr: the network is off): guests,

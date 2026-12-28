@@ -193,7 +193,7 @@ static void quick_fit_picture(float width, float room_height, float aspect, floa
 }
 
 // What runs: "GAME - CORE" (the pixel font draws it in capitals).
-void quick_running_text(const QuickMenuState* state, char* out, size_t out_size)
+static void quick_running_text(const QuickMenuState* state, char* out, size_t out_size)
 {
     if (state->game_name[0] != '\0')
     {
@@ -1047,7 +1047,7 @@ static float draw_preset_list(const TouchUi* ui, QuickMenu* menu, const Localiza
     }
     if (!listed)
     {
-        // One from another folder (CORE CONFIGURATION > SHADER > CHOOSE).
+        // One from another folder (the desktop's CHOOSE).
         char* label = quick_frame_text(menu);
         std::snprintf(label, QUICK_MENU_TEXT_MAX, "%s", quick_menu_preset_label(current.c_str()).c_str());
         if (quick_choice_item(ui, menu, frame, 1, label, nullptr, true, x, width, &y))

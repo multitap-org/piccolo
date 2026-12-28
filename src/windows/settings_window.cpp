@@ -265,7 +265,7 @@ static void draw_picture(const SettingsUiContext* ui)
     settings_ui_row(ui, PICCOLO_VIDEO_SCALING, nullptr);
     settings_ui_row(ui, PICCOLO_VIDEO_MAX_OFFSCREEN, nullptr);
     settings_ui_row(ui, PICCOLO_VIDEO_FILTER, nullptr);
-    // The shader preset is in CORE CONFIGURATION (SHADER), next to the game.
+    // The shader preset is in the game's menu (PICTURE).
     settings_ui_row(ui, PICCOLO_VIDEO_POSITION, nullptr);
 
     // PICTURE SETTINGS (the crop, the color, the geometry) opens from QUICK MENU >

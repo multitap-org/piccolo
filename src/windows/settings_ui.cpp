@@ -638,25 +638,6 @@ bool settings_ui_folder_row(const SettingsUiContext* context, const char* key, c
     return clicked;
 }
 
-bool settings_ui_path_row_with_button(const SettingsUiContext* context, const char* key, const char* hint,
-                                      const char* button, bool* button_clicked)
-{
-    *button_clicked = false;
-    SettingRowState state = {};
-    if (!begin_setting_row(context, key, &state) || state.descriptor->type != SettingType::path || !state.descriptor->overridable)
-    {
-        return false;   // only for paths every scope can set (no "global only" handling here)
-    }
-    SettingRowAction action = {};
-    RetroUiRow row = make_row(context, &state, true, true);
-    retro_ui_row_begin(&row);
-    retro_ui_reserve_button(button);
-    draw_text(&state, hint, &action);
-    *button_clicked = retro_ui_row_button("button", button);
-    end_row(&row, &state, &action);
-    return finish_row(context, key, &action);
-}
-
 bool settings_ui_text_choice_row(const SettingsUiContext* context, const char* key, const char* const* choices,
                                  uint32_t choice_count, const char* empty_label, const char* missing_label)
 {

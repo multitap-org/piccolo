@@ -6,10 +6,8 @@
 #include <cstdint>
 
 #include "bind_capture.h"
-#include "core_config_window.h"
 #include "image_window.h"
 #include "libretro.h"
-#include "macro_recorder.h"
 #include "panel_levels.h"
 #include "params_window.h"
 #include "quick_menu.h"
@@ -27,9 +25,6 @@ struct AppModes
     QuickMenu quick_menu;              // MENU (Escape) while a game runs: the actions (a window widget)
     ImageWindow image;                 // PICTURE > ADVANCED
     ParamsWindow params;               // PICTURE > PARAMETERS
-    CoreConfigWindow core_config;      // CORE CONFIGURATION: the core's options, controls, shader (a MAIN MENU window)
-    BindCapture remap_capture;         // ...its remap view's SET / BIND ALL in progress
-    MacroRecorder macro_recorder;      // ...its macro editor's recording
     PanelLevel  panel_last = PanelLevel::none;   // a phone's one panel: the level it showed last frame (none: not up)
 };
 

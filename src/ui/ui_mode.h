@@ -53,8 +53,7 @@ enum class UiLayer
     safe_start,        // SAFE START (after a crash, before the game starts)
     debug,             // the debug window
     pad_editor,        // the on-screen pad's EDIT LAYOUT (drawn by the overlay)
-    core_config,       // CORE CONFIGURATION: core options, controls, shader
-    choose_shader,     // its shader picker
+    choose_shader,     // GAME > PICTURE > PRESET > CHOOSE: the shader picker
     about,             // MISC > ABOUT
     continue_window,   // RECENT GAMES: the desktop's CONTINUE (RECENT > SHOW RECENTS)
     settings_error,    // SETTINGS COULD NOT BE READ
@@ -71,7 +70,7 @@ constexpr uint32_t UI_LAYER_MAX = static_cast<uint32_t>(UiLayer::count);
 enum class UiGrab
 {
     none,
-    capture,   // SET (INPUT, CORE CONFIGURATION > CONTROLS): input_capture_*
+    capture,   // SET (INPUT, EDIT MAPPING): input_capture_*
     mapping,   // MAP CONTROLLER: the router suspended
     macro,     // the macro recorder
 };

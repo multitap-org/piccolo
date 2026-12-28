@@ -1,7 +1,7 @@
 #pragma once
 
 // Editing one controller's remap for the running core and a port's device
-// (CORE CONFIGURATION > CONTROLS and the remapper's wizard write the same
+// (the remapper's EDIT MAPPING and its wizard write the same
 // one). The remap edited is the game's when it has its own (SCOPE: THIS
 // GAME), else the core's (THIS CORE). No GUI.
 

@@ -19,8 +19,6 @@ struct QuickTabInfo
     bool enabled;
 };
 QuickTabInfo quick_tab_info(QuickMenuPage page);
-// What runs: "GAME - CORE".
-void quick_running_text(const QuickMenuState* state, char* out, size_t out_size);
 // PICTURE: a change goes to `scope` (the app's one SCOPE), through the settings' own edit.
 void quick_set_preset(SettingLayer scope, SettingRowEdit what, const char* path, QuickMenuAction* action);
 void quick_reset_setting(SettingLayer scope, SettingRowEdit what, const char* key, QuickMenuAction* action);

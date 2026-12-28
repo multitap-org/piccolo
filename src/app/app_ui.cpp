@@ -199,13 +199,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
             quick_menu_read_presets(&app->modes.quick_menu, &app->shaders.preset_folders, shader_extension(app));
         }
     }
-    if (!game_running(app))
-    {
-        app->modes.core_config.open = false;   // the core it configured is gone
-    }
     frame->config_now = SDL_GetTicks();
-    core_config_window_update(&app->modes.core_config, &app->modes.remap_capture, &app->modes.macro_recorder, &app->input,
-                              app->session.host, frame->config_now);
     // The remapper's CONTROLS instance (EDIT MAPPING's SET, a creator's RECORD).
     RemapperPage remapper_page = app->input_state.remapper.page;
     if (remapper_page == RemapperPage::edit || remapper_page == RemapperPage::combo || remapper_page == RemapperPage::macro)
@@ -597,7 +591,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     params_window_update(&app->modes.params, &view->params, &app->settings);
     quick_remote_view(app, view);
     core_options_state(app, &view->config_options);
-    core_config_window_state(&view->config, &app->modes.core_config, &app->strings, &view->config_options, &app->input,
+    core_config_window_state(&view->config, nullptr, &app->strings, &view->config_options, &app->input,
                              app->session.host, &app->settings, &app->input_state.input_sdl, &app->files.layouts, app->game.core_name,
                              app->game.game_name, app->shaders.library.loaded, frame->config_now);
     view->config.scope = &app->settings_state.scope.layer;
@@ -766,9 +760,6 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->quick = &app->modes.quick_menu;
     windows->image = &app->modes.image;
     windows->params = &app->modes.params;
-    windows->config = &app->modes.core_config;
-    windows->remap_capture = &app->modes.remap_capture;
-    windows->macro_recorder = &app->modes.macro_recorder;
     windows->options_ui = &app->settings_state.core_options_ui;
     windows->shader_picker = &app->shaders.picker;
     windows->dvr = &app->game.dvr;
@@ -807,7 +798,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         app->modes.layers_covered[l] = ui_is_open(&app->ui, layer) && ui_top(&app->ui) != layer;
     }
     // The pickers as they were drawn: an earlier apply below may open one
-    // again (SETTINGS' CHOOSE FOLDER, CORE CONFIGURATION's shader CHOOSE), and
+    // again (SETTINGS' CHOOSE FOLDER, PRESET's CHOOSE), and
     // what was clicked in the old one must not land in the new one.
     bool picker_drawn = app->settings_state.picker.open;
     FilePickerMode picker_mode = app->settings_state.picker.mode;
@@ -895,7 +886,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     params_window_changes(app, &view->params, &actions->params);
     app_web_press(app, actions);   // what was pressed in the page's
     quick_menu_apply(&app->modes.quick_menu, &actions->quick, &app->session);
-    if (actions->quick.closed && game_running(app))
+    if (actions->quick.closed && game_running(app) && !app->modes.quick_menu.window)   // (a window: back to the menu bar)
     {
         app_panel_close_all(app);   // its ×: back to the game, as every panel's (Andrés, 2026-12-21)
     }
@@ -908,20 +899,19 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         quick_remote_apply(app, view, &actions->quick);
     }
     quick_pairing_follow(app);
+    CoreConfigWindowAction* core_rows = &actions->quick.config;
     if (quick_menu_up(app))
     {
-        actions->config = actions->quick.config;   // CORE OPTIONS, CONTROLS and SHADER in the QUICK MENU: the same apply
+        // CORE SETTINGS, CONTROLS and PICTURE.
+        settings_ui_apply_edit(&app->settings, &core_rows->setting);
+        core_options_ui_apply(&app->settings_state.core_options_ui, &core_rows->options, &app->session);
+        if (core_rows->press == CoreConfigPress::port_device && app->session.host != nullptr)
+        {
+            core_config_set_port_device(app->session.host, &app->settings, core_rows->port, core_rows->device);
+        }
     }
-    CoreConfigRequest config_request = core_config_window_apply(&app->modes.core_config, &app->modes.remap_capture,
-                                                                &app->modes.macro_recorder, &actions->config, &app->input,
-                                                                app->session.host, &app->settings, frame->config_now);
-    core_options_ui_apply(&app->settings_state.core_options_ui, &actions->config.options, &app->session);
     bool shader_picker_same = shader_picker_drawn;
-    if (config_request == CoreConfigRequest::remap_wizard)
-    {
-        app_open_remapper(app, app->modes.core_config.remap_port, app->modes.core_config.remap_controller, true);
-    }
-    if (config_request == CoreConfigRequest::choose_shader)
+    if (quick_menu_up(app) && core_rows->choose_shader)
     {
         shader_picker_same = false;   // opened again: this frame's clicks were in the old one
         open_shader_picker(app, app->settings_state.scope.layer);
@@ -1013,7 +1003,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         break;
     }
     case QuickMenuPress::invite:
-        guest_prepare(app);   // INVITE opened (the panel's page, the window's tab)
+        guest_prepare(app);   // INVITE opened (the panel's page)
         break;
     case QuickMenuPress::main_menu:
         app_close(app, UiLayer::quick_menu);
