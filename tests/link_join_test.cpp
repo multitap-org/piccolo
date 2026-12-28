@@ -1,0 +1,281 @@
+// Checks JOIN's process (link_join.h) with no window and no network: the
+// steps from the link opened to the game linked, the core check on this
+// device (the same build, unverified, missing, another version or build), a
+// room that never says it is one (a STREAM room), refusals before and after
+// the welcome, the host leaving while the game runs, the game stopping, and
+// CANCEL.
+//
+// Exit code 0 = all checks passed. Each failure is printed.
+
+#include <cstdio>
+#include <vector>
+
+#include "link_join.h"
+#include "test_check.h"
+
+constexpr uint64_t NOW = 1000;
+
+static NetGuestNetplayRoom room_of(const char* name, const char* version, const char* build)
+{
+    NetGuestNetplayRoom room;
+    net_guest_core_set(&room.core, name, version, build);
+    room.seats = 3;
+    return room;
+}
+
+static LinkJoinInstalled installed(const char* path, const char* name, const char* version, const char* build)
+{
+    LinkJoinInstalled one;
+    one.path = path;
+    one.library_name = name;
+    one.version = version;
+    one.build = build;
+    return one;
+}
+
+// A join that reached the room with `cores` installed.
+static LinkJoin choosing(const NetGuestNetplayRoom* room, const std::vector<LinkJoinInstalled>* cores)
+{
+    LinkJoin join;
+    link_join_start(&join, NOW);
+    link_join_ready(&join, NOW + 10);
+    link_join_room(&join, room, 2, NOW + 20);
+    link_join_check_cores(&join, cores);
+    return join;
+}
+
+static void test_check()
+{
+    NetGuestNetplayRoom room = room_of("melonDS DS", "1.4.0", "a1b2");
+    std::vector<LinkJoinInstalled> cores = {
+        installed("/cores/snes9x_libretro.so", "Snes9x", "1.63", "ffff"),
+        installed("/cores/melondsds_libretro.so", "melonDS DS", "1.4.0", "a1b2"),
+    };
+    int32_t index = -1;
+    check(link_join_check(&room.core, cores.data(), cores.size(), &index) == LinkJoinCore::same_build && index == 1,
+          "check: the same name, version and build");
+    cores[1].build = "";
+    check(link_join_check(&room.core, cores.data(), cores.size(), &index) == LinkJoinCore::unverified,
+          "check: our build unknown (installed by hand) is unverified");
+    NetGuestNetplayRoom by_hand = room_of("melonDS DS", "1.4.0", "");
+    cores[1].build = "a1b2";
+    check(link_join_check(&by_hand.core, cores.data(), cores.size(), &index) == LinkJoinCore::unverified,
+          "check: the host's build unknown is unverified too");
+    cores[1].build = "c3d4";
+    check(link_join_check(&room.core, cores.data(), cores.size(), &index) == LinkJoinCore::other_build,
+          "check: both builds known and different");
+    cores[1].version = "1.3.0";
+    cores[1].build = "";
+    check(link_join_check(&room.core, cores.data(), cores.size(), &index) == LinkJoinCore::other_version,
+          "check: another version (a build unknown: the version decides)");
+    cores.erase(cores.begin() + 1);
+    check(link_join_check(&room.core, cores.data(), cores.size(), &index) == LinkJoinCore::missing && index == -1,
+          "check: nothing installed has the room's core");
+    check(link_join_check(&room.core, nullptr, 0, &index) == LinkJoinCore::missing, "check: no cores at all");
+    check(link_join_core_usable(LinkJoinCore::same_build) && link_join_core_usable(LinkJoinCore::unverified) &&
+              !link_join_core_usable(LinkJoinCore::missing) && !link_join_core_usable(LinkJoinCore::other_build) &&
+              !link_join_core_usable(LinkJoinCore::other_version) && !link_join_core_usable(LinkJoinCore::unknown),
+          "check: only the same build and unverified can join");
+}
+
+static void test_to_playing()
+{
+    NetGuestNetplayRoom room = room_of("melonDS DS", "1.4.0", "a1b2");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/melondsds_libretro.so", "melonDS DS", "1.4.0", "a1b2")};
+    LinkJoin join;
+    link_join_start(&join, NOW);
+    check(join.step == LinkJoinStep::connecting && link_join_connected(&join), "start: connecting");
+    check(!link_join_may_pick(&join), "connecting: no PICK GAME");
+    link_join_ready(&join, NOW + 10);
+    check(join.step == LinkJoinStep::waiting_room, "ready: waiting for the room");
+    link_join_room(&join, &room, 2, NOW + 20);
+    check(join.step == LinkJoinStep::choosing && join.seat == 2 && join.core == LinkJoinCore::unknown,
+          "room: choosing, our seat kept, the core not checked yet");
+    link_join_check_cores(&join, &cores);
+    check(join.core == LinkJoinCore::same_build && join.core_path == "/cores/melondsds_libretro.so",
+          "the core check finds the installed core");
+    check(link_join_may_pick(&join) && !link_join_may_join(&join), "PICK GAME, but no JOIN without a game");
+    check(!link_join_press_join(&join, NOW + 30) && join.step == LinkJoinStep::choosing, "JOIN without a game: nothing");
+    link_join_pick_game(&join, "/games/pokemon.nds");
+    check(link_join_may_join(&join), "a game picked: JOIN");
+    check(link_join_press_join(&join, NOW + 40) && join.step == LinkJoinStep::starting, "JOIN: starting");
+    // The previous game may still run (SAFE START asks first): it doesn't count.
+    check(link_join_game(&join, true, "/cores/snes9x_libretro.so", true, NOW + 50) == LinkJoinGameAction::none &&
+              join.step == LinkJoinStep::starting,
+          "starting: another core running is not ours");
+    check(link_join_game(&join, false, "", false, NOW + 60) == LinkJoinGameAction::none, "starting: nothing runs yet");
+    check(link_join_game(&join, true, "/cores/melondsds_libretro.so", true, NOW + 70) == LinkJoinGameAction::send_core &&
+              join.step == LinkJoinStep::checking && link_join_in_game(&join),
+          "our game runs with netpacket: say its core");
+    check(link_join_game(&join, true, "/cores/melondsds_libretro.so", true, NOW + 80) == LinkJoinGameAction::none,
+          "checking: said once");
+    link_join_core_ok(&join, false, NOW + 90);
+    check(join.step == LinkJoinStep::playing && !join.unverified, "the host took it: playing");
+    check(!link_join_cancel(&join, NOW + 100) && join.step == LinkJoinStep::playing,
+          "CANCEL while playing only closes the window");
+    check(link_join_game(&join, false, "", false, NOW + 110) == LinkJoinGameAction::stopped &&
+              join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::game_stopped,
+          "the game stopped: say so, ended");
+    link_join_reset(&join);
+    check(join.step == LinkJoinStep::idle && !link_join_connected(&join), "reset: idle");
+}
+
+static void test_another_game_loaded()
+{
+    NetGuestNetplayRoom room = room_of("gpSP", "0.9", "");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/gpsp_libretro.so", "gpSP", "0.9", "")};
+    LinkJoin join = choosing(&room, &cores);
+    check(join.core == LinkJoinCore::unverified, "a core without build ids: unverified");
+    link_join_pick_game(&join, "/games/a.gba");
+    link_join_press_join(&join, NOW + 30);
+    link_join_game(&join, true, "/cores/gpsp_libretro.so", true, NOW + 40);
+    link_join_core_ok(&join, true, NOW + 50);
+    check(join.step == LinkJoinStep::playing && join.unverified, "the host warns: unverified");
+    check(link_join_game(&join, true, "/cores/mgba_libretro.so", true, NOW + 60) == LinkJoinGameAction::stopped,
+          "another core's game loaded: our game stopped");
+}
+
+static void test_no_netpacket()
+{
+    NetGuestNetplayRoom room = room_of("gpSP", "0.9", "");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/gpsp_libretro.so", "gpSP", "0.9", "")};
+    LinkJoin join = choosing(&room, &cores);
+    link_join_pick_game(&join, "/games/a.gba");
+    link_join_press_join(&join, NOW + 30);
+    check(link_join_game(&join, true, "/cores/gpsp_libretro.so", false, NOW + 40) == LinkJoinGameAction::leave &&
+              join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::no_netpacket,
+          "a core that gives no netpacket: leave the room");
+}
+
+static void test_core_not_usable()
+{
+    NetGuestNetplayRoom room = room_of("melonDS DS", "1.4.0", "a1b2");
+    std::vector<LinkJoinInstalled> none;
+    LinkJoin join = choosing(&room, &none);
+    check(join.core == LinkJoinCore::missing && join.core_path.empty(), "missing core: no path");
+    check(!link_join_may_pick(&join), "missing core: no PICK GAME");
+    link_join_pick_game(&join, "/games/a.nds");
+    check(join.game_path.empty() && !link_join_may_join(&join), "missing core: a game can't be picked");
+    std::vector<LinkJoinInstalled> other = {installed("/cores/melondsds_libretro.so", "melonDS DS", "1.4.0", "ffff")};
+    LinkJoin second = choosing(&room, &other);
+    check(second.core == LinkJoinCore::other_build && !link_join_may_pick(&second), "another build: no PICK GAME");
+}
+
+static void test_stream_room()
+{
+    LinkJoin join;
+    link_join_start(&join, NOW);
+    link_join_ready(&join, NOW + 10);
+    link_join_update(&join, NOW + 10 + LINK_JOIN_ROOM_MS - 1);
+    check(join.step == LinkJoinStep::waiting_room, "the room may still come");
+    link_join_update(&join, NOW + 10 + LINK_JOIN_ROOM_MS);
+    check(join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::stream_room,
+          "no room said: a STREAM room, ended");
+    LinkJoin connecting;
+    link_join_start(&connecting, NOW);
+    link_join_update(&connecting, NOW + 60000);
+    check(connecting.step == LinkJoinStep::connecting, "connecting has no time-out of its own (the client has)");
+}
+
+static void test_refusals()
+{
+    // Before the welcome: the client's refusal.
+    LinkJoin full;
+    link_join_start(&full, NOW);
+    link_join_closed(&full, true, NetClientRefusal::guest_full, NetGuestBye::none, NOW + 10);
+    check(full.step == LinkJoinStep::ended && full.end == LinkJoinEnd::refused &&
+              full.refusal == NetClientRefusal::guest_full,
+          "FULL: refused before a game is picked");
+    LinkJoin app;
+    link_join_start(&app, NOW);
+    link_join_closed(&app, true, NetClientRefusal::guest_netplay_app, NetGuestBye::none, NOW + 10);
+    check(app.refusal == NetClientRefusal::guest_netplay_app, "another app: refused");
+    // After it: the host's bye.
+    NetGuestNetplayRoom room = room_of("melonDS DS", "1.4.0", "a1b2");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/melondsds_libretro.so", "melonDS DS", "1.4.0", "")};
+    LinkJoin join = choosing(&room, &cores);
+    link_join_pick_game(&join, "/games/a.nds");
+    link_join_press_join(&join, NOW + 30);
+    link_join_game(&join, true, "/cores/melondsds_libretro.so", true, NOW + 40);
+    link_join_closed(&join, false, NetClientRefusal::none, NetGuestBye::netplay_build, NOW + 50);
+    check(join.step == LinkJoinStep::ended && join.refusal == NetClientRefusal::guest_netplay_build,
+          "the host refused our core's build: ended, with its words");
+    check(link_join_game(&join, false, "", false, NOW + 60) == LinkJoinGameAction::none,
+          "ended: the game stopping later says nothing");
+    LinkJoin choosing_closed = choosing(&room, &cores);
+    link_join_closed(&choosing_closed, false, NetClientRefusal::none, NetGuestBye::ended, NOW + 50);
+    check(choosing_closed.step == LinkJoinStep::ended && choosing_closed.refusal == NetClientRefusal::guest_link,
+          "the session ended before our game ran: the link doesn't work any more");
+    check(link_join_bye_refusal(NetGuestBye::kicked) == NetClientRefusal::guest_kicked &&
+              link_join_bye_refusal(NetGuestBye::netplay_core) == NetClientRefusal::guest_netplay_core &&
+              link_join_bye_refusal(NetGuestBye::ended) == NetClientRefusal::none,
+          "byes as refusals");
+}
+
+static void test_host_left()
+{
+    NetGuestNetplayRoom room = room_of("melonDS DS", "1.4.0", "a1b2");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/melondsds_libretro.so", "melonDS DS", "1.4.0", "a1b2")};
+    LinkJoin join = choosing(&room, &cores);
+    link_join_pick_game(&join, "/games/a.nds");
+    link_join_press_join(&join, NOW + 30);
+    link_join_game(&join, true, "/cores/melondsds_libretro.so", true, NOW + 40);
+    link_join_core_ok(&join, false, NOW + 50);
+    link_join_closed(&join, false, NetClientRefusal::none, NetGuestBye::ended, NOW + 60);
+    check(join.step == LinkJoinStep::host_left && link_join_in_game(&join) && !link_join_connected(&join),
+          "the host left while playing: the game runs on alone");
+    link_join_closed(&join, false, NetClientRefusal::none, NetGuestBye::none, NOW + 70);
+    check(join.step == LinkJoinStep::host_left, "host left: a second close changes nothing");
+    check(link_join_game(&join, false, "", false, NOW + 80) == LinkJoinGameAction::none &&
+              join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::game_stopped,
+          "host left, then the game stopped: nobody to tell, ended");
+    // Silent before the OK, our game running: the same.
+    LinkJoin silent = choosing(&room, &cores);
+    link_join_pick_game(&silent, "/games/a.nds");
+    link_join_press_join(&silent, NOW + 30);
+    link_join_game(&silent, true, "/cores/melondsds_libretro.so", true, NOW + 40);
+    link_join_closed(&silent, false, NetClientRefusal::none, NetGuestBye::none, NOW + 50);
+    check(silent.step == LinkJoinStep::host_left, "the host went silent while checking: host left");
+    // Kicked while playing: ended with the host's words (the game still runs).
+    LinkJoin kicked = choosing(&room, &cores);
+    link_join_pick_game(&kicked, "/games/a.nds");
+    link_join_press_join(&kicked, NOW + 30);
+    link_join_game(&kicked, true, "/cores/melondsds_libretro.so", true, NOW + 40);
+    link_join_core_ok(&kicked, false, NOW + 50);
+    link_join_closed(&kicked, false, NetClientRefusal::none, NetGuestBye::kicked, NOW + 60);
+    check(kicked.step == LinkJoinStep::ended && kicked.refusal == NetClientRefusal::guest_kicked, "kicked: ended");
+}
+
+static void test_cancel()
+{
+    NetGuestNetplayRoom room = room_of("melonDS DS", "1.4.0", "a1b2");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/melondsds_libretro.so", "melonDS DS", "1.4.0", "a1b2")};
+    LinkJoin join = choosing(&room, &cores);
+    check(link_join_cancel(&join, NOW + 30) && join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::cancelled,
+          "CANCEL while choosing: ended");
+    LinkJoin idle;
+    check(!link_join_cancel(&idle, NOW), "CANCEL with nothing open: nothing");
+    LinkJoin connecting;
+    link_join_start(&connecting, NOW);
+    check(link_join_cancel(&connecting, NOW + 5), "CANCEL while connecting: ended");
+    // A room said twice (or after the choice) changes nothing.
+    LinkJoin again = choosing(&room, &cores);
+    link_join_pick_game(&again, "/games/a.nds");
+    NetGuestNetplayRoom other = room_of("gpSP", "0.9", "");
+    link_join_room(&again, &other, 3, NOW + 40);
+    check(again.seat == 2 && again.game_path == "/games/a.nds", "a second room is ignored");
+}
+
+int main()
+{
+    test_check();
+    test_to_playing();
+    test_another_game_loaded();
+    test_no_netpacket();
+    test_core_not_usable();
+    test_stream_room();
+    test_refusals();
+    test_host_left();
+    test_cancel();
+    return test_result("link join");
+}
