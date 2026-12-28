@@ -380,7 +380,6 @@ struct AppOptions
     const char* start_menu = nullptr;         // --menu NAME
     bool        console = false;              // --console: as on a console (no background behind a full screen window's title)
     const char* game_core = nullptr;          // --game CORE CONTENT: that game started first (screenshots)
-    bool        testing = false;              // --testing: the testing aids (F6 cycles the themes)
     bool        borderless = false;           // --borderless: no title bar nor frame, for screenshots and videos (Andrés, 2026-12-26)
     const char* game_content = nullptr;
     int32_t     window_width = 0;             // --resolution WxH: what's inside the window in pixels (0: the settings';
@@ -397,7 +396,6 @@ enum class AppOption : uint32_t
     phone_menu,
     resolution,
     menu,
-    testing,
     borderless,
 };
 
@@ -409,7 +407,6 @@ static const AppArgOption APP_OPTIONS[] = {
     {"--phone-menu", nullptr, 0, "with --mobile: open the menu at start"},
     {"--resolution", "WxH", 1, "what is inside the window, in pixels (1920x1080); with --mobile, the phone's screen, shrunk to fit this one"},
     {"--menu", "NAME", 1, "run a menu item at start, by its log name (SOUND, LOAD_GAME...)"},
-    {"--testing", nullptr, 0, "the testing aids (F6 cycles the themes)"},
     {"--borderless", nullptr, 0, "the window without its title bar and frame, for screenshots and videos"},
 };
 
@@ -442,7 +439,6 @@ static int parse_options(int argc, char** argv, AppOptions* options)
             case AppOption::phone_menu:       options->phone_menu = true; break;
             case AppOption::menu:             options->start_menu = found->values[0]; break;
             case AppOption::console:          options->console = true; break;
-            case AppOption::testing:          options->testing = true; break;   // the switch for every testing aid
             case AppOption::borderless:       options->borderless = true; break;
             case AppOption::game:
                 options->game_core = found->values[0];
@@ -471,7 +467,6 @@ static int parse_options(int argc, char** argv, AppOptions* options)
 static bool app_startup(App* app, const AppOptions* options)
 {
     app->startup_began_ns = SDL_GetTicksNS();
-    app->testing = options->testing;
     // A launch with a piccolo:// link hands it to the copy already running
     // and quits before any window; otherwise this copy takes the links.
     if (!app_links_start(&app->links, "piccolo", options->link))

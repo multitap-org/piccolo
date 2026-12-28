@@ -178,52 +178,40 @@ static bool nobody_on_a_port(const App* app)
     return true;
 }
 
-// The touch pad (or the browser page's) shows, to press its START.
-static bool screen_pad_there(const App* app)
+// Nobody is on a port by themselves (Andrés, 2026-12-27: "si no hay ningun
+// dispositivo en ningun puerto mostramos el press start to play"): the game is
+// in front and waits for the first START.
+bool app_nobody_plays(const App* app)
 {
-    for (size_t d = 0; d < app->input.devices.devices.size(); d++)
-    {
-        const InputDevice* device = &app->input.devices.devices[d];
-        if (device->connected && device->screen_pad && !device->aside)
-        {
-            return true;
-        }
-    }
-    return false;
+    return game_has_keyboard(app) && !headless_game_away(app) && nobody_on_a_port(app);
 }
 
-// Nobody is on a port by themselves (Andrés, 2026-12-27: "si no hay ningun
-// dispositivo en ningun puerto mostramos el press start to play"): the card
-// names what is here to press, the keyboard's key and the pad's button (the
-// touch pad's too).
+// The card goes after this (Andrés, 2026-12-28); the ports' tabs stay up
+// until somebody joins.
+constexpr uint64_t PRESS_START_MS = 10000;
+
 void app_press_start_add_hud(App* app, HudStack* stack, uint64_t now_ms)
 {
     uint64_t* since = &app->input_state.nobody_since_ms;
-    if (!game_has_keyboard(app) || headless_game_away(app) || !nobody_on_a_port(app))
+    if (!game_running(app) || !nobody_on_a_port(app))
     {
         *since = 0;
         return;
     }
+    if (!app_nobody_plays(app))
+    {
+        return;   // a menu is over the game: its time runs on
+    }
     *since = *since != 0 ? *since : now_ms;
-    int32_t pad = physical_gamepad(app);
-    bool keyboard = !app->phone_ui || app->input_state.keyboard_there;
-    bool touch = screen_pad_there(app);
-    ButtonGuideBarState names;
-    names.play_keyboard[0] = '\0';
-    names.play_gamepad[0] = '\0';
-    guide_hint_names(app, keyboard, pad, InputAction::pad_start, "ENTER", InputAction::pad_start, "START", &names);
-    const char* button = pad >= 0 ? names.play_gamepad : "START";   // (the touch pad's, or a pad still to come)
+    if (now_ms - *since >= PRESS_START_MS + HUD_VIEW_CARD_FADE_MS)
+    {
+        return;
+    }
     HudCard card = {};
-    if (keyboard && (pad >= 0 || touch))
-    {
-        std::snprintf(card.title, sizeof(card.title), piccolo_text(&app->strings, Str::guide_play_both), names.play_keyboard, button);
-    }
-    else
-    {
-        std::snprintf(card.title, sizeof(card.title), piccolo_text(&app->strings, Str::guide_play), keyboard ? names.play_keyboard : button);
-    }
-    std::snprintf(card.before, sizeof(card.before), "%s", piccolo_text(&app->strings, Str::hud_nobody_joined));
+    std::snprintf(card.title, sizeof(card.title), "%s", piccolo_text(&app->strings, Str::hud_press_start));
+    std::snprintf(card.before, sizeof(card.before), "%s", piccolo_text(&app->strings, Str::hud_no_devices));
     card.since_ms = *since;
+    card.alpha = hud_view_fade(now_ms - *since, PRESS_START_MS, HUD_VIEW_CARD_FADE_MS);
     hud_view_add_card(stack, &card);
 }
 

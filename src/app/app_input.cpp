@@ -234,6 +234,11 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     {
         toggle_fullscreen(app);
     }
+    // In the menus too, where the theme shows (Andrés, 2026-12-28).
+    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_next_theme)] && !ui_toolkit_wants_text())
+    {
+        app_next_theme(app);
+    }
     // RESET (testing round 3; nothing bound by default): the core's own reset.
     if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_reset)])
     {
@@ -1363,12 +1368,6 @@ void app_handle_events(App* app)
         {
             switch (rewind_measuring(app) ? SDLK_UNKNOWN : event.key.key)
             {
-                case SDLK_F6:
-                    if (app->testing)
-                    {
-                        app_next_theme(app);   // TESTING AID (--testing; Andrés, 2026-12-05): the next built-in theme
-                    }
-                    break;
                 case SDLK_RETURN:
                     if (event.key.mod & SDL_KMOD_ALT)
                     {

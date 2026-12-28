@@ -434,9 +434,8 @@ const char* app_user_name(const App* app)
     return name[0] != '\0' ? name : settings_get_text(&app->settings, PICCOLO_NET_NAME);
 }
 
-// TESTING AID (Andrés, 2026-12-05: every theme captured quickly on the
-// desktop): F6, when piccolo started with --testing, applies the next
-// built-in theme as THEME's preset does, saves it, and says which.
+// The NEXT THEME hotkey: the next built-in theme, applied as THEME's preset
+// does, saved, and named on screen.
 void app_next_theme(App* app)
 {
     RetroUiTheme theme = ui_themes_next(&app->settings);

@@ -139,6 +139,7 @@ struct PortsWidgetState
 {
     PortsViewText text;          // the words, in the player's language
     bool          menu_shown = false;   // the tabs peek
+    bool          waiting = false;      // a game with nobody on a port: the tabs stay up
     bool          front = false;        // the tabs over every window (the phone's HOME covers the screen)
     bool          rows = false;         // the phone held upright: DEVICES has a row per port
     // Touch or the mouse was used last: REMAP and DONE in the board's title

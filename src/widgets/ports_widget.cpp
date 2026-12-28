@@ -445,6 +445,7 @@ void ports_widget_state(PortsWidgetState* state, const Localization* strings, bo
 
 void ports_widget_draw_tabs(PortsWidget* widget, const PortsWidgetState* state, RetroUiFont* pixel_font, int32_t scale)
 {
+    widget->view.waiting = state->waiting;
     ports_view_draw_tabs(&widget->view, pixel_font, scale, &state->text, state->menu_shown, widget->open, state->front, state->now_ms);
 }
 

@@ -1633,6 +1633,7 @@ input_action_hotkey_statistics = STATISTICS
 input_action_hotkey_session = SHOW PLAYERS
 input_action_hotkey_slow_motion = SLOW MOTION
 input_action_hotkey_touch_controls = TOUCH CONTROLLER
+input_action_hotkey_next_theme = NEXT THEME
 level_volume = VOLUME
 level_mute = MUTE
 level_zoom = ZOOM
@@ -1832,7 +1833,8 @@ guide_map_note = HOLD EACH BUTTON UNTIL THE RING CLOSES
 # Nothing pressed for a while: the keyboard's and the gamepad's START.
 guide_play_both = PRESS %s OR %s TO PLAY
 guide_play = PRESS %s TO PLAY
-hud_nobody_joined = NOBODY IS PLAYING YET
+hud_press_start = PRESS START TO PLAY
+hud_no_devices = NO DEVICES ASSIGNED
 # A game under the menu bar: the keyboard's menu key, the hold ring and the gamepad's back held.
 guide_resume_both = PRESS %s OR %s %s TO RESUME
 guide_resume = PRESS %s TO RESUME

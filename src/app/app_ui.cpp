@@ -572,6 +572,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     }
     app->modes.panel_last = app_panel_level(app);   // what the one panel shows this frame (none: it isn't up)
     ports_widget_state(&view->ports_tabs, &app->strings, view->menu_shown, false, false, SDL_GetTicks());
+    view->ports_tabs.waiting = app_nobody_plays(app);
     view->ports_tabs.front = app->phone_ui && main_menu;   // HOME and the pages are windows over the whole screen
     button_guide_fill(app, &view->guide);
     snow_fill(app, view);

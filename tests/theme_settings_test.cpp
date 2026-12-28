@@ -134,7 +134,7 @@ int main(int argc, char** argv)
     check(theme_of(&settings) == "blue", "nothing saved: blue");
     check(ui_themes_current(&settings) == RetroUiTheme::blue, "... with BLUE's colors");
 
-    // NEXT THEME (the testing aid): each built-in theme in turn, colors and
+    // NEXT THEME (the hotkey): each built-in theme in turn, colors and
     // ui_theme, round to the first after the last.
     fresh(&settings);
     ui_themes_start(&settings, &themes, themes_dir.c_str());

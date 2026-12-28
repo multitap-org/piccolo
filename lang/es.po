@@ -6709,9 +6709,13 @@ msgctxt "guide_play_both"
 msgid "PRESS %s OR %s TO PLAY"
 msgstr "PULSA %s O %s PARA JUGAR"
 
-msgctxt "hud_nobody_joined"
-msgid "NOBODY IS PLAYING YET"
-msgstr "TODAVÍA NADIE JUEGA"
+msgctxt "hud_press_start"
+msgid "PRESS START TO PLAY"
+msgstr "PULSA START PARA JUGAR"
+
+msgctxt "hud_no_devices"
+msgid "NO DEVICES ASSIGNED"
+msgstr "NINGÚN DISPOSITIVO ASIGNADO"
 
 msgctxt "guide_play"
 msgid "PRESS %s TO PLAY"
@@ -7116,6 +7120,10 @@ msgstr "CÁMARA LENTA"
 msgctxt "input_action_hotkey_touch_controls"
 msgid "TOUCH CONTROLLER"
 msgstr "CONTROL TÁCTIL"
+
+msgctxt "input_action_hotkey_next_theme"
+msgid "NEXT THEME"
+msgstr "SIGUIENTE TEMA"
 
 msgctxt "input_action_hotkey_slow_motion"
 msgid "SLOW MOTION"

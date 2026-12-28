@@ -63,7 +63,7 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
 void session_update_settings(App* app);
 // Who plays here, for the others: NICKNAME, else DEVICE NAME.
 const char* app_user_name(const App* app);
-void app_next_theme(App* app);   // TESTING AID: F6 with --testing
+void app_next_theme(App* app);   // the NEXT THEME hotkey
 
 // CORE OPTIONS and CORE MANAGER
 void core_options_state(App* app, CoreOptionsUiState* state);
