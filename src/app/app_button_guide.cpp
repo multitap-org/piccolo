@@ -167,24 +167,30 @@ static void guide_hint_names(const App* app, bool keyboard, int32_t gamepad, Inp
     }
 }
 
-// Nobody plays: no connected device on any port, here or over the network. A
-// mouse alone plays only what is played with one (Andrés, 2026-12-28: "solo
-// funcionaria si el control es de tipo mouse, como snes mouse"): anywhere else
-// its click joins it and the game still waits for somebody.
+// It is on a port and can play by itself there. A mouse only plays what is
+// played with one (Andrés, 2026-12-28: "solo funcionaria si el control es de
+// tipo mouse, como snes mouse"): anywhere else its click joins it, and the
+// card and the line that ask for START stay.
+bool app_controller_plays(const App* app, uint32_t controller)
+{
+    const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[controller].device_id);
+    int32_t port = input_controller_port(&app->input, controller);
+    if (device == nullptr || !device->connected || port == INPUT_NO_PORT)
+    {
+        return false;
+    }
+    const LibretroHost* host = app->session.host;
+    uint32_t p = static_cast<uint32_t>(port);
+    return device->kind != InputDeviceKind::mouse ||
+           (p < LIBRETRO_MAX_PORTS && remap_controls_mouse_plays(&host->input_info, host->port_devices[p], p));
+}
+
+// Nobody plays, here or over the network.
 static bool nobody_on_a_port(const App* app)
 {
-    const LibretroHost* host = app->session.host;
     for (size_t c = 0; c < app->input.controllers.size(); c++)
     {
-        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
-        int32_t port = input_controller_port(&app->input, static_cast<uint32_t>(c));
-        if (device == nullptr || !device->connected || port == INPUT_NO_PORT)
-        {
-            continue;
-        }
-        uint32_t p = static_cast<uint32_t>(port);
-        if (device->kind != InputDeviceKind::mouse ||
-            (p < LIBRETRO_MAX_PORTS && remap_controls_mouse_plays(&host->input_info, host->port_devices[p], p)))
+        if (app_controller_plays(app, static_cast<uint32_t>(c)))
         {
             return false;
         }

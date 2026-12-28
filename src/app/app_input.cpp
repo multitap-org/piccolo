@@ -1012,7 +1012,10 @@ void app_update_input(App* app)
     button_guide_update(app, &frame);
     app_tour_input(app, &frame);   // its keys, and nothing for what it covers
     app_link_ui_start(app, &frame, ui_up);   // START on a link console's port: its choice
-    app->input_state.someone_joined = app->input_state.someone_joined || frame.joined_port != INPUT_NO_PORT;
+    if (frame.joined_controller >= 0 && app_controller_plays(app, static_cast<uint32_t>(frame.joined_controller)))
+    {
+        app->input_state.someone_joined = true;
+    }
     offer_mapping(app, &frame);
     update_cursors(app, &frame);
     net_apply_pointers(app);

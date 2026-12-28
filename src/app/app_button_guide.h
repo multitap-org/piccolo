@@ -17,6 +17,7 @@ struct HudStack;
 void button_guide_update(App* app, const InputFrame* frame);
 void button_guide_fill(const App* app, ButtonGuideBarState* state);
 // The game is in front and nobody is on a port.
+bool app_controller_plays(const App* app, uint32_t controller);
 bool app_nobody_plays(const App* app);
 // PRESS START TO PLAY, a card over the game for a few seconds when nobody is on a port.
 void app_press_start_add_hud(App* app, HudStack* stack, uint64_t now_ms);
