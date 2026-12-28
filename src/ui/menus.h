@@ -99,7 +99,7 @@ enum class MenuShown
     desktop,             // listed only on the desktop (not the phone's ☰, a console's or a TV's menu)
     pages,               // listed only where `desktop` isn't (the phone's ☰, a console's or a TV's menu)
     greyed_no_ports,     // greyed out while the core has no ports to show (PORT MANAGER's hotkey refuses then too)
-    greyed_no_rotate,    // greyed out while the screen can't turn (a full screen on the desktop)
+    with_game_rotate,    // with a game; greyed out while the screen can't turn (a full screen on the desktop)
     greyed_no_views,     // greyed out unless the game's views are laid out (SCREEN MANAGER's hotkey refuses then too)
 };
 

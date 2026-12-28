@@ -32,7 +32,7 @@ static const MenuItem GAME_ITEMS[] = {
     { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },   // what is on the screen: SHOW, or HIDE (app_menus)
     { Str::quick_menu_show_statistics, MenuAction::statistics, MenuShown::with_game },
     { Str::quick_menu_show_touch, MenuAction::touch_controls, MenuShown::with_game },
-    { Str::quick_menu_rotate, MenuAction::rotate,     MenuShown::greyed_no_rotate },
+    { Str::quick_menu_rotate, MenuAction::rotate,     MenuShown::with_game_rotate },
     { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
     { Str::menu_core_config, MenuAction::game_core_settings, MenuShown::with_game },
     { Str::menu_controls,    MenuAction::game_controls, MenuShown::with_game },

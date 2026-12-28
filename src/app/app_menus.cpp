@@ -66,7 +66,7 @@ static bool menu_item_listed(int32_t menu, int32_t item, bool running, bool desk
     {
         return PICCOLO_HAS_CORE_MANAGER;
     }
-    return running || shown != MenuShown::with_game;
+    return running || (shown != MenuShown::with_game && shown != MenuShown::with_game_rotate);
 }
 
 // An item listed is enabled unless what it needs isn't there: a game, the
@@ -82,7 +82,7 @@ static bool menu_item_enabled(MenuShown shown, bool running, bool ports, bool vi
         return running && ports;
     case MenuShown::greyed_no_views:
         return running && views;
-    case MenuShown::greyed_no_rotate:
+    case MenuShown::with_game_rotate:
         return rotates;
     default:
         return true;
