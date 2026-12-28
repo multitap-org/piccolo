@@ -112,6 +112,11 @@ int main(int argc, char** argv)
     check(pad_picture_control(InputAction::mouse_left, &minus) == pad_picture_mouse_control(PadPictureMousePart::left) &&
               pad_picture_control(InputAction::cursor_left, &minus) == pad_picture_mouse_control(PadPictureMousePart::movement),
           "mouse actions ride on the mouse controls");
+    check(pad_picture_control_on(PadPictureKind::ds, InputAction::cursor_left, &minus) == InputMapControl::right_trigger &&
+              pad_picture_control_on(PadPictureKind::ds, InputAction::mouse_left, &minus) == InputMapControl::right_trigger &&
+              pad_picture_control_on(PadPictureKind::pad, InputAction::mouse_left, &minus) == InputMapControl::count &&
+              pad_picture_control_on(PadPictureKind::ds, InputAction::pad_b, &minus) == InputMapControl::south,
+          "a console's pointer: the DS's touch screen, no button of another pad");
 
     if (argc > 1)
     {

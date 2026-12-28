@@ -300,3 +300,15 @@ InputMapControl pad_picture_mouse_control(PadPictureMousePart part)
         default:                            return InputMapControl::count;
     }
 }
+
+InputMapControl pad_picture_control_on(PadPictureKind kind, InputAction action, bool* minus)
+{
+    PadPictureMousePart part = pad_picture_mouse_part(action);
+    if (kind == PadPictureKind::mouse || part == PadPictureMousePart::none)
+    {
+        return pad_picture_control(action, minus);
+    }
+    *minus = false;
+    // (R2 lights the DS's touch screen: pad_picture.cpp.)
+    return kind == PadPictureKind::ds && part != PadPictureMousePart::right ? InputMapControl::right_trigger : InputMapControl::count;
+}

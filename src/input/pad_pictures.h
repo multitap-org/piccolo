@@ -117,3 +117,8 @@ PadPictureMousePart pad_picture_mouse_part(InputAction action);
 // controls a mouse never has (pad_picture_control returns these for the mouse's
 // actions) and the widget reads them back when it draws the mouse.
 InputMapControl pad_picture_mouse_control(PadPictureMousePart part);
+
+// pad_picture_control on what the core's device is drawn as: the pointer a
+// console has besides its buttons is the DS's touch screen, and nothing on
+// another pad's drawing (never the buttons a mouse's parts ride on).
+InputMapControl pad_picture_control_on(PadPictureKind kind, InputAction action, bool* minus);

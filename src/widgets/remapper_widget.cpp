@@ -791,7 +791,7 @@ static void draw_step(const Remapper* remapper, const Screen* s, const RemapperW
         if (wizard->answers[i] == RemapWizardAnswer::bound || wizard->answers[i] == RemapWizardAnswer::reset)
         {
             bool minus = false;
-            pad_picture_done_add(&set, pad_picture_control(wizard->actions[i], &minus));
+            pad_picture_done_add(&set, pad_picture_control_on(state->picture_kind, wizard->actions[i], &minus));
         }
     }
     float y = core_pad(s, state, &set);
@@ -1396,13 +1396,13 @@ static void combo_rows(Remapper* remapper, const Screen* s, List* list, CoreConf
 // the controller (TURBO's dedicated rows: their turbo one, MAPPING: the
 // others) and its button on the core's pad, a combo's buttons for its row.
 static void edit_pads_lit(const CoreConfigWindow* config, const BindCapture* capture, const CoreConfigWindowState* c,
-                          uint32_t tab, PadPictureLit* physical, PadPictureLit* emulated)
+                          uint32_t tab, PadPictureKind kind, PadPictureLit* physical, PadPictureLit* emulated)
 {
     if (capture->active)
     {
         CoreConfigPadLit shown = core_config_remap_pad_lit(config, capture, c);
         bool minus = false;
-        pad_picture_lit_add(emulated, pad_picture_control(shown.action, &minus), minus);
+        pad_picture_lit_add(emulated, pad_picture_control_on(kind, shown.action, &minus), minus);
         pad_picture_lit_add(physical, shown.physical, shown.minus);
         return;
     }
@@ -1423,7 +1423,7 @@ static void edit_pads_lit(const CoreConfigWindow* config, const BindCapture* cap
     {
         sources = c->remap_effective.sources[static_cast<uint32_t>(config->pad_action)];
         bool minus = false;
-        pad_picture_lit_add(emulated, pad_picture_control(config->pad_action, &minus), minus);
+        pad_picture_lit_add(emulated, pad_picture_control_on(kind, config->pad_action, &minus), minus);
     }
     bool turbo_rows = tab == 1 && config->pad_action != InputAction::pad_turbo && config->pad_combo.empty();
     for (uint32_t k = 0; sources != nullptr && k < INPUT_SOURCES_PER_ACTION; k++)
@@ -1489,7 +1489,7 @@ static void draw_edit(Remapper* remapper, const RemapperWidgetParts* parts, cons
     {
         PadPictureLit physical;
         PadPictureLit emulated;
-        edit_pads_lit(config, parts->capture, c, remapper->edit_tab, &physical, &emulated);
+        edit_pads_lit(config, parts->capture, c, remapper->edit_tab, state->picture_kind, &physical, &emulated);
         float px = pad_x();
         float y = s->top;
         float two = pad_height(PAD) + 8.0f + picture_height(state->picture_kind, state->emulated, PAD);

@@ -240,7 +240,7 @@ void app_remapper_view(App* app, UiView* view)
     {
         if (wizard->stage == RemapWizardStage::step && wizard->at < wizard->actions.size())
         {
-            state->lit = pad_picture_control(wizard->actions[wizard->at], &state->minus);
+            state->lit = pad_picture_control_on(state->picture_kind, wizard->actions[wizard->at], &state->minus);
         }
         InputBindingSet effective = {};
         input_effective_bindings(input, controller, port, &effective);
