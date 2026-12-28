@@ -210,7 +210,7 @@ function piccolo_quick_row(key) {
 
 function piccolo_quick_press(key) {
   const row = piccolo_quick_row(key);
-  if (row === null || (row.confirm !== undefined && !window.confirm(row.confirm))) {
+  if (row === null) {
     return;
   }
   if (!key.startsWith('state:')) {

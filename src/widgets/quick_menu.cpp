@@ -16,7 +16,6 @@
 #include "panel_levels.h"
 #include "panel_strip.h"
 #include "piccolo_settings.h"
-#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 #include "settings_view.h"
 #include "shader_presets.h"
 #include "ui_toolkit.h"
@@ -345,14 +344,10 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     soft.label = piccolo_text(strings, Str::quick_menu_reset);
     soft.help = piccolo_text(strings, Str::quick_menu_reset_help);
     SidePanelItem hard;
-    hard.label = piccolo_text(strings, Str::quick_menu_hard_reset);   // the hold's ring before it (side_panel)
+    hard.label = piccolo_text(strings, Str::quick_menu_hard_reset);
     hard.help = piccolo_text(strings, Str::quick_menu_hard_reset_help);
-    hard.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);   // a 1 s hold, a tap does nothing
-    hard.hold_pointer = true;
     // Every GAME button has its label at the left, pairs too (Andrés, 2026-12-04).
-    char hard_shown[QUICK_MENU_TEXT_MAX];   // as side_panel draws it: with its ring
-    std::snprintf(hard_shown, sizeof(hard_shown), "%s %s", PIXEL_FONT_UTF8_HOLD_RING, hard.label);
-    bool resets_side_by_side = quick_pair_fits(ui, soft.label, hard_shown, half);
+    bool resets_side_by_side = quick_pair_fits(ui, soft.label, hard.label, half);
     float resets_width = resets_side_by_side ? half : width;
     if (quick_item(ui, menu, frame, "##soft_reset", x, y, resets_width, &soft))
     {
@@ -362,8 +357,7 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     {
         y += step;
     }
-    quick_item(ui, menu, frame, "##hard_reset", x + width - resets_width, y, resets_width, &hard);
-    if (side_panel_last_held(frame))
+    if (quick_item(ui, menu, frame, "##hard_reset", x + width - resets_width, y, resets_width, &hard))
     {
         action->press = QuickMenuPress::hard_reset;
     }
@@ -372,10 +366,7 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     SidePanelItem close;
     close.label = piccolo_text(strings, Str::quick_menu_close_game);
     close.help = piccolo_text(strings, Str::quick_menu_close_game_help);
-    close.hold_ms = static_cast<uint32_t>(INPUT_LONG_PRESS_MS);   // a 1 s hold, a tap does nothing (Andrés, 2026-12-04)
-    close.hold_pointer = true;
-    quick_item(ui, menu, frame, "##close_game", x, y, width, &close);
-    if (side_panel_last_held(frame))
+    if (quick_item(ui, menu, frame, "##close_game", x, y, width, &close))
     {
         action->press = QuickMenuPress::close_game;
     }

@@ -43,8 +43,8 @@ static const RetroUiMenuItem FEW[] = {{"ABOUT", id_of(MenuAction::about), false}
                                       {"DEEPER", 0, true, 3}};
 static const RetroUiMenuItem INNER[] = {{"FIRST", 1007, true}, {"INMOST", 0, true, 4}};
 static const RetroUiMenuItem INMOST[] = {{"LAST", 1008, true}};
-static const RetroUiMenuItem HELD[] = {{"RESUME", id_of(MenuAction::resume), true},
-                                       {"CLOSE GAME", id_of(MenuAction::close_game), true, 0, 0.5f}};
+static const RetroUiMenuItem PLAYING[] = {{"RESUME", id_of(MenuAction::resume), true},
+                                          {"CLOSE GAME", id_of(MenuAction::close_game), true}};
 
 struct Page
 {
@@ -353,7 +353,7 @@ int main()
 
     // Another menu than the first, opened at once on its first item (the menu key's GAME).
     page.menus[2].label = "GAME";
-    page.menus[2].items = HELD;
+    page.menus[2].items = PLAYING;
     page.menus[2].item_count = 2;
     page.picked = RETRO_UI_MENU_NONE;
     page.open_menu = 2;
@@ -363,30 +363,6 @@ int main()
     }
     press(&page, ImGuiKey_Space);
     check(page.picked == id_of(MenuAction::resume), "desktop: any menu opens at once, on its first item");
-
-    // An item to hold: a press does nothing and the menu stays, half a second held picks it.
-    page.picked = RETRO_UI_MENU_NONE;
-    page.open_menu = 2;
-    for (int i = 0; i < 6; i++)
-    {
-        frame(&page);
-    }
-    press(&page, ImGuiKey_DownArrow);
-    press(&page, ImGuiKey_Space);
-    check(page.picked == RETRO_UI_MENU_NONE && ImGui::GetCurrentContext()->OpenPopupStack.Size == 1,
-          "desktop: a press on an item to hold picks nothing, the menu stays open");
-    ImGui::GetIO().AddKeyEvent(ImGuiKey_Space, true);
-    for (int i = 0; i < 40; i++)   // 0.64 s
-    {
-        frame(&page);
-    }
-    ImGui::GetIO().AddKeyEvent(ImGuiKey_Space, false);
-    for (int i = 0; i < 6; i++)
-    {
-        frame(&page);
-    }
-    check(page.picked == id_of(MenuAction::close_game) && ImGui::GetCurrentContext()->OpenPopupStack.Size == 0,
-          "desktop: held, it is picked and the menu closes");
 
     ImGui::DestroyContext();
     return test_result("menu focus");

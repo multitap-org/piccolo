@@ -6329,14 +6329,6 @@ msgctxt "web_close"
 msgid "Close"
 msgstr "Cerrar"
 
-msgctxt "web_quick_reload_question"
-msgid "Reload the game? What was not saved is lost."
-msgstr "¿Recargar el juego? Lo que no se guardó se pierde."
-
-msgctxt "web_quick_close_question"
-msgid "Close the game? What was not saved is lost."
-msgstr "¿Cerrar el juego? Lo que no se guardó se pierde."
-
 msgctxt "web_quick_replace_question"
 msgid "Replace the state in this slot?"
 msgstr "¿Reemplazar el estado de esta ranura?"

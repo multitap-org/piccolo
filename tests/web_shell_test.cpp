@@ -372,7 +372,6 @@ static void test_quick_menu()
     check(says(&page, SCHEMA, "\"quick\":[{\"id\":\"game\"") && says(&page, SCHEMA, "{\"id\":\"options\",\"label\":\"CORE SETTINGS\""),
           "the tabs");
     check(says(&page, SCHEMA, "quick:ports") && !says(&page, SCHEMA, "quick:screen_manager"), "only the widgets that open");
-    check(has(row_of(&page, "quick:close_game"), "\"confirm\":"), "CLOSE GAME asks first");
     check(says(&page, LIVE, "\"running\":true") && says(&page, LIVE, "\"open\":false"), "a game, and the menu closed");
     send(&page, WebShellCommand::run, 0, "quick:save", nullptr);
     check(frame(&page).quick.press == QuickMenuPress::none, "closed: nothing can be pressed");

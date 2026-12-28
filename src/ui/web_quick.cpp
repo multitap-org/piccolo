@@ -7,8 +7,7 @@
 #include "piccolo_text.h"
 #include "web_commands.h"
 
-// One button of a tab. The ones the native menu wants held for a second ask
-// first here: `confirms`.
+// One button of a tab.
 struct QuickButton
 {
     const char*    key;
@@ -16,29 +15,28 @@ struct QuickButton
     QuickMenuPress press;
     Str            label;
     Str            help;
-    bool           confirms;
     bool           native;   // opens something drawn in the picture
 };
 
 static const QuickButton BUTTONS[] = {
-    {"quick:resume", "game", QuickMenuPress::resume, Str::quick_menu_resume, Str::quick_menu_resume_help, false, false},
-    {"quick:save", "game", QuickMenuPress::quick_save, Str::quick_menu_quick_save, Str::quick_menu_quick_save_help, false, false},
-    {"quick:load", "game", QuickMenuPress::quick_load, Str::quick_menu_quick_load, Str::quick_menu_quick_load_help, false, false},
-    {"quick:screenshot", "game", QuickMenuPress::screenshot, Str::quick_menu_screenshot, Str::quick_menu_screenshot_help, false, false},
-    {"quick:reset", "game", QuickMenuPress::soft_reset, Str::quick_menu_reset, Str::quick_menu_reset_help, false, false},
-    {"quick:reload", "game", QuickMenuPress::hard_reset, Str::quick_menu_hard_reset, Str::quick_menu_hard_reset_help, true, false},
-    {"quick:close_game", "game", QuickMenuPress::close_game, Str::quick_menu_close_game, Str::quick_menu_close_game_help, true, false},
-    {"quick:ports", "widgets", QuickMenuPress::port_manager, Str::ports_title, Str::quick_menu_port_manager_help, false, true},
-    {"quick:screen_manager", "widgets", QuickMenuPress::screen_manager_widget, Str::screen_manager_title, Str::quick_menu_screen_manager_help, false, true},
-    {"quick:dvr", "widgets", QuickMenuPress::dvr, Str::quick_menu_dvr, Str::quick_menu_dvr_help, false, true},
-    {"state:save", "states", QuickMenuPress::save, Str::quick_menu_save, Str::quick_menu_save_help, false, false},
-    {"state:load", "states", QuickMenuPress::load, Str::quick_menu_load, Str::quick_menu_load_help, false, false},
-    {"state:undo_save", "states", QuickMenuPress::undo_save, Str::quick_menu_undo_save, Str::quick_menu_undo_save_help, false, false},
-    {"state:undo_load", "states", QuickMenuPress::undo_load, Str::quick_menu_undo_load, Str::quick_menu_undo_load_help, false, false},
-    {"picture:screen_layout", "picture", QuickMenuPress::screen_manager, Str::screen_manager_title, Str::quick_menu_screen_manager_help, false, true},
+    {"quick:resume", "game", QuickMenuPress::resume, Str::quick_menu_resume, Str::quick_menu_resume_help, false},
+    {"quick:save", "game", QuickMenuPress::quick_save, Str::quick_menu_quick_save, Str::quick_menu_quick_save_help, false},
+    {"quick:load", "game", QuickMenuPress::quick_load, Str::quick_menu_quick_load, Str::quick_menu_quick_load_help, false},
+    {"quick:screenshot", "game", QuickMenuPress::screenshot, Str::quick_menu_screenshot, Str::quick_menu_screenshot_help, false},
+    {"quick:reset", "game", QuickMenuPress::soft_reset, Str::quick_menu_reset, Str::quick_menu_reset_help, false},
+    {"quick:reload", "game", QuickMenuPress::hard_reset, Str::quick_menu_hard_reset, Str::quick_menu_hard_reset_help, false},
+    {"quick:close_game", "game", QuickMenuPress::close_game, Str::quick_menu_close_game, Str::quick_menu_close_game_help, false},
+    {"quick:ports", "widgets", QuickMenuPress::port_manager, Str::ports_title, Str::quick_menu_port_manager_help, true},
+    {"quick:screen_manager", "widgets", QuickMenuPress::screen_manager_widget, Str::screen_manager_title, Str::quick_menu_screen_manager_help, true},
+    {"quick:dvr", "widgets", QuickMenuPress::dvr, Str::quick_menu_dvr, Str::quick_menu_dvr_help, true},
+    {"state:save", "states", QuickMenuPress::save, Str::quick_menu_save, Str::quick_menu_save_help, false},
+    {"state:load", "states", QuickMenuPress::load, Str::quick_menu_load, Str::quick_menu_load_help, false},
+    {"state:undo_save", "states", QuickMenuPress::undo_save, Str::quick_menu_undo_save, Str::quick_menu_undo_save_help, false},
+    {"state:undo_load", "states", QuickMenuPress::undo_load, Str::quick_menu_undo_load, Str::quick_menu_undo_load_help, false},
+    {"picture:screen_layout", "picture", QuickMenuPress::screen_manager, Str::screen_manager_title, Str::quick_menu_screen_manager_help, true},
     // (The page has it as a page of its own, web_shell.cpp: it goes there.)
-    {"picture:advanced", "picture", QuickMenuPress::image_settings, Str::quick_menu_advanced, Str::quick_menu_image_settings_help, false, false},
-    {"picture:params", "picture", QuickMenuPress::shader_params, Str::quick_menu_params, Str::quick_menu_params_help, false, true},
+    {"picture:advanced", "picture", QuickMenuPress::image_settings, Str::quick_menu_advanced, Str::quick_menu_image_settings_help, false},
+    {"picture:params", "picture", QuickMenuPress::shader_params, Str::quick_menu_params, Str::quick_menu_params_help, true},
 };
 
 constexpr size_t BUTTON_COUNT = sizeof(BUTTONS) / sizeof(BUTTONS[0]);
@@ -115,12 +113,6 @@ static void write_button(WebDocument* document, const WebQuickView* view, const 
     web_document_string(document, "type", "action");
     web_document_string(document, "label", label != nullptr ? label : piccolo_text(strings, button->label));
     web_document_string(document, "help", help != nullptr ? help : piccolo_text(strings, button->help));
-    if (button->confirms)
-    {
-        web_document_string(document, "confirm", piccolo_text(strings, button->press == QuickMenuPress::close_game
-                                                                           ? Str::web_quick_close_question
-                                                                           : Str::web_quick_reload_question));
-    }
     if (button->native)
     {
         web_document_bool(document, "native", true);

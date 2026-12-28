@@ -11,8 +11,8 @@
 //                     SCREENSHOT, ---, CORE SETTINGS, CONTROLS, PICTURE (the
 //                     QUICK MENU's pages, a window each on the desktop), SCREEN
 //                     (a menu: the touch controls, EDIT LAYOUT, ROTATE,
-//                     STATISTICS), ---, RESET, RELOAD (held), ---, LOAD GAME,
-//                     START CORE, CLOSE GAME (held), ---, QUIT. On the desktop
+//                     STATISTICS), ---, RESET, RELOAD, ---, LOAD GAME,
+//                     START CORE, CLOSE GAME, ---, QUIT. On the desktop
 //                     this is what the menu key opens, in the QUICK MENU's place
 //                     (Andrés, 2026-12-27)
 //   SETTINGS          GENERAL, INTERFACE, VIDEO (a menu of its own: PICTURE,

@@ -165,7 +165,6 @@ game pauses). On a phone or a TV, and in the browser, the same things are in the
 - **PICTURE**: the filter, the scaling and the shader, for the SCOPE picked
   there.
 - **SCREEN**: the touch controls, EDIT LAYOUT, ROTATE and STATISTICS.
-- **RELOAD** and **CLOSE GAME** are held to act.
 
 Each state is `states/<core>/<game>.state<N>`, with a thumbnail next to it,
 `<game>.state<N>.png` (also written by F2): the picture as it is shown (the

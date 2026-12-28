@@ -87,13 +87,6 @@ static bool menu_item_enabled(MenuShown shown, bool running, bool ports, bool vi
     }
 }
 
-// What would lose the game's progress is held, as in the QUICK MENU.
-static float menu_item_hold(MenuAction action)
-{
-    bool held = action == MenuAction::hard_reset || action == MenuAction::close_game;
-    return held ? static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f : 0.0f;
-}
-
 // piccolo's menus (menus.h) as retroui's menu bar takes them: RECENT first
 // (the hamburger glyph: on the desktop with no game SHOW RECENTS, the
 // CONTINUE card; the games; then CLEAR ALL), then the menus in the
@@ -181,8 +174,7 @@ void build_menus(App* app)
                 enabled = false;   // nothing to undo
             }
             int32_t submenu = menus_item_submenu(menu, item);
-            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1,   // (RECENT is 0 in the bar)
-                                                      menu_item_hold(action)});
+            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1});   // (RECENT is 0 in the bar)
             text++;
             count++;
         }
