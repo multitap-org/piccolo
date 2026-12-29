@@ -95,6 +95,7 @@ struct LinkJoin
     LinkJoinCore        core = LinkJoinCore::unknown;
     std::string         core_path;              // the installed core that matches (same_build or unverified)
     std::string         game_path;              // the game picked ("" = none yet)
+    bool                took_running = false;   // the game already ran: joined with it, not started (link_join_take_running)
     LinkJoinEnd         end = LinkJoinEnd::none;
     NetClientRefusal    refusal = NetClientRefusal::none;   // end == refused
 };
@@ -124,6 +125,12 @@ void link_join_pick_game(LinkJoin* join, const char* game_path);
 // JOIN is offered (choosing, the core usable, a game picked); pressed: starting.
 bool link_join_may_join(const LinkJoin* join);
 bool link_join_press_join(LinkJoin* join, uint64_t now_ms);
+// The browser's join panel: its Join was the player's yes, given with the
+// game that already runs with the room's core (`game_path`). While choosing
+// with the core usable: that game is the one picked and JOIN is as pressed
+// (starting, `took_running`), but nothing starts: link_join_game takes it as
+// our game at once. False otherwise (JOIN stays up to say why or to pick).
+bool link_join_take_running(LinkJoin* join, const char* game_path, uint64_t now_ms);
 
 // What the app does after link_join_game.
 enum class LinkJoinGameAction

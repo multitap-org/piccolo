@@ -155,6 +155,18 @@ bool link_join_press_join(LinkJoin* join, uint64_t now_ms)
     return true;
 }
 
+bool link_join_take_running(LinkJoin* join, const char* game_path, uint64_t now_ms)
+{
+    if (!link_join_may_pick(join) || game_path[0] == '\0')
+    {
+        return false;
+    }
+    join->game_path = game_path;
+    join->took_running = true;
+    go(join, LinkJoinStep::starting, now_ms);
+    return true;
+}
+
 LinkJoinGameAction link_join_game(LinkJoin* join, bool ours_running, bool netpacket, uint64_t now_ms)
 {
     bool ours = ours_running;

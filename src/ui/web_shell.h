@@ -84,8 +84,13 @@ struct WebShell
     const char*       invite_qr = "";      // its QR ("0101/1100/...": dark modules, rows by /)
     // The page's #join=<room>.<token>[&b=<beacon>] (the beacon's join page
     // sends a netplay LINK room's guests here, with the host's core), as the
-    // piccolo://join link it stands for: handed to piccolo's links.
+    // piccolo://join link it stands for. The page gives it once its join
+    // panel's game was opened (and its save put in place); app_web.cpp holds
+    // it until that game runs, then joins with it.
     std::string       join_link;
+    // The save file the game the page opened last will read as it starts
+    // (app_open_file; "": none kept): the join panel's save goes there.
+    std::string       opened_save;
 };
 
 // What the documents tell, this frame.

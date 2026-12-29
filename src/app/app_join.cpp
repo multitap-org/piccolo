@@ -81,6 +81,7 @@ static void finish(App* app, const char* status)
         join->picking = false;
     }
     link_join_reset(&join->join);
+    join->take_running = false;
     if (status != nullptr)
     {
         set_status(app, status);
@@ -148,7 +149,23 @@ bool app_join_link(App* app, const NetGuestLink* link, const char* beacon)
     }
     SDL_Log("Join: joining a room through %s", beacon);
     link_join_start(&join->join, SDL_GetTicks());
+    join->take_running = false;
     join->window.open = true;
+    return true;
+}
+
+// The browser's join panel (web/page/piccolo-page.js): its Join was the
+// player's yes, and app_web.cpp gives the link once the panel's game runs.
+// The join goes as app_join_link's, but once the room is known and its core
+// is the running game's, that game is ours as it runs: no second JOIN to
+// press, no restart (take_running_game). Else JOIN stays up and says why.
+bool app_join_link_running(App* app, const NetGuestLink* link, const char* beacon)
+{
+    if (!app_join_link(app, link, beacon))
+    {
+        return false;
+    }
+    app->join.take_running = true;
     return true;
 }
 
@@ -259,6 +276,30 @@ static bool room_game_runs(const App* app)
            std::strcmp(host_fs_file_name(app->files.marker_content_path.c_str()), host_fs_file_name(join->join.game_path.c_str())) == 0;
 }
 
+// The join panel's game (app_join_link_running), once the room is known and
+// its core checked: when it runs with the room's core it is our game, as if
+// JOIN had started it. Asked once; otherwise JOIN shows the room as usual.
+static void take_running_game(App* app, uint64_t now_ms)
+{
+    AppJoin* join = &app->join;
+    if (!join->take_running || join->join.step != LinkJoinStep::choosing || join->join.core == LinkJoinCore::unknown)
+    {
+        return;
+    }
+    join->take_running = false;
+    bool core_runs = game_running(app) && app->session.host != nullptr && !join->join.core_path.empty() &&
+                     std::strcmp(host_fs_file_name(app->session.host->core_path),
+                                 host_fs_file_name(join->join.core_path.c_str())) == 0;
+    if (!core_runs || !link_join_take_running(&join->join, app->files.marker_content_path.c_str(), now_ms))
+    {
+        SDL_Log("Join: the game that runs isn't on the room's core here: JOIN shows the room");
+        return;
+    }
+    join->game_starts = app->files.game_starts;
+    join->window.open = false;
+    SDL_Log("Join: joining with the game that runs (%s)", host_fs_file_name(join->join.game_path.c_str()));
+}
+
 // The game the room's join started (from `starting` on): its core said to
 // the host once it runs (our netpacket on the network as our seat's
 // client), the host told when it stops. Only JOIN's own start counts: a game
@@ -268,7 +309,18 @@ static void follow_game(App* app, uint64_t now_ms)
 {
     AppJoin* join = &app->join;
     bool ours = false;
-    if (join->join.step == LinkJoinStep::starting)
+    if (join->join.step == LinkJoinStep::starting && join->join.took_running)
+    {
+        // The game that ran is ours (take_running_game): nothing to wait for.
+        if (!room_game_runs(app) || app->files.game_starts != join->game_starts)
+        {
+            SDL_Log("Join: the game that ran stopped, leaving the room");
+            link_join_start_failed(&join->join, now_ms);
+            return;
+        }
+        ours = true;
+    }
+    else if (join->join.step == LinkJoinStep::starting)
     {
         // Still on its way: the pending start, or SAFE START asking. With
         // neither, the start went through or never happened (SAFE START
@@ -334,6 +386,7 @@ void app_join_update(App* app)
     }
     link_join_update(&join->join, now_ms);
     check_core(app, now_ms);
+    take_running_game(app, now_ms);
     if (join->join.step == LinkJoinStep::starting || link_join_in_game(&join->join))
     {
         follow_game(app, now_ms);

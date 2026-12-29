@@ -28,9 +28,11 @@ struct AppJoin
     uint64_t         checked_ms = 0;         // when the room's core was last looked for (again while it's missing)
     uint32_t         pressed_starts = 0;     // AppFiles::game_starts when JOIN was pressed
     uint32_t         game_starts = 0;        // ...and the start that is the room's game (from `checking` on)
+    bool             take_running = false;   // the browser's join panel: join with the game that runs (app_join_link_running)
 };
 
 bool app_join_link(App* app, const NetGuestLink* link, const char* beacon);
+bool app_join_link_running(App* app, const NetGuestLink* link, const char* beacon);
 void app_join_update(App* app);
 void app_join_fill(App* app, JoinWindowState* state);
 void app_join_apply(App* app, const JoinWindowAction* action);

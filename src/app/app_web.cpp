@@ -507,16 +507,37 @@ void app_web_press(App* app, UiActions* actions)
     app->web.quick = WebQuickAction{};
 }
 
-// The page's #join= link: to the links, as one passed to the program
-// (app_guest.cpp's handle_links opens JOIN with it).
+// The page's #join= link, given after its join panel's Join opened the game
+// (web/page/piccolo-page.js): held until that game's start is over (the
+// pending start, SAFE START), then joined with the game that runs
+// (app_join_link_running: no second JOIN to press, no restart). No game
+// running by then (it didn't start): the link is dropped, nothing connects.
+// A link that doesn't parse goes to the links, which say so.
 static void follow_join(App* app)
 {
     WebShell* shell = &app->web.shell;
-    if (!shell->join_link.empty())
+    if (shell->join_link.empty() || app->game.has_pending_start || app->files.safe_start_open)
+    {
+        return;
+    }
+    NetGuestLink guest;
+    char beacon[NET_GUEST_MAX_BEACON] = {};
+    if (!game_running(app))
+    {
+        SDL_Log("Join: the page's game isn't running: the link is dropped");
+    }
+    else if (net_guest_link_parse(shell->join_link.c_str(), &guest, beacon, sizeof(beacon)))
+    {
+        app_join_link_running(app, &guest, beacon);
+        net_guest_link_wipe(&guest);
+    }
+    else
     {
         app_links_push(&app->links, shell->join_link.c_str());
-        shell->join_link.clear();
     }
+    // The token held nowhere else.
+    shell->join_link.assign(shell->join_link.size(), '\0');
+    shell->join_link.clear();
 }
 
 // The page's ?invite (the home page's TRY NOW: piccoletto beside it joins

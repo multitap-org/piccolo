@@ -6625,6 +6625,58 @@ msgctxt "web_quick_replace_question"
 msgid "Replace the state in this slot?"
 msgstr "¿Reemplazar el estado de esta ranura?"
 
+msgctxt "web_join_title"
+msgid "Join this room"
+msgstr "Unirse a esta sala"
+
+msgctxt "web_join_game"
+msgid "Your game"
+msgstr "Tu juego"
+
+msgctxt "web_join_game_pick"
+msgid "Drop your game here, or click to choose it."
+msgstr "Arrastra tu juego aquí o haz clic para elegirlo."
+
+msgctxt "web_join_change"
+msgid "Drop another file here, or click, to change it."
+msgstr "Arrastra otro archivo aquí o haz clic para cambiarlo."
+
+msgctxt "web_join_save"
+msgid "Your save"
+msgstr "Tu partida"
+
+msgctxt "web_join_optional"
+msgid "Optional"
+msgstr "Opcional"
+
+msgctxt "web_join_save_pick"
+msgid "Drop your save here, or click to choose it."
+msgstr "Arrastra tu partida aquí o haz clic para elegirla."
+
+msgctxt "web_join_save_none"
+msgid "Without a save, the game starts from the beginning."
+msgstr "Sin una partida, el juego empieza desde el principio."
+
+msgctxt "web_join_local"
+msgid "Your game and your save stay on this device. Nothing is uploaded."
+msgstr "Tu juego y tu partida se quedan en este dispositivo. No se sube nada."
+
+msgctxt "web_join_join"
+msgid "Join"
+msgstr "Unirse"
+
+msgctxt "web_join_cancel"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "web_join_save_overwrite"
+msgid "This game already has a save on this device.\n\n{path}\n\nReplace it with the save you chose?"
+msgstr "Este juego ya tiene una partida en este dispositivo.\n\n{path}\n\n¿Reemplazarla por la partida que elegiste?"
+
+msgctxt "web_join_save_unused"
+msgid "piccolo keeps no save for this game, so the save you chose isn't used."
+msgstr "piccolo no guarda partidas de este juego, así que la partida que elegiste no se usa."
+
 msgctxt "quick_menu_resume_help"
 msgid "BACK TO THE GAME, WHERE IT WAS."
 msgstr "VUELVE AL JUEGO, DONDE ESTABA."

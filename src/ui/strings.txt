@@ -1879,6 +1879,19 @@ web_on = On
 web_off = Off
 web_close = Close
 web_quick_replace_question = Replace the state in this slot?
+web_join_title = Join this room
+web_join_game = Your game
+web_join_game_pick = Drop your game here, or click to choose it.
+web_join_change = Drop another file here, or click, to change it.
+web_join_save = Your save
+web_join_optional = Optional
+web_join_save_pick = Drop your save here, or click to choose it.
+web_join_save_none = Without a save, the game starts from the beginning.
+web_join_local = Your game and your save stay on this device. Nothing is uploaded.
+web_join_join = Join
+web_join_cancel = Cancel
+web_join_save_overwrite = This game already has a save on this device.\n\n{path}\n\nReplace it with the save you chose?
+web_join_save_unused = piccolo keeps no save for this game, so the save you chose isn't used.
 
 # The button guide's words (the line at the bottom of menus and windows)
 guide_ok = OK

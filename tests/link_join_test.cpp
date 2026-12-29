@@ -2,8 +2,8 @@
 // steps from the link opened to the game linked, the core check on this
 // device (the same build, unverified, missing, another version or build), a
 // room that never says it is one (a STREAM room), refusals before and after
-// the welcome, the host leaving while the game runs, the game stopping, and
-// CANCEL.
+// the welcome, the host leaving while the game runs, the game stopping,
+// CANCEL, and the browser's join panel joining with the game that runs.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -285,6 +285,40 @@ static void test_cancel()
     check(again.seat == 2 && again.game_path == "/games/a.nds", "a second room is ignored");
 }
 
+// The browser's join panel: its Join was the yes, and its game already runs
+// with the room's core. No JOIN to press, nothing started: that game is ours.
+static void test_take_running()
+{
+    NetGuestNetplayRoom room = room_of("mGBA", "0.10.5", "a1b2");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/mgba_libretro.so", "mGBA", "0.10.5", "a1b2")};
+    LinkJoin waiting;
+    link_join_start(&waiting, NOW);
+    check(!link_join_take_running(&waiting, "/games/emerald.gba", NOW + 10) && waiting.step == LinkJoinStep::connecting,
+          "take running: not before the room is known");
+    LinkJoin join = choosing(&room, &cores);
+    check(!link_join_take_running(&join, "", NOW + 30) && join.step == LinkJoinStep::choosing,
+          "take running: no game, nothing taken");
+    check(link_join_take_running(&join, "/games/emerald.gba", NOW + 40) && join.step == LinkJoinStep::starting &&
+              join.took_running && join.game_path == "/games/emerald.gba",
+          "take running: the game that runs is the one picked, JOIN as pressed");
+    check(link_join_game(&join, true, true, NOW + 50) == LinkJoinGameAction::send_core &&
+              join.step == LinkJoinStep::checking,
+          "take running: our game at once, its core said");
+    link_join_core_ok(&join, false, NOW + 60);
+    check(join.step == LinkJoinStep::playing, "take running: playing");
+
+    std::vector<LinkJoinInstalled> other = {installed("/cores/mgba_libretro.so", "mGBA", "0.10.4", "")};
+    LinkJoin old = choosing(&room, &other);
+    check(!link_join_take_running(&old, "/games/emerald.gba", NOW + 30) && old.step == LinkJoinStep::choosing &&
+              !old.took_running && old.game_path.empty(),
+          "take running: another version here, JOIN stays to say why");
+
+    LinkJoin plain = choosing(&room, &cores);
+    link_join_pick_game(&plain, "/games/emerald.gba");
+    link_join_press_join(&plain, NOW + 30);
+    check(!plain.took_running, "JOIN pressed: a start of its own, nothing taken");
+}
+
 int main()
 {
     test_check();
@@ -297,5 +331,6 @@ int main()
     test_refusals();
     test_host_left();
     test_cancel();
+    test_take_running();
     return test_result("link join");
 }

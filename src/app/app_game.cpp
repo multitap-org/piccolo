@@ -9,12 +9,14 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include <SDL3/SDL.h>
 
 #include "archive.h"
 #include "audio_output.h"
+#include "content_archive.h"
 #include "content_cache.h"
 #include "core_session.h"
 #include "frame_delay.h"
@@ -22,6 +24,7 @@
 #include "libretro_input.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "platform.h"
 #include "remap_prompt.h"
 #include "rewind_setup.h"
 #include "settings.h"
@@ -311,6 +314,48 @@ static const CoreCatalogEntry* core_for_file(const App* app, const char* path)
     return nullptr;
 }
 
+// The folder a content path is in, by name ("games" for
+// ".../games/Tetris.gb" and ".../games/gb.zip#Tetris.gb"): SCOPED SAVES'
+// folder layer, as core_session.cpp names it.
+static std::string content_folder_name(const char* content_path)
+{
+    std::string archive;
+    std::string inside;
+    std::string path = archive_split_path(content_path, &archive, &inside) ? archive : std::string(content_path);
+    size_t end = path.find_last_of('/');
+    if (end == std::string::npos || end == 0)
+    {
+        return "";
+    }
+    size_t start = path.find_last_of('/', end - 1);
+    start = start == std::string::npos ? 0 : start + 1;
+    return path.substr(start, end - start);
+}
+
+// The save file `choice`'s start reads (and writes): the host's name for it
+// (libretro_host_set_memory_files), <saves>/<SCOPED SAVES' folder>/<game>.srm
+// with this start's SAVES and SCOPED SAVES. "" when saves aren't kept. The
+// browser's join panel puts the save it was given there before the start.
+static std::string start_save_path(const App* app, const FilePickerChoice* choice)
+{
+    char core[256] = {};
+    char game[LIBRETRO_PATH_MAX] = {};
+    if (app->session.saves_directory[0] == '\0' || choice->content_path[0] == '\0' ||
+        !libretro_core_short_name(choice->core_path, core, sizeof(core)) ||
+        !content_archive_game_name(choice->content_path, game, sizeof(game)) || game[0] == '\0')
+    {
+        return "";
+    }
+    std::string folder = content_folder_name(choice->content_path);
+    std::string saves_folder = core_session_saves_folder(saves_scope(app), core, folder.c_str(), game);
+    std::string path = app->session.saves_directory;
+    if (!saves_folder.empty())
+    {
+        path += "/" + saves_folder;
+    }
+    return path + "/" + game + ".srm";
+}
+
 // A file the page opened (app_loop_on_open, the browser): kept in
 // <piccolo>/games (so RECENT finds it again after a reload), then started
 // with the first core that takes its extension, like LOAD GAME would.
@@ -345,6 +390,7 @@ void app_open_file(void* data, const char* path)
             }
         }
     }
+    app->web.shell.opened_save.clear();
     if (core == nullptr)
     {
         set_status(app, piccolo_text(&app->strings, Str::status_no_core_for_file));
@@ -354,6 +400,10 @@ void app_open_file(void* data, const char* path)
     core_catalog_path(&app->game.catalog, core, app->game.pending_start.core_path, sizeof(app->game.pending_start.core_path));
     std::snprintf(app->game.pending_start.content_path, sizeof(app->game.pending_start.content_path), "%s", content.c_str());
     app->game.has_pending_start = true;   // started at the top of the next frame, like LOAD GAME
+    if (PICCOLO_BROWSER)
+    {
+        app->web.shell.opened_save = start_save_path(app, &app->game.pending_start);
+    }
 }
 
 // The actions on the running game that the GAME menu and QUICK MENU share,
